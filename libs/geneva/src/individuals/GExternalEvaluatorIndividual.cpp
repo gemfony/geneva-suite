@@ -264,12 +264,13 @@ std::size_t GExternalEvaluatorIndividual::nExpectedResults() const {
  *
  * The parameters are written into a run directory of this evaluation (Gem::Common::runWithFileExchange),
  * the program runs within the evaluation time limit, and the result file it writes there is parsed.
- * A program that fails (exit status, signal, time limit) gives the worst case and flags the
- * individual as invalid; a missing or malformed result throws.
+ * A program that fails (exit status, signal, time limit), a missing or malformed result and an
+ * individual the program marks as invalid throw: the processing records the failure on the
+ * individual, which this function only reads.
  *
  * @return The full per-criterion raw result vector obtained from the external evaluation program
  */
-std::vector<double> GExternalEvaluatorIndividual::evaluate() {
+std::vector<double> GExternalEvaluatorIndividual::evaluate() const {
     namespace Json = boost::json;
 
     // Transform this object into a JSON batch document
@@ -294,14 +295,14 @@ std::vector<double> GExternalEvaluatorIndividual::evaluate() {
     auto const run = Gem::Common::runWithFileExchange(spec, ".");
 
     if(not succeeded(run.program)) {
-        // As long as failures do not happen too often, the worst case has but little influence on
-        // the optimization; the flag makes the individual recognizable as invalid
-        this->force_set_error(failureOf(
-            "In GExternalEvaluatorIndividual::evaluate(): the external program " +
-                Gem::Common::howItEnded(run.program, evaluation_time_limit_),
-            run
-        ));
-        return std::vector<double>(this->numberOfResults(), this->worstCase());
+        // The processing records the failure on the individual (evaluate() reads it only)
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer() << failureOf(
+                "In GExternalEvaluatorIndividual::evaluate(): the external program " +
+                    Gem::Common::howItEnded(run.program, evaluation_time_limit_),
+                run
+            )
+        );
     }
     if(not run.result) {
         throw Gem::Common::GException(
@@ -320,7 +321,7 @@ std::vector<double> GExternalEvaluatorIndividual::evaluate() {
 /**
  * @brief Parses the external evaluation result document into the per-criterion result vector,
  * validating the individual count / result count and honouring the individual's isValid flag
- * (worst-casing + flagging on an invalid result). Extracted from evaluate() (the result-parse branch).
+ * (an invalid result throws). Extracted from evaluate() (the result-parse branch).
  *
  * @param result_text The JSON result document written by the external evaluation program
  * @param command The command that wrote it, for messages
@@ -329,7 +330,7 @@ std::vector<double> GExternalEvaluatorIndividual::evaluate() {
 std::vector<double> GExternalEvaluatorIndividual::parseExternalResults_(
     const std::string &result_text,
     const std::string &command
-) {
+) const {
     namespace Json = boost::json;
 
     // Parse the results (GJsonIO throws a GException naming the command on a malformed document)
@@ -362,27 +363,19 @@ std::vector<double> GExternalEvaluatorIndividual::parseExternalResults_(
             );
         }
 
-        // Check whether the results represent useful values
-        bool const is_valid = result_individual.at("isValid").as_bool();
-        if(not is_valid) { // Assign worst-case values to all result
-            std::ostringstream error_message;
-
-            error_message << "In GExternalEvaluatorIndividual::evaluate():" << '\n'
-                          << "individuals[0].isValid is \"false\"" << '\n';
-
-            for(double &r : results) {
-                r = this->worstCase();
-            }
-
-            // Make sure the individual can be recognized as invalid by Geneva
-            this->force_set_error(error_message.str());
+        // An individual the program marks as invalid fails its evaluation; the processing records
+        // the failure on it
+        if(not result_individual.at("isValid").as_bool()) {
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
+                << "In GExternalEvaluatorIndividual::evaluate():" << '\n'
+                << "individuals[0].isValid is \"false\"" << '\n'
+            );
         }
-        else { // Extract and store all result values
-            Json::array const &results_node = result_individual.at("results").as_array();
 
-            for(std::size_t res = 0; res < n_results; res++) {
-                results[res] = results_node.at(res).as_object().at("rawResult").to_number<double>();
-            }
+        Json::array const &results_node = result_individual.at("results").as_array();
+        for(std::size_t res = 0; res < n_results; res++) {
+            results[res] = results_node.at(res).as_object().at("rawResult").to_number<double>();
         }
     }
     catch(const Gem::Common::GException &) {

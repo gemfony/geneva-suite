@@ -367,9 +367,12 @@ void GParChild::recombineOneSerial(
                   )
                 : (*(*(population().begin() + 1)));
 
-        // The child slot becomes the best parent, then takes the other's tails in place
+        // The child slot becomes the best parent, then takes the other's tails in place. It has no
+        // single parent whose fitness its success could be measured against, so it carries none (the
+        // best parent's own id came with the load) and the step controllers leave it out.
         child->load(best_parent);
         child->crossOverInPlace(combiner);
+        child->template personalityTraits<GBaseParChildPersonalityTraits>().unsetParentId();
         return;
     }
 

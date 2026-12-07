@@ -188,7 +188,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         double s = 0.;
         for(double const x : v) {
@@ -238,7 +238,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         double s = 0.;
         for(double const x : v) {
@@ -291,7 +291,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         double s = 0.;
         for(double const x : v) {
@@ -323,7 +323,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<std::int32_t>();
         double s = 0.;
         for(std::int32_t const x : v) {
@@ -354,7 +354,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<bool>();
         double false_count = 0.;
         for(bool const x : v) {
@@ -385,7 +385,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         double s = 0.;
         for(double const x : v) {
@@ -427,7 +427,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<std::int32_t>();
         {
             std::scoped_lock const lock(g_scan_probe_mutex);
@@ -450,7 +450,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<bool>();
         {
             std::scoped_lock const lock(g_scan_probe_mutex);
@@ -474,7 +474,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const b = this->parameterValues<bool>();
         auto const x = this->parameterValues<double>();
         {
@@ -498,7 +498,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         {
             std::scoped_lock const lock(g_scan_probe_mutex);
@@ -530,7 +530,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         double const x = this->parameterValues<double>()[0];
         std::int32_t const i = this->parameterValues<std::int32_t>()[0];
         bool const flag = this->parameterValues<bool>()[0];
@@ -562,7 +562,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         {
             std::scoped_lock const lock(g_scan_probe_mutex);
@@ -588,7 +588,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         return {v[0] * v[0]};
     }
@@ -616,7 +616,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         double s = 0.;
         for(double const x : v) {
@@ -644,7 +644,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         auto const iv = this->parameterValues<std::int32_t>();
         double s = 0.;
@@ -678,7 +678,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         return {0.};
     }
 };
@@ -694,7 +694,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         return {0.};
     }
 };
@@ -3170,7 +3170,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         double s = 0.;
         for(std::size_t k = 0; k < v.size(); ++k) {
@@ -3384,7 +3384,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const v = this->internalFpValues(ActivityMode::ADAPTED);
         return {(v[0] * v[0]) + (4. * v[1] * v[1])};
     }
@@ -3490,7 +3490,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         return {std::copysign(
             std::numeric_limits<double>::infinity(),
             this->parameterValues<double>()[0]
@@ -3910,6 +3910,29 @@ TEST_CASE(
 
 /******************************************************************************/
 
+TEST_CASE(
+    "A parameter-scan specification with a boundary that is no finite number is refused",
+    "[flat][oa][ps]"
+) {
+    // A boundary that the number reader takes but that is no finite number (a scan over it would
+    // evaluate NaN or draw from an infinite range) is refused with a message that names the fragment
+    for(const char *spec :
+        {"d(0, nan, 1.)",
+         "d(0, -1., inf, 5)",
+         "f(0, -inf, 1.)",
+         "f(0, 0., NaN)",
+         "d(0,infinity,1)"}) {
+        CAPTURE(spec);
+        CHECK_THROWS_WITH(
+            Genome::GParameterPropertyParser(spec),
+            Catch::Matchers::ContainsSubstring("are not both finite numbers") &&
+                Catch::Matchers::ContainsSubstring(std::string(spec).substr(2, 4))
+        );
+    }
+}
+
+/******************************************************************************/
+
 TEST_CASE("Parameter scan simple-scan evaluates exactly N random items", "[flat][oa][ps]") {
     // The counter is incremented before the population-full break, and the population is trimmed to
     // its size (no un-initialized clone kept). A simple scan "s(k)" must evaluate exactly k random
@@ -4177,7 +4200,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         std::vector<double> point;
         auto const append = [this, &point]<typename T>(std::type_identity<T>) {
             if(this->countParameters<T>() > 0) {
@@ -5147,7 +5170,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->template parameterValues<double>();
         double s = 0.;
         for(double const x : v) {
@@ -5198,7 +5221,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         double f1 = 0.;
         double f2 = 0.;
@@ -5227,7 +5250,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         double const f1 = (v[0] * v[0]) + (v[1] * v[1]);
         return {f1, -f1};
@@ -7063,7 +7086,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto values = this->parameterValues<double>();
         ++repeat_probe_evaluations;
         if(values == last_evaluated_) {
@@ -7074,8 +7097,12 @@ protected:
     }
 
 private:
-    bool flat_ = false;                  ///< Whether the function is 1 everywhere
-    std::vector<double> last_evaluated_; ///< The parameter values of the last evaluation
+    bool flat_ = false; ///< Whether the function is 1 everywhere
+    /**
+     * The parameter values of the last evaluation; mutable: an observation of the evaluations,
+     * no part of the problem, which evaluate() writes
+     */
+    mutable std::vector<double> last_evaluated_;
 };
 
 /**

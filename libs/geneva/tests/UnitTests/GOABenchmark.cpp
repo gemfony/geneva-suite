@@ -167,7 +167,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->template parameterValues<double>();
         return {objective(FN, v)};
     }

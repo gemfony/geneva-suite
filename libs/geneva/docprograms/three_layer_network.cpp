@@ -98,7 +98,7 @@ public:
 
 protected:
     //! [layout-containers-evaluate]
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         // Each layer's parameters in the order they were added: the weights, then the biases
         auto const hidden = this->parameterValues<double>(Genome::ContainerPath{"hidden"});
         auto const output = this->parameterValues<double>(Genome::ContainerPath{"output"});

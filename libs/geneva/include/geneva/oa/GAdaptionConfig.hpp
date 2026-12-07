@@ -203,6 +203,18 @@ checkProbability(std::string_view adaptor, double p, double min_p, double max_p,
     checkSetting(adaptor, "adaption_probability", p, min_p, max_p);
     checkSetting(adaptor, "adapt_adaption_probability", adapt_p, 0., HUGE_VAL);
 }
+
+/**
+ * @brief Whether an adaptor of an active group changes values: it is configured and its mode is not
+ * AdaptionMode::NEVER. The mode NEVER given in an adaptor's settings or in an adaption file thus
+ * leaves the group unadapted, as adaptionMode(NEVER) and a fixed group do.
+ * @param has Whether the group has the adaptor @param adaptor The adaptor's configuration
+ * @return true if the adaptor adapts
+ */
+template <typename adaptor_type>
+[[nodiscard]] constexpr bool adapts(bool has, const adaptor_type &adaptor) {
+    return has and adaptor.mode != AdaptionMode::NEVER;
+}
 } // namespace Detail
 
 /******************************************************************************/
@@ -1045,21 +1057,20 @@ private:
      * bi-Gauss adaptor across the double + float channels. This is the dimension n that the
      * dimension-scaled step controllers reason about. Computed live from the group structure.
      *
-     * @return The number of adapted FP parameters (Σ group length over active Gauss / bi-Gauss groups).
+     * @return The number of adapted FP parameters (Σ group length over active Gauss / bi-Gauss groups whose mode is not NEVER).
      */
     [[nodiscard]] std::size_t adaptedDimension() const {
-        std::size_t n = 0;
-        for(const GroupSpec<double> &g : d_) {
-            if((g.has_gauss || g.has_bigauss) && g.active) {
-                n += g.len;
+        const auto adapted = [](const auto &groups) {
+            std::size_t n = 0;
+            for(const auto &g : groups) {
+                if(g.active and (Detail::adapts(g.has_gauss, g.gauss) or
+                                 Detail::adapts(g.has_bigauss, g.bigauss))) {
+                    n += g.len;
+                }
             }
-        }
-        for(const GroupSpec<float> &g : f_) {
-            if((g.has_gauss || g.has_bigauss) && g.active) {
-                n += g.len;
-            }
-        }
-        return n;
+            return n;
+        };
+        return adapted(d_) + adapted(f_);
     }
 
     /***************************************************************************/

@@ -29,7 +29,7 @@ public:
     GMyProblem() { buildGenome(); }                              // build the STRUCTURE in the ctor
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const x = this->parameterValues<double>();            // read the (range-folded) values
         double sum = 0.;
         for(double const v : x) { sum += v * v; }
@@ -61,6 +61,11 @@ example neural-network reads each layer of its network so). The writers carry th
 `countParameters<T>()`, the values of a container -- and assumes no constant of its own: the structure
 belongs to the genome, not to the code that evaluates it. `parameterValues<T, N>()` checks its N on
 every call and throws a `GException` that names N and the number of values the genome has.
+
+`evaluate()` is `const`: it reads the individual and cannot change its parameters, so a result is
+always stored with the parameters that produced it. Changing an individual during its processing is
+the job of the pre- and post-processor. A member that `evaluate()` must write although it is no part
+of the individual -- a cache, a counter, an open file handle -- is declared `mutable`.
 
 ## 2. Build the genome STRUCTURE with `GGenomeBuilder`
 

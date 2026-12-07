@@ -1678,13 +1678,18 @@ protected:
      * raw result vector (size 1 for a single-criterion problem, one entry per criterion otherwise -- main
      * at index 0). It reads the individual through @c this (genome via parameterValues(), any per-run context via
      * the individual's own accessors) and RETURNS the results; the caller (@c runEvaluation_) writes them and
-     * applies feasibility + policy + PROCESSED, so the hook itself sets no fitness. The single evaluation
+     * applies feasibility + policy + PROCESSED, so the hook itself sets no fitness. The hook is
+     * @c const: the evaluation reads the individual and cannot change it, so the parameters that
+     * produced a result are the parameters it is stored with. Only the pre- and post-processor
+     * change an individual during its processing. A cache or bookkeeping that is no part of the
+     * individual's identity may be declared @c mutable and written here. The single evaluation
      * call site dispatches here for a locally-evaluated individual; process(evaluation) calls the
-     * supplied evaluation there instead. Implemented by every concrete
-     * individual (the value-bearing genome layer's problem definition).
+     * supplied evaluation there instead, which likewise receives the individual read-only.
+     * Implemented by every concrete individual (the value-bearing genome layer's problem
+     * definition).
      * @return The raw result vector
      */
-    virtual std::vector<double> evaluate() = 0;
+    virtual std::vector<double> evaluate() const = 0;
 
 private:
     /***************************************************************************/
@@ -1771,7 +1776,7 @@ private:
 
     /**
      * @brief runEvaluation_() feasible branch: adopt the raw results and apply the evaluation-policy
-     * transform (or worst-case the surface if the user flagged an error).
+     * transform.
      */
     void finalizeFeasibleEvaluation_(
         const std::vector<GIndividualProcessingResult> &res_vec,

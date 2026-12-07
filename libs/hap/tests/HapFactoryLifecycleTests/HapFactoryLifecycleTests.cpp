@@ -46,6 +46,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "common/GExceptions.hpp"
 #include "common/testing/GTestSupport.hpp"
 #include "hap/GRandomFactory.hpp"
 #include "hap/GRandomT.hpp"
@@ -101,4 +102,29 @@ TEST_CASE(
     auto const start = std::chrono::steady_clock::now();
     factory.reset();
     CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(10));
+}
+
+TEST_CASE(
+    "An empty package handed back is refused and the producers live on",
+    "[empty-package-refused]"
+) {
+    // The mistake is reported to the caller, in the caller's thread; it does not reach the producer,
+    // which would end on it, so that the factory runs out of producers and draws fail.
+    auto factory = std::make_unique<GRandomFactory>();
+    factory->setNRandomNumberThreads(1);
+    REQUIRE(eventually([&factory] { return factory->getNewRandomContainer() != nullptr; }));
+
+    CHECK_THROWS_AS(
+        factory->returnUsedPackage(std::unique_ptr<GRandomContainer>{}),
+        Gem::Common::GException
+    );
+
+    // More packages than the buffer holds: the one producer has to make new ones
+    for(std::size_t i = 0; i < GRandomFactory::bufferSize() + 2; ++i) {
+        bool delivered = false;
+        CHECK_NOTHROW(delivered = eventually([&factory] {
+                          return factory->getNewRandomContainer() != nullptr;
+                      }));
+        REQUIRE(delivered);
+    }
 }

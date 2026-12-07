@@ -74,7 +74,7 @@ public:
 
 protected:
     /** @brief x^2 + y^2 + offset @return The single criterion */
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const [x, y] = this->parameterValues<double, 2>();
         return {x * x + y * y + offset_};
     }
@@ -102,13 +102,17 @@ public:
 
 protected:
     /** @brief x^2 + y^2 + the number of earlier evaluations @return The single criterion */
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const [x, y] = this->parameterValues<double, 2>();
         return {x * x + y * y + static_cast<double>(n_evaluations_++)};
     }
 
 private:
-    std::size_t n_evaluations_ = 0; ///< Kept outside localMembers_()
+    /**
+     * Kept outside localMembers_(); mutable: bookkeeping that evaluate() writes, no part of the
+     * problem
+     */
+    mutable std::size_t n_evaluations_ = 0;
 };
 
 /******************************************************************************/

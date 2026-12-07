@@ -37,6 +37,7 @@
  *
  ********************************************************************************/
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -223,6 +224,39 @@ TEST_CASE(
     // A decrease while threads run is refused (warning) and leaves the count unchanged.
     factory->setNRandomNumberThreads(1);
     REQUIRE(factory->nRandomNumberThreads() == target);
+}
+
+TEST_CASE(
+    "GHap distributions: a generator of 32 bits gives uniform values and normal deviates",
+    "[hap][standard]"
+) {
+    // The fast uniform draw scales the high bits of a 64-bit value; a generator with fewer bits
+    // must still give values spread over [0,1). Guards against values below 2^-32 from
+    // std::mt19937, with which the polar method of the normal distribution never ends.
+    std::mt19937 engine(std::random_device{}());
+    constexpr int N_DRAWS = 10000;
+    double sum_double = 0.;
+    double sum_float = 0.;
+    for(int i = 0; i < N_DRAWS; ++i) {
+        const auto d = Gem::Hap::fastUniform01<double>(engine);
+        const auto f = Gem::Hap::fastUniform01<float>(engine);
+        REQUIRE(d >= 0.);
+        REQUIRE(d < 1.);
+        REQUIRE(f >= 0.f);
+        REQUIRE(f < 1.f);
+        sum_double += d;
+        sum_float += f;
+    }
+    // The mean of 10000 uniform values lies within 0.5 +- 0.03 (more than ten standard deviations)
+    CHECK(std::abs((sum_double / N_DRAWS) - 0.5) < 0.03);
+    CHECK(std::abs((sum_float / N_DRAWS) - 0.5) < 0.03);
+
+    Gem::Hap::GNormalDistributionT<double> normal(0., 1.);
+    double sum_normal = 0.;
+    for(int i = 0; i < N_DRAWS; ++i) {
+        sum_normal += normal(engine);
+    }
+    CHECK(std::abs(sum_normal / N_DRAWS) < 0.1);
 }
 
 TEST_CASE(

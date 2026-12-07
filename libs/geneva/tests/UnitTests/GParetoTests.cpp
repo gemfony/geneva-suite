@@ -114,7 +114,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         std::vector<double> f = this->parameterValues<double>();
         for(double &v : f) {
             if(v >= NON_FINITE) {

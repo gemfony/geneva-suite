@@ -293,7 +293,7 @@ protected:
      * so it doubles as the device cross-check reference. Reads only the genome and the shared target store.
      * @return The raw fitness (deviation from the target image) as a one-element vector
      */
-    std::vector<double> evaluate() override;
+    std::vector<double> evaluate() const override;
 
 private:
     /******************************************************************************/

@@ -78,7 +78,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         return {std::ranges::fold_left(
             v | std::views::transform([](double x) { return x * x; }),
@@ -432,7 +432,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         return {0.};
     }
 };
@@ -451,7 +451,42 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
+        return {0.};
+    }
+};
+
+/** @brief A genome of one group of three values of one type, fixed if asked */
+class GOneGroupIndividual : public GGenomeT<GOneGroupIndividual> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "GOneGroupIndividual";
+
+    enum class Kind : std::uint8_t {
+        DOUBLE,
+        INT32,
+        BOOL
+    };
+
+    explicit GOneGroupIndividual(Kind kind = Kind::DOUBLE, bool fixed = false) {
+        GGenomeBuilder b;
+        if(kind == Kind::DOUBLE and fixed) {
+            b.add<double>(3, Genome::Bounds{-5., 5.}).init(1.).fixed();
+        }
+        else if(kind == Kind::DOUBLE) {
+            b.add<double>(3, Genome::Bounds{-5., 5.}).init(1.);
+        }
+        else if(kind == Kind::INT32) {
+            b.add<std::int32_t>(3, Genome::Bounds{-10, 10}).init(1);
+        }
+        else {
+            b.add<bool>(3);
+        }
+        this->setGenome(b.build());
+    }
+
+protected:
+    std::vector<double> evaluate() const override {
         return {0.};
     }
 };
@@ -921,4 +956,101 @@ TEST_CASE("GAdaptionConfig: only the configuration makes a handle", "[flat][adap
     );
     STATIC_REQUIRE(std::is_copy_constructible_v<OA::GGroupConfigHandleT<double>>);
     STATIC_REQUIRE(std::is_copy_constructible_v<OA::GGroupSelectionHandle>);
+}
+
+/******************************************************************************/
+namespace {
+using Gem::Tests::GOneGroupIndividual;
+
+/**
+ * @brief Adapts an individual once with no limit on unsuccessful adaptions and checks that nothing
+ * changed and that the adaption returned
+ * @param ind The individual @param cfg Its configuration
+ */
+void checkNotAdapted(GOneGroupIndividual &ind, OA::GAdaptionConfig cfg) {
+    cfg.setMaxUnsuccessfulAdaptions(0); // no limit
+    const auto values = [&] {
+        if(ind.layout()->d.size() > 0) {
+            return ind.parameterValues<double>();
+        }
+        if(ind.layout()->i.size() > 0) {
+            return std::ranges::to<std::vector<double>>(ind.parameterValues<std::int32_t>());
+        }
+        return std::ranges::to<std::vector<double>>(ind.parameterValues<bool>());
+    };
+    const auto before = values();
+    CHECK(OA::adaptedDimension(cfg) == 0);
+    OA::GStandaloneAdaptor adaptor(ind, cfg);
+    CHECK(adaptor.adapt(ind) == 0);
+    CHECK(values() == before);
+}
+} // namespace
+
+TEST_CASE(
+    "GAdaptionConfig: a group whose adaptor mode is NEVER is not adapted however NEVER is said",
+    "[flat][adaptcfg]"
+) {
+    // Pins that the mode NEVER in an adaptor's settings or in an adaption file leaves a group
+    // unadapted, as adaptionMode(NEVER) and fixed() do, and that an adaption which can change
+    // nothing returns at once; guards against the adaption repeating empty sweeps without end.
+    using Kind = GOneGroupIndividual::Kind;
+    const auto never = AdaptionMode::NEVER;
+
+    SECTION("double") {
+        GOneGroupIndividual ind;
+        OA::GAdaptionConfig settings(ind);
+        settings.groupDouble(0).gauss({.mode = never});
+        checkNotAdapted(ind, settings);
+
+        OA::GAdaptionConfig bi_settings(ind);
+        bi_settings.groupDouble(0).biGauss({.mode = never});
+        checkNotAdapted(ind, bi_settings);
+
+        OA::GAdaptionConfig by_mode(ind);
+        by_mode.groupDouble(0).gauss({}).adaptionMode(never);
+        checkNotAdapted(ind, by_mode);
+
+        checkNotAdapted(
+            ind,
+            OA::GAdaptionRules(
+                adaptionFile(
+                    "never-double.json",
+                    R"({ "defaults": { "double": { "mode": { "value": "NEVER" } } } })"
+                )
+            )
+                .resolve(ind)
+        );
+
+        GOneGroupIndividual fixed(Kind::DOUBLE, true);
+        OA::GAdaptionConfig fixed_cfg(fixed);
+        fixed_cfg.groupDouble(0).gauss({});
+        checkNotAdapted(fixed, fixed_cfg);
+    }
+
+    SECTION("int32") {
+        GOneGroupIndividual ind(Kind::INT32);
+        OA::GAdaptionConfig gauss(ind);
+        gauss.groupInt32(0).int32Gauss({.mode = never});
+        checkNotAdapted(ind, gauss);
+
+        OA::GAdaptionConfig flip(ind);
+        flip.groupInt32(0).flip({.mode = never});
+        checkNotAdapted(ind, flip);
+    }
+
+    SECTION("bool") {
+        GOneGroupIndividual ind(Kind::BOOL);
+        OA::GAdaptionConfig flip(ind);
+        flip.groupBool(0).flip({.mode = never});
+        checkNotAdapted(ind, flip);
+
+        checkNotAdapted(
+            ind,
+            OA::GAdaptionRules(adaptionFile(
+                                   "never-bool.json",
+                                   R"({ "defaults": { "bool": { "mode": { "value": "NEVER" } } } })"
+                               ))
+                .resolve(ind)
+        );
+    }
 }

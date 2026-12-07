@@ -66,7 +66,7 @@ GParaboloidGroupIndividual::GParaboloidGroupIndividual() {
  *
  * @return The fitness
  */
-std::vector<double> GParaboloidGroupIndividual::evaluate() {
+std::vector<double> GParaboloidGroupIndividual::evaluate() const {
     auto const parameters = this->parameterValues<double>();
     return {sumOfSquares(parameters, DELAY_PER_PARAMETER)};
 }

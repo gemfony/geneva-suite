@@ -63,7 +63,7 @@ namespace Gem::Geneva {
      * @return The per-criterion raw results (size == the number of minima)
      */
 //! [problem-multicriterion#2]
-std::vector<double> GMultiCriterionParabolaIndividual::evaluate() {
+std::vector<double> GMultiCriterionParabolaIndividual::evaluate() const {
     //! [problem-store#3]
     const std::vector<double> &minima = minimaStore().get();
     //! [problem-store#3]

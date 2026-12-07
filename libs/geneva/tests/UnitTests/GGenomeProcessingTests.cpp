@@ -119,7 +119,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         return {std::ranges::fold_left(
             v | std::views::transform([](double x) { return x * x; }),
@@ -167,7 +167,7 @@ public:
 
 protected:
     /** @brief The evaluation hook: the sum of squares of the genome's external parameters (size-1 vector). */
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         return {std::ranges::fold_left(
             v | std::views::transform([](double x) { return x * x; }),
@@ -200,7 +200,7 @@ protected:
      * @brief The evaluation hook: one distinguishable criterion per parameter (main result first), returned
      * as the full raw result vector.
      */
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         return std::vector<double>{
             v.at(0) * v.at(0),
@@ -501,54 +501,6 @@ TEST_CASE("GProblemStoreT: loads once and reads immutably", "[candidate][store]"
 
 /******************************************************************************/
 /**
- * An error flagged from INSIDE evaluate() (via GProcessable::force_set_error) must survive as
- * ERROR_FLAGGED and abort process() with a processing exception: an unconditional terminal
- * `processing_status_ = PROCESSED` inside process() would clobber the flagged error, silently
- * converting a failed evaluation into a successfully processed individual.
- */
-namespace Gem::Tests {
-
-class GErrorFlaggingSphere : public GGenomeT<GErrorFlaggingSphere> {
-public:
-    static constexpr bool genome_only = true;
-    static constexpr std::string_view class_name = "GErrorFlaggingSphere";
-
-    GErrorFlaggingSphere() {
-        GGenomeBuilder b;
-        b.add<double>(2, Genome::Bounds{-10., 10.}).init(1.0);
-        this->setGenome(b.build());
-    }
-
-protected:
-    /** @brief Flags a user error mid-evaluation, as a real fitness function would on invalid input. */
-    std::vector<double> evaluate() override {
-        this->force_set_error("GErrorFlaggingSphere: user-flagged evaluation error\n");
-        return {0.};
-    }
-};
-
-} // namespace Gem::Tests
-
-TEST_CASE(
-    "GGenome: an error flagged inside evaluate() survives as ERROR_FLAGGED",
-    "[candidate][status]"
-) {
-    using Gem::Courtier::ProcessingStatus;
-
-    Gem::Tests::GErrorFlaggingSphere ind;
-    REQUIRE(ind.is_due_for_processing());
-
-    // The flagged error must abort processing with a processing exception ...
-    CHECK_THROWS_AS(ind.process(), Gem::Courtier::GProcessingException);
-
-    // ... and must NOT be clobbered into PROCESSED by the terminal status assignment
-    CHECK(ind.has_errors());
-    CHECK(ind.processingStatus() == ProcessingStatus::ERROR_FLAGGED);
-    CHECK_FALSE(ind.is_processed());
-}
-
-/******************************************************************************/
-/**
  * A result that is not a number is an evaluation error, like an exception thrown by evaluate(),
  * not the fitness of a processed individual: no comparison orders a NaN, so every sort of a
  * population by fitness would be undefined from then on.
@@ -568,7 +520,7 @@ public:
 
 protected:
     /** @brief A fitness function that divides zero by zero, as a simulation may for some input. */
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         return {std::numeric_limits<double>::quiet_NaN()};
     }
 };
@@ -648,7 +600,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         return {(v.at(0) * v.at(0)) + (v.at(1) * v.at(1)) + (v.at(2) * v.at(2))};
     }
@@ -713,7 +665,7 @@ public:
 
 protected:
     /** @brief Counts the call; the sum of squares of the double channel. */
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         ++supplied_evaluation_log.evaluate_calls;
         auto const v = this->parameterValues<double>();
         return {std::ranges::fold_left(
@@ -1301,7 +1253,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         return {0.};
     }
 };
@@ -1523,7 +1475,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         return {0.};
     }
 };

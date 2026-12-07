@@ -106,7 +106,7 @@ protected:
     /**
      * @brief The evaluation hook: computes this individual's fitness.
      */
-    std::vector<double> evaluate() final;
+    std::vector<double> evaluate() const final;
 
 private:
     /** @brief The default constructor -- protected, as it is only needed for (de-)serialization purposes */

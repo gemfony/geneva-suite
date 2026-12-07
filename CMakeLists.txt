@@ -163,8 +163,8 @@ if(NOT HAP_RANDOM_SOURCE STREQUAL "queue")
 endif()
 
 # Coverage: ON instruments all libraries, tests and programs with clang's source-based coverage;
-# the target "coverage" then runs the tests without the XL ones and reports the line coverage of
-# each library (CMakeModules/RunCoverage.cmake). Costs run time; leave OFF for normal builds. CUDA
+# the target "coverage" then runs the tests without the XL ones, reports the line coverage of each
+# library and fails when it fell below docs/coverage-baseline.txt (CMakeModules/RunCoverage.cmake). Costs run time; leave OFF for normal builds. CUDA
 # is switched off: its programs link through the CUDA host compiler, which lacks clang's profile
 # runtime. Set here, before the CUDA detection below.
 option(GEM_BUILD_WITH_COVERAGE "Instrument all libraries and tests for clang source-based coverage" OFF)

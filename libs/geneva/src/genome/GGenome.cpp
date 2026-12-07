@@ -628,8 +628,7 @@ GIndividualProcessingResult GGenome::completeProcessing(
  * @brief The core step of the processing lifecycle. It consults the process-global fault injector
  * (no-op unless a GFaultInjector is registered -- a single null-pointer check on the default path),
  * raises a THROW fault so it surfaces as EXCEPTION_CAUGHT, runs the actual evaluation, and applies
- * a FLAG_ERROR fault after it, like a user flagging an error from within evaluate()
- * (-> ERROR_FLAGGED).
+ * a FLAG_ERROR fault after it, like an error flagged during the processing (-> ERROR_FLAGGED).
  * @param res_vec Optional pre-computed raw results; if empty, the evaluation or evaluate() is
  *        invoked
  * @param evaluation The evaluation to call in place of evaluate(), or nullptr
@@ -655,7 +654,7 @@ void GGenome::processingCore_(
 
     this->runEvaluation_(res_vec, evaluation);
 
-    // An injected FLAG_ERROR fault mimics a user flagging an error from within evaluate()
+    // An injected FLAG_ERROR fault mimics an error flagged during the processing
     if(injected_fault == GFaultInjector::Fault::FLAG_ERROR && not this->has_errors()) {
         this->force_set_error("Fault injected into the processing of a GGenome (FLAG_ERROR)\n");
     }
@@ -770,8 +769,7 @@ void GGenome::runEvaluation_(
 /******************************************************************************/
 /**
  * @brief runEvaluation_() feasible branch: adopt the raw results (from res_vec, or from a local
- * evaluate()) and apply the evaluation-policy transform to every stored result -- unless the user flagged
- * an error without throwing, in which case the whole quality surface is worst-cased.
+ * evaluate()) and apply the evaluation-policy transform to every stored result.
  *
  * @param res_vec Optional pre-computed raw results (empty -> the evaluation or a local
  *        evaluate() supplies them)
@@ -785,12 +783,6 @@ void GGenome::finalizeFeasibleEvaluation_(
 
     this->setResult(0, main_raw_result);
     this->modifyStoredResult(0).setTransformedFitnessToRaw();
-
-    if(this->error_flagged_by_user()) {
-        // The user indicated a problem without throwing: worst-case the whole quality surface.
-        this->setAllFitnessTo(this->worstCase());
-        return;
-    }
 
     for(std::size_t i = 0; i < this->numberOfResults(); i++) {
         if(EvaluationPolicy::SIGMOID == this->settings().eval_policy) {

@@ -162,7 +162,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         if(this->assignedIteration() >= g_stop_from) {
             Gem::Common::checkThat(std::raise(SIGUSR1) == 0, "SIGUSR1 could not be raised");
             OA::throwSubRunInterrupted(class_name);

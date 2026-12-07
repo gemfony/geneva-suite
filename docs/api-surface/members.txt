@@ -623,7 +623,7 @@ Gem::Geneva::Genome::GContainerHandle: public add (from Gem::Geneva::Genome::GPa
 Gem::Geneva::Genome::GGenome: base public Gem::Common::GReflectiveInterfaceBaseT<GGenome, Gem::Common::GCommonInterfaceT<GGenome>>
 Gem::Geneva::Genome::GGenome: base public Gem::Courtier::GTypedProcessableT<GGenome, GIndividualProcessingResult>
 Gem::Geneva::Genome::GGenome: base public Gem::Geneva::Interface::GRateableI
-Gem::Geneva::Genome::GGenome: protected pure-virtual std::vector<double> evaluate() =0
+Gem::Geneva::Genome::GGenome: protected pure-virtual std::vector<double> evaluate() const =0
 Gem::Geneva::Genome::GGenome: protected setNumberOfResults (from Gem::Courtier::GTypedProcessableT)
 Gem::Geneva::Genome::GGenome: public GGenomeSettings& settings()
 Gem::Geneva::Genome::GGenome: public bool randomInit(ActivityMode = ActivityMode::ADAPTED)

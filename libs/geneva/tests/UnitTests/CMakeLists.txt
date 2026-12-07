@@ -45,6 +45,7 @@ SET ( ${EXECUTABLENAME}_SRCS
 	GLayoutContainerTests.cpp
 	GGenomeProcessingTests.cpp
 	GNormalizedGenomeTests.cpp
+	GGenomePropertyTests.cpp
 	GOptimizationAlgorithmsTests.cpp
 	GStandardPSO2011Tests.cpp
 	GResumeRunStateTests.cpp
@@ -147,6 +148,9 @@ ENDFOREACH()
 TARGET_COMPILE_DEFINITIONS(${EXECUTABLENAME} PRIVATE
 	# The adaption files of Geneva's individuals: the tests run with the numbers shipped for them
 	"GENEVA_ADAPTION_DIR=\"${PROJECT_SOURCE_DIR}/libs/geneva/adaption\""
+	# The configuration files the tree ships (the generated reference): a test runs every algorithm
+	# with the file of its defaults
+	"GENEVA_CONFIG_REFERENCE_DIR=\"${PROJECT_SOURCE_DIR}/docs/config-reference/config\""
 	"GENEVA_TEST_MODULE_STALE_ABI=\"$<TARGET_FILE:GStaleAbiModule>\""
 	"GENEVA_TEST_MODULE_UNKNOWN_KIND=\"$<TARGET_FILE:GUnknownKindModule>\""
 	"GENEVA_TEST_MODULE_NO_CONTRIBUTIONS=\"$<TARGET_FILE:GNoContributionsModule>\""

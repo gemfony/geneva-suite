@@ -94,7 +94,7 @@ protected:
     /**
      * @brief The evaluation hook: computes this individual's fitness.
      */
-    std::vector<double> evaluate() final;
+    std::vector<double> evaluate() const final;
 };
 
 /******************************************************************************/

@@ -142,7 +142,7 @@ public:
 
 protected:
     /** @brief The evaluation: the problem's criteria at the current parameters */
-    std::vector<double> evaluate() override;
+    std::vector<double> evaluate() const override;
 
 private:
     ParetoBenchmark problem_ = ParetoBenchmark::ZDT1; ///< The problem this individual evaluates

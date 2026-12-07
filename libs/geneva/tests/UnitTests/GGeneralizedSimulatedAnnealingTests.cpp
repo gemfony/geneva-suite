@@ -92,7 +92,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->template parameterValues<double>();
         double s = 10. * static_cast<double>(v.size());
         for(double const x : v) {

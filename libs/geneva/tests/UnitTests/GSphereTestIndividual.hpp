@@ -69,7 +69,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         double s = 0.;
         for(double const x : this->template parameterValues<double>()) {
             s += x * x;

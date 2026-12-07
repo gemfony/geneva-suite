@@ -98,7 +98,7 @@ std::string GStarterIndividual::print() {
  * @return The value of this object, as calculated with the evaluation function
  */
 //! [quickstart-evaluate]
-std::vector<double> GStarterIndividual::evaluate() {
+std::vector<double> GStarterIndividual::evaluate() const {
     // Retrieve the parameters
     auto const par_vec = this->parameterValues<double>();
 

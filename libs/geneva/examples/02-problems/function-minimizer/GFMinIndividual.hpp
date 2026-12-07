@@ -169,7 +169,7 @@ public:
 protected:
     /***************************************************************************/
     /** @brief The evaluation hook: the selected target function on the genome (single criterion). */
-    std::vector<double> evaluate() final;
+    std::vector<double> evaluate() const final;
 
     /***************************************************************************/
 

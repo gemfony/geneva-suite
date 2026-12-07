@@ -80,7 +80,7 @@ public:
 
 protected:
     /** @brief The evaluation: one number per criterion, here a single one */
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const [x, y] = this->parameterValues<double, 2>(); // in the units declared above
         const double dx = x - 1.;
         const double dy = y + 2.;

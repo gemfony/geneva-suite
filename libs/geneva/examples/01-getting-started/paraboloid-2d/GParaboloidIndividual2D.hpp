@@ -119,7 +119,7 @@ protected:
      * parameters, returned as a one-element vector (single-criterion).
      * @return The raw fitness vector
      */
-    std::vector<double> evaluate() final;
+    std::vector<double> evaluate() const final;
 
 private:
 };

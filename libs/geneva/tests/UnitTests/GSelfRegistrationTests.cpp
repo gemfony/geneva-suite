@@ -92,7 +92,7 @@ public:
 
 protected:
     /** @brief (x - 1)^2 + (y + 2)^2 @return The single criterion */
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const [x, y] = this->parameterValues<double, 2>();
         return {(x - 1.) * (x - 1.) + (y + 2.) * (y + 2.)};
     }
@@ -121,7 +121,7 @@ public:
 
 protected:
     /** @brief @return The parameter */
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         return {this->parameterValues<double, 1>()[0]};
     }
 };

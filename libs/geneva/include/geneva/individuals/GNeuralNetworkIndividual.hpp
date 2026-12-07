@@ -932,7 +932,7 @@ protected:
     /**
      * @brief The evaluation hook: the training error of the network encoded by this individual's weights.
      */
-    std::vector<double> evaluate() final;
+    std::vector<double> evaluate() const final;
 
     /***************************************************************************/
 

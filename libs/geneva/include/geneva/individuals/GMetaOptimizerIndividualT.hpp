@@ -602,7 +602,7 @@ protected:
         const OA::GAdaptionConfig &sub_adaption_config,
         double amalgamation_probability,
         SubRunMeasurements &measurements
-    ) {
+    ) const {
         // The inner optimization submits to the one process-wide work consumer (the default). This is
         // safe because this individual is evaluated by GMetaEvolutionaryAlgorithm on its own orchestration
         // pool -- distinct from that work consumer -- so the inner submission never starves the pool this
@@ -645,7 +645,7 @@ protected:
         std::uint32_t n_parents,
         const OA::GAdaptionConfig &sub_adaption_config,
         double amalgamation_probability
-    ) {
+    ) const {
         //! [meta.populatesubea]
         ea.settings().population_size = pop_size;
         ea.settings().n_parents = n_parents;
@@ -674,7 +674,7 @@ protected:
         }
     }
 
-    std::vector<double> evaluate() override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         // A setting changed through metaSettings() is checked now; a target changed there has not
         // set the number of results
         meta_settings_.check();
@@ -743,7 +743,7 @@ protected:
      * @param v The meta-optimised tunable parameters (by name; see readTuned())
      * @return An OA-owned single-Gauss adaption config for the sub-individuals
      */
-    auto buildSubAdaptionConfig(const std::map<std::string, double> &v) {
+    auto buildSubAdaptionConfig(const std::map<std::string, double> &v) const {
         namespace Knob = OA::EaTunable;
         double const min_sigma = v.at(Knob::MIN_SIGMA);
         double const sigma_range = v.at(Knob::SIGMA_RANGE);
@@ -788,7 +788,7 @@ protected:
      * @param measurements The per-run solver-call / iteration / best-evaluation accumulators
      * @return The raw result vector for this meta-individual
      */
-    std::vector<double> assembleEvaluationResult(const SubRunMeasurements &measurements) {
+    std::vector<double> assembleEvaluationResult(const SubRunMeasurements &measurements) const {
         std::tuple<double, double> sd = Gem::Common::standardDeviation(measurements.solver_calls);
         std::tuple<double, double> itmean = Gem::Common::standardDeviation(measurements.iterations);
         std::tuple<double, double> best_mean =
