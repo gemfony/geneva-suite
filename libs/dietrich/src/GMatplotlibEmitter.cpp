@@ -92,6 +92,34 @@ std::string lineWidthArgument(const GBasePlotter &p) {
 }
 
 /**
+ * @brief The keyword argument for a histogram's fixed range (", range=(lo, hi)"; for a 2-d
+ * histogram ", range=[(lo, hi), (lo, hi)]", None for an axis without one), or nothing
+ */
+std::string rangeArgument(const GPlotSpec &spec, bool two_axes) {
+    GClassicStream out;
+    const auto pair = [&out](const std::optional<std::tuple<double, double>> &range) {
+        if(range.has_value()) {
+            out << "(" << std::get<0>(*range) << ", " << std::get<1>(*range) << ")";
+        }
+        else {
+            out << "None";
+        }
+    };
+    if(two_axes && (spec.range_x.has_value() || spec.range_y.has_value())) {
+        out << ", range=[";
+        pair(spec.range_x);
+        out << ", ";
+        pair(spec.range_y);
+        out << "]";
+    }
+    else if(not two_axes && spec.range_x.has_value()) {
+        out << ", range=";
+        pair(spec.range_x);
+    }
+    return out.str();
+}
+
+/**
  * @brief matplotlib's line style of a LineStyle, as a Python literal: a named style, or an
  * (offset, (on, off, ...)) dash pattern for those it has no name for
  */
@@ -268,15 +296,16 @@ mplPlotCall(const GBasePlotter &p, ScriptKind k, const std::string &ax, const st
         // A 1-d histogram of the raw samples (float64 or int32); same matplotlib call.
         // A histogram spec always carries its bin counts; the fallback is unreachable
         call << "_a = " << ax << ".hist(" << bracketedRowCol(cols[0])
-             << ", bins=" << spec.n_bins_x.value_or(DEFAULT_N_BINS_GPD) << ", label=\"" << label
-             << "\")" << '\n'
+             << ", bins=" << spec.n_bins_x.value_or(DEFAULT_N_BINS_GPD)
+             << rangeArgument(spec, false) << ", label=\"" << label << "\")" << '\n'
              << "_c = _a[2][0].get_facecolor()" << '\n';
     } break;
     case ScriptKind::HIST2D: {
         // A histogram spec always carries its bin counts; the fallbacks are unreachable
         call << "_h = " << ax << ".hist2d(" << bracketedRowCol(cols[0]) << ", "
              << bracketedRowCol(cols[1]) << ", bins=[" << spec.n_bins_x.value_or(DEFAULT_N_BINS_GPD)
-             << ", " << spec.n_bins_y.value_or(DEFAULT_N_BINS_GPD) << "])" << '\n'
+             << ", " << spec.n_bins_y.value_or(DEFAULT_N_BINS_GPD) << "]"
+             << rangeArgument(spec, true) << ")" << '\n'
              << fig << ".colorbar(_h[3], ax=" << ax << ")" << '\n'
              << "_c = matplotlib.colormaps[\"viridis\"](0.5)" << '\n';
     } break;

@@ -222,8 +222,9 @@ public:
  * Two formats are offered (selected via the constructor or
  * GPlotDesigner::setDataFormat()):
  *   - CSV (the default): a single human-inspectable text file, one section per plotter
- *     separated by a blank line, each section a `# series ...` comment header, a
- *     column-name header row, then the data rows (locale-independent, full precision).
+ *     separated by a blank line, each section a `# series ...` comment header (the series'
+ *     name first, as a JSON string, then its `key=value` pairs), a column-name header row,
+ *     then the data rows (locale-independent, full precision).
  *   - NPZ: a single binary numpy `.npz` archive (an uncompressed ZIP of float64 `.npy`
  *     members `series_0`, `series_1`, ... plus a `manifest.json`), readable by
  *     numpy.load(). emitDocument() returns the raw bytes as a std::string; the file

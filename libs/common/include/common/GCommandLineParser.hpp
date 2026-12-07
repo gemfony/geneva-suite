@@ -341,7 +341,9 @@ namespace Detail {
 /**
  * @brief The text of a command-line value, for the help text and the parsed options
  * @param value The value @return Its name (an enumeration), its count (a duration), the values
- * separated by blanks (a vector or an array), else its to_string()
+ * separated by blanks (a vector or an array), else its to_string(). A path is a range of paths, and
+ * the one element of a path of one name is that path, so a path takes its to_string() and never the
+ * branch of a range.
  */
 template <typename value_type>
 std::string clValueText(value_type const &value) {
@@ -351,7 +353,10 @@ std::string clValueText(value_type const &value) {
     else if constexpr(IntegralDuration<value_type>) {
         return std::to_string(value.count());
     }
-    else if constexpr(requires { value.begin(); } && not std::is_same_v<value_type, std::string>) {
+    else if constexpr(
+        requires { value.begin(); } && not std::is_same_v<value_type, std::string> &&
+        not std::is_same_v<value_type, std::filesystem::path>
+    ) {
         std::string text;
         for(auto const &element : value) {
             text += (text.empty() ? "" : " ") + clValueText(element);

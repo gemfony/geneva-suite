@@ -196,8 +196,9 @@ IF ( GEM_BUILD_TESTS )
 	IF ( GEM_CUDA_DEVICE_FOUND )
 		ADD_TEST ( NAME GImageIndividualGpuTests COMMAND GImageIndividualTests "[gpu]"
 			WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} )
-		SET_TESTS_PROPERTIES ( GImageIndividualGpuTests PROPERTIES LABELS "geneva;example" TIMEOUT 120 )
-		GEM_TEST_SIZE ( GImageIndividualGpuTests S )
+		# 50-80 s alone on an RTX 4090, past 120 s when a parallel build shares the host
+		SET_TESTS_PROPERTIES ( GImageIndividualGpuTests PROPERTIES LABELS "geneva;example" TIMEOUT 600 )
+		GEM_TEST_SIZE ( GImageIndividualGpuTests L )
 	ENDIF ()
 ENDIF ()
 

@@ -26,7 +26,7 @@ execute_process(
 if(NOT gen_rc EQUAL 0)
 	message(FATAL_ERROR "GPlotDesignerTest generator failed (rc=${gen_rc})")
 endif()
-foreach(_f result_data_full.npz result_data.csv)
+foreach(_f result_data_full.npz result_data.csv result_data_names.csv)
 	if(NOT EXISTS "${WORKDIR}/${_f}")
 		message(FATAL_ERROR "generator did not produce ${_f} in ${WORKDIR}")
 	endif()
@@ -122,7 +122,27 @@ file(WRITE "${WORKDIR}/gpd_render_validate.py"
 "assert drawn[0] == ':' and '--' in drawn, 'drawn: ' + repr(drawn)\n"
 "styles = [h.get_linestyle() for h in ax.get_legend().legend_handles]\n"
 "assert styles == [':', '--'], 'samples: ' + repr(styles)\n"
-"print('GPlotDesignerRenderValidity: logarithmic axes, the legend and the line style follow the manifest.')\n"
+"# A histogram with a fixed range is binned over that range, from the .npz as from the .csv.\n"
+"def edges(ax):\n"
+"    bars = ax.patches\n"
+"    return (bars[0].get_x(), bars[-1].get_x() + bars[-1].get_width())\n"
+"full = {ax.get_title(): ax for ax in r.build_figure(*r.load('result_data_full.npz')).axes}\n"
+"assert edges(full['h1d']) == (-4.0, 4.0), 'h1d edges: ' + repr(edges(full['h1d']))\n"
+"mesh = full['h2d'].collections[0].get_coordinates()\n"
+"corners = (mesh[..., 0].min(), mesh[..., 0].max(), mesh[..., 1].min(), mesh[..., 1].max())\n"
+"assert corners == (-4.0, 4.0, -4.0, 4.0), 'h2d corners: ' + repr(corners)\n"
+"csv = {ax.get_title(): ax for ax in r.build_figure(*r.load('result_data.csv')).axes}\n"
+"assert edges(csv['data histogram']) == (0.0, 10.0), 'csv edges: ' + repr(edges(csv['data histogram']))\n"
+"# A name with a quote, a backslash and text like the comment line's key=value pairs comes back whole.\n"
+"canvas, named = r.load('result_data_names.csv')\n"
+"assert canvas['label'] == 'a \"canvas\" c_x_div=7' and canvas['c_x_div'] == 1, 'canvas: ' + repr(canvas)\n"
+"assert named[0]['name'] == 'fit \"A\" pad=3 of \\\\5', 'name: ' + repr(named[0]['name'])\n"
+"assert named[0]['pad'] == 0 and named[0]['kind'] == 'GRAPH_2D', 'series: ' + repr(named[0])\n"
+"# A CSV histogram is drawn with the bins it declares, not with the renderer's default of 10.\n"
+"assert named[1]['n_bins_x'] == 7, 'series: ' + repr(named[1])\n"
+"bars = {ax.get_title(): ax for ax in r.build_figure(canvas, named).axes}['seven bins'].patches\n"
+"assert len(bars) == 7, 'bars: ' + repr(len(bars))\n"
+"print('GPlotDesignerRenderValidity: logarithmic axes, the legend, the line style, the histogram ranges and bins and quoted names follow the export.')\n"
 )
 execute_process(
 	COMMAND "${CMAKE_COMMAND}" -E env

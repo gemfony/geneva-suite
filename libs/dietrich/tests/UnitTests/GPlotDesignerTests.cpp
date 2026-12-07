@@ -46,6 +46,7 @@
 #include <filesystem>
 #include <format>
 #include <memory>
+#include <regex>
 #include <span>
 #include <sstream>
 #include <string>
@@ -462,9 +463,9 @@ TEST_CASE("octave backend emits histogram calls for histograms", "[plotting]") {
         gpd.registerPlotter(h);
 
         const std::string s = gpd.plot();
-        // A 1-d histogram uses hist(samples, nbins) honouring the bin count.
+        // A 1-d histogram uses hist() honouring the bin count: 7 bins over its range of 0 to 1.
         CHECK(s.contains("hist("));
-        CHECK(s.contains(", 7);"));
+        CHECK(s.contains("linspace(0, 1, 8)"));
     }
     {
         auto const h = std::make_shared<GHistogram2D>(5, 3, 0.0, 1.0, 0.0, 1.0);
@@ -479,7 +480,45 @@ TEST_CASE("octave backend emits histogram calls for histograms", "[plotting]") {
         CHECK(s.contains("accumarray("));
         CHECK(s.contains("imagesc("));
         CHECK(s.contains("colorbar;"));
-        CHECK(s.contains("_nbx = 5; _nby = 3;"));
+        CHECK(s.contains("nbx_ = 5; nby_ = 3;"));
+    }
+}
+
+/******************************************************************************/
+// The Octave script must run in MATLAB as well, which refuses an identifier that begins with an
+// underscore; guards against any plot kind's call naming such a variable.
+TEST_CASE(
+    "the Octave script of every plot kind names no variable with a leading underscore",
+    "[plotting]"
+) {
+    auto const g2 = std::make_shared<GGraph2D>();
+    (*g2) & std::tuple<double, double>(1.0, 2.0);
+    auto const g2e = std::make_shared<GGraph2ED>();
+    (*g2e) & std::tuple<double, double, double, double>(1.0, 0.1, 2.0, 0.2);
+    auto const g3 = std::make_shared<GGraph3D>();
+    (*g3) & std::tuple<double, double, double>(1.0, 2.0, 3.0);
+    auto const g4 = std::make_shared<GGraph4D>();
+    g4->add(1., 2., 3., 4.);
+    auto const h1 = std::make_shared<GHistogram1D>(5, 0.0, 1.0);
+    (*h1) & 0.5;
+    auto const h1i = std::make_shared<GHistogram1I>(5, 0.0, 10.0);
+    (*h1i) & static_cast<std::int32_t>(2);
+    auto const h2 = std::make_shared<GHistogram2D>(5, 3, 0.0, 1.0, 0.0, 1.0);
+    (*h2) & std::tuple<double, double>(0.25, 0.5);
+
+    GPlotDesigner gpd("octave every kind", 4, 2);
+    gpd.setPlotBackend(PlotBackend::OCTAVE);
+    for(const std::shared_ptr<GBasePlotter> &p :
+        std::vector<std::shared_ptr<GBasePlotter>>{g2, g2e, g3, g4, h1, h1i, h2}) {
+        gpd.registerPlotter(p);
+    }
+    const std::string s = gpd.plot();
+
+    std::istringstream lines(s);
+    std::string line;
+    while(std::getline(lines, line)) {
+        INFO(line);
+        CHECK_FALSE(std::regex_search(line, std::regex("(^|[^A-Za-z0-9_])_[A-Za-z]")));
     }
 }
 
@@ -3193,4 +3232,112 @@ TEST_CASE("plotters refuse settings and rows they cannot take", "[plotting]") {
     graph->setDataStructureMarker("a marker of the data");
     CHECK(graph->dsMarker() == "a marker of the data");
     CHECK(render(graph, PlotBackend::ROOT).contains("// a marker of the data"));
+}
+
+/******************************************************************************/
+// A histogram with a fixed range is binned over that range by every backend, as ROOT bins it; guards
+// against the script backends binning from the smallest to the largest sample instead.
+TEST_CASE("every backend bins a histogram over its fixed range", "[plotting]") {
+    auto const h1 = std::make_shared<GHistogram1D>(8, -4.0, 4.0);
+    (*h1) & 0.5;
+    (*h1) & 1.5;
+    auto const h2 = std::make_shared<GHistogram2D>(5, 3, -2.0, 2.0, 0.0, 6.0);
+    (*h2) & std::tuple<double, double>(0.25, 0.5);
+    (*h2) & std::tuple<double, double>(0.75, 1.5);
+    // Auto-ranged along y: only x carries a range
+    auto const h2x = std::make_shared<GHistogram2D>(5, 3, -2.0, 2.0, 1.0, 1.0);
+    (*h2x) & std::tuple<double, double>(0.25, 0.5);
+    (*h2x) & std::tuple<double, double>(0.75, 1.5);
+    auto const h1a = std::make_shared<GHistogram1D>(8); // auto-ranged
+    (*h1a) & 0.5;
+    (*h1a) & 1.5;
+
+    const std::string mpl1 = render(h1, PlotBackend::MATPLOTLIB);
+    CHECK(mpl1.contains("bins=8, range=(-4, 4)"));
+    const std::string mpl2 = render(h2, PlotBackend::MATPLOTLIB);
+    CHECK(mpl2.contains("bins=[5, 3], range=[(-2, 2), (0, 6)]"));
+    CHECK(render(h2x, PlotBackend::MATPLOTLIB).contains("range=[(-2, 2), None]"));
+    CHECK_FALSE(render(h1a, PlotBackend::MATPLOTLIB).contains("range="));
+
+    // Octave: the bin edges are the range's; samples outside it are left out, as ROOT leaves them
+    const std::string oct1 = render(h1, PlotBackend::OCTAVE);
+    CHECK(oct1.contains("linspace(-4, 4, 9)"));
+    const std::string oct2 = render(h2, PlotBackend::OCTAVE);
+    CHECK(oct2.contains("ex_ = linspace(-2, 2, nbx_ + 1)"));
+    CHECK(oct2.contains("ey_ = linspace(0, 6, nby_ + 1)"));
+    CHECK(
+        render(h2x, PlotBackend::OCTAVE).contains("ey_ = linspace(min(hy_), max(hy_), nby_ + 1)")
+    );
+    CHECK_FALSE(render(h1a, PlotBackend::OCTAVE).contains("linspace("));
+
+    // The data export carries the range for the external renderer, in the CSV as in the manifest
+    const std::string csv1 = render(h1, PlotBackend::DATA);
+    CHECK(csv1.contains(" range_x=-4,4"));
+    const std::string csv2 = render(h2x, PlotBackend::DATA);
+    CHECK(csv2.contains(" range_x=-2,2"));
+    CHECK_FALSE(csv2.contains("range_y="));
+}
+
+/******************************************************************************/
+// A graph with errors stores (x, error_x, y, error_y); its y projection must histogram the y values
+// under the y label, not the x errors that the storage's second column holds.
+TEST_CASE("the y projection of a graph with errors histograms its y values", "[plotting]") {
+    // The samples a projection holds
+    auto const samples = [](const auto &projection) {
+        return *std::get<const std::vector<double> *>(projection->dataColumns().at(0));
+    };
+    GGraph2ED g;
+    g.setPlotLabel("fit");
+    g.setXAxisLabel("t");
+    g.setYAxisLabel("v");
+    g &std::tuple<double, double, double, double>(1.0, 0.1, 10.0, 0.5);
+    g &std::tuple<double, double, double, double>(2.0, 0.2, 20.0, 0.5);
+    g &std::tuple<double, double, double, double>(3.0, 0.3, 30.0, 0.5);
+
+    auto const py = g.projectY(4, {0., 40.});
+    CHECK(samples(py) == std::vector<double>{10.0, 20.0, 30.0});
+    CHECK(py->xAxisLabel() == "v");
+    CHECK(py->plotLabel() == "fit / y-projection");
+    // Auto-ranged from the y values, not from the x errors
+    auto const auto_py = g.projectY(4, {});
+    CHECK(samples(auto_py) == std::vector<double>{10.0, 20.0, 30.0});
+    CHECK(auto_py->plotSpec().range_x == std::make_tuple(10.0, 30.0));
+
+    auto const px = g.projectX(4, {});
+    CHECK(samples(px) == std::vector<double>{1.0, 2.0, 3.0});
+    CHECK(px->xAxisLabel() == "t");
+}
+
+/******************************************************************************/
+// The CSV comment lines quote the canvas title and a series' name as JSON strings, so that a reader
+// gets back a name holding a quote, a backslash or text that looks like the line's key=value pairs.
+TEST_CASE("the CSV export quotes names so that a reader gets them back", "[plotting]") {
+    auto const g = std::make_shared<GGraph2D>();
+    g->setPlotLabel(R"(fit "A" pad=3 of \5)");
+    (*g) & std::tuple<double, double>(1.0, 2.0);
+    GPlotDesigner gpd(R"(a "canvas" c_x_div=7)", 1, 1);
+    gpd.setPlotBackend(PlotBackend::DATA);
+    gpd.registerPlotter(g);
+    const std::string s = gpd.plot();
+
+    CHECK(s.contains(R"(# canvas: "a \"canvas\" c_x_div=7" c_x_div=1 c_y_div=1)"));
+    CHECK(s.contains(R"(# series 0: "fit \"A\" pad=3 of \\5" kind=GGraph2D)"));
+}
+
+/******************************************************************************/
+// The CSV export carries a histogram's bin counts, so that an external renderer draws the bins the
+// histogram declares instead of a default number.
+TEST_CASE("the CSV export carries a histogram's bin counts", "[plotting]") {
+    auto const h1 = std::make_shared<GHistogram1D>(7, 0.0, 1.0);
+    (*h1) & 0.5;
+    CHECK(render(h1, PlotBackend::DATA).contains(" n_bins_x=7"));
+    auto const h2 = std::make_shared<GHistogram2D>(5, 3, 0.0, 1.0, 0.0, 1.0);
+    (*h2) & std::tuple<double, double>(0.25, 0.5);
+    const std::string csv2 = render(h2, PlotBackend::DATA);
+    CHECK(csv2.contains(" n_bins_x=5"));
+    CHECK(csv2.contains(" n_bins_y=3"));
+    // A graph has no bins
+    auto const g = std::make_shared<GGraph2D>();
+    (*g) & std::tuple<double, double>(1.0, 2.0);
+    CHECK_FALSE(render(g, PlotBackend::DATA).contains("n_bins_"));
 }

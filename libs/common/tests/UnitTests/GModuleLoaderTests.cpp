@@ -38,6 +38,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <array>
+#include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <span>
@@ -625,6 +626,20 @@ TEST_CASE(
         CHECK_FALSE(d.empty());
         CHECK(d.contains("Geneva version"));
     }
+}
+
+TEST_CASE("Module compat gate tells every C++ standard apart", "[common][moduleloader][compat]") {
+    // The fingerprint carries __cplusplus itself, so a module built under a later standard than
+    // this program (C++26 against C++23) is refused on the C++ axis. Guards against every standard
+    // from C++23 on being stamped with one number.
+    using Gem::Common::moduleCompatMismatch;
+    const GemCompat host = Gem::Common::thisHostCompat();
+    CHECK(host.cxx_standard == static_cast<std::uint32_t>(__cplusplus));
+
+    GemCompat later = host;
+    later.cxx_standard = host.cxx_standard + 1;
+    const std::string d = moduleCompatMismatch(later);
+    CHECK(d.contains("C++ standard"));
 }
 
 /******************************************************************************/
