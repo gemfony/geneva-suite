@@ -69,14 +69,14 @@ double runMeasurement(std::uint32_t package_size, std::uint32_t n_cycles, double
     // NOLINTNEXTLINE(misc-const-correctness)
     std::uniform_real_distribution<double> uniform_real(lo, hi);
 
-    std::chrono::system_clock::time_point const start_time = std::chrono::system_clock::now();
+    std::chrono::steady_clock::time_point const start_time = std::chrono::steady_clock::now();
     for(std::uint32_t c = 0; c < n_cycles; c++) {
         for(auto &p : payload) {
             p = uniform_real(gr);
         }
         std::ranges::sort(payload);
     }
-    std::chrono::system_clock::time_point const end_time = std::chrono::system_clock::now();
+    std::chrono::steady_clock::time_point const end_time = std::chrono::steady_clock::now();
     std::chrono::duration<double> const duration = end_time - start_time;
 
     return static_cast<double>(n_cycles * package_size) / duration.count();

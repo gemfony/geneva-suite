@@ -426,6 +426,8 @@ TEST_CASE("The program ends cleanly right after its first draw", "[exit-after-fi
     GStartHold hold(GpuSourceStartStage::CONTEXT_CREATION);
     GReleaseAfterCheck const release(hold, 0);
     std::ignore = randomFactory()->getNewRandomContainer();
+    // Without a source on the GPU nothing was held and the case would pass without testing anything
+    requireGpuChoice();
     // Leaving the case lets the source go; the process ends right after
 }
 
@@ -584,6 +586,7 @@ namespace {
 std::size_t nFinishedStarts() {
     return nGpuRandomSourceStartsForTests(GpuSourceStartStage::START_FINISHED);
 }
+
 } // namespace
 
 TEST_CASE(
@@ -611,6 +614,72 @@ TEST_CASE(
     CHECK(randomFactory()->nRandomNumberThreads() == 3);
     CHECK(nFinishedStarts() == 3);
     requireRandomWords();
+}
+
+TEST_CASE(
+    "A start that has not finished is reported and a draw meanwhile times out",
+    "[start-wait-warning-cpu]"
+) {
+    // Every producer passes START_FINISHED, on the CPU as well: held there, the only producer has
+    // filled its first container but not delivered it. The call that started it warns while it waits,
+    // and a draw from another thread finds the buffer empty: it returns nothing after its time limit
+    // and counts the timeout.
+    setProducerStartWarningPeriodsForTests(
+        std::chrono::milliseconds(50),
+        std::chrono::milliseconds(50)
+    );
+    auto capture = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(capture);
+    randomFactory()->setNRandomNumberThreads(1);
+
+    std::jthread first_draw; // declared before the hold: the hold is let go before the join
+    GStartHold hold(GpuSourceStartStage::START_FINISHED);
+    first_draw = std::jthread([] { std::ignore = randomFactory()->getNewRandomContainer(); });
+    REQUIRE(eventually([] { return nFinishedStarts() > 0; }, std::chrono::seconds(10)));
+
+    const std::uint64_t timeouts_before = randomFactory()->nGetTimeouts();
+    CHECK_FALSE(randomFactory()->getNewRandomContainer());
+    CHECK(randomFactory()->nGetTimeouts() == timeouts_before + 1);
+
+    const bool warned_twice = eventually(
+        [&capture] { return capture->messagesWith({"has not finished"}).size() >= 2; },
+        std::chrono::seconds(5)
+    );
+    for(auto const &m : capture->messages()) {
+        UNSCOPED_INFO(m);
+    }
+    CHECK(warned_twice);
+
+    hold.release();
+    first_draw.join();
+    GEM_LOGGER.resetLogTargets();
+    requireRandomWords();
+}
+
+TEST_CASE(
+    "Some producer threads cannot be created and the others end: the draw throws",
+    "[producer-creation-fails-none-left]"
+) {
+    setUseGpuRandomNumbers(true);
+    // Of three producers one is created and ends while it starts; the two that cannot be created
+    // must not stay counted as living, or the draw would wait for them for ever instead of throwing.
+    // The test's time limit (CMake) turns that hang into a failure.
+    randomFactory()->setNRandomNumberThreads(3);
+    failProducerThreadCreationsForTests(true, 1);
+    failGpuRandomSourceStartsForTests(GpuSourceStartStage::CONTEXT_CREATION, true);
+    std::string what;
+    try {
+        GRandomT<RandomSource::QUEUE> proxy;
+        std::ignore = proxy();
+    }
+    catch(std::exception const &e) {
+        what = e.what();
+    }
+    failGpuRandomSourceStartsForTests(GpuSourceStartStage::CONTEXT_CREATION, false);
+    failProducerThreadCreationsForTests(false);
+    requireGpuChoice();
+    CHECK(randomFactory()->nRandomNumberThreads() == 1);
+    CHECK(what.contains("No producer thread of the random-number factory is left"));
 }
 
 TEST_CASE(

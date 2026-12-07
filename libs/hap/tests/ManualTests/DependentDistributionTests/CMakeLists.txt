@@ -48,7 +48,10 @@ SET(LIBRARIES_TO_LINK
 TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 		${LIBRARIES_TO_LINK})
 
-ADD_TEST(${EXECUTABLENAME} ${EXECUTABLENAME})
+# The program writes a ROOT macro for a look by eye and checks nothing: registered, it is a smoke run
+# (a crash or an exception turns it red). That hap's uniform draws are uniform is checked by
+# HapQualityTests; the sums drawn here are plain arithmetic on them.
+ADD_TEST ( NAME ${EXECUTABLENAME} COMMAND ${EXECUTABLENAME} WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} )
 SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "hap")
 GEM_TEST_SIZE(${EXECUTABLENAME} S)
 

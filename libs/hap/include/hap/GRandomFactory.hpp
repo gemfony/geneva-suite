@@ -590,9 +590,11 @@ enum class GpuSourceStartStage {
  * @brief Holds every bulk source that starts on the GPU at the given stage, or lets the held ones go
  * (test hook).
  *
- * Starting sources wait at a held stage until it is released, or for at most 60 seconds; the first
- * @p n_pass sources that reach the stage after it was held pass without waiting. Call it from one
- * thread only, and release every stage it held before the process ends.
+ * START_FINISHED is reached by every producer thread, so held there, a producer on the CPU waits as
+ * well -- after it has filled its first container and before it delivers it. Starting sources wait
+ * at a held stage until it is released, or for at most 60 seconds; the first @p n_pass sources that
+ * reach the stage after it was held pass without waiting. Call it from one thread only, and release
+ * every stage it held before the process ends.
  */
 void holdGpuRandomSourceStartsForTests(
     GpuSourceStartStage stage,

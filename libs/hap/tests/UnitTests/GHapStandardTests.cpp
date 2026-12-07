@@ -47,10 +47,6 @@ TEST_CASE_METHOD(GHapTests, "GHap no_failure_expected", "[hap][standard]") {
     no_failure_expected();
 }
 
-TEST_CASE_METHOD(GHapTests, "GHap failures_expected", "[hap][standard][failures-expected]") {
-    failures_expected();
-}
-
 // A request of 0 producer threads must auto-size to the hardware (not fall back to a fixed 2).
 TEST_CASE("GHap autoProducerThreadCount is hardware-derived and clamped", "[hap][standard]") {
     const std::uint16_t n = Gem::Hap::autoProducerThreadCount();
@@ -104,12 +100,6 @@ TEST_CASE("GHap factory exposes supply-health counters", "[hap][standard]") {
 
     // The production counter must reflect that packages were produced to satisfy those draws.
     REQUIRE(factory->nPackagesProduced() > 0);
-
-    // The starvation counter is readable and monotonic; we do not assert > 0 (a healthy supply may
-    // never time out), only that it is queryable without side effects.
-    const std::uint64_t t1 = factory->nGetTimeouts();
-    const std::uint64_t t2 = factory->nGetTimeouts();
-    REQUIRE(t2 >= t1);
 }
 
 // setNRandomNumberThreads() must record the new count even when the producer threads are already

@@ -50,7 +50,9 @@ TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 # The program writes its ROOT macro into the build tree, never into the source tree (Invariant 17).
 # The macro of an earlier run is removed first; afterwards every histogram must hold exactly as
 # many Fill() calls as numbers were drawn for it, so a macro written to another file, or replaced
-# after it was written, turns the check red.
+# after it was written, turns the check red. The shapes of the histograms are for a look by eye and
+# are not checked here: the ranges and bounds of the distributions are checked by the documentation
+# program plot_rng_distributions, their parameters by HapQualityTests.
 SET ( _macro ${CMAKE_CURRENT_BINARY_DIR}/grandomusage-check.C )
 SET ( _n_entries 1000 )
 ADD_TEST ( NAME ${EXECUTABLENAME}_macro_removed COMMAND ${CMAKE_COMMAND} -E rm -f ${_macro} )

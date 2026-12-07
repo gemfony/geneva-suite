@@ -28,8 +28,10 @@
 ################################################################################
 
 
+ADD_SUBDIRECTORY ( support )
 ADD_SUBDIRECTORY ( UnitTests )
 ADD_SUBDIRECTORY ( HapQualityTests )
+ADD_SUBDIRECTORY ( HapSimdEngineTests )
 ADD_SUBDIRECTORY ( HapConcurrencyTests )
 ADD_SUBDIRECTORY ( HapGpuFallbackTests )
 ADD_SUBDIRECTORY ( ManualTests )

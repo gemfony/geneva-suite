@@ -350,9 +350,7 @@ int main(int argc, char **argv) {
     std::vector<std::int32_t> discretebound;
     std::vector<std::int32_t> bitprob;
     std::vector<std::int32_t> bitsimple;
-    std::vector<std::int32_t> const charrnd;
     std::vector<double> init_corr;
-    std::vector<double> init_lf_corr;
 
     randomFactory()->setNRandomNumberThreads(n_producer_threads);
 
@@ -383,16 +381,12 @@ int main(int argc, char **argv) {
         << R"(  TH1I *discretewb = new TH1I("discretewb","discretewb",16,-4,11);)" << '\n'
         << R"(  TH1I *bitprob = new TH1I("bitprob","bitprob",4,-1,2);)" << '\n'
         << R"(  TH1I *bitsimple = new TH1I("bitsimple","bitsimple",4,-1,2);)" << '\n'
-        << R"(  TH1I *charrnd = new TH1I("charrnd","charrnd",131,-1,129);)" << '\n'
         << "  TH2F *evenSelfCorrelation = new "
            "TH2F(\"evenSelfCorrelation\",\"evenSelfCorrelation\",100, 0.,1.,100, 0.,1.);"
         << '\n'
         << "  TH1F *initCorrelation = new "
            "TH1F(\"initCorrelation\",\"initCorrelation\",10,0.5,10.5);"
         << '\n'
-        << "  TH1F *initLFCorrelation = new "
-           "TH1F(\"initLFCorrelation\",\"initLFCorrelation\",10,0.5,10.5);"
-        << '\n' // Lagged Fibonacci
         << "  TH2F *evenRNGCorrelation = new "
            "TH2F(\"evenRNGCorrelation\",\"evenRNGCorrelation\",100, 0.,1.,100, 0.,1.);"
         << '\n'
@@ -433,19 +427,6 @@ int main(int argc, char **argv) {
         for(i = 1; i <= 10; i++) {
             auto const gr_ptr_seed = newRandomProxy(rnr_production_mode);
             init_corr.push_back(uniform_real_distribution(*gr_ptr_seed));
-        }
-    }
-
-    // In this test, a number of lagged fibonacci generators are instantiated with
-    // different, sequential seeds, and their initial values (after a number of calls)
-    // are asked for. There should be no correlation.
-    {
-        for(i = 1; i <= 10; i++) {
-            std::subtract_with_carry_engine<std::uint_fast64_t, 48, 5, 12> lf(
-                Gem::Common::narrow<
-                    std::subtract_with_carry_engine<std::uint_fast64_t, 48, 5, 12>::result_type>(i)
-            );
-            init_lf_corr.push_back(Gem::Common::narrow<double>(lf()));
         }
     }
 
@@ -544,11 +525,6 @@ int main(int argc, char **argv) {
     }
     ofs << '\n';
 
-    for(i = 1; i <= 10; i++) {
-        ofs << "  initLFCorrelation->Fill(" << i << ", " << init_lf_corr.at(i - 1) << ");" << '\n';
-    }
-    ofs << '\n';
-
     ofs << "  cc->cd(1);" << '\n'
         << "  gauss->Draw();" << '\n'
         << "  cc->cd(2);" << '\n'
@@ -576,10 +552,8 @@ int main(int argc, char **argv) {
         << "  cc->cd(12);" << '\n'
         << "  initCorrelation->Draw();" << '\n'
         << "  cc->cd(13);" << '\n'
-        << "  initLFCorrelation->Draw();" << '\n'
-        << "  cc->cd(14);" << '\n'
         << "  evenRNGCorrelation->Draw(\"contour\");" << '\n'
-        << "  cc->cd(15);" << '\n'
+        << "  cc->cd(14);" << '\n'
         << "  rngDiff->Draw();" << '\n'
         << "  cc->cd();" << '\n';
     ofs << "}" << '\n';
