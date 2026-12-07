@@ -49,7 +49,7 @@
 #   courtier   courtier, common, weft             courtier, common, weft
 #   geneva     everything                         everything
 #
-# (hap's programs may include dietrich: two of its test programs plot what they draw; dietrich is a
+# (hap's programs may include dietrich: one of its test programs plots what it draws; dietrich is a
 # peer, used there by test code only.) A C++ file in any other directory of a library is reported
 # too, so that a new directory is placed in one of the two groups rather than escaping the check.
 #

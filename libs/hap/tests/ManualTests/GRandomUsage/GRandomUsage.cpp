@@ -56,14 +56,11 @@
 #include "common/GFatalReport.hpp"
 #include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
-#include "dietrich/GPlotDesigner.hpp"
 #include "hap/GRandomDistributionsT.hpp"
 #include "hap/GRandomT.hpp"
 
 using namespace Gem::Hap;
 using namespace Gem::Common;
-using namespace Gem::Dietrich;
-using namespace boost;
 
 /************************************************************************************************/
 // Default settings
@@ -362,13 +359,9 @@ int main(int argc, char **argv) {
     // Set the random number generation mode as requested
     auto const gr_ptr = newRandomProxy(rnr_production_mode);
 
-    // Create the GPlotDesigner object
-    GPlotDesigner gpd("GRandomUsage", 4, 4);
-    gpd.setCanvasDimensions(1200, 1200);
-
-    std::ofstream ofs("randomResult.C");
+    std::ofstream ofs(result_file);
     if(!ofs) {
-        GEM_LOGGER << "Error: Could not write file" << '\n' << GEM_WARNING;
+        GEM_LOGGER << "Error: Could not write file " << result_file << '\n' << GEM_WARNING;
         return 1;
     }
 
@@ -592,9 +585,10 @@ int main(int argc, char **argv) {
     ofs << "}" << '\n';
 
     ofs.close();
-
-    // Write the result to disk
-    gpd.writeToFile(result_file);
+    if(!ofs) {
+        GEM_LOGGER << "Error: Could not write file " << result_file << '\n' << GEM_WARNING;
+        return 1;
+    }
 
     return 0;
 }
