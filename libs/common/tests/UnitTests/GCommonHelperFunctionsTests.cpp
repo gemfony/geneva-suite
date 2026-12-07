@@ -1025,3 +1025,38 @@ TEST_CASE("Gem::Common::howItEnded names each way a program ends", "[common][hel
         "was ended by a stop request"
     );
 }
+
+TEST_CASE(
+    "loadTextDataFromFile / loadTextLinesFromFile: a missing file is refused by its name",
+    "[common][helper-nonT][file]"
+) {
+    auto const missing = scratchPath("no_such_file.txt");
+    std::filesystem::remove(missing);
+    using Catch::Matchers::ContainsSubstring;
+    CHECK_THROWS_WITH(
+        loadTextDataFromFile(missing),
+        ContainsSubstring(missing.string()) && ContainsSubstring("does not exist")
+    );
+    CHECK_THROWS_WITH(
+        loadTextLinesFromFile(missing),
+        ContainsSubstring(missing.string()) && ContainsSubstring("does not exist")
+    );
+}
+
+TEST_CASE(
+    "runExternalCommand: an output file that cannot be opened is refused before the program runs",
+    "[common][helper-nonT][external-command]"
+) {
+    auto const dir = freshDir("external-command-unopenable-output");
+    auto const marker = dir / "ran.txt";
+    // A directory in the place of the output file
+    auto const output = dir / "output_is_a_directory";
+    std::filesystem::create_directories(output);
+    using Catch::Matchers::ContainsSubstring;
+    CHECK_THROWS_WITH(
+        runExternalCommand("sh", {"-c", "touch " + marker.string()}, output),
+        ContainsSubstring("cannot open the output file") && ContainsSubstring(output.string())
+    );
+    CHECK_FALSE(std::filesystem::exists(marker));
+    std::filesystem::remove_all(dir);
+}

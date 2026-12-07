@@ -716,7 +716,10 @@ TEST_CASE(
     GParserBuilder gpb;
     int v = 0;
     gpb.registerFileParameter<int>("v", v, 1);
-    CHECK_THROWS_AS(gpb.writeConfigFile(cfg), GException);
+    CHECK_THROWS_WITH(
+        gpb.writeConfigFile(cfg),
+        ContainsSubstring(not_a_dir.string() + " is not a directory")
+    );
 
     std::filesystem::remove(not_a_dir);
 }
@@ -2533,4 +2536,36 @@ TEST_CASE(
             CHECK_THAT(e.usage(), ContainsSubstring("the mode (one of BINARY or JSON)"));
         }
     }
+}
+
+// ---------------------------------------------------------------------------
+// The members of a group each have a comment: streamed text goes to the comment of the current
+// member, GNextComment() moves to the next one and GCommentLevel(n) to member n. A level beyond
+// the last member is refused, so that a comment never lands on no member.
+
+TEST_CASE(
+    "GParserBuilder: the comment levels of a group reach their members and stop at the last",
+    "[common][parser-builder]"
+) {
+    auto const cfg = scratchPath("comment_levels.json");
+    std::filesystem::remove(cfg);
+    GParserBuilder gpb;
+    auto &group = gpb.registerFileGroup<int, double>(
+        "bounds",
+        {"lower", "upper"},
+        std::tuple<int, double>{1, 2.},
+        [](int, double) {}
+    );
+    group << "the lower" << GNextComment() << "the upper" << GCommentLevel(0) << " bound";
+    CHECK_THROWS_AS(group << GCommentLevel(2), GException);
+    group << GCommentLevel(1);
+    CHECK_THROWS_AS(group << GNextComment(), GException);
+
+    GParserBuilder::setEmitTimestamp(false);
+    gpb.writeConfigFile(cfg);
+    GParserBuilder::resetProcessSettings();
+    auto const doc = Gem::Common::parseJsonFile(cfg);
+    CHECK(doc.at("bounds").at("lower").at("comment") == boost::json::array{"the lower bound"});
+    CHECK(doc.at("bounds").at("upper").at("comment") == boost::json::array{"the upper"});
+    std::filesystem::remove(cfg);
 }

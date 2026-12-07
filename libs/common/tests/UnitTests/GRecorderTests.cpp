@@ -30,8 +30,11 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <sys/resource.h>
+
 #include <chrono>
 #include <cmath>
+#include <csignal>
 #include <cstdint>
 #include <filesystem>
 #include <format>
@@ -60,6 +63,8 @@
 #include "common/testing/GRecordScratch.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "common/testing/GTestSupport.hpp"
+
+#include "GChildProcess.hpp"
 
 using namespace Gem::Common::Record;
 
@@ -1072,4 +1077,153 @@ TEST_CASE("the types of the values: typeOf() columnTypeOf() and toValue()", "[co
         GColumn{.name = "b", .type = ColumnType::TEXT}
     );
     CHECK(Gem::Common::enumName(ColumnType::TIMESTAMP) == "TIMESTAMP");
+}
+
+/******************************************************************************/
+// A JSON Lines row is one line whatever its text holds: a backslash, a quote, a line break, a
+// carriage return and the other control characters are escaped, and the row reads back unchanged.
+TEST_CASE(
+    "JSON Lines: a text with escapes and control characters reads back unchanged",
+    "[common][record]"
+) {
+    GRecordScratch const dir("gem_record_tests", "escapes");
+    std::string const text = "back\\slash \"quote\" lf\n cr\r tab\t bell\x07 unit\x1f end";
+    {
+        auto s = recorder().stream<std::string>(
+            "escapes",
+            {"s"},
+            WithTime::NONE,
+            GStreamOptions{.sinks = {std::make_shared<GJsonLinesSink>()}}
+        );
+        s.append(text);
+    }
+    auto const lines = linesOf(dir / "escapes.jsonl");
+    REQUIRE(lines.size() == 1);
+    CHECK(lines[0].contains(R"(\\slash)"));
+    CHECK(lines[0].contains(R"(\r)"));
+    CHECK(lines[0].contains(R"(\u0007)"));
+    CHECK(lines[0].contains(R"(\u001f)"));
+    CHECK(Gem::Common::parseJsonString(lines[0]).as_object().at("s").as_string() == text);
+}
+
+/******************************************************************************/
+// A resumed stream appends only to a file whose first row has its columns, in their order. Any
+// other file -- an empty one, one that is no JSON, one whose first row has other or fewer members
+// -- is a file of another stream or another program: it is backed up, not appended to.
+TEST_CASE("a resuming JSON Lines stream backs up a file that is not its own", "[common][record]") {
+    GRecordScratch const dir("gem_record_tests", "foreign_jsonl");
+    std::filesystem::create_directories(dir / "");
+    std::vector<std::string> const foreign{
+        "",
+        "not json\n",
+        "[0, 1]\n",
+        "{\"n\":0}\n",
+        "{\"note\":\"x\",\"n\":0}\n",
+    };
+    for(std::size_t i = 0; i < foreign.size(); ++i) {
+        CAPTURE(foreign[i]);
+        std::string const name = "foreign_" + std::to_string(i);
+        auto const file = dir / (name + ".jsonl");
+        std::ofstream(file) << foreign[i];
+        {
+            auto s = recorder().stream<std::uint64_t, std::string>(
+                name,
+                {"n", "note"},
+                WithTime::NONE,
+                GStreamOptions{.sinks = {std::make_shared<GJsonLinesSink>()}, .resume = true}
+            );
+            s.append(1, "own");
+        }
+        CHECK(backupsOf(file) == 1);
+        CHECK(linesOf(file) == std::vector<std::string>{R"({"n":1,"note":"own"})"});
+    }
+}
+
+/******************************************************************************/
+// When a resumed stream cuts its file back, a row it cannot read is no data of the checkpoint: a
+// line that is no JSON (a row cut by a crash in the middle of the file), no object, without the
+// resume column, or with a value there that is no number, is dropped; the readable rows up to the
+// checkpoint stay.
+TEST_CASE("a resuming JSON Lines stream drops the rows it cannot read", "[common][record]") {
+    GRecordScratch const dir("gem_record_tests", "unreadable");
+    std::filesystem::create_directories(dir / "");
+    auto const file = dir / "unreadable.jsonl";
+    std::ofstream(file) << R"({"n":0,"note":"kept"})"
+                           "\n"
+                        << R"({"n":1,"no)"
+                           "\n"
+                        << "[1]\n"
+                        << R"({"note":"no n"})"
+                           "\n"
+                        << R"({"n":"one","note":"text"})"
+                           "\n"
+                        << R"({"n":2,"note":"kept"})"
+                           "\n"
+                        << R"({"n":7,"note":"after"})"
+                           "\n";
+    {
+        auto s = recorder().stream<std::uint64_t, std::string>(
+            "unreadable",
+            {"n", "note"},
+            WithTime::NONE,
+            GStreamOptions{
+                .sinks = {std::make_shared<GJsonLinesSink>()},
+                .resume = true,
+                .resume_column = "n",
+                .resume_after = 5.
+            }
+        );
+        s.append(6, "resumed");
+    }
+    CHECK(backupsOf(file) == 0);
+    CHECK(
+        linesOf(file) == std::vector<std::string>{
+                             R"({"n":0,"note":"kept"})",
+                             R"({"n":2,"note":"kept"})",
+                             R"({"n":6,"note":"resumed"})"
+                         }
+    );
+}
+
+/******************************************************************************/
+// A file sink that cannot do its work says so, naming the stream: its directory cannot be created
+// (a regular file stands in its path), or the disk takes no more rows (here: a limit on the file
+// size, in a child process of its own).
+TEST_CASE("a file sink refuses a directory that cannot be created", "[common][record]") {
+    GRecordScratch const dir("gem_record_tests", "no_directory");
+    std::filesystem::create_directories(dir / "");
+    std::ofstream(dir / "plain_file") << "x";
+    recorder().setDirectory(dir / "plain_file" / "records");
+    auto s = recorder().stream<int>("nowhere", {"n"});
+    CHECK_THROWS_WITH(
+        s.append(1),
+        Catch::Matchers::ContainsSubstring("could not be created") &&
+            Catch::Matchers::ContainsSubstring("\"nowhere\"")
+    );
+}
+
+TEST_CASE("a file sink reports a write the disk does not take", "[common][record]") {
+    GRecordScratch const dir("gem_record_tests", "disk_full");
+    int const status = Gem::Common::Tests::inChild([] {
+        // The writes beyond 4 KiB fail with EFBIG instead of ending the process with SIGXFSZ
+        if(std::signal(SIGXFSZ, SIG_IGN) == SIG_ERR) {
+            return 97;
+        }
+        const rlimit limit{4096, 4096};
+        if(::setrlimit(RLIMIT_FSIZE, &limit) != 0) {
+            return 98;
+        }
+        auto s = recorder().stream<std::string>("full", {"text"});
+        std::string const row(1024, 'x');
+        try {
+            for(int i = 0; i < 16; ++i) {
+                s.append(row);
+            }
+        }
+        catch(Gem::Common::GException const &e) {
+            return std::string(e.what()).contains("Writing to") ? 0 : 1;
+        }
+        return 1; // every write was taken
+    });
+    CHECK(Gem::Common::Tests::passed(status));
 }
