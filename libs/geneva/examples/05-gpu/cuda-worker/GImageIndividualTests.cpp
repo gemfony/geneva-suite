@@ -954,7 +954,8 @@ TEST_CASE("The GPU kernel scores an individual as the CPU does", "[examples][mon
     for(auto const measure : BUILT_MEASURES) {
         INFO(Gem::Common::enumName(measure));
         // Rounding of the float sums only: 2080 comparisons on an RTX 4090 gave at most 9.9e-8 of the
-        // score, one verification run 7.1e-7 (500 triangles); a lost tile moves the score far more
+        // score, one verification run 7.1e-7 (500 triangles); a tile left out of the CPU score moved it by
+        // 5e-4 to 1e-2 of it and more (median 1.5e-2, 112 checks)
         checkParity(5e-6, measure);
     }
 }
