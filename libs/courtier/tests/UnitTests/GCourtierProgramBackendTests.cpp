@@ -187,7 +187,7 @@ TEST_CASE(
 ) {
     using Catch::Matchers::ContainsSubstring;
     Batch<double> batch{.parameters = {1., 2., -1., 0., 3., 0.}, .n_items = 3, .dim = 2};
-    evaluateBatch(programConfig("GProgramBackendInvalid.json"), batch);
+    evaluateBatch(programConfig("GProgramBackendInvalid.json", "--negative-invalid"), batch);
     CHECK(batch.failures[0].empty());
     CHECK_THAT(batch.failures[1], ContainsSubstring("marked the candidate as invalid"));
     CHECK(batch.failures[2].empty());
@@ -232,7 +232,7 @@ TEST_CASE(
     std::ofstream(consumer_config) << R"({ "backend": { "value": "program" } })" << '\n';
     std::filesystem::create_directories("config");
     std::filesystem::copy_file(
-        programConfig("GProgramBackendRegistered.json"),
+        programConfig("GProgramBackendRegistered.json", "--negative-invalid"),
         Gem::Courtier::PROGRAM_BACKEND_CONFIG_FILE,
         std::filesystem::copy_options::overwrite_existing
     );

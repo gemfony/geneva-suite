@@ -28,19 +28,19 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   the compiled Boost components a build needs are JSON, ProgramOptions and Process, and the
   installed package and `common`'s link line no longer name the two.
 - **CUDA (optional) raised to ≥ 13.3, and now gated on the device too.** CUDA code (the
-  CUDA examples/benchmark, the CUDA RNG backend, the GPU consumer) is enabled only when
+  CUDA examples/benchmark, the CUDA RNG backend, the CUDA backend of the batch consumer) is enabled only when
   *both* the toolkit *and* the installed driver support CUDA ≥ 13.3; otherwise CUDA is
   auto-disabled with a warning and the rest of Geneva still builds. Escape hatches:
   `SKIPALLCUDA=1` / `-DGEM_SKIP_CUDA=ON` (no CUDA); `FORCECUDA=1` /
   `-DGEM_FORCE_CUDA=ON` (bypass the *driver* check for build farms/CI, still
   requiring the 13.3 toolkit).
-- **A CUDA build starts on machines without an NVIDIA driver.** The GPU consumer loads the
+- **A CUDA build starts on machines without an NVIDIA driver.** The CUDA backend loads the
   driver library (`libcuda.so.1`) when it is first used, instead of linking it, so a program
   built with CUDA runs everywhere and uses the GPU where there is one; the CUDA toolkit's
   libraries (NVRTC, cudart, cuRAND) remain link dependencies.
 - **A GPU kernel with several threads per item gets one block per item** (behaviour change):
   the launch uses `parallelWorkPerItem()` threads per block, so the kernel can join an item's
-  parts in a fixed order instead of with atomics; `block_x` of `GGPUConsumer.json` applies to one
+  parts in a fixed order instead of with atomics; `block_x` of `GCUDABackend.json` applies to one
   thread per item only. The keys `block_y`, `block_z`, `grid_x`, `grid_y`, `grid_z`, which no
   backend used, are removed; a file that still names them is refused.
 - **Random numbers come from the CPU unless the GPU is chosen** (behaviour change): the key
@@ -78,7 +78,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   switch is declared once, with its help text, and shows in `cmake -L` and IDEs. The MPI consumer
   (`BUILDMPICONSUMER`, `GEM_BUILD_WITH_MPI_CONSUMER`) is `auto` (the default: built when MPI for C++
   and, with tests, its launcher are found, else the configure says why not), `on` (required) or
-  `off`, like the GPU consumer; 0 and 1 are still read as off and on.
+  `off`, like the CUDA backend; 0 and 1 are still read as off and on.
 - **The minimum versions of Boost, the compilers and CUDA are written once**, in
   `CMakeModules/GemRequirements.cmake`; `common/GGlobalDefines.hpp` (with the Boost check of a program
   that includes it) is generated from `GGlobalDefines.hpp.in` into the build tree and installed as
@@ -271,7 +271,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   did before.
 - **Example cuda-worker builds in float only.** The option `GIMAGE_USE_FLOAT` and the double
   kernel are gone: a consumer GPU runs FP64 at a fraction of its FP32 rate, and an 8-bit image
-  needs no more than float. Its GPU consumer reads `config/GGPUConsumer.json`.
+  needs no more than float. Its CUDA backend reads `config/GCUDABackend.json`.
 - **Example cuda-worker's `n_triangles` is at most 500** (it was 1000), so that the kernel holds
   the triangles of an individual in the shared memory of a block with every fitness measure. A
   configuration with 501 to 1000 triangles is refused when it is loaded.
@@ -288,7 +288,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `"cp_serialization_mode": "JSON"`, `"max_mode": "MINIMIZE"`, and so for every enumeration key
   (`recombination_method`, `step_control`, `gradient_method`, `error_estimation`, `update_rule`,
   `eval_policy`, `parameter_type`, `demo_function`, `transfer_function`, `target_function`,
-  `meta_optimization_target`, the GPU consumer's `backend`). The number of a value, without quotes,
+  `meta_optimization_target`). The number of a value, without quotes,
   is still read, so files of earlier runs work and `--update_configs` rewrites them with names; a
   number in quotes is no name and is refused. A wrong name is refused with the list of names and
   the nearest one. The comments of these keys name the values. `step_control`, `gradient_method`
@@ -607,7 +607,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **Every consumer is a module of its own**, built for `GGenome` like a module of a third party
   (one line on courtier's provider: `consumerManifest<GStdThreadConsumerProviderT<GGenome>>()`) and
   installed next to `libgemfony-geneva` as `libgemfony-geneva-<consumer>.so` (`threads`, `websocket`,
-  `mqtt`, `mpi`, `gpu`, as built); the launcher loads the chosen one (`Gem::Geneva::consumerModules()`
+  `mqtt`, `mpi`, `batch`, as built); the launcher loads the chosen one (`Gem::Geneva::consumerModules()`
   says where they lie), `threads` when none is named. Geneva's own consumer catalogue
   (`geneva/GConsumerSetup.hpp`, `geneva/GConsumerPlugin.hpp`) is removed. `libgemfony-geneva-mpi`
   carries the `mpi` consumer. The process's one MPI environment lives in courtier's MPI library
@@ -650,16 +650,35 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   plus a `std::any config` (empty: the family's defaults), for a mnemonic known only at run time,
   `buildConsumer()` returns the consumer, and a provider reads the struct with
   `Gem::Courtier::configOf<config_type>(spec)`, which names both types when they differ.
-- **The GPU consumer is a first-class mnemonic** (`--consumer gpu`, when built with
-  `GEM_BUILD_WITH_GPU_CONSUMER`). A GPU problem contributes only its device marshaller
-  via `Gem::Geneva::registerGPUMarshaller<...>(...)`; the launcher builds the consumer like any
-  other, after checking that a marshaller is there. A marshaller sizes the kernel's dynamic shared
-  memory for the batch (`sharedMemoryPerBlock()`, default none), which a device backend receives
-  with the launch (an argument of `GGPUDeviceBackendI::evaluate()`, which takes the problem
-  constants as one `std::span<const std::byte>`), may ask for device memory
-  of each item for the kernel's own use (`scratchBytesPerItem()`, default none; the kernel gets it
-  as two arguments after `threads_per_item`), and may name preprocessor definitions the kernel
-  source is compiled with (`kernelDefinitions()`, NVRTC's -D).
+- **The batch consumer evaluates a whole batch at once through an evaluation backend**
+  (`--consumer batch`, always built). The problem contributes a marshaller
+  (`Gem::Courtier::Batch::GEvaluationMarshallerIT<item, scalar>`: `pack()`, `unpack()`, several
+  results and one failure per item; for geneva's individuals `Gem::Geneva::GGenomeMarshallerT`,
+  registered with `Gem::Courtier::Batch::registerMarshaller<m>()` or a module's
+  `marshallerManifest<m>()`); the launcher builds the consumer like any other, after checking that
+  a marshaller for the item type is there. The backend is found by name in a registry
+  (`registerBackend<b>(name)`), named by the key `backend` of `config/GBatchConsumer.json`; each
+  backend reads a file of its own. Shipped: `cuda` (with the CUDA toolkit; `config/GCUDABackend.json`:
+  `kernel_path`, `kernel_entry`, `device_id`, `block_x`; what the kernel asks of the problem --
+  definitions, threads per item, shared memory per block, device memory per item -- is
+  `GCUDAKernelNeedsI`, which a marshaller implements beside its marshaller interface) and
+  `program` (one call of an external program per batch, the documents of
+  `docs/external-program.md` with `n_individuals` the batch size; `config/GProgramBackend.json`).
+  A marshaller of one scalar refuses a genome with parameters of another type, and a batch of
+  items of several layouts, instead of leaving parameters out. Migration from the GPU consumer
+  (the old names are gone, without aliases):
+
+  | Old | New |
+  |---|---|
+  | `--consumer gpu`, `"consumer": "gpu"` | `--consumer batch`, `"batch"`; the backend `cuda` is the default |
+  | namespace `Gem::Courtier::GPU`, `courtier/gpu/` | `Gem::Courtier::Batch`, `courtier/batch/` |
+  | `GGPUEvaluableIT<item, scalar = double>`, `flatten()`, `scatter(items, results, time)` | `GEvaluationMarshallerIT<item, scalar>`, `pack()`, `unpack(items, batch, time)`; the four CUDA hooks on `GCUDAKernelNeedsI` |
+  | `GGPUDeviceBackendIT`, `GGPUMarshallerHandle`, `GPUScalarKind`, `BackendKind`, `makeBackend()`, `backendAvailable()`, `LaunchConfig` | `GEvaluationBackendIT<scalar>` (`initialize(marshaller)`, `evaluate(batch)`), `GMarshallerBase`, the registry; `KernelSpec::block_x` |
+  | `GGPUConsumerT`, `GGPUConsumerProviderT`, `GGPUConsumerConfig`, `config/GGPUConsumer.json` | `GBatchConsumerT`, `GBatchConsumerProviderT`, `GBatchConsumerConfig` + `GCUDABackendConfig`, `config/GBatchConsumer.json` + `config/GCUDABackend.json`; the value `CUDA` of `backend` is `cuda` |
+  | `GPU_CONSUMER_CONFIG_FILE`, `GPU_CONSUMER_BLOCK_X` | `BATCH_CONSUMER_CONFIG_FILE`, `CUDA_BACKEND_CONFIG_FILE`, `CUDA_BACKEND_BLOCK_X` |
+  | `GBaseGPUMarshallerT`, `registerGPUMarshaller<m>(target, file)`, `GGPUMarshallerProviderT`, `marshallerManifest<m, TARGET, PATH>()` | `GGenomeMarshallerT`, `registerMarshaller<m>()`, `GMarshallerProviderT<m>`, `marshallerManifest<m>()` |
+  | `libgemfony-geneva-gpu.so` | `libgemfony-geneva-batch.so` |
+  | `BUILDGPUCONSUMER`, `GEM_BUILD_WITH_GPU_CONSUMER`, `GENEVA_GPU` | `BUILDCUDABACKEND`, `GEM_BUILD_WITH_CUDA_BACKEND`, `GENEVA_CUDA_BACKEND` (same values) |
 - **The networked protocol is two-layered: courtier frames, Geneva messages.** Courtier owns
   a closed frame vocabulary (`GFrameKind`: hello / pull / work / result) plus the per-slot
   `GProcessingOutcome` it reconciles on, and nothing else. The end of a run is said by the transport's close, not by a frame: the

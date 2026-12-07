@@ -43,6 +43,8 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <functional>
 #include <limits>
 #include <memory>
@@ -75,10 +77,17 @@
 #include "common/testing/GTestSupport.hpp"            // eventually()
 #include "geneva/individuals/GFunctionIndividual.hpp" // GSphereConstraint
 
-#include "common/GLogger.hpp" // the error reports of the batch path
+#include "common/GLogger.hpp"          // the error reports of the batch path
+#include "courtier/GCourtierEnums.hpp" // the files of the batch consumer and the program backend
+#include "courtier/GLauncherT.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/batch/GBatchConsumerT.hpp" // the batch path, on a host stand-in backend
+#include "courtier/batch/GMarshallerProviderT.hpp"
+#include "geneva/GOptimizationDescription.hpp"
+#include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenomeMarshallerT.hpp"
+#include "geneva/oa/GAdaptionRules.hpp"
+#include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 
 using namespace Gem::Geneva; // ActivityMode, serializationMode helpers
 using namespace Gem::Geneva::Genome;
@@ -1268,21 +1277,26 @@ TEST_CASE(
 namespace Gem::Tests {
 
 /**
- * @brief A flat individual with @p n bounded double and @p n + 1 bounded float parameters, whose
- * external values are range-folded when they are gathered.
+ * @brief A flat individual with @p n bounded parameters of one type, double or float (a marshaller
+ * packs a genome of its own scalar only), whose external values are range-folded when they are
+ * gathered.
  */
-class GMixedGenome : public GGenomeT<GMixedGenome> {
+class GOneChannelGenome : public GGenomeT<GOneChannelGenome> {
 public:
     static constexpr bool genome_only = true;
-    static constexpr std::string_view class_name = "MixedGenome";
+    static constexpr std::string_view class_name = "OneChannelGenome";
 
-    GMixedGenome()
-      : GMixedGenome(1) {
+    GOneChannelGenome()
+      : GOneChannelGenome(1, false) {
     }
-    explicit GMixedGenome(const std::size_t n) {
+    GOneChannelGenome(const std::size_t n, const bool of_floats) {
         GGenomeBuilder b;
-        b.add<double>(n, Genome::Bounds{-10., 10.});
-        b.add<float>(n + 1, Genome::Bounds{-5.f, 5.f});
+        if(of_floats) {
+            b.add<float>(n, Genome::Bounds{-5.f, 5.f});
+        }
+        else {
+            b.add<double>(n, Genome::Bounds{-10., 10.});
+        }
         this->setGenome(b.build());
     }
 
@@ -1342,11 +1356,15 @@ private:
     std::shared_ptr<PreProcessingThreads> threads_;
 };
 
-/** @brief A due batch of @p n_items randomly initialized GMixedGenome items with @p n doubles each */
-inline std::vector<std::unique_ptr<GGenome>> mixedBatch(std::size_t n_items, std::size_t n) {
+/**
+ * @brief A due batch of @p n_items randomly initialized GOneChannelGenome items with @p n values of
+ * @p scalar_type each
+ */
+template <typename scalar_type>
+std::vector<std::unique_ptr<GGenome>> oneChannelBatch(std::size_t n_items, std::size_t n) {
     std::vector<std::unique_ptr<GGenome>> batch;
     for(std::size_t i = 0; i < n_items; ++i) {
-        auto item = std::make_unique<GMixedGenome>(n);
+        auto item = std::make_unique<GOneChannelGenome>(n, std::is_same_v<scalar_type, float>);
         item->randomInit(ActivityMode::ALL);
         item->set_processing_status(Gem::Courtier::ProcessingStatus::DO_PROCESS);
         batch.push_back(std::move(item));
@@ -1365,7 +1383,7 @@ void checkParallelGatherEqualsSerialGather() {
     constexpr std::size_t N = 1000;
     for(const std::size_t n_items : {1UZ, 7UZ, 100UZ, 333UZ}) {
         CAPTURE(n_items);
-        auto batch = mixedBatch(n_items, N);
+        auto batch = oneChannelBatch<scalar_type>(n_items, N);
         const auto threads = std::make_shared<PreProcessingThreads>();
         threads->await_second = n_items >= 100;
         for(auto &item : batch) {
@@ -1394,7 +1412,7 @@ void checkParallelGatherEqualsSerialGather() {
         }
 
         REQUIRE(params.size() == serial.size());
-        REQUIRE(params.size() == n_items * batch.front()->countParameters<scalar_type>());
+        REQUIRE(params.size() == n_items * batch.front()->template countParameters<scalar_type>());
         CHECK(std::memcmp(params.data(), serial.data(), params.size() * sizeof(scalar_type)) == 0);
         // The batches of 100 and 333 items are large enough to be gathered by several threads
         if(n_items >= 100) {
@@ -1426,7 +1444,7 @@ TEST_CASE(
 ) {
     // Two items in different parts of the batch change their dimension in their pre-processors.
     // The pack() call returns (no part is left running) and throws the failure of the first.
-    auto batch = Gem::Tests::mixedBatch(333, 1000);
+    auto batch = Gem::Tests::oneChannelBatch<double>(333, 1000);
     batch[50]->registerPreProcessor(std::make_shared<Gem::Tests::GGrowingPreProcessor>());
     batch[300]->registerPreProcessor(std::make_shared<Gem::Tests::GGrowingPreProcessor>());
     const GGenomeMarshallerT<double> marshaller;
@@ -1437,7 +1455,7 @@ TEST_CASE(
             Catch::Matchers::ContainsSubstring("must not change the number of parameters")
     );
     // The marshaller stays usable after the failure
-    auto fresh = Gem::Tests::mixedBatch(333, 1000);
+    auto fresh = Gem::Tests::oneChannelBatch<double>(333, 1000);
     CHECK_NOTHROW(marshaller.pack(fresh, params));
     CHECK(params.size() == 333UZ * 1000UZ);
 }
@@ -1654,4 +1672,130 @@ TEST_CASE("GIndividualProcessingResult keeps a raw and a transformed fitness", "
         ContainsSubstring("Function object f is empty")
     );
     CHECK(raw_only.rawFitness() == 5.);
+}
+
+/******************************************************************************/
+// A genome is packed whole or not at all: a marshaller of one scalar refuses a genome that also
+// has parameters of another type (guards against those parameters being left out of the packed
+// row silently, so that a backend evaluates an incomplete genome), and a batch whose items have
+// layouts of the same length but different structure. Both are refused before any item's
+// processing begins.
+TEST_CASE(
+    "GGenomeMarshallerT: a genome with parameters of another type or a mixed batch is refused",
+    "[candidate][batch]"
+) {
+    using Catch::Matchers::ContainsSubstring;
+    using Gem::Courtier::ProcessingStatus;
+    const auto genome_of = [](const auto &build) {
+        auto item = std::make_unique<Gem::Tests::GCountingSphere>();
+        GGenomeBuilder b;
+        build(b);
+        item->setGenome(b.build());
+        item->set_processing_status(ProcessingStatus::DO_PROCESS);
+        return std::unique_ptr<GGenome>(std::move(item));
+    };
+    const GGenomeMarshallerT<double> marshaller;
+    std::vector<double> params;
+
+    std::vector<std::unique_ptr<GGenome>> mixed_types;
+    mixed_types.push_back(genome_of([](GGenomeBuilder &b) {
+        b.add<double>(3, Genome::Bounds{-10., 10.}).init(1.0);
+        b.add<std::int32_t>(2, Genome::Bounds{0, 10});
+    }));
+    CHECK_THROWS_WITH(
+        marshaller.pack(mixed_types, params),
+        ContainsSubstring("work item 0 has 2 parameters of other types (of 5)")
+    );
+    CHECK(mixed_types[0]->processingStatus() == ProcessingStatus::DO_PROCESS);
+    CHECK_FALSE(mixed_types[0]->has_errors());
+
+    std::vector<std::unique_ptr<GGenome>> mixed_layouts;
+    mixed_layouts.push_back(genome_of([](GGenomeBuilder &b) {
+        b.add<double>(3, Genome::Bounds{-10., 10.}).init(1.0);
+    }));
+    mixed_layouts.push_back(genome_of([](GGenomeBuilder &b) {
+        b.add<double>(3, Genome::Bounds{-5., 5.}).init(1.0); // the same length, other bounds
+    }));
+    CHECK(marshaller.itemDimension(mixed_layouts[0]) == marshaller.itemDimension(mixed_layouts[1]));
+    CHECK_THROWS_WITH(
+        marshaller.pack(mixed_layouts, params),
+        ContainsSubstring("Work item 1 has another layout than work item 0")
+    );
+
+    // A batch of one layout and one type is packed
+    std::vector<std::unique_ptr<GGenome>> uniform;
+    uniform.reserve(2);
+    for(int i = 0; i < 2; ++i) {
+        uniform.push_back(genome_of([](GGenomeBuilder &b) {
+            b.add<double>(3, Genome::Bounds{-10., 10.}).init(1.0);
+        }));
+    }
+    CHECK_NOTHROW(marshaller.pack(uniform, params));
+    CHECK(params == std::vector<double>(6, 1.));
+}
+
+/******************************************************************************/
+// The batch path end to end: GFunctionIndividual is optimized for a few iterations through
+// --consumer batch, its batches evaluated by an external program (the courtier tests' evaluator,
+// the sum of squares, the parabola's fitness), one call per batch.
+TEST_CASE(
+    "GFunctionIndividual is optimized through the batch consumer and the program backend",
+    "[candidate][batch][program]"
+) {
+    namespace Fs = std::filesystem;
+    const Fs::path base = Gem::Common::Testing::processScratchPath("geneva-batch-program-test");
+    Fs::remove_all(base);
+    Fs::create_directories(base);
+    Fs::create_directories("config");
+    std::ofstream(Fs::path(Gem::Courtier::BATCH_CONSUMER_CONFIG_FILE))
+        << R"({ "backend": { "value": "program" } })" << '\n';
+    std::ofstream(Fs::path(Gem::Courtier::PROGRAM_BACKEND_CONFIG_FILE))
+        << R"({ "program_name": { "value": ")" << GEM_BATCH_TEST_EVALUATOR << R"(" } })" << '\n';
+    Gem::Courtier::Batch::registerMarshaller<GGenomeMarshallerT<double>>();
+
+    auto const factory = std::make_shared<Individuals::GFunctionIndividualFactory>(
+        base / "GFunctionIndividual.json"
+    );
+    const auto proto = factory->get_as<Individuals::GFunctionIndividual>();
+    auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    ea->settings().population_size = 6;
+    ea->settings().n_parents = 2;
+    ea->settings().max_iterations = 3;
+    ea->settings().report_interval = 0;
+    ea->setAdaptionConfig(
+        OA::GAdaptionRules(GENEVA_ADAPTION_DIR "/GFunctionIndividual.json").resolve(*proto)
+    );
+
+    Gem::Common::Testing::GCommandLine command_line({"--consumer", "batch"});
+    {
+        Gem::Geneva::GOptimizationDescription geneva;
+        Gem::Courtier::GLauncherT<GGenome> launcher(
+            command_line.argc(),
+            command_line.argv(),
+            base / "GOptimizer.json"
+        );
+        const int code = launcher.run(geneva, {.produce = [&] {
+                                          Gem::Geneva::GOptimizer go(geneva);
+                                          go.registerContentCreator(factory);
+                                          go.addAlgorithm(ea);
+                                          REQUIRE_NOTHROW(go.optimize());
+                                          return 0;
+                                      }});
+        CHECK(code == 0);
+    }
+    Gem::Courtier::Batch::marshallerProviderStore<GGenome>()->remove(
+        Gem::Courtier::Batch::marshallerKey<GGenome>()
+    );
+
+    CHECK(ea->iteration() == 3);
+    const auto best = ea->getBestGlobalIndividual<Individuals::GFunctionIndividual>();
+    REQUIRE(best);
+    const auto values = best->parameterValues<double>();
+    double sum_of_squares = 0.;
+    for(const double x : values) {
+        sum_of_squares += x * x;
+    }
+    // The program's result is the parabola's own fitness
+    CHECK(best->rawFitness(0) == Catch::Approx(sum_of_squares).epsilon(1e-9));
+    Fs::remove_all(base);
 }

@@ -32,9 +32,10 @@
  * A tiny external evaluator for the tests of the program backend. Called with
  * `[options] --evaluate --input=FILE --output=FILE [--constants=FILE]`, it reads the parameter
  * document of a batch and writes the result document: result k of an item is the sum of the
- * squares of its values plus k, plus the double in the constants file if there is one; an item
- * whose first value is negative is marked invalid. Options choose a misbehaviour: --crash exits
- * with 3, --sleep waits 30 s, --garbage writes a malformed document, --silent writes none.
+ * squares of its values plus k, plus the double in the constants file if there is one. With
+ * --negative-invalid an item whose first value is negative is marked invalid. Other options choose a
+ * misbehaviour: --crash exits with 3, --sleep waits 30 s, --garbage writes a malformed document,
+ * --silent writes none.
  */
 
 // Standard headers
@@ -65,10 +66,11 @@ std::string readFile(const std::string &path) {
 
 /** @brief What the command line asks for */
 struct Call {
-    std::string input;        ///< The parameter document
-    std::string output;       ///< The result document
-    std::string constants;    ///< The problem constants (empty: none)
-    std::string misbehaviour; ///< --crash, --sleep, --garbage, --silent, or empty
+    std::string input;             ///< The parameter document
+    std::string output;            ///< The result document
+    std::string constants;         ///< The problem constants (empty: none)
+    std::string misbehaviour;      ///< --crash, --sleep, --garbage, --silent, or empty
+    bool negative_invalid = false; ///< Whether an item with a negative first value is invalid
 };
 
 /**
@@ -88,6 +90,9 @@ Call readCall(std::span<char *const> args) {
         else if(arg.starts_with("--constants=")) {
             call.constants = arg.substr(12);
         }
+        else if(arg == "--negative-invalid") {
+            call.negative_invalid = true;
+        }
         else if(arg != "--evaluate") {
             call.misbehaviour = arg;
         }
@@ -99,9 +104,11 @@ Call readCall(std::span<char *const> args) {
  * @brief The result document for the parameter document @p doc
  * @param doc The parameter document
  * @param offset Added to every result
+ * @param negative_invalid Whether an item with a negative first value is invalid
  * @return The result document
  */
-boost::json::object resultDocument(const boost::json::value &doc, double offset) {
+boost::json::object
+resultDocument(const boost::json::value &doc, double offset, bool negative_invalid) {
     const boost::json::array &individuals = doc.at("individuals").as_array();
     boost::json::array out;
     for(const boost::json::value &individual : individuals) {
@@ -112,7 +119,8 @@ boost::json::object resultDocument(const boost::json::value &doc, double offset)
             const auto value = var.at("value").to_number<double>();
             sum += value * value;
         }
-        const bool valid = vars.empty() || vars.at(0).at("value").to_number<double>() >= 0.;
+        const bool valid = not negative_invalid || vars.empty() ||
+                           vars.at(0).at("value").to_number<double>() >= 0.;
         boost::json::array results;
         for(std::size_t k = 0; k < n_results; ++k) {
             results.push_back(
@@ -158,7 +166,7 @@ int main(int argc, char *const *argv) {
         }
     }
     std::ofstream(call.output) << boost::json::serialize(
-        resultDocument(boost::json::parse(readFile(call.input)), offset)
+        resultDocument(boost::json::parse(readFile(call.input)), offset, call.negative_invalid)
     );
     return 0;
 }

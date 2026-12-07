@@ -35,6 +35,7 @@
 // Standard header files go here
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <exception>
 #include <numeric>
 #include <span>
@@ -145,7 +146,9 @@ public:
      * @param items The batch to pack (every item must be a due GGenome of uniform dimension)
      * @param parameters Filled with @c items.size() * itemDimension() scalars (parameter j of item
      *        i at i*dim + j)
-     * @throws GException if an item is not a GGenome, or if its pre-processor changed its
+     * @throws GException before any item's processing begins, if an item has parameters of
+     *         another type than @c scalar_type or the items do not share one layout
+     *         (checkPackable_()); if an item is not a GGenome, or if its pre-processor changed its
      *         dimension (its values would not fit its row of the buffer); in a parallel gather,
      *         the exception of the first failing part is thrown after all parts have finished
      */
@@ -155,6 +158,7 @@ public:
             parameters.clear();
             return;
         }
+        checkPackable_(items);
         const std::size_t dim = this->itemDimension(items.front());
         parameters.resize(items.size() * dim);
 
@@ -247,6 +251,50 @@ public:
     }
 
 private:
+    /***************************************************************************/
+    /**
+     * @brief Refuses, before any item's processing begins, a batch this marshaller cannot pack
+     * whole: an item with parameters of another type than @c scalar_type (they would be left out
+     * of its row, so the backend would evaluate an incomplete genome), and items whose layouts
+     * differ (a backend that reads a row by positions would misread one of them, even at the same
+     * length). Packing several types of parameters, and items of several layouts in one batch,
+     * are not supported.
+     * @param items The batch
+     * @throws GException naming the first item that cannot be packed and why
+     */
+    void checkPackable_(std::span<const item_ptr> items) const {
+        const auto first_layout = items.front()->layout();
+        for(std::size_t i = 0; i < items.size(); ++i) {
+            const auto &item = items[i];
+            const std::size_t all = item->template countParameters<double>() +
+                                    item->template countParameters<float>() +
+                                    item->template countParameters<std::int32_t>() +
+                                    item->template countParameters<bool>();
+            const std::size_t packed = item->template countParameters<scalar_type>();
+            if(all != packed) {
+                throw Gem::Common::GException(
+                    Gem::Common::GErrorStreamer()
+                    << "GGenomeMarshallerT<"
+                    << (std::is_same_v<scalar_type, float> ? "float" : "double")
+                    << "> packs the parameters of its scalar type only, but work item " << i
+                    << " has " << all - packed << " parameters of other types (of " << all << ")."
+                    << '\n'
+                    << "Packing several types of parameters is not supported: give the genome"
+                    << " parameters of the marshaller's scalar type only." << '\n'
+                );
+            }
+            const auto layout = item->layout();
+            if(layout != first_layout && layout->layoutId() != first_layout->layoutId()) {
+                throw Gem::Common::GException(
+                    Gem::Common::GErrorStreamer()
+                    << "Work item " << i << " has another layout than work item 0; the items of"
+                    << " a batch evaluated by GGenomeMarshallerT share one layout." << '\n'
+                    << "Items of several layouts in one batch are not supported." << '\n'
+                );
+            }
+        }
+    }
+
     /***************************************************************************/
     /**
      * @brief Begins the processing of the items [@p first, @p last) of @p items and copies their
