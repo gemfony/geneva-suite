@@ -70,7 +70,7 @@ SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOU
 GEM_TEST_SIZE(${EXECUTABLENAME} S)
 
 # The key record_best_fitness of GOptimizer.json: off (the default) the run writes no
-# records/best_fitness.csv, as before the key existed; on it records the best fitness of every
+# records/best_fitness.csv; on it records the best fitness of every
 # iteration there. Each run takes place in a fresh directory of its own below the build directory.
 SET ( BEST_FITNESS_WORKDIR ${CMAKE_CURRENT_BINARY_DIR}/best-fitness )
 FILE ( MAKE_DIRECTORY ${BEST_FITNESS_WORKDIR} )

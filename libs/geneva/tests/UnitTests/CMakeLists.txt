@@ -122,8 +122,8 @@ ENDIF ()
 # exactly the recipe a genuine module uses (_geneva_add_individual_module: no Geneva libraries linked,
 # pinned ABI flags), carrying one specific defect. The unit tests really dlopen them, so the
 # rejection is proved through the whole loader path rather than against a hand-made in-process struct.
-# Their paths are handed to the test executable as compile definitions -- nothing has to be installed, and
-# the tests skip themselves if this wiring is ever dropped. The three consumer modules among them are
+# Their paths are handed to the test executable as compile definitions -- nothing has to be installed; the
+# tests name the definitions, so the executable does not compile without them. The three consumer modules among them are
 # refused by courtier's consumer handler for GGenome (a launcher loads consumers, not Geneva's loader).
 #
 SET(GENEVA_BAD_MODULES

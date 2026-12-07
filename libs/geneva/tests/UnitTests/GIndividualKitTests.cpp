@@ -61,7 +61,7 @@ namespace Genome = Gem::Geneva::Genome;
  */
 class GHiddenOffsetProblem final : public GGenomeT<GHiddenOffsetProblem> {
 public:
-    using genome_only = void;
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "GHiddenOffsetProblem";
 
     /** @brief Two doubles in [-5, 5], both starting at 1 @param offset Added to the result */
@@ -90,7 +90,7 @@ private:
  */
 class GCountingProblem final : public GGenomeT<GCountingProblem> {
 public:
-    using genome_only = void;
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "GCountingProblem";
 
     /** @brief Two doubles in [-5, 5], both starting at 1 */
@@ -165,6 +165,8 @@ TEST_CASE(
 }
 
 /******************************************************************************/
+// What the standard tests cannot see: state that changes with each evaluation round-trips like any
+// other, so only a second evaluation tells (the case below).
 TEST_CASE(
     "A class that counts its evaluations passes the standard tests",
     "[geneva][individual-kit]"

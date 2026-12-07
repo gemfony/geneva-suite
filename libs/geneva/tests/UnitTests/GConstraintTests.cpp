@@ -53,7 +53,7 @@ namespace {
 /** Two double parameters at (3, 4): their norm is 5, their sum 7 */
 class GConstraintPoint : public Genome::GGenomeT<GConstraintPoint> {
 public:
-    using genome_only = void;
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "ConstraintTestsPoint";
 
     GConstraintPoint() {
@@ -95,6 +95,8 @@ TEST_CASE(
     CHECK(point.checkConstraints() == 0.);
 }
 
+// Guards against a combiner that takes the individual's policy instead of its own, and against an
+// individual that refers to the combiner it was given instead of holding a copy of it.
 TEST_CASE("a constraint combiner combines its group by a policy of its own", "[constraint]") {
     GConstraintPoint point;
     Genome::GConstraintCombiner combiner;
@@ -110,6 +112,8 @@ TEST_CASE("a constraint combiner combines its group by a policy of its own", "[c
     CHECK(point.checkConstraints() == 6.);
 }
 
+// The level a constraint reports decides how an individual's violation is ranked; a constraint has no
+// configuration options of its own.
 TEST_CASE("a constraint tells whether it is violated and reports its policy", "[constraint]") {
     const GConstraintPoint point;
     double level = 0.;

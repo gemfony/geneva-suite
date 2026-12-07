@@ -81,8 +81,7 @@ namespace Gem::Tests {
 /** A minimal flat individual: a sphere over a single double group. Fresh instances are DO_PROCESS. */
 class GFISphere : public GGenomeT<GFISphere> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "FISphere";
 
     GFISphere() {
@@ -328,9 +327,8 @@ TEST_CASE("fault injector: an explicit NONE fault is a pass-through", "[faultinj
 }
 
 /******************************************************************************/
-// get() handed out a raw pointer while the registry kept the only owner: a clear() or set() on
-// another thread freed the injector that an evaluation was still calling (a use-after-free that
-// AddressSanitizer reports). get() hands out a shared owner that the caller holds for the call.
+// get() hands out a shared owner, so an injector an evaluation is calling survives a clear() or set()
+// on another thread (guards against a use-after-free, which AddressSanitizer would report).
 TEST_CASE("fault injector: what get() returned stays usable after a clear", "[faultinj]") {
     auto const injected =
         installedInjector(std::make_unique<GConstantInjector>(GFaultInjector::Fault::FLAG_ERROR));

@@ -44,7 +44,7 @@ namespace Gem::Tests::First {
 /** @brief A problem class with the class_name "GTwinProblem" */
 class GTwinProblem final : public Gem::Geneva::Genome::GGenomeT<GTwinProblem> {
 public:
-    using genome_only = void;
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "GTwinProblem";
 
 protected:
@@ -59,7 +59,7 @@ namespace Gem::Tests::Second {
 /** @brief Another problem class with the class_name "GTwinProblem" */
 class GTwinProblem final : public Gem::Geneva::Genome::GGenomeT<GTwinProblem> {
 public:
-    using genome_only = void;
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "GTwinProblem";
 
 protected:

@@ -24,10 +24,11 @@
 
 /**
  * @file
- * @brief Tests of the neural-network training-data containers (trainingSet / GNetworkData), held
- * in std::vector: safe self-assignment, a copy that keeps all state (init_range_), deep copies,
- * and the on-disk archive round-trip.
- * preserve.
+ * @brief Tests of the neural-network training data (trainingSet / GNetworkData): safe
+ * self-assignment, copies that are deep and keep all state (init_range_), the on-disk and archive
+ * round trips, compare(), the figure of the data, and the generators of training data (hyper-cube,
+ * hyper-sphere, axis-centric, sine) with what each promises of its points and the architectures it
+ * refuses. A red names the part of the training data that a network would be trained on wrongly.
  */
 
 #include <cmath>
@@ -268,9 +269,8 @@ TEST_CASE("trainingSet: compare refuses sets of different sizes", "[individuals]
     CHECK_NOTHROW(large.compare(small, Expectation::INEQUALITY, 0.));
 }
 
-// The 2-d hyper-sphere generator set the range of its data point by point, to +-(the radius of the
-// point just drawn): the range kept was the last point's, a random fraction of the data's, and the
-// figure of writeVisualizationFile() showed only a small window of the input space.
+// The generator reports the range of all its inputs (+-3 radius), not that of one point: the figure
+// of writeVisualizationFile() shows the whole input space of the data.
 TEST_CASE("Hyper-sphere data report the range of their inputs", "[individuals][nn]") {
     const double radius = 0.5;
     const std::size_t n_sets = 200;

@@ -29,10 +29,12 @@
 
 /**
  * @file
- * @brief Characterization tests for the candidate-solution hierarchy (GGenome / GGenomeT):
- * value-channel round-trips, evaluation + external-result acceptance, the
- * multi-format serialization round-trip, clone independence, and -- the watertight part -- the
- * layout-keyed countParameters cache and its invalidation when the genome's layout changes.
+ * @brief Tests of the candidate-solution hierarchy (GGenome / GGenomeT) and of its processing:
+ * value-channel round-trips, evaluation and the acceptance of external results, the result of one
+ * criterion (GIndividualProcessingResult), the serialization round-trips, clone independence, the
+ * layout-keyed countParameters cache and its invalidation when the layout changes, the problem store,
+ * cross-over, and the GPU path of process() on a host stand-in (marshalling, the parallel gather).
+ * A red names the processing step whose contract broke.
  */
 
 #include <algorithm>
@@ -86,14 +88,13 @@ namespace Gem::Tests {
 
 /******************************************************************************/
 /**
- * A minimal flat individual on the NEW hierarchy: a sphere over its double channel, with optional int32
+ * A minimal flat individual: a sphere over its double channel, with optional int32
  * and bool channels so the parameter-count cache can be exercised across channels. Adds no data members,
  * so clone/load/compare come from the CRTP base + GGenome.
  */
 class GNewSphere : public GGenomeT<GNewSphere> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "NewSphere";
 
     GNewSphere() {
@@ -141,14 +142,12 @@ namespace Gem::Tests {
 
 /******************************************************************************/
 /**
- * A single-criterion flat individual carrying the free evaluator: a static evaluate(const GSeamSphere&)
- * returning a one-element raw-fitness vector, with evaluate() delegating to it (single-sourced).
- * Used to prove the free-evaluator dispatch path produces byte-identical results to the virtual path.
+ * A single-criterion flat individual (a sphere over three doubles) evaluated through its virtual
+ * evaluate(), for the cases that compare the results of the evaluation paths of process().
  */
 class GSeamSphere : public GGenomeT<GSeamSphere> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "SeamSphere";
 
     GSeamSphere() {
@@ -171,15 +170,13 @@ protected:
 
 /******************************************************************************/
 /**
- * A three-criterion flat individual carrying the E.0 free evaluator in its multi-criterion shape: a static
- * evaluate() returning the full raw result vector (main first). evaluate() delegates to it and
- * writes the secondary results via setResult(), so the virtual and free-evaluator paths are single-sourced.
- * Used to prove the dispatch's secondary-result handling matches the res_vec / virtual paths.
+ * A three-criterion flat individual evaluated through its virtual evaluate(), which returns the full
+ * raw result vector (main criterion first), for the cases that check how the secondary results of
+ * each evaluation path of process() are stored.
  */
 class GSeamMulti : public GGenomeT<GSeamMulti> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "SeamMulti";
 
     GSeamMulti() {
@@ -432,7 +429,7 @@ TEST_CASE(
 
 /******************************************************************************/
 /**
- * Path B: evaluate() RETURNS the full raw result vector, so every criterion of a multi-criterion individual
+ * evaluate() returns the full raw result vector, so every criterion of a multi-criterion individual
  * is populated from the one return value (runEvaluation_ writes the secondaries).
  */
 TEST_CASE(
@@ -468,7 +465,7 @@ TEST_CASE("GGenome: a cloned individual evaluates via the vtable", "[candidate][
 
 /******************************************************************************/
 /**
- * The (c) load-once problem store: fills exactly once, reads immutably, and refuses a read-before-load.
+ * The load-once problem store: fills exactly once, reads immutably, and refuses a read-before-load.
  */
 TEST_CASE("GProblemStoreT: loads once and reads immutably", "[candidate][store]") {
     Gem::Geneva::Genome::GProblemStoreT<std::vector<double>> store;
@@ -504,8 +501,7 @@ namespace Gem::Tests {
 
 class GErrorFlaggingSphere : public GGenomeT<GErrorFlaggingSphere> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "GErrorFlaggingSphere";
 
     GErrorFlaggingSphere() {
@@ -552,8 +548,7 @@ namespace Gem::Tests {
 
 class GNaNSphere : public GGenomeT<GNaNSphere> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "NaNSphere";
 
     GNaNSphere() {
@@ -633,8 +628,7 @@ namespace Gem::Tests {
 
 class GOneBoolSphere : public GGenomeT<GOneBoolSphere> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "GOneBoolSphere";
 
     GOneBoolSphere() {
@@ -699,7 +693,7 @@ SuppliedEvaluationLog supplied_evaluation_log;
  */
 class GCountingSphere : public GGenomeT<GCountingSphere> {
 public:
-    using genome_only = void; // genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "GCountingSphere";
 
     GCountingSphere() {
@@ -985,8 +979,8 @@ private:
 };
 
 /**
- * @brief A marshaller that writes the device results back through process(result), as the GPU
- * interface once advised.
+ * @brief A marshaller that writes the device results back through process(result) instead of handing
+ * them to the consumer.
  */
 class GProcessWritingMarshaller final : public Gem::Geneva::GBaseGPUMarshallerT<double> {
 public:
@@ -1277,7 +1271,7 @@ namespace Gem::Tests {
  */
 class GMixedGenome : public GGenomeT<GMixedGenome> {
 public:
-    using genome_only = void; // genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "MixedGenome";
 
     GMixedGenome()
@@ -1472,7 +1466,7 @@ namespace Gem::Tests {
 /** @brief A genome with a channel of every kind, each with more than one value. */
 class GAllChannels : public GGenomeT<GAllChannels> {
 public:
-    using genome_only = void; // genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "AllChannels";
 
     GAllChannels() {
@@ -1591,7 +1585,7 @@ TEST_CASE("GGenome: cross-over in place equals the cross-over of a copy", "[cand
     }
 
     // Parents with layouts of their own (equal, not shared): the other parent's values arrive through
-    // their external values, as before
+    // their external values
     GAllChannels foreign;
     foreign.fill(4);
     for(int round = 0; round < 20; ++round) {

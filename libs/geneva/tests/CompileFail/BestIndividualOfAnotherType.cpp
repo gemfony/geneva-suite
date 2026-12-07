@@ -40,7 +40,7 @@ using namespace Gem::Geneva;
 
 class GProblem : public Genome::GGenomeT<GProblem> {
 public:
-    using genome_only = void;
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "Problem";
     std::vector<double> evaluate() override {
         return {0.};

@@ -27,6 +27,17 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The flat genome and what is built on it, in this order: the builder and the shared layout
+ * (its content id, which the send-once wire trusts), the value readers and writers per channel and
+ * activity mode, the serialization of layouts and individuals in both codecs, the in-place
+ * reconciliation of networked returns, the wire send-once form (blobs, interning, eviction, over a
+ * real websocket loopback), the runtime modules and the refusals of the loader, the factories with
+ * their processors, the archive of the best individuals and the genome's settings. Each part opens
+ * with a comment on what it guards; a red names the part whose contract broke.
+ */
+
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
@@ -89,8 +100,8 @@
 #include "hap/GRandomFactory.hpp"
 #include "hap/GRandomT.hpp"
 #include "oa/GAdaptionConfigInternals.hpp" // library-private: what an algorithm does with its configuration
-#include "weft/GBinaryArchive.hpp"         // GArchive binary codec (3d-A GGenome gem round-trip)
-#include "weft/GJsonArchive.hpp"           // GArchive JSON codec (3d-A GGenome gem round-trip)
+#include "weft/GBinaryArchive.hpp"         // the binary codec of the individual round trips
+#include "weft/GJsonArchive.hpp"           // the JSON codec of the individual round trips
 #include <atomic>
 #include <chrono>
 #include <thread>
@@ -122,17 +133,24 @@ namespace Gem::Tests {
 // virtuals / vtable are never instantiated and it never hard-errors here.
 namespace {
 struct FlatTaggedProbe : public GGenomeT<FlatTaggedProbe> {
-    using genome_only = void; // opts into the generated empty member list
+    static constexpr bool genome_only = true; // opts into the generated empty member list
+};
+struct FlatTaggedOlderFormProbe : public GGenomeT<FlatTaggedOlderFormProbe> {
+    using genome_only = void; // the older spelling of the marker, which GGenomeT still accepts
 };
 struct FlatUntaggedProbe
   : public GGenomeT<FlatUntaggedProbe> {}; // no marker AND no own localMembers_()
 static_assert(
     Gem::Common::GReflectiveInterfaceAccess::HAS_MEMBERS<FlatTaggedProbe>,
-    "b2: a marked genome-only leaf must resolve GGenomeT's generated empty member list"
+    "a marked genome-only leaf must resolve GGenomeT's generated empty member list"
+);
+static_assert(
+    Gem::Common::GReflectiveInterfaceAccess::HAS_MEMBERS<FlatTaggedOlderFormProbe>,
+    "a leaf marked in the older form must resolve GGenomeT's generated empty member list"
 );
 static_assert(
     !Gem::Common::GReflectiveInterfaceAccess::HAS_MEMBERS<FlatUntaggedProbe>,
-    "b2: an unmarked leaf with no own localMembers_() must NOT resolve a member list (guard rotted)"
+    "an unmarked leaf with no own localMembers_() must NOT resolve a member list (guard rotted)"
 );
 } // namespace
 
@@ -145,8 +163,7 @@ static_assert(
  */
 class GSphere : public GGenomeT<GSphere> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "Sphere";
 
     GSphere() {
@@ -198,8 +215,7 @@ private:
  */
 class GFactorySphere : public GGenomeT<GFactorySphere> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "GFactorySphere";
 
     GFactorySphere() = default; // the factory installs the genome
@@ -524,8 +540,8 @@ TEST_CASE(
         CHECK(id2 == id1); // false while same==true -> the HASH is unstable (hash bug)
 
         // The genome's inline layout-by-value path uses the OUTER archive, which for a non-binary
-        // consumer mode is JSON. Does a non-binary (JSON) round-trip preserve the content id
-        // (which folds exact double bit patterns)?
+        // consumer mode is JSON: a JSON round trip keeps the id, which hashes the exact bit patterns
+        // of the bounds.
         std::string layout_json;
         {
             Gem::Weft::GJsonOArchive oa;
@@ -1154,8 +1170,8 @@ TEST_CASE("GGenome: setParameterValues with the wrong number of values throws", 
 }
 
 /******************************************************************************/
-// The size check counted every parameter whatever the activity mode, so the values of the active
-// parameters alone were refused as the wrong number of values.
+// The size check counts the parameters of the activity mode written: the values of the active
+// parameters alone are accepted, not refused as the wrong number of values.
 TEST_CASE("GGenome: setParameterValues writes the parameters of its activity mode", "[flat]") {
     GGenomeBuilder b;
     b.add<double>(2, Genome::Bounds{-10., 10.});
@@ -1572,8 +1588,7 @@ namespace Gem::Tests {
 
 class GMixed : public GGenomeT<GMixed> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "Mixed";
 
     GMixed() {
@@ -1615,15 +1630,13 @@ protected:
 };
 
 /**
- * A flat individual carrying an integer Gauss adaptor (the prerequisite for GMetaOptimizerIndividualT,
- * which mutates n_children with GInt32GaussAdaptor while n_parents uses a flip adaptor). Four int32
- * groups: three (groups 0–2) driven by the integer Gauss kernel and one (group 3) by the flip kernel, so the
- * test confirms both int adaptor kinds coexist on the same channel.
+ * A flat individual of four int32 groups: three (groups 0–2) adapted by the integer Gauss kernel and
+ * one (group 3) by the flip kernel, as GMetaOptimizerIndividualT adapts its integer knobs, so that
+ * the test sees both kinds of integer adaption on one channel.
  */
 class GInt32Gauss : public GGenomeT<GInt32Gauss> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "Int32Gauss";
 
     GInt32Gauss() {
@@ -1676,8 +1689,7 @@ protected:
  */
 class GManyGroups : public GGenomeT<GManyGroups> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "ManyGroups";
 
     GManyGroups() {
@@ -1750,8 +1762,7 @@ private:
  */
 class GTwoCriteria : public GGenomeT<GTwoCriteria> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "TwoCriteria";
 
     GTwoCriteria() {
@@ -1833,7 +1844,10 @@ TEST_CASE("GGenome: bi-gaussian adaptor mutates the FP channel within bounds", "
 }
 
 /******************************************************************************/
-TEST_CASE("GGenome: mixed flip/bigauss genome serialises round-trip", "[flat][flip][bigauss]") {
+TEST_CASE(
+    "GGenome: a genome adapted by the flip and bi-Gauss kernels round-trips",
+    "[flat][flip][bigauss]"
+) {
     GMixed ind;
     OA::GStandaloneAdaptor adaptor(ind, ind.getAdaptionConfig());
     for(int i = 0; i < 5; ++i) {
@@ -1883,7 +1897,7 @@ TEST_CASE("GGenome: integer Gauss adaptor mutates int32 within bounds", "[flat][
 }
 
 /******************************************************************************/
-TEST_CASE("GGenome: integer Gauss genome serialises round-trip", "[flat][intgauss]") {
+TEST_CASE("GGenome: a genome adapted by the integer Gauss kernel round-trips", "[flat][intgauss]") {
     GInt32Gauss ind;
     OA::GStandaloneAdaptor adaptor(ind, ind.getAdaptionConfig());
     for(int i = 0; i < 5; ++i) {
@@ -3676,12 +3690,10 @@ TEST_CASE(
     REQUIRE(orig.preProcessor());
     REQUIRE(orig.postProcessor());
 
-    // The buggy path: GGenomeFactory's copy ctor (reached via the derived copy ctor).
+    // GGenomeFactory's copy constructor, reached through the derived one
     Gem::Tests::ProbeFactory const copy(orig);
 
-    CHECK(
-        copy.preProcessor()
-    ); // regressed to null on the unfixed code (pre_processor_ was never copied)
+    CHECK(copy.preProcessor()); // the pre-processor is copied, not left empty
     CHECK(copy.postProcessor());
     // Deep-cloned, not aliased to the source's processors...
     CHECK(copy.preProcessor().get() != orig.preProcessor().get());

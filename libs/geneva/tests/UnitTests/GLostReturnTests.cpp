@@ -108,7 +108,7 @@ std::vector<std::vector<double>>
 /** A sphere over three doubles that records the values of every evaluation */
 class GLostReturnSphere final : public Genome::GGenomeT<GLostReturnSphere> {
 public:
-    using genome_only = void; // a genome-only flat leaf: GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "GLostReturnSphere";
 
     GLostReturnSphere() {

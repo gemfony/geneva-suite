@@ -80,7 +80,7 @@ namespace Gem::Tests::SelfRegistration {
 /** @brief A problem written as the quick start writes it: no registration line */
 class GSelfRegisteredProblem final : public GGenomeT<GSelfRegisteredProblem> {
 public:
-    using genome_only = void;
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "GSelfRegisteredProblem";
 
     /** @brief Two doubles in [-5, 5), both starting at 4 */

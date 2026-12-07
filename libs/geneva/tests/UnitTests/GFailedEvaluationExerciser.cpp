@@ -76,7 +76,7 @@ namespace Gem::Tests {
 /** A sphere over two doubles in [-5, 5), started at (1, 1). */
 class GFailedEvaluationSphere : public GGenomeT<GFailedEvaluationSphere> {
 public:
-    using genome_only = void; // a genome-only flat leaf: GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "GFailedEvaluationSphere";
 
     GFailedEvaluationSphere() {

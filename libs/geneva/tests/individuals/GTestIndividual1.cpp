@@ -55,12 +55,7 @@ namespace Gem::Geneva::Individuals {
 GTestIndividual1::GTestIndividual1() {
     using namespace Gem::Geneva;
 
-    // 100 unbounded doubles (init range [-10, 10]) sharing one Gauss adaptor. The builder's
-    // default adapt_ad_prob == 0 prevents changes to adProb_. A small positive min_sigma (1e-3)
-    // floors the self-adapting sigma so every adaption step stays well above ULP magnitude; this keeps
-    // the "fitness changes after every customAdaptions()" unit test below reliable. With
-    // min_sigma == 0 the shared sigma can collapse toward zero, the value steps fall back to a
-    // one-ULP nudge, and 100 such nudges can round away in the sum-of-squares fitness.
+    // 100 unbounded doubles (init range [-10, 10]) in one adaption group
     Genome::GGenomeBuilder b;
     b.add<double>(
         100,
@@ -76,6 +71,12 @@ GTestIndividual1::GTestIndividual1() {
 /**
  * @brief Builds the OA-owned adaption configuration: the single shared double group gets a Gauss adaptor
  * (sigma 0.025 / sigma_sigma 0.1 / [1e-3, 1] / ad_prob 1).
+ *
+ * The small positive min_sigma floors the self-adapting sigma, so that every adaption step stays
+ * well above ULP magnitude; this keeps "GTestIndividual1: adapted values change the fitness once the
+ * individual is processed" reliable. With min_sigma 0 the shared sigma could collapse toward zero,
+ * the steps would fall back to a one-ULP nudge, and 100 such nudges can round away in the
+ * sum-of-squares fitness.
  *
  * @return A shared pointer to a freshly built adaption config whose double group carries the Gauss adaptor
  *         settings (sigma 0.025, sigma_sigma 0.1, min_sigma 1e-3, max_sigma 1.0, ad_prob 1.0)

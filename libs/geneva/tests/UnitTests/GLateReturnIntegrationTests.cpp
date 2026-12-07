@@ -77,8 +77,7 @@ namespace Gem::Tests {
 /** A minimal flat individual: a sphere over a single double channel. */
 class GLRSphere : public GGenomeT<GLRSphere> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "LRSphere";
 
     GLRSphere() {
@@ -102,8 +101,7 @@ protected:
 /** A flat individual whose evaluation always throws, used to manufacture an errored work item. */
 class GLRThrower : public GGenomeT<GLRThrower> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "LRThrower";
 
     GLRThrower() {

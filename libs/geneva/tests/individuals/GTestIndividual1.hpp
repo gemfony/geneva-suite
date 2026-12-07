@@ -62,9 +62,9 @@ namespace Gem::Geneva::Individuals {
 
 /******************************************************************************/
 /**
- * This individual serves as the basis for unit tests of the individual hierarchy. At the time
- * of writing, it was included in order to be able to set the individual's personality without
- * weakening data protection.
+ * An individual of 100 unbounded doubles in one adaption group, evaluated as a parabola, started at
+ * random values: the individual of the standard tests and of the adaption tests of the individual
+ * hierarchy.
  */
 //! [ind-member-list#1]
 class GTestIndividual1 // NOLINT(cppcoreguidelines-special-member-functions)
@@ -77,7 +77,7 @@ class GTestIndividual1 // NOLINT(cppcoreguidelines-special-member-functions)
 
 public:
     /** @brief Opt into GGenomeT's generated empty member list (no own state). */
-    using genome_only = void;
+    static constexpr bool genome_only = true;
     /** @brief The class name, for GReflectiveInterfaceT's name_() and compare token. */
     static constexpr std::string_view class_name = "GTestIndividual1";
     //! [ind-member-list#1]

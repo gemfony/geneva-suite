@@ -44,7 +44,7 @@ using namespace Gem::Geneva::Genome;
 
 class GProblem : public GGenomeT<GProblem> {
 public:
-    using genome_only = void;
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "CompileFailFinalizeProblem";
 
     struct Config {
