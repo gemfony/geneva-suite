@@ -41,7 +41,7 @@ TARGET_LINK_LIBRARIES ( ${EXECUTABLENAME}
 		${Boost_LIBRARIES}
 		Catch2::Catch2WithMain )
 
-FOREACH ( _case draw-after-finalize factory-destroyed-full-buffer )
+FOREACH ( _case draw-after-finalize factory-destroyed-full-buffer empty-package-refused )
 	ADD_TEST ( NAME ${EXECUTABLENAME}_${_case} COMMAND ${EXECUTABLENAME} "[${_case}]" )
 	SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}_${_case} PROPERTIES LABELS "hap" TIMEOUT 60 )
 	GEM_TEST_SIZE ( ${EXECUTABLENAME}_${_case} S )
