@@ -122,7 +122,8 @@ if [ -n "$COV_DIR" ]; then
 	COV_CMAKE=$(sed -n 's/^CMAKE_COMMAND:[A-Z]*=//p' "$COV_CACHE" 2>/dev/null)
 	COV_JOBS=${GEM_JOBS:-$(nproc 2>/dev/null || echo 1)}
 	COV_LOG=$COV_DIR/gate/coverage.log
-	if [ "$(sed -n 's/^GEM_BUILD_WITH_COVERAGE:[A-Z]*=//p' "$COV_CACHE" 2>/dev/null)" != ON ]; then
+	# A true CMake boolean in the cache: build.sh writes 1, a cmake call ON
+	if ! sed -n 's/^GEM_BUILD_WITH_COVERAGE:[A-Z]*=//p' "$COV_CACHE" 2>/dev/null | grep -qiE '^(1|on|yes|true|y)$'; then
 		echo "coverage: RED -- $COV_DIR is not a coverage build (WITHCOVERAGE in its .gcfg)"
 		RED=1
 	elif mkdir -p "$COV_DIR/gate" && "$COV_CMAKE" --build "$COV_DIR" -j "$COV_JOBS" > "$COV_LOG" 2>&1 &&

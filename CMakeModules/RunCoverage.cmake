@@ -67,8 +67,11 @@ UNSET(ENV{LLVM_PROFILE_FILE})
 FILE(GLOB _profiles "${_cov}/profiles/*.profraw")
 LIST(JOIN _profiles "\n" _profile_lines)
 FILE(WRITE "${_cov}/profiles.txt" "${_profile_lines}\n")
-EXECUTE_PROCESS(COMMAND ${LLVM_PROFDATA} merge -sparse --input-files=${_cov}/profiles.txt
-	-o ${_cov}/merged.profdata COMMAND_ERROR_IS_FATAL ANY)
+# A process that is ended while it writes its profile (tests end child processes on purpose) leaves a
+# truncated profile; it is left out with a warning, which goes to the terminal, instead of failing the
+# whole measurement. The merge fails only when no profile can be read.
+EXECUTE_PROCESS(COMMAND ${LLVM_PROFDATA} merge -sparse --failure-mode=all
+	--input-files=${_cov}/profiles.txt -o ${_cov}/merged.profdata COMMAND_ERROR_IS_FATAL ANY)
 
 # The binaries the coverage mappings are read from (all must be built): the first is named plainly,
 # the others with -object.
