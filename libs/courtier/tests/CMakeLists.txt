@@ -27,12 +27,11 @@
 #
 ################################################################################
 
-# The work items of the tests, the manual tests and the documentation program (not part of the library)
+# The work items of the tests (not part of the library), the tests
 ADD_SUBDIRECTORY ( support )
 ADD_SUBDIRECTORY ( UnitTests )
 ADD_SUBDIRECTORY ( CompileFail )
 ADD_SUBDIRECTORY ( Fuzz )
-ADD_SUBDIRECTORY ( ManualTests )
 
 # courtier builds on common only: neither the library nor courtier's MPI library needs a library of
 # hap, dietrich or geneva at load time.
@@ -106,6 +105,20 @@ IF ( GEM_MPI_CONSUMER_ENABLED )
 			-P ${CMAKE_CURRENT_SOURCE_DIR}/CheckJobEnds.cmake )
 	SET_TESTS_PROPERTIES ( GCourtierCheckJobEndsLauncherSignal PROPERTIES LABELS "courtier" )
 	GEM_TEST_SIZE ( GCourtierCheckJobEndsLauncherSignal S )
+
+	# ... and a launcher that ignores the SIGTERM at the bound, which timeout then kills, as a job
+	# that did not end, although it printed what it had to say and ends with a non-zero code (137)
+	ADD_TEST ( NAME GCourtierCheckJobEndsLauncherIgnoresTerm
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=sh;-c;echo the job said this && trap '' TERM && exec sleep 30"
+			-DEXPECT_EXIT=nonzero
+			"-DEXPECT=the job said this"
+			-DLIMIT=1
+			-DKILL_AFTER=1
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/CheckJobEnds.cmake )
+	SET_TESTS_PROPERTIES ( GCourtierCheckJobEndsLauncherIgnoresTerm PROPERTIES LABELS "courtier"
+		PASS_REGULAR_EXPRESSION "FAIL: the job did not end within 1 s" )
+	GEM_TEST_SIZE ( GCourtierCheckJobEndsLauncherIgnoresTerm M )
 ENDIF ()
 
 GEM_AGGREGATE_TARGET( "tests-courtier" )

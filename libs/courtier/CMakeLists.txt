@@ -37,7 +37,7 @@
 #   courtier/src/mpi/, include/courtier/mpi/
 #                                          the gemfony-courtier-mpi target, built
 #                                          only under GEM_BUILD_WITH_MPI_CONSUMER
-#   courtier/tests/                        UnitTests, ManualTests
+#   courtier/tests/                        UnitTests, CompileFail, Fuzz
 #   courtier/tests/support/                the work items of the tests and the
 #                                          docprograms (courtier-test-support, a
 #                                          static library, not installed)

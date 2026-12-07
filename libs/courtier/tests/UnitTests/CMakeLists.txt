@@ -58,7 +58,7 @@ FUNCTION(gem_courtier_test name size)
 	CMAKE_PARSE_ARGUMENTS(PARSE_ARGV 2 arg "" "SPEC" "")
 	ADD_EXECUTABLE(${name} ${arg_UNPARSED_ARGUMENTS})
 	TARGET_LINK_LIBRARIES(${name} ${LIBRARIES_TO_LINK})
-	ADD_TEST(${name} ${name} ${arg_SPEC})
+	ADD_TEST(NAME ${name} COMMAND $<TARGET_FILE:${name}> ${arg_SPEC})
 	SET_TESTS_PROPERTIES(${name} PROPERTIES LABELS "courtier" TIMEOUT ${GEM_COURTIER_TEST_TIMEOUT})
 	GEM_TEST_SIZE(${name} ${size})
 	INSTALL(TARGETS ${name} DESTINATION ${INSTALL_PREFIX_DATA}/tests/courtier/UnitTests)
@@ -68,8 +68,10 @@ ENDFUNCTION()
 # test cases <spec> selects
 #
 #     gem_courtier_test_entry(<entry-name> <exe-name> <size> <spec>)
+#
+# The program is named by its target, so that an entry may run in a working directory of its own.
 FUNCTION(gem_courtier_test_entry entry exe size spec)
-	ADD_TEST(${entry} ${exe} ${spec})
+	ADD_TEST(NAME ${entry} COMMAND $<TARGET_FILE:${exe}> ${spec})
 	SET_TESTS_PROPERTIES(${entry} PROPERTIES LABELS "courtier" TIMEOUT ${GEM_COURTIER_TEST_TIMEOUT})
 	GEM_TEST_SIZE(${entry} ${size})
 ENDFUNCTION()
@@ -129,6 +131,11 @@ gem_courtier_test(GCourtierLifecycleTests   M  GCourtierLifecycleTests.cpp)
 gem_courtier_test(GCourtierLauncherTests S SPEC "~[refresh]" GCourtierLauncherTests.cpp
 	launcher/GLauncherTestSupport.hpp)
 gem_courtier_test_entry(GCourtierLauncherRefreshTests GCourtierLauncherTests S "[refresh]")
+# It writes and checks the configuration files below its working directory (./config): a directory
+# of its own, so that it sees only the files it wrote and no other entry removes them meanwhile
+FILE(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/launcher-refresh)
+SET_TESTS_PROPERTIES(GCourtierLauncherRefreshTests PROPERTIES
+	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/launcher-refresh)
 SET_TARGET_PROPERTIES(GCourtierLauncherTests PROPERTIES ENABLE_EXPORTS ON)
 FOREACH(_module threads needy foreign)
 	STRING(SUBSTRING ${_module} 0 1 _first)

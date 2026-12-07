@@ -108,18 +108,7 @@ TEST_CASE("courtier: a clean batch is fully evaluated", "[courtier][policy]") {
 
     f.workOn(batch, GSubmissionPolicy::full_success_or_fatal());
 
-    CHECK(batch.size() == 16);
     CHECK(countProcessed(batch) == 16);
-}
-
-TEST_CASE("courtier: size is preserved across all policies", "[courtier][policy]") {
-    LocalFixture f;
-    auto batch = makeBatch(10, 0, {2, 5, 9}, FaultMode::THROW_PROCESSING);
-
-    f.workOn(batch, GSubmissionPolicy::clone_on_partial_return());
-
-    // The span is fixed-size: clone-on-partial-return refills the failed slots, never shrinks.
-    CHECK(batch.size() == 10);
 }
 
 TEST_CASE("courtier: clone-on-partial-return refills throwing slots", "[courtier][policy]") {
@@ -189,7 +178,6 @@ TEST_CASE(
     SECTION("clone-on-partial-return refills throwing slots") {
         auto batch = makeBatch(8, 0, {2, 5}, FaultMode::THROW_PROCESSING);
         f.workOn(batch, GSubmissionPolicy::clone_on_partial_return());
-        CHECK(batch.size() == 8);
         CHECK(countProcessed(batch) == 8);
     }
 

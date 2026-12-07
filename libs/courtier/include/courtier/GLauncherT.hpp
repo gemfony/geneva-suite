@@ -48,6 +48,7 @@
 #include <string>
 #include <string_view>
 #include <thread>
+#include <tuple>
 #include <typeinfo>
 #include <utility>
 #include <vector>
@@ -318,7 +319,8 @@ public:
  * through these steps, in every process:
  *  1. --update_configs: configuration emission is begun, the consumer is the default one, the
  *     process is the submitter (no role is asked for), and in step 8 the configuration file of
- *     every consumer is written (one per consumer: courtier's and those of the loaded modules);
+ *     every consumer is written (one per consumer: courtier's, and those of the consumer modules
+ *     at the module location, which are loaded for this and build no consumer);
  *     --ignore_unknown_keys: a key of a
  *     configuration file that no parameter reads is warned about and ignored instead of ending
  *     the program (Gem::Common::GParserBuilder::setUnknownKeyIsError());
@@ -408,7 +410,8 @@ public:
         return *this;
     }
     /**
-     * @brief Where the consumer modules of the item type lie @param modules Their location
+     * @brief Where the consumer modules of the item type lie; under --update_configs every module
+     * there is loaded, so that its configuration file is written @param modules Their location
      * @return This launcher
      */
     GLauncherT &setConsumerModules(GConsumerModules modules) {
@@ -804,9 +807,27 @@ void GLauncherT<processable_type>::loadModules_(GProducerDescriptionI &descripti
 template <ProcessableItem processable_type>
 GConsumerProviderPtrT<processable_type>
 GLauncherT<processable_type>::chosenProvider_(const GProducerDescriptionI &description) {
+    const std::optional<GConsumerModules> location =
+        consumer_modules_ ? consumer_modules_ : description.consumerModules();
     // The command line wins over main(), main() over the configuration file
     if(refresh_) {
         mnemonic_ = std::string(DEFAULT_CONSUMER_MNEMONIC);
+        // Every consumer module at the location is loaded, so that its provider writes its
+        // configuration file in step 8; none of them builds a consumer. A module that cannot be
+        // loaded writes no file, and the log says so: the other files are written all the same.
+        if(location) {
+            for(const auto &name : location->available()) {
+                try {
+                    std::ignore = consumerProvider<processable_type>(name, location);
+                }
+                catch(const std::exception &e) {
+                    GEM_LOGGER
+                        << "--update_configs writes no configuration file for the consumer \""
+                        << name << "\": " << e.what() << '\n'
+                        << GEM_WARNING;
+                }
+            }
+        }
     }
     else if(not cl_consumer_.empty()) {
         mnemonic_ = cl_consumer_;
@@ -818,10 +839,7 @@ GLauncherT<processable_type>::chosenProvider_(const GProducerDescriptionI &descr
         mnemonic_ = file_consumer_;
     }
 
-    return consumerProvider<processable_type>(
-        mnemonic_,
-        consumer_modules_ ? consumer_modules_ : description.consumerModules()
-    );
+    return consumerProvider<processable_type>(mnemonic_, location);
 }
 
 /******************************************************************************/
