@@ -220,7 +220,8 @@ void resolveAutomaticRatesOf(
         set(g.bigauss.sigma_sigma1, g.has_bigauss and g.sigma_sigma1_automatic);
         set(g.bigauss.sigma_sigma2, g.has_bigauss and g.sigma_sigma2_automatic);
         set(g.bigauss.sigma_delta, g.has_bigauss and g.sigma_delta_automatic);
-        if(not g.active or not(g.has_gauss or g.has_bigauss)) {
+        if(not g.active or
+           not(Detail::adapts(g.has_gauss, g.gauss) or Detail::adapts(g.has_bigauss, g.bigauss))) {
             continue;
         }
         const bool any_automatic =
