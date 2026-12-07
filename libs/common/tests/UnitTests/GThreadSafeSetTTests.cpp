@@ -27,11 +27,19 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GThreadSafeSetT, a thread-safe set of ids: insert, erase, drain, and that
+ * concurrent erasing and draining hand every id out exactly once.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <latch>
+#include <numeric>
 #include <thread>
 #include <type_traits>
 #include <vector>
@@ -100,10 +108,9 @@ TEST_CASE("GThreadSafeSetT: clear empties the set", "[common][ts-set]") {
 }
 
 // ---------------------------------------------------------------------------
-// Concurrency: this models the CheckoutLease use -- one strand inserts/erases
-// while another thread drains (the abandoning destructor). Every id is either
-// erased (returned normally) or drained (reclaimed) exactly once: nothing is
-// lost or double-counted.
+// Concurrency: one thread hands ids out, one returns them, and another reclaims everything in
+// flight. Every id is either erased (returned normally) or drained (reclaimed) exactly once:
+// nothing is lost or double-counted.
 
 TEST_CASE(
     "GThreadSafeSetT: concurrent insert/erase/drain conserves every id",
@@ -112,8 +119,9 @@ TEST_CASE(
     Set s;
     constexpr std::uint64_t K_IDS = 100000;
 
-    std::atomic<long> erased{0};
-    std::atomic<long> drained{0};
+    // Each thread records the ids it removed; the main thread checks them after the joins.
+    std::vector<std::uint64_t> erased;
+    std::vector<std::uint64_t> drained;
     std::atomic<bool> inserting{true};
     std::latch go{1};
 
@@ -125,12 +133,12 @@ TEST_CASE(
         }
         inserting.store(false, std::memory_order_release);
     });
-    // Eraser: returns some of them normally (only erases ids it actually removed).
+    // Eraser: returns some of them normally (records only ids it actually removed).
     std::thread eraser([&s, &erased, &go] {
         go.wait();
         for(std::uint64_t id = 0; id < K_IDS; id += 2) { // try to erase the evens
             if(s.erase(id)) {
-                erased.fetch_add(1, std::memory_order_relaxed);
+                erased.push_back(id);
             }
         }
     });
@@ -138,7 +146,9 @@ TEST_CASE(
     std::thread drainer([&s, &drained, &inserting, &go] {
         go.wait();
         while(inserting.load(std::memory_order_acquire)) {
-            drained.fetch_add(static_cast<long>(s.drain().size()), std::memory_order_relaxed);
+            for(auto const id : s.drain()) {
+                drained.push_back(id);
+            }
             std::this_thread::yield();
         }
     });
@@ -149,9 +159,17 @@ TEST_CASE(
     drainer.join();
 
     // Mop up anything inserted after the drainer's last pass.
-    drained.fetch_add(static_cast<long>(s.drain().size()), std::memory_order_relaxed);
+    for(auto const id : s.drain()) {
+        drained.push_back(id);
+    }
 
-    // Every id inserted left exactly once: either erased normally or drained for reclaim.
-    CHECK(erased.load() + drained.load() == static_cast<long>(K_IDS));
+    // Every id inserted left exactly once: either erased normally or drained for reclaim. A count
+    // would let one id drained twice hide another that was lost.
+    std::vector<std::uint64_t> all = erased;
+    all.insert(all.end(), drained.begin(), drained.end());
+    std::ranges::sort(all);
+    std::vector<std::uint64_t> expected(K_IDS);
+    std::ranges::iota(expected, std::uint64_t{0});
+    CHECK(all == expected);
     CHECK(s.empty());
 }

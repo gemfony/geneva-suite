@@ -1,3 +1,5 @@
-This directory contains a manual test / usage demo of the GThreadPool class,
-which lets you schedule jobs with a fixed number of continuously running threads.
-If everything runs smoothely, there will be no output from the program.
+This directory contains a load test of the GThreadPool class, run by hand. It submits
+tasks to the pool in several rounds, optionally resizing the pool while they run
+(--n_resize_events), and checks that every task ran once per round. If everything runs
+smoothly, there is no output and the exit code is 0; a task run a wrong number of times,
+or an exception nobody asked for, is reported and the exit code is 1.

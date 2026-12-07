@@ -27,6 +27,12 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of the concepts of GTypeTraitsT. The static_asserts below are the test: if a
+ * concept changes its answer, this file no longer compiles.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdint>

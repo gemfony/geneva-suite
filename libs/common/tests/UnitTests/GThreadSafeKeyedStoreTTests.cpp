@@ -27,12 +27,23 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GThreadSafeKeyedStoreT, the thread-safe map of the collection (courtier holds
+ * the items in flight in it). The cases pin set, get, remove, take and drain, waitUntilEmpty() and
+ * the wake-up of a waiter, and, under concurrency, that every entry is handed out exactly once and
+ * keeps its value. A red means an item is lost or returned to the work queue twice, or a shutdown
+ * waits its whole limit.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <latch>
 #include <memory>
+#include <numeric>
 #include <optional>
 #include <string>
 #include <thread>
@@ -46,6 +57,10 @@ using namespace Gem::Common::Concurrency;
 
 namespace {
 using Store = GThreadSafeKeyedStoreT<std::string, int>;
+
+using namespace std::chrono_literals;
+constexpr auto WAIT_LIMIT = 10s; // what a wait may take at most
+constexpr auto WAKE_BOUND = 3s;  // what it takes when it is woken: about 50 ms
 } // namespace
 
 // ---------------------------------------------------------------------------
@@ -276,6 +291,16 @@ TEST_CASE(
 
     CHECK(out_of_range.load() == 0);
     CHECK(s.size() == static_cast<std::size_t>(K_WRITERS * K_PER_WRITER));
+    // Every key holds the value written to it: a lost or swapped entry also holds an in-range value
+    int wrong_values = 0;
+    for(int w = 0; w < K_WRITERS; ++w) {
+        for(int i = 0; i < K_PER_WRITER; ++i) {
+            if(s.get("w" + std::to_string(w) + "_k" + std::to_string(i)) != w * 1000 + i) {
+                ++wrong_values;
+            }
+        }
+    }
+    CHECK(wrong_values == 0);
 }
 
 /******************************************************************************/
@@ -289,11 +314,73 @@ TEST_CASE(
     CHECK(s.take("a") == std::optional<int>{1});
     CHECK_FALSE(s.take("a").has_value());
     CHECK(s.size() == 1);
+    // The wait returns the emptiness at its limit, so only its duration shows that take() woke it.
+    // Guards against a server that waits for its items in flight sleeping its whole limit.
     std::jthread const taker([&s] {
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
         static_cast<void>(s.take("b"));
     });
-    CHECK(s.waitUntilEmpty(std::chrono::seconds(5)));
+    auto const begin = std::chrono::steady_clock::now();
+    CHECK(s.waitUntilEmpty(WAIT_LIMIT));
+    CHECK(std::chrono::steady_clock::now() - begin < WAKE_BOUND);
+}
+
+TEST_CASE("GThreadSafeKeyedStoreT: drain wakes a waiter", "[common][keyed-store]") {
+    Store s;
+    s.set("a", 1);
+    s.set("b", 2);
+    std::jthread const drainer([&s] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        static_cast<void>(s.drain());
+    });
+    auto const begin = std::chrono::steady_clock::now();
+    CHECK(s.waitUntilEmpty(WAIT_LIMIT));
+    CHECK(std::chrono::steady_clock::now() - begin < WAKE_BOUND);
+}
+
+/******************************************************************************/
+// One thread hands ids back one by one while another reclaims everything in flight, as a consumer
+// does with the items it has given out when it shuts down. Every id must leave the store exactly
+// once: an id handed out twice would return one item to the work queue twice.
+TEST_CASE(
+    "GThreadSafeKeyedStoreT: concurrent take and drain hand every entry out exactly once",
+    "[common][keyed-store][concurrency]"
+) {
+    constexpr int K_IDS = 4096;
+    GThreadSafeKeyedStoreT<int, int> s;
+    for(int id = 0; id < K_IDS; ++id) {
+        s.set(id, id);
+    }
+
+    std::latch go{2};
+    std::vector<int> taken;
+    std::vector<int> drained;
+    {
+        std::jthread const taker([&] {
+            go.arrive_and_wait();
+            for(int id = 0; id < K_IDS; ++id) {
+                if(auto const v = s.take(id)) {
+                    taken.push_back(*v);
+                }
+            }
+        });
+        std::jthread const drainer([&] {
+            go.arrive_and_wait();
+            while(not s.empty()) {
+                for(auto const &[id, v] : s.drain()) {
+                    drained.push_back(v);
+                }
+            }
+        });
+    }
+
+    std::vector<int> all = taken;
+    all.insert(all.end(), drained.begin(), drained.end());
+    std::ranges::sort(all);
+    std::vector<int> expected(K_IDS);
+    std::ranges::iota(expected, 0);
+    CHECK(all == expected);
+    CHECK(s.empty());
 }
 
 /******************************************************************************/

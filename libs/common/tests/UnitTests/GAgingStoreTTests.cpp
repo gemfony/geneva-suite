@@ -27,6 +27,16 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GAgingStoreT, the store that keeps entries by key and in arrival order for a
+ * number of epochs and up to a capacity (courtier's networked consumer keeps its late returns in
+ * it). The cases pin both faces: what retain()/take and park()/drain hand back, which entries an
+ * epoch advance or the capacity evicts (the oldest first), that a cap or a TTL of 0 keeps nothing,
+ * and that concurrent park, drain and advance lose or duplicate no item. A red means entries
+ * survive too long, vanish early, or are handed out twice.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <atomic>
@@ -198,7 +208,8 @@ TEST_CASE(
     "GAgingStoreT: cap 0 and ttl_rounds 0 keep nothing in either face",
     "[common][aging-store]"
 ) {
-    // Cap 0 disables retention: retain() keeps nothing, not even until the next advance
+    // A cap of 0 and a TTL of 0 each disable retention: retain() keeps nothing, not even until the
+    // next advance
     const std::pair<std::size_t, std::uint64_t> bounds[] = {{0, 8}, {8, 0}};
     for(auto const &[cap, ttl] : bounds) {
         MoStore s;

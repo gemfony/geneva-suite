@@ -27,6 +27,13 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GErrorStreamer, the stream that builds the message of every GException: what
+ * it accumulates, that the time and place of the throw come first, and that manipulators of both
+ * kinds reach the text. A red means an error message loses its text or its place.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <iomanip>
@@ -64,7 +71,7 @@ TEST_CASE(
     CHECK(out.contains("gamma=x"));
 }
 
-TEST_CASE("GErrorStreamer: stream manipulators are honoured", "[common][error-streamer]") {
+TEST_CASE("GErrorStreamer: characters are written as characters", "[common][error-streamer]") {
     Gem::Common::GErrorStreamer s;
     // '\n' is a plain char forwarded through the generic templated
     // operator<< to the internal ostringstream.
@@ -106,7 +113,7 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "GErrorStreamer: content() is allocation-only and repeatable",
+    "GErrorStreamer: content() can be read repeatedly and does not consume the text",
     "[common][error-streamer]"
 ) {
     // content() returns a fresh std::string each call without disturbing the
@@ -147,6 +154,8 @@ TEST_CASE(
     "[common][error-streamer]"
 ) {
     Gem::Common::GErrorStreamer s;
-    s << "line" << '\n' << upperCase << std::hex << 255;
+    // NOLINTNEXTLINE(performance-avoid-endl): the manipulator overload is the subject
+    s << "line" << std::endl;
+    s << upperCase << std::hex << 255;
     CHECK(s.content() == "line\nFF");
 }

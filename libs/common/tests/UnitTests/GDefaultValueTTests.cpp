@@ -27,6 +27,12 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GDefaultValueT, the default value of a type that a parameter takes when
+ * nothing else is given: 0 for numbers, true for bool, the empty string.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdint>

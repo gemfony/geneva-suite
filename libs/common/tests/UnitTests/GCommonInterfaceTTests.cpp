@@ -27,6 +27,14 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GCommonInterfaceT, the root of every class that is copied, cloned, compared
+ * and serialized in the collection: clone() and clone<T>(), load(), compare(), name(), and the
+ * round trips through strings, streams and files in both archive formats. A red means an object
+ * loses state on a copy or a checkpoint, or a broken checkpoint file replaces a good one.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <concepts>
@@ -158,9 +166,9 @@ TEST_CASE(
 }
 
 // A converting clone runs per individual and iteration (the swarm, crossover, the best
-// individuals). The name of the target type is needed only for the message of a failed conversion:
-// before, it was demangled into a std::string on every call. The allocations are counted by
-// replacing the global allocation functions in this executable.
+// individuals). The name of the target type is needed only for the message of a failed conversion,
+// so a conversion that succeeds does not demangle it into a std::string. The allocations are
+// counted by replacing the global allocation functions in this executable.
 
 TEST_CASE(
     "GCommonInterfaceT::clone<T>: a conversion that succeeds allocates no more than the clone",
@@ -183,6 +191,7 @@ TEST_CASE(
     REQUIRE(plain);
     REQUIRE(converted);
     CHECK(converted->v() == 5);
+    CHECK(of_clone > 0); // the hook counts: otherwise the next check would compare 0 with 0
     CHECK(of_converting_clone == of_clone);
 }
 
@@ -240,11 +249,9 @@ TEST_CASE(
     "GCommonInterfaceT::name: defaults to the templated form when not overridden",
     "[common][interface][name]"
 ) {
+    // GTestObj does not override name_(), so name() gives the base's fixed text
     GTestObj const a;
-    // Default name_() returns "GCommonInterfaceT<g_class_type>" — the base
-    // does not see GTestObj's type via the virtual dispatch (we do not
-    // override name_ in GTestObj), but the call must succeed non-empty.
-    CHECK_FALSE(a.name().empty());
+    CHECK(a.name() == "GCommonInterfaceT<g_class_type>");
 }
 
 // ---------------------------------------------------------------------------

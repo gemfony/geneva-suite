@@ -34,9 +34,11 @@
 // Standard headers go here
 #include <chrono>
 #include <cmath>
+#include <future>
 #include <iostream>
 #include <random>
 #include <thread>
+#include <vector>
 
 // Boost headers go here
 
@@ -142,11 +144,11 @@ private:
 
 /************************************************************************/
 /**
- * This test tries to ascertain that GThreadPool works as expected. It submits
- * a given number of jobs to the pool, waits for their execution and submits them again
- * a user-definable number of times.
- *
- * TODO: Extract futures and check for errors
+ * A load test of GThreadPool, run by hand. It submits a number of tasks to the pool, waits for
+ * them and submits them again, a number of times, optionally resizing the pool while tasks run. It
+ * exits with 1 when a task was run a wrong number of times or threw without being asked to (with
+ * --simulate_thread_crash, the last task of the last round throws, and that exception must arrive
+ * through its future). The same behaviour is asserted in the unit tests (GThreadPoolTests.cpp).
  */
 // NOLINTNEXTLINE(readability-function-size) -- manual-test main: CLI setup, task submission loop, and result verification form one linear test scenario
 int main(int argc, char **argv) {
@@ -220,15 +222,19 @@ int main(int argc, char **argv) {
         (std::min)(static_cast<double>(n_resize_events) / static_cast<double>(n_iterations), 1.);
     std::bernoulli_distribution weighted_bool(resize_likelihood);
 
+    std::size_t n_failures = 0;
+    std::size_t n_exceptions = 0;
     for(std::size_t n = 0; n < n_iterations; n++) {
         // Submission number n
+        std::vector<std::future<void>> futures;
+        futures.reserve(n_jobs);
         for(std::size_t i = 0; i < n_jobs; i++) {
             bool stc = false;
             if(i == n_jobs - 1 && n == n_iterations - 1 && simulate_thread_crash) {
                 stc = true;
             }
 
-            gtp.async_schedule([&tasks, i, stc] { tasks.at(i)->process(stc); });
+            futures.push_back(gtp.async_schedule([&tasks, i, stc] { tasks.at(i)->process(stc); }));
         }
 
         if(n_resize_events > 0 && weighted_bool(gr)) {
@@ -239,17 +245,33 @@ int main(int argc, char **argv) {
             GEM_LOGGER << "Resized thread pool to size " << nt << '\n' << GEM_LOGGING;
         }
 
-        // Wait for all tasks to complete and check for errors
+        // Wait for all tasks to complete and collect their exceptions
         gtp.wait();
+        for(auto &f : futures) {
+            try {
+                f.get();
+            }
+            catch(GException const &) {
+                ++n_exceptions;
+            }
+        }
     }
 
     // Check that each task has been called exactly n_iterations times
     for(std::size_t i = 0; i < n_jobs; i++) {
         if(n_iterations != tasks.at(i)->processCalledValue()) {
+            ++n_failures;
             GEM_LOGGER << "In task " << i << ":" << '\n'
                        << "Got wrong number of calls: " << tasks.at(i)->processCalledValue() << "."
                        << '\n'
                        << GEM_LOGGING;
         }
     }
+    std::size_t const expected_exceptions = simulate_thread_crash ? 1 : 0;
+    if(n_exceptions != expected_exceptions) {
+        ++n_failures;
+        GEM_LOGGER << n_exceptions << " tasks threw, expected " << expected_exceptions << '\n'
+                   << GEM_LOGGING;
+    }
+    return n_failures == 0 ? 0 : 1;
 }
