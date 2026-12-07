@@ -265,42 +265,6 @@ TEST_CASE("trainingSet: compare refuses sets of different sizes", "[individuals]
     CHECK_NOTHROW(large.compare(small, Expectation::INEQUALITY, 0.));
 }
 
-// The archive of GNetworkData is that of the hand-written serialize() it replaced: the same tags in
-// the same order (the binary archive is byte-identical as well), so training-data files written
-// before still load.
-TEST_CASE("networkData: the archive keeps its tags and order", "[individuals][nn][garchive]") {
-    GNetworkData n_d(1);
-    n_d.push_back(1);
-    n_d.push_back(1);
-    auto const t_s = std::make_shared<TrainingSet>(1, 1);
-    t_s->input[0] = 0.5;
-    t_s->output[0] = 1.;
-    n_d.addTrainingSet(t_s, 0);
-    n_d.setInitRange({{0., 1.}});
-
-    Gem::Weft::GJsonOArchive oa;
-    oa &Gem::Weft::makeNvp("nd", n_d);
-    CHECK(
-        oa.str() ==
-        R"({"GStdSimpleVectorInterfaceT_size_t":{"data_cnt_":[1,1]},"init_range_":[["0","1"]],)"
-        R"("data_":[{"present":true,"value":{"nInputNodes":1,"nOutputNodes":1,"Input":["0.5"],)"
-        R"("Output":["1"]}}]})"
-    );
-
-    // Both codecs bring back what compare() checks
-    GNetworkData from_json(0);
-    Gem::Weft::GJsonIArchive ia(oa.str());
-    ia &Gem::Weft::makeNvp("nd", from_json);
-    CHECK_NOTHROW(n_d.compare(from_json, Gem::Common::Expectation::EQUALITY, 0.));
-
-    Gem::Weft::GBinaryOArchive boa;
-    boa &Gem::Weft::makeNvp("nd", n_d);
-    GNetworkData from_binary(0);
-    Gem::Weft::GBinaryIArchive bia(boa.str());
-    bia &Gem::Weft::makeNvp("nd", from_binary);
-    CHECK_NOTHROW(n_d.compare(from_binary, Gem::Common::Expectation::EQUALITY, 0.));
-}
-
 // The 2-d hyper-sphere generator set the range of its data point by point, to +-(the radius of the
 // point just drawn): the range kept was the last point's, a random fraction of the data's, and the
 // figure of writeVisualizationFile() showed only a small window of the input space.

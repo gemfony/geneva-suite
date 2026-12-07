@@ -52,14 +52,17 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EX
 
 # End-to-end test on the materialized default configuration: the stall criterion halts the run in well
 # under a second, and every pluggable monitor of the example is registered and exercised on the way,
-# recording into its stream under the default names.
-# The result is checked: one of 3 runs ends with a best result of at most 1e-2 (a parabola with its
-# minimum 0).
+# recording into its stream under the default names. The result is checked: one of 3 runs ends with a
+# best result of at most 1e-2 (a parabola with its minimum 0) and leaves a table of every monitor the
+# options switch on, with at least one row (--log_all, --monitor_adaptions, --log_sigma,
+# --monitor_timings, in this order).
 # The adaption file shipped for GFunctionIndividual, beside the program
 GEM_COPY_ADAPTION_FILE ( GFunctionIndividual )
 
 GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 3 BEST_BELOW 1e-2
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+	FILES records/all_solutions.csv records/n_adaptions.csv records/adaptor_properties.csv
+		records/processing_times.csv
 	COMMAND ${EXECUTABLENAME} -a "ea(adaption=GFunctionIndividual.json)" --monitor_spec "d(0, -10, 10)" --log_all --monitor_adaptions --log_sigma --monitor_timings)
 SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 120)
 GEM_TEST_SIZE(${EXECUTABLENAME} S)

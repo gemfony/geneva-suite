@@ -48,7 +48,8 @@ SET(LIBRARIES_TO_LINK
 TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 		${LIBRARIES_TO_LINK})
 
-
+# The registered run measures every size and structure once and fails when a round trip returns an
+# object that differs from the one written; the times are not checked.
 ADD_TEST(${EXECUTABLENAME} ${EXECUTABLENAME})
 SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva" TIMEOUT 300)
 GEM_TEST_SIZE(${EXECUTABLENAME} M)

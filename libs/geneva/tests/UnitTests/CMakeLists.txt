@@ -39,6 +39,7 @@ SET ( ${EXECUTABLENAME}_SRCS
 	GAdaptionKernelTests.cpp
 	GGenomeTests.cpp
 	GGenomeBuilderTests.cpp
+	GParameterPropertyParserTests.cpp
 	GLayoutContainerTests.cpp
 	GGenomeProcessingTests.cpp
 	GNormalizedGenomeTests.cpp
@@ -261,7 +262,7 @@ ADD_TEST(NAME ${EXECUTABLENAME}-lost-return-parent
 	COMMAND ${EXECUTABLENAME} "[.lost-return-parent]")
 SET_TESTS_PROPERTIES(${EXECUTABLENAME}-lost-return-parent PROPERTIES LABELS "geneva"
 	PASS_REGULAR_EXPRESSION "FATAL: processBatch\\(\\): a work item that may not be substituted.*checkpoints written before the end: 0")
-GENEVA_UNIT_TEST_SIZE(${EXECUTABLENAME}-lost-return-parent S)
+GENEVA_UNIT_TEST_SIZE(${EXECUTABLENAME}-lost-return-parent M)
 
 # Two processes of the suite run the cases that write and read configuration files below the
 # temporary directory at the same time, ten rounds in a row, and both pass: every file a test writes

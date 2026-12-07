@@ -28,7 +28,6 @@
 ################################################################################
 
 ADD_SUBDIRECTORY ( GCommandContainerSerialization )
-ADD_SUBDIRECTORY ( GParameterPropertyParserTest )
 ADD_SUBDIRECTORY ( GRandomWalk )
 ADD_SUBDIRECTORY ( GResetToOptimizationStartTest )
 ADD_SUBDIRECTORY ( GSigmaSigmaAdaptionTest )

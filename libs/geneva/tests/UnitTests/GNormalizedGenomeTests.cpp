@@ -49,8 +49,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <memory>
+#include <set>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -338,6 +340,7 @@ TEST_CASE(
     "[normalized-genome]"
 ) {
     GNgBoxIndividual ind(64, -3., 7.);
+    auto const start = ind.parameterValues<double>();
     ind.randomInit(ActivityMode::ALL);
     auto const out = ind.parameterValues<double>();
     REQUIRE(out.size() == 64);
@@ -345,6 +348,9 @@ TEST_CASE(
         CHECK(x >= -3.);
         CHECK(x < 7.);
     }
+    // ... and draws them: a randomInit() that left the start or set one value for all is not one
+    CHECK(out != start);
+    CHECK(std::ranges::adjacent_find(out, std::ranges::not_equal_to{}) != out.end());
 }
 
 /******************************************************************************/
@@ -545,13 +551,18 @@ TEST_CASE(
         Genome::Unbounded{.init_range = {-2., 2.}}
     ); // unbounded single, init range [-2, 2)
     GNgErgoIndividual ind(b.build());
-    ind.randomInit(ActivityMode::ALL);
-    auto const out = ind.parameterValues<double>();
-    REQUIRE(out.size() == 2);
-    CHECK(out[0] >= -3.);
-    CHECK(out[0] < 7.); // a bounded parameter stays within its range
-    CHECK(out[1] >= -2.);
-    CHECK(out[1] < 2.); // an unbounded parameter random-inits within its init range
+    std::set<std::vector<double>> draws;
+    for(int draw = 0; draw < 10; ++draw) {
+        ind.randomInit(ActivityMode::ALL);
+        auto const out = ind.parameterValues<double>();
+        REQUIRE(out.size() == 2);
+        CHECK(out[0] >= -3.);
+        CHECK(out[0] < 7.); // a bounded parameter stays within its range
+        CHECK(out[1] >= -2.);
+        CHECK(out[1] < 2.); // an unbounded parameter random-inits within its init range
+        draws.insert(out);
+    }
+    CHECK(draws.size() > 1); // the values are drawn, not left at their start
 }
 
 /******************************************************************************/

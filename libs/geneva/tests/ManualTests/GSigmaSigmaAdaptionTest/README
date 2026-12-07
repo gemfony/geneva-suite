@@ -1,2 +1,10 @@
-In this folder, a small application creates plots of the random distribution used to 
-update sigmas in gauss adaptions
+A small program draws the multipliers with which the Gauss adaption kernel
+adapts sigma, for four values of sigma_sigma, and plots their distribution and
+the development of one sigma adapted without selection. As a test it checks
+that the logarithms of the multipliers have the mean 0 and the standard
+deviation sigma_sigma.
+
+Check the figures with the ROOT framework:
+
+root -l multiplierDistributions.C
+root -l sigmaDevelopment.C

@@ -54,6 +54,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "common/GReflectiveInterfaceT.hpp"
+#include "common/GScopeExitT.hpp"
 #include "courtier/GCourtierEnums.hpp" // ProcessingStatus
 #include "geneva/GFaultInjector.hpp"
 #include "geneva/GOptimizationEnums.hpp"
@@ -254,6 +255,19 @@ private:
     std::size_t n_members_ = 0;
 };
 
+/******************************************************************************/
+/**
+ * @brief Installs @p injector for the whole process and returns a guard that clears the registry
+ * when it ends: a check that fails while the injector is installed leaves none behind, which would
+ * make every later evaluation of the shard fail
+ * @param injector The injector
+ * @return The guard
+ */
+[[nodiscard]] auto installedInjector(std::unique_ptr<GFaultInjector> injector) {
+    GFaultInjectorRegistry::set(std::move(injector));
+    return Gem::Common::GScopeExitT([] { GFaultInjectorRegistry::clear(); });
+}
+
 } // namespace Gem::Tests
 
 GEM_REGISTER_ARCHIVABLE(Gem::Tests::GNeighborhoodRecorder) // NOLINT
@@ -274,7 +288,8 @@ TEST_CASE("fault injector: default (none registered) leaves evaluation untouched
 
 /******************************************************************************/
 TEST_CASE("fault injector: a THROW fault surfaces as EXCEPTION_CAUGHT", "[faultinj]") {
-    GFaultInjectorRegistry::set(std::make_unique<GConstantInjector>(GFaultInjector::Fault::THROW));
+    auto const injected =
+        installedInjector(std::make_unique<GConstantInjector>(GFaultInjector::Fault::THROW));
 
     GFISphere ind;
     REQUIRE(ind.is_due_for_processing());
@@ -287,9 +302,8 @@ TEST_CASE("fault injector: a THROW fault surfaces as EXCEPTION_CAUGHT", "[faulti
 
 /******************************************************************************/
 TEST_CASE("fault injector: a FLAG_ERROR fault surfaces as ERROR_FLAGGED", "[faultinj]") {
-    GFaultInjectorRegistry::set(
-        std::make_unique<GConstantInjector>(GFaultInjector::Fault::FLAG_ERROR)
-    );
+    auto const injected =
+        installedInjector(std::make_unique<GConstantInjector>(GFaultInjector::Fault::FLAG_ERROR));
 
     GFISphere ind;
     REQUIRE(ind.is_due_for_processing());
@@ -302,7 +316,8 @@ TEST_CASE("fault injector: a FLAG_ERROR fault surfaces as ERROR_FLAGGED", "[faul
 
 /******************************************************************************/
 TEST_CASE("fault injector: an explicit NONE fault is a pass-through", "[faultinj]") {
-    GFaultInjectorRegistry::set(std::make_unique<GConstantInjector>(GFaultInjector::Fault::NONE));
+    auto const injected =
+        installedInjector(std::make_unique<GConstantInjector>(GFaultInjector::Fault::NONE));
 
     GFISphere ind;
     CHECK_NOTHROW(ind.process());
@@ -317,9 +332,8 @@ TEST_CASE("fault injector: an explicit NONE fault is a pass-through", "[faultinj
 // another thread freed the injector that an evaluation was still calling (a use-after-free that
 // AddressSanitizer reports). get() hands out a shared owner that the caller holds for the call.
 TEST_CASE("fault injector: what get() returned stays usable after a clear", "[faultinj]") {
-    GFaultInjectorRegistry::set(
-        std::make_unique<GConstantInjector>(GFaultInjector::Fault::FLAG_ERROR)
-    );
+    auto const injected =
+        installedInjector(std::make_unique<GConstantInjector>(GFaultInjector::Fault::FLAG_ERROR));
     auto const held = GFaultInjectorRegistry::get();
     REQUIRE(held != nullptr);
 
@@ -333,7 +347,8 @@ TEST_CASE("fault injector: what get() returned stays usable after a clear", "[fa
 
 /******************************************************************************/
 TEST_CASE("fault injector: clearing restores the zero-cost default", "[faultinj]") {
-    GFaultInjectorRegistry::set(std::make_unique<GConstantInjector>(GFaultInjector::Fault::THROW));
+    auto const injected =
+        installedInjector(std::make_unique<GConstantInjector>(GFaultInjector::Fault::THROW));
     REQUIRE(GFaultInjectorRegistry::get() != nullptr);
 
     GFaultInjectorRegistry::clear();
@@ -350,26 +365,32 @@ TEST_CASE("fault injector: clearing restores the zero-cost default", "[faultinj]
 TEST_CASE("sep-CMA-ES keeps its lambda offspring when evaluations fail", "[faultinj][oa]") {
     // The consumer replaces a failed offspring by a clone of a successful one (the submission policy
     // of the tolerant algorithms), so the population keeps its lambda members and the run its
-    // progress although a third of all evaluations fail.
+    // progress although a third of all evaluations fail: from the start (1, 1), f = 2, the best gets
+    // below 1e-3 in 30 iterations (30 runs measured: all below 1e-5). A run without progress, which
+    // only samples around its start with the initial step size, hits that bar with about one of its
+    // 360 samples in 200; best of 3 (Inv 18).
     namespace OA = Gem::Geneva::OptimizationAlgorithms;
-    GFaultInjectorRegistry::set(std::make_unique<GEveryNthInjector>(3));
+    constexpr double BAR = 1e-3;
+    double best_fitness = std::numeric_limits<double>::max();
+    for(int attempt = 0; attempt < 3 && not(best_fitness < BAR); ++attempt) {
+        auto const injected = installedInjector(std::make_unique<GEveryNthInjector>(3));
+        auto const pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+        pop->settings().lambda = 12;
+        pop->settings().max_iterations = 30;
+        pop->settings().max_stall_iterations = 0;
+        pop->settings().report_interval = 100000;
+        pop->settings().emit_termination_reason = false;
+        pop->push_back(GFISphere().clone());
+        CHECK_NOTHROW(pop->optimize());
 
-    auto const pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
-    pop->settings().lambda = 12;
-    pop->settings().max_iterations = 15;
-    pop->settings().max_stall_iterations = 0;
-    pop->settings().report_interval = 100000;
-    pop->settings().emit_termination_reason = false;
-    pop->push_back(GFISphere().clone());
-    CHECK_NOTHROW(pop->optimize());
-    GFaultInjectorRegistry::clear();
-
-    CHECK(pop->size() == 12);
-    auto best = pop->getBestGlobalIndividual<GFISphere>();
-    REQUIRE(best);
-    CHECK(best->is_processed());
-    CHECK(std::isfinite(best->rawFitness(0)));
-    CHECK(best->rawFitness(0) < 2.); // not worse than the start (1, 1)
+        CHECK(pop->size() == 12);
+        auto best = pop->getBestGlobalIndividual<GFISphere>();
+        REQUIRE(best);
+        CHECK(best->is_processed());
+        CHECK(std::isfinite(best->rawFitness(0)));
+        best_fitness = std::min(best_fitness, best->rawFitness(0));
+    }
+    CHECK(best_fitness < BAR);
 }
 
 TEST_CASE("the swarm survives the failure of a whole neighborhood", "[faultinj][oa]") {
@@ -381,7 +402,7 @@ TEST_CASE("the swarm survives the failure of a whole neighborhood", "[faultinj][
     SECTION("in a later iteration the neighborhood is refilled and the run goes on") {
         auto injector = std::make_unique<GNeighborhoodInjector>(2, 2);
         const GNeighborhoodInjector *const watch = injector.get();
-        GFaultInjectorRegistry::set(std::move(injector));
+        auto const injected = installedInjector(std::move(injector));
 
         auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
         pop->settings().n_neighborhoods = 3;
@@ -403,7 +424,7 @@ TEST_CASE("the swarm survives the failure of a whole neighborhood", "[faultinj][
 
     SECTION("the members it lost are copies of its best, each a particle of its own") {
         // Guards against refilling a lost neighborhood from copies of the last iteration's particles
-        GFaultInjectorRegistry::set(std::make_unique<GNeighborhoodInjector>(2, 2));
+        auto const injected = installedInjector(std::make_unique<GNeighborhoodInjector>(2, 2));
         auto const recorder = std::make_shared<GNeighborhoodRecorder>(2, 4);
 
         auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
@@ -436,7 +457,7 @@ TEST_CASE("the swarm survives the failure of a whole neighborhood", "[faultinj][
     }
 
     SECTION("in the first iteration there is nothing to seed its best with: an error says so") {
-        GFaultInjectorRegistry::set(std::make_unique<GNeighborhoodInjector>(2, 0));
+        auto const injected = installedInjector(std::make_unique<GNeighborhoodInjector>(2, 0));
 
         auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
         pop->settings().n_neighborhoods = 3;
@@ -460,7 +481,7 @@ TEST_CASE("the EA forbids a substitute for its parents only", "[faultinj][oa]") 
     namespace OA = Gem::Geneva::OptimizationAlgorithms;
     auto injector = std::make_unique<GSubstitutableCounter>();
     const GSubstitutableCounter *const watch = injector.get();
-    GFaultInjectorRegistry::set(std::move(injector));
+    auto const injected = installedInjector(std::move(injector));
 
     auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().population_size = 8;

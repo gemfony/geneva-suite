@@ -124,6 +124,8 @@ TEST_CASE("a constraint tells whether it is violated and reports its policy", "[
     Gem::Common::GParserBuilder gpb;
     GSphereConstraint described(2.5);
     CHECK_NOTHROW(described.addConfigurationOptions(gpb));
+    CHECK(gpb.numberOfFileOptions() == 0);
+    CHECK(gpb.numberOfCLOptions() == 0);
 
     Genome::GConstraintCombiner combiner;
     CHECK(combiner.combinerPolicy() == ConstraintCombinerPolicy::MULTIPLY_INVALID);

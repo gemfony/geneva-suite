@@ -60,15 +60,16 @@ IF(GEM_GPU_CONSUMER_ENABLED)
 ENDIF()
 
 # GEM_ADD_BEST_OF_TEST(NAME <name> ATTEMPTS <n> BEST_BELOW <value>|IMPROVES WORKING_DIRECTORY <dir>
-#                      [EXPECT <text>...] COMMAND <program> [<argument>...]): a ctest entry that
-# checks an example's result, not only its exit code: one of <n> runs must end with 0 and report a
-# best result of at most <value> -- or, for a run too short to come near an optimum, a best result
-# below that of its first iteration -- and contain every EXPECT text; CMakeModules/GemRunBestOf.cmake
-# says how the result is read. The search is stochastic, hence several runs (Invariant 18). A program
+#                      [EXPECT <text>...] [FILES <file>...] COMMAND <program> [<argument>...]): a ctest
+# entry that checks an example's result, not only its exit code: one of <n> runs must end with 0 and
+# report a best result of at most <value> -- or, for a run too short to come near an optimum, a best
+# result below that of its first iteration --, contain every EXPECT text in the order given and leave
+# every one of FILES (relative to <dir>) with more than one line; CMakeModules/GemRunBestOf.cmake says
+# how the result is read. The search is stochastic, hence several runs (Invariant 18). A program
 # given as a target name is run from its target file.
 FUNCTION(GEM_ADD_BEST_OF_TEST)
-	CMAKE_PARSE_ARGUMENTS(_t "IMPROVES" "NAME;ATTEMPTS;BEST_BELOW;WORKING_DIRECTORY" "COMMAND;EXPECT"
-		${ARGN})
+	CMAKE_PARSE_ARGUMENTS(_t "IMPROVES" "NAME;ATTEMPTS;BEST_BELOW;WORKING_DIRECTORY"
+		"COMMAND;EXPECT;FILES" ${ARGN})
 	IF(NOT DEFINED _t_BEST_BELOW AND NOT _t_IMPROVES)
 		MESSAGE(FATAL_ERROR "GEM_ADD_BEST_OF_TEST(${_t_NAME}): BEST_BELOW or IMPROVES says what is checked")
 	ENDIF()
@@ -82,7 +83,7 @@ FUNCTION(GEM_ADD_BEST_OF_TEST)
 	ENDIF()
 	ADD_TEST(NAME ${_t_NAME}
 		COMMAND ${CMAKE_COMMAND} -DPROGRAM=${_program} "-DARGS=${_t_COMMAND}"
-			-DATTEMPTS=${_t_ATTEMPTS} ${_check} "-DEXPECT=${_t_EXPECT}"
+			-DATTEMPTS=${_t_ATTEMPTS} ${_check} "-DEXPECT=${_t_EXPECT}" "-DFILES=${_t_FILES}"
 			-P ${PROJECT_SOURCE_DIR}/CMakeModules/GemRunBestOf.cmake
 		WORKING_DIRECTORY ${_t_WORKING_DIRECTORY})
 ENDFUNCTION()

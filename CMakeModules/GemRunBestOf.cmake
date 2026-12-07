@@ -4,7 +4,7 @@
 # and, with BEST_BELOW, reports a best result no larger than BEST_BELOW. Invoked with `cmake -P`:
 #
 #   cmake -DPROGRAM=<path> -DATTEMPTS=<n> [-DARGS=<a;b;...>] [-DBEST_BELOW=<value>] [-DIMPROVES=ON]
-#         [-DEXPECT=<text;text;...>] -P GemRunBestOf.cmake
+#         [-DEXPECT=<text;text;...>] [-DFILES=<path;path;...>] -P GemRunBestOf.cmake
 #
 # Geneva's random numbers are seeded from system entropy, so a program that checks a stochastic search
 # against a known optimum fails now and then although nothing is wrong. Repeating the run keeps the
@@ -17,21 +17,45 @@
 # at the registration, from the known optimum or from what a working run reaches (the registration
 # says which). IMPROVES checks a run too short to come near an optimum: the best so far of its last
 # reported iteration must be smaller than that of its first. EXPECT lists texts the output of a
-# passing attempt must contain (that a run used the device it was meant for, say).
+# passing attempt must contain, in the order given (that a run used the device it was meant for, say,
+# or that a second algorithm started after the first ended). FILES lists files, relative to the
+# working directory, that a passing attempt must leave with more than one line (a header alone is
+# not enough); they are removed before each attempt, so that a file an earlier run left does not
+# count.
 
 if(NOT DEFINED PROGRAM OR NOT DEFINED ATTEMPTS)
 	message(FATAL_ERROR "GemRunBestOf.cmake: PROGRAM and ATTEMPTS must be set")
 endif()
 
 foreach(_attempt RANGE 1 ${ATTEMPTS})
+	foreach(_file IN LISTS FILES)
+		file(REMOVE "${_file}")
+	endforeach()
 	execute_process(COMMAND ${PROGRAM} ${ARGS} RESULT_VARIABLE _rc
 		OUTPUT_VARIABLE _out ERROR_VARIABLE _out ECHO_OUTPUT_VARIABLE ECHO_ERROR_VARIABLE)
 	set(_why "exit ${_rc}")
+	# Each text is looked for behind the one before it
+	set(_rest "${_out}")
 	foreach(_text IN LISTS EXPECT)
-		string(FIND "${_out}" "${_text}" _at)
+		string(FIND "${_rest}" "${_text}" _at)
 		if(_rc EQUAL 0 AND _at EQUAL -1)
 			set(_rc 1)
-			set(_why "the output does not contain '${_text}'")
+			set(_why "the output does not contain '${_text}' (behind the texts before it)")
+		elseif(NOT _at EQUAL -1)
+			string(LENGTH "${_text}" _length)
+			math(EXPR _behind "${_at} + ${_length}")
+			string(SUBSTRING "${_rest}" ${_behind} -1 _rest)
+		endif()
+	endforeach()
+	foreach(_file IN LISTS FILES)
+		set(_lines "")
+		if(EXISTS "${_file}")
+			file(STRINGS "${_file}" _lines LIMIT_COUNT 2)
+		endif()
+		list(LENGTH _lines _n_file_lines)
+		if(_rc EQUAL 0 AND _n_file_lines LESS 2)
+			set(_rc 1)
+			set(_why "the run left no file ${_file} with more than one line")
 		endif()
 	endforeach()
 	if(_rc EQUAL 0 AND (DEFINED BEST_BELOW OR IMPROVES))

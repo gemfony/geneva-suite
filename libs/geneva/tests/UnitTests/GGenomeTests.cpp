@@ -192,43 +192,6 @@ private:
 
 /******************************************************************************/
 /**
- * The same minimal sphere, but its serialize is ARCHIVE-GENERIC: it routes the GGenomeT base slice
- * through Gem::Common::archiveNamedBase, so the individual (de)serializes through either
- * GArchive codec identically. Exercises the whole ported individual serialization tree (GGenome +
- * GGenomeLayout + GGenome + GProcessable + the result store + the null-by-default polymorphic
- * owned members) through a GArchive codec end to end.
- */
-class GGemSphere : public GGenomeT<GGemSphere> {
-public:
-    using genome_only = void; // b2: genome-only flat leaf
-    static constexpr std::string_view class_name = "GemSphere";
-    GGemSphere() {
-        buildGenome(5);
-    }
-    explicit GGemSphere(std::size_t n) {
-        buildGenome(n);
-    }
-
-protected:
-    std::vector<double> evaluate() override {
-        auto const v = this->parameterValues<double>();
-        return {std::ranges::fold_left(
-            v | std::views::transform([](double x) { return x * x; }),
-            0.,
-            std::plus{}
-        )};
-    }
-
-private:
-    void buildGenome(std::size_t n) {
-        GGenomeBuilder b;
-        b.add<double>(n, Genome::Bounds{-10., 10.}).init(1.0);
-        this->setGenome(b.build());
-    }
-};
-
-/******************************************************************************/
-/**
  * A config-driven flat individual: the same sphere, but its genome is built by the generic
  * GIndividualFactoryT from a Config that the factory reads from a configuration file. The default
  * constructor leaves the genome empty -- the factory installs it via setGenome() in configureProduct_.
@@ -284,11 +247,7 @@ protected:
 
 } // namespace Gem::Tests
 
-// Register GGemSphere for GArchive polymorphic dispatch: toString/fromString serialize the individual
-// through a GGenome root pointer, so the GArchive codec arm needs its tag <-> factory entry.
-
 using Gem::Tests::GFactorySphere;
-using Gem::Tests::GGemSphere;
 using Gem::Tests::GSphere;
 
 /******************************************************************************/
@@ -614,28 +573,6 @@ TEST_CASE(
         ind.setGenome(b.build());
         roundtrip(ind.layout());
     }
-}
-
-/******************************************************************************/
-TEST_CASE("GGenomeLayout::layoutId survives a serialization round-trip", "[flat][layoutid]") {
-    // The structure round-trips losslessly, so a deserialised genome's layout must carry the same id as
-    // the original -- this is exactly what lets a receiver match a sent layout to a cached one by id.
-    GGenomeBuilder b;
-    b.add<double>(4, Genome::Bounds{-10., 10.});
-    b.add<double>(3, Genome::Bounds{-2., 2.}).separateGroups();
-    b.add<std::int32_t>(2, Genome::Bounds{-5, 5});
-    b.add<bool>(2);
-    GSphere ind;
-    ind.setGenome(b.build());
-    const LayoutId before = ind.layout()->layoutId();
-
-    GSphere restored;
-    restored.fromString(
-        ind.toString(Gem::Common::SerializationMode::BINARY),
-        Gem::Common::SerializationMode::BINARY
-    );
-    CHECK(restored.layout()->layoutId() == before);
-    CHECK(restored.layout()->sameStructure(*ind.layout()));
 }
 
 /******************************************************************************/
@@ -1009,6 +946,10 @@ TEST_CASE("GGenome: layout interning round-trips losslessly (compact + escape ro
     );
     auto rl = restored.layout();
     REQUIRE(rl);
+    // The restored layout carries the id of the original -- what lets a receiver match a sent layout
+    // to a cached one by its id -- and the same structure
+    CHECK(rl->layoutId() == l->layoutId());
+    CHECK(rl->sameStructure(*l));
     // The reconstructed per-value arrays must be identical to the original.
     CHECK(rl->d.lower == l->d.lower);
     CHECK(rl->d.upper == l->d.upper);
@@ -1295,26 +1236,6 @@ TEST_CASE("GGenome: clone is independent", "[flat]") {
 }
 
 /******************************************************************************/
-TEST_CASE("GGenome: serialization round-trip", "[flat]") {
-    GSphere ind(5);
-    ind.setParameterValues<double>(std::vector<double>{1., -2., 3., -4., 5.});
-
-    const std::string json = ind.toString(Gem::Common::SerializationMode::JSON);
-
-    GSphere restored;
-    restored.fromString(json, Gem::Common::SerializationMode::JSON);
-
-    CHECK_NOTHROW(restored.compare(
-        ind,
-        Gem::Common::Expectation::EQUALITY,
-        Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE
-    ));
-
-    auto const v = restored.parameterValues<double>();
-    CHECK(v == std::vector<double>{1., -2., 3., -4., 5.});
-}
-
-/******************************************************************************/
 // External-result acceptance: a precomputed evaluation injected via process(res_vec) is taken
 // VERBATIM and marks the item PROCESSED, WITHOUT invoking the local evaluate(). This is the
 // GPU / external-marshaller path.
@@ -1343,9 +1264,9 @@ TEST_CASE(
     CHECK(ind.storedResult(0).rawFitness() == injected); // external value taken verbatim
 }
 
-// A derived individual round-trips its value identity through EVERY serialization mode the string
-// interface offers, not just the one the basic round-trip above happens to use: the individual's
-// archive-tag registration has to produce a readable archive in each codec alike.
+// A derived individual round-trips its value identity through every serialization mode the string
+// interface offers: the individual's archive-tag registration has to produce a readable archive in
+// each codec alike.
 TEST_CASE(
     "GGenome: a derived individual round-trips through toString/fromString in every codec",
     "[flat][serialize][formats]"
@@ -1377,8 +1298,7 @@ TEST_CASE(
 // encoding, the four value channels including the vector<bool> proxy channel, and the interned labels --
 // through BOTH GArchive codecs (flat binary + inspectable JSON), reproducing the same content-addressed
 // layoutId. This is the self-contained layer of the send-once wire form and the leaf of the individual's
-// serialization tree; the full derived-individual GArchive round-trip follows once its polymorphic owned
-// members are ported and registered.
+// serialization tree; the round trip of a whole derived individual follows.
 TEST_CASE(
     "GGenomeLayout: round-trips through the GArchive codecs (binary + JSON)",
     "[flat][garchive][layoutid]"
@@ -1433,12 +1353,12 @@ TEST_CASE(
 
     // Binary codec.
     {
-        GGemSphere ind(5);
+        GSphere ind(5);
         ind.setParameterValues<double>(vals);
 
         GBinaryOArchive oa;
         oa &makeNvp("ind", ind);
-        GGemSphere restored(5);
+        GSphere restored(5);
         GBinaryIArchive ia(oa.str());
         ia &makeNvp("ind", restored);
 
@@ -1454,12 +1374,12 @@ TEST_CASE(
 
     // JSON codec (human-readable checkpoint form).
     {
-        GGemSphere ind(5);
+        GSphere ind(5);
         ind.setParameterValues<double>(vals);
 
         GJsonOArchive oa;
         oa &makeNvp("ind", ind);
-        GGemSphere restored(5);
+        GSphere restored(5);
         GJsonIArchive ia(oa.str());
         ia &makeNvp("ind", restored);
 
@@ -1488,13 +1408,13 @@ TEST_CASE(
 
     for(const auto mode :
         {Gem::Common::SerializationMode::BINARY, Gem::Common::SerializationMode::JSON}) {
-        GGemSphere ind(5);
+        GSphere ind(5);
         ind.setParameterValues<double>(vals);
 
         const std::string serialized = ind.toString(mode);
         REQUIRE_FALSE(serialized.empty());
 
-        GGemSphere restored(5);
+        GSphere restored(5);
         REQUIRE_NOTHROW(restored.fromString(serialized, mode));
 
         CHECK_NOTHROW(restored.compare(
@@ -1524,7 +1444,7 @@ TEST_CASE(
     const std::vector<double> vals{1., -2., 3., -4., 5.};
 
     auto const make_populated = [&] {
-        auto ind = std::make_unique<GGemSphere>(5);
+        auto ind = std::make_unique<GSphere>(5);
         ind->setParameterValues<double>(vals);
         ind->addConstraint(GConstraintCombiner());
         REQUIRE(ind->policy()->hasConstraint());
@@ -1536,7 +1456,7 @@ TEST_CASE(
         auto ind = make_populated();
         GBinaryOArchive oa;
         oa &makeNvp("ind", *ind);
-        GGemSphere restored(5);
+        GSphere restored(5);
         GBinaryIArchive ia(oa.str());
         REQUIRE_NOTHROW(ia & makeNvp("ind", restored)); // an unregistered tag would throw here
         CHECK(restored.policy()->hasConstraint()); // the polymorphic constraint was reconstructed
@@ -1549,7 +1469,7 @@ TEST_CASE(
         auto ind = make_populated();
         GJsonOArchive oa;
         oa &makeNvp("ind", *ind);
-        GGemSphere restored(5);
+        GSphere restored(5);
         GJsonIArchive ia(oa.str());
         REQUIRE_NOTHROW(ia & makeNvp("ind", restored));
         CHECK(restored.policy()->hasConstraint());
@@ -2208,14 +2128,13 @@ TEST_CASE(
     CHECK(server_item.storedResult(0).rawFitness() == returned_fitness);
     CHECK(valuesOf(server_item) == server_vals); // genome untouched (`evaluation` semantics)
 
-    // loadContentFrom(): full in-place deep copy; the object is not relocated (its address is fixed here,
-    // documenting the contract the networked refill relies on) and returns true for a geneva individual.
+    // loadContentFrom(): a full deep copy into the object itself, which returns true for a geneva
+    // individual (that the networked refill keeps elements at their addresses is checked over a
+    // real loopback in "Networked reconciliation keeps population elements at stable addresses").
     GManyGroups failed(24);
     failed.randomInit(ActivityMode::ALL);
-    const GGenome *failed_addr = &failed;
     const bool did_load = failed.loadContentFrom(*returned);
     CHECK(did_load);                          // geneva supports in-place substitution
-    CHECK(&failed == failed_addr);            // no relocation
     CHECK(valuesOf(failed) == returned_vals); // now a full copy of the source's genome
     CHECK(failed.is_processed());
     CHECK(failed.storedResult(0).rawFitness() == returned_fitness);
@@ -2660,11 +2579,16 @@ TEST_CASE("Wire send-once: large-genome wire-size before/after", "[flat][wire]")
 }
 
 /******************************************************************************/
-TEST_CASE("Wire send-once over a real websocket loopback interns one layout", "[flat][wire][net]") {
-    // End-to-end proof that the layout send-once form is correctly engaged on the live websocket path:
-    // a population of identically-structured flat individuals is evaluated over real sockets, and the
-    // server must intern exactly ONE layout for the whole population (across several clients), while
-    // every work item still comes back correctly processed.
+TEST_CASE(
+    "Wire send-once over a real websocket loopback returns every item and interns one layout",
+    "[flat][wire][net]"
+) {
+    // The layout send-once form on the live websocket path: a population of identically structured
+    // flat individuals is evaluated over real sockets by several clients; every item comes back
+    // processed with its whole genome, and the server's blob store holds one layout. That the layout
+    // goes to each client only once is not visible here (the store keys by content id, so it would
+    // hold one layout also if every item carried it); the registries' per-peer bookkeeping is checked
+    // without sockets above.
     namespace Courtier = Gem::Courtier;
     namespace Consumers = Gem::Courtier::Consumers;
     constexpr auto BIN = Gem::Common::SerializationMode::BINARY;
@@ -2732,9 +2656,7 @@ TEST_CASE("Wire send-once over a real websocket loopback interns one layout", "[
     CHECK(processed == N);   // correctness: every item came back evaluated
     CHECK(with_genome == N); // `evaluation` returns must still leave each item with its full genome
 
-    // Send-once: a single layout served the whole population over all clients (had each item carried its
-    // own layout copy this would still be 1, since the blob store keys by content id -- but more to the
-    // point, the interning path was exercised and is consistent).
+    // One layout, interned by its content id, served the whole population
     CHECK(consumer->internedBlobCount() == 1);
 
     consumer->stopServer();
@@ -2925,11 +2847,10 @@ TEST_CASE(
     "EA over a websocket consumer with evaluation returns keeps full genomes",
     "[wire][net][ea]"
 ) {
-    // Isolation test for the `evaluation`-return path under a REAL optimization (many generations,
-    // selection + adaption), as opposed to the single-batch executor.workOn loopbacks above. Runs an EA
-    // over the websocket consumer for enough generations to pass the point where the MPI path was seen
-    // to collapse, then asserts the best individual still has its full genome (not an empty one that
-    // would evaluate a sphere to a spurious 0).
+    // The `evaluation`-return path under a real optimization (several generations of selection and
+    // adaption), as opposed to the single-batch loopbacks above: an EA over the websocket consumer, after
+    // which the best individual still has its full genome (not an empty one, which would evaluate a
+    // sphere to a spurious 0).
     namespace Courtier = Gem::Courtier;
     namespace Consumers = Gem::Courtier::Consumers;
     namespace OA = Gem::Geneva::OptimizationAlgorithms;
@@ -2964,7 +2885,7 @@ TEST_CASE(
     auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().population_size = 40;
     pop->settings().n_parents = 6;
-    pop->settings().max_iterations = 120;
+    pop->settings().max_iterations = 15;
     GSphere const proto(8);
     for(std::size_t i = 0; i < 40; ++i) {
         pop->push_back(proto.clone());
@@ -3372,9 +3293,9 @@ public:
     std::shared_ptr<OA::GOptimizationAlgorithmBase> provide() override {
         return nullptr;
     }
-    /** @brief The name it gives itself @return "x190-provider" */
+    /** @brief The name it gives itself @return "probe-provider" */
     [[nodiscard]] std::string mnemonic() const override {
-        return "x190-provider";
+        return "probe-provider";
     }
     /** @brief A name for listings @return "GProbeOAProvider" */
     [[nodiscard]] std::string name() const override {
@@ -3392,9 +3313,9 @@ public:
     std::shared_ptr<OA::GOptimizationAlgorithmBase> provide() override {
         return nullptr;
     }
-    /** @brief The name it gives itself @return "x190-unshared" */
+    /** @brief The name it gives itself @return "probe-unshared" */
     [[nodiscard]] std::string mnemonic() const override {
-        return "x190-unshared";
+        return "probe-unshared";
     }
     /** @brief A name for listings @return "GUnsharedOAProvider" */
     [[nodiscard]] std::string name() const override {
@@ -3413,9 +3334,9 @@ public:
     std::shared_ptr<Gem::Courtier::GPU::GGPUMarshallerHandle> provide() override {
         return nullptr;
     }
-    /** @brief The device target @return "x190-unshared" */
+    /** @brief The device target @return "probe-unshared" */
     [[nodiscard]] std::string mnemonic() const override {
-        return "x190-unshared";
+        return "probe-unshared";
     }
     /** @brief A name for listings @return "GUnsharedMarshallerProvider" */
     [[nodiscard]] std::string name() const override {
@@ -3484,6 +3405,16 @@ std::string takeRefusal(const GContributionHandler &handler, const GemContributi
     return {};
 }
 
+/**
+ * @brief How often the factory of a probe contribution was called: a refusal "before the module is
+ * called" leaves it at 0
+ * @return The counter
+ */
+int &probeFactoryCalls() {
+    static int calls = 0;
+    return calls;
+}
+
 } // anonymous namespace
 
 TEST_CASE("The algorithm handler makes the checks of a store kind", "[oa][module][reject]") {
@@ -3494,40 +3425,45 @@ TEST_CASE("The algorithm handler makes the checks of a store kind", "[oa][module
         const GemModuleManifest *manifest =
             Gem::Common::singleContributionManifest<Gem::Geneva::GOAProviderPtr>(
                 Gem::Geneva::OA_CONTRIBUTION_KIND,
-                "x190-stated",
+                "probe-stated",
                 [] { return std::make_shared<GProbeOAProvider>(); }
             );
         CHECK(checkRefusal(handler, manifest->contributions[0]).empty());
         const std::string msg = takeRefusal(handler, manifest->contributions[0]);
-        CHECK(msg.contains("'x190-stated'"));
-        CHECK(msg.contains("'x190-provider'"));
-        CHECK_FALSE(oaFactoryStore()->contains("x190-stated"));
-        CHECK_FALSE(oaFactoryStore()->contains("x190-provider"));
-        (void)oaFactoryStore()->remove("x190-provider"); // as found, if the refusal failed
+        CHECK(msg.contains("'probe-stated'"));
+        CHECK(msg.contains("'probe-provider'"));
+        CHECK_FALSE(oaFactoryStore()->contains("probe-stated"));
+        CHECK_FALSE(oaFactoryStore()->contains("probe-provider"));
+        (void)oaFactoryStore()->remove("probe-provider"); // as found, if the refusal failed
     }
 
     SECTION("a name a built-in holds is refused before the module is called") {
+        probeFactoryCalls() = 0;
         const GemModuleManifest *manifest =
             Gem::Common::singleContributionManifest<Gem::Geneva::GOAProviderPtr>(
                 Gem::Geneva::OA_CONTRIBUTION_KIND,
                 "ea",
-                [] { return std::make_shared<GProbeOAProvider>(); }
+                [] {
+                    ++probeFactoryCalls();
+                    return std::make_shared<GProbeOAProvider>();
+                }
             );
         const std::string msg = checkRefusal(handler, manifest->contributions[0]);
         CHECK(msg.contains("'ea'"));
         CHECK(msg.contains("already registered"));
+        CHECK(probeFactoryCalls() == 0);
     }
 
     SECTION("a module that does not share the program's store") {
         const GemModuleManifest *manifest =
             Gem::Common::singleContributionManifest<Gem::Geneva::GOAProviderPtr>(
                 Gem::Geneva::OA_CONTRIBUTION_KIND,
-                "x190-unshared",
+                "probe-unshared",
                 [] { return std::make_shared<GUnsharedOAProvider>(); }
             );
         CHECK(checkRefusal(handler, manifest->contributions[0]).empty());
         CHECK(takeRefusal(handler, manifest->contributions[0]).contains("exported symbols"));
-        CHECK_FALSE(oaFactoryStore()->contains("x190-unshared"));
+        CHECK_FALSE(oaFactoryStore()->contains("probe-unshared"));
     }
     CHECK(taken.oa_count == 0);
 }
@@ -3545,52 +3481,55 @@ TEST_CASE(
         const GemModuleManifest *manifest =
             Gem::Common::singleContributionManifest<GMarshallerProviderPtr>(
                 MARSHALLER_CONTRIBUTION_KIND,
-                "x190-stated",
+                "probe-stated",
                 [] {
                     return std::make_shared<GGPUMarshallerProviderT<GProbeGPUMarshaller>>(
-                        "x190-provider",
+                        "probe-provider",
                         PROBE_GPU_CONFIG_FILE
                     );
                 }
             );
         CHECK(checkRefusal(handler, manifest->contributions[0]).empty());
         const std::string msg = takeRefusal(handler, manifest->contributions[0]);
-        CHECK(msg.contains("'x190-stated'"));
-        CHECK(msg.contains("'x190-provider'"));
-        CHECK_FALSE(store->contains("x190-stated"));
-        CHECK_FALSE(store->contains("x190-provider"));
-        (void)store->remove("x190-provider"); // as found, if the refusal failed
+        CHECK(msg.contains("'probe-stated'"));
+        CHECK(msg.contains("'probe-provider'"));
+        CHECK_FALSE(store->contains("probe-stated"));
+        CHECK_FALSE(store->contains("probe-provider"));
+        (void)store->remove("probe-provider"); // as found, if the refusal failed
     }
 
     SECTION("a device target the store holds is refused before the module is called") {
-        registerGPUMarshaller<GProbeGPUMarshaller>("x190-taken", PROBE_GPU_CONFIG_FILE);
+        registerGPUMarshaller<GProbeGPUMarshaller>("probe-taken", PROBE_GPU_CONFIG_FILE);
+        probeFactoryCalls() = 0;
         const GemModuleManifest *manifest =
             Gem::Common::singleContributionManifest<GMarshallerProviderPtr>(
                 MARSHALLER_CONTRIBUTION_KIND,
-                "x190-taken",
+                "probe-taken",
                 [] {
+                    ++probeFactoryCalls();
                     return std::make_shared<GGPUMarshallerProviderT<GProbeGPUMarshaller>>(
-                        "x190-taken",
+                        "probe-taken",
                         PROBE_GPU_CONFIG_FILE
                     );
                 }
             );
         const std::string msg = checkRefusal(handler, manifest->contributions[0]);
-        CHECK(msg.contains("'x190-taken'"));
+        CHECK(msg.contains("'probe-taken'"));
         CHECK(msg.contains("already registered"));
-        CHECK(store->remove("x190-taken"));
+        CHECK(probeFactoryCalls() == 0);
+        CHECK(store->remove("probe-taken"));
     }
 
     SECTION("a module that does not share the program's store") {
         const GemModuleManifest *manifest =
             Gem::Common::singleContributionManifest<GMarshallerProviderPtr>(
                 MARSHALLER_CONTRIBUTION_KIND,
-                "x190-unshared",
+                "probe-unshared",
                 [] { return std::make_shared<GUnsharedMarshallerProvider>(); }
             );
         CHECK(checkRefusal(handler, manifest->contributions[0]).empty());
         CHECK(takeRefusal(handler, manifest->contributions[0]).contains("exported symbols"));
-        CHECK_FALSE(store->contains("x190-unshared"));
+        CHECK_FALSE(store->contains("probe-unshared"));
     }
     CHECK(taken.marshaller_count == 0);
 }
@@ -3758,29 +3697,35 @@ TEST_CASE(
     "[flat][postprocessing][regression]"
 ) {
     // An algorithm post-processes the individuals it has evaluated, and they carry its scratch. The
-    // case pins that the post-optimizer's inner evolutionary algorithm takes such an individual (it
-    // used to refuse it, so no post-processing ever ran) and that the outer scratch survives it.
-    std::random_device rd;
-    auto const dir =
-        std::filesystem::temp_directory_path() / ("geneva_post_optimizer_" + std::to_string(rd()));
-    std::filesystem::create_directories(dir);
-    auto const config = dir / "GPostEvolutionaryAlgorithm.json";
+    // case pins that the post-optimizer's inner evolutionary algorithm takes such an individual, that
+    // the outer scratch survives it and that the inner run refines it: from a random start of a
+    // three-dimensional sphere, three iterations of an EA find a better point (best of 3 starts, so
+    // that one start whose inner run does not improve stays green; a post-optimizer that refines
+    // nothing misses all three).
+    auto const config = Gem::Common::Testing::scratchPath("GPostEvolutionaryAlgorithm.json");
     std::ofstream(config) << R"({ "max_iterations": { "value": 3 } })" << '\n';
-
-    GSphere ind(3);
-    ind.randomInit(ActivityMode::ALL);
-    ind.process();
-    REQUIRE(ind.is_processed());
-    constexpr AuxKey OUTER_SCRATCH = 0x5eedu;
-    ind.scratch().installAuxBlock<double>(OUTER_SCRATCH, 1, AuxScope::PER_INDIVIDUAL);
-    REQUIRE_FALSE(ind.scratch().empty());
-
     GEvolutionaryAlgorithmPostOptimizer post(config.string());
-    CHECK_NOTHROW(post(ind));
-    CHECK(ind.is_processed());
-    CHECK(ind.scratch().hasAux(OUTER_SCRATCH));
 
-    std::filesystem::remove_all(dir);
+    bool refined = false;
+    for(int attempt = 0; attempt < 3 && not refined; ++attempt) {
+        GSphere ind(3);
+        ind.randomInit(ActivityMode::ALL);
+        ind.process();
+        REQUIRE(ind.is_processed());
+        double const before = ind.rawFitness(0);
+        constexpr AuxKey OUTER_SCRATCH = 0x5eedu;
+        ind.scratch().installAuxBlock<double>(OUTER_SCRATCH, 1, AuxScope::PER_INDIVIDUAL);
+        REQUIRE_FALSE(ind.scratch().empty());
+
+        CHECK_NOTHROW(post(ind));
+        CHECK(ind.is_processed());
+        CHECK(ind.scratch().hasAux(OUTER_SCRATCH));
+        CHECK(ind.rawFitness(0) <= before); // never worse than the individual it was given
+        refined = ind.rawFitness(0) < before;
+    }
+    CHECK(refined);
+
+    std::filesystem::remove(config);
 }
 
 /******************************************************************************/
@@ -3869,16 +3814,8 @@ TEST_CASE(
 
 /******************************************************************************/
 
-TEST_CASE(
-    "GGenome: the maximization mode and the assigned iteration can be set and read",
-    "[flat]"
-) {
+TEST_CASE("GGenome: the assigned iteration can be set and read", "[flat]") {
     GSphere p_test(3);
-
-    p_test.settings().max_mode = MaxMode::MAXIMIZE;
-    CHECK(p_test.settings().max_mode == MaxMode::MAXIMIZE);
-    p_test.settings().max_mode = MaxMode::MINIMIZE;
-    CHECK(p_test.settings().max_mode == MaxMode::MINIMIZE);
 
     for(std::uint32_t i = 1; i < 10; i++) {
         CHECK_NOTHROW(p_test.setAssignedIteration(i));

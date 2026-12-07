@@ -32,7 +32,8 @@
  * @brief The kit of geneva/testing/GIndividualTests.hpp refuses a problem class that keeps state
  * outside its localMembers_(): such a class passes the standard tests, and checkIndividual() fails.
  * The cases that must fail carry the tag [!shouldfail], so that Catch2 counts them as passed exactly
- * when one of their checks fails.
+ * when one of their checks fails; a control case runs the same checks on the class without its
+ * hidden state and must pass.
  */
 
 #include <catch2/catch_test_macros.hpp>
@@ -132,6 +133,16 @@ TEST_CASE("A class with a hidden offset passes the standard tests", "[geneva][in
     Gem::Geneva::Testing::testRegisteredForArchives<GHiddenOffsetProblem>();
     Gem::Geneva::Testing::testEvaluation<GHiddenOffsetProblem>(settings);
     Gem::Geneva::Testing::testRandomInitInsideBounds<GHiddenOffsetProblem>(settings);
+}
+
+/******************************************************************************/
+// The control of the [!shouldfail] cases below: the same class, with an offset of 0 that an archive
+// keeps, passes every check of the kit. A kit that failed for a reason of its own would fail here too,
+// so the cases below fail because of the hidden offset, not because the kit is broken.
+TEST_CASE("A class without a hidden offset passes the kit", "[geneva][individual-kit]") {
+    Gem::Geneva::Testing::testCopiesEvaluateAlike<GHiddenOffsetProblem>({});
+    Gem::Geneva::Testing::testEvaluation<GHiddenOffsetProblem>({});
+    Gem::Geneva::Testing::checkIndividual<GHiddenOffsetProblem>();
 }
 
 /******************************************************************************/

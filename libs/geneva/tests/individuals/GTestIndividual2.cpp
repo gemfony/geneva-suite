@@ -58,54 +58,33 @@ GTestIndividual2::GTestIndividual2() = default;
 /**
  * @brief The standard constructor
  *
- * Builds a flat genome holding n_objects double parameters, laid out according to the requested
- * parameter-object type so that the various flat-genome group representations can be performance-compared.
- *
- * @param n_objects The number of double parameters the genome should hold
- * @param otype The flavour of double parameter representation to build the genome from
+ * @param n_objects The number of double parameters the genome holds
+ * @param structure Bounded or unbounded parameters, in one adaption group or in one each
  */
-GTestIndividual2::GTestIndividual2(const std::size_t &n_objects, const PERFOBJECTTYPE &otype) {
-    using namespace Gem::Geneva;
-
+GTestIndividual2::GTestIndividual2(std::size_t n_objects, ParameterType structure) {
     Genome::GGenomeBuilder b;
-
-    // Fill with the requested amount of data of the requested type
-    switch(otype) {
-    case PERFOBJECTTYPE::PERFGDOUBLEOBJECT: {
-        // n unbounded double scalars, each with its own Gauss adaptor (GDoubleObject + adaptor).
-        for(std::size_t i = 0; i < n_objects; i++) {
-            b.add<double>(Genome::Unbounded{.init_range = {0., 1.}}).init(0.);
-        }
-    } break;
-
-    case PERFOBJECTTYPE::PERFGCONSTRDOUBLEOBJECT: {
-        // n constrained double scalars [-10, 10], each with its own Gauss adaptor.
-        for(std::size_t i = 0; i < n_objects; i++) {
-            b.add<double>(Genome::Bounds{-10., 10.}).init(0.);
-        }
-    } break;
-
-    case PERFOBJECTTYPE::PERFGCONSTRAINEDDOUBLEOBJECTCOLLECTION: {
-        // n constrained double parameters [-10, 10], each its own adaption group
-        // (GConstrainedDoubleObjectCollection of GConstrainedDoubleObject, each with own adaptor).
-        b.add<double>(n_objects, Genome::Bounds{-10., 10.}).separateGroups();
-    } break;
-
-    case PERFOBJECTTYPE::PERFGDOUBLECOLLECTION: {
-        // n unbounded double parameters sharing one adaptor.
+    switch(structure) {
+    case ParameterType::UNBOUNDED_SHARED:
         b.add<double>(n_objects, Genome::Unbounded{.init_range = {-10., 10.}});
-    } break;
+        break;
 
-    case PERFOBJECTTYPE::PERFGCONSTRAINEDDOUBLECOLLECTION: {
-        // n constrained double parameters [-10, 10] sharing one adaptor (GConstrainedDoubleCollection).
+    case ParameterType::BOUNDED_SHARED:
         b.add<double>(n_objects, Genome::Bounds{-10., 10.});
-    } break;
+        break;
 
-    default: {
+    case ParameterType::UNBOUNDED_PER_PARAMETER:
+        b.add<double>(n_objects, Genome::Unbounded{.init_range = {-10., 10.}}).separateGroups();
+        break;
+
+    case ParameterType::BOUNDED_PER_PARAMETER:
+        b.add<double>(n_objects, Genome::Bounds{-10., 10.}).separateGroups();
+        break;
+
+    default:
         throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer() << "Invalid object type requested: " << otype << '\n'
+            Gem::Common::GErrorStreamer()
+            << "Invalid genome structure requested: " << structure << '\n'
         );
-    }
     }
 
     this->setGenome(b.build());
@@ -130,7 +109,7 @@ GTestIndividual2::~GTestIndividual2() = default;
  * Every double group of this genome gets a Gauss adaptor (sigma 0.025 / sigma_sigma 0.1 / [0, 1] /
  * ad_prob 1).
  *
- * @return A shared pointer to the freshly built adaption configuration covering all double groups
+ * @return The adaption configuration covering all double groups
  */
 OptimizationAlgorithms::GAdaptionConfig GTestIndividual2::testAdaptionConfig() const {
     namespace OA = Gem::Geneva::OptimizationAlgorithms;

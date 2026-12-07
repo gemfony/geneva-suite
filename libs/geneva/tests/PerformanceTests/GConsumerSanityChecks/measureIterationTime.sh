@@ -91,6 +91,10 @@ NAME=$(basename "$X" | cut -c1-15) # the name the kernel keeps for the process
 # CPU time of one process, and of all processes of the benchmark, in clock ticks
 ticks() { awk '{print $14+$15}' "/proc/$1/stat" 2>/dev/null || echo 0; }
 allticks() { local s=0 p; for p in $(pgrep -x "$NAME"); do s=$((s + $(ticks "$p"))); done; echo $s; }
+# The processes below a pid, its children first, then theirs
+descendants() { local c; for c in $(pgrep -P "$1"); do echo "$c"; descendants "$c"; done; }
+# A free TCP port of the loopback interface, as the kernel hands it out
+free_port() { python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()'; }
 # puts the arrival time in front of every line of the server's output
 stamp() { while IFS= read -r l; do printf '%s %s\n' "$(date +%s.%N)" "$l"; done > srv.log; }
 
@@ -120,7 +124,7 @@ P
                 tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx 'OMPI_COMM_WORLD_RANK=0' && echo "$p"
             done | head -1)
     else
-        PORT=$((11000 + RANDOM % 2000))
+        PORT=$(free_port)
         # shellcheck disable=SC2086
         stdbuf -oL "$X" -c "$C" "--${C}_port" $PORT --wait_for_clients "$N" ${SRVOPTS:-} \
             > >(stamp) 2>&1 &
@@ -137,9 +141,13 @@ P
     sleep 10; t1=$(ticks "$S"); a1=$(allticks)
     TEND=$(date +%s.%N)
     NTHR=$(ls "/proc/$S/task" 2>/dev/null | wc -l); COMM=$(cat "/proc/$S/comm" 2>/dev/null)
+    # Only the processes this run started: its clients, the server and what the wrapper started
+    # (for MPI the ranks below mpirun), never those of another run or test on the host
+    local LEFT; LEFT=$(descendants "$WRAP")
     kill -INT "${PIDS[@]}" "$S" "$WRAP" 2>/dev/null; sleep 3
     kill "${PIDS[@]}" "$S" "$WRAP" 2>/dev/null; wait "${PIDS[@]}" "$WRAP" 2>/dev/null
-    pkill -x "$NAME" 2>/dev/null
+    # shellcheck disable=SC2086
+    [ -n "$LEFT" ] && kill -KILL $LEFT 2>/dev/null
 
     python3 - "$TEND" "$LABEL" "$C" "$N" "$POP" "$DELAY" "$((t1 - t0))" "$((a1 - a0))" \
         "$(getconf CLK_TCK)" "$COMM/$NTHR$WARN" <<'P'

@@ -48,7 +48,8 @@ SET(LIBRARIES_TO_LINK
 TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 		${LIBRARIES_TO_LINK})
 
-
+# The registered run draws the walks and fails when a bounded value leaves its range or a walk never
+# leaves its start (GRandomWalk.cpp says more).
 ADD_TEST(${EXECUTABLENAME} ${EXECUTABLENAME})
 SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva" TIMEOUT 120)
 GEM_TEST_SIZE(${EXECUTABLENAME} S)

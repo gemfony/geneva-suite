@@ -23,10 +23,11 @@
 #          the stop request and leave a final checkpoint of its last iteration; job 2 starts from
 #          it, as after kill.
 #
-# Job 2 must end with 0, start at the iteration after the checkpoint's, run on to its own limit, and
-# end with a best result that is not worse than the checkpoint's (minimisation). With json,binary the
-# test runs once per format. Every line of the verdict starts with OK: or FAIL:. The run directory is
-# removed when the test passes.
+# Job 2 must end with 0, start at the iteration after the checkpoint's and run on to its own limit.
+# Its best result must not be worse than the checkpoint's (minimisation) already in its first
+# iteration: a job 2 that started from scratch, or lost the best result the checkpoint holds, is worse
+# there. With json,binary the test runs once per format. Every line of the verdict starts with OK: or
+# FAIL:. The run directory is removed when the test passes.
 mode=$1; limit=$2; given_mnemonic=$3; mnemonic=$3; formats=$4; oa_config=$5; cp_dir=$6
 case $mnemonic in +*) mnemonic=${mnemonic#+}; algorithm= ;; *) algorithm="-a $mnemonic" ;; esac
 case $formats in
@@ -77,6 +78,8 @@ JSON
 
 # The iterations a job reported ("<iteration>: (<best>, ...) // best past: ..."), first and last
 iterations() { grep -E '^[0-9]+: \(' "$1" | cut -d: -f1; }
+# The best transformed fitness so far that a job reported in its first iteration
+first_best_past() { grep -E '^[0-9]+: \(' "$1" | head -n 1 | sed -n 's/.*best past: ([^,]*, *\([^)]*\)).*/\1/p'; }
 # The checkpoint files of a directory, without the temporary files of a write that was cut off
 checkpoints() { ls "$1" 2>/dev/null | grep '^checkpoint-'; }
 # The iteration a checkpoint of the format json holds, and the iteration and best fitness in its name
@@ -160,7 +163,13 @@ first=$(iterations job2.log | head -n 1); last=$(iterations job2.log | tail -n 1
 [ "$last" = "$((limit2 - 1))" ] || fail "job 2 ended at iteration $last, not $((limit2 - 1))"
 final2=$(checkpoints "$cp_dir" | grep -e '-final-' | head -n 1)
 [ -n "$final2" ] || fail "job 2 wrote no final checkpoint"
-awk -v a="$(cp_fitness "$final2")" -v b="$(cp_fitness "$checkpoint")" 'BEGIN { exit !(a + 0 <= b + 0) }' ||
-    fail "job 2's best $(cp_fitness "$final2") is worse than the checkpoint's $(cp_fitness "$checkpoint")"
-echo "OK: job 2 ran iterations $first to $last; best $(cp_fitness "$final2") (checkpoint: $(cp_fitness "$checkpoint"))"
+cp_best=$(cp_fitness "$checkpoint"); best1=$(first_best_past job2.log); best2=$(cp_fitness "$final2")
+[ -n "$cp_best" ] && [ -n "$best1" ] && [ -n "$best2" ] ||
+    fail "a best result cannot be read (checkpoint: '$cp_best', job 2: '$best1' first, '$best2' last)"
+# Not worse, allowing for the six digits of the reported value
+not_worse() { awk -v a="$1" -v b="$2" 'BEGIN { d = b < 0 ? -b : b; exit !(a + 0 <= b + 1e-5 * d + 1e-300) }'; }
+not_worse "$best1" "$cp_best" ||
+    fail "job 2's best in its first iteration, $best1, is worse than the checkpoint's $cp_best"
+not_worse "$best2" "$cp_best" || fail "job 2's best $best2 is worse than the checkpoint's $cp_best"
+echo "OK: job 2 ran iterations $first to $last; best $best1 first, $best2 last (checkpoint: $cp_best)"
 cd .. && rm -r "$run"

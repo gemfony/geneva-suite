@@ -66,9 +66,13 @@ SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOU
 GEM_TEST_SIZE(${EXECUTABLENAME} S)
 
 # The same run with the post-processor: every evaluated individual is refined by the 10-iteration
-# evolutionary algorithm of config/GPostEvolutionaryAlgorithm.json (about 2 s in Debug).
+# evolutionary algorithm of config/GPostEvolutionaryAlgorithm.json (about 2 s in Debug). That the
+# post-processor ran shows in the output: the inner algorithm states its rate of sigma adaption when it
+# starts, after the run has started (the run without the post-processor states it once, before).
 GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME}-post ATTEMPTS 3 BEST_BELOW 1e-2
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+	EXPECT "Starting an optimization run with algorithm \"Evolutionary Algorithm\""
+		"Algorithm \"ea\": the automatic sigma_sigma is"
 	COMMAND ${EXECUTABLENAME} --use_post_processor -a "ea(adaption=GFunctionIndividual.json)")
 SET_TESTS_PROPERTIES(${EXECUTABLENAME}-post PROPERTIES LABELS "geneva;example" TIMEOUT 120)
 GEM_TEST_SIZE(${EXECUTABLENAME}-post M)
