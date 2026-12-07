@@ -125,20 +125,21 @@ IF (Python3_Interpreter_FOUND)
 	# The placement of GSubClientOverheadSameJobId's second client job on a pid of the first job's
 	# Open MPI job family, on a busy host: while two processes take pids as fast as they can (a
 	# parallel ctest takes 20000 to 30000 a second), a program is started on a pid of a given family
-	# three times, each within 60 s. It runs 2 competitors and up to 16 racers at a time, so it
+	# three times, each within the 120 s that the launcher of GSubClientOverheadSameJobId allows each of
+	# its jobs. It runs 2 competitors and up to 16 racers at a time, so it
 	# declares 18 processors. On a host whose pid_max is too small for the placement it ends with 77
 	# and is skipped; the two SmallPidMax entries check that, with a stand-in pid_max of 32768 (the
 	# kernel's default). A placement check killed with SIGKILL leaves no competitor behind, also on
 	# such a host (it is killed before it places anything, and gives its placement check a stand-in
 	# pid_max large enough; PlacementKilledSmallPidMax checks that). Linux only: the pids are read
 	# from /proc.
-	# Each attempt gives up after its 60 s with a message of its own; the TIMEOUT lies above the three
+	# Each attempt gives up after its 120 s with a message of its own; the TIMEOUT lies above the three
 	# attempts (each may overrun its limit by the five seconds of one race) and the start, so that the
 	# check's message, not the end at the TIMEOUT, says why it is red.
 	IF (EXISTS /proc/sys/kernel/ns_last_pid)
 		ADD_TEST(NAME SpeedupToolsPidPlacementUnderLoad COMMAND ${SPEEDUP_TOOLS_CHECK} placement 2)
 		SET_TESTS_PROPERTIES(SpeedupToolsPidPlacementUnderLoad PROPERTIES
-			LABELS "geneva;benchmark" TIMEOUT 300 PROCESSORS 18 SKIP_RETURN_CODE 77)
+			LABELS "geneva;benchmark" TIMEOUT 480 PROCESSORS 18 SKIP_RETURN_CODE 77)
 		GEM_TEST_SIZE(SpeedupToolsPidPlacementUnderLoad L)
 
 		# The placement gives up at its time limit, as the check above relies on

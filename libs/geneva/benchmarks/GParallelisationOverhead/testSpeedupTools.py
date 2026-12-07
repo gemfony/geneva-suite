@@ -53,7 +53,7 @@ Usage:
   testSpeedupTools.py placement [<competitors>]
       the placement of the samejobid check on a busy host: while <competitors> processes (2 by
       default) take pids as fast as they can, a program is started three times on a pid of a given
-      job family, each time within 60 s
+      job family, each time within the 120 s the samejobid check allows
   testSpeedupTools.py placement-limit
       the placement gives up at its time limit: without racers it cannot take a pid of the
       family, and it returns soon after its limit instead of trying on
@@ -110,6 +110,9 @@ SKIP = 77
 MIN_FAMILY_PIDS = 16
 # The smallest pid_max with that many (past pid_max the kernel starts again at 300)
 DENSE_PID_MAX = MIN_FAMILY_PIDS * 65536 + 300
+# How long one placement on a pid of a job family may take: the samejobid check's launcher gives each
+# of its jobs this long, and the placement check, which stands in for it on a busy host, the same
+PLACEMENT_LIMIT = 120
 
 
 def fail(message):
@@ -521,7 +524,7 @@ def race_for(command, target, start, cycle, racers):
     return won
 
 
-def start_in_family(command, host, family, limit=120, racers=16, window=3000):
+def start_in_family(command, host, family, limit=PLACEMENT_LIMIT, racers=16, window=3000):
     """Starts command (mpirun and its arguments) on a pid whose job has the given family and returns
     that pid, or None if no such pid could be taken within limit seconds.
 
@@ -628,7 +631,8 @@ def launch_same_job_id(state, command):
 def check_placement(competitors):
     """start_in_family() on a busy host: competing processes take pids as fast as they can (a
     parallel ctest takes 20000 to 30000 a second), and a program must still be started on a pid
-    of the family of a pid some 40000 ahead, three times, within 60 s each. The competitors end
+    of the family of a pid some 40000 ahead, three times, each within PLACEMENT_LIMIT seconds (as the
+    samejobid check's launcher allows each of its jobs). The competitors end
     with this process, also when it is killed (PR_SET_PDEATHSIG)."""
     require_dense_families()
     host = socket.gethostname().split('.')[0]
@@ -655,11 +659,11 @@ def check_placement(competitors):
         for attempt in range(3):
             family = job_family(host, pid_ahead(last_pid(), 40000, limit))
             began = time.monotonic()
-            child = start_in_family(['true'], host, family, limit=60)
+            child = start_in_family(['true'], host, family)
             took = time.monotonic() - began
             if child is None:
                 fail(f'attempt {attempt + 1}: no pid of the job family {family:04x} was taken '
-                     f'within 60 s')
+                     f'within {PLACEMENT_LIMIT} s')
             code = os.waitstatus_to_exitcode(os.waitpid(child, 0)[1])
             if job_family(host, child) != family or code != 0:
                 fail(f'attempt {attempt + 1}: the program ran on pid {child} of the family '
