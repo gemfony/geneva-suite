@@ -71,7 +71,7 @@ namespace Gem::Tests {
  */
 class GTwoLayers : public GGenomeT<GTwoLayers> {
 public:
-    using genome_only = void; // the genome is all the state there is
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "GTwoLayers";
 
     GTwoLayers() {

@@ -26,8 +26,6 @@
 # collection for a list of contributors and copyright information.
 #
 
-# Runtime-loadable modules: an optimization problem and an optimization algorithm, each loaded by a
-
 # Optimization algorithms driven directly, without GOptimizer. The order of reading is in README.
 ADD_SUBDIRECTORY( direct-ea )
 ADD_SUBDIRECTORY( direct-sa )

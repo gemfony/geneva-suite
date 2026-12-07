@@ -49,8 +49,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <memory>
+#include <set>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -76,8 +78,7 @@ namespace Gem::Tests {
  */
 class GNgBoxIndividual : public GGenomeT<GNgBoxIndividual> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "GNgBoxIndividual";
 
     GNgBoxIndividual() {
@@ -123,8 +124,7 @@ private:
 /** A flat individual with n_double doubles and n_float floats, both in [-2, 6). */
 class GNgFpIndividual : public GGenomeT<GNgFpIndividual> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "GNgFpIndividual";
 
     GNgFpIndividual() {
@@ -153,12 +153,11 @@ private:
 /******************************************************************************/
 /**
  * A flat individual mixing a constrained group and an unbounded (plain) group on ONE
- * genome -- exercising bounded/unbounded coexistence (§2.5).
+ * genome -- exercising bounded/unbounded coexistence.
  */
 class GNgMixedIndividual : public GGenomeT<GNgMixedIndividual> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "GNgMixedIndividual";
 
     GNgMixedIndividual() {
@@ -208,8 +207,7 @@ private:
  */
 class GNgErgoIndividual : public GGenomeT<GNgErgoIndividual> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "GNgErgoIndividual";
 
     GNgErgoIndividual() = default;
@@ -238,9 +236,8 @@ using Gem::Tests::GNgMixedIndividual;
 namespace {
 
 /**
- * Faithful round-trip: equal to within a few ULP. Exact under today's identity store;
- * correctly-rounded (not necessarily bit-identical) under the normalized long-double
- * transfer to come (§2.1) -- so this assertion is durable across the transition.
+ * Faithful round-trip: equal to within 8 ULP of the larger of 1 and the magnitudes -- correctly
+ * rounded, not necessarily bit-identical, through the normalized internal store.
  */
 bool faithful(double a, double b) {
     const double tol =
@@ -251,10 +248,7 @@ bool faithful(double a, double b) {
 } // namespace
 
 /******************************************************************************/
-TEST_CASE(
-    "normalized-genome: reflecting fold contract (provenance: GConstrainedFPT::transfer)",
-    "[normalized-genome]"
-) {
+TEST_CASE("normalized-genome: reflecting fold contract", "[normalized-genome]") {
     // In-range -> identity.
     CHECK(foldConstrainedFP<double>(5., -10., 10.) == 5.);
     CHECK(foldConstrainedFP<double>(25., -10., 10.) == -5.); // reflected
@@ -304,7 +298,7 @@ TEST_CASE(
         auto const out = ind.parameterValues<double>();
         REQUIRE(out.size() == bx.vals.size());
         // The round-trip is correctly-rounded w.r.t. the NORMALIZED store, whose resolution is
-        // ULP(u)*scale (§2.1) -- i.e. SCALE-relative, not value-relative. So a small-magnitude value in a
+        // ULP(u)*scale -- i.e. SCALE-relative, not value-relative. So a small-magnitude value in a
         // wide box (e.g. -0.9 in [-1, 1e4)) round-trips to ~eps*scale, not ~eps*|value|. This is the
         // documented trade-off: a parameter's meaningful resolution is a fraction of its own range.
         const double scale = bx.hi - bx.lo;
@@ -338,6 +332,7 @@ TEST_CASE(
     "[normalized-genome]"
 ) {
     GNgBoxIndividual ind(64, -3., 7.);
+    auto const start = ind.parameterValues<double>();
     ind.randomInit(ActivityMode::ALL);
     auto const out = ind.parameterValues<double>();
     REQUIRE(out.size() == 64);
@@ -345,6 +340,9 @@ TEST_CASE(
         CHECK(x >= -3.);
         CHECK(x < 7.);
     }
+    // ... and draws them: a randomInit() that left the start or set one value for all is not one
+    CHECK(out != start);
+    CHECK(std::ranges::adjacent_find(out, std::ranges::not_equal_to{}) != out.end());
 }
 
 /******************************************************************************/
@@ -427,7 +425,7 @@ TEST_CASE(
     "[normalized-genome]"
 ) {
     // Box [-1, 10000): 9999 is accepted, 10000 (exactly the open upper) and 10001 both throw; below the
-    // lower bound throws too. (Mirrors the §2.6 worked example.)
+    // lower bound throws too.
     //! [constraints:half-open]
     GNgBoxIndividual ind(1, -1., 10000.); // the half-open box [-1, 10000)
     CHECK_NOTHROW(ind.setParameterValues<double>(std::vector<double>{9999.0}));
@@ -545,13 +543,18 @@ TEST_CASE(
         Genome::Unbounded{.init_range = {-2., 2.}}
     ); // unbounded single, init range [-2, 2)
     GNgErgoIndividual ind(b.build());
-    ind.randomInit(ActivityMode::ALL);
-    auto const out = ind.parameterValues<double>();
-    REQUIRE(out.size() == 2);
-    CHECK(out[0] >= -3.);
-    CHECK(out[0] < 7.); // a bounded parameter stays within its range
-    CHECK(out[1] >= -2.);
-    CHECK(out[1] < 2.); // an unbounded parameter random-inits within its init range
+    std::set<std::vector<double>> draws;
+    for(int draw = 0; draw < 10; ++draw) {
+        ind.randomInit(ActivityMode::ALL);
+        auto const out = ind.parameterValues<double>();
+        REQUIRE(out.size() == 2);
+        CHECK(out[0] >= -3.);
+        CHECK(out[0] < 7.); // a bounded parameter stays within its range
+        CHECK(out[1] >= -2.);
+        CHECK(out[1] < 2.); // an unbounded parameter random-inits within its init range
+        draws.insert(out);
+    }
+    CHECK(draws.size() > 1); // the values are drawn, not left at their start
 }
 
 /******************************************************************************/

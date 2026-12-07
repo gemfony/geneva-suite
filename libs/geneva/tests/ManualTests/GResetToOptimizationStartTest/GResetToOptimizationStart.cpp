@@ -38,60 +38,69 @@
 
 // Geneva header files go here
 #include "geneva/GOptimizer.hpp"
+#include "geneva/oa/GFactoryStore.hpp"
 
 // The individual that should be optimized
 #include "geneva/individuals/GFunctionIndividual.hpp"
 
 using namespace Gem::Geneva;
 
-const std::size_t N_RESETS = 3; // The number of resets performed for each algorithm
+const std::size_t N_RESETS = 3; // The number of runs of each algorithm, each followed by a reset
 
 /**
- * This manual test checks the functionality of the
- * resetToOptimizationStart() function of optimization algorithms.
- * We simply use the GOptimizer class so we may use its command line
- * parsing ability to retrieve algorithms.
+ * Checks resetToOptimizationStart() of every algorithm given with -a (by default of every registered
+ * algorithm): each algorithm runs N_RESETS times, each time on a new individual, and is reset after
+ * each run. After a reset the algorithm must hold no individual and must have forgotten its run --
+ * the iteration, the evaluations, the stalls and the best fitness. Ends with 1 if one of them is
+ * left, so that the next run would start where the last one ended.
  */
 int main(int argc, char **argv) {
     return runOptimization(argc, argv, {.optimize = [&](GOptimizer &go) -> int {
-                               //---------------------------------------------------------------------------
-                               // Create a factory for GFunctionIndividual objects and perform
-                               // any necessary initial work.
                                auto const gfif_ptr =
                                    std::make_shared<Individuals::GFunctionIndividualFactory>();
 
-                               // Check that algorithms were indeed registered and fix, if this was not the case.
                                if(go.nAlgorithms() == 0) {
-                                   GEM_LOGGER << "In GResetToOptimizationStart:" << '\n'
-                                              << "No algorithms were registered." << '\n'
-                                              << "We will add an Evolutionary Algorithm" << '\n'
-                                              << GEM_LOGGING;
-
-                                   go.addAlgorithm("ea");
+                                   for(auto const &provider : oaFactoryStore()->values()) {
+                                       go.addAlgorithm(provider->mnemonic());
+                                   }
                                }
 
-                               // Retrieve the registered algorithms
-                               auto const algorithms_cnt = go.getRegisteredAlgorithms();
-
-                               std::cout << "Got algorithms_cnt of size " << algorithms_cnt.size()
-                                         << '\n';
-
-                               for(auto const &alg_ptr : algorithms_cnt) {
-                                   for(std::size_t reset_counter = 0; reset_counter < N_RESETS;
-                                       reset_counter++) {
+                               int result = 0;
+                               for(auto const &alg_ptr : go.getRegisteredAlgorithms()) {
+                                   for(std::size_t run = 0; run < N_RESETS; run++) {
                                        auto ind =
                                            gfif_ptr->get_as<Individuals::GFunctionIndividual>();
                                        alg_ptr->push_back(ind->clone());
                                        alg_ptr->optimize();
+                                       alg_ptr->resetToOptimizationStart();
 
-                                       if(reset_counter < N_RESETS) {
-                                           alg_ptr->resetToOptimizationStart();
-                                           std::cout << "Algorithm was reset" << '\n';
+                                       auto const left = [&](char const *what) {
+                                           std::cout << "FAIL: " << alg_ptr->algorithmName()
+                                                     << " kept " << what << " after reset "
+                                                     << run + 1 << '\n';
+                                           result = 1;
+                                       };
+                                       if(alg_ptr->size() != 0) {
+                                           left("its individuals");
+                                       }
+                                       if(alg_ptr->iteration() != 0) {
+                                           left("its iteration");
+                                       }
+                                       if(alg_ptr->nEvaluations() != 0) {
+                                           left("its evaluations");
+                                       }
+                                       if(alg_ptr->stallCounter() != 0) {
+                                           left("its stalls");
+                                       }
+                                       if(alg_ptr->bestGlobalFitness() != Fitness{}) {
+                                           left("its best fitness");
                                        }
                                    }
                                }
 
-                               std::cout << "Done ..." << '\n';
-                               return 0;
+                               if(result == 0) {
+                                   std::cout << "OK: every reset forgot the run before it" << '\n';
+                               }
+                               return result;
                            }});
 }

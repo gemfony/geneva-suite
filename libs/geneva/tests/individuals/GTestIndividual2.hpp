@@ -51,7 +51,7 @@
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
-#include "geneva/oa/GSwarmAlgorithmPersonalityTraits.hpp"
+#include "geneva/individuals/GFunctionIndividual.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 class GAdaptionConfig;
@@ -59,42 +59,13 @@ class GAdaptionConfig;
 
 namespace Gem::Geneva::Individuals {
 
-/**
- * The types of objects to be tested in this class
- */
-enum class PERFOBJECTTYPE : Gem::Common::ENUMBASETYPE {
-    PERFGDOUBLEOBJECT = 0,
-    PERFGCONSTRDOUBLEOBJECT = 1,
-    PERFGCONSTRAINEDDOUBLEOBJECTCOLLECTION = 2,
-    PERFGDOUBLECOLLECTION = 3,
-    PERFGCONSTRAINEDDOUBLECOLLECTION = 4
-};
-
-constexpr auto gem_enum_names(PERFOBJECTTYPE) {
-    return std::to_array<std::pair<PERFOBJECTTYPE, std::string_view>>(
-        {{PERFOBJECTTYPE::PERFGDOUBLEOBJECT, "PERFGDOUBLEOBJECT"},
-         {PERFOBJECTTYPE::PERFGCONSTRDOUBLEOBJECT, "PERFGCONSTRDOUBLEOBJECT"},
-         {PERFOBJECTTYPE::PERFGCONSTRAINEDDOUBLEOBJECTCOLLECTION,
-          "PERFGCONSTRAINEDDOUBLEOBJECTCOLLECTION"},
-         {PERFOBJECTTYPE::PERFGDOUBLECOLLECTION, "PERFGDOUBLECOLLECTION"},
-         {PERFOBJECTTYPE::PERFGCONSTRAINEDDOUBLECOLLECTION, "PERFGCONSTRAINEDDOUBLECOLLECTION"}}
-    );
-}
-
-inline constexpr std::size_t N_PERF_OBJECT_TYPES = 5;
-
-/******************************************************************************/
-// PERFOBJECTTYPE streams as its underlying numeric value through the shared
-// machinery in GCommonEnums.hpp (its values are those of its name table).
-// Re-export the operators so ADL finds them in this namespace.
-using Gem::Common::operator<<;
-using Gem::Common::operator>>;
-
 /******************************************************************************/
 /**
- * This individual serves as the basis for unit tests of the individual hierarchy. At the time
- * of writing, it was included in order to be able to set the individual's personality without
- * weakening data protection.
+ * @brief An individual of n doubles in one of the four genome structures of GFunctionIndividual
+ * (ParameterType: bounded to [-10, 10] or unbounded with the init range [-10, 10], in one adaption
+ * group or in one group per parameter), evaluated as a parabola. GSerializationOverhead measures the
+ * adaption and the serialization of each structure with it, GRandomWalk draws the walk that the
+ * adaption of each makes, and the standard tests check its round trips.
  */
 class GTestIndividual2 // NOLINT(cppcoreguidelines-special-member-functions)
   : public Genome::GGenomeT<GTestIndividual2> {
@@ -109,14 +80,14 @@ class GTestIndividual2 // NOLINT(cppcoreguidelines-special-member-functions)
 
 public:
     /** @brief Opt into GGenomeT's generated empty member list (genome-only leaf, no own state). */
-    using genome_only = void;
+    static constexpr bool genome_only = true;
     /** @brief The class name, consumed by the GReflectiveInterfaceT-generated name_() and compare token. */
     static constexpr std::string_view class_name = "GTestIndividual2";
     /**
-     * @brief Initialising constructor: builds a flat genome holding the requested number of double
-     *  parameters of the requested representation type
+     * @brief Builds a genome of @p n_objects doubles in the structure @p structure, every value at
+     * the middle of its range
      */
-    GTestIndividual2(const std::size_t &n_objects, const PERFOBJECTTYPE &otype);
+    GTestIndividual2(std::size_t n_objects, ParameterType structure);
     /**
      * @brief The copy constructor
      */

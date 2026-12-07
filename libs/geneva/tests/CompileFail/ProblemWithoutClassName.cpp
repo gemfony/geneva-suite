@@ -39,7 +39,7 @@ using namespace Gem::Geneva::Genome;
 
 class GProblem : public GGenomeT<GProblem> {
 public:
-    using genome_only = void;
+    static constexpr bool genome_only = true;
     GProblem() {
         GGenomeBuilder b;
         b.add<double>(Bounds{-1., 1.});

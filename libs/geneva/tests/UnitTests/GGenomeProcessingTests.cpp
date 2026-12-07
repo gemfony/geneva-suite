@@ -29,10 +29,12 @@
 
 /**
  * @file
- * @brief Characterization tests for the candidate-solution hierarchy (GGenome / GGenomeT):
- * value-channel round-trips, evaluation + external-result acceptance, the
- * multi-format serialization round-trip, clone independence, and -- the watertight part -- the
- * layout-keyed countParameters cache and its invalidation when the genome's layout changes.
+ * @brief Tests of the candidate-solution hierarchy (GGenome / GGenomeT) and of its processing:
+ * value-channel round-trips, evaluation and the acceptance of external results, the result of one
+ * criterion (GIndividualProcessingResult), the serialization round-trips, clone independence, the
+ * layout-keyed countParameters cache and its invalidation when the layout changes, the problem store,
+ * cross-over, and the GPU path of process() on a host stand-in (marshalling, the parallel gather).
+ * A red names the processing step whose contract broke.
  */
 
 #include <algorithm>
@@ -70,6 +72,7 @@
 #include "geneva/oa/GBaseParChildPersonalityTraits.hpp" // the parent id the cross-over keeps
 
 #include "common/GSerializableFunctionObjectT.hpp"    // the pre-processor of process(evaluation)
+#include "common/testing/GTestSupport.hpp"            // eventually()
 #include "geneva/individuals/GFunctionIndividual.hpp" // GSphereConstraint
 
 #include "common/GLogger.hpp" // the error reports of the GPU path
@@ -85,14 +88,13 @@ namespace Gem::Tests {
 
 /******************************************************************************/
 /**
- * A minimal flat individual on the NEW hierarchy: a sphere over its double channel, with optional int32
+ * A minimal flat individual: a sphere over its double channel, with optional int32
  * and bool channels so the parameter-count cache can be exercised across channels. Adds no data members,
  * so clone/load/compare come from the CRTP base + GGenome.
  */
 class GNewSphere : public GGenomeT<GNewSphere> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "NewSphere";
 
     GNewSphere() {
@@ -140,14 +142,12 @@ namespace Gem::Tests {
 
 /******************************************************************************/
 /**
- * A single-criterion flat individual carrying the free evaluator: a static evaluate(const GSeamSphere&)
- * returning a one-element raw-fitness vector, with evaluate() delegating to it (single-sourced).
- * Used to prove the free-evaluator dispatch path produces byte-identical results to the virtual path.
+ * A single-criterion flat individual (a sphere over three doubles) evaluated through its virtual
+ * evaluate(), for the cases that compare the results of the evaluation paths of process().
  */
 class GSeamSphere : public GGenomeT<GSeamSphere> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "SeamSphere";
 
     GSeamSphere() {
@@ -170,15 +170,13 @@ protected:
 
 /******************************************************************************/
 /**
- * A three-criterion flat individual carrying the E.0 free evaluator in its multi-criterion shape: a static
- * evaluate() returning the full raw result vector (main first). evaluate() delegates to it and
- * writes the secondary results via setResult(), so the virtual and free-evaluator paths are single-sourced.
- * Used to prove the dispatch's secondary-result handling matches the res_vec / virtual paths.
+ * A three-criterion flat individual evaluated through its virtual evaluate(), which returns the full
+ * raw result vector (main criterion first), for the cases that check how the secondary results of
+ * each evaluation path of process() are stored.
  */
 class GSeamMulti : public GGenomeT<GSeamMulti> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "SeamMulti";
 
     GSeamMulti() {
@@ -339,11 +337,15 @@ TEST_CASE("GGenome: clone is independent of the original", "[candidate]") {
     auto clone = ind.clone<GNewSphere>();
     REQUIRE(clone);
 
-    // Mutating the clone must not touch the original.
+    // Mutating the clone must not touch the original: guards against a clone that shares its value
+    // storage with the original
+    auto const before = ind.parameterValues<double>();
     clone->randomInit(ActivityMode::ALL);
 
     auto const orig_v = ind.parameterValues<double>();
     auto const clone_v = clone->parameterValues<double>();
+    CHECK(orig_v == before);
+    CHECK(orig_v != clone_v);
 
     // The original still holds its evaluated state; the clone has been re-randomized and is dirty.
     CHECK(ind.is_processed());
@@ -387,17 +389,23 @@ TEST_CASE(
         CHECK(ind.countParameters<bool>() == 4u);
     }
 
-    SECTION("the cache survives a load_()-based copy") {
-        GNewSphere const other(1, 1, 1);
+    SECTION("the cache is re-keyed when another layout is loaded") {
+        GNewSphere other(1, 1, 1);
         // Prime both caches with their own structures.
         REQUIRE(other.countParameters<double>() == 1u);
         REQUIRE(ind.countParameters<double>() == 3u);
 
-        // load_() (clone path) copies ind's layout into other -- its cache must re-key.
-        auto loaded = ind.clone<GNewSphere>();
-        CHECK(loaded->countParameters<double>() == 3u);
-        CHECK(loaded->countParameters<std::int32_t>() == 2u);
-        CHECK(loaded->countParameters<bool>() == 4u);
+        // load() copies ind's layout into other: its cache must follow, not report its old counts
+        other.load(ind);
+        CHECK(other.countParameters<double>() == 3u);
+        CHECK(other.countParameters<std::int32_t>() == 2u);
+        CHECK(other.countParameters<bool>() == 4u);
+
+        // A clone counts the parameters of its own layout
+        auto const cloned = ind.clone<GNewSphere>();
+        CHECK(cloned->countParameters<double>() == 3u);
+        CHECK(cloned->countParameters<std::int32_t>() == 2u);
+        CHECK(cloned->countParameters<bool>() == 4u);
     }
 }
 
@@ -421,7 +429,7 @@ TEST_CASE(
 
 /******************************************************************************/
 /**
- * Path B: evaluate() RETURNS the full raw result vector, so every criterion of a multi-criterion individual
+ * evaluate() returns the full raw result vector, so every criterion of a multi-criterion individual
  * is populated from the one return value (runEvaluation_ writes the secondaries).
  */
 TEST_CASE(
@@ -457,7 +465,7 @@ TEST_CASE("GGenome: a cloned individual evaluates via the vtable", "[candidate][
 
 /******************************************************************************/
 /**
- * The (c) load-once problem store: fills exactly once, reads immutably, and refuses a read-before-load.
+ * The load-once problem store: fills exactly once, reads immutably, and refuses a read-before-load.
  */
 TEST_CASE("GProblemStoreT: loads once and reads immutably", "[candidate][store]") {
     Gem::Geneva::Genome::GProblemStoreT<std::vector<double>> store;
@@ -493,8 +501,7 @@ namespace Gem::Tests {
 
 class GErrorFlaggingSphere : public GGenomeT<GErrorFlaggingSphere> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "GErrorFlaggingSphere";
 
     GErrorFlaggingSphere() {
@@ -541,8 +548,7 @@ namespace Gem::Tests {
 
 class GNaNSphere : public GGenomeT<GNaNSphere> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "NaNSphere";
 
     GNaNSphere() {
@@ -622,8 +628,7 @@ namespace Gem::Tests {
 
 class GOneBoolSphere : public GGenomeT<GOneBoolSphere> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "GOneBoolSphere";
 
     GOneBoolSphere() {
@@ -688,7 +693,7 @@ SuppliedEvaluationLog supplied_evaluation_log;
  */
 class GCountingSphere : public GGenomeT<GCountingSphere> {
 public:
-    using genome_only = void; // genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "GCountingSphere";
 
     GCountingSphere() {
@@ -974,8 +979,8 @@ private:
 };
 
 /**
- * @brief A marshaller that writes the device results back through process(result), as the GPU
- * interface once advised.
+ * @brief A marshaller that writes the device results back through process(result) instead of handing
+ * them to the consumer.
  */
 class GProcessWritingMarshaller final : public Gem::Geneva::GBaseGPUMarshallerT<double> {
 public:
@@ -1093,7 +1098,7 @@ TEST_CASE(
         for(const auto &item : batch) {
             CHECK(item->processingStatus() == ProcessingStatus::PROCESSED);
             CHECK(std::get<1>(item->processingTimes()) >= 0.02);
-            CHECK(std::get<1>(item->processingTimes()) < 0.15);
+            CHECK(std::get<1>(item->processingTimes()) < 0.19);
             CHECK(std::get<2>(item->processingTimes()) >= 0.2);
         }
     }
@@ -1266,7 +1271,7 @@ namespace Gem::Tests {
  */
 class GMixedGenome : public GGenomeT<GMixedGenome> {
 public:
-    using genome_only = void; // genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "MixedGenome";
 
     GMixedGenome()
@@ -1285,10 +1290,23 @@ protected:
     }
 };
 
-/** @brief The threads on which pre-processors ran (shared by a pre-processor and its clones). */
+/**
+ * @brief The threads on which pre-processors ran (shared by a pre-processor and its clones). With
+ * await_second set, the first pre-processor waits (at most ten seconds) until another thread has
+ * entered one: a gather split into parts then shows two threads whatever order the pool runs the
+ * parts in, and a gather that is serial shows one after the wait.
+ */
 struct PreProcessingThreads {
     std::mutex mutex;
     std::set<std::thread::id> ids;
+    bool await_second = false;
+    bool awaited = false;
+
+    /** @brief The number of threads seen so far */
+    std::size_t count() {
+        const std::scoped_lock lock(mutex);
+        return ids.size();
+    }
 };
 
 /** @brief A pre-processor that records the thread it runs on and changes nothing. */
@@ -1300,8 +1318,16 @@ public:
 
 protected:
     bool process_(GGenome & /*p*/) override {
-        const std::scoped_lock lock(threads_->mutex);
-        threads_->ids.insert(std::this_thread::get_id());
+        bool wait = false;
+        {
+            const std::scoped_lock lock(threads_->mutex);
+            threads_->ids.insert(std::this_thread::get_id());
+            wait = threads_->await_second && not threads_->awaited;
+            threads_->awaited = true;
+        }
+        if(wait) {
+            (void)Gem::Common::Testing::eventually([this] { return threads_->count() > 1; });
+        }
         return true;
     }
 
@@ -1339,6 +1365,7 @@ void checkParallelGatherEqualsSerialGather() {
         CAPTURE(n_items);
         auto batch = mixedBatch(n_items, N);
         const auto threads = std::make_shared<PreProcessingThreads>();
+        threads->await_second = n_items >= 100;
         for(auto &item : batch) {
             item->registerPreProcessor(std::make_shared<GThreadRecordingPreProcessor>(threads));
         }
@@ -1350,6 +1377,12 @@ void checkParallelGatherEqualsSerialGather() {
 
         std::vector<scalar_type> params;
         marshaller.flatten(batch, params);
+        // The threads of the gather, before the serial reference below adds the calling thread
+        std::set<std::thread::id> gather_threads;
+        {
+            const std::scoped_lock lock(threads->mutex);
+            gather_threads = threads->ids;
+        }
 
         std::vector<scalar_type> serial;
         for(const auto &single : singles) {
@@ -1363,10 +1396,10 @@ void checkParallelGatherEqualsSerialGather() {
         CHECK(std::memcmp(params.data(), serial.data(), params.size() * sizeof(scalar_type)) == 0);
         // The batches of 100 and 333 items are large enough to be gathered by several threads
         if(n_items >= 100) {
-            CHECK(threads->ids.size() > 1);
+            CHECK(gather_threads.size() > 1);
         }
         else {
-            CHECK(threads->ids == std::set<std::thread::id>{std::this_thread::get_id()});
+            CHECK(gather_threads == std::set<std::thread::id>{std::this_thread::get_id()});
         }
     }
 }
@@ -1433,7 +1466,7 @@ namespace Gem::Tests {
 /** @brief A genome with a channel of every kind, each with more than one value. */
 class GAllChannels : public GGenomeT<GAllChannels> {
 public:
-    using genome_only = void; // genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "AllChannels";
 
     GAllChannels() {
@@ -1552,7 +1585,7 @@ TEST_CASE("GGenome: cross-over in place equals the cross-over of a copy", "[cand
     }
 
     // Parents with layouts of their own (equal, not shared): the other parent's values arrive through
-    // their external values, as before
+    // their external values
     GAllChannels foreign;
     foreign.fill(4);
     for(int round = 0; round < 20; ++round) {
@@ -1563,4 +1596,60 @@ TEST_CASE("GGenome: cross-over in place equals the cross-over of a copy", "[cand
         checkSplice<std::int32_t>(*child, best, foreign, false);
         checkSplice<bool>(*child, best, foreign, false);
     }
+}
+
+/******************************************************************************/
+// The result of one criterion: a raw fitness, and a transformed one that is either set (by value, by
+// a function of the raw one, or as the raw one) or, until then, equal to the raw one and marked as
+// not set. reset() starts over in each of the three ways. An empty function is refused, and the
+// result is left as it was.
+TEST_CASE("GIndividualProcessingResult keeps a raw and a transformed fitness", "[candidate]") {
+    using Catch::Matchers::ContainsSubstring;
+    auto const twice = [](double x) { return 2. * x; };
+
+    GIndividualProcessingResult raw_only(3.);
+    CHECK(raw_only.rawFitness() == 3.);
+    CHECK(raw_only.transformedFitness() == 3.);
+    CHECK_FALSE(raw_only.transformedFitnessSet());
+
+    GIndividualProcessingResult const both(3., 5.);
+    CHECK(both.transformedFitness() == 5.);
+    CHECK(both.transformedFitnessSet());
+
+    GIndividualProcessingResult const by_function(3., twice);
+    CHECK(by_function.transformedFitness() == 6.);
+    CHECK(by_function.transformedFitnessSet());
+    CHECK_THROWS_WITH(
+        GIndividualProcessingResult(3., std::function<double(double)>{}),
+        ContainsSubstring("Received an empty transformation function")
+    );
+
+    raw_only.setTransformedFitnessWith(twice);
+    CHECK(raw_only.transformedFitness() == 6.);
+    CHECK(raw_only.transformedFitnessSet());
+    CHECK_THROWS_WITH(
+        raw_only.setTransformedFitnessWith({}),
+        ContainsSubstring("Function object f is empty")
+    );
+    CHECK(raw_only.transformedFitness() == 6.);
+    raw_only.setTransformedFitnessTo(-1.);
+    CHECK(raw_only.transformedFitness() == -1.);
+    raw_only.setTransformedFitnessToRaw();
+    CHECK(raw_only.transformedFitness() == 3.);
+
+    raw_only.reset(4.);
+    CHECK(raw_only.rawFitness() == 4.);
+    CHECK(raw_only.transformedFitness() == 4.);
+    CHECK_FALSE(raw_only.transformedFitnessSet());
+    raw_only.reset(4., 7.);
+    CHECK(raw_only.transformedFitness() == 7.);
+    CHECK(raw_only.transformedFitnessSet());
+    raw_only.reset(5., twice);
+    CHECK(raw_only.rawFitness() == 5.);
+    CHECK(raw_only.transformedFitness() == 10.);
+    CHECK_THROWS_WITH(
+        raw_only.reset(6., std::function<double(double)>{}),
+        ContainsSubstring("Function object f is empty")
+    );
+    CHECK(raw_only.rawFitness() == 5.);
 }

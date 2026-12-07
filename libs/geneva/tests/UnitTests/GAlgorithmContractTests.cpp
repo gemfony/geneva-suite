@@ -131,6 +131,15 @@ TEST_CASE(
     "every registered algorithm started by mnemonic minimizes and maximizes the bowl",
     "[contract]"
 ) {
+    // A red names the algorithm (CAPTURE): its result is malformed, no better than the start, or
+    // misses the optimum in all three runs.
+    // The band around the optimum (1, -2) that a search must reach in one of three runs. A uniform
+    // random point lies in it with a probability of 0.09 %, so the random start population of an
+    // algorithm whose search steps do nothing (42 points for the EA) reaches it in about 4 % of the
+    // runs. Measured over 20 runs of each algorithm: every one ends inside it except the random
+    // parameter scan (3 of 20 runs between 0.1 and 0.13); the gradient descent ends 0.11 from the
+    // optimum (its finite-difference step).
+    constexpr double NEAR = 0.15;
     using Gem::Geneva::MaxMode;
     auto const providers = Gem::Geneva::oaFactoryStore()->values();
     REQUIRE(providers.size() >= 10);
@@ -156,7 +165,7 @@ TEST_CASE(
                 );
                 // Better than the start (f = 45) in the direction asked for
                 CHECK(sign * r.f < 45.);
-                near_optimum = std::abs(r.x - 1.) < 0.5 and std::abs(r.y + 2.) < 0.5;
+                near_optimum = std::abs(r.x - 1.) < NEAR and std::abs(r.y + 2.) < NEAR;
             }
             CHECK(near_optimum);
         }
@@ -166,6 +175,8 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE("The defaults of the algorithm base are what an algorithm author gets", "[contract]") {
+    // An algorithm that overrides none of the optional hooks of the base gets these behaviours; a
+    // red means that a default changed under every algorithm that relies on it.
     using Access = OA::GOptimizationAlgorithmBaseTestAccess;
     OA::GStandardPSO2011 swarm;
     // Nothing is stated about the evaluations of the next iteration: a limit on them is refused

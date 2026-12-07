@@ -94,7 +94,7 @@ ADD_TEST(NAME GQuickStartEveryAlgorithm
 		-P ${CMAKE_CURRENT_SOURCE_DIR}/RunEveryAlgorithm.cmake
 	WORKING_DIRECTORY ${_every_algorithm_dir})
 SET_TESTS_PROPERTIES(GQuickStartEveryAlgorithm PROPERTIES LABELS "geneva;example" TIMEOUT 240)
-GEM_TEST_SIZE(GQuickStartEveryAlgorithm S)
+GEM_TEST_SIZE(GQuickStartEveryAlgorithm M)
 
 # The progress figure the run writes shows each text once, and its one pad has one title
 # (CheckFigureTitles.cmake): read after the run, in its working directory.
@@ -120,7 +120,7 @@ IF(GEM_MPI_CONSUMER_ENABLED)
 		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 	SET_TESTS_PROPERTIES(GenevaMpiModuleUnavailable PROPERTIES LABELS "geneva"
 		PASS_REGULAR_EXPRESSION "libgemfony-geneva-mpi[.]so of the consumer .mpi. could not be loaded"
-		RESOURCE_LOCK GQuickStart_workdir)
+		RESOURCE_LOCK GQuickStart_workdir TIMEOUT 120)
 	GEM_TEST_SIZE(GenevaMpiModuleUnavailable S)
 ENDIF()
 

@@ -52,7 +52,7 @@ TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 GEM_MATERIALIZE_CONFIGS(${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/config)
 
 # Runs a short fixed number of restarted optimizations on the materialized default configuration and
-# returns in well under a second.
+# returns in well under a second; it fails when a reset leaves anything of the run before it.
 ADD_TEST(NAME ${EXECUTABLENAME} COMMAND ${EXECUTABLENAME}
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva" TIMEOUT 120)

@@ -54,21 +54,26 @@ ADD_SUBDIRECTORY (evaluator)
 
 # This example delegates every evaluation to an EXTERNAL program -- the shipped evaluator/evaluator.py,
 # started through its "#!/usr/bin/env python3" shebang. A Python 3 interpreter is therefore a genuine
-# external dependency of the test (not of the build), so the test is registered only where configure
-# time finds one; everything else about it is unconditional (Inv 9). The run starts at random values
-# and halts on the stall criterion after about 80 iterations, about 30 s on an idle host (size L).
+# external dependency of the tests (not of the build), so they are registered only where configure
+# time finds one; everything else about them is unconditional (Inv 9).
 # The adaption file shipped for GExternalEvaluatorIndividual, beside the program
 GEM_COPY_ADAPTION_FILE ( GExternalEvaluatorIndividual )
 
 FIND_PACKAGE ( Python3 COMPONENTS Interpreter QUIET )
 IF ( Python3_Interpreter_FOUND )
-	# The result is checked: one of 2 runs ends with a best result of at most 1e-1 (a parabola with
-	# its minimum 0, evaluated by the external program).
-	GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 2 BEST_BELOW 1e-1
+	# The path through the external program -- its setup, an evaluation per individual and the archive
+	# step at the end -- is what the test checks, and a few iterations cover it (Inv 22): a settings
+	# file of the test's own bounds the run to five (the shipped settings run about 80 iterations to
+	# their stall criterion, over a minute under load), and one of 3 runs must end with a best result
+	# below that of its first iteration (the run starts at random values of a parabola).
+	SET ( _test_settings ${CMAKE_CURRENT_BINARY_DIR}/test-settings )
+	FILE ( WRITE ${_test_settings}/ea-5-iterations.json "{ \"max_iterations\": { \"value\": 5 } }\n" )
+	GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 3 IMPROVES
 		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-		COMMAND ${EXECUTABLENAME} -a "ea(adaption=GExternalEvaluatorIndividual.json)")
+		COMMAND ${EXECUTABLENAME}
+			-a "ea(settings=${_test_settings}/ea-5-iterations.json, adaption=GExternalEvaluatorIndividual.json)")
 	SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 300)
-	GEM_TEST_SIZE(${EXECUTABLENAME} L)
+	GEM_TEST_SIZE(${EXECUTABLENAME} M)
 ELSE ()
 	MESSAGE ( STATUS
 		"Example external-evaluator (GExternalEvaluator): no Python 3 interpreter found -- its end-to-end

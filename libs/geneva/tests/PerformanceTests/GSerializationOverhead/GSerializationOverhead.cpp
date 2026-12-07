@@ -31,14 +31,21 @@
  *
  ********************************************************************************/
 
-// Standard header files go here
-#include <cmath>
-#include <fstream>
-#include <iostream>
-#include <sstream>
-#include <string>
+/*
+ * Measures, for genomes of 1 to 100 doubles in each of the four genome structures of
+ * GTestIndividual2, the time of N_MEASUREMENTS adaptions and of N_MEASUREMENTS serialization round
+ * trips, and draws them into result.C (a ROOT macro). As a registered test it also checks the round
+ * trip: an object read back from its serialization must equal the object written, else the program
+ * ends with 1 (the times are not checked).
+ */
 
-// Boost header files go here
+// Standard header files go here
+#include <chrono>
+#include <cstddef>
+#include <iostream>
+#include <memory>
+#include <string>
+#include <vector>
 
 // Geneva header files go here
 #include "GTestIndividual2.hpp"
@@ -46,180 +53,85 @@
 #include "dietrich/GPlotDesigner.hpp"
 #include "geneva/oa/GAdaption.hpp"
 
-// The number of consecutive measurements
+// The number of consecutive adaptions, and of consecutive round trips, of one measurement
 const std::size_t N_MEASUREMENTS = 100;
+// The largest genome measured: sizes 1 to 9 in steps of 1, then 10 to MAX_SIZE in steps of 10
+const std::size_t MAX_SIZE = 100;
 
-// The maximum object size
-
-// The step size
-
-// The default serialization mode
-const Gem::Common::SerializationMode DEFAULT_SER_MODE = Gem::Common::SerializationMode::BINARY;
-// const Gem::Common::serializationMode DEFAULT_SER_MODE = Gem::Common::SerializationMode::JSON;
+// The serialization mode of the round trips
+const Gem::Common::SerializationMode SER_MODE = Gem::Common::SerializationMode::BINARY;
 
 using namespace Gem::Common;
 using namespace Gem::Dietrich;
 using namespace Gem::Geneva;
 using namespace Gem::Geneva::Individuals;
 
-// NOLINTNEXTLINE(readability-function-size) -- single benchmark main measuring adaption and serialization timings for one individual across the configured measurement sweep
 int main() {
     Gem::Common::installFatalReport(); // an error nobody handles: its message and the exit code 1
     std::string const caption = "Times for adaption and serialization (" +
                                 Gem::Common::to_string(N_MEASUREMENTS) +
                                 " measurements each; serialization in " +
-                                std::string(serializationModeToString(DEFAULT_SER_MODE)) + ")";
-    GPlotDesigner gpd(caption, 2, N_PERF_OBJECT_TYPES);
+                                std::string(serializationModeToString(SER_MODE)) + ")";
+    auto const &structures = gem_enum_names(ParameterType{});
+    GPlotDesigner gpd(caption, 2, structures.size());
 
-    auto const gdo_adapt_ptr = std::make_shared<GGraph2D>();
-    gdo_adapt_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
-    gdo_adapt_ptr->setPlotLabel("GDoubleObject / Adaption");
-    gdo_adapt_ptr->setXAxisLabel("Number of parameters");
-    gdo_adapt_ptr->setYAxisLabel("Time (s)");
+    for(auto const &[structure, name] : structures) {
+        auto const adapt_graph = std::make_shared<GGraph2D>();
+        auto const ser_graph = std::make_shared<GGraph2D>();
+        for(auto const &[graph, what] :
+            {std::pair{adapt_graph, "Adaption"}, std::pair{ser_graph, "Serialization"}}) {
+            graph->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
+            graph->setPlotLabel(std::string(name) + " / " + what);
+            graph->setXAxisLabel("Number of parameters");
+            graph->setYAxisLabel("Time (s)");
+        }
 
-    auto const gdo_ser_ptr = std::make_shared<GGraph2D>();
-    gdo_ser_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
-    gdo_ser_ptr->setPlotLabel("GDoubleObject / Serialization");
-    gdo_ser_ptr->setXAxisLabel("Number of parameters");
-    gdo_ser_ptr->setYAxisLabel("Time (s)");
+        for(std::size_t s = 1; s <= MAX_SIZE; s += (s < 10 ? 1 : 10)) {
+            auto const gti_ptr = std::make_shared<GTestIndividual2>(s, structure);
 
-    auto const gcdo_adapt_ptr = std::make_shared<GGraph2D>();
-    gcdo_adapt_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
-    gcdo_adapt_ptr->setPlotLabel("GConstrainedDoubleObject / Adaption");
-    gcdo_adapt_ptr->setXAxisLabel("Number of parameters");
-    gcdo_adapt_ptr->setYAxisLabel("Time (s)");
-
-    auto const gcdo_ser_ptr = std::make_shared<GGraph2D>();
-    gcdo_ser_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
-    gcdo_ser_ptr->setPlotLabel("GConstrainedDoubleObject / Serialization");
-    gcdo_ser_ptr->setXAxisLabel("Number of parameters");
-    gcdo_ser_ptr->setYAxisLabel("Time (s)");
-
-    auto const gcdoc_adapt_ptr = std::make_shared<GGraph2D>();
-    gcdoc_adapt_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
-    gcdoc_adapt_ptr->setPlotLabel("GConstrainedDoubleObjectCollection / Adaption");
-    gcdoc_adapt_ptr->setXAxisLabel("Number of parameters");
-    gcdoc_adapt_ptr->setYAxisLabel("Time (s)");
-
-    auto const gcdoc_ser_ptr = std::make_shared<GGraph2D>();
-    gcdoc_ser_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
-    gcdoc_ser_ptr->setPlotLabel("GConstrainedDoubleObjectCollection / Serialization");
-    gcdoc_ser_ptr->setXAxisLabel("Number of parameters");
-    gcdoc_ser_ptr->setYAxisLabel("Time (s)");
-
-    auto const gdc_adapt_ptr = std::make_shared<GGraph2D>();
-    gdc_adapt_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
-    gdc_adapt_ptr->setPlotLabel("GDoubleCollection / Adaption");
-    gdc_adapt_ptr->setXAxisLabel("Number of parameters");
-    gdc_adapt_ptr->setYAxisLabel("Time (s)");
-
-    auto const gdc_ser_ptr = std::make_shared<GGraph2D>();
-    gdc_ser_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
-    gdc_ser_ptr->setPlotLabel("GDoubleCollection / Serialization");
-    gdc_ser_ptr->setXAxisLabel("Number of parameters");
-    gdc_ser_ptr->setYAxisLabel("Time (s)");
-
-    auto const gcdc_adapt_ptr = std::make_shared<GGraph2D>();
-    gcdc_adapt_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
-    gcdc_adapt_ptr->setPlotLabel("GConstrainedDoubleCollection / Adaption");
-    gcdc_adapt_ptr->setXAxisLabel("Number of parameters");
-    gcdc_adapt_ptr->setYAxisLabel("Time (s)");
-
-    auto const gcdc_ser_ptr = std::make_shared<GGraph2D>();
-    gcdc_ser_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
-    gcdc_ser_ptr->setPlotLabel("GConstrainedDoubleCollection / Serialization");
-    gcdc_ser_ptr->setXAxisLabel("Number of parameters");
-    gcdc_ser_ptr->setYAxisLabel("Time (s)");
-
-    for(std::size_t s = 1; s <= 100; s += (s < 10 ? 1 : 10)) {
-        std::cout << "Starting measurement for object size " << s << '\n';
-
-        for(std::size_t o = 0; o < N_PERF_OBJECT_TYPES; o++) {
-            // Create a GTestIndividual2 object of the desired size
-            auto const gti_ptr = std::make_shared<GTestIndividual2>(s, PERFOBJECTTYPE(o));
-
-            // One adaptor held across the measurement loop (the adaption state + logic are OA-owned;
-            // a standalone individual drives them via a self-owned scratch + the config the
-            // individual authors -- its genome carries only structure).
+            // One adaptor held across the measurement loop: the adaption state is the algorithm's,
+            // and a standalone individual is adapted through it
             OptimizationAlgorithms::GStandaloneAdaptor adaptor(
                 *gti_ptr,
                 gti_ptr->testAdaptionConfig()
             );
 
-            // First test the time needed for N_MEASUREMENTS
-            // consecutive adaptions
-            std::chrono::system_clock::time_point const pre_adapt =
-                std::chrono::system_clock::now();
-            for(std::size_t i = 1; i <= N_MEASUREMENTS; i++) {
+            auto const pre_adapt = std::chrono::steady_clock::now();
+            for(std::size_t i = 0; i < N_MEASUREMENTS; i++) {
                 adaptor.adapt(*gti_ptr);
             }
-            std::chrono::system_clock::time_point const post_adapt =
-                std::chrono::system_clock::now();
+            auto const post_adapt = std::chrono::steady_clock::now();
 
-            // Now measure the time needed for N_MEASUREMENTS
-            // consecutive (de-)serializations in the fastest mode (binary)
-            std::chrono::system_clock::time_point const pre_serialization =
-                std::chrono::system_clock::now();
-            for(std::size_t i = 1; i <= N_MEASUREMENTS; i++) {
-                gti_ptr->fromString(gti_ptr->toString(DEFAULT_SER_MODE), DEFAULT_SER_MODE);
+            // The round trip, checked once outside the timed loop
+            GTestIndividual2 read_back(1, ParameterType::UNBOUNDED_SHARED);
+            read_back.fromString(gti_ptr->toString(SER_MODE), SER_MODE);
+            if(read_back != *gti_ptr) {
+                std::cout << "FAIL: a genome of " << s << " doubles (" << name
+                          << ") differs after a round trip" << '\n';
+                return 1;
             }
-            std::chrono::system_clock::time_point const post_serialization =
-                std::chrono::system_clock::now();
 
-            std::chrono::duration<double> const adaption_time = post_adapt - pre_adapt;
-            std::chrono::duration<double> const serialization_time =
-                post_serialization - pre_serialization;
-
-            double const adaption_time_d = adaption_time.count();
-            double const serialization_time_d = serialization_time.count();
-
-            switch(o) {
-            case 0:
-                gdo_adapt_ptr->add(static_cast<double>(s), adaption_time_d);
-                gdo_ser_ptr->add(static_cast<double>(s), serialization_time_d);
-                break;
-
-            case 1:
-                gcdo_adapt_ptr->add(static_cast<double>(s), adaption_time_d);
-                gcdo_ser_ptr->add(static_cast<double>(s), serialization_time_d);
-                break;
-
-            case 2:
-                gcdoc_adapt_ptr->add(static_cast<double>(s), adaption_time_d);
-                gcdoc_ser_ptr->add(static_cast<double>(s), serialization_time_d);
-                break;
-
-            case 3:
-                gdc_adapt_ptr->add(static_cast<double>(s), adaption_time_d);
-                gdc_ser_ptr->add(static_cast<double>(s), serialization_time_d);
-                break;
-
-            case 4:
-                gcdc_adapt_ptr->add(static_cast<double>(s), adaption_time_d);
-                gcdc_ser_ptr->add(static_cast<double>(s), serialization_time_d);
-                break;
-
-            default:
-                throw GException(
-                    GErrorStreamer()
-                    << "Error in main(): Incorrect object type requested: " << o << '\n'
-                );
-                break;
+            auto const pre_serialization = std::chrono::steady_clock::now();
+            for(std::size_t i = 0; i < N_MEASUREMENTS; i++) {
+                gti_ptr->fromString(gti_ptr->toString(SER_MODE), SER_MODE);
             }
+            auto const post_serialization = std::chrono::steady_clock::now();
+
+            adapt_graph->add(
+                static_cast<double>(s),
+                std::chrono::duration<double>(post_adapt - pre_adapt).count()
+            );
+            ser_graph->add(
+                static_cast<double>(s),
+                std::chrono::duration<double>(post_serialization - pre_serialization).count()
+            );
         }
-    }
 
-    gpd.registerPlotter(gdo_adapt_ptr);
-    gpd.registerPlotter(gdo_ser_ptr);
-    gpd.registerPlotter(gcdo_adapt_ptr);
-    gpd.registerPlotter(gcdo_ser_ptr);
-    gpd.registerPlotter(gcdoc_adapt_ptr);
-    gpd.registerPlotter(gcdoc_ser_ptr);
-    gpd.registerPlotter(gdc_adapt_ptr);
-    gpd.registerPlotter(gdc_ser_ptr);
-    gpd.registerPlotter(gcdc_adapt_ptr);
-    gpd.registerPlotter(gcdc_ser_ptr);
+        gpd.registerPlotter(adapt_graph);
+        gpd.registerPlotter(ser_graph);
+    }
 
     // Emit the result file
     gpd.writeToFile("result.C");
+    return 0;
 }

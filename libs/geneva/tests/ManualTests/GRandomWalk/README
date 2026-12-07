@@ -1,8 +1,9 @@
-This directory contains a test where different floating-point 
-based parameter objects perform a two-dimensional random walk
-through their adaption. This is used to test that adaption works
-as expected.
+This directory contains a test in which genomes of two doubles, in each of the
+four genome structures (bounded or unbounded, one adaption group or one per
+parameter), perform a two-dimensional random walk through their adaption. As a
+test it checks that a bounded value stays within its range and that every walk
+leaves its start.
 
-Check the result with the ROOT framework, with a command like
+Check the walks with the ROOT framework, with a command like
 
 root -l result.C

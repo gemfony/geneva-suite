@@ -27,6 +27,15 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The OA-owned scratch of an individual (GAuxiliaryStore): its blocks of plain data and of
+ * per-group records, their typed access, copies that are independent of the original, the moves and
+ * loads that a slot of a population goes through, and the allocations that reuse avoids. The
+ * per-group adaption state of an algorithm lives there; a red means that a child's adaption could
+ * change its parent's state, or that the state is lost on its way through a population.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
@@ -66,6 +75,8 @@ constexpr AuxKey KEY = 0x1234u;
 } // namespace
 
 /******************************************************************************/
+// The algorithm's per-group adaption state lives in these blocks: a copy that shared them would let
+// a child's sigma change its parent's.
 TEST_CASE(
     "GAuxiliaryStore POD blocks: install / typed access / copy-independence / clear",
     "[aux]"
