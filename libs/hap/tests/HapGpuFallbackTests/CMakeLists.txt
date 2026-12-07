@@ -59,7 +59,7 @@ FOREACH(_case cpu-by-default gpu-off-at-start gpu-off-later gpu-failure gpu-fail
 ENDFOREACH()
 # A program that ends right after its first draw must end at once
 SET_TESTS_PROPERTIES(${EXECUTABLENAME}_exit-after-first-draw PROPERTIES TIMEOUT 10)
-# A draw with no producer left once waited for ever: the time limit makes that a failure
+# A draw with no producer left must throw, not wait: the time limit turns a hang into a failure
 SET_TESTS_PROPERTIES(${EXECUTABLENAME}_no-producer-left PROPERTIES TIMEOUT 30)
 SET_TESTS_PROPERTIES(${EXECUTABLENAME}_producer-creation-fails-none-left PROPERTIES TIMEOUT 30)
 

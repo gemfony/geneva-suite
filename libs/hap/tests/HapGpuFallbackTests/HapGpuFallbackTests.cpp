@@ -28,7 +28,9 @@
  ********************************************************************************/
 
 /*
- * Tests of the GPU switch and the CPU fall-back of Hap's bulk random-number sources.
+ * Tests of the GPU switch and the CPU fall-back of Hap's bulk random-number sources, and of the
+ * start of the factory's producer threads: the wait for it, its warnings, and producers that cannot
+ * be created or that end.
  *
  * The switch is process-wide and a GPU source, once left, is not re-entered, so each test case runs in
  * its own process: CMakeLists.txt registers one ctest entry per tag. GPU use is off by default, so the
@@ -586,7 +588,6 @@ namespace {
 std::size_t nFinishedStarts() {
     return nGpuRandomSourceStartsForTests(GpuSourceStartStage::START_FINISHED);
 }
-
 } // namespace
 
 TEST_CASE(

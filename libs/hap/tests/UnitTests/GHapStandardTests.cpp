@@ -1,5 +1,11 @@
 /**
  * @file GHapStandardTests.cpp
+ *
+ * The unit tests of hap's public API: the factory (seeds, the producer count, its counters and
+ * sizes), the proxies of the four sources (integer draws over a range, copy and move), the
+ * distributions (parameters, reset(), certain outcomes) and the lease pool. Each case is either
+ * deterministic or compares with a band that a sound source never leaves (Invariant 18); a red
+ * names the behaviour the case states.
  */
 
 /********************************************************************************
@@ -31,9 +37,12 @@
  *
  ********************************************************************************/
 
+#include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <random>
+#include <set>
 #include <string_view>
 #include <thread>
 #include <tuple>
@@ -45,15 +54,85 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "GHapTestStatistics.hpp"
-#include "GHapTests.hpp"
 #include "common/GCommonHelperFunctions.hpp"
 #include "hap/GRandomDefines.hpp"
 #include "hap/GRandomDistributionsT.hpp"
 #include "hap/GRandomFactory.hpp"
 #include "hap/GRandomLeasePool.hpp"
+#include "hap/GRandomT.hpp"
 
-TEST_CASE_METHOD(GHapTests, "GHap no_failure_expected", "[hap][standard]") {
-    no_failure_expected();
+using namespace Gem::Hap;
+
+namespace {
+constexpr std::size_t N_DRAWS = 100'000;
+constexpr std::size_t N_SEEDS = 100'000;
+
+/**
+ * @brief Checks that uniform_int(-10, 10) drawn through the proxy stays in the range and reaches
+ * every value, both bounds included.
+ *
+ * @param gr The proxy to draw from
+ */
+void requireUniformIntCoversRange(GRandomBase &gr) {
+    constexpr std::int32_t MIN_VALUE = -10;
+    constexpr std::int32_t MAX_VALUE = 10;
+    std::uniform_int_distribution<std::int32_t> uniform_int(MIN_VALUE, MAX_VALUE);
+    std::vector<std::size_t> hits(MAX_VALUE - MIN_VALUE + 1, 0);
+    for(std::size_t i = 0; i < N_DRAWS; i++) {
+        const std::int32_t value = uniform_int(gr);
+        REQUIRE((value >= MIN_VALUE && value <= MAX_VALUE));
+        hits.at(static_cast<std::size_t>(value - MIN_VALUE)) += 1;
+    }
+    // 1e5 draws over 21 values: each is hit about 4800 times
+    for(std::size_t const n : hits) {
+        CHECK(n > 0);
+    }
+}
+} // namespace
+
+TEST_CASE("GHap factory seeds stay distinct across batch refills", "[hap][standard]") {
+    // The factory makes its seeds in batches of DEFAULT_SEED_VECTOR_SIZE, each from fresh entropy.
+    // A batch made from a seed sequence that is not given new entropy repeats the previous one, so
+    // the seeds would repeat with the batch's period while every two neighbours still differ: the
+    // case therefore counts the distinct seeds of a run that crosses many refills. Seeds carry 64
+    // bits, so chance repeats among 1e5 are practically zero; the bound tolerates a few, while a
+    // repeating batch (90 % duplicates and more) misses it by orders of magnitude.
+    REQUIRE(N_SEEDS > DEFAULT_SEED_VECTOR_SIZE);
+    std::set<seed_type> distinct_seeds;
+    for(std::size_t s = 0; s < N_SEEDS; s++) {
+        distinct_seeds.insert(randomFactory()->getSeed());
+    }
+    const std::size_t max_tolerated_repeats = 64;
+    INFO(
+        "distinct seeds: " << distinct_seeds.size() << " out of " << N_SEEDS
+                           << " drawn (batch size " << DEFAULT_SEED_VECTOR_SIZE << ')'
+    );
+    CHECK(distinct_seeds.size() + max_tolerated_repeats >= N_SEEDS);
+}
+
+TEST_CASE("GHap uniform_int draws reach both bounds of a closed range", "[hap][standard]") {
+    GRandomT<RandomSource::LOCAL> local;
+    GRandomT<RandomSource::QUEUE> queue;
+    requireUniformIntCoversRange(local);
+    requireUniformIntCoversRange(queue);
+}
+
+TEST_CASE(
+    "GHap uniform_int over the widest int32 range draws without throwing",
+    "[hap][standard]"
+) {
+    // The distance between the bounds does not fit into int32_t; the draw must still work through
+    // the proxies.
+    std::uniform_int_distribution<std::int32_t> uniform_int(
+        -std::numeric_limits<std::int32_t>::max(),
+        std::numeric_limits<std::int32_t>::max()
+    );
+    GRandomT<RandomSource::LOCAL> local;
+    GRandomT<RandomSource::QUEUE> queue;
+    for(std::size_t i = 0; i < N_DRAWS; i++) {
+        std::ignore = uniform_int(local);
+        std::ignore = uniform_int(queue);
+    }
 }
 
 // A request of 0 producer threads must auto-size to the hardware (not fall back to a fixed 2).
@@ -150,9 +229,9 @@ TEST_CASE(
     "bi_normal_distribution: reset() forgets cached values and restoreParams() restores",
     "[hap][standard]"
 ) {
-    // reset() restores the construction parameters and drops the cached second value of the
-    // embedded normal distribution, as reset() does for the standard distributions, and the class
-    // is assignable. A standard engine is used here (not hap): a copy of it repeats its draws, so
+    // reset() drops the cached second value of the embedded normal distribution, as reset() does for
+    // the standard distributions, and keeps the current parameters; restoreParams() returns to those
+    // of the construction, and the class is assignable. A standard engine is used here (not hap): a copy of it repeats its draws, so
     // that two draws can be compared.
     using Gem::Hap::GBiNormalDistributionT;
     GBiNormalDistributionT<double> used(1., 2., 1., 3.);

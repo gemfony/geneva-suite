@@ -36,6 +36,9 @@
  * distribution of a variable x_n look when it is calculated from the formula
  * "Const - Sum(x_1 ... x_(n-1))"? It answers this question for 1-4 "free"
  * variables and writes a ROOT script that draws them, for a look by eye.
+ *
+ * It checks nothing: registered as a test, it is a smoke run (a crash or an exception turns it
+ * red). The uniformity of hap's draws is checked by HapQualityTests.
  */
 
 // Standard header files
@@ -46,8 +49,6 @@
 #include <random>
 #include <vector>
 
-// Boost header files
-
 // Geneva header files
 #include "dietrich/GPlotDesigner.hpp"
 #include "hap/GRandomT.hpp"
@@ -55,7 +56,6 @@
 using namespace Gem::Hap;
 using namespace Gem::Common;
 using namespace Gem::Dietrich;
-using namespace boost;
 
 const std::size_t NBINS = 100;
 

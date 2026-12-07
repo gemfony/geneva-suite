@@ -31,14 +31,15 @@
  *
  ********************************************************************************/
 /**
- * This test creates NENTRIES random numbers each for numbers and items with
- * different characteristics. Each set is created in its own thread.
- * Note that the random numbers are usually not created in the GRandomT
- * object, but by the GRandomFactory class in a different thread.
- * GRandomT just acts as a proxy.
+ * Draws --n_entries numbers each from a range of distributions through one proxy (QUEUE or LOCAL,
+ * --rnr_production_mode) and writes a ROOT macro (--result_file, see http://root.cern.ch) that
+ * plots them for a look by eye: the normal, bi-normal and log-normal shapes, uniform reals and
+ * integers within their bounds, the share of true values of weighted coins, and the correlation of
+ * successive draws of one proxy and of two proxies.
  *
- * The results of the test are output in the ROOT format. See
- * http://root.cern.ch for further information.
+ * Registered as a test, it is a smoke run whose macro is checked to hold every drawn number
+ * (CMakeLists.txt); the shapes themselves are checked by HapQualityTests and by the documentation
+ * program plot_rng_distributions.
  */
 
 // Standard header files
@@ -48,8 +49,6 @@
 #include <random>
 #include <utility>
 #include <vector>
-
-// Boost header files
 
 // Geneva header files
 #include "common/GCommandLineParser.hpp"

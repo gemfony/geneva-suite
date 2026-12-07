@@ -1,12 +1,12 @@
-This test creates NENTRIES random numbers each for numbers and items with
-different characteristics. Each set is created in its own thread.
-Note that the random numbers are usually not created in the GRandomT
-object, but by the GRandomFactory class in a different thread.
-GRandomT just acts as a proxy.
+GRandomUsage draws numbers from a range of distributions through one random
+number proxy (QUEUE or LOCAL) and writes a ROOT macro (see http://root.cern.ch)
+that plots them: the shapes of the distributions, the bounds of uniform reals and
+integers, the share of true values of weighted coins, and the correlation of
+successive draws. The numbers of a QUEUE proxy are produced by the producer
+threads of the global random factory; the proxy only hands them out.
 
-The results of the test are output in the ROOT format. See
-http://root.cern.ch for further information.
-
-You can look at the graphical results with the command
+Look at the plots with
 
 root -l randomResult.C
+
+(randomResult.C is the default of --result_file.)
