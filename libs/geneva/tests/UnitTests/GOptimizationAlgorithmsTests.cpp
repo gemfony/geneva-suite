@@ -28,16 +28,18 @@
  ********************************************************************************/
 
 /**
- * End-to-end checks that EVERY optimization algorithm can drive a
- * GGenome individual, not just the EA. Each algorithm only ever touches an individual through the
- * storage-agnostic channel interface (parameterValues / setParameterValues / boundaries / countParameters /
- * adapt / randomInit) + population-level access + personality traits -- and the OA populations already
- * hold GGenome individuals, so the flat genome drops in with ZERO OA changes.
- * These tests prove it by running each OA serially on a flat-genome sphere and asserting convergence.
- *
- * This is the flat counterpart of the OA validation the full test suite already performs on the tree
- * (GTestIndividual1 etc.) -- the same serial-EA/SA/Swarm/CGD/NM/Scan machinery, the same convergence,
- * a different genome implementation behind the identical §2 seam.
+ * The optimization algorithms driven end to end on flat-genome problems (mostly a sphere over five
+ * bounded doubles started at 3, f = 45), in groups:
+ * - every algorithm optimizes a problem: short runs that show the machinery drives the genome, with
+ *   loose bars (Invariant 22), and the variants of each algorithm (adaptors, gradient methods,
+ *   step controls, Pareto selection);
+ * - checkpoints and resumed runs, chains of algorithms in GOptimizer, seeds, the content creator;
+ * - the option -a, settings and adaption files and their refusals;
+ * - the parameter scan: grids, random scans, the specification grammar;
+ * - limits on iterations, evaluations, quality and time, and the reasons a run gives for its end;
+ * - which individuals are evaluated (the due/seed rules), the comparison helpers of fitness values.
+ * A red in a convergence case means that an algorithm no longer drives the flat genome toward the
+ * optimum; in the other groups the comment of the case says what a red means.
  */
 
 #include <catch2/catch_test_macros.hpp>
@@ -161,8 +163,7 @@ constexpr std::size_t N_DIM = 5;
  */
 class GSphereOA : public Genome::GGenomeT<GSphereOA> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    using genome_only = void; // genome-only flat leaf: GGenomeT's empty localMembers_()
     /** @brief Its own name: GOptimizer runs it, so it is registered for checkpoints and the network */
     static constexpr std::string_view class_name = "SphereOA";
 
@@ -223,13 +224,11 @@ public:
  * finite-difference step by the parameter RANGE (finite_step * (upper-lower)) -- an unbounded
  * parameter would give an infinite range and hence a degenerate step. The bounds are kept wide enough
  * that the sphere optimum (the origin) and the whole descent path stay well in the interior, so the
- * constrained fold never distorts a line-search probe (the same setup real CGD usage employs, e.g. the
- * GFunctionMinimizer example over GConstrainedDoubleObject).
+ * constrained fold never distorts a line-search probe.
  */
 class GSphereWideOA : public Genome::GGenomeT<GSphereWideOA> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    using genome_only = void; // genome-only flat leaf: GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "GSphereWideOA";
 
     GSphereWideOA() {
@@ -256,8 +255,7 @@ protected:
  */
 class GBiGaussSphereOA : public Genome::GGenomeT<GBiGaussSphereOA> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    using genome_only = void; // genome-only flat leaf: GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "GBiGaussSphereOA";
 
     GBiGaussSphereOA() {
@@ -307,8 +305,7 @@ protected:
 
 class GIntSphereOA : public Genome::GGenomeT<GIntSphereOA> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    using genome_only = void; // genome-only flat leaf: GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "IntSphereOA";
 
     GIntSphereOA() {
@@ -340,8 +337,7 @@ protected:
 
 class GOneMaxOA : public Genome::GGenomeT<GOneMaxOA> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    using genome_only = void; // genome-only flat leaf: GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "OneMaxOA";
 
     GOneMaxOA() {
@@ -378,8 +374,7 @@ protected:
  */
 class GFrozenOA : public Genome::GGenomeT<GFrozenOA> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    using genome_only = void; // genome-only flat leaf: GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "FrozenOA";
 
     GFrozenOA() {
@@ -422,8 +417,7 @@ std::vector<std::array<double, 4>> g_scan_wide_samples; ///< every point the fou
 /** @brief A single-int32 probe (genome bound [-10, 10]) recording each evaluated int value. */
 class GScanIntProbe : public Genome::GGenomeT<GScanIntProbe> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    using genome_only = void; // genome-only flat leaf: GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "GScanIntProbe";
 
     GScanIntProbe() {
@@ -494,8 +488,7 @@ protected:
 /** @brief A two-double probe (genome bounds [-5, 5)) recording each evaluated (x, y) pair. */
 class GScanPairProbe : public Genome::GGenomeT<GScanPairProbe> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    using genome_only = void; // genome-only flat leaf: GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "GScanPairProbe";
 
     GScanPairProbe() {
@@ -585,8 +578,7 @@ protected:
  */
 class GSphere1D : public Genome::GGenomeT<GSphere1D> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    using genome_only = void; // genome-only flat leaf: GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "Sphere1D";
 
     GSphere1D() {
@@ -610,8 +602,7 @@ protected:
  */
 class GInvertedBoundsOA : public Genome::GGenomeT<GInvertedBoundsOA> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    using genome_only = void; // genome-only flat leaf: GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "GInvertedBoundsOA";
 
     GInvertedBoundsOA() {
@@ -642,8 +633,7 @@ protected:
  */
 class GMixedOA : public Genome::GGenomeT<GMixedOA> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    using genome_only = void; // genome-only flat leaf: GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "MixedOA";
 
     GMixedOA() {
@@ -716,6 +706,8 @@ using Gem::Geneva::Tests::bestSphere;
 /******************************************************************************/
 
 TEST_CASE("Evolutionary algorithm optimizes a flat individual", "[flat][oa]") {
+    // A machinery check (Invariant 22): the algorithm drives the flat genome from the f = 45 start
+    // well below it. The bar is loose on purpose; it is not a measure of convergence quality.
     auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().population_size = 18;
     pop->settings().n_parents = 6;
@@ -1754,7 +1746,8 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE("GOptimizer refuses a problem without parameters", "[oa][goptimizer]") {
-    // A genome without parameters was optimized without a word (fitness 0, exit 0)
+    // A genome without parameters is refused with a message, not optimized to fitness 0 with
+    // exit code 0
     using Catch::Matchers::ContainsSubstring;
     Gem::Geneva::GOptimizer go;
     go.push_back(GNoParametersOA().clone());
@@ -2301,6 +2294,8 @@ TEST_CASE("a checkpoint names the Geneva that wrote it and loads with another co
 }
 
 TEST_CASE("a checkpoint that does not load names the Geneva that wrote it and this one", "[oa]") {
+    // A checkpoint that cannot be read says which Geneva (version and commit) wrote it and which
+    // one reads it, so a user can tell a damaged file from one of another version.
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
     const std::string commit{Gem::Common::gemCommit()};
@@ -2628,7 +2623,8 @@ TEST_CASE(
     "A given adaption config that leaves an active group without an adaptor is refused",
     "[flat][oa]"
 ) {
-    // Before: the group was skipped silently, the run ended with exit code 0 and nothing changed.
+    // Guards against such a group being skipped silently (the run would end with exit code 0
+    // and nothing changed).
     auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().population_size = 6;
     pop->settings().n_parents = 2;
@@ -2659,6 +2655,8 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE("Simulated annealing optimizes a flat individual", "[flat][oa]") {
+    // A machinery check (Invariant 22): the algorithm drives the flat genome from the f = 45 start
+    // well below it. The bar is loose on purpose; it is not a measure of convergence quality.
     auto const pop = std::make_shared<OA::GSimulatedAnnealing>();
     pop->settings().population_size = 18;
     pop->settings().n_parents = 6;
@@ -2789,6 +2787,8 @@ TEST_CASE("Simulated annealing cools geometrically and floors above zero", "[fla
 /******************************************************************************/
 
 TEST_CASE("Swarm optimization optimizes a flat individual", "[flat][oa]") {
+    // A machinery check (Invariant 22): the algorithm drives the flat genome from the f = 45 start
+    // well below it. The bar is loose on purpose; it is not a measure of convergence quality.
     auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
     pop->settings().n_neighborhoods = 3;
     pop->settings().n_neighborhood_members = 6; // 3 neighborhoods x 6 members
@@ -3128,6 +3128,9 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE("Conjugate gradient descent optimizes a flat individual", "[flat][oa]") {
+    // A machinery check (Invariant 22): the algorithm drives the flat genome (bounds [-25, 25))
+    // from the f = 45 start well below it. The bar is loose on purpose; it is not a measure of
+    // convergence quality.
     auto const pop = std::make_shared<OA::GConjugateGradientDescent>();
     pop->settings().n_starting_points = 1;
     pop->settings().max_iterations = 500;
@@ -3143,7 +3146,7 @@ TEST_CASE("Conjugate gradient descent optimizes a flat individual", "[flat][oa]"
         sphere += x * x;
     }
     // CGD drives the flat individual and descends from f=45; its default finite-difference step
-    // makes convergence gradual (a CGD-config matter, identical on the tree representation).
+    // makes convergence gradual, hence the loose bar.
     CHECK(sphere < 10.0);
 }
 
@@ -3235,6 +3238,7 @@ TEST_CASE("Conjugate gradient descent: the settings choose the variant that runs
 /******************************************************************************/
 
 TEST_CASE("Conjugate gradient descent: every beta formula converges", "[flat][oa]") {
+    // A machinery check: each conjugate variant runs and descends from f = 45 below 10.
     using gm = OA::GradientMethod;
     for(gm const method :
         {gm::CONJUGATE_PR_PLUS, gm::CONJUGATE_FR, gm::CONJUGATE_HS, gm::CONJUGATE_DY}) {
@@ -3260,6 +3264,7 @@ TEST_CASE("Conjugate gradient descent: every beta formula converges", "[flat][oa
 /******************************************************************************/
 
 TEST_CASE("Conjugate gradient descent: central-difference gradient converges", "[flat][oa]") {
+    // A machinery check: the central-difference gradient runs and descends from f = 45 below 10.
     auto const pop = std::make_shared<OA::GConjugateGradientDescent>();
     pop->settings().n_starting_points = 1;
     pop->settings().central_differences = true; // O(h^2) gradient: two probe children per direction
@@ -3281,6 +3286,8 @@ TEST_CASE("Conjugate gradient descent: central-difference gradient converges", "
 /******************************************************************************/
 
 TEST_CASE("Conjugate gradient descent: L-BFGS converges", "[flat][oa]") {
+    // A machinery check: L-BFGS runs with a short and the default history and descends from
+    // f = 45 below 10.
     for(std::size_t const m :
         {static_cast<std::size_t>(3),
          static_cast<std::size_t>(10)}) { // small and default history sizes
@@ -3307,6 +3314,8 @@ TEST_CASE("Conjugate gradient descent: L-BFGS converges", "[flat][oa]") {
 /******************************************************************************/
 
 TEST_CASE("Nelder-Mead optimizes a flat individual", "[flat][oa]") {
+    // A machinery check (Invariant 22): the algorithm drives the flat genome from the f = 45 start
+    // well below it. The bar is loose on purpose; it is not a measure of convergence quality.
     auto const pop = std::make_shared<OA::GNelderMead>();
     pop->settings().max_iterations = 200;
     pop->settings().report_interval = 100000;
@@ -3510,6 +3519,8 @@ TEST_CASE("Simulated annealing accepts a child that ties its parent at infinity"
 /******************************************************************************/
 
 TEST_CASE("Parameter scan sweeps a flat individual", "[flat][oa]") {
+    // The scan sweeps the whole 5^5 grid and returns its best point; a red means that the scan
+    // misses grid points or does not keep its best.
     auto const pop = std::make_shared<OA::GParameterScan>();
     // A 5-step grid per dimension over [-5, 5] includes 0, so the sphere optimum is on the grid.
     pop->settings().parameter_options =
@@ -3880,7 +3891,7 @@ TEST_CASE(
         );
     }
 
-    // The forms without a label are read as before
+    // The forms without a label are read
     Genome::GParameterPropertyParser const ppp("d(3, -1., 1., 10), b(2), b(4, 7), i(1, 0, 5)");
     auto [d_it, d_end] = ppp.iterators<double>();
     REQUIRE(std::distance(d_it, d_end) == 1);
@@ -4968,6 +4979,8 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE("EA optimizes a flat individual with a BI-GAUSSIAN adaptor", "[flat][oa][bigauss]") {
+    // A machinery check: the bi-Gauss kernel drives the EA from f = 45 well below it and keeps
+    // every value in its bounds.
     auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().population_size = 18;
     pop->settings().n_parents = 6;
@@ -5059,10 +5072,10 @@ TEST_CASE("EA optimizes a flat BOOLEAN OneMax with a FLIP adaptor", "[flat][oa][
 
 /******************************************************************************/
 // Library individual: GLineFitIndividual is a flat genome. Beyond the standard
-// machinery test, prove it still fits a line end-to-end under an EA.
+// machinery test, it fits a line end-to-end under an EA.
 /******************************************************************************/
 
-TEST_CASE("EA fits a line with the migrated (flat) GLineFitIndividual", "[flat][oa][linefit]") {
+TEST_CASE("EA fits a line with the library individual GLineFitIndividual", "[flat][oa][linefit]") {
     namespace Individuals = Gem::Geneva::Individuals;
 
     // Sample points on the line y = x -> the optimum is offset a = 0, slope b = 1, residual 0. A
@@ -5110,8 +5123,7 @@ namespace {
 template <std::size_t N>
 class GHighDimSphereT : public Genome::GGenomeT<GHighDimSphereT<N>> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    using genome_only = void; // genome-only flat leaf: GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name =
         Gem::Common::templateClassName<"HighDimSphereOA", N>();
 
@@ -5162,8 +5174,7 @@ double sphereValue(const Genome::GGenome &best) {
  */
 class GBiObjective : public Genome::GGenomeT<GBiObjective> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    using genome_only = void; // genome-only flat leaf: GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "BiObjective";
 
     GBiObjective() {
@@ -5254,6 +5265,8 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE("Separable CMA-ES optimizes a flat individual", "[flat][oa][sepcma]") {
+    // sep-CMA-ES needs no adaption config and converges on the sphere from f = 45 below 0.001 in
+    // 200 iterations; a red means that its distribution update no longer converges.
     auto const pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
     pop->settings().max_iterations = 200;
     pop->settings().report_interval = 100000;
@@ -5271,6 +5284,8 @@ TEST_CASE(
     "Pure CSA-ES (no diagonal covariance) optimizes a flat individual",
     "[flat][oa][sepcma]"
 ) {
+    // The step-size control alone (no diagonal covariance) converges the isotropic sphere below
+    // 0.01; a red means that the cumulative step-size adaption no longer converges.
     auto const pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
     pop->settings().use_diagonal_cma = false; // step-size control only
     pop->settings().max_iterations = 300;
@@ -5479,9 +5494,9 @@ TEST_CASE(
     // both undominatable corners are seeded into the starting population, so a correct elitist
     // Pareto selection retains them through every generation and the non-dominated members' f1-range
     // is the full front extent of 20 (up to normalization round-off); a clustering or non-elitist
-    // selection loses them and falls far below the bar. (Before the seeding, corner DISCOVERY was left to mutation
-    // luck and about one run in forty fell just short of a 16.0 bar -- at hypervolume 305, i.e. a
-    // converged front whose boundary simply had not been visited.) The hypervolume remains a genuinely
+    // selection loses them and falls far below the bar. (Without the seeded corners, finding them
+    // would be left to mutation, and about one run in forty would end with a converged front whose
+    // boundary had not been visited.) The hypervolume remains a genuinely
     // stochastic convergence-AND-spread check: with the default per-parameter step controller
     // (SELF_ADAPT_SCALED -- the appropriate choice for a multi-objective problem, whose
     // single-objective global-sigma controllers do not apply) the surviving front converges to
@@ -5529,7 +5544,7 @@ TEST_CASE(
 
     auto const copy = std::make_shared<OA::GEvolutionaryAlgorithm>(*pop);
 
-    // The formerly-dropped knobs travel with the copy ...
+    // The settings travel with the copy ...
     CHECK(copy->settings().n_adaption_threads == 7);
     CHECK(copy->settings().max_iterations == 999);
 
@@ -5598,8 +5613,8 @@ using EAFactory = OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm>
 using AlgorithmPtr = std::unique_ptr<OA::GOptimizationAlgorithmBase>;
 
 // get() without a template argument compiles through the concrete factory and gives what it gives
-// through the GFactoryT base. While GOAFactoryT's get<target_type>() had no default, the member
-// template hid the base's get() and this did not compile.
+// through the GFactoryT base. Guards against a member template get<target_type>() without a default
+// hiding the base's get().
 static_assert(requires(EAFactory &f) {
     { f.get() } -> std::same_as<AlgorithmPtr>;
 });
@@ -5644,6 +5659,8 @@ private:
 } // namespace
 
 TEST_CASE("an algorithm factory's get() returns the algorithm on every path", "[oa][factory]") {
+    // get() of the concrete factory and of its GFactoryT base give an algorithm of the factory's
+    // type; a red means that one path returns nothing or another type.
     const auto dir = Gem::Common::Testing::processScratchPath("geneva-oa-factory-get-test");
     std::filesystem::create_directories(dir);
     std::filesystem::remove(dir / "GEvolutionaryAlgorithm.json");
@@ -5992,8 +6009,10 @@ TEST_CASE("GOptimizer refuses an algorithm object that carries individuals", "[o
 }
 
 TEST_CASE("addAlgorithm() by mnemonic takes its settings file by name", "[oa][goptimizer]") {
+    // The settings file handed to addAlgorithm() under the name "settings" is the one the
+    // algorithm reads; a red means that the file is ignored or another one is read.
     namespace Fs = std::filesystem;
-    const Fs::path dir = Gem::Common::Testing::processScratchPath("geneva-u208-settings-file");
+    const Fs::path dir = Gem::Common::Testing::processScratchPath("geneva-settings-file-by-name");
     Fs::remove_all(dir);
     Fs::create_directories(dir);
     const Fs::path settings = dir / "my-ea.json";
@@ -6115,8 +6134,10 @@ std::vector<std::string> chainOf(Gem::Geneva::GOptimizer &go) {
 } // namespace
 
 TEST_CASE("The option -a runs two EAs with their own settings files", "[oa][goptimizer][config]") {
+    // Two entries of one mnemonic in -a are two algorithms, each with its own settings file; a red
+    // means that the second takes the settings of the first.
     namespace Fs = std::filesystem;
-    const Fs::path dir = Gem::Common::Testing::processScratchPath("geneva-c232-two-eas");
+    const Fs::path dir = Gem::Common::Testing::processScratchPath("geneva-option-a-two-eas");
     Fs::create_directories(dir);
     writeShortEASettings(dir / "ea1.json", 2);
     writeShortEASettings(dir / "ea2.json", 3);
@@ -6253,7 +6274,7 @@ TEST_CASE(
 
 TEST_CASE("The option -a replaces every algorithm set in code", "[oa][goptimizer][config]") {
     namespace Fs = std::filesystem;
-    const Fs::path dir = Gem::Common::Testing::processScratchPath("geneva-c232-replace");
+    const Fs::path dir = Gem::Common::Testing::processScratchPath("geneva-option-a-replace");
     Fs::create_directories(dir);
     writeShortEASettings(dir / "ea.json", 1);
     const std::string chain = "ea(settings=" + (dir / "ea.json").string() + ")";
@@ -6337,7 +6358,7 @@ TEST_CASE(
     // The chain can be kept in GOptimizer.json; precedence -a > file > code > default algorithm
     namespace Fs = std::filesystem;
     using Catch::Matchers::ContainsSubstring;
-    const Fs::path dir = Gem::Common::Testing::processScratchPath("geneva-r238-algorithms-key");
+    const Fs::path dir = Gem::Common::Testing::processScratchPath("geneva-algorithms-key");
     Fs::create_directories(dir);
     writeShortEASettings(dir / "ea.json", 1);
     const std::string file_chain = "ea(settings=" + (dir / "ea.json").string() + "),sa";
@@ -6481,11 +6502,13 @@ TEST_CASE(
 }
 
 TEST_CASE("The option -a refuses a malformed entry and names it", "[oa][goptimizer][config]") {
+    // Each malformed entry of -a is refused with a message that quotes it; a red means that an
+    // entry is misread silently or refused without saying which.
     namespace Fs = std::filesystem;
     using Catch::Matchers::ContainsSubstring;
     using Gem::Geneva::GAlgorithmEntry;
     using Gem::Geneva::parseAlgorithmList;
-    const Fs::path dir = Gem::Common::Testing::processScratchPath("geneva-c232-refusals");
+    const Fs::path dir = Gem::Common::Testing::processScratchPath("geneva-option-a-refusals");
     Fs::create_directories(dir);
     const Fs::path file = dir / "my ea.json"; // a blank inside a path is allowed
     std::ofstream(file) << "{}\n";
@@ -6967,8 +6990,9 @@ TEST_CASE(
     "outside their enumerations",
     "[oa][config]"
 ) {
-    // These three were read as plain integers and cast to their enumerations unchecked, so that
-    // "gradient_method": 7 selected a search direction that does not exist
+    // Each is read as a name or a number of its enumeration and refused otherwise. Guards against
+    // a number cast to the enumeration unchecked: "gradient_method": 7 would select a search
+    // direction that does not exist
     auto const load = [](auto &algorithm, std::string const &text) {
         Gem::Common::GParserBuilder gpb;
         algorithm.addConfigurationOptions(gpb);
@@ -7558,6 +7582,7 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE("GOptimizer reports its monitors and what it carries over", "[oa][goptimizer]") {
+    // The getters of GOptimizer's monitors follow registerMonitor() and resetMonitors().
     Gem::Geneva::GOptimizer go;
     CHECK_FALSE(go.hasMonitors());
     go.registerMonitor(std::make_shared<Gem::Geneva::GFitnessMonitor>());

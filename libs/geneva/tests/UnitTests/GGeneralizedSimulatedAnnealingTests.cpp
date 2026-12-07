@@ -80,8 +80,7 @@ namespace {
 template <std::size_t N_DIM>
 class GRastriginGSAT : public Genome::GGenomeT<GRastriginGSAT<N_DIM>> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    using genome_only = void; // genome-only flat leaf: GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name =
         Gem::Common::templateClassName<"GRastriginGSAT", N_DIM>();
 
@@ -247,10 +246,10 @@ TEST_CASE(
     "Generalized Simulated Annealing reaches a good value on a multimodal Rastrigin",
     "[gsa]"
 ) {
-    // A generous budget (24 chains x 12000 steps) is needed for this multimodal landscape: with the
-    // earlier 12 x 4000 the achieved value clustered right at the bound and the < 10.0 check flaked ~50%.
-    // Soft bound: the 3.0 start sits at f ~ 5*(9 - 10*cos(6pi)) + 50 = 50 (a high local plateau); a good
-    // run should drop well into the low-lying basins, escaping the lattice of local minima. One full run:
+    // A generous budget (24 chains x 12000 steps) is needed for this multimodal landscape; with a
+    // third of it the achieved value clusters at the bound. Soft bound: the 3.0 start sits at
+    // f ~ 5*(9 - 10*cos(6pi)) + 50 = 50 (a high local plateau); a good run should drop well into
+    // the low-lying basins, escaping the lattice of local minima. One full run:
     auto const run = [] {
         auto const pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
         pop->settings().n_chains = 24;
@@ -268,9 +267,9 @@ TEST_CASE(
     // Achieved fitness is quantized on the Rastrigin lattice (steps of ~0.995); at this budget the
     // distribution is median ~3 / max ~6, but a rare unlucky run stays trapped one lattice level too high
     // and crosses the 10.0 bound (measured single-run P(f >= 10) ~1%; worst of 75 direct runs was 9.95).
-    // Best-of-3 with early-out (a good first run does exactly one optimization) keeps the author's soft
-    // 10.0 "reaches a good value" bound while driving the seed flake to ~1e-6 -- an EA/SA that could NOT
-    // reach a good basin would fail all three. Mirrors the best-of-seeds guards used elsewhere.
+    // Best-of-3 with early-out (a good first run does exactly one optimization) keeps the 10.0
+    // bound and drives the chance of a miss to about 1e-6; an annealing that cannot reach a good
+    // basin fails all three.
     double f = run();
     for(int rerun = 1; rerun < 3 && f >= 10.0; ++rerun) {
         f = (std::min)(f, run());

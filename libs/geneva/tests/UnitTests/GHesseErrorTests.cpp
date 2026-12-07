@@ -59,7 +59,6 @@ TEST_CASE("GHesseError: parameter-fixed errors on a separable quadratic", "[gene
     };
 
     const std::vector<double> x_min{0., 0.};
-    GHesseError const he;
     const auto r = Gem::Geneva::OptimizationAlgorithms::GHesseError::estimate(
         batchOf(f),
         x_min,

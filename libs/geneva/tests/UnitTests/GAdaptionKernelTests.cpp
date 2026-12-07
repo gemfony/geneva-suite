@@ -27,6 +27,16 @@
  *
  ********************************************************************************/
 
+/**
+ * The adaption kernels of GAdaptionKernels.hpp: the stateless per-group functions (Gauss, integer
+ * Gauss, bi-Gauss, int32 and boolean flip) that the algorithm-owned adaption calls for each group
+ * of an individual's parameters. They are tested apart from the algorithms, on hand-made states,
+ * for their contract: the count of adapted values they return, the modes NEVER / ALWAYS /
+ * WITH_PROBABILITY, a change of every adapted value (at least one ULP, or +-1 for integers), the
+ * self-adaption of sigma and of the adaption probability within their bounds, and the trigger of
+ * the sigma self-adaption. A red means that the mutation of every adapting algorithm is affected.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>

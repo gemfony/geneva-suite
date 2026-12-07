@@ -28,12 +28,13 @@
  ********************************************************************************/
 
 /**
- * Validation + head-to-head convergence checks for the adaptive EA modes vs the unscaled
- * self-adaptive mode of GEvolutionaryAlgorithm ("ea"). The headline test runs both on a
- * HIGH-DIMENSIONAL sphere (the CPU proxy for the GPU image benchmark) for the same budget and
- * asserts the adaptive variant reaches a markedly lower fitness -- precisely the
- * fine-convergence-near-the-optimum behaviour the stock EA lacks at large n because its sigma
- * self-adaption rate is fixed (not scaled by n).
+ * The modes of the evolutionary algorithm ("ea"): its step controls (SELF_ADAPT, SELF_ADAPT_SCALED,
+ * ONE_FIFTH, CSA) and sorting modes, with the head-to-head comparisons against the unscaled
+ * self-adaption on high-dimensional spheres ([highdim], [highdim10k]: release-only runs); the
+ * recombination of sigma per group; the parent and child roles and population sizes; the Pareto
+ * modes (dominance, crowding distance, the global Pareto archive and its trim); the progress lines
+ * of a run; the sorting mode in configuration files; and the given and automatic sigma_sigma rates.
+ * Stochastic results are judged by measured bars over the best of a few runs (Invariant 18).
  */
 
 #include <catch2/catch_approx.hpp>
@@ -105,8 +106,7 @@ namespace {
 template <std::size_t N>
 class GHighDimSphereT : public Genome::GGenomeT<GHighDimSphereT<N>> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    using genome_only = void; // genome-only flat leaf: GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name =
         Gem::Common::templateClassName<"HighDimSphereModes", N>();
 
@@ -424,9 +424,11 @@ TEST_CASE("ea and sa evaluate a child that no adaption changed", "[ea][oa]") {
 /******************************************************************************/
 
 TEST_CASE("ea optimizes a flat individual (basic)", "[ea][oa]") {
-    // Converges from the f = 5*4 = 20 start. Single runs are stochastic with a long tail (Invariant
-    // 18; measured over 100 runs: median 7e-4, 90th percentile 0.05, largest 2.5, and one run in a
-    // full suite reached 5.2), so the case is judged by the best of three runs.
+    // The default step control drives a 5-dimensional sphere; a red means that the EA no longer
+    // converges on the simplest problem. Converges from the f = 5*4 = 20 start. Single runs are
+    // stochastic with a long tail (Invariant 18; measured over 100 runs: median 7e-4, 90th
+    // percentile 0.05, largest 2.5, and one run in a full suite reached 5.2), so the case is judged
+    // by the best of three runs.
     constexpr int REPS = 3;
     double f = std::numeric_limits<double>::max();
     for(int r = 0; r < REPS; ++r) {
@@ -457,10 +459,10 @@ TEST_CASE("ea self-registers its mnemonic in the OA factory store", "[ea][oa]") 
 
 /******************************************************************************/
 
-TEST_CASE("ea SELF_ADAPT mode reproduces the classic algorithm and SCALED beats it", "[ea][oa]") {
-    // With StepControl=SELF_ADAPT, the EA IS the classic algorithm (no dimension scaling); with the same
-    // budget + config the dimension-scaled mode must do at least as well -- demonstrating the scaling
-    // is the lever. f start = 20*4 = 80. Single runs are stochastic (Invariant 18): each mode is
+TEST_CASE("ea SELF_ADAPT makes progress and SELF_ADAPT_SCALED is at least as good", "[ea][oa]") {
+    // With StepControl=SELF_ADAPT, the EA self-adapts without dimension scaling; with the same
+    // budget and config the dimension-scaled mode must do at least as well -- the scaling is the
+    // lever. f start = 20*4 = 80. Single runs are stochastic (Invariant 18): each mode is
     // judged by its best of a few runs. (Measured over 20 runs per mode: SELF_ADAPT 0.03-47,
     // SELF_ADAPT_SCALED 2e-5-8e-4.)
     constexpr int REPS = 3;
@@ -1173,6 +1175,8 @@ TEST_CASE(
     "GEvolutionaryAlgorithm: the population sizes split into parents and children",
     "[geneva][ea]"
 ) {
+    // The population size and the number of parents of the settings decide how many individuals
+    // a run has and how many of them are parents; a red means that a run has another split.
     OA::GEvolutionaryAlgorithm ea;
 
     // Replaces the population by n randomly initialised test individuals
@@ -1245,6 +1249,8 @@ TEST_CASE("the progress lines of a run are flushed line by line", "[ea][oa]") {
 /******************************************************************************/
 
 TEST_CASE("ea writes its sorting method by name and reads a name or a number", "[ea][oa][config]") {
+    // A configuration file shows the sorting method by its name and accepts the name or its
+    // number; a red means that a file written by Geneva cannot be read back or a number is misread.
     using Gem::Geneva::OptimizationAlgorithms::SortingMode;
     const auto dir = Gem::Common::Testing::processScratchPath("geneva_ea_config_tests");
     std::filesystem::create_directories(dir);
@@ -1396,9 +1402,9 @@ TEST_CASE("a given sigma_sigma is used under every self-adaptive step control", 
     CHECK(cfg.doubleGroups()[1].gauss.sigma_sigma == 0.5);
 }
 
-// An automatic rate is the number each algorithm used before rates could be left automatic: the
-// EA's dimension-scaled rate under SELF_ADAPT_SCALED, 0.2 (DEFAULT_SIGMA_SIGMA) under SELF_ADAPT and
-// in simulated annealing, 0.2 on an int32 group always, 0 where a global step control owns sigma.
+// An automatic rate is: the EA's dimension-scaled rate under SELF_ADAPT_SCALED, 0.2
+// (DEFAULT_SIGMA_SIGMA) under SELF_ADAPT and in simulated annealing, 0.2 on an int32 group always,
+// 0 where a global step control owns sigma.
 TEST_CASE("an automatic sigma_sigma is the number each algorithm chooses", "[ea][sa][oa]") {
     GRateGroups const src;
     auto const cfg = rateConfig(
