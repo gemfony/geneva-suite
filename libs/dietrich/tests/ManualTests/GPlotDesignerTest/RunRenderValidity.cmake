@@ -138,7 +138,11 @@ file(WRITE "${WORKDIR}/gpd_render_validate.py"
 "assert canvas['label'] == 'a \"canvas\" c_x_div=7' and canvas['c_x_div'] == 1, 'canvas: ' + repr(canvas)\n"
 "assert named[0]['name'] == 'fit \"A\" pad=3 of \\\\5', 'name: ' + repr(named[0]['name'])\n"
 "assert named[0]['pad'] == 0 and named[0]['kind'] == 'GRAPH_2D', 'series: ' + repr(named[0])\n"
-"print('GPlotDesignerRenderValidity: logarithmic axes, the legend, the line style, the histogram ranges and quoted names follow the export.')\n"
+"# A CSV histogram is drawn with the bins it declares, not with the renderer's default of 10.\n"
+"assert named[1]['n_bins_x'] == 7, 'series: ' + repr(named[1])\n"
+"bars = {ax.get_title(): ax for ax in r.build_figure(canvas, named).axes}['seven bins'].patches\n"
+"assert len(bars) == 7, 'bars: ' + repr(len(bars))\n"
+"print('GPlotDesignerRenderValidity: logarithmic axes, the legend, the line style, the histogram ranges and bins and quoted names follow the export.')\n"
 )
 execute_process(
 	COMMAND "${CMAKE_COMMAND}" -E env

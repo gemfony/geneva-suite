@@ -171,10 +171,51 @@ std::string csvQuoted(const std::string &in) {
 }
 
 /**
+ * @brief The `# series ...` comment line of one CSV section, without its line end: the series'
+ * name (a JSON string), kind, role, columns and pad, its `draw_style`, its `line_width` and
+ * `line_style` if set, if the pad's legend lists it its `legend_sample`, and a histogram's bin
+ * counts `n_bins_x` / `n_bins_y` and fixed range `range_x` / `range_y` (as `lo,hi`).
+ */
+std::string csvSeriesHeader(const DataSeries &s, std::size_t si) {
+    GClassicStream out;
+    // Comma-list of column names for the header comment.
+    std::string const col_list =
+        s.column_names | std::views::join_with(',') | std::ranges::to<std::string>();
+
+    out << "# series " << si << ": " << csvQuoted(s.name) << " kind=" << s.kind
+        << " plotkind=" << Gem::Common::enumName(s.spec.kind) << " role=" << s.spec.role
+        << " columns=" << col_list << " pad=" << s.pad << " secondary=" << (s.secondary ? 1 : 0);
+    // How the series is drawn (scriptStyle()), and whether and with which sample the pad's
+    // legend lists it (scriptLegendEntries()): an external renderer draws both from these.
+    out << " draw_style=" << styleTokens(s.style);
+    if(s.style.line_width > 0) {
+        out << " line_width=" << s.style.line_width;
+    }
+    if(s.style.line_style != LineStyle::STRAIGHT) {
+        out << " line_style=" << Gem::Common::enumName(s.style.line_style);
+    }
+    if(s.legend.has_value()) {
+        out << " legend_sample=" << Gem::Common::enumName(*s.legend);
+    }
+    // A histogram's bin counts and fixed range, which an external renderer bins with
+    for(const auto &[key, n_bins] :
+        {std::pair{"n_bins_x", s.spec.n_bins_x}, {"n_bins_y", s.spec.n_bins_y}}) {
+        if(n_bins.has_value()) {
+            out << " " << key << "=" << *n_bins;
+        }
+    }
+    for(const auto &[key, range] :
+        {std::pair{"range_x", s.spec.range_x}, {"range_y", s.spec.range_y}}) {
+        if(range.has_value()) {
+            out << " " << key << "=" << std::get<0>(*range) << "," << std::get<1>(*range);
+        }
+    }
+    return out.str();
+}
+
+/**
  * @brief Render all captured series as the CSV document: one section per series separated
- * by a blank line; each section a `# series ...` comment header (with the series' `draw_style`,
- * its `line_width` and `line_style` if set, if the pad's legend lists it, its `legend_sample`
- * and a histogram's fixed `range_x` / `range_y` as `lo,hi`), a
+ * by a blank line; each section a `# series ...` comment header (csvSeriesHeader()), a
  * column-name header row, then the data rows. Values are full-precision and locale-independent
  * (GClassicStream).
  */
@@ -191,34 +232,7 @@ std::string emitCsv(const std::vector<DataSeries> &series, const CanvasInfo &can
             out << '\n'; // blank line between sections
         }
 
-        // Comma-list of column names for the header comment.
-        std::string const col_list =
-            s.column_names | std::views::join_with(',') | std::ranges::to<std::string>();
-
-        out << "# series " << si << ": " << csvQuoted(s.name) << " kind=" << s.kind
-            << " plotkind=" << Gem::Common::enumName(s.spec.kind) << " role=" << s.spec.role
-            << " columns=" << col_list << " pad=" << s.pad
-            << " secondary=" << (s.secondary ? 1 : 0);
-        // How the series is drawn (scriptStyle()), and whether and with which sample the pad's
-        // legend lists it (scriptLegendEntries()): an external renderer draws both from these.
-        out << " draw_style=" << styleTokens(s.style);
-        if(s.style.line_width > 0) {
-            out << " line_width=" << s.style.line_width;
-        }
-        if(s.style.line_style != LineStyle::STRAIGHT) {
-            out << " line_style=" << Gem::Common::enumName(s.style.line_style);
-        }
-        if(s.legend.has_value()) {
-            out << " legend_sample=" << Gem::Common::enumName(*s.legend);
-        }
-        // A histogram's fixed range, which an external renderer bins over
-        for(const auto &[key, range] :
-            {std::pair{"range_x", s.spec.range_x}, {"range_y", s.spec.range_y}}) {
-            if(range.has_value()) {
-                out << " " << key << "=" << std::get<0>(*range) << "," << std::get<1>(*range);
-            }
-        }
-        out << '\n';
+        out << csvSeriesHeader(s, si) << '\n';
 
         // Column-name header row.
         for(std::size_t c = 0; c < s.column_names.size(); ++c) {

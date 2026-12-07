@@ -541,14 +541,22 @@ int main(int /*argc*/, char *const * /*argv*/) {
     }
 
     // A CSV export whose names hold a quote, a backslash and text that looks like the comment
-    // line's own key=value pairs -> result_data_names.csv; the render validity test reads them back.
+    // line's own key=value pairs, and a histogram of seven bins -> result_data_names.csv; the render
+    // validity test reads them back.
     {
         auto const named_ptr = std::make_shared<GGraph2D>();
         named_ptr->setPlotLabel(R"(fit "A" pad=3 of \5)");
         fillDataGraph(*named_ptr);
-        GPlotDesigner gpd_names(R"(a "canvas" c_x_div=7)", 1, 1);
+        // A histogram with a bin count other than the renderer's default of 10
+        auto const binned_ptr = std::make_shared<GHistogram1D>(7, 0.0, 7.0);
+        binned_ptr->setPlotLabel("seven bins");
+        for(std::size_t i = 0; i < 7; i++) {
+            (*binned_ptr) & (static_cast<double>(i) + 0.5);
+        }
+        GPlotDesigner gpd_names(R"(a "canvas" c_x_div=7)", 1, 2);
         gpd_names.setDataFormat(Gem::Dietrich::DataFormat::CSV);
         gpd_names.registerPlotter(named_ptr);
+        gpd_names.registerPlotter(binned_ptr);
         gpd_names.writeToFile("result_data_names.csv");
     }
 

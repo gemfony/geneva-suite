@@ -3323,3 +3323,21 @@ TEST_CASE("the CSV export quotes names so that a reader gets them back", "[plott
     CHECK(s.contains(R"(# canvas: "a \"canvas\" c_x_div=7" c_x_div=1 c_y_div=1)"));
     CHECK(s.contains(R"(# series 0: "fit \"A\" pad=3 of \\5" kind=GGraph2D)"));
 }
+
+/******************************************************************************/
+// The CSV export carries a histogram's bin counts, so that an external renderer draws the bins the
+// histogram declares instead of a default number.
+TEST_CASE("the CSV export carries a histogram's bin counts", "[plotting]") {
+    auto const h1 = std::make_shared<GHistogram1D>(7, 0.0, 1.0);
+    (*h1) & 0.5;
+    CHECK(render(h1, PlotBackend::DATA).contains(" n_bins_x=7"));
+    auto const h2 = std::make_shared<GHistogram2D>(5, 3, 0.0, 1.0, 0.0, 1.0);
+    (*h2) & std::tuple<double, double>(0.25, 0.5);
+    const std::string csv2 = render(h2, PlotBackend::DATA);
+    CHECK(csv2.contains(" n_bins_x=5"));
+    CHECK(csv2.contains(" n_bins_y=3"));
+    // A graph has no bins
+    auto const g = std::make_shared<GGraph2D>();
+    (*g) & std::tuple<double, double>(1.0, 2.0);
+    CHECK_FALSE(render(g, PlotBackend::DATA).contains("n_bins_"));
+}

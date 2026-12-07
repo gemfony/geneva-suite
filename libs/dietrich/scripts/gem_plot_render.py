@@ -150,6 +150,8 @@ def _load_csv(path):
                     "line_width": _kv(rest, "line_width", int, 0),
                     "line_style": _kv(rest, "line_style", str, "STRAIGHT"),
                     "legend_sample": _kv(rest, "legend_sample", str, None),
+                    "n_bins_x": _kv(rest, "n_bins_x", int, None),
+                    "n_bins_y": _kv(rest, "n_bins_y", int, None),
                     "range_x": _kv(rest, "range_x", _pair, None),
                     "range_y": _kv(rest, "range_y", _pair, None),
                     "columns": None,   # filled from the next (column-name) row
