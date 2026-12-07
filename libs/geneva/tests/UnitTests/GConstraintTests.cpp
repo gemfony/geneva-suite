@@ -29,6 +29,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <limits>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -37,6 +38,7 @@
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
 #include "common/GParserBuilder.hpp"
+#include "common/GReflectiveInterfaceT.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GConstraint.hpp"
 #include "geneva/genome/GGenome.hpp"
@@ -66,6 +68,25 @@ public:
 protected:
     std::vector<double> evaluate() override {
         return {0.};
+    }
+};
+
+/** A constraint violated by the least amount a double can express: its raw level is -min() */
+class GBarelyViolated final
+  : public Gem::Common::GReflectiveInterfaceT<GBarelyViolated, Genome::GConstraint> {
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "ConstraintTestsBarelyViolated";
+
+protected:
+    double check_(const Genome::GGenome *) const override {
+        return -std::numeric_limits<double>::min();
     }
 };
 
@@ -190,4 +211,24 @@ TEST_CASE(
     point.process();
     CHECK(point.isFeasible());
     CHECK(point.isValid());
+}
+
+/******************************************************************************/
+// Guards against a violation below the precision of 1 counting as valid: 1 + |level| rounds to 1,
+// the largest valid level.
+TEST_CASE("a constraint violated by a tiny negative level stays violated", "[constraint]") {
+    const GBarelyViolated barely;
+    const GConstraintPoint point;
+    double level = 0.;
+    CHECK(barely.isInvalid(&point, level));
+    CHECK(level > 1.);
+
+    GConstraintPoint constrained;
+    constrained.addConstraint(barely);
+    CHECK(constrained.checkConstraints() > 1.);
+
+    // A constraint that allows negative levels takes it as valid
+    GBarelyViolated allowed;
+    allowed.setAllowNegative(true);
+    CHECK_FALSE(allowed.isInvalid(&point, level));
 }

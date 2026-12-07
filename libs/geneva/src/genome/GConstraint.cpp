@@ -29,6 +29,7 @@
 
 #include "geneva/genome/GConstraint.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -54,8 +55,9 @@ double GConstraint::check(const GGenome *cp) const {
     if(result >= 0. && result <= 1.) {
         return 0.;
     }
-    // A negative raw level is the more invalid the further below 0 it lies
-    return result < 0. ? 1. + std::abs(result) : result;
+    // A negative raw level is the more invalid the further below 0 it lies. Below the precision of
+    // 1 the sum would round to 1, the largest valid level: it is the next double above 1 at least.
+    return result < 0. ? std::max(1. + std::abs(result), std::nextafter(1., 2.)) : result;
 }
 
 /******************************************************************************/
