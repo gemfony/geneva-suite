@@ -45,7 +45,7 @@
 #include "geneva/individuals/GFunctionIndividual.hpp"
 
 namespace Genome = Gem::Geneva::Genome;
-using Gem::Geneva::ValidityCheckCombinerPolicy;
+using Gem::Geneva::ConstraintCombinerPolicy;
 using Gem::Geneva::Individuals::GDoubleSumConstraint;
 using Gem::Geneva::Individuals::GSphereConstraint;
 
@@ -88,7 +88,7 @@ TEST_CASE(
 
     point.addConstraint(GDoubleSumConstraint(3.5)); // 7 / 3.5 = 2
     CHECK(point.checkConstraints() == 8.);          // MULTIPLY_INVALID, the default
-    point.settings().constraint_combiner_policy = ValidityCheckCombinerPolicy::ADD_INVALID;
+    point.settings().constraint_combiner_policy = ConstraintCombinerPolicy::ADD_INVALID;
     CHECK(point.checkConstraints() == 6.);
 
     point.clearConstraints();
@@ -100,13 +100,13 @@ TEST_CASE("a constraint combiner combines its group by a policy of its own", "[c
     Genome::GConstraintCombiner combiner;
     combiner.addConstraint(GSphereConstraint(2.5));
     combiner.addConstraint(GDoubleSumConstraint(3.5));
-    combiner.setCombinerPolicy(ValidityCheckCombinerPolicy::ADD_INVALID);
+    combiner.setCombinerPolicy(ConstraintCombinerPolicy::ADD_INVALID);
     point.addConstraint(combiner); // the individual's own policy stays MULTIPLY_INVALID
     CHECK(point.checkConstraints() == 6.);
 
     // The individual holds a copy: a later change of the given combiner does not reach it
     combiner.addConstraint(GSphereConstraint(1.));
-    combiner.setCombinerPolicy(ValidityCheckCombinerPolicy::MULTIPLY_INVALID);
+    combiner.setCombinerPolicy(ConstraintCombinerPolicy::MULTIPLY_INVALID);
     CHECK(point.checkConstraints() == 6.);
 }
 
@@ -126,9 +126,9 @@ TEST_CASE("a constraint tells whether it is violated and reports its policy", "[
     CHECK_NOTHROW(described.addConfigurationOptions(gpb));
 
     Genome::GConstraintCombiner combiner;
-    CHECK(combiner.combinerPolicy() == ValidityCheckCombinerPolicy::MULTIPLY_INVALID);
-    combiner.setCombinerPolicy(ValidityCheckCombinerPolicy::ADD_INVALID);
-    CHECK(combiner.combinerPolicy() == ValidityCheckCombinerPolicy::ADD_INVALID);
+    CHECK(combiner.combinerPolicy() == ConstraintCombinerPolicy::MULTIPLY_INVALID);
+    combiner.setCombinerPolicy(ConstraintCombinerPolicy::ADD_INVALID);
+    CHECK(combiner.combinerPolicy() == ConstraintCombinerPolicy::ADD_INVALID);
 }
 
 /******************************************************************************/
@@ -142,7 +142,7 @@ TEST_CASE(
     "[constraint]"
 ) {
     Genome::GConstraintCombiner original;
-    original.setCombinerPolicy(ValidityCheckCombinerPolicy::ADD_INVALID); // non-default
+    original.setCombinerPolicy(ConstraintCombinerPolicy::ADD_INVALID); // non-default
     original.addConstraint(GSphereConstraint(2.5));
     original.addConstraint(GDoubleSumConstraint(1.25));
 

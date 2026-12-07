@@ -1418,6 +1418,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   renamed to `evaluatePopulation_()`** (a protected virtual on
   `GOptimizationAlgorithmBase`; source-breaking for an out-of-tree algorithm that
   overrides it). The old name referenced the removed `fitnessCalculation()` user hook.
+- **`ValidityCheckCombinerPolicy` is `ConstraintCombinerPolicy`** (values `MULTIPLY_INVALID`, `ADD_INVALID`
+  unchanged), named like `GConstraint`, `GConstraintCombiner` and the key `constraint_combiner_policy`.
+  *Migration:* rename.
 - **`OA::GLabelConfigHandle` is `OA::GGroupSelectionHandle`**: the handle that `forLabel()` and
   `forContainer()` return configures the groups a label or a container selects. *Migration:* rename.
 - **courtier: `executor_status_t` was renamed to `submission_status_t`** (and its header
@@ -2043,7 +2046,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   - The list of the public members that a program names (`docs/api-surface/members.txt`) takes in
     the monitors (`OA::GMonitorBase` and the monitors of Geneva), the constraint classes
     `Genome::GConstraint` and `Genome::GConstraintCombiner` and courtier's `GLauncherT`, with the
-    enumerations `InfoMode` and `ValidityCheckCombinerPolicy`.
+    enumerations `InfoMode` and `ConstraintCombinerPolicy`.
   - Three more generated lists in `docs/api-surface/`: `genome-this.txt` (every member a class derived from
     `GGenomeT` sees on `this->`; the test `GenomeThisMembersCapped` lets its count only fall),
     `who-calls-what.md` (the members by the role of the user who calls them), and the `@code` examples of

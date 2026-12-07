@@ -129,9 +129,9 @@ inline constexpr std::size_t DEFAULT_PAR_SCAN_POINTS = 10000;
 
 /******************************************************************************/
 /**
- * Selection of policy for validity-check combiner
+ * How GConstraintCombiner combines the violations of several constraints
  */
-enum class ValidityCheckCombinerPolicy : Gem::Common::ENUMBASETYPE {
+enum class ConstraintCombinerPolicy : Gem::Common::ENUMBASETYPE {
     MULTIPLY_INVALID =
         0 // Multiplies all invalid checks (i.e. return values > 1) or returns 0, if all checks are valid
         ,
@@ -139,10 +139,10 @@ enum class ValidityCheckCombinerPolicy : Gem::Common::ENUMBASETYPE {
 };
 
 /** @brief The names of the ways several violated constraints combine, as a configuration file holds them */
-constexpr auto gem_enum_names(ValidityCheckCombinerPolicy) {
-    return std::to_array<std::pair<ValidityCheckCombinerPolicy, std::string_view>>(
-        {{ValidityCheckCombinerPolicy::MULTIPLY_INVALID, "MULTIPLY_INVALID"},
-         {ValidityCheckCombinerPolicy::ADD_INVALID, "ADD_INVALID"}}
+constexpr auto gem_enum_names(ConstraintCombinerPolicy) {
+    return std::to_array<std::pair<ConstraintCombinerPolicy, std::string_view>>(
+        {{ConstraintCombinerPolicy::MULTIPLY_INVALID, "MULTIPLY_INVALID"},
+         {ConstraintCombinerPolicy::ADD_INVALID, "ADD_INVALID"}}
     );
 }
 
