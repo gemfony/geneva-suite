@@ -94,14 +94,16 @@ class GFactoryT {
      * @brief The single declaration of the factory's persistent members, from which serialize(), the
      * copy operations and load() are derived. The mutex and the parse cache are not members of the
      * list: a copy starts with fresh ones, and every place that loads the list into an existing object
-     * calls membersLoaded_().
+     * calls membersLoaded_(). The flag initialized_ is transient: a copy in the same process takes it
+     * over, but it is not serialized, because init_() does its work for the process it runs in, so a
+     * factory loaded in another process must run it there again.
      * @return A tuple of named member references
      */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
             Gem::Common::makeMember("configFile", self.config_path_),
-            Gem::Common::makeMember("initialized_", self.initialized_)
+            Gem::Common::makeTransientMember("initialized_", self.initialized_)
         );
     }
 
@@ -393,11 +395,10 @@ private:
 	  * gated via init_mutex_. All real work is done in the "init_()" function,
 	  * which may be overloaded by the user.
 	  *
-	  * Note on serialisation: @c initialized_ is part of the serialised state,
-	  * so a deserialised factory may already be flagged as initialised. The
-	  * mutex-guarded check below correctly skips a second init in that case.
-	  * (A std::once_flag would not work here because it cannot be serialised
-	  * and a fresh post-load flag would re-run init_().)
+	  * @c initialized_ is copied by the copy operations and load(), so a copy in the
+	  * same process does not run init_() again; it is not serialized, so a factory
+	  * deserialized in another process runs init_() there. (A std::once_flag would not
+	  * work here because it cannot be copied.)
 	  */
     void globalInit() {
         std::scoped_lock const lk(init_mutex_);
@@ -422,7 +423,8 @@ private:
     /***************************************************************************/
 
     std::filesystem::path config_path_; ///< The name and path of the configuration file
-    bool initialized_ = false; ///< Indicates whether the initialization work has already been done
+    /// transient: whether init_() has run in this process (copied, but not serialized)
+    bool initialized_ = false;
     /// transient: a lock that orders concurrent first calls of globalInit()
     mutable std::mutex init_mutex_;
 
@@ -430,7 +432,7 @@ private:
      * @brief transient: a parse cache -- the configuration file is read and parsed on the first
      * get_(), and every later call re-applies this document. It is the sanctioned load-once
      * cell rather than a hand-rolled mutex+value+flag triple -- unlike the neighbouring initialized_
-     * flag, which IS serialized and therefore genuinely cannot be one (see globalInit()). Every
+     * flag, which a copy takes over and therefore cannot be one (see globalInit()). Every
      * place that loads the member list or changes the path resets it through membersLoaded_().
      */
     Concurrency::GLoadOnceCellT<boost::json::value> config_document_cell_;
