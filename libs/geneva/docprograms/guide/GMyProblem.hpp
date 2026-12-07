@@ -82,5 +82,5 @@ public:
 
 protected:
     /** @brief The sum of the squares of the parameters */
-    std::vector<double> evaluate() override;
+    std::vector<double> evaluate() const override;
 };

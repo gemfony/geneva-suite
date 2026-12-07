@@ -87,7 +87,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         double s = 0.;
         for(double const x : v) {
@@ -126,7 +126,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const inner = std::make_shared<OA::GEvolutionaryAlgorithm>();
         inner->settings().population_size = 4;
         inner->settings().n_parents = 2;

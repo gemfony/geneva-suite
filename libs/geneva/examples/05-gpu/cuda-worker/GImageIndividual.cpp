@@ -325,7 +325,7 @@ std::vector<CircleTriangle> GImageIndividual::getTriangleData() const {
  *
  * @return The raw fitness (deviation from the target image) as a one-element vector
  */
-std::vector<double> GImageIndividual::evaluate() {
+std::vector<double> GImageIndividual::evaluate() const {
     auto const par_vec = this->parameterValues<gimage_fp_t>();
     return {
         Gem::Geneva::MonaLisa::scoreAgainstTarget(par_vec.data(), static_cast<int>(par_vec.size()))

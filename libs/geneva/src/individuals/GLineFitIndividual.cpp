@@ -141,7 +141,7 @@ std::tuple<double, double> GLineFitIndividual::getLine() const {
  *
  * @return The fitness as a one-element vector (single criterion)
  */
-std::vector<double> GLineFitIndividual::evaluate() {
+std::vector<double> GLineFitIndividual::evaluate() const {
     double result = 0.;
 
     // Compute the root of the summed squared deviations between the line (a + b*x) and the data points

@@ -279,7 +279,7 @@ protected:
      * @brief The evaluation hook: sleeps as configured (this individual measures framework overhead, not a
      *  real objective) and returns a random value in [0,1) that is not used for optimization.
      */
-    std::vector<double> evaluate() final;
+    std::vector<double> evaluate() const final;
 
 private:
     double fixed_sleep_time_ =

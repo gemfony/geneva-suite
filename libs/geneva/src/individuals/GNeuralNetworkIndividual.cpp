@@ -896,7 +896,7 @@ std::vector<std::vector<double>> GNeuralNetworkIndividual::layerWeights() const 
  *
  * @return The training error as a one-element vector (single criterion)
  */
-std::vector<double> GNeuralNetworkIndividual::evaluate() {
+std::vector<double> GNeuralNetworkIndividual::evaluate() const {
     double result = 0;
 
     // Read the weights of every layer from its container once, for all patterns

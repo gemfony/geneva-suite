@@ -89,7 +89,7 @@ public:
 
 protected:
     /** @brief The bowl -- or the mistake @return One result */
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         if(g_mistake == "wrong_parameter_type") {
             static_cast<void>(this->parameterValues<float>());
         }

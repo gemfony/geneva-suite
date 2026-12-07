@@ -127,7 +127,7 @@ Gem::Courtier::GTypedProcessableT: public void registerPreProcessor(const std::s
 Gem::Courtier::GTypedProcessableT: public void vetoPostProcessing(bool) noexcept
 Gem::Courtier::GTypedProcessableT: public void vetoPreProcessing(bool) noexcept
 Gem::Courtier::GTypedProcessableT: public ~GTypedProcessableT() override=default
-Gem::Geneva::Genome::GGenome: protected pure-virtual std::vector<double> evaluate() =0
+Gem::Geneva::Genome::GGenome: protected pure-virtual std::vector<double> evaluate() const =0
 Gem::Geneva::Genome::GGenome: protected virtual bool randomInit_(ActivityMode)
 Gem::Geneva::Genome::GGenome: protected virtual void addConfigurationOptions_(Gem::Common::GParserBuilder&) override
 Gem::Geneva::Genome::GGenome: protected void setFitness_(std::vector<double> const&)

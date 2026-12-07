@@ -103,7 +103,7 @@ OptimizationAlgorithms::GAdaptionConfig GTestIndividual1::testAdaptionConfig() c
  *
  * @return The fitness as a one-element vector (single criterion)
  */
-std::vector<double> GTestIndividual1::evaluate() {
+std::vector<double> GTestIndividual1::evaluate() const {
     // Read the flat double values and calculate the value of the parabola.
     auto const par_vec = this->parameterValues<double>();
 

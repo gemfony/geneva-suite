@@ -138,7 +138,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->template parameterValues<double>();
         double s = 0.;
         for(double const x : v) {
@@ -287,7 +287,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         double s = 0.;
         for(double const x : this->template parameterValues<double>()) {
             s += x * x;
@@ -868,7 +868,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         return {v.at(0), v.at(1)};
     }
@@ -1306,7 +1306,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         double s = 0.;
         for(double const x : this->template parameterValues<double>()) {
             s += x * x;

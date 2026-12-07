@@ -149,7 +149,7 @@ protected:
     /**
      * @brief The evaluation hook: the root-square deviation of the data points from the represented line.
      */
-    std::vector<double> evaluate() final;
+    std::vector<double> evaluate() const final;
 
 private:
     std::vector<std::tuple<double, double>>

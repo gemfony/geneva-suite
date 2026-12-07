@@ -72,7 +72,7 @@ public:
 
 protected:
     /** @brief The sum of the parameters @return It, as the one criterion */
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         double sum = 0.;
         for(std::int32_t const x : this->parameterValues<std::int32_t>()) {
             sum += x;

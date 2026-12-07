@@ -138,7 +138,7 @@ std::size_t GParetoBenchmarkIndividual::minNumberOfParameters(
  *
  * @return As many values as the individual has criteria, all to be minimized
  */
-std::vector<double> GParetoBenchmarkIndividual::evaluate() {
+std::vector<double> GParetoBenchmarkIndividual::evaluate() const {
     auto const x = this->parameterValues<double>();
     auto const n = static_cast<double>(x.size());
 

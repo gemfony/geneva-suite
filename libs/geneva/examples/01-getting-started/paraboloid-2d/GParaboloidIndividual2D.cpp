@@ -86,7 +86,7 @@ Genome::GGenomeData GParaboloidIndividual2D::buildGenome(const Config &c) {
  */
 // clang-format off
 //! [problem-evaluate]
-std::vector<double> GParaboloidIndividual2D::evaluate() {
+std::vector<double> GParaboloidIndividual2D::evaluate() const {
     auto const par_vec = this->parameterValues<double>(); // Retrieve the (external) parameters
 
     // Do the actual calculation (a single criterion -> a one-element result vector)

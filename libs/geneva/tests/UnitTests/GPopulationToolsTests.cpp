@@ -133,7 +133,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         std::vector<double> f = this->parameterValues<double>();
         f.pop_back(); // the tag
         return f;
@@ -235,6 +235,15 @@ struct GParChildTestAccess {
             ++counts[1].at(p);
         }
         return counts;
+    }
+
+    /** Fills every child by the cross-over of the best parent with another parent */
+    static void crossOverEveryChild(GParChild &alg) {
+        std::vector<double> const threshold = alg.buildRecombinationThresholds();
+        std::bernoulli_distribution always(1.);
+        for(auto it = alg.begin() + alg.settings().n_parents; it != alg.end(); ++it) {
+            alg.recombineOneSerial(*it, threshold, always);
+        }
     }
 };
 
@@ -621,6 +630,31 @@ TEST_CASE(
     CHECK(OA::GEvolutionaryAlgorithmTestAccess::offspringSuccess(ea) == 0.75);
 }
 
+TEST_CASE("the one-fifth rule leaves a child made by cross-over out", "[oa][population]") {
+    // Pins that a cross-over child carries no parent of its own, so the success rate is measured on
+    // the children made by duplication only; guards against a cross-over child being scored against
+    // the parent the best parent itself once descended from.
+    OA::GEvolutionaryAlgorithm ea;
+    ea.settings().step_control = OA::StepControl::ONE_FIFTH;
+    fill(ea, {1., 5., 9.}, std::vector<double>(4, 9.));
+    for(auto const &ind : ea) {
+        ind->setPersonality(std::make_shared<OA::GBaseParChildPersonalityTraits>());
+    }
+    // The best parent was made as a child of the parent now in the last parent slot
+    populationOf(ea).front()->personalityTraits<OA::GBaseParChildPersonalityTraits>().setParentId(
+        2
+    );
+    OA::GOptimizationAlgorithmBaseTestAccess::setIteration(ea, 1);
+
+    OA::GParChildTestAccess::crossOverEveryChild(ea);
+    for(std::size_t c = 3; c < ea.size(); ++c) {
+        auto &child = *populationOf(ea).at(c);
+        CHECK_FALSE(child.personalityTraits<OA::GBaseParChildPersonalityTraits>().parentIdSet());
+        child.process(); // the best parent's criterion with another parent's tag: fitness 1
+    }
+    CHECK(OA::GEvolutionaryAlgorithmTestAccess::offspringSuccess(ea) == 0.);
+}
+
 TEST_CASE("the quality threshold ends a run when the best fitness reaches it", "[oa][population]") {
     // Guards against a threshold set to a known optimum that a run finds exactly but never ends on
     for(auto const mode : {MaxMode::MINIMIZE, MaxMode::MAXIMIZE}) {
@@ -870,7 +904,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         double s = 0.;
         for(double const x : this->parameterValues<double>()) {
             s += x * x;

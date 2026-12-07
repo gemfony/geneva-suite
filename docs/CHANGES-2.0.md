@@ -170,14 +170,14 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   genome of fixed size the checked accessor `parameterValues<T, N>()` returns a `std::array<T, N>`
   (`auto const [x, y] = this->parameterValues<double, 2>();`) and throws if the genome does not have
   exactly N parameters of type T.
-- **Fitness hook changed: override `std::vector<double> evaluate()`** — a virtual member
+- **Fitness hook changed: override `std::vector<double> evaluate() const`** — a virtual member
   returning the raw fitness values (size 1 for a single-criterion problem, one entry per
   criterion otherwise) — **in place of `double fitnessCalculation()`**, which has been
   removed from the base and every individual. `evaluate()` *returns* the results (it
   sets no fitness itself); the framework applies the feasibility / policy / PROCESSED
   pass. A multi-criterion problem populates every criterion from the one returned vector.
   *Migration:* replace `double fitnessCalculation()` with
-  `std::vector<double> evaluate()` returning the raw vector.
+  `std::vector<double> evaluate() const` returning the raw vector.
 - **The genome is pure data; mutation lives on the algorithm.** Adaptors are no longer
   attached to parameters, and the problem knows nothing of them. An adapting algorithm (EA, SA)
   takes its **adaption file** with it, `-a "ea(adaption=mut.json)"` (or the key `algorithms`, or
@@ -2100,6 +2100,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `GGenomeFactory::registerPreProcessor()` / `registerPostProcessor()` with a `std::shared_ptr` (kept, and cloned into each product) | with a `const GSerializableFunctionObjectT<GGenome> &`, cloned at the call |
   | an algorithm's `individual_cast<T>(pos)`, a `std::shared_ptr<T>` that owned nothing | `individualAs<T>(pos)`, a `const T &`, valid until the population changes |
   | `GGenome::isGoodEnough()` not `const` | `const` |
+  | `GGenome::evaluate()` not `const`: it could change the individual it evaluated, also flag an error with `force_set_error()` | `std::vector<double> evaluate() const override`: add `const`; a member it writes that is no part of the individual (a cache, a counter) is `mutable`; a failed evaluation throws |
   | `GGenome::sumCombiner()`, `fabsSumCombiner()`, `squaredSumCombiner()`, `weighedSquaredSumCombiner()` (they read the fitness of the previous evaluation) | gone: `evaluate()` combines the values it computes itself |
   | `GGenome::setSettings(s)` | `ind.settings() = s;` and `ind.checkSettings()` |
   | an algorithm's `setSettings(s)` (EA, SA, GSA, ACO, CGD, NM, PS, sepCMA, PSO, swarm) | `alg.settings() = s;` and `alg.checkSettings()` |

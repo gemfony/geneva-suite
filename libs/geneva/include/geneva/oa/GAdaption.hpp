@@ -33,6 +33,7 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard header files go here
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -104,7 +105,7 @@ std::size_t adaptGaussChannel(
     std::size_t n = 0;
     for(std::size_t gi = 0; gi < groups.size(); ++gi) {
         const GroupSpec<T> &g = groups[gi];
-        if(not g.has_gauss || not g.active) {
+        if(not g.active || not adapts(g.has_gauss, g.gauss)) {
             continue;
         }
         // The FP value step is taken in the NORMALIZED internal coordinate (interval width 1), so the
@@ -150,7 +151,7 @@ std::size_t adaptBiGaussChannel(
     std::size_t n = 0;
     for(std::size_t gi = 0; gi < groups.size(); ++gi) {
         const GroupSpec<T> &g = groups[gi];
-        if(not g.has_bigauss || not g.active) {
+        if(not g.active || not adapts(g.has_bigauss, g.bigauss)) {
             continue;
         }
         // Normalized internal coordinate: the bi-gaussian step is dimensionless (§2.4).
@@ -162,6 +163,22 @@ std::size_t adaptBiGaussChannel(
         );
     }
     return n;
+}
+
+/**
+ * @brief Whether an adaption can change an individual: some active group of the configuration has an
+ * adaptor whose mode is not AdaptionMode::NEVER
+ * @param cfg The configuration @return true if at least one group is adapted
+ */
+inline bool anyGroupAdapts(const GAdaptionConfig &cfg) {
+    const auto any = [](const auto &groups) {
+        return std::ranges::any_of(groups, [](const auto &g) {
+            return g.active and (adapts(g.has_gauss, g.gauss) or adapts(g.has_bigauss, g.bigauss) or
+                                 adapts(g.has_flip, g.flip));
+        });
+    };
+    return any(cfg.doubleGroups()) or any(cfg.floatGroups()) or any(cfg.int32Groups()) or
+           any(cfg.boolGroups());
 }
 
 } /* namespace Detail */
@@ -228,7 +245,7 @@ inline std::size_t runAdaptionKernels(
         const ChannelLayout<std::int32_t> &layout_i = ind.layout()->i;
         for(std::size_t gi = 0; gi < groups.size(); ++gi) {
             const GroupSpec<std::int32_t> &g = groups[gi];
-            if(not g.has_gauss || not g.active) {
+            if(not g.active || not Detail::adapts(g.has_gauss, g.gauss)) {
                 continue;
             }
             const std::int64_t int_range = ngScale(layout_i, g.start);
@@ -249,7 +266,7 @@ inline std::size_t runAdaptionKernels(
         const auto &groups = cfg.int32Groups();
         for(std::size_t gi = 0; gi < groups.size(); ++gi) {
             const GroupSpec<std::int32_t> &g = groups[gi];
-            if(not g.has_flip || not g.active) {
+            if(not g.active || not Detail::adapts(g.has_flip, g.flip)) {
                 continue;
             }
             n += adaptFlipIntGroup(g.flip, states[gi], values.subspan(g.start, g.len), gr);
@@ -263,7 +280,7 @@ inline std::size_t runAdaptionKernels(
         const auto &groups = cfg.boolGroups();
         for(std::size_t gi = 0; gi < groups.size(); ++gi) {
             const GroupSpec<bool> &g = groups[gi];
-            if(not g.has_flip || not g.active) {
+            if(not g.active || not Detail::adapts(g.has_flip, g.flip)) {
                 continue;
             }
             n += adaptFlipBoolGroup(g.flip, states[gi], values.subspan(g.start, g.len), gr);
@@ -294,7 +311,9 @@ inline std::size_t runAdaptionKernels(
  * runAdaptionKernels) until at least one value changed or max_unsuccessful_adaptions is exceeded; the
  * outer loop retries until the individual fulfils its constraints or max_retries_until_valid is
  * exceeded. Marks the individual due for processing iff at least one adaption happened, records the
- * adaption count on the individual, and returns it. Touches only this individual's values + aux state +
+ * adaption count on the individual, and returns it. An individual none of whose groups is adapted (all
+ * fixed, or every adaptor with the mode NEVER) is left as it is, with the count 0. Touches only this
+ * individual's values + aux state +
  * its thread-scoped RNG lease, so it composes with the EA's parallel adaptChildren_.
  */
 inline std::size_t adaptIndividual(
@@ -302,6 +321,13 @@ inline std::size_t adaptIndividual(
     Genome::GAuxiliaryStore &scratch,
     const GAdaptionConfig &cfg
 ) {
+    // Without a group to adapt every sweep is empty: the retries would repeat it up to their limit,
+    // without end when the number of unsuccessful adaptions is unlimited
+    if(not Detail::anyGroupAdapts(cfg)) {
+        scratch.setNAdaptions(0);
+        return 0;
+    }
+
     //! [hap-lease-idiom]
     // The candidate holds no RNG of its own -- lease a proxy for the duration of this
     // adaption. The lease is thread-scoped, so this composes with the EA's parallel

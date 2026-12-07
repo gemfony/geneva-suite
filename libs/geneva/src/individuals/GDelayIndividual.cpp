@@ -68,7 +68,7 @@ GDelayIndividual::GDelayIndividual() = default;
  *
  * @return A one-element vector holding the random value
  */
-std::vector<double> GDelayIndividual::evaluate() {
+std::vector<double> GDelayIndividual::evaluate() const {
     // The candidate holds no RNG of its own -- lease a proxy for this evaluation's random draws.
     const auto gr_lease = Gem::Hap::randomLeasePool().acquire();
     Gem::Hap::GRandomBase &gr = *gr_lease;

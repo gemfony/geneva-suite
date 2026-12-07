@@ -134,7 +134,7 @@ OptimizationAlgorithms::GAdaptionConfig GTestIndividual2::testAdaptionConfig() c
  *
  * @return The fitness as a one-element vector (single criterion)
  */
-std::vector<double> GTestIndividual2::evaluate() {
+std::vector<double> GTestIndividual2::evaluate() const {
     // We just calculate the square of all double values
     auto const par_vec = this->parameterValues<double>();
 

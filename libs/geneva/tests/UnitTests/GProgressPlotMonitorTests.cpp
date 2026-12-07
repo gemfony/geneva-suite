@@ -103,7 +103,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const v = this->template parameterValues<double>();
         double s = 0.;
         for(double const x : v) {
