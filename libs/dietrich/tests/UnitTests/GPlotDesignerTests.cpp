@@ -36,6 +36,7 @@
 
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <array>
 #include <cmath>
@@ -2956,4 +2957,235 @@ TEST_CASE("A line style reaches every backend and the legend", "[plotting][lines
         CHECK(curve->drawStyle().line);
         CHECK(curve->drawStyle().line_style == LineStyle::STRAIGHT);
     }
+}
+
+/******************************************************************************/
+// A 4-d graph reaches the script backends as points whose colour is the fourth value.
+TEST_CASE(
+    "gnuplot and matplotlib colour the points of a GGraph4D by the fourth value",
+    "[plotting]"
+) {
+    auto const g = std::make_shared<GGraph4D>();
+    (*g) & std::tuple<double, double, double, double>(1., 2., 3., 4.);
+    (*g) & std::tuple<double, double, double, double>(5., 6., 7., 8.);
+    g->setPlotLabel("a cloud");
+
+    SECTION("gnuplot reads four columns and maps the fourth to a palette") {
+        const std::string s = render(g, PlotBackend::GNUPLOT);
+        CHECK(s.contains("set palette"));
+        CHECK(s.contains("using 1:2:3:4 with points palette"));
+        CHECK(s.contains("1 2 3 4"));
+        CHECK(s.contains("5 6 7 8"));
+    }
+
+    SECTION("matplotlib scatters the points in 3-d, coloured by the fourth value") {
+        const std::string s = render(g, PlotBackend::MATPLOTLIB);
+        CHECK(s.contains(".scatter([1, 5], [2, 6], [3, 7], c=[4, 8]"));
+        CHECK(s.contains(".colorbar(_sc"));
+    }
+}
+
+/******************************************************************************/
+// Every backend that places a legend names the corner the plotter asked for in its own words.
+TEST_CASE("the script backends name every legend corner in their own words", "[plotting][legend]") {
+    struct Corner {
+        LegendPosition position;
+        const char *gnuplot;
+        const char *matplotlib;
+        const char *octave;
+    };
+    const std::array<Corner, 5> corners{
+        {{LegendPosition::TOP_LEFT, "set key top left", "loc=\"upper left\"", "'northwest'"},
+         {LegendPosition::TOP_RIGHT, "set key top right", "loc=\"upper right\"", "'northeast'"},
+         {LegendPosition::BOTTOM_LEFT, "set key bottom left", "loc=\"lower left\"", "'southwest'"},
+         {LegendPosition::BOTTOM_RIGHT,
+          "set key bottom right",
+          "loc=\"lower right\"",
+          "'southeast'"},
+         {LegendPosition::CENTER_RIGHT, "set key right center", "loc=\"center right\"", "'east'"}}
+    };
+
+    for(const auto &corner : corners) {
+        CAPTURE(static_cast<int>(corner.position));
+        auto const first = std::make_shared<GGraph2D>();
+        (*first) & std::tuple<double, double>(1., 2.);
+        (*first) & std::tuple<double, double>(2., 3.);
+        first->setPlotLabel("first");
+        auto const second = std::make_shared<GGraph2D>();
+        (*second) & std::tuple<double, double>(1., 3.);
+        (*second) & std::tuple<double, double>(2., 4.);
+        second->setPlotLabel("second");
+        first->registerSecondaryPlotter(second);
+        first->setLegendPosition(corner.position);
+
+        CHECK(render(first, PlotBackend::GNUPLOT).contains(corner.gnuplot));
+        CHECK(render(first, PlotBackend::MATPLOTLIB).contains(corner.matplotlib));
+        CHECK(render(first, PlotBackend::OCTAVE).contains(corner.octave));
+    }
+}
+
+/******************************************************************************/
+// The ROOT emitter refuses what it cannot draw, naming the cause, instead of writing a macro that
+// ROOT then rejects.
+TEST_CASE(
+    "the ROOT emitter refuses a surface of too few points and an empty function range",
+    "[plotting]"
+) {
+    SECTION("a projected surface of two points") {
+        auto const g = std::make_shared<GGraph3D>();
+        (*g) & std::tuple<double, double, double>(0., 0., 1.);
+        (*g) & std::tuple<double, double, double>(1., 1., 2.);
+        g->setSurfaceProjection(SurfaceProjection::FLOOR);
+        CHECK_THROWS_WITH(
+            render(g, PlotBackend::ROOT),
+            Catch::Matchers::ContainsSubstring("at least three points")
+        );
+    }
+
+    SECTION("a function whose lower boundary is not below its upper boundary") {
+        auto const f =
+            std::make_shared<GFunctionPlotter1D>("x", std::tuple<double, double>(1., 1.));
+        CHECK_THROWS_WITH(
+            render(f, PlotBackend::ROOT),
+            Catch::Matchers::ContainsSubstring("lower boundary")
+        );
+    }
+
+    SECTION("a function without a formula") {
+        auto const f = std::make_shared<GFunctionPlotter1D>("", std::tuple<double, double>(0., 1.));
+        CHECK_THROWS_WITH(
+            render(f, PlotBackend::ROOT),
+            Catch::Matchers::ContainsSubstring("no formula")
+        );
+    }
+}
+
+/******************************************************************************/
+// A designer and a plotter refuse an empty or incompatible part when it is handed over, not when
+// the plot is written.
+TEST_CASE(
+    "a designer and a plotter refuse empty or incompatible parts at registration",
+    "[plotting]"
+) {
+    GPlotDesigner gpd("refusals", 1, 1);
+    CHECK_THROWS_WITH(
+        gpd.registerPlotter(nullptr),
+        Catch::Matchers::ContainsSubstring("empty plotter")
+    );
+    CHECK_THROWS_WITH(gpd.setEmitter(nullptr), Catch::Matchers::ContainsSubstring("empty emitter"));
+
+    auto const graph = std::make_shared<GGraph2D>();
+    CHECK_THROWS_WITH(
+        graph->registerSecondaryPlotter(nullptr),
+        Catch::Matchers::ContainsSubstring("empty secondary")
+    );
+    CHECK_THROWS_WITH(
+        graph->registerSecondaryPlotter(std::make_shared<GHistogram1D>(5, 0., 1.)),
+        Catch::Matchers::ContainsSubstring("incompatible secondary")
+    );
+}
+
+/******************************************************************************/
+// A pad grid has room for a fixed number of plots; the script backends leave out the rest.
+TEST_CASE("plotters beyond the pad grid are left out of a gnuplot script", "[plotting]") {
+    auto const first = std::make_shared<GGraph2D>();
+    (*first) & std::tuple<double, double>(11., 12.);
+    auto const second = std::make_shared<GGraph2D>();
+    (*second) & std::tuple<double, double>(21., 22.);
+
+    GPlotDesigner gpd("one pad only", 1, 1);
+    gpd.setPlotBackend(PlotBackend::GNUPLOT);
+    gpd.registerPlotter(first);
+    gpd.registerPlotter(second);
+
+    const std::string s = gpd.plot();
+    CHECK(s.contains("11 12"));
+    CHECK_FALSE(s.contains("21 22"));
+}
+
+/******************************************************************************/
+// A data log refuses a series that does not exist and takes a row in every shape it offers.
+TEST_CASE("a data log refuses unknown series and takes rows in every shape", "[plotting]") {
+    GDataLog log("a log", 1, 2);
+    GPlotSpec spec(PlotKind::GRAPH_3D);
+    spec.columns = {"x", "y", "z"};
+    const auto id = log.declareSeries(spec);
+
+    CHECK_THROWS_WITH(
+        log.overlaySeries(7, spec),
+        Catch::Matchers::ContainsSubstring("not a valid primary")
+    );
+    const auto overlay = log.overlaySeries(id, spec);
+    CHECK_THROWS_WITH(
+        log.overlaySeries(overlay, spec),
+        Catch::Matchers::ContainsSubstring("not a valid primary")
+    );
+    CHECK_THROWS_WITH(log.append(7, 1., 2.), Catch::Matchers::ContainsSubstring("out of range"));
+    CHECK_THROWS_WITH(log.sortByFirstColumn(7), Catch::Matchers::ContainsSubstring("out of range"));
+
+    log.append(id, 1., 2., 3.);
+    log.append(id, std::tuple<double, double, double>(4., 5., 6.));
+    log.append(id, 7., 8., 9., 10.); // a fourth value is carried, whatever the spec reads
+    log.append(id, std::tuple<double, double, double, double>(11., 12., 13., 14.));
+
+    CHECK(log.nSeries() == 2);
+    REQUIRE(log.rows(id).size() == 4);
+    CHECK(log.rows(id)[1] == std::vector<double>{4., 5., 6.});
+    CHECK(log.rows(id)[2] == std::vector<double>{7., 8., 9., 10.});
+    CHECK(log.rows(id)[3] == std::vector<double>{11., 12., 13., 14.});
+    CHECK(log.spec(id).columns == std::vector<std::string>{"x", "y", "z"});
+}
+
+/******************************************************************************/
+// The canvas, print command and indentation of a designer read back as they were set, and
+// resetting the plotters drops those registered.
+TEST_CASE("a designer reports the canvas and the indentation it was given", "[plotting]") {
+    GPlotDesigner gpd("canvas", 1, 1);
+    gpd.setCanvasLabel("another label");
+    CHECK(gpd.canvasLabel() == "another label");
+    gpd.setCanvasDimensions(std::tuple<std::uint32_t, std::uint32_t>(640, 480));
+    CHECK(gpd.canvasDimensions() == std::tuple<std::uint32_t, std::uint32_t>(640, 480));
+
+    gpd.setAddPrintCommand(false);
+    CHECK_FALSE(gpd.addPrintCommand());
+    gpd.setAddPrintCommand(true);
+    CHECK(gpd.addPrintCommand());
+
+    gpd.setNIndentionSpaces(6);
+    CHECK(gpd.nIndentionSpaces() == 6);
+    CHECK(gpd.indent() == "      ");
+
+    // Resetting the plotters drops what was registered: nothing of it is drawn afterwards.
+    auto const graph = std::make_shared<GGraph2D>();
+    (*graph) & std::tuple<double, double>(71., 72.);
+    gpd.setPlotBackend(PlotBackend::GNUPLOT);
+    gpd.registerPlotter(graph);
+    CHECK(gpd.plot().contains("71 72"));
+    gpd.resetPlotters();
+    CHECK_FALSE(gpd.plot().contains("71 72"));
+}
+
+/******************************************************************************/
+// A plotter that collects no rows refuses a generic row; marker sizes must be non-negative and
+// ordered; a marker comment of a plotter reaches its ROOT macro.
+TEST_CASE("plotters refuse settings and rows they cannot take", "[plotting]") {
+    GFunctionPlotter1D f("x", std::tuple<double, double>(0., 1.));
+    const std::array<double, 1> row{1.};
+    CHECK_THROWS_WITH(
+        f.appendRow(std::span<const double>(row)),
+        Catch::Matchers::ContainsSubstring("generic row append")
+    );
+
+    GGraph4D cloud;
+    CHECK_THROWS(cloud.setMinMarkerSize(-1.));
+    cloud.setMinMarkerSize(2.);
+    CHECK_THROWS(cloud.setMaxMarkerSize(1.));
+    CHECK_NOTHROW(cloud.setMaxMarkerSize(3.));
+
+    // The marker of a plotter's data structures is a comment in its ROOT macro.
+    auto const graph = std::make_shared<GGraph2D>();
+    (*graph) & std::tuple<double, double>(1., 2.);
+    graph->setDataStructureMarker("a marker of the data");
+    CHECK(graph->dsMarker() == "a marker of the data");
+    CHECK(render(graph, PlotBackend::ROOT).contains("// a marker of the data"));
 }
