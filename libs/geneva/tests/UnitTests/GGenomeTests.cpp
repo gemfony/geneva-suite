@@ -399,8 +399,8 @@ TEST_CASE("GGenomeLayout::layoutId is a stable content hash", "[flat][layoutid]"
 
 /******************************************************************************/
 /**
- * The content id of a fixed layout is pinned: the hasher moved from geneva into common
- * (GContentHasher128), and the id it gives a layout must be the one it gave before the move.
+ * The content id of a fixed layout is pinned, so that a change of the hasher or of what the id covers
+ * shows here; a deliberate change of either updates the two numbers.
  */
 TEST_CASE("GGenomeLayout: the id of a fixed layout is pinned", "[flat][layoutid]") {
     GGenomeBuilder b;
@@ -408,8 +408,79 @@ TEST_CASE("GGenomeLayout: the id of a fixed layout is pinned", "[flat][layoutid]
     b.add<std::int32_t>(2, Genome::Bounds{-5, 5});
     b.add<bool>(3).separateGroups();
     const LayoutId id = b.build().layout()->layoutId();
-    CHECK(id.hi == 0x3ab2f5c7d557a43bULL);
-    CHECK(id.lo == 0x36f5220c4a8d4ea3ULL);
+    CHECK(id.hi == 0xaf806bf8470f94b4ULL);
+    CHECK(id.lo == 0xd1a147df616505bcULL);
+}
+
+/******************************************************************************/
+/**
+ * The send-once wire trusts the content id: a peer that holds a layout of the same id is sent the id
+ * alone, and nothing compares the two layouts. So every structural difference must change the id.
+ */
+TEST_CASE("GGenomeLayout: every structural difference changes the content id", "[flat][layoutid]") {
+    GGenomeBuilder b;
+    b.add<double>(2, Genome::Bounds{-1., 1.}).label("x");
+    b.add<float>(Genome::Bounds{-1.f, 1.f});
+    b.add<std::int32_t>(Genome::Bounds{0, 3});
+    b.addContainer("c").add<bool>(2);
+    const GGenomeLayout base = *b.buildLayout();
+
+    const auto differs = [&base](const std::function<void(GGenomeLayout &)> &change) {
+        GGenomeLayout other = base;
+        change(other);
+        other.invalidateId();
+        return not(other.layoutId() == base.layoutId()) and not other.sameStructure(base);
+    };
+    CHECK(differs([](GGenomeLayout &l) { l.d.lower[0] = -2.; }));
+    CHECK(differs([](GGenomeLayout &l) { l.d.upper[1] = 2.; }));
+    CHECK(differs([](GGenomeLayout &l) { l.d.init_lower[0] = -0.5; }));
+    CHECK(differs([](GGenomeLayout &l) { l.d.init_upper[0] = 0.5; }));
+    CHECK(differs([](GGenomeLayout &l) { l.d.fold[0] = 0; }));
+    CHECK(differs([](GGenomeLayout &l) { l.d.active[0] = 0; }));
+    CHECK(differs([](GGenomeLayout &l) { l.d.groups[0].start = 1; }));
+    CHECK(differs([](GGenomeLayout &l) { l.d.groups[0].len = 1; }));
+    CHECK(differs([](GGenomeLayout &l) { l.d.groups.push_back(l.d.groups[0]); }));
+    CHECK(differs([](GGenomeLayout &l) { l.d.groups[0].label_id = -1; }));
+    CHECK(differs([](GGenomeLayout &l) { l.d.groups[0].active = false; }));
+    CHECK(differs([](GGenomeLayout &l) { l.f.upper[0] = 2.f; }));
+    CHECK(differs([](GGenomeLayout &l) { l.i.lower[0] = -1; }));
+    CHECK(differs([](GGenomeLayout &l) { l.b.groups[0].container_id = 0; }));
+    CHECK(differs([](GGenomeLayout &l) { l.labels[0] = "y"; }));
+    CHECK(differs([](GGenomeLayout &l) { l.containers[1].name = "d"; }));
+    CHECK(differs([](GGenomeLayout &l) { l.containers[1].parent = 1; }));
+    CHECK(differs([](GGenomeLayout &l) { l.containers.push_back(ContainerStructure{}); }));
+    CHECK(differs([](GGenomeLayout &l) { l.b.lower[0] = true; }));
+    CHECK(differs([](GGenomeLayout &l) { l.b.groups[0].label_id = 0; }));
+}
+
+/******************************************************************************/
+TEST_CASE(
+    "GGenomeLayout: a channel that does not fit its groups is refused at load",
+    "[flat][layoutid]"
+) {
+    using Catch::Matchers::ContainsSubstring;
+    GGenomeBuilder b;
+    b.add<double>(2, Genome::Bounds{-1., 1.});
+    b.add<double>(3, Genome::Bounds{-2., 2.});
+    const GGenomeLayout base = *b.buildLayout();
+
+    // A group whose values differ is written in full, and read back the same
+    GGenomeLayout varied = base;
+    varied.d.lower[1] = -0.5;
+    CHECK(layoutFromWireBlob(layoutToWireBlob(varied))->sameStructure(varied));
+
+    // Groups that leave a gap between them
+    GGenomeLayout gap = base;
+    gap.d.groups[1].start = 3;
+    CHECK_THROWS_WITH(layoutFromWireBlob(layoutToWireBlob(gap)), ContainsSubstring("do not tile"));
+
+    // An array of the full form one value short
+    GGenomeLayout short_array = varied;
+    short_array.d.upper.pop_back();
+    CHECK_THROWS_WITH(
+        layoutFromWireBlob(layoutToWireBlob(short_array)),
+        ContainsSubstring("The array \"upper\"")
+    );
 }
 
 /******************************************************************************/

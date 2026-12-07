@@ -67,7 +67,7 @@ struct GContentId128 {
  * Computes a GContentId128 incrementally over the bytes it is given: a two-lane 64-bit FNV-1a. The
  * lanes start from different bases, and the second is rotated after each byte, so that together
  * they give 128 bits. It is fast and not cryptographic; a user for whom a collision would do harm
- * compares the content as well (geneva's genome layout does).
+ * compares the content as well.
  *
  * The id depends on the bytes only, so it stays the same from run to run and from process to
  * process on machines of the same byte order. value() hashes the object representation of a value,

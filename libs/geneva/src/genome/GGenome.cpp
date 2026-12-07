@@ -125,6 +125,27 @@ void GGenome::setGenome(GGenomeData const &g) {
 
 /******************************************************************************/
 /**
+ * @brief Refuses a container path the layout does not have, naming the paths it has.
+ * @param path The path asked for
+ */
+void GGenome::throwUnknownContainer(std::string_view path) const {
+    std::string paths;
+    for(std::uint32_t k = 1; k < layout_->containers.size(); ++k) {
+        if(k > 1) {
+            paths += ", ";
+        }
+        paths += layout_->containerPath(k);
+    }
+    throw Gem::Common::GException(
+        Gem::Common::GErrorStreamer()
+        << "parameterValues(ContainerPath{\"" << path
+        << "\"}): the genome has no container of this path (its containers: "
+        << (paths.empty() ? std::string("none") : paths) << ")" << '\n'
+    );
+}
+
+/******************************************************************************/
+/**
  * @brief Random initialization of the active parameters across all four channels.
  * @param am The activity mode that selects which parameters are initialized
  * @return true if at least one parameter value was modified, false otherwise

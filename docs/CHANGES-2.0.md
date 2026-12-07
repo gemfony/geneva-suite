@@ -125,6 +125,14 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   bool values once in the constructor with `GGenomeBuilder` (`add<double>(n, Genome::Bounds{lo, hi})`,
   `add<std::int32_t>`, `add<bool>`, …; section 7 has the calls) and install it with `setGenome()`.
   Read values by position via `parameterValues<T>()` / `fpParameterValues()`.
+- **A genome with structure puts its parameters into named containers** (new; a flat genome needs
+  none of it, and no existing call changes). `GGenomeBuilder::addContainer("hidden")` returns a
+  `GContainerHandle`, which adds parameters with the same `add<T>` calls and containers of its own.
+  `evaluate()` reads a container and those it holds by its path
+  (`parameterValues<double>(Genome::ContainerPath{"output/bias"})`), the adaption file addresses
+  it under `containers`, and a configuration in code with `GAdaptionConfig::forContainer()`. The tree
+  is part of the layout's content id, equality and archives, so the wire sends a layout again exactly
+  when its tree changes. Checkpoints written before this change do not load.
 - **A problem class registers itself for checkpoints and the network.** `GGenomeT<derived_type>`
   registers the class under its `class_name`, which every class derived from it now declares (a
   compile-time check names the line); the `GEM_REGISTER_ARCHIVABLE` line of a problem class goes. A class
@@ -1403,6 +1411,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   renamed to `evaluatePopulation_()`** (a protected virtual on
   `GOptimizationAlgorithmBase`; source-breaking for an out-of-tree algorithm that
   overrides it). The old name referenced the removed `fitnessCalculation()` user hook.
+- **`OA::GLabelConfigHandle` is `OA::GGroupSelectionHandle`**: the handle that `forLabel()` and
+  `forContainer()` return configures the groups a label or a container selects. *Migration:* rename.
 - **courtier: `executor_status_t` was renamed to `submission_status_t`** (and its header
   `GExecutorStatusT.hpp` to `GSubmissionStatusT.hpp`) — the type is the return of the
   submission entry point `workOn` and was named for the removed `GExecutorT` wrapper.
@@ -2000,7 +2010,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   A parameter without a start value (`.init()`) starts in the middle of its init range, not at its
   lower end (behaviour change: an individual given as a seed no longer sits in a corner).
   - The handles are made only by what hands them out: the constructors of `Genome::GParameterHandleT`
-    (the add calls of `GGenomeBuilder`), `OA::GGroupConfigHandleT` and `OA::GLabelConfigHandle`
+    (the add calls of `GGenomeBuilder`), `OA::GGroupConfigHandleT` and `OA::GGroupSelectionHandle`
     (`groupDouble()` etc. and `forLabel()` of `GAdaptionConfig`) are private, so the freeze does not
     take in the layout types they were made of. The member type `adfp` of both handle templates is
     gone.

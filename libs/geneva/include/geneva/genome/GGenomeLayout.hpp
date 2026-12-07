@@ -37,18 +37,30 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <optional>
+#include <ranges>
+#include <set>
 #include <string>
+#include <string_view>
+#include <tuple>
 #include <type_traits>
 #include <vector>
 
 // Geneva headers go here
 #include "common/GCommonMathHelperFunctionsT.hpp"
+#include "common/GMemberReflectionT.hpp"     // makeMember: the layout's member list
 #include "common/concurrency/GContentId.hpp" // LayoutId, GContentHasher128
 #include "common/concurrency/GLoadOnceCellT.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GAdaptionKernels.hpp"
 
+namespace Gem::Weft {
+struct GAccess; // reaches the private serialize() of the layout's structs
+} // namespace Gem::Weft
+
 namespace Gem::Geneva::Genome {
+
+class GGenomeLayout;
 
 /******************************************************************************/
 /**
@@ -265,16 +277,51 @@ struct GroupStructure {
         -1; ///< interned label index into GGenomeLayout::labels (-1 = unlabeled)
     bool active =
         true; ///< false ⇔ GParameterHandleT::fixed() (the group is never adapted / mutated)
+    std::uint32_t container_id =
+        0; ///< the index of the group's container in GGenomeLayout::containers (0: the root)
 
-    /** @brief Field-wise structural equality (the basis of the layout's collision-safe id compare). */
+    /** @brief Field-wise structural equality (part of GGenomeLayout::sameStructure()). */
     bool operator==(const GroupStructure &) const = default;
+
+private:
+    // The archive and the layout's content id read the member list
+    friend struct Gem::Weft::GAccess;
+    friend class GGenomeLayout;
+
+    /**
+     * @brief The one list of the group's fields, with their names in an archive: the serializer and
+     * the layout's content id read it; equality is the compiler's, over the same fields.
+     * @tparam self_type The (const or non-const) deduced type of *this @param self *this
+     * @return A tuple of named member references
+     */
+    template <typename self_type>
+    auto members_(this self_type &self) {
+        using Gem::Common::makeMember;
+        return std::make_tuple(
+            makeMember("start", self.start),
+            makeMember("len", self.len),
+            makeMember("label_id", self.label_id),
+            makeMember("active", self.active),
+            makeMember("container_id", self.container_id)
+        );
+    }
+
+    /**
+     * @brief (De)serializes every field of the member list.
+     * @tparam archive_type The GArchive codec type @param ar The archive
+     * @param version The (unused) serialization version number
+     */
+    template <typename archive_type>
+    void serialize(archive_type &ar, [[maybe_unused]] unsigned int version) {
+        Gem::Common::serializeMembers(ar, members_());
+    }
 };
 
 /******************************************************************************/
 /**
  * One adaption group's full configuration, owned by the OA's GAdaptionConfig (NOT by the genome layout).
  * It carries the group's STRUCTURE (mirrored from the layout's GroupStructure: start / len / label_id /
- * active) plus the *static* adaption config (rates / bounds / mode) and the *seed* values for the
+ * active / container_id) plus the *static* adaption config (rates / bounds / mode) and the *seed* values for the
  * per-individual adaption state (which the OA installs into a slot's auxiliary store). The evolving state
  * itself lives in the store, not here. A GAdaptionConfig is built from a genome (snapshotting the
  * structure) and then authored via its fluent API; the adaptor settings never touch the shared layout.
@@ -284,9 +331,10 @@ struct GroupSpec {
     std::uint32_t start = 0; ///< index of the first value of this group within the channel
     std::uint32_t len = 1;   ///< number of values in this group
     std::int32_t label_id =
-        -1;                 ///< interned label index into GGenomeLayout::labels (-1 = unlabeled)
-    bool active = true;     ///< false ⇔ fixed in the builder or AdaptionMode::NEVER (never adapted)
-    bool has_gauss = false; ///< whether a Gauss adaptor is configured (FP groups only)
+        -1;             ///< interned label index into GGenomeLayout::labels (-1 = unlabeled)
+    bool active = true; ///< false ⇔ fixed in the builder or AdaptionMode::NEVER (never adapted)
+    std::uint32_t container_id = 0; ///< index into GGenomeLayout::containers (0: the root)
+    bool has_gauss = false;         ///< whether a Gauss adaptor is configured (FP groups only)
     GaussConfig<adaption_fp_t<T>> gauss{}; ///< the static Gauss configuration (valid iff has_gauss)
     adaption_fp_t<T> start_sigma =
         adaption_fp_t<T>(1); ///< GaussState sigma seed + updateOnStall reset target
@@ -358,6 +406,165 @@ struct ChannelLayout {
     [[nodiscard]] std::size_t size() const {
         return lower.size();
     }
+
+    /** @brief Exact structural equality: every per-value array and the group vector. */
+    bool operator==(const ChannelLayout &) const = default;
+
+private:
+    // The archive and the layout's content id read the member list
+    friend struct Gem::Weft::GAccess;
+    friend class GGenomeLayout;
+
+    /**
+     * @brief The one list of the channel's members, with their names in an archive: the serializer
+     * and the layout's content id read it; equality is the compiler's, over the same members. The
+     * groups come first, since loading the per-value arrays in their compact form needs them.
+     * @tparam self_type The (const or non-const) deduced type of *this @param self *this
+     * @return A tuple of named member references
+     */
+    template <typename self_type>
+    auto members_(this self_type &self) {
+        using Gem::Common::makeMember;
+        return std::make_tuple(
+            makeMember("groups", self.groups),
+            makeMember("lower", self.lower),
+            makeMember("upper", self.upper),
+            makeMember("init_lower", self.init_lower),
+            makeMember("init_upper", self.init_upper),
+            makeMember("fold", self.fold),
+            makeMember("active", self.active)
+        );
+    }
+
+    /** @brief Whether a member of the list holds one value per parameter (every one but the groups) */
+    template <typename member_type>
+    static constexpr bool PER_VALUE =
+        not std::is_same_v<std::remove_cvref_t<member_type>, std::vector<GroupStructure<T>>>;
+
+    /**
+     * @brief Whether every per-value array is constant within each group (as the builder makes it), so
+     * that one value per group describes it.
+     * @return true if every group is uniform
+     */
+    [[nodiscard]] bool groupsUniform() const {
+        return std::apply(
+            [this](auto const &...m) { return (uniformIn(m.ref) and ...); },
+            members_()
+        );
+    }
+
+    /**
+     * @brief Whether one member of the list is constant within each group (the groups themselves are).
+     * @param v The member @return true if it is, or if it is the groups
+     */
+    template <typename member_type>
+    [[nodiscard]] bool uniformIn(const member_type &v) const {
+        if constexpr(PER_VALUE<member_type>) {
+            for(const GroupStructure<T> &g : groups) {
+                const std::size_t end = g.start + std::size_t{g.len};
+                if(v.size() < end) {
+                    return false; // an array too short is written as it is
+                }
+                for(std::size_t k = g.start + std::size_t{1}; k < end; ++k) {
+                    if(not(v[k] == v[g.start])) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * @brief The number of values the groups describe, refusing groups that do not tile [0, n) one
+     * after the other (a channel loaded from outside).
+     * @return The number of values
+     */
+    [[nodiscard]] std::size_t tiledSize() const {
+        std::size_t end = 0;
+        for(std::size_t gi = 0; gi < groups.size(); ++gi) {
+            Gem::Common::checkThat(
+                groups[gi].start == end and groups[gi].len > 0,
+                "The groups of a genome layout's channel do not tile its values: group ",
+                gi,
+                " starts at ",
+                groups[gi].start,
+                " with ",
+                groups[gi].len,
+                " value(s), where value ",
+                end,
+                " is due"
+            );
+            end += groups[gi].len;
+        }
+        return end;
+    }
+
+    /**
+     * @brief (De)serializes the channel from its member list. When every group is uniform (the normal
+     * case) a per-value array is written with one value per group, else in full; the flag `compact`
+     * says which. Loading refuses arrays whose sizes do not fit the groups.
+     * @tparam archive_type The GArchive codec type @param ar The archive
+     * @param version The (unused) serialization version number
+     */
+    template <typename archive_type>
+    void serialize(archive_type &ar, [[maybe_unused]] unsigned int version) {
+        using Gem::Common::archiveNamed;
+        bool compact = false;
+        if constexpr(archive_type::is_saving) {
+            compact = groupsUniform();
+        }
+        archiveNamed(ar, "compact", compact);
+        const auto one = [&](auto &m) {
+            using value_vector = std::remove_cvref_t<decltype(m.ref)>;
+            if constexpr(not PER_VALUE<value_vector>) {
+                archiveNamed(ar, m.name, m.ref);
+            }
+            else if constexpr(archive_type::is_saving) {
+                if(not compact) {
+                    archiveNamed(ar, m.name, m.ref);
+                    return;
+                }
+                value_vector per_group;
+                for(const GroupStructure<T> &g : groups) {
+                    per_group.push_back(m.ref[g.start]);
+                }
+                archiveNamed(ar, m.name, per_group);
+            }
+            else {
+                const std::size_t n = tiledSize();
+                value_vector stored;
+                archiveNamed(ar, m.name, stored);
+                Gem::Common::checkThat(
+                    stored.size() == (compact ? groups.size() : n),
+                    "The array \"",
+                    m.name,
+                    "\" of a genome layout's channel holds ",
+                    stored.size(),
+                    " value(s) for ",
+                    groups.size(),
+                    " group(s) of ",
+                    n,
+                    " value(s)",
+                    compact ? " (one per group)" : ""
+                );
+                if(not compact) {
+                    m.ref = std::move(stored);
+                    return;
+                }
+                m.ref.assign(n, typename value_vector::value_type{});
+                for(std::size_t gi = 0; gi < groups.size(); ++gi) {
+                    for(std::size_t k = groups[gi].start;
+                        k < groups[gi].start + std::size_t{groups[gi].len};
+                        ++k) {
+                        m.ref[k] = stored[gi];
+                    }
+                }
+            }
+        };
+        auto members = members_();
+        std::apply([&](auto &...m) { (one(m), ...); }, members);
+    }
 };
 
 /******************************************************************************/
@@ -406,14 +613,156 @@ struct GroupRef {
 
 /******************************************************************************/
 /**
+ * One named container of a layout's tree: its name and the container that holds it. Containers give
+ * the groups of a genome a structure -- the layers of a neural network, say -- that evaluate() reads by
+ * path and the adaption file addresses; the algorithms never see it. The table of them is
+ * GGenomeLayout::containers, the root at index 0; every other container comes after its parent (so the
+ * tree has no cycle), and the children of one container are ordered by their index.
+ */
+struct ContainerStructure {
+    std::string name;         ///< unique among the children of one parent; "" for the root
+    std::uint32_t parent = 0; ///< the index of the container that holds it (the root: 0, itself)
+
+    /** @brief Equal names and parents are equal containers. */
+    bool operator==(const ContainerStructure &) const = default;
+
+private:
+    // The archive and the layout's content id read the member list
+    friend struct Gem::Weft::GAccess;
+    friend class GGenomeLayout;
+
+    /**
+     * @brief The one list of the container's fields, with their names in an archive: the serializer
+     * and the layout's content id read it; equality is the compiler's, over the same fields.
+     * @tparam self_type The (const or non-const) deduced type of *this @param self *this
+     * @return A tuple of named member references
+     */
+    template <typename self_type>
+    auto members_(this self_type &self) {
+        using Gem::Common::makeMember;
+        return std::make_tuple(makeMember("name", self.name), makeMember("parent", self.parent));
+    }
+
+    /**
+     * @brief (De)serializes every field of the member list.
+     * @tparam archive_type The GArchive codec type @param ar The archive
+     * @param version The (unused) serialization version number
+     */
+    template <typename archive_type>
+    void serialize(archive_type &ar, [[maybe_unused]] unsigned int version) {
+        Gem::Common::serializeMembers(ar, members_());
+    }
+};
+
+/** @brief The separator of the names in a container's path ("encoder/layer1"). */
+inline constexpr char CONTAINER_PATH_SEPARATOR = '/';
+
+/**
+ * The path of a container, as the argument of GGenome::parameterValues(): the names from a child of the
+ * root down to the container, joined by '/'.
+ *
+ *     auto const weights = this->parameterValues<double>(Genome::ContainerPath{"hidden"});
+ */
+struct ContainerPath {
+    std::string path; ///< the path, e.g. "encoder/layer1"
+};
+
+namespace Detail {
+
+/******************************************************************************/
+// The container tree's paths, over the table itself, so that the layout and an adaption configuration
+// that copies the table resolve a path the same way. They are the machinery under
+// GGenomeLayout::containerId() / containerPath() / groupsInContainer(), which users call. A path names a container by the names on the way
+// down from the root, joined by '/' ("encoder/layer1"); the root itself has no path.
+
+/**
+ * @brief The index of the container a path names.
+ * @param tree The containers, the root at index 0 and every other one after its parent.
+ * @param path The names from a child of the root down to the container, joined by '/'.
+ * @return The index into @p tree, or nothing if no container has this path (the empty path, which would
+ * be the root, included).
+ */
+[[nodiscard]] inline std::optional<std::uint32_t>
+containerIdIn(const std::vector<ContainerStructure> &tree, std::string_view path) {
+    if(path.empty()) {
+        return std::nullopt;
+    }
+    std::uint32_t current = 0;
+    for(const auto part : std::views::split(path, CONTAINER_PATH_SEPARATOR)) {
+        const std::string_view name(part.begin(), part.end());
+        std::optional<std::uint32_t> child;
+        for(std::size_t k = current + 1; k < tree.size(); ++k) {
+            if(tree[k].parent == current and tree[k].name == name) {
+                child = static_cast<std::uint32_t>(k);
+                break;
+            }
+        }
+        if(not child) {
+            return std::nullopt;
+        }
+        current = *child;
+    }
+    return current;
+}
+
+/**
+ * @brief The path of a container.
+ * @param tree The containers.
+ * @param id The index into @p tree; the root (0) and an index out of range give "".
+ * @return The names from a child of the root down to the container, joined by '/'.
+ */
+[[nodiscard]] inline std::string
+containerPathIn(const std::vector<ContainerStructure> &tree, std::uint32_t id) {
+    std::vector<std::string_view> names; // the innermost first
+    while(id != 0 and id < tree.size()) {
+        names.emplace_back(tree[id].name);
+        id = tree[id].parent;
+    }
+    std::string path;
+    for(const auto name : names | std::views::reverse) {
+        if(not path.empty()) {
+            path += CONTAINER_PATH_SEPARATOR;
+        }
+        path += name;
+    }
+    return path;
+}
+
+/**
+ * @brief Per container, whether it lies in the subtree of a container (that container included). One
+ * pass suffices, because every container comes after its parent.
+ * @param tree The containers.
+ * @param id The index of the container whose subtree is asked for.
+ * @return One entry per container: 1 inside the subtree, 0 outside (all 0 for an index out of range).
+ */
+[[nodiscard]] inline std::vector<std::uint8_t>
+containerSubtreeIn(const std::vector<ContainerStructure> &tree, std::uint32_t id) {
+    std::vector<std::uint8_t> inside(tree.size(), 0);
+    if(id >= tree.size()) {
+        return inside;
+    }
+    inside[id] = 1;
+    for(std::size_t k = id + 1; k < tree.size(); ++k) {
+        inside[k] = inside[tree[k].parent];
+    }
+    return inside;
+}
+
+} // namespace Detail
+
+/******************************************************************************/
+/**
  * The 128-bit content id of a genome layout (common's GContentId128): a strong structural hash of the
  * (structure-only) layout.
  * It is the key the transport layer uses to send a layout once and reference it by id thereafter
  * (the layout send-once wire transport). Being a hash of the CONTENT -- not a process-local pointer or counter --
  * it is stable across processes and safe for evolving structure: a layout whose structure changes
  * (e.g. a NEAT-style architecture amendment) hashes to a different id, so it is treated as a new layout
- * automatically, with no "layout changed" signalling. Hash collisions are guarded against by an exact
- * structural compare (GGenomeLayout::sameStructure) wherever a collision could cause incorrect dedup.
+ * automatically, with no "layout changed" signalling. The id is trusted: a peer that already holds a
+ * layout of the same id is sent the id alone, and no side compares the two layouts (the receiver has
+ * only the id), so a collision of the 128-bit hash would go unnoticed; every structural member enters
+ * the hash, so that only such a collision could make two different layouts share an id.
+ * GGenomeLayout::sameStructure() is the exact comparison for a caller that holds both layouts.
  */
 using LayoutId = Gem::Common::Concurrency::GContentId128;
 
@@ -431,6 +780,11 @@ using LayoutId = Gem::Common::Concurrency::GContentId128;
  * tags every cx/cy group in an image problem), so a per-label adaption setting applies to all of them
  * while each group keeps its own evolving state. Labels let a (later, OA-owned) adaption config address
  * groups by name; structureless problems carry no labels and address by index.
+ *
+ * Every group also belongs to exactly one container of a tree (`containers`, ContainerStructure): the root,
+ * unless the builder put it into a named container (GGenomeBuilder::addContainer()). The tree is
+ * structure only -- evaluate() reads a container's values by its path and the adaption file addresses its
+ * groups; the algorithms ignore it.
  */
 class GGenomeLayout {
 public:
@@ -441,72 +795,46 @@ public:
 
     std::vector<std::string>
         labels; ///< the interned, distinct group-label strings (label_id indexes this)
+    std::vector<ContainerStructure> containers{
+        ContainerStructure{}
+    }; ///< the tree of named containers, the root at index 0 (GroupStructure::container_id indexes it)
 
+private:
+    // The non-intrusive serializer reads the member list
+    template <class archive_type>
+    friend void gem_archive_serialize(archive_type &ar, GGenomeLayout &l);
+
+    /**
+     * @brief The one list of the layout's structural members, each with its name in an archive: the
+     * serializer, sameStructure() and the content id are derived from it, so none can miss a member.
+     * @tparam self_type The (const or non-const) deduced type of *this
+     * @param self *this
+     * @return A tuple of named member references
+     */
+    template <typename self_type>
+    auto members_(this self_type &self) {
+        using Gem::Common::makeMember;
+        return std::make_tuple(
+            makeMember("d", self.d),
+            makeMember("f", self.f),
+            makeMember("i", self.i),
+            makeMember("b", self.b),
+            makeMember("labels", self.labels),
+            makeMember("containers", self.containers)
+        );
+    }
+
+public:
     /***************************************************************************/
-    // Special members. The layout caches its content id lazily in a GLoadOnceCellT (which owns a mutex
-    // and is thus neither copyable nor movable), so the value-member copy/move are spelled out. A newly
-    // CONSTRUCTED copy starts with a fresh, cold cell and recomputes the (identical) id on first use; an
-    // ASSIGNED-TO layout may already have answered layoutId() for its previous structure, so both
-    // assignment operators explicitly invalidate the cache (see invalidateId()).
-
-    /** @brief The default constructor (empty layout). */
-    GGenomeLayout() = default;
-    /** @brief Copy constructor: copies the structural members; the id cache is left cold. */
-    GGenomeLayout(const GGenomeLayout &cp)
-      : d(cp.d)
-      , f(cp.f)
-      , i(cp.i)
-      , b(cp.b)
-      , labels(cp.labels) {
-    }
-    /** @brief Move constructor: moves the structural members; the id cache is left cold. */
-    GGenomeLayout(GGenomeLayout &&cp) noexcept
-      : d(std::move(cp.d))
-      , f(std::move(cp.f))
-      , i(std::move(cp.i))
-      , b(std::move(cp.b))
-      , labels(std::move(cp.labels)) {
-    }
-    /**
-     * @brief Copy assignment: copies the structural members and drops the cached id, which described
-     * the structure this layout used to have.
-     * @param cp The layout to copy from. @return A reference to this layout.
-     */
-    GGenomeLayout &operator=(const GGenomeLayout &cp) {
-        if(this != &cp) {
-            d = cp.d;
-            f = cp.f;
-            i = cp.i;
-            b = cp.b;
-            labels = cp.labels;
-            id_cell_.reset();
-        }
-        return *this;
-    }
-    /**
-     * @brief Move assignment: moves the structural members and drops the cached id, which described
-     * the structure this layout used to have.
-     * @param cp The layout to move from. @return A reference to this layout.
-     */
-    GGenomeLayout &operator=(GGenomeLayout &&cp) noexcept {
-        if(this != &cp) {
-            d = std::move(cp.d);
-            f = std::move(cp.f);
-            i = std::move(cp.i);
-            b = std::move(cp.b);
-            labels = std::move(cp.labels);
-            id_cell_.reset();
-        }
-        return *this;
-    }
-    /** @brief The destructor. */
-    ~GGenomeLayout() = default;
+    // The special members are the compiler's: every structural member is copied or moved, and the
+    // cached content id is not (IdCache, below) -- a new or assigned-to layout recomputes it on first use.
 
     /***************************************************************************/
     /**
      * @brief The layout's 128-bit content id: a strong structural hash, computed once and cached.
      *
-     * Two layouts with identical structure (channels, per-value bounds/kind/active, groups and labels)
+     * Two layouts with identical structure (channels, per-value bounds/kind/active, groups, labels and
+     * containers)
      * produce the same id; any structural difference produces (with overwhelming probability) a
      * different id. The id is used by the transport layer to send a layout once and reference it by id.
      * Computed lazily and thread-safely on this (immutable) layout, so concurrent first calls are safe.
@@ -514,15 +842,15 @@ public:
      * @return A const reference to the cached content id.
      */
     const LayoutId &layoutId() const {
-        return id_cell_.getOrCompute([this] { return computeLayoutId(); });
+        return id_cache_.cell.getOrCompute([this] { return computeLayoutId(); });
     }
 
     /**
      * @brief Drops the cached content id, so the next layoutId() recomputes it from the current structure.
      *
-     * The structural members (`d`, `f`, `i`, `b`, `labels`) are public and therefore mutable from outside;
+     * The structural members (`d`, `f`, `i`, `b`, `labels`, `containers`) are public and therefore mutable from outside;
      * a caller that changes them after layoutId() has already been read must say so with this call, or the
-     * layout keeps reporting the id of the structure it used to have. The two assignment operators and the
+     * layout keeps reporting the id of the structure it used to have. Copy and move assignment and the
      * non-intrusive deserializer do it for their own wholesale replacements. This matters beyond tidiness:
      * the transport's send-once machinery keys a cached layout blob on this id, so a stale id references
      * the wrong layout on the wire.
@@ -531,22 +859,29 @@ public:
      *       race a concurrent layoutId() reader.
      */
     void invalidateId() {
-        id_cell_.reset();
+        id_cache_.cell.reset();
     }
 
     /**
-     * @brief Exact structural equality -- the collision-safe compare backing the content id.
+     * @brief Exact structural equality, for a caller that holds both layouts (where only one is at
+     * hand, the content id stands in for it).
      *
-     * Compares every per-value array, group vector and the interned label table. Two layouts compare
-     * equal iff they are byte-for-byte structurally identical; this is what makes a hash collision on
-     * layoutId() safe to detect (and reject) at the point it could cause an incorrect dedup.
+     * Compares every structural member (members_()): the per-value arrays and groups of each channel
+     * the interned label table and the container tree. Two layouts compare equal iff they are structurally identical.
      *
      * @param o The other layout to compare against.
      * @return true iff the two layouts have identical structure.
      */
     bool sameStructure(const GGenomeLayout &o) const {
-        return sameChannel(d, o.d) && sameChannel(f, o.f) && sameChannel(i, o.i) &&
-               sameChannel(b, o.b) && labels == o.labels;
+        return std::apply(
+            [&o](auto const &...mine) {
+                return std::apply(
+                    [&](auto const &...theirs) { return ((mine.ref == theirs.ref) && ...); },
+                    o.members_()
+                );
+            },
+            members_()
+        );
     }
 
     /**
@@ -608,6 +943,48 @@ public:
         return out;
     }
 
+    /***************************************************************************/
+    // The container tree (ContainerStructure); a path as for Detail::containerIdIn().
+
+    /**
+     * @brief The index of the container a path names.
+     * @param path The names from a child of the root down to the container, joined by '/'.
+     * @return The index into `containers`, or nothing if no container has this path (the empty path,
+     * which would be the root, included).
+     */
+    [[nodiscard]] std::optional<std::uint32_t> containerId(std::string_view path) const {
+        return Detail::containerIdIn(containers, path);
+    }
+
+    /**
+     * @brief The path of a container.
+     * @param id The index into `containers`; the root (0) and an index out of range give "".
+     * @return The names from a child of the root down to the container, joined by '/'.
+     */
+    [[nodiscard]] std::string containerPath(std::uint32_t id) const {
+        return Detail::containerPathIn(containers, id);
+    }
+
+    /**
+     * @brief Every group in the subtree of a container (the container and those it holds, at any
+     * depth), across all channels, in channel order and in the order of the groups within a channel.
+     * @param path The path of the container.
+     * @return The groups; empty if no container has this path.
+     */
+    [[nodiscard]] std::vector<GroupRef> groupsInContainer(std::string_view path) const {
+        std::vector<GroupRef> out;
+        const auto id = containerId(path);
+        if(not id) {
+            return out;
+        }
+        const std::vector<std::uint8_t> inside = Detail::containerSubtreeIn(containers, *id);
+        collectGroupsIn(d, ChannelTag::DOUBLE, inside, out);
+        collectGroupsIn(f, ChannelTag::FLOAT, inside, out);
+        collectGroupsIn(i, ChannelTag::INT32, inside, out);
+        collectGroupsIn(b, ChannelTag::BOOL, inside, out);
+        return out;
+    }
+
 private:
     /**
      * @brief Appends a GroupRef for every group in one channel that carries the given label id.
@@ -631,116 +1008,171 @@ private:
         }
     }
 
+    /**
+     * @brief Appends a GroupRef for every group in one channel whose container is marked.
+     * @tparam T The channel's value type. @param ch The channel. @param tag Its tag.
+     * @param inside Per container, 1 if its groups are wanted (Detail::containerSubtreeIn()). @param out Appended to.
+     */
+    template <typename T>
+    static void collectGroupsIn(
+        const ChannelLayout<T> &ch,
+        ChannelTag tag,
+        const std::vector<std::uint8_t> &inside,
+        std::vector<GroupRef> &out
+    ) {
+        for(std::size_t gi = 0; gi < ch.groups.size(); ++gi) {
+            if(inside.at(ch.groups[gi].container_id) != 0) {
+                out.push_back(GroupRef{.channel = tag, .index = gi});
+            }
+        }
+    }
+
+    /**
+     * @brief Refuses a container tree the builder could not have made (a layout loaded from the wire or
+     * a file): a root with a name or a parent, a parent that does not come before its child, an empty
+     * name or one with '/', two children of one container with the same name, a group in a container
+     * the layout does not have.
+     */
+    void checkContainers() const {
+        using Gem::Common::checkThat;
+        checkThat(not containers.empty(), "The genome layout has no root container");
+        checkThat(
+            containers[0].name.empty() and containers[0].parent == 0,
+            "The root container of the genome layout has a name or a parent"
+        );
+        std::set<std::pair<std::uint32_t, std::string_view>> siblings; // (parent, name), seen once
+        for(std::size_t k = 1; k < containers.size(); ++k) {
+            const ContainerStructure &c = containers[k];
+            checkThat(
+                c.parent < k,
+                "Container ",
+                k,
+                " of the genome layout names the parent ",
+                c.parent,
+                ", which does not come before it"
+            );
+            checkThat(
+                not c.name.empty(),
+                "Container ",
+                k,
+                " of the genome layout has an empty name"
+            );
+            checkThat(
+                not c.name.contains(CONTAINER_PATH_SEPARATOR),
+                "The name \"",
+                c.name,
+                "\" of container ",
+                k,
+                " of the genome layout contains '/'"
+            );
+            checkThat(
+                siblings.emplace(c.parent, c.name).second,
+                "The name \"",
+                c.name,
+                "\" appears twice among the children of container ",
+                c.parent,
+                " of the genome layout"
+            );
+        }
+        const auto check_groups = [this](const auto &ch, const char *type) {
+            for(const auto &g : ch.groups) {
+                Gem::Common::checkThat(
+                    g.container_id < containers.size(),
+                    "A ",
+                    type,
+                    " group of the genome layout belongs to container ",
+                    g.container_id,
+                    ", which the layout does not have"
+                );
+            }
+        };
+        check_groups(d, "double");
+        check_groups(f, "float");
+        check_groups(i, "int32");
+        check_groups(b, "bool");
+    }
+
     /***************************************************************************/
-    // Content-id hashing with common's GContentHasher128. Correctness against the rare collision is
-    // provided by sameStructure().
+    // Content-id hashing with common's GContentHasher128, over the member lists. Every sequence is
+    // length-prefixed, so its boundaries are unambiguous.
 
     /** @brief The hasher of the content id */
     using content_hasher = Gem::Common::Concurrency::GContentHasher128;
 
     /**
-     * @brief Folds one channel's full structural content into the hasher (length-prefixed throughout,
-     * so array boundaries are unambiguous). @tparam T The channel's value type. @param h The hasher.
-     * @param c The channel to absorb.
+     * @brief Folds a value into the hasher, by its kind: a number, a string, a sequence (its length,
+     * then its elements; an element of std::vector<bool> is read into a plain bool), or a struct of
+     * the layout (its member list). So the hash reads the same member lists as the serializers.
+     * @tparam V The type of the value @param h The hasher @param v The value
      */
-    template <typename T>
-    static void hashChannel(content_hasher &h, const ChannelLayout<T> &c) {
-        const auto fp = [&](const std::vector<T> &v) {
+    template <typename V>
+    static void hashValue(content_hasher &h, const V &v) {
+        if constexpr(std::is_arithmetic_v<V>) {
+            h.value<V>(v);
+        }
+        else if constexpr(std::is_same_v<V, std::string>) {
+            h.string(v);
+        }
+        else if constexpr(requires {
+                              typename V::value_type;
+                              v.size();
+                          }) {
             h.value<std::uint64_t>(v.size());
-            for(const T &x : v) {
-                h.value<T>(x);
+            for(typename V::value_type const &x : v) {
+                hashValue(h, x);
             }
-        };
-        fp(c.lower);
-        fp(c.upper);
-        fp(c.init_lower);
-        fp(c.init_upper);
-        h.value<std::uint64_t>(c.fold.size());
-        for(std::uint8_t const fl : c.fold) {
-            h.value<std::uint8_t>(fl);
         }
-        h.value<std::uint64_t>(c.active.size());
-        for(std::uint8_t const a : c.active) {
-            h.value<std::uint8_t>(a);
-        }
-        h.value<std::uint64_t>(c.groups.size());
-        for(const GroupStructure<T> &g : c.groups) {
-            h.value<std::uint32_t>(g.start);
-            h.value<std::uint32_t>(g.len);
-            h.value<std::int32_t>(g.label_id);
-            h.value<std::uint8_t>(g.active ? std::uint8_t{1} : std::uint8_t{0});
+        else {
+            std::apply([&h](auto const &...m) { (hashValue(h, m.ref), ...); }, v.members_());
         }
     }
 
     /**
-     * @brief Hashes the bool channel. vector<bool> is a bit-packed proxy container, so its values must
-     * be absorbed by value (a plain bool), not by object representation. @param h The hasher.
-     * @param c The bool channel to absorb.
-     */
-    static void hashChannel(content_hasher &h, const ChannelLayout<bool> &c) {
-        const auto bv = [&](const std::vector<bool> &v) {
-            h.value<std::uint64_t>(v.size());
-            for(bool const x : v) {
-                h.value<std::uint8_t>(x ? std::uint8_t{1} : std::uint8_t{0});
-            }
-        };
-        bv(c.lower);
-        bv(c.upper);
-        bv(c.init_lower);
-        bv(c.init_upper);
-        h.value<std::uint64_t>(c.fold.size());
-        for(std::uint8_t const fl : c.fold) {
-            h.value<std::uint8_t>(fl);
-        }
-        h.value<std::uint64_t>(c.active.size());
-        for(std::uint8_t const a : c.active) {
-            h.value<std::uint8_t>(a);
-        }
-        h.value<std::uint64_t>(c.groups.size());
-        for(const GroupStructure<bool> &g : c.groups) {
-            h.value<std::uint32_t>(g.start);
-            h.value<std::uint32_t>(g.len);
-            h.value<std::int32_t>(g.label_id);
-            h.value<std::uint8_t>(g.active ? std::uint8_t{1} : std::uint8_t{0});
-        }
-    }
-
-    /**
-     * @brief Computes the 128-bit content id over all four channels and the label table.
+     * @brief Computes the 128-bit content id over every structural member.
      * @return The freshly computed content id.
      */
     LayoutId computeLayoutId() const {
         content_hasher h;
-        hashChannel(h, d);
-        hashChannel(h, f);
-        hashChannel(h, i);
-        hashChannel(h, b);
-        h.value<std::uint64_t>(labels.size());
-        for(const std::string &s : labels) {
-            h.string(s);
-        }
+        hashValue(h, *this);
         return h.id();
     }
 
-    /**
-     * @brief Exact structural equality of one channel (every per-value array + the group vector).
-     * @tparam T The channel's value type. @param a The first channel. @param bb The second channel.
-     * @return true iff the two channels are structurally identical.
-     */
-    template <typename T>
-    static bool sameChannel(const ChannelLayout<T> &a, const ChannelLayout<T> &bb) {
-        return a.lower == bb.lower && a.upper == bb.upper && a.init_lower == bb.init_lower &&
-               a.init_upper == bb.init_upper && a.fold == bb.fold && a.active == bb.active &&
-               a.groups == bb.groups;
-    }
-
     /***************************************************************************/
-    // The lazily-computed, cached content id. mutable because layoutId() is logically const on the
-    // immutable layout; the load-once cell makes the first concurrent computation thread-safe and every
-    // later read lock-free. A copy/move-CONSTRUCTED layout gets a fresh, cold cell and recomputes its id
-    // from the copied structure on first use; an assigned-to or deserialized-into layout has its cell
-    // invalidated explicitly (invalidateId()), because it may already have answered for its old structure.
-    mutable Gem::Common::Concurrency::GLoadOnceCellT<LayoutId> id_cell_;
+    /**
+     * The lazily computed content id. A copy or a move does not carry it (the cell owns a mutex and
+     * describes the structure of the object it sits in): a new layout starts with a cold cell, and an
+     * assigned-to one drops its old id, as it may already have answered layoutId() for the structure it
+     * held before. So the layout's own special members can stay the compiler's.
+     */
+    struct IdCache {
+        /** @brief A cold cell. */
+        IdCache() = default;
+        /** @brief A copy starts cold. */
+        IdCache(const IdCache &) noexcept {
+        }
+        /** @brief A move starts cold. */
+        IdCache(IdCache &&) noexcept {
+        }
+        /** @brief An assignment drops the cached id. @return *this */
+        IdCache &operator=(const IdCache &) noexcept {
+            cell.reset();
+            return *this;
+        }
+        /** @brief A move assignment drops the cached id. @return *this */
+        IdCache &operator=(IdCache &&) noexcept {
+            cell.reset();
+            return *this;
+        }
+        /** @brief The destructor. */
+        ~IdCache() = default;
+
+        /**
+         * The cell; mutable because layoutId() is logically const on the immutable layout. It makes
+         * the first concurrent computation thread-safe and every later read lock-free.
+         */
+        mutable Gem::Common::Concurrency::GLoadOnceCellT<LayoutId> cell;
+    };
+    IdCache id_cache_; ///< the cached content id
 };
 
 /******************************************************************************/

@@ -768,11 +768,13 @@ TEST_CASE(
     CHECK(rules.resolve(ind) == in_code);
 
     // One group is resolved from its value type and label alone, as one met later in a run would be
-    CHECK(std::get<OA::BiGaussSettings>(rules.settingsFor("double", "position")).delta == 0.2);
-    CHECK(std::get<OA::GaussSettings>(rules.settingsFor("double", "")).sigma == 0.3);
-    CHECK(std::get<OA::FlipSettings>(rules.settingsFor("int32", "")).adaption_probability == 0.2);
+    CHECK(std::get<OA::BiGaussSettings>(rules.settingsFor("double", "position", "")).delta == 0.2);
+    CHECK(std::get<OA::GaussSettings>(rules.settingsFor("double", "", "")).sigma == 0.3);
     CHECK(
-        std::get<OA::GaussSettings>(rules.settingsFor("float", "unknown")).sigma ==
+        std::get<OA::FlipSettings>(rules.settingsFor("int32", "", "")).adaption_probability == 0.2
+    );
+    CHECK(
+        std::get<OA::GaussSettings>(rules.settingsFor("float", "unknown", "")).sigma ==
         OA::GaussSettings{}.sigma
     );
 
@@ -911,12 +913,12 @@ TEST_CASE("GAdaptionConfig: only the configuration makes a handle", "[flat][adap
     );
     STATIC_REQUIRE_FALSE(
         std::is_constructible_v<
-            OA::GLabelConfigHandle,
+            OA::GGroupSelectionHandle,
             OA::GGroupConfigHandleT<double>,
             OA::GGroupConfigHandleT<float>,
             OA::GGroupConfigHandleT<std::int32_t>,
             OA::GGroupConfigHandleT<bool>>
     );
     STATIC_REQUIRE(std::is_copy_constructible_v<OA::GGroupConfigHandleT<double>>);
-    STATIC_REQUIRE(std::is_copy_constructible_v<OA::GLabelConfigHandle>);
+    STATIC_REQUIRE(std::is_copy_constructible_v<OA::GGroupSelectionHandle>);
 }

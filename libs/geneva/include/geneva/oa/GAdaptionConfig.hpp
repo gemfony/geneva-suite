@@ -67,6 +67,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 using Gem::Geneva::Genome::adaption_fp_t;
 using Gem::Geneva::Genome::BiGaussConfig;
 using Gem::Geneva::Genome::ChannelTag;
+using Gem::Geneva::Genome::ContainerStructure;
 using Gem::Geneva::Genome::FlipConfig;
 using Gem::Geneva::Genome::GaussConfig;
 using Gem::Geneva::Genome::GAuxiliaryStore;
@@ -621,24 +622,25 @@ private:
 
 /******************************************************************************/
 /**
- * A fluent handle aggregating, by channel, every group that carries one interned label. It forwards an
- * adaptor to the groups of the channels for which it is valid (gauss / biGauss → the FP groups;
- * int32Gauss → the int32 groups; flip → the int32 + bool groups; adaptionMode → all). A label usually
- * tags a single channel (e.g. "position" → the FP cx/cy groups), but the aggregation is general.
+ * A fluent handle that configures the groups a label or a container selects (forLabel(),
+ * forContainer()), across the channels. It forwards an adaptor to the groups of the channels for which
+ * it is valid (gauss / biGauss → the FP groups; int32Gauss → the int32 groups; flip → the int32 + bool
+ * groups; adaptionMode → all). A label usually tags a single channel (e.g. "position" → the FP cx/cy
+ * groups), a container may hold groups of several; the aggregation is general.
  */
-class GLabelConfigHandle {
-    // Only the configuration hands out handles (forLabel())
+class GGroupSelectionHandle {
+    // Only the configuration hands out handles (forLabel(), forContainer())
     friend class GAdaptionConfig;
 
     /**
-     * @brief Constructs a label handle aggregating the per-channel group handles tagged with one label.
+     * @brief Constructs a handle aggregating the per-channel handles of the selected groups.
      *
-     * @param d The handle spanning the labelled double groups
-     * @param f The handle spanning the labelled float groups
-     * @param i The handle spanning the labelled int32 groups
-     * @param b The handle spanning the labelled bool groups
+     * @param d The handle spanning the selected double groups
+     * @param f The handle spanning the selected float groups
+     * @param i The handle spanning the selected int32 groups
+     * @param b The handle spanning the selected bool groups
      */
-    GLabelConfigHandle(
+    GGroupSelectionHandle(
         GGroupConfigHandleT<double> d,
         GGroupConfigHandleT<float> f,
         GGroupConfigHandleT<std::int32_t> i,
@@ -653,51 +655,51 @@ class GLabelConfigHandle {
 
 public:
     /**
-     * @brief Applies a Gauss adaptor to the labelled floating-point groups
+     * @brief Applies a Gauss adaptor to the selected floating-point groups
      * @param g The numbers @return A reference to this handle, for fluent chaining
      */
-    GLabelConfigHandle &gauss(const GaussSettings &g) {
+    GGroupSelectionHandle &gauss(const GaussSettings &g) {
         d_.gauss(g);
         f_.gauss(g);
         return *this;
     }
 
     /**
-     * @brief Applies a bi-Gauss adaptor to the labelled floating-point groups
+     * @brief Applies a bi-Gauss adaptor to the selected floating-point groups
      * @param b The numbers @return A reference to this handle, for fluent chaining
      */
-    GLabelConfigHandle &biGauss(const BiGaussSettings &b) {
+    GGroupSelectionHandle &biGauss(const BiGaussSettings &b) {
         d_.biGauss(b);
         f_.biGauss(b);
         return *this;
     }
 
     /**
-     * @brief Applies an integer Gauss adaptor to the labelled int32 groups
+     * @brief Applies an integer Gauss adaptor to the selected int32 groups
      * @param g The numbers @return A reference to this handle, for fluent chaining
      */
-    GLabelConfigHandle &int32Gauss(const Int32GaussSettings &g) {
+    GGroupSelectionHandle &int32Gauss(const Int32GaussSettings &g) {
         i_.int32Gauss(g);
         return *this;
     }
 
     /**
-     * @brief Applies a flip adaptor to the labelled int32 + bool groups
+     * @brief Applies a flip adaptor to the selected int32 + bool groups
      * @param f The numbers @return A reference to this handle, for fluent chaining
      */
-    GLabelConfigHandle &flip(const FlipSettings &f) {
+    GGroupSelectionHandle &flip(const FlipSettings &f) {
         i_.flip(f);
         b_.flip(f);
         return *this;
     }
 
     /**
-     * @brief Sets the adaption mode for every labelled group, across all channels.
+     * @brief Sets the adaption mode for every selected group, across all channels.
      *
-     * @param mode The adaption mode to apply to all labelled groups
+     * @param mode The adaption mode to apply to all selected groups
      * @return A reference to this handle, for fluent chaining
      */
-    GLabelConfigHandle &adaptionMode(Gem::Geneva::AdaptionMode mode) {
+    GGroupSelectionHandle &adaptionMode(Gem::Geneva::AdaptionMode mode) {
         d_.adaptionMode(mode);
         f_.adaptionMode(mode);
         i_.adaptionMode(mode);
@@ -811,9 +813,9 @@ public:
      * @brief Authoring by interned label -- spans every group that carries it (throws if none does).
      *
      * @param name The interned label string identifying the groups to author
-     * @return A label handle aggregating, across all channels, every group tagged with that label
+     * @return A handle aggregating, across all channels, every group tagged with that label
      */
-    GLabelConfigHandle forLabel(const std::string &name) {
+    GGroupSelectionHandle forLabel(const std::string &name) {
         const std::int32_t id = labelId(name);
         if(id < 0) {
             throw Gem::Common::GException(
@@ -821,7 +823,7 @@ public:
                 << "Label \"" << name << "\" is not present in the genome." << '\n'
             );
         }
-        GLabelConfigHandle
+        GGroupSelectionHandle
             h(labelHandle(d_, id), labelHandle(f_, id), labelHandle(i_, id), labelHandle(b_, id));
         if(d_labelEmpty(id) && f_labelEmpty(id) && i_labelEmpty(id) && b_labelEmpty(id)) {
             // Defensive: a registered label string with no group carrying its id (should not happen).
@@ -831,6 +833,31 @@ public:
             );
         }
         return h;
+    }
+
+    /**
+     * @brief Authoring by container -- spans every group in the container and in the containers it
+     * holds (throws if the genome has no container of this path).
+     *
+     * @param path The path of the container (GGenomeBuilder::addContainer()), its names joined by '/'
+     * @return A handle aggregating, across all channels, every group of the container's subtree
+     */
+    GGroupSelectionHandle forContainer(std::string_view path) {
+        const auto id = Genome::Detail::containerIdIn(containers_, path);
+        if(not id) {
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
+                << "Container \"" << path << "\" is not present in the genome." << '\n'
+            );
+        }
+        const std::vector<std::uint8_t> inside =
+            Genome::Detail::containerSubtreeIn(containers_, *id);
+        return {
+            subtreeHandle(d_, inside),
+            subtreeHandle(f_, inside),
+            subtreeHandle(i_, inside),
+            subtreeHandle(b_, inside)
+        };
     }
 
     /***************************************************************************/
@@ -992,6 +1019,7 @@ protected:
         copyStructure(layout.i.groups, i_);
         copyStructure(layout.b.groups, b_);
         labels_ = layout.labels;
+        containers_ = layout.containers;
     }
 
 private:
@@ -1053,6 +1081,7 @@ private:
             g.len = s.len;
             g.label_id = s.label_id;
             g.active = s.active;
+            g.container_id = s.container_id;
             dst.push_back(g);
         }
     }
@@ -1094,6 +1123,26 @@ private:
         std::vector<GroupSpec<T> *> targets;
         for(GroupSpec<T> &g : groups) {
             if(g.label_id == id) {
+                targets.push_back(&g);
+            }
+        }
+        return GGroupConfigHandleT<T>(std::move(targets));
+    }
+
+    /**
+     * @brief Builds a handle spanning every group in one channel whose container is marked.
+     *
+     * @tparam T The channel's parameter type
+     * @param groups The channel's group spec vector
+     * @param inside Per container, 1 if its groups are wanted (Genome::Detail::containerSubtreeIn())
+     * @return A handle spanning all marked groups (possibly empty)
+     */
+    template <typename T>
+    static GGroupConfigHandleT<T>
+    subtreeHandle(std::vector<GroupSpec<T>> &groups, const std::vector<std::uint8_t> &inside) {
+        std::vector<GroupSpec<T> *> targets;
+        for(GroupSpec<T> &g : groups) {
+            if(g.container_id < inside.size() and inside[g.container_id] != 0) {
                 targets.push_back(&g);
             }
         }
@@ -1195,6 +1244,7 @@ private:
     std::vector<GroupSpec<std::int32_t>> i_;
     std::vector<GroupSpec<bool>> b_;
     std::vector<std::string> labels_;
+    std::vector<ContainerStructure> containers_; ///< the genome's container tree
 
     /***************************************************************************/
     // Adaption-retry policy (moved off the individual: the retry loop is an OA-owned adaption concern,

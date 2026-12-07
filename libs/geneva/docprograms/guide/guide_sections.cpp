@@ -113,6 +113,38 @@ protected:
 };
 
 /**
+ * The genome of section 2's containers: two layers of a network, each in a container of its own
+ */
+class GContainerTour : public Genome::GGenomeT<GContainerTour> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "ContainerTour";
+
+    GContainerTour() {
+        // The guide's short form of a range, as in section 1
+        // NOLINTBEGIN(modernize-use-designated-initializers)
+        // clang-format off
+        //! [guide-containers]
+        Genome::GGenomeBuilder b;
+        auto hidden = b.addContainer("hidden");                       // a container in the root
+        hidden.add<double>(8, Genome::Bounds{-2., 2.}).label("weights");
+        hidden.add<double>(4, Genome::Bounds{-2., 2.}).label("biases");
+        auto output = b.addContainer("output");
+        output.add<double>(4, Genome::Bounds{-2., 2.}).label("weights");
+        output.addContainer("bias").add<double>(Genome::Bounds{-2., 2.}); // path "output/bias"
+        this->setGenome(b.build());
+        //! [guide-containers]
+        // clang-format on
+        // NOLINTEND(modernize-use-designated-initializers)
+    }
+
+protected:
+    std::vector<double> evaluate() override {
+        return {0.};
+    }
+};
+
+/**
  * Section 3: an adaption configuration of section 2's genome, authored group by group
  * @return The configuration
  */
@@ -162,11 +194,13 @@ void addAdaptingAlgorithm(Gem::Geneva::GOptimizer &go, GMyProblem const &proto) 
 int main() {
     GMyProblem const proto;
     GBuilderTour const tour;
+    GContainerTour const layers;
     auto const cfg = authorAdaption();
     adaptStandalone();
     Gem::Geneva::GOptimizer go;
     addAdaptingAlgorithm(go, proto);
     std::cout << "The guide's genomes hold " << proto.countParameters<double>() << " and "
-              << tour.countParameters<double>() << " doubles\n";
+              << tour.countParameters<double>() << " doubles; the container \"output\" holds "
+              << layers.parameterValues<double>(Genome::ContainerPath{"output"}).size() << "\n";
     return 0;
 }
