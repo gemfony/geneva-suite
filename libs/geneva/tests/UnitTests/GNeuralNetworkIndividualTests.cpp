@@ -42,6 +42,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <array>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -72,6 +73,69 @@ GNeuralNetworkIndividual makeIndividual() {
 }
 
 } // namespace
+
+/******************************************************************************/
+// The genome of a network keeps its structure in the layout: one container per layer, "layer0" (the
+// input layer) to the output layer, children of the root in the order of the layers, each holding
+// the weights of its layer one after the other in the genome. The geometry is part of the layout's
+// content id, so a client holding the layout of one network is sent the layout of another.
+TEST_CASE(
+    "The genome of a network holds one container per layer",
+    "[individuals][nn][containers]"
+) {
+    namespace Genome = Gem::Geneva::Genome;
+    const auto layout_id = [](const std::vector<std::size_t> &layer_sizes,
+                              const std::vector<std::size_t> &weights) {
+        const auto genome = Individuals::Detail::networkGenome(layer_sizes, -1., 1.);
+        const Genome::GGenomeLayout &layout = *genome.layout();
+        REQUIRE(layout.containers.size() == layer_sizes.size() + 1); // the root and the layers
+        std::uint32_t start = 0;
+        for(std::size_t layer = 0; layer < layer_sizes.size(); ++layer) {
+            const std::string name = "layer" + std::to_string(layer);
+            CHECK(layout.containers[layer + 1].name == name);
+            CHECK(layout.containers[layer + 1].parent == 0);
+            const auto groups = layout.groupsInContainer(name);
+            REQUIRE(groups.size() == weights[layer]); // one group per weight
+            for(const auto &group : groups) {
+                REQUIRE(group.channel == Genome::ChannelTag::DOUBLE);
+                CHECK(layout.d.groups[group.index].start == start++);
+            }
+        }
+        CHECK(genome.doubles().size() == start);
+        return layout.layoutId();
+    };
+
+    // Input layer: two weights per node; every further layer: per node, one weight per node of
+    // the previous layer and a bias
+    const auto small = layout_id({2, 4, 1}, {4, 12, 5});
+    const auto large = layout_id({3, 5, 5, 2}, {6, 20, 30, 12});
+    CHECK(small != large);
+    CHECK(layout_id({2, 4, 1}, {4, 12, 5}) == small);
+    CHECK(layout_id({2, 5, 1}, {4, 15, 6}) != small);
+
+    CHECK_THROWS_AS(
+        Individuals::Detail::networkGenome(std::vector<std::size_t>{2}, -1., 1.),
+        Gem::Common::GException
+    );
+    CHECK_THROWS_AS(
+        Individuals::Detail::networkGenome(std::vector<std::size_t>{2, 0, 1}, -1., 1.),
+        Gem::Common::GException
+    );
+}
+
+/******************************************************************************/
+// An individual over the store's network (2-3-1) builds its genome by the geometry of the store,
+// one container per layer with the weights of that layer.
+TEST_CASE(
+    "The genome of the network individual has the layers of its network",
+    "[individuals][nn][containers]"
+) {
+    GNeuralNetworkIndividual ind = makeIndividual();
+    CHECK(ind.parameterValues<double>(Gem::Geneva::Genome::ContainerPath{"layer0"}).size() == 4);
+    CHECK(ind.parameterValues<double>(Gem::Geneva::Genome::ContainerPath{"layer1"}).size() == 9);
+    CHECK(ind.parameterValues<double>(Gem::Geneva::Genome::ContainerPath{"layer2"}).size() == 4);
+    CHECK(ind.countParameters<double>() == 17);
+}
 
 /******************************************************************************/
 // Both writers tested the emptiness of their file name twice (`name.empty() || name.empty()`, once

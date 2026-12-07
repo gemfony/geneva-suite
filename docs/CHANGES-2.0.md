@@ -92,6 +92,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **The sources configure with CMake 4.5**; `SECOND_CMAKE` in the `.gcfg` names a second `cmake` (e.g. the newest), with which the test `ConfigureWithSecondCMake` configures them too.
 - **Move-only callables are `Gem::Common::GMoveOnlyFunctionT<signature>`** (`common/GMoveOnlyFunctionT.hpp`), also in `GLauncherT::setConsumer()` and `OptimizationSteps::prepare` / `user_options`: it is `std::move_only_function` where the standard library has it, and an own type where it has none (libc++), so that the collection builds with either.
 - **Geneva builds and passes its tests against libc++ on Linux**, as an option for checking portability (the recommended choice on Linux stays the default, libstdc++, with gcc and with clang): `STDLIB="libc++"` in `genevaConfig.gcfg` (`GEM_STDLIB`, clang only; Boost and Catch2 compiled against the same libc++, INSTALL "Building against libc++ on Linux"); where libc++ lacks a facility (`std::atomic<std::shared_ptr>`, `std::chrono::parse`, an exact `std::to_chars`/`std::from_chars` of `long double`, `std::views::enumerate`), the feature-test macro selects an own implementation, and code names `Gem::Common::enumerate()` instead of `std::views::enumerate`; programs export their symbols in a libc++ build; `Gem::Common::Record::parseTimeStamp()` reads a time stamp a `GCsvSink` wrote; `LINKEREXTRAFLAGS` now reaches shared libraries and modules too.
+- **macOS: a port is prepared, not supported.** Linux is the supported and tested system. The code builds and its tests pass against libc++, the standard library of macOS, on Linux; it has not been built or tested on macOS, and parts specific to macOS are known to be missing (the file names of modules, the tools some tests call). A configure on macOS warns (INSTALL).
 
 ## 2. Defining a problem (the individual model)
 
@@ -133,6 +134,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   it under `containers`, and a configuration in code with `GAdaptionConfig::forContainer()`. The tree
   is part of the layout's content id, equality and archives, so the wire sends a layout again exactly
   when its tree changes. Checkpoints written before this change do not load.
+- **The architecture view is gone; a genome's structure lies in its containers.** `Genome::GGenomeArchitecture`
+  and `Genome::GGridArchitecture` (header `geneva/genome/GGenomeArchitecture.hpp`),
+  `Individuals::GNeuralNetworkArchitecture` and `GNeuralNetworkIndividual::makeArchitecture()` are removed.
+  `GNeuralNetworkIndividual` keeps the weights of each layer in a container, `layer0` (the input layer) to
+  the output layer. *Migration:* put each part of a structured genome into a container and read it with
+  `parameterValues<T>(Genome::ContainerPath{...})` instead of offsets into `fpParameterValues()`.
 - **A problem class registers itself for checkpoints and the network.** `GGenomeT<derived_type>`
   registers the class under its `class_name`, which every class derived from it now declares (a
   compile-time check names the line); the `GEM_REGISTER_ARCHIVABLE` line of a problem class goes. A class
@@ -1411,6 +1418,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   renamed to `evaluatePopulation_()`** (a protected virtual on
   `GOptimizationAlgorithmBase`; source-breaking for an out-of-tree algorithm that
   overrides it). The old name referenced the removed `fitnessCalculation()` user hook.
+- **`ValidityCheckCombinerPolicy` is `ConstraintCombinerPolicy`** (values `MULTIPLY_INVALID`, `ADD_INVALID`
+  unchanged), named like `GConstraint`, `GConstraintCombiner` and the key `constraint_combiner_policy`.
+  *Migration:* rename.
 - **`OA::GLabelConfigHandle` is `OA::GGroupSelectionHandle`**: the handle that `forLabel()` and
   `forContainer()` return configures the groups a label or a container selects. *Migration:* rename.
 - **courtier: `executor_status_t` was renamed to `submission_status_t`** (and its header
@@ -2036,11 +2046,13 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   - The list of the public members that a program names (`docs/api-surface/members.txt`) takes in
     the monitors (`OA::GMonitorBase` and the monitors of Geneva), the constraint classes
     `Genome::GConstraint` and `Genome::GConstraintCombiner` and courtier's `GLauncherT`, with the
-    enumerations `InfoMode` and `ValidityCheckCombinerPolicy`.
+    enumerations `InfoMode` and `ConstraintCombinerPolicy`.
   - Three more generated lists in `docs/api-surface/`: `genome-this.txt` (every member a class derived from
     `GGenomeT` sees on `this->`; the test `GenomeThisMembersCapped` lets its count only fall),
     `who-calls-what.md` (the members by the role of the user who calls them), and the `@code` examples of
     the class comments of `GGenomeT`, `GIndividualFactoryT` and `GSettings` are compiled (`class_comments.cpp`).
+  - `docs/api-surface/build-interface.txt` also lists the settings of the build driver's configuration file
+    (`scripts/genevaConfig.gcfg`), so that a renamed, added or removed setting turns `ApiSurfaceUnchanged` red.
 - **Names that were wrong** (source-breaking; a checkpoint that holds a monitor under its old name
   does not load):
 
@@ -2161,6 +2173,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   hex string), as a malformed binary archive does; no exception of Boost.JSON leaves the codec.
   A JSON archive may nest up to 1024 levels; the parser's default of 32 refused the checkpoint of
   a swarm, which nests about 43.
+- **weft refuses to archive a smart pointer to a polymorphic, non-final type outside a registered
+  hierarchy** at compile time; serialized inline, it lost the derived part of the object.
+  `Individuals::TrainingSet` and `Genome::GIndividualFactoryT` are `final`; a courtier work item
+  derived from `GProcessingContainerT` is declared `final`.
 - **The personality-traits archive layout changed within the 1.99 development series**:
   the position-only traits of CGD / Nelder-Mead / parameter scan / GSA / ACO / PSO2011 and
   the parent-child traits now serialize their population position through the shared

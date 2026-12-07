@@ -66,6 +66,31 @@
 // for GArchive polymorphic dispatch.
 namespace Gem::Geneva::Individuals {
 
+namespace {
+
+/**
+ * @brief The name of the container of a layer's weights
+ * @param layer The index of the layer (0: the input layer)
+ * @return "layer0" for the input layer, "layer1" for the next one, and so on
+ */
+std::string layerContainer(std::size_t layer) {
+    return std::format("layer{}", layer);
+}
+
+/**
+ * @brief The number of weights of a layer: two per node of the input layer (a multiplier and a bias);
+ * for every further layer, per node, one per node of the previous layer and a bias
+ * @param layer_sizes The number of nodes in each layer, from the input layer to the output layer
+ * @param layer The index of the layer (0: the input layer)
+ * @return The number of weights
+ */
+std::size_t layerWeightCount(std::span<const std::size_t> layer_sizes, std::size_t layer) {
+    return (layer == 0) ? (2 * layer_sizes[0])
+                        : (layer_sizes[layer] * (layer_sizes[layer - 1] + 1));
+}
+
+} // namespace
+
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
@@ -513,8 +538,8 @@ GNeuralNetworkIndividual::GNeuralNetworkIndividual(const double &min, const doub
  * @brief A function which initializes the individual with a suitable set of network
  * layers, according to user-specifications.
  *
- * Builds the flat weight genome (via the static buildGenome() hook) for the network geometry
- * held in the global data store and (re)builds the cached semantic architecture.
+ * Builds the weight genome (via the static buildGenome() hook) for the network geometry
+ * held in the global data store.
  *
  * @param min The lower boundary of the initialization range for the weight parameters
  * @param max The upper boundary of the initialization range for the weight parameters
@@ -522,17 +547,14 @@ GNeuralNetworkIndividual::GNeuralNetworkIndividual(const double &min, const doub
 void GNeuralNetworkIndividual::init(const double &min, const double &max) {
     Gem::Common::checkThat(nullptr != n_d_, "No network data appears to have been registered.");
 
-    // Build the flat weight genome for the network geometry held in the global data store, with the
+    // Build the weight genome for the network geometry held in the global data store, with the
     // supplied init range. The genome construction is shared with the factory path
-    // through the static buildGenome() hook; here we additionally (re)build the cached architecture.
+    // through the static buildGenome() hook.
     Config c;
     c.min_var = min;
     c.max_var = max;
 
     this->setGenome(buildGenome(c));
-
-    // (Re)build the cached semantic architecture for this geometry.
-    nn_arch_ = makeArchitecture(*n_d_);
 }
 
 /******************************************************************************/
@@ -588,12 +610,12 @@ Gem::Dietrich::GPlotDesigner GNeuralNetworkIndividual::outputPlot() const {
                       static_cast<double>(OUTPUT_PLOT_POINTS_PER_AXIS - 1));
     };
 
-    auto const w = this->fpParameterValues();
+    auto const layers = this->layerWeights();
     const auto surface = std::make_shared<Gem::Dietrich::GGraph3D>();
     for(std::size_t i = 0; i < OUTPUT_PLOT_POINTS_PER_AXIS; ++i) {
         for(std::size_t j = 0; j < OUTPUT_PLOT_POINTS_PER_AXIS; ++j) {
             const std::array<double, 2> input{grid_point(x_range, i), grid_point(y_range, j)};
-            const double output = this->networkOutput(w, input).front();
+            const double output = this->networkOutput(layers, input).front();
             (*surface) & std::tuple<double, double, double>(input[0], input[1], output);
         }
     }
@@ -739,10 +761,9 @@ void GNeuralNetworkIndividual::writeTrainedNetwork(const std::string &header_fil
     header << "      const std::size_t n_weights = " << n_weights << ";" << '\n'
            << "      const double weights[n_weights] = {" << '\n';
 
-    // The flat genome already stores the weights in layer-concatenated order (the same order the
-    // architecture decodes), so dump them straight from the genome-agnostic §2 view.
-    auto const all_weights = this->fpParameterValues();
-    header << (all_weights |
+    // The weights of all layers, one layer after the other (weight_offset above)
+    auto const layers = this->layerWeights();
+    header << (layers | std::views::join |
                std::views::transform([](double w) { return std::format("        {:g}", w); }) |
                std::views::join_with(std::string_view{",\n"}) | std::ranges::to<std::string>())
            << '\n';
@@ -820,33 +841,34 @@ void GNeuralNetworkIndividual::writeTrainedNetwork(const std::string &header_fil
 
 /******************************************************************************/
 /**
- * @brief Builds the shared, immutable semantic architecture for a given network geometry (DM §4). The layer
- * sizes are read from the GNetworkData; the architecture then exposes per-layer weight offsets into the
- * flat genome, layout-agnostically.
+ * @brief The weights of the network, one vector per layer, each read from the layer's container
+ * (Detail::networkGenome()) in the order of the parameters in the genome.
  *
- * @param n_d The network data describing the per-layer node counts (the network geometry)
- * @return A std::shared_ptr to a newly built, immutable GNeuralNetworkArchitecture for that geometry
+ * @return The weights of the layers, from the input layer to the output layer
+ * @throws GException if the genome has no container for a layer of the network's geometry, or a
+ *         layer's container holds another number of weights than the geometry gives the layer
  */
-std::shared_ptr<const GNeuralNetworkArchitecture>
-GNeuralNetworkIndividual::makeArchitecture(const GNetworkData &n_d) {
-    return std::make_shared<const GNeuralNetworkArchitecture>(
-        n_d | std::ranges::to<std::vector<std::size_t>>()
-    );
-}
-
-/******************************************************************************/
-/**
- * @brief Lazily (re)builds and returns the cached semantic architecture. The cache is transient (not
- * serialised, not copied), so it is rebuilt on first use after construction, copy or deserialisation;
- * the network geometry always comes from the (singleton-backed) GNetworkData.
- *
- * @return A constant reference to the cached semantic architecture for this individual's geometry
- */
-const GNeuralNetworkArchitecture &GNeuralNetworkIndividual::architecture() const {
-    if(not nn_arch_) {
-        nn_arch_ = makeArchitecture(*n_d_);
+std::vector<std::vector<double>> GNeuralNetworkIndividual::layerWeights() const {
+    const auto layer_sizes = *n_d_ | std::ranges::to<std::vector<std::size_t>>();
+    std::vector<std::vector<double>> layers;
+    layers.reserve(layer_sizes.size());
+    for(std::size_t layer = 0; layer < layer_sizes.size(); ++layer) {
+        layers.push_back(
+            this->parameterValues<double>(Genome::ContainerPath{layerContainer(layer)})
+        );
+        Gem::Common::checkThat(
+            layers.back().size() == layerWeightCount(layer_sizes, layer),
+            "The container ",
+            layerContainer(layer),
+            " holds ",
+            layers.back().size(),
+            " weights; the layer of the network's geometry ",
+            n_d_->getNetworkGeometryString(),
+            " has ",
+            layerWeightCount(layer_sizes, layer)
+        );
     }
-    return *nn_arch_;
+    return layers;
 }
 
 /******************************************************************************/
@@ -877,9 +899,8 @@ const GNeuralNetworkArchitecture &GNeuralNetworkIndividual::architecture() const
 std::vector<double> GNeuralNetworkIndividual::evaluate() {
     double result = 0;
 
-    // Read all weights out of the flat genome once (genome-agnostic §2 access); networkOutput()
-    // decodes their per-layer meaning through the semantic architecture.
-    auto const w = this->fpParameterValues();
+    // Read the weights of every layer from its container once, for all patterns
+    auto const layers = this->layerWeights();
 
     // Now loop over all data sets
     std::size_t current_pos = 0;
@@ -889,7 +910,7 @@ std::vector<double> GNeuralNetworkIndividual::evaluate() {
         const TrainingSet &t_s = **o;
 
         // Calculate the error made and add it to the result
-        const std::vector<double> outputs = this->networkOutput(w, t_s.input);
+        const std::vector<double> outputs = this->networkOutput(layers, t_s.input);
         for(std::size_t node_counter = 0; node_counter < outputs.size(); node_counter++) {
             result += Gem::Common::gsquared(outputs[node_counter] - t_s.output[node_counter]);
         }
@@ -902,58 +923,55 @@ std::vector<double> GNeuralNetworkIndividual::evaluate() {
 /******************************************************************************/
 /**
  * @brief The forward pass of the network: the values of the output nodes for one input pattern,
- * with the weights @p w. The caller reads the weights from the genome once (fpParameterValues()) and
- * passes them for every pattern; their per-layer meaning comes from the semantic architecture.
+ * with the weights of its layers. The caller reads them from the genome once (layerWeights()) and
+ * passes them for every pattern.
  *
- * @param w All weights of the network, in the order of the genome
+ * @param layers The weights of the network, one vector per layer (layerWeights())
  * @param input One input pattern, a value per input node
  * @return The values of the output nodes
  */
 std::vector<double> GNeuralNetworkIndividual::networkOutput(
-    const std::vector<double> &w,
+    const std::vector<std::vector<double>> &layers,
     std::span<const double> input
 ) const {
-    const GNeuralNetworkArchitecture &arch = this->architecture();
+    const GNetworkData &n_d = *n_d_;
     Gem::Common::checkThat(
-        input.size() == arch.layerSize(0),
+        input.size() == n_d[0],
         "Got an input pattern of ",
         input.size(),
         " values for a network with ",
-        arch.layerSize(0),
+        n_d[0],
         " input nodes"
     );
 
     // The input layer (layer 0): two weights per input node (multiplier + bias).
     std::vector<double> prev_results;
-    std::size_t n_layer_nodes = arch.layerSize(0);
+    std::size_t n_layer_nodes = n_d[0];
     double node_result = 0;
-    const std::size_t input_offset = arch.layerOffset(0);
+    const std::vector<double> &input_weights = layers[0];
     for(std::size_t node_counter = 0; node_counter < n_layer_nodes; node_counter++) {
-        node_result = (input[node_counter] * w[input_offset + (2 * node_counter)]) -
-                      w[input_offset + (2 * node_counter) + 1];
+        node_result = (input[node_counter] * input_weights[2 * node_counter]) -
+                      input_weights[(2 * node_counter) + 1];
         node_result = transfer(node_result);
         prev_results.push_back(node_result);
     }
 
     // All other layers: one weight per previous-layer node plus a bias, per node.
-    std::size_t const n_layers = arch.nLayers();
-    for(std::size_t layer_counter = 1; layer_counter < n_layers; layer_counter++) {
+    for(std::size_t layer_counter = 1; layer_counter < n_d.size(); layer_counter++) {
         std::vector<double> current_results;
-        n_layer_nodes = arch.layerSize(layer_counter);
-        std::size_t const n_prev_layer_nodes = arch.layerSize(layer_counter - 1);
-        const std::size_t layer_offset = arch.layerOffset(layer_counter);
+        n_layer_nodes = n_d[layer_counter];
+        std::size_t const n_prev_layer_nodes = n_d[layer_counter - 1];
+        const std::vector<double> &w = layers[layer_counter];
 
         for(std::size_t node_counter = 0; node_counter < n_layer_nodes; node_counter++) {
             // Loop over all nodes of the previous layer
             node_result = 0.;
             for(std::size_t prev_node_counter = 0; prev_node_counter < n_prev_layer_nodes;
                 prev_node_counter++) {
-                node_result +=
-                    prev_results.at(prev_node_counter) *
-                    w[layer_offset + (node_counter * (n_prev_layer_nodes + 1)) + prev_node_counter];
+                node_result += prev_results.at(prev_node_counter) *
+                               w[(node_counter * (n_prev_layer_nodes + 1)) + prev_node_counter];
             }
-            node_result -=
-                w[layer_offset + (node_counter * (n_prev_layer_nodes + 1)) + n_prev_layer_nodes];
+            node_result -= w[(node_counter * (n_prev_layer_nodes + 1)) + n_prev_layer_nodes];
             node_result = transfer(node_result);
             current_results.push_back(node_result);
         }
@@ -999,55 +1017,53 @@ double GNeuralNetworkIndividual::transfer(const double &value) const {
 
 /******************************************************************************/
 /**
- * @brief Builds the flat weight genome (structure only) for the network geometry held in the global training-
- * data store. Each weight is an unbounded double, random-initialised in [min_var, max_var), its init
- * range (the OA re-randomises every population member within it). The per-layer / per-weight meaning
- * is provided by GNeuralNetworkArchitecture, not by the genome layout. How the weights change is the
- * adapting algorithm's (the adaption file GNeuralNetworkIndividual.json).
+ * @brief Builds the weight genome (structure and start values) for the network geometry held in the
+ * global training-data store: one container per layer (Detail::networkGenome()). How the weights
+ * change is the adapting algorithm's (the adaption file GNeuralNetworkIndividual.json).
  *
  * @param c The Config providing the [min_var, max_var) init range for each weight
- * @return The built flat genome (GGenomeData) holding one double per network weight, layer-concatenated
+ * @return The genome, one double per network weight
  */
 Genome::GGenomeData GNeuralNetworkIndividual::buildGenome(const Config &c) {
-    using namespace Gem::Hap;
+    return Detail::networkGenome(
+        *nnTrainingDataStore() | std::ranges::to<std::vector<std::size_t>>(),
+        c.min_var,
+        c.max_var
+    );
+}
 
-    const auto n_d = nnTrainingDataStore();
-    const std::size_t n_layers = n_d->size();
-    if(n_layers < 2) { // Two layers are required at the minimum (3 and 4 layers are useful)
+/******************************************************************************/
+// The genome of a feed-forward network of a given geometry (documented at its declaration)
+Genome::GGenomeData
+Detail::networkGenome(std::span<const std::size_t> layer_sizes, double min_var, double max_var) {
+    // Two layers are required at the minimum (3 and 4 layers are useful)
+    if(layer_sizes.size() < 2) {
         throw Gem::Common::GException(
             Gem::Common::GErrorStreamer()
-            << "Invalid number of layers supplied (" << n_layers << ")." << '\n'
+            << "Invalid number of layers supplied (" << layer_sizes.size() << ")." << '\n'
             << "Did you set up the network architecture ?" << '\n'
         );
     }
 
-    GRandom gr_l;
-    std::uniform_real_distribution<double> uniform_real_distribution(c.min_var, c.max_var);
+    Gem::Hap::GRandom gr_l;
+    std::uniform_real_distribution<double> uniform_real_distribution(min_var, max_var);
 
     Genome::GGenomeBuilder gb;
-    std::size_t layer_number = 0;
-    std::size_t n_nodes_previous = 0;
-    for(const auto &layer_n_nodes : *n_d) {
-        if(layer_n_nodes == 0) {
+    for(std::size_t layer = 0; layer < layer_sizes.size(); ++layer) {
+        if(layer_sizes[layer] == 0) {
             throw Gem::Common::GException(
                 Gem::Common::GErrorStreamer()
-                << "Found invalid number of nodes in layer: " << layer_n_nodes << '\n'
+                << "Found invalid number of nodes in layer " << layer << ": 0" << '\n'
                 << "Did you set up the network architecture ?" << '\n'
             );
         }
 
-        const std::size_t n_nodes = layer_n_nodes;
-        const std::size_t n_weights =
-            (layer_number == 0) ? (2 * n_nodes) : (n_nodes * (n_nodes_previous + 1));
-
-        for(std::size_t i = 0; i < n_weights; i++) {
-            gb.add<double>(
-                  Genome::Unbounded{.init_range = {c.min_var, c.max_var}}
+        auto container = gb.addContainer(layerContainer(layer));
+        for(std::size_t i = 0; i < layerWeightCount(layer_sizes, layer); i++) {
+            container.add<double>(
+                         Genome::Unbounded{.init_range = {min_var, max_var}}
             ).init(uniform_real_distribution(gr_l));
         }
-
-        n_nodes_previous = n_nodes;
-        layer_number++;
     }
 
     return gb.build();

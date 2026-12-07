@@ -31,3 +31,8 @@
 # with GEM_BUILD_FUZZ_TESTS only). corpus/ holds archives of the record it reads, in both formats.
 GEM_ADD_FUZZ_TEST(NAME GWeftDecoderFuzz SOURCE GWeftDecoderFuzz.cpp CORPUS corpus SECONDS 5 SIZE M
 	LIBRARIES ${WEFT_LIBNAME} Boost::json)
+IF(TARGET GWeftDecoderFuzz)
+	# The program checks at its start that the seeds are the archives of the record it reads
+	TARGET_COMPILE_DEFINITIONS(GWeftDecoderFuzz PRIVATE
+		GEM_WEFT_SEED_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/corpus")
+ENDIF()

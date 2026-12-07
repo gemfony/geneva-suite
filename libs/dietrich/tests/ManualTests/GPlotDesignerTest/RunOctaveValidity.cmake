@@ -8,8 +8,9 @@
 # print / saveas); this driver prepends a headless setup (invisible figures + the
 # gnuplot graphics toolkit when available, so no X display is needed) and appends a
 # `print('-dpng', 'gpd_oct.png')`. Success is asserted via a zero exit code, a produced
-# (non-trivial) PNG AND the absence of an Octave error in stderr -- a "PNG produced"
-# check alone could miss an empty-plot bug.
+# (non-trivial) PNG AND the absence of an Octave error in stderr; a probe after the print
+# then checks every legend against the line objects of its axes, which is what catches an
+# emitter whose legend names nothing the figure draws.
 #
 # Inputs (passed via -D): GEN_EXE, OCTAVE_EXE, WORKDIR.
 #

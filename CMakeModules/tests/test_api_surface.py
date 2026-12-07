@@ -318,3 +318,16 @@ class BuildInterface(unittest.TestCase):
                               "ENDFUNCTION()\n")
             self.assertEqual(ApiSurface.build_interface([str(module)], None, None, None),
                              ["Probe.cmake: PROBE_PUBLIC(1 arguments) GLUE"])
+
+    def test_the_settings_of_the_build_configuration_are_listed(self) -> None:
+        """Each KEY=value line of the build driver's configuration file is a setting; a comment,
+        also one that shows a setting, is not. Guards against a renamed, added or removed setting
+        passing the check unseen."""
+        with tempfile.TemporaryDirectory() as directory:
+            config = pathlib.Path(directory) / "genevaConfig.gcfg"
+            config.write_text("# The compiler\nCOMPILER=\"clang\"\n\n# e.g. STDLIB=\"libc++\"\n"
+                              "  BUILDMODE=\"Debug\" # the build type\nSECOND_CMAKE=\"\"\n")
+            self.assertEqual(ApiSurface.build_interface([], None, None, None, config),
+                             ["genevaConfig.gcfg: setting COMPILER",
+                              "genevaConfig.gcfg: setting BUILDMODE",
+                              "genevaConfig.gcfg: setting SECOND_CMAKE"])

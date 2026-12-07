@@ -33,8 +33,8 @@
 // stack.
 //
 //   aarch64-linux-gnu-g++ -std=c++23 -O2 -static -I hap/include \
-//       neon_selftest.cpp -o neon_selftest
-//   qemu-aarch64 ./neon_selftest
+//       neon_crossarch_selftest.cpp -o neon_crossarch_selftest
+//   qemu-aarch64 ./neon_crossarch_selftest
 //
 // Core check (known-answer): the NEON engine seeds lane 0 from the first four
 // splitmix64 outputs of the seed -- exactly what the scalar GXoshiro256pp does.

@@ -336,6 +336,29 @@ TEMPLATE_TEST_CASE(
 }
 
 TEST_CASE(
+    "Weft malformed input: a std::variant index out of range is refused",
+    "[weft][archive][malformed]"
+) {
+    // The index of the alternative is read from the archive; one beyond the alternatives must not
+    // select a type. Binary: the index (a 64-bit size_t) followed by the alternative.
+    using V = std::variant<int, std::string, double>;
+    GBinaryOArchive oa;
+    oa &std::size_t{5};
+    oa &std::int32_t{7};
+    GBinaryIArchive bia(oa.str());
+    V bv{};
+    CHECK_THROWS_AS(bia & bv, GWeftException);
+
+    // JSON: the same object shape loads for a valid index and is refused for an invalid one
+    V jv{};
+    GJsonIArchive valid(std::string_view{R"({"index":0,"value":7})"});
+    valid & jv;
+    CHECK(jv == V{7});
+    GJsonIArchive forged(std::string_view{R"({"index":5,"value":7})"});
+    CHECK_THROWS_AS(forged & jv, GWeftException);
+}
+
+TEST_CASE(
     "Weft malformed input: a wrong length or count in a binary archive is refused",
     "[weft][archive][malformed]"
 ) {

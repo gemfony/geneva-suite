@@ -59,7 +59,7 @@ namespace Gem::Courtier {
  * This class implements the simplest-possible processing container object, used for tests of
  * the courtier lib.
  */
-class GSimpleContainer : public Gem::Courtier::GProcessingContainerT<GSimpleContainer, bool> {
+class GSimpleContainer final : public Gem::Courtier::GProcessingContainerT<GSimpleContainer, bool> {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Weft::GAccess;
 
@@ -110,7 +110,7 @@ private:
 /**
  * This class implements a container of random objects, used for tests of the courtier lib.
  */
-class GRandomNumberContainer
+class GRandomNumberContainer final
   : public Gem::Courtier::GProcessingContainerT<GRandomNumberContainer, bool> {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Weft::GAccess;
@@ -189,7 +189,7 @@ enum class FaultMode : std::uint8_t {
  * has no dependency on the geneva optimization library. The fault mode is serialized, so a
  * remote client will exhibit it after deserialization.
  */
-class GFaultyContainer : public Gem::Courtier::GProcessingContainerT<GFaultyContainer, bool> {
+class GFaultyContainer final : public Gem::Courtier::GProcessingContainerT<GFaultyContainer, bool> {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Weft::GAccess;
 

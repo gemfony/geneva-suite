@@ -33,7 +33,8 @@
 #
 #   runServerAndClients.sh <program> <consumer> <clients> <broker-dir|-> [options...]
 #
-# consumer    websocket: the server listens on a port drawn from 30000-32767; mqtt: server and
+# consumer    websocket: the server listens on a port drawn from 30000-32767, and on another one
+#             if that is taken (up to five); mqtt: server and
 #             clients meet on the broker whose port <broker-dir>/port names (the tests' broker,
 #             tests/mqttTestBroker.sh), under a topic prefix of this run's own
 # options     go to the server and to every client
@@ -47,6 +48,7 @@
 #                    server has all its clients, as a batch system warns a job before it ends it.
 #                    The client must go on serving: the run must still be going when the signal
 #                    arrives, and must end as without it.
+# WEBSOCKET_PORT     (environment) the port of the first websocket server instead of a drawn one
 # SERVER_SIGNAL      (environment) a signal sent to the server while it waits for its clients,
 #                    none of which is started then: the server must end with 0 within 10 s, and
 #                    its consumer's end-of-run report must be recorded (a header and one row in
@@ -59,24 +61,39 @@
 set -u
 program=$1; consumer=$2; clients=$3; broker_dir=$4; shift 4
 
-case $consumer in
-    websocket) where=(--websocket_ip 127.0.0.1 --websocket_port $((30000 + RANDOM % 2768))) ;;
-    mqtt)  where=(--mqtt_ip 127.0.0.1 --mqtt_port "$(cat "$broker_dir/port")"
-                  --mqtt_topic "gridmin$$-$RANDOM") ;;
-    *)     echo "runServerAndClients.sh: no networked consumer: $consumer"; exit 2 ;;
-esac
+# The address of the server: a websocket port is drawn at random, so another program on the host
+# may hold it; the server is then started again on another one
+choose_address() {
+    local port=$((30000 + RANDOM % 2768))
+    ((attempt == 0)) && port=${WEBSOCKET_PORT:-$port}
+    case $consumer in
+        websocket) where=(--websocket_ip 127.0.0.1 --websocket_port "$port") ;;
+        mqtt)  where=(--mqtt_ip 127.0.0.1 --mqtt_port "$(cat "$broker_dir/port")"
+                      --mqtt_topic "gridmin$$-$RANDOM") ;;
+        *)     echo "runServerAndClients.sh: no networked consumer: $consumer"; exit 2 ;;
+    esac
+}
 
-# Emptied here, not by the redirection below: that one runs in the background, and the loop could
-# read the line it waits for from the server.log of an earlier run before it (a ctest directory is
-# reused), and signal a server that has not yet started
-: > server.log
-timeout 120 "$program" --consumer "$consumer" "${where[@]}" --wait_for_clients "$clients" \
-    --client_wait_limit 60 "$@" >> server.log 2>&1 &
-server=$!
-for ((t = 0; t < 300; t++)); do
-    grep -q '^Waiting for [0-9]* clients' server.log 2> /dev/null && break
-    kill -0 "$server" 2> /dev/null || break
-    sleep 0.1
+for ((attempt = 0; attempt < 5; attempt++)); do
+    choose_address
+    # Emptied here, not by the redirection below: that one runs in the background, and the loop
+    # could read the line it waits for from the server.log of an earlier run before it (a ctest
+    # directory is reused), and signal a server that has not yet started
+    : > server.log
+    timeout 120 "$program" --consumer "$consumer" "${where[@]}" --wait_for_clients "$clients" \
+        --client_wait_limit 60 "$@" >> server.log 2>&1 &
+    server=$!
+    for ((t = 0; t < 300; t++)); do
+        grep -q '^Waiting for [0-9]* clients' server.log 2> /dev/null && break
+        kill -0 "$server" 2> /dev/null || break
+        sleep 0.1
+    done
+    # Started again only when it ended because its port was taken
+    if kill -0 "$server" 2> /dev/null || ! grep -q 'Address already in use' server.log; then
+        break
+    fi
+    wait "$server"
+    echo "port taken, the server is started on another one:"; cat server.log
 done
 if [ -n "${SERVER_SIGNAL:-}" ]; then
     # The program, not the timeout that runs it; it is reaped by timeout, so kill -0 sees its end

@@ -74,6 +74,7 @@ IF ( HAP_AARCH64_CXX AND HAP_QEMU_AARCH64 )
 
 		ADD_CUSTOM_TARGET ( HapNeonCrossTest ALL DEPENDS ${_bin} )
 		ADD_TEST ( NAME HapNeonCrossTest COMMAND ${HAP_QEMU_AARCH64} ${_bin} )
+		SET_TESTS_PROPERTIES ( HapNeonCrossTest PROPERTIES LABELS "hap" )
 		GEM_TEST_SIZE(HapNeonCrossTest S)
 
 		MESSAGE ( STATUS "Hap: NEON cross-arch self-test enabled "

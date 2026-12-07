@@ -39,14 +39,16 @@
 #   -DEXPECT=<list of texts>     texts the output must contain (optional)
 #   -DREFUSE=<list of texts>     further texts the output must not contain (optional)
 #   -DLIMIT=<seconds>            the bound
+#   -DKILL_AFTER=<seconds>       how long a launcher may take to end after the bound before it is
+#                                killed (optional, default 10)
 #
 # One rule for both kinds of job: a program under this driver prints "FAIL:" only for what is
 # wrong, so the output of every job -- one that must end with 0 and one that must end otherwise --
 # must not contain "FAIL:". What a job must say is in EXPECT.
 #
 # The command runs under coreutils' timeout where it exists: at the bound the launcher gets
-# SIGTERM, so that it ends its ranks rather than leaving them behind. Every line of the verdict
-# starts with OK: or FAIL:.
+# SIGTERM, so that it ends its ranks rather than leaving them behind, and SIGKILL KILL_AFTER seconds
+# later if it is still there. Every line of the verdict starts with OK: or FAIL:.
 
 foreach(_required COMMAND EXPECT_EXIT LIMIT)
     if(NOT DEFINED ${_required})
@@ -59,25 +61,36 @@ if(NOT EXPECT_EXIT MATCHES "^(zero|nonzero|[1-9][0-9]*)$")
 endif()
 list(REMOVE_ITEM COMMAND "")
 
+if(NOT DEFINED KILL_AFTER)
+    set(KILL_AFTER 10)
+endif()
+
 find_program(_timeout_program timeout)
 if(_timeout_program)
-    set(_run ${_timeout_program} --kill-after=10 ${LIMIT} ${COMMAND})
-    math(EXPR _backstop "${LIMIT} + 20")
+    set(_run ${_timeout_program} --kill-after=${KILL_AFTER} ${LIMIT} ${COMMAND})
+    math(EXPR _backstop "${LIMIT} + ${KILL_AFTER} + 10")
 else()
     set(_run ${COMMAND})
     set(_backstop ${LIMIT})
 endif()
 
+string(TIMESTAMP _started "%s" UTC)
 execute_process(
     COMMAND ${_run}
     TIMEOUT ${_backstop}
     RESULT_VARIABLE _rc
     OUTPUT_VARIABLE _out
     ERROR_VARIABLE _out)
+string(TIMESTAMP _ended "%s" UTC)
+math(EXPR _elapsed "${_ended} - ${_started}")
 message("${_out}")
 
-# Did the job end within the bound? timeout's own code 124, or the backstop's text, say no.
-if((_timeout_program AND _rc STREQUAL "124") OR _rc MATCHES "timeout")
+# Did the job end within the bound? No, when timeout reports its own code 124 (the launcher ended
+# on SIGTERM), when the job ended only after the bound -- a launcher that ignores SIGTERM is killed
+# KILL_AFTER seconds later, and timeout then ends with 137, which would otherwise read as an
+# ordinary non-zero end -- or when the backstop's text says so. Whole seconds: an end before the
+# bound never counts as more than LIMIT, an end by SIGKILL always does.
+if((_timeout_program AND (_rc STREQUAL "124" OR _elapsed GREATER LIMIT)) OR _rc MATCHES "timeout")
     # Processes of this test program that are still there (of this entry or of another one that
     # runs at the same time): a hint for whoever looks at the failure.
     execute_process(COMMAND pgrep -xc GCourtierMpiCas OUTPUT_VARIABLE _left ERROR_QUIET

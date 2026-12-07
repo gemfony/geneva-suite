@@ -1,3 +1,5 @@
+#!/usr/bin/env python3
+
 ################################################################################
 #
 # This file is part of the Geneva library collection. The following license
@@ -23,22 +25,26 @@
 ################################################################################
 #
 # See the NOTICE file in the top-level directory of the Geneva library
-# collection for a list of contributors and copyright information.
 #
-################################################################################
+# Holds a TCP port on all addresses while it runs a command with WEBSOCKET_PORT set to that port, as
+# another program on the host would: the command (runServerAndClients.sh) must start its server on
+# another port and end with 0, and must say that it did.
+#
+#   holdPortAndRun.py <command> [arguments...]
 
-# A standalone multi-process exerciser of the websocket consumer (its own main(), no Catch2): one
-# server and its clients as separate processes on the local host, started with
-# scripts/startLocalJobs.sh, e.g.
-#   startLocalJobs.sh ./GCourtierNetworkedExerciser 2 10000 websocket -- --fault_every 3
-# It is not registered: the registered tests cover the same ground (courtier_grid_minimum_websocket and
-# its variants run a server and clients as processes; the unit tests run the faulty items under
-# clone_on_partial_return over the websocket consumer).
-SET(LIBRARIES_TO_LINK courtier-test-support ${COURTIER_LIBNAME} ${Boost_LIBRARIES})
+import os
+import socket
+import subprocess
+import sys
 
-ADD_EXECUTABLE(GCourtierNetworkedExerciser GCourtierNetworkedExerciser.cpp)
-TARGET_LINK_LIBRARIES(GCourtierNetworkedExerciser ${LIBRARIES_TO_LINK})
-INSTALL(TARGETS GCourtierNetworkedExerciser
-		DESTINATION ${INSTALL_PREFIX_DATA}/tests/courtier/ManualTests)
-
-GEM_AGGREGATE_TARGET( "tests-courtier-manual" )
+with socket.socket() as held:
+    held.bind(("0.0.0.0", 0))
+    held.listen()
+    env = dict(os.environ, WEBSOCKET_PORT=str(held.getsockname()[1]))
+    run = subprocess.run(sys.argv[1:], env=env, capture_output=True, text=True, timeout=280)
+print(run.stdout, end="")
+print(run.stderr, end="", file=sys.stderr)
+if "port taken" not in run.stdout:
+    print("holdPortAndRun.py: the server was not started on another port")
+    sys.exit(1)
+sys.exit(run.returncode)

@@ -226,7 +226,10 @@ inline BinaryWrapper makeBinary(void *data, std::size_t bytes) {
  *    - @c std::vector, @c std::deque, @c std::list, @c std::forward_list
  *    - @c std::set / @c std::multiset, @c std::unordered_set / @c std::unordered_multiset
  *    - @c std::map / @c std::multimap, @c std::unordered_map / @c std::unordered_multimap
- *    - @c std::unique_ptr / @c std::shared_ptr (polymorphic; see GArchivePolymorphic.hpp)
+ *    - @c std::unique_ptr / @c std::shared_ptr: to a registered hierarchy (polymorphic;
+ *      see GArchivePolymorphic.hpp) or to a type that is not polymorphic or is final
+ *      (inline by value); a pointer to a polymorphic type that is not final and outside a
+ *      registered hierarchy does not compile
  *    - @c makeArray / @c makeBinary (caller-managed raw ranges; the two above)
  *
  *  Deliberately NOT pre-built (add on demand -- each is a trait + a process()
@@ -441,10 +444,16 @@ struct is_smart_ptr<std::shared_ptr<T>> : std::true_type {};
 
 // Whether a pointee type belongs to a GCommonInterfaceT hierarchy (exposes
 // gemfony_common_root_t). Such a pointer is dispatched POLYMORPHICALLY through the
-// registry (GArchivePolymorphic.hpp); a pointer to a concrete non-hierarchy type is
-// instead serialized inline by value (present flag + pointee), needing no registry.
+// registry (GArchivePolymorphic.hpp); a pointer to a non-polymorphic non-hierarchy type
+// is instead serialized inline by value (present flag + pointee), needing no registry.
 template <typename pointee_type>
 concept HasCommonRoot = requires { typename pointee_type::gemfony_common_root_t; };
+
+// Whether a pointer outside a hierarchy may be serialized inline: only when no object of a
+// derived type can stand behind it, i.e. the pointee is not polymorphic or is final. A
+// pointer to a polymorphic type that is not final does not compile.
+template <typename pointee_type>
+concept ArchivableInline = not std::is_polymorphic_v<pointee_type> or std::is_final_v<pointee_type>;
 
 // A "value class" is anything not covered above that is (de)serializable in one
 // of two ways, mirroring Boost's intrusive/non-intrusive split:
@@ -734,11 +743,20 @@ private:
                 gem_serialize_pointer(d(), v);
             }
             else {
-                // NON-polymorphic owning pointer to a concrete, final type (no
-                // hierarchy / no derived types): the analogue of Boost serializing a
-                // shared_ptr<Concrete> by value. No tag/registry -- just a present
-                // flag plus the pointee serialized inline. Reconstructed on load with
-                // the pointee's accessible default constructor.
+                // Owning pointer to a type outside a hierarchy: no tag/registry -- just
+                // a present flag plus the pointee serialized inline. Reconstructed on
+                // load with the pointee's accessible default constructor. Only a type
+                // that cannot have a derived object behind the pointer is accepted
+                // (Detail::ArchivableInline); serialized inline, a derived object would
+                // lose its derived part on every save and load.
+                static_assert(
+                    Detail::ArchivableInline<typename U::element_type>,
+                    "GOArchiveT: a smart pointer to a polymorphic type that is not final is "
+                    "archived "
+                    "only inside a registered hierarchy: name the root as gemfony_common_root_t "
+                    "and register the derived classes (GEM_REGISTER_ARCHIVABLE), or declare the "
+                    "type final"
+                );
                 d().begin_object();
                 bool present = static_cast<bool>(v);
                 d().member("present");
@@ -1079,7 +1097,15 @@ private:
                 gem_serialize_pointer(d(), v);
             }
             else {
-                // NON-polymorphic owning pointer to a concrete type -- see GOArchiveT.
+                // Owning pointer to a type outside a hierarchy -- see GOArchiveT.
+                static_assert(
+                    Detail::ArchivableInline<typename U::element_type>,
+                    "GIArchiveT: a smart pointer to a polymorphic type that is not final is "
+                    "archived "
+                    "only inside a registered hierarchy: name the root as gemfony_common_root_t "
+                    "and register the derived classes (GEM_REGISTER_ARCHIVABLE), or declare the "
+                    "type final"
+                );
                 d().enter_object();
                 bool present = false;
                 d().member("present");

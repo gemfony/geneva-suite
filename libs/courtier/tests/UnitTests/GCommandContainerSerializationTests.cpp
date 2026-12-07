@@ -69,22 +69,8 @@ test_container_type makeWorkFrame() {
 
 /******************************************************************************/
 /**
- * containerToString() must return a non-empty document in every (GArchive) mode.
- */
-TEST_CASE(
-    "containerToString emits a non-empty document in every mode",
-    "[courtier][serialization]"
-) {
-    const auto container = makeWorkFrame();
-
-    REQUIRE_FALSE(containerToString(container, Gem::Common::SerializationMode::BINARY).empty());
-    REQUIRE_FALSE(containerToString(container, Gem::Common::SerializationMode::JSON).empty());
-}
-
-/******************************************************************************/
-/**
- * The companion round-trip: every serialization mode must survive a write/read cycle with the frame
- * kind, the library tag, the work item and the item's stable lineage id intact.
+ * Every serialization mode must survive a write/read cycle with the frame kind, the library tag, the
+ * work item and the item's stable lineage id intact.
  */
 TEST_CASE(
     "A WORK frame survives a round-trip in every serialization mode",

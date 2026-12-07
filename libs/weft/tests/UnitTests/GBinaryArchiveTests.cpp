@@ -27,122 +27,37 @@
  *
  ********************************************************************************/
 
+// What only the binary format has: the width of a value on the wire, the portable form of long
+// double, and the checks of the lengths and counts read from the stream, which must end in a
+// GWeftException and never in a read past the end or a large allocation. The round trips of every
+// value shape through both formats are in GArchiveTypeCatalogueTests.
+
 #include <catch2/catch_test_macros.hpp>
 
-#include <atomic>
-#include <bit>
+#include <array>
+#include <cmath>
+#include <cstddef>
 #include <cstdint>
-#include <filesystem>
 #include <limits>
 #include <map>
 #include <numbers>
-#include <set>
 #include <string>
 #include <tuple>
-#include <utility>
 #include <vector>
 
 #include "weft/GBinaryArchive.hpp"
 #include "weft/GWeftError.hpp"
+#include "weft/testing/GAllocationHook.hpp"
 
 #include "GArchiveRoundTrip.hpp"
 
-using Gem::Weft::baseObject;
 using Gem::Weft::GBinaryIArchive;
 using Gem::Weft::GBinaryOArchive;
+using Gem::Weft::makeArray;
+using Gem::Weft::Testing::allocationControl;
 using Gem::Weft::Tests::roundTrip;
 
-namespace {
-
-// A serializable value class with a *public* serialize.
-struct Point {
-    std::int32_t x = 0;
-    double y = 0.0;
-    std::string name;
-
-    template <typename archive_type>
-    void serialize(archive_type &ar, unsigned) {
-        ar &Gem::Weft::makeNvp("x", x);
-        ar &Gem::Weft::makeNvp("y", y);
-        ar &Gem::Weft::makeNvp("name", name);
-    }
-    bool operator==(const Point &) const = default;
-};
-
-// A serializable value class with a *private* serialize reached via the access
-// shim -- the common real-world case (Boost-style friending).
-class GSecret {
-public:
-    GSecret() = default;
-    GSecret(int a, std::string b)
-      : a_(a)
-      , b_(std::move(b)) {
-    }
-    bool operator==(const GSecret &) const = default;
-
-private:
-    friend struct Gem::Weft::GAccess;
-    template <typename archive_type>
-    void serialize(archive_type &ar, unsigned) {
-        ar &Gem::Weft::makeNvp("a", a_);
-        ar &Gem::Weft::makeNvp("b", b_);
-    }
-    int a_ = 0;
-    std::string b_;
-};
-
-// Inheritance, to exercise baseObject.
-struct Base {
-    int b = 0;
-    template <typename archive_type>
-    void serialize(archive_type &ar, unsigned) {
-        ar &Gem::Weft::makeNvp("b", b);
-    }
-    bool operator==(const Base &) const = default;
-};
-
-struct Derived : Base {
-    int d = 0;
-    template <typename archive_type>
-    void serialize(archive_type &ar, unsigned) {
-        ar &baseObject<Base>(*this);
-        ar &Gem::Weft::makeNvp("d", d);
-    }
-    bool operator==(const Derived &) const = default;
-};
-
-enum class Color : std::uint8_t {
-    RED = 0,
-    GREEN = 2,
-    BLUE = 250
-};
-
-} // namespace
-
-// ---------------------------------------------------------------------------
-// Integer widths and signedness.
-
-TEST_CASE("GBinaryArchive: integer widths round-trip exactly", "[common][archive][binary]") {
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, std::int8_t>(-42) == -42);
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, std::uint8_t>(250) == 250);
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, std::int16_t>(-30000) == -30000);
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, std::uint16_t>(60000) == 60000);
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, std::int32_t>(-2000000000) == -2000000000);
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, std::uint32_t>(4000000000u) == 4000000000u);
-    CHECK(
-        roundTrip<GBinaryOArchive, GBinaryIArchive, std::int64_t>(
-            std::numeric_limits<std::int64_t>::min()
-        ) == std::numeric_limits<std::int64_t>::min()
-    );
-    CHECK(
-        roundTrip<GBinaryOArchive, GBinaryIArchive, std::uint64_t>(
-            std::numeric_limits<std::uint64_t>::max()
-        ) == std::numeric_limits<std::uint64_t>::max()
-    );
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, char>('Q') == 'Q');
-}
-
-TEST_CASE("GBinaryArchive: natural width is honoured on the wire", "[common][archive][binary]") {
+TEST_CASE("GBinaryArchive: natural width is honoured on the wire", "[weft][archive][binary]") {
     GBinaryOArchive oa;
     std::uint8_t byte = 7;
     std::uint64_t word = 7;
@@ -151,49 +66,14 @@ TEST_CASE("GBinaryArchive: natural width is honoured on the wire", "[common][arc
     CHECK(oa.str().size() == 1 + 8); // one byte for the u8, eight for the u64
 }
 
-TEST_CASE("GBinaryArchive: bool and enum round-trip", "[common][archive][binary]") {
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, bool>(true) == true);
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, bool>(false) == false);
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, Color>(Color::BLUE) == Color::BLUE);
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, Color>(Color::RED) == Color::RED);
-}
-
-// ---------------------------------------------------------------------------
-// Floating point, including the long-double sharp edge.
-
-TEST_CASE("GBinaryArchive: float and double round-trip bit-exactly", "[common][archive][binary]") {
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, float>(3.14159f) == 3.14159f);
-    CHECK(
-        roundTrip<GBinaryOArchive, GBinaryIArchive, double>(2.718281828459045) == 2.718281828459045
-    );
-    CHECK(
-        roundTrip<GBinaryOArchive, GBinaryIArchive, double>(std::numeric_limits<double>::min()) ==
-        std::numeric_limits<double>::min()
-    );
-    CHECK(
-        roundTrip<GBinaryOArchive, GBinaryIArchive, double>(
-            std::numeric_limits<double>::denorm_min()
-        ) == std::numeric_limits<double>::denorm_min()
-    );
-    // Negative zero must survive as negative zero (bit pattern, not just == value).
-    const double back = roundTrip<GBinaryOArchive, GBinaryIArchive, double>(-0.0);
-    CHECK(std::bit_cast<std::uint64_t>(back) == std::bit_cast<std::uint64_t>(-0.0));
-}
-
-TEST_CASE(
-    "GBinaryArchive: long double round-trips bit-exactly (normalized-genome edge)",
-    "[common][archive][binary]"
-) {
-    // The normalized-coordinate model composes external values in long double;
-    // the codec must reproduce them exactly within one binary.
-    const long double a = std::numbers::pi_v<long double>;
-    const long double b = std::numeric_limits<long double>::min();
-    const long double c = std::numeric_limits<long double>::max();
-    const long double d = -1.0L / 3.0L;
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, long double>(a) == a);
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, long double>(b) == b);
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, long double>(c) == c);
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, long double>(d) == d);
+TEST_CASE("GBinaryArchive: makeArray writes no length prefix", "[weft][archive][binary]") {
+    // The caller supplies the count both ways, so the stream holds the elements only: 3 doubles are
+    // exactly 3 * 8 bytes. Guards against a count written in front, which a reader that is handed
+    // the count does not expect.
+    std::vector<double> src{1.0, 2.0, 3.0};
+    GBinaryOArchive oa;
+    oa &makeArray(src.data(), src.size());
+    CHECK(oa.str().size() == src.size() * sizeof(double));
 }
 
 // long double is encoded as a canonical, architecture-portable IEEE-754 binary128 (16 bytes),
@@ -201,7 +81,7 @@ TEST_CASE(
 // not cross-arch portable). The encoded width proves the canonical form.
 TEST_CASE(
     "GBinaryArchive: long double is a canonical 16-byte binary128",
-    "[common][archive][binary]"
+    "[weft][archive][binary]"
 ) {
     const long double v = std::numbers::pi_v<long double>;
     GBinaryOArchive oa;
@@ -221,67 +101,9 @@ TEST_CASE(
     CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, long double>(e) == e);
 }
 
-// ---------------------------------------------------------------------------
-// Strings and paths.
-
-TEST_CASE(
-    "GBinaryArchive: string round-trips (including empty and embedded NUL)",
-    "[common][archive][binary]"
-) {
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, std::string>("").empty());
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, std::string>("hello world") == "hello world");
-    std::string with_nul("a\0b", 3);
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, std::string>(with_nul) == with_nul);
-}
-
-TEST_CASE("GBinaryArchive: filesystem::path round-trips", "[common][archive][binary]") {
-    std::filesystem::path p{"/opt/geneva/config/GEvolutionaryAlgorithm.json"};
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, std::filesystem::path>(p) == p);
-}
-
-// ---------------------------------------------------------------------------
-// Containers.
-
-TEST_CASE("GBinaryArchive: sequence containers round-trip", "[common][archive][binary]") {
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, std::vector<int>>({}).empty());
-    CHECK(
-        roundTrip<GBinaryOArchive, GBinaryIArchive, std::vector<int>>({1, 2, 3, 4, 5}) ==
-        std::vector<int>{1, 2, 3, 4, 5}
-    );
-    CHECK(
-        roundTrip<GBinaryOArchive, GBinaryIArchive, std::vector<double>>({-1.5, 0.0, 2.25}) ==
-        std::vector<double>{-1.5, 0.0, 2.25}
-    );
-    CHECK(
-        roundTrip<GBinaryOArchive, GBinaryIArchive, std::vector<std::string>>({"a", "bb", "ccc"}) ==
-        std::vector<std::string>{"a", "bb", "ccc"}
-    );
-}
-
-TEST_CASE("GBinaryArchive: nested containers round-trip", "[common][archive][binary]") {
-    std::vector<std::vector<int>> nested{{1, 2}, {}, {3, 4, 5}};
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive>(nested) == nested);
-}
-
-TEST_CASE("GBinaryArchive: set and map round-trip", "[common][archive][binary]") {
-    std::set<int> s{5, 3, 9, 1};
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive>(s) == s);
-    std::map<std::string, int> m{{"one", 1}, {"two", 2}, {"three", 3}};
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive>(m) == m);
-}
-
-TEST_CASE("GBinaryArchive: pairs and tuples and arrays round-trip", "[common][archive][binary]") {
-    std::pair<int, std::string> p{7, "seven"};
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive>(p) == p);
-    std::tuple<int, double, std::string> t{1, 2.5, "x"};
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive>(t) == t);
-    std::array<int, 4> a{10, 20, 30, 40};
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive>(a) == a);
-}
-
 TEST_CASE(
     "GBinaryArchive: a tuple or array of another size than the stream holds is refused",
-    "[common][archive][binary]"
+    "[weft][archive][binary]"
 ) {
     // The element count in the stream is checked against the size of the tuple or std::array.
     // Guards against a stream of three elements loaded into a type of two, which would leave the
@@ -307,62 +129,9 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// std::atomic.
-
-TEST_CASE("GBinaryArchive: std::atomic round-trips its held value", "[common][archive][binary]") {
-    GBinaryOArchive oa;
-    const std::atomic<int> in{12345};
-    oa & in;
-    GBinaryIArchive ia(oa.str());
-    std::atomic<int> out{0};
-    ia & out;
-    CHECK(ia.exhausted());
-    CHECK(out.load() == 12345);
-}
-
-// ---------------------------------------------------------------------------
-// Serializable classes: public serialize, private-via-access, and baseObject.
-
-TEST_CASE(
-    "GBinaryArchive: a value class with a public serialize round-trips",
-    "[common][archive][binary]"
-) {
-    Point p{42, 3.5, "origin"};
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive>(p) == p);
-}
-
-TEST_CASE(
-    "GBinaryArchive: a class with a private serialize round-trips via access",
-    "[common][archive][binary]"
-) {
-    GSecret s{99, "classified"};
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive>(s) == s);
-}
-
-TEST_CASE("GBinaryArchive: baseObject serializes the base slice", "[common][archive][binary]") {
-    Derived d;
-    d.b = 11;
-    d.d = 22;
-    Derived back = roundTrip<GBinaryOArchive, GBinaryIArchive>(d);
-    CHECK(back.b == 11);
-    CHECK(back.d == 22);
-    CHECK(back == d);
-}
-
-TEST_CASE(
-    "GBinaryArchive: a class holding containers of classes round-trips",
-    "[common][archive][binary]"
-) {
-    std::vector<Point> pts{{1, 1.0, "a"}, {2, 2.0, "b"}, {3, 3.0, "c"}};
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive>(pts) == pts);
-    std::map<int, Point> by_id{{1, {1, 1.0, "a"}}, {2, {2, 2.0, "b"}}};
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive>(by_id) == by_id);
-}
-
-// ---------------------------------------------------------------------------
 // Failure mode: reading past the end throws rather than reading garbage.
 
-TEST_CASE("GBinaryArchive: truncated stream throws on underflow", "[common][archive][binary]") {
+TEST_CASE("GBinaryArchive: truncated stream throws on underflow", "[weft][archive][binary]") {
     GBinaryOArchive oa;
     std::uint64_t v = 0xDEADBEEFCAFEBABEULL;
     oa & v;
@@ -374,8 +143,8 @@ TEST_CASE("GBinaryArchive: truncated stream throws on underflow", "[common][arch
 
 // ---------------------------------------------------------------------------
 // Failure mode: a forged length or count from the stream ends in GWeftException -- never in a
-// read past the end, a std::length_error or a huge allocation. The length check once computed
-// cursor + length, which wraps for a length near 2^64, and vector<bool> reserved a count taken
+// read past the end, a std::length_error or a huge allocation. Guards against a bounds check that
+// computes cursor + length (it wraps for a length near 2^64) and against reserving a count read
 // from the stream.
 
 namespace {
@@ -397,11 +166,32 @@ void checkForgedPrefixThrows(std::uint64_t n) {
     CHECK_THROWS_AS(ia & out, Gem::Weft::GWeftException);
 }
 
+/**
+ * @brief The allocations of 1 MiB or more made while a forged count @p n is read as a @p T, which
+ * must be refused
+ * @param n The forged count @return The number of those allocations
+ */
+template <typename T>
+std::size_t largeAllocationsForForgedCount(std::uint64_t n) {
+    const std::string bytes = forgedPrefix(n);
+    GBinaryIArchive ia(bytes);
+    T out{};
+    auto &control = allocationControl();
+    control = {};
+    control.min_size = std::size_t{1} << 20;
+    control.counting = true;
+    CHECK_THROWS_AS(ia & out, Gem::Weft::GWeftException);
+    control.counting = false;
+    const std::size_t counted = control.counted;
+    control = {};
+    return counted;
+}
+
 } // namespace
 
 TEST_CASE(
     "GBinaryArchive: a forged string length throws and does not wrap the bounds check",
-    "[common][archive][binary]"
+    "[weft][archive][binary]"
 ) {
     constexpr std::uint64_t MAX = std::numeric_limits<std::uint64_t>::max();
     checkForgedPrefixThrows<std::string>(MAX);
@@ -411,11 +201,20 @@ TEST_CASE(
 
 TEST_CASE(
     "GBinaryArchive: a forged sequence count throws and is not allocated",
-    "[common][archive][binary]"
+    "[weft][archive][binary]"
 ) {
     constexpr std::uint64_t COUNT = std::uint64_t{1} << 62;
     checkForgedPrefixThrows<std::vector<std::int32_t>>(COUNT);
     checkForgedPrefixThrows<std::vector<bool>>(COUNT);
     checkForgedPrefixThrows<std::map<std::int32_t, std::int32_t>>(COUNT);
     checkForgedPrefixThrows<std::string>(COUNT);
+
+    // A count whose memory could be had (2^26 elements: 256 MiB of std::int32_t, 64 MiB of
+    // characters, 8 MiB of bits) is not reserved either before the reader has seen that the stream
+    // holds that many elements. Guards against a reserve(count) that a count of 2^62 does not show,
+    // because there the allocation itself fails.
+    constexpr std::uint64_t SATISFIABLE = std::uint64_t{1} << 26;
+    CHECK(largeAllocationsForForgedCount<std::vector<std::int32_t>>(SATISFIABLE) == 0);
+    CHECK(largeAllocationsForForgedCount<std::vector<bool>>(SATISFIABLE) == 0);
+    CHECK(largeAllocationsForForgedCount<std::string>(SATISFIABLE) == 0);
 }

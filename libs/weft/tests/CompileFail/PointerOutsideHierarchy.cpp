@@ -27,8 +27,11 @@
  *
  ********************************************************************************/
 
-// A smart pointer in an archive points into a hierarchy that is registered for archives (its root
-// names itself as gemfony_common_root_t); a pointer to another type does not compile.
+// Writing a smart pointer to a polymorphic type that is neither final nor part of a hierarchy
+// registered for archives (whose root names itself as gemfony_common_root_t) is refused at compile
+// time: serialized inline by value, a derived object would lose its derived part on every save and
+// load. Shape is serializable, so the case can fail only for the pointer rule; the control twin names
+// the root.
 
 #include <memory>
 
@@ -40,6 +43,12 @@ struct Shape {
     using gemfony_common_root_t = Shape;
 #endif
     virtual ~Shape() = default;
+
+    int corners = 0;
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned /*version*/) {
+        ar &Gem::Weft::makeNvp("corners", corners);
+    }
 };
 
 struct Drawing {

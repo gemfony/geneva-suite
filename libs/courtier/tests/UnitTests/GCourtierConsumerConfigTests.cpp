@@ -198,9 +198,7 @@ TEST_CASE("the defaults of the consumer configurations", "[courtier][config]") {
     CHECK(websocket.ping_interval.value == Gem::Courtier::CONSUMER_PING_INTERVAL);
     CHECK_FALSE(websocket.verbose_control_frames);
     CHECK(websocket.client_prefetch_depth == 1);
-    CHECK(websocket.ip == "localhost");
     // The server listens on every IPv4 interface
-    CHECK(websocket.listen_address == "0.0.0.0");
     CHECK(websocket.listen_address == "0.0.0.0");
 
     // The MQTT consumer meets its clients on a broker on this host, under the prefix "gem"

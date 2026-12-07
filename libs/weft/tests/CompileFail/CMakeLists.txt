@@ -39,7 +39,11 @@ GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-BaseObjectOfNonBase SOURCE BaseObject
 	EXPECT "baseObject<base_type>\\(d\\): base_type must be a base of decltype\\(d\\)")
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-PointerOutsideHierarchy SOURCE PointerOutsideHierarchy.cpp
 	LIBRARIES ${WEFT_LIBNAME}
-	EXPECT "GOArchiveT: type is neither a supported primitive/container/pointer")
+	EXPECT "GOArchiveT: a smart pointer to a polymorphic type that is not final is archived only inside a registered hierarchy")
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-InputPointerOutsideHierarchy
+	SOURCE InputPointerOutsideHierarchy.cpp
+	LIBRARIES ${WEFT_LIBNAME}
+	EXPECT "GIArchiveT: a smart pointer to a polymorphic type that is not final is archived only inside a registered hierarchy")
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-OutputOfTypeWithoutSerialize
 	SOURCE OutputOfTypeWithoutSerialize.cpp
 	LIBRARIES ${WEFT_LIBNAME}

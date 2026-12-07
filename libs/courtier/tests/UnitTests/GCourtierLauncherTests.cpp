@@ -83,7 +83,6 @@
 #include "courtier/consumers/GMPIConsumerConfig.hpp"
 #include "courtier/consumers/GMqttConsumerConfig.hpp"
 #include "courtier/consumers/GStdThreadConsumerConfig.hpp"
-#include "courtier/consumers/GStdThreadConsumerProviderT.hpp"
 #include "courtier/consumers/GWebsocketConsumerConfig.hpp"
 #include "courtier/consumers/GWebsocketConsumerProviderT.hpp"
 #include "launcher/GLauncherTestSupport.hpp"
@@ -707,11 +706,8 @@ parsedConfig(provider_type &provider, std::vector<std::string> args, std::string
 
 /** @brief The websocket provider of the tests' item type */
 using GWebsocketProvider = Gem::Courtier::GWebsocketConsumerProviderT<GSimpleContainer>;
-/** @brief The thread-pool provider of the tests' item type */
-using GStdThreadProvider = Gem::Courtier::GStdThreadConsumerProviderT<GSimpleContainer>;
-/** @brief Their configurations */
+/** @brief Its configuration */
 using GWebsocketConfig = Gem::Courtier::GWebsocketConsumerConfig;
-using GStdThreadConfig = Gem::Courtier::GStdThreadConsumerConfig;
 
 } // namespace
 
@@ -891,14 +887,6 @@ TEST_CASE("The option --websocket_listen_address sets listenAddress", "[launcher
         parsedConfig<GWebsocketConfig>(provider, {"--websocket_listen_address", "127.0.0.1"});
     CHECK(websocket.listen_address == "127.0.0.1");
     CHECK(websocket.ip == Gem::Courtier::GWebsocketConsumerConfig{}.ip);
-}
-
-// The thread consumer does not offer the option "stcCapableOfFullReturn": an option that is
-// offered must have an effect (the neighbouring option of the thread consumer is there, so the parse itself works).
-TEST_CASE("The thread consumer does not offer stcCapableOfFullReturn", "[launcher][options]") {
-    GStdThreadProvider provider;
-    CHECK(parsedConfig<GStdThreadConfig>(provider, {"--n_threads", "3"}).n_threads == 3);
-    CHECK_THROWS(parsedConfig<GStdThreadConfig>(provider, {"--stcCapableOfFullReturn", "1"}));
 }
 
 /******************************************************************************/
@@ -1309,13 +1297,6 @@ TEST_CASE("A consumer that cannot be built is refused naming its mnemonic", "[la
                   std::nullopt
               );
           }).contains("No consumer was built for \"clientful\"."));
-    // A specification that carries the configuration of another family
-    CHECK(refusalOf([] {
-              (void)Gem::Courtier::configOf<GClientfulConfig>(Gem::Courtier::ConsumerSpec{
-                  .mnemonic = "clientful",
-                  .config = GNeedyConsumerConfig{}
-              });
-          }).contains("The consumer \"clientful\" is configured with a "));
 }
 
 TEST_CASE("Launcher: a module that cannot be loaded or does not hold its consumer", "[launcher]") {

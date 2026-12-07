@@ -34,7 +34,7 @@ if(NOT EXISTS "${WORKDIR}/result_data.csv")
 endif()
 
 # 2. Write the Python validation script. It loads the .npz and asserts the known
-#    series_0 (a GGraph2D with x=[0,1,2,3,4], y=[0,0.5,1,1.5,2]) round-trips exactly,
+#    series_0 (a GGraph2D with x=[0..4, 5, 6], y=[0,0.5,1,1.5,2, 1/3, 0.1+0.2]) round-trips exactly,
 #    that the manifest member is present, and that the CSV holds the same values.
 file(WRITE "${WORKDIR}/gpd_data_validate.py"
 "import numpy, zipfile, json, sys\n"
@@ -45,12 +45,15 @@ file(WRITE "${WORKDIR}/gpd_data_validate.py"
 "assert 'series_0' in d.files, 'series_0 missing: ' + repr(d.files)\n"
 "a = d['series_0']\n"
 "assert a.dtype == numpy.float64, 'series_0 dtype is ' + str(a.dtype)\n"
-"assert a.shape == (5, 2), 'series_0 shape is ' + str(a.shape)\n"
+"assert a.shape == (7, 2), 'series_0 shape is ' + str(a.shape)\n"
 "# bit-exact round-trip of a couple of values\n"
 "assert a[0, 0] == 0.0, a[0, 0]\n"
 "assert a[1, 1] == 0.5, a[1, 1]\n"
 "assert a[4, 0] == 4.0, a[4, 0]\n"
 "assert a[3, 1] == 1.5, a[3, 1]\n"
+"# values that need all 17 significant digits: equal bit for bit, not merely close\n"
+"assert a[5, 1].hex() == (1.0 / 3.0).hex(), a[5, 1].hex()\n"
+"assert a[6, 1].hex() == (0.1 + 0.2).hex(), a[6, 1].hex()\n"
 "# the manifest member must be present (it is not a numpy array, so read it via zipfile)\n"
 "with zipfile.ZipFile('result_data.npz') as z:\n"
 "    names = z.namelist()\n"
@@ -104,6 +107,9 @@ file(WRITE "${WORKDIR}/gpd_data_validate.py"
 "# the first data graph rows are (0,0), (1,0.5), ...\n"
 "assert [0.0, 0.0] in rows, rows[:5]\n"
 "assert [1.0, 0.5] in rows, rows[:5]\n"
+"# the CSV keeps all 17 digits: the parsed values equal the doubles the generator wrote\n"
+"assert [5.0, 1.0 / 3.0] in rows, rows\n"
+"assert [6.0, 0.1 + 0.2] in rows, rows\n"
 "print('GPlotDesignerDataValidity: numpy round-trip exact; CSV values matched.')\n"
 )
 
