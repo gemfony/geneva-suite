@@ -34,15 +34,20 @@
  * maximizes a small bowl and returns a well-formed result. A newly registered algorithm enters the
  * test by being registered. Runs are short: they show that the machinery runs, not that it
  * converges; where a result is checked against the known optimum, the best of a few runs counts,
- * because every search is stochastic.
+ * because every search is stochastic. The same holds for the configuration file the tree ships for
+ * each algorithm (the generated reference of the defaults): with it, every algorithm optimizes a
+ * parabola of four dimensions within a short budget.
  */
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -56,6 +61,7 @@
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
+#include "geneva/oa/GOAFactoryT.hpp"
 #include "geneva/oa/GStandardPSO2011.hpp"
 
 namespace Genome = Gem::Geneva::Genome;
@@ -123,6 +129,61 @@ ContractResult runByMnemonic(std::string const &mnemonic, Gem::Geneva::MaxMode m
     return {.x = x, .y = y, .f = best->rawFitness(0)};
 }
 
+/**
+ * A parabola of four dimensions, f(x) = (x0 - 1)^2 + (x1 + 2)^2 + (x2 - 0.5)^2 + (x3 + 1)^2 on
+ * [-5, 5)^4, started at (4, 4, 4, 4) (f = 82.25)
+ */
+class GContractParabola final : public Genome::GGenomeT<GContractParabola> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "GContractParabola";
+    static constexpr std::array<double, 4> OPTIMUM{1., -2., 0.5, -1.};
+
+    GContractParabola() {
+        Genome::GGenomeBuilder builder;
+        builder.add<double>(OPTIMUM.size(), Genome::Bounds{-5., 5.}).init(4.);
+        this->setGenome(builder.build());
+    }
+
+protected:
+    std::vector<double> evaluate() override {
+        auto const x = this->parameterValues<double>();
+        double f = 0.;
+        for(std::size_t k = 0; k < OPTIMUM.size(); ++k) {
+            f += (x[k] - OPTIMUM[k]) * (x[k] - OPTIMUM[k]);
+        }
+        return {f};
+    }
+};
+
+/**
+ * One run of the algorithm with this mnemonic through GOptimizer, with the configuration file the
+ * tree ships for it (docs/config-reference/config/, the defaults a user's program writes), its
+ * iterations capped for a short run (a conjugate-gradient descent with its shipped step needs a few
+ * hundred iterations on this parabola: its line search starts from a short step and only shortens it)
+ * @return The best value of the parabola found
+ */
+double runShippedDefaults(
+    std::string const &mnemonic,
+    std::filesystem::path const &shipped,
+    std::uint32_t iterations
+) {
+    namespace Fs = std::filesystem;
+    const Fs::path settings =
+        Gem::Common::Testing::processScratchPath("geneva-shipped-defaults") / shipped.filename();
+    Fs::create_directories(settings.parent_path());
+    Fs::copy_file(shipped, settings, Fs::copy_options::overwrite_existing);
+
+    Gem::Geneva::GOptimizer go;
+    go.push_back(std::make_shared<GContractParabola>());
+    go.addAlgorithm(mnemonic, OA::GAlgorithmFiles{{"settings", settings}});
+    go.getRegisteredAlgorithms().at(0)->settings().max_iterations = iterations;
+
+    auto const best = go.optimize().getBestGlobalIndividual<GContractParabola>();
+    REQUIRE(best);
+    return best->rawFitness(0);
+}
+
 } /* anonymous namespace */
 
 /******************************************************************************/
@@ -183,4 +244,38 @@ TEST_CASE("The defaults of the algorithm base are what an algorithm author gets"
     // An algorithm that does not adapt has no adaption configuration
     const OA::GOptimizationAlgorithmBase &base = swarm;
     CHECK(base.OA::GOptimizationAlgorithmBase::adaptionConfig() == nullptr);
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "every algorithm optimizes a parabola of four dimensions with the configuration file the tree "
+    "ships for it",
+    "[contract]"
+) {
+    namespace Fs = std::filesystem;
+    auto const providers = Gem::Geneva::oaFactoryStore()->values();
+    REQUIRE(providers.size() >= 10);
+
+    for(auto const &provider : providers) {
+        std::string const mnemonic = provider->mnemonic();
+        auto const factory =
+            std::dynamic_pointer_cast<OA::GOAFactoryT<OA::GOptimizationAlgorithmBase>>(provider);
+        REQUIRE(factory);
+        Fs::path const shipped =
+            Fs::path(GENEVA_CONFIG_REFERENCE_DIR) / factory->configFile().filename();
+        CAPTURE(mnemonic, shipped.string());
+        REQUIRE(Fs::exists(shipped));
+
+        // A parameter scan with its defaults draws DEFAULT_PAR_SCAN_POINTS random points within the
+        // bounds and does not search beyond them; the best of 10000 points in four dimensions lies
+        // at a value of a few tenths. Every other algorithm searches and comes close to the optimum.
+        double const band = mnemonic == "ps" ? 1. : 1e-2;
+        double best = std::numeric_limits<double>::max();
+        for(std::size_t attempt = 0; attempt < 3 and not(best < band); ++attempt) {
+            best = std::min(best, runShippedDefaults(mnemonic, shipped, 400));
+        }
+        CAPTURE(best, band);
+        CHECK(best < band);
+    }
 }
