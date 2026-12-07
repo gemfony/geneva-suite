@@ -58,7 +58,9 @@ namespace Gem::Courtier {
  * user's process_() hook) -- i.e. the full contract the courtier consumers require of an item they
  * evaluate. Derive this (CRTP-style, passing yourself as processable_type) to make your OWN type
  * runnable on any courtier consumer; re-implement the pure virtual process_() and make the derived
- * class serializable so it travels on the networked transports.
+ * class serializable so it travels on the networked transports. The transports archive an item
+ * through a pointer to processable_type by value, so the derived class is declared final (weft
+ * refuses such a pointer to a polymorphic class that is not final).
  *
  * This base depends on nothing above courtier, which keeps the courtier consumer/transport
  * machinery testable on its own: the work items of courtier's test support

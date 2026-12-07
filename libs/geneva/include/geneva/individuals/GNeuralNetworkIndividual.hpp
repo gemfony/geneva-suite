@@ -77,9 +77,10 @@ namespace Gem::Geneva::Individuals {
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
- * A single data set holding the training data of a single training iteration
+ * A single data set holding the training data of a single training iteration. It is final: it is
+ * archived through a smart pointer inline by value, which keeps no derived part.
  */
-struct TrainingSet {
+struct TrainingSet final {
     /////////////////////////////////////////////////////////////////////////////
     friend struct Gem::Weft::GAccess;
 
@@ -113,12 +114,12 @@ struct TrainingSet {
     TrainingSet &operator=(TrainingSet &&) = default;
 
     /** @brief The destructor */
-    virtual ~TrainingSet() = default;
+    ~TrainingSet() = default;
 
     /**
      * @brief Searches for compliance with expectations with respect to another object of the same type.
      */
-    virtual void
+    void
     compare(const TrainingSet &cp, const Gem::Common::Expectation &e, const double &limit) const;
 
     /***************************************************************************/

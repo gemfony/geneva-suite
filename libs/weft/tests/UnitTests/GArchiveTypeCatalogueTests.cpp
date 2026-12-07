@@ -278,6 +278,28 @@ struct Polygon : Shape {
     }
 };
 
+/**
+ * A polymorphic class outside any hierarchy that is final: no derived object can stand behind a
+ * pointer to it, so the pointer is written inline by value like one to a non-polymorphic class
+ */
+struct FinalWithVirtual final {
+    std::int32_t value = 0;
+    virtual ~FinalWithVirtual() = default;
+    FinalWithVirtual() = default;
+    explicit FinalWithVirtual(std::int32_t v)
+      : value(v) {
+    }
+    FinalWithVirtual(const FinalWithVirtual &) = default;
+    FinalWithVirtual(FinalWithVirtual &&) = default;
+    FinalWithVirtual &operator=(const FinalWithVirtual &) = default;
+    FinalWithVirtual &operator=(FinalWithVirtual &&) = default;
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned /*version*/) {
+        ar &makeNvp("value", value);
+    }
+    bool operator==(const FinalWithVirtual &) const = default;
+};
+
 /// Whether two pointers are both empty or point to equal objects
 template <typename P>
 bool samePointee(const P &a, const P &b) {
@@ -519,6 +541,8 @@ TEMPLATE_TEST_CASE(
     check_pointer(std::make_shared<PublicMember>(PublicMember{2, "s"}));
     check_pointer(std::unique_ptr<Shape>{});
     check_pointer(std::shared_ptr<Shape>{});
+    check_pointer(std::make_unique<FinalWithVirtual>(-3));
+    check_pointer(std::make_shared<FinalWithVirtual>(4));
 
     auto circle = std::make_unique<Circle>();
     circle->radius = 1.25;

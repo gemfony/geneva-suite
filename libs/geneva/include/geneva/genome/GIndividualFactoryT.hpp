@@ -86,7 +86,8 @@ concept HasMemberNamedApplyConfig = requires { &derived_type::applyConfig; };
  * processors -- is identical for every concrete flat individual. So instead of hand-writing a factory
  * class per individual, a config-driven flat individual supplies two hooks of its own (besides the
  * class_name and the member list or genome_only marker every class derived from GGenomeT has), and
- * uses this template directly.
+ * uses this template directly. The template is final: an individual adapts it through these hooks,
+ * and a meta-optimizer archives its factory through a pointer to this type by value.
  *
  * The derived_type individual must provide:
  *  - a nested @c Config type (a plain, copyable struct holding the configurable values, e.g. par_dim,
@@ -148,7 +149,7 @@ concept HasMemberNamedApplyConfig = requires { &derived_type::applyConfig; };
  *         buildGenome hooks
  */
 template <class derived_type>
-class GIndividualFactoryT // NOLINT(cppcoreguidelines-special-member-functions)
+class GIndividualFactoryT final // NOLINT(cppcoreguidelines-special-member-functions)
   : public GGenomeFactory {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Weft::GAccess;

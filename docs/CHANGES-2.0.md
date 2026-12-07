@@ -2151,6 +2151,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   hex string), as a malformed binary archive does; no exception of Boost.JSON leaves the codec.
   A JSON archive may nest up to 1024 levels; the parser's default of 32 refused the checkpoint of
   a swarm, which nests about 43.
+- **weft refuses to archive a smart pointer to a polymorphic, non-final type outside a registered
+  hierarchy** at compile time; serialized inline, it lost the derived part of the object.
+  `Individuals::TrainingSet` and `Genome::GIndividualFactoryT` are `final`; a courtier work item
+  derived from `GProcessingContainerT` is declared `final`.
 - **The personality-traits archive layout changed within the 1.99 development series**:
   the position-only traits of CGD / Nelder-Mead / parameter scan / GSA / ACO / PSO2011 and
   the parent-child traits now serialize their population position through the shared
