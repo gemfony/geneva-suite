@@ -54,11 +54,16 @@ namespace Gem::Geneva::Genome {
  *
  * The values are part of the wire format and are therefore stable.
  *
+ * A worker may change the individual it processes: a pre- or a post-processor that runs on it may
+ * replace its parameters (a client that runs an optimization of its own on the individual does so
+ * in a post-processor). The return then carries the whole individual, so that the server holds the
+ * parameters its results belong to.
+ *
  * - `EVALUATE`: server -> worker, evaluate this individual.
  * - `EVALUATION`: worker -> server, the computed results of an individual whose genome the worker
  *   did not change (a GEvaluationResults).
- * - `EVALUATED_AND_MODIFIED`: worker -> server, the whole individual, whose genome the worker
- *   changed.
+ * - `EVALUATED_AND_MODIFIED`: worker -> server, the whole individual, whose genome (its parameter
+ *   values or its layout) the worker changed.
  */
 //! [courtier-geneva-commands#1]
 enum class GenevaCommand : std::uint32_t {
@@ -133,10 +138,14 @@ struct GWireProtocolT<Gem::Geneva::Genome::GGenome> {
     /**
      * @brief Worker side: chooses the message a processed individual comes back as.
      *
-     * An evaluation that left the genome alone -- the overwhelmingly common case -- answers with an
-     * `EVALUATION`: the two computed outputs, nothing else. A worker that MODIFIED the individual (a
-     * nested / tiered optimization that found a better point) has to send the whole thing back, and says
-     * so with `EVALUATED_AND_MODIFIED`. The choice is a message type, not a flag inside a payload.
+     * An evaluation reads the genome and does not change it; only a pre- or a post-processor may (a
+     * post-processor that refines the individual by an optimization of its own replaces its
+     * parameters). An individual whose processing left its parameter values and its layout as they
+     * were -- the overwhelmingly common case -- answers with an `EVALUATION`: the two computed
+     * outputs, nothing else. One whose processing changed them goes back whole, as
+     * `EVALUATED_AND_MODIFIED`. Without a pre- or post-processor nothing is compared, so the common
+     * case costs no more than the results. The choice is a message type, not a flag inside a
+     * payload.
      *
      * @param item The processed individual
      * @param tag Receives the GenevaCommand describing the return
@@ -148,6 +157,12 @@ struct GWireProtocolT<Gem::Geneva::Genome::GGenome> {
         std::uint32_t &tag,
         payload_type &payload
     ) {
+        if(item.changedInProcessing_()) {
+            tag = static_cast<std::uint32_t>(
+                Gem::Geneva::Genome::GenevaCommand::EVALUATED_AND_MODIFIED
+            );
+            return true;
+        }
         tag = static_cast<std::uint32_t>(Gem::Geneva::Genome::GenevaCommand::EVALUATION);
         payload.results = item.storedResults();
         payload.validity_level = item.validityLevel();

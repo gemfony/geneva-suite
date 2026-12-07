@@ -545,6 +545,8 @@ GIndividualProcessingResult GGenome::processWith_(
     const std::vector<GIndividualProcessingResult> &res_vec,
     evaluation_function *evaluation
 ) {
+    this->recordProcessingStart_();
+
     // The full lifecycle (precondition, reset, timed pre -> core -> guarded post, exception funneling,
     // error epilogue) is stated ONCE, on GProcessable::runProcessingLifecycle_. Only the evaluation
     // core is geneva-specific (processingCore_()).
@@ -557,6 +559,39 @@ GIndividualProcessingResult GGenome::processWith_(
 
     // This part of the code is only reached on success (the lifecycle throws on any error)
     return this->storedResults().at(0);
+}
+
+/******************************************************************************/
+/**
+ * @brief Keeps the parameter values and the layout as the processing finds them (see the header)
+ */
+void GGenome::recordProcessingStart_() {
+    if(not this->processorsMayRun_()) {
+        processing_start_.reset(); // nothing but a processor may change the individual
+        return;
+    }
+    processing_start_ = ProcessingStart{
+        .dv = dv_,
+        .fv = fv_,
+        .iv = iv_,
+        .bv = bv_,
+        .layout = layout_,
+    };
+}
+
+/******************************************************************************/
+/**
+ * @brief Whether the last processing by process() changed this individual (see the header)
+ */
+bool GGenome::changedInProcessing_() const {
+    if(not processing_start_) {
+        return false;
+    }
+    const ProcessingStart &start = *processing_start_;
+    const bool layout_changed =
+        start.layout != layout_ && start.layout->layoutId() != layout_->layoutId();
+    return layout_changed || start.dv != dv_ || start.fv != fv_ || start.iv != iv_ ||
+           start.bv != bv_;
 }
 
 /******************************************************************************/
