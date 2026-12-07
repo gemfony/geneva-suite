@@ -180,7 +180,7 @@ int main(int /*argc*/, char *const * /*argv*/) {
     schwefel_plotter_2d_ptr->setPlotLabel("The Schwefel function");
     schwefel_plotter_2d_ptr->setXAxisLabel("x");
     schwefel_plotter_2d_ptr->setYAxisLabel("y");
-    schwefel_plotter_2d_ptr->setYAxisLabel("Schwefel function");
+    schwefel_plotter_2d_ptr->setZAxisLabel("Schwefel function");
     schwefel_plotter_2d_ptr->setDrawingArguments("surf1");
 
     auto const noisy_parabola_plotter_2d_ptr =
@@ -188,7 +188,7 @@ int main(int /*argc*/, char *const * /*argv*/) {
     noisy_parabola_plotter_2d_ptr->setPlotLabel("The noisy parabola");
     noisy_parabola_plotter_2d_ptr->setXAxisLabel("x");
     noisy_parabola_plotter_2d_ptr->setYAxisLabel("y");
-    noisy_parabola_plotter_2d_ptr->setYAxisLabel("Noisy parabola");
+    noisy_parabola_plotter_2d_ptr->setZAxisLabel("Noisy parabola");
     noisy_parabola_plotter_2d_ptr->setDrawingArguments("surf1");
 
     GPlotDesigner gpd("Sine and cosine and 2D-functions", 3, 5);

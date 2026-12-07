@@ -133,6 +133,17 @@ if(_sz LESS 1000)
 	message(FATAL_ERROR "ROOT produced a suspiciously small PDF (${_sz} bytes); the macro likely did not render.")
 endif()
 
+# 4b. Each surface function names its z axis and keeps the title "y" on its y axis; a z title
+#     set on the y axis instead leaves the z axis with its default title.
+foreach(_surface "Schwefel function" "Noisy parabola")
+	if(NOT _macro MATCHES "GetZaxis\\(\\)->SetTitle\\(\"${_surface}\"\\)")
+		message(FATAL_ERROR "The surface '${_surface}' has no z axis title of that name in the macro.")
+	endif()
+	if(_macro MATCHES "GetYaxis\\(\\)->SetTitle\\(\"${_surface}\"\\)")
+		message(FATAL_ERROR "The surface '${_surface}' names its y axis instead of its z axis.")
+	endif()
+endforeach()
+
 # 5. Every pad shows the legend its description states: as many entries as the macro says
 #    ("// legend entries: N", one line per pad in the order of the pads), none where it says 0,
 #    and no entry with a blank text, without an object or repeating one.
