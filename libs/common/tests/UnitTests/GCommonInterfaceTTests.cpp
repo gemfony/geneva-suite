@@ -183,6 +183,7 @@ TEST_CASE(
     REQUIRE(plain);
     REQUIRE(converted);
     CHECK(converted->v() == 5);
+    CHECK(of_clone > 0); // the hook counts: otherwise the next check would compare 0 with 0
     CHECK(of_converting_clone == of_clone);
 }
 
@@ -240,11 +241,9 @@ TEST_CASE(
     "GCommonInterfaceT::name: defaults to the templated form when not overridden",
     "[common][interface][name]"
 ) {
+    // GTestObj does not override name_(), so name() gives the base's fixed text
     GTestObj const a;
-    // Default name_() returns "GCommonInterfaceT<g_class_type>" — the base
-    // does not see GTestObj's type via the virtual dispatch (we do not
-    // override name_ in GTestObj), but the call must succeed non-empty.
-    CHECK_FALSE(a.name().empty());
+    CHECK(a.name() == "GCommonInterfaceT<g_class_type>");
 }
 
 // ---------------------------------------------------------------------------

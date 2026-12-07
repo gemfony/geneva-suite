@@ -343,17 +343,12 @@ TEST_CASE(
     // At least one hierarchy (GPolyBase) has archivable types, so a checker is registered.
     CHECK(Gem::Weft::archiveRegisteredHierarchyCount() >= 1);
 
-    // The identity-only type is reported ...
-    const bool flags_identity_only = std::ranges::any_of(gaps, [](const std::string &g) {
-        return g.contains("GPolyIdentityOnly");
-    });
-    CHECK(flags_identity_only);
-
-    // ... and the fully-archivable types are NOT.
-    for(const char *ok : {"\"PolyA\"", "\"PolyB\"", "\"PolyC\""}) {
-        const bool flagged =
-            std::ranges::any_of(gaps, [&](const std::string &g) { return g.contains(ok); });
-        CHECK_FALSE(flagged);
+    // The identity-only type is reported, and it is the only gap: the archivable types are not (a
+    // gap names the wire tag, which is the type name, "GPolyA").
+    REQUIRE(gaps.size() == 1);
+    CHECK(gaps.front().contains("\"GPolyIdentityOnly\""));
+    for(const char *ok : {"\"GPolyBase\"", "\"GPolyA\"", "\"GPolyB\"", "\"GPolyC\""}) {
+        CHECK_FALSE(gaps.front().contains(ok));
     }
 
     // The hard assertion form throws while the gap stands.

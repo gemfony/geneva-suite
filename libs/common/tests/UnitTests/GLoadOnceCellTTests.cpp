@@ -30,6 +30,8 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <atomic>
+#include <chrono>
+#include <latch>
 #include <stdexcept>
 #include <thread>
 #include <type_traits>
@@ -182,15 +184,21 @@ TEST_CASE("GLoadOnceCellT: concurrent first calls fill exactly once", "[common][
     std::vector<std::thread> threads;
     std::vector<int> results(N_THREADS, 0);
     threads.reserve(N_THREADS);
+    // All threads start together, and the producer takes a millisecond, so that the others reach
+    // the cell while it runs
+    std::latch go{1};
 
     for(int t = 0; t < N_THREADS; ++t) {
         threads.emplace_back([&, t] {
+            go.wait();
             results[t] = cell.getOrCompute([&compute_count] {
                 compute_count.fetch_add(1, std::memory_order_relaxed);
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
                 return 7;
             });
         });
     }
+    go.count_down();
     for(auto &th : threads) {
         th.join();
     }

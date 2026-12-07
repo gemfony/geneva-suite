@@ -214,7 +214,7 @@ TEST_CASE("GContentAddressedStoreT: clear resets blobs and acks", "[common][cont
 // Concurrency: many threads set / get / mark must stay consistent and bounded.
 
 TEST_CASE(
-    "GContentAddressedStoreT: concurrent set/get/ack remains consistent and bounded",
+    "GContentAddressedStoreT: concurrent set/get/ack stays within the capacity",
     "[common][content-store][concurrency]"
 ) {
     Store s;
@@ -224,12 +224,11 @@ TEST_CASE(
     constexpr int K_WRITERS = 4;
     constexpr int K_PER_WRITER = 500;
     std::latch go{1};
-    std::atomic<int> bad{0};
     std::vector<std::thread> ts;
 
     ts.reserve(K_WRITERS);
     for(int w = 0; w < K_WRITERS; ++w) {
-        ts.emplace_back([w, &s, &go, &bad] {
+        ts.emplace_back([w, &s, &go] {
             go.wait();
             for(int i = 0; i < K_PER_WRITER; ++i) {
                 const int id = w * K_PER_WRITER + i;
@@ -246,11 +245,9 @@ TEST_CASE(
         t.join();
     }
 
-    // The capacity bound must hold no matter the interleaving.
-    if(s.size() > static_cast<std::size_t>(K_CAP)) {
-        ++bad;
-    }
-    CHECK(bad.load() == 0);
+    // The capacity bound must hold no matter the interleaving. (The separate markPeerHas() after
+    // set() may leave an acknowledgement of an evicted blob; internFor() below is the step that
+    // does not.)
     CHECK(s.size() <= static_cast<std::size_t>(K_CAP));
 }
 
@@ -332,6 +329,9 @@ TEST_CASE(
         while(not evicting.load()) {
             std::this_thread::yield();
         }
+        // Gives the evictor time to reach the store's lock. Under load it may get there only after
+        // the step: then its eviction leaves the same final state, and the case checks less (it
+        // never turns red for that reason)
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
         return std::string("0");
     }));

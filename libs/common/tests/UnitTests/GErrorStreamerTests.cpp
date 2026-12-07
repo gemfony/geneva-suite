@@ -147,6 +147,8 @@ TEST_CASE(
     "[common][error-streamer]"
 ) {
     Gem::Common::GErrorStreamer s;
-    s << "line" << '\n' << upperCase << std::hex << 255;
+    // NOLINTNEXTLINE(performance-avoid-endl): the manipulator overload is the subject
+    s << "line" << std::endl;
+    s << upperCase << std::hex << 255;
     CHECK(s.content() == "line\nFF");
 }

@@ -71,23 +71,16 @@ TEST_CASE("GThreadPool construction and nThreads", "[common][thread-pool]") {
     // Workers start eagerly in the constructor, so nThreads() reports the live
     // count right away, not 0 until the first submission.
     REQUIRE(pool.nThreads() == 4);
-
-    GThreadPool const zero(0); // 0: the hardware threads assigned to the process
-    REQUIRE(zero.nThreads() == Gem::Common::getNHardwareThreads());
 }
 
 TEST_CASE(
     "GThreadPool asked for 0 threads starts the assigned hardware threads",
     "[common][thread-pool]"
 ) {
-    // The constructor and setNThreads() start the hardware default for a request of 0, not
-    // DEFAULT_N_HARDWARE_THREADS (2).
+    // The constructor starts the hardware default for a request of 0, not
+    // DEFAULT_N_HARDWARE_THREADS (2); setNThreads(0) is checked with the resizes below.
     GThreadPool const zero(0);
     CHECK(zero.nThreads() == Gem::Common::getNHardwareThreads());
-
-    GThreadPool resized(3);
-    resized.setNThreads(0);
-    CHECK(resized.nThreads() == Gem::Common::getNHardwareThreads());
 }
 
 TEST_CASE("GThreadPool is neither copyable nor movable", "[common][thread-pool]") {

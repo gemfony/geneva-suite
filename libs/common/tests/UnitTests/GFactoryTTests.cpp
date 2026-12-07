@@ -28,6 +28,7 @@
  ********************************************************************************/
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <atomic>
 #include <filesystem>
@@ -203,10 +204,28 @@ static_assert(std::is_same_v<
               std::unique_ptr<Product>>);
 
 TEST_CASE("GFactoryT::get() throws when the config path cannot be opened", "[common][factory]") {
-    // Point at a directory that cannot exist + lacks the .json extension. The
-    // wrapper's parse step throws either way.
-    GTestFactory f(unreachableConfig("gem_does_not_exist.cfg"));
-    CHECK_THROWS_AS(f.get(), GException);
+    // The name has the right extension, so only the unreachable directory can refuse it
+    auto const config = unreachableConfig("gem_does_not_exist.json");
+    GTestFactory f(config);
+    try {
+        static_cast<void>(f.get());
+        FAIL("an unreachable configuration file was accepted");
+    }
+    catch(GException const &e) {
+        CHECK(std::string(e.what()).contains(config.parent_path().string()));
+    }
+}
+
+TEST_CASE(
+    "GFactoryT::get() throws when a missing config file has no .json extension",
+    "[common][factory]"
+) {
+    auto const config =
+        Gem::Common::Testing::processScratchPath("gem_factory_tests") / "gem_does_not_exist.cfg";
+    std::filesystem::remove(config);
+    GTestFactory f(config);
+    CHECK_THROWS_WITH(f.get(), Catch::Matchers::ContainsSubstring("\".json\""));
+    CHECK_FALSE(std::filesystem::exists(config));
 }
 
 // ---------------------------------------------------------------------------

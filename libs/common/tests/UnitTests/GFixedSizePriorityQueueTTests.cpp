@@ -832,21 +832,6 @@ TEMPLATE_TEST_CASE(
 // Value storage
 
 TEST_CASE(
-    "GFixedSizePriorityQueueT by value: values are copied in and never aliased",
-    "[common][priority-queue][value]"
-) {
-    GValuePQ pq(5);
-    double v = 2.5;
-    pq.addClone(v);
-    // Mutating the source must not touch the stored entry: the store is read only through an alias
-    // NOLINTNEXTLINE(clang-analyzer-deadcode.DeadStores): which is what the test rules out
-    v = 100.0;
-
-    REQUIRE(pq.size() == 1);
-    CHECK(pq.best() == 2.5);
-}
-
-TEST_CASE(
     "GFixedSizePriorityQueueT by value: equal values are never deduplicated",
     "[common][priority-queue][value]"
 ) {

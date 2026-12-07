@@ -168,6 +168,8 @@ TEST_CASE("GMutableCellT: concurrent getOrSet calls the factory once", "[common]
     }
 }
 
+// Every vector is built whole before set(), so a missing lock shows here mostly as a crash, not as a
+// torn read: the check below is a backstop, and the detector is the ThreadSanitizer build.
 TEST_CASE("GMutableCellT: concurrent set get and clear keep every read whole", "[common][cell]") {
     GMutableCellT<std::shared_ptr<std::vector<int>>> cell;
     constexpr std::size_t N_ROUNDS = 2000;

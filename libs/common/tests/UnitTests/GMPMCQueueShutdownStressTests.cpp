@@ -153,7 +153,10 @@ TEMPLATE_TEST_CASE(
         });
     }
 
-    std::this_thread::sleep_for(50ms); // let them all park
+    // Lets the producers block. It makes it likely, not certain, that all of them do: the queues have
+    // no count of waiters. A producer that comes after close() is refused at once, which the checks
+    // below accept as well; under load the case checks less, it never turns red for that reason.
+    std::this_thread::sleep_for(50ms);
     q.close();
     for(auto &t : producers) {
         t.join(); // must not hang
@@ -185,7 +188,7 @@ TEMPLATE_TEST_CASE(
         });
     }
 
-    std::this_thread::sleep_for(50ms);
+    std::this_thread::sleep_for(50ms); // lets the consumers block (likely, as in the case above)
     q.close();
     for(auto &t : consumers) {
         t.join(); // must not hang
@@ -216,12 +219,14 @@ TEMPLATE_TEST_CASE(
         consumed[i].store(0);
     }
 
+    std::atomic<int> n_consumed{0};
     std::vector<std::thread> consumers;
     consumers.reserve(N_CONSUMERS);
     for(int c = 0; c < N_CONSUMERS; ++c) {
         consumers.emplace_back([&] {
             while(auto item = q.pop()) { // ends on closed + drained
                 consumed[*item].fetch_add(1);
+                n_consumed.fetch_add(1);
             }
         });
     }
@@ -239,9 +244,11 @@ TEMPLATE_TEST_CASE(
         });
     }
 
-    // Close while producers are still going, so some pushes are rejected.
+    // Close while producers are still going, so some pushes are rejected: after a quarter of the
+    // items was consumed, at most a quarter and a queue's capacity can have been accepted.
+    std::atomic<bool> closed_mid_stream{false};
     std::thread closer([&] {
-        std::this_thread::sleep_for(5ms);
+        closed_mid_stream.store(eventually([&] { return n_consumed.load() >= TOTAL / 4; }, 10s));
         q.close();
     });
 
@@ -273,6 +280,8 @@ TEMPLATE_TEST_CASE(
     REQUIRE(ok);
     REQUIRE(consumed_count == accepted_count);
     REQUIRE(q.empty());
+    CHECK(closed_mid_stream.load());
+    CHECK(accepted_count < TOTAL); // the close came mid-stream
 }
 
 /******************************************************************************/
@@ -363,6 +372,7 @@ TEMPLATE_TEST_CASE(
     MPMC_BACKENDS
 ) {
     Counted::alive.store(0);
+    int rounds_with_lost_items = 0;
     for(int round = 0; round < 200; ++round) {
         auto q = std::make_unique<typename TestType::template queue<Counted, 8>>();
 
@@ -379,6 +389,11 @@ TEMPLATE_TEST_CASE(
         q->close();
         consumer.join();
         q.reset(); // destroy
+        // All five fit into the queue before close(): each must reach the consumer
+        if(popped.load() != 5) {
+            ++rounds_with_lost_items;
+        }
     }
+    CHECK(rounds_with_lost_items == 0);
     REQUIRE(Counted::alive.load() == 0);
 }

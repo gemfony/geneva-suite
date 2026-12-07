@@ -107,11 +107,20 @@ public:
     }
 
 private:
-    /** @brief The number punctuation of the classic locale with a decimal comma (as de_DE) */
+    /**
+     * @brief The number punctuation of the classic locale with a decimal comma and a point between
+     * groups of three digits (as de_DE)
+     */
     struct DecimalComma : std::numpunct<char> {
     protected:
         [[nodiscard]] char do_decimal_point() const override {
             return ',';
+        }
+        [[nodiscard]] char do_thousands_sep() const override {
+            return '.';
+        }
+        [[nodiscard]] std::string do_grouping() const override {
+            return "\3";
         }
     };
 

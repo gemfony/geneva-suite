@@ -227,7 +227,9 @@ TEST_CASE(
         boost::asio::post(*pool, [&ran] { ran.fetch_add(1); });
     }
     std::jthread destroyer([&pool] { pool.reset(); });
-    // Give the destructor time to close the queue; if it has not yet, the handlers run all the same
+    // Gives the destructor time to close the queue. The pool shows no state to wait on, so this
+    // makes the path likely, not certain: under load the destructor may come after the release, the
+    // case then checks a plain drain, and it never turns red for that reason.
     std::this_thread::sleep_for(50ms);
     CHECK(ran.load() == 0);
     release.set_value();

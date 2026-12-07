@@ -56,6 +56,7 @@
 #include "common/GMemberReflectionT.hpp" // the load policies
 #include "common/testing/GTestSupport.hpp"
 #include "weft/testing/GAllocationHook.hpp"
+#include "weft/testing/GDecimalCommaLocale.hpp"
 
 using Catch::Approx;
 using Gem::Weft::Testing::allocationControl;
@@ -90,38 +91,6 @@ enum class SmallEnum : std::uint8_t {
     B = 1,
     C = 200
 };
-
-/** @brief Makes @p name the global C++ locale for its lifetime and restores the previous one. */
-class GGlobalLocale {
-public:
-    explicit GGlobalLocale(const char *name)
-      : previous_(std::locale()) {
-        try {
-            std::locale::global(std::locale(name));
-            active_ = true;
-        }
-        catch(const std::runtime_error &) {
-            active_ = false; // the locale is not installed
-        }
-    }
-    ~GGlobalLocale() {
-        std::locale::global(previous_);
-    }
-    GGlobalLocale(const GGlobalLocale &) = delete;
-    GGlobalLocale &operator=(const GGlobalLocale &) = delete;
-    GGlobalLocale(GGlobalLocale &&) = delete;
-    GGlobalLocale &operator=(GGlobalLocale &&) = delete;
-    /** @return Whether the locale is in force and writes a decimal comma */
-    [[nodiscard]] bool hasDecimalComma() const {
-        return active_ && std::use_facet<std::numpunct<char>>(std::locale()).decimal_point() == ',';
-    }
-
-private:
-    std::locale previous_;
-    bool active_ = false;
-};
-
-constexpr const char *COMMA_LOCALE = "de_DE.UTF-8";
 
 // A minimal class with the common interface (clone, load, compare), for the helpers that take one
 struct TCommon : Gem::Common::CommonInterfaceTag {
@@ -665,10 +634,7 @@ TEST_CASE(
     "to_string / from_string: numbers do not follow the global locale",
     "[common][helper][to_string]"
 ) {
-    const GGlobalLocale comma(COMMA_LOCALE);
-    if(not comma.hasDecimalComma()) {
-        SKIP("the decimal-comma locale " << COMMA_LOCALE << " is not installed");
-    }
+    const Gem::Weft::Testing::GDecimalCommaLocale comma;
     CHECK(Gem::Common::to_string(1.5) == "1.5");
     CHECK(Gem::Common::to_string(1234567.5) == "1234567.5");
     CHECK(Gem::Common::to_string(std::chrono::duration<double>(2.5)) == "2.5s");

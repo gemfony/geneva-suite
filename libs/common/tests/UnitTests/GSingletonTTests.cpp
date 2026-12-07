@@ -125,7 +125,6 @@ TEST_CASE(
 ) {
     auto sp = GSingletonT<PayloadInstance>::instance();
     REQUIRE(sp);
-    CHECK(sp.use_count() >= 1);
 
     auto sp2 = GSingletonT<PayloadInstance>::instance();
     REQUIRE(sp2);

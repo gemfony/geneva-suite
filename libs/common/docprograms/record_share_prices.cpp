@@ -37,6 +37,7 @@
  * directory; the program prints that file and fails unless it holds the header and every row.
  */
 
+#include <cstddef>
 #include <cstdint>
 #include <fstream>
 #include <iostream>
@@ -69,5 +70,12 @@ int main() {
         std::cout << line << '\n';
         lines.push_back(line);
     }
-    return lines.size() == 4 && lines[0] == "time,symbol,price,volume" ? 0 : 1;
+    // The time column is the wall clock: each row is checked after it, and that it is not empty
+    std::vector<std::string> const rows{",ACME,17.25,1200", ",INITECH,4.1,800", ",ACME,17.4,300"};
+    bool complete = lines.size() == 1 + rows.size() && lines[0] == "time,symbol,price,volume";
+    for(std::size_t i = 0; complete && i < rows.size(); ++i) {
+        std::string const &line = lines[i + 1];
+        complete = line.size() > rows[i].size() && line.ends_with(rows[i]);
+    }
+    return complete ? 0 : 1;
 }

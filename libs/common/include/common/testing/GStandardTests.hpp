@@ -399,7 +399,8 @@ std::shared_ptr<T> makeUsedTarget() {
 }
 
 /**
- * @brief Checks that a copy equals its original and is its only owner's object.
+ * @brief Checks that a copy has its original's type, equals it and is its only owner's object. The type
+ * is checked first: a clone sliced to a base compares equal through the base's compare_().
  * @param gep The comparator
  * @param copy The copy (a clone, a loaded or an assigned object)
  * @param original The object it was made from
@@ -410,6 +411,9 @@ void checkCopyOf(
     std::shared_ptr<root_type> const &copy,
     std::shared_ptr<root_type> const &original
 ) {
+    root_type const &copy_ref = *copy;
+    root_type const &original_ref = *original;
+    CHECK(typeid(copy_ref) == typeid(original_ref));
     CHECK(gep.isEqual(*copy, *original));
     CHECK(gep.isSimilar(*copy, *original));
     CHECK(copy.use_count() == 1);

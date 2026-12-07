@@ -38,8 +38,9 @@ using Gem::Common::GStopwatch;
 using Gem::Common::GTimeLimit;
 using namespace std::chrono_literals;
 
-// The waits below are lower bounds only: a busy machine may sleep longer, never shorter, so no
-// check depends on an exact time.
+// The waits below are lower bounds only: a busy machine may sleep longer, never shorter. An upper
+// bound is read from the steady clock around the call, so no check depends on how long the thread
+// was descheduled.
 
 /******************************************************************************/
 TEST_CASE("GStopwatch: the elapsed time grows and restart() starts again", "[common][stopwatch]") {
@@ -48,9 +49,11 @@ TEST_CASE("GStopwatch: the elapsed time grows and restart() starts again", "[com
     CHECK(stopwatch.elapsed() >= 20ms);
     CHECK(stopwatch.elapsedSeconds() >= 0.02);
 
-    const auto before_restart = stopwatch.elapsed();
+    // Started again, not from the first start: no longer than the time around restart()
+    const auto before_restart = std::chrono::steady_clock::now();
     stopwatch.restart();
-    CHECK(stopwatch.elapsed() < before_restart); // started again, not from the first start
+    const auto since_restart = stopwatch.elapsed();
+    CHECK(since_restart <= std::chrono::steady_clock::now() - before_restart);
     const auto after_restart = stopwatch.elapsed();
     std::this_thread::sleep_for(5ms);
     CHECK(stopwatch.elapsed() >= after_restart + 5ms);
@@ -87,8 +90,11 @@ TEST_CASE("GTimeLimit: remaining() falls and restart() fills it again", "[common
     CHECK(second <= first - 5ms);
     CHECK_FALSE(limit.expired());
 
+    // Filled again: at least the limit less the time around restart()
+    const auto before_restart = std::chrono::steady_clock::now();
     limit.restart();
-    CHECK(limit.remaining() > second);
+    const auto refilled = limit.remaining();
+    CHECK(refilled >= 1h - (std::chrono::steady_clock::now() - before_restart));
 }
 
 /******************************************************************************/

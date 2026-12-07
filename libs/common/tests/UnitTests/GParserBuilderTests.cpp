@@ -64,6 +64,7 @@
 #include "common/testing/GScratchDirectory.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "common/testing/GTestSupport.hpp"
+#include "weft/testing/GDecimalCommaLocale.hpp"
 
 using namespace Gem::Common;
 using Catch::Matchers::ContainsSubstring;
@@ -96,37 +97,6 @@ private:
     std::streambuf *old_;
 };
 
-/** @brief Makes @p name the global C++ locale for its lifetime and restores the previous one. */
-class GGlobalLocale {
-public:
-    explicit GGlobalLocale(const char *name)
-      : previous_(std::locale()) {
-        try {
-            std::locale::global(std::locale(name));
-            active_ = true;
-        }
-        catch(const std::runtime_error &) {
-            active_ = false; // the locale is not installed
-        }
-    }
-    ~GGlobalLocale() {
-        std::locale::global(previous_);
-    }
-    GGlobalLocale(const GGlobalLocale &) = delete;
-    GGlobalLocale &operator=(const GGlobalLocale &) = delete;
-    GGlobalLocale(GGlobalLocale &&) = delete;
-    GGlobalLocale &operator=(GGlobalLocale &&) = delete;
-    /** @return Whether the locale is in force and writes a decimal comma */
-    [[nodiscard]] bool hasDecimalComma() const {
-        return active_ && std::use_facet<std::numpunct<char>>(std::locale()).decimal_point() == ',';
-    }
-
-private:
-    std::locale previous_;
-    bool active_ = false;
-};
-
-constexpr const char *COMMA_LOCALE = "de_DE.UTF-8";
 } // namespace
 
 // ---------------------------------------------------------------------------
@@ -197,15 +167,16 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// A configuration file is read the same whatever global C++ locale the program has set: a string
-// stream that takes the global locale would read "3.14" wrong or not at all under a decimal-comma
-// locale.
+// A configuration file is written and read the same whatever global C++ locale the program has set:
+// a string stream that takes the global locale would write "1.234.567" and "1234,25", and read
+// "3.14" wrong or not at all under a decimal-comma locale.
 TEST_CASE(
     "GParserBuilder: config numbers do not follow the global locale",
     "[common][parser-builder]"
 ) {
     auto const cfg = scratchPath("rt_locale.json");
     std::filesystem::remove(cfg);
+    const Gem::Weft::Testing::GDecimalCommaLocale comma;
     {
         GParserBuilder gpb;
         double scale = 0.0;
@@ -215,11 +186,13 @@ TEST_CASE(
         REQUIRE_NOTHROW(gpb.parseConfigFile(cfg));
     }
     {
-        const GGlobalLocale comma(COMMA_LOCALE);
-        if(not comma.hasDecimalComma()) {
-            std::filesystem::remove(cfg);
-            SKIP("the decimal-comma locale " << COMMA_LOCALE << " is not installed");
-        }
+        std::ifstream in(cfg);
+        std::string const written{std::istreambuf_iterator<char>(in), {}};
+        CAPTURE(written);
+        CHECK_FALSE(written.contains("1,23")); // 1234.25 with a decimal comma, in any notation
+        CHECK(written.contains("1234567"));    // no group separators
+    }
+    {
         GParserBuilder gpb;
         double scale = 0.0;
         int count = 0;
@@ -325,6 +298,25 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
+// The cases below parse a missing file: the builder writes its defaults and reads them back. A key
+// absent from the file falls back to its default as well, so each case also reads the written file:
+// a writer that left out the key of its form would otherwise pass.
+
+namespace {
+
+/** @brief The value written for a key (or for a member of a combined parameter) in a config file */
+boost::json::value writtenValue(
+    std::filesystem::path const &cfg,
+    std::string const &key,
+    std::string const &member = ""
+) {
+    boost::json::value const doc = Gem::Common::parseJsonFile(cfg);
+    return member.empty() ? doc.at(key).at("value") : doc.at(key).at(member).at("value");
+}
+
+} // namespace
+
+// ---------------------------------------------------------------------------
 // numberOfFileOptions grows with each new registration.
 
 TEST_CASE("GParserBuilder: numberOfFileOptions counts registrations", "[common][parser-builder]") {
@@ -353,6 +345,7 @@ TEST_CASE(
     gpb.registerFileParameter<int>("v", v, 11, VAR_IS_ESSENTIAL, "a numeric value");
     REQUIRE_NOTHROW(gpb.parseConfigFile(cfg));
     CHECK(v == 11);
+    CHECK(writtenValue(cfg, "v") == boost::json::value(11));
     std::filesystem::remove(cfg);
 }
 
@@ -374,6 +367,7 @@ TEST_CASE(
     );
     REQUIRE_NOTHROW(gpb.parseConfigFile(cfg));
     CHECK(sink == 13);
+    CHECK(writtenValue(cfg, "v") == boost::json::value(13));
     std::filesystem::remove(cfg);
 }
 
@@ -403,6 +397,8 @@ TEST_CASE(
     REQUIRE_NOTHROW(gpb.parseConfigFile(cfg));
     CHECK(captured_int == 17);
     CHECK(captured_dbl == 2.5);
+    CHECK(writtenValue(cfg, "combined_label", "alpha") == boost::json::value(17));
+    CHECK(writtenValue(cfg, "combined_label", "beta") == boost::json::value(2.5));
     std::filesystem::remove(cfg);
 }
 
@@ -428,6 +424,7 @@ TEST_CASE(
     );
     REQUIRE_NOTHROW(gpb.parseConfigFile(cfg));
     CHECK(received == def_val);
+    CHECK(writtenValue(cfg, "values") == boost::json::array{1, 2, 3});
     std::filesystem::remove(cfg);
 }
 
@@ -444,6 +441,7 @@ TEST_CASE(
     gpb.registerFileParameter<double>("vals", sink, def_val, VAR_IS_ESSENTIAL, "doubles");
     REQUIRE_NOTHROW(gpb.parseConfigFile(cfg));
     CHECK(sink == def_val);
+    CHECK(writtenValue(cfg, "vals") == boost::json::array{1.5, 2.5});
     std::filesystem::remove(cfg);
 }
 
@@ -471,6 +469,7 @@ TEST_CASE(
     );
     REQUIRE_NOTHROW(gpb.parseConfigFile(cfg));
     CHECK(received == def_val);
+    CHECK(writtenValue(cfg, "arr") == boost::json::array{10, 20, 30, 40});
     std::filesystem::remove(cfg);
 }
 
@@ -489,6 +488,7 @@ TEST_CASE(
     gpb.registerFileParameter<double, N>("arr", sink, def_val, VAR_IS_ESSENTIAL, "array ref");
     REQUIRE_NOTHROW(gpb.parseConfigFile(cfg));
     CHECK(sink == def_val);
+    CHECK(writtenValue(cfg, "arr") == boost::json::array{1.0, 2.0, 3.0});
     std::filesystem::remove(cfg);
 }
 
@@ -550,6 +550,7 @@ TEST_CASE("GParserBuilder::resetFileParameterDefaults (single value)", "[common]
 
     REQUIRE_NOTHROW(gpb.parseConfigFile(cfg));
     CHECK(v == 77);
+    CHECK(writtenValue(cfg, "k") == boost::json::value(77));
     std::filesystem::remove(cfg);
 }
 
@@ -564,6 +565,7 @@ TEST_CASE("GParserBuilder::resetFileParameterDefaults (vector value)", "[common]
 
     REQUIRE_NOTHROW(gpb.parseConfigFile(cfg));
     CHECK(sink == std::vector<int>{10, 20, 30});
+    CHECK(writtenValue(cfg, "vs") == boost::json::array{10, 20, 30});
     std::filesystem::remove(cfg);
 }
 
@@ -579,6 +581,7 @@ TEST_CASE("GParserBuilder::resetFileParameterDefaults (array value)", "[common][
 
     REQUIRE_NOTHROW(gpb.parseConfigFile(cfg));
     CHECK(sink == std::array<int, N>{42, 43});
+    CHECK(writtenValue(cfg, "ar") == boost::json::array{42, 43});
     std::filesystem::remove(cfg);
 }
 

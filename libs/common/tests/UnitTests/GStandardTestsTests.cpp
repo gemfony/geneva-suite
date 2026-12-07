@@ -259,6 +259,113 @@ public:
 };
 
 /******************************************************************************/
+// Types broken in exactly one of the ways the standard tests exist to catch. Each fault loses the
+// member v_ in one operation; everything else of the type is correct.
+
+enum class Fault {
+    COPY_CONSTRUCTION,
+    COPY_ASSIGNMENT,
+    LOAD,
+    SERIALIZATION,
+    LOAD_FROM_ITSELF
+};
+
+template <Fault FAULT>
+class GFaultyT : public GCommonInterfaceT<GFaultyT<FAULT>> {
+    using base_type = GCommonInterfaceT<GFaultyT<FAULT>>;
+
+public:
+    GFaultyT() = default;
+    GFaultyT(const GFaultyT &cp)
+      : base_type(cp)
+      , v_(FAULT == Fault::COPY_CONSTRUCTION ? 0 : cp.v_) {
+    }
+    ~GFaultyT() override = default;
+    GFaultyT &operator=(const GFaultyT &cp) {
+        base_type::operator=(cp);
+        if(FAULT != Fault::COPY_ASSIGNMENT) {
+            v_ = cp.v_;
+        }
+        return *this;
+    }
+
+    /** @brief Changes this object for the standard tests @return true */
+    bool modifyForTest() {
+        ++v_;
+        return true;
+    }
+
+protected:
+    void load_(const GFaultyT *cp) override {
+        if(FAULT != Fault::LOAD_FROM_ITSELF) {
+            ptrDifferenceCheck(cp, this);
+        }
+        if(FAULT != Fault::LOAD) {
+            v_ = cp->v_;
+        }
+    }
+
+    void compare_(const GFaultyT &cp, const Expectation &e, const double &limit) const override {
+        GToken token("Faulty", e, limit);
+        compareBase<base_type>(*this, cp, token);
+        compareIdentity(getIdentity(v_, cp.v_, "v_", "cp.v_"), token);
+        token.evaluate();
+    }
+
+private:
+    [[nodiscard]] GFaultyT *clone_() const override {
+        return new GFaultyT(*this);
+    }
+
+    friend struct Gem::Weft::GAccess;
+    template <class archive_type>
+    void serialize(archive_type &ar, [[maybe_unused]] unsigned int version) {
+        if(FAULT != Fault::SERIALIZATION) {
+            Gem::Common::archiveNamed(ar, "v_", v_);
+        }
+    }
+
+    int v_ = 0;
+};
+
+using GForgetsOnCopy = GFaultyT<Fault::COPY_CONSTRUCTION>;
+using GForgetsOnAssignment = GFaultyT<Fault::COPY_ASSIGNMENT>;
+using GForgetsOnLoad = GFaultyT<Fault::LOAD>;
+using GForgetsOnSerialization = GFaultyT<Fault::SERIALIZATION>;
+using GLoadsFromItself = GFaultyT<Fault::LOAD_FROM_ITSELF>;
+
+// A derivative that adds a member but no clone_() of its own: its clone is a GRoot.
+class GSlicedByClone : public GRoot {
+public:
+    /** @brief Changes the root's member and this class's own @return true */
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): it calls the base's
+    bool modifyForTest() {
+        GRoot::modifyForTest();
+        ++w_;
+        return true;
+    }
+
+protected:
+    void load_(const GRoot *cp) override {
+        GRoot::load_(cp);
+        w_ = dynamic_cast<const GSlicedByClone &>(*cp).w_;
+    }
+
+    void compare_(const GRoot &cp, const Expectation &e, const double &limit) const override {
+        GRoot::compare_(cp, e, limit);
+        GToken token("SlicedByClone", e, limit);
+        compareIdentity(
+            getIdentity(w_, dynamic_cast<const GSlicedByClone &>(cp).w_, "w_", "cp.w_"),
+            token
+        );
+        token.evaluate();
+    }
+
+private:
+    int w_ = 0;
+};
+
+/******************************************************************************/
 // Types for the factory
 
 struct Plain {
@@ -279,10 +386,12 @@ struct ThrowsOther {
 
 } // namespace
 
-GEM_REGISTER_ARCHIVABLE(GRoot)         // NOLINT
-GEM_REGISTER_ARCHIVABLE(GDerived)      // NOLINT
-GEM_REGISTER_ARCHIVABLE(GUnchangeable) // NOLINT
-GEM_REGISTER_ARCHIVABLE(Cached)        // NOLINT
+GEM_REGISTER_ARCHIVABLE(GRoot)                   // NOLINT
+GEM_REGISTER_ARCHIVABLE(GDerived)                // NOLINT
+GEM_REGISTER_ARCHIVABLE(GUnchangeable)           // NOLINT
+GEM_REGISTER_ARCHIVABLE(Cached)                  // NOLINT
+GEM_REGISTER_ARCHIVABLE(GForgetsOnSerialization) // NOLINT
+GEM_REGISTER_ARCHIVABLE(GForgetsOnAssignment)    // NOLINT
 
 /******************************************************************************/
 
@@ -463,4 +572,113 @@ TEST_CASE(
         testOwnRoundTrip<GUnchangeable>(gep, mode); // skipped, with a notice
     }
     reportSkippedRoundTrip<GUnchangeable>("Internal", SerializationMode::JSON);
+}
+
+/******************************************************************************/
+// The standard tests turn red on a type broken in the way each of them exists to catch. Every class's
+// serialization, load and clone tests rely on them; a step that compared an object with itself would
+// keep all of them green. The cases carry the tag [!shouldfail]: Catch2 counts them as passed exactly
+// when one of their checks fails.
+
+namespace {
+
+GEqualityPrinter const QUIET_PRINTER("faulty", CE_DEF_SIMILARITY_DIFFERENCE, not CE_WITH_MESSAGES);
+
+} // namespace
+
+TEST_CASE(
+    "A copy constructor that forgets a member fails the copy construction test",
+    "[common][standard-tests][!shouldfail]"
+) {
+    testCopyConstruction<GForgetsOnCopy>(QUIET_PRINTER);
+}
+
+TEST_CASE(
+    "A copy assignment that forgets a member fails the copy assignment test",
+    "[common][standard-tests][!shouldfail]"
+) {
+    testCopyAssignment<GForgetsOnAssignment>(QUIET_PRINTER);
+}
+
+TEST_CASE(
+    "A derivative without its own clone_() fails the clone test through the category root",
+    "[common][standard-tests][!shouldfail]"
+) {
+    testCloneToCategoryRoot<GSlicedByClone>(QUIET_PRINTER);
+}
+
+TEST_CASE(
+    "A derivative without its own clone_() fails the clone test to its own type",
+    "[common][standard-tests][!shouldfail]"
+) {
+    testCloneToTarget<GSlicedByClone>(QUIET_PRINTER);
+}
+
+TEST_CASE(
+    "A load_() that forgets a member fails the load test through a pointer",
+    "[common][standard-tests][!shouldfail]"
+) {
+    testLoadThroughPointer<GForgetsOnLoad>(QUIET_PRINTER);
+}
+
+TEST_CASE(
+    "A load_() that forgets a member fails the load test through a reference",
+    "[common][standard-tests][!shouldfail]"
+) {
+    testLoadThroughReference<GForgetsOnLoad>(QUIET_PRINTER);
+}
+
+TEST_CASE(
+    "A serialize() that drops a member fails the binary round trip through the object",
+    "[common][standard-tests][!shouldfail]"
+) {
+    testOwnRoundTrip<GForgetsOnSerialization>(QUIET_PRINTER, SerializationMode::BINARY);
+}
+
+TEST_CASE(
+    "A serialize() that drops a member fails the JSON round trip through the object",
+    "[common][standard-tests][!shouldfail]"
+) {
+    testOwnRoundTrip<GForgetsOnSerialization>(QUIET_PRINTER, SerializationMode::JSON);
+}
+
+TEST_CASE(
+    "A serialize() that drops a member fails the binary round trip through the helpers",
+    "[common][standard-tests][!shouldfail]"
+) {
+    testHelperRoundTrip<GForgetsOnSerialization>(QUIET_PRINTER, SerializationMode::BINARY);
+}
+
+TEST_CASE(
+    "A serialize() that drops a member fails the JSON round trip through the helpers",
+    "[common][standard-tests][!shouldfail]"
+) {
+    testHelperRoundTrip<GForgetsOnSerialization>(QUIET_PRINTER, SerializationMode::JSON);
+}
+
+TEST_CASE(
+    "A serialize() that drops a member fails checkRoundTrips",
+    "[common][standard-tests][!shouldfail]"
+) {
+    checkRoundTrips<GForgetsOnSerialization>();
+}
+
+TEST_CASE(
+    "A load_() that accepts its own object fails checkMisuse",
+    "[common][standard-tests][!shouldfail]"
+) {
+    checkMisuse<GLoadsFromItself>();
+}
+
+TEST_CASE(
+    "The faulty types pass every step that does not touch their fault",
+    "[common][standard-tests]"
+) {
+    // A deserialization loads through load_(), so only the type whose load_() is whole round-trips
+    testCopyConstruction<GForgetsOnAssignment>(QUIET_PRINTER);
+    testOwnRoundTrip<GForgetsOnAssignment>(QUIET_PRINTER, SerializationMode::JSON);
+    testCopyAssignment<GForgetsOnCopy>(QUIET_PRINTER);
+    testCloneToTarget<GForgetsOnLoad>(QUIET_PRINTER);
+    testLoadThroughPointer<GForgetsOnSerialization>(QUIET_PRINTER);
+    checkMisuse<GForgetsOnLoad>();
 }

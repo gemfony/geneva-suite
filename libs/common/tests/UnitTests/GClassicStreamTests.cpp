@@ -29,54 +29,20 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <locale>
 #include <sstream>
 #include <string>
 
 #include "common/GClassicStream.hpp"
+#include "weft/testing/GDecimalCommaLocale.hpp"
 
 using Gem::Common::GClassicStream;
-
-namespace {
-
-/**
- * @brief The number punctuation of a locale with a decimal comma (as de_DE), whichever locales
- * the host has installed
- */
-struct DecimalComma : std::numpunct<char> {
-protected:
-    [[nodiscard]] char do_decimal_point() const override {
-        return ',';
-    }
-};
-
-/** @brief Makes the decimal-comma locale the global one for its lifetime */
-class GGlobalDecimalComma {
-public:
-    GGlobalDecimalComma()
-      // std::locale takes the facet and deletes it with its last copy
-      : previous_(std::locale::global(std::locale(std::locale::classic(), new DecimalComma))) {
-    }
-    ~GGlobalDecimalComma() {
-        std::locale::global(previous_);
-    }
-    GGlobalDecimalComma(const GGlobalDecimalComma &) = delete;
-    GGlobalDecimalComma(GGlobalDecimalComma &&) = delete;
-    GGlobalDecimalComma &operator=(const GGlobalDecimalComma &) = delete;
-    GGlobalDecimalComma &operator=(GGlobalDecimalComma &&) = delete;
-
-private:
-    std::locale previous_; ///< The global locale before
-};
-
-} // anonymous namespace
 
 /******************************************************************************/
 TEST_CASE(
     "GClassicStream: a decimal point under a global decimal-comma locale",
     "[common][classic-stream]"
 ) {
-    const GGlobalDecimalComma comma;
+    const Gem::Weft::Testing::GDecimalCommaLocale comma;
 
     std::ostringstream plain; // a plain stream follows the global locale: the reason for the class
     plain << 12.5;

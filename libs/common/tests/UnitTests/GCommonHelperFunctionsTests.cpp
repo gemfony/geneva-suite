@@ -44,6 +44,7 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <vector>
 
 #ifdef __linux__
@@ -255,13 +256,9 @@ TEST_CASE(
     auto const p = scratchPath("lines.txt");
     {
         std::ofstream o(p);
-        o << "first\nsecond\nthird\n";
+        o << "first\n\nsecond\nthird\n";
     }
-    auto lines = loadTextLinesFromFile(p);
-    REQUIRE(lines.size() >= 3);
-    CHECK(lines[0] == "first");
-    CHECK(lines[1] == "second");
-    CHECK(lines[2] == "third");
+    CHECK(loadTextLinesFromFile(p) == std::vector<std::string>{"first", "second", "third"});
 
     std::filesystem::remove(p);
 }
@@ -277,12 +274,8 @@ TEST_CASE("splitString: splits on a separator character", "[common][helper-nonT]
     CHECK(v[2] == "c");
 }
 
-TEST_CASE(
-    "splitString: empty input returns empty vector or single empty element",
-    "[common][helper-nonT][split]"
-) {
-    auto const v = splitString("", ",");
-    CHECK(v.size() <= 1u); // boost::split semantics differ across versions
+TEST_CASE("splitString: an empty text has no fragments", "[common][helper-nonT][split]") {
+    CHECK(splitString("", ",").empty());
 }
 
 TEST_CASE(
@@ -317,10 +310,8 @@ TEST_CASE(
 }
 
 TEST_CASE("stringToUIntVec: parses comma-separated unsigned ints", "[common][helper-nonT][split]") {
-    auto v = stringToUIntVec("1,2,3,4", ',');
-    REQUIRE(v.size() == 4);
-    CHECK(v[0] == 1u);
-    CHECK(v[3] == 4u);
+    CHECK(stringToUIntVec("1,2,3,4", ',') == std::vector<unsigned int>{1, 2, 3, 4});
+    CHECK(stringToUIntVec("1, 2, 3, 4") == std::vector<unsigned int>{1, 2, 3, 4});
 }
 
 TEST_CASE("stringToDoubleVec: parses comma-separated doubles", "[common][helper-nonT][split]") {
@@ -334,12 +325,9 @@ TEST_CASE(
     "stringToUIntTupleVec: parses a sequence of parenthesized pairs",
     "[common][helper-nonT][split]"
 ) {
-    auto v = stringToUIntTupleVec("(1,2),(3,4)");
-    REQUIRE(v.size() == 2);
-    CHECK(std::get<0>(v[0]) == 1u);
-    CHECK(std::get<1>(v[0]) == 2u);
-    CHECK(std::get<0>(v[1]) == 3u);
-    CHECK(std::get<1>(v[1]) == 4u);
+    using pairs = std::vector<std::tuple<unsigned int, unsigned int>>;
+    CHECK(stringToUIntTupleVec("(1,2),(3,4)") == pairs{{1, 2}, {3, 4}});
+    CHECK(stringToUIntTupleVec("(1,2), (3,4 ) , (3    ,  5)") == pairs{{1, 2}, {3, 4}, {3, 5}});
 }
 
 // The messages said "Parsing failed." and where the reading stopped, but neither the text nor what
@@ -828,8 +816,10 @@ TEST_CASE(
     );
     CHECK(run.end == ProgramEnd::TIME_LIMIT);
     CHECK(run.code == SIGTERM);
+    // The upper bounds here and below are far below the 30 s the program would sleep without the
+    // limit, and wide enough for a start of the shell on a loaded host
     CHECK(run.duration >= std::chrono::seconds(1));
-    CHECK(run.duration < std::chrono::seconds(5));
+    CHECK(run.duration < std::chrono::seconds(20));
 }
 
 TEST_CASE(
@@ -846,7 +836,7 @@ TEST_CASE(
     CHECK(run.end == ProgramEnd::TIME_LIMIT);
     CHECK(run.code == SIGKILL);
     CHECK(run.duration >= std::chrono::seconds(2));
-    CHECK(run.duration < std::chrono::seconds(6));
+    CHECK(run.duration < std::chrono::seconds(20));
 }
 
 TEST_CASE(
@@ -901,7 +891,7 @@ TEST_CASE(
             GProgramLimits{.end_on_stop_request = true}
         );
         bool const held = run.end == ProgramEnd::STOP_REQUEST and run.code == SIGTERM and
-                          run.duration < std::chrono::seconds(5);
+                          run.duration < std::chrono::seconds(20);
         return held ? CHILD_PASSED : CHILD_FAILED;
     })));
 

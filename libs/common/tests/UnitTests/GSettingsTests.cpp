@@ -933,6 +933,19 @@ TEST_CASE("A run-time description with a value that may be not set", "[common][s
     GParserBuilder file;
     registerFileSettings(file, bound, list);
     CHECK(file.numberOfFileOptions() == 1);
+    const auto path = scratchPath("run_time_optional.json");
+    std::filesystem::remove(path);
+    file.writeConfigFile(path);
+    CHECK(parseJsonFile(path).at("max_iterations").at("value") == boost::json::value(4));
+
+    // Not set: the entry is null
+    WithOptional unset;
+    GParserBuilder unset_file;
+    registerFileSettings(unset_file, unset, list);
+    std::filesystem::remove(path);
+    unset_file.writeConfigFile(path);
+    CHECK(parseJsonFile(path).at("max_iterations").at("value").is_null());
+    std::filesystem::remove(path);
 }
 
 /******************************************************************************/

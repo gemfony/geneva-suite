@@ -270,19 +270,24 @@ TEST_CASE(
 
 // --- getWorstCase / getBestCase ------------------------------------------
 
+// The worst case is the extreme of the type: an unevaluated individual must rank below every real
+// fitness, also below -5 when higher is better.
 TEST_CASE("getWorstCase/getBestCase bool overloads", "[common][math][worstBestCase]") {
-    REQUIRE(Gem::Common::getWorstCase<double>(true) < 0.);
-    REQUIRE(Gem::Common::getBestCase<double>(true) > 0.);
-    REQUIRE(Gem::Common::getWorstCase<double>(false) > 0.);
-    REQUIRE(Gem::Common::getBestCase<double>(false) < 0.);
+    using limits = std::numeric_limits<double>;
+    CHECK(Gem::Common::getWorstCase<double>(true) == limits::lowest());
+    CHECK(Gem::Common::getBestCase<double>(true) == limits::max());
+    CHECK(Gem::Common::getWorstCase<double>(false) == limits::max());
+    CHECK(Gem::Common::getBestCase<double>(false) == limits::lowest());
+    CHECK(Gem::Common::getWorstCase<float>(true) == std::numeric_limits<float>::lowest());
 }
 
 TEST_CASE("getWorstCase/getBestCase SortOrder overloads", "[common][math][worstBestCase]") {
     using so = Gem::Common::SortOrder;
-    REQUIRE(Gem::Common::getWorstCase<double>(so::HIGHER_IS_BETTER) < 0.);
-    REQUIRE(Gem::Common::getBestCase<double>(so::HIGHER_IS_BETTER) > 0.);
-    REQUIRE(Gem::Common::getWorstCase<double>(so::LOWER_IS_BETTER) > 0.);
-    REQUIRE(Gem::Common::getBestCase<double>(so::LOWER_IS_BETTER) < 0.);
+    using limits = std::numeric_limits<double>;
+    CHECK(Gem::Common::getWorstCase<double>(so::HIGHER_IS_BETTER) == limits::lowest());
+    CHECK(Gem::Common::getBestCase<double>(so::HIGHER_IS_BETTER) == limits::max());
+    CHECK(Gem::Common::getWorstCase<double>(so::LOWER_IS_BETTER) == limits::max());
+    CHECK(Gem::Common::getBestCase<double>(so::LOWER_IS_BETTER) == limits::lowest());
 }
 
 TEST_CASE(
@@ -398,8 +403,11 @@ TEST_CASE(
     REQUIRE_THROWS_AS(Gem::Common::checkValueRange(11., 0., 10.), Gem::Common::GException);
 }
 
-TEST_CASE("checkValueRange<fp>: warnOnly does not throw", "[common][math][checkValueRange]") {
-    REQUIRE_NOTHROW(Gem::Common::checkValueRange(-1., 0., 10., false, false, true));
+TEST_CASE(
+    "checkValueRange<fp>: warnOnly does not throw and returns the value unchanged",
+    "[common][math][checkValueRange]"
+) {
+    CHECK(Gem::Common::checkValueRange(-1., 0., 10., false, false, true) == -1.);
 }
 
 TEST_CASE(
@@ -571,9 +579,12 @@ TEST_CASE(
     Gem::Common::enforceRangeConstraint(f, 0.F, 1.F, CALLER, true);
     complies = Gem::Common::checkRangeCompliance(0.5, 0., 1., CALLER);
     Gem::Common::checkValueRange(5, 0, 10, false, false, false, CALLER);
+    // One allocation that must be counted: without it, a hook that counts nothing would pass. An
+    // explicit call of the allocation function is never elided by the compiler.
+    ::operator delete(::operator new(1));
     allocationControl().counting = false;
 
-    CHECK(allocationControl().counted - before == 0);
+    CHECK(allocationControl().counted - before == 1);
     CHECK(complies);
     CHECK(d == 0.5);
     CHECK(f == 0.5F);
@@ -1037,7 +1048,9 @@ TEST_CASE(
         std::numeric_limits<std::int32_t>::min(),
         std::numeric_limits<std::int32_t>::max()
     );
+    REQUIRE(full.size() == 3);
     CHECK(full.front() == std::numeric_limits<std::int32_t>::min());
+    CHECK((full[1] == 0 || full[1] == -1)); // an overflowed width shows in the middle
     CHECK(full.back() == std::numeric_limits<std::int32_t>::max());
 }
 

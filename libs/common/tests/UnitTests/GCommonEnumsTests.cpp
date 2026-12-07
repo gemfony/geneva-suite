@@ -44,18 +44,23 @@
 using namespace Gem::Common;
 using Gem::Common::Testing::checkEnumNames;
 
-// Generic helper: stream the enum out, parse the integral form back in and
-// expect bit-for-bit equality. The integral-only round-trip mirrors the
-// stream-based string<->enum conversion all callers go through (Gem::Common::fromString<>).
+// Every value of an enum's name table goes out through operator<< and back in through operator>>.
+// The target starts from another value of the enum, so that an operator>> that fails and leaves it
+// untouched cannot pass for the value 0, and the stream must be good afterwards.
 template <class E>
-E roundTripInt(E in) {
-    std::ostringstream oss;
-    oss << std::to_underlying(in); // numeric form, matches operator<< overloads
-    std::istringstream iss(oss.str());
-    // out is only the target that operator>> sets; its start value is not used
-    E out{}; // NOLINT(bugprone-invalid-enum-default-initialization)
-    iss >> out;
-    return out;
+void checkStreamRoundTrips() {
+    INFO("Tested enum: " << Gem::Common::typeName<E>());
+    auto const &values = Gem::Common::Detail::enum_values_v<E>;
+    REQUIRE(values.size() >= 2);
+    for(E const in : values) {
+        std::ostringstream oss;
+        oss << in;
+        CHECK(oss.str() == std::to_string(std::to_underlying(in)));
+        std::istringstream iss(oss.str());
+        E out = (in == values.front()) ? values.back() : values.front();
+        CHECK(static_cast<bool>(iss >> out));
+        CHECK(out == in);
+    }
 }
 
 TEST_CASE("ENUMBASETYPE: aliases std::uint16_t", "[common][enums]") {
@@ -63,37 +68,14 @@ TEST_CASE("ENUMBASETYPE: aliases std::uint16_t", "[common][enums]") {
 }
 
 // ---------------------------------------------------------------------------
-// SortOrder / LogType / serializationMode / expectation:
-// numeric round-trip is the contract.
+// The stream operators write an enum as its number and read it back: the form of the enums in
+// configuration files and on the command line.
 
-TEST_CASE("SortOrder: numeric round-trip preserves value", "[common][enums]") {
-    CHECK(roundTripInt(SortOrder::LOWER_IS_BETTER) == SortOrder::LOWER_IS_BETTER);
-    CHECK(roundTripInt(SortOrder::HIGHER_IS_BETTER) == SortOrder::HIGHER_IS_BETTER);
-}
-
-TEST_CASE("LogType: numeric round-trip preserves value", "[common][enums]") {
-    for(auto l :
-        {LogType::ERROR_REPORT,
-         LogType::TERMINATION,
-         LogType::WARNING,
-         LogType::LOGGING,
-         LogType::FILE,
-         LogType::STDOUT,
-         LogType::STDERR}) {
-        CHECK(roundTripInt(l) == l);
-    }
-}
-
-TEST_CASE("serializationMode: numeric round-trip preserves value", "[common][enums]") {
-    for(auto m : {SerializationMode::BINARY, SerializationMode::JSON}) {
-        CHECK(roundTripInt(m) == m);
-    }
-}
-
-TEST_CASE("expectation: numeric round-trip preserves value", "[common][enums]") {
-    for(auto e : {Expectation::EQUALITY, Expectation::FP_SIMILARITY, Expectation::INEQUALITY}) {
-        CHECK(roundTripInt(e) == e);
-    }
+TEST_CASE("enum stream operators: every value round-trips as its number", "[common][enums]") {
+    checkStreamRoundTrips<SortOrder>();
+    checkStreamRoundTrips<LogType>();
+    checkStreamRoundTrips<SerializationMode>();
+    checkStreamRoundTrips<Expectation>();
 }
 
 // ---------------------------------------------------------------------------
@@ -180,28 +162,6 @@ TEST_CASE("enum names: an ambiguous table is found at compile time", "[common][e
     static_assert(not enumNamesAreComplete<TwoValues>());
     static_assert(enumNamesAreComplete<SerializationMode>());
     SUCCEED();
-}
-
-// ---------------------------------------------------------------------------
-// Every enum that has operator<< / operator>> defined for stream interop should
-// round-trip through a string both directions via those operators (the pattern
-// the config parser / serialization use through Gem::Common::fromString<T>).
-
-TEST_CASE("enum stream operators: round-trip through string<->enum", "[common][enums][streaming]") {
-    auto const check = [](auto in) {
-        std::ostringstream os;
-        os << in;
-        std::istringstream is(os.str());
-        // out is only the target that operator>> sets; its start value is not used
-        std::decay_t<decltype(in)> out{}; // NOLINT(bugprone-invalid-enum-default-initialization)
-        is >> out;
-        CHECK(out == in);
-    };
-
-    check(SortOrder::HIGHER_IS_BETTER);
-    check(LogType::WARNING);
-    check(SerializationMode::JSON);
-    check(Expectation::FP_SIMILARITY);
 }
 
 // ---------------------------------------------------------------------------

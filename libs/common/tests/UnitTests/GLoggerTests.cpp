@@ -131,13 +131,14 @@ TEST_CASE("GLogStreamer: templated operator<< accumulates streamable values", "[
 }
 
 TEST_CASE(
-    "GLogStreamer: std::endl manipulator goes through the dedicated overload",
+    "GLogStreamer: std::endl and std::flush go through the manipulator overload",
     "[common][logger]"
 ) {
     GLogStreamer s;
-    s << "line1" << '\n' << "line2";
-    CHECK(s.content().contains("line1\n"));
-    CHECK(s.content().contains("line2"));
+    // NOLINTNEXTLINE(performance-avoid-endl): the manipulator overload is the subject
+    s << "line1" << std::endl;
+    s << "line2" << std::flush;
+    CHECK(s.content() == "line1\nline2");
 }
 
 TEST_CASE("GLogStreamer::reset() drops the accumulated content", "[common][logger]") {
@@ -151,12 +152,17 @@ TEST_CASE("GLogStreamer::reset() drops the accumulated content", "[common][logge
 // ---------------------------------------------------------------------------
 // GConsoleLogger
 
-TEST_CASE("GConsoleLogger::log: callable", "[common][logger]") {
-    // log() writes to std::clog. We can't easily intercept that here without
-    // redirecting global streams, so we only assert it does not throw.
+TEST_CASE("GConsoleLogger: log() and logWithSource() write to std::clog", "[common][logger]") {
+    std::ostringstream const captured;
+    std::streambuf *const old_buffer = std::clog.rdbuf(captured.rdbuf());
     GConsoleLogger const l;
-    CHECK_NOTHROW(l.log("hello\n"));
-    CHECK_NOTHROW(l.logWithSource("hello\n", "source-x"));
+    l.log("hello\n");
+    l.logWithSource("with source\n", "source-x");
+    std::clog.rdbuf(old_buffer);
+
+    CHECK(captured.str().contains("hello\n"));
+    CHECK(captured.str().contains("\"source-x\""));
+    CHECK(captured.str().contains("with source\n"));
 }
 
 // The severity overloads of GBaseLogTarget are callable through the concrete type. GConsoleLogger
@@ -279,37 +285,26 @@ TEST_CASE(
 // ---------------------------------------------------------------------------
 // GLogStreamer::operator<<(GManipulator&): switch arms.
 //
-// These go through the real `GEM_LOGGER` singleton (the warning/logging paths go to the registered
-// targets -- by default the console). GEM_ERROR is tested in GErrorReportTests, in a working
-// directory of its own, as it writes GEM-EXCEPTION.log. TERMINATION is deliberately NOT exercised
-// -- it would call std::terminate().
+// These go through the real `GEM_LOGGER` singleton. The WARNING and LOGGING arms, with and without a
+// source, are checked with a recording target further down. GEM_ERROR is tested in GErrorReportTests,
+// in a working directory of its own, as it writes GEM-EXCEPTION.log. TERMINATION is not exercised: it
+// calls std::terminate().
 
 TEST_CASE(
-    "GLogStreamer << GEM_WARNING does not throw; emits to the logger sink",
+    "GLogStreamer << GEM_STDOUT and GEM_STDERR write the message to their stream",
     "[common][logger][manipulator]"
 ) {
-    CHECK_NOTHROW(GEM_LOGGER << "warning text" << '\n' << GEM_WARNING);
-}
+    std::ostringstream const out;
+    std::ostringstream const err;
+    std::streambuf *const old_out = std::cout.rdbuf(out.rdbuf());
+    std::streambuf *const old_err = std::cerr.rdbuf(err.rdbuf());
+    GEM_LOGGER << "to stdout " << 42 << '\n' << GEM_STDOUT;
+    GEM_LOGGER << "to stderr " << 43 << '\n' << GEM_STDERR;
+    std::cout.rdbuf(old_out);
+    std::cerr.rdbuf(old_err);
 
-TEST_CASE(
-    "GLogStreamer << GEM_LOGGING does not throw; emits to the logger sink",
-    "[common][logger][manipulator]"
-) {
-    CHECK_NOTHROW(GEM_LOGGER << "logging text" << '\n' << GEM_LOGGING);
-}
-
-TEST_CASE(
-    "GLogStreamer << GEM_STDOUT does not throw; writes via toStdOut",
-    "[common][logger][manipulator]"
-) {
-    CHECK_NOTHROW(GEM_LOGGER << "to stdout " << 42 << '\n' << GEM_STDOUT);
-}
-
-TEST_CASE(
-    "GLogStreamer << GEM_STDERR does not throw; writes via toStdErr",
-    "[common][logger][manipulator]"
-) {
-    CHECK_NOTHROW(GEM_LOGGER << "to stderr " << 42 << '\n' << GEM_STDERR);
+    CHECK(out.str() == "to stdout 42\n");
+    CHECK(err.str() == "to stderr 43\n");
 }
 
 TEST_CASE(
@@ -331,59 +326,6 @@ TEST_CASE(
 TEST_CASE("GLogStreamer << GEM_FILE without a path throws", "[common][logger][manipulator]") {
     // The path-less form must complain: there is no destination to write to.
     CHECK_THROWS_AS(GEM_LOGGER << "should-fail" << '\n' << GEM_FILE, GException);
-}
-
-TEST_CASE(
-    "GLogStreamer << GEM_WARNING with extension forwards through logWithSource",
-    "[common][logger][manipulator]"
-) {
-    // GEM_LOGGER.withSource() captures a source name; the WARNING arm
-    // then routes through logWithSource on every registered target.
-    CHECK_NOTHROW(
-        GEM_LOGGER.withSource("unit-test-module") << "warning with source" << '\n'
-                                                  << GEM_WARNING
-    );
-}
-
-TEST_CASE(
-    "GLogStreamer << GEM_LOGGING with extension forwards through logWithSource",
-    "[common][logger][manipulator]"
-) {
-    CHECK_NOTHROW(
-        GEM_LOGGER.withSource("unit-test-module") << "logging with source" << '\n'
-                                                  << GEM_LOGGING
-    );
-}
-
-// ---------------------------------------------------------------------------
-// terminateApplication() through the GLogger template surface: we do NOT
-// call it on the real singleton (it would terminate the process). Instead we
-// instantiate a private GLogger and just check that the lock /
-// stderr write portion of the function compiles & accepts input.
-//
-// (The post-stderr std::terminate() call is intentionally unreachable in
-// tests; this is documented in COVERAGE.md as an excluded death path.)
-
-TEST_CASE(
-    "GLogger::toStdOut / toStdErr emit the supplied message",
-    "[common][logger][manipulator]"
-) {
-    GLogger g;
-    CHECK_NOTHROW(g.toStdOut("via toStdOut\n"));
-    CHECK_NOTHROW(g.toStdErr("via toStdErr\n"));
-}
-
-// ---------------------------------------------------------------------------
-// GLogger::setDefaultLogTarget: success path — verify the default is actually used
-
-TEST_CASE("GLogger::setDefaultLogTarget routes log() through the new default", "[common][logger]") {
-    GLogger g;
-    auto const cap = std::make_shared<GCapturedLog>();
-    g.setDefaultLogTarget(cap);
-
-    g.log("routed-via-default\n");
-    REQUIRE(cap->messages().size() == 1);
-    CHECK(cap->messages()[0] == "routed-via-default\n");
 }
 
 TEST_CASE(
@@ -875,6 +817,9 @@ TEST_CASE(
     "[common][logger]"
 ) {
     GLogger g;
+    // NOLINTNEXTLINE(performance-avoid-endl): the manipulator overload is the subject
+    std::string const with_endl = (g << std::endl).content();
+    CHECK(with_endl == "\n");
     CHECK((g << '\n').content() == "\n");
     CHECK((g << std::hex << 255).content() == "ff");
     CHECK((g << upperCase << std::hex << 255).content() == "FF");

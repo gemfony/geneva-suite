@@ -99,6 +99,7 @@ TEST_CASE(
         "name": "geneva",
         "nested": { "a": "1", "b": "2" },
         "vec": ["10", "20", "30"],
+        "same": ["1", "1", "1"],
         "typed_numbers": [1, 2, 3],
         "flag": true,
         "empty_obj": {},
@@ -109,22 +110,6 @@ TEST_CASE(
     Json::value reparsed = parseJsonString(pretty, "round-trip");
 
     CHECK(reparsed == original);
-}
-
-// ---------------------------------------------------------------------------
-// A multi-element array must round-trip as N elements. Stored as duplicate "item" keys inside an
-// object, they would be collapsed to one by a strict JSON parser (silent data loss); a JSON array
-// keeps all elements.
-
-TEST_CASE(
-    "multi-element array survives round-trip (no dup-key collapse)",
-    "[common][json-io][roundtrip][regression]"
-) {
-    Json::value v = Json::array{"1", "1", "1"};
-    Json::value back = parseJsonString(prettyPrintJson(v), "vector");
-    REQUIRE(back.is_array());
-    CHECK(back.get_array().size() == 3);
-    CHECK(back == v);
 }
 
 // ---------------------------------------------------------------------------

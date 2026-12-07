@@ -56,6 +56,7 @@
 #include "common/record/GJsonLinesSink.hpp"
 #include "common/record/GRecorder.hpp"
 #include "common/record/GTextSink.hpp"
+#include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GRecordScratch.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "common/testing/GTestSupport.hpp"
@@ -806,6 +807,8 @@ TEST_CASE(
         s.append(GRow{std::int64_t{1}});
         return s;
     };
+    auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
     auto const by_close_all = declare("by_close_all");
     CHECK_NOTHROW(recorder().closeAll());
     CHECK_FALSE(by_close_all.isOpen());
@@ -817,6 +820,14 @@ TEST_CASE(
     {
         auto const s = declare("by_destructor");
     }
+    GEM_LOGGER.resetLogTargets();
+
+    // One report per path that may not throw, naming its stream; close() reports by its exception
+    for(std::string const name : {"by_close_all", "by_move", "by_destructor"}) {
+        CAPTURE(name);
+        CHECK(log->messagesWith({"\"" + name + "\"", "could not be closed cleanly"}).size() == 1);
+    }
+    CHECK(log->messagesWith({"\"by_close\""}).empty());
 }
 
 TEST_CASE(

@@ -254,6 +254,29 @@ public:
     ~GConcretePtrSerializable() override = default;
 };
 
+// GUniquePtrContainerT backed by the serializable SerBase type
+class GConcreteUniquePtrSerializable : public Gem::Common::GUniquePtrContainerT<SerBase> {
+public:
+    GConcreteUniquePtrSerializable() = default;
+    ~GConcreteUniquePtrSerializable() override = default;
+};
+
+/******************************************************************************/
+// Whether a container offers a member function: the members that only some storage policies support
+// must not be callable on the others.
+
+template <typename C>
+concept OffersFrontInsertion =
+    requires(C &c) { c.push_front(typename C::value_type{}); } || requires(C &c) { c.pop_front(); };
+template <typename C>
+concept OffersData = requires(C &c) { c.data(); };
+template <typename C>
+concept OffersAnyCapacityControl = requires(C &c) { c.capacity(); } || requires(C &c) {
+    c.reserve(1);
+} || requires(C &c) { c.shrink_to_fit(); };
+template <typename C>
+concept OffersEmplaceBack = requires(C &c) { c.emplace_back(); };
+
 /******************************************************************************/
 
 } // namespace
@@ -269,7 +292,7 @@ TEST_CASE(
     SECTION("Default construction") {
         GConcreteValueVec const c;
         CHECK(c.empty());
-        CHECK(c.empty());
+        CHECK(c.size() == 0u); // NOLINT(readability-container-size-empty): size() itself is checked
     }
 
     SECTION("Construction with count and value") {
@@ -484,17 +507,17 @@ TEST_CASE(
         CHECK(c.max_size() > 0u);
         c.clear();
         CHECK(c.empty());
-        CHECK(c.empty());
+        CHECK(c.size() == 0u); // NOLINT(readability-container-size-empty): size() itself is checked
     }
 
-    SECTION("capacity / reserve / shrinkToFit") {
+    SECTION("capacity / reserve / shrinkToFit keeps the elements") {
         GConcreteValueVec c;
         c.reserve(100u);
         CHECK(c.capacity() >= 100u);
-        c.assign(5u, 0);
-        c.shrink_to_fit();
-        // After shrink capacity >= size
-        CHECK(c.capacity() >= c.size());
+        c.assign(5u, 7);
+        c.shrink_to_fit(); // how much capacity it frees is not specified
+        CHECK(c.size() == 5u);
+        CHECK(c.front() == 7);
     }
 
     SECTION("resize (no value)") {
@@ -630,9 +653,9 @@ TEST_CASE(
         CHECK(std::ranges::size(c) == 3u);
     }
 
-    SECTION("push_front/popFront NOT available — compile-time concept check") {
-        // This is verified by checking HasFrontInsertion<std::vector<int>> == false
-        CHECK_FALSE(Gem::Common::HasFrontInsertion<std::vector<int>>);
+    SECTION("push_front/popFront NOT available — compile-time check") {
+        STATIC_CHECK_FALSE(OffersFrontInsertion<GConcreteValueVec>);
+        STATIC_CHECK(OffersFrontInsertion<GConcreteValueDeque>); // the concept can hold
     }
 
     SECTION("copy self-assignment is safe") {
@@ -697,12 +720,14 @@ TEST_CASE(
         CHECK(c.front() == 1);
     }
 
-    SECTION("data() NOT available — concept check") {
-        CHECK_FALSE(Gem::Common::HasContiguousStorage<std::deque<int>>);
+    SECTION("data() NOT available — compile-time check") {
+        STATIC_CHECK_FALSE(OffersData<GConcreteValueDeque>);
+        STATIC_CHECK(OffersData<GConcreteValueVec>); // the concept can hold
     }
 
-    SECTION("capacity / reserve / shrinkToFit NOT available — concept check") {
-        CHECK_FALSE(Gem::Common::HasCapacity<std::deque<int>>);
+    SECTION("capacity / reserve / shrinkToFit NOT available — compile-time check") {
+        STATIC_CHECK_FALSE(OffersAnyCapacityControl<GConcreteValueDeque>);
+        STATIC_CHECK(OffersAnyCapacityControl<GConcreteValueVec>); // the concept can hold
     }
 
     SECTION("crossOver — available (deque has random access)") {
@@ -808,7 +833,7 @@ TEST_CASE(
     SECTION("Default construction") {
         GConcretePtrVec const c;
         CHECK(c.empty());
-        CHECK(c.empty());
+        CHECK(c.size() == 0u); // NOLINT(readability-container-size-empty): size() itself is checked
     }
 
     SECTION("Copy construction — deep clone") {
@@ -1240,7 +1265,7 @@ TEST_CASE(
     SECTION("Default construction") {
         GConcreteValueList const c;
         CHECK(c.empty());
-        CHECK(c.empty());
+        CHECK(c.size() == 0u); // NOLINT(readability-container-size-empty): size() itself is checked
     }
 
     SECTION("push_back and pop_back") {
@@ -1496,7 +1521,7 @@ TEST_CASE("GContainerT: edge cases", "[GContainerT][edge]") {
     SECTION("Empty container queries") {
         GConcreteValueVec const c;
         CHECK(c.empty());
-        CHECK(c.empty());
+        CHECK(c.size() == 0u); // NOLINT(readability-container-size-empty): size() itself is checked
         CHECK(c.cbegin() == c.cend());
         CHECK(c.crbegin() == c.crend());
     }
@@ -1572,15 +1597,9 @@ TEST_CASE("GContainerT: edge cases", "[GContainerT][edge]") {
         CHECK_NOTHROW(a.crossOver(b, 2));
     }
 
-    SECTION("SharedPtrStorage emplaceBack not available — checked via type trait") {
-        constexpr bool POD_HAS_EMPLACE = std::same_as<
-            Gem::Common::ValueStorage<int>::StoredType,
-            Gem::Common::ValueStorage<int>::ValueType>;
-        constexpr bool PTR_HAS_EMPLACE = std::same_as<
-            Gem::Common::SharedPtrStorage<TestBase>::StoredType,
-            Gem::Common::SharedPtrStorage<TestBase>::ValueType>;
-        CHECK(POD_HAS_EMPLACE);
-        CHECK_FALSE(PTR_HAS_EMPLACE);
+    SECTION("SharedPtrStorage emplace_back not available — compile-time check") {
+        STATIC_CHECK_FALSE(OffersEmplaceBack<GConcretePtrVec>);
+        STATIC_CHECK(OffersEmplaceBack<GConcreteValueVec>); // the concept can hold
     }
 
     SECTION("const compare_base — double instantiation") {
@@ -1610,13 +1629,8 @@ TEST_CASE("GContainerT: edge cases", "[GContainerT][edge]") {
 // ─────────────────────────── [serialization] ──────────────────────────────
 
 TEST_CASE("GContainerT: GArchive round-trips", "[GContainerT][serialization]") {
-    // GContainerT is abstract. GConcreteValueVec inherits GContainerT<int, ValueStorage<int>>'s
-    // template serialize() method which archives data_cnt_ via archiveNamed.
-    // These tests verify the full serialize/deserialize cycle for GValueContainerT.
-    //
-    // GPtrContainerT serialization (with cloneable, pointer-held elements) is covered indirectly
-    // by GenevaStandardTests: the optimization algorithms hold their individuals through
-    // GUniquePtrContainerT and are exercised by the full serialization suite there.
+    // The value, shared-pointer and unique-pointer containers (GValueContainerT, GPtrContainerT,
+    // GUniquePtrContainerT) each round-trip through the binary and the JSON archive.
 
     SECTION("GValueContainerT<int> — binary archive round-trip of a filled container") {
         GConcreteValueVec src(5, 42);
@@ -1791,6 +1805,41 @@ TEST_CASE("GContainerT: GArchive round-trips", "[GContainerT][serialization]") {
         CHECK(loaded[1]->v == 200);
     }
 
+    SECTION("GUniquePtrContainerT<SerBase> — binary and JSON archive round-trips") {
+        GConcreteUniquePtrSerializable src;
+        src.push_back_noclone(std::make_unique<SerBase>(7));
+        src.push_back_noclone(std::make_unique<SerBase>(-7));
+
+        std::string binary;
+        std::string json;
+        {
+            Gem::Weft::GBinaryOArchive oa;
+            oa &Gem::Weft::makeNvp("c", src);
+            binary = oa.str();
+        }
+        {
+            Gem::Weft::GJsonOArchive oa;
+            oa &Gem::Weft::makeNvp("c", src);
+            json = oa.str();
+        }
+        GConcreteUniquePtrSerializable from_binary;
+        GConcreteUniquePtrSerializable from_json;
+        from_json.push_back_noclone(std::make_unique<SerBase>(99)); // replaced by the load
+        {
+            Gem::Weft::GBinaryIArchive ia(binary);
+            ia &Gem::Weft::makeNvp("c", from_binary);
+        }
+        {
+            Gem::Weft::GJsonIArchive ia(json);
+            ia &Gem::Weft::makeNvp("c", from_json);
+        }
+        for(auto const *loaded : {&from_binary, &from_json}) {
+            REQUIRE(loaded->size() == 2u);
+            CHECK((*loaded)[0]->v == 7);
+            CHECK((*loaded)[1]->v == -7);
+        }
+    }
+
     SECTION("GPtrContainerT<SerBase> — empty container round-trip") {
         GConcretePtrSerializable const src;
         std::string blob;
@@ -1811,7 +1860,7 @@ TEST_CASE("GContainerT: GArchive round-trips", "[GContainerT][serialization]") {
 
 /******************************************************************************/
 // The UniquePtrStorage policy and the unique_ptr overloads of the deep-copy helpers, exercised in
-// isolation (nothing in geneva uses the unique container yet).
+// isolation.
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity) -- a flat catalogue of independent, self-contained per-operation micro-checks (each SECTION builds its own fixture); the length is coverage breadth, not branching complexity, and splitting into standalone TEST_CASEs would only multiply the count with no shared setup to consolidate
 TEST_CASE(
@@ -1992,7 +2041,7 @@ TEST_CASE("GContainerT: GUniquePtrContainerT populated container", "[GContainerT
         CHECK(!v.empty());
         v.clear();
         CHECK(v.empty());
-        CHECK(v.empty());
+        CHECK(v.size() == 0u); // NOLINT(readability-container-size-empty): size() itself is checked
     }
 }
 
