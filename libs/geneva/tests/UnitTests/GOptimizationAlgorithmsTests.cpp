@@ -3000,6 +3000,127 @@ TEST_CASE("Swarm with many neighborhoods does not overflow its bookkeeping", "[f
 
 /******************************************************************************/
 
+namespace {
+/** The internal floating-point values of every particle, one entry per iteration of the run */
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): the run calls a clone of the monitor
+std::vector<std::vector<std::vector<double>>> swarm_positions_per_iteration;
+
+/** A pluggable monitor that records the internal values of every particle after each iteration */
+class GSwarmPositionMonitor final
+  : public Gem::Common::GReflectiveInterfaceT<GSwarmPositionMonitor, OA::GMonitorBase> {
+    friend struct Gem::Weft::GAccess;
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "GSwarmPositionMonitor";
+
+private:
+    void
+    observe_(Gem::Geneva::InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override {
+        if(when != Gem::Geneva::InfoMode::ITERATION) {
+            return;
+        }
+        std::vector<std::vector<double>> positions;
+        for(auto const &ind : algorithm) {
+            positions.push_back(ind->internalFpValues(ActivityMode::ADAPTED));
+        }
+        swarm_positions_per_iteration.push_back(std::move(positions));
+    }
+};
+} // namespace
+
+GEM_REGISTER_ARCHIVABLE(GSwarmPositionMonitor) // NOLINT
+
+TEST_CASE("Swarm: no particle moves farther than the velocity cap in one iteration", "[flat][oa]") {
+    // velocity_range_percentage caps every component of a particle's velocity, in both directions,
+    // at that fraction of the normalized unit interval; the fold of a bounded parameter can only
+    // shorten a step. So every particle of an iteration lies within the cap, in every coordinate,
+    // of some particle of the iteration before (its own earlier position). The attraction to the
+    // bests is far larger than the cap here, so a cap that misses one direction (e.g. lets a negative
+    // component through) moves particles by much more and turns this red.
+    constexpr double CAP = 0.002;
+    swarm_positions_per_iteration.clear();
+    auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
+    pop->settings().n_neighborhoods = 2;
+    pop->settings().n_neighborhood_members = 4;
+    pop->settings().velocity_range_percentage = CAP;
+    pop->settings().max_iterations = 6;
+    pop->settings().report_interval = 1;
+    pop->registerMonitor(std::make_shared<GSwarmPositionMonitor>());
+    pop->push_back(GSphereOA().clone());
+    pop->optimize();
+
+    REQUIRE(swarm_positions_per_iteration.size() >= 5);
+    std::size_t n_moved = 0;
+    for(std::size_t t = 1; t < swarm_positions_per_iteration.size(); ++t) {
+        auto const &previous = swarm_positions_per_iteration[t - 1];
+        for(auto const &particle : swarm_positions_per_iteration[t]) {
+            auto const within_cap = [&](std::vector<double> const &before) {
+                return std::ranges::all_of(std::views::iota(0UZ, particle.size()), [&](auto i) {
+                    return std::abs(particle[i] - before[i]) <= CAP * (1. + 1e-9);
+                });
+            };
+            CAPTURE(t);
+            CHECK(std::ranges::any_of(previous, within_cap));
+            if(std::ranges::find(previous, particle) == previous.end()) {
+                ++n_moved;
+            }
+        }
+    }
+    CHECK(n_moved > 0); // the particles did move, so the check above saw steps
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Swarm: the member count of each neighborhood survives load() and a BINARY or JSON round trip",
+    "[flat][oa][serialization]"
+) {
+    // The member counts are runtime state of the swarm (a fresh swarm has 0 members in each of its
+    // default neighborhoods). After a run of 3 neighborhoods of 4 members each count is 4, so a copy
+    // that dropped the counts would report 0 here. The check goes through the getter, not through
+    // compare(): compare() reads the same member list as serialization and loading, and would not
+    // see a member missing from it.
+    constexpr std::size_t N_NEIGHBORHOODS = 3;
+    constexpr std::size_t N_MEMBERS = 4;
+    auto const original = std::make_shared<OA::GSwarmAlgorithm>();
+    original->settings().n_neighborhoods = N_NEIGHBORHOODS;
+    original->settings().n_neighborhood_members = N_MEMBERS;
+    original->settings().max_iterations = 3;
+    original->settings().report_interval = 100000;
+    original->push_back(GSphereOA().clone());
+    original->optimize();
+    for(std::size_t n = 0; n < N_NEIGHBORHOODS; ++n) {
+        REQUIRE(original->currentNNeighborhoodMembers(n) == N_MEMBERS);
+    }
+
+    auto const check_counts = [&](OA::GSwarmAlgorithm const &restored) {
+        for(std::size_t n = 0; n < N_NEIGHBORHOODS; ++n) {
+            CAPTURE(n);
+            CHECK(restored.currentNNeighborhoodMembers(n) == N_MEMBERS);
+        }
+    };
+
+    OA::GSwarmAlgorithm loaded;
+    REQUIRE_NOTHROW(loaded.load(*original));
+    check_counts(loaded);
+
+    using Gem::Common::SerializationMode;
+    for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
+        CAPTURE(mode);
+        OA::GSwarmAlgorithm restored;
+        REQUIRE_NOTHROW(restored.fromString(original->toString(mode), mode));
+        check_counts(restored);
+    }
+}
+
+/******************************************************************************/
+
 TEST_CASE("Conjugate gradient descent optimizes a flat individual", "[flat][oa]") {
     auto const pop = std::make_shared<OA::GConjugateGradientDescent>();
     pop->settings().n_starting_points = 1;

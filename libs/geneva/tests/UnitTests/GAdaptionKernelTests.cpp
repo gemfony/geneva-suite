@@ -506,3 +506,109 @@ TEST_CASE("adaptGaussIntGroup: sigma self-adapts and stays within its min and ma
         CHECK(st.sigma <= cfg.max_sigma);
     }
 }
+
+/******************************************************************************/
+// The sigma self-adaption trigger, shared by the Gauss, integer Gauss and bi-Gauss kernels
+/******************************************************************************/
+
+TEST_CASE(
+    "Every Gauss kernel self-adapts its widths on exactly every adaption_threshold-th adaption",
+    "[kernel]"
+) {
+    // With adaption_threshold N the widths stay unchanged for N - 1 adaptions, change on the N-th and
+    // the counter starts again. A red means that the widths adapt one adaption too early or too late
+    // (an off-by-one in the trigger) or that the counter is not restarted. The Gauss kernels change
+    // sigma by at least one ULP when it self-adapts, so "changed" is certain; the bi-Gauss kernel
+    // multiplies by exp(N(0, 0.1)), which is exactly 1 with a probability below 1e-15.
+    constexpr std::uint32_t THRESHOLD = 3;
+    constexpr int CYCLES = 4;
+    Gem::Hap::GRandomT<Gem::Hap::RandomSource::QUEUE> gr;
+
+    // adapt() adapts one value; widths() returns the self-adapting widths of the state
+    auto const check_trigger = [&](auto &st, auto const &adapt, auto const &widths) {
+        for(int cycle = 0; cycle < CYCLES; ++cycle) {
+            CAPTURE(cycle);
+            for(std::uint32_t k = 1; k < THRESHOLD; ++k) {
+                CAPTURE(k);
+                auto const before = widths(st);
+                adapt(st);
+                CHECK(widths(st) == before);
+                CHECK(st.counter == k);
+            }
+            auto const before = widths(st);
+            adapt(st);
+            auto const after = widths(st);
+            for(std::size_t i = 0; i < before.size(); ++i) {
+                CHECK(after[i] != before[i]);
+            }
+            CHECK(st.counter == 0);
+        }
+    };
+
+    SECTION("adaptGaussGroup") {
+        GaussConfig<double> cfg;
+        cfg.mode = AdaptionMode::ALWAYS;
+        cfg.adaption_threshold = THRESHOLD;
+        cfg.sigma_sigma = 0.1;
+        cfg.min_sigma = 1e-6;
+        cfg.max_sigma = 1e6;
+        GaussState<double> st;
+        st.sigma = 0.5;
+        std::vector<double> v(1, 0.);
+        check_trigger(
+            st,
+            [&](GaussState<double> &s) {
+                CHECK(adaptGaussGroup<double>(cfg, s, std::span<double>(v), gr) == 1);
+            },
+            [](GaussState<double> const &s) { return std::vector<double>{s.sigma}; }
+        );
+    }
+
+    SECTION("adaptGaussIntGroup") {
+        GaussConfig<double> cfg;
+        cfg.mode = AdaptionMode::ALWAYS;
+        cfg.adaption_threshold = THRESHOLD;
+        cfg.sigma_sigma = 0.1;
+        cfg.min_sigma = 1e-6;
+        cfg.max_sigma = 1e6;
+        GaussState<double> st;
+        st.sigma = 0.5;
+        std::vector<std::int32_t> v(1, 0);
+        check_trigger(
+            st,
+            [&](GaussState<double> &s) {
+                CHECK(adaptGaussIntGroup(cfg, s, std::span<std::int32_t>(v), 100, gr) == 1);
+            },
+            [](GaussState<double> const &s) { return std::vector<double>{s.sigma}; }
+        );
+    }
+
+    SECTION("adaptBiGaussGroup") {
+        BiGaussConfig<double> cfg;
+        cfg.mode = AdaptionMode::ALWAYS;
+        cfg.adaption_threshold = THRESHOLD;
+        cfg.sigma_sigma1 = 0.1;
+        cfg.sigma_sigma2 = 0.1;
+        cfg.sigma_delta = 0.1;
+        cfg.min_sigma1 = 1e-6;
+        cfg.max_sigma1 = 1e6;
+        cfg.min_sigma2 = 1e-6;
+        cfg.max_sigma2 = 1e6;
+        cfg.min_delta = 1e-6;
+        cfg.max_delta = 1e6;
+        BiGaussState<double> st;
+        st.sigma1 = 0.5;
+        st.sigma2 = 0.4;
+        st.delta = 0.5;
+        std::vector<double> v(1, 0.);
+        check_trigger(
+            st,
+            [&](BiGaussState<double> &s) {
+                CHECK(adaptBiGaussGroup<double>(cfg, s, std::span<double>(v), gr) == 1);
+            },
+            [](BiGaussState<double> const &s) {
+                return std::vector<double>{s.sigma1, s.sigma2, s.delta};
+            }
+        );
+    }
+}
