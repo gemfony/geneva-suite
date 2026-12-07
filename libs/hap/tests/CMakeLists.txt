@@ -34,6 +34,7 @@ ADD_SUBDIRECTORY ( HapQualityTests )
 ADD_SUBDIRECTORY ( HapSimdEngineTests )
 ADD_SUBDIRECTORY ( HapConcurrencyTests )
 ADD_SUBDIRECTORY ( HapGpuFallbackTests )
+ADD_SUBDIRECTORY ( HapFactoryLifecycleTests )
 ADD_SUBDIRECTORY ( ManualTests )
 ADD_SUBDIRECTORY ( HapNeonCrossTest )  # optional; only active with aarch64 cross-tools
 

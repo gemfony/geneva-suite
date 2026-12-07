@@ -31,17 +31,26 @@
  *
  ********************************************************************************/
 
+#include <cstdint>
+#include <memory>
 #include <random>
+#include <string_view>
+#include <thread>
 #include <tuple>
 #include <type_traits>
+#include <utility>
+#include <vector>
 
+#include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "GHapTestStatistics.hpp"
 #include "GHapTests.hpp"
 #include "common/GCommonHelperFunctions.hpp"
 #include "hap/GRandomDefines.hpp"
 #include "hap/GRandomDistributionsT.hpp"
 #include "hap/GRandomFactory.hpp"
+#include "hap/GRandomLeasePool.hpp"
 
 TEST_CASE_METHOD(GHapTests, "GHap no_failure_expected", "[hap][standard]") {
     no_failure_expected();
@@ -168,4 +177,150 @@ TEST_CASE(
         assigned = fresh;
         CHECK(assigned == fresh);
     }
+}
+
+TEST_CASE(
+    "GHap Bernoulli distribution: probabilities 0 and 1 are certain and the parameters round-trip",
+    "[hap][standard]"
+) {
+    // A draw is true when a uniform value in [0,1) lies below p: never for p = 0, always for p = 1.
+    using Gem::Hap::GBernoulliDistributionT;
+    using param_type = GBernoulliDistributionT::param_type;
+    GRandomT<RandomSource::LOCAL> rng;
+    GBernoulliDistributionT never(0.);
+    GBernoulliDistributionT always(param_type(1.));
+    for(int i = 0; i < 10'000; ++i) {
+        REQUIRE_FALSE(never(rng));
+        REQUIRE(always(rng));
+    }
+
+    GBernoulliDistributionT coin;
+    CHECK(coin.p() == 0.5);
+    coin.param(param_type(0.25));
+    CHECK(coin.p() == 0.25);
+    CHECK(coin.param() == param_type(0.25));
+    coin.reset(); // holds nothing cached: the parameter stays
+    CHECK(coin.p() == 0.25);
+    // A parameter passed with the draw is used instead of the stored one
+    CHECK(coin(rng, param_type(1.)));
+    CHECK_FALSE(coin(rng, param_type(0.)));
+}
+
+// The helpers and the case below use proxies after they were moved from on purpose: a moved-from
+// proxy must stay usable.
+// NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
+namespace {
+/**
+ * @brief The next n raw words of a proxy.
+ * @param rng The proxy @param n How many words
+ * @return The words
+ */
+std::vector<std::uint64_t> wordsOf(GRandomBase &rng, std::size_t n) {
+    std::vector<std::uint64_t> words(n);
+    for(auto &w : words) {
+        w = rng();
+    }
+    return words;
+}
+
+/**
+ * @brief Checks that two proxies draw their own streams: both deliver words, and the words differ.
+ *
+ * QUEUE and LOCAL never hand a word out twice, so none of the words of one appears in the other;
+ * STAGED and QUARANTINE may (a chunk can reach two proxies), so for them the two sequences must
+ * merely not be the same.
+ *
+ * @tparam proxy_type The proxy type @param a One proxy @param b The other
+ */
+template <typename proxy_type>
+void requireOwnStreams(proxy_type &a, proxy_type &b) {
+    auto const wa = wordsOf(a, 100);
+    auto const wb = wordsOf(b, 100);
+    CHECK(wa != wb);
+    if constexpr(
+        std::is_same_v<proxy_type, GRandomT<RandomSource::QUEUE>> ||
+        std::is_same_v<proxy_type, GRandomT<RandomSource::LOCAL>>
+    ) {
+        std::vector<std::uint64_t> both(wa);
+        both.insert(both.end(), wb.begin(), wb.end());
+        bool const distinct = Gem::Hap::Testing::allDistinct(std::move(both));
+        CHECK(distinct);
+    }
+}
+} // namespace
+
+TEMPLATE_TEST_CASE(
+    "GHap a copied or moved proxy and its source draw their own streams",
+    "[hap][standard]",
+    GRandomT<RandomSource::QUEUE>,
+    GRandomT<RandomSource::LOCAL>,
+    GRandomT<RandomSource::STAGED>,
+    GRandomT<RandomSource::QUARANTINE>
+) {
+    // Copying or moving never makes two proxies share a stream (they would serve the same numbers
+    // twice), and the object moved from keeps drawing. A QUEUE proxy hands its package to the object
+    // it is moved into and takes a fresh one; the other sources give the new object fresh numbers.
+    TestType a;
+    std::ignore = a();
+    SECTION("copy construction") {
+        TestType b(a);
+        requireOwnStreams(a, b);
+    }
+    SECTION("move construction") {
+        TestType b(std::move(a));
+        requireOwnStreams(a, b);
+    }
+    SECTION("copy assignment") {
+        TestType b;
+        b = a;
+        requireOwnStreams(a, b);
+    }
+    SECTION("move assignment") {
+        TestType b;
+        b = std::move(a);
+        requireOwnStreams(a, b);
+    }
+}
+// NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
+
+TEST_CASE("GHap a moved lease returns its proxy to the pool once", "[hap][standard]") {
+    // A lease moved into another hands the proxy on; the one moved from returns nothing, so the pool
+    // gets exactly one proxy back: the next lease receives it, the one after that a new proxy.
+    Gem::Hap::GRandomLeasePool pool;
+    GRandomBase const *leased = nullptr;
+    {
+        auto lease = pool.acquire();
+        leased = &*lease;
+        auto const moved = std::move(lease);
+        REQUIRE(moved.operator->() == leased);
+        std::ignore = moved->operator()(); // draws through the lease
+    }
+    auto const first = pool.acquire();
+    auto const second = pool.acquire();
+    CHECK(&*first == leased);
+    REQUIRE(second.operator->() != nullptr);
+    CHECK(&*second != leased);
+}
+
+TEST_CASE("GHap the factory and its containers report sizes and positions", "[hap][standard]") {
+    CHECK(std::string_view(Gem::Hap::cpuEngineName()) == "xoshiro256++");
+    CHECK(GRandomFactory::currentArraySize() == DEFAULT_ARRAY_SIZE);
+    CHECK(GRandomFactory::bufferSize() == DEFAULT_FACTORY_BUFFER_SIZE);
+    CHECK(GRandomContainer::size() == DEFAULT_ARRAY_SIZE);
+    CHECK(GRandomT<RandomSource::QUEUE>::threadId() == std::this_thread::get_id());
+
+    // A container comes full; its position advances by one per word served
+    auto const factory = randomFactory();
+    std::unique_ptr<GRandomContainer> p;
+    for(int i = 0; i < 100 && not p; ++i) {
+        p = factory->getNewRandomContainer();
+    }
+    REQUIRE(p);
+    CHECK(p->currentPosition() == 0);
+    for(int i = 0; i < 7; ++i) {
+        std::ignore = p->next();
+    }
+    CHECK(p->currentPosition() == 7);
+    CHECK_FALSE(p->empty());
+    factory->returnUsedPackage(std::move(p));
 }

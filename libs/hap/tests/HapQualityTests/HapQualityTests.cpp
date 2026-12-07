@@ -47,6 +47,7 @@
 #include <cmath>
 #include <cstdint>
 #include <random>
+#include <tuple>
 #include <vector>
 
 #include <catch2/catch_template_test_macros.hpp>
@@ -166,6 +167,29 @@ TEST_CASE("Hap quality: scalar xoshiro256++ engine contract", "[hap][quality]") 
             }
         }
         REQUIRE(differ);
+    }
+    SECTION("default construction uses one fixed seed") {
+        GXoshiro256pp a;
+        GXoshiro256pp b;
+        GXoshiro256pp seeded(12345ULL);
+        bool differs_from_seeded = false;
+        for(int i = 0; i < 100; ++i) {
+            auto const x = a();
+            REQUIRE(x == b());
+            differs_from_seeded = differs_from_seeded || (x != seeded());
+        }
+        CHECK(differs_from_seeded);
+    }
+    SECTION("discard(z) skips z draws") {
+        GXoshiro256pp skipped(12345ULL);
+        GXoshiro256pp drawn(12345ULL);
+        skipped.discard(37);
+        for(int i = 0; i < 37; ++i) {
+            std::ignore = drawn();
+        }
+        for(int i = 0; i < 20; ++i) {
+            REQUIRE(skipped() == drawn());
+        }
     }
     SECTION("full 64-bit range advertised") {
         REQUIRE((GXoshiro256pp::min)() == 0ULL);

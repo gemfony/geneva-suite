@@ -41,6 +41,7 @@ ADD_EXECUTABLE(${EXECUTABLENAME}
 # Hap is consumed in isolation here: link the Hap library + Common, not the
 # whole Geneva stack (and deliberately NOT gemfony-hap).
 SET(LIBRARIES_TO_LINK
+		hap-test-support
 		${HAP_LIBNAME}
 		${COMMON_LIBNAME}
 		${Boost_LIBRARIES}
