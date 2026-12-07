@@ -28,42 +28,60 @@
  ********************************************************************************/
 
 /**
- * Tests of the separable CMA evolution strategy and its personality traits through their public
- * interface: setting and reading the strategy parameters, and the checks of invalid ones.
+ * Tests of the separable CMA evolution strategy through its public interface: how its settings lambda
+ * and mu shape the population of a run. The refusal of an invalid initial sigma is checked with its
+ * message in GAlgorithmSettingsTests.cpp; the convergence cases are in GOptimizationAlgorithmsTests.cpp.
  */
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
 
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
 
+#include "GSphereTestIndividual.hpp"
+
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
+using Gem::Geneva::Tests::GFlatSphereT;
+
+namespace {
+/// The iterations of a run of evaluationsOfFourIterations()
+constexpr std::uint32_t ITERATIONS = 4;
+
+/**
+ * @brief The evaluations of a run of four iterations on a 5-dimensional sphere
+ * @param lambda The setting lambda @param mu The setting mu @return The number of evaluations
+ */
+std::uint64_t evaluationsOfFourIterations(std::size_t lambda, std::size_t mu) {
+    auto const cma = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+    cma->settings().lambda = lambda;
+    cma->settings().mu = mu;
+    cma->settings().max_iterations = ITERATIONS;
+    cma->settings().max_stall_iterations = 0;
+    cma->settings().report_interval = 0;
+    cma->push_back(GFlatSphereT<5>().clone());
+    cma->optimize();
+    REQUIRE(cma->iteration() == ITERATIONS);
+    return cma->nEvaluations();
+}
+} // namespace
 
 /******************************************************************************/
 
-TEST_CASE("GSepCmaEvolutionStrategy: strategy parameters can be set and read", "[geneva][sepcma]") {
-    OA::GSepCmaEvolutionStrategy p_test;
-
-    auto s = p_test.settings();
-    s.lambda = 20;
-    s.mu = 7;
-    s.use_diagonal_cma = false;
-    s.pareto_mode = true;
-    s.initial_sigma = 0.5;
-    p_test.settings() = s;
-    CHECK_NOTHROW(p_test.checkSettings());
-    CHECK(p_test.settings().lambda == 20);
-    CHECK(p_test.settings().mu == 7);
-    CHECK(p_test.settings().use_diagonal_cma == false);
-    CHECK(p_test.settings().pareto_mode == true);
-    CHECK(std::abs(p_test.settings().initial_sigma - 0.5) < 1.e-9);
-}
-
-TEST_CASE("GSepCmaEvolutionStrategy: an invalid initial sigma is refused", "[geneva][sepcma]") {
-    OA::GSepCmaEvolutionStrategy p_test;
-    p_test.settings().initial_sigma = -1.;
-    CHECK_THROWS(p_test.checkSettings());
+TEST_CASE(
+    "GSepCmaEvolutionStrategy: lambda sets the offspring of an iteration and is derived when 0",
+    "[geneva][sepcma]"
+) {
+    // Every iteration samples lambda offspring anew. lambda 0 derives the textbook default
+    // 4 + floor(3 ln n), 8 for n = 5; a lambda below 4 is raised to 4. mu 0 takes lambda / 2, and a
+    // mu above lambda is lowered to lambda -- a run with either must work. A red means that the
+    // population size of a run is not the one the settings describe.
+    CHECK(evaluationsOfFourIterations(6, 3) == std::uint64_t{ITERATIONS} * 6);
+    CHECK(evaluationsOfFourIterations(0, 0) == std::uint64_t{ITERATIONS} * 8);
+    CHECK(evaluationsOfFourIterations(2, 1) == std::uint64_t{ITERATIONS} * 4);
+    CHECK(evaluationsOfFourIterations(10, 30) == std::uint64_t{ITERATIONS} * 10);
 }
 
 /******************************************************************************/

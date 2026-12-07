@@ -44,17 +44,25 @@ using namespace Gem::Geneva;
 using namespace Gem::Geneva::Genome;
 
 /******************************************************************************/
-TEST_CASE("adaptGaussGroup: mode NEVER leaves values and state untouched", "[kernel]") {
+TEST_CASE(
+    "adaptGaussGroup: mode NEVER leaves the values sigma and the counter untouched",
+    "[kernel]"
+) {
     Gem::Hap::GRandomT<Gem::Hap::RandomSource::QUEUE> gr;
     GaussConfig<double> cfg;
     cfg.mode = AdaptionMode::NEVER;
     GaussState<double> st;
+    st.sigma = 0.5;
+    st.counter = 0;
     std::vector<double> v{1., 2., 3.};
     const auto before = v;
 
     const auto n = adaptGaussGroup<double>(cfg, st, std::span<double>(v), gr);
     CHECK(n == 0);
     CHECK(v == before);
+    CHECK(st.sigma == 0.5);
+    CHECK(st.counter == 0);
+    CHECK(st.ad_prob == 1.); // its default
 }
 
 /******************************************************************************/
@@ -137,13 +145,16 @@ TEST_CASE("adaptGaussGroup: ad_prob self-adapts and stays within its min and max
     cfg.max_ad_prob = 1.0;
     GaussState<double> st;
     st.ad_prob = 0.5;
+    bool changed = false;
 
     std::vector<double> v(1, 0.);
     for(int i = 0; i < 200; ++i) {
         adaptGaussGroup<double>(cfg, st, std::span<double>(v), gr);
         CHECK(st.ad_prob >= cfg.min_ad_prob);
         CHECK(st.ad_prob <= cfg.max_ad_prob);
+        changed = changed || st.ad_prob != 0.5;
     }
+    CHECK(changed); // 200 log-normal steps of rate 0.1 are never all exactly 0
 }
 
 /******************************************************************************/
@@ -254,15 +265,30 @@ TEST_CASE("adaptFlip*Group: ad_prob self-adapts and stays within its min and max
     cfg.adapt_ad_prob = 0.1;
     cfg.min_ad_prob = 0.05;
     cfg.max_ad_prob = 1.0;
-    FlipState st;
-    st.ad_prob = 0.5;
 
-    std::vector<std::int32_t> v(1, 0);
-    for(int i = 0; i < 200; ++i) {
-        adaptFlipIntGroup(cfg, st, std::span<std::int32_t>(v), gr);
-        CHECK(st.ad_prob >= cfg.min_ad_prob);
-        CHECK(st.ad_prob <= cfg.max_ad_prob);
-    }
+    // Both flip kernels: ad_prob moves (200 log-normal steps of rate 0.1 are never all exactly 0)
+    // and stays within its bounds
+    auto const check_kernel = [&](auto const &adapt) {
+        FlipState st;
+        st.ad_prob = 0.5;
+        bool changed = false;
+        for(int i = 0; i < 200; ++i) {
+            adapt(st);
+            CHECK(st.ad_prob >= cfg.min_ad_prob);
+            CHECK(st.ad_prob <= cfg.max_ad_prob);
+            changed = changed || st.ad_prob != 0.5;
+        }
+        CHECK(changed);
+    };
+
+    std::vector<std::int32_t> iv(1, 0);
+    check_kernel([&](FlipState &st) {
+        adaptFlipIntGroup(cfg, st, std::span<std::int32_t>(iv), gr);
+    });
+    std::vector<std::uint8_t> bv(1, 0);
+    check_kernel([&](FlipState &st) {
+        adaptFlipBoolGroup(cfg, st, std::span<std::uint8_t>(bv), gr);
+    });
 }
 
 /******************************************************************************/
@@ -390,17 +416,24 @@ TEST_CASE("adaptBiGaussGroup: works in float precision", "[kernel]") {
 // Integer Gauss kernel
 /******************************************************************************/
 
-TEST_CASE("adaptGaussIntGroup: mode NEVER leaves values and state untouched", "[kernel]") {
+TEST_CASE(
+    "adaptGaussIntGroup: mode NEVER leaves the values sigma and the counter untouched",
+    "[kernel]"
+) {
     Gem::Hap::GRandomT<Gem::Hap::RandomSource::QUEUE> gr;
     GaussConfig<double> cfg;
     cfg.mode = AdaptionMode::NEVER;
     GaussState<double> st;
+    st.sigma = 0.5;
     std::vector<std::int32_t> v{1, 2, 3};
     const auto before = v;
 
     const auto n = adaptGaussIntGroup(cfg, st, std::span<std::int32_t>(v), 100, gr);
     CHECK(n == 0);
     CHECK(v == before);
+    CHECK(st.sigma == 0.5);
+    CHECK(st.counter == 0);
+    CHECK(st.ad_prob == 1.); // its default
 }
 
 /******************************************************************************/
@@ -498,13 +531,16 @@ TEST_CASE("adaptGaussIntGroup: sigma self-adapts and stays within its min and ma
     cfg.adaption_threshold = 1;
     GaussState<double> st;
     st.sigma = 0.5;
+    bool changed = false;
 
     std::vector<std::int32_t> v(1, 0);
     for(int i = 0; i < 200; ++i) {
         adaptGaussIntGroup(cfg, st, std::span<std::int32_t>(v), 100, gr);
         CHECK(st.sigma >= cfg.min_sigma);
         CHECK(st.sigma <= cfg.max_sigma);
+        changed = changed || st.sigma != 0.5;
     }
+    CHECK(changed); // a self-adaption changes sigma by one ULP at least
 }
 
 /******************************************************************************/

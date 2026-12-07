@@ -986,10 +986,12 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// Every concrete factory supplies clone(); the meta factory's clone carries a factory of the
-// sub-individuals of its own, so a change of the clone's sub-factory leaves the original alone
+// Every concrete factory supplies clone(); the meta factory's clone is another factory with the same
+// configuration file that produces meta-individuals. Whether the clone shares the factory of the
+// sub-individuals cannot be seen through the public interface: the meta factory never changes that
+// factory after registering it, and registerIndividualFactory() replaces the clone's own pointer.
 TEST_CASE(
-    "Meta-optimizer: a clone of the factory produces with a sub-factory of its own",
+    "Meta-optimizer: a clone of the factory is another factory that produces with the same file",
     "[geneva][meta]"
 ) {
     Gem::Common::GRunDirectory const dir(Fs::temp_directory_path(), "geneva-meta-clone");
