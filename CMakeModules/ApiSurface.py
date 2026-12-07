@@ -45,7 +45,9 @@ difference and the command that accepts it). Each part is one sorted list, one e
   build-interface.txt  each function of the installed CMake modules with its arguments and keywords,
                        the package with the variables it sets, the targets it exports (that of a
                        consumer compared only when the consumer is built), the program
-                       geneva-optimize
+                       geneva-optimize, and each setting of the build driver's configuration file
+                       (scripts/genevaConfig.gcfg, the template every build directory's .gcfg is
+                       copied from)
   (the guide)          each C++ and CMake block of the guide, and each @code block of the class
                        comments, that --guide names is the marked region of a program of the tree,
                        which is built and run (compared, nothing written)
@@ -594,12 +596,13 @@ def guide_blocks(guide, source):
 
 # -- Part 6: the build interface ------------------------------------------------------------------
 
-def build_interface(modules, package, exported, program):
+def build_interface(modules, package, exported, program, build_config=None):
     """Part 6: each function the installed CMake modules define, with the number of its leading
     arguments ("more" if it takes further ones) and the keywords it parses; the package, with the
-    variables its configuration file sets; the targets it exports; the program geneva-optimize. That
-    a project uses them against an installation is held by the test GenevaInstalledPackageProbes
-    (the project template built against an installation)."""
+    variables its configuration file sets; the targets it exports; the program geneva-optimize; each
+    setting (a line KEY=value) of the build driver's configuration file. That a project uses them
+    against an installation is held by the test GenevaInstalledPackageProbes (the project template
+    built against an installation)."""
     found = []
     for module in modules:
         source = pathlib.Path(module).read_text()
@@ -624,6 +627,9 @@ def build_interface(modules, package, exported, program):
                   re.findall(r"^add_library\((\S+) (\w+) IMPORTED\)", targets.read_text(), re.M)]
     if program:
         found.append(f"program {pathlib.Path(program).name}")
+    if build_config:
+        found += [f"{build_config.name}: setting {key}" for key in
+                  re.findall(r"^\s*([A-Za-z_]\w*)=", build_config.read_text(), re.M)]
     return found
 
 
@@ -644,6 +650,8 @@ def main():
     parser.add_argument("--exported-targets", type=pathlib.Path,
                         help="the directory where CMake writes the export file it installs "
                              "(<build>/CMakeFiles/Export; part 6)")
+    parser.add_argument("--build-config", type=pathlib.Path,
+                        help="the build driver's configuration file, scripts/genevaConfig.gcfg (part 6)")
     parser.add_argument("--guide", type=pathlib.Path, nargs="+",
                         help="the guide and the headers whose code blocks are regions of programs "
                              "(part 5, check only)")
@@ -662,7 +670,7 @@ def main():
     if args.cmake_modules:
         lists["build-interface.txt"] = build_interface(args.cmake_modules.split(","),
                                                        args.package_config, args.exported_targets,
-                                                       args.optimizer)
+                                                       args.optimizer, args.build_config)
     if args.doxygen:
         xml, refids = doxygen_xml(args.doxygen, args.doxyfile, args.doxygen_input, args.work)
         listed, this = members(xml, refids), this_members(THIS_ROOT, xml, refids)

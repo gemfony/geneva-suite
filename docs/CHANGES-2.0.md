@@ -2051,6 +2051,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
     `GGenomeT` sees on `this->`; the test `GenomeThisMembersCapped` lets its count only fall),
     `who-calls-what.md` (the members by the role of the user who calls them), and the `@code` examples of
     the class comments of `GGenomeT`, `GIndividualFactoryT` and `GSettings` are compiled (`class_comments.cpp`).
+  - `docs/api-surface/build-interface.txt` also lists the settings of the build driver's configuration file
+    (`scripts/genevaConfig.gcfg`), so that a renamed, added or removed setting turns `ApiSurfaceUnchanged` red.
 - **Names that were wrong** (source-breaking; a checkpoint that holds a monitor under its old name
   does not load):
 
