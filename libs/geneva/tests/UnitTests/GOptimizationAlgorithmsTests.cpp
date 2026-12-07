@@ -47,6 +47,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <concepts>
 #include <cstddef>
@@ -64,6 +65,7 @@
 #include <optional>
 #include <ranges>
 #include <set>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -89,6 +91,7 @@
 #include "common/testing/GStandardTests.hpp"
 #include "common/testing/GTestSupport.hpp"
 #include "courtier/GLauncherT.hpp"
+#include "geneva/GFaultInjector.hpp"
 #include "geneva/GOptimizationDescription.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GOptimizer.hpp"
@@ -7566,4 +7569,310 @@ TEST_CASE("GOptimizer reports its monitors and what it carries over", "[oa][gopt
     CHECK(go.copyBestIndividualsOnly());
     go.setCopyBestIndividualsOnly(false);
     CHECK_FALSE(go.copyBestIndividualsOnly());
+}
+
+/******************************************************************************/
+// What the algorithms do in the situations a short run on a sphere does not reach: failed
+// evaluations in the first iteration of a swarm, a growing population, the error estimate of the
+// gradient descent, and the halts by quality and by time
+
+namespace {
+/** @brief Fails the first @p n evaluations of one swarm neighborhood in the first iteration */
+class GFirstIterationLosses : public Gem::Geneva::GFaultInjector {
+public:
+    GFirstIterationLosses(std::size_t neighborhood, std::size_t n)
+      : neighborhood_(neighborhood)
+      , n_(n) {
+    }
+    Fault evaluate(const Genome::GGenome &item, Gem::Hap::GRandomBase & /*gr*/) override {
+        auto const traits = std::dynamic_pointer_cast<OA::GSwarmAlgorithmPersonalityTraits>(
+            item.scratch().personalityRef()
+        );
+        if(traits && traits->neighborhood() == neighborhood_ && item.assignedIteration() == 0 &&
+           n_failed_.fetch_add(1) < n_) {
+            return Fault::FLAG_ERROR;
+        }
+        return Fault::NONE;
+    }
+    /** @return The evaluations that were made to fail */
+    [[nodiscard]] std::size_t nFailed() const {
+        return std::min(n_failed_.load(), n_);
+    }
+
+private:
+    std::size_t neighborhood_;
+    std::size_t n_;
+    std::atomic<std::size_t> n_failed_{0};
+};
+
+/** The population sizes seen after each iteration, written by GPopulationSizeMonitor */
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): the run calls a clone of the monitor
+std::vector<std::size_t> population_sizes;
+
+/** A pluggable monitor that records the population size after each iteration */
+class GPopulationSizeMonitor final
+  : public Gem::Common::GReflectiveInterfaceT<GPopulationSizeMonitor, OA::GMonitorBase> {
+    friend struct Gem::Weft::GAccess;
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "GPopulationSizeMonitor";
+
+private:
+    void
+    observe_(Gem::Geneva::InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override {
+        if(when == Gem::Geneva::InfoMode::ITERATION) {
+            population_sizes.push_back(algorithm.size());
+        }
+    }
+};
+} // namespace
+
+GEM_REGISTER_ARCHIVABLE(GPopulationSizeMonitor) // NOLINT
+
+TEST_CASE(
+    "Swarm: members lost in the first iteration are replaced by random particles",
+    "[flat][oa][faultinj]"
+) {
+    // Two of the four evaluations of neighborhood 1 fail in the first iteration; the consumer
+    // returns substitutes, copies of members that may belong to other neighborhoods. The swarm
+    // counts its neighborhoods again, trims the ones that grew and fills the short one with random
+    // particles, so that every later iteration starts with its nominal topology. A red means that a
+    // failed first evaluation ends the run or breaks the topology.
+    auto injector = std::make_unique<GFirstIterationLosses>(1, 2);
+    auto const *const watch = injector.get();
+    Gem::Geneva::GFaultInjectorRegistry::set(std::move(injector));
+
+    auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
+    pop->settings().n_neighborhoods = 3;
+    pop->settings().n_neighborhood_members = 4;
+    pop->settings().max_iterations = 5;
+    pop->settings().max_stall_iterations = 0;
+    pop->settings().report_interval = 100000;
+    pop->settings().emit_termination_reason = false;
+    pop->push_back(GSphereOA().clone());
+    CHECK_NOTHROW(pop->optimize());
+    Gem::Geneva::GFaultInjectorRegistry::clear();
+
+    CHECK(watch->nFailed() == 2); // the case was really met
+    CHECK(pop->size() == 12);
+    for(std::size_t n = 0; n < 3; ++n) {
+        CAPTURE(n);
+        CHECK(pop->currentNNeighborhoodMembers(n) == 4);
+    }
+    auto best = pop->getBestGlobalIndividual<GSphereOA>();
+    REQUIRE(best);
+    CHECK(std::isfinite(best->rawFitness(0)));
+}
+
+/******************************************************************************/
+
+TEST_CASE("EA: a growth rate grows the population each iteration up to its maximum", "[flat][oa]") {
+    // growth_rate adds that many children per iteration (from the second on) while the grown
+    // population stays within max_population_size; the setting population_size follows, so that a
+    // run resumed from a checkpoint has the grown population. A red means that the population does not
+    // grow, grows beyond its maximum, or that the setting does not follow.
+    population_sizes.clear();
+    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    pop->settings().population_size = 6;
+    pop->settings().n_parents = 2;
+    pop->settings().growth_rate = 2;
+    pop->settings().max_population_size = 11;
+    pop->settings().max_iterations = 6;
+    pop->settings().max_stall_iterations = 0;
+    pop->settings().report_interval = 1;
+    pop->registerMonitor(std::make_shared<GPopulationSizeMonitor>());
+    pop->push_back(GSphereOA().clone());
+    pop->setAdaptionConfig(GSphereOA().testAdaptionConfig());
+    REQUIRE_NOTHROW(pop->optimize());
+
+    CHECK(population_sizes == std::vector<std::size_t>{6, 8, 10, 10, 10, 10});
+    CHECK(pop->settings().population_size == 10);
+    CHECK(pop->size() == 10);
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Conjugate gradient descent estimates the errors of its parameters at the minimum",
+    "[flat][oa]"
+) {
+    // At the minimum of the sphere f = sum x_k^2 the curvature is 2 in every direction, so the
+    // error with the definition UP is sqrt(UP), the same for every parameter: f rises by UP at
+    // x = +-sqrt(UP). The estimate is given in the normalized internal coordinate, in which the
+    // range of 50 of each parameter has width 1: sqrt(UP) / 50. FULL builds the covariance as well;
+    // MINOS adds the asymmetric bounds, which on a parabola equal the symmetric error. A red means
+    // that the estimate is not made, or that its numbers are not the curvature's.
+    using EM = OA::ErrorEstimationMode;
+    constexpr double RANGE = 50.; // GSphereWideOA: [-25, 25)
+    auto const estimate = [](EM mode, double up) {
+        auto const pop = std::make_shared<OA::GConjugateGradientDescent>();
+        pop->settings().n_starting_points = 1;
+        pop->settings().max_iterations = 200;
+        pop->settings().report_interval = 100000;
+        pop->settings().error_estimation = mode;
+        pop->settings().error_definition = up;
+        pop->push_back(GSphereWideOA().clone());
+        pop->optimize();
+        return pop->lastErrorEstimate();
+    };
+
+    for(EM const mode : {EM::DIAGONAL, EM::FULL, EM::MINOS}) {
+        CAPTURE(mode);
+        auto const e1 = estimate(mode, 1.);
+        auto const e4 = estimate(mode, 4.);
+        REQUIRE(e1.valid);
+        REQUIRE(e4.valid);
+        REQUIRE(e1.parameter_errors.size() == N_DIM);
+        for(std::size_t j = 0; j < N_DIM; ++j) {
+            CAPTURE(j);
+            CHECK(std::abs(e1.parameter_errors[j] / (1. / RANGE) - 1.) < 0.05);
+            CHECK(std::abs(e4.parameter_errors[j] / e1.parameter_errors[j] - 2.) < 0.05);
+        }
+        CHECK(e1.covariance_valid == (mode != EM::DIAGONAL));
+        if(mode == EM::MINOS) {
+            REQUIRE(e1.minos_valid);
+            for(std::size_t j = 0; j < N_DIM; ++j) {
+                CAPTURE(j);
+                CHECK(std::abs(e1.minos_low[j] / e1.parameter_errors[j] - 1.) < 0.05);
+                CHECK(std::abs(e1.minos_high[j] / e1.parameter_errors[j] - 1.) < 0.05);
+            }
+        }
+    }
+    CHECK_FALSE(estimate(EM::NONE, 1.).valid);
+}
+
+/******************************************************************************/
+
+TEST_CASE("A run ends at its quality threshold and says so", "[flat][oa]") {
+    // With a quality threshold and no other limit within reach, the run ends in the iteration whose
+    // best reaches the threshold, and emit_termination_reason names the reason. A red means that the
+    // threshold does not end a run or that the run does not say why it ended.
+    auto const log = std::make_shared<GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    pop->settings().population_size = 18;
+    pop->settings().n_parents = 6;
+    pop->settings().max_iterations = 100000;
+    pop->settings().max_stall_iterations = 0;
+    pop->settings().quality_threshold = 1.;
+    pop->settings().report_interval = 100000;
+    pop->settings().emit_termination_reason = true;
+    pop->push_back(GSphereOA().clone());
+    pop->setAdaptionConfig(GSphereOA().testAdaptionConfig());
+    pop->optimize();
+    GEM_LOGGER.resetLogTargets();
+
+    CHECK(pop->bestGlobalFitness().raw <= 1.);
+    CHECK(pop->iteration() < 100000);
+    CHECK(log->messagesWith({"quality threshold 1 has been reached"}).size() == 1);
+}
+
+/******************************************************************************/
+
+TEST_CASE("A run ends after its maximum duration and says so", "[flat][oa]") {
+    // With max_duration of one second and no other limit within reach, the run ends after that
+    // second (and not much later), and emit_termination_reason names the reason. A red means that a
+    // run with a time limit does not end in time.
+    auto const log = std::make_shared<GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    pop->settings().population_size = 6;
+    pop->settings().n_parents = 2;
+    pop->settings().max_iterations = std::numeric_limits<std::uint32_t>::max();
+    pop->settings().max_stall_iterations = 0;
+    pop->settings().max_duration = Gem::Common::GHmsDuration{std::chrono::seconds(1)};
+    pop->settings().report_interval = 100000;
+    pop->settings().emit_termination_reason = true;
+    pop->push_back(GSphereOA().clone());
+    pop->setAdaptionConfig(GSphereOA().testAdaptionConfig());
+    auto const start = std::chrono::steady_clock::now();
+    pop->optimize();
+    auto const elapsed = std::chrono::steady_clock::now() - start;
+    GEM_LOGGER.resetLogTargets();
+
+    CHECK(elapsed >= std::chrono::seconds(1));
+    CHECK(elapsed < std::chrono::seconds(30));
+    CHECK(log->messagesWith({"maximum time frame has been exceeded"}).size() == 1);
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Parameter scan: a parameter set prints each of its values with its position",
+    "[flat][oa][ps]"
+) {
+    // The output operator of ParSet lists the parameters by type, each as "position:value", and
+    // leaves out a type without values. A red means that a value is printed at the wrong position or
+    // under the wrong type.
+    OA::ParSet p;
+    p.b_par_vec = {{.value = true, .pos = 0}, {.value = false, .pos = 2}};
+    p.i_par_vec = {{.value = -7, .pos = 1}};
+    p.d_par_vec = {{.value = 0.5, .pos = 3}, {.value = -2.25, .pos = 4}};
+    std::ostringstream out;
+    out << p;
+    std::string const text = out.str();
+    CHECK(text.contains("# Boolean data\n0:true, 2:false\n"));
+    CHECK(text.contains("# std::int32_t data\n1:-7\n"));
+    CHECK(text.contains("# double data\n3:0.5, 4:-2.25\n"));
+    CHECK_FALSE(text.contains("# float data"));
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "A parameter-scan specification is read into its index bounds and step count",
+    "[flat][oa][ps]"
+) {
+    // Each fragment gives the index, the lower and upper bound and the number of steps (100 when
+    // left out); a boolean gives the index and, optionally, the steps. A new description replaces
+    // the old one. A simple scan discards the explicit fragments beside it with a warning. A red
+    // means that a bound, a sign or a step count lands in the wrong field.
+    Genome::GParameterPropertyParser ppp(
+        "d(0, -10.3, 12.8, 100), i(1, 0, 5, 20), f(2, -2, 10), b(3)"
+    );
+    auto [d_it, d_end] = ppp.iterators<double>();
+    REQUIRE(std::distance(d_it, d_end) == 1);
+    CHECK(d_it->index == 0);
+    CHECK(d_it->lower_boundary == -10.3);
+    CHECK(d_it->upper_boundary == 12.8);
+    CHECK(d_it->n_steps == 100);
+    auto [i_it, i_end] = ppp.iterators<std::int32_t>();
+    REQUIRE(std::distance(i_it, i_end) == 1);
+    CHECK(i_it->index == 1);
+    CHECK(i_it->lower_boundary == 0);
+    CHECK(i_it->upper_boundary == 5);
+    CHECK(i_it->n_steps == 20);
+    auto [f_it, f_end] = ppp.iterators<float>();
+    REQUIRE(std::distance(f_it, f_end) == 1);
+    CHECK(f_it->index == 2);
+    CHECK(f_it->lower_boundary == -2.F);
+    CHECK(f_it->upper_boundary == 10.F);
+    CHECK(f_it->n_steps == 100);
+    auto [b_it, b_end] = ppp.iterators<bool>();
+    REQUIRE(std::distance(b_it, b_end) == 1);
+    CHECK(b_it->index == 3);
+
+    ppp.setNewParameterDescription("d(4, 1., 2., 3)");
+    CHECK(ppp.rawParameterDescription() == "d(4, 1., 2., 3)");
+    CHECK(ppp.isParsed());
+    auto [d2_it, d2_end] = ppp.iterators<double>();
+    REQUIRE(std::distance(d2_it, d2_end) == 1);
+    CHECK(d2_it->index == 4);
+    auto [i2_it, i2_end] = ppp.iterators<std::int32_t>();
+    CHECK(i2_it == i2_end);
+
+    auto const log = std::make_shared<GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    ppp.setNewParameterDescription("s(50), d(0, -1., 1., 10)");
+    GEM_LOGGER.resetLogTargets();
+    CHECK(ppp.nSimpleScanItems() == 50);
+    auto [d3_it, d3_end] = ppp.iterators<double>();
+    CHECK(d3_it == d3_end);
+    CHECK(log->messagesWith({"The explicit components will be discarded"}).size() == 1);
 }

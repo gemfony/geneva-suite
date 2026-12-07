@@ -37,8 +37,10 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 
+#include "common/testing/GTestSupport.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
 
 #include "GSphereTestIndividual.hpp"
@@ -85,3 +87,76 @@ TEST_CASE(
 }
 
 /******************************************************************************/
+
+/******************************************************************************/
+
+TEST_CASE(
+    "GSepCmaEvolutionStrategy: a reset makes the next run start from its own start",
+    "[geneva][sepcma]"
+) {
+    // resetToOptimizationStart() forgets the distribution of the run before (mean, step size,
+    // covariance, paths), so a second run on the same object behaves like a first one: it samples
+    // lambda offspring per iteration and starts at the sigma of its settings. A red means that a
+    // second run goes on with the shrunken step size of the first and makes (almost) no progress, or
+    // that it carries a distribution of another dimension.
+    auto const cma = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+    cma->settings().lambda = 6;
+    cma->settings().max_iterations = 30;
+    cma->settings().max_stall_iterations = 0;
+    cma->settings().report_interval = 0;
+    cma->push_back(GFlatSphereT<5>().clone());
+    cma->optimize();
+    double const first_best = cma->bestGlobalFitness().raw;
+    CHECK(first_best < 45.);
+
+    cma->resetToOptimizationStart();
+    CHECK(cma->empty());
+    CHECK(cma->iteration() == 0);
+    cma->push_back(GFlatSphereT<3>().clone()); // another dimension: the state is built anew
+    REQUIRE_NOTHROW(cma->optimize());
+    CHECK(cma->nEvaluations() == std::uint64_t{30} * 6);
+    CHECK(cma->bestGlobalFitness().raw < 3. * 9.); // the 3-dimensional start is f = 27
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "GSepCmaEvolutionStrategy: a run resumed from its checkpoint goes on with its distribution",
+    "[geneva][sepcma]"
+) {
+    // The checkpoint carries the mean, the step size, the covariance and the paths; a run resumed
+    // from it continues the search instead of starting again at the initial sigma, so it ends at least as
+    // well as the run that wrote it. A red means that the resumed run fails on the loaded state or
+    // loses its best.
+    namespace Fs = std::filesystem;
+    Fs::path const cp_dir = Gem::Common::Testing::processScratchPath("geneva-sepcma-resume-test");
+    Fs::remove_all(cp_dir);
+
+    auto const first = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+    first->settings().max_iterations = 20;
+    first->settings().max_stall_iterations = 0;
+    first->settings().report_interval = 0;
+    first->settings().checkpoint_interval = 1000; // the first iteration and the final one
+    first->settings().checkpoint_directory = cp_dir.string();
+    first->settings().checkpoint_base_name = "sepcma.cp";
+    first->push_back(GFlatSphereT<5>().clone());
+    first->optimize();
+    double const first_best = first->bestGlobalFitness().raw;
+
+    Fs::path final_checkpoint;
+    for(auto const &entry : Fs::directory_iterator(cp_dir)) {
+        if(entry.path().filename().string().contains("-final-")) {
+            final_checkpoint = entry.path();
+        }
+    }
+    REQUIRE(not final_checkpoint.empty());
+
+    auto const resumed = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+    resumed->loadCheckpoint(final_checkpoint);
+    Fs::remove_all(cp_dir);
+    resumed->settings().max_iterations = 40;
+    resumed->settings().checkpoint_interval = 0;
+    REQUIRE_NOTHROW(resumed->optimize(resumed->iteration() + 1));
+    CHECK(resumed->iteration() == 40);
+    CHECK(resumed->bestGlobalFitness().raw <= first_best);
+}
