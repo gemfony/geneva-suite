@@ -259,6 +259,10 @@ inline constexpr std::chrono::milliseconds CLIENT_RECONNECT_PAUSE_MAX{30'000};
 inline constexpr std::string_view BATCH_CONSUMER_CONFIG_FILE = "./config/GBatchConsumer.json";
 /// The configuration file of the CUDA backend (kernel, device, launch block size)
 inline constexpr std::string_view CUDA_BACKEND_CONFIG_FILE = "./config/GCUDABackend.json";
+/// The configuration file of the program backend (the program and its time limit)
+inline constexpr std::string_view PROGRAM_BACKEND_CONFIG_FILE = "./config/GProgramBackend.json";
+/// The name the program backend is registered under (the key "backend" of the batch consumer)
+inline constexpr std::string_view PROGRAM_BACKEND_NAME = "program";
 /// The name the CUDA backend is registered under (the key "backend" of the batch consumer)
 inline constexpr std::string_view CUDA_BACKEND_NAME = "cuda";
 /// The default launch block size (x) of a CUDA kernel with one thread per item

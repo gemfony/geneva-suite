@@ -50,6 +50,7 @@
 #include "common/testing/GTestSupport.hpp"
 #include "courtier/batch/GBatchConsumerConfig.hpp"
 #include "courtier/batch/GCUDABackendConfig.hpp"
+#include "courtier/batch/GProgramBackendT.hpp"
 #include "courtier/consumers/GMPIConsumerConfig.hpp"
 #include "courtier/consumers/GMqttConsumerConfig.hpp"
 #include "courtier/consumers/GNetworkedConsumerConfig.hpp"
@@ -216,6 +217,7 @@ TEST_CASE("No comment line of a library setting ends in a semicolon", "[geneva][
     checkSettings<Gem::Courtier::GMPICascadeConfig>("GMPICascadeConfig", found);
     checkSettings<Gem::Courtier::Batch::GBatchConsumerConfig>("GBatchConsumerConfig", found);
     checkSettings<Gem::Courtier::Batch::GCUDABackendConfig>("GCUDABackendConfig", found);
+    checkSettings<Gem::Courtier::Batch::GProgramBackendConfig>("GProgramBackendConfig", found);
 
     for(const auto &line : found) {
         UNSCOPED_INFO(line);

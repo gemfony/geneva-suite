@@ -269,6 +269,13 @@ ENDIF()
 # The batch consumer's own logic, exercised against stand-in backends: it needs no device and no
 # program, and is built in every build.
 gem_courtier_test(GCourtierBatchConsumerTests S GCourtierBatchConsumerTests.cpp)
+# The program backend, with a tiny evaluator program the build makes: no interpreter is needed
+ADD_EXECUTABLE(GBatchTestEvaluator programs/GBatchTestEvaluator.cpp)
+TARGET_LINK_LIBRARIES(GBatchTestEvaluator ${COMMON_LIBNAME} ${Boost_LIBRARIES})
+gem_courtier_test(GCourtierProgramBackendTests S GCourtierProgramBackendTests.cpp)
+ADD_DEPENDENCIES(GCourtierProgramBackendTests GBatchTestEvaluator)
+TARGET_COMPILE_DEFINITIONS(GCourtierProgramBackendTests PRIVATE
+	GEM_BATCH_TEST_EVALUATOR="$<TARGET_FILE:GBatchTestEvaluator>")
 # The CUDA backend, built only with it. The cases tagged [device] run kernels on a device:
 # registered only where this host has one.
 IF(GEM_CUDA_BACKEND_ENABLED)

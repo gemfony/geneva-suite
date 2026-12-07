@@ -49,6 +49,7 @@
 #include "courtier/batch/GBatchConsumerConfig.hpp"
 #include "courtier/batch/GCUDABackendConfig.hpp"
 #include "courtier/batch/GMarshallerProviderT.hpp"
+#include "courtier/batch/GProgramBackendT.hpp"
 
 namespace Gem::Courtier::Batch {
 
@@ -100,6 +101,9 @@ public:
         );
         (void)Gem::Common::readSettings<GCUDABackendConfig>(
             std::filesystem::path(Gem::Courtier::CUDA_BACKEND_CONFIG_FILE)
+        );
+        (void)Gem::Common::readSettings<GProgramBackendConfig>(
+            std::filesystem::path(Gem::Courtier::PROGRAM_BACKEND_CONFIG_FILE)
         );
     }
 

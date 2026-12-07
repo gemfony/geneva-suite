@@ -35,6 +35,7 @@ SET(COMMUNICATIONSOURCES
         GMPIPollCore.cpp
         GWebsocketPeer.cpp
         GWebsocketPeerTransport.cpp
+        batch/GProgramBackend.cpp
         )
 
 # The MPI consumer is header-only here (consumers/GMPIConsumerT.hpp, transport/GMPITransportT.hpp):

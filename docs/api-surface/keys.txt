@@ -193,6 +193,10 @@ GParameterScan.json: scan_mode enum RANDOM|GRID|AROUND_START
 GParameterScan.json: scan_sigma number
 GParameterScan.json: scan_sigma_absolute bool
 GParameterScan.json: termination_file null
+GProgramBackend.json: custom_options null
+GProgramBackend.json: evaluation_time_limit string
+GProgramBackend.json: program_name string
+GProgramBackend.json: remove_exec_temporaries bool
 GSepCmaEvolutionStrategy.json: checkpoint.base_name string
 GSepCmaEvolutionStrategy.json: checkpoint.directory string
 GSepCmaEvolutionStrategy.json: checkpoint.format enum BINARY|JSON
