@@ -122,7 +122,7 @@ struct GemCompat {
     std::uint32_t compiler_minor;
     std::uint32_t stdlib_family;     /* GEM_STDLIB_FAMILY_*                                     */
     std::uint32_t stdlib_version;    /* _GLIBCXX_RELEASE or _LIBCPP_VERSION                     */
-    std::uint32_t cxx_standard;      /* 20, 23, ... (mapped from __cplusplus)                   */
+    std::uint32_t cxx_standard;      /* __cplusplus (202302, ...)                               */
     std::uint32_t glibcxx_cxx11_abi; /* _GLIBCXX_USE_CXX11_ABI (0/1); 0 when not libstdc++      */
     std::uint32_t boost_version;     /* BOOST_VERSION                                           */
     std::uint32_t abi_flags;         /* GEM_ABI_FLAG_* bitfield                                 */
@@ -175,16 +175,9 @@ struct GemCompat {
 #define GEM_FP_GLIBCXX_CXX11_ABI 0u
 #endif
 
-/* C++ standard, mapped from __cplusplus to a plain year-based number (20, 23, ...). */
-#if __cplusplus >= 202302L
-#define GEM_FP_CXX_STANDARD 23u
-#elif __cplusplus >= 202002L
-#define GEM_FP_CXX_STANDARD 20u
-#elif __cplusplus >= 201703L
-#define GEM_FP_CXX_STANDARD 17u
-#else
-#define GEM_FP_CXX_STANDARD 0u
-#endif
+/* C++ standard: __cplusplus itself, so that every standard is matched exactly (C++23 and a later
+ * one, or a working draft, are told apart). */
+#define GEM_FP_CXX_STANDARD (static_cast<std::uint32_t>(__cplusplus))
 
 /* Build-mode ABI switches. */
 #ifdef _GLIBCXX_DEBUG
