@@ -27,6 +27,9 @@
 #
 ################################################################################
 
+# The options of every test directory (CommonGemBuild.cmake says why)
+ADD_COMPILE_OPTIONS(${GEM_TEST_COMPILE_OPTIONS})
+
 ADD_SUBDIRECTORY ( UnitTests )
 ADD_SUBDIRECTORY ( CompileFail )
 ADD_SUBDIRECTORY ( LifetimeTests )
