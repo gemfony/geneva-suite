@@ -88,6 +88,7 @@
 #include "geneva/genome/GGenomeFixedSizePriorityQueue.hpp"
 #include "geneva/genome/GGenomeLayout.hpp"
 #include "geneva/genome/GGenomeLayoutSerialization.hpp" // ChannelLayout (de)serialisation (layout interning)
+#include "geneva/genome/GGenomeMarshallerT.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/genome/GIndividualFactoryT.hpp"
 #include "geneva/genome/GIndividualModule.hpp" // individualManifest
@@ -1257,7 +1258,7 @@ TEST_CASE("GGenome: clone is independent", "[flat]") {
 /******************************************************************************/
 // External-result acceptance: a precomputed evaluation injected via process(res_vec) is taken
 // VERBATIM and marks the item PROCESSED, WITHOUT invoking the local evaluate(). This is the
-// GPU / external-marshaller path.
+// batch / external-marshaller path.
 TEST_CASE(
     "GGenome: external evaluation result is accepted verbatim (no local evaluate())",
     "[flat][external]"
@@ -3458,7 +3459,7 @@ TEST_CASE("Module loader refuses a broken module and says why", "[genome][module
         // ... namely Geneva's three kinds, each with its noun (consumers are the launcher's)
         CHECK(msg.contains("\"geneva.individual\" (individual)"));
         CHECK(msg.contains("\"geneva.oa\" (optimization algorithm)"));
-        CHECK(msg.contains("\"geneva.marshaller\" (GPU marshaller)"));
+        CHECK(msg.contains("\"geneva.marshaller\" (marshaller)"));
         CHECK_FALSE(msg.contains("\"courtier.consumer\""));
     }
 
@@ -3556,41 +3557,38 @@ TEST_CASE("The mpi consumer's options default to MPIConsumerConfig", "[genome][m
 
 namespace {
 /**
- * @brief A trivial host-only GPU marshaller: the flat-genome flatten/scatter scaffolding is complete in the
- * base, so a concrete marshaller is pure HOST code and needs no device code -- the problem's device kernel is
- * a separate, config-referenced source the GPU consumer's backend compiles at runtime (NVRTC), not part of
- * the marshaller. Used only to witness that a marshaller module contribution registers correctly.
+ * @brief A trivial marshaller: the flat-genome pack/unpack scaffolding is complete in the base, so a
+ * concrete marshaller is pure host code -- the evaluation is the backend's, configured in the
+ * backend's own file, not part of the marshaller. Used only to witness that a marshaller module
+ * contribution registers correctly.
  */
-class GProbeGPUMarshaller final : public GBaseGPUMarshallerT<double> {};
-
-/** The GPU-consumer configuration the probe marshaller names; its provider hands back the same */
-constexpr char PROBE_GPU_CONFIG_FILE[] = "config/ProbeGPU.json";
+class GProbeMarshaller final : public GGenomeMarshallerT<double> {};
 } // anonymous namespace
 
-// A runtime module may contribute a GPU marshaller (manifest kind "geneva.marshaller"): the device
-// adaptor that makes --consumer gpu work for a loaded problem. This pins the author helper (marshallerManifest)
-// and the registration mechanics the loader uses -- the whole marshaller (device target, GPU-config path and,
-// via the produced handle, the scalar kind) travels inside the provider with no manifest ABI change.
+// A runtime module may contribute a marshaller (manifest kind "geneva.marshaller"): the adaptor
+// that makes --consumer batch work for a loaded problem. This pins the author helper
+// (marshallerManifest) and the registration mechanics the loader uses -- the marshaller's item type
+// and scalar travel inside the provider with no manifest ABI change.
 TEST_CASE(
-    "Marshaller module manifest contributes a registrable GPU marshaller",
+    "Marshaller module manifest contributes a registrable marshaller",
     "[flat][module][marshaller]"
 ) {
-    // The author helper builds a one-contribution manifest tagged as the marshaller kind, carrying this host's
-    // own toolchain fingerprint (so it would pass the loader's compat gate).
-    const GemModuleManifest *manifest =
-        marshallerManifest<GProbeGPUMarshaller, "cuda", PROBE_GPU_CONFIG_FILE>();
+    const std::string key = Gem::Courtier::Batch::marshallerKey<GGenome>();
+    // The author helper builds a one-contribution manifest tagged as the marshaller kind, carrying
+    // this host's own toolchain fingerprint (so it would pass the loader's compat gate), named by
+    // the key of the marshaller store.
+    const GemModuleManifest *manifest = marshallerManifest<GProbeMarshaller>();
     REQUIRE(manifest != nullptr);
     CHECK(Gem::Common::moduleCompatMismatch(manifest->compat).empty());
     REQUIRE(manifest->contributions_count == 1);
     const GemContribution &contribution = manifest->contributions[0];
     CHECK(std::string_view(contribution.kind) == MARSHALLER_CONTRIBUTION_KIND);
-    CHECK(std::string(contribution.name_or_mnemonic) == "cuda");
-    CHECK(std::string_view(manifest->module_name) == "cuda");
+    CHECK(std::string(contribution.name_or_mnemonic) == key);
+    CHECK(std::string_view(manifest->module_name) == key);
     CHECK(contribution.subject == nullptr);
 
-    // The contribution thunk yields the marshaller provider across the plain-C void* boundary (the same
-    // move-out the loader does), carrying the device target, the GPU-consumer config path, and -- via the
-    // handle it hands out -- the device scalar kind.
+    // The contribution thunk yields the marshaller provider across the plain-C void* boundary (the
+    // same move-out the loader does).
     REQUIRE(contribution.make_factory != nullptr);
     void *raw = contribution.make_factory();
     REQUIRE(raw != nullptr);
@@ -3599,28 +3597,20 @@ TEST_CASE(
     );
     GMarshallerProviderPtr provider = std::move(*holder);
     REQUIRE(provider);
-    CHECK(provider->mnemonic() == "cuda");
-    CHECK(provider->gpuConfigFile() == PROBE_GPU_CONFIG_FILE);
-    CHECK(provider->provide()->scalarKind() == Gem::Courtier::GPU::GPUScalarKind::DOUBLE);
+    CHECK(provider->mnemonic() == key);
+    CHECK(provider->name().contains("GProbeMarshaller"));
 
-    // It registers into marshallerProviderStore() exactly like a compiled-in registerGPUMarshaller, and the
-    // one-per-target rule (setOnce) rejects a second marshaller for the same device target -- one problem per
-    // process, so a module cannot shadow an existing marshaller.
-    auto const store = Gem::Courtier::GPU::marshallerProviderStore();
-    store->remove("cuda"); // start from a clean slot (independent of any other test / registration)
-    CHECK(store->setOnce("cuda", provider));
-
-    const GemModuleManifest *other =
-        marshallerManifest<GProbeGPUMarshaller, "cuda", "config/OtherGPU.json">();
-    const std::unique_ptr<GMarshallerProviderPtr> holder2(
-        static_cast<GMarshallerProviderPtr *>(other->contributions[0].make_factory())
+    // It registers into the marshaller store exactly like a compiled-in registerMarshaller(), and
+    // the one-per-item-type rule (setOnce) rejects a second marshaller -- one problem per process,
+    // so a module cannot shadow an existing marshaller.
+    auto const store = Gem::Courtier::Batch::marshallerProviderStore<GGenome>();
+    store->remove(key); // start from a clean slot (independent of any other test / registration)
+    CHECK(store->setOnce(key, provider));
+    CHECK_THROWS_AS(
+        Gem::Courtier::Batch::registerMarshaller<GProbeMarshaller>(),
+        Gem::Common::GException
     );
-    GMarshallerProviderPtr const provider2 = std::move(*holder2);
-    CHECK_FALSE(
-        store->setOnce("cuda", provider2)
-    ); // collision: at most one marshaller per device target
-
-    store->remove("cuda"); // leave the process-global store as we found it
+    store->remove(key); // leave the process-global store as we found it
 }
 
 /******************************************************************************/
@@ -3723,13 +3713,10 @@ public:
 };
 
 /** @brief A marshaller provider whose code sees another store than the program */
-class GUnsharedMarshallerProvider final : public Gem::Courtier::GPU::GGPUMarshallerProviderBase {
+class GUnsharedMarshallerProvider final
+  : public Gem::Courtier::Batch::GMarshallerProviderIT<GGenome> {
 public:
-    /** @brief Hands out nothing @return nullptr */
-    std::shared_ptr<Gem::Courtier::GPU::GGPUMarshallerHandle> provide() override {
-        return nullptr;
-    }
-    /** @brief The device target @return "probe-unshared" */
+    /** @brief The key @return "probe-unshared" */
     [[nodiscard]] std::string mnemonic() const override {
         return "probe-unshared";
     }
@@ -3737,10 +3724,9 @@ public:
     [[nodiscard]] std::string name() const override {
         return "GUnsharedMarshallerProvider";
     }
-    /** @brief The GPU consumer's configuration file @return An empty path */
-    [[nodiscard]] const std::string &gpuConfigFile() const override {
-        static const std::string NONE;
-        return NONE;
+    /** @brief Builds nothing @return nullptr */
+    [[nodiscard]] consumer_ptr makeConsumer() const override {
+        return nullptr;
     }
     /** @brief Another store than the program's @return Its address */
     [[nodiscard]] const void *storeWitness() const override {
@@ -3870,49 +3856,45 @@ TEST_CASE(
     Gem::Geneva::LoadedModule taken;
     const GContributionHandler handler =
         genevaHandler(taken, Gem::Geneva::MARSHALLER_CONTRIBUTION_KIND);
-    auto const store = Gem::Courtier::GPU::marshallerProviderStore();
+    auto const store = Gem::Courtier::Batch::marshallerProviderStore<GGenome>();
+    const std::string key = Gem::Courtier::Batch::marshallerKey<GGenome>();
+    using Gem::Courtier::Batch::GMarshallerProviderT;
 
     SECTION("a provider that calls itself otherwise than its manifest entry") {
         const GemModuleManifest *manifest =
             Gem::Common::singleContributionManifest<GMarshallerProviderPtr>(
                 MARSHALLER_CONTRIBUTION_KIND,
                 "probe-stated",
-                [] {
-                    return std::make_shared<GGPUMarshallerProviderT<GProbeGPUMarshaller>>(
-                        "probe-provider",
-                        PROBE_GPU_CONFIG_FILE
-                    );
-                }
+                [] { return std::make_shared<GMarshallerProviderT<GProbeMarshaller>>(); }
             );
         CHECK(checkRefusal(handler, manifest->contributions[0]).empty());
         const std::string msg = takeRefusal(handler, manifest->contributions[0]);
         CHECK(msg.contains("'probe-stated'"));
-        CHECK(msg.contains("'probe-provider'"));
+        CHECK(msg.contains("'" + key + "'"));
         CHECK_FALSE(store->contains("probe-stated"));
-        CHECK_FALSE(store->contains("probe-provider"));
-        (void)store->remove("probe-provider"); // as found, if the refusal failed
+        CHECK_FALSE(store->contains(key));
+        (void)store->remove(key); // as found, if the refusal failed
     }
 
-    SECTION("a device target the store holds is refused before the module is called") {
-        registerGPUMarshaller<GProbeGPUMarshaller>("probe-taken", PROBE_GPU_CONFIG_FILE);
+    SECTION(
+        "a marshaller for an item type the store holds is refused before the module is called"
+    ) {
+        Gem::Courtier::Batch::registerMarshaller<GProbeMarshaller>();
         probeFactoryCalls() = 0;
         const GemModuleManifest *manifest =
             Gem::Common::singleContributionManifest<GMarshallerProviderPtr>(
                 MARSHALLER_CONTRIBUTION_KIND,
-                "probe-taken",
+                key,
                 [] {
                     ++probeFactoryCalls();
-                    return std::make_shared<GGPUMarshallerProviderT<GProbeGPUMarshaller>>(
-                        "probe-taken",
-                        PROBE_GPU_CONFIG_FILE
-                    );
+                    return std::make_shared<GMarshallerProviderT<GProbeMarshaller>>();
                 }
             );
         const std::string msg = checkRefusal(handler, manifest->contributions[0]);
-        CHECK(msg.contains("'probe-taken'"));
+        CHECK(msg.contains("'" + key + "'"));
         CHECK(msg.contains("already registered"));
         CHECK(probeFactoryCalls() == 0);
-        CHECK(store->remove("probe-taken"));
+        CHECK(store->remove(key));
     }
 
     SECTION("a module that does not share the program's store") {

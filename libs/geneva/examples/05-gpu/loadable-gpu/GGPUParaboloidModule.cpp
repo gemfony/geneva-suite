@@ -31,7 +31,7 @@
  * @file
  * The module glue that turns GGPUParaboloid into a RUNTIME-LOADABLE module carrying TWO contributions in one
  * shared object -- the optimization individual AND its GPU marshaller. This is the North Star of the loadable
- * module scheme: with both in one .so, `--individual libGGPUParaboloid.so --consumer gpu` runs a
+ * module scheme: with both in one .so, `--individual libGGPUParaboloid.so --consumer batch` runs a
  * runtime-loaded problem entirely on the device.
  *
  * The single-contribution author helpers (individualManifest / oaManifest / marshallerManifest) each emit a
@@ -77,15 +77,13 @@ void *makeIndividual() {
 }
 
 /**
- * @brief Contribution 2 -- the GPU marshaller, registered under the "cuda" device target, reading its
- * GPU-consumer config (backend + kernel selection) from Gem::Courtier::GPU_CONSUMER_CONFIG_FILE.
+ * @brief Contribution 2 -- the marshaller, registered in the marshaller store of GGenome. The backend
+ * (config/GBatchConsumer.json) and its kernel (config/GCUDABackend.json) are configured in their own
+ * files.
  */
 void *makeMarshaller() {
     return new Gem::Geneva::GMarshallerProviderPtr(
-        std::make_shared<Gem::Geneva::GGPUMarshallerProviderT<GGPUParaboloidMarshaller>>(
-            "cuda",
-            std::string(Gem::Courtier::GPU_CONSUMER_CONFIG_FILE)
-        )
+        std::make_shared<Gem::Courtier::Batch::GMarshallerProviderT<GGPUParaboloidMarshaller>>()
     );
 }
 
@@ -100,7 +98,7 @@ const GemContribution g_contributions[] = {
      .name_or_mnemonic = "GGPUParaboloid",
      .make_factory = &makeIndividual},
     {.kind = Gem::Geneva::MARSHALLER_CONTRIBUTION_KIND,
-     .name_or_mnemonic = "cuda",
+     .name_or_mnemonic = Gem::Geneva::marshallerContributionName(),
      .make_factory = &makeMarshaller},
 };
 

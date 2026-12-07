@@ -136,7 +136,7 @@ inline Gem::Common::GException consumerError(const std::string &what) {
  */
 inline std::string renamedConsumer(const std::string &mnemonic) {
     for(const auto &[old_name, new_name] :
-        {std::pair{"stc", "threads"}, std::pair{"beast", "websocket"}}) {
+        {std::pair{"stc", "threads"}, std::pair{"beast", "websocket"}, std::pair{"gpu", "batch"}}) {
         if(mnemonic == old_name) {
             return std::string(" The consumer \"") + old_name + "\" is called \"" + new_name +
                    "\" now.";

@@ -26,8 +26,8 @@
 # collection for a list of contributors and copyright information.
 #
 
-# Evaluation on the GPU through courtier's GPU consumer. The topic is added only when that consumer is
-# built (GEM_GPU_CONSUMER_ENABLED, ../CMakeLists.txt). The kernels are compiled at run time (NVRTC), so
+# Evaluation on the GPU through courtier's batch consumer and its CUDA backend. The topic is added only
+# when that backend is built (GEM_CUDA_BACKEND_ENABLED, ../CMakeLists.txt). The kernels are compiled at run time (NVRTC), so
 # the examples need no CUDA language at build time; cuda-worker also needs libpng and skips itself
 # without it. The order of reading is in README.
 

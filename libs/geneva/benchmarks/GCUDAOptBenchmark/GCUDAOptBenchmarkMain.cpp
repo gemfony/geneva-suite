@@ -4,11 +4,10 @@
  * Main driver for the GPU-accelerated algorithm comparison benchmark.
  *
  * The whole population of each generation is scored in one bulk, runtime-compiled kernel launch
- * through the unified courtier GPU consumer (Gem::Courtier::GPU::GGPUConsumerT) -- the SAME consumer
- * example cuda-worker uses. No CUDA code is compiled at build time: the kernel
- * (kernels/benchmark_eval.cu via NVRTC) is loaded at run time from config/GGPUConsumer.json. The GPU
- * consumer is device-only (backend cuda); a CPU run uses the individual's own evaluate() via a CPU
- * consumer such as --consumer threads.
+ * through courtier's batch consumer (Gem::Courtier::Batch::GBatchConsumerT) and its CUDA backend --
+ * the SAME consumer example cuda-worker uses. No CUDA code is compiled at build time: the kernel
+ * (kernels/benchmark_eval.cu via NVRTC) is loaded at run time from config/GCUDABackend.json. A CPU
+ * run uses the individual's own evaluate() via a CPU consumer such as --consumer threads.
  */
 
 /********************************************************************************
@@ -57,7 +56,8 @@
 #include "common/GFatalReport.hpp"
 #include "common/GParserBuilder.hpp"
 #include "courtier/GConsumerRegistry.hpp"
-#include "courtier/gpu/GGPUConsumer.hpp"
+#include "courtier/batch/GBatchConsumerProviderT.hpp"
+#include "courtier/batch/GBatchConsumerT.hpp"
 #include "geneva/GGenevaInitializer.hpp"
 
 using namespace Gem::Geneva;
@@ -149,21 +149,15 @@ int main(int argc, char **argv) {
     std::string config_file = "config/GCUDAOptBenchmark.json";
 
     // --update_configs: materialize every config this benchmark owns -- its own config, each configured
-    // algorithm's config, the individual config and the GPU consumer config -- from code defaults, then
-    // exit without benchmarking. The GPU consumer constructor only loads its config (the backend/kernel
-    // are acquired lazily on the first dispatch), so no device is required. Handled before the
+    // algorithm's config, the individual config and the files of the batch consumer and its backends --
+    // from code defaults, then exit without benchmarking. No device is required. Handled before the
     // program-options parser, which would otherwise reject the unregistered switch.
     if(Gem::Common::configEmissionRequested(argc, argv)) {
         Gem::Common::beginConfigEmission();
         Gem::Geneva::GGenevaInitializer const gi;
         BenchmarkConfig const cfg = loadConfig(config_file);
         GAlgorithmBenchmarkRunner(cfg).emitConfigs();
-        auto const marshaller = std::make_shared<GBenchmarkGPUMarshaller>();
-        // Built only for its constructor, which writes the consumer's configuration
-        Gem::Courtier::GPU::GGPUConsumerT<Genome::GGenome> const config_emitter(
-            std::string(Gem::Courtier::GPU_CONSUMER_CONFIG_FILE),
-            marshaller
-        );
+        Gem::Courtier::Batch::GBatchConsumerProviderT<Genome::GGenome>().materializeConfigFiles();
         Gem::Common::finishConfigEmission();
         return 0;
     }
@@ -208,15 +202,14 @@ int main(int argc, char **argv) {
     // Initialize Geneva — must outlive the runner and all optimization.
     Gem::Geneva::GGenevaInitializer const gi;
 
-    // Build the unified GPU consumer (the SAME GGPUConsumerT example cuda-worker uses) and register
-    // it as the process consumer. The whole population is scored in one bulk, runtime-compiled
-    // kernel launch; the kernel is selected in config/GGPUConsumer.json (the GPU consumer is
-    // device-only).
-    auto const marshaller = std::make_shared<GBenchmarkGPUMarshaller>();
-    auto const consumer = std::make_shared<Gem::Courtier::GPU::GGPUConsumerT<Genome::GGenome>>(
-        std::string(Gem::Courtier::GPU_CONSUMER_CONFIG_FILE),
-        marshaller
-    );
+    // Build the batch consumer (the SAME GBatchConsumerT example cuda-worker uses) and register it as
+    // the process consumer. The whole population is scored in one bulk, runtime-compiled kernel
+    // launch; the backend is named in config/GBatchConsumer.json, the kernel in
+    // config/GCUDABackend.json.
+    auto const consumer =
+        std::make_shared<Gem::Courtier::Batch::GBatchConsumerT<Genome::GGenome, double>>(
+            std::make_shared<GBenchmarkGPUMarshaller>()
+        );
     Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance().setConsumer(consumer);
 
     GAlgorithmBenchmarkRunner runner(cfg);

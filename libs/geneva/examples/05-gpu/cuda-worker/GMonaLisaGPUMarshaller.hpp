@@ -40,7 +40,8 @@
 // Geneva headers
 #include "GImageScalar.hpp"
 #include "GMonaLisaProblem.hpp"
-#include "geneva/genome/GBaseGPUMarshallerT.hpp" // generic flatten/scatter/itemDimension scaffolding
+#include "courtier/batch/GCUDAKernelNeedsI.hpp" // what the CUDA kernel asks of the problem
+#include "geneva/genome/GGenomeMarshallerT.hpp" // generic pack/unpack/itemDimension scaffolding
 
 namespace Gem::Geneva::MonaLisa {
 
@@ -48,8 +49,9 @@ namespace Gem::Geneva::MonaLisa {
 /**
  * GPU marshaller for the Mona-Lisa problem of the example cuda-worker.
  *
- * The generic prepare/reconcile plumbing (itemDimension / flatten / scatter) is inherited from
- * GBaseGPUMarshallerT; this class supplies only the problem-specific device pieces:
+ * The generic prepare/reconcile plumbing (itemDimension / pack / unpack) is inherited from
+ * GGenomeMarshallerT; this class supplies only the problem-specific device pieces, the last four
+ * as courtier's GCUDAKernelNeedsI, which the CUDA backend asks for:
  *
  * problemConstants()  packs, as scalars, [W, H, target(W*H*3)] -- the loaded target image; for
  *                     multi_resolution followed by [weight1, weight2, level1, level2] (Pyramid),
@@ -65,17 +67,19 @@ namespace Gem::Geneva::MonaLisa {
  *                     current tile, sized for the triangles of the batch.
  * scratchBytesPerItem() for ms_ssim the device memory of the individual's image at scales 2..5.
  *
- * The GPU consumer is device-only; a CPU run uses the individual's own evaluate() through a CPU
- * consumer (e.g. --consumer threads), whose score() takes the same steps as the device kernel.
+ * A CPU run uses the individual's own evaluate() through a CPU consumer (e.g. --consumer threads),
+ * whose score() takes the same steps as the device kernel.
  *
  * One kernel launch per batch: minimal kernels, full bulk.
  *
  * The scalar is float (gimage_fp_t, see GImageScalar.hpp) end-to-end:
- * GBaseGPUMarshallerT<gimage_fp_t>, so the genome and fitness flat buffers, the device ABI and the
- * CUDA kernel (kernels/monalisa_eval.cu, named in config/GGPUConsumer.json) all use it -- no
+ * GGenomeMarshallerT<gimage_fp_t>, so the genome and fitness flat buffers, the device ABI and the
+ * CUDA kernel (kernels/monalisa_eval.cu, named in config/GCUDABackend.json) all use it -- no
  * widening/narrowing.
  */
-class GMonaLisaGPUMarshaller final : public Gem::Geneva::GBaseGPUMarshallerT<gimage_fp_t> {
+class GMonaLisaGPUMarshaller final
+  : public Gem::Geneva::GGenomeMarshallerT<gimage_fp_t>
+  , public Gem::Courtier::Batch::GCUDAKernelNeedsI {
 public:
     //! [monalisa-marshaller]
     [[nodiscard]] std::vector<std::byte> problemConstants() const override {
@@ -132,7 +136,7 @@ public:
 
     /**
      * @brief The kernel's shared memory (kernels/monalisa_eval.cu), for an individual of
-     * @p dim scalars; see kernelSharedBytes(). The GPU consumer refuses more than a block gets.
+     * @p dim scalars; see kernelSharedBytes(). The CUDA backend refuses more than a block gets.
      */
     [[nodiscard]] std::size_t sharedMemoryPerBlock(std::size_t dim) const override {
         return kernelSharedBytes((dim - 3) / 10, target().measure);

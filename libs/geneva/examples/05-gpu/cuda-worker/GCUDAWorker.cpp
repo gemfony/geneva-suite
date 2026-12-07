@@ -47,14 +47,15 @@
  * genome or the device marshaller is compiled into this program; it names only the flat-genome base
  * (Genome::GGenome) and the loaded factory. Load and run with:
  *
- *   ./GCUDAWorker --module ./libGImageIndividual.so --consumer gpu     (evaluate on the device)
+ *   ./GCUDAWorker --module ./libGImageIndividual.so --consumer batch   (evaluate on the device)
  *   ./GCUDAWorker --module ./libGImageIndividual.so --consumer threads     (CPU cross-check via evaluate())
  *
- * The evaluation runs on the GPU via the unified courtier GPU consumer (Gem::Courtier::GPU::GGPUConsumerT):
- * a whole generation is flattened and scored in ONE bulk kernel launch (runtime-compiled with NVRTC;
+ * The evaluation runs on the GPU via courtier's batch consumer (Gem::Courtier::Batch::GBatchConsumerT)
+ * and its CUDA backend: a whole generation is packed and scored in ONE bulk kernel launch
+ * (runtime-compiled with NVRTC;
  * pixel-parallel so even a small population fills the GPU). The SAME render+score math is also available on
  * the CPU (the individual's evaluate()), so a CPU run cross-checks the GPU. Switch the kernel in
- * config/GGPUConsumer.json -- no recompilation needed.
+ * config/GCUDABackend.json -- no recompilation needed.
  *
  * The program keeps the two pieces a generic optimizer cannot provide: it loads the target image (which
  * defines the canvas and the fitness reference), and it registers GImageMonitor, which rasterises the current
@@ -92,7 +93,7 @@
 
 // Geneva headers
 #include "common/GParserBuilder.hpp"
-#include "courtier/gpu/GGPUConsumer.hpp"
+#include "courtier/batch/GBatchConsumerT.hpp"
 #include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeFactory.hpp"
@@ -105,7 +106,7 @@
 #include "GMonaLisaProblem.hpp"
 
 using namespace Gem::Geneva;
-namespace GPU = Gem::Courtier::GPU;
+namespace Batch = Gem::Courtier::Batch;
 
 namespace {
 
@@ -121,7 +122,7 @@ namespace {
  *      result on the item, so the two paths must run on separate copies of the same genome).
  *   3. CPU reference: run each individual's own evaluation via the public process() path (which invokes
  *      evaluate() and stores the result) and read rawFitness(0) -- exactly what a CPU consumer does.
- *   4. GPU: build the marshaller + device consumer directly (the same GGPUConsumerT the "gpu" mnemonic
+ *   4. GPU: build the marshaller + batch consumer directly (the same GBatchConsumerT the "batch" mnemonic
  *      builds) and evaluate the whole batch in one bulk launch via processBatch(); read rawFitness(0) back.
  *   5. Report per-item and summary RELATIVE errors and a best-of-N PASS/FAIL verdict.
  *
@@ -130,7 +131,6 @@ namespace {
  *
  * @param factory The loaded content-creator factory producing random individuals
  * @param n The number of random individuals to check (> 0)
- * @param consumer_config The GPU-consumer config file (backend + kernel selection)
  * @return The process exit code: 0 if parity passes, 1 if it fails
  */
 // Summary statistics over the per-item relative errors: logs min/median/mean/max and the within-tolerance
@@ -173,11 +173,7 @@ reportParitySummary(const std::vector<double> &rel, int n, double rel_tol, doubl
     return within_fraction;
 }
 
-int runParityCheck(
-    const std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> &factory,
-    int n,
-    const std::string &consumer_config
-) {
+int runParityCheck(const std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> &factory, int n) {
     using Genome::GGenome;
 
     // The RELATIVE tolerance: the rounding of the result and a few pixels on an edge (the parity
@@ -218,11 +214,11 @@ int runParityCheck(
         fitness_cpu[i] = cpu_inds[i]->rawFitness(0);
     }
 
-    // GPU: build the device marshaller + consumer directly (the same GGPUConsumerT the "gpu" mnemonic
+    // GPU: build the marshaller + batch consumer directly (the same GBatchConsumerT the "batch" mnemonic
     // builds) and evaluate the whole batch in a single bulk launch. full_success_or_fatal: every item must be evaluated.
     auto const marshaller = std::make_shared<MonaLisa::GMonaLisaGPUMarshaller>();
     auto const consumer =
-        std::make_shared<GPU::GGPUConsumerT<GGenome, gimage_fp_t>>(consumer_config, marshaller);
+        std::make_shared<Batch::GBatchConsumerT<GGenome, gimage_fp_t>>(marshaller);
     consumer->processBatch(
         std::span<std::unique_ptr<GGenome>>(gpu_batch.data(), gpu_batch.size()),
         Gem::Courtier::GSubmissionPolicy::full_success_or_fatal()
@@ -269,7 +265,6 @@ int main(int argc, char **argv) {
     // Ordinary config-file parameters parsed through the standard GParserBuilder (which also writes the file
     // with documented defaults on first run). Edit config/GImageGeneral.json and re-run -- no rebuild.
     std::string target_file;
-    std::string consumer_config;
     bool log_images = false;
     bool emit_best_only = false;
     int parity_check_n = 0;
@@ -300,13 +295,6 @@ int main(int argc, char **argv) {
         "MS_SSIM: instead the multi-scale SSIM (Wang, Simoncelli, Bovik 2003) at the image\n"
         "and four halvings of it (2x2 means), per channel 1 - MS-SSIM, summed (0 to 3);\n"
         "it needs a target of at least 176 x 176 pixels"
-    );
-    gpb.registerFileParameter<std::string>(
-        "gpu_config",
-        consumer_config,
-        std::string(Gem::Courtier::GPU_CONSUMER_CONFIG_FILE),
-        Gem::Common::VAR_IS_ESSENTIAL,
-        "The courtier GPU consumer configuration file (backend + kernel selection)"
     );
     gpb.registerFileParameter<bool>(
         "log_images",
@@ -346,8 +334,8 @@ int main(int argc, char **argv) {
 
     // courtier's launcher reads the command line and GOptimizer.json and loads the --module: the
     // module contributes BOTH the individual (claimed as the optimization problem) AND its GPU
-    // marshaller (registered under the "cuda" device target), so "--consumer gpu" can build the GPU
-    // consumer around it. Every process then loads the target image; the submitter optimizes.
+    // marshaller (registered in the marshaller store of GGenome), so "--consumer batch" can build the
+    // batch consumer around it. Every process then loads the target image; the submitter optimizes.
     return runOptimization(
         argc,
         argv,
@@ -373,15 +361,11 @@ int main(int argc, char **argv) {
          //! [monalisa-prepare]
          .optimize = [&](GOptimizer &go) -> int {
              // ---- --update_configs: materialize the configs this example owns, then end -------
-             // The launcher runs a config refresh on the local thread-pool consumer, so the GPU
-             // consumer is not built and its config would be missed; materialize it directly here
-             // (the constructor only loads the config file; the backend/kernel are acquired lazily
-             // on the first dispatch, so no device is required). GImageGeneral.json was already
-             // refreshed by the parse above; go.optimize() then refreshes GOptimizer's own configs
-             // and the loaded individual's config, and ends the process.
+             // The files of the batch consumer and its backends are written by its provider.
+             // GImageGeneral.json was already refreshed by the parse above; go.optimize() then
+             // refreshes GOptimizer's own configs and the loaded individual's config, and ends the
+             // process.
              if(Gem::Common::GParserBuilder::updateInPlace()) {
-                 auto const marshaller = std::make_shared<MonaLisa::GMonaLisaGPUMarshaller>();
-                 GPU::GGPUConsumerT<Genome::GGenome, gimage_fp_t>(consumer_config, marshaller);
                  go.optimize();
              }
 
@@ -400,7 +384,7 @@ int main(int argc, char **argv) {
              // individuals and compare each individual's CPU evaluate() against the device kernel on identical
              // genomes, print the relative errors + a PASS/FAIL verdict, and return the verdict as the exit code.
              if(parity_check_n > 0) {
-                 return runParityCheck(factory, parity_check_n, consumer_config);
+                 return runParityCheck(factory, parity_check_n);
              }
 
              // ---- the start individuals of start_population, if its file exists ----------------

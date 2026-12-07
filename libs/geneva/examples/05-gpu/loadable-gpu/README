@@ -2,12 +2,12 @@ loadable-gpu -- a GPU problem as one loadable module
 ====================================================
 
 One runtime-loadable module, libGGPUParaboloid.so, carries both an optimization individual
-(a paraboloid, GGPUParaboloid.hpp) and its GPU marshaller (GGPUParaboloidMarshaller.hpp). The
+(a paraboloid, GGPUParaboloid.hpp) and its marshaller (GGPUParaboloidMarshaller.hpp). The
 program GGPUParaboloidOptimizer has nothing problem-specific compiled in: courtier's launcher loads
-the module, the individual claims the content-creator slot, the marshaller registers for the
-device target "cuda", and --consumer gpu then evaluates on the device. The kernel
+the module, the individual claims the content-creator slot, the marshaller joins the marshaller
+store of GGenome, and --consumer batch then evaluates on the device (backend "cuda"). The kernel
 (kernels/paraboloid.cu) is compiled at run time with NVRTC. Requires a CUDA device for
---consumer gpu.
+--consumer batch.
 
 Files
 -----
@@ -20,7 +20,7 @@ Files
 
 Running
 -------
-  ./GGPUParaboloidOptimizer --module ./libGGPUParaboloid.so --consumer gpu   # on the device
+  ./GGPUParaboloidOptimizer --module ./libGGPUParaboloid.so --consumer batch   # on the device
   ./GGPUParaboloidOptimizer --module ./libGGPUParaboloid.so --consumer threads   # on the CPU
 
 The example cuda-worker has the same shape for a larger problem; loadable-oa (../../06-modules)

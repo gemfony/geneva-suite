@@ -44,7 +44,7 @@
 #                  tracked file differs from it). The build context holds no .git, and a Geneva
 #                  build must know its commit: without the argument the configure fails and says so
 #   BASE_IMAGE     the distribution image (default: Ubuntu 26.10, the recommended platform)
-#   WITH_CUDA      1 = add the CUDA toolkit and build the GPU consumer and the CUDA RNG backend
+#   WITH_CUDA      1 = add the CUDA toolkit and build the CUDA backend of the batch consumer and the CUDA RNG backend
 #   CUDA_PACKAGE   the toolkit package from the Ubuntu archive (default cuda-toolkit-13-3)
 #   COMPILER       gcc or clang (default gcc)
 #   BUILD_MODE     Release, Debug, RelWithDebInfo (default Release)
@@ -142,7 +142,7 @@ RUN if [ -n "${GEM_COMMIT}" ]; then echo "${GEM_COMMIT}" > /src/geneva/GEM_COMMI
 # required ("on"), not detected; without CUDA they are switched off.
 #
 # With CUDA, the image is built where no NVIDIA driver is present. Geneva loads the driver library
-# (libcuda.so.1) only when the GPU consumer is used, so the build -- which runs programs to generate
+# (libcuda.so.1) only when the CUDA backend is used, so the build -- which runs programs to generate
 # their configuration files, and then the tests -- works without one; it is also the check that a
 # CUDA build of Geneva still starts on a machine without a driver.
 RUN set -eu; \
@@ -154,7 +154,7 @@ RUN set -eu; \
         -e "s|^INSTALLDIR=.*|INSTALLDIR=\"/opt/geneva\"|" \
         -e "s|^BUILDTESTCODE=.*|BUILDTESTCODE=\"1\"|" \
         -e "s|^BUILDMPICONSUMER=.*|BUILDMPICONSUMER=\"on\"|" \
-        -e "s|^BUILDGPUCONSUMER=.*|BUILDGPUCONSUMER=\"${gpu}\"|" \
+        -e "s|^BUILDCUDABACKEND=.*|BUILDCUDABACKEND=\"${gpu}\"|" \
         -e "s|^USECUDARNG=.*|USECUDARNG=\"${gpu}\"|" \
         -e "s|^SKIPALLCUDA=.*|SKIPALLCUDA=\"${skip}\"|" \
         -e "s|^FORCECUDA=.*|FORCECUDA=\"${force}\"|" \

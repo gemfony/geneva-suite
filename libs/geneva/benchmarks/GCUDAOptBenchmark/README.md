@@ -15,7 +15,7 @@ For each configured algorithm entry and each repetition the benchmark:
    config file.
 2. Creates a `GFunctionIndividual` seeded with the chosen benchmark function.
 3. Calls `optimize()`. Every generation the algorithm submits the population to the unified
-   courtier GPU consumer (`Gem::Courtier::GPU::GGPUConsumerT`, the SAME one example cuda-worker
+   courtier batch consumer (`Gem::Courtier::Batch::GBatchConsumerT`, the SAME one example cuda-worker
    uses), which evaluates all individuals in one bulk, runtime-compiled kernel launch and returns
    the fitness values to the algorithm without invoking the CPU-side `evaluate()`.
 4. A pluggable monitor (`GBenchmarkTerminationMonitor`) records the final fitness,
@@ -41,9 +41,9 @@ would arise if each run used its own `GOptimizer` instance.
 
 The benchmark itself builds with an ordinary C++ toolchain — it does **not** require the CUDA
 language at build time. The GPU backend lives in the optional GPU consumer folded into
-`gemfony-courtier`: a CUDA toolkit enables the CUDA backend. The GPU consumer is **device-only**; to
-run on the CPU, use a CPU consumer instead (e.g. `--consumer threads`), which evaluates via the
-individual's own `evaluate()`. The kernel is chosen at run time in `config/GGPUConsumer.json`, so no
+`gemfony-courtier`: a CUDA toolkit enables the CUDA backend. To run on the CPU, use a CPU consumer
+instead (e.g. `--consumer threads`), which evaluates via the individual's own `evaluate()`. The
+kernel is chosen at run time in `config/GCUDABackend.json`, so no
 compute-capability list needs editing.
 
 ---
@@ -221,17 +221,17 @@ A human-readable summary table is also printed to stdout at the end of the run.
 ```
 GCUDAOptBenchmarkMain.cpp   (C++23, compiled by GCC)
   main() — parses config, creates GGenevaInitializer, builds a
-           Gem::Courtier::GPU::GGPUConsumerT<GGenome> + GBenchmarkGPUMarshaller
+           Gem::Courtier::Batch::GBatchConsumerT<GGenome, double> + GBenchmarkGPUMarshaller
            and registers it as the process consumer (GConsumerRegistry)
-           (the SAME unified GPU consumer example cuda-worker uses), runs
+           (the SAME batch consumer example cuda-worker uses), runs
            GAlgorithmBenchmarkRunner, writes output via GBenchmarkResultWriter.
            No CUDA code is compiled at build time.
 
 GBenchmarkGPUMarshaller.hpp
-  GBenchmarkGPUMarshaller — a Gem::Courtier::GPU::GGPUEvaluableIT marshaller: flattens a batch of
+  GBenchmarkGPUMarshaller — a Gem::Geneva::GGenomeMarshallerT marshaller: packs a batch of
            GFunctionIndividuals into a row-major device buffer, passes the benchmark function id
-           (read from the batch) as the opaque problem constant, and injects the device-computed
-           fitness back via process(). The kernel reuses the shared function math
+           (read from the batch) as the opaque problem constant, and completes each individual
+           with its device-computed fitness. The kernel reuses the shared function math
            (geneva/individuals/GBenchmarkFunctions.hpp) that the individual's evaluate() also uses, so
            a CPU run (via a CPU consumer such as --consumer threads) cross-checks the GPU.
 
@@ -260,7 +260,7 @@ GBenchmarkRunResult.hpp
 ### Consumer lifecycle
 
 `GGenevaInitializer` is constructed once in `main()` and lives for the duration of
-the process. The `GGPUConsumerT` is registered as the single process consumer
+the process. The `GBatchConsumerT` is registered as the single process consumer
 (`GConsumerRegistry`) once, before any optimization starts. Algorithm instances are
 created per-run via Geneva factories (`GOptimizationAlgorithmFactoryT<…>`) and
 route all evaluations through that already-registered process consumer.

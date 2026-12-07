@@ -52,11 +52,11 @@ ADD_TEST ( NAME CourtierNeedsOnlyCommon
 SET_TESTS_PROPERTIES ( CourtierNeedsOnlyCommon PROPERTIES LABELS "courtier" )
 GEM_TEST_SIZE ( CourtierNeedsOnlyCommon S )
 
-# With the CUDA backend of the GPU consumer built in: courtier, which carries the backend, may not
+# With the CUDA backend of the batch consumer built in: courtier, which carries it, may not
 # need the CUDA driver library at load time, so that a CUDA build still starts on machines without
 # an NVIDIA driver. (ldd lists the whole closure, so common and weft are covered; hap and geneva
 # are checked by GenevaNoDriverLink in libs/geneva/tests, whose closure holds them.)
-IF ( GEM_GPU_CONSUMER_ENABLED )
+IF ( GEM_CUDA_BACKEND_ENABLED )
 	ADD_TEST ( NAME CourtierNoDriverLink
 		COMMAND ${CMAKE_COMMAND}
 			"-DLIBS=$<TARGET_FILE:${COURTIER_LIBNAME}>"

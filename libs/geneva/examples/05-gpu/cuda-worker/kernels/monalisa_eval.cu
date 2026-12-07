@@ -29,7 +29,7 @@
 
 // CUDA Mona-Lisa fitness kernel for example cuda-worker (float).
 //
-// Runtime-compiled by the GGPUConsumer's CUDA backend (NVRTC). The batch is evaluated in ONE launch:
+// Runtime-compiled by the batch consumer's CUDA backend (NVRTC). The batch is evaluated in ONE launch:
 // one block of 256 threads per item. The kernel takes the steps of the host renderer in
 // GMonaLisaProblem.hpp in the same order (see there for the algorithm), so a CPU run and a GPU run
 // stay comparable; the names of the device functions below are those of the host functions:
@@ -92,7 +92,7 @@
 // ssim and ms_ssim the colours of the tile's region (REGION_PIXELS * 3 floats) and the three
 // moments of its rows of one channel (ROW_MOMENTS * 3 floats).
 //
-// The GPU consumer launches one block per item of the 256 threads the marshaller asks for
+// The CUDA backend launches one block per item of the 256 threads the marshaller asks for
 // (parallelWorkPerItem()) and refuses, before the launch, more shared memory than a block gets. A
 // launch without them anyway, or with a problem-constant blob of another size than the layout of
 // the compiled measure gives, or for ms_ssim with less device memory per item than its scales take,

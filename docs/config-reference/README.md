@@ -2,7 +2,8 @@
 
 The `config/` subdirectory holds a **generated reference** of Geneva's standard configuration files:
 `GOptimizer.json`, every optimization-algorithm configuration, the configuration of each consumer
-(`GStdThreadConsumer.json`, `GWebsocketConsumer.json`, `GMqttConsumer.json`, `GMPIConsumer.json`) and the
+(`GStdThreadConsumer.json`, `GWebsocketConsumer.json`, `GMqttConsumer.json`, `GMPIConsumer.json`,
+`GBatchConsumer.json`), that of each shipped backend of the batch consumer (`GCUDABackend.json`) and the
 standard individual configuration (`GFunctionIndividual.json`). It exists so you can see, from the source tree and without building or running
 anything, **which configuration files exist and what every parameter means** — each parameter node carries
 its `comment`, its code `default` and its `value`, and an enumeration the `names` of the values it takes.

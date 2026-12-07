@@ -27,8 +27,8 @@
 #
 ################################################################################
 
-# Multi-algorithm GPU optimisation benchmark. It is evaluated through the SAME unified courtier GPU
-# consumer (folded into gemfony-courtier when GEM_BUILD_WITH_GPU_CONSUMER is ON) that example
+# Multi-algorithm GPU optimisation benchmark. It is evaluated through the SAME batch consumer and CUDA
+# backend (folded into gemfony-courtier when GEM_BUILD_WITH_CUDA_BACKEND is ON) that example
 # cuda-worker uses -- a whole population scored in one bulk,
 # runtime-compiled kernel launch. The kernel (kernels/benchmark_eval.cu via NVRTC)
 # is loaded at run time, so this target does not enable the CUDA language at build time: it builds
@@ -44,8 +44,8 @@ ADD_EXECUTABLE ( ${EXECUTABLENAME}
 
 TARGET_INCLUDE_DIRECTORIES ( ${EXECUTABLENAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} )
 
-# The Geneva libraries (the GPU consumer + its CUDA backend + the libstdc++ ABI fix are folded
-# into gemfony-courtier when GEM_BUILD_WITH_GPU_CONSUMER is ON -- required for this benchmark to be
+# The Geneva libraries (the CUDA backend of the batch consumer + the libstdc++ ABI fix are folded
+# into gemfony-courtier when GEM_BUILD_WITH_CUDA_BACKEND is ON -- required for this benchmark to be
 # built at all, see geneva/benchmarks/CMakeLists.txt) and Boost.
 SET ( LIBRARIES_TO_LINK
 	${GENEVA_LIBRARIES}

@@ -273,7 +273,7 @@ _check_bool() {
 	fi
 }
 
-# The two CUDA opt-ins (USECUDARNG, BUILDGPUCONSUMER) and the MPI consumer (BUILDMPICONSUMER) are tri-state:
+# The two CUDA opt-ins (USECUDARNG, BUILDCUDABACKEND) and the MPI consumer (BUILDMPICONSUMER) are tri-state:
 # auto|on|off.
 # 0|1 are accepted as well (and forwarded as-is; CMake maps them).
 _check_tristate() {
@@ -306,7 +306,7 @@ _check_bool BUILDBENCHMARKS  "${BUILDBENCHMARKS}"
 _check_bool VERBOSEMAKEFILE  "${VERBOSEMAKEFILE}"
 _check_tristate BUILDMPICONSUMER "${BUILDMPICONSUMER}"
 _check_tristate USECUDARNG       "${USECUDARNG}"
-_check_tristate BUILDGPUCONSUMER "${BUILDGPUCONSUMER}"
+_check_tristate BUILDCUDABACKEND "${BUILDCUDABACKEND}"
 _check_bool BUILDMQTTCONSUMER "${BUILDMQTTCONSUMER}"
 _check_bool SKIPALLCUDA      "${SKIPALLCUDA}"
 _check_bool FORCECUDA        "${FORCECUDA}"
@@ -327,11 +327,11 @@ case "${SANITIZER}" in
 	*) echo -e "\nError: SANITIZER must be none|thread|address|undefined. Got '${SANITIZER}'. Leaving...\n"; exit 1 ;;
 esac
 if [ "${SANITIZER}" != "none" ]; then
-	echo -e "\nSanitizer '${SANITIZER}' enabled — forcing CUDA, the MPI consumer and the GPU consumer OFF for this build."
+	echo -e "\nSanitizer '${SANITIZER}' enabled — forcing CUDA, the MPI consumer and the CUDA backend OFF for this build."
 	SKIPALLCUDA="1"
 	USECUDARNG="off"
 	BUILDMPICONSUMER="off"
-	BUILDGPUCONSUMER="off"
+	BUILDCUDABACKEND="off"
 	CUDA_NVCC=""
 	CUDA_ROOT=""
 fi
@@ -408,7 +408,7 @@ _print_preset() {
 	_preset_add "GEM_BUILD_EXAMPLES"           "BOOL"   "${BUILDEXAMPLES}"
 	_preset_add "GEM_BUILD_BENCHMARKS"         "BOOL"   "${BUILDBENCHMARKS}"
 	_preset_add "GEM_BUILD_WITH_MPI_CONSUMER"  "STRING" "${BUILDMPICONSUMER}"
-	_preset_add "GEM_BUILD_WITH_GPU_CONSUMER"  "STRING" "${BUILDGPUCONSUMER}"
+	_preset_add "GEM_BUILD_WITH_CUDA_BACKEND"  "STRING" "${BUILDCUDABACKEND}"
 	_preset_add "GEM_BUILD_WITH_MQTT_CONSUMER" "BOOL"   "${BUILDMQTTCONSUMER}"
 	_preset_add "GEM_USE_CUDA_RNG"             "STRING" "${USECUDARNG}"
 	[ -n "${BOOSTROOT}" ] && _preset_add "BOOST_ROOT" "PATH" "${BOOSTROOT}"
@@ -498,7 +498,7 @@ cmake_args+=(
 	"-DCMAKE_VERBOSE_MAKEFILE=${VERBOSEMAKEFILE}"
 	"-DCMAKE_INSTALL_PREFIX=${INSTALLDIR}"
 	"-DGEM_BUILD_WITH_MPI_CONSUMER=${BUILDMPICONSUMER}"
-	"-DGEM_BUILD_WITH_GPU_CONSUMER=${BUILDGPUCONSUMER}"
+	"-DGEM_BUILD_WITH_CUDA_BACKEND=${BUILDCUDABACKEND}"
 	"-DGEM_BUILD_WITH_MQTT_CONSUMER=${BUILDMQTTCONSUMER}"
 	"-DGEM_USE_CUDA_RNG=${USECUDARNG}"
 	"-DGEM_SKIP_CUDA=${SKIPALLCUDA}"

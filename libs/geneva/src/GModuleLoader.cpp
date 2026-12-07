@@ -47,8 +47,7 @@
 #include "common/GModuleLoader.hpp"
 #include "common/GModuleManifest.hpp"
 #include "common/GProviderT.hpp"
-#include "geneva/GMarshallerModule.hpp" // GMarshallerProviderPtr -- a marshaller's holder
-#include "geneva/GMarshallerSetup.hpp"  // marshallerProviderStore() -- the marshallers' store
+#include "geneva/GMarshallerModule.hpp" // GMarshallerProviderPtr, the marshallers' store
 #include "geneva/oa/GFactoryStore.hpp"  // oaFactoryStore() -- the algorithms' store
 #include "geneva/oa/GOAModule.hpp"      // GOAProviderPtr -- the OA contribution's void* holder type
 
@@ -130,8 +129,8 @@ std::vector<GContributionHandler> genevaContributionHandlers(LoadedModule &taken
         ),
         countingStoreHandler<GMarshallerProviderPtr>(
             MARSHALLER_CONTRIBUTION_KIND,
-            "GPU marshaller",
-            Gem::Courtier::GPU::marshallerProviderStore(),
+            "marshaller",
+            Gem::Courtier::Batch::marshallerProviderStore<Genome::GGenome>(),
             taken.marshaller_count
         ),
     };

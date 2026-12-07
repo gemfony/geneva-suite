@@ -106,7 +106,7 @@ public:
     /***************************************************************************/
     /**
      * @brief Registers (or replaces) the process consumer -- e.g. the one the launcher builds, or a custom one
-     * (a GPU consumer) the user supplies.
+     * (a batch consumer) the user supplies.
      * @param c The consumer to register as the process's single consumer
      */
     void setConsumer(consumer_ptr c) {

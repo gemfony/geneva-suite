@@ -65,13 +65,13 @@ def gpu_visible(ctx: JobContext) -> CheckResult:
 
 
 def cuda(ctx: JobContext) -> CheckResult:
-    """The CUDA example cuda-worker evaluates on the GPU (--consumer gpu) for two EA iterations."""
+    """The CUDA example cuda-worker evaluates on the GPU (--consumer batch) for two EA iterations."""
     tier = Tier.SHORT
     if not ctx.job.spec.with_cuda:
         return ctx.skipped("example/cuda", tier, "CUDA not built in this cell")
     started = time.monotonic()
     res = ctx.exec_in_guest(
         ["bash", "-lc", f"cd {GUEST_BUILD}/{_GCUDA_DIR} && {_GCUDA} --module ./libGImageIndividual.so "
-                        '--consumer gpu -a "ea(settings=$PWD/test-settings/ea-2-iterations.json)"'],
+                        '--consumer batch -a "ea(settings=$PWD/test-settings/ea-2-iterations.json)"'],
         workdir=GUEST_BUILD, timeout=1800)
     return ctx.record("example/cuda", tier, res, started=started)

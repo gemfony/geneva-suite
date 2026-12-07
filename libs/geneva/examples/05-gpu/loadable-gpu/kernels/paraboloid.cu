@@ -29,14 +29,14 @@
 
 // CUDA evaluation kernel for the loadable-GPU paraboloid demo (example loadable-gpu).
 //
-// This file is NOT compiled at build time: the courtier GPU consumer's CUDA backend reads it at RUN time
-// (its path comes from config/GGPUConsumer.json) and compiles it with NVRTC. It follows the framework's
+// This file is NOT compiled at build time: the CUDA backend of courtier's batch consumer reads it at RUN time
+// (its path comes from config/GCUDABackend.json) and compiles it with NVRTC. It follows the framework's
 // evaluation ABI: an extern "C" (un-mangled) entry taking the flat row-major parameter buffer, the item
 // count and dimension, an opaque problem-constant blob (unused here), and writing one fitness per item.
 //
 // The math is the n-dimensional paraboloid f(x) = sum_i x_i^2 -- the SAME objective that
 // GGPUParaboloid::evaluate() computes on the CPU, so a CPU run (--consumer threads) and a GPU run
-// (--consumer gpu) produce the same fitness. It is deliberately standalone (no Geneva/std headers) so NVRTC
+// (--consumer batch) produce the same fitness. It is deliberately standalone (no Geneva/std headers) so NVRTC
 // can compile it with no include path.
 
 extern "C" __global__ void evaluate(

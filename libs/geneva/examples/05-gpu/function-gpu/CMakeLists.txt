@@ -28,11 +28,11 @@
 ################################################################################
 
 # Example function-gpu -- a stock GFunctionIndividual (the standard benchmark-function individual)
-# evaluated on the GPU purely by selecting "--consumer gpu". It demonstrates the store-based GPU
-# path for an ORDINARY library individual: the problem contributes only a marshaller (deriving
-# Gem::Geneva::GBaseGPUMarshallerT) and GOptimizer builds the generic GPU consumer around it. Like
-# example cuda-worker it drives the courtier GPU consumer, so it is built only when that consumer is
-# (GEM_BUILD_WITH_GPU_CONSUMER -- see geneva/examples/CMakeLists.txt). The kernel is
+# evaluated on the GPU purely by selecting "--consumer batch" (with the backend "cuda"). It
+# demonstrates the store-based batch path for an ORDINARY library individual: the problem contributes
+# only a marshaller (deriving Gem::Geneva::GGenomeMarshallerT) and GOptimizer builds the generic batch
+# consumer around it. Like example cuda-worker it needs the CUDA backend, so it is built only when
+# that backend is (GEM_BUILD_WITH_CUDA_BACKEND -- see geneva/examples/CMakeLists.txt). The kernel is
 # runtime-compiled by NVRTC, so no CUDA language is enabled at build time -- it builds with an
 # ordinary C++ toolchain.
 
@@ -50,8 +50,8 @@ ADD_EXECUTABLE ( ${EXECUTABLENAME}
 
 TARGET_INCLUDE_DIRECTORIES ( ${EXECUTABLENAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} )
 
-# The Geneva libraries (the GPU consumer + its CUDA backend are folded into gemfony-courtier when
-# GEM_BUILD_WITH_GPU_CONSUMER is ON -- required for this example to be built at all) and Boost.
+# The Geneva libraries (the CUDA backend of the batch consumer is folded into gemfony-courtier when
+# GEM_BUILD_WITH_CUDA_BACKEND is ON -- required for this example to be built at all) and Boost.
 # GFunctionIndividual is not in the geneva library; it is compiled in via its object library (before
 # the Geneva/Boost libraries, the in-tree convention for an object library carrying archive registrations).
 TARGET_LINK_LIBRARIES ( ${EXECUTABLENAME} PRIVATE
@@ -68,7 +68,7 @@ ADD_CUSTOM_COMMAND ( TARGET ${EXECUTABLENAME} POST_BUILD
 		${CMAKE_CURRENT_SOURCE_DIR}/kernels ${CMAKE_CURRENT_BINARY_DIR}/kernels )
 
 # Materialize the configuration from code defaults at build time and overlay this example's overrides
-# (config/config-overrides.json: consumer=gpu and the GPU-consumer kernel path), then install it.
+# (config/config-overrides.json: consumer=batch and the CUDA backend's kernel path), then install it.
 GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/GFunctionGPU/config )
 
 # The adaption file shipped for GFunctionIndividual, beside the program
@@ -80,7 +80,7 @@ GEM_COPY_ADAPTION_FILE ( GFunctionIndividual )
 IF ( GEM_CUDA_DEVICE_FOUND )
 	GEM_ADD_BEST_OF_TEST ( NAME ${EXECUTABLENAME} ATTEMPTS 3 BEST_BELOW 1e-2
 		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-		EXPECT "using the 'CUDA' backend"
+		EXPECT "using the 'cuda' backend"
 		COMMAND ${EXECUTABLENAME} -a "ea(adaption=GFunctionIndividual.json)" )
 	SET_TESTS_PROPERTIES ( ${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 120 )
 	GEM_TEST_SIZE ( ${EXECUTABLENAME} S )

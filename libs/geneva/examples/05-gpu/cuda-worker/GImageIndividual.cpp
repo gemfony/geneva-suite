@@ -319,7 +319,7 @@ std::vector<CircleTriangle> GImageIndividual::getTriangleData() const {
  *
  * The host fitness is computed on the CPU via the SAME render+score the GPU kernel uses
  * (Gem::Geneva::MonaLisa::score, shared in GMonaLisaProblem.hpp). This makes the individual evaluable purely
- * on the CPU -- to cross-check the GPU result and compare speed -- while the GGPUConsumer path uses the device
+ * on the CPU -- to cross-check the GPU result and compare speed -- while the batch consumer path uses the device
  * kernel. Requires the target image to have been loaded (Gem::Geneva::MonaLisa::loadTarget) beforehand. The
  * genome's scalar is gimage_fp_t (float).
  *

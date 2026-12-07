@@ -31,7 +31,7 @@
 # machine has -- the CUDA driver (libcuda.so.1, which comes with the NVIDIA driver, not the toolkit) or
 # the MPI library. Linked in, either keeps every program from starting where it is missing, even for a
 # run that does not use it. Geneva therefore loads both at run time: the CUDA driver through
-# libs/courtier/src/gpu/GCUDADriver, the MPI consumer as the module libgemfony-geneva-mpi. This check
+# libs/courtier/src/batch/GCUDADriver, the MPI consumer as the module libgemfony-geneva-mpi. This check
 # fails if a link dependency on such a library comes back, directly or through another library; ldd
 # lists the whole dependency closure.
 #
@@ -53,7 +53,7 @@ endif()
 if(NOT DEFINED ADVICE)
     string(CONCAT ADVICE
         "Programs linked against it would not start on a machine without that library. It must be "
-        "loaded at run time instead (see libs/courtier/src/gpu/GCUDADriver.hpp for the CUDA driver, "
+        "loaded at run time instead (see libs/courtier/src/batch/GCUDADriver.hpp for the CUDA driver, "
         "libs/geneva/src/GMPIConsumerModule.cpp and libs/courtier/src/mpi/ for MPI).")
 endif()
 if(NOT EXPECT MATCHES "^(absent|present)$")

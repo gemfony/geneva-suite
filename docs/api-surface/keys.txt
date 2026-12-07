@@ -19,6 +19,11 @@ GAntColonyOptimization.json: quality_threshold null
 GAntColonyOptimization.json: report_interval integer
 GAntColonyOptimization.json: termination_file null
 GAntColonyOptimization.json: xi number
+GBatchConsumer.json: backend string
+GCUDABackend.json: block_x integer
+GCUDABackend.json: device_id integer
+GCUDABackend.json: kernel_entry string
+GCUDABackend.json: kernel_path string
 GConjugateGradientDescent.json: central_differences bool
 GConjugateGradientDescent.json: checkpoint.base_name string
 GConjugateGradientDescent.json: checkpoint.directory string

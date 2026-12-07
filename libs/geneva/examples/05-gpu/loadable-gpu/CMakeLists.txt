@@ -28,12 +28,12 @@
 ################################################################################
 
 # Example loadable-gpu -- the GPU North Star of the loadable-module scheme. ONE loadable module
-# carries BOTH the optimization individual AND its GPU marshaller; a generic optimizer loads it via
-# --module and runs it entirely on the device with `--consumer gpu`. It is built only when the GPU
-# consumer is (this directory is added under GEM_GPU_CONSUMER_ENABLED in
+# carries BOTH the optimization individual AND its marshaller; a generic optimizer loads it via
+# --module and runs it entirely on the device with `--consumer batch` (backend "cuda"). It is built
+# only when the CUDA backend is (this directory is added under GEM_CUDA_BACKEND_ENABLED in
 # geneva/examples/CMakeLists.txt). The kernel is runtime-compiled by NVRTC, so no CUDA language is
 # enabled at build time -- an ordinary C++ toolchain builds it and the backend/kernel are selected
-# at run time via config/GGPUConsumer.json.
+# at run time via config/GBatchConsumer.json and config/GCUDABackend.json.
 
 # Headers, listed for CLion indexing.
 SET(GLOADABLEGPU_INCLUDES
@@ -69,9 +69,9 @@ ADD_CUSTOM_COMMAND(TARGET GGPUParaboloidOptimizer POST_BUILD
 		${CMAKE_CURRENT_SOURCE_DIR}/kernels ${CMAKE_CURRENT_BINARY_DIR}/kernels)
 
 # Materialize the configuration from code defaults at build time and overlay this example's overrides
-# (config/config-overrides.json: consumer=gpu and the GPU-consumer kernel path). The individual's and GPU
-# consumer's configs only exist once the module is loaded, so materialize with the just-built module (and
-# depend on it so it exists first).
+# (config/config-overrides.json: consumer=batch and the CUDA backend's kernel path). The individual's
+# config only exists once the module is loaded, so materialize with the just-built module (and depend on
+# it so it exists first).
 ADD_DEPENDENCIES(GGPUParaboloidOptimizer GGPUParaboloid)
 GEM_MATERIALIZE_CONFIGS(GGPUParaboloidOptimizer
 	${INSTALL_PREFIX_DATA}/examples/GLoadableGPU/config
@@ -80,14 +80,14 @@ GEM_MATERIALIZE_CONFIGS(GGPUParaboloidOptimizer
 # Device-free module-ABI smoke test: the generic optimizer dlopen()s the module through the real loader path
 # and optimizes the loaded individual on the CPU (--consumer threads uses the individual's own evaluate()). This
 # exercises the module load (BOTH contributions -- individual + marshaller -- and the single shared
-# serialization registry) without requiring a GPU; the on-device GPU run (--consumer gpu) needs a CUDA device
+# serialization registry) without requiring a GPU; the on-device GPU run (--consumer batch) needs a CUDA device
 # and is the test GLoadableGPU_GPU below.
 #
 # Registered unconditionally for the reason given in example loadable-individual's CMakeLists.txt.
 # The GPU conditionality is handled entirely at CONFIGURE time and one level up: this whole
-# directory is only added under GEM_GPU_CONSUMER_ENABLED (geneva/examples/CMakeLists.txt), so where
-# the GPU consumer is not built the test simply does not exist. Where it IS built, the test needs no
-# device -- deliberately, so that a machine with the GPU consumer compiled in but no usable device
+# directory is only added under GEM_CUDA_BACKEND_ENABLED (geneva/examples/CMakeLists.txt), so where
+# the CUDA backend is not built the test simply does not exist. Where it IS built, the test needs no
+# device -- deliberately, so that a machine with the CUDA backend compiled in but no usable device
 # (a sandbox, a CI container) still gates the module ABI instead of reporting a device problem as an
 # ABI failure. The result is checked: one of 3 runs ends with a best result of at most 1e-2 (a
 # parabola with its minimum 0).
@@ -102,14 +102,14 @@ GEM_ADD_BEST_OF_TEST(NAME GLoadableGPU_CPU ATTEMPTS 3 BEST_BELOW 1e-2
 SET_TESTS_PROPERTIES(GLoadableGPU_CPU PROPERTIES LABELS "geneva;example" TIMEOUT 120)
 GEM_TEST_SIZE(GLoadableGPU_CPU S)
 
-# The same run on the device (--consumer gpu): registered only where this host has a CUDA device at
+# The same run on the device (--consumer batch): registered only where this host has a CUDA device at
 # configure time (GEM_CUDA_DEVICE_FOUND). It is checked like the CPU run, and the output must name the
 # cuda backend, so a run that did not evaluate on the device fails.
 IF(GEM_CUDA_DEVICE_FOUND)
 	GEM_ADD_BEST_OF_TEST(NAME GLoadableGPU_GPU ATTEMPTS 3 BEST_BELOW 1e-2
 		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-		EXPECT "GGPUConsumer using the 'CUDA' backend"
-		COMMAND GGPUParaboloidOptimizer --module $<TARGET_FILE:GGPUParaboloid> --consumer gpu
+		EXPECT "GBatchConsumerT using the 'cuda' backend"
+		COMMAND GGPUParaboloidOptimizer --module $<TARGET_FILE:GGPUParaboloid> --consumer batch
 			-a "ea(adaption=GGPUParaboloidAdaption.json)")
 	SET_TESTS_PROPERTIES(GLoadableGPU_GPU PROPERTIES LABELS "geneva;example" TIMEOUT 120)
 	GEM_TEST_SIZE(GLoadableGPU_GPU S)

@@ -33,7 +33,7 @@
 // time, so this header creates no link-time dependency on the driver library.
 #include <cuda.h>
 
-namespace Gem::Courtier::GPU {
+namespace Gem::Courtier::Batch {
 
 /******************************************************************************/
 /**
@@ -41,7 +41,7 @@ namespace Gem::Courtier::GPU {
  *
  * The driver library (libcuda.so.1) comes with the NVIDIA driver, not with the CUDA toolkit, so it
  * exists only on machines that have a driver installed. Linking it would keep every program that
- * contains the GPU consumer from starting anywhere else -- even for a run on the CPU consumers. The
+ * contains the CUDA backend from starting anywhere else -- even for a run with another backend. The
  * library is therefore loaded with Boost.DLL (as GModuleLoader loads modules) the first
  * time a CUDA backend is initialized, and the functions are taken from it by cuGetProcAddress, which
  * returns the version matching the cuda.h this file was compiled against.
@@ -86,4 +86,4 @@ const GCUDADriver &cudaDriver();
 
 /******************************************************************************/
 
-} /* namespace Gem::Courtier::GPU */
+} /* namespace Gem::Courtier::Batch */

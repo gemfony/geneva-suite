@@ -37,7 +37,7 @@ ENDIF ()
 SET (GEM_DOC_LIB_NAME "courtier")
 STRING (CONCAT GEM_DOC_LIB_DESC "Consumer-based parallelisation framework: "
 		"the process-global GConsumerRegistry, thread-pool / websocket / "
-		"MQTT / MPI / GPU consumers, the launcher, command-container protocol, "
+		"MQTT / MPI / batch consumers, the launcher, command-container protocol, "
 		"processing-container CRTP")
 # Upstream: weft and common. Single space-separated string (multi-arg SET would
 # create a semicolon-separated CMake list, which Doxygen does NOT parse as a

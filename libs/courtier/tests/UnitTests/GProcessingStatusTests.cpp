@@ -43,8 +43,6 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
-#include <filesystem>
-#include <fstream>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -53,8 +51,6 @@
 #include "common/testing/GStandardTests.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/GProcessingContainerT.hpp"
-#include "courtier/gpu/GGPUConsumerConfig.hpp"
-#include "courtier/gpu/GGPUKernelSpec.hpp"
 #include "courtier/mpi/GMPICascadeConfig.hpp"
 #include "courtier/transport/GPeerI.hpp"
 
@@ -225,7 +221,6 @@ TEST_CASE("courtier's enums: every value has its name", "[proc][status][names]")
     using Gem::Common::Testing::checkEnumNames;
     using Gem::Courtier::Consumers::GPeerClose;
     using Gem::Courtier::Consumers::GPeerEnd;
-    using Gem::Courtier::GPU::BackendKind;
     checkEnumNames<ProcessingStatus>(
         {{ProcessingStatus::UNPROCESSED, "UNPROCESSED"},
          {ProcessingStatus::DO_PROCESS, "DO_PROCESS"},
@@ -263,7 +258,6 @@ TEST_CASE("courtier's enums: every value has its name", "[proc][status][names]")
          {GPeerClose::ERROR, "ERROR"},
          {GPeerClose::RUN_ENDED, "RUN_ENDED"}}
     );
-    checkEnumNames<BackendKind>({{BackendKind::CUDA, "CUDA"}});
 
     std::ostringstream status;
     status << ProcessingStatus::EXCEPTION_CAUGHT;
@@ -279,28 +273,4 @@ TEST_CASE("courtier's enums: every value has its name", "[proc][status][names]")
     CHECK(read == ProcessingStatus::PROCESSED);
     const GStatusProbeContainer c(GStatusProbeContainer::Mode::SUCCEED);
     CHECK(c.processingStatusAsStr() == "DO_PROCESS");
-}
-
-/******************************************************************************/
-
-TEST_CASE("The GPU consumer's configuration names its backend", "[courtier][gpu]") {
-    using Gem::Courtier::GPU::BackendKind;
-    const auto file = Gem::Common::Testing::processScratchPath("GGPUConsumerBackend.json");
-    const auto read = [&file](const std::string &backend) {
-        {
-            std::ofstream out(file);
-            out << R"({ "backend": { "value": ")" << backend << R"(" } })" << '\n';
-        }
-        Gem::Courtier::GPU::GGPUConsumerConfig config;
-        config = Gem::Common::readSettings(file.string(), config);
-        return config.backendKind();
-    };
-    CHECK(read("CUDA") == BackendKind::CUDA);
-    CHECK_THROWS_WITH(
-        read("cpu"),
-        Catch::Matchers::ContainsSubstring(
-            R"("backend" has the name "cpu", which is not one of the names CUDA)"
-        )
-    );
-    std::filesystem::remove(file);
 }

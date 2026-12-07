@@ -1,8 +1,8 @@
 {
     "GOptimizer.json": {
-        "consumer": "gpu"
+        "consumer": "batch"
     },
-    "GGPUConsumer.json": {
+    "GCUDABackend.json": {
         "kernel_path": "./kernels/function_eval.cu"
     }
 }

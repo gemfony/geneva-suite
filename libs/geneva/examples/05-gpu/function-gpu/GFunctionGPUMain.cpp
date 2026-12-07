@@ -34,15 +34,16 @@
 /**
  * @file
  * Example function-gpu -- a stock GFunctionIndividual (the standard benchmark-function individual,
- * e.g. the parabola) evaluated on the GPU through the unified courtier GPU consumer, selected
- * purely by "--consumer gpu".
+ * e.g. the parabola) evaluated on the GPU through courtier's batch consumer and its CUDA backend,
+ * selected purely by "--consumer batch" (config/GBatchConsumer.json: "backend": "cuda").
  *
- * It demonstrates the store-based GPU path end-to-end for an ORDINARY library individual (not the
+ * It demonstrates the store-based batch path end-to-end for an ORDINARY library individual (not the
  * image-specific example cuda-worker): the problem contributes nothing but a marshaller
- * (GFunctionGPUMarshaller, which derives Gem::Geneva::GBaseGPUMarshallerT<double> and adds only the
- * function-id problem constant) via registerGPUMarshaller("cuda", ...) before the launcher runs, and the launcher
- * builds + selects the generic GGPUConsumerT like any other consumer. The device kernel
- * (kernels/function_eval.cu, runtime-compiled by NVRTC) runs the SAME benchmark-function math as
+ * (GFunctionGPUMarshaller, which derives Gem::Geneva::GGenomeMarshallerT<double> and adds only the
+ * function-id problem constant) via registerMarshaller() before the launcher runs, and the launcher
+ * builds + selects the generic GBatchConsumerT like any other consumer. The device kernel
+ * (kernels/function_eval.cu, named in config/GCUDABackend.json, runtime-compiled by NVRTC) runs the
+ * SAME benchmark-function math as
  * GFunctionIndividual::evaluate() (Gem::Geneva::Benchmarks::eval), so a GPU run and a CPU run
  * (--consumer threads) agree. Because the individual is GPU-blind, "--consumer threads" evaluates it on the CPU
  * with no code change.
@@ -70,8 +71,8 @@
 // Geneva headers
 #include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
-#include "courtier/gpu/GGPUConsumer.hpp"
-#include "geneva/GMarshallerSetup.hpp"
+#include "courtier/batch/GBatchConsumerT.hpp"
+#include "courtier/batch/GMarshallerProviderT.hpp"
 #include "geneva/GOptimizer.hpp"
 #include "geneva/individuals/GFunctionIndividual.hpp"
 
@@ -79,7 +80,7 @@
 #include "GFunctionGPUMarshaller.hpp"
 
 using namespace Gem::Geneva;
-namespace GPU = Gem::Courtier::GPU;
+namespace Batch = Gem::Courtier::Batch;
 
 namespace {
 
@@ -89,12 +90,11 @@ namespace {
  *
  * Draws @p n random individuals from the factory and, for each, evaluates it once on the CPU (its own
  * evaluate(), through the public process() path) and once on the GPU (the device kernel, via a directly
- * built GGPUConsumerT -- the same one the "gpu" mnemonic builds). It reports per-item and summary relative
+ * built GBatchConsumerT -- the same one the "batch" mnemonic builds). It reports per-item and summary relative
  * errors and a best-of-N PASS/FAIL verdict. Because the benchmark functions are defined in double and the
  * kernel evaluates each item with a single sequential sum (like the CPU), agreement is near-exact.
  *
  * @param n The number of random individuals to cross-check
- * @param consumer_config The GPU-consumer config file (backend + kernel selection)
  * @return EXIT_SUCCESS on parity pass, EXIT_FAILURE otherwise
  */
 // Summary statistics over the per-item relative errors: logs min/median/mean/max and the within-tolerance
@@ -137,7 +137,7 @@ reportParitySummary(const std::vector<double> &rel, int n, double rel_tol, doubl
     return within_fraction;
 }
 
-int runParityCheck(int n, const std::string &consumer_config) {
+int runParityCheck(int n) {
     using Genome::GGenome;
 
     // Double-precision sequential sums on both sides: a tight relative tolerance suffices, with a best-of-N
@@ -175,11 +175,12 @@ int runParityCheck(int n, const std::string &consumer_config) {
         fitness_cpu[i] = cpu_inds[i]->rawFitness(0);
     }
 
-    // GPU: build the device marshaller + consumer directly (the same GGPUConsumerT the "gpu" mnemonic
-    // builds) and evaluate the whole batch in one bulk launch. full_success_or_fatal: every item must be evaluated.
-    auto const marshaller = std::make_shared<FunctionGPU::GFunctionGPUMarshaller>();
-    auto const consumer =
-        std::make_shared<GPU::GGPUConsumerT<GGenome, double>>(consumer_config, marshaller);
+    // GPU: build the marshaller + consumer directly (the same GBatchConsumerT the "batch" mnemonic
+    // builds, with the backend of config/GBatchConsumer.json) and evaluate the whole batch in one bulk
+    // launch. full_success_or_fatal: every item must be evaluated.
+    auto const consumer = std::make_shared<Batch::GBatchConsumerT<GGenome, double>>(
+        std::make_shared<FunctionGPU::GFunctionGPUMarshaller>()
+    );
     consumer->processBatch(
         std::span<std::unique_ptr<GGenome>>(gpu_batch.data(), gpu_batch.size()),
         Gem::Courtier::GSubmissionPolicy::full_success_or_fatal()
@@ -223,17 +224,9 @@ int runParityCheck(int n, const std::string &consumer_config) {
 /******************************************************************************/
 int main(int argc, char **argv) {
     // ---- example-specific settings, read from a Geneva config file ----------------------------
-    std::string consumer_config;
     int parity_check_n = 0;
 
     Gem::Common::GParserBuilder gpb;
-    gpb.registerFileParameter<std::string>(
-        "gpu_config",
-        consumer_config,
-        std::string(Gem::Courtier::GPU_CONSUMER_CONFIG_FILE),
-        Gem::Common::VAR_IS_ESSENTIAL,
-        "The courtier GPU consumer configuration file (backend + kernel selection)"
-    );
     gpb.registerFileParameter<int>(
         "parity_check_n",
         parity_check_n,
@@ -245,12 +238,12 @@ int main(int argc, char **argv) {
     );
     gpb.parseConfigFile("./config/GFunctionGPUGeneral.json");
 
-    // ---- contribute the GPU marshaller; select it with "--consumer gpu" -----------------------
+    // ---- contribute the marshaller; select it with "--consumer batch" ---------------------------
     // Registering BEFORE runOptimization() starts the launcher makes the marshaller known when
-    // the consumer is chosen: the launcher builds the generic GGPUConsumerT around this
-    // marshaller. The GPU consumer is device-only -- a CPU run uses the
+    // the consumer is chosen: the launcher builds the generic GBatchConsumerT around this
+    // marshaller, with the backend config/GBatchConsumer.json names. A CPU run uses the
     // individual's own evaluate() via a CPU consumer (the default "--consumer threads"), no code change.
-    registerGPUMarshaller<FunctionGPU::GFunctionGPUMarshaller>("cuda", consumer_config);
+    Batch::registerMarshaller<FunctionGPU::GFunctionGPUMarshaller>();
 
     // courtier's launcher (inside runOptimization()) reads the command line and GOptimizer.json.
     return runOptimization(
@@ -258,13 +251,8 @@ int main(int argc, char **argv) {
         argv,
         {.optimize = [&](GOptimizer &go) -> int {
             // ---- --update_configs: materialize the configs this example owns, then exit ---------------
-            // The launcher forces the local thread-pool consumer for a config refresh, so the GPU consumer
-            // is not built and its config would be missed; materialize it directly here (the constructor
-            // only loads its config; the backend/kernel are acquired lazily on the first dispatch, so no
-            // device is required).
+            // The files of the batch consumer and its backends are written by its provider.
             if(Gem::Common::GParserBuilder::updateInPlace()) {
-                auto const marshaller = std::make_shared<FunctionGPU::GFunctionGPUMarshaller>();
-                GPU::GGPUConsumerT<Genome::GGenome, double>(consumer_config, marshaller);
                 static_cast<void>(Individuals::GFunctionIndividualFactory()
                                       .get_as<Individuals::GFunctionIndividual>());
                 // refreshes GOptimizer's own configs, then exits; nothing device-dependent has run
@@ -273,7 +261,7 @@ int main(int argc, char **argv) {
 
             // ---- parity-check mode: cross-check the GPU kernel against the CPU evaluate(), then exit ---
             if(parity_check_n > 0) {
-                return runParityCheck(parity_check_n, consumer_config);
+                return runParityCheck(parity_check_n);
             }
 
             // ---- create the individual factory and wire the optimization ------------------------------
@@ -285,7 +273,7 @@ int main(int argc, char **argv) {
             // Default algorithm is "ea"; override on the command line (e.g. --optimization_algorithms "sa").
             go.registerDefaultAlgorithm("ea");
 
-            // Perform the optimization. With "--consumer gpu" every generation is scored in one bulk kernel launch.
+            // Perform the optimization. With "--consumer batch" every generation is scored in one bulk kernel launch.
             auto const p =
                 go.optimize().getBestGlobalIndividual<Individuals::GFunctionIndividual>();
 

@@ -268,10 +268,10 @@ TEST_CASE(
     "[common][json-io][override]"
 ) {
     Json::value cfg = sampleConfig();
-    applyConfigOverrides(cfg, Json::parse(R"({ "consumer": "gpu" })"));
+    applyConfigOverrides(cfg, Json::parse(R"({ "consumer": "batch" })"));
 
     auto const &node = cfg.get_object().at("consumer").get_object();
-    CHECK(node.at("value").as_string() == "gpu");       // the override wins
+    CHECK(node.at("value").as_string() == "batch");     // the override wins
     CHECK(node.at("default").as_string() == "threads"); // the code-owned default is untouched
     CHECK(node.at("comment") == Json::array{"The consumer to use"});
 }
@@ -319,7 +319,7 @@ TEST_CASE(
 ) {
     Json::value cfg = sampleConfig();
     Json::value const before = cfg;
-    applyConfigOverrides(cfg, Json::parse(R"({ "consumer": "gpu" })"));
+    applyConfigOverrides(cfg, Json::parse(R"({ "consumer": "batch" })"));
 
     CHECK(cfg.get_object().at("max_iterations") == before.get_object().at("max_iterations"));
     CHECK(cfg.get_object().at("algo_config_files") == before.get_object().at("algo_config_files"));

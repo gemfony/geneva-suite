@@ -39,7 +39,7 @@
 #include <vector>
 
 // Geneva headers
-#include "geneva/genome/GBaseGPUMarshallerT.hpp"
+#include "geneva/genome/GGenomeMarshallerT.hpp"
 #include "geneva/individuals/GFunctionIndividual.hpp"
 
 namespace Gem::Geneva::Benchmarks {
@@ -47,28 +47,28 @@ namespace Gem::Geneva::Benchmarks {
 /******************************************************************************/
 /**
  * A GPU marshaller for the CUDA optimisation benchmark. It adapts a batch of GFunctionIndividuals to the
- * device kernel for the unified courtier GPU consumer (Gem::Courtier::GPU::GGPUConsumerT): the whole
- * population is scored in ONE bulk, runtime-compiled kernel launch (kernels/benchmark_eval.cu via NVRTC).
+ * CUDA backend of the batch consumer (Gem::Courtier::Batch::GBatchConsumerT): the whole population is
+ * scored in ONE bulk, runtime-compiled kernel launch (kernels/benchmark_eval.cu via NVRTC).
  *
- * It derives Gem::Geneva::GBaseGPUMarshallerT<double>, so the mechanical part -- itemDimension() /
- * flatten() / scatter(), the double->scalar conversion and the scalar-kind witness -- is inherited. Only
- * the benchmark-specific piece remains: the function id (the same for every individual in a run) is read
- * from the batch and handed to the kernel as the opaque problem constant (a single int), so flatten() is
- * overridden ONLY to sample it before delegating the actual flattening to the base.
+ * It derives Gem::Geneva::GGenomeMarshallerT<double>, so the mechanical part -- itemDimension() /
+ * pack() / unpack() -- is inherited. Only the benchmark-specific piece remains: the function id (the
+ * same for every individual in a run) is read from the batch and handed to the kernel as the opaque
+ * problem constant (a single int), so pack() is overridden ONLY to sample it before delegating the
+ * actual packing to the base.
  *
- * The GPU consumer is device-only; a CPU run uses the individual's own evaluate() through a CPU consumer
- * (e.g. --consumer threads), which shares the EXACT same function math the device kernel replicates
+ * A CPU run uses the individual's own evaluate() through a CPU consumer (e.g. --consumer threads),
+ * which shares the EXACT same function math the device kernel replicates
  * (Gem::Geneva::Benchmarks::eval in GBenchmarkFunctions.hpp), so a CPU run and a GPU run agree and the GPU
  * can be cross-checked.
  */
-class GBenchmarkGPUMarshaller final : public Gem::Geneva::GBaseGPUMarshallerT<double> {
+class GBenchmarkGPUMarshaller final : public Gem::Geneva::GGenomeMarshallerT<double> {
 public:
     /**
-     * @brief Samples the batch's benchmark function id, then delegates the flattening to the base. All
+     * @brief Samples the batch's benchmark function id, then delegates the packing to the base. All
      * items in a run share the same function, so it is read once from the first item and handed to the
      * kernel through problemConstants().
      */
-    void flatten(std::span<const item_ptr> items, std::vector<double> &params_out) const override {
+    void pack(std::span<const item_ptr> items, std::vector<double> &parameters) const override {
         if(not items.empty()) {
             const auto *first =
                 dynamic_cast<const Individuals::GFunctionIndividual *>(items.front().get());
@@ -76,12 +76,12 @@ public:
                 func_id_ = static_cast<int>(first->demoFunction());
             }
         }
-        Gem::Geneva::GBaseGPUMarshallerT<double>::flatten(items, params_out);
+        Gem::Geneva::GGenomeMarshallerT<double>::pack(items, parameters);
     }
 
     /**
      * @brief The opaque problem constant is a single int: the benchmark function id. It is read from
-     * the batch in flatten(), which the consumer always calls first, so func_id_ is current here.
+     * the batch in pack(), which the consumer always calls first, so func_id_ is current here.
      */
     [[nodiscard]] std::vector<std::byte> problemConstants() const override {
         const auto bytes = std::as_bytes(std::span(&func_id_, 1));
@@ -89,7 +89,7 @@ public:
     }
 
 private:
-    mutable int func_id_ = 0; ///< Benchmark function id, refreshed from the batch in flatten()
+    mutable int func_id_ = 0; ///< Benchmark function id, refreshed from the batch in pack()
 };
 
 /******************************************************************************/
