@@ -57,7 +57,7 @@ Gem::Geneva::Genome::GGenomeData GMyProblem::buildGenome(const Config &config) {
  *
  * @return The one criterion
  */
-std::vector<double> GMyProblem::evaluate() {
+std::vector<double> GMyProblem::evaluate() const {
     double sum = 0.;
     for(double const v : this->parameterValues<double>()) {
         sum += v * v;

@@ -49,7 +49,7 @@ public:
         this->setGenome(b.build());
     }
     static constexpr std::string_view class_name = "Problem";
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         return {offset_};
     }
 

@@ -91,7 +91,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         return {std::ranges::fold_left(
             v | std::views::transform([](double x) { return x * x; }),

@@ -254,7 +254,7 @@ protected:
 
     //! [quickstart-individual-decl#3]
     /** @brief The evaluation hook: the selected target function (single criterion). */
-    std::vector<double> evaluate() final;
+    std::vector<double> evaluate() const final;
     //! [quickstart-individual-decl#3]
 
 private:

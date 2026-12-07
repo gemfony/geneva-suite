@@ -64,6 +64,9 @@ GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-CountIsFloatingPoint SOURCE CountIsFl
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-ResultCountIsFloatingPoint SOURCE ResultCountIsFloatingPoint.cpp
 	LIBRARIES ${GENEVA_LIBNAME}
 	EXPECT "call to deleted member function 'setNumberOfResults'|use of deleted function[^\n]*setNumberOfResults\\(auto:[0-9]+\\) \\[with auto:[0-9]+ = double")
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-EvaluateChangesParameter SOURCE EvaluateChangesParameter.cpp
+	LIBRARIES ${GENEVA_LIBNAME}
+	EXPECT "non-virtual member function marked 'override' hides virtual member function[^\n]*\n[^\n]*evaluate\\(\\) override|GProblem::evaluate\\(\\)[^\n]* marked [^\n]*override[^\n]*, but does not override")
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-FinalizeHookMisdeclared SOURCE FinalizeHookMisdeclared.cpp
 	LIBRARIES ${GENEVA_LIBNAME}
 	EXPECT "static assertion failed[^\n]*hook finalize must be declared as[^\n]*static void finalize\\(const Config &\\)")

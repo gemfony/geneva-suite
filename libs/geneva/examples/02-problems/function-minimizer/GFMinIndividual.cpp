@@ -67,7 +67,7 @@ TargetFunction GFMinIndividual::targetFunction() const {
  *
  * @return The value of this object, as calculated with the evaluation function
  */
-std::vector<double> GFMinIndividual::evaluate() {
+std::vector<double> GFMinIndividual::evaluate() const {
     // Retrieve the parameters
     auto const par_vec = this->parameterValues<double>();
 

@@ -82,7 +82,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const [x, y] = this->parameterValues<double, 2>();
         return {sign_ * ((x - 1.) * (x - 1.) + (y + 2.) * (y + 2.))};
     }

@@ -497,7 +497,7 @@ std::string GMetaOptimizerProgramIndividual::print() const {
  * @return The mean best fitness
  * @throws GException if a run fails, or (throwSubRunInterrupted()) if a stop request ends one
  */
-std::vector<double> GMetaOptimizerProgramIndividual::evaluate() {
+std::vector<double> GMetaOptimizerProgramIndividual::evaluate() const {
     Json::object const t = tuningOf(tuning_);
     Gem::Common::GFileExchangeSpec spec;
     spec.program = stringOf(t, "program");

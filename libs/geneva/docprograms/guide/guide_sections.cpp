@@ -55,7 +55,7 @@ public:
     GMyProblem() { buildGenome(); }                              // build the STRUCTURE in the ctor
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const x = this->parameterValues<double>();            // read the (range-folded) values
         double sum = 0.;
         for(double const v : x) { sum += v * v; }
@@ -107,7 +107,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         return {0.};
     }
 };
@@ -139,7 +139,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         return {0.};
     }
 };

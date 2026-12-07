@@ -66,7 +66,9 @@ public:
     static constexpr std::string_view class_name = "MyIndividual";
 
 protected:
-    std::vector<double> evaluate() override { return {this->parameterValues<double>().at(0)}; }
+    std::vector<double> evaluate() const override {
+        return {this->parameterValues<double>().at(0)};
+    }
 };
 //! [class-comment-genome-only]
 // NOLINTEND(modernize-use-designated-initializers)
@@ -91,7 +93,7 @@ public:
     // clang-format on
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         return {my_extra_};
     }
 
@@ -130,7 +132,9 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override { return {this->parameterValues<double>().at(0)}; }
+    std::vector<double> evaluate() const override {
+        return {this->parameterValues<double>().at(0)};
+    }
 };
 
 auto makeIndividual() {

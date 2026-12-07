@@ -293,7 +293,7 @@ protected:
     /**
      * @brief The evaluation hook: runs the external evaluation program and returns its per-criterion results.
      */
-    std::vector<double> evaluate() final;
+    std::vector<double> evaluate() const final;
 
 private:
     /***************************************************************************/
@@ -302,7 +302,7 @@ private:
      * honouring the isValid flag (the result-parse branch of evaluate()).
      */
     std::vector<double>
-    parseExternalResults_(const std::string &result_text, const std::string &command);
+    parseExternalResults_(const std::string &result_text, const std::string &command) const;
 
     /***************************************************************************/
 

@@ -135,7 +135,9 @@ concept HasMemberNamedApplyConfig = requires { &derived_type::applyConfig; };
  *       }
  *
  *   protected:
- *       std::vector<double> evaluate() override { return {this->parameterValues<double>().at(0)}; }
+ *       std::vector<double> evaluate() const override {
+ *           return {this->parameterValues<double>().at(0)};
+ *       }
  *   };
  *
  *   auto makeIndividual() {

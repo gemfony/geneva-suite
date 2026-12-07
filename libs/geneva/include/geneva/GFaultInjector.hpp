@@ -58,7 +58,7 @@ namespace Gem::Geneva {
  * so production runs pay essentially nothing.
  *
  * A returned THROW surfaces as an EXCEPTION_CAUGHT processing status (as if evaluate() threw);
- * a returned FLAG_ERROR surfaces as an ERROR_FLAGGED status (as if the individual flagged a user error).
+ * a returned FLAG_ERROR surfaces as an ERROR_FLAGGED status (as if a processor flagged an error).
  * Both are handled by process() exactly like a genuine evaluation failure. The transport-level
  * "worker never returns" fault is a separate, consumer-side concern and is NOT modelled here.
  */

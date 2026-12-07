@@ -288,7 +288,7 @@ std::size_t GFunctionIndividual::getParameterSize() const {
  *
  * @return The raw fitness as a one-element vector (a single-criterion problem)
  */
-std::vector<double> GFunctionIndividual::evaluate() {
+std::vector<double> GFunctionIndividual::evaluate() const {
     auto const par_vec = this->parameterValues<double>();
 
     return {Benchmarks::eval(

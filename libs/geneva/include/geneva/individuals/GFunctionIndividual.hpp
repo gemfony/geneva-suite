@@ -610,7 +610,7 @@ protected:
     /**
      * @brief The evaluation hook: evaluates the selected benchmark function on the individual's parameters.
      */
-    std::vector<double> evaluate() final;
+    std::vector<double> evaluate() const final;
 
     //---------------------------------------------------------------------------
 
