@@ -71,7 +71,6 @@
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenome.hpp"
-#include "geneva/genome/GGenomeArchitecture.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeFixedSizePriorityQueue.hpp"
 #include "geneva/genome/GGenomeLayout.hpp"
@@ -80,7 +79,6 @@
 #include "geneva/genome/GIndividualFactoryT.hpp"
 #include "geneva/genome/GIndividualModule.hpp" // individualManifest
 #include "geneva/individuals/GFunctionIndividual.hpp"
-#include "geneva/individuals/GNeuralNetworkIndividual.hpp"
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
@@ -1984,27 +1982,6 @@ TEST_CASE("GGenome: integer Gauss genome serialises round-trip", "[flat][intgaus
 }
 
 /******************************************************************************/
-TEST_CASE("GGridArchitecture reads any genome through the §2 seam (flat)", "[flat][architecture]") {
-    GSphere const ind(12); // 12 FP values -> a 3x4 grid
-    GGridArchitecture const grid(3, 4);
-
-    CHECK(grid.name() == "GGridArchitecture");
-    CHECK(grid.expectedFPSize() == 12);
-
-    auto const flat = ind.fpParameterValues();
-    REQUIRE(flat.size() == 12);
-
-    for(std::size_t r = 0; r < grid.rows(); ++r) {
-        const std::vector<double> row = grid.row(ind, r);
-        REQUIRE(row.size() == grid.cols());
-        for(std::size_t c = 0; c < grid.cols(); ++c) {
-            CHECK(grid.at(ind, r, c) == flat[r * grid.cols() + c]);
-            CHECK(row[c] == flat[r * grid.cols() + c]);
-        }
-    }
-}
-
-/******************************************************************************/
 TEST_CASE(
     "GIndividualFactoryT: one shared layout across N produced individuals",
     "[flat][factory]"
@@ -2051,34 +2028,6 @@ TEST_CASE(
     CHECK(v1_after == v1_before); // inds[1] untouched -> independent value storage
 
     Fs::remove(cfg);
-}
-
-/******************************************************************************/
-TEST_CASE("GNeuralNetworkArchitecture computes per-layer weight offsets", "[architecture][flat]") {
-    // A 2-4-4-1 feed-forward network (the example-09 default geometry).
-    Gem::Geneva::Individuals::GNeuralNetworkArchitecture const arch(
-        std::vector<std::size_t>{2, 4, 4, 1}
-    );
-
-    CHECK(arch.name() == "GNeuralNetworkArchitecture");
-    CHECK(arch.nLayers() == 4);
-
-    // Weight counts: layer 0 = 2*2 = 4; layer 1 = 4*(2+1) = 12; layer 2 = 4*(4+1) = 20;
-    // layer 3 = 1*(4+1) = 5. Total = 41.
-    CHECK(arch.weightCount(0) == 4);
-    CHECK(arch.weightCount(1) == 12);
-    CHECK(arch.weightCount(2) == 20);
-    CHECK(arch.weightCount(3) == 5);
-    CHECK(arch.expectedFPSize() == 41);
-
-    // Offsets are the running sum of the preceding layers' weight counts.
-    CHECK(arch.layerOffset(0) == 0);
-    CHECK(arch.layerOffset(1) == 4);
-    CHECK(arch.layerOffset(2) == 16);
-    CHECK(arch.layerOffset(3) == 36);
-
-    CHECK(arch.layerSize(0) == 2);
-    CHECK(arch.layerSize(3) == 1);
 }
 
 /******************************************************************************/

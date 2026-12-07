@@ -184,7 +184,7 @@ private:
  */
 double combineConstraints(
     std::span<const std::shared_ptr<GConstraint>> constraints,
-    ValidityCheckCombinerPolicy policy,
+    ConstraintCombinerPolicy policy,
     const GGenome *cp
 );
 
@@ -233,11 +233,11 @@ public:
     void addConstraint(const GConstraint &constraint);
 
     /** @brief Sets how the constraints are combined @param combiner_policy The policy */
-    void setCombinerPolicy(ValidityCheckCombinerPolicy combiner_policy) {
+    void setCombinerPolicy(ConstraintCombinerPolicy combiner_policy) {
         combiner_policy_ = combiner_policy;
     }
     /** @brief @return How the constraints are combined */
-    [[nodiscard]] ValidityCheckCombinerPolicy combinerPolicy() const {
+    [[nodiscard]] ConstraintCombinerPolicy combinerPolicy() const {
         return combiner_policy_;
     }
 
@@ -264,7 +264,7 @@ protected:
 private:
     std::vector<std::shared_ptr<GConstraint>> constraints_; ///< The constraints of the group
     /// How the validity levels of the violated constraints are combined
-    ValidityCheckCombinerPolicy combiner_policy_ = ValidityCheckCombinerPolicy::MULTIPLY_INVALID;
+    ConstraintCombinerPolicy combiner_policy_ = ConstraintCombinerPolicy::MULTIPLY_INVALID;
 };
 
 /******************************************************************************/

@@ -73,8 +73,8 @@ struct GGenomeSettings {
     /// The optimization direction (the algorithms always see a minimization problem)
     MaxMode max_mode = MaxMode::MINIMIZE;
     /// How the validity levels of several violated constraints (GGenome::addConstraint()) combine
-    ValidityCheckCombinerPolicy constraint_combiner_policy =
-        ValidityCheckCombinerPolicy::MULTIPLY_INVALID;
+    ConstraintCombinerPolicy constraint_combiner_policy =
+        ConstraintCombinerPolicy::MULTIPLY_INVALID;
 
     /**
      * @brief The description of the settings (the keys of the configuration file)

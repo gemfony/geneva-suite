@@ -1332,7 +1332,8 @@ IF (GEM_BUILD_TESTS)
 		SET(_api_programs --optimizer $<TARGET_FILE:geneva-optimize>
 			--config-generator $<TARGET_FILE:GSimpleOptimizer> --cmake-modules ${_api_modules}
 			--package-config ${CMAKE_BINARY_DIR}/GenevaConfig.cmake
-			--exported-targets ${CMAKE_BINARY_DIR}/CMakeFiles/Export)
+			--exported-targets ${CMAKE_BINARY_DIR}/CMakeFiles/Export
+			--build-config ${PROJECT_SOURCE_DIR}/scripts/genevaConfig.gcfg)
 		# The guide's code blocks and the @code blocks of three class comments are compared with the programs
 		# of libs/geneva/docprograms/guide/
 		ADD_TEST(NAME ApiSurfaceUnchanged COMMAND ${_api_surface} ${_api_programs}

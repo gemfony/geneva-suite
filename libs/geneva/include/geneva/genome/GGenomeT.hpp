@@ -73,7 +73,7 @@ namespace Gem::Geneva::Genome {
  * another object of the same class is taken over with load().
  *
  * evaluate() reads the sizes of the genome from the genome (the number of values parameterValues<T>()
- * returns, countParameters<T>(), the architecture view), never from a constant of its own: the structure
+ * returns, countParameters<T>(), the values of a container), never from a constant of its own: the structure
  * belongs to the genome. parameterValues<T, N>() checks N on every call and throws when it differs.
  *
  * Usage (genome-only; the names of Gem::Geneva::Genome are written unqualified):
