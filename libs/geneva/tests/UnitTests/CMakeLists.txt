@@ -109,12 +109,14 @@ TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 # header of courtier's tests)
 TARGET_INCLUDE_DIRECTORIES(${EXECUTABLENAME} PRIVATE ${PROJECT_SOURCE_DIR}/libs/courtier/tests/UnitTests)
 
-# The tests of the "mpi" options and of the GPU consumer are compiled only when that consumer is built
+# The batch path end to end: the evaluator program of courtier's tests evaluates the batches
+ADD_DEPENDENCIES(${EXECUTABLENAME} GBatchTestEvaluator)
+TARGET_COMPILE_DEFINITIONS(${EXECUTABLENAME} PRIVATE
+	GEM_BATCH_TEST_EVALUATOR="$<TARGET_FILE:GBatchTestEvaluator>")
+
+# The tests of the "mpi" options are compiled only when that consumer is built
 IF (GEM_MPI_CONSUMER_ENABLED)
 	TARGET_COMPILE_DEFINITIONS(${EXECUTABLENAME} PRIVATE GEM_BUILD_WITH_MPI_CONSUMER)
-ENDIF ()
-IF (GEM_GPU_CONSUMER_ENABLED)
-	TARGET_COMPILE_DEFINITIONS(${EXECUTABLENAME} PRIVATE GEM_BUILD_WITH_GPU_CONSUMER)
 ENDIF ()
 
 

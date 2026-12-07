@@ -27,8 +27,8 @@
 #
 ################################################################################
 
-# Example cuda-worker -- the Mona-Lisa problem, evaluated through the unified courtier GPU consumer
-# (folded into gemfony-courtier when GEM_BUILD_WITH_GPU_CONSUMER is ON, which gates this whole
+# Example cuda-worker -- the Mona-Lisa problem, evaluated through courtier's batch consumer and its
+# CUDA backend (folded into gemfony-courtier when GEM_BUILD_WITH_CUDA_BACKEND is ON, which gates this whole
 # example -- see geneva/examples/CMakeLists.txt). It does NOT enable the CUDA language: the kernel
 # is runtime-compiled by NVRTC at run time, so the example builds with an ordinary C++ toolchain. It
 # only needs libpng to load the target image and write result pictures; if libpng is missing the
@@ -79,8 +79,8 @@ TARGET_INCLUDE_DIRECTORIES ( ${EXECUTABLENAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DI
 # (GEM_STAMP_PROGRAM, CMakeModules/GemProgramStamp.cmake)
 GEM_STAMP_PROGRAM ( ${EXECUTABLENAME} )
 
-# The Geneva libraries (the GPU consumer + its CUDA backend are folded into gemfony-courtier
-# when GEM_BUILD_WITH_GPU_CONSUMER is ON -- which is required for this example to be built at all,
+# The Geneva libraries (the CUDA backend of the batch consumer is folded into gemfony-courtier
+# when GEM_BUILD_WITH_CUDA_BACKEND is ON -- which is required for this example to be built at all,
 # see geneva/examples/CMakeLists.txt), Boost and libpng.
 TARGET_LINK_LIBRARIES ( ${EXECUTABLENAME} PRIVATE
 	${GENEVA_LIBRARIES}
@@ -97,9 +97,9 @@ ADD_CUSTOM_COMMAND ( TARGET ${EXECUTABLENAME} POST_BUILD
 FILE ( COPY ${CMAKE_CURRENT_SOURCE_DIR}/pictures DESTINATION ${CMAKE_CURRENT_BINARY_DIR} )
 
 # Materialize the configuration from code defaults at build time and overlay this example's overrides
-# (config/config-overrides.json: consumer=gpu and the GPU-consumer kernel paths). The individual's and GPU
-# consumer's configs only exist once the module is loaded, so materialize with the just-built module (and
-# depend on it so it exists first). This build-time run also loads the module under RTLD_NOW, so it doubles
+# (config/config-overrides.json: consumer=batch and the CUDA backend's kernel path). The individual's
+# config only exists once the module is loaded, so materialize with the just-built module (and depend on
+# it so it exists first). This build-time run also loads the module under RTLD_NOW, so it doubles
 # as the smoke check that both contributions (individual + marshaller) resolve.
 ADD_DEPENDENCIES ( ${EXECUTABLENAME} GImageIndividual )
 GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/GCUDAWorker/config
@@ -114,7 +114,7 @@ ADD_CUSTOM_COMMAND ( TARGET ${EXECUTABLENAME} POST_BUILD
 # Device-free end-to-end test: the launcher loads the module and optimizes the loaded individual on the CPU
 # (--consumer threads uses the individual's own evaluate()). This exercises the module load (individual +
 # marshaller contributions, single shared Boost registry) without requiring a GPU; the on-device GPU run
-# (--consumer gpu) needs a CUDA device and is verified separately.
+# (--consumer batch) needs a CUDA device and is verified separately.
 #
 # A settings file of the test's own bounds the run to two generations (-a "ea(settings=<file>)"): the shipped
 # configuration deliberately has no iteration cap (the point of the example is to keep refining the

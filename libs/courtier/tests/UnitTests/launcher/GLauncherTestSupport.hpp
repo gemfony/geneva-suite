@@ -33,8 +33,8 @@
  * @file
  * What the tests of the launcher (GCourtierLauncherTests.cpp) share with their consumer modules:
  * a consumer family "needy" that records the configuration it was built with and misses a
- * prerequisite until a test supplies it -- the shape of the GPU consumer, which needs a
- * marshaller, without a device. Its statics are shared by the test program and the module because
+ * prerequisite until a test supplies it -- the shape of the batch consumer, which needs a
+ * marshaller, without a backend. Its statics are shared by the test program and the module because
  * the program is linked with exported symbols.
  */
 

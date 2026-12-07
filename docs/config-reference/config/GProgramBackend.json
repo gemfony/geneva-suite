@@ -1,0 +1,37 @@
+{
+    "header": {
+        "comment": [
+            "This configuration file was automatically created by GParserBuilder"
+        ]
+    },
+    "program_name": {
+        "comment": [
+            "The external program that evaluates a whole batch in one call"
+        ],
+        "default": "./evaluator/evaluator.py",
+        "value": "./evaluator/evaluator.py"
+    },
+    "custom_options": {
+        "comment": [
+            "Any custom options you wish to pass to the external program,",
+            "split at whitespace into separate arguments (no shell, no quoting); null for none"
+        ],
+        "default": null,
+        "value": null
+    },
+    "remove_exec_temporaries": {
+        "comment": [
+            "Indicates, whether the run directory of each call of the external program",
+            "should be removed afterwards"
+        ],
+        "default": true,
+        "value": true
+    },
+    "evaluation_time_limit": {
+        "comment": [
+            "0: none. The time after which a call is ended and its whole batch counts as failed, as hh:mm:ss, mm:ss or seconds (whole seconds; a fraction is rounded up)"
+        ],
+        "default": "00:00:00",
+        "value": "00:00:00"
+    }
+}

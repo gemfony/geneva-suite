@@ -30,6 +30,7 @@
 // Standard headers
 #include <algorithm>
 #include <cstddef>
+#include <filesystem>
 #include <memory>
 #include <span>
 #include <string>
@@ -44,13 +45,16 @@
 
 // Geneva headers
 #include "GCUDADriver.hpp"
+#include "common/GChecks.hpp"
 #include "common/GCommonEnums.hpp"
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
-#include "courtier/gpu/GCUDABackendT.hpp"
+#include "common/GLogger.hpp"
+#include "common/GSettings.hpp"
+#include "courtier/batch/GCUDABackendT.hpp"
 
-namespace Gem::Courtier::GPU {
+namespace Gem::Courtier::Batch {
 
 namespace {
 
@@ -194,7 +198,14 @@ std::string compiledPtx(
 
 template <typename scalar_type>
 struct GCUDABackendT<scalar_type>::Impl {
-    KernelSpec spec;
+    std::filesystem::path config_file; ///< The configuration file, read in initialize()
+    KernelSpec spec;                   ///< The kernel and its launch block size
+    /**
+     * What the kernel asks of the problem: the marshaller's, or the defaults. Observed, not owned:
+     * the marshaller outlives the backend's use of it.
+     */
+    const GCUDAKernelNeedsI *needs = nullptr;
+    bool several_waves_reported = false; ///< Whether the wave warning was given
     CUdevice device = 0;
     CUcontext context = nullptr;
     CUmodule module = nullptr;
@@ -212,7 +223,7 @@ struct GCUDABackendT<scalar_type>::Impl {
         if(threads_per_item > 1) {
             return static_cast<unsigned int>(threads_per_item);
         }
-        return spec.launch.block_x > 0 ? spec.launch.block_x : 256;
+        return spec.block_x > 0 ? spec.block_x : CUDA_BACKEND_BLOCK_X;
     }
 
     // Device buffers, grown lazily to fit the largest batch seen.
@@ -286,18 +297,56 @@ struct GCUDABackendT<scalar_type>::Impl {
         cuCheck(drv.memAlloc(&buf, need), "cuMemAlloc");
         cap = need;
     }
+
+    /**
+     * @brief Uploads a batch: grows the device buffers to fit it, copies the parameters and, when
+     * they changed, the problem constants, and zeroes the results, so that an item the kernel
+     * leaves unwritten reads 0, not the value of an earlier batch. The context is current.
+     * @param batch The batch (one result per item)
+     * @param scratch_bytes_per_item The device memory of each item for the kernel's own use
+     */
+    void upload(const BatchView<scalar_type> &batch, std::size_t scratch_bytes_per_item) {
+        const GCUDADriver &drv = cudaDriver();
+        const std::size_t param_bytes = batch.n_items * batch.dim * sizeof(scalar_type);
+        const std::size_t result_bytes = batch.n_items * sizeof(scalar_type);
+        const std::span<const std::byte> pconst = batch.constants;
+        const std::size_t pconst_bytes =
+            pconst.empty() ? 1 : pconst.size(); // avoid a 0-byte allocation
+
+        ensure(d_params, cap_params, param_bytes);
+        ensure(d_results, cap_results, result_bytes);
+        ensure(d_pconst, cap_pconst, pconst_bytes);
+        if(scratch_bytes_per_item > 0) {
+            ensure(d_scratch, cap_scratch, batch.n_items * scratch_bytes_per_item);
+        }
+
+        cuCheck(
+            drv.memcpyHtoD(d_params, batch.parameters.data(), param_bytes),
+            "cuMemcpyHtoD(params)"
+        );
+        // Upload the problem constants only when they changed: comparing them on the host costs
+        // far less than re-sending e.g. a multi-MB target image for every batch.
+        if(not pconst.empty() && not std::ranges::equal(pconst, last_pconst)) {
+            last_pconst.clear(); // a failed upload leaves no blob that counts as sent
+            cuCheck(drv.memcpyHtoD(d_pconst, pconst.data(), pconst.size()), "cuMemcpyHtoD(pconst)");
+            last_pconst.assign(pconst.begin(), pconst.end());
+        }
+        cuCheck(drv.memsetD8(d_results, 0, result_bytes), "cuMemsetD8(results)");
+    }
 };
 
 /******************************************************************************/
 
 /**
- * @brief Default constructor. Allocates the private (pimpl) implementation; no device work yet.
+ * @brief Allocates the private (pimpl) implementation; no device work yet.
  * @tparam scalar_type The host-side scalar element type (double or float) of the parameter/result
  * buffers
+ * @param config_file The configuration file, read in initialize()
  */
 template <typename scalar_type>
-GCUDABackendT<scalar_type>::GCUDABackendT()
-  : p_(std::make_unique<Impl>()) { /* nothing */
+GCUDABackendT<scalar_type>::GCUDABackendT(std::filesystem::path config_file)
+  : p_(std::make_unique<Impl>()) {
+    p_->config_file = std::move(config_file);
 }
 
 /**
@@ -310,12 +359,30 @@ GCUDABackendT<scalar_type>::~GCUDABackendT() = default;
 /**
  * @brief Returns the backend's name.
  * @tparam scalar_type The host-side scalar element type of the parameter/result buffers
- * @return The name of BackendKind::CUDA, as a configuration spells it
+ * @return CUDA_BACKEND_NAME, as the batch consumer's configuration names the backend
  */
 template <typename scalar_type>
 // NOLINTNEXTLINE(modernize-use-string-view): an override of a virtual; another backend may build its name, which a view would leave dangling
 std::string GCUDABackendT<scalar_type>::name() const {
-    return Gem::Common::enumName(BackendKind::CUDA);
+    return std::string(CUDA_BACKEND_NAME);
+}
+
+/**
+ * @brief Reads the configuration file and acquires the kernel it names, with the definitions and
+ * the launch geometry of the marshaller's GCUDAKernelNeedsI, or the defaults when the marshaller
+ * does not implement it.
+ *
+ * @tparam scalar_type The host-side scalar element type of the parameter/result buffers
+ * @param marshaller The problem's marshaller; it outlives the backend's use of it
+ */
+template <typename scalar_type>
+void GCUDABackendT<scalar_type>::initialize(const GMarshallerBase &marshaller) {
+    static const GCUDAKernelNeedsI NO_NEEDS;
+    const auto *needs = dynamic_cast<const GCUDAKernelNeedsI *>(&marshaller);
+    const GCUDAKernelNeedsI &kernel_needs = needs != nullptr ? *needs : NO_NEEDS;
+    KernelSpec spec = Gem::Common::readSettings<GCUDABackendConfig>(p_->config_file).kernelSpec();
+    spec.definitions = kernel_needs.kernelDefinitions();
+    this->acquireKernel(spec, kernel_needs);
 }
 
 /**
@@ -326,11 +393,18 @@ std::string GCUDABackendT<scalar_type>::name() const {
  * GException if no device is found, the device id is out of range, or compilation/loading fails.
  *
  * @tparam scalar_type The host-side scalar element type of the parameter/result buffers
- * @param spec The kernel specification (device id, kernel path, entry-point name, launch config)
+ * @param spec The kernel specification (device id, kernel path, entry-point name, block size,
+ *        definitions)
+ * @param needs What the kernel asks of the problem; kept, and asked for the geometry of each
+ *        launch, so it outlives the backend's use of it
  */
 template <typename scalar_type>
-void GCUDABackendT<scalar_type>::initialize(const KernelSpec &spec) {
+void GCUDABackendT<scalar_type>::acquireKernel(
+    const KernelSpec &spec,
+    const GCUDAKernelNeedsI &needs
+) {
     p_->spec = spec;
+    p_->needs = &needs;
 
     // Loads the driver library on first use; throws with the reason if this machine has no driver.
     const GCUDADriver &drv = cudaDriver();
@@ -453,74 +527,58 @@ std::size_t GCUDABackendT<scalar_type>::itemsPerWave(
 /**
  * @brief Evaluates a batch of work items on the GPU and writes one result value per item.
  *
- * Uploads the flattened parameters (and, when changed, the cached problem-constant blob), zeroes the
- * result buffer, launches the kernel, and copies the results back to the host. With one thread per
- * item the launch has blocks of the configured size (block_x) and one thread per item; with more,
- * it has one block of exactly threads_per_item threads per item (grid = n_items), so the kernel
- * finds its item in blockIdx.x and joins the item's parts inside the block. Device buffers grow
- * lazily to fit the largest batch seen.
+ * Asks the kernel's needs for the launch geometry of the batch's dimension, refuses a geometry the
+ * device cannot run (checkCudaLaunch()) and warns once about a batch larger than one wave
+ * (cudaWaveWarning()). Then uploads the parameters (and, when changed, the problem constants),
+ * zeroes the result buffer, launches the kernel, and copies the results back to the host. With one
+ * thread per item the launch has blocks of the configured size (block_x) and one thread per item;
+ * with more, it has one block of exactly threads_per_item threads per item (grid = n_items), so
+ * the kernel finds its item in blockIdx.x and joins the item's parts inside the block. Device
+ * buffers grow lazily to fit the largest batch seen. The kernel writes one result per item and
+ * no failures.
  *
  * @tparam scalar_type The host-side scalar element type of the parameter/result buffers
- * @param params Host pointer to the row-major parameter buffer of n_items * dim scalar_type
- *   (params[i*dim + j] = parameter j of item i)
- * @param n_items Number of work items in this batch (no-op if <= 0)
- * @param dim Number of parameters per work item
- * @param pconst Opaque problem-constant blob the kernel also receives (e.g. function id, target
- *   image); may be unchanged across calls, and empty (no problem constants)
- * @param results_out Host output buffer receiving one result value per item (size n_items)
- * @param threads_per_item GPU threads cooperating on one item (clamped to a minimum of 1); >1
- *   launches one block of this many threads per item
- * @param shared_memory_per_block The dynamic shared memory of each block of the launch, in bytes
- *   (0 for a kernel without `extern __shared__` memory)
- * @param scratch_bytes_per_item The device memory of each item for the kernel's own use, in bytes
- *   (0 for none): one buffer of n_items times this, grown lazily like the others
+ * @param batch The packed batch (parameters row-major, n_items * dim) and its result buffer
+ * @throws GException before the launch if the batch asks for more than one result per item, or
+ *         for a geometry the device cannot run; if a driver call fails
  */
 template <typename scalar_type>
-void GCUDABackendT<scalar_type>::evaluate(
-    const scalar_type *params,
-    int n_items,
-    int dim,
-    std::span<const std::byte> pconst,
-    scalar_type *results_out,
-    int threads_per_item,
-    std::size_t shared_memory_per_block,
-    std::size_t scratch_bytes_per_item
-) {
-    if(n_items <= 0) {
+void GCUDABackendT<scalar_type>::evaluate(const BatchView<scalar_type> &batch) {
+    if(batch.n_items == 0) {
         return;
     }
-    threads_per_item = std::max(threads_per_item, 1);
+    Gem::Common::checkThat(
+        batch.n_results == 1,
+        "The CUDA backend evaluates one result per item, but the marshaller asks for ",
+        batch.n_results,
+        "; a kernel with several results per item is not supported yet"
+    );
+    Gem::Common::checkThat(
+        p_->needs != nullptr,
+        "GCUDABackendT::evaluate(): the backend was not initialized"
+    );
+    int n_items = static_cast<int>(batch.n_items);
+    int dim = static_cast<int>(batch.dim);
+    int threads_per_item = std::max(p_->needs->parallelWorkPerItem(), 1);
+    const std::size_t shared_memory_per_block = p_->needs->sharedMemoryPerBlock(batch.dim);
+    const std::size_t scratch_bytes_per_item = p_->needs->scratchBytesPerItem(batch.dim);
+    checkCudaLaunch(threads_per_item, shared_memory_per_block, this->maxThreadsPerBlock());
+    if(not p_->several_waves_reported) {
+        const std::string warning = cudaWaveWarning(
+            batch.n_items,
+            this->itemsPerWave(threads_per_item, shared_memory_per_block),
+            this->name()
+        );
+        if(not warning.empty()) {
+            p_->several_waves_reported = true;
+            GEM_LOGGER << warning << GEM_WARNING;
+        }
+    }
+
     const GCUDADriver &drv = cudaDriver();
     const GCurrentContext current(p_->context, "cuCtxPushCurrent(evaluate)");
 
-    const std::size_t param_bytes =
-        static_cast<std::size_t>(n_items) * static_cast<std::size_t>(dim) * sizeof(scalar_type);
-    const std::size_t result_bytes = static_cast<std::size_t>(n_items) * sizeof(scalar_type);
-    const std::size_t pconst_bytes =
-        pconst.empty() ? 1 : pconst.size(); // avoid a 0-byte allocation
-
-    p_->ensure(p_->d_params, p_->cap_params, param_bytes);
-    p_->ensure(p_->d_results, p_->cap_results, result_bytes);
-    p_->ensure(p_->d_pconst, p_->cap_pconst, pconst_bytes);
-    if(scratch_bytes_per_item > 0) {
-        p_->ensure(
-            p_->d_scratch,
-            p_->cap_scratch,
-            static_cast<std::size_t>(n_items) * scratch_bytes_per_item
-        );
-    }
-
-    cuCheck(drv.memcpyHtoD(p_->d_params, params, param_bytes), "cuMemcpyHtoD(params)");
-    // Upload the problem constants only when they changed: comparing them on the host costs far
-    // less than re-sending e.g. a multi-MB target image for every batch.
-    if(not pconst.empty() && not std::ranges::equal(pconst, p_->last_pconst)) {
-        p_->last_pconst.clear(); // a failed upload leaves no blob that counts as sent
-        cuCheck(drv.memcpyHtoD(p_->d_pconst, pconst.data(), pconst.size()), "cuMemcpyHtoD(pconst)");
-        p_->last_pconst.assign(pconst.begin(), pconst.end());
-    }
-    // Zero the result buffer, so that an item the kernel leaves unwritten reads 0, not the value
-    // of an earlier batch.
-    cuCheck(drv.memsetD8(p_->d_results, 0, result_bytes), "cuMemsetD8(results)");
+    p_->upload(batch, scratch_bytes_per_item);
 
     // Kernel ABI: evaluate(const scalar_type* params, int n_items, int dim,
     //                      const unsigned char* pconst, int pconst_size, scalar_type* results,
@@ -528,7 +586,7 @@ void GCUDABackendT<scalar_type>::evaluate(
     //                      unsigned long long scratch_bytes_per_item)
     // The driver reads only the arguments a kernel declares, so a kernel without scratch memory may
     // end after threads_per_item.
-    int pconst_size_arg = static_cast<int>(pconst.size());
+    int pconst_size_arg = static_cast<int>(batch.constants.size());
     CUdeviceptr scratch = scratch_bytes_per_item > 0 ? p_->d_scratch : 0;
     auto scratch_bytes_arg = static_cast<unsigned long long>(scratch_bytes_per_item);
     void *args[] = {
@@ -568,7 +626,10 @@ void GCUDABackendT<scalar_type>::evaluate(
     );
     cuCheck(drv.ctxSynchronize(), "cuCtxSynchronize");
 
-    cuCheck(drv.memcpyDtoH(results_out, p_->d_results, result_bytes), "cuMemcpyDtoH(results)");
+    cuCheck(
+        drv.memcpyDtoH(batch.results.data(), p_->d_results, batch.n_items * sizeof(scalar_type)),
+        "cuMemcpyDtoH(results)"
+    );
 }
 
 /******************************************************************************/
@@ -580,4 +641,27 @@ template class GCUDABackendT<float>;
 
 /******************************************************************************/
 
-} /* namespace Gem::Courtier::GPU */
+namespace {
+
+/**
+ * @brief Registers the CUDA backend for both scalars under CUDA_BACKEND_NAME when the library is
+ * loaded, as the backend registry's shipped backends do. Built only with CUDA, so a build without
+ * it has no backend of that name, and the batch consumer says so.
+ */
+class GCUDABackendRegistrant {
+public:
+    /** @brief Registers the two forms of the backend */
+    GCUDABackendRegistrant() {
+        registerBackend<GCUDABackendT<double>>(std::string(CUDA_BACKEND_NAME));
+        registerBackend<GCUDABackendT<float>>(std::string(CUDA_BACKEND_NAME));
+    }
+};
+
+/// Registers the CUDA backend when the library is loaded
+const GCUDABackendRegistrant g_cuda_backend_registrant;
+
+} // namespace
+
+/******************************************************************************/
+
+} /* namespace Gem::Courtier::Batch */

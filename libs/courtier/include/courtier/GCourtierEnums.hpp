@@ -252,15 +252,21 @@ inline constexpr std::chrono::milliseconds CLIENT_RECONNECT_PAUSE_MIN{250};
 inline constexpr std::chrono::milliseconds CLIENT_RECONNECT_PAUSE_MAX{30'000};
 
 /******************************************************************************
- * Constants specifically for the GPU consumer:
+ * Constants of the batch consumer and its shipped evaluation backends: the configuration files,
+ * relative to the working directory, for the programs that do not name others.
  */
-/// The default launch block size (x) of a kernel.
-inline constexpr unsigned int GPU_CONSUMER_BLOCK_X = 256;
-/**
- * The configuration file of the GPU consumer (backend, kernel, launch sizes), relative to the
- * working directory, for the programs that do not name another one.
- */
-inline constexpr std::string_view GPU_CONSUMER_CONFIG_FILE = "./config/GGPUConsumer.json";
+/// The configuration file of the batch consumer (which backend evaluates the batches)
+inline constexpr std::string_view BATCH_CONSUMER_CONFIG_FILE = "./config/GBatchConsumer.json";
+/// The configuration file of the CUDA backend (kernel, device, launch block size)
+inline constexpr std::string_view CUDA_BACKEND_CONFIG_FILE = "./config/GCUDABackend.json";
+/// The configuration file of the program backend (the program and its time limit)
+inline constexpr std::string_view PROGRAM_BACKEND_CONFIG_FILE = "./config/GProgramBackend.json";
+/// The name the program backend is registered under (the key "backend" of the batch consumer)
+inline constexpr std::string_view PROGRAM_BACKEND_NAME = "program";
+/// The name the CUDA backend is registered under (the key "backend" of the batch consumer)
+inline constexpr std::string_view CUDA_BACKEND_NAME = "cuda";
+/// The default launch block size (x) of a CUDA kernel with one thread per item
+inline constexpr unsigned int CUDA_BACKEND_BLOCK_X = 256;
 
 /**
  * The configuration file of the launcher (consumer and role), relative to the working directory,

@@ -42,7 +42,7 @@
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 
-namespace Gem::Courtier::GPU {
+namespace Gem::Courtier::Batch {
 
 namespace {
 
@@ -67,7 +67,8 @@ GCUDADriver loadDriver() {
             Gem::Common::GErrorStreamer()
             << "GCUDADriver: the CUDA driver library " << CUDA_DRIVER_LIBRARY
             << " could not be loaded (" << e.what() << ")." << '\n'
-            << "The GPU consumer needs an NVIDIA driver on this machine; the CPU consumers do not."
+            << "The CUDA backend needs an NVIDIA driver on this machine; the other backends and "
+               "consumers do not."
             << '\n'
         );
     }
@@ -143,4 +144,4 @@ const GCUDADriver &cudaDriver() {
 
 /******************************************************************************/
 
-} /* namespace Gem::Courtier::GPU */
+} /* namespace Gem::Courtier::Batch */

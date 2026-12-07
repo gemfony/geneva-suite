@@ -180,9 +180,10 @@ INSTALL ( TARGETS ${GENEVA_LIBNAME} EXPORT GenevaTargets DESTINATION ${INSTALL_P
 # exists exactly when its module does, and only the chosen one is loaded. threads is the default. The MPI
 # module needs MPI, a library not every machine has: where it is missing, the module cannot be
 # loaded and a run that asks for "mpi" is refused with the reason; every other run starts.
-SET ( _GENEVA_CONSUMERS threads websocket )
+SET ( _GENEVA_CONSUMERS threads websocket batch )
 SET ( _GENEVA_CONSUMER_SOURCE_threads GThreadsConsumerModule.cpp )
 SET ( _GENEVA_CONSUMER_SOURCE_websocket GWebsocketConsumerModule.cpp )
+SET ( _GENEVA_CONSUMER_SOURCE_batch GBatchConsumerModule.cpp )
 IF ( GEM_MQTT_CONSUMER_ENABLED )
 	LIST ( APPEND _GENEVA_CONSUMERS mqtt )
 	SET ( _GENEVA_CONSUMER_SOURCE_mqtt GMqttConsumerModule.cpp )
@@ -190,10 +191,6 @@ ENDIF ()
 IF ( GEM_MPI_CONSUMER_ENABLED )
 	LIST ( APPEND _GENEVA_CONSUMERS mpi )
 	SET ( _GENEVA_CONSUMER_SOURCE_mpi GMPIConsumerModule.cpp )
-ENDIF ()
-IF ( GEM_GPU_CONSUMER_ENABLED )
-	LIST ( APPEND _GENEVA_CONSUMERS gpu )
-	SET ( _GENEVA_CONSUMER_SOURCE_gpu GGPUConsumerModule.cpp )
 ENDIF ()
 # Every program that links Geneva is built after the modules (an interface library's dependencies
 # are followed by whatever links it); in-tree only, an installation carries the modules. A module

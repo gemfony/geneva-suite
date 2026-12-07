@@ -2,11 +2,11 @@ function-gpu -- a stock library individual evaluated on the GPU
 ================================================================
 
 GFunctionIndividual, the library's benchmark-function individual, is evaluated on a CUDA device
-purely by choosing the GPU consumer: the program contributes nothing but a GPU marshaller
+purely by choosing the batch consumer: the program contributes nothing but a marshaller
 (GFunctionGPUMarshaller.hpp), which lays a generation out for the device kernel. The kernel
 (kernels/function_eval.cu, compiled at run time with NVRTC) runs the same benchmark-function math
 as GFunctionIndividual::evaluate(), so a GPU run and a CPU run can be compared. Requires a CUDA
-device for --consumer gpu.
+device for --consumer batch.
 
 Files
 -----
@@ -17,9 +17,9 @@ Files
 
 Running
 -------
-  ./GFunctionGPU --consumer gpu    # evaluate on the device
+  ./GFunctionGPU --consumer batch    # evaluate on the device
   ./GFunctionGPU --consumer threads    # evaluate on the CPU, through the individual's evaluate()
 
-The launcher checks, when the GPU consumer is chosen, that a marshaller for the item type is
+The launcher checks, when the batch consumer is chosen, that a marshaller for the item type is
 registered. See the examples cuda-worker and loadable-gpu for a GPU problem that comes as a loadable
 module.

@@ -1,6 +1,6 @@
 {
     "GOptimizer.json": {
-        "consumer": "gpu",
+        "consumer": "batch",
         // The EA with the adaption file of this example (GImageAdaption.json, placed in config/)
         "optimization_algorithms": "ea(adaption=config/GImageAdaption.json)"
     },
@@ -18,7 +18,7 @@
         // As the meta-optimization found it best (README, "Meta-optimization"), rounded
         "amalgamation_probability": 0.01
     },
-    "GGPUConsumer.json": {
+    "GCUDABackend.json": {
         "kernel_path": "./kernels/monalisa_eval.cu"
     }
 }

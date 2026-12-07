@@ -14,15 +14,15 @@ dissimilarity (1 - SSIM) of the 11 x 11 windows; or that at the image and four h
 
 What is new
 -----------
-This example is evaluated through the unified courtier GPU consumer
-(Gem::Courtier::GPU::GGPUConsumerT), a first-class, mnemonic-selectable consumer (folded into
-gemfony-courtier when GEM_BUILD_WITH_GPU_CONSUMER is ON): run with `--consumer gpu` to evaluate on
-the device, or with any other consumer (e.g. the default `--consumer threads`) to evaluate on the CPU through
-the individual's own evaluate(). A whole generation is flattened and scored in ONE bulk kernel launch.
+This example is evaluated through courtier's batch consumer (Gem::Courtier::Batch::GBatchConsumerT)
+and its CUDA backend (folded into gemfony-courtier when GEM_BUILD_WITH_CUDA_BACKEND is ON): run with
+`--consumer batch` to evaluate on the device, or with any other consumer (e.g. the default
+`--consumer threads`) to evaluate on the CPU through the individual's own evaluate(). A whole
+generation is packed and scored in ONE bulk kernel launch.
 The kernel (kernels/monalisa_eval.cu) is compiled at RUN TIME (NVRTC), so:
 
   * the example builds with an ordinary C++ toolchain -- no CUDA language is enabled at build time;
-  * the kernel is chosen in config/GGPUConsumer.json, so you can switch it without recompiling.
+  * the kernel is chosen in config/GCUDABackend.json, so you can switch it without recompiling.
 
 The kernel is pixel-parallel: one block of 256 threads per candidate, one pixel each of a tile of
 16 x 16 pixels, so even a modest population fills the GPU. Per tile it first lists the triangles that
@@ -34,7 +34,7 @@ multiprocessor (768 on an RTX 4090, the size of one "wave"), at 500 triangles (t
 individual may have) five. ssim also keeps the 26 x 26 pixels around a tile and their row sums in
 shared memory: four candidates at 300 triangles (512 on an RTX 4090), three at 500. ms_ssim takes
 the shared memory of ssim, and each candidate also gets device memory of its own for its image at the
-four coarser scales (1.45 MB for the 633 x 577 target: 1.1 GB for 768 candidates). The GPU consumer launches one block of 256 threads
+four coarser scales (1.45 MB for the 633 x 577 target: 1.1 GB for 768 candidates). The CUDA backend launches one block of 256 threads
 per candidate whatever block size (block_x) its configuration sets, and refuses triangles whose
 shared memory a block cannot get.
 
@@ -64,16 +64,15 @@ its FP32 rate, and an 8-bit image needs no more.
 
 Running
 -------
-  ./GCUDAWorker --module ./libGImageIndividual.so --consumer gpu   # evaluate on the device
+  ./GCUDAWorker --module ./libGImageIndividual.so --consumer batch   # evaluate on the device
   ./GCUDAWorker --module ./libGImageIndividual.so --consumer threads   # CPU cross-check (individual's evaluate())
 
-The GPU consumer is device-only, so a CPU run uses a CPU consumer (e.g. --consumer threads), evaluating
-through the individual's own evaluate() rather than the device kernel. (The "backend" key in
-config/GGPUConsumer.json only accepts "CUDA".)
+A CPU run uses a CPU consumer (e.g. --consumer threads), evaluating through the individual's own
+evaluate() rather than the device kernel. (The key "backend" of config/GBatchConsumer.json names the
+backend of the batch consumer, "cuda" here.)
 
 Example-specific settings are config-file keys in config/GImageGeneral.json (edit + re-run, no rebuild):
   target_image     The target image PNG (default ./pictures/ml-small.png); also sets the canvas size
-  gpu_config       The GPU consumer config (backend + kernel selection)
   log_images       Write the best candidate image per iteration (default true)
   emit_best_only   Only emit an image when the best result improved (default true)
   parity_check_n   If > 0: run a GPU/CPU parity check over this many random individuals and exit
@@ -172,14 +171,15 @@ Configuration files (config/)
   GImageAdaption.json        how the EA changes the triangles: the Gauss adaptors of the centres
                              ("loc") and of everything else ("main"); GOptimizer.json names it for
                              the EA with its key optimization_algorithms, ea(adaption=config/GImageAdaption.json)
-  GGPUConsumer.json          GPU consumer: backend (CUDA), kernel path/entry, launch sizes
+  GBatchConsumer.json        batch consumer: its backend (cuda)
+  GCUDABackend.json          CUDA backend: kernel path/entry, device, launch block size
 
 Files
 -----
   GCUDAWorker.cpp              the thin program: loads the module, the target image and GImageMonitor
   GImageIndividual.{hpp,cpp}   the individual (triangles, background, CPU evaluate())
   GImageIndividualModule.cpp   the module's entry point (individual + marshaller)
-  GMonaLisaGPUMarshaller.hpp   flattens a generation for the device kernel
+  GMonaLisaGPUMarshaller.hpp   packs a generation for the device kernel
   GMonaLisaProblem.hpp         the host renderer and score, shared by CPU and the parity check
   GImageMonitor.hpp                the monitor that writes the best image of each iteration
   GImageHelperFunctions.{hpp,cpp}  reading and writing RGB images (PNG)

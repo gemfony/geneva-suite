@@ -36,11 +36,11 @@ IF ( GEM_MPI_CONSUMER_ENABLED )
 	ADD_SUBDIRECTORY ( GSubClientOverhead )
 ENDIF ()
 
-# The GPU optimisation benchmark drives the courtier GPU consumer, so it is built only when that
-# consumer is (GEM_BUILD_WITH_GPU_CONSUMER -- the opt-in add-on folded into gemfony-courtier). Like
+# The GPU optimisation benchmark drives the CUDA backend of courtier's batch consumer, so it is built
+# only when that backend is (GEM_BUILD_WITH_CUDA_BACKEND -- the opt-in add-on folded into gemfony-courtier). Like
 # example cuda-worker its kernel is runtime-compiled (NVRTC), so it needs no CUDA language at build
 # time -- it builds with an ordinary C++ toolchain.
-IF ( GEM_GPU_CONSUMER_ENABLED )
+IF ( GEM_CUDA_BACKEND_ENABLED )
 	ADD_SUBDIRECTORY ( GCUDAOptBenchmark )
 ENDIF ()
 

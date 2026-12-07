@@ -13,8 +13,8 @@
     "arguments": [ "--module", "@GCUDAWORKER_DIR@/@GIMAGE_MODULE_FILE@" ],
     "base_config_directory": "@GCUDAWORKER_DIR@/config",
     "fixed": {
-        "GOptimizer.json": { "consumer": "gpu" },
-        "GGPUConsumer.json": { "kernel_path": "@GCUDAWORKER_DIR@/kernels/monalisa_eval.cu" },
+        "GOptimizer.json": { "consumer": "batch" },
+        "GCUDABackend.json": { "kernel_path": "@GCUDAWORKER_DIR@/kernels/monalisa_eval.cu" },
         "GImageGeneral.json": {
             "target_image": "@GCUDAWORKER_DIR@/pictures/ml-small.png",
             "log_images": false

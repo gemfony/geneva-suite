@@ -1,7 +1,7 @@
 GemConfigMaterialization.cmake: GEM_MATERIALIZE_CONFIGS(2 arguments, more)
 GemProgramStamp.cmake: GEM_STAMP_PROGRAM(1 arguments) IDENTITY
 GenevaConfig.cmake: package Geneva
-GenevaConfig.cmake: variable GENEVA_GPU
+GenevaConfig.cmake: variable GENEVA_CUDA_BACKEND
 GenevaConfig.cmake: variable GENEVA_LIBRARIES
 GenevaConfig.cmake: variable GENEVA_MPI
 GenevaIndividualModule.cmake: GENEVA_DECLARE_MODULE(1 arguments) CONFIG GLUE MODE SOURCES
@@ -14,8 +14,8 @@ GenevaTargets.cmake: Geneva::hap shared
 GenevaTargets.cmake: Geneva::weft shared
 genevaConfig.gcfg: setting BOOSTROOT
 genevaConfig.gcfg: setting BUILDBENCHMARKS
+genevaConfig.gcfg: setting BUILDCUDABACKEND
 genevaConfig.gcfg: setting BUILDEXAMPLES
-genevaConfig.gcfg: setting BUILDGPUCONSUMER
 genevaConfig.gcfg: setting BUILDMODE
 genevaConfig.gcfg: setting BUILDMPICONSUMER
 genevaConfig.gcfg: setting BUILDMQTTCONSUMER

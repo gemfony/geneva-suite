@@ -153,7 +153,7 @@ public:
     /**
      * @brief What the program has not contributed that this consumer needs, asked when the consumer
      * is chosen, after all modules are loaded (so the order of loading does not matter). Only the
-     * GPU consumer needs something: a marshaller for the item type.
+     * batch consumer needs something: a marshaller for the item type.
      * @return Empty if nothing is missing, else what is missing, for the refusal
      */
     [[nodiscard]] virtual std::string missingPrerequisite() const {

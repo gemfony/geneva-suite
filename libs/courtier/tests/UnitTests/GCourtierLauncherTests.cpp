@@ -269,6 +269,7 @@ TEST_CASE("Launcher: refusals", "[launcher]") {
         );
         CHECK(run({"--consumer", "beast"})
                   .contains("The consumer \"beast\" is called \"websocket\" now."));
+        CHECK(run({"--consumer", "gpu"}).contains("The consumer \"gpu\" is called \"batch\" now."));
     }
     SECTION("a module that cannot be loaded") {
         const std::string msg = run({"--module", "/nonexistent/libnothing.so"});

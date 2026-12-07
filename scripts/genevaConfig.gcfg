@@ -100,16 +100,16 @@ LINKEREXTRAFLAGS=""
 # otherwise the configure says why not) | "on" (require them; the configure stops without) | "off".
 BUILDMPICONSUMER="auto"
 
-# Whether to build the GPU consumer (GGPUConsumerT) into the courtier library and
-# expose the "gpu" consumer mnemonic. It is an opt-in add-on: when enabled, courtier
-# carries the CUDA backend (NVRTC linked; the CUDA driver loaded at run time, so a CUDA build
-# starts on machines without a driver); when disabled, no GPU code is
-# compiled and "gpu" is not a selectable consumer. Example cuda-worker (GCUDAWorker) and the GPU
-# optimisation benchmark are built only when this is enabled. Independent of USECUDARNG (a
-# separate Hap feature). SKIPALLCUDA still forces the whole consumer off.
+# Whether to build the CUDA backend of the batch consumer ("--consumer batch", always built) into
+# the courtier library, registered as the backend "cuda". It is an opt-in add-on: when enabled,
+# courtier carries the CUDA backend (NVRTC linked; the CUDA driver loaded at run time, so a CUDA
+# build starts on machines without a driver); when disabled, no CUDA code is compiled into courtier
+# and "cuda" is not a registered backend. The GPU examples (05-gpu) and the GPU optimisation
+# benchmark are built only when this is enabled. Independent of USECUDARNG (a separate Hap
+# feature). SKIPALLCUDA still forces the backend off.
 # Tri-state: "auto" (use a found CUDA toolkit, else off) | "on" (require CUDA, fail if absent)
 # | "off" (never build it). "0"/"1" are accepted as well.
-BUILDGPUCONSUMER="auto"
+BUILDCUDABACKEND="auto"
 
 # Whether to build the MQTT transport into the courtier library and expose the "mqtt" consumer
 # mnemonic: server and clients talk through an MQTT broker. It needs Boost.MQTT5, part of Boost since 1.88

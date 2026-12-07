@@ -35,6 +35,7 @@ SET(COMMUNICATIONSOURCES
         GMPIPollCore.cpp
         GWebsocketPeer.cpp
         GWebsocketPeerTransport.cpp
+        batch/GProgramBackend.cpp
         )
 
 # The MPI consumer is header-only here (consumers/GMPIConsumerT.hpp, transport/GMPITransportT.hpp):
@@ -45,16 +46,16 @@ SET(COMMUNICATIONSOURCES
 # same: they make their MPI calls through transport/GMPICallsI.hpp, whose binding to MPI is part of
 # courtier's MPI library.
 
-# The GPU consumer is optional and is folded into this one courtier library, built only when
-# GEM_GPU_CONSUMER_ENABLED, which a usable CUDA toolkit implies (top-level CMakeLists.txt). It is
-# device-only, with one backend, CUDA (NVRTC + the driver API; no nvcc compilation here). The CUDA
-# headers are confined to these .cpp, so they do not leak into courtier's public interface.
-IF (GEM_GPU_CONSUMER_ENABLED)
+# The batch consumer (headers only, batch/) is always built. Its CUDA backend is optional and is
+# folded into this one courtier library, built only when GEM_CUDA_BACKEND_ENABLED, which a usable
+# CUDA toolkit implies (top-level CMakeLists.txt): NVRTC + the driver API, no nvcc compilation
+# here. The CUDA headers are confined to these .cpp, so they do not leak into courtier's public
+# interface; the backend joins the backend registry when the library is loaded.
+IF (GEM_CUDA_BACKEND_ENABLED)
     SET( COMMUNICATIONSOURCES
             ${COMMUNICATIONSOURCES}
-            gpu/GGPUBackendFactory.cpp
-            gpu/GCUDABackendT.cpp
-            gpu/GCUDADriver.cpp)
+            batch/GCUDABackendT.cpp
+            batch/GCUDADriver.cpp)
 ENDIF ()
 
 # The MQTT transport is optional (GEM_MQTT_CONSUMER_ENABLED, see CMakeModules/CommonGemBuild.cmake):
@@ -94,21 +95,16 @@ TARGET_INCLUDE_DIRECTORIES(
 # or geneva (tests CourtierNeedsOnlyCommon and LibraryLayersRespected).
 TARGET_LINK_LIBRARIES(${COURTIER_LIBNAME} PUBLIC ${COMMON_LIBNAME})
 
-# The GPU consumer's device dependencies (CUDA driver/NVRTC) are implementation details of the
-# backend .cpp files -> link them PRIVATE so they do not leak into courtier's exported interface. The
-# GPUGEN_HAVE_* feature macros are likewise PRIVATE: only GGPUBackendFactory.cpp (a courtier translation
-# unit) switches on them to register the available backends; no public GPU header references them, so a
-# program that builds a GPU marshaller (e.g. example cuda-worker) does not need them.
-IF (GEM_GPU_CONSUMER_ENABLED)
-    TARGET_COMPILE_DEFINITIONS(${COURTIER_LIBNAME} PRIVATE GPUGEN_HAVE_CUDA)
+# The CUDA backend's device dependencies (CUDA driver/NVRTC) are implementation details of the
+# backend .cpp files -> link them PRIVATE so they do not leak into courtier's exported interface.
+IF (GEM_CUDA_BACKEND_ENABLED)
     # NVRTC (a toolkit library) for runtime kernel compilation is linked. The CUDA driver API is
     # NOT: libcuda.so.1 comes with the NVIDIA driver, so linking it would keep every Geneva program
-    # from starting on a machine without one, even for a run on the CPU consumers. gpu/GCUDADriver
+    # from starting on a machine without one, even for a run with another backend. batch/GCUDADriver
     # loads it with Boost.DLL when a CUDA backend is first initialized; the CUDA headers come with
     # CUDA::nvrtc, and Boost.DLL needs only the dynamic loading library.
     TARGET_LINK_LIBRARIES(${COURTIER_LIBNAME} PRIVATE CUDA::nvrtc ${CMAKE_DL_LIBS})
-    MESSAGE(STATUS "${COURTIER_LIBNAME}: GPU consumer CUDA backend enabled (NVRTC; CUDA driver loaded at run time)")
-    MESSAGE(STATUS "${COURTIER_LIBNAME}: GPU consumer built in (consumer mnemonic 'gpu' available)")
+    MESSAGE(STATUS "${COURTIER_LIBNAME}: CUDA backend of the batch consumer enabled (NVRTC; CUDA driver loaded at run time)")
 ENDIF ()
 
 INSTALL(TARGETS ${COURTIER_LIBNAME} EXPORT GenevaTargets DESTINATION ${INSTALL_PREFIX_LIBS})

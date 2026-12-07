@@ -160,10 +160,11 @@ SET ( COURTIER_LIBNAME          "gemfony-courtier" )
 # Courtier's MPI library: built only with the MPI consumer; holds the process's one MPI
 # environment (libs/courtier/src/mpi). Nothing that does not use MPI links it.
 SET ( COURTIER_MPI_LIBNAME      "gemfony-courtier-mpi" )
-# The GPU consumer is folded INTO gemfony-courtier as an opt-in add-on (GEM_BUILD_WITH_GPU_CONSUMER):
-# when enabled, courtier carries the CUDA backend and loads the CUDA driver at run time; when disabled,
-# no GPU code is compiled. There is no separate GPU library. The MPI consumer, by contrast, lives in a
-# module of its own (GENEVA_MPI_LIBNAME below), because MPI is a library not every machine has.
+# The CUDA backend of the batch consumer is folded INTO gemfony-courtier as an opt-in add-on
+# (GEM_BUILD_WITH_CUDA_BACKEND): when enabled, courtier carries it and loads the CUDA driver at run
+# time; when disabled, no CUDA code is compiled into courtier. There is no separate CUDA library. The
+# MPI consumer, by contrast, lives in a module of its own (GENEVA_MPI_LIBNAME below), because MPI is
+# a library not every machine has.
 SET ( GENEVA_LIBNAME            "gemfony-geneva" )
 # Geneva's MPI module: built only with the MPI consumer, and loaded at run time (libs/geneva/src)
 SET ( GENEVA_MPI_LIBNAME        "gemfony-geneva-mpi" )

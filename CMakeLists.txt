@@ -91,19 +91,18 @@ option(GEM_FORCE_CUDA "Enable CUDA code on a new-enough toolkit even if the buil
 set(GEM_USE_CUDA_RNG "auto" CACHE STRING "Use CUDA for RNG in Hap: auto|on|off")
 set_property(CACHE GEM_USE_CUDA_RNG PROPERTY STRINGS auto on off)
 
-# Tri-state opt-in for the GPU consumer (GGPUConsumerT) built INTO the courtier library, exposing
-# the "gpu" consumer mnemonic: auto|on|off (0/1 are accepted as well). Like the MPI consumer this
-# is an opt-in add-on: when enabled the courtier library carries the CUDA (NVRTC + driver API)
-# device backend, its only backend; when disabled no GPU code is compiled and "gpu" is not a
-# selectable consumer (example cuda-worker and the GPU benchmark are skipped too). Independent of
-# GEM_USE_CUDA_RNG (a separate Hap feature); honours GEM_SKIP_CUDA, which forces the whole consumer
-# off.
-#   auto -> build the consumer when a CUDA toolkit is present (and GEM_SKIP_CUDA is OFF), else off
+# Tri-state opt-in for the CUDA backend of the batch consumer, built INTO the courtier library:
+# auto|on|off (0/1 are accepted as well). The batch consumer ("batch") and its other backends are
+# always built; when this is enabled the courtier library also carries the CUDA (NVRTC + driver API)
+# backend, registered as "cuda"; when disabled no CUDA code is compiled into courtier and "cuda" is
+# not a registered backend (the GPU examples and the GPU benchmark are skipped too). Independent of
+# GEM_USE_CUDA_RNG (a separate Hap feature); honours GEM_SKIP_CUDA, which forces the backend off.
+#   auto -> build the backend when a CUDA toolkit is present (and GEM_SKIP_CUDA is OFF), else off
 #   on   -> require CUDA (FATAL_ERROR if no toolkit / SKIPALLCUDA)
-#   off  -> never build the GPU consumer
-# Resolved below into the normal boolean GEM_GPU_CONSUMER_ENABLED used downstream.
-set(GEM_BUILD_WITH_GPU_CONSUMER "auto" CACHE STRING "Build the GPU consumer (GGPUConsumerT) into courtier and expose the 'gpu' mnemonic: auto|on|off")
-set_property(CACHE GEM_BUILD_WITH_GPU_CONSUMER PROPERTY STRINGS auto on off)
+#   off  -> never build the CUDA backend
+# Resolved below into the normal boolean GEM_CUDA_BACKEND_ENABLED used downstream.
+set(GEM_BUILD_WITH_CUDA_BACKEND "auto" CACHE STRING "Build the CUDA backend of the batch consumer into courtier (backend 'cuda'): auto|on|off")
+set_property(CACHE GEM_BUILD_WITH_CUDA_BACKEND PROPERTY STRINGS auto on off)
 
 # Whether to build the MQTT transport (GMqttConsumerT, the "mqtt" consumer mnemonic) into courtier:
 # on (the default) or off. It needs Boost.MQTT5, part of Boost since 1.88 and so of every Boost Geneva accepts (Boost 1.88 release notes, "New
@@ -365,7 +364,7 @@ else()
 endif()
 
 ################################################################################
-# Resolve the two tri-state CUDA opt-ins (GEM_USE_CUDA_RNG, GEM_BUILD_WITH_GPU_CONSUMER)
+# Resolve the two tri-state CUDA opt-ins (GEM_USE_CUDA_RNG, GEM_BUILD_WITH_CUDA_BACKEND)
 # into the NORMAL (non-cache) booleans the hap/courtier/geneva subdirectories gate on. Done here,
 # once, right after the shared CUDA detection above and before any ADD_SUBDIRECTORY, so the two
 # features stay independent yet share a single source of truth (the detection + SKIPALLCUDA).
@@ -432,7 +431,7 @@ function(_gem_resolve_cuda_tristate in_var out_var label)
 endfunction()
 
 _gem_resolve_cuda_tristate(GEM_USE_CUDA_RNG          GEM_USE_CUDA_RNG_ENABLED "GEM_USE_CUDA_RNG")
-_gem_resolve_cuda_tristate(GEM_BUILD_WITH_GPU_CONSUMER GEM_GPU_CONSUMER_ENABLED "GEM_BUILD_WITH_GPU_CONSUMER")
+_gem_resolve_cuda_tristate(GEM_BUILD_WITH_CUDA_BACKEND GEM_CUDA_BACKEND_ENABLED "GEM_BUILD_WITH_CUDA_BACKEND")
 
 # The MPI consumer (GEM_BUILD_WITH_MPI_CONSUMER) resolved into GEM_MPI_CONSUMER_ENABLED, which every
 # part of the build reads. It can be built when MPI for C++ is found and, with tests, its launcher
@@ -478,13 +477,13 @@ if(GEM_USE_CUDA_RNG_ENABLED)
 else()
     set(_gem_rng_summary "SIMD-or-CPU")
 endif()
-if(GEM_GPU_CONSUMER_ENABLED)
-    set(_gem_gpu_summary "CUDA")
+if(GEM_CUDA_BACKEND_ENABLED)
+    set(_gem_cuda_backend_summary "on")
 else()
-    set(_gem_gpu_summary "off")
+    set(_gem_cuda_backend_summary "off")
 endif()
 message(STATUS "Geneva GPU/CUDA: SKIPALLCUDA=${_gem_skip_summary}  CUDA-toolkit=${_gem_cuda_summary}")
-message(STATUS "  Hap-RNG(USECUDARNG=${GEM_USE_CUDA_RNG}) -> ${_gem_rng_summary}   GPU-consumer(BUILDGPUCONSUMER=${GEM_BUILD_WITH_GPU_CONSUMER}) -> ${_gem_gpu_summary}")
+message(STATUS "  Hap-RNG(USECUDARNG=${GEM_USE_CUDA_RNG}) -> ${_gem_rng_summary}   CUDA-backend(BUILDCUDABACKEND=${GEM_BUILD_WITH_CUDA_BACKEND}) -> ${_gem_cuda_backend_summary}")
 
 # Whether this host has a CUDA device at configure time (nvidia-smi lists one). Tests that need a
 # device are registered only then (GEM_CUDA_DEVICE_FOUND); the condition is detected here, once.
@@ -749,13 +748,13 @@ ELSE ()
 	SET(GEM_INSTALLED_WITH_MPI FALSE)
 ENDIF ()
 
-# Record whether this install was built with the GPU consumer: its backends are then compiled into
-# Geneva::courtier. The GPU headers are installed in any case (Inv 19), so a program can tell only
-# from this variable whether using them will link.
-IF (GEM_GPU_CONSUMER_ENABLED)
-	SET(GEM_INSTALLED_WITH_GPU TRUE)
+# Record whether this install was built with the CUDA backend: it is then compiled into
+# Geneva::courtier. Its header is installed in any case (Inv 19), so a program can tell only from
+# this variable whether using it will link.
+IF (GEM_CUDA_BACKEND_ENABLED)
+	SET(GEM_INSTALLED_WITH_CUDA_BACKEND TRUE)
 ELSE ()
-	SET(GEM_INSTALLED_WITH_GPU FALSE)
+	SET(GEM_INSTALLED_WITH_CUDA_BACKEND FALSE)
 ENDIF ()
 
 # Generate GenevaConfig.cmake from the template. PATH_VARS / INSTALL_DESTINATION
@@ -820,7 +819,7 @@ IF (GEM_BUILD_TESTS)
 			-DMPIEXEC_EXECUTABLE=${MPIEXEC_EXECUTABLE}
 			-DMPIEXEC_NUMPROC_FLAG=${MPIEXEC_NUMPROC_FLAG}
 			-DMPIEXEC_PREFLAGS=${MPIEXEC_PREFLAGS}
-			-DWITH_GPU=${GEM_INSTALLED_WITH_GPU}
+			-DWITH_CUDA_BACKEND=${GEM_INSTALLED_WITH_CUDA_BACKEND}
 			-DHAP_DEFINE=${GEM_HAP_PUBLIC_DEFINE}
 			-DGIT=${GIT_EXECUTABLE}
 			-DJOBS=4

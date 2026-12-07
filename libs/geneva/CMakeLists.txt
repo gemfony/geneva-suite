@@ -102,11 +102,11 @@ IF ( GEM_BUILD_BENCHMARKS )
 	ADD_SUBDIRECTORY ( benchmarks )
 ENDIF ()
 
-# The unified GPU consumer framework (its CUDA backend, runtime kernel loading) lives in the
-# Courtier library (courtier/include/courtier/gpu + courtier/src/gpu). It is an opt-in add-on folded
-# INTO gemfony-courtier when GEM_BUILD_WITH_GPU_CONSUMER is ON (like the MPI consumer); there is no
-# separate GPU library. It is exercised by example cuda-worker (the Mona-Lisa problem) and the GPU
-# optimisation benchmark, both built only when the GPU consumer is.
+# The batch consumer and its evaluation backends live in the Courtier library
+# (courtier/include/courtier/batch + courtier/src/batch). Its CUDA backend is an opt-in add-on
+# folded INTO gemfony-courtier when GEM_BUILD_WITH_CUDA_BACKEND is ON; there is no separate GPU
+# library. The CUDA backend is exercised by the GPU examples (05-gpu, with the Mona-Lisa problem)
+# and the GPU optimisation benchmark, all built only when the CUDA backend is.
 
 # Per-library Doxygen target (doc-geneva).
 ADD_SUBDIRECTORY ( doc )

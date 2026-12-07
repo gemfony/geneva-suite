@@ -29,41 +29,43 @@
 
 #pragma once
 
+// Global checks, defines and includes needed for all of Geneva
+#include "common/GGlobalDefines.hpp"
+
 // Standard headers
-#include <memory>
+#include <string>
+#include <tuple>
 
 // Geneva headers
-#include "courtier/gpu/GGPUKernelSpec.hpp"
+#include "common/GSettings.hpp"
 
-namespace Gem::Courtier::GPU {
-
-template <typename scalar_type>
-class GGPUDeviceBackendIT;
+namespace Gem::Courtier::Batch {
 
 /******************************************************************************/
 /**
- * Builds the device backend for @p kind. The GPU consumer is device-only, so the only backend is CUDA
- * (which runs the kernel). Throws a GException if the requested backend was not compiled in (its
- * toolkit was absent at configure time).
- *
- * This factory is the extensible backend picker: new device backends (e.g. HIP/SYCL) slot in behind a
- * new BackendKind and a GPUGEN_HAVE_<X> guard in GGPUBackendFactory.cpp.
- *
- * Templated on scalar_type (default double). The CUDA backend whose definition lives in
- * GGPUBackendFactory.cpp is explicitly instantiated there for double and float; other scalar types
- * would need an additional explicit instantiation.
- *
- * @tparam scalar_type The host-side scalar element type (double or float) of the parameter/result
- * buffers
+ * The batch consumer's configuration (BATCH_CONSUMER_CONFIG_FILE): which evaluation backend
+ * evaluates the batches. Each backend reads its own settings from a file of its own.
  */
-template <typename scalar_type = double>
-std::unique_ptr<GGPUDeviceBackendIT<scalar_type>> makeBackend(BackendKind kind);
+struct GBatchConsumerConfig {
+    std::string backend = "cuda"; ///< The name of the evaluation backend in the backend registry
 
-/**
- * @brief Whether @p kind was compiled into this build.
- */
-[[nodiscard]] bool backendAvailable(BackendKind kind);
+    /**
+     * @brief The keys of the configuration file, read with Gem::Common::readSettings() (which
+     * writes the file with the current values as its defaults if it is absent)
+     * @return The description (common/GSettings.hpp)
+     */
+    static auto keys() {
+        using Gem::Common::setting;
+        return std::make_tuple(setting(
+            "backend",
+            &GBatchConsumerConfig::backend,
+            "The evaluation backend of each batch, by its registered name: cuda (in a build with "
+            "CUDA), program (an external program evaluates the batch), or a backend the program "
+            "registers"
+        ));
+    }
+};
 
 /******************************************************************************/
 
-} /* namespace Gem::Courtier::GPU */
+} /* namespace Gem::Courtier::Batch */

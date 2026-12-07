@@ -218,7 +218,7 @@ class CudaCell(unittest.TestCase):
     def test_cuda_cell_configures_the_gpu_features_on(self) -> None:
         text = BuildSpec(build_type=BuildType.RELEASE, compiler=Compiler.GCC,
                          with_cuda=True).gcfg_text()
-        for line in ('BUILDGPUCONSUMER="on"', 'USECUDARNG="on"', 'SKIPALLCUDA="0"'):
+        for line in ('BUILDCUDABACKEND="on"', 'USECUDARNG="on"', 'SKIPALLCUDA="0"'):
             self.assertIn(line, text)
 
 

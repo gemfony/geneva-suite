@@ -172,7 +172,7 @@ built, MPI off, no GPU) is reported as `skip` with the reason.
 | `algorithm/goptimizer-config-roundtrip` | SHORT | with no configuration files the program writes its defaults, and a second run reads them |
 | `algorithm/checkpoint-identity` | SHORT | an EA run writes checkpoints, and a second run started from one accepts it |
 | `example/simple-optimizer` | SHORT | the simple optimizer runs with its defaults |
-| `example/cuda` | CUDA cells | the CUDA example evaluates on the GPU (`--consumer gpu`) for two EA iterations |
+| `example/cuda` | CUDA cells | the CUDA example evaluates on the GPU (`--consumer batch`) for two EA iterations |
 | `benchmark/list`, `benchmark/<entry>` | SHORT, cells with benchmarks | every XL ctest entry labelled `benchmark` starts as ctest starts it (command, directory, environment from `ctest --show-only=json-v1`) and ends with success or is stopped after 60 s; an entry whose fixture setup did not run to the end is not started, as in ctest |
 | `install/make-install` | SHORT | `make install` puts the headers, the libraries and `GenevaConfig.cmake` into the prefix |
 | `install/ldd` | SHORT | every installed library resolves all its dependencies without `LD_LIBRARY_PATH` |

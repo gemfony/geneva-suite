@@ -33,7 +33,7 @@
  * module carrying TWO contributions in one shared object -- the optimization individual
  * (GImageIndividual) AND its GPU marshaller (GMonaLisaGPUMarshaller). This is the GPU-problem
  * pattern of example loadable-gpu applied to a real, image-fitting problem: with both in one .so, a
- * generic optimizer program runs a runtime-loaded image problem on the device (`--consumer gpu`) or
+ * generic optimizer program runs a runtime-loaded image problem on the device (`--consumer batch`) or
  * cross-checks it on the CPU (`--consumer threads`, the individual's own evaluate()).
  *
  * The single-contribution author helpers (individualManifest / oaManifest / marshallerManifest) each emit a
@@ -80,16 +80,14 @@ void *makeIndividual() {
 }
 
 /**
- * @brief Contribution 2 -- the GPU marshaller, registered under the "cuda" device target, reading its
- * GPU-consumer config (backend + kernel selection) from Gem::Courtier::GPU_CONSUMER_CONFIG_FILE.
+ * @brief Contribution 2 -- the marshaller, registered in the marshaller store of GGenome. The backend
+ * (config/GBatchConsumer.json) and its kernel (config/GCUDABackend.json) are configured in their own
+ * files.
  */
 void *makeMarshaller() {
     return new Gem::Geneva::GMarshallerProviderPtr(
-        std::make_shared<
-            Gem::Geneva::GGPUMarshallerProviderT<Gem::Geneva::MonaLisa::GMonaLisaGPUMarshaller>>(
-            "cuda",
-            std::string(Gem::Courtier::GPU_CONSUMER_CONFIG_FILE)
-        )
+        std::make_shared<Gem::Courtier::Batch::GMarshallerProviderT<
+            Gem::Geneva::MonaLisa::GMonaLisaGPUMarshaller>>()
     );
 }
 
@@ -103,7 +101,7 @@ const GemContribution g_contributions[] = {
      .name_or_mnemonic = "GImageIndividual",
      .make_factory = &makeIndividual},
     {.kind = Gem::Geneva::MARSHALLER_CONTRIBUTION_KIND,
-     .name_or_mnemonic = "cuda",
+     .name_or_mnemonic = Gem::Geneva::marshallerContributionName(),
      .make_factory = &makeMarshaller},
 };
 

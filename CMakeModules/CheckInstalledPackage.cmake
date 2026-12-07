@@ -70,7 +70,7 @@
 #     configured, built and run for two iterations with the local consumer and, when Geneva has the
 #     MPI consumer, in an MPI job of three processes (-c mpi), without LD_LIBRARY_PATH;
 #  5. the config package says whether the installation has the MPI consumer
-#     (GENEVA_MPI) and the GPU consumer (GENEVA_GPU), as the build was configured,
+#     (GENEVA_MPI) and the CUDA backend (GENEVA_CUDA_BACKEND), as the build was configured,
 #     gives Geneva::hap the compile definition the libraries were compiled with (the
 #     source of Gem::Hap::GRandom), and keeps the layers: Geneva::courtier does not link Geneva::hap, Geneva::geneva does.
 # Configuring a project against the installation (steps 3 and 5) prints no CMake
@@ -106,7 +106,7 @@
 #   CATCH2_DIR       Catch2's CMake package directory (the project template's unit test needs it)
 #   WITH_MPI         ON if the build has the MPI consumer
 #   MPIEXEC_EXECUTABLE, MPIEXEC_NUMPROC_FLAG, MPIEXEC_PREFLAGS   the MPI launcher of the build (empty without MPI)
-#   WITH_GPU         TRUE if the build has the GPU consumer
+#   WITH_CUDA_BACKEND TRUE if the build has the CUDA backend
 #   HAP_DEFINE       hap's public compile definition (empty for the default source)
 #   GIT              the git executable (may be empty: the project template is then not stamped)
 #   JOBS             parallel build jobs for each probe
@@ -473,7 +473,7 @@ FUNCTION(gip_lane_delay_probe)
 	ENDIF()
 ENDFUNCTION()
 
-# 5. What the installation has: GENEVA_MPI and GENEVA_GPU, from the config package, must say
+# 5. What the installation has: GENEVA_MPI and GENEVA_CUDA_BACKEND, from the config package, must say
 #    what the build was configured with; and
 #    Geneva::courtier must not link Geneva::hap, while Geneva::geneva must (a substring check: the
 #    exported list may hold generator expressions).
@@ -484,10 +484,10 @@ FUNCTION(gip_lane_flags)
 	ELSE()
 		SET(_want_mpi FALSE)
 	ENDIF()
-	IF(WITH_GPU)
-		SET(_want_gpu TRUE)
+	IF(WITH_CUDA_BACKEND)
+		SET(_want_cuda TRUE)
 	ELSE()
-		SET(_want_gpu FALSE)
+		SET(_want_cuda FALSE)
 	ENDIF()
 	SET(_flags_src "${ROOT}/flags-src")
 	FILE(MAKE_DIRECTORY "${_flags_src}")
@@ -495,7 +495,7 @@ FUNCTION(gip_lane_flags)
 		"cmake_minimum_required(VERSION ${CMAKE_MIN})\n"
 		"project(GenevaFlagsProbe CXX)\n"
 		"find_package(Geneva CONFIG REQUIRED)\n"
-		"foreach(_f MPI GPU)\n"
+		"foreach(_f MPI CUDA_BACKEND)\n"
 		"  if(GENEVA_\${_f})\n"
 		"    set(_have TRUE)\n"
 		"  else()\n"
@@ -504,10 +504,10 @@ FUNCTION(gip_lane_flags)
 		"  message(STATUS \"GENEVA_\${_f}=\${_have}\")\n"
 		"endforeach()\n"
 		"if(GENEVA_MPI)\n  set(_mpi TRUE)\nelse()\n  set(_mpi FALSE)\nendif()\n"
-		"if(GENEVA_GPU)\n  set(_gpu TRUE)\nelse()\n  set(_gpu FALSE)\nendif()\n"
-		"if(NOT _mpi STREQUAL \"${_want_mpi}\" OR NOT _gpu STREQUAL \"${_want_gpu}\")\n"
-		"  message(FATAL_ERROR \"GENEVA_MPI=\${_mpi} GENEVA_GPU=\${_gpu}, the build has "
-		"MPI=${_want_mpi} GPU=${_want_gpu}\")\n"
+		"if(GENEVA_CUDA_BACKEND)\n  set(_cuda TRUE)\nelse()\n  set(_cuda FALSE)\nendif()\n"
+		"if(NOT _mpi STREQUAL \"${_want_mpi}\" OR NOT _cuda STREQUAL \"${_want_cuda}\")\n"
+		"  message(FATAL_ERROR \"GENEVA_MPI=\${_mpi} GENEVA_CUDA_BACKEND=\${_cuda}, the build has "
+		"MPI=${_want_mpi} CUDA backend=${_want_cuda}\")\n"
 		"endif()\n"
 		"get_target_property(_hap_defines Geneva::hap INTERFACE_COMPILE_DEFINITIONS)\n"
 		"if(NOT _hap_defines)\n  set(_hap_defines \"\")\nendif()\n"
@@ -594,9 +594,9 @@ IF(LAYOUT STREQUAL "absolute")
 		"-DINSTALL_PREFIX_DATA=${GIP_DATADIR}")
 	gip_run("build it" "${ROOT}/build-build.log" "${CMAKE_COMMAND}" --build "${ROOT}/build" -j ${JOBS})
 	gip_run("install it" "${ROOT}/build-install.log" "${CMAKE_COMMAND}" --install "${ROOT}/build")
-	# What the lanes check is this build's, without MPI or the GPU consumer.
+	# What the lanes check is this build's, without MPI or the CUDA backend.
 	SET(WITH_MPI OFF)
-	SET(WITH_GPU FALSE)
+	SET(WITH_CUDA_BACKEND FALSE)
 	SET(_lanes ldd project-template programs handlinked)
 ELSE()
 	# 1. Install.
@@ -631,7 +631,7 @@ ENDIF()
 # The ldd check of step 2 and steps 3 to 5: the lanes, all at the same time.
 SET(_lane_args "")
 FOREACH(_var BUILD_DIR SOURCE_DIR CXX_COMPILER CXX_LAUNCHER BUILD_TYPE BOOST_DIR CATCH2_DIR
-		WITH_MPI MPIEXEC_EXECUTABLE MPIEXEC_NUMPROC_FLAG MPIEXEC_PREFLAGS WITH_GPU HAP_DEFINE GIT JOBS BINDIR ROOT LAYOUT CMAKE_MIN)
+		WITH_MPI MPIEXEC_EXECUTABLE MPIEXEC_NUMPROC_FLAG MPIEXEC_PREFLAGS WITH_CUDA_BACKEND HAP_DEFINE GIT JOBS BINDIR ROOT LAYOUT CMAKE_MIN)
 	STRING(APPEND _lane_args " '-D${_var}=${${_var}}'")
 ENDFOREACH()
 STRING(APPEND _lane_args " '-DGENERATOR=${_generator}' -P '${CMAKE_CURRENT_LIST_FILE}'")

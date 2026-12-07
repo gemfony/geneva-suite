@@ -53,7 +53,7 @@ IF(GEM_MPI_CONSUMER_ENABLED)
 			GMPISubClients)
 ENDIF()
 
-IF(GEM_GPU_CONSUMER_ENABLED)
+IF(GEM_CUDA_BACKEND_ENABLED)
 	SET(DEPENDENCIES
 		${DEPENDENCIES}
 		GCUDAWorker)
@@ -102,9 +102,9 @@ IF(GEM_MPI_CONSUMER_ENABLED)
 	ADD_SUBDIRECTORY( 04-mpi )
 ENDIF()
 
-# The GPU examples drive courtier's GPU consumer, so they are built only when that consumer is
-# (GEM_BUILD_WITH_GPU_CONSUMER -- the opt-in add-on folded into gemfony-courtier).
-IF(GEM_GPU_CONSUMER_ENABLED)
+# The GPU examples drive the CUDA backend of courtier's batch consumer, so they are built only when
+# that backend is (GEM_BUILD_WITH_CUDA_BACKEND -- the opt-in add-on folded into gemfony-courtier).
+IF(GEM_CUDA_BACKEND_ENABLED)
 	ADD_SUBDIRECTORY( 05-gpu )
 ENDIF()
 

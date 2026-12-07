@@ -34,11 +34,11 @@
  * with --module; nothing problem-specific is compiled into this program. Selecting the GPU consumer
  * then evaluates the whole thing on the device:
  *
- *   ./GGPUParaboloidOptimizer --module ./libGGPUParaboloid.so --consumer gpu
+ *   ./GGPUParaboloidOptimizer --module ./libGGPUParaboloid.so --consumer batch
  *
  * courtier's launcher loads the module before it parses: the individual claims the single content-creator
- * slot and the marshaller registers under the "cuda" device target, so `--consumer gpu` builds the GPU consumer
- * around the loaded marshaller (whose kernel, kernels/paraboloid.cu, is NVRTC-compiled at run time). The
+ * slot and the marshaller joins the marshaller store of GGenome, so `--consumer batch` builds the batch
+ * consumer around the loaded marshaller (whose kernel, kernels/paraboloid.cu, is NVRTC-compiled at run time). The
  * same binary also runs on the CPU with `--consumer threads`, using the individual's own evaluate().
  * This is the GPU North Star of the loadable-module scheme (the OA analogue is the example
  * loadable-oa, the individual analogue function-gpu).
@@ -51,7 +51,6 @@
 
 // Geneva headers
 #include "common/GEnumerate.hpp"
-#include "courtier/gpu/GGPUConsumerConfig.hpp" // materialize the GPU config under --update_configs
 #include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeFactory.hpp"
@@ -60,22 +59,17 @@ using namespace Gem::Geneva;
 
 int main(int argc, char **argv) {
     // GOptimizer parses config + command line and loads the --module here, in its constructor: the
-    // module contributes BOTH the individual (claimed as the optimization problem) AND its GPU
-    // marshaller (registered under the "cuda" device target), so `--consumer gpu` can build the GPU
-    // consumer around it.
+    // module contributes BOTH the individual (claimed as the optimization problem) AND its
+    // marshaller (registered in the marshaller store of GGenome), so `--consumer batch` can build the
+    // batch consumer around it.
     return runOptimization(
         argc,
         argv,
         {.optimize = [&](GOptimizer &go) -> int {
-            // --update_configs: GOptimizer forces the local thread-pool consumer for a config
-            // refresh, so the GPU consumer -- and hence GGPUConsumer.json -- would otherwise be
-            // skipped. Materialize it directly (created with defaults if absent; the example's
-            // config-overrides.json then sets the kernel path). No device is touched. go.optimize()
-            // below then refreshes GOptimizer's own and the loaded individual's configs, and exits.
+            // --update_configs: the files of the batch consumer and its backends are written by
+            // its provider; go.optimize() refreshes GOptimizer's own and the loaded individual's
+            // configs, and exits. No device is touched.
             if(Gem::Common::GParserBuilder::updateInPlace()) {
-                (void)Gem::Common::readSettings<Gem::Courtier::GPU::GGPUConsumerConfig>(
-                    Gem::Courtier::GPU_CONSUMER_CONFIG_FILE
-                );
                 go.optimize();
             }
 

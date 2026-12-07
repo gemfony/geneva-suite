@@ -48,7 +48,7 @@ namespace Gem::Geneva {
  * @brief What a loaded module contributed to this process.
  *
  * A module may carry several typed contributions. The store-backed kinds (optimization algorithms
- * and GPU marshallers) are registered into their process-global stores by @c loadModule() as a side
+ * and marshallers) are registered into their process-global stores by @c loadModule() as a side
  * effect; the claim-once individual (at most one per process) is handed back here for the caller to
  * claim. Consumers are courtier's: a consumer module is loaded by the launcher.
  */
@@ -60,7 +60,7 @@ struct LoadedModule {
     GIndividualFactoryPtr individual;
     /** @brief How many optimization algorithms the module registered into @c oaFactoryStore(). */
     std::uint32_t oa_count = 0;
-    /** @brief How many GPU marshallers the module registered into @c marshallerProviderStore(). */
+    /** @brief How many marshallers the module registered into the marshaller store of GGenome. */
     std::uint32_t marshaller_count = 0;
     /** @brief The module the individual came from; empty if none contributed one. */
     std::filesystem::path individual_module;
@@ -73,7 +73,7 @@ struct LoadedModule {
  *    one content-creator slot is GOptimizer's); a second individual among the modules these
  *    handlers load is refused (one problem per process);
  *  - an optimization algorithm: registered in oaFactoryStore() under its mnemonic;
- *  - a GPU marshaller: registered in courtier's marshaller store under its device target.
+ *  - a marshaller: registered in courtier's marshaller store of GGenome (one per process).
  * Both are store kinds (Gem::Common::storeContributionHandler()): the name the manifest states
  * must be the provider's, a name that is taken already is refused before anything of the module
  * is called, and module and program must share the store.

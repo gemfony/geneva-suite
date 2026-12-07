@@ -29,8 +29,8 @@
 
 // CUDA evaluation kernel for the GPU optimisation benchmark.
 //
-// This file is NOT compiled at build time: the courtier GPU consumer's CUDA backend reads it at run
-// time (its path comes from config/GGPUConsumer.json) and compiles it with NVRTC. It must follow the
+// This file is NOT compiled at build time: the CUDA backend of courtier's batch consumer reads it at run
+// time (its path comes from config/GCUDABackend.json) and compiles it with NVRTC. It must follow the
 // framework's evaluation ABI: an extern "C" (un-mangled) entry taking the flat row-major parameter
 // buffer, the item count and dimension, an opaque problem-constant blob, and writing one fitness per
 // item.

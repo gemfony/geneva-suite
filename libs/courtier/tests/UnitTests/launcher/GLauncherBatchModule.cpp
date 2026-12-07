@@ -29,17 +29,16 @@
 
 /**
  * @file
- * Geneva's consumer module "gpu": courtier's shipped provider, built for Geneva's item type GGenome
- * and installed next to libgemfony-geneva, which the launcher loads it from when the consumer is
- * chosen (Gem::Geneva::consumerModules()). The consumer needs a marshaller for the
- * problem, which the problem registers (registerGPUMarshaller() or a module of its own).
+ * The consumer module "batch" of the launcher tests, for their item type GSimpleContainer.
  */
 
+// Boost header files go here
 #include <boost/config.hpp> // BOOST_SYMBOL_EXPORT
 
+// Geneva header files go here
+#include "GDemoProcessingContainers.hpp"
 #include "courtier/GConsumerModule.hpp"
-#include "courtier/gpu/GGPUConsumerProviderT.hpp"
-#include "geneva/genome/GGenome.hpp"
+#include "courtier/batch/GBatchConsumerProviderT.hpp"
 
 // The entry point's name is fixed by the module scheme (common/GModuleManifest.hpp).
 // NOLINTNEXTLINE(readability-identifier-naming)
@@ -47,5 +46,5 @@ extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest();
 // NOLINTNEXTLINE(readability-identifier-naming)
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
     return Gem::Courtier::consumerManifest<
-        Gem::Courtier::GPU::GGPUConsumerProviderT<Gem::Geneva::Genome::GGenome>>();
+        Gem::Courtier::Batch::GBatchConsumerProviderT<Gem::Courtier::GSimpleContainer>>();
 }

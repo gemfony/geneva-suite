@@ -154,18 +154,16 @@ SET_TARGET_PROPERTIES(gem_launcher_test_foreign PROPERTIES OUTPUT_NAME gem_launc
 TARGET_COMPILE_DEFINITIONS(GCourtierLauncherTests PRIVATE
 	GEM_LAUNCHER_TEST_MODULE_DIR="$<TARGET_FILE_DIR:gem_launcher_test_threads>"
 	GEM_LAUNCHER_TEST_FOREIGN_MODULE="$<TARGET_FILE:gem_launcher_test_foreign>")
-# The GPU consumer on the launcher: its need of a marshaller for the item type (no device is used)
-IF(GEM_GPU_CONSUMER_ENABLED)
-	gem_courtier_test(GCourtierLauncherGpuTests S GCourtierLauncherGpuTests.cpp)
-	SET_TARGET_PROPERTIES(GCourtierLauncherGpuTests PROPERTIES ENABLE_EXPORTS ON)
-	ADD_LIBRARY(gem_launcher_gpu MODULE launcher/GLauncherGpuModule.cpp)
-	SET_TARGET_PROPERTIES(gem_launcher_gpu PROPERTIES PREFIX "lib" OUTPUT_NAME gem_launcher_gpu_gpu)
-	TARGET_INCLUDE_DIRECTORIES(gem_launcher_gpu PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
-		$<TARGET_PROPERTY:courtier-test-support,INTERFACE_INCLUDE_DIRECTORIES>)
-	ADD_DEPENDENCIES(GCourtierLauncherGpuTests gem_launcher_gpu)
-	TARGET_COMPILE_DEFINITIONS(GCourtierLauncherGpuTests PRIVATE
-		GEM_LAUNCHER_TEST_MODULE_DIR="$<TARGET_FILE_DIR:gem_launcher_gpu>")
-ENDIF()
+# The batch consumer on the launcher: its need of a marshaller for the item type (no backend is used)
+gem_courtier_test(GCourtierLauncherBatchTests S GCourtierLauncherBatchTests.cpp)
+SET_TARGET_PROPERTIES(GCourtierLauncherBatchTests PROPERTIES ENABLE_EXPORTS ON)
+ADD_LIBRARY(gem_launcher_batch MODULE launcher/GLauncherBatchModule.cpp)
+SET_TARGET_PROPERTIES(gem_launcher_batch PROPERTIES PREFIX "lib" OUTPUT_NAME gem_launcher_batch_batch)
+TARGET_INCLUDE_DIRECTORIES(gem_launcher_batch PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
+	$<TARGET_PROPERTY:courtier-test-support,INTERFACE_INCLUDE_DIRECTORIES>)
+ADD_DEPENDENCIES(GCourtierLauncherBatchTests gem_launcher_batch)
+TARGET_COMPILE_DEFINITIONS(GCourtierLauncherBatchTests PRIVATE
+	GEM_LAUNCHER_TEST_MODULE_DIR="$<TARGET_FILE_DIR:gem_launcher_batch>")
 # run() returns only once no evaluation of the client runs any more, also when it is asked to close
 # while one runs
 gem_courtier_test(GCourtierClientRunEndTests M  GCourtierClientRunEndTests.cpp)
@@ -268,13 +266,22 @@ IF(GEM_MQTT_CONSUMER_ENABLED)
 	ENDIF()
 ENDIF()
 
-# The GPU consumer's own logic, exercised against a stand-in backend: no device is needed, but the
-# consumer's backend factory is, and that is compiled into the library only with the GPU consumer.
-# The cases tagged [cuda] run the CUDA backend on a device: registered only where this host has one.
-IF(GEM_GPU_CONSUMER_ENABLED)
-	gem_courtier_test(GCourtierGpuConsumerTests S  GCourtierGpuConsumerTests.cpp SPEC "~[cuda]")
+# The batch consumer's own logic, exercised against stand-in backends: it needs no device and no
+# program, and is built in every build.
+gem_courtier_test(GCourtierBatchConsumerTests S GCourtierBatchConsumerTests.cpp)
+# The program backend, with a tiny evaluator program the build makes: no interpreter is needed
+ADD_EXECUTABLE(GBatchTestEvaluator programs/GBatchTestEvaluator.cpp)
+TARGET_LINK_LIBRARIES(GBatchTestEvaluator ${COMMON_LIBNAME} ${Boost_LIBRARIES})
+gem_courtier_test(GCourtierProgramBackendTests S GCourtierProgramBackendTests.cpp)
+ADD_DEPENDENCIES(GCourtierProgramBackendTests GBatchTestEvaluator)
+TARGET_COMPILE_DEFINITIONS(GCourtierProgramBackendTests PRIVATE
+	GEM_BATCH_TEST_EVALUATOR="$<TARGET_FILE:GBatchTestEvaluator>")
+# The CUDA backend, built only with it. The cases tagged [device] run kernels on a device:
+# registered only where this host has one.
+IF(GEM_CUDA_BACKEND_ENABLED)
+	gem_courtier_test(GCourtierCudaBackendTests S GCourtierCudaBackendTests.cpp SPEC "~[device]")
 	IF(GEM_CUDA_DEVICE_FOUND)
-		gem_courtier_test_entry(GCourtierCudaBackendTests GCourtierGpuConsumerTests S "[cuda]")
+		gem_courtier_test_entry(GCourtierCudaDeviceTests GCourtierCudaBackendTests S "[device]")
 	ENDIF()
 ENDIF()
 

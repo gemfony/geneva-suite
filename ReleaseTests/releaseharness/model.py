@@ -105,7 +105,7 @@ class BuildSpec:
             f'BUILDMPICONSUMER="{"on" if self.with_mpi else "off"}"\n'
             'WITHCOVERAGE="0"\n'
             f'SANITIZER="{self.sanitizer}"\n'
-            f'BUILDGPUCONSUMER="{"on" if self.with_cuda else "off"}"\n'
+            f'BUILDCUDABACKEND="{"on" if self.with_cuda else "off"}"\n'
             f'SKIPALLCUDA="{int(not self.with_cuda)}"\n'
             f'CUDA_NVCC="{CUDA_NVCC if self.with_cuda else ""}"\n'
             'CUDA_ROOT=""\n'

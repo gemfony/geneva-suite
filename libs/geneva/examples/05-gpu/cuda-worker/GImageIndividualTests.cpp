@@ -57,8 +57,7 @@
 #include "common/GFileExchangeRun.hpp"
 #include "common/GJsonIO.hpp"
 #include "common/GParserBuilder.hpp"
-#include "courtier/gpu/GGPUBackendFactory.hpp"
-#include "courtier/gpu/GGPUDeviceBackendIT.hpp"
+#include "courtier/batch/GCUDABackendT.hpp"
 #include "geneva/individuals/GMetaOptimizerProgramIndividual.hpp"
 #include "geneva/oa/GAdaptionRules.hpp"
 
@@ -647,6 +646,24 @@ TEST_CASE("The parts of the sum are joined in a fixed tree", "[examples][monalis
 
 namespace {
 
+/** @brief The launch geometry a test asks of the kernel; set before each launch */
+class GLaunchNeeds final : public Gem::Courtier::Batch::GCUDAKernelNeedsI {
+public:
+    [[nodiscard]] int parallelWorkPerItem() const override {
+        return threads;
+    }
+    [[nodiscard]] std::size_t sharedMemoryPerBlock(std::size_t /*dim*/) const override {
+        return shared;
+    }
+    [[nodiscard]] std::size_t scratchBytesPerItem(std::size_t /*dim*/) const override {
+        return scratch;
+    }
+
+    int threads = 1;         ///< The threads of an item
+    std::size_t shared = 0;  ///< The shared memory of a block, in bytes
+    std::size_t scratch = 0; ///< The device memory of an item, in bytes
+};
+
 /** @brief The kernel for a fitness measure, compiled once, run on a canvas. */
 class GKernel {
 public:
@@ -658,15 +675,16 @@ public:
         unsigned int block_x = MonaLisa::TILE_PARTS,
         MonaLisa::FitnessMeasure measure = MonaLisa::FitnessMeasure::PIXEL
     )
-      : backend_(Gem::Courtier::GPU::makeBackend<float>(Gem::Courtier::GPU::BackendKind::CUDA))
-      , measure_(measure) {
-        Gem::Courtier::GPU::KernelSpec spec;
-        spec.path = GIMAGE_TEST_KERNEL;
-        spec.launch.block_x = block_x;
-        spec.definitions = {
-            "MONALISA_FITNESS_MEASURE=" + std::to_string(std::to_underlying(measure))
-        };
-        backend_->initialize(spec);
+      : measure_(measure) {
+        backend_.acquireKernel(
+            Gem::Courtier::Batch::KernelSpec{
+                .path = GIMAGE_TEST_KERNEL,
+                .block_x = block_x,
+                .definitions =
+                    {"MONALISA_FITNESS_MEASURE=" + std::to_string(std::to_underlying(measure))}
+            },
+            needs_
+        );
     }
 
     /** @brief The kernel compiled for @p measure, with the configuration's block size of an item */
@@ -698,27 +716,33 @@ public:
             params.insert(params.end(), g.begin(), g.end());
         }
         std::vector<float> scores(genomes.size());
-        backend_->evaluate(
-            params.data(),
-            static_cast<int>(genomes.size()),
-            static_cast<int>(genomes.front().size()),
-            bytes,
-            scores.data(),
-            threads,
-            shared,
-            scratch.value_or(
-                MonaLisa::GMonaLisaGPUMarshaller::kernelScratchBytes(
-                    canvas.width,
-                    canvas.height,
-                    measure_
-                )
+        std::vector<std::string> failures(genomes.size());
+        needs_.threads = threads;
+        needs_.shared = shared;
+        needs_.scratch = scratch.value_or(
+            MonaLisa::GMonaLisaGPUMarshaller::kernelScratchBytes(
+                canvas.width,
+                canvas.height,
+                measure_
             )
+        );
+        backend_.evaluate(
+            Gem::Courtier::Batch::BatchView<float>{
+                .parameters = params,
+                .n_items = genomes.size(),
+                .dim = genomes.front().size(),
+                .constants = bytes,
+                .results = scores,
+                .n_results = 1,
+                .failures = failures
+            }
         );
         return scores;
     }
 
 private:
-    std::unique_ptr<Gem::Courtier::GPU::GGPUDeviceBackendIT<float>> backend_;
+    GLaunchNeeds needs_; ///< The geometry of the next launch; the backend observes it
+    Gem::Courtier::Batch::GCUDABackendT<float> backend_;
     MonaLisa::FitnessMeasure measure_;
 };
 
@@ -1873,16 +1897,17 @@ TEST_CASE("The GPU scores ms_ssim by its definition", "[examples][monalisa][gpu]
 
 TEST_CASE("A kernel compiled without a fitness measure is refused", "[examples][monalisa][gpu]") {
     using Catch::Matchers::ContainsSubstring;
-    auto backend = Gem::Courtier::GPU::makeBackend<float>(Gem::Courtier::GPU::BackendKind::CUDA);
-    Gem::Courtier::GPU::KernelSpec spec;
-    spec.path = GIMAGE_TEST_KERNEL;
+    const GLaunchNeeds needs;
+    Gem::Courtier::Batch::KernelSpec spec{.path = GIMAGE_TEST_KERNEL};
+    Gem::Courtier::Batch::GCUDABackendT<float> backend;
     CHECK_THROWS_WITH(
-        backend->initialize(spec),
+        backend.acquireKernel(spec, needs),
         ContainsSubstring("MONALISA_FITNESS_MEASURE is not defined")
     );
     spec.definitions = {"MONALISA_FITNESS_MEASURE=4"};
+    Gem::Courtier::Batch::GCUDABackendT<float> other;
     CHECK_THROWS_WITH(
-        backend->initialize(spec),
+        other.acquireKernel(spec, needs),
         ContainsSubstring("pixel (0), multi_resolution (1), ssim (2) and ms_ssim (3) only")
     );
 }

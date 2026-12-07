@@ -33,7 +33,7 @@
  * value-channel round-trips, evaluation and the acceptance of external results, the result of one
  * criterion (GIndividualProcessingResult), the serialization round-trips, clone independence, the
  * layout-keyed countParameters cache and its invalidation when the layout changes, the problem store,
- * cross-over, and the GPU path of process() on a host stand-in (marshalling, the parallel gather).
+ * cross-over, and the batch path of process() on a host stand-in (marshalling, the parallel gather).
  * A red names the processing step whose contract broke.
  */
 
@@ -43,6 +43,8 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <functional>
 #include <limits>
 #include <memory>
@@ -75,10 +77,17 @@
 #include "common/testing/GTestSupport.hpp"            // eventually()
 #include "geneva/individuals/GFunctionIndividual.hpp" // GSphereConstraint
 
-#include "common/GLogger.hpp" // the error reports of the GPU path
+#include "common/GLogger.hpp"          // the error reports of the batch path
+#include "courtier/GCourtierEnums.hpp" // the files of the batch consumer and the program backend
+#include "courtier/GLauncherT.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
-#include "courtier/gpu/GGPUConsumer.hpp" // the GPU path, on a host stand-in backend
-#include "geneva/genome/GBaseGPUMarshallerT.hpp"
+#include "courtier/batch/GBatchConsumerT.hpp" // the batch path, on a host stand-in backend
+#include "courtier/batch/GMarshallerProviderT.hpp"
+#include "geneva/GOptimizationDescription.hpp"
+#include "geneva/GOptimizer.hpp"
+#include "geneva/genome/GGenomeMarshallerT.hpp"
+#include "geneva/oa/GAdaptionRules.hpp"
+#include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 
 using namespace Gem::Geneva; // ActivityMode, serializationMode helpers
 using namespace Gem::Geneva::Genome;
@@ -783,47 +792,32 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// The GPU path: a batch is evaluated on a device in one launch, between the marshaller's flatten()
-// and scatter(). It keeps the processing contract of the CPU path: the pre-processor runs before
-// the device sees the values, the processing time covers the device evaluation, the post-processor
-// runs on the evaluated item, and an item whose processing fails fails alone.
+// The batch path: a batch is evaluated by a backend at once, between the marshaller's pack() and
+// unpack(). It keeps the processing contract of the CPU path: the pre-processor runs before the
+// backend sees the values, the processing time covers the evaluation of the batch, the
+// post-processor runs on the evaluated item, and an item whose processing fails fails alone.
 
 namespace Gem::Tests {
 
 /**
- * @brief A host stand-in for a device backend: the fitness of an item is the sum of squares of its
- * row. It logs "device" and stays inside evaluate() for 20 ms.
+ * @brief A host stand-in for a backend: the fitness of an item is the sum of squares of its row.
+ * It logs "device" and stays inside evaluate() for 20 ms.
  */
-class GSumOfSquaresBackend final : public Gem::Courtier::GPU::GGPUDeviceBackendIT<double> {
+class GSumOfSquaresBackend final : public Gem::Courtier::Batch::GEvaluationBackendIT<double> {
 public:
-    void initialize(const Gem::Courtier::GPU::KernelSpec & /*spec*/) override { /* nothing */
+    void initialize(const Gem::Courtier::Batch::GMarshallerBase & /*marshaller*/) override {
+        /* nothing to prepare */
     }
 
-    void evaluate(
-        const double *params,
-        int n_items,
-        int dim,
-        std::span<const std::byte> /*pconst*/,
-        double *fitness_out,
-        int /*threads_per_item*/,
-        std::size_t /*shared_memory_per_block*/,
-        std::size_t /*scratch_bytes_per_item*/
-    ) override {
+    void evaluate(const Gem::Courtier::Batch::BatchView<double> &batch) override {
         supplied_evaluation_log.order.emplace_back("device");
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
-        const std::span<const double> all(
-            params,
-            static_cast<std::size_t>(n_items) * static_cast<std::size_t>(dim)
-        );
-        for(int i = 0; i < n_items; ++i) {
+        for(std::size_t i = 0; i < batch.n_items; ++i) {
             double sum = 0.;
-            for(const double x : all.subspan(
-                    static_cast<std::size_t>(i) * static_cast<std::size_t>(dim),
-                    static_cast<std::size_t>(dim)
-                )) {
+            for(const double x : batch.parameters.subspan(i * batch.dim, batch.dim)) {
                 sum += x * x;
             }
-            fitness_out[i] = sum;
+            batch.results[i] = sum;
         }
     }
 
@@ -850,22 +844,14 @@ private:
     }
 };
 
-/** @brief A backend whose device fails: evaluate() throws. */
-class GFailingBackend final : public Gem::Courtier::GPU::GGPUDeviceBackendIT<double> {
+/** @brief A backend that fails: evaluate() throws. */
+class GFailingBackend final : public Gem::Courtier::Batch::GEvaluationBackendIT<double> {
 public:
-    void initialize(const Gem::Courtier::GPU::KernelSpec & /*spec*/) override { /* nothing */
+    void initialize(const Gem::Courtier::Batch::GMarshallerBase & /*marshaller*/) override {
+        /* nothing to prepare */
     }
 
-    void evaluate(
-        const double * /*params*/,
-        int /*n_items*/,
-        int /*dim*/,
-        std::span<const std::byte> /*pconst*/,
-        double * /*fitness_out*/,
-        int /*threads_per_item*/,
-        std::size_t /*shared_memory_per_block*/,
-        std::size_t /*scratch_bytes_per_item*/
-    ) override {
+    void evaluate(const Gem::Courtier::Batch::BatchView<double> & /*batch*/) override {
         throw std::runtime_error("device failed");
     }
 
@@ -931,23 +917,52 @@ private:
 };
 
 /**
- * @brief A marshaller that writes the device results back through process(result) instead of handing
- * them to the consumer.
+ * @brief A marshaller that writes the results of a batch back through process(result) instead of
+ * completing the begun processing.
  */
-class GProcessWritingMarshaller final : public Gem::Geneva::GBaseGPUMarshallerT<double> {
+class GProcessWritingMarshaller final : public Gem::Geneva::GGenomeMarshallerT<double> {
 public:
-    void scatter(
+    void unpack(
         std::span<const item_ptr> items,
-        const std::vector<double> &fitness,
+        const Gem::Courtier::Batch::BatchView<double> &batch,
         double /*evaluation_time*/
     ) const override {
-        for(auto const &[item, fit] : std::views::zip(items, fitness)) {
-            item->process(
-                std::vector<GIndividualProcessingResult>{GIndividualProcessingResult(fit)}
+        for(std::size_t i = 0; i < items.size(); ++i) {
+            items[i]->process(
+                std::vector<GIndividualProcessingResult>{
+                    GIndividualProcessingResult(batch.results[i])
+                }
             );
         }
     }
 };
+
+/**
+ * @brief Unpacks one result per item, and no failure, into @p items through @p marshaller
+ * @param marshaller The marshaller
+ * @param items The batch, packed by @p marshaller
+ * @param results One result per item
+ */
+void unpackOneEach(
+    const Gem::Courtier::Batch::GEvaluationMarshallerIT<GGenome, double> &marshaller,
+    std::span<const std::unique_ptr<GGenome>> items,
+    std::vector<double> results
+) {
+    std::vector<std::string> failures(items.size());
+    marshaller.unpack(
+        items,
+        Gem::Courtier::Batch::BatchView<double>{
+            .parameters = {},
+            .n_items = items.size(),
+            .dim = 0,
+            .constants = {},
+            .results = results,
+            .n_results = 1,
+            .failures = failures
+        },
+        0.
+    );
+}
 
 /** @brief A pre- or post-processor that throws. */
 class GThrowingProcessor : public Gem::Common::GSerializableFunctionObjectT<GGenome> {
@@ -995,8 +1010,8 @@ private:
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity) -- a section per lifecycle rule
 TEST_CASE(
-    "GGenome: the GPU path keeps the processing contract of the CPU path",
-    "[candidate][gpu]"
+    "GGenome: the batch path keeps the processing contract of the CPU path",
+    "[candidate][batch]"
 ) {
     using Gem::Courtier::ProcessingStatus;
     using Gem::Tests::GCountingSphere;
@@ -1009,17 +1024,14 @@ TEST_CASE(
         batch.push_back(std::make_unique<GCountingSphere>());
     }
 
-    // The sections that run the consumer need its backend factory, which courtier contains only
-    // where the GPU consumer is built; the marshaller and the item's own rules are tested everywhere.
-#ifdef GEM_BUILD_WITH_GPU_CONSUMER
     using Gem::Courtier::GSubmissionPolicy;
-    using Gem::Courtier::GPU::GGPUConsumerT;
-    GGPUConsumerT<GGenome, double> consumer(
-        std::make_unique<Gem::Tests::GSumOfSquaresBackend>(),
-        std::make_shared<GBaseGPUMarshallerT<double>>()
+    using Gem::Courtier::Batch::GBatchConsumerT;
+    GBatchConsumerT<GGenome, double> consumer(
+        std::make_shared<GGenomeMarshallerT<double>>(),
+        std::make_unique<Gem::Tests::GSumOfSquaresBackend>()
     );
 
-    SECTION("the pre-processor runs before the device, the post-processor after it") {
+    SECTION("the pre-processor runs before the backend, the post-processor after it") {
         for(auto &item : batch) {
             item->registerPreProcessor(
                 std::make_shared<Gem::Tests::GParameterSettingPreProcessor>()
@@ -1034,8 +1046,8 @@ TEST_CASE(
         );
         for(const auto &item : batch) {
             CHECK(item->processingStatus() == ProcessingStatus::PROCESSED);
-            CHECK(item->rawFitness(0) == 12.); // the device saw the pre-processed 2.0, not 1.0
-            CHECK(std::get<1>(item->processingTimes()) >= 0.02); // covers the device evaluation
+            CHECK(item->rawFitness(0) == 12.); // the backend saw the pre-processed 2.0, not 1.0
+            CHECK(std::get<1>(item->processingTimes()) >= 0.02); // covers the batch's evaluation
         }
         CHECK(supplied_evaluation_log.evaluate_calls == 0);
     }
@@ -1054,17 +1066,16 @@ TEST_CASE(
             CHECK(std::get<2>(item->processingTimes()) >= 0.2);
         }
     }
-#endif /* GEM_BUILD_WITH_GPU_CONSUMER */
 
     SECTION("a pre-processor that changes the dimension is refused before the buffer is written") {
         batch[0]->registerPreProcessor(std::make_shared<Gem::Tests::GGrowingPreProcessor>());
         for(auto &item : batch) {
             item->set_processing_status(ProcessingStatus::DO_PROCESS);
         }
-        const GBaseGPUMarshallerT<double> marshaller;
+        const GGenomeMarshallerT<double> marshaller;
         std::vector<double> params;
         CHECK_THROWS_WITH(
-            marshaller.flatten(batch, params),
+            marshaller.pack(batch, params),
             Catch::Matchers::ContainsSubstring("must not change the number of parameters")
         );
     }
@@ -1078,9 +1089,9 @@ TEST_CASE(
         }
         const Gem::Tests::GProcessWritingMarshaller marshaller;
         std::vector<double> params;
-        marshaller.flatten(batch, params);
+        marshaller.pack(batch, params);
         CHECK_THROWS_AS(
-            marshaller.scatter(batch, std::vector<double>(3, 12.), 0.),
+            Gem::Tests::unpackOneEach(marshaller, batch, std::vector<double>(3, 12.)),
             Gem::Common::GException
         );
         CHECK(
@@ -1090,11 +1101,10 @@ TEST_CASE(
         CHECK_NOTHROW(batch[0]->completeProcessing({GIndividualProcessingResult(12.)}));
     }
 
-#ifdef GEM_BUILD_WITH_GPU_CONSUMER
-    SECTION("a failing device reaches the submitter; the items are begun again when resubmitted") {
-        GGPUConsumerT<GGenome, double> failing(
-            std::make_unique<Gem::Tests::GFailingBackend>(),
-            std::make_shared<GBaseGPUMarshallerT<double>>()
+    SECTION("a failing backend reaches the submitter; the items are begun again when resubmitted") {
+        GBatchConsumerT<GGenome, double> failing(
+            std::make_shared<GGenomeMarshallerT<double>>(),
+            std::make_unique<Gem::Tests::GFailingBackend>()
         );
         for(auto &item : batch) {
             item->registerPreProcessor(
@@ -1117,7 +1127,7 @@ TEST_CASE(
             Gem::Common::GException
         );
 
-        // A working device processes the resubmitted batch: each item is begun anew
+        // A working backend processes the resubmitted batch: each item is begun anew
         supplied_evaluation_log = {};
         consumer.processBatch(batch, GSubmissionPolicy::full_success_or_fatal());
         CHECK(
@@ -1127,7 +1137,6 @@ TEST_CASE(
             CHECK(item->processingStatus() == ProcessingStatus::PROCESSED);
         }
     }
-#endif /* GEM_BUILD_WITH_GPU_CONSUMER */
 
     SECTION("an item whose pre- or post-processor throws fails alone") {
         // On the marshaller directly: under a submission policy the consumer would end the run
@@ -1137,14 +1146,16 @@ TEST_CASE(
         for(auto &item : batch) {
             item->set_processing_status(ProcessingStatus::DO_PROCESS);
         }
-        const GBaseGPUMarshallerT<double> marshaller;
+        const GGenomeMarshallerT<double> marshaller;
         std::vector<double> params;
         // Each failure ends its item's task in the marshaller, which reports it once
         const auto reports = std::make_shared<Gem::Tests::GErrorReportCounter>("processor failed");
         GEM_LOGGER.addLogTarget(reports);
-        CHECK_NOTHROW(marshaller.flatten(batch, params));
+        CHECK_NOTHROW(marshaller.pack(batch, params));
         CHECK(params == std::vector<double>(9, 1.));
-        CHECK_NOTHROW(marshaller.scatter(batch, std::vector<double>{-1., 3., 3.}, 0.));
+        CHECK_NOTHROW(
+            Gem::Tests::unpackOneEach(marshaller, batch, std::vector<double>{-1., 3., 3.})
+        );
         GEM_LOGGER.resetLogTargets();
         CHECK(reports->count == 2);
 
@@ -1218,21 +1229,26 @@ TEST_CASE(
 namespace Gem::Tests {
 
 /**
- * @brief A flat individual with @p n bounded double and @p n + 1 bounded float parameters, whose
- * external values are range-folded when they are gathered.
+ * @brief A flat individual with @p n bounded parameters of one type, double or float (a marshaller
+ * packs a genome of its own scalar only), whose external values are range-folded when they are
+ * gathered.
  */
-class GMixedGenome : public GGenomeT<GMixedGenome> {
+class GOneChannelGenome : public GGenomeT<GOneChannelGenome> {
 public:
     static constexpr bool genome_only = true;
-    static constexpr std::string_view class_name = "MixedGenome";
+    static constexpr std::string_view class_name = "OneChannelGenome";
 
-    GMixedGenome()
-      : GMixedGenome(1) {
+    GOneChannelGenome()
+      : GOneChannelGenome(1, false) {
     }
-    explicit GMixedGenome(const std::size_t n) {
+    GOneChannelGenome(const std::size_t n, const bool of_floats) {
         GGenomeBuilder b;
-        b.add<double>(n, Genome::Bounds{-10., 10.});
-        b.add<float>(n + 1, Genome::Bounds{-5.f, 5.f});
+        if(of_floats) {
+            b.add<float>(n, Genome::Bounds{-5.f, 5.f});
+        }
+        else {
+            b.add<double>(n, Genome::Bounds{-10., 10.});
+        }
         this->setGenome(b.build());
     }
 
@@ -1292,11 +1308,15 @@ private:
     std::shared_ptr<PreProcessingThreads> threads_;
 };
 
-/** @brief A due batch of @p n_items randomly initialized GMixedGenome items with @p n doubles each */
-inline std::vector<std::unique_ptr<GGenome>> mixedBatch(std::size_t n_items, std::size_t n) {
+/**
+ * @brief A due batch of @p n_items randomly initialized GOneChannelGenome items with @p n values of
+ * @p scalar_type each
+ */
+template <typename scalar_type>
+std::vector<std::unique_ptr<GGenome>> oneChannelBatch(std::size_t n_items, std::size_t n) {
     std::vector<std::unique_ptr<GGenome>> batch;
     for(std::size_t i = 0; i < n_items; ++i) {
-        auto item = std::make_unique<GMixedGenome>(n);
+        auto item = std::make_unique<GOneChannelGenome>(n, std::is_same_v<scalar_type, float>);
         item->randomInit(ActivityMode::ALL);
         item->set_processing_status(Gem::Courtier::ProcessingStatus::DO_PROCESS);
         batch.push_back(std::move(item));
@@ -1305,17 +1325,17 @@ inline std::vector<std::unique_ptr<GGenome>> mixedBatch(std::size_t n_items, std
 }
 
 /**
- * @brief Checks that flatten() of a batch writes, bit for bit, what flattening its items one at a
+ * @brief Checks that pack() of a batch writes, bit for bit, what packing its items one at a
  * time (always serial) writes, for batches small enough to stay serial and large enough to be
  * split into parts, one of them of a size that the number of parts does not divide.
  */
 template <typename scalar_type>
 void checkParallelGatherEqualsSerialGather() {
-    const GBaseGPUMarshallerT<scalar_type> marshaller;
+    const GGenomeMarshallerT<scalar_type> marshaller;
     constexpr std::size_t N = 1000;
     for(const std::size_t n_items : {1UZ, 7UZ, 100UZ, 333UZ}) {
         CAPTURE(n_items);
-        auto batch = mixedBatch(n_items, N);
+        auto batch = oneChannelBatch<scalar_type>(n_items, N);
         const auto threads = std::make_shared<PreProcessingThreads>();
         threads->await_second = n_items >= 100;
         for(auto &item : batch) {
@@ -1328,7 +1348,7 @@ void checkParallelGatherEqualsSerialGather() {
         }
 
         std::vector<scalar_type> params;
-        marshaller.flatten(batch, params);
+        marshaller.pack(batch, params);
         // The threads of the gather, before the serial reference below adds the calling thread
         std::set<std::thread::id> gather_threads;
         {
@@ -1339,12 +1359,12 @@ void checkParallelGatherEqualsSerialGather() {
         std::vector<scalar_type> serial;
         for(const auto &single : singles) {
             std::vector<scalar_type> row;
-            marshaller.flatten(std::span(&single, 1), row);
+            marshaller.pack(std::span(&single, 1), row);
             serial.insert(serial.end(), row.begin(), row.end());
         }
 
         REQUIRE(params.size() == serial.size());
-        REQUIRE(params.size() == n_items * batch.front()->countParameters<scalar_type>());
+        REQUIRE(params.size() == n_items * batch.front()->template countParameters<scalar_type>());
         CHECK(std::memcmp(params.data(), serial.data(), params.size() * sizeof(scalar_type)) == 0);
         // The batches of 100 and 333 items are large enough to be gathered by several threads
         if(n_items >= 100) {
@@ -1359,8 +1379,8 @@ void checkParallelGatherEqualsSerialGather() {
 } // namespace Gem::Tests
 
 TEST_CASE(
-    "GBaseGPUMarshallerT: a parallel gather writes the buffer of a serial gather",
-    "[candidate][gpu]"
+    "GGenomeMarshallerT: a parallel gather writes the buffer of a serial gather",
+    "[candidate][batch]"
 ) {
     SECTION("double marshaller") {
         Gem::Tests::checkParallelGatherEqualsSerialGather<double>();
@@ -1371,24 +1391,24 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "GBaseGPUMarshallerT: an exception thrown in a parallel gather reaches the caller",
-    "[candidate][gpu]"
+    "GGenomeMarshallerT: an exception thrown in a parallel gather reaches the caller",
+    "[candidate][batch]"
 ) {
     // Two items in different parts of the batch change their dimension in their pre-processors.
-    // The flatten() call returns (no part is left running) and throws the failure of the first.
-    auto batch = Gem::Tests::mixedBatch(333, 1000);
+    // The pack() call returns (no part is left running) and throws the failure of the first.
+    auto batch = Gem::Tests::oneChannelBatch<double>(333, 1000);
     batch[50]->registerPreProcessor(std::make_shared<Gem::Tests::GGrowingPreProcessor>());
     batch[300]->registerPreProcessor(std::make_shared<Gem::Tests::GGrowingPreProcessor>());
-    const GBaseGPUMarshallerT<double> marshaller;
+    const GGenomeMarshallerT<double> marshaller;
     std::vector<double> params;
     CHECK_THROWS_WITH(
-        marshaller.flatten(batch, params),
+        marshaller.pack(batch, params),
         Catch::Matchers::ContainsSubstring("Work item 50 has 1001 parameters") &&
             Catch::Matchers::ContainsSubstring("must not change the number of parameters")
     );
     // The marshaller stays usable after the failure
-    auto fresh = Gem::Tests::mixedBatch(333, 1000);
-    CHECK_NOTHROW(marshaller.flatten(fresh, params));
+    auto fresh = Gem::Tests::oneChannelBatch<double>(333, 1000);
+    CHECK_NOTHROW(marshaller.pack(fresh, params));
     CHECK(params.size() == 333UZ * 1000UZ);
 }
 
@@ -1604,4 +1624,130 @@ TEST_CASE("GIndividualProcessingResult keeps a raw and a transformed fitness", "
         ContainsSubstring("Function object f is empty")
     );
     CHECK(raw_only.rawFitness() == 5.);
+}
+
+/******************************************************************************/
+// A genome is packed whole or not at all: a marshaller of one scalar refuses a genome that also
+// has parameters of another type (guards against those parameters being left out of the packed
+// row silently, so that a backend evaluates an incomplete genome), and a batch whose items have
+// layouts of the same length but different structure. Both are refused before any item's
+// processing begins.
+TEST_CASE(
+    "GGenomeMarshallerT: a genome with parameters of another type or a mixed batch is refused",
+    "[candidate][batch]"
+) {
+    using Catch::Matchers::ContainsSubstring;
+    using Gem::Courtier::ProcessingStatus;
+    const auto genome_of = [](const auto &build) {
+        auto item = std::make_unique<Gem::Tests::GCountingSphere>();
+        GGenomeBuilder b;
+        build(b);
+        item->setGenome(b.build());
+        item->set_processing_status(ProcessingStatus::DO_PROCESS);
+        return std::unique_ptr<GGenome>(std::move(item));
+    };
+    const GGenomeMarshallerT<double> marshaller;
+    std::vector<double> params;
+
+    std::vector<std::unique_ptr<GGenome>> mixed_types;
+    mixed_types.push_back(genome_of([](GGenomeBuilder &b) {
+        b.add<double>(3, Genome::Bounds{-10., 10.}).init(1.0);
+        b.add<std::int32_t>(2, Genome::Bounds{0, 10});
+    }));
+    CHECK_THROWS_WITH(
+        marshaller.pack(mixed_types, params),
+        ContainsSubstring("work item 0 has 2 parameters of other types (of 5)")
+    );
+    CHECK(mixed_types[0]->processingStatus() == ProcessingStatus::DO_PROCESS);
+    CHECK_FALSE(mixed_types[0]->has_errors());
+
+    std::vector<std::unique_ptr<GGenome>> mixed_layouts;
+    mixed_layouts.push_back(genome_of([](GGenomeBuilder &b) {
+        b.add<double>(3, Genome::Bounds{-10., 10.}).init(1.0);
+    }));
+    mixed_layouts.push_back(genome_of([](GGenomeBuilder &b) {
+        b.add<double>(3, Genome::Bounds{-5., 5.}).init(1.0); // the same length, other bounds
+    }));
+    CHECK(marshaller.itemDimension(mixed_layouts[0]) == marshaller.itemDimension(mixed_layouts[1]));
+    CHECK_THROWS_WITH(
+        marshaller.pack(mixed_layouts, params),
+        ContainsSubstring("Work item 1 has another layout than work item 0")
+    );
+
+    // A batch of one layout and one type is packed
+    std::vector<std::unique_ptr<GGenome>> uniform;
+    uniform.reserve(2);
+    for(int i = 0; i < 2; ++i) {
+        uniform.push_back(genome_of([](GGenomeBuilder &b) {
+            b.add<double>(3, Genome::Bounds{-10., 10.}).init(1.0);
+        }));
+    }
+    CHECK_NOTHROW(marshaller.pack(uniform, params));
+    CHECK(params == std::vector<double>(6, 1.));
+}
+
+/******************************************************************************/
+// The batch path end to end: GFunctionIndividual is optimized for a few iterations through
+// --consumer batch, its batches evaluated by an external program (the courtier tests' evaluator,
+// the sum of squares, the parabola's fitness), one call per batch.
+TEST_CASE(
+    "GFunctionIndividual is optimized through the batch consumer and the program backend",
+    "[candidate][batch][program]"
+) {
+    namespace Fs = std::filesystem;
+    const Fs::path base = Gem::Common::Testing::processScratchPath("geneva-batch-program-test");
+    Fs::remove_all(base);
+    Fs::create_directories(base);
+    Fs::create_directories("config");
+    std::ofstream(Fs::path(Gem::Courtier::BATCH_CONSUMER_CONFIG_FILE))
+        << R"({ "backend": { "value": "program" } })" << '\n';
+    std::ofstream(Fs::path(Gem::Courtier::PROGRAM_BACKEND_CONFIG_FILE))
+        << R"({ "program_name": { "value": ")" << GEM_BATCH_TEST_EVALUATOR << R"(" } })" << '\n';
+    Gem::Courtier::Batch::registerMarshaller<GGenomeMarshallerT<double>>();
+
+    auto const factory = std::make_shared<Individuals::GFunctionIndividualFactory>(
+        base / "GFunctionIndividual.json"
+    );
+    const auto proto = factory->get_as<Individuals::GFunctionIndividual>();
+    auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    ea->settings().population_size = 6;
+    ea->settings().n_parents = 2;
+    ea->settings().max_iterations = 3;
+    ea->settings().report_interval = 0;
+    ea->setAdaptionConfig(
+        OA::GAdaptionRules(GENEVA_ADAPTION_DIR "/GFunctionIndividual.json").resolve(*proto)
+    );
+
+    Gem::Common::Testing::GCommandLine command_line({"--consumer", "batch"});
+    {
+        Gem::Geneva::GOptimizationDescription geneva;
+        Gem::Courtier::GLauncherT<GGenome> launcher(
+            command_line.argc(),
+            command_line.argv(),
+            base / "GOptimizer.json"
+        );
+        const int code = launcher.run(geneva, {.produce = [&] {
+                                          Gem::Geneva::GOptimizer go(geneva);
+                                          go.registerContentCreator(factory);
+                                          go.addAlgorithm(ea);
+                                          REQUIRE_NOTHROW(go.optimize());
+                                          return 0;
+                                      }});
+        CHECK(code == 0);
+    }
+    Gem::Courtier::Batch::marshallerProviderStore<GGenome>()->remove(
+        Gem::Courtier::Batch::marshallerKey<GGenome>()
+    );
+
+    CHECK(ea->iteration() == 3);
+    const auto best = ea->getBestGlobalIndividual<Individuals::GFunctionIndividual>();
+    REQUIRE(best);
+    const auto values = best->parameterValues<double>();
+    double sum_of_squares = 0.;
+    for(const double x : values) {
+        sum_of_squares += x * x;
+    }
+    // The program's result is the parabola's own fitness
+    CHECK(best->rawFitness(0) == Catch::Approx(sum_of_squares).epsilon(1e-9));
+    Fs::remove_all(base);
 }
