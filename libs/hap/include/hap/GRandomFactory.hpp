@@ -404,7 +404,8 @@ public:
      * @brief Allows recycling of partially used packages.
      *
      * Returns a (possibly partially consumed) container to the factory so its
-     * used entries can be refilled and the container reused.
+     * used entries can be refilled and the container reused. An empty pointer is
+     * refused with GException.
      */
     void returnUsedPackage(std::unique_ptr<GRandomContainer> &&p);
 

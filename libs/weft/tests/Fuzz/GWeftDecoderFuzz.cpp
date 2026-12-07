@@ -58,6 +58,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <print>
 #include <set>
 #include <string>
 #include <string_view>
@@ -177,11 +178,11 @@ void checkSeed(const char *file) {
     O expected;
     expected &makeNvp("record", record);
     if(not in.is_open() or seed != expected.str()) {
-        std::fprintf(
+        std::println(
             stderr,
-            "The seed %s is not the archive of the current Record: write the seeds again with "
-            "GEM_FUZZ_WRITE_SEEDS=<directory>\n",
-            path.c_str()
+            "The seed {} is not the archive of the current Record: write the seeds again with "
+            "GEM_FUZZ_WRITE_SEEDS=<directory>",
+            path.string()
         );
         std::abort();
     }

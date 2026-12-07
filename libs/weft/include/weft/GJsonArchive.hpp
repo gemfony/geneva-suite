@@ -102,7 +102,11 @@ namespace Detail {
  * the right key even though inner @c member() calls overwrite the pending key.
  * A frame is reused by the next node of its depth, so keeping the key allocates
  * nothing per node; a floating-point value is formatted on the stack and handed
- * over as a view.
+ * over as a view. A second value under a key the object already has throws
+ * @c GWeftException naming the key: two values written without a name, or an
+ * inline base (@ref Gem::Weft::baseObject) with a member of the same name as one of
+ * the derived class, cannot share one JSON object (the binary format has no keys
+ * and stores them all).
  *
  * @par Navigation (load)
  * The loader walks the parsed tree in the same fixed member order: object
@@ -263,9 +267,17 @@ private:
         }
     }
 
+    // A second value under a key of the same object would replace the first, and the load would read
+    // the second into both members, so it is refused
     static void attach(boost::json::value &parent, boost::json::value v, const std::string &key) {
         if(parent.is_object()) {
-            parent.as_object()[key] = std::move(v);
+            if(not parent.as_object().emplace(key, std::move(v)).second) {
+                throw GWeftException(
+                    GWeftErrorStreamer()
+                    << "In GJsonOArchive: two values under the key \"" << key
+                    << "\" of one object: a member without a name, or a name used twice\n"
+                );
+            }
         }
         else {
             parent.as_array().push_back(std::move(v));

@@ -545,6 +545,43 @@ TEST_CASE(
     CHECK(gpb.parseCommandLine(help.argc(), help.argv(), false));
 }
 
+TEST_CASE(
+    "GParserBuilder: the help text shows the values of path options",
+    "[common][parser-builder]"
+) {
+    // A path is a range of paths, and the one element of a path of one name is that path itself:
+    // guards against the text of a path value recursing without end
+    using std::filesystem::path;
+    GParserBuilder gpb;
+    std::optional<path> log_directory;
+    gpb.registerCLParameter<path>("log_directory", log_directory, "where logs go", path("logs"));
+    std::vector<path> inputs;
+    gpb.registerCLRepeatableParameter<path>(
+        "input",
+        inputs,
+        "the input files",
+        {path("first.txt"), path("second.txt")}
+    );
+    path output;
+    gpb.registerCLParameter<path>(
+        "output",
+        path("result.txt"),
+        [&output](path given) { output = std::move(given); },
+        "the output file"
+    );
+
+    std::string help;
+    {
+        GCoutCapture const capture;
+        GCommandLine argv({"--help"});
+        CHECK(gpb.parseCommandLine(argv.argc(), argv.argv()) == GCL_HELP_REQUESTED);
+        help = capture.text();
+    }
+    CHECK_THAT(help, ContainsSubstring("(=logs)"));
+    CHECK_THAT(help, ContainsSubstring("(=first.txt second.txt)"));
+    CHECK_THAT(help, ContainsSubstring("(=result.txt)"));
+}
+
 // ---------------------------------------------------------------------------
 // resetFileParameterDefaults (single + vector + array shapes).
 
