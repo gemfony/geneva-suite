@@ -262,7 +262,7 @@ ENTRIES = {
     f"{OA}::GOptimizationAlgorithmBase": None, f"{OA}::GOptimizationAlgorithmSettings": None,
     f"{OA}::GParChildSettings": None, f"{OA}::GAdaptionConfig": None,
     f"{OA}::GaussSettings": None, f"{OA}::BiGaussSettings": None, f"{OA}::FlipSettings": None,
-    f"{OA}::GAdaptionRules": None, f"{OA}::GGroupConfigHandleT": None, f"{OA}::GLabelConfigHandle": None,
+    f"{OA}::GAdaptionRules": None, f"{OA}::GGroupConfigHandleT": None, f"{OA}::GGroupSelectionHandle": None,
     f"{OA}::GStandaloneAdaptor": None,
     # The monitors a program registers or derives from, the constraints a problem adds, the launcher
     f"{OA}::GMonitorBase": None,
@@ -295,7 +295,7 @@ ROLES = {
     **{f"{OA}::{c}": PROGRAM for c in ("GOptimizationAlgorithmSettings", "GParChildSettings",
                                        "GAdaptionConfig", "GaussSettings", "BiGaussSettings",
                                        "FlipSettings", "GAdaptionRules", "GGroupConfigHandleT",
-                                       "GLabelConfigHandle", "GStandaloneAdaptor", *ALGORITHMS,
+                                       "GGroupSelectionHandle", "GStandaloneAdaptor", *ALGORITHMS,
                                        *(f"{a}Settings" for a in ALGORITHMS))},
     f"{OA}::GOptimizationAlgorithmBase": ALGORITHMIST,
     **{f"{OA}::GMonitorBase": MONITOR, **{f"{GENEVA}::{m}": MONITOR for m in MONITORS}},

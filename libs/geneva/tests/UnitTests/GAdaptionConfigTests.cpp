@@ -913,12 +913,12 @@ TEST_CASE("GAdaptionConfig: only the configuration makes a handle", "[flat][adap
     );
     STATIC_REQUIRE_FALSE(
         std::is_constructible_v<
-            OA::GLabelConfigHandle,
+            OA::GGroupSelectionHandle,
             OA::GGroupConfigHandleT<double>,
             OA::GGroupConfigHandleT<float>,
             OA::GGroupConfigHandleT<std::int32_t>,
             OA::GGroupConfigHandleT<bool>>
     );
     STATIC_REQUIRE(std::is_copy_constructible_v<OA::GGroupConfigHandleT<double>>);
-    STATIC_REQUIRE(std::is_copy_constructible_v<OA::GLabelConfigHandle>);
+    STATIC_REQUIRE(std::is_copy_constructible_v<OA::GGroupSelectionHandle>);
 }

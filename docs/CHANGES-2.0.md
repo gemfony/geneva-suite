@@ -1411,6 +1411,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   renamed to `evaluatePopulation_()`** (a protected virtual on
   `GOptimizationAlgorithmBase`; source-breaking for an out-of-tree algorithm that
   overrides it). The old name referenced the removed `fitnessCalculation()` user hook.
+- **`OA::GLabelConfigHandle` is `OA::GGroupSelectionHandle`**: the handle that `forLabel()` and
+  `forContainer()` return configures the groups a label or a container selects. *Migration:* rename.
 - **courtier: `executor_status_t` was renamed to `submission_status_t`** (and its header
   `GExecutorStatusT.hpp` to `GSubmissionStatusT.hpp`) — the type is the return of the
   submission entry point `workOn` and was named for the removed `GExecutorT` wrapper.
@@ -2008,7 +2010,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   A parameter without a start value (`.init()`) starts in the middle of its init range, not at its
   lower end (behaviour change: an individual given as a seed no longer sits in a corner).
   - The handles are made only by what hands them out: the constructors of `Genome::GParameterHandleT`
-    (the add calls of `GGenomeBuilder`), `OA::GGroupConfigHandleT` and `OA::GLabelConfigHandle`
+    (the add calls of `GGenomeBuilder`), `OA::GGroupConfigHandleT` and `OA::GGroupSelectionHandle`
     (`groupDouble()` etc. and `forLabel()` of `GAdaptionConfig`) are private, so the freeze does not
     take in the layout types they were made of. The member type `adfp` of both handle templates is
     gone.

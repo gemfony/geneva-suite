@@ -782,8 +782,8 @@ Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GGroupConfigHandleT
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GGroupConfigHandleT<double> groupDouble(std::size_t)
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GGroupConfigHandleT<float> groupFloat(std::size_t)
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GGroupConfigHandleT<std::int32_t> groupInt32(std::size_t)
-Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GLabelConfigHandle forContainer(std::string_view)
-Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GLabelConfigHandle forLabel(const std::string&)
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GGroupSelectionHandle forContainer(std::string_view)
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GGroupSelectionHandle forLabel(const std::string&)
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public bool operator==(const GAdaptionConfig&) const =default
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public const std::vector<GroupSpec<bool>>& boolGroups() const
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public const std::vector<GroupSpec<double>>& doubleGroups() const
@@ -953,11 +953,11 @@ Gem::Geneva::OptimizationAlgorithms::GGroupConfigHandleT: public GGroupConfigHan
 Gem::Geneva::OptimizationAlgorithms::GGroupConfigHandleT: public GGroupConfigHandleT& gauss(const GaussSettings&)
 Gem::Geneva::OptimizationAlgorithms::GGroupConfigHandleT: public GGroupConfigHandleT& int32Gauss(const Int32GaussSettings&)
 Gem::Geneva::OptimizationAlgorithms::GGroupConfigHandleT: public std::size_t size() const
-Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& adaptionMode(Gem::Geneva::AdaptionMode)
-Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& biGauss(const BiGaussSettings&)
-Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& flip(const FlipSettings&)
-Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& gauss(const GaussSettings&)
-Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& int32Gauss(const Int32GaussSettings&)
+Gem::Geneva::OptimizationAlgorithms::GGroupSelectionHandle: public GGroupSelectionHandle& adaptionMode(Gem::Geneva::AdaptionMode)
+Gem::Geneva::OptimizationAlgorithms::GGroupSelectionHandle: public GGroupSelectionHandle& biGauss(const BiGaussSettings&)
+Gem::Geneva::OptimizationAlgorithms::GGroupSelectionHandle: public GGroupSelectionHandle& flip(const FlipSettings&)
+Gem::Geneva::OptimizationAlgorithms::GGroupSelectionHandle: public GGroupSelectionHandle& gauss(const GaussSettings&)
+Gem::Geneva::OptimizationAlgorithms::GGroupSelectionHandle: public GGroupSelectionHandle& int32Gauss(const Int32GaussSettings&)
 Gem::Geneva::OptimizationAlgorithms::GMonitorBase: base public Gem::Common::GReflectiveInterfaceBaseT<GMonitorBase, Gem::Common::GCommonInterfaceT<GMonitorBase>>
 Gem::Geneva::OptimizationAlgorithms::GMonitorBase: hook private pure-virtual void observe_(InfoMode, GOptimizationAlgorithmBase const&) =0
 Gem::Geneva::OptimizationAlgorithms::GMonitorBase: protected GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
