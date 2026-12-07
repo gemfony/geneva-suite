@@ -182,8 +182,8 @@ std::string csvComment(const std::string &in) {
 /**
  * @brief Render all captured series as the CSV document: one section per series separated
  * by a blank line; each section a `# series ...` comment header (with the series' `draw_style`,
- * its `line_width` and `line_style` if set and, if the pad's legend lists it, its
- * `legend_sample`), a
+ * its `line_width` and `line_style` if set, if the pad's legend lists it, its `legend_sample`
+ * and a histogram's fixed `range_x` / `range_y` as `lo,hi`), a
  * column-name header row, then the data rows. Values are full-precision and locale-independent
  * (GClassicStream).
  */
@@ -219,6 +219,13 @@ std::string emitCsv(const std::vector<DataSeries> &series, const CanvasInfo &can
         }
         if(s.legend.has_value()) {
             out << " legend_sample=" << Gem::Common::enumName(*s.legend);
+        }
+        // A histogram's fixed range, which an external renderer bins over
+        for(const auto &[key, range] :
+            {std::pair{"range_x", s.spec.range_x}, {"range_y", s.spec.range_y}}) {
+            if(range.has_value()) {
+                out << " " << key << "=" << std::get<0>(*range) << "," << std::get<1>(*range);
+            }
         }
         out << '\n';
 

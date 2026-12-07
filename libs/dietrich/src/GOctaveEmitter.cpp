@@ -168,6 +168,23 @@ std::string octaveFormat(const GDrawStyle &style) {
 }
 
 /**
+ * @brief The start of a linspace() call for a histogram's bin edges along one axis: over the
+ * fixed range when the histogram has one, else from the smallest to the largest of the samples
+ * held in @p samples; the caller appends the number of edges and the closing parenthesis.
+ */
+std::string
+octaveEdges(const std::optional<std::tuple<double, double>> &range, const std::string &samples) {
+    GClassicStream out;
+    if(range.has_value()) {
+        out << "linspace(" << std::get<0>(*range) << ", " << std::get<1>(*range) << ", ";
+    }
+    else {
+        out << "linspace(min(" << samples << "), max(" << samples << "), ";
+    }
+    return out.str();
+}
+
+/**
  * @brief Emit the Octave plotting call(s) for ONE plotter into the current subplot (a
  * `hold on` is already in effect, so secondaries overlay). Data are written as inline
  * row-vector literals; bin counts come from the plot spec. The calls end with `c_`, the colour
@@ -276,9 +293,20 @@ std::string octPlotCall(const GBasePlotter &p, ScriptKind k) {
     case ScriptKind::HIST1I: {
         // A 1-d histogram of the raw samples (float64 or int32); same base call.
         // A histogram spec always carries its bin counts; the fallback is unreachable
-        call << "hist(" << bracketedRowCol(cols[0]) << ", "
-             << spec.n_bins_x.value_or(DEFAULT_N_BINS_GPD) << ");" << '\n'
-             << "b_ = findobj(gca, 'Type', 'patch'); c_ = get(b_(1), 'FaceColor');"
+        if(spec.range_x.has_value()) {
+            // Binned over the fixed range: hist() takes the bin centres, and the samples outside
+            // the range are left out (hist() would count them into the outermost bins).
+            call << "e_ = " << octaveEdges(spec.range_x, "")
+                 << spec.n_bins_x.value_or(DEFAULT_N_BINS_GPD) + 1 << ");" << '\n'
+                 << "d_ = " << bracketedRowCol(cols[0]) << "; d_ = d_(d_ >= e_(1) & d_ <= e_(end));"
+                 << '\n'
+                 << "hist(d_, (e_(1:end - 1) + e_(2:end)) / 2);" << '\n';
+        }
+        else {
+            call << "hist(" << bracketedRowCol(cols[0]) << ", "
+                 << spec.n_bins_x.value_or(DEFAULT_N_BINS_GPD) << ");" << '\n';
+        }
+        call << "b_ = findobj(gca, 'Type', 'patch'); c_ = get(b_(1), 'FaceColor');"
              << '\n'
              // bars coloured from the colour map name no colour of their own
              << "if ischar(c_), cm_ = colormap(); c_ = cm_(round(end / 2), :); end" << '\n';
@@ -291,13 +319,16 @@ std::string octPlotCall(const GBasePlotter &p, ScriptKind k) {
              << ";" << '\n'
              << "nbx_ = " << spec.n_bins_x.value_or(DEFAULT_N_BINS_GPD)
              << "; nby_ = " << spec.n_bins_y.value_or(DEFAULT_N_BINS_GPD) << ";" << '\n'
-             << "ex_ = linspace(min(hx_), max(hx_), nbx_ + 1); "
-             << "ey_ = linspace(min(hy_), max(hy_), nby_ + 1);" << '\n'
+             << "ex_ = " << octaveEdges(spec.range_x, "hx_") << "nbx_ + 1); "
+             << "ey_ = " << octaveEdges(spec.range_y, "hy_") << "nby_ + 1);"
+             << '\n'
+             // Samples outside a fixed range are left out, as ROOT leaves them out.
+             << "in_ = hx_ >= ex_(1) & hx_ <= ex_(end) & hy_ >= ey_(1) & hy_ <= ey_(end); "
+             << "hx_ = hx_(in_); hy_ = hy_(in_);" << '\n'
              << "[~, bx_] = histc(hx_, ex_); [~, by_] = histc(hy_, ey_);" << '\n'
              << "bx_ = min(max(bx_, 1), nbx_); by_ = min(max(by_, 1), nby_);" << '\n'
              << "cnt_ = accumarray([bx_(:), by_(:)], 1, [nbx_, nby_]);" << '\n'
-             << "imagesc([min(hx_) max(hx_)], [min(hy_) max(hy_)], cnt_'); axis xy; colorbar;"
-             << '\n'
+             << "imagesc([ex_(1) ex_(end)], [ey_(1) ey_(end)], cnt_'); axis xy; colorbar;" << '\n'
              << "cm_ = colormap(); c_ = cm_(round(end / 2), :);" << '\n';
     } break;
     }

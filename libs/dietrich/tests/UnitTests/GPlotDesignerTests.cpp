@@ -463,9 +463,9 @@ TEST_CASE("octave backend emits histogram calls for histograms", "[plotting]") {
         gpd.registerPlotter(h);
 
         const std::string s = gpd.plot();
-        // A 1-d histogram uses hist(samples, nbins) honouring the bin count.
+        // A 1-d histogram uses hist() honouring the bin count: 7 bins over its range of 0 to 1.
         CHECK(s.contains("hist("));
-        CHECK(s.contains(", 7);"));
+        CHECK(s.contains("linspace(0, 1, 8)"));
     }
     {
         auto const h = std::make_shared<GHistogram2D>(5, 3, 0.0, 1.0, 0.0, 1.0);
@@ -3232,4 +3232,48 @@ TEST_CASE("plotters refuse settings and rows they cannot take", "[plotting]") {
     graph->setDataStructureMarker("a marker of the data");
     CHECK(graph->dsMarker() == "a marker of the data");
     CHECK(render(graph, PlotBackend::ROOT).contains("// a marker of the data"));
+}
+
+/******************************************************************************/
+// A histogram with a fixed range is binned over that range by every backend, as ROOT bins it; guards
+// against the script backends binning from the smallest to the largest sample instead.
+TEST_CASE("every backend bins a histogram over its fixed range", "[plotting]") {
+    auto const h1 = std::make_shared<GHistogram1D>(8, -4.0, 4.0);
+    (*h1) & 0.5;
+    (*h1) & 1.5;
+    auto const h2 = std::make_shared<GHistogram2D>(5, 3, -2.0, 2.0, 0.0, 6.0);
+    (*h2) & std::tuple<double, double>(0.25, 0.5);
+    (*h2) & std::tuple<double, double>(0.75, 1.5);
+    // Auto-ranged along y: only x carries a range
+    auto const h2x = std::make_shared<GHistogram2D>(5, 3, -2.0, 2.0, 1.0, 1.0);
+    (*h2x) & std::tuple<double, double>(0.25, 0.5);
+    (*h2x) & std::tuple<double, double>(0.75, 1.5);
+    auto const h1a = std::make_shared<GHistogram1D>(8); // auto-ranged
+    (*h1a) & 0.5;
+    (*h1a) & 1.5;
+
+    const std::string mpl1 = render(h1, PlotBackend::MATPLOTLIB);
+    CHECK(mpl1.contains("bins=8, range=(-4, 4)"));
+    const std::string mpl2 = render(h2, PlotBackend::MATPLOTLIB);
+    CHECK(mpl2.contains("bins=[5, 3], range=[(-2, 2), (0, 6)]"));
+    CHECK(render(h2x, PlotBackend::MATPLOTLIB).contains("range=[(-2, 2), None]"));
+    CHECK_FALSE(render(h1a, PlotBackend::MATPLOTLIB).contains("range="));
+
+    // Octave: the bin edges are the range's; samples outside it are left out, as ROOT leaves them
+    const std::string oct1 = render(h1, PlotBackend::OCTAVE);
+    CHECK(oct1.contains("linspace(-4, 4, 9)"));
+    const std::string oct2 = render(h2, PlotBackend::OCTAVE);
+    CHECK(oct2.contains("ex_ = linspace(-2, 2, nbx_ + 1)"));
+    CHECK(oct2.contains("ey_ = linspace(0, 6, nby_ + 1)"));
+    CHECK(
+        render(h2x, PlotBackend::OCTAVE).contains("ey_ = linspace(min(hy_), max(hy_), nby_ + 1)")
+    );
+    CHECK_FALSE(render(h1a, PlotBackend::OCTAVE).contains("linspace("));
+
+    // The data export carries the range for the external renderer, in the CSV as in the manifest
+    const std::string csv1 = render(h1, PlotBackend::DATA);
+    CHECK(csv1.contains(" range_x=-4,4"));
+    const std::string csv2 = render(h2x, PlotBackend::DATA);
+    CHECK(csv2.contains(" range_x=-2,2"));
+    CHECK_FALSE(csv2.contains("range_y="));
 }
