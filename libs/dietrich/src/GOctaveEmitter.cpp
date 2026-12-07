@@ -287,16 +287,17 @@ std::string octPlotCall(const GBasePlotter &p, ScriptKind k) {
         // A base-only 2-d histogram: bin x and y with histc over linspace edges, sum
         // the counts with accumarray, and draw the grid with imagesc (hist3 is avoided
         // -- it needs the statistics toolbox / package).
-        call << "_x = " << bracketedRowCol(cols[0]) << "; _y = " << bracketedRowCol(cols[1]) << ";"
+        call << "hx_ = " << bracketedRowCol(cols[0]) << "; hy_ = " << bracketedRowCol(cols[1])
+             << ";" << '\n'
+             << "nbx_ = " << spec.n_bins_x.value_or(DEFAULT_N_BINS_GPD)
+             << "; nby_ = " << spec.n_bins_y.value_or(DEFAULT_N_BINS_GPD) << ";" << '\n'
+             << "ex_ = linspace(min(hx_), max(hx_), nbx_ + 1); "
+             << "ey_ = linspace(min(hy_), max(hy_), nby_ + 1);" << '\n'
+             << "[~, bx_] = histc(hx_, ex_); [~, by_] = histc(hy_, ey_);" << '\n'
+             << "bx_ = min(max(bx_, 1), nbx_); by_ = min(max(by_, 1), nby_);" << '\n'
+             << "cnt_ = accumarray([bx_(:), by_(:)], 1, [nbx_, nby_]);" << '\n'
+             << "imagesc([min(hx_) max(hx_)], [min(hy_) max(hy_)], cnt_'); axis xy; colorbar;"
              << '\n'
-             << "_nbx = " << spec.n_bins_x.value_or(DEFAULT_N_BINS_GPD)
-             << "; _nby = " << spec.n_bins_y.value_or(DEFAULT_N_BINS_GPD) << ";" << '\n'
-             << "_ex = linspace(min(_x), max(_x), _nbx + 1); "
-             << "_ey = linspace(min(_y), max(_y), _nby + 1);" << '\n'
-             << "[~, _bx] = histc(_x, _ex); [~, _by] = histc(_y, _ey);" << '\n'
-             << "_bx = min(max(_bx, 1), _nbx); _by = min(max(_by, 1), _nby);" << '\n'
-             << "_H = accumarray([_bx(:), _by(:)], 1, [_nbx, _nby]);" << '\n'
-             << "imagesc([min(_x) max(_x)], [min(_y) max(_y)], _H'); axis xy; colorbar;" << '\n'
              << "cm_ = colormap(); c_ = cm_(round(end / 2), :);" << '\n';
     } break;
     }

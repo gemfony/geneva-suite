@@ -46,6 +46,7 @@
 #include <filesystem>
 #include <format>
 #include <memory>
+#include <regex>
 #include <span>
 #include <sstream>
 #include <string>
@@ -479,7 +480,45 @@ TEST_CASE("octave backend emits histogram calls for histograms", "[plotting]") {
         CHECK(s.contains("accumarray("));
         CHECK(s.contains("imagesc("));
         CHECK(s.contains("colorbar;"));
-        CHECK(s.contains("_nbx = 5; _nby = 3;"));
+        CHECK(s.contains("nbx_ = 5; nby_ = 3;"));
+    }
+}
+
+/******************************************************************************/
+// The Octave script must run in MATLAB as well, which refuses an identifier that begins with an
+// underscore; guards against any plot kind's call naming such a variable.
+TEST_CASE(
+    "the Octave script of every plot kind names no variable with a leading underscore",
+    "[plotting]"
+) {
+    auto const g2 = std::make_shared<GGraph2D>();
+    (*g2) & std::tuple<double, double>(1.0, 2.0);
+    auto const g2e = std::make_shared<GGraph2ED>();
+    (*g2e) & std::tuple<double, double, double, double>(1.0, 0.1, 2.0, 0.2);
+    auto const g3 = std::make_shared<GGraph3D>();
+    (*g3) & std::tuple<double, double, double>(1.0, 2.0, 3.0);
+    auto const g4 = std::make_shared<GGraph4D>();
+    g4->add(1., 2., 3., 4.);
+    auto const h1 = std::make_shared<GHistogram1D>(5, 0.0, 1.0);
+    (*h1) & 0.5;
+    auto const h1i = std::make_shared<GHistogram1I>(5, 0.0, 10.0);
+    (*h1i) & static_cast<std::int32_t>(2);
+    auto const h2 = std::make_shared<GHistogram2D>(5, 3, 0.0, 1.0, 0.0, 1.0);
+    (*h2) & std::tuple<double, double>(0.25, 0.5);
+
+    GPlotDesigner gpd("octave every kind", 4, 2);
+    gpd.setPlotBackend(PlotBackend::OCTAVE);
+    for(const std::shared_ptr<GBasePlotter> &p :
+        std::vector<std::shared_ptr<GBasePlotter>>{g2, g2e, g3, g4, h1, h1i, h2}) {
+        gpd.registerPlotter(p);
+    }
+    const std::string s = gpd.plot();
+
+    std::istringstream lines(s);
+    std::string line;
+    while(std::getline(lines, line)) {
+        INFO(line);
+        CHECK_FALSE(std::regex_search(line, std::regex("(^|[^A-Za-z0-9_])_[A-Za-z]")));
     }
 }
 
