@@ -27,6 +27,14 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of the logger: GManipulator, GLogStreamer, the console logger, GLogger with its
+ * targets, the GEM_ macros, the record log target, and that a target that logs again does not
+ * deadlock. The cases capture what reaches each target or stream. A red means log messages are
+ * lost, routed to the wrong place, or a program hangs in its logging.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
@@ -252,7 +260,7 @@ TEST_CASE("GLogger::logWithSource: forwards to logWithSource on each target", "[
 
 // ---------------------------------------------------------------------------
 // LOCATIONSTRING / GEM_ERROR / GEM_WARNING / GEM_LOGGING / GEM_FILE / GEM_STDOUT / GEM_STDERR
-// macros — only check that they compile and yield the expected log type.
+// macros: each yields its log type, and those that name the place of the call carry it.
 
 TEST_CASE(
     "GLogger macros: each produces a GManipulator of the expected type",

@@ -27,6 +27,13 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GJsonIO, the reading and writing of JSON files (configuration files and
+ * records): the layout of the pretty printer, the lenient parser, round trips, and that a file is
+ * replaced as a whole. A red means a configuration file is misread or left half written.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 

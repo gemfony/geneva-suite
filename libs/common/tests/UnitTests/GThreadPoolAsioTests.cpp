@@ -27,6 +27,15 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GThreadPoolAsio, which runs Boost.Asio code (courtier's networking) on
+ * common's thread pool: posting and dispatch, move-only handlers, executors, the worker count,
+ * strands that run one handler at a time in order, and the destruction with handlers queued. A
+ * strand that lets two handlers overlap corrupts the state of a network session; a red means that
+ * or lost handlers.
+ */
+
 // Standard headers go here
 #include <atomic>
 #include <chrono>

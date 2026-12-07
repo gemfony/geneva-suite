@@ -27,6 +27,15 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GContainerT and its storage policies: values, shared pointers and unique
+ * pointers, over vector, deque and list. One catalogue per backend pins every member it offers,
+ * compile-time checks pin the members it must not offer, and the cases after them pin the deep
+ * copies, the comparisons and the archive round trips. The populations of the algorithms are such
+ * containers; a red means a copy shares or loses items, or a checkpoint does not restore them.
+ */
+
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -1166,7 +1175,7 @@ TEST_CASE(
         CHECK(b[2]->val == 3);
     }
 
-    SECTION("crossOver — invalid position throws in debug build") {
+    SECTION("crossOver — an invalid position throws") {
         GConcretePtrVec a;
         a.push_back_noclone(std::make_shared<TestBase>(1));
         a.push_back_noclone(std::make_shared<TestBase>(2));

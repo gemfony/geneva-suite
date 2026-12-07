@@ -27,6 +27,14 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GGlobalOptionsT, the process-wide options of user-defined type that many
+ * threads read. It forwards to GThreadSafeKeyedStoreT (whose tests cover the concurrency); the
+ * cases here pin what it adds: at() throws on a missing key instead of inserting one, and the
+ * description of the keys.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>

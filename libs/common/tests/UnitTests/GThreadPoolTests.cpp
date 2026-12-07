@@ -278,8 +278,8 @@ TEST_CASE(
 }
 
 TEST_CASE("GThreadPool survives repeated resize-under-load cycles", "[common][thread-pool]") {
-    // Condensed analogue of the manual stress test: submit a batch, resize, wait,
-    // and confirm every task ran in every cycle.
+    // Submit a batch, resize, wait, and confirm every task ran in every cycle (the load test
+    // ManualTests/GThreadPoolTest does the same at a larger scale, by hand).
     GThreadPool pool(2);
     constexpr int CYCLES = 12;
     constexpr int JOBS = 500;

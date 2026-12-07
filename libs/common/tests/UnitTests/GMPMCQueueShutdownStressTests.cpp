@@ -308,7 +308,7 @@ TEMPLATE_TEST_CASE(
         closed.store(true);
     });
 
-    // A consumer in the form the report names: pop_wait(1ms) until it sees the end of the stream.
+    // A consumer that polls with pop_wait(1ms) until it sees the closed flag and an empty queue.
     std::atomic<int> consumed{0};
     std::atomic<bool> consumer_done{false};
     std::thread consumer([&] {

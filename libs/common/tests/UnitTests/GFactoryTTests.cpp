@@ -27,6 +27,15 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GFactoryT, the base of the factories that build and configure the algorithms
+ * and individuals of a run from their JSON files. The cases pin the order of the steps of get(),
+ * the refusals of a configuration path, the copies and loads of a factory, and that its parse cache
+ * is renewed when its file changes. A red means products configured from the wrong file or with
+ * defaults.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
@@ -337,10 +346,7 @@ TEST_CASE("GFactoryT::load() refuses an empty pointer", "[common][factory]") {
 // ---------------------------------------------------------------------------
 // Copy / move semantics — init_mutex_ requires user-defined ops.
 
-TEST_CASE(
-    "GFactoryT: copy construction preserves config path / counters semantics",
-    "[common][factory]"
-) {
+TEST_CASE("GFactoryT: copy construction keeps the config path", "[common][factory]") {
     auto p = makeConfig("copy_ctor");
     GTestFactory const src(p);
     // NOLINTNEXTLINE(performance-unnecessary-copy-initialization) -- intentional copy: this test checks copy construction

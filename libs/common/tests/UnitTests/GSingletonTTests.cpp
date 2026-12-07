@@ -27,6 +27,13 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GSingletonT: one instance per type, created once under a race, reset(), a
+ * factory of its own, and the never-destroy policy that keeps the logger and the global options
+ * alive until the end of the program.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <atomic>
@@ -209,8 +216,8 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// Never-destroy (leaky) lifetime policy: opt-in trait, disabled reset(), and
-// the extra leaked owning reference that pins the instance for the whole run.
+// Never-destroy lifetime policy: opt-in trait, disabled reset(), and storage that is never
+// destroyed.
 
 TEST_CASE("GSingletonT: SingletonNeverDestroy trait wiring is correct", "[common][singleton]") {
     // Opt-in payload vs. default baseline.

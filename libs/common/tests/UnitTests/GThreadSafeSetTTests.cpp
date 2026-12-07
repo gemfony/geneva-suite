@@ -27,6 +27,12 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GThreadSafeSetT, a thread-safe set of ids: insert, erase, drain, and that
+ * concurrent erasing and draining hand every id out exactly once.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
@@ -102,10 +108,9 @@ TEST_CASE("GThreadSafeSetT: clear empties the set", "[common][ts-set]") {
 }
 
 // ---------------------------------------------------------------------------
-// Concurrency: this models the CheckoutLease use -- one strand inserts/erases
-// while another thread drains (the abandoning destructor). Every id is either
-// erased (returned normally) or drained (reclaimed) exactly once: nothing is
-// lost or double-counted.
+// Concurrency: one thread hands ids out, one returns them, and another reclaims everything in
+// flight. Every id is either erased (returned normally) or drained (reclaimed) exactly once:
+// nothing is lost or double-counted.
 
 TEST_CASE(
     "GThreadSafeSetT: concurrent insert/erase/drain conserves every id",

@@ -27,6 +27,16 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of compare() and GToken, the equality checks behind every compare_(), and so the
+ * oracle of every copy, load and round-trip test of the collection. The cases pin each kind of
+ * value (numbers with and without a limit, strings, enums, durations, time points, containers,
+ * smart pointers, classes with the common interface) under the three expectations, and the messages
+ * of a violation. A false "equal" here hides data loss in every other test; a red means such a
+ * check is wrong.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
@@ -590,7 +600,7 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "compare<vector<int>>: size mismatch + EQUALITY throws with diagnostic",
+    "compare<vector<int>>: size mismatch + EQUALITY throws",
     "[common][expectations][compare]"
 ) {
     std::vector<int> const a{1, 2};

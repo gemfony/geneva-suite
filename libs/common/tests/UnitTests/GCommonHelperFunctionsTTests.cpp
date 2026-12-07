@@ -27,6 +27,15 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of the template helpers of GCommonHelperFunctionsT: the pointer checks and
+ * conversions every load_() and clone uses, the copy helpers of smart pointers and containers,
+ * UUIDs, the text splitters, and to_string()/from_string(), the text form of values in files and on
+ * the command line. A red means an object is loaded from itself, a conversion hides a wrong type,
+ * or a value does not read back as written.
+ */
+
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
@@ -207,8 +216,8 @@ TEST_CASE(
 
 // The check of ptrConversion() (without NDEBUG) runs on every conversion, e.g. per
 // personalityTraits<>() of an individual. The two type names of its message are built only when
-// it fails: before, both were demangled into std::strings on every call. The allocations are
-// counted by replacing the global allocation functions in this executable.
+// it fails, so a conversion that holds allocates nothing. The allocations are counted by replacing
+// the global allocation functions in this executable.
 
 TEST_CASE(
     "ptrConversion: a conversion that holds allocates nothing",
@@ -596,10 +605,9 @@ TEST_CASE("to_string: floating-point types", "[common][helper][to_string]") {
     REQUIRE(Gem::Common::to_string(1.5f) == "1.5");
 }
 
-// to_string() of a floating-point value wrote max_digits10 digits: 0.1 became "0.10000000000000001"
-// in help texts and configuration values. It writes the shortest text that reads back as the same
-// value, and parseWhole() reads every such text back, the special values included (the stream
-// wrote "inf" and "nan" but could not read them).
+// to_string() writes the shortest text that reads back as the same value (0.1, not
+// 0.10000000000000001, in help texts and configuration values), and parseWhole() reads every such
+// text back, inf and nan included.
 TEST_CASE(
     "to_string: the shortest text that reads back as the same value",
     "[common][helper][to_string]"

@@ -27,6 +27,13 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GSerializableFunctionObjectT, the base of a function object that travels with
+ * serialized work items: the call through process_(), clone, compare, name and load through the
+ * base.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <memory>

@@ -27,6 +27,14 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GFixedSizePriorityQueueT, the bounded queue of the best items (the best
+ * individuals of a run). One templated body per behaviour runs for all three storage policies
+ * (value, shared pointer, unique pointer); per-policy cases pin what may differ. A red means the
+ * best items are lost, duplicated or ranked wrong.
+ */
+
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -934,9 +942,8 @@ TEST_CASE(
 ) {
     GSharedPQ pq(5);
 
-    // Single item: silently skipped -- and, crucially, never dereferenced. The
-    // pre-generalization code evaluated an item before checking it, so a null
-    // handle offered to a full queue dereferenced a nullptr.
+    // Single item: an empty handle is skipped without being dereferenced, also when the queue is
+    // full and the admission gate compares evaluations.
     pq.addClone(std::shared_ptr<GTestItem>{});
     CHECK(pq.empty());
 
@@ -1448,8 +1455,7 @@ TEST_CASE(
     "GFixedSizePriorityQueueT by value: a type without a default constructor can be held",
     "[common][priority-queue][value]"
 ) {
-    // Guards against trimming the queue in a way that needs a default constructor (resize()),
-    // which made the queue uncompilable for such a type
+    // Guards against trimming the queue in a way that needs a default constructor (resize())
     GNoDefaultPQ pq(2);
     pq.add(NoDefault{3.0});
     pq.add(NoDefault{1.0});

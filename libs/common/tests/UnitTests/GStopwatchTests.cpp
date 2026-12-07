@@ -27,6 +27,12 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GStopwatch and GTimeLimit, which measure the time of a run and decide when
+ * its limit is reached.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>

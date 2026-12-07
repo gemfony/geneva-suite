@@ -27,6 +27,13 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GClassicStream, the string stream that writes numbers for files whatever the
+ * program's locale: a decimal point under a decimal-comma global locale, and every digit of a
+ * double. A red means numbers in written files follow the locale or lose precision.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <sstream>

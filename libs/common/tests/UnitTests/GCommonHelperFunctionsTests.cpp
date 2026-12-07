@@ -27,6 +27,15 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of the non-template helpers of GCommonHelperFunctions: the hardware thread
+ * count, file helpers (touchTime(), loading text, backing up and atomically replacing a file), the
+ * list readers of configuration texts, time texts and runExternalCommand() with its limits. A red
+ * means a run uses a wrong thread count, loses or overwrites a file, misreads a list option, or a
+ * program it starts escapes its time limit.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
@@ -330,8 +339,7 @@ TEST_CASE(
     CHECK(stringToUIntTupleVec("(1,2), (3,4 ) , (3    ,  5)") == pairs{{1, 2}, {3, 4}, {3, 5}});
 }
 
-// The messages said "Parsing failed." and where the reading stopped, but neither the text nor what
-// was expected (and carried a stray '": ').
+// A list reader that fails names the whole text, what it expected and where it stopped.
 TEST_CASE(
     "the list readers name the text and what was expected and where it stopped",
     "[common][helper-nonT][split]"
@@ -431,9 +439,8 @@ TEST_CASE(
     }
     REQUIRE(std::filesystem::exists(target));
 
-    // A decoy that must never be named: the original defect was a block that renamed one file
-    // while its warning reported a DIFFERENT member, so the diagnostic sent the user looking at
-    // an untouched file. Pin the message to the file actually acted upon.
+    // A decoy file in the same directory: the warning must name the file that was renamed, never
+    // another one, or it sends the user looking at an untouched file.
     const std::filesystem::path decoy = dir / "unrelated-other-output.txt";
     {
         std::ofstream ofs(decoy);
@@ -896,8 +903,7 @@ TEST_CASE(
     })));
 
     // A program that ends by itself after the request counts as ended by it as well. It ignores
-    // the SIGTERM the request sends, which could otherwise end it before its own exit (seen under
-    // load: STOP_REQUEST with the code SIGTERM)
+    // the SIGTERM the request sends, which could otherwise end it before its own exit.
     CHECK(passed(inChild([] {
         installStopHandlers();
         auto const run = runExternalCommand(

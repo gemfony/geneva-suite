@@ -74,7 +74,7 @@ TEST_CASE("GBlockingMPMCQueueT compile-time observers", "[GBlockingMPMCQueueT]")
 }
 
 /******************************************************************************/
-// Unbounded behaviour (the remaining_space underflow fix)
+// An unbounded queue reports SIZE_MAX as its remaining space and never refuses a push.
 
 TEST_CASE("GBlockingMPMCQueueT unbounded behaviour", "[GBlockingMPMCQueueT]") {
     GBlockingMPMCQueueT<int, 0> q;

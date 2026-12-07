@@ -27,6 +27,13 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GMutableCellT, the cell of a handle that is replaced and read concurrently.
+ * The cases pin get, set, getOrSet and clear, a single factory call under a race, and that a read
+ * stays whole while another thread replaces the value.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <atomic>

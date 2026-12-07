@@ -27,6 +27,13 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GThreadGroup, the group of threads that is joined as a whole: creation,
+ * adding a thread, join_all(), creation from several threads, and that no thread starts when the
+ * group cannot make room for it.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>

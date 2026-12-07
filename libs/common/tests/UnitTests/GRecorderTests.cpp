@@ -27,6 +27,16 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of the recorder (GRecorder, GStream) and its sinks (CSV, JSON Lines, text). The
+ * cases pin that every column type is written and reads back unchanged, the time column, that a
+ * resumed run appends to its own file and cuts it back to its checkpoint, the backups, and the
+ * GSink contract: open before write and close, close also after a failed open, rows held back by
+ * flush_every reach the file at the close. A red means records of a run are lost, garbled or
+ * duplicated.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 

@@ -27,6 +27,13 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GConfigurableI, the facet through which an object writes its options to a
+ * configuration file and reads them back. A red means an object's file does not hold its options or
+ * does not configure it.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <filesystem>

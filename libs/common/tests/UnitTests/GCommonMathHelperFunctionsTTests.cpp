@@ -27,6 +27,14 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GCommonMathHelperFunctionsT, one section per function: the sigmoid, the range
+ * checks and clamps, the worst and best values of a sort order, the comparisons with NaN, and
+ * evenlySpaced(). The algorithms rank and bound every parameter with them; a red means a value
+ * leaves its range, an unevaluated individual ranks as good, or a NaN is sorted as a number.
+ */
+
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -560,9 +568,9 @@ TEST_CASE("Range checks: infinities are ordinary values", "[common][math][rangeN
 // --- the caller name of the range checks ---------------------------------------
 // A range check runs per value on hot paths (the adaption of every individual) and passes almost
 // always. The name of its caller is needed only for a message, so a check that passes builds no
-// string from it. Before, a caller name longer than the small-string buffer cost a heap allocation
-// per call (the std::string parameter), and another for the "[caller] " prefix. The allocations are
-// counted by replacing the global allocation functions in this executable.
+// string from it: guards against a heap allocation per passing check for a caller name longer than
+// the small-string buffer. The allocations are counted by replacing the global allocation functions
+// in this executable.
 
 TEST_CASE(
     "Range checks: a check that passes allocates nothing even with a long caller name",

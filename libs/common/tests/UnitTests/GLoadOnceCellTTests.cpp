@@ -27,6 +27,14 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GLoadOnceCellT, the cell that is filled once and then read without a lock (a
+ * content id cached on first use). The cases pin the single fill under a race, that a failed
+ * producer does not consume it, and reset(). A red means two threads compute different values for
+ * one cell.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <atomic>

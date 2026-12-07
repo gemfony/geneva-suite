@@ -31,6 +31,14 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief A usage demo of GLogger, run by hand: it streams to the console, to a record file
+ * (records/GLoggerTest.log), to GEM-EXCEPTION.log and to a file of its own. It checks nothing;
+ * what it shows is asserted in UnitTests/GLoggerTests.cpp. With --crash it ends with an uncaught
+ * exception, to see in a debugger where it was thrown.
+ */
+
 // Standard headers go here
 #include <cmath>
 #include <filesystem>
@@ -108,7 +116,7 @@ int main(int argc, char **argv) {
     // Output to stderr
     GEM_LOGGER << "std::err information" << '\n' << GEM_STDERR;
 
-    // Crash the applicaton if requested
+    // Crash the application if requested
     if(do_crash) {
         throw GException(GErrorStreamer() << "A crash was requested. Crashing ..." << '\n');
     }

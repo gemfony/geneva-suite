@@ -27,6 +27,15 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GContentAddressedStoreT, the cache of the send-once wire: blobs by content
+ * id, an LRU capacity, and per peer the ids it already holds. The cases pin the cache, the eviction
+ * (which also drops the id from every peer), and internFor(), which caches and acknowledges in one
+ * step. An acknowledgement of an evicted blob makes a sender refer to content it can no longer
+ * send; a red means that or a lost blob.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <atomic>
@@ -311,7 +320,7 @@ TEST_CASE(
 /**
  * The same, deterministic: an eviction by another thread is started from within the step (from
  * make_blob) and has to wait for it, so it comes after the acknowledgement and drops it with its
- * blob. Done as four calls, it came between the caching and the acknowledgement.
+ * blob. Guards against an eviction between the caching and the acknowledgement.
  */
 TEST_CASE(
     "GContentAddressedStoreT: an eviction during internFor drops the acknowledgement with its blob",

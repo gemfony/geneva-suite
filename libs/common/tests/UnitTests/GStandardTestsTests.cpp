@@ -185,8 +185,7 @@ protected:
 
 /******************************************************************************/
 // Types with a cache outside their compared members, used by useForTest(): Cached renews it whenever
-// its members are replaced; StaleCache forgets to in load_(), as GFactoryT::load() once forgot its
-// parse cache.
+// its members are replaced; StaleCache forgets to in load_().
 
 template <bool RENEWS_CACHE>
 class GCacheHolderT : public GCommonInterfaceT<GCacheHolderT<RENEWS_CACHE>> {

@@ -27,6 +27,15 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of common's enums and of the name tables of all enums (gem_enum_names()). The
+ * cases pin the numeric stream form (the form in configuration files), every name of common's enums
+ * (files, scripts and the manual quote them), that an unknown name or value is refused, and that an
+ * ambiguous table does not compile. A red means a configuration value or a name in a file is read
+ * as another value or not at all.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>

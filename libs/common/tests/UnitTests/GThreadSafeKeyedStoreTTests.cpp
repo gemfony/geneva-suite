@@ -27,6 +27,15 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GThreadSafeKeyedStoreT, the thread-safe map of the collection (courtier holds
+ * the items in flight in it). The cases pin set, get, remove, take and drain, waitUntilEmpty() and
+ * the wake-up of a waiter, and, under concurrency, that every entry is handed out exactly once and
+ * keeps its value. A red means an item is lost or returned to the work queue twice, or a shutdown
+ * waits its whole limit.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>

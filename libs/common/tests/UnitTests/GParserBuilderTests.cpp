@@ -27,6 +27,15 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GParserBuilder: every program's JSON configuration file and command line go
+ * through it. The cases pin each form of registration (reference, callback, group, vector, array),
+ * the written file and its comments, the read-back, defaults and resets, the refusals of unknown or
+ * duplicate keys, the command line, and that numbers do not follow the program's locale. A red
+ * means a user's value is silently ignored and the run uses a default.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
@@ -935,13 +944,11 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// A multi-element vector parameter must round-trip through a written-then-parsed config with ALL
-// its elements intact: stored as duplicate "item" keys, they would be collapsed to one by a strict
-// JSON parser (silent data loss); the JSON-array representation keeps every element.
+// A vector parameter is a JSON array in the file, and every element of it is read back.
 
 TEST_CASE(
-    "GParserBuilder: a multi-element vector round-trips as a JSON array (no dup-key collapse)",
-    "[common][parser-builder][regression]"
+    "GParserBuilder: a multi-element vector is read back from a JSON array with all its elements",
+    "[common][parser-builder]"
 ) {
     namespace Json = boost::json;
     auto const cfg = scratchPath("vec_roundtrip.json");
