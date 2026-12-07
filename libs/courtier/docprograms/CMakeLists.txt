@@ -139,6 +139,20 @@ SET_TESTS_PROPERTIES ( ${_test} PROPERTIES ENVIRONMENT CLIENT_SIGNAL=USR1 TIMEOU
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${_test} LABELS "courtier;docprogram" )
 GEM_TEST_SIZE ( ${_test} M )
 
+# A websocket server whose port another program holds is started on another one, and the run ends
+# as without it
+FIND_PACKAGE ( Python3 COMPONENTS Interpreter QUIET )
+IF ( Python3_Interpreter_FOUND )
+	SET ( _test courtier_grid_minimum_websocket_port_taken )
+	ADD_TEST ( NAME ${_test} COMMAND ${Python3_EXECUTABLE} -B
+		${CMAKE_CURRENT_SOURCE_DIR}/holdPortAndRun.py ${CMAKE_CURRENT_SOURCE_DIR}/runServerAndClients.sh
+		$<TARGET_FILE:courtier_grid_minimum> websocket 1 - )
+	FILE ( MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${_test} )
+	SET_TESTS_PROPERTIES ( ${_test} PROPERTIES TIMEOUT 300 PROCESSORS 2
+		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${_test} LABELS "courtier;docprogram" )
+	GEM_TEST_SIZE ( ${_test} S )
+ENDIF ()
+
 # A server that gets SIGUSR1 while it waits for clients that never come ends at once, with 0, and
 # not at --client_wait_limit (60 s here) with an error; its consumer's end-of-run report is recorded
 # into the directory of --record_dir
