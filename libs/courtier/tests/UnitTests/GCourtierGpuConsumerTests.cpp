@@ -1126,3 +1126,54 @@ extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
         ContainsSubstring("cannot take the 1 preprocessor definition(s)")
     );
 }
+
+// The CUDA backend on a device: a consumer whose backend failed to initialize keeps no backend, so
+// that the next batch tries again and reports the same reason, and succeeds once the cause is gone
+// (guards against a later batch reaching a backend without a kernel and failing with a driver
+// error). Registered only where this host has a CUDA device.
+TEST_CASE(
+    "courtier(gpu): a backend whose initialization failed is initialized again by the next batch",
+    "[courtier][gpu][cuda]"
+) {
+    const std::filesystem::path kernel =
+        std::filesystem::current_path() / "GCourtierRetriedKernel.cu";
+    std::filesystem::remove(kernel); // the first two batches find no kernel
+    const std::filesystem::path config =
+        std::filesystem::current_path() / "GCourtierRetriedConsumer.json";
+    std::ofstream(config) << R"({ "kernel_path": { "value": ")" << kernel.string()
+                          << R"(" }, "block_x": { "value": 32 } })";
+
+    const auto marshaller = std::make_shared<GDefinitionsMarshaller>();
+    GGPUConsumerT<GFaultyContainer, double> consumer(config.string(), marshaller);
+    const auto failure_of_a_batch = [&consumer] {
+        std::vector<item_ptr> batch = makeBatch(4, 1);
+        try {
+            consumer.processBatch(
+                std::span<item_ptr>(batch.data(), batch.size()),
+                GSubmissionPolicy::full_success_or_fatal()
+            );
+        }
+        catch(const std::exception &e) {
+            return std::string(e.what());
+        }
+        return std::string();
+    };
+
+    using Catch::Matchers::ContainsSubstring;
+    CHECK_THAT(failure_of_a_batch(), ContainsSubstring("does not exist"));
+    CHECK(consumer.activeBackendName() == "(uninitialised)");
+    CHECK_THAT(failure_of_a_batch(), ContainsSubstring("does not exist"));
+
+    std::ofstream(kernel) << R"(
+extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
+    const unsigned char *pconst, int pconst_size, double *results, int threads_per_item) {
+    const int item = blockIdx.x * blockDim.x + threadIdx.x;
+    if(item < n_items) {
+        results[item] = params[item * dim];
+    }
+}
+)";
+    CHECK(failure_of_a_batch().empty());
+    CHECK(consumer.activeBackendName() == "CUDA");
+    CHECK(marshaller->received.size() == 4);
+}

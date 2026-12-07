@@ -89,6 +89,34 @@ void nvrtcCheck(nvrtcResult r, const char *what, const std::string &log = {}) {
     }
 }
 
+/**
+ * @brief Holds a context current on the calling thread for a scope: pushes it when constructed and
+ * pops it when destroyed, on every exit path, so that a driver call that fails in between leaves
+ * the thread's context stack as it was. No test sees the stack: the driver table carries no call
+ * that reports its depth.
+ */
+class GCurrentContext {
+public:
+    /**
+     * @brief Pushes @p context
+     * @param context The context to make current
+     * @param what The label of the push in an error message
+     */
+    GCurrentContext(CUcontext context, const char *what) {
+        cuCheck(cudaDriver().ctxPushCurrent(context), what);
+    }
+    /** @brief Pops the context (a failed pop cannot be reported from a destructor) */
+    ~GCurrentContext() {
+        CUcontext popped = nullptr;
+        cudaDriver().ctxPopCurrent(&popped);
+    }
+
+    GCurrentContext(const GCurrentContext &) = delete;
+    GCurrentContext(GCurrentContext &&) = delete;
+    GCurrentContext &operator=(const GCurrentContext &) = delete;
+    GCurrentContext &operator=(GCurrentContext &&) = delete;
+};
+
 /** @brief Destroys an NVRTC program: the deleter of the program's owner */
 struct NvrtcProgramDeleter {
     /** @brief Destroys @p program @param program The program */
@@ -331,7 +359,7 @@ void GCUDABackendT<scalar_type>::initialize(const KernelSpec &spec) {
     );
     // Use the primary context so behaviour matches the usual CUDA runtime model.
     cuCheck(drv.devicePrimaryCtxRetain(&p_->context, p_->device), "cuDevicePrimaryCtxRetain");
-    cuCheck(drv.ctxPushCurrent(p_->context), "cuCtxPushCurrent");
+    const GCurrentContext current(p_->context, "cuCtxPushCurrent");
 
     // Acquire the module: either load a prebuilt PTX/cubin, or NVRTC-compile a .cu source.
     std::string ptx;
@@ -366,9 +394,6 @@ void GCUDABackendT<scalar_type>::initialize(const KernelSpec &spec) {
         ),
         "cuFuncGetAttribute(max threads per block)"
     );
-
-    CUcontext popped = nullptr;
-    cuCheck(drv.ctxPopCurrent(&popped), "cuCtxPopCurrent");
 }
 
 /**
@@ -404,16 +429,18 @@ std::size_t GCUDABackendT<scalar_type>::itemsPerWave(
     const GCUDADriver &drv = cudaDriver();
     const unsigned int bx = p_->blockThreads(threads_per_item);
     int blocks_per_multiprocessor = 0;
-    cuCheck(drv.ctxPushCurrent(p_->context), "cuCtxPushCurrent(itemsPerWave)");
-    const CUresult r = drv.occupancyMaxActiveBlocksPerMultiprocessor(
-        &blocks_per_multiprocessor,
-        p_->kernel,
-        static_cast<int>(bx),
-        shared_memory_per_block
-    );
-    CUcontext popped = nullptr;
-    drv.ctxPopCurrent(&popped);
-    cuCheck(r, "cuOccupancyMaxActiveBlocksPerMultiprocessor");
+    {
+        const GCurrentContext current(p_->context, "cuCtxPushCurrent(itemsPerWave)");
+        cuCheck(
+            drv.occupancyMaxActiveBlocksPerMultiprocessor(
+                &blocks_per_multiprocessor,
+                p_->kernel,
+                static_cast<int>(bx),
+                shared_memory_per_block
+            ),
+            "cuOccupancyMaxActiveBlocksPerMultiprocessor"
+        );
+    }
 
     const auto threads = static_cast<std::size_t>(blocks_per_multiprocessor) *
                          static_cast<std::size_t>(p_->n_multiprocessors) * bx;
@@ -464,7 +491,7 @@ void GCUDABackendT<scalar_type>::evaluate(
     }
     threads_per_item = std::max(threads_per_item, 1);
     const GCUDADriver &drv = cudaDriver();
-    cuCheck(drv.ctxPushCurrent(p_->context), "cuCtxPushCurrent(evaluate)");
+    const GCurrentContext current(p_->context, "cuCtxPushCurrent(evaluate)");
 
     const std::size_t param_bytes =
         static_cast<std::size_t>(n_items) * static_cast<std::size_t>(dim) * sizeof(scalar_type);
@@ -542,9 +569,6 @@ void GCUDABackendT<scalar_type>::evaluate(
     cuCheck(drv.ctxSynchronize(), "cuCtxSynchronize");
 
     cuCheck(drv.memcpyDtoH(results_out, p_->d_results, result_bytes), "cuMemcpyDtoH(results)");
-
-    CUcontext popped = nullptr;
-    cuCheck(drv.ctxPopCurrent(&popped), "cuCtxPopCurrent(evaluate)");
 }
 
 /******************************************************************************/

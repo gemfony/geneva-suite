@@ -362,10 +362,13 @@ private:
                 << " (e.g. --consumer threads), which runs the work item's own process()." << '\n'
             );
         }
-        backend_ = makeBackend<scalar_type>(kind);
+        // Kept only once initialized: a backend whose initialization threw is dropped, so that the
+        // next batch tries again and reports the reason again.
+        auto backend = makeBackend<scalar_type>(kind);
         KernelSpec spec = cfg_.kernelSpec();
         spec.definitions = marshaller_->kernelDefinitions();
-        backend_->initialize(spec);
+        backend->initialize(spec);
+        backend_ = std::move(backend);
         GEM_LOGGER << "Gem::Courtier::GPU::GGPUConsumer using the '" << backend_->name()
                    << "' backend (kernel: " << cfg_.kernel_path << ")" << '\n'
                    << GEM_LOGGING;
