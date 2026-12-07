@@ -39,6 +39,7 @@ SET ( ${EXECUTABLENAME}_SRCS
 	GAdaptionKernelTests.cpp
 	GGenomeTests.cpp
 	GGenomeBuilderTests.cpp
+	GLayoutContainerTests.cpp
 	GGenomeProcessingTests.cpp
 	GNormalizedGenomeTests.cpp
 	GOptimizationAlgorithmsTests.cpp

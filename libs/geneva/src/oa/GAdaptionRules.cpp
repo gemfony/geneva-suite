@@ -36,12 +36,16 @@
 #include "common/GSettings.hpp"
 #include "geneva/oa/GAdaption.hpp" // makeAdaptionConfig()
 #include "geneva/oa/GAdaptionConfig.hpp"
+#include <algorithm>
 #include <exception>
 #include <format>
+#include <map>
 #include <ranges>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <type_traits>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -51,8 +55,13 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 namespace {
 
 /** @brief The keys of the file at its root */
-const std::vector<std::string>
-    ROOT_KEYS{"defaults", "labels", "max_unsuccessful_adaptions", "max_retries_until_valid"};
+const std::vector<std::string> ROOT_KEYS{
+    "defaults",
+    "containers",
+    "labels",
+    "max_unsuccessful_adaptions",
+    "max_retries_until_valid"
+};
 /** @brief The value types of a genome, as the keys of "defaults" name them */
 const std::vector<std::string> VALUE_TYPES{"double", "float", "int32", "bool"};
 
@@ -258,6 +267,52 @@ void checkFit(
     );
 }
 
+/**
+ * @brief Reads the entries under a key (the labels, or the container paths) into a map, by name
+ * @param file The file @param value The value of the key @param key The key
+ * @param entries Receives the entries
+ */
+void readEntries(
+    const std::filesystem::path &file,
+    const boost::json::value &value,
+    const std::string &key,
+    std::map<std::string, boost::json::object, std::less<>> &entries
+) {
+    for(const auto &named : objectOf(file, value, key)) {
+        const std::string name(named.key());
+        entries[name] = objectOf(file, named.value(), std::format("{}/{}", key, name));
+    }
+}
+
+/**
+ * @brief Refuses an entry whose name (a label, or a container path) the genome does not have
+ * @param file The file @param entries The entries, by name @param known The names the genome has
+ * @param what What the names are ("label", "container")
+ */
+void refuseUnknownNames(
+    const std::filesystem::path &file,
+    const std::map<std::string, boost::json::object, std::less<>> &entries,
+    const std::vector<std::string> &known,
+    std::string_view what
+) {
+    for(const std::string &name : entries | std::views::keys) {
+        if(not std::ranges::contains(known, name)) {
+            refuse(
+                file,
+                std::format(
+                    "names the {} \"{}\", which the genome does not have (its {}s: {})",
+                    what,
+                    name,
+                    what,
+                    known.empty() ? std::string("none")
+                                  : known | std::views::join_with(std::string(", ")) |
+                                        std::ranges::to<std::string>()
+                )
+            );
+        }
+    }
+}
+
 } // namespace
 
 /******************************************************************************/
@@ -297,11 +352,11 @@ GAdaptionRules::GAdaptionRules(std::filesystem::path file)
                 defaults_[type] = entry;
             }
         }
+        else if(key == "containers") {
+            readEntries(file_, key_value.value(), key, containers_);
+        }
         else if(key == "labels") {
-            for(const auto &labelled : objectOf(file_, key_value.value(), key)) {
-                const std::string label(labelled.key());
-                labels_[label] = objectOf(file_, labelled.value(), "labels/" + label);
-            }
+            readEntries(file_, key_value.value(), key, labels_);
         }
         else if(key == "max_unsuccessful_adaptions" or key == "max_retries_until_valid") {
             numbers[key] = key_value.value();
@@ -331,28 +386,45 @@ GAdaptionRules::GAdaptionRules(std::filesystem::path file)
 
 /******************************************************************************/
 /**
- * The adaptor is the one the defaults of the type name (else the type's first), replaced by the
- * one the label's entry names; the entries whose adaptor it is are read in that order.
+ * The entries apply in order -- the defaults of the type, the containers' outermost first, the label's
+ * -- and each names its adaptor or keeps the one before it; an entry that changes the adaptor drops the
+ * entries before it, whose keys belong to another adaptor.
  */
-GAdaptorSettings
-GAdaptionRules::settingsFor(const std::string &type, const std::string &label) const {
+GAdaptorSettings GAdaptionRules::settingsFor(
+    const std::string &type,
+    const std::string &label,
+    const std::string &container
+) const {
     std::vector<std::pair<const boost::json::object *, std::string>> entries;
     std::string adaptor = adaptorsOf(type).front();
-    if(const auto typed = defaults_.find(type); typed != defaults_.end()) {
-        std::string where = "defaults/";
-        where += type;
-        adaptor = adaptorOf(file_, typed->second, type, adaptor, where);
-        entries.emplace_back(&typed->second, where);
-    }
-    if(const auto labelled = labels_.find(label); labelled != labels_.end()) {
-        std::string where = "labels/";
-        where += label;
-        const std::string own = adaptorOf(file_, labelled->second, type, adaptor, where);
+    const auto apply = [&](const boost::json::object &entry, std::string where) {
+        const std::string own = adaptorOf(file_, entry, type, adaptor, where);
         if(own != adaptor) {
             entries.clear();
             adaptor = own;
         }
-        entries.emplace_back(&labelled->second, where);
+        entries.emplace_back(&entry, std::move(where));
+    };
+    if(const auto typed = defaults_.find(type); typed != defaults_.end()) {
+        apply(typed->second, "defaults/" + type);
+    }
+    // The containers on the way from the root to the group's own, each by its path
+    std::string path;
+    for(const auto name :
+        std::views::split(std::string_view(container), Genome::CONTAINER_PATH_SEPARATOR)) {
+        if(container.empty()) {
+            break;
+        }
+        if(not path.empty()) {
+            path += Genome::CONTAINER_PATH_SEPARATOR;
+        }
+        path.append(name.begin(), name.end());
+        if(const auto contained = containers_.find(path); contained != containers_.end()) {
+            apply(contained->second, std::format("containers/{} (for its {} groups)", path, type));
+        }
+    }
+    if(const auto labelled = labels_.find(label); labelled != labels_.end()) {
+        apply(labelled->second, "labels/" + label);
     }
     GAdaptorSettings settings = settingsOf(file_, adaptor, entries);
     checkFit(file_, settings, entries.empty() ? "the library defaults" : entries.back().second);
@@ -364,7 +436,7 @@ namespace {
 /**
  * @brief Gives the groups of one channel the adaptors of their settings
  * @param groups The channel's groups @param handle_of The authoring handle of group i
- * @param settings_of The settings of a group, from its label id
+ * @param settings_of The settings of group i
  */
 template <typename T, typename handle_function_type, typename settings_function_type>
 void author(
@@ -393,7 +465,7 @@ void author(
                     handle_of(i).int32Gauss(s);
                 }
             },
-            settings_of(groups[i].label_id)
+            settings_of(i)
         );
     }
 }
@@ -401,55 +473,57 @@ void author(
 
 /******************************************************************************/
 /**
- * Every label the file names must be one of the genome's. A group without a label, or with one
- * the file does not name, takes the defaults of its value type. Each group is resolved by
- * settingsFor(), once per value type and label.
+ * Every label and every container path the file names must be one of the genome's. A group takes the
+ * defaults of its value type, overridden by the entries of its containers and of its label that the
+ * file has. Each group is resolved by settingsFor(), once per value type, container and label.
  */
 GAdaptionConfig GAdaptionRules::resolve(const Genome::GGenome &genome) const {
     auto cfg = makeAdaptionConfig(genome);
-    for(const std::string &label : labels_ | std::views::keys) {
-        if(cfg.labelId(label) < 0) {
-            refuse(
-                file_,
-                std::format(
-                    "names the label \"{}\", which the genome does not have (its labels: {})",
-                    label,
-                    cfg.labels().empty() ? std::string("none")
-                                         : cfg.labels() | std::views::join_with(std::string(", ")) |
-                                               std::ranges::to<std::string>()
-                )
-            );
-        }
+    const Genome::GGenomeLayout &layout = *genome.layout();
+    refuseUnknownNames(file_, labels_, cfg.labels(), "label");
+    std::vector<std::string> paths;
+    for(std::uint32_t k = 1; k < layout.containers.size(); ++k) {
+        paths.push_back(layout.containerPath(k));
     }
+    refuseUnknownNames(file_, containers_, paths, "container");
 
-    std::map<std::pair<std::string, std::int32_t>, GAdaptorSettings> known;
-    const auto settings_of = [&](const std::string &type) {
-        return [&, type](std::int32_t label_id) {
-            const auto id = std::make_pair(type, label_id);
-            if(const auto it = known.find(id); it != known.end()) {
-                return it->second;
-            }
-            const std::string label =
-                label_id < 0 ? std::string() : cfg.labels().at(static_cast<std::size_t>(label_id));
-            return known.emplace(id, settingsFor(type, label)).first->second;
+    std::map<std::tuple<std::string, std::uint32_t, std::int32_t>, GAdaptorSettings> known;
+    const auto settings_of =
+        [&](const std::string &type, const auto &layout_groups, const auto &groups) {
+            return [&, type](std::size_t i) {
+                const std::int32_t label_id = groups[i].label_id;
+                const std::uint32_t container = layout_groups.at(i).container_id;
+                const auto id = std::make_tuple(type, container, label_id);
+                if(const auto it = known.find(id); it != known.end()) {
+                    return it->second;
+                }
+                const std::string label = label_id < 0
+                                            ? std::string()
+                                            : cfg.labels().at(static_cast<std::size_t>(label_id));
+                return known.emplace(id, settingsFor(type, label, layout.containerPath(container)))
+                    .first->second;
+            };
         };
-    };
     author(
         cfg.doubleGroups(),
         [&](std::size_t i) { return cfg.groupDouble(i); },
-        settings_of("double")
+        settings_of("double", layout.d.groups, cfg.doubleGroups())
     );
     author(
         cfg.floatGroups(),
         [&](std::size_t i) { return cfg.groupFloat(i); },
-        settings_of("float")
+        settings_of("float", layout.f.groups, cfg.floatGroups())
     );
     author(
         cfg.int32Groups(),
         [&](std::size_t i) { return cfg.groupInt32(i); },
-        settings_of("int32")
+        settings_of("int32", layout.i.groups, cfg.int32Groups())
     );
-    author(cfg.boolGroups(), [&](std::size_t i) { return cfg.groupBool(i); }, settings_of("bool"));
+    author(
+        cfg.boolGroups(),
+        [&](std::size_t i) { return cfg.groupBool(i); },
+        settings_of("bool", layout.b.groups, cfg.boolGroups())
+    );
 
     if(max_unsuccessful_adaptions_) {
         cfg.setMaxUnsuccessfulAdaptions(*max_unsuccessful_adaptions_);

@@ -244,7 +244,9 @@ ENTRIES = {
     GENEVA: ("runOptimization", "individualManifest", "MaxMode", "ActivityMode", "AdaptionMode",
              "EvaluationPolicy", "InfoMode", "ValidityCheckCombinerPolicy", "GProgressPlotMonitor"),
     f"{GENEVA}::Fitness": None,
-    f"{GENOME}::GGenomeBuilder": None, f"{GENOME}::GParameterHandleT": None, f"{GENOME}::Bounds": None,
+    f"{GENOME}::GGenomeBuilder": None, f"{GENOME}::GParameterAdderT": None,
+    f"{GENOME}::GContainerHandle": None, f"{GENOME}::ContainerPath": None,
+    f"{GENOME}::GParameterHandleT": None, f"{GENOME}::Bounds": None,
     f"{GENOME}::Unbounded": None, f"{GENOME}::GGenomeData": None, f"{GENOME}::GGenomeT": None,
     f"{GENOME}::GGenomeSettings": None, f"{GENOME}::GIndividualFactoryT": None,
     f"{GENOME}::GGenome": ("setGenome", "parameterValues", "fpParameterValues",
@@ -260,7 +262,7 @@ ENTRIES = {
     f"{OA}::GOptimizationAlgorithmBase": None, f"{OA}::GOptimizationAlgorithmSettings": None,
     f"{OA}::GParChildSettings": None, f"{OA}::GAdaptionConfig": None,
     f"{OA}::GaussSettings": None, f"{OA}::BiGaussSettings": None, f"{OA}::FlipSettings": None,
-    f"{OA}::GAdaptionRules": None, f"{OA}::GGroupConfigHandleT": None, f"{OA}::GLabelConfigHandle": None,
+    f"{OA}::GAdaptionRules": None, f"{OA}::GGroupConfigHandleT": None, f"{OA}::GGroupSelectionHandle": None,
     f"{OA}::GStandaloneAdaptor": None,
     # The monitors a program registers or derives from, the constraints a problem adds, the launcher
     f"{OA}::GMonitorBase": None,
@@ -281,7 +283,8 @@ ENTRIES = {
 PROBLEM, PROGRAM, MONITOR, ALGORITHMIST = ("problem author", "program author", "monitor author",
                                            "algorithm author")
 ROLES = {
-    **{f"{GENOME}::{c}": PROBLEM for c in ("GGenomeBuilder", "GParameterHandleT", "Bounds", "Unbounded",
+    **{f"{GENOME}::{c}": PROBLEM for c in ("GGenomeBuilder", "GParameterAdderT", "GContainerHandle",
+                                           "ContainerPath", "GParameterHandleT", "Bounds", "Unbounded",
                                            "GGenomeData", "GGenomeT", "GGenomeSettings",
                                            "GIndividualFactoryT", "GGenome", "GConstraint",
                                            "GConstraintCombiner")},
@@ -292,7 +295,7 @@ ROLES = {
     **{f"{OA}::{c}": PROGRAM for c in ("GOptimizationAlgorithmSettings", "GParChildSettings",
                                        "GAdaptionConfig", "GaussSettings", "BiGaussSettings",
                                        "FlipSettings", "GAdaptionRules", "GGroupConfigHandleT",
-                                       "GLabelConfigHandle", "GStandaloneAdaptor", *ALGORITHMS,
+                                       "GGroupSelectionHandle", "GStandaloneAdaptor", *ALGORITHMS,
                                        *(f"{a}Settings" for a in ALGORITHMS))},
     f"{OA}::GOptimizationAlgorithmBase": ALGORITHMIST,
     **{f"{OA}::GMonitorBase": MONITOR, **{f"{GENEVA}::{m}": MONITOR for m in MONITORS}},
