@@ -42,6 +42,7 @@ SET ( ${EXECUTABLENAME}_SRCS
 	GLayoutContainerTests.cpp
 	GGenomeProcessingTests.cpp
 	GNormalizedGenomeTests.cpp
+	GGenomePropertyTests.cpp
 	GOptimizationAlgorithmsTests.cpp
 	GStandardPSO2011Tests.cpp
 	GResumeRunStateTests.cpp
