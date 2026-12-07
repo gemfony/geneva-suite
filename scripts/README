@@ -128,8 +128,10 @@ verify.sh
    CLANG_TIDY and a clang build) --, and optionally repeated test runs in a
    sanitizer build.
    Usage: <sources>/scripts/verify.sh [--repeat <n> <sanitizer-build-dir>
-                                      [--tests <ctest-regex>]] [<build-dir> ...]
-   At least one build directory or --repeat is given.
+                                      [--tests <ctest-regex>]]
+                                      [--coverage <coverage-build-dir>]
+                                      [<build-dir> ...]
+   At least one build directory, --repeat or --coverage is given.
    --repeat runs gate.sh on the sanitizer build (a build directory whose .gcfg
    sets SANITIZER) with the selected tests -- all but XL, or those matching
    --tests -- and, if it is green, n-1 more times without building. A repeated
@@ -141,9 +143,20 @@ verify.sh
    Prints the output of each gate.sh, "tidy: ok|RED -- ..." with the findings
    (the log is <build-dir>/gate/TidyClean.log), a line for every repeated
    run that is red (its test log is kept as <sanitizer-build-dir>/gate/repeat-<i>-LastTest.log),
-   "repeat: ok|RED -- <n> runs, <k> failed", and last "verify: GREEN" or
-   "verify: RED". Exit status 0 when everything is green, 1 when anything is
-   red, 2 when the call is wrong (also: --repeat on a build without sanitizer).
+   "repeat: ok|RED -- <n> runs, <k> failed", "coverage: ok|RED -- ...", and
+   last "verify: GREEN" or "verify: RED". Exit status 0 when everything is
+   green, 1 when anything is red, 2 when the call is wrong (also: --repeat on
+   a build without sanitizer).
+   --coverage belongs to the check before a release, not before every merge:
+   it builds the given build directory (its .gcfg sets WITHCOVERAGE="1") and
+   runs its target "coverage", which runs the tests without XL and is red when
+   a test fails or when the line coverage of a library lies more than half a
+   percentage point below the value recorded in docs/coverage-baseline.txt
+   (CMakeModules/CheckCoverage.cmake says why that margin). The output is in
+   <coverage-build-dir>/gate/coverage.log. When the coverage rose, the line
+   names the libraries; their new values are recorded by copying
+   <coverage-build-dir>/coverage/summary.txt into that file below its
+   comment lines.
    Never configures or cleans a build directory, never checks out or changes
    the sources, and never uses the host's MQTT broker (127.0.0.1:1883).
 

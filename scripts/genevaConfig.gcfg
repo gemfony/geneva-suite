@@ -120,8 +120,9 @@ BUILDMQTTCONSUMER="1"
 # source-based coverage (needs COMPILER="clang" and the LLVM tools llvm-profdata
 # and llvm-cov; switches CUDA off). After building, "make coverage" runs the
 # tests without the XL ones (in parallel with CTEST_PARALLEL_LEVEL=<n> in the
-# environment) and reports the line coverage of each library below
-# <build>/coverage/. Costs noticeable runtime; leave OFF for production builds.
+# environment), reports the line coverage of each library below
+# <build>/coverage/ and fails when it fell below docs/coverage-baseline.txt.
+# Costs noticeable runtime; leave OFF for production builds.
 WITHCOVERAGE="0"
 
 # Whether to build the fuzz tests (needs COMPILER="clang", whose libFuzzer they
