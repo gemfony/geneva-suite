@@ -31,14 +31,15 @@
  *
  ********************************************************************************/
 /**
- * This test creates NENTRIES random numbers each for numbers and items with
- * different characteristics. Each set is created in its own thread.
- * Note that the random numbers are usually not created in the GRandomT
- * object, but by the GRandomFactory class in a different thread.
- * GRandomT just acts as a proxy.
+ * Draws --n_entries numbers each from a range of distributions through one proxy (QUEUE or LOCAL,
+ * --rnr_production_mode) and writes a ROOT macro (--result_file, see http://root.cern.ch) that
+ * plots them for a look by eye: the normal, bi-normal and log-normal shapes, uniform reals and
+ * integers within their bounds, the share of true values of weighted coins, and the correlation of
+ * successive draws of one proxy and of two proxies.
  *
- * The results of the test are output in the ROOT format. See
- * http://root.cern.ch for further information.
+ * Registered as a test, it is a smoke run whose macro is checked to hold every drawn number
+ * (CMakeLists.txt); the shapes themselves are checked by HapQualityTests and by the documentation
+ * program plot_rng_distributions.
  */
 
 // Standard header files
@@ -49,21 +50,16 @@
 #include <utility>
 #include <vector>
 
-// Boost header files
-
 // Geneva header files
 #include "common/GCommandLineParser.hpp"
 #include "common/GFatalReport.hpp"
 #include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
-#include "dietrich/GPlotDesigner.hpp"
 #include "hap/GRandomDistributionsT.hpp"
 #include "hap/GRandomT.hpp"
 
 using namespace Gem::Hap;
 using namespace Gem::Common;
-using namespace Gem::Dietrich;
-using namespace boost;
 
 /************************************************************************************************/
 // Default settings
@@ -353,22 +349,16 @@ int main(int argc, char **argv) {
     std::vector<std::int32_t> discretebound;
     std::vector<std::int32_t> bitprob;
     std::vector<std::int32_t> bitsimple;
-    std::vector<std::int32_t> const charrnd;
     std::vector<double> init_corr;
-    std::vector<double> init_lf_corr;
 
     randomFactory()->setNRandomNumberThreads(n_producer_threads);
 
     // Set the random number generation mode as requested
     auto const gr_ptr = newRandomProxy(rnr_production_mode);
 
-    // Create the GPlotDesigner object
-    GPlotDesigner gpd("GRandomUsage", 4, 4);
-    gpd.setCanvasDimensions(1200, 1200);
-
-    std::ofstream ofs("randomResult.C");
+    std::ofstream ofs(result_file);
     if(!ofs) {
-        GEM_LOGGER << "Error: Could not write file" << '\n' << GEM_WARNING;
+        GEM_LOGGER << "Error: Could not write file " << result_file << '\n' << GEM_WARNING;
         return 1;
     }
 
@@ -390,16 +380,12 @@ int main(int argc, char **argv) {
         << R"(  TH1I *discretewb = new TH1I("discretewb","discretewb",16,-4,11);)" << '\n'
         << R"(  TH1I *bitprob = new TH1I("bitprob","bitprob",4,-1,2);)" << '\n'
         << R"(  TH1I *bitsimple = new TH1I("bitsimple","bitsimple",4,-1,2);)" << '\n'
-        << R"(  TH1I *charrnd = new TH1I("charrnd","charrnd",131,-1,129);)" << '\n'
         << "  TH2F *evenSelfCorrelation = new "
            "TH2F(\"evenSelfCorrelation\",\"evenSelfCorrelation\",100, 0.,1.,100, 0.,1.);"
         << '\n'
         << "  TH1F *initCorrelation = new "
            "TH1F(\"initCorrelation\",\"initCorrelation\",10,0.5,10.5);"
         << '\n'
-        << "  TH1F *initLFCorrelation = new "
-           "TH1F(\"initLFCorrelation\",\"initLFCorrelation\",10,0.5,10.5);"
-        << '\n' // Lagged Fibonacci
         << "  TH2F *evenRNGCorrelation = new "
            "TH2F(\"evenRNGCorrelation\",\"evenRNGCorrelation\",100, 0.,1.,100, 0.,1.);"
         << '\n'
@@ -440,19 +426,6 @@ int main(int argc, char **argv) {
         for(i = 1; i <= 10; i++) {
             auto const gr_ptr_seed = newRandomProxy(rnr_production_mode);
             init_corr.push_back(uniform_real_distribution(*gr_ptr_seed));
-        }
-    }
-
-    // In this test, a number of lagged fibonacci generators are instantiated with
-    // different, sequential seeds, and their initial values (after a number of calls)
-    // are asked for. There should be no correlation.
-    {
-        for(i = 1; i <= 10; i++) {
-            std::subtract_with_carry_engine<std::uint_fast64_t, 48, 5, 12> lf(
-                Gem::Common::narrow<
-                    std::subtract_with_carry_engine<std::uint_fast64_t, 48, 5, 12>::result_type>(i)
-            );
-            init_lf_corr.push_back(Gem::Common::narrow<double>(lf()));
         }
     }
 
@@ -551,11 +524,6 @@ int main(int argc, char **argv) {
     }
     ofs << '\n';
 
-    for(i = 1; i <= 10; i++) {
-        ofs << "  initLFCorrelation->Fill(" << i << ", " << init_lf_corr.at(i - 1) << ");" << '\n';
-    }
-    ofs << '\n';
-
     ofs << "  cc->cd(1);" << '\n'
         << "  gauss->Draw();" << '\n'
         << "  cc->cd(2);" << '\n'
@@ -583,18 +551,17 @@ int main(int argc, char **argv) {
         << "  cc->cd(12);" << '\n'
         << "  initCorrelation->Draw();" << '\n'
         << "  cc->cd(13);" << '\n'
-        << "  initLFCorrelation->Draw();" << '\n'
-        << "  cc->cd(14);" << '\n'
         << "  evenRNGCorrelation->Draw(\"contour\");" << '\n'
-        << "  cc->cd(15);" << '\n'
+        << "  cc->cd(14);" << '\n'
         << "  rngDiff->Draw();" << '\n'
         << "  cc->cd();" << '\n';
     ofs << "}" << '\n';
 
     ofs.close();
-
-    // Write the result to disk
-    gpd.writeToFile(result_file);
+    if(!ofs) {
+        GEM_LOGGER << "Error: Could not write file " << result_file << '\n' << GEM_WARNING;
+        return 1;
+    }
 
     return 0;
 }

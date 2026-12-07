@@ -1,0 +1,104 @@
+/********************************************************************************
+ *
+ * This file is part of the Geneva library collection. The following license
+ * applies to this file:
+ *
+ * ------------------------------------------------------------------------------
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ------------------------------------------------------------------------------
+ *
+ * Note that other files in the Geneva library collection may use a different
+ * license. Please see the licensing information in each file.
+ *
+ ********************************************************************************
+ *
+ * See the NOTICE file in the top-level directory of the Geneva library
+ * collection for a list of contributors and copyright information.
+ *
+ ********************************************************************************/
+
+/*
+ * The end of a random-number factory: the process-wide one finalized while a program still draws,
+ * and one of a program's own destroyed while its producers wait on a full buffer. A finalized or
+ * destroyed factory stays so for the life of the process, so each case runs in a process of its
+ * own (CMakeLists.txt registers one ctest entry per tag, with a time limit that turns a hang into
+ * a failure).
+ */
+
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <exception>
+#include <memory>
+#include <string>
+#include <thread>
+#include <tuple>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "common/testing/GTestSupport.hpp"
+#include "hap/GRandomFactory.hpp"
+#include "hap/GRandomT.hpp"
+
+using namespace Gem::Hap;
+using Gem::Common::Testing::eventually;
+
+TEST_CASE(
+    "A draw after the factory was finalized throws instead of waiting",
+    "[draw-after-finalize]"
+) {
+    auto const factory = randomFactory();
+    {
+        GRandomT<RandomSource::QUEUE> proxy;
+        std::ignore = proxy();
+    }
+    factory->finalize();
+    CHECK(factory->finalized());
+
+    // The packages left in the closed buffer are still handed out, one per new proxy; once they are
+    // gone no container will ever come, and the next proxy must say so instead of trying for ever.
+    std::string what;
+    try {
+        for(std::size_t i = 0; i <= GRandomFactory::bufferSize() + 1; ++i) {
+            GRandomT<RandomSource::QUEUE> const proxy;
+        }
+    }
+    catch(std::exception const &e) {
+        what = e.what();
+    }
+    CHECK(what.contains("has been finalized"));
+}
+
+TEST_CASE(
+    "A factory destroyed while its producers wait on a full buffer ends them",
+    "[factory-destroyed-full-buffer]"
+) {
+    // A factory of the program's own: its producers fill the buffer and then wait to deliver more.
+    // Its destructor must wake them and join them, not wait for a consumer that never comes.
+    auto factory = std::make_unique<GRandomFactory>();
+    factory->setNRandomNumberThreads(2);
+    REQUIRE(eventually([&factory] { return factory->getNewRandomContainer() != nullptr; }));
+
+    // The buffer is full once the count of delivered packages has reached its capacity and stops
+    // growing
+    const bool full = eventually([&factory] {
+        const std::uint64_t before = factory->nPackagesProduced();
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        return before >= GRandomFactory::bufferSize() && factory->nPackagesProduced() == before;
+    });
+    REQUIRE(full);
+
+    auto const start = std::chrono::steady_clock::now();
+    factory.reset();
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(10));
+}

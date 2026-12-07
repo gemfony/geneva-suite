@@ -85,7 +85,8 @@ constinit std::atomic<std::size_t> g_producer_creations_to_pass{0};
 
 /**
  * Throws as a failing creation of a thread would, while the test hook asks for it
- * (failProducerThreadCreationsForTests()).
+ * (failProducerThreadCreationsForTests()). Called right before the creation, after the producer has
+ * been counted, so that a creation that fails takes the same way back as a real one.
  */
 void producerThreadCreationHook() {
     if(g_producer_creation_fails.load()) {
@@ -407,10 +408,10 @@ GRandomFactory::startProducers(std::uint16_t n_new) {
     std::uint16_t n_started = 0;
     try {
         for(; n_started < n_new; n_started++) {
-            producerThreadCreationHook();
             // Counted before it runs: the producer counts itself out when it ends
             n_living_producers_.fetch_add(1);
             try {
+                producerThreadCreationHook();
                 producer_threads_.create_thread([this, start] {
                     this->producer(this->getSeed(), start);
                 });
@@ -758,9 +759,10 @@ bool gpuRandomFailureSimulated() noexcept {
 }
 
 /**
- * Marks that a bulk source starting on the GPU has reached a stage of its start, and holds it there while
- * a test asks for it (holdGpuRandomSourceStartsForTests()). Only called while a source starts, never on
- * a refill.
+ * Marks that a bulk source starting on the GPU has reached a stage of its start -- or, for START_FINISHED,
+ * that any producer thread, on the GPU or the CPU, has finished its start -- and holds it there while a
+ * test asks for it (holdGpuRandomSourceStartsForTests()). Only called while a source starts, never on a
+ * refill.
  *
  * @param stage The stage the source has reached
  */
@@ -778,7 +780,8 @@ void gpuRandomSourceStartStage(GpuSourceStartStage stage) {
 } /* namespace Detail */
 
 /**
- * Holds bulk sources that start on the GPU at the given stage, or lets the held ones go.
+ * Holds bulk sources that start on the GPU at the given stage, or lets the held ones go. At
+ * START_FINISHED every producer thread is held, on the CPU as well.
  *
  * @param stage The stage to hold or to release
  * @param hold Whether starting sources should wait at that stage

@@ -1,5 +1,10 @@
 /**
  * @file GRandomThroughput.cpp
+ *
+ * A benchmark of one random source (--source): it fills a vector with uniform values through a proxy
+ * and sorts it, --cycles times, and prints the numbers per second. The sort dominates, so the
+ * figure hardly tells the sources apart. It checks nothing; registered as a test once per source
+ * with a few cycles, it is a smoke run of each source's draw path.
  */
 
 /********************************************************************************
@@ -41,8 +46,6 @@
 #include <thread>
 #include <vector>
 
-// Boost header files go here
-
 // Geneva header files go here
 #include "common/GCommandLineParser.hpp"
 #include "common/GFatalReport.hpp"
@@ -52,10 +55,10 @@
 
 /******************************************************************************/
 /**
- * @brief Times one source: fill+sort a payload nCycles times and report numbers/s.
+ * @brief Times one source: fill+sort a payload n_cycles times and report numbers/s.
  *
- * Templated on the random source so the same loop measures QUEUE, LOCAL and
- * STAGED identically (the proxy is the only thing that differs).
+ * Templated on the random source so the same loop measures QUEUE, LOCAL, STAGED
+ * and QUARANTINE identically (the proxy is the only thing that differs).
  *
  * @tparam S The random source the proxy draws from
  * @return The achieved throughput in double random numbers per second
@@ -69,20 +72,20 @@ double runMeasurement(std::uint32_t package_size, std::uint32_t n_cycles, double
     // NOLINTNEXTLINE(misc-const-correctness)
     std::uniform_real_distribution<double> uniform_real(lo, hi);
 
-    std::chrono::system_clock::time_point const start_time = std::chrono::system_clock::now();
+    std::chrono::steady_clock::time_point const start_time = std::chrono::steady_clock::now();
     for(std::uint32_t c = 0; c < n_cycles; c++) {
         for(auto &p : payload) {
             p = uniform_real(gr);
         }
         std::ranges::sort(payload);
     }
-    std::chrono::system_clock::time_point const end_time = std::chrono::system_clock::now();
+    std::chrono::steady_clock::time_point const end_time = std::chrono::steady_clock::now();
     std::chrono::duration<double> const duration = end_time - start_time;
 
     return static_cast<double>(n_cycles * package_size) / duration.count();
 }
 
-// NOLINTNEXTLINE(readability-function-size) -- main() of a manual test: CLI parsing, then a switch selecting which RandomSource to benchmark via run_measurement()
+// NOLINTNEXTLINE(readability-function-size) -- main() of a manual test: CLI parsing, then a switch selecting which RandomSource to benchmark via runMeasurement()
 int main(int argc, char **argv) {
     Gem::Common::installFatalReport(); // an error nobody handles: its message and the exit code 1
     std::uint16_t n_producer_threads = 4;
@@ -162,7 +165,7 @@ int main(int argc, char **argv) {
     Gem::Hap::randomFactory()->setNRandomNumberThreads(n_producer_threads);
 
     // Run the measurement loop for the requested source (the proxy is the only
-    // thing that differs between sources; see run_measurement()).
+    // thing that differs between sources; see runMeasurement()).
     double throughput = 0.;
     if(source == "queue") {
         throughput = runMeasurement<Gem::Hap::RandomSource::QUEUE>(

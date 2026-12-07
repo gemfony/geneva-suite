@@ -47,8 +47,15 @@ SET(LIBRARIES_TO_LINK
 TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 		${LIBRARIES_TO_LINK})
 
-ADD_TEST(${EXECUTABLENAME} ${EXECUTABLENAME})
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "hap")
-GEM_TEST_SIZE(${EXECUTABLENAME} M)
+# A benchmark: it prints the throughput of one source and checks nothing. Registered once per
+# source with a few cycles, it is a smoke run of each source's draw path in a process of its own (a
+# crash, a hang or an exception turns it red); the numbers it prints are no measurement.
+FOREACH ( _source queue local staged quarantine )
+	ADD_TEST ( NAME ${EXECUTABLENAME}_${_source}
+		COMMAND ${EXECUTABLENAME} --source ${_source} --cycles 20
+		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} )
+	SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}_${_source} PROPERTIES LABELS "hap" )
+	GEM_TEST_SIZE ( ${EXECUTABLENAME}_${_source} S )
+ENDFOREACH ()
 
 INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/tests/hap/ManualTests/${EXECUTABLENAME} )
