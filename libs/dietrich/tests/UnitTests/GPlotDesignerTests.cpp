@@ -28,10 +28,13 @@
  ********************************************************************************/
 
 /********************************************************************************
- * Tests of the GPlotDesigner ROOT-macro code generator. They assert on the generated
- * macro text directly -- no ROOT installation required. The complementary
- * "does ROOT actually accept the macro" check is wired into ctest as
- * GPlotDesignerRootValidity (only when root + xvfb-run are available).
+ * Tests of dietrich's plot description (GPlotSpec, GDataLog, makePlotter, the plotters and
+ * the designer) and of every emitter: the ROOT, gnuplot, matplotlib and Octave scripts and
+ * the data export. They assert on the emitted text directly, on purpose -- a code generator
+ * is correct when it writes the text its tool accepts -- and need none of the tools. A red
+ * case names a plot feature whose text changed or got lost. Whether the real tools accept
+ * the text is checked by the validity tests of the GPlotDesignerTest program
+ * (GPlotDesignerRootValidity and its siblings, registered only when the tool is found).
  ********************************************************************************/
 
 #include <catch2/catch_template_test_macros.hpp>
@@ -184,8 +187,7 @@ TEST_CASE("auto-ranged histogram with no data throws instead of UB", "[plotting]
 }
 
 /******************************************************************************/
-// The generic project<I>() implementation (which replaced nine copy-pasted
-// per-arity/per-axis specializations) must produce correctly labelled, fully
+// The generic project<I>() implementation must produce correctly labelled, fully
 // filled projections for every axis, on both the explicit-range and the
 // auto-range (boundaries derived via getMinMax) path.
 TEST_CASE("project<I> yields labelled 1-d projections for every axis", "[plotting]") {
@@ -391,7 +393,7 @@ TEST_CASE("matplotlib backend emits hist calls for histograms", "[plotting]") {
 }
 
 /******************************************************************************/
-// The matplotlib backend still rejects function plotters (deferred to a later pass).
+// Function plotters are a ROOT-only capability: the matplotlib backend refuses them.
 TEST_CASE("matplotlib backend throws for function plotters", "[plotting]") {
     const std::tuple<double, double> rx(-1., 1.);
     auto const f = std::make_shared<GFunctionPlotter1D>("sin(x)", rx);
@@ -482,7 +484,7 @@ TEST_CASE("octave backend emits histogram calls for histograms", "[plotting]") {
 }
 
 /******************************************************************************/
-// The Octave backend rejects function plotters (deferred to a later pass, like matplotlib).
+// Function plotters are a ROOT-only capability: the Octave backend refuses them.
 TEST_CASE("octave backend throws for function plotters", "[plotting]") {
     const std::tuple<double, double> rx(-1., 1.);
     auto const f = std::make_shared<GFunctionPlotter1D>("sin(x)", rx);
@@ -803,7 +805,7 @@ TEST_CASE("makePlotter reconstructs a plotter from its GPlotSpec", "[plotting]")
         CHECK(h->maxY() == 10.0);
     }
 
-    SECTION("a fixed-range integer histogram now round-trips through its spec") {
+    SECTION("a fixed-range integer histogram round-trips through its spec") {
         GHistogram1I const orig(5, 0.0, 10.0);
         const GPlotSpec spec = orig.plotSpec();
         REQUIRE(spec.range_x.has_value());
@@ -1110,7 +1112,10 @@ TEST_CASE("GPlotSpec round-trips the graph plot mode", "[plotting]") {
 // declare specs + push data == build plotters + add data, so that a user of either way gets the
 // same bytes of emitted output.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity) -- one coherent byte-identity invariant (plotter-object output == GDataLog output) exercised via SECTIONs across every plot kind; each section is a self-contained plotter-object-vs-GDataLog comparison, already about as separated as Catch2 sections allow
-TEST_CASE("GDataLog reproduces the legacy plotter-object output byte-for-byte", "[plotting]") {
+TEST_CASE(
+    "GDataLog emits the same bytes as the same plot built from plotter objects",
+    "[plotting]"
+) {
     SECTION("a 2-d graph with a scatter overlay (plot mode + overlay + labels + data)") {
         // --- Plotter objects: build them, set modes/labels, add data, register. ---
         auto const prim = std::make_shared<GGraph2D>();
@@ -1132,11 +1137,11 @@ TEST_CASE("GDataLog reproduces the legacy plotter-object output byte-for-byte", 
         over->add(2., 3.);
         prim->registerSecondaryPlotter(over);
 
-        GPlotDesigner gpd_legacy("Progress", 1, 1);
-        gpd_legacy.registerPlotter(prim);
-        const std::string legacy = gpd_legacy.plot();
+        GPlotDesigner gpd_objects("Progress", 1, 1);
+        gpd_objects.registerPlotter(prim);
+        const std::string from_objects = gpd_objects.plot();
 
-        // --- Modern: declare specs (from the same plotters' plotSpec()) + push the data. ---
+        // --- Declare specs (from the same plotters' plotSpec()) + push the data. ---
         GDataLog log("Progress", 1, 1);
         const auto pid = log.declareSeries(prim->plotSpec());
         log.append(pid, 0., 5.);
@@ -1148,7 +1153,7 @@ TEST_CASE("GDataLog reproduces the legacy plotter-object output byte-for-byte", 
         log.append(oid, 2., 3.);
 
         CHECK(log.nSeries() == 2);
-        CHECK(log.toDesigner().plot() == legacy);
+        CHECK(log.toDesigner().plot() == from_objects);
     }
 
     SECTION("a 1-d (auto-ranged) histogram (bins round-trip through the spec)") {
@@ -1172,16 +1177,16 @@ TEST_CASE("GDataLog reproduces the legacy plotter-object output byte-for-byte", 
         for(const double v : data) {
             (*h) & v;
         }
-        GPlotDesigner gpd_legacy("Dist", 1, 1);
-        gpd_legacy.registerPlotter(h);
-        const std::string legacy = gpd_legacy.plot();
+        GPlotDesigner gpd_objects("Dist", 1, 1);
+        gpd_objects.registerPlotter(h);
+        const std::string from_objects = gpd_objects.plot();
 
         GDataLog log("Dist", 1, 1);
         const auto id = log.declareSeries(h->plotSpec());
         for(const double v : data) {
             log.append(id, std::span<const double>(&v, 1));
         }
-        CHECK(log.toDesigner().plot() == legacy);
+        CHECK(log.toDesigner().plot() == from_objects);
     }
 
     SECTION("a FIXED-range 1-d histogram (range round-trips through the spec)") {
@@ -1200,16 +1205,16 @@ TEST_CASE("GDataLog reproduces the legacy plotter-object output byte-for-byte", 
         for(const double v : data) {
             (*h) & v;
         }
-        GPlotDesigner gpd_legacy("Dist", 1, 1);
-        gpd_legacy.registerPlotter(h);
-        const std::string legacy = gpd_legacy.plot();
+        GPlotDesigner gpd_objects("Dist", 1, 1);
+        gpd_objects.registerPlotter(h);
+        const std::string from_objects = gpd_objects.plot();
 
         GDataLog log("Dist", 1, 1);
         const auto id = log.declareSeries(h->plotSpec());
         for(const double v : data) {
             log.append(id, std::span<const double>(&v, 1));
         }
-        CHECK(log.toDesigner().plot() == legacy);
+        CHECK(log.toDesigner().plot() == from_objects);
     }
 
     SECTION("a FIXED-range 2-d histogram (both axis ranges round-trip)") {
@@ -1230,16 +1235,16 @@ TEST_CASE("GDataLog reproduces the legacy plotter-object output byte-for-byte", 
         for(const auto &[x, y] : data) {
             h->add(x, y);
         }
-        GPlotDesigner gpd_legacy("Dist2D", 1, 1);
-        gpd_legacy.registerPlotter(h);
-        const std::string legacy = gpd_legacy.plot();
+        GPlotDesigner gpd_objects("Dist2D", 1, 1);
+        gpd_objects.registerPlotter(h);
+        const std::string from_objects = gpd_objects.plot();
 
         GDataLog log("Dist2D", 1, 1);
         const auto id = log.declareSeries(h->plotSpec());
         for(const auto &[x, y] : data) {
             log.append(id, x, y);
         }
-        CHECK(log.toDesigner().plot() == legacy);
+        CHECK(log.toDesigner().plot() == from_objects);
     }
 
     SECTION("sortX + setAddPrintCommand + canvas dimensions round-trip") {
@@ -1255,11 +1260,11 @@ TEST_CASE("GDataLog reproduces the legacy plotter-object output byte-for-byte", 
         g->add(0., 5.);
         g->add(1., 3.); // deliberately out of x order
         g->sortX();
-        GPlotDesigner gpd_legacy("Progress information", 1, 1);
-        gpd_legacy.setCanvasDimensions(1024, 768);
-        gpd_legacy.setAddPrintCommand(true);
-        gpd_legacy.registerPlotter(g);
-        const std::string legacy = gpd_legacy.plot();
+        GPlotDesigner gpd_objects("Progress information", 1, 1);
+        gpd_objects.setCanvasDimensions(1024, 768);
+        gpd_objects.setAddPrintCommand(true);
+        gpd_objects.registerPlotter(g);
+        const std::string from_objects = gpd_objects.plot();
 
         // Build a fresh unsorted graph so its spec carries no accidental sort.
         auto const gs = std::make_shared<GGraph2D>();
@@ -1277,7 +1282,7 @@ TEST_CASE("GDataLog reproduces the legacy plotter-object output byte-for-byte", 
         log.append(id, 1., 3.); // same out-of-order data
         log.sortByFirstColumn(id);
 
-        CHECK(log.toDesigner().plot() == legacy);
+        CHECK(log.toDesigner().plot() == from_objects);
     }
 }
 
@@ -1906,7 +1911,7 @@ TEST_CASE(
 /******************************************************************************/
 // A pad's title apart from the label of its first series, a legend in a chosen corner, the width
 // of a line and a figure without the canvas title: each reaches every backend, and a plot that
-// does not use them is emitted as before.
+// does not use them is emitted with the defaults.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity) -- one section per backend; the count comes from the assertion macros
 TEST_CASE(
     "A pad title and a placed legend and a line width and an untitled figure reach every backend",
@@ -1970,7 +1975,7 @@ TEST_CASE(
         CHECK(m.contains("legend('location', 'southeast');"));
     }
 
-    SECTION("without the settings every backend emits what it did before") {
+    SECTION("without the settings every backend emits its defaults") {
         const std::string root = script(PlotBackend::ROOT, false);
         CHECK(root.contains("new TLegend(0.3, 0.21);"));
         CHECK(root.contains("TPaveLabel"));
@@ -2822,7 +2827,7 @@ TEST_CASE("A 2-d scatter plot draws visible markers in ROOT", "[plotting]") {
 
 /******************************************************************************/
 // The line of a 2-d graph and of a 1-d function takes the plotter's line style in every backend,
-// and so does its legend sample; a plotter that sets none draws a solid line as before.
+// and so does its legend sample; a plotter that sets none draws a solid line.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity) -- one section per backend; the count comes from the assertion macros
 TEST_CASE("A line style reaches every backend and the legend", "[plotting][linestyle]") {
     const auto pad = [](bool set) {
@@ -2938,7 +2943,7 @@ TEST_CASE("A line style reaches every backend and the legend", "[plotting][lines
         CHECK(log.toDesigner().plot().contains("->SetLineStyle(3);"));
     }
 
-    SECTION("without a style every line is solid, as before") {
+    SECTION("without a style every line is solid") {
         const auto first = pad(false);
         CHECK_FALSE(first->plotSpec().line_style.has_value());
         CHECK_FALSE(first->plotSpec().toJson().contains("line_style"));

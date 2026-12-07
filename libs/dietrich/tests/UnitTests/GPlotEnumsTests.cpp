@@ -36,8 +36,8 @@
 
 using namespace Gem::Dietrich;
 
-// The dimensions of a plot stream as their numeric value (moved here from common's enum tests
-// together with the enum).
+// The dimensions of a plot stream as their numeric value: the stream operators write and read the
+// underlying number.
 
 TEST_CASE("dimensions: numeric round-trip preserves value", "[dietrich][enums]") {
     for(auto d : {Dimensions::ONE, Dimensions::TWO, Dimensions::THREE, Dimensions::FOUR}) {

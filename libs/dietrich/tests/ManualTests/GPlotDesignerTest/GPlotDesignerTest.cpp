@@ -339,7 +339,7 @@ int main(int /*argc*/, char *const * /*argv*/) {
 
     // -------------------------------------------------------------------------
     // The same graphs emitted through the matplotlib backend (which supports the
-    // graph plotters and -- from stage 2 -- histograms). A fresh set of plotters is
+    // graph plotters and the histograms). A fresh set of plotters is
     // used because a plotter is registered into exactly one designer; the data is
     // identical to the gnuplot demo above.
     auto const mpl_sin_ptr = std::make_shared<GGraph2D>();
