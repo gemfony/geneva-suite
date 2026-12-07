@@ -159,6 +159,22 @@ TARGET_COMPILE_DEFINITIONS(${EXECUTABLENAME} PRIVATE
 	"GENEVA_TEST_CXX_COMPILER=\"${CMAKE_CXX_COMPILER}\"")
 
 #
+# Every entry of this directory gets a TIMEOUT by its size, through GENEVA_UNIT_TEST_SIZE() below: a case
+# that can turn red only by hanging (a deadlock in a consumer, a pool or a lock) is ended and red at
+# that limit, not after CTest's default of 1500 s. Each limit lies several times above what an entry
+# of the size takes on a loaded host, so that only a hang reaches it: S 120 s, M 300 s, L 600 s,
+# XL 1800 s.
+#
+FUNCTION(GENEVA_UNIT_TEST_SIZE _test _size)
+	SET(_limit_S 120)
+	SET(_limit_M 300)
+	SET(_limit_L 600)
+	SET(_limit_XL 1800)
+	GEM_TEST_SIZE(${_test} ${_size})
+	SET_TESTS_PROPERTIES(${_test} PROPERTIES TIMEOUT ${_limit_${_size}})
+ENDFUNCTION()
+
+#
 # CTest registration: the binary is registered as SHARDS, not as one entry.
 #
 # As a single entry this suite would be the serial long pole of the whole test run -- it takes as
@@ -168,35 +184,48 @@ TARGET_COMPILE_DEFINITIONS(${EXECUTABLENAME} PRIVATE
 # code moves; the executable is unchanged and still runs everything when invoked by hand.
 #
 # The specs are chosen by measured cost, heaviest first, so the shards are balanced rather than
-# merely equal in case count. The two EA convergence cases are ~25 s and ~22 s EACH -- a single
-# TEST_CASE is atomic, so those two set the floor for the whole suite and are shards of their own.
+# merely equal in case count, and each per-commit shard stays within its size M. A single TEST_CASE is
+# atomic, so the two EA convergence cases set the floor for the whole suite and are shards of their own.
 #
 # The first three are convergence runs (Invariant 22): they carry the label XL and run before a release,
 # not in the per-commit gate. The short GSA check ([gsa-short]) stays in the gate, in the [oa] shard.
 #
+# Measured serially (ctest -j1) in a Debug build on a loaded host; under ctest -j8 they take two to
+# four times as long:
+#
 #   spec                    what it selects                                     measured  size
-#   [highdim10k]            one EA convergence case, n = 10000                    ~26 s     XL
-#   [highdim]               one EA convergence case, high-dim                     ~22 s     XL
-#   [gsa]                   the annealing convergence cases                       ~16 s     XL
-#   [net]                   the cases that really open a loopback socket (own      ~7 s     M
+#   [highdim10k]            one EA convergence case, n = 10000                  ~9 s      XL
+#   [highdim]               one EA convergence case, high-dim                   ~10 s     XL
+#   [gsa]                   the annealing convergence cases                     ~14 s     XL
+#   [net]                   the cases that really open a loopback socket (own   ~5 s      M
 #                           shard so networked work overlaps CPU-bound work)
-#   [oa]~<the above>        the remaining algorithm-level cases                    ~4 s     M
-#   ~[oa]~<the above>       everything else                                        ~5 s     M
+#   [contract]              the contract every registered algorithm meets       ~1 s      M
+#   [oa][ea]~<the above>    the algorithm-level cases of the evolutionary       ~5 s      M
+#                           algorithm
+#   [oa]~<the above>        the other algorithm-level cases                     ~6 s      M
+#   [pareto]~<the above>    Pareto fronts, archives and hypervolumes            ~5 s      M
+#   [individual-kit]~<...>  the kit of individual checks over every individual  ~4 s      M
+#   [meta]~<the above>      the meta-optimizer                                  ~3 s      M
+#   ~<all of the above>     everything else                                     ~6 s      M
 #
-# Each spec excludes the tags claimed before it, so the last two are complements of each other within
-# what the first four leave. The last one is the CATCH-ALL: a newly added TEST_CASE lands in it
-# automatically instead of falling out of the suite. That the six specs really do partition the case
-# list is not assumed -- GenevaStandardTests-shard-completeness proves it on every run (see
-# CheckShardCompleteness.cmake).
+# Each spec excludes the tags claimed before it, so the shards are disjoint. The last one is the
+# CATCH-ALL: a newly added TEST_CASE lands in it automatically instead of falling out of the suite.
+# That the specs really do partition the case list is not assumed --
+# GenevaStandardTests-shard-completeness proves it on every run (see CheckShardCompleteness.cmake).
 #
+SET(_xl "~[highdim10k]~[highdim]~[gsa]")
 SET(GENEVA_STANDARD_TEST_SHARDS
 	"ea-highdim10k"  XL "[highdim10k]"
 	"ea-highdim"     XL "[highdim]"
 	"gsa"            XL "[gsa]"
 	"net"            M  "[net]"
 	"contract"       M  "[contract]"
-	"oa"             M  "[oa]~[highdim10k]~[highdim]~[gsa]~[net]~[contract]"
-	"core"           M  "~[oa]~[highdim10k]~[highdim]~[gsa]~[net]~[contract]")
+	"oa-ea"          M  "[oa][ea]${_xl}~[net]~[contract]"
+	"oa"             M  "[oa]~[ea]${_xl}~[net]~[contract]"
+	"pareto"         M  "[pareto]~[oa]${_xl}~[net]~[contract]"
+	"individual-kit" M  "[individual-kit]~[pareto]~[oa]${_xl}~[net]~[contract]"
+	"meta"           M  "[meta]~[individual-kit]~[pareto]~[oa]${_xl}~[net]~[contract]"
+	"core"           M  "~[meta]~[individual-kit]~[pareto]~[oa]${_xl}~[net]~[contract]")
 
 SET(GENEVA_STANDARD_TEST_SPECS "")
 LIST(LENGTH GENEVA_STANDARD_TEST_SHARDS _n_shard_entries)
@@ -210,7 +239,7 @@ FOREACH(_i RANGE ${_last_shard_index})
 	LIST(GET GENEVA_STANDARD_TEST_SHARDS ${_spec_index} _shard_spec)
 	ADD_TEST(NAME ${EXECUTABLENAME}-${_shard_name} COMMAND ${EXECUTABLENAME} "${_shard_spec}")
 	SET_TESTS_PROPERTIES(${EXECUTABLENAME}-${_shard_name} PROPERTIES LABELS "geneva")
-	GEM_TEST_SIZE(${EXECUTABLENAME}-${_shard_name} ${_shard_size})
+	GENEVA_UNIT_TEST_SIZE(${EXECUTABLENAME}-${_shard_name} ${_shard_size})
 	LIST(APPEND GENEVA_STANDARD_TEST_SPECS "${_shard_spec}")
 ENDFOREACH()
 
@@ -222,7 +251,7 @@ FOREACH(_stop_case IN ITEMS meta-stop-in-process meta-stop-meta-ea meta-stop-pro
 	ADD_TEST(NAME ${EXECUTABLENAME}-${_stop_case} COMMAND ${EXECUTABLENAME} "[.${_stop_case}]")
 	SET_TESTS_PROPERTIES(${EXECUTABLENAME}-${_stop_case} PROPERTIES LABELS "geneva"
 		FAIL_REGULAR_EXPRESSION "fire-and-forget task ended with an error")
-	GEM_TEST_SIZE(${EXECUTABLENAME}-${_stop_case} S)
+	GENEVA_UNIT_TEST_SIZE(${EXECUTABLENAME}-${_stop_case} S)
 ENDFOREACH()
 
 # A lost return of an EA's parent ends the process through the consumer's fatal exit, so the case
@@ -232,7 +261,7 @@ ADD_TEST(NAME ${EXECUTABLENAME}-lost-return-parent
 	COMMAND ${EXECUTABLENAME} "[.lost-return-parent]")
 SET_TESTS_PROPERTIES(${EXECUTABLENAME}-lost-return-parent PROPERTIES LABELS "geneva"
 	PASS_REGULAR_EXPRESSION "FATAL: processBatch\\(\\): a work item that may not be substituted.*checkpoints written before the end: 0")
-GEM_TEST_SIZE(${EXECUTABLENAME}-lost-return-parent S)
+GENEVA_UNIT_TEST_SIZE(${EXECUTABLENAME}-lost-return-parent S)
 
 # Two processes of the suite run the cases that write and read configuration files below the
 # temporary directory at the same time, ten rounds in a row, and both pass: every file a test writes
@@ -243,7 +272,7 @@ ADD_TEST(NAME ${EXECUTABLENAME}-two-processes
 	COMMAND sh -c "for round in 1 2 3 4 5 6 7 8 9 10; do \"$0\" \"$1\" & first=$!; \"$0\" \"$1\"; second=$?; wait $first && [ $second -eq 0 ] || exit 1; done"
 		$<TARGET_FILE:${EXECUTABLENAME}> "[settings]")
 SET_TESTS_PROPERTIES(${EXECUTABLENAME}-two-processes PROPERTIES LABELS "geneva")
-GEM_TEST_SIZE(${EXECUTABLENAME}-two-processes S)
+GENEVA_UNIT_TEST_SIZE(${EXECUTABLENAME}-two-processes S)
 
 # The guard that keeps the sharding honest: it fails if any case is selected by no shard or by more
 # than one. Cheap -- it only lists test cases, it does not run them.
@@ -255,7 +284,7 @@ ADD_TEST(
 		-P ${CMAKE_CURRENT_SOURCE_DIR}/CheckShardCompleteness.cmake
 )
 SET_TESTS_PROPERTIES(${EXECUTABLENAME}-shard-completeness PROPERTIES LABELS "geneva")
-GEM_TEST_SIZE(${EXECUTABLENAME}-shard-completeness M)
+GENEVA_UNIT_TEST_SIZE(${EXECUTABLENAME}-shard-completeness M)
 
 INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/tests/geneva/UnitTests )
 
@@ -263,7 +292,9 @@ INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/tests/gen
 #
 # Failed evaluations under the strict algorithms (max_failed_retries) and for the EA's parents. A run
 # that cannot go on ends the process through the consumer's fatal exit, so each scenario runs as a
-# subprocess and its output decides (an expression decides, so the exit status is not looked at).
+# subprocess. A run that ends that way is decided by its output (an expression, as the exit status
+# of a fatal end is not the point); a run that goes on after a retried evaluation must also end
+# with 0, which the job driver checks with its text.
 #
 ADD_EXECUTABLE(GFailedEvaluationExerciser GFailedEvaluationExerciser.cpp)
 # The default consumer comes from Geneva's module "threads" (see above)
@@ -272,24 +303,27 @@ TARGET_LINK_LIBRARIES(GFailedEvaluationExerciser ${GENEVA_LIBRARIES} ${Boost_LIB
 INSTALL(TARGETS GFailedEvaluationExerciser DESTINATION ${INSTALL_PREFIX_DATA}/tests/geneva/UnitTests)
 
 FOREACH(_algorithm nm cgd ps)
+	# A retried evaluation lets the run end normally: the exit code is checked as well as the text
 	ADD_TEST(NAME GFailedEvaluation_${_algorithm}_retried
-			COMMAND GFailedEvaluationExerciser --algorithm=${_algorithm} --retries=1)
-	SET_TESTS_PROPERTIES(GFailedEvaluation_${_algorithm}_retried PROPERTIES LABELS "geneva"
-			PASS_REGULAR_EXPRESSION "The run completed after one failed evaluation")
-	GEM_TEST_SIZE(GFailedEvaluation_${_algorithm}_retried S)
+			COMMAND ${CMAKE_COMMAND}
+				"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=${_algorithm};--retries=1"
+				-DEXPECT_EXIT=zero "-DEXPECT=The run completed after one failed evaluation" -DLIMIT=60
+				-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
+	SET_TESTS_PROPERTIES(GFailedEvaluation_${_algorithm}_retried PROPERTIES LABELS "geneva")
+	GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_${_algorithm}_retried S)
 
 	ADD_TEST(NAME GFailedEvaluation_${_algorithm}_ends
 			COMMAND GFailedEvaluationExerciser --algorithm=${_algorithm} --retries=0)
 	SET_TESTS_PROPERTIES(GFailedEvaluation_${_algorithm}_ends PROPERTIES LABELS "geneva"
 			PASS_REGULAR_EXPRESSION "FATAL: processBatch\\(\\): a work item could not be evaluated")
-	GEM_TEST_SIZE(GFailedEvaluation_${_algorithm}_ends S)
+	GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_${_algorithm}_ends S)
 ENDFOREACH()
 
 ADD_TEST(NAME GFailedEvaluation_ea-parent_ends
 		COMMAND GFailedEvaluationExerciser --algorithm=ea-parent)
 SET_TESTS_PROPERTIES(GFailedEvaluation_ea-parent_ends PROPERTIES LABELS "geneva"
 		PASS_REGULAR_EXPRESSION "FATAL: processBatch\\(\\): a work item that may not be substituted")
-GEM_TEST_SIZE(GFailedEvaluation_ea-parent_ends S)
+GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_ea-parent_ends S)
 
 # Every evaluation fails the same way: the message is reported once with the number of items (not
 # once per item, each in a block of its own), and the fatal end names it
@@ -298,7 +332,7 @@ ADD_TEST(NAME GFailedEvaluation_ea-all_reported-once
 SET_TESTS_PROPERTIES(GFailedEvaluation_ea-all_reported-once PROPERTIES LABELS "geneva"
 		PASS_REGULAR_EXPRESSION "[1-9][0-9]* work item\\(s\\) of a batch failed with:.*Fault injected.*FATAL: processBatch\\(\\)[^\n]*\nThe first error was:.*Fault injected"
 		FAIL_REGULAR_EXPRESSION "A task of a bulk fork/join ended with an error")
-GEM_TEST_SIZE(GFailedEvaluation_ea-all_reported-once S)
+GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_ea-all_reported-once S)
 
 #
 # Where the random numbers come from (the key gpu_random_numbers and --gpu_random_numbers), by the role
@@ -315,7 +349,7 @@ ENDIF()
 FOREACH(_case ${_gpu_random_cases})
 	ADD_TEST(NAME GGpuRandomNumbers_${_case} COMMAND GGpuRandomNumbersTests "[${_case}]")
 	SET_TESTS_PROPERTIES(GGpuRandomNumbers_${_case} PROPERTIES LABELS "geneva")
-	GEM_TEST_SIZE(GGpuRandomNumbers_${_case} S)
+	GENEVA_UNIT_TEST_SIZE(GGpuRandomNumbers_${_case} S)
 ENDFOREACH()
 
 #
@@ -330,7 +364,7 @@ ADD_TEST(NAME GDuplicateClassNameRefused
 		COMMAND sh -c "\"$0\" 2>&1 || true" $<TARGET_FILE:GDuplicateClassNameExerciser>)
 SET_TESTS_PROPERTIES(GDuplicateClassNameRefused PROPERTIES LABELS "geneva"
 		PASS_REGULAR_EXPRESSION "First::GTwinProblem and [^ ]*Second::GTwinProblem are both registered under the tag \"GTwinProblem\".*give one of the two classes another class_name")
-GEM_TEST_SIZE(GDuplicateClassNameRefused S)
+GENEVA_UNIT_TEST_SIZE(GDuplicateClassNameRefused S)
 
 #
 # The first error message a user sees, for typical mistakes in a problem class, in main(), on the
@@ -355,7 +389,7 @@ FUNCTION(GEM_USER_MISTAKE _name _mistake _expect)
 			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake
 		WORKING_DIRECTORY ${_workdir})
 	SET_TESTS_PROPERTIES(GUserMistake_${_name} PROPERTIES LABELS "geneva")
-	GEM_TEST_SIZE(GUserMistake_${_name} S)
+	GENEVA_UNIT_TEST_SIZE(GUserMistake_${_name} S)
 ENDFUNCTION()
 
 # Mistakes in the problem class and in main()

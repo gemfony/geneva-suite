@@ -49,5 +49,5 @@ ADD_TEST ( NAME GLifetimeOrderTest
 		-DLIMIT=60
 		-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake
 	WORKING_DIRECTORY ${LIFETIME_ORDER_WORKDIR} )
-SET_TESTS_PROPERTIES ( GLifetimeOrderTest PROPERTIES LABELS "geneva" )
+SET_TESTS_PROPERTIES ( GLifetimeOrderTest PROPERTIES LABELS "geneva" TIMEOUT 120 )
 GEM_TEST_SIZE ( GLifetimeOrderTest S )

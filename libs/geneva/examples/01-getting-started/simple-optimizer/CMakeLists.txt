@@ -105,7 +105,7 @@ ADD_TEST ( NAME ${EXECUTABLENAME}ConfigError
 		-DLIMIT=60
 		-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake
 	WORKING_DIRECTORY ${CONFIG_ERROR_WORKDIR} )
-SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}ConfigError PROPERTIES LABELS "geneva;example" )
+SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}ConfigError PROPERTIES LABELS "geneva;example" TIMEOUT 120 )
 GEM_TEST_SIZE ( ${EXECUTABLENAME}ConfigError S )
 
 # A batch system warns a job before it ends it (Slurm: --signal=USR1@<s>). On SIGUSR1 or SIGHUP the
@@ -162,7 +162,8 @@ ADD_TEST ( NAME ${EXECUTABLENAME}CheckpointResumeCoversAll
 		"-DLISTED=${_resumed_mnemonics}" "-DTESTS=checkpoint-resume tests"
 		-P ${PROJECT_SOURCE_DIR}/libs/geneva/tests/CheckEveryAlgorithmListed.cmake
 	WORKING_DIRECTORY ${CHECKPOINT_RESUME_WORKDIR} )
-SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}CheckpointResumeCoversAll PROPERTIES LABELS "geneva;example" )
+SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}CheckpointResumeCoversAll PROPERTIES LABELS "geneva;example"
+	TIMEOUT 120 )
 GEM_TEST_SIZE ( ${EXECUTABLENAME}CheckpointResumeCoversAll S )
 
 INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )

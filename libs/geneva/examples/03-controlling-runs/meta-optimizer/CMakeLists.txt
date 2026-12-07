@@ -71,7 +71,7 @@ GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 3 BEST_BELOW 1e-2
 	COMMAND ${EXECUTABLENAME})
 SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 300
 	FIXTURES_REQUIRED GMetaOptimizer_fresh FIXTURES_SETUP GMetaOptimizer_figure)
-GEM_TEST_SIZE(${EXECUTABLENAME} L)
+GEM_TEST_SIZE(${EXECUTABLENAME} M)
 
 # The progress figure of the run titles the curve of the best result as such (it was titled "Number
 # of solver calls"). The figure of an earlier run is removed first, so that only this run's counts.

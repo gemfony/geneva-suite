@@ -76,7 +76,7 @@ GEM_ADD_MPI_TEST(NAME ${EXECUTABLENAME} TIMEOUT 180
 # PROCESSORS 9 tells the `ctest -j` scheduler what this entry really costs: one CTest slot but nine
 # live ranks. Without it the scheduler counts it as one and oversubscribes the machine.
 SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" PROCESSORS 9)
-GEM_TEST_SIZE(${EXECUTABLENAME} L)
+GEM_TEST_SIZE(${EXECUTABLENAME} M)
 
 # A help request under the launcher ends with 0: no rank starts the cascade, and with it MPI,
 # before GOptimizer prints the text and ends the process. Each rank runs in a directory of its own.
