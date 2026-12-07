@@ -252,7 +252,7 @@ TEST_CASE(
         for(auto const &[i, item] : Gem::Common::enumerate(batch)) {
             INFO("batch " << b << ", slot " << i);
             REQUIRE(item);
-            CHECK(item->get_stored_number() / BATCH_STRIDE == b);
+            CHECK(std::cmp_equal(item->get_stored_number() / BATCH_STRIDE, b));
         }
     }
 }
