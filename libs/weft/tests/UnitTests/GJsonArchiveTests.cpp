@@ -27,6 +27,12 @@
  *
  ********************************************************************************/
 
+// What only the JSON format has: the exact text of floating-point values (shortest decimal, long
+// double as a hexadecimal float) independent of the locale, the keyed and human-readable shape of
+// the document, the depth of nesting it reads, the path and reason of a malformed document, and the
+// allocations per value of reading and writing. The round trips of every value shape through both
+// formats are in GArchiveTypeCatalogueTests.
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
@@ -91,7 +97,7 @@ struct Node {
 // float/double edges. Every one must return bit-identical.
 TEST_CASE(
     "GJsonArchive: arbitrary doubles round-trip bit-exactly (no boost::json ULP loss)",
-    "[common][archive][json]"
+    "[weft][archive][json]"
 ) {
     const double hard[] = {
         9.10938e-31,     // electron mass: boost::json renders it one ULP off
@@ -118,7 +124,7 @@ TEST_CASE(
 
 TEST_CASE(
     "longDoubleToHex() and longDoubleFromHex() round-trip every long double bit-exactly",
-    "[common][archive][json]"
+    "[weft][archive][json]"
 ) {
     // They are the archive's long double text where the standard library has no exact
     // std::to_chars / std::from_chars for it (libc++); they are tested with every library
@@ -235,7 +241,7 @@ const fp_values LOCALE_VALUES{1.5F, -2.25, 1.0L / 3.0L, {0.1, 1e-300, -12345.678
 
 TEST_CASE(
     "GJsonArchive: floating-point text does not follow a decimal-comma locale",
-    "[common][archive][json]"
+    "[weft][archive][json]"
 ) {
     // The C++ global locale has the decimal comma on every host, LC_NUMERIC where a locale with one
     // is installed (the hidden case below demands it)
@@ -246,12 +252,12 @@ TEST_CASE(
 // as not run (Catch2 ends with 4 when every case it ran was skipped) where none is installed
 TEST_CASE(
     "GJsonArchive: floating-point text does not follow LC_NUMERIC",
-    "[.][c-locale][common][archive][json]"
+    "[.][c-locale][weft][archive][json]"
 ) {
     checkLocaleFree(LOCALE_VALUES, true);
 }
 
-TEST_CASE("GJsonArchive: a deeply nested archive round-trips", "[common][archive][json]") {
+TEST_CASE("GJsonArchive: a deeply nested archive round-trips", "[weft][archive][json]") {
     // The checkpoint of a swarm nests about 43 levels, beyond the parser's default limit of 32
     Node root;
     Node *leaf = &root;
@@ -264,7 +270,7 @@ TEST_CASE("GJsonArchive: a deeply nested archive round-trips", "[common][archive
 // ---------------------------------------------------------------------------
 // The JSON is actually human-readable: member names appear as keys.
 
-TEST_CASE("GJsonArchive: output is keyed by member name (inspectable)", "[common][archive][json]") {
+TEST_CASE("GJsonArchive: output is keyed by member name (inspectable)", "[weft][archive][json]") {
     GJsonOArchive oa;
     const Point p{42, 3.5, "origin"};
     oa & p;
@@ -284,7 +290,7 @@ TEST_CASE("GJsonArchive: output is keyed by member name (inspectable)", "[common
 
 TEST_CASE(
     "GJsonArchive: a map serializes as an array of key/value objects",
-    "[common][archive][json]"
+    "[weft][archive][json]"
 ) {
     GJsonOArchive oa;
     const std::map<std::string, int> m{{"a", 1}};
@@ -345,7 +351,7 @@ bool holds(const std::string &text, const std::string &part) {
 
 TEST_CASE(
     "GJsonArchive: a malformed archive throws GWeftException with path and reason",
-    "[common][archive][json]"
+    "[weft][archive][json]"
 ) {
     const std::string good =
         R"({"point":{"x":1,"y":"2.5","name":"p"},"three":[1,2,3],"values":["1","2"]})";
@@ -416,9 +422,9 @@ TEST_CASE(
 // ---------------------------------------------------------------------------
 // Reading a value builds no string: the name of what a value must be and the path of the value in
 // the tree are needed only for the message of a malformed archive, and reading runs once per value
-// (a checkpoint of a population holds every parameter of every individual). Before, each
-// floating-point value cost a heap allocation for the name "a floating-point number as a string".
-// The allocations are counted by replacing the global allocation functions in this executable.
+// (a checkpoint of a population holds every parameter of every individual). Guards against
+// building the expected-type name or the path as a string for every value read. The allocations
+// are counted by replacing the global allocation functions in this executable.
 
 namespace {
 /**
@@ -446,7 +452,7 @@ std::size_t allocationsToRead(std::size_t n) {
 
 TEST_CASE(
     "GJsonArchive: reading a value builds no string so the allocations do not grow with the values",
-    "[common][archive][json]"
+    "[weft][archive][json]"
 ) {
     // Twice the values: the vector that receives them grows once more (it doubles), nothing else
     CHECK(allocationsToRead<double>(2000) <= allocationsToRead<double>(1000) + 1);
@@ -455,9 +461,8 @@ TEST_CASE(
 
 // ---------------------------------------------------------------------------
 // Writing a value builds no string of its own: a floating-point value is formatted into a buffer
-// on the stack and handed to the JSON tree as a view. Before, each floating-point value cost a
-// temporary std::string (the shortest text of a double mostly needs the heap) on top of the JSON
-// string. The text written is the same as before.
+// on the stack and handed to the JSON tree as a view, so that a value costs no temporary
+// std::string (the shortest text of a double mostly needs the heap) on top of the JSON string.
 
 namespace {
 
@@ -514,9 +519,12 @@ std::size_t allocationsToWrite(const values_type &values) {
 
 } // namespace
 
+// The exact text of the archive: each double and float as its shortest decimal, under keys of
+// nested objects and arrays, and long double as a hexadecimal float. A red means that the written
+// format changed, so that archives written by other builds may no longer read alike.
 TEST_CASE(
-    "GJsonArchive: floating-point values and nested keys are written as before",
-    "[common][archive][json]"
+    "GJsonArchive: floating-point text is the shortest decimal and long double is a hex float",
+    "[weft][archive][json]"
 ) {
     using dl = std::numeric_limits<double>;
     using fl = std::numeric_limits<float>;
@@ -578,12 +586,11 @@ TEST_CASE(
 
 TEST_CASE(
     "GJsonArchive: writing a floating-point value builds no string of its own",
-    "[common][archive][json]"
+    "[weft][archive][json]"
 ) {
     // What the JSON tree itself allocates per object is the same for both sides of the comparison,
-    // so the difference of a thousand more objects is what the writer adds. Before, a double whose
-    // text needs the heap cost 2 allocations more than an integer (the JSON string and a temporary
-    // std::string)
+    // so the difference of a thousand more objects is what the writer adds: one allocation per
+    // double, its JSON string. Guards against a temporary std::string per floating-point value.
     const auto growth = [](const auto &make) {
         return allocationsToWrite(make(2000)) - allocationsToWrite(make(1000));
     };
@@ -622,7 +629,7 @@ struct LongKeyInner {
 
 TEST_CASE(
     "GJsonArchive: keeping the key of a nested node allocates nothing per node",
-    "[common][archive][json]"
+    "[weft][archive][json]"
 ) {
     // Each element of the array is a nested object, opened while the long member name of the
     // element before is the pending key. What the JSON tree allocates per object is the same for

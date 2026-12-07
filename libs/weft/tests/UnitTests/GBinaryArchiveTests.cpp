@@ -27,6 +27,11 @@
  *
  ********************************************************************************/
 
+// What only the binary format has: the width of a value on the wire, the portable form of long
+// double, and the checks of the lengths and counts read from the stream, which must end in a
+// GWeftException and never in a read past the end or a large allocation. The round trips of every
+// value shape through both formats are in GArchiveTypeCatalogueTests.
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
@@ -52,7 +57,7 @@ using Gem::Weft::makeArray;
 using Gem::Weft::Testing::allocationControl;
 using Gem::Weft::Tests::roundTrip;
 
-TEST_CASE("GBinaryArchive: natural width is honoured on the wire", "[common][archive][binary]") {
+TEST_CASE("GBinaryArchive: natural width is honoured on the wire", "[weft][archive][binary]") {
     GBinaryOArchive oa;
     std::uint8_t byte = 7;
     std::uint64_t word = 7;
@@ -61,7 +66,7 @@ TEST_CASE("GBinaryArchive: natural width is honoured on the wire", "[common][arc
     CHECK(oa.str().size() == 1 + 8); // one byte for the u8, eight for the u64
 }
 
-TEST_CASE("GBinaryArchive: makeArray writes no length prefix", "[common][archive][binary]") {
+TEST_CASE("GBinaryArchive: makeArray writes no length prefix", "[weft][archive][binary]") {
     // The caller supplies the count both ways, so the stream holds the elements only: 3 doubles are
     // exactly 3 * 8 bytes. Guards against a count written in front, which a reader that is handed
     // the count does not expect.
@@ -76,7 +81,7 @@ TEST_CASE("GBinaryArchive: makeArray writes no length prefix", "[common][archive
 // not cross-arch portable). The encoded width proves the canonical form.
 TEST_CASE(
     "GBinaryArchive: long double is a canonical 16-byte binary128",
-    "[common][archive][binary]"
+    "[weft][archive][binary]"
 ) {
     const long double v = std::numbers::pi_v<long double>;
     GBinaryOArchive oa;
@@ -98,7 +103,7 @@ TEST_CASE(
 
 TEST_CASE(
     "GBinaryArchive: a tuple or array of another size than the stream holds is refused",
-    "[common][archive][binary]"
+    "[weft][archive][binary]"
 ) {
     // The element count in the stream is checked against the size of the tuple or std::array.
     // Guards against a stream of three elements loaded into a type of two, which would leave the
@@ -126,7 +131,7 @@ TEST_CASE(
 // ---------------------------------------------------------------------------
 // Failure mode: reading past the end throws rather than reading garbage.
 
-TEST_CASE("GBinaryArchive: truncated stream throws on underflow", "[common][archive][binary]") {
+TEST_CASE("GBinaryArchive: truncated stream throws on underflow", "[weft][archive][binary]") {
     GBinaryOArchive oa;
     std::uint64_t v = 0xDEADBEEFCAFEBABEULL;
     oa & v;
@@ -138,8 +143,8 @@ TEST_CASE("GBinaryArchive: truncated stream throws on underflow", "[common][arch
 
 // ---------------------------------------------------------------------------
 // Failure mode: a forged length or count from the stream ends in GWeftException -- never in a
-// read past the end, a std::length_error or a huge allocation. The length check once computed
-// cursor + length, which wraps for a length near 2^64, and vector<bool> reserved a count taken
+// read past the end, a std::length_error or a huge allocation. Guards against a bounds check that
+// computes cursor + length (it wraps for a length near 2^64) and against reserving a count read
 // from the stream.
 
 namespace {
@@ -186,7 +191,7 @@ std::size_t largeAllocationsForForgedCount(std::uint64_t n) {
 
 TEST_CASE(
     "GBinaryArchive: a forged string length throws and does not wrap the bounds check",
-    "[common][archive][binary]"
+    "[weft][archive][binary]"
 ) {
     constexpr std::uint64_t MAX = std::numeric_limits<std::uint64_t>::max();
     checkForgedPrefixThrows<std::string>(MAX);
@@ -196,7 +201,7 @@ TEST_CASE(
 
 TEST_CASE(
     "GBinaryArchive: a forged sequence count throws and is not allocated",
-    "[common][archive][binary]"
+    "[weft][archive][binary]"
 ) {
     constexpr std::uint64_t COUNT = std::uint64_t{1} << 62;
     checkForgedPrefixThrows<std::vector<std::int32_t>>(COUNT);

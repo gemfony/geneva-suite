@@ -27,6 +27,12 @@
  *
  ********************************************************************************/
 
+// The registry of a polymorphic hierarchy, through which a pointer to its root is written with the
+// tag of its dynamic type and read back as an object of that type: registering, creating by tag,
+// the tag of an object, the messages for an unregistered type or tag, and registering and reading
+// on several threads at once. A red means that a checkpoint or a message of such a hierarchy would
+// be written or read as the wrong type, or not at all.
+
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
@@ -88,7 +94,7 @@ struct DerB : RootT<tag_type> {
 // ---------------------------------------------------------------------------
 // Basic round trip: register, create-by-tag, tag-of-object.
 
-TEST_CASE("GPolymorphicRegistryT: register / create / tagOf round trip", "[common][polyregistry]") {
+TEST_CASE("GPolymorphicRegistryT: register / create / tagOf round trip", "[weft][polyregistry]") {
     struct Tag {};
     using Root = RootT<Tag>;
     using A = DerA<Tag>;
@@ -121,7 +127,7 @@ TEST_CASE("GPolymorphicRegistryT: register / create / tagOf round trip", "[commo
 
 TEST_CASE(
     "GPolymorphicRegistryT: tagOf uses the dynamic type through a base reference",
-    "[common][polyregistry]"
+    "[weft][polyregistry]"
 ) {
     struct Tag {};
     using Root = RootT<Tag>;
@@ -139,7 +145,7 @@ TEST_CASE(
 
 TEST_CASE(
     "GPolymorphicRegistryT: identical (type and tag) re-registration is idempotent",
-    "[common][polyregistry]"
+    "[weft][polyregistry]"
 ) {
     struct Tag {};
     using Root = RootT<Tag>;
@@ -150,10 +156,7 @@ TEST_CASE(
     CHECK(GPolymorphicRegistryT<Root>::size() == 1);
 }
 
-TEST_CASE(
-    "GPolymorphicRegistryT: a tag bound to a different type throws",
-    "[common][polyregistry]"
-) {
+TEST_CASE("GPolymorphicRegistryT: a tag bound to a different type throws", "[weft][polyregistry]") {
     struct Tag {};
     using Root = RootT<Tag>;
     using A = DerA<Tag>;
@@ -165,7 +168,7 @@ TEST_CASE(
 
 TEST_CASE(
     "GPolymorphicRegistryT: a type re-registered under a different tag throws",
-    "[common][polyregistry]"
+    "[weft][polyregistry]"
 ) {
     struct Tag {};
     using Root = RootT<Tag>;
@@ -178,7 +181,7 @@ TEST_CASE(
 // ---------------------------------------------------------------------------
 // Failure modes on read.
 
-TEST_CASE("GPolymorphicRegistryT: create() on an unknown tag throws", "[common][polyregistry]") {
+TEST_CASE("GPolymorphicRegistryT: create() on an unknown tag throws", "[weft][polyregistry]") {
     struct Tag {};
     using Root = RootT<Tag>;
     CHECK_THROWS_AS(GPolymorphicRegistryT<Root>::create("nope"), GWeftException);
@@ -186,7 +189,7 @@ TEST_CASE("GPolymorphicRegistryT: create() on an unknown tag throws", "[common][
 
 TEST_CASE(
     "GPolymorphicRegistryT: tagOf() on an unregistered dynamic type throws",
-    "[common][polyregistry]"
+    "[weft][polyregistry]"
 ) {
     struct Tag {};
     using Root = RootT<Tag>;
@@ -195,11 +198,11 @@ TEST_CASE(
     CHECK_THROWS_AS(GPolymorphicRegistryT<Root>::tagOf(concrete), GWeftException);
 }
 
-// The message named the identity-only macro and the mangled type ("1P"): it names the macro a
-// user writes for a class that is checkpointed or sent, and the type as it is written in C++.
+// The message names GEM_REGISTER_ARCHIVABLE, the macro for a class that is checkpointed or sent,
+// and the demangled type; guards against a message that shows a mangled name.
 TEST_CASE(
     "GPolymorphicRegistryT: tagOf() names the registration macro and the readable type",
-    "[common][polyregistry]"
+    "[weft][polyregistry]"
 ) {
     struct Tag {};
     using Root = RootT<Tag>;
@@ -220,7 +223,7 @@ TEST_CASE(
 
 TEST_CASE(
     "GPolymorphicRegistryT: tags() returns every tag in sorted order",
-    "[common][polyregistry]"
+    "[weft][polyregistry]"
 ) {
     struct Tag {};
     using Root = RootT<Tag>;
@@ -241,7 +244,7 @@ TEST_CASE(
 
 TEST_CASE(
     "GPolymorphicRegistryT: registries are isolated per hierarchy root",
-    "[common][polyregistry]"
+    "[weft][polyregistry]"
 ) {
     struct TagX {};
     struct TagY {};
@@ -289,7 +292,7 @@ private:
 
 TEST_CASE(
     "GPolymorphicRegistryT: explicit-factory overload constructs a private-ctor type",
-    "[common][polyregistry]"
+    "[weft][polyregistry]"
 ) {
     static_assert(
         not std::is_default_constructible_v<GPrivDer>,
@@ -340,7 +343,7 @@ GEM_REGISTER_TYPE(MacroB)
 
 TEST_CASE(
     "GPolymorphicRegistryT: GEM_REGISTER_TYPE populated the registry at startup",
-    "[common][polyregistry]"
+    "[weft][polyregistry]"
 ) {
     CHECK(GPolymorphicRegistryT<MacroRoot>::contains("MacroA"));
     CHECK(GPolymorphicRegistryT<MacroRoot>::contains("MacroB"));
@@ -478,7 +481,7 @@ GEM_REGISTER_ARCHIVABLE(ArchivedSquareWithALongTag)
 
 TEST_CASE(
     "GArchivePolymorphic: a polymorphic pointer is written and read without copying its tag",
-    "[common][polyregistry][archive]"
+    "[weft][polyregistry][archive]"
 ) {
     using Gem::Weft::GBinaryIArchive;
     using Gem::Weft::GBinaryOArchive;
