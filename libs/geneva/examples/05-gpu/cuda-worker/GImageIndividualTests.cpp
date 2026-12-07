@@ -1534,6 +1534,14 @@ void checkAgainstDefinition(MonaLisa::FitnessMeasure measure, double relative, G
  */
 constexpr double DEFINITION_FLOAT = 1e-6;
 
+/**
+ * The same for ms_ssim, whose score takes logarithms and powers of the sums over five scales and so
+ * spreads their rounding further: measured on an RTX 4090 and the host (gcc) up to 6.6e-7 in 480
+ * random pairs (median 6e-8), and once 1.5e-6. The scale of the smallest weight left out changes
+ * the score by 0.7e-2 to 3e-2 of it (12 pairs).
+ */
+constexpr double DEFINITION_FLOAT_MS_SSIM = 1e-5;
+
 TEST_CASE(
     "multi_resolution and ssim score images of several tiles by their definitions",
     "[examples][monalisa]"
@@ -1828,7 +1836,7 @@ void checkMsSsimAgainstDefinition(double relative, GKernel *kernel) {
 
 TEST_CASE("ms_ssim gives what its definition says", "[examples][monalisa]") {
     constexpr auto MS_SSIM = MonaLisa::FitnessMeasure::MS_SSIM;
-    checkMsSsimAgainstDefinition(DEFINITION_FLOAT, nullptr);
+    checkMsSsimAgainstDefinition(DEFINITION_FLOAT_MS_SSIM, nullptr);
     // An image scored against itself: 0, on canvases whose edges are and are not multiples of the
     // tiles and of 16 (the pixels of scale 5)
     for(auto const &[width, height] : std::vector<std::pair<int, int>>{{185, 177}, {176, 192}}) {
@@ -1851,7 +1859,7 @@ TEST_CASE("ms_ssim gives what its definition says", "[examples][monalisa]") {
 TEST_CASE("The GPU scores ms_ssim by its definition", "[examples][monalisa][gpu]") {
     constexpr auto MS_SSIM = MonaLisa::FitnessMeasure::MS_SSIM;
     GKernel kernel(MS_SSIM);
-    checkMsSsimAgainstDefinition(DEFINITION_FLOAT, &kernel);
+    checkMsSsimAgainstDefinition(DEFINITION_FLOAT_MS_SSIM, &kernel);
     // A uniform image against the background of its colour
     Canvas const grey{
         .width = 185,
