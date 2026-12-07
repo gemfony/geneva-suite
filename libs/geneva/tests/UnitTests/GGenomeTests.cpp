@@ -67,6 +67,8 @@
 #include "common/GCommonEnums.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
+#include "common/GReflectiveInterfaceT.hpp"
+#include "common/GSerializableFunctionObjectT.hpp"
 #include "common/GSettings.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "common/testing/GTestSupport.hpp"
@@ -100,8 +102,9 @@
 #include "hap/GRandomFactory.hpp"
 #include "hap/GRandomT.hpp"
 #include "oa/GAdaptionConfigInternals.hpp" // library-private: what an algorithm does with its configuration
-#include "weft/GBinaryArchive.hpp"         // the binary codec of the individual round trips
-#include "weft/GJsonArchive.hpp"           // the JSON codec of the individual round trips
+#include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (the test processors)
+#include "weft/GBinaryArchive.hpp"      // the binary codec of the individual round trips
+#include "weft/GJsonArchive.hpp"        // the JSON codec of the individual round trips
 #include <atomic>
 #include <chrono>
 #include <thread>
@@ -2854,6 +2857,384 @@ TEST_CASE(
 
     consumer->stopServer();
     CHECK_FALSE(any_threw.load());
+}
+
+/******************************************************************************/
+// A pre- or a post-processor that runs on a client changes the individual there. The networked
+// return must carry the changed parameters back to the server's element, with the fitness computed
+// for them.
+namespace Gem::Tests {
+
+/** @brief A pre-processor that moves every double parameter to 1.5 before the evaluation. */
+class GMovingPreProcessor final
+  : public Gem::Common::GReflectiveInterfaceT<
+        GMovingPreProcessor,
+        Gem::Common::GSerializableFunctionObjectT<GGenome>> {
+    friend struct Gem::Weft::GAccess;
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "GenomeTestsMovingPreProcessor";
+
+protected:
+    bool process_(GGenome &p) override {
+        p.setParameterValues<double>(std::vector<double>(p.countParameters<double>(), 1.5));
+        return true;
+    }
+};
+
+/**
+ * @brief A post-processor that refines an evaluated individual the way the shipped post-optimizer
+ * does: it evaluates a copy with every double parameter at 0.5 and loads that copy's parameters
+ * and fitness into the individual.
+ */
+class GMovingPostProcessor final
+  : public Gem::Common::GReflectiveInterfaceT<
+        GMovingPostProcessor,
+        Gem::Common::GSerializableFunctionObjectT<GGenome>> {
+    friend struct Gem::Weft::GAccess;
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "GenomeTestsMovingPostProcessor";
+
+protected:
+    bool process_(GGenome &p) override {
+        auto moved = p.clone<GGenome>();
+        moved->clearPostProcessor();
+        moved->setParameterValues<double>(
+            std::vector<double>(moved->countParameters<double>(), 0.5)
+        );
+        moved->mark_as_due_for_processing();
+        moved->process();
+        p.cannibalize(*moved);
+        return true;
+    }
+};
+
+/**
+ * @brief A post-processor that runs a small local search on the client: it halves one parameter
+ * at a time and keeps the step when the evaluated copy is better (a sum of squares is, for every
+ * value that is not 0).
+ */
+class GLocalSearchPostProcessor final
+  : public Gem::Common::GReflectiveInterfaceT<
+        GLocalSearchPostProcessor,
+        Gem::Common::GSerializableFunctionObjectT<GGenome>> {
+    friend struct Gem::Weft::GAccess;
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "GenomeTestsLocalSearchPostProcessor";
+
+protected:
+    bool process_(GGenome &p) override {
+        for(std::size_t k = 0; k < p.countParameters<double>(); ++k) {
+            auto step = p.clone<GGenome>();
+            step->clearPostProcessor();
+            auto values = step->parameterValues<double>();
+            values[k] /= 2.;
+            step->setParameterValues<double>(values);
+            step->mark_as_due_for_processing();
+            step->process();
+            if(step->rawFitness(0) < p.rawFitness(0)) {
+                p.cannibalize(*step);
+            }
+        }
+        return true;
+    }
+};
+
+/** @brief A post-processor that leaves the individual as it is. */
+class GKeepingPostProcessor final
+  : public Gem::Common::GReflectiveInterfaceT<
+        GKeepingPostProcessor,
+        Gem::Common::GSerializableFunctionObjectT<GGenome>> {
+    friend struct Gem::Weft::GAccess;
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "GenomeTestsKeepingPostProcessor";
+
+protected:
+    bool process_(GGenome &) override {
+        return true;
+    }
+};
+
+/**
+ * @brief A post-processor that gives the individual another layout (wider bounds) and keeps its
+ * internal values: only the layout changes.
+ */
+class GRelayoutPostProcessor final
+  : public Gem::Common::GReflectiveInterfaceT<
+        GRelayoutPostProcessor,
+        Gem::Common::GSerializableFunctionObjectT<GGenome>> {
+    friend struct Gem::Weft::GAccess;
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "GenomeTestsRelayoutPostProcessor";
+
+protected:
+    bool process_(GGenome &p) override {
+        auto const internal = p.internalFpValues();
+        GGenomeBuilder b;
+        b.add<double>(p.countParameters<double>(), Genome::Bounds{-20., 20.}).separateGroups();
+        p.setGenome(b.build());
+        p.setInternalFpValues(internal);
+        return true;
+    }
+};
+
+} // namespace Gem::Tests
+
+GEM_REGISTER_ARCHIVABLE(Gem::Tests::GMovingPreProcessor)       // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Tests::GMovingPostProcessor)      // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Tests::GLocalSearchPostProcessor) // NOLINT
+
+TEST_CASE(
+    "A networked return carries the parameters a pre- or post-processor changed on the client",
+    "[flat][wire][net][processing]"
+) {
+    // Guards against a client sending back only the fitness of an individual its processors moved:
+    // the server would then pair the new fitness with the old parameters.
+    namespace Courtier = Gem::Courtier;
+    namespace Consumers = Gem::Courtier::Consumers;
+    constexpr auto BIN = Gem::Common::SerializationMode::BINARY;
+
+    constexpr std::size_t N = 24;
+    constexpr std::size_t N_PARS = 4;
+    std::vector<std::unique_ptr<GGenome>> items;
+    std::vector<std::vector<double>> before;
+    for(std::size_t i = 0; i < N; ++i) {
+        auto ind = std::make_unique<GManyGroups>(N_PARS);
+        ind->randomInit(ActivityMode::ALL);
+        if(i % 3 == 0) {
+            ind->registerPreProcessor(std::make_shared<Gem::Tests::GMovingPreProcessor>());
+        }
+        else if(i % 3 == 1) {
+            ind->registerPostProcessor(std::make_shared<Gem::Tests::GMovingPostProcessor>());
+        }
+        before.push_back(ind->parameterValues<double>());
+        items.push_back(std::move(ind));
+    }
+
+    Courtier::GWebsocketConsumerConfig config{
+        .ip = "127.0.0.1",
+        .serialization_mode = BIN,
+        .n_threads = 2,
+        .client_prefetch_depth = 2,
+    };
+    auto const consumer = std::make_shared<Courtier::GWebsocketConsumerT<GGenome>>(config);
+    consumer->startServer();
+    config.port = consumer->port(); // the server chose a free port; its clients are told
+
+    constexpr std::size_t N_CLIENTS = 2;
+    std::vector<std::shared_ptr<Consumers::GWebsocketClientT<GGenome>>> clients;
+    std::vector<std::thread> client_threads;
+    std::atomic<bool> any_threw{false};
+    for(std::size_t c = 0; c < N_CLIENTS; ++c) {
+        auto const client = std::make_shared<Consumers::GWebsocketClientT<GGenome>>(config);
+        clients.push_back(client);
+        client_threads.emplace_back([client, &any_threw] {
+            try {
+                client->run();
+            }
+            catch(...) {
+                any_threw.store(true);
+            }
+        });
+    }
+
+    consumer->processBatch(
+        std::span<std::unique_ptr<GGenome>>(items.data(), items.size()),
+        Courtier::GSubmissionPolicy::full_success_or_fatal()
+    );
+
+    for(auto const &client : clients) {
+        client->flagCloseRequested();
+    }
+    for(auto &t : client_threads) {
+        if(t.joinable()) {
+            t.join();
+        }
+    }
+    consumer->stopServer();
+    CHECK_FALSE(any_threw.load());
+
+    for(std::size_t i = 0; i < N; ++i) {
+        INFO("item " << i);
+        REQUIRE(items[i]);
+        REQUIRE(items[i]->is_processed());
+        auto const values = items[i]->parameterValues<double>();
+        REQUIRE(values.size() == N_PARS);
+        std::vector<double> expected = before[i];
+        if(i % 3 == 0) {
+            expected.assign(N_PARS, 1.5);
+        }
+        else if(i % 3 == 1) {
+            expected.assign(N_PARS, 0.5);
+        }
+        double sum_of_squares = 0.;
+        for(std::size_t k = 0; k < N_PARS; ++k) {
+            CHECK(values[k] == Catch::Approx(expected[k]));
+            sum_of_squares += values[k] * values[k];
+        }
+        // The fitness belongs to the parameters the server holds
+        CHECK(items[i]->rawFitness(0) == Catch::Approx(sum_of_squares));
+    }
+}
+
+/******************************************************************************/
+TEST_CASE(
+    "A client that improves an individual by a local search returns the improved individual",
+    "[flat][wire][net][processing]"
+) {
+    // A client may run an optimization of its own on an individual: the server must end up with the
+    // point the client found and the fitness of that point, not with its own point.
+    namespace Courtier = Gem::Courtier;
+    namespace Consumers = Gem::Courtier::Consumers;
+    constexpr auto BIN = Gem::Common::SerializationMode::BINARY;
+
+    constexpr std::size_t N = 8;
+    constexpr std::size_t N_PARS = 3;
+    std::vector<std::unique_ptr<GGenome>> items;
+    std::vector<std::vector<double>> before;
+    for(std::size_t i = 0; i < N; ++i) {
+        auto ind = std::make_unique<GManyGroups>(N_PARS);
+        ind->randomInit(ActivityMode::ALL);
+        ind->registerPostProcessor(std::make_shared<Gem::Tests::GLocalSearchPostProcessor>());
+        before.push_back(ind->parameterValues<double>());
+        items.push_back(std::move(ind));
+    }
+
+    Courtier::GWebsocketConsumerConfig config{
+        .ip = "127.0.0.1",
+        .serialization_mode = BIN,
+        .n_threads = 2,
+        .client_prefetch_depth = 2,
+    };
+    auto const consumer = std::make_shared<Courtier::GWebsocketConsumerT<GGenome>>(config);
+    consumer->startServer();
+    config.port = consumer->port(); // the server chose a free port; its client is told
+
+    auto const client = std::make_shared<Consumers::GWebsocketClientT<GGenome>>(config);
+    std::atomic<bool> client_threw{false};
+    std::thread client_thread([client, &client_threw] {
+        try {
+            client->run();
+        }
+        catch(...) {
+            client_threw.store(true);
+        }
+    });
+
+    consumer->processBatch(
+        std::span<std::unique_ptr<GGenome>>(items.data(), items.size()),
+        Courtier::GSubmissionPolicy::full_success_or_fatal()
+    );
+
+    client->flagCloseRequested();
+    client_thread.join();
+    consumer->stopServer();
+    CHECK_FALSE(client_threw.load());
+
+    for(std::size_t i = 0; i < N; ++i) {
+        INFO("item " << i);
+        REQUIRE(items[i]);
+        REQUIRE(items[i]->is_processed());
+        auto const values = items[i]->parameterValues<double>();
+        REQUIRE(values.size() == N_PARS);
+        double sum_before = 0.;
+        double sum_after = 0.;
+        for(std::size_t k = 0; k < N_PARS; ++k) {
+            // Each halving of a value that is not 0 improves the sum of squares, so all were kept
+            CHECK(values[k] == Catch::Approx(before[i][k] / 2.));
+            sum_before += before[i][k] * before[i][k];
+            sum_after += values[k] * values[k];
+        }
+        CHECK(items[i]->rawFitness(0) == Catch::Approx(sum_after));
+        CHECK(items[i]->rawFitness(0) < sum_before);
+    }
+}
+
+/******************************************************************************/
+TEST_CASE(
+    "A worker returns the whole individual exactly when its processing changed it",
+    "[flat][wire][processing]"
+) {
+    // Guards against two failures: a return of the results only for an individual whose layout a
+    // processor changed, and a return of the whole individual although nothing changed.
+    using Gem::Courtier::GWireProtocolT;
+    using WireCommand = Gem::Geneva::Genome::GenevaCommand;
+    static constexpr std::size_t N_PARS = 3;
+
+    const auto processed_with =
+        [](const std::shared_ptr<Gem::Common::GSerializableFunctionObjectT<GGenome>> &post) {
+            auto ind = std::make_unique<GManyGroups>(N_PARS);
+            ind->randomInit(ActivityMode::ALL);
+            if(post) {
+                ind->registerPostProcessor(post);
+            }
+            auto server = ind->clone<GGenome>();
+            ind->mark_as_due_for_processing();
+            ind->process();
+            return std::pair{std::move(ind), std::move(server)};
+        };
+
+    std::uint32_t tag = 0;
+    GWireProtocolT<GGenome>::payload_type payload;
+
+    SECTION("no processor: the results only") {
+        auto const [worker, server] = processed_with(nullptr);
+        CHECK_FALSE(GWireProtocolT<GGenome>::buildReturn(*worker, tag, payload));
+        CHECK(tag == static_cast<std::uint32_t>(WireCommand::EVALUATION));
+    }
+
+    SECTION("a processor that changes nothing: the results only") {
+        auto const [worker, server] =
+            processed_with(std::make_shared<Gem::Tests::GKeepingPostProcessor>());
+        CHECK_FALSE(GWireProtocolT<GGenome>::buildReturn(*worker, tag, payload));
+        CHECK(tag == static_cast<std::uint32_t>(WireCommand::EVALUATION));
+    }
+
+    SECTION("a processor that changes the layout only: the whole individual, and its layout") {
+        auto const [worker, server] =
+            processed_with(std::make_shared<Gem::Tests::GRelayoutPostProcessor>());
+        REQUIRE(worker->layout()->layoutId() != server->layout()->layoutId());
+        CHECK(GWireProtocolT<GGenome>::buildReturn(*worker, tag, payload));
+        CHECK(tag == static_cast<std::uint32_t>(WireCommand::EVALUATED_AND_MODIFIED));
+
+        GWireProtocolT<GGenome>::applyReturn(*server, tag, nullptr, worker.get());
+        CHECK(server->layout()->layoutId() == worker->layout()->layoutId());
+        CHECK(server->parameterValues<double>() == worker->parameterValues<double>());
+    }
 }
 
 /******************************************************************************/
