@@ -303,6 +303,7 @@ TEST_CASE(
     );
     CHECK(all_marked(third));
     CHECK(calls.load() == 3 * N_ITEMS);
+    CHECK(returned.load() == 0); // neither client has left run() while its server is there
 
     consumer.reset(); // the clients notice and return on their own
     const auto give_up_at = std::chrono::steady_clock::now() + 5s;

@@ -54,7 +54,6 @@
 #include <vector>
 
 #include <boost/asio/any_io_executor.hpp>
-#include <boost/asio/executor_work_guard.hpp>
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/post.hpp>
 #include <boost/asio/strand.hpp>
@@ -64,7 +63,6 @@
 #include "GMPIFakeCalls.hpp"
 #include "GPeerTestRole.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
-#include "common/concurrency/GThreadGroup.hpp"
 #include "common/testing/GTestSupport.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
@@ -74,7 +72,6 @@
 #include "courtier/transport/GPeerClientT.hpp"
 #include "courtier/transport/GPeerI.hpp"
 
-using Gem::Common::Concurrency::GThreadGroup;
 using Gem::Courtier::GWirePeerId;
 using Gem::Courtier::Consumers::GIoContext;
 using Gem::Courtier::Consumers::GMPIConnector;
@@ -83,6 +80,7 @@ using Gem::Courtier::Consumers::GMPIPeerOptions;
 using Gem::Courtier::Consumers::GPeerClose;
 using Gem::Courtier::Consumers::GPeerI;
 using Gem::Courtier::Tests::GExecutorHold;
+using Gem::Courtier::Tests::GIoThreads;
 using Gem::Courtier::Tests::GMPIFakeWorld;
 using Gem::Courtier::Tests::GRole;
 using Gem::Courtier::Tests::makeRole;
@@ -115,43 +113,6 @@ bool flushed(const boost::asio::any_io_executor &executor) {
     boost::asio::post(executor, [done] { done->count_down(); });
     return done->wait_for(PATIENCE);
 }
-
-/******************************************************************************/
-/** @brief An io context with threads of its own, which can be stopped, joined and shut down */
-class GPool {
-public:
-    /** @brief @param n_threads How many threads run the context */
-    explicit GPool(std::size_t n_threads) {
-        for(std::size_t i = 0; i < n_threads; ++i) {
-            threads_.create_thread([this] { ctx_.run(); });
-        }
-    }
-    /** @brief Stops and joins, if that has not been done */
-    ~GPool() {
-        this->join();
-    }
-    GPool(const GPool &) = delete;
-    GPool(GPool &&) = delete;
-    GPool &operator=(const GPool &) = delete;
-    GPool &operator=(GPool &&) = delete;
-
-    /** @brief @return The executor of the context */
-    boost::asio::any_io_executor executor() {
-        return ctx_.get_executor();
-    }
-    /** @brief Stops the context and joins its threads: no handler runs afterwards */
-    void join() {
-        guard_.reset();
-        ctx_.stop();
-        threads_.join_all();
-    }
-
-private:
-    GIoContext ctx_; ///< The context
-    boost::asio::executor_work_guard<GIoContext::executor_type> guard_ =
-        boost::asio::make_work_guard(ctx_);
-    GThreadGroup threads_; ///< Its threads
-};
 
 /******************************************************************************/
 /**
@@ -237,13 +198,13 @@ public:
     GMPIListener &listener() {
         return *listener_;
     }
-    GPool &pool() {
+    GIoThreads &pool() {
         return pool_;
     }
 
 private:
     std::unique_ptr<GMPIListener> listener_; ///< Destroyed after the pool's context
-    GPool pool_;                             ///< Where the peers' handlers run
+    GIoThreads pool_;                        ///< Where the peers' handlers run
     bool started_ = false;                   ///< start() was called
     mutable std::mutex mutex_;               ///< Guards roles_
     /// The roles made (their peers hold them too, until they let go)
@@ -302,7 +263,7 @@ public:
 private:
     std::shared_ptr<GRole> role_ = makeRole(); ///< The role of the end
     std::unique_ptr<GMPIConnector> connector_; ///< Destroyed after the thread is joined
-    GPool pool_{1};                            ///< The client's io thread
+    GIoThreads pool_{1};                       ///< The client's io thread
 };
 
 } /* anonymous namespace */
@@ -611,7 +572,7 @@ TEST_CASE(
 // NOLINTNEXTLINE(readability-function-cognitive-complexity,readability-function-size) -- linear; Catch2 macros count
 TEST_CASE("MPI transport: the connector", "[courtier][mpi]") {
     const auto world = std::make_shared<GMPIFakeWorld>(2);
-    GPool pool(1);
+    GIoThreads pool(1);
     auto connector = std::make_unique<GMPIConnector>(world->calls(1), optionsWith());
     CHECK_FALSE(connector->reconnectable());
 
@@ -911,7 +872,7 @@ TEST_CASE("MPI transport: a communicator of one rank is refused at the start", "
 
     SECTION("the listener") {
         GMPIListener listener(world->calls(0), optionsWith());
-        GPool pool(1);
+        GIoThreads pool(1);
         const std::string what = refusal([&] {
             listener.start(pool.executor(), [](const std::shared_ptr<GPeerI> &, GWirePeerId) {});
         });
@@ -944,8 +905,10 @@ TEST_CASE("MPI transport: a communicator of one rank is refused at the start", "
  */
 // NOLINTNEXTLINE(readability-function-cognitive-complexity,readability-function-size) -- linear; Catch2 macros count
 TEST_CASE("MPI transport: the end of a rank that falls silent ends as SILENT", "[courtier][mpi]") {
-    constexpr auto INTERVAL = 100ms;
-    constexpr auto MARGIN = 300ms;
+    // Intervals long enough that a loaded host or a sanitizer build ends the silence within one
+    // more of them
+    constexpr auto INTERVAL = 500ms;
+    constexpr auto MARGIN = INTERVAL;
     const auto world = std::make_shared<GMPIFakeWorld>(2);
     GMPIPeerOptions options = optionsWith();
     options.poll.keep_alive = INTERVAL;

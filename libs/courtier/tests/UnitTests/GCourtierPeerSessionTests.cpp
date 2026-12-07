@@ -54,6 +54,7 @@
 #include "GDemoProcessingContainers.hpp"
 #include "GInProcessPeer.hpp"
 #include "GInProcessTestSupport.hpp"
+#include "common/GScopeExitT.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
 #include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GTestSupport.hpp"
@@ -835,6 +836,7 @@ TEST_CASE(
 ) {
     auto log = std::make_shared<GCapturedLog>();
     GEM_LOGGER.addLogTarget(log);
+    const Gem::Common::GScopeExitT reset_log([] { GEM_LOGGER.resetLogTargets(); });
     GFakeConsumer consumer;
     GIoThreads server;
     GIoThreads client;
@@ -858,5 +860,4 @@ TEST_CASE(
             .size() == 1
     );
     CHECK(log->messagesWith({"cannot"}).empty());
-    GEM_LOGGER.resetLogTargets();
 }

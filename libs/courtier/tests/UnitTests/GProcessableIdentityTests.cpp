@@ -257,6 +257,7 @@ TEST_CASE(
 
     GTwoResultItem a;
     a.registerPostProcessor(std::make_shared<GIdlePostProcessor>());
+    a.vetoPreProcessing(true);
     a.vetoPostProcessing(true);
     (void)a.process();
     REQUIRE(a.is_processed());
@@ -268,10 +269,11 @@ TEST_CASE(
         CHECK(restored.numberOfResults() == 2);
         CHECK(restored.storedResult(0) == a.storedResult(0));
         CHECK(restored.storedResult(1) == a.storedResult(1));
-        CHECK(restored.mayBePreProcessed());
+        CHECK_FALSE(restored.mayBePreProcessed());
         CHECK_FALSE(restored.mayBePostProcessed());
         REQUIRE(restored.postProcessor() != nullptr);
         CHECK(restored.postProcessor() != a.postProcessor()); // its own copy
+        CHECK(dynamic_cast<const GIdlePostProcessor *>(restored.postProcessor().get()) != nullptr);
     };
 
     SECTION("binary") {

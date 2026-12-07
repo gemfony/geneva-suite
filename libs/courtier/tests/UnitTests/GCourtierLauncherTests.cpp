@@ -69,6 +69,7 @@
 // Geneva header files go here
 #include "GDemoProcessingContainers.hpp"
 #include "common/GJsonIO.hpp"
+#include "common/GScopeExitT.hpp"
 #include "common/record/GRecorder.hpp"
 #include "common/testing/GScratchDirectory.hpp"
 #include "common/testing/GStandardTests.hpp"
@@ -1308,8 +1309,16 @@ TEST_CASE("Launcher: a module that cannot be loaded or does not hold its consume
         std::filesystem::path(GEM_LAUNCHER_TEST_MODULE_DIR) / "libgem_launcher_test_threads.so",
         scratch.path() / "libgem_launcher_test_misnamed.so"
     );
-    // The copy contributes "threads": a catalogue that holds the name already would refuse it
-    (void)Gem::Courtier::consumerCatalog<GSimpleContainer>()->remove("threads");
+    // The copy contributes "threads": a catalogue that holds the name already would refuse it. The
+    // default consumer is put back at the end, also when a check fails, for the cases that follow.
+    const auto catalog = Gem::Courtier::consumerCatalog<GSimpleContainer>();
+    Gem::Courtier::GConsumerProviderPtrT<GSimpleContainer> threads;
+    REQUIRE(catalog->get("threads", threads));
+    REQUIRE(catalog->remove("threads"));
+    const Gem::Common::GScopeExitT put_back([catalog, threads] {
+        (void)catalog->remove("threads"); // what the misnamed module may have contributed
+        (void)catalog->setOnce("threads", threads);
+    });
     const GConsumerModules modules{.directory = scratch.path(), .prefix = "libgem_launcher_test_"};
     const auto refusal = [&](const std::string &consumer) {
         return refusalOf([&] {

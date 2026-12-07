@@ -68,6 +68,7 @@
 #include "common/GLogger.hpp"
 #include "common/GModuleManifest.hpp"
 #include "common/GMoveOnlyFunctionT.hpp"
+#include "common/GScopeExitT.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
 #include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GTestSupport.hpp"
@@ -565,6 +566,7 @@ TEST_CASE(
     auto items = makeBatch(2);
     {
         GWorld world;
+        const auto watch = std::make_shared<GInProcessPeerWatch>();
         const auto client = world.client(
             GPeerClientOptions{
                 .name = "holding client",
@@ -574,7 +576,7 @@ TEST_CASE(
             },
             evaluations,
             500ms,
-            nullptr,
+            watch,
             AS_IS
         );
         // The batch ends with the run, before a result can come back: its slots are filled with
@@ -593,7 +595,11 @@ TEST_CASE(
         // One item is evaluated, the other held (or still being decoded): the run ends now.
         REQUIRE(eventually([&] { return evaluations->total.load() == 1; }));
         REQUIRE(eventually([&] { return world.counts().n_work.load() == 2; }));
-        std::this_thread::sleep_for(50ms);
+        // The client holds the second item: the HELLO and both WORKs have reached it
+        REQUIRE(eventually([&] {
+            const auto end = watch->last();
+            return end && end->nDelivered() >= 3;
+        }));
         world.shell().stopServer();
         batch.get();
         REQUIRE(eventually([&] { return world.clientsDone(); }));
@@ -629,11 +635,10 @@ TEST_CASE(
     REQUIRE(world.runBatch(items));
     CHECK(evaluations->total.load() == 24);
     CHECK(evaluations->mostAtOnce() == 2);
-    std::size_t n_by_processor = 0;
     for(std::size_t i = 0; i < items.size(); ++i) {
-        n_by_processor += evaluations->of(i);
+        INFO("item " << i);
+        CHECK(evaluations->of(i) == 1); // by the processor, once
     }
-    CHECK(n_by_processor == 24);
 }
 
 namespace {
@@ -1204,7 +1209,8 @@ TEST_CASE(
         nullptr,
         AS_IS
     );
-    std::this_thread::sleep_for(1500ms); // several attempts are refused meanwhile
+    // It tries again and again, and does not give up
+    REQUIRE(eventually([&] { return world.route().nRefused() >= 3; }));
     CHECK_FALSE(world.clientsDone());
 
     world.route().set(world.listener());
@@ -2070,8 +2076,12 @@ TEST_CASE(
         auto items = heldItems(3);
         auto batch = world.batch(items);
         REQUIRE(eventually([&] { return started->load() == 1 && world.corrupted(); }));
-        // The bad frame is decoded (in-process, at once): the client ends
-        std::this_thread::sleep_for(300ms);
+        // The bad frame has reached the client (after the HELLO and two WORKs), whose role decodes
+        // it as it is delivered: the client ends
+        REQUIRE(eventually([&] {
+            const auto end = world.watch().last();
+            return end && end->nDelivered() >= 4;
+        }));
         permits->release(3);
         REQUIRE(eventually([&] { return world.clientDone(); }));
         world.shell().stopServer();
@@ -2601,6 +2611,7 @@ TEST_CASE("GPeerClientT: a server of another build ends the client", "[courtier]
     // What the client logs goes here for the duration of this test.
     const auto log = std::make_shared<GCapturedLog>();
     GEM_LOGGER.addLogTarget(log);
+    const Gem::Common::GScopeExitT reset_log([] { GEM_LOGGER.resetLogTargets(); });
     const GGreetingServer other{std::string(OTHER_COMMIT), ""};
     GWorld world;
     world.route().set(other.listener());
@@ -2625,7 +2636,6 @@ TEST_CASE("GPeerClientT: a server of another build ends the client", "[courtier]
                                    Gem::Common::gemCommit(),
                                    GEM_VERSION_STRING})
                     .empty());
-    GEM_LOGGER.resetLogTargets();
 }
 
 // The HELLO is checked on every connection, not only on the first: a server that comes back as
@@ -2636,6 +2646,7 @@ TEST_CASE(
 ) {
     const auto log = std::make_shared<GCapturedLog>();
     GEM_LOGGER.addLogTarget(log);
+    const Gem::Common::GScopeExitT reset_log([] { GEM_LOGGER.resetLogTargets(); });
     // The first connection names this build and ends with ERROR at the client's PULL; the second
     // names another build.
     const GGreetingServer
@@ -2649,7 +2660,6 @@ TEST_CASE(
     CHECK_FALSE(
         log->messagesWith({"The server was built from another commit", OTHER_COMMIT}).empty()
     );
-    GEM_LOGGER.resetLogTargets();
 }
 
 // The identity of the program is one per process (Gem::Common::setProgramIdentity()), so this case
@@ -2664,6 +2674,7 @@ TEST_CASE(
     // What the clients log goes here for the duration of this test.
     const auto log = std::make_shared<GCapturedLog>();
     GEM_LOGGER.addLogTarget(log);
+    const Gem::Common::GScopeExitT reset_log([] { GEM_LOGGER.resetLogTargets(); });
 
     // This client's program has no identity: not checked; the client says so once, though it is
     // greeted twice (the server ends the first connection with ERROR, the second with RUN_ENDED).
@@ -2714,7 +2725,6 @@ TEST_CASE(
     CHECK(got.program() == "this program");
     CHECK(Gem::Courtier::helloMismatch(got).empty());
     CHECK(Gem::Courtier::helloProgramUnchecked(got).empty());
-    GEM_LOGGER.resetLogTargets();
 }
 
 /******************************************************************************/
@@ -3027,6 +3037,8 @@ TEST_CASE(
     const auto evaluations = std::make_shared<Evaluations>();
     evaluator_buffers.arm(true);
     {
+        // Disarmed also when a check below fails half-way, so that no later case is observed
+        const Gem::Common::GScopeExitT disarm([] { evaluator_buffers.arm(false); });
         GWorld world;
         const auto client = world.client(
             std::make_unique<GResultCheckingConnector>(world.sharedRoute(), sent),
@@ -3045,7 +3057,6 @@ TEST_CASE(
         REQUIRE(world.runBatch(items));
         REQUIRE(eventually([&] { return world.clientsDone(); }));
     }
-    evaluator_buffers.arm(false);
     CHECK_FALSE(evaluator_buffers.overflowed());
     CHECK(sent->n.load() == LIMIT);
     CHECK(sent->in_encoder_buffer.load() == sent->n.load());

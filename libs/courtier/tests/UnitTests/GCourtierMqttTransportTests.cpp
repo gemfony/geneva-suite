@@ -68,7 +68,7 @@ using Gem::Courtier::Consumers::GPeerClose;
 using Gem::Courtier::Consumers::GPeerEnd;
 using Gem::Courtier::Consumers::GPeerHandlers;
 using Gem::Courtier::Consumers::GPeerI;
-using Gem::Courtier::Tests::GJoinableIo;
+using Gem::Courtier::Tests::GIoThreads;
 using Gem::Courtier::Tests::GMqttServer;
 using Gem::Courtier::Tests::GOwnBroker;
 using Gem::Courtier::Tests::GRole;
@@ -163,7 +163,7 @@ TEST_CASE(
     constexpr int N_MESSAGES = 200;
     const GMqttOptions options = mqttTestOptions();
     GMqttServer server(options);
-    GJoinableIo client_io(1);
+    GIoThreads client_io(1, GIoThreads::AtEnd::DRAIN);
     GMqttConnector connector(options);
 
     auto [client_end, error] =
@@ -219,7 +219,7 @@ TEST_CASE(
     GMqttOptions options = mqttTestOptions();
     options.port = broker.port();
     GMqttServer server(options);
-    GJoinableIo client_io(1);
+    GIoThreads client_io(1, GIoThreads::AtEnd::DRAIN);
     GMqttConnector connector(options);
     auto [client_end, error] =
         mqttConnect(connector, boost::asio::make_strand(client_io.executor()));
@@ -267,10 +267,13 @@ TEST_CASE("MQTT transport: a connection costs its ends a few megabytes", "[court
     constexpr std::size_t N_CONNECTIONS = 4;
     const GMqttOptions options = mqttTestOptions();
     GMqttServer server(options);
-    GJoinableIo client_io(1);
+    GIoThreads client_io(1, GIoThreads::AtEnd::DRAIN);
     GMqttConnector connector(options);
 
     const std::size_t before = residentKiB();
+    REQUIRE(
+        before > 0
+    ); // the resident size can be read here; else the check below measures nothing
     std::vector<std::shared_ptr<GRole>> roles;
     for(std::size_t i = 0; i < N_CONNECTIONS; ++i) {
         auto [client_end, error] =
@@ -307,7 +310,7 @@ TEST_CASE(
     options.port = closed.port();
     const std::string where = "127.0.0.1:" + std::to_string(closed.port());
 
-    GJoinableIo handlers(1);
+    GIoThreads handlers(1, GIoThreads::AtEnd::DRAIN);
     GMqttListener listener("MQTT test listener", options);
     std::string refusal;
     try {
@@ -321,7 +324,7 @@ TEST_CASE(
     }
     CHECK(refusal.contains(where));
 
-    GJoinableIo client_io(1);
+    GIoThreads client_io(1, GIoThreads::AtEnd::DRAIN);
     GMqttConnector connector(options);
     auto [client_end, error] =
         mqttConnect(connector, boost::asio::make_strand(client_io.executor()));
@@ -346,7 +349,7 @@ TEST_CASE(
     GTcpRelay relay(options.port);
     GMqttOptions through_relay = options;
     through_relay.port = relay.port();
-    GJoinableIo client_io(1);
+    GIoThreads client_io(1, GIoThreads::AtEnd::DRAIN);
     GMqttConnector connector(through_relay);
 
     auto [client_end, error] =
@@ -389,7 +392,7 @@ TEST_CASE(
 ) {
     const GMqttOptions options = mqttTestOptions();
     GMqttServer server(options);
-    GJoinableIo client_io(1);
+    GIoThreads client_io(1, GIoThreads::AtEnd::DRAIN);
     GMqttConnector connector(options);
     auto [client_end, error] =
         mqttConnect(connector, boost::asio::make_strand(client_io.executor()));
@@ -435,7 +438,7 @@ TEST_CASE("MQTT transport: a client of another topic prefix is not taken on", "[
     const GMqttOptions options = mqttTestOptions(1s);
     GMqttServer server(options);
     GMqttOptions other = mqttTestOptions(1s);
-    GJoinableIo client_io(1);
+    GIoThreads client_io(1, GIoThreads::AtEnd::DRAIN);
 
     GMqttConnector stranger(other);
     auto [stranger_end, stranger_error] =

@@ -58,29 +58,26 @@
 #include <thread>
 #include <vector>
 
-#include <boost/asio/executor_work_guard.hpp>
-
 #include <mpi.h>
 
+#include "GInProcessTestSupport.hpp"
 #include "GPeerTestRole.hpp"
 #include "common/GCommandLineParser.hpp"
 #include "common/GParserBuilder.hpp"
-#include "common/concurrency/GThreadGroup.hpp"
 #include "common/testing/GTestSupport.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/mpi/GMPICalls.hpp"
 #include "courtier/mpi/GMPIEnvironment.hpp"
-#include "courtier/transport/GIoContext.hpp"
 #include "courtier/transport/GMPIPeerTransport.hpp"
 
 using Gem::Courtier::GWirePeerId;
-using Gem::Courtier::Consumers::GIoContext;
 using Gem::Courtier::Consumers::GMPICalls;
 using Gem::Courtier::Consumers::GMPIConnector;
 using Gem::Courtier::Consumers::GMPIEnvironment;
 using Gem::Courtier::Consumers::GMPIListener;
 using Gem::Courtier::Consumers::GMPIPeerOptions;
 using Gem::Courtier::Consumers::GPeerI;
+using Gem::Courtier::Tests::GIoThreads;
 using Gem::Courtier::Tests::GRole;
 using Gem::Courtier::Tests::makeRole;
 using namespace std::chrono_literals;
@@ -88,37 +85,6 @@ using namespace std::chrono_literals;
 namespace {
 
 constexpr auto PATIENCE = 20s; // how long a rank waits for what is due
-
-/** @brief An io context with threads of its own, which can be stopped and joined */
-class GPool {
-public:
-    explicit GPool(std::size_t n_threads) {
-        for(std::size_t i = 0; i < n_threads; ++i) {
-            threads_.create_thread([this] { ctx_.run(); });
-        }
-    }
-    ~GPool() {
-        this->join();
-    }
-    GPool(const GPool &) = delete;
-    GPool(GPool &&) = delete;
-    GPool &operator=(const GPool &) = delete;
-    GPool &operator=(GPool &&) = delete;
-    boost::asio::any_io_executor executor() {
-        return ctx_.get_executor();
-    }
-    void join() {
-        guard_.reset();
-        ctx_.stop();
-        threads_.join_all();
-    }
-
-private:
-    GIoContext ctx_;
-    boost::asio::executor_work_guard<GIoContext::executor_type> guard_ =
-        boost::asio::make_work_guard(ctx_);
-    Gem::Common::Concurrency::GThreadGroup threads_;
-};
 
 /** @brief Prints the outcome of a check and turns it into the exit code */
 int verdict(bool ok, const std::string &what) {
@@ -137,7 +103,7 @@ int submitter(const std::shared_ptr<GMPIEnvironment> &environment, bool session_
     std::vector<std::shared_ptr<GRole>> roles;
     bool ok = true;
     {
-        GPool pool(2);
+        GIoThreads pool(2);
         listener->start(pool.executor(), [&](const std::shared_ptr<GPeerI> &peer, GWirePeerId id) {
             if(session_fails && id == 1) {
                 throw std::runtime_error("the exerciser cannot make this session");
@@ -175,7 +141,7 @@ int client(const std::shared_ptr<GMPIEnvironment> &environment, bool session_fai
     const auto role = makeRole();
     role->when_open = [](GRole &self) { self.send("hello"); };
     {
-        GPool pool(1);
+        GIoThreads pool(1);
         auto connector = std::make_unique<GMPIConnector>(
             std::make_shared<GMPICalls>(environment),
             GMPIPeerOptions{.name = "exerciser client"}

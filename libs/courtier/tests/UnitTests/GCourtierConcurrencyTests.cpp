@@ -61,6 +61,7 @@
 #include <vector>
 
 #include "GDemoProcessingContainers.hpp"
+#include "GSimNetTestSupport.hpp"
 #include "common/GEnumerate.hpp"
 #include "common/testing/GTestSupport.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
@@ -78,44 +79,18 @@ using item_ptr = std::unique_ptr<GFaultyContainer>;
 
 // A unique, decodable stored number per (batch, slot), so we can verify each result came home to its
 // own batch's slot and was not mis-routed to another concurrent batch.
+constexpr std::size_t BATCH_STRIDE = 100'000; ///< More than the slots of any batch here
 std::size_t tag(std::size_t batch, std::size_t slot) {
-    return batch * 100'000 + slot;
+    return batch * BATCH_STRIDE + slot;
 }
 
-/**
- * @brief A GNetworkedConsumerT with no real transport: exposes checkout/checkin so a pool of test
- * driver threads can play "the shared client pool" against many concurrent dispatch_ submitters.
- */
-class GSimNetConsumer : public Courtier::GNetworkedConsumerT<GFaultyContainer> {
-public:
-    using Courtier::GNetworkedConsumerT<GFaultyContainer>::checkout;
-    using Courtier::GNetworkedConsumerT<GFaultyContainer>::checkin;
-    // For the tests of parked pulls
-    using Courtier::GNetworkedConsumerT<GFaultyContainer>::checkoutOrPark;
-    using Courtier::GNetworkedConsumerT<GFaultyContainer>::requeue;
-    using Courtier::GNetworkedConsumerT<GFaultyContainer>::requestStop;
-    using Courtier::GNetworkedConsumerT<GFaultyContainer>::setLateReturnBuffer;
-    using Courtier::GNetworkedConsumerT<GFaultyContainer>::lateReturnBufferSize;
-};
-
 using Gem::Common::Testing::eventually;
+using Gem::Courtier::Tests::driveUntil;
+using Gem::Courtier::Tests::GSimNetConsumer;
+using Gem::Courtier::Tests::GStopAtEndT;
 
-/**
- * @brief Stops @p consumer at the end of a scope. Declared after a submitter thread, it releases
- * a batch that still waits when a test fails half-way, so the thread can be joined and the test
- * ends instead of hanging. After a batch has completed it does nothing of interest.
- */
-struct GStopAtEnd {
-    GSimNetConsumer &consumer;
-    explicit GStopAtEnd(GSimNetConsumer &to_stop)
-      : consumer(to_stop) {
-    }
-    ~GStopAtEnd() {
-        consumer.requestStop();
-    }
-    GStopAtEnd(const GStopAtEnd &) = delete;
-    GStopAtEnd &operator=(const GStopAtEnd &) = delete;
-};
+/// How long the submitters of a fan-in case may take before their batches are given up
+constexpr auto FAN_IN_BOUND = 30s;
 
 /** @brief Evaluates a checked-out item and hands it back, as a client would. */
 void evaluateAndReturn(GSimNetConsumer &consumer, item_ptr item) {
@@ -133,6 +108,49 @@ submit(GSimNetConsumer &consumer, std::vector<item_ptr> &batch, std::atomic<bool
         );
         done.store(true);
     });
+}
+
+/**
+ * @brief Starts @p n threads that play a shared client pool against @p consumer: each takes any
+ * pending item of any batch, processes it and hands it back, until no submitter is active. A
+ * re-throw of a faulty item is swallowed, as a real client does: its status is already on the item.
+ */
+std::vector<std::jthread>
+startClientPool(GSimNetConsumer &consumer, const std::atomic<std::size_t> &active, std::size_t n) {
+    std::vector<std::jthread> clients;
+    clients.reserve(n);
+    for(std::size_t c = 0; c < n; ++c) {
+        clients.emplace_back([&consumer, &active] {
+            while(active.load() > 0) {
+                auto p = consumer.checkout();
+                if(not p) {
+                    std::this_thread::sleep_for(1ms);
+                    continue;
+                }
+                try {
+                    p->process();
+                }
+                catch(...) { // NOLINT(bugprone-empty-catch) -- the status on the item is the record
+                }
+                consumer.checkin(std::move(p));
+            }
+        });
+    }
+    return clients;
+}
+
+/**
+ * @brief Waits until no submitter is active, for at most FAN_IN_BOUND; a batch that has not
+ * returned by then (an item the consumer lost) is released by a stop of the consumer, so that every
+ * thread can be joined and the case fails instead of hanging.
+ * @return Whether every submitter returned in time
+ */
+bool allReturned(GSimNetConsumer &consumer, const std::atomic<std::size_t> &active) {
+    const bool returned = eventually([&] { return active.load() == 0; }, FAN_IN_BOUND);
+    if(not returned) {
+        consumer.requestStop();
+    }
+    return returned;
 }
 
 } /* anonymous namespace */
@@ -158,29 +176,7 @@ TEST_CASE(
     }
 
     std::atomic<std::size_t> active{M};
-
-    // The shared "client pool": pull any pending item from any batch, process it, hand it back.
-    std::vector<std::jthread> clients;
-    clients.reserve(CLIENTS);
-    for(std::size_t c = 0; c < CLIENTS; ++c) {
-        clients.emplace_back([&] {
-            while(active.load() > 0) {
-                auto p = consumer.checkout();
-                if(not p) {
-                    std::this_thread::sleep_for(1ms);
-                    continue;
-                }
-                try {
-                    p->process();
-                }
-                catch(...) { // NOLINT(bugprone-empty-catch) -- the status on the item is the record
-                    // process() sets the item's status (here always PROCESSED) before any re-throw;
-                    // a real client swallows the re-throw and ships the item back. Mirror that.
-                }
-                consumer.checkin(std::move(p));
-            }
-        });
-    }
+    auto clients = startClientPool(consumer, active, CLIENTS);
 
     // The submitters: each blocks in processBatch() until its own batch is whole again.
     std::vector<std::jthread> submitters;
@@ -195,12 +191,9 @@ TEST_CASE(
         });
     }
 
-    for(auto &s : submitters) {
-        s.join();
-    }
-    for(auto &c : clients) {
-        c.join();
-    }
+    CHECK(allReturned(consumer, active));
+    submitters.clear(); // joins
+    clients.clear();
 
     // Every batch fully evaluated, and every slot still holds ITS OWN item (correct (batch,slot)
     // routing -- a broken router would land batch B's result in batch A's slot, changing its tag).
@@ -216,11 +209,12 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE(
-    "courtier(fanin): concurrent submitters with failures stay size-preserved per batch",
+    "courtier(fanin): concurrent submitters with failures get their batches back whole and their "
+    "own",
     "[courtier][concurrency][fanin]"
 ) {
     // Concurrent batches, each with a couple of throwing items, under clone-on-partial-return: each
-    // batch must come back full (failed slots refilled from a successful sibling) and independent.
+    // batch must come back full, its failed slots refilled from a successful sibling of its own.
     constexpr std::size_t M = 5;
     constexpr std::size_t N = 20;
 
@@ -233,27 +227,7 @@ TEST_CASE(
     }
 
     std::atomic<std::size_t> active{M};
-    std::vector<std::jthread> clients;
-    clients.reserve(4);
-    for(std::size_t c = 0; c < 4; ++c) {
-        clients.emplace_back([&] {
-            while(active.load() > 0) {
-                auto p = consumer.checkout();
-                if(not p) {
-                    std::this_thread::sleep_for(1ms);
-                    continue;
-                }
-                try {
-                    p->process(); // a faulty item sets itself EXCEPTION_CAUGHT, then re-throws
-                }
-                catch(...) { // NOLINT(bugprone-empty-catch) -- the status on the item is the record
-                    // Swallow the re-throw (as a real client does); the EXCEPTION_CAUGHT status
-                    // is already on the item, so checkin reports it as FAILED for the policy loop.
-                }
-                consumer.checkin(std::move(p));
-            }
-        });
-    }
+    auto clients = startClientPool(consumer, active, 4);
 
     std::vector<std::jthread> submitters;
     submitters.reserve(M);
@@ -266,18 +240,20 @@ TEST_CASE(
             --active;
         });
     }
-    for(auto &s : submitters) {
-        s.join();
-    }
-    for(auto &c : clients) {
-        c.join();
-    }
+    CHECK(allReturned(consumer, active));
+    submitters.clear(); // joins
+    clients.clear();
 
-    for(std::size_t b = 0; b < M; ++b) {
-        CHECK(batches[b].size() == N); // size preserved
-        CHECK(
-            countProcessed(batches[b]) == N
-        ); // every slot ends up evaluated (clones refill failures)
+    // Every slot ends up evaluated (clones refill the failures), and every slot holds an item of
+    // its own batch: a refill cloned from a successful item of another, concurrent batch would keep
+    // both counts but carry that batch's number.
+    for(auto const &[b, batch] : Gem::Common::enumerate(batches)) {
+        CHECK(countProcessed(batch) == N);
+        for(auto const &[i, item] : Gem::Common::enumerate(batch)) {
+            INFO("batch " << b << ", slot " << i);
+            REQUIRE(item);
+            CHECK(item->get_stored_number() / BATCH_STRIDE == b);
+        }
     }
 }
 
@@ -351,7 +327,7 @@ TEST_CASE(
     auto batch = makeBatch(ITEMS, tag(0, 0));
     std::atomic<bool> done{false};
     auto submitter = submit(consumer, batch, done);
-    const GStopAtEnd stop_at_end(consumer);
+    const GStopAtEndT stop_at_end(consumer);
 
     // Wait for the wake-ups themselves, not for the list to shrink: an entry leaves the list a
     // moment before its function is called.
@@ -408,7 +384,7 @@ TEST_CASE("courtier(park): a caller that is gone does not use up a wake-up", "[c
     auto batch = makeBatch(ITEMS, tag(0, 0));
     std::atomic<bool> done{false};
     auto submitter = submit(consumer, batch, done);
-    const GStopAtEnd stop_at_end(consumer);
+    const GStopAtEndT stop_at_end(consumer);
 
     REQUIRE(eventually([&] { return live_woken.load() == static_cast<int>(ITEMS); }));
     CHECK(gone_called.load() == GONE);  // each was asked once and dropped from the list
@@ -466,7 +442,7 @@ TEST_CASE("courtier(park): an item that is put back wakes one parked caller", "[
     // the caller that is still parked at the end, and that must find its counter alive.
     std::atomic<int> woken{0};
     std::atomic<int> second_woken{0};
-    const GStopAtEnd stop_at_end(consumer);
+    const GStopAtEndT stop_at_end(consumer);
 
     // The first caller takes the only item and then loses its client. (It waits for the batch
     // with checkout(): a call that parks would leave an entry behind on every try, and the
@@ -593,22 +569,18 @@ TEST_CASE("courtier(park): a late return is kept when its caller parks next", "[
         done.store(true);
     });
     item_ptr late;
-    while(not done.load()) {
-        auto p = consumer.checkout();
-        if(not p) {
-            std::this_thread::sleep_for(1ms);
-            continue;
-        }
+    const bool returned = driveUntil(consumer, done, [&](item_ptr p) {
         if(not late) {
             late = std::move(p); // the slow worker keeps it
-            continue;
+            return;
         }
         if(p->correlationId() == late->correlationId()) {
-            continue; // the same slot handed out again after its lease: never returned either
+            return; // the same slot handed out again after its lease: never returned either
         }
         evaluateAndReturn(consumer, std::move(p));
-    }
+    });
     submitter.join();
+    REQUIRE(returned);
     REQUIRE(late);
     late->process();
     consumer.checkin(std::move(late)); // its batch has ended: a late return
@@ -667,6 +639,7 @@ TEST_CASE(
     }
 
     std::atomic<std::size_t> n_complete{0};
+    std::atomic<std::size_t> n_misrouted{0}; // slots that came back holding another slot's item
     {
         std::vector<std::jthread> submitters;
         submitters.reserve(SUBMITTERS);
@@ -681,6 +654,11 @@ TEST_CASE(
                     if(countProcessed(batch) == ITEMS) {
                         ++n_complete;
                     }
+                    for(const auto &[i, item] : Gem::Common::enumerate(batch)) {
+                        if(item->get_stored_number() != tag(m, i)) {
+                            ++n_misrouted;
+                        }
+                    }
                 }
             });
         }
@@ -691,6 +669,7 @@ TEST_CASE(
 
     CHECK(n_complete.load() == SUBMITTERS * ROUNDS);
     CHECK(n_evaluated.load() == SUBMITTERS * ROUNDS * ITEMS);
+    CHECK(n_misrouted.load() == 0);
     CHECK(n_never_woken.load() == 0);
     CHECK(consumer.emptyCheckoutCount() == 0);
     CHECK(consumer.parkedCount() == 0);

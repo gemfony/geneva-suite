@@ -89,8 +89,8 @@ gem_courtier_test(GCommandContainerSerializationTests S  GCommandContainerSerial
 gem_courtier_test(GProcessingStatusTests    S  GProcessingStatusTests.cpp)
 gem_courtier_test(GCourtierPolicyTests      S  GCourtierPolicyTests.cpp)
 gem_courtier_test(GCourtierConsumerConfigTests S  GCourtierConsumerConfigTests.cpp)
-gem_courtier_test(GCourtierTimeoutTests     M  GCourtierTimeoutTests.cpp)
-gem_courtier_test(GCourtierConcurrencyTests S  GCourtierConcurrencyTests.cpp)
+gem_courtier_test(GCourtierTimeoutTests     M  GCourtierTimeoutTests.cpp GSimNetTestSupport.hpp)
+gem_courtier_test(GCourtierConcurrencyTests S  GCourtierConcurrencyTests.cpp GSimNetTestSupport.hpp)
 gem_courtier_test(GCourtierClientTests      M  GCourtierClientTests.cpp)
 gem_courtier_test(GCourtierWebsocketTests   M  GCourtierWebsocketTests.cpp GTcpRelay.hpp)
 # L: one case waits out the handshake limit of 30 s that bounds a close without keep-alive
@@ -256,7 +256,7 @@ IF(GEM_MQTT_CONSUMER_ENABLED)
 					COMMAND ${GEM_AA_EXEC} -p runc -- $<TARGET_FILE:${_exe}> "${_case_${_exe}}")
 				SET_TESTS_PROPERTIES(${_exe}UnderRunc PROPERTIES LABELS "courtier"
 					TIMEOUT ${GEM_COURTIER_TEST_TIMEOUT} FIXTURES_REQUIRED courtier_mqtt_broker)
-				GEM_TEST_SIZE(${_exe}UnderRunc S)
+				GEM_TEST_SIZE(${_exe}UnderRunc M)
 			ENDFOREACH()
 		ELSE()
 			MESSAGE(STATUS "The MQTT tests under AppArmor's label runc are not registered: "
@@ -277,9 +277,11 @@ IF(GEM_GPU_CONSUMER_ENABLED)
 	ENDIF()
 ENDIF()
 
-# The fatal reconciliation paths exit the process cleanly with a non-zero status (via GEM_LOGEXIT, no
-# core dump), so they are exercised as subprocesses: the "ok" control must succeed (exit 0); each
-# fatal scenario must exit non-zero, which CTest's WILL_FAIL asserts directly.
+# The fatal reconciliation paths end the process with the fatal report (the message and the exit
+# code 1, no core dump), so they are exercised as subprocesses: the "ok" control must succeed (exit
+# 0); each fatal scenario must end with 1 and say why it ended (../CheckJobEnds.cmake), so that an
+# unrelated failure -- an unknown scenario, a malformed command line, another exception -- is red,
+# and so is a regression that prints the message but returns ("returned without terminating").
 ADD_EXECUTABLE(GCourtierFatalExerciser GCourtierFatalExerciser.cpp)
 TARGET_LINK_LIBRARIES(GCourtierFatalExerciser ${LIBRARIES_TO_LINK})
 INSTALL(TARGETS GCourtierFatalExerciser
@@ -289,20 +291,29 @@ ADD_TEST(NAME GCourtierFatal_ok COMMAND GCourtierFatalExerciser --scenario=ok)
 SET_TESTS_PROPERTIES(GCourtierFatal_ok PROPERTIES LABELS "courtier")
 GEM_TEST_SIZE(GCourtierFatal_ok S)
 
-FOREACH(scenario fatal-unfixable fatal-none-fatal fatal-none-clone fatal-oversized-batch)
+SET(_fatal_unfixable "a work item could not be evaluated (failed or missing) and the submission policy forbids substitution")
+SET(_fatal_none "no work item could be evaluated at all")
+SET(_fatal_message_fatal-unfixable "FATAL: processBatch(): ${_fatal_unfixable}")
+SET(_fatal_message_fatal-none-fatal "FATAL: processBatch(): ${_fatal_none}")
+SET(_fatal_message_fatal-none-clone "FATAL: processBatch(): ${_fatal_none}")
+# An item that may not be substituted ends the run under the tolerant policy as well
+SET(_fatal_message_fatal-not-substitutable
+	"FATAL: processBatch(): a work item that may not be substituted could not be evaluated")
+SET(_fatal_message_fatal-oversized-batch
+	"FATAL: GNetworkedConsumerT::dispatch_(): a batch of 16777217 items exceeds the maximum")
+FOREACH(scenario fatal-unfixable fatal-none-fatal fatal-none-clone fatal-not-substitutable
+		fatal-oversized-batch)
 	ADD_TEST(NAME GCourtierFatal_${scenario}
-			COMMAND GCourtierFatalExerciser --scenario=${scenario})
-	SET_TESTS_PROPERTIES(GCourtierFatal_${scenario} PROPERTIES LABELS "courtier" WILL_FAIL TRUE)
+			COMMAND ${CMAKE_COMMAND}
+				"-DCOMMAND=$<TARGET_FILE:GCourtierFatalExerciser>;--scenario=${scenario}"
+				-DEXPECT_EXIT=1
+				"-DEXPECT=${_fatal_message_${scenario}}"
+				"-DREFUSE=returned without terminating"
+				-DLIMIT=60
+				-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
+	SET_TESTS_PROPERTIES(GCourtierFatal_${scenario} PROPERTIES LABELS "courtier")
 	GEM_TEST_SIZE(GCourtierFatal_${scenario} S)
 ENDFOREACH()
-
-# An item that may not be substituted ends the run under the tolerant policy as well; the message
-# proves that it ends for this reason (an expression decides, so the exit status is not looked at).
-ADD_TEST(NAME GCourtierFatal_fatal-not-substitutable
-		COMMAND GCourtierFatalExerciser --scenario=fatal-not-substitutable)
-SET_TESTS_PROPERTIES(GCourtierFatal_fatal-not-substitutable PROPERTIES LABELS "courtier"
-		PASS_REGULAR_EXPRESSION "FATAL: processBatch\\(\\): a work item that may not be substituted")
-GEM_TEST_SIZE(GCourtierFatal_fatal-not-substitutable S)
 
 # The MPI consumer fixes its rank layout at launch, so it is exercised as a multi-process program
 # under mpirun (1 master + 2 workers, unless an entry says otherwise) rather than as an in-process
@@ -469,7 +480,8 @@ IF(GEM_MPI_CONSUMER_ENABLED)
 	# The MPI transport's ends over real MPI: a client rank is told when the submitter's end for it
 	# ends without a close of its role (the end of the listener's work, a session that cannot be
 	# made). A client that is not told waits for ever: the time limit ends the entry then.
-	ADD_EXECUTABLE(GCourtierMpiPeerExerciser GCourtierMpiPeerExerciser.cpp GPeerTestRole.hpp)
+	ADD_EXECUTABLE(GCourtierMpiPeerExerciser GCourtierMpiPeerExerciser.cpp GPeerTestRole.hpp
+		GInProcessTestSupport.hpp)
 	TARGET_LINK_LIBRARIES(GCourtierMpiPeerExerciser ${LIBRARIES_TO_LINK} ${COURTIER_MPI_LIBNAME} MPI::MPI_CXX)
 	INSTALL(TARGETS GCourtierMpiPeerExerciser
 			DESTINATION ${INSTALL_PREFIX_DATA}/tests/courtier/UnitTests)

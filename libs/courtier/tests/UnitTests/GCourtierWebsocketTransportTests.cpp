@@ -57,7 +57,9 @@
 
 #include <boost/asio.hpp>
 
+#include "GInProcessTestSupport.hpp"
 #include "common/GLogger.hpp"
+#include "common/GScopeExitT.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
 #include "common/testing/GTestSupport.hpp"
 #include "courtier/transport/GPeerI.hpp"
@@ -72,37 +74,10 @@ using Gem::Courtier::Consumers::GPeerI;
 using Gem::Courtier::Consumers::GWebsocketConnector;
 using Gem::Courtier::Consumers::GWebsocketListener;
 using Gem::Courtier::Consumers::GWebsocketPeer;
+using Gem::Courtier::Tests::GIoThreads;
 using namespace std::chrono_literals;
 
 namespace {
-
-/** @brief An io context with one thread; stops and joins it when it goes */
-class GOneThread {
-public:
-    GOneThread()
-      : thread_([this] { ctx_.run(); }) { /* nothing */
-    }
-    ~GOneThread() {
-        guard_.reset();
-        ctx_.stop();
-        thread_.join();
-    }
-    GOneThread(const GOneThread &) = delete;
-    GOneThread(GOneThread &&) = delete;
-    GOneThread &operator=(const GOneThread &) = delete;
-    GOneThread &operator=(GOneThread &&) = delete;
-
-    /** @brief @return The executor of the context */
-    boost::asio::any_io_executor executor() {
-        return ctx_.get_executor();
-    }
-
-private:
-    boost::asio::io_context ctx_;
-    boost::asio::executor_work_guard<boost::asio::io_context::executor_type> guard_ =
-        boost::asio::make_work_guard(ctx_);
-    std::thread thread_;
-};
 
 using Gem::Common::Testing::eventually;
 
@@ -194,7 +169,7 @@ public:
     }
 
 private:
-    GOneThread sessions_;
+    GIoThreads sessions_{1};
     GWebsocketListener listener_;
     std::mutex mutex_;
     std::vector<std::shared_ptr<GPeerI>> ends_;
@@ -202,7 +177,7 @@ private:
 
 /** @brief Starts a listener on @p address @return The message start() threw, or nothing */
 std::string startFailure(const std::string &address) {
-    GOneThread sessions;
+    GIoThreads sessions(1);
     GWebsocketListener listener("listener test", address, 0, withPing(1s), 1);
     try {
         listener.start(sessions.executor(), [](const std::shared_ptr<GPeerI> &, GWirePeerId) {});
@@ -231,7 +206,7 @@ TEST_CASE(
     taken.listen();
     const unsigned short port = taken.local_endpoint().port();
 
-    GOneThread sessions;
+    GIoThreads sessions(1);
     GWebsocketListener listener("listener test", "0.0.0.0", port, withPing(1s), 1);
     std::string message;
     try {
@@ -253,8 +228,8 @@ TEST_CASE(
     "GWebsocketListener: port 0 yields a port that a connector reaches",
     "[courtier][websocket][transport]"
 ) {
-    GOneThread sessions;
-    GOneThread client;
+    GIoThreads sessions(1);
+    GIoThreads client(1);
     GWebsocketListener listener("listener test", "0.0.0.0", 0, withPing(1s), 1);
     std::atomic<int> n_open{0};
     std::atomic<int> n_closed{0};
@@ -395,8 +370,8 @@ TEST_CASE(
     std::atomic<int> n_client_closed{0};
     std::atomic<bool> holding{false};
     const auto release = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
-    GOneThread sessions; // the shell's executor, with its one session thread
-    GOneThread client;
+    GIoThreads sessions(1); // the shell's executor, with its one session thread
+    GIoThreads client(1);
     GWebsocketListener listener("listener test", "0.0.0.0", 0, withPing(PING), 1);
     std::shared_ptr<GPeerI> server_end;
     std::mutex mutex;
@@ -470,7 +445,7 @@ TEST_CASE(
     "[courtier][websocket][transport]"
 ) {
     const GClosedPort closed;
-    GOneThread client;
+    GIoThreads client(1);
     GWebsocketConnector connector("localhost", closed.port(), withPing(1s));
     std::atomic<bool> done{false};
     std::atomic<bool> got_peer{true};
@@ -497,7 +472,7 @@ TEST_CASE(
     "[courtier][websocket][transport]"
 ) {
     const GClosedPort closed;
-    GOneThread client;
+    GIoThreads client(1);
     GWebsocketConnector connector("localhost", closed.port(), withPing(1s));
     std::atomic<bool> called{false};
     std::atomic<bool> posted{false};
@@ -538,7 +513,7 @@ TEST_CASE(
     "GWebsocketListener: the ids count from 1 and no peer comes after stop",
     "[courtier][websocket][transport]"
 ) {
-    GOneThread sessions;
+    GIoThreads sessions(1);
     GWebsocketListener listener("listener test", "0.0.0.0", 0, withPing(1s), 1);
     std::mutex mutex;
     std::vector<GWirePeerId> ids;
@@ -592,7 +567,7 @@ TEST_CASE(
     boost::asio::io_context sessions_ctx;
     auto sessions_work = std::make_optional(boost::asio::make_work_guard(sessions_ctx));
     std::thread sessions_thread([&sessions_ctx] { sessions_ctx.run(); });
-    GOneThread client;
+    GIoThreads client(1);
     GWebsocketListener listener("listener test", "0.0.0.0", 0, withPing(1s), 1);
     std::atomic<int> n_open{0};
     std::atomic<int> n_closed_server{0};
@@ -770,8 +745,9 @@ TEST_CASE(
         };
         auto failures = std::make_shared<GAcceptFailures>();
         GEM_LOGGER.addLogTarget(failures);
+        const Gem::Common::GScopeExitT reset_log([] { GEM_LOGGER.resetLogTargets(); });
 
-        GOneThread sessions;
+        GIoThreads sessions(1);
         std::atomic<int> n_peers{0};
         GWebsocketListener listener("listener test", "0.0.0.0", 0, withPing(1s), 1);
         listener.start(
@@ -858,7 +834,6 @@ TEST_CASE(
         }
         listener.stop();
         listener.endWork();
-        GEM_LOGGER.resetLogTargets();
         ::_exit(code);
     }
 
