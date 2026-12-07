@@ -133,6 +133,17 @@ if(_sz LESS 1000)
 	message(FATAL_ERROR "ROOT produced a suspiciously small PDF (${_sz} bytes); the macro likely did not render.")
 endif()
 
+# 4a. ROOT reports a bad call on an object (a wrong argument, a title set on a missing axis) as
+#     "Error in <...>" or "Warning in <...>" and carries on, so the canvas is still saved. A clean
+#     macro makes ROOT print neither, and the probe's sentinel shows that the interpreter ran the
+#     macro to its last line.
+if(_out MATCHES "(Error|Warning) in <" OR _err MATCHES "(Error|Warning) in <")
+	message(FATAL_ERROR "ROOT complained about the generated macro.\nstdout:\n${_out}\nstderr:\n${_err}")
+endif()
+if(NOT _out MATCHES "GPD-ROOT-VALID")
+	message(FATAL_ERROR "ROOT did not run the generated macro to its last line (no GPD-ROOT-VALID).\nstdout:\n${_out}\nstderr:\n${_err}")
+endif()
+
 # 4b. Each surface function names its z axis and keeps the title "y" on its y axis; a z title
 #     set on the y axis instead leaves the z axis with its default title.
 foreach(_surface "Schwefel function" "Noisy parabola")

@@ -334,8 +334,9 @@ TEST_CASE("matplotlib backend emits a headless plot script for a GGraph2D", "[pl
     CHECK(s.contains("add_subplot("));
     CHECK(s.contains(".plot("));
     CHECK(!s.contains("savefig"));
-    // The data values are present in the emitted list literals.
-    CHECK(s.contains('1'));
+    // The data values are present in the emitted list literals, x and y each in its own.
+    CHECK(s.contains("[1, 3]"));
+    CHECK(s.contains("[2, 4]"));
     // Labels are python-escaped (a\"b), never a bare a"b that closes the literal early.
     CHECK(s.contains("a\\\"b"));
     CHECK(s.contains("the x axis"));
@@ -513,8 +514,8 @@ TEST_CASE("data backend (CSV) emits the raw series data for a GGraph2D", "[plott
         "# series 0: \"my series\" kind=GGraph2D plotkind=GRAPH_2D role=xy "
         "columns=x,y pad=0 secondary=0"
     ));
-    // The column-name header row.
-    CHECK(s.contains("x,y"));
+    // The column-name header row, on a line of its own.
+    CHECK(s.contains("\nx,y\n"));
     // The data rows, full precision, dot decimal separator.
     CHECK(s.contains("1,2"));
     CHECK(s.contains("3,4"));
@@ -1426,9 +1427,13 @@ TEST_CASE("GHistogram1I is fillable through the generic appendRow path", "[plott
     const std::array<double, 1> big_row{3.0e10};
     CHECK_THROWS_AS(hist.appendRow(std::span<const double>(big_row)), Gem::Common::GException);
 
-    // Both accepted rows are visible through the generic column view
+    // Both accepted rows are visible through the generic column view: 4.7 was truncated to 4
     const auto cols = hist.dataColumns();
     REQUIRE(cols.size() == 1);
+    const auto *values = std::get<const std::vector<std::int32_t> *>(cols[0]);
+    REQUIRE(values->size() == 2);
+    CHECK((*values)[0] == 3);
+    CHECK((*values)[1] == 4);
 }
 
 /******************************************************************************/
