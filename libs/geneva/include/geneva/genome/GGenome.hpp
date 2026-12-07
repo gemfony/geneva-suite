@@ -436,10 +436,13 @@ public:
         fv_ = src.fv_;
         iv_ = src.iv_;
         bv_ = src.bv_;
-        // The LAYOUT is deliberately NOT taken: it is immutable problem metadata owned by the problem
-        // definition and SHARED by the whole population, so a worker cannot have changed it -- and
-        // installing the returned copy would silently de-share it for this one element (costing both
-        // memory and the send-once id sharing that the shared handle buys).
+        // The layout is shared by the population, and a returned copy of the same layout is not
+        // installed: that would de-share it for this one element (costing both memory and the
+        // send-once id sharing that the shared handle buys). A processor that gave the individual
+        // another layout changed its structure, and the values belong to that one.
+        if(src.layout_->layoutId() != layout_->layoutId()) {
+            this->setLayout(src.layout_);
+        }
     }
 
     /***************************************************************************/
@@ -985,6 +988,35 @@ private:
      * recomputed from the layout
      */
     mutable std::array<std::array<std::size_t, 3>, 4> counts_cache_{};
+
+    /**
+     * transient: the parameter values and the layout as process() found them, kept only while a
+     * pre- or post-processor may run (only these may change them); not copied, compared or
+     * serialized
+     */
+    struct ProcessingStart {
+        std::vector<double> dv;
+        std::vector<float> fv;
+        std::vector<std::int32_t> iv;
+        std::vector<std::uint8_t> bv;
+        std::shared_ptr<const GGenomeLayout> layout;
+    };
+    std::optional<ProcessingStart> processing_start_;
+
+    /**
+     * @brief Keeps the parameter values and the layout as the processing finds them, if a pre- or
+     * post-processor may run; otherwise forgets what an earlier processing kept.
+     */
+    void recordProcessingStart_();
+
+    /**
+     * @brief Whether the last processing by process() changed this individual: a parameter value
+     * or the layout (a layout with another content id). Always false if no pre- or post-processor
+     * was permitted to run, as nothing else may change it.
+     *
+     * @return true if the individual differs from what that processing found
+     */
+    [[nodiscard]] bool changedInProcessing_() const;
 
     /***************************************************************************/
     // ---- Processing, evaluation results, fitness and problem policy ----
