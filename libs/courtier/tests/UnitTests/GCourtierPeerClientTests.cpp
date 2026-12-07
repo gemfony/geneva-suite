@@ -3061,3 +3061,48 @@ TEST_CASE(
     CHECK(sent->n.load() == LIMIT);
     CHECK(sent->in_encoder_buffer.load() == sent->n.load());
 }
+/******************************************************************************/
+// A client whose connector cannot try again (a transport whose server cannot come back) ends at
+// the first connection it does not get, as a terminal error: waiting would be for ever. A client
+// that may try again but has run out of its time limit ends while it waits between attempts,
+// without one: the limit is the user's, not a failure.
+
+TEST_CASE(
+    "GPeerClientT: a client that cannot try again ends at its first failed attempt",
+    "[courtier][peer][client]"
+) {
+    const auto evaluations = std::make_shared<Evaluations>();
+    GWorld world;
+    world.route().clear(); // connects are refused
+    const auto client = world.client(
+        std::make_unique<GInProcessConnector>(world.sharedRoute(), false),
+        GPeerClientOptions{.name = "one-shot client", .mode = BIN},
+        evaluations,
+        1ms,
+        AS_IS
+    );
+    REQUIRE(eventually([&] { return world.clientsDone(); }));
+    CHECK(client->terminalErrorFlagged());
+    CHECK(client->connections() == 0);
+    CHECK(world.route().nRefused() == 1);
+}
+
+TEST_CASE(
+    "GPeerClientT: a time limit ends a client that waits between attempts",
+    "[courtier][peer][client]"
+) {
+    const auto evaluations = std::make_shared<Evaluations>();
+    GWorld world;
+    world.route().clear(); // connects are refused
+    const auto client = world.client(
+        GPeerClientOptions{.name = "timed client", .mode = BIN},
+        evaluations,
+        1ms,
+        nullptr,
+        [](client_type &c) { c.setMaxTime(std::chrono::milliseconds(300)); }
+    );
+    REQUIRE(eventually([&] { return world.clientsDone(); }));
+    CHECK_FALSE(client->terminalErrorFlagged());
+    CHECK(client->connections() == 0);
+    CHECK(world.route().nRefused() >= 1);
+}

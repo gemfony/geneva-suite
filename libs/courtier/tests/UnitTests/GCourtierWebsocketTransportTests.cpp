@@ -857,3 +857,29 @@ TEST_CASE(
     CHECK(WIFEXITED(status));
     CHECK(WEXITSTATUS(status) == 0);
 }
+/******************************************************************************/
+/** A server name that cannot be looked up reports that, and no peer. */
+TEST_CASE(
+    "GWebsocketConnector: a server name that cannot be looked up reports an error and no peer",
+    "[courtier][websocket][transport]"
+) {
+    GIoThreads client(1);
+    // a name that never resolves (RFC 6761)
+    GWebsocketConnector connector("no-such-host.invalid", 4711, withPing(1s));
+    std::atomic<bool> done{false};
+    std::atomic<bool> got_peer{true};
+    std::string error;
+    boost::asio::post(client.executor(), [&] {
+        connector.connect(
+            client.executor(),
+            [&](const std::shared_ptr<GPeerI> &peer, std::string_view why) {
+                got_peer.store(peer != nullptr);
+                error = std::string(why);
+                done.store(true);
+            }
+        );
+    });
+    REQUIRE(eventually([&] { return done.load(); }));
+    CHECK_FALSE(got_peer.load());
+    CHECK(error.contains("the lookup of the server failed"));
+}

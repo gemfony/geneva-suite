@@ -224,7 +224,8 @@ IF(GEM_MQTT_CONSUMER_ENABLED)
 			GCOURTIER_MQTT_OWN_BROKER_DIR="${GEM_MQTT_TEST_BROKER_DIR}-own"
 			GCOURTIER_MQTT_BROKER_SCRIPT="${CMAKE_CURRENT_SOURCE_DIR}/../mqttTestBroker.sh"
 			GCOURTIER_MOSQUITTO="${GEM_MOSQUITTO_EXECUTABLE}")
-		gem_courtier_test(GCourtierMqttTransportTests M GCourtierMqttTransportTests.cpp GMqttTestSupport.hpp
+		# L: about 11 s, of which 6 s wait out the limit of a broker that does not answer
+		gem_courtier_test(GCourtierMqttTransportTests L GCourtierMqttTransportTests.cpp GMqttTestSupport.hpp
 			GTcpRelay.hpp)
 		TARGET_COMPILE_DEFINITIONS(GCourtierMqttTransportTests PRIVATE ${_mqtt_test_definitions})
 		SET_PROPERTY(TEST GCourtierMqttTransportTests APPEND PROPERTY FIXTURES_REQUIRED courtier_mqtt_broker)

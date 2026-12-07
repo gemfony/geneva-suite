@@ -65,6 +65,7 @@
 
 // Catch2 header files go here
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 // Geneva header files go here
 #include "GDemoProcessingContainers.hpp"
@@ -1335,4 +1336,93 @@ TEST_CASE("Launcher: a module that cannot be loaded or does not hold its consume
     CHECK(misnamed.contains(
         "libgem_launcher_test_misnamed.so does not provide the consumer \"misnamed\"."
     ));
+}
+
+/******************************************************************************/
+// A consumer family whose provider breaks the launcher's rules on request: it states a role that
+// contradicts the client switch, or it is to have clients and builds none
+
+namespace {
+
+/** @brief The configuration of the family "unruly" */
+struct GUnrulyConfig {
+    /// The mnemonic of the family
+    static constexpr std::string_view MNEMONIC = "unruly";
+    /// The configuration file of the family, relative to the working directory
+    static constexpr std::string_view CONFIG_FILE = "./config/GUnrulyConsumer.json";
+    /// A number, set with --unruly_n
+    unsigned int n = 1;
+
+    /** @brief The options @return The description */
+    static auto keys() {
+        using Gem::Common::setting;
+        return std::make_tuple(setting("unruly_n", &GUnrulyConfig::n, "[unruly] n").hidden());
+    }
+};
+
+/** @brief How the provider "unruly" breaks the rules */
+enum class Unruly {
+    CONTRARY_ROLE, ///< It states the role the client switch does not ask for
+    NO_CLIENT      ///< It is to have clients, and builds none
+};
+
+/** @brief A provider that breaks one rule of the launcher, as it is told */
+class GUnrulyProvider final
+  : public Gem::Courtier::GConfiguredConsumerProviderT<GSimpleContainer, GUnrulyConfig> {
+public:
+    /** @brief @param how Which rule it breaks */
+    explicit GUnrulyProvider(Unruly how)
+      : how_(how) { /* nothing */
+    }
+    // NOLINTNEXTLINE(modernize-use-string-view): an override of a virtual
+    [[nodiscard]] std::string name() const override {
+        return "GUnrulyConsumer";
+    }
+    [[nodiscard]] bool needsClient() const override {
+        return true;
+    }
+    [[nodiscard]] Gem::Courtier::ProcessRole
+    role(const Gem::Courtier::ConsumerSpec &, bool client_requested) const override {
+        const bool client = how_ == Unruly::CONTRARY_ROLE ? not client_requested : client_requested;
+        return client ? Gem::Courtier::ProcessRole::CLIENT : Gem::Courtier::ProcessRole::SUBMITTER;
+    }
+    consumer_ptr setup(const Gem::Courtier::ConsumerSpec &) override {
+        return nullptr;
+    }
+    [[nodiscard]] client_ptr buildClient(const Gem::Courtier::ConsumerSpec &) const override {
+        return nullptr;
+    }
+
+private:
+    Unruly how_; ///< Which rule it breaks
+};
+
+} // namespace
+
+TEST_CASE("Launcher: a provider that breaks its rules is refused", "[launcher]") {
+    const auto how = GENERATE(Unruly::CONTRARY_ROLE, Unruly::NO_CLIENT);
+    const auto catalog = Gem::Courtier::consumerCatalog<GSimpleContainer>();
+    REQUIRE(catalog->setOnce("unruly", std::make_shared<GUnrulyProvider>(how)));
+    const Gem::Common::GScopeExitT unregister([catalog] { (void)catalog->remove("unruly"); });
+
+    GCommandLine cl({"--consumer", "unruly", "--client"});
+    launcher_type launcher(cl.argc(), cl.argv());
+    launcher.setConsumerModules(testModules());
+    int produced = 0;
+    const std::string refusal = refusalOf([&] {
+        (void)launcher.run({.produce = [&] {
+            ++produced;
+            return 0;
+        }});
+    });
+    if(how == Unruly::CONTRARY_ROLE) {
+        CHECK(refusal.contains(
+            "The consumer \"unruly\" states the role SUBMITTER for this process, "
+            "which contradicts the client switch"
+        ));
+    }
+    else {
+        CHECK(refusal.contains("The consumer \"unruly\" does not provide a client."));
+    }
+    CHECK(produced == 0);
 }

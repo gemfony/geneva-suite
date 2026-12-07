@@ -37,6 +37,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <fstream>
@@ -51,7 +52,9 @@
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/ip/tcp.hpp>
 #include <boost/asio/post.hpp>
+#include <boost/asio/read.hpp>
 #include <boost/asio/strand.hpp>
+#include <boost/asio/write.hpp>
 
 #include "GMqttTestSupport.hpp"
 #include "GPeerTestRole.hpp"
@@ -459,4 +462,136 @@ TEST_CASE("MQTT transport: a client of another topic prefix is not taken on", "[
     member_role->start(member_end);
     member_role->close(GPeerClose::NORMAL);
     CHECK(eventually([&] { return member_role->nClosed() == 1; }));
+}
+
+/******************************************************************************/
+namespace {
+
+/**
+ * @brief A broker that is no broker: it accepts one connection on a port of the loopback
+ * interface, reads what the client sends first (its CONNECT) and answers with the bytes it was
+ * given, if any; then it keeps the connection open, saying nothing more, until it goes.
+ */
+class GScriptedBroker {
+public:
+    /** @brief @param answer What it sends after the CONNECT; empty: nothing at all */
+    explicit GScriptedBroker(std::vector<unsigned char> answer)
+      : acceptor_(ctx_, boost::asio::ip::tcp::endpoint(boost::asio::ip::address_v4::loopback(), 0))
+      , socket_(ctx_) {
+        acceptor_.async_accept(socket_, [this, answer = std::move(answer)](error_code ec) mutable {
+            if(ec) {
+                return;
+            }
+            socket_.async_read_some(
+                boost::asio::buffer(connect_),
+                [this, answer = std::move(answer)](error_code read_ec, std::size_t) mutable {
+                    if(read_ec || answer.empty()) {
+                        return;
+                    }
+                    answer_ = std::move(answer);
+                    boost::asio::async_write(
+                        socket_,
+                        boost::asio::buffer(answer_),
+                        [](error_code, std::size_t) { /* nothing */ }
+                    );
+                }
+            );
+        });
+        thread_ = std::jthread([this] { ctx_.run(); });
+    }
+    ~GScriptedBroker() {
+        ctx_.stop();
+    }
+    GScriptedBroker(const GScriptedBroker &) = delete;
+    GScriptedBroker(GScriptedBroker &&) = delete;
+    GScriptedBroker &operator=(const GScriptedBroker &) = delete;
+    GScriptedBroker &operator=(GScriptedBroker &&) = delete;
+
+    /** @brief @return Its port */
+    [[nodiscard]] unsigned short port() const {
+        return acceptor_.local_endpoint().port();
+    }
+
+private:
+    using error_code = boost::system::error_code;
+    boost::asio::io_context ctx_;
+    boost::asio::ip::tcp::acceptor acceptor_;
+    boost::asio::ip::tcp::socket socket_;
+    std::array<unsigned char, 4096> connect_{}; ///< What the client sent first
+    std::vector<unsigned char> answer_;         ///< What is written back
+    std::jthread thread_;                       ///< Runs the context; joined first
+};
+
+} /* anonymous namespace */
+/******************************************************************************/
+/**
+ * A connector whose broker cannot be found, does not answer, refuses the connection or ends it
+ * makes no end, and its reason names what happened: what a user needs to tell a wrong name from a
+ * broker that does not take this client. The brokers that answer are scripted (GScriptedBroker);
+ * their answers are MQTT 5 packets: a CONNACK with the reason "not authorized" (0x87), a CONNACK
+ * that accepts and a DISCONNECT with "server shutting down" (0x8B).
+ */
+// NOLINTNEXTLINE(readability-function-cognitive-complexity) -- four sections; Catch2 macros count
+TEST_CASE(
+    "MQTT transport: a connector says why it gets no connection from its broker",
+    "[courtier][mqtt]"
+) {
+    GMqttOptions options = mqttTestOptions(1s); // a limit of 2 s for the broker's answers
+    GIoThreads client_io(1, GIoThreads::AtEnd::DRAIN);
+    const auto connect = [&client_io](const GMqttOptions &how) {
+        GMqttConnector connector(how);
+        return mqttConnect(connector, boost::asio::make_strand(client_io.executor()));
+    };
+
+    SECTION("a broker name that cannot be looked up") {
+        options.host = "no-such-host.invalid"; // a name that never resolves (RFC 6761)
+        const auto [end, error] = connect(options);
+        CHECK_FALSE(end);
+        CHECK(error.contains("could not be looked up"));
+    }
+    SECTION("a broker that does not answer") {
+        const GScriptedBroker broker({});
+        options.port = broker.port();
+        const auto [end, error] = connect(options);
+        CHECK_FALSE(end);
+        CHECK(error.contains("the broker did not answer within 2000 ms"));
+    }
+    SECTION("a broker that refuses the connection") {
+        const GScriptedBroker broker({0x20, 0x03, 0x00, 0x87, 0x00});
+        options.port = broker.port();
+        const auto [end, error] = connect(options);
+        CHECK_FALSE(end);
+        CHECK(error.contains("the broker refused the connection"));
+    }
+    SECTION("a broker that ends the connection") {
+        const GScriptedBroker broker({0x20, 0x03, 0x00, 0x00, 0x00, 0xE0, 0x02, 0x8B, 0x00});
+        options.port = broker.port();
+        const auto [end, error] = connect(options);
+        CHECK_FALSE(end);
+        CHECK(error.contains("the broker ended the connection"));
+    }
+}
+
+/******************************************************************************/
+/** A listener whose broker does not answer refuses to start, within its limit, and says so. */
+TEST_CASE(
+    "MQTT transport: a listener whose broker does not answer refuses to start",
+    "[courtier][mqtt]"
+) {
+    const GScriptedBroker broker({});
+    GMqttOptions options = mqttTestOptions(1s);
+    options.port = broker.port();
+    GIoThreads handlers(1, GIoThreads::AtEnd::DRAIN);
+    GMqttListener listener("MQTT test listener", options);
+    std::string refusal;
+    try {
+        listener.start(
+            handlers.executor(),
+            [](const std::shared_ptr<GPeerI> &, Gem::Courtier::GWirePeerId) {}
+        );
+    }
+    catch(const std::exception &e) {
+        refusal = e.what();
+    }
+    CHECK(refusal.contains("the broker did not answer within 2000 ms"));
 }

@@ -62,7 +62,10 @@
 #include "GInProcessTestSupport.hpp"
 #include "GMPIFakeCalls.hpp"
 #include "GPeerTestRole.hpp"
+#include "common/GLogger.hpp"
+#include "common/GScopeExitT.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
+#include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GTestSupport.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
@@ -952,4 +955,71 @@ TEST_CASE("MPI transport: the listener names the keep-alive interval", "[courtie
     options.poll.keep_alive = 1500ms;
     const GMPIListener with(world->calls(0), options);
     CHECK(with.keepAlive() == 1500ms);
+}
+/******************************************************************************/
+/**
+ * What an end that waits for its greeting is sent before it -- a message of the role, a message
+ * with a tag the transport does not know -- is dropped with a warning that names it: neither reaches
+ * the role, and the end opens all the same when the greeting comes.
+ */
+// NOLINTNEXTLINE(readability-function-cognitive-complexity) -- linear; Catch2 macros count
+TEST_CASE("MPI transport: what comes before the greeting is dropped and named", "[courtier][mpi]") {
+    const auto log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    const Gem::Common::GScopeExitT reset_log([] { GEM_LOGGER.resetLogTargets(); });
+    constexpr int UNKNOWN_TAG = 4711;
+    const auto world = std::make_shared<GMPIFakeWorld>(2);
+    GMaster master(world);
+    GClient one(world, 1);
+
+    world->inject(0, 1, Gem::Courtier::TAG_PEER_MESSAGE, "too early");
+    world->inject(0, 1, UNKNOWN_TAG, "of no tag");
+    REQUIRE(eventually([&] {
+        return not log->messagesWith(
+                          {"a message from rank 0 that came before the greeting was dropped"}
+               )
+                       .empty() &&
+               not log->messagesWith(
+                          {"a message with the unknown tag 4711 from rank 0 was dropped"}
+               )
+                       .empty();
+    }));
+    REQUIRE(flushed(one.executor()));
+    CHECK(one.role().events().empty());
+
+    master.start();
+    REQUIRE(eventually([&] { return not one.role().events().empty(); }));
+    REQUIRE(flushed(one.executor()));
+    CHECK(one.role().events() == std::vector<std::string>{"open"});
+}
+
+/******************************************************************************/
+/** A listener is refused without calls to MPI, and a second start of it is refused. */
+TEST_CASE(
+    "MPI transport: a listener without calls or started twice is refused",
+    "[courtier][mpi]"
+) {
+    std::string what;
+    try {
+        GMPIListener without_calls(nullptr, optionsWith());
+    }
+    catch(const std::exception &e) {
+        what = e.what();
+    }
+    CHECK(what.contains("No calls to MPI were given"));
+
+    const auto world = std::make_shared<GMPIFakeWorld>(2);
+    GMaster master(world);
+    master.start();
+    what.clear();
+    try {
+        master.listener().start(
+            master.pool().executor(),
+            [](const std::shared_ptr<GPeerI> &, GWirePeerId) {}
+        );
+    }
+    catch(const std::exception &e) {
+        what = e.what();
+    }
+    CHECK(what.contains("The listener has been started before"));
 }
