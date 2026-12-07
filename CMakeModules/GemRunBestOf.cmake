@@ -4,7 +4,7 @@
 # and, with BEST_BELOW, reports a best result no larger than BEST_BELOW. Invoked with `cmake -P`:
 #
 #   cmake -DPROGRAM=<path> -DATTEMPTS=<n> [-DARGS=<a;b;...>] [-DBEST_BELOW=<value>] [-DIMPROVES=ON]
-#         [-DEXPECT=<text;text;...>] [-DFILES=<path;path;...>] -P GemRunBestOf.cmake
+#         [-DEXPECT=<text;text;...>] [-DFILES=<path;path;...>] [-DHANDS_OVER=ON] -P GemRunBestOf.cmake
 #
 # Geneva's random numbers are seeded from system entropy, so a program that checks a stochastic search
 # against a known optimum fails now and then although nothing is wrong. Repeating the run keeps the
@@ -21,7 +21,10 @@
 # or that a second algorithm started after the first ended). FILES lists files, relative to the
 # working directory, that a passing attempt must leave with more than one line (a header alone is
 # not enough); they are removed before each attempt, so that a file an earlier run left does not
-# count.
+# count. HANDS_OVER checks a chain of algorithms (each begins with "Starting an optimization run with
+# algorithm"): the best so far of an algorithm's first reported iteration must not be worse than that
+# of the last iteration of the algorithm before it, which an algorithm that started afresh instead of
+# from the best individuals it was handed misses.
 
 if(NOT DEFINED PROGRAM OR NOT DEFINED ATTEMPTS)
 	message(FATAL_ERROR "GemRunBestOf.cmake: PROGRAM and ATTEMPTS must be set")
@@ -58,6 +61,49 @@ foreach(_attempt RANGE 1 ${ATTEMPTS})
 			set(_why "the run left no file ${_file} with more than one line")
 		endif()
 	endforeach()
+	if(_rc EQUAL 0 AND HANDS_OVER)
+		# The output of each algorithm of the chain, from its start line to the next one
+		set(_start_text "Starting an optimization run with algorithm")
+		set(_rest "${_out}")
+		set(_previous_last "")
+		set(_n_algorithms 0)
+		string(FIND "${_rest}" "${_start_text}" _at)
+		while(NOT _at EQUAL -1)
+			math(EXPR _n_algorithms "${_n_algorithms} + 1")
+			string(LENGTH "${_start_text}" _length)
+			math(EXPR _behind "${_at} + ${_length}")
+			string(SUBSTRING "${_rest}" ${_behind} -1 _rest)
+			string(FIND "${_rest}" "${_start_text}" _at)
+			if(_at EQUAL -1)
+				set(_segment "${_rest}")
+			else()
+				string(SUBSTRING "${_rest}" 0 ${_at} _segment)
+			endif()
+			string(REGEX MATCHALL "(^|\n)[0-9]+: \\([^\n]*// best past: \\([^,)]+" _seg_lines "${_segment}")
+			list(LENGTH _seg_lines _n_seg_lines)
+			if(_n_seg_lines EQUAL 0)
+				set(_rc 1)
+				set(_why "algorithm ${_n_algorithms} of the chain reported no iteration")
+				break()
+			endif()
+			list(GET _seg_lines 0 _seg_first)
+			list(GET _seg_lines -1 _seg_last)
+			string(REGEX REPLACE ".*// best past: \\(([^,)]+)$" "\\1" _seg_first "${_seg_first}")
+			string(REGEX REPLACE ".*// best past: \\(([^,)]+)$" "\\1" _seg_last "${_seg_last}")
+			string(STRIP "${_seg_first}" _seg_first)
+			string(STRIP "${_seg_last}" _seg_last)
+			if(NOT _previous_last STREQUAL "" AND _seg_first GREATER _previous_last)
+				set(_rc 1)
+				set(_why "algorithm ${_n_algorithms} of the chain began at ${_seg_first}, worse than the ${_previous_last} it was handed")
+				break()
+			endif()
+			set(_previous_last "${_seg_last}")
+		endwhile()
+		if(_rc EQUAL 0 AND _n_algorithms LESS 2)
+			set(_rc 1)
+			set(_why "the output shows ${_n_algorithms} algorithm(s) of a chain, not two or more")
+		endif()
+	endif()
 	if(_rc EQUAL 0 AND (DEFINED BEST_BELOW OR IMPROVES))
 		string(REGEX MATCHALL "(^|\n)[0-9]+: \\([^\n]*// best past: \\([^,)]+" _lines "${_out}")
 		list(LENGTH _lines _n_lines)

@@ -305,8 +305,8 @@ std::vector<double> GFunctionIndividual::evaluate() {
  * The five parameter-type modes differ in constrained-vs-unbounded and
  * whether the parameters share one adaption group (a *collection*) or each carry their own (a collection
  * of *objects* / individual objects). How the values change is the adapting algorithm's (its
- * adaption file), not the genome's. The start value is the middle of the init
- * range; the optimization algorithm random-initialises within [min, max].
+ * adaption file), not the genome's. The start value the builder gives is the middle of the init
+ * range; applyConfig() then draws every product at random within it.
  *
  * @param c The Config supplying the parameter dimension (par_dim), the init range (min_var, max_var) and the parameter-object type (p_t)
  * @return The flat genome structure (GGenomeData) for the selected parameter type
@@ -350,7 +350,8 @@ Genome::GGenomeData GFunctionIndividual::buildGenome(const Config &c) {
 
 /******************************************************************************/
 /**
- * @brief Per-object post-config hook: applies the (non-genome) demo function to a produced individual.
+ * @brief Per-object post-config hook: applies the (non-genome) demo function to a produced individual
+ * and draws its start values at random within their init range.
  *
  * The demo function lives in the Config and is applied here.
  *
@@ -374,6 +375,11 @@ void GFunctionIndividual::applyConfig(GFunctionIndividual &ind, const Config &c)
             << '\n'
         );
     }
+
+    // Every product starts at random values within the init range: the middle of the range, where a
+    // genome built without start values begins, is the optimum of most benchmark functions, and a run
+    // seeded there would have nothing to search for
+    ind.randomInit(ActivityMode::ADAPTED);
 }
 
 /******************************************************************************/

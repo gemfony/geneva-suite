@@ -56,12 +56,12 @@ GEM_COPY_ADAPTION_FILE ( GFunctionIndividual )
 
 # End-to-end test of the algorithm CHAIN: each algorithm halts on the stall criterion and hands its
 # best individuals to the next, so the whole chain finishes in well under a second. The result is
-# checked: one of 3 runs ends with a best result of at most 1e-2 (a parabola with its minimum 0), and
-# the second algorithm starts after the first has ended.
-GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 3 BEST_BELOW 1e-2
+# checked: one of 3 runs ends with a best result of at most 1e-2 (a parabola with its minimum 0;
+# the run starts at random values, 0.03 to 64 in ten runs, and ended below 1e-9), and the gradient
+# descent begins at the best the evolutionary algorithm reached (it did in all ten runs), which a
+# chain that does not hand its best individuals over misses.
+GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 3 BEST_BELOW 1e-2 HANDS_OVER
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-	EXPECT "End of optimization reached in algorithm \"Evolutionary Algorithm\""
-		"Starting an optimization run with algorithm \"Conjugate Gradient Descent\""
 	COMMAND ${EXECUTABLENAME})
 SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 120)
 GEM_TEST_SIZE(${EXECUTABLENAME} S)
