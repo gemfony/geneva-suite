@@ -67,6 +67,13 @@ using Gem::Courtier::ProcessRole;
 
 namespace {
 
+/** @brief The role of each rank of MPI_COMM_WORLD */
+constexpr std::array<ProcessRole, 3> EXPECTED{
+    ProcessRole::SUBMITTER,
+    ProcessRole::CLIENT,
+    ProcessRole::BYSTANDER
+};
+
 /**
  * @brief The submitter's part: one iteration of a small population.
  * @param go The GOptimizer of the run
@@ -115,10 +122,12 @@ int runAsGenevaProgram(int argc, char **argv, int world_rank) {
         }
     }
 
-    if((role == ProcessRole::SUBMITTER) != (world_rank == 0)) {
+    if(role != EXPECTED.at(static_cast<std::size_t>(world_rank))) {
         std::println("FAIL: rank {} has the role {}", world_rank, Gem::Common::enumName(role));
         return 1;
     }
+    // A bystander's run() returns at once; one that took part in the consumer's protocol would wait
+    // at least the consumer's stop grace of a second for a submitter that never serves it
     if(world_rank == 2 && took > std::chrono::seconds{1}) {
         std::println(
             "FAIL: rank 2, the bystander, took {} in run()",
@@ -126,6 +135,9 @@ int runAsGenevaProgram(int argc, char **argv, int world_rank) {
         );
         return 1;
     }
+    // The end of the run is the consumer's stop: the stop grace (a second) and, for a send still
+    // under way, the drain grace (two seconds) at the most. 5 s lies above both, so only an end that
+    // waits for something that does not come (a client that never says goodbye) goes beyond it.
     if(world_rank == 0) {
         const auto end = std::chrono::steady_clock::now() - end_of_optimization;
         if(end > std::chrono::seconds{5}) {
@@ -160,11 +172,6 @@ int runTest(int argc, char **argv) {
         const auto environment =
             Gem::Courtier::mpiEnvironmentOn([base] -> MPI_Comm { return base; });
 
-        constexpr std::array<ProcessRole, 3> EXPECTED{
-            ProcessRole::SUBMITTER,
-            ProcessRole::CLIENT,
-            ProcessRole::BYSTANDER
-        };
         const ProcessRole role =
             Gem::Courtier::consumerProvider<Genome::GGenome>("mpi", consumerModules())
                 ->role(Gem::Courtier::ConsumerSpec{.mnemonic = "mpi"}, false);

@@ -138,9 +138,7 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// Both writers tested the emptiness of their file name twice (`name.empty() || name.empty()`, once
-// `name == "" || name.empty()`), a duplicate, not a second condition. Pins the one refusal that is
-// meant: no file name, no file.
+// Both writers refuse an empty file name and accept one that can be written: no file name, no file.
 TEST_CASE(
     "The writers of GNeuralNetworkIndividual refuse an empty file name",
     "[individuals][nn]"

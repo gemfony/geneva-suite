@@ -27,9 +27,10 @@
 #
 ################################################################################
 
-# Short programs that measure what the consumers and the serialization cost and check that they work.
-# Each runs in about a second as a test of its own; run by hand with other options, they measure (their
-# READMEs say how).
+# Short programs that measure what the consumers and the serialization cost. Each is a test of its own
+# that runs in a second or a few and fails when what it measures did not work (a run that did not
+# search, an item that was lost, a round trip that changed the object); run by hand with other
+# options, they measure (their READMEs say how).
 ADD_SUBDIRECTORY ( GConsumerOverhead )
 ADD_SUBDIRECTORY ( GConsumerSanityChecks )
 ADD_SUBDIRECTORY ( GSerializationOverhead )

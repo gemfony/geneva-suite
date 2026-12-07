@@ -45,9 +45,10 @@ SET(LIBRARIES_TO_LINK
 TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 		${LIBRARIES_TO_LINK})
 
-
+# The registered run draws the multipliers of sigma through the library's Gauss kernel and fails when
+# their logarithms do not have the mean 0 and the spread sigma_sigma (GSigmaSigmaAdaptionTest.cpp).
 ADD_TEST(${EXECUTABLENAME} ${EXECUTABLENAME})
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva")
+SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva" TIMEOUT 120)
 GEM_TEST_SIZE(${EXECUTABLENAME} S)
 
 INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/tests/geneva/ManualTests/${EXECUTABLENAME} )

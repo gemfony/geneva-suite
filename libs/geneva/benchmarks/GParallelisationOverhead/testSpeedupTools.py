@@ -53,7 +53,10 @@ Usage:
   testSpeedupTools.py placement [<competitors>]
       the placement of the samejobid check on a busy host: while <competitors> processes (2 by
       default) take pids as fast as they can, a program is started three times on a pid of a given
-      job family, each time within 60 s
+      job family, each time within the 120 s the samejobid check allows
+  testSpeedupTools.py placement-limit
+      the placement gives up at its time limit: without racers it cannot take a pid of the
+      family, and it returns soon after its limit instead of trying on
   testSpeedupTools.py placement-killed
       the placement check, ended with SIGKILL while its competitors run (as ctest ends an entry
       at its TIMEOUT), leaves no process behind
@@ -107,6 +110,9 @@ SKIP = 77
 MIN_FAMILY_PIDS = 16
 # The smallest pid_max with that many (past pid_max the kernel starts again at 300)
 DENSE_PID_MAX = MIN_FAMILY_PIDS * 65536 + 300
+# How long one placement on a pid of a job family may take: the samejobid check's launcher gives each
+# of its jobs this long, and the placement check, which stands in for it on a busy host, the same
+PLACEMENT_LIMIT = 120
 
 
 def fail(message):
@@ -518,7 +524,7 @@ def race_for(command, target, start, cycle, racers):
     return won
 
 
-def start_in_family(command, host, family, limit=120, racers=16, window=3000):
+def start_in_family(command, host, family, limit=PLACEMENT_LIMIT, racers=16, window=3000):
     """Starts command (mpirun and its arguments) on a pid whose job has the given family and returns
     that pid, or None if no such pid could be taken within limit seconds.
 
@@ -527,8 +533,8 @@ def start_in_family(command, host, family, limit=120, racers=16, window=3000):
     (race_for()): on a busy host other processes take thousands of pids a second, and a single
     fork that waits for the pid before the target almost never gets it -- the race gives this
     process a share of the pids large enough that one of the next targets is taken."""
-    limit = pid_max()
-    cycle = limit - 300  # past pid_max the pids start again at 300
+    max_pid = pid_max()
+    cycle = max_pid - 300  # past pid_max the pids start again at 300
     # The job, a child of a racer, becomes this process's child when its racer ends
     libc = ctypes.CDLL(None, use_errno=True)
     if libc.prctl(36, 1, 0, 0, 0) != 0:  # PR_SET_CHILD_SUBREAPER
@@ -546,7 +552,7 @@ def start_in_family(command, host, family, limit=120, racers=16, window=3000):
         current = last_pid()
         if start is None or not candidates:
             start = current
-            candidates = family_pids(host, family, current, 2000000, limit)
+            candidates = family_pids(host, family, current, 2000000, max_pid)
         position = (current - start) % cycle
         # A target that close is passed before the racers are under way
         candidates = [c for c in candidates if (c - start) % cycle > position + 20]
@@ -625,7 +631,8 @@ def launch_same_job_id(state, command):
 def check_placement(competitors):
     """start_in_family() on a busy host: competing processes take pids as fast as they can (a
     parallel ctest takes 20000 to 30000 a second), and a program must still be started on a pid
-    of the family of a pid some 40000 ahead, three times, within 60 s each. The competitors end
+    of the family of a pid some 40000 ahead, three times, each within PLACEMENT_LIMIT seconds (as the
+    samejobid check's launcher allows each of its jobs). The competitors end
     with this process, also when it is killed (PR_SET_PDEATHSIG)."""
     require_dense_families()
     host = socket.gethostname().split('.')[0]
@@ -652,11 +659,11 @@ def check_placement(competitors):
         for attempt in range(3):
             family = job_family(host, pid_ahead(last_pid(), 40000, limit))
             began = time.monotonic()
-            child = start_in_family(['true'], host, family, limit=60)
+            child = start_in_family(['true'], host, family)
             took = time.monotonic() - began
             if child is None:
                 fail(f'attempt {attempt + 1}: no pid of the job family {family:04x} was taken '
-                     f'within 60 s')
+                     f'within {PLACEMENT_LIMIT} s')
             code = os.waitstatus_to_exitcode(os.waitpid(child, 0)[1])
             if job_family(host, child) != family or code != 0:
                 fail(f'attempt {attempt + 1}: the program ran on pid {child} of the family '
@@ -667,6 +674,24 @@ def check_placement(competitors):
         for burner in burners:
             os.kill(burner, signal.SIGKILL)
             os.waitpid(burner, 0)
+
+
+def check_placement_limit():
+    """start_in_family() gives up at its time limit: without racers no pid of the family can be
+    taken, and the call must return None soon after its limit of 2 s, not try on until the entry's
+    TIMEOUT ends it."""
+    host = socket.gethostname().split('.')[0]
+    family = job_family(host, pid_ahead(last_pid(), 40000, pid_max()))
+    signal.signal(signal.SIGALRM,
+                  lambda *_: fail('start_in_family() was still trying 60 s after its limit of 2 s'))
+    signal.alarm(62)
+    began = time.monotonic()
+    child = start_in_family(['true'], host, family, limit=2, racers=0)
+    took = time.monotonic() - began
+    signal.alarm(0)
+    if child is not None:
+        fail(f'without racers a pid of the family {family:04x} was taken (pid {child})')
+    print(f'start_in_family() gave up after {took:.1f} s (limit 2 s)', flush=True)
 
 
 def check_placement_killed():
@@ -958,6 +983,8 @@ def main(args):
                           os.path.abspath(args[3]) if len(args) > 3 else None)
     elif len(args) >= 1 and args[0] == 'placement-killed':
         check_placement_killed()
+    elif len(args) >= 1 and args[0] == 'placement-limit':
+        check_placement_limit()
     elif len(args) >= 1 and args[0] == 'placement':
         check_placement(int(args[1]) if len(args) > 1 else 2)
     elif len(args) >= 3 and args[0] == 'launch-same-job-id':

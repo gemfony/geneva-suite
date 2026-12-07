@@ -58,7 +58,7 @@ namespace Gem::Geneva::Tests {
 template <std::size_t N_DIM>
 class GFlatSphereT : public Genome::GGenomeT<GFlatSphereT<N_DIM>> {
 public:
-    using genome_only = void; ///< A flat leaf: no members of its own beyond the genome
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name =
         Gem::Common::templateClassName<"FlatSphere", N_DIM>();
 

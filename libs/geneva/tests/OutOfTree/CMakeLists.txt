@@ -50,5 +50,5 @@ ADD_DEPENDENCIES ( GenevaMpiModuleProbe ${GENEVA_MPI_LIBNAME} ) # loaded at run 
 ADD_TEST ( NAME GenevaMpiModuleProbe
 	COMMAND $<TARGET_FILE:GenevaMpiModuleProbe>
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} )
-SET_TESTS_PROPERTIES ( GenevaMpiModuleProbe PROPERTIES LABELS "geneva" )
+SET_TESTS_PROPERTIES ( GenevaMpiModuleProbe PROPERTIES LABELS "geneva" TIMEOUT 120 )
 GEM_TEST_SIZE ( GenevaMpiModuleProbe S )

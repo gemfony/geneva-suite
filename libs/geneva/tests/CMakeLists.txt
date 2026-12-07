@@ -48,7 +48,7 @@ IF ( GEM_GPU_CONSUMER_ENABLED )
 		COMMAND ${CMAKE_COMMAND}
 			"-DLIBS=$<TARGET_FILE:${GENEVA_LIBNAME}>"
 			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckNoDriverLink.cmake )
-	SET_TESTS_PROPERTIES ( GenevaNoDriverLink PROPERTIES LABELS "geneva" )
+	SET_TESTS_PROPERTIES ( GenevaNoDriverLink PROPERTIES LABELS "geneva" TIMEOUT 120 )
 	GEM_TEST_SIZE ( GenevaNoDriverLink S )
 ENDIF ()
 
@@ -64,7 +64,7 @@ IF ( GEM_MPI_CONSUMER_ENABLED )
 			"-DLIBS=$<TARGET_FILE:${COURTIER_LIBNAME}>;$<TARGET_FILE:${GENEVA_LIBNAME}>;$<TARGET_FILE:GenevaStandardTests>"
 			"-DPATTERN=libmpi\\.so|libgemfony-courtier-mpi"
 			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckNoDriverLink.cmake )
-	SET_TESTS_PROPERTIES ( GenevaNoMpiLink PROPERTIES LABELS "geneva" )
+	SET_TESTS_PROPERTIES ( GenevaNoMpiLink PROPERTIES LABELS "geneva" TIMEOUT 120 )
 	GEM_TEST_SIZE ( GenevaNoMpiLink S )
 ENDIF ()
 

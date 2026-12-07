@@ -156,9 +156,9 @@ int main(int argc, char **argv) {
             ser_mod
         );
 
-        // Check that payloads 1+2 point to different objects
-        if(gcc1.item() == gcc2.item()) {
-            std::cout << "Error: payload 1+2 seem to point to the same object" << '\n';
+        // Check that the round trip delivered a payload
+        if(not gcc2.item()) {
+            std::cout << "Error: payload 2 was lost in the round trip" << '\n';
             return 1; // Indicate an error to the calling process
         }
 
@@ -168,11 +168,11 @@ int main(int argc, char **argv) {
             return 1; // Indicate an error to the calling process
         }
 
-        // Process payloads 1+2 and compare -- they should now again be identical
+        // Process payloads 1+2 and compare -- they must still be identical
         gcc1.process();
         gcc2.process();
-        if(gcc1.item() == gcc2.item()) {
-            std::cout << "Error: payload 1+2 seem to point to the same object" << '\n';
+        if(*gcc1.item() != *gcc2.item()) {
+            std::cout << "Error: Content of payload 1+2 differs after processing" << '\n';
             return 1; // Indicate an error to the calling process
         }
 
@@ -186,9 +186,9 @@ int main(int argc, char **argv) {
             ser_mod
         );
 
-        // Check that payloads 2+3 point to different objects
-        if(gcc2.item() == gcc3.item()) {
-            std::cout << "Error: payload 2+3 seem to point to the same object" << '\n';
+        // Check that the round trip delivered a payload
+        if(not gcc3.item()) {
+            std::cout << "Error: payload 3 was lost in the round trip" << '\n';
             return 1; // Indicate an error to the calling process
         }
 

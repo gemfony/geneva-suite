@@ -38,7 +38,10 @@
  *
  * The client is a real GPeerClientT that evaluates one item at a time, so its returns arrive in the
  * order the items were handed out: within the first iteration the n-th return is the one of slot n.
- * Which return is lost is decided by its number (GLossScript), never by a time.
+ * Which return is lost is decided by its number (GLossScript), never by a time. The give-up window
+ * of one second only ends the batch of a lost return: it lies far above the time an in-process
+ * return takes, also on a loaded host, so that no return the script lets through is given up (one of
+ * a parent would end the process).
  */
 
 #include <catch2/catch_test_macros.hpp>
@@ -105,7 +108,7 @@ std::vector<std::vector<double>>
 /** A sphere over three doubles that records the values of every evaluation */
 class GLostReturnSphere final : public Genome::GGenomeT<GLostReturnSphere> {
 public:
-    using genome_only = void; // a genome-only flat leaf: GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "GLostReturnSphere";
 
     GLostReturnSphere() {
@@ -520,7 +523,7 @@ TEST_CASE("an EA whose child's return is given up takes a substitute", "[oa][los
     script->lose(3);
     Fs::path const cp_dir = checkpointDirectory("substitute");
     {
-        GLossyNetwork const network(script, {.give_up_window = {300ms}});
+        GLossyNetwork const network(script, {.give_up_window = {1s}});
         checkpointingEA(2, cp_dir)->optimize();
         CHECK(script->nLost() == 1);
     }
@@ -538,7 +541,7 @@ TEST_CASE("an EA takes a return that arrives after its iteration", "[oa][lostret
     script->hold(3, POPULATION);
     Fs::path const cp_dir = checkpointDirectory("late");
     {
-        GLossyNetwork const network(script, {.give_up_window = {300ms}});
+        GLossyNetwork const network(script, {.give_up_window = {1s}});
         checkpointingEA(3, cp_dir)->optimize();
         CHECK(script->nReleased() == 1);
         CHECK(network.figure("late_returns_dropped") == 0); // parked and taken, not dropped
@@ -580,7 +583,7 @@ TEST_CASE(
     script->lose(0);
     ending_case_directory = checkpointDirectory("parent");
     REQUIRE(std::atexit(reportCheckpointsAtExit) == 0);
-    GLossyNetwork const network(script, {.give_up_window = {300ms}});
+    GLossyNetwork const network(script, {.give_up_window = {1s}});
     checkpointingEA(2, ending_case_directory)->optimize();
     FAIL("the run went on after the return of a parent was given up");
 }

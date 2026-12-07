@@ -52,7 +52,10 @@ using namespace Gem::Geneva;
 
 /******************************************************************************/
 /**
- * The main function
+ * Runs a short evolutionary algorithm over GDelayIndividual, whose evaluations sleep for a configured
+ * time, on the consumer the command line or the configuration selects -- the program of the timing
+ * measurements of measureIterationTime.sh. As a registered test it fails when the run ends without a
+ * processed best individual.
  */
 int main(int argc, char **argv) {
     //---------------------------------------------------------------------------
@@ -119,8 +122,13 @@ int main(int argc, char **argv) {
              // pointer to an optimization algorithm here instead of its mnemonic.
              go.registerDefaultAlgorithm("ea");
 
-             // Perform the actual optimization
+             // Perform the actual optimization. A run that lost its items, or evaluated none, has
+             // no processed best individual
              auto const p = go.optimize().getBestGlobalIndividual<Individuals::GDelayIndividual>();
+             if(not p || not p->is_processed()) {
+                 std::cout << "FAIL: the run ended without a processed best individual" << '\n';
+                 return 1;
+             }
              return 0;
          }}
     );

@@ -41,7 +41,7 @@ using namespace Gem::Geneva::Genome;
 class GProblem : public GGenomeT<GProblem> {
 public:
 #ifdef GEM_COMPILE_FAIL_CONTROL
-    using genome_only = void;
+    static constexpr bool genome_only = true;
 #endif
     GProblem() {
         GGenomeBuilder b;

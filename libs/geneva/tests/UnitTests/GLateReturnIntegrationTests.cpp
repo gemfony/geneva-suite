@@ -35,9 +35,11 @@
  * exercised in isolation (no consumer / network needed): the VALIDITY filter (only clean successes are
  * integrated) and the LINEAGE de-duplication keyed by the stable per-individual submission UUID (a
  * lineage already represented in the live population, or recurring within the drained batch, is dropped
- * exactly once). The consumer-side buffering (cap / TTL / eviction) is covered separately by the
- * courtier GCourtierTimeoutTests, and the UUID copy/assign/serialize semantics by the courtier
- * GProcessableIdentityTests; together with this file they cover the mechanism end to end.
+ * exactly once). Then the reaping of an algorithm, getOldWorkItems(), over a consumer that hands back
+ * late returns: the lineages of the live population are known to the filter, and the age window of
+ * the evolutionary algorithm drops a return of an older iteration. The consumer-side buffering
+ * (cap / TTL / eviction) is covered by the courtier GCourtierTimeoutTests, and the UUID
+ * copy/assign/serialize semantics by the courtier GProcessableIdentityTests.
  */
 
 #include <algorithm>
@@ -52,10 +54,14 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "common/GScopeExitT.hpp"
+#include "courtier/GConsumerRegistry.hpp"
 #include "courtier/GCourtierEnums.hpp" // SUBMISSION_UUID_TYPE
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
+#include "geneva/oa/GEvolutionaryAlgorithm.hpp"
+#include "geneva/oa/GNelderMead.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 
 #include "GOptimizationAlgorithmBaseTestAccess.hpp"
@@ -71,8 +77,7 @@ namespace Gem::Tests {
 /** A minimal flat individual: a sphere over a single double channel. */
 class GLRSphere : public GGenomeT<GLRSphere> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "LRSphere";
 
     GLRSphere() {
@@ -96,8 +101,7 @@ protected:
 /** A flat individual whose evaluation always throws, used to manufacture an errored work item. */
 class GLRThrower : public GGenomeT<GLRThrower> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "LRThrower";
 
     GLRThrower() {
@@ -139,6 +143,53 @@ std::unique_ptr<Genome::GGenome> makeUnprocessed(SUBMISSION_UUID_TYPE uuid) {
 
 constexpr SUBMISSION_UUID_TYPE uuid(std::uint64_t a, std::uint64_t b) {
     return SUBMISSION_UUID_TYPE{{a, b}};
+}
+
+/** @brief A consumer that evaluates nothing and hands back the late returns it was given */
+class GLateReturnsConsumer : public Gem::Courtier::GBaseConsumerT<Genome::GGenome> {
+public:
+    std::vector<item_ptr> late; ///< What the next getLateReturns() hands back
+
+    std::vector<item_ptr> getLateReturns() override {
+        return std::exchange(late, {});
+    }
+
+protected:
+    void dispatch_(std::span<item_ptr> /*items*/) override {
+    }
+};
+
+/**
+ * @brief Reaps, through getOldWorkItems() of @p alg in iteration 5, a late return of the live
+ * lineage (20, 20), one of the iteration before (21, 21), one of iteration 3 (22, 22) and an errored
+ * one (23, 23), with the individual of lineage (20, 20) in the population
+ * @param alg The algorithm
+ * @return The lineages of what the algorithm would integrate
+ */
+std::vector<SUBMISSION_UUID_TYPE>
+reapedLineages(Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase &alg) {
+    auto const consumer = std::make_shared<GLateReturnsConsumer>();
+    auto &registry = Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance();
+    registry.setConsumer(consumer);
+    const Gem::Common::GScopeExitT clear([&registry] { registry.clear(); });
+
+    GOptimizationAlgorithmBaseTestAccess::population(alg).push_back(makeProcessed(uuid(20, 20)));
+    GOptimizationAlgorithmBaseTestAccess::setIteration(alg, 5);
+    for(auto const &[lineage, iteration] :
+        {std::pair{uuid(20, 20), 5U}, std::pair{uuid(21, 21), 4U}, std::pair{uuid(22, 22), 3U}}) {
+        auto item = makeProcessed(lineage);
+        item->setAssignedIteration(iteration);
+        consumer->late.push_back(std::move(item));
+    }
+    auto errored = makeErrored(uuid(23, 23));
+    errored->setAssignedIteration(5);
+    consumer->late.push_back(std::move(errored));
+
+    std::vector<SUBMISSION_UUID_TYPE> lineages;
+    for(auto const &item : GOptimizationAlgorithmBaseTestAccess::oldWorkItems(alg)) {
+        lineages.push_back(item->submissionUuid());
+    }
+    return lineages;
 }
 
 } // namespace Gem::Tests
@@ -248,4 +299,23 @@ TEST_CASE(
     REQUIRE(items.size() == 1);
     CHECK(items[0]->submissionUuid() == uuid(9, 9));
     CHECK(items[0]->is_processed());
+}
+
+/******************************************************************************/
+// The reaping of a run: getOldWorkItems() fills the filter's seen set from the live population (the
+// late return of a lineage still there is dropped) and applies the algorithm's age window on top.
+// Guards against a reaping that passes an empty seen set, or forgets the age window.
+TEST_CASE(
+    "late-return gate: an algorithm reaps neither a live lineage nor a return beyond its age "
+    "window",
+    "[lateret][reap]"
+) {
+    SECTION("the evolutionary algorithm takes returns of the iteration before at the oldest") {
+        OA::GEvolutionaryAlgorithm ea;
+        CHECK(reapedLineages(ea) == std::vector<SUBMISSION_UUID_TYPE>{uuid(21, 21)});
+    }
+    SECTION("an algorithm without an age window takes the older ones too") {
+        OA::GNelderMead nm;
+        CHECK(reapedLineages(nm) == std::vector<SUBMISSION_UUID_TYPE>{uuid(21, 21), uuid(22, 22)});
+    }
 }

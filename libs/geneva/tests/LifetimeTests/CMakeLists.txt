@@ -30,8 +30,8 @@
 # The start and the orderly end of a Geneva program, once, in a process of its own: a short run on
 # courtier's launcher, then the end of the process in the order GGenevaInitializer's class comment
 # states. The program checks the end itself, after the static destructors of the libraries, and
-# ends with 1 if the random-number factory was not finalized and destroyed or a reserved thread was
-# not returned. It runs in a directory of its own, because it writes its configuration files where
+# ends with 1 if the random-number factory was not destroyed -- its destructor finalizes it and joins
+# its producers. It runs in a directory of its own, because it writes its configuration files where
 # it starts.
 ADD_EXECUTABLE ( GLifetimeOrderTest GLifetimeOrderTest.cpp )
 TARGET_LINK_LIBRARIES ( GLifetimeOrderTest
@@ -49,5 +49,5 @@ ADD_TEST ( NAME GLifetimeOrderTest
 		-DLIMIT=60
 		-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake
 	WORKING_DIRECTORY ${LIFETIME_ORDER_WORKDIR} )
-SET_TESTS_PROPERTIES ( GLifetimeOrderTest PROPERTIES LABELS "geneva" )
+SET_TESTS_PROPERTIES ( GLifetimeOrderTest PROPERTIES LABELS "geneva" TIMEOUT 120 )
 GEM_TEST_SIZE ( GLifetimeOrderTest S )
