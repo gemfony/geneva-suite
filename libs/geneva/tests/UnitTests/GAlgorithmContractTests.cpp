@@ -146,7 +146,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() override {
+    std::vector<double> evaluate() const override {
         auto const x = this->parameterValues<double>();
         double f = 0.;
         for(std::size_t k = 0; k < OPTIMUM.size(); ++k) {
