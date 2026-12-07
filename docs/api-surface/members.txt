@@ -38,10 +38,10 @@ Gem::Courtier::GLauncherT: public template<ConsumerConfig> GLauncherT& setConsum
 Gem::Courtier::GLauncherT: public typedef std::shared_ptr<GBaseConsumerT<processable_type>> consumer_ptr
 Gem::Geneva: public enum Gem::Common::ENUMBASETYPE ActivityMode {ALL, ADAPTED, FIXED}
 Gem::Geneva: public enum Gem::Common::ENUMBASETYPE AdaptionMode {ALWAYS, WITH_PROBABILITY, NEVER}
+Gem::Geneva: public enum Gem::Common::ENUMBASETYPE ConstraintCombinerPolicy {MULTIPLY_INVALID, ADD_INVALID}
 Gem::Geneva: public enum Gem::Common::ENUMBASETYPE EvaluationPolicy {SIMPLE, WORST_CASE_FOR_INVALID, SIGMOID}
 Gem::Geneva: public enum Gem::Common::ENUMBASETYPE InfoMode {INIT, ITERATION, END}
 Gem::Geneva: public enum Gem::Common::ENUMBASETYPE MaxMode {MINIMIZE, MAXIMIZE}
-Gem::Geneva: public enum Gem::Common::ENUMBASETYPE ValidityCheckCombinerPolicy {MULTIPLY_INVALID, ADD_INVALID}
 Gem::Geneva: public int runOptimization(int, char**, OptimizationSteps)
 Gem::Geneva: public template<typename factory_type, GFixedString, GFixedString> const GemModuleManifest* individualManifest()
 Gem::Geneva: public typedef GProgressPlotMonitorT<double> GProgressPlotMonitor
@@ -609,13 +609,13 @@ Gem::Geneva::Genome::GConstraintCombiner: protected operator= (from Gem::Common:
 Gem::Geneva::Genome::GConstraintCombiner: protected postLoad_ (from Gem::Common::GReflectiveInterfaceBaseT)
 Gem::Geneva::Genome::GConstraintCombiner: protected template<typename self_type> auto localMembers_(this self_type&)
 Gem::Geneva::Genome::GConstraintCombiner: protected ~GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::Genome::GConstraintCombiner: public ConstraintCombinerPolicy combinerPolicy() const
 Gem::Geneva::Genome::GConstraintCombiner: public GConstraintCombiner& operator=(const GConstraintCombiner&)
 Gem::Geneva::Genome::GConstraintCombiner: public GConstraintCombiner() =default
 Gem::Geneva::Genome::GConstraintCombiner: public GConstraintCombiner(const GConstraintCombiner&)
-Gem::Geneva::Genome::GConstraintCombiner: public ValidityCheckCombinerPolicy combinerPolicy() const
 Gem::Geneva::Genome::GConstraintCombiner: public static variable std::string_view class_name = "GConstraintCombiner"
 Gem::Geneva::Genome::GConstraintCombiner: public void addConstraint(const GConstraint&)
-Gem::Geneva::Genome::GConstraintCombiner: public void setCombinerPolicy(ValidityCheckCombinerPolicy)
+Gem::Geneva::Genome::GConstraintCombiner: public void setCombinerPolicy(ConstraintCombinerPolicy)
 Gem::Geneva::Genome::GConstraintCombiner: public ~GConstraintCombiner() override=default
 Gem::Geneva::Genome::GContainerHandle: base public Gem::Geneva::Genome::GParameterAdderT<GContainerHandle>
 Gem::Geneva::Genome::GContainerHandle: public GContainerHandle addContainer(const std::string&)
@@ -657,9 +657,9 @@ Gem::Geneva::Genome::GGenomeData: public std::vector<bool> bools() const
 Gem::Geneva::Genome::GGenomeSettings: public bool operator==(const GGenomeSettings&) const =default
 Gem::Geneva::Genome::GGenomeSettings: public static auto keys()
 Gem::Geneva::Genome::GGenomeSettings: public template<typename archive_type> void serialize(archive_type&, const unsigned int)
+Gem::Geneva::Genome::GGenomeSettings: public variable ConstraintCombinerPolicy constraint_combiner_policy = ConstraintCombinerPolicy::MULTIPLY_INVALID
 Gem::Geneva::Genome::GGenomeSettings: public variable EvaluationPolicy eval_policy = EvaluationPolicy::SIMPLE
 Gem::Geneva::Genome::GGenomeSettings: public variable MaxMode max_mode = MaxMode::MINIMIZE
-Gem::Geneva::Genome::GGenomeSettings: public variable ValidityCheckCombinerPolicy constraint_combiner_policy = ValidityCheckCombinerPolicy::MULTIPLY_INVALID
 Gem::Geneva::Genome::GGenomeSettings: public variable double barrier = 10000.
 Gem::Geneva::Genome::GGenomeSettings: public variable double steepness = 1000.
 Gem::Geneva::Genome::GGenomeSettings: public void check() const
