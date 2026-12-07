@@ -3814,6 +3814,18 @@ TEST_CASE(
 
 /******************************************************************************/
 
+// A problem policy is what the individual ranks and checks its feasibility by: an empty one is
+// refused where it is installed, with a message that says so, instead of failing at the first
+// evaluation
+TEST_CASE("GGenome: an empty problem policy is refused", "[flat]") {
+    GSphere ind(3);
+    CHECK_THROWS_WITH(
+        ind.setPolicy(nullptr),
+        Catch::Matchers::ContainsSubstring("Tried to install an empty problem policy")
+    );
+    CHECK(ind.process().rawFitness() == 3.); // the individual keeps its policy and evaluates
+}
+
 TEST_CASE("GGenome: the assigned iteration can be set and read", "[flat]") {
     GSphere p_test(3);
 

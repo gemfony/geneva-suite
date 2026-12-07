@@ -1603,3 +1603,59 @@ TEST_CASE("GGenome: cross-over in place equals the cross-over of a copy", "[cand
         checkSplice<bool>(*child, best, foreign, false);
     }
 }
+
+/******************************************************************************/
+// The result of one criterion: a raw fitness, and a transformed one that is either set (by value, by
+// a function of the raw one, or as the raw one) or, until then, equal to the raw one and marked as
+// not set. reset() starts over in each of the three ways. An empty function is refused, and the
+// result is left as it was.
+TEST_CASE("GIndividualProcessingResult keeps a raw and a transformed fitness", "[candidate]") {
+    using Catch::Matchers::ContainsSubstring;
+    auto const twice = [](double x) { return 2. * x; };
+
+    GIndividualProcessingResult raw_only(3.);
+    CHECK(raw_only.rawFitness() == 3.);
+    CHECK(raw_only.transformedFitness() == 3.);
+    CHECK_FALSE(raw_only.transformedFitnessSet());
+
+    GIndividualProcessingResult const both(3., 5.);
+    CHECK(both.transformedFitness() == 5.);
+    CHECK(both.transformedFitnessSet());
+
+    GIndividualProcessingResult const by_function(3., twice);
+    CHECK(by_function.transformedFitness() == 6.);
+    CHECK(by_function.transformedFitnessSet());
+    CHECK_THROWS_WITH(
+        GIndividualProcessingResult(3., std::function<double(double)>{}),
+        ContainsSubstring("Received an empty transformation function")
+    );
+
+    raw_only.setTransformedFitnessWith(twice);
+    CHECK(raw_only.transformedFitness() == 6.);
+    CHECK(raw_only.transformedFitnessSet());
+    CHECK_THROWS_WITH(
+        raw_only.setTransformedFitnessWith({}),
+        ContainsSubstring("Function object f is empty")
+    );
+    CHECK(raw_only.transformedFitness() == 6.);
+    raw_only.setTransformedFitnessTo(-1.);
+    CHECK(raw_only.transformedFitness() == -1.);
+    raw_only.setTransformedFitnessToRaw();
+    CHECK(raw_only.transformedFitness() == 3.);
+
+    raw_only.reset(4.);
+    CHECK(raw_only.rawFitness() == 4.);
+    CHECK(raw_only.transformedFitness() == 4.);
+    CHECK_FALSE(raw_only.transformedFitnessSet());
+    raw_only.reset(4., 7.);
+    CHECK(raw_only.transformedFitness() == 7.);
+    CHECK(raw_only.transformedFitnessSet());
+    raw_only.reset(5., twice);
+    CHECK(raw_only.rawFitness() == 5.);
+    CHECK(raw_only.transformedFitness() == 10.);
+    CHECK_THROWS_WITH(
+        raw_only.reset(6., std::function<double(double)>{}),
+        ContainsSubstring("Function object f is empty")
+    );
+    CHECK(raw_only.rawFitness() == 5.);
+}

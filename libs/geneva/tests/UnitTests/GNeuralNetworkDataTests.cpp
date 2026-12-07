@@ -30,6 +30,7 @@
  * preserve.
  */
 
+#include <cmath>
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -38,11 +39,13 @@
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "GNeuralNetworkTestData.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
 #include "common/testing/GStandardTests.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "geneva/individuals/GNeuralNetworkIndividual.hpp"
 #include "weft/GBinaryArchive.hpp"
 #include "weft/GJsonArchive.hpp"
@@ -324,4 +327,122 @@ TEST_CASE("The figure of the training data holds every training set", "[individu
     three_inputs.push_back(3);
     three_inputs.push_back(1);
     CHECK_THROWS_AS(three_inputs.trainingDataPlot(), Gem::Common::GException);
+}
+
+// The hyper-sphere generator in three and four input dimensions (its general branch): every point lies
+// within three radii of the centre, and the desired output says on which side of the radius it lies
+TEST_CASE(
+    "Hyper-sphere data of three and more inputs lie on the side their output says",
+    "[individuals][nn]"
+) {
+    const double radius = 0.5;
+    const std::size_t n_sets = 200;
+    for(const std::size_t n_inputs : {3UZ, 4UZ}) {
+        CAPTURE(n_inputs);
+        const auto n_d = GNeuralNetworkIndividual::createHyperSphereNetworkData(
+            {n_inputs, 4, 1},
+            n_sets,
+            radius
+        );
+        REQUIRE(n_d->nInputNodes() == n_inputs);
+        std::size_t inside = 0;
+        for(std::size_t pos = 0; pos < n_sets; pos++) {
+            const auto t_s = n_d->trainingSet(pos);
+            REQUIRE(t_s.has_value());
+            REQUIRE(t_s.value()->input.size() == n_inputs);
+            double r2 = 0.;
+            for(const double x : t_s.value()->input) {
+                r2 += x * x;
+            }
+            const double r = std::sqrt(r2);
+            CHECK(r <= 3. * radius * (1. + 1e-12));
+            if(std::abs(r - radius) > 1e-12) { // a radius at the boundary may round either way
+                CHECK(t_s.value()->output[0] == (r > radius ? 0.99 : 0.01));
+            }
+            inside += r < radius ? 1 : 0;
+        }
+        // A third of the radii are drawn below the radius: both sides occur (each misses with a
+        // probability of about (2/3)^200 and (1/3)^200)
+        CHECK(inside > 0);
+        CHECK(inside < n_sets);
+    }
+}
+
+// The axis-centric generator alternates an even distribution over [0, 1) (output 0.01) and a cloud
+// along the axes (output 0.99)
+TEST_CASE(
+    "Axis-centric data alternate the even distribution and the axis cloud",
+    "[individuals][nn]"
+) {
+    const std::size_t n_sets = 40;
+    const auto n_d = GNeuralNetworkIndividual::createAxisCentricNetworkData({3, 2, 1}, n_sets);
+    for(std::size_t pos = 0; pos < n_sets; pos++) {
+        const auto t_s = n_d->trainingSet(pos);
+        REQUIRE(t_s.has_value());
+        CHECK(t_s.value()->output[0] == (pos % 2 == 0 ? 0.01 : 0.99));
+        for(const double x : t_s.value()->input) {
+            CHECK(x >= 0.);
+            CHECK(x < 1.);
+        }
+    }
+}
+
+// The generators refuse an architecture they cannot fill, naming what is wrong
+TEST_CASE(
+    "The generators of training data refuse an architecture they cannot fill",
+    "[individuals][nn]"
+) {
+    using Catch::Matchers::ContainsSubstring;
+    CHECK_THROWS_WITH(
+        GNeuralNetworkIndividual::createHyperCubeNetworkData({2}, 10, 0.5),
+        ContainsSubstring("Got invalid number of layers: 1")
+    );
+    CHECK_THROWS_WITH(
+        GNeuralNetworkIndividual::createHyperCubeNetworkData({2, 3, 2}, 10, 0.5),
+        ContainsSubstring("The output layer must have exactly one node") &&
+            ContainsSubstring("Got 2 instead.")
+    );
+    CHECK_THROWS_WITH(
+        GNeuralNetworkIndividual::createSinNetworkData({3, 1}, 10),
+        ContainsSubstring("The input layer must have exactly 2 node(s)") &&
+            ContainsSubstring("Got 3 instead.")
+    );
+}
+
+// createNetworkData() reads the architecture from its string ("3-4-1"), writes the data of the
+// chosen type, and their figure where the data have two inputs; it refuses a type that is no
+// generator
+TEST_CASE("Training data are written from an architecture string", "[individuals][nn]") {
+    using Gem::Geneva::Individuals::TrainingDataType;
+    for(std::string const architecture : {"3-4-1", "2-4-1"}) {
+        CAPTURE(architecture);
+        auto const file = Gem::Common::Testing::scratchPath("axis_centric.dat");
+        auto const figure = std::filesystem::path(file.string() + ".C");
+        std::filesystem::remove(figure);
+        GNeuralNetworkIndividual::createNetworkData(
+            TrainingDataType::AXIS_CENTRIC,
+            file.string(),
+            architecture,
+            6
+        );
+        GNetworkData read_back(0);
+        read_back.loadFromDisk(file.string());
+        CHECK(read_back.getNetworkGeometryString() == architecture);
+        CHECK(read_back.nOutputNodes() == 1);
+        // The figure shows the plane of two inputs only
+        CHECK(std::filesystem::exists(figure) == (architecture == "2-4-1"));
+        std::filesystem::remove(file);
+        std::filesystem::remove(figure);
+    }
+
+    auto const file = Gem::Common::Testing::scratchPath("no_generator.dat");
+    CHECK_THROWS_WITH(
+        GNeuralNetworkIndividual::createNetworkData(
+            TrainingDataType::NONE,
+            file.string(),
+            "3-4-1",
+            6
+        ),
+        Catch::Matchers::ContainsSubstring("Received invalid data type")
+    );
 }

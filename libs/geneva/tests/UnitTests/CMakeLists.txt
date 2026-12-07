@@ -40,6 +40,8 @@ SET ( ${EXECUTABLENAME}_SRCS
 	GGenomeTests.cpp
 	GGenomeBuilderTests.cpp
 	GParameterPropertyParserTests.cpp
+	GDelayIndividualTests.cpp
+	GOptimizerRefusalsTests.cpp
 	GLayoutContainerTests.cpp
 	GGenomeProcessingTests.cpp
 	GNormalizedGenomeTests.cpp
