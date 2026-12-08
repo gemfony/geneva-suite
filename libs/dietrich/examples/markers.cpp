@@ -40,7 +40,7 @@
 #include <cmath>
 #include <iostream>
 
-#include "dietrich/GPlotDesigner.hpp"
+#include "dietrich/plotting/GDataLog.hpp"
 
 using namespace Gem::Dietrich;
 

@@ -72,7 +72,7 @@ FUNCTION(GPD_VALIDITY_TEST _name _size _driver)
 ENDFUNCTION()
 
 # Optional ROOT-validity test: feed the generated macro to the real ROOT interpreter to confirm it is
-# valid ROOT input (GPlotDesigner is a ROOT-macro code generator). Enabled only when both `root` and
+# valid ROOT input (dietrich writes ROOT macros as text). Enabled only when both `root` and
 # `xvfb-run` are present -- ROOT needs a display even in batch mode on this host -- and skipped
 # gracefully otherwise so ordinary builds are unaffected. The check keys off the rendered artifact, not
 # ROOT's exit code (its headless teardown returns non-zero after a successful render).
@@ -82,9 +82,9 @@ IF(GEM_ROOT_EXECUTABLE AND GEM_XVFB_RUN)
 	GPD_VALIDITY_TEST(GPlotDesignerRootValidity S RunRootValidity.cmake
 		-DROOT_EXE=${GEM_ROOT_EXECUTABLE}
 		-DXVFB_RUN=${GEM_XVFB_RUN})
-	MESSAGE(STATUS "GPlotDesigner: ROOT validity test ENABLED (root=${GEM_ROOT_EXECUTABLE})")
+	MESSAGE(STATUS "dietrich: ROOT validity test ENABLED (root=${GEM_ROOT_EXECUTABLE})")
 ELSE()
-	MESSAGE(STATUS "GPlotDesigner: ROOT validity test skipped (root and/or xvfb-run not found)")
+	MESSAGE(STATUS "dietrich: ROOT validity test skipped (root and/or xvfb-run not found)")
 ENDIF()
 
 # Optional gnuplot-validity test: feed the generated gnuplot script (GNUPLOT backend) to the real
@@ -95,9 +95,9 @@ FIND_PROGRAM(GEM_GNUPLOT_EXECUTABLE NAMES gnuplot)
 IF(GEM_GNUPLOT_EXECUTABLE)
 	GPD_VALIDITY_TEST(GPlotDesignerGnuplotValidity S RunGnuplotValidity.cmake
 		-DGNUPLOT_EXE=${GEM_GNUPLOT_EXECUTABLE})
-	MESSAGE(STATUS "GPlotDesigner: gnuplot validity test ENABLED (gnuplot=${GEM_GNUPLOT_EXECUTABLE})")
+	MESSAGE(STATUS "dietrich: gnuplot validity test ENABLED (gnuplot=${GEM_GNUPLOT_EXECUTABLE})")
 ELSE()
-	MESSAGE(STATUS "GPlotDesigner: gnuplot validity test skipped (gnuplot not found)")
+	MESSAGE(STATUS "dietrich: gnuplot validity test skipped (gnuplot not found)")
 ENDIF()
 
 # Optional matplotlib-validity test: feed the generated Python/matplotlib script (MATPLOTLIB backend) to
@@ -118,9 +118,9 @@ ENDIF()
 IF(GEM_PYTHON3_EXECUTABLE AND GEM_MATPLOTLIB_RC EQUAL 0)
 	GPD_VALIDITY_TEST(GPlotDesignerMatplotlibValidity S RunMatplotlibValidity.cmake
 		-DPYTHON_EXE=${GEM_PYTHON3_EXECUTABLE})
-	MESSAGE(STATUS "GPlotDesigner: matplotlib validity test ENABLED (python3=${GEM_PYTHON3_EXECUTABLE})")
+	MESSAGE(STATUS "dietrich: matplotlib validity test ENABLED (python3=${GEM_PYTHON3_EXECUTABLE})")
 ELSE()
-	MESSAGE(STATUS "GPlotDesigner: matplotlib validity test skipped (python3 and/or matplotlib not found)")
+	MESSAGE(STATUS "dietrich: matplotlib validity test skipped (python3 and/or matplotlib not found)")
 ENDIF()
 
 # Optional Octave-validity test: feed the generated Octave/MATLAB script (OCTAVE backend) to the real
@@ -132,13 +132,13 @@ FIND_PROGRAM(GEM_OCTAVE_EXECUTABLE NAMES octave octave-cli)
 IF(GEM_OCTAVE_EXECUTABLE)
 	GPD_VALIDITY_TEST(GPlotDesignerOctaveValidity S RunOctaveValidity.cmake
 		-DOCTAVE_EXE=${GEM_OCTAVE_EXECUTABLE})
-	MESSAGE(STATUS "GPlotDesigner: Octave validity test ENABLED (octave=${GEM_OCTAVE_EXECUTABLE})")
+	MESSAGE(STATUS "dietrich: Octave validity test ENABLED (octave=${GEM_OCTAVE_EXECUTABLE})")
 ELSE()
-	MESSAGE(STATUS "GPlotDesigner: Octave validity test skipped (octave not found)")
+	MESSAGE(STATUS "dietrich: Octave validity test skipped (octave not found)")
 ENDIF()
 
-# Optional data-validity test: confirm the raw series data GPlotDesigner exports (via the CSV and NPZ backends /
-# GDataEmitter) is correct in BOTH formats -- the binary numpy .npz (built by hand) and the CSV. The check
+# Optional data-validity test: confirm the raw series data dietrich exports (via the CSV and NPZ backends;
+# their writer) is correct in BOTH formats -- the binary numpy .npz (built by hand) and the CSV. The check
 # loads the .npz with numpy.load() and asserts a known series' shape and a couple of values round-trip
 # BIT-EXACTLY, then parses a couple of CSV values back. Enabled only when python3 is present AND
 # `python3 -c "import numpy"` succeeds; skipped gracefully otherwise. (GEM_PYTHON3_EXECUTABLE is found
@@ -155,9 +155,9 @@ ENDIF()
 IF(GEM_PYTHON3_EXECUTABLE AND GEM_NUMPY_RC EQUAL 0)
 	GPD_VALIDITY_TEST(GPlotDesignerDataValidity S RunDataValidity.cmake
 		-DPYTHON_EXE=${GEM_PYTHON3_EXECUTABLE})
-	MESSAGE(STATUS "GPlotDesigner: data validity test ENABLED (python3=${GEM_PYTHON3_EXECUTABLE})")
+	MESSAGE(STATUS "dietrich: data validity test ENABLED (python3=${GEM_PYTHON3_EXECUTABLE})")
 ELSE()
-	MESSAGE(STATUS "GPlotDesigner: data validity test skipped (python3 and/or numpy not found)")
+	MESSAGE(STATUS "dietrich: data validity test skipped (python3 and/or numpy not found)")
 ENDIF()
 
 # Optional render-validity test: feed a data export (the raw series data + self-describing manifest the
@@ -169,9 +169,9 @@ IF(GEM_PYTHON3_EXECUTABLE AND GEM_NUMPY_RC EQUAL 0 AND GEM_MATPLOTLIB_RC EQUAL 0
 	GPD_VALIDITY_TEST(GPlotDesignerRenderValidity M RunRenderValidity.cmake
 		-DRENDER_PY=${CMAKE_SOURCE_DIR}/libs/dietrich/scripts/gem_plot_render.py
 		-DPYTHON_EXE=${GEM_PYTHON3_EXECUTABLE})
-	MESSAGE(STATUS "GPlotDesigner: render validity test ENABLED (python3=${GEM_PYTHON3_EXECUTABLE})")
+	MESSAGE(STATUS "dietrich: render validity test ENABLED (python3=${GEM_PYTHON3_EXECUTABLE})")
 ELSE()
-	MESSAGE(STATUS "GPlotDesigner: render validity test skipped (python3, numpy and/or matplotlib not found)")
+	MESSAGE(STATUS "dietrich: render validity test skipped (python3, numpy and/or matplotlib not found)")
 ENDIF()
 
 INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/tests/dietrich/ManualTests/${EXECUTABLENAME} )

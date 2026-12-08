@@ -1,7 +1,7 @@
 ################################################################################
 #
 # Driver for the GPlotDesignerDataValidity ctest. It confirms that the raw series
-# data GPlotDesigner exports (via the CSV and NPZ backends / GDataEmitter) is CORRECT in
+# data dietrich exports (via the CSV and NPZ backends) is CORRECT in
 # BOTH formats:
 #   - result_data.npz : a binary numpy .npz archive, built by hand (an uncompressed
 #     ZIP of float64 .npy members + a manifest.json). The check loads it with
@@ -23,7 +23,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/GpdValidityCommon.cmake")
 gpd_run_generator(result_data.npz result_data.csv)
 
 # 2. Write the Python validation script. It loads the .npz and asserts the known
-#    series_0 (a GGraph2D with x=[0..4, 5, 6], y=[0,0.5,1,1.5,2, 1/3, 0.1+0.2]) round-trips exactly,
+#    series_0 (a 2-d graph with x=[0..4, 5, 6], y=[0,0.5,1,1.5,2, 1/3, 0.1+0.2]) round-trips exactly,
 #    that the manifest member is present, and that the CSV holds the same values.
 file(WRITE "${WORKDIR}/gpd_data_validate.py"
 "import numpy, zipfile, json, sys\n"
@@ -48,7 +48,7 @@ file(WRITE "${WORKDIR}/gpd_data_validate.py"
 "    names = z.namelist()\n"
 "    assert 'manifest.json' in names, 'manifest.json missing: ' + repr(names)\n"
 "    # the manifest is a self-describing object: a canvas (title + pad grid) and an\n"
-"    # ordered 'series' array of per-plotter GPlotSpec objects (each augmented with its\n"
+"    # ordered 'series' array of per-series GPlotSpec objects (each augmented with its\n"
 "    # pad / secondary placement).\n"
 "    man = json.loads(bytes(z.read('manifest.json')).decode())\n"
 "    assert isinstance(man, dict), 'manifest is not a JSON object: ' + repr(type(man))\n"

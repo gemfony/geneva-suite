@@ -16,7 +16,7 @@ below, each holding the name of one of its plots.
 | **quickstart** | The modern, plotter-object-free `GDataLog` API: declare one `GPlotSpec` series, push rows, write the *same* log to every backend. | `quickstart.{C,gp,py,m,csv}` |
 | **gallery** | One 3×2 canvas with several data-driven plot kinds — a 2-d curve, a 3-d helix, a 1-d histogram, a fixed-range 2-d histogram and its two projections — through the histogram-capable backends. | `gallery.{C,py,m}` |
 | **overlays** | A primary + secondary plotter sharing one pad via `overlaySeries()`, and the two plot modes (`SCATTER` measurements vs. a `CURVE` fit). | `overlays.{C,gp}` |
-| **functions** | Formula-driven `GFunctionPlotter1D/2D` via the lower-level plotter-object API, and the backend-capability boundary (function plotters are ROOT-only). | `functions.C` |
+| **functions** | Formula-driven functions (`FUNCTION_1D` / `FUNCTION_2D` specs), and the backend-capability boundary (functions are ROOT-only). | `functions.C` |
 | **external_render** | The CSV and NPZ backends: export raw series + a self-describing manifest as CSV and as a numpy `.npz`, then render *outside* C++ with `scripts/gem_plot_render.py`. | `exported.{csv,npz}` |
 | **markers** | A marker with a label: a curve with its minimum marked by a red star and the text "minimum"; a marker is part of a series' `GPlotSpec` and drawn by every backend. | `markers.{C,gp,py,m,csv}` |
 

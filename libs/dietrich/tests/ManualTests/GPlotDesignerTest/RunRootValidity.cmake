@@ -1,7 +1,7 @@
 ################################################################################
 #
 # Driver for the GPlotDesignerRootValidity ctest. It confirms that the ROOT macro
-# GPlotDesigner generates is VALID ROOT input by feeding it to the real ROOT
+# dietrich writes is VALID ROOT input by feeding it to the real ROOT
 # interpreter (headless, via xvfb-run) and checking the rendered artifact.
 #
 # ROOT must touch a display even in batch mode on this host, hence xvfb-run; and its
@@ -23,8 +23,11 @@ gpd_run_generator(result.C)
 #    entries ("GPD-PAD-LEGEND n", or "none"), and an entry with a blank text, without an object or
 #    with the object of an earlier entry ("GPD-LEGEND-BAD ..."). Step 5 compares the numbers with
 #    the description the macro states per pad ("// legend entries: N", written from
-#    GBasePlotter::legendEntries()). For a legend placed in a corner (a fixed text size) it reports
-#    whether each label fits into the box.
+#    the legend of the pad). For a legend placed in a corner (a fixed text size) it reports
+#    whether each label fits into the box. It also counts the markers ROOT drew in the sub-pads:
+#    the filled stars of 2-d pads (TMarker, style 29), the open stars of 3-d pads (TPolyMarker3D,
+#    style 30) and their labels ("GPD-MARKERS n2d n3d nlabels"); the generator marks one point of
+#    each and labels both.
 file(READ "${WORKDIR}/result.C" _macro)
 string(FIND "${_macro}" "}" _last_brace REVERSE)
 if(_last_brace LESS 0)
@@ -101,8 +104,31 @@ set(_legend_probe [=[
       }
    }
 ]=])
+set(_marker_probe [=[
+   {
+      int stars_2d = 0, stars_3d = 0, labels = 0;
+      TIter l1(cc->GetListOfPrimitives());
+      while(TObject *o1 = l1()) {
+         TPad *p1 = dynamic_cast<TPad *>(o1); if(!p1) continue;
+         TIter l2(p1->GetListOfPrimitives());
+         while(TObject *o2 = l2()) {
+            TPad *p2 = dynamic_cast<TPad *>(o2); if(!p2) continue;
+            TIter l3(p2->GetListOfPrimitives());
+            while(TObject *o3 = l3()) {
+               if(TMarker *m = dynamic_cast<TMarker *>(o3); m && m->GetMarkerStyle() == 29) ++stars_2d;
+               if(TPolyMarker3D *m = dynamic_cast<TPolyMarker3D *>(o3); m && m->GetMarkerStyle() == 30) ++stars_3d;
+               if(TLatex *t = dynamic_cast<TLatex *>(o3)) {
+                  const TString text = TString(t->GetTitle()).Strip(TString::kBoth);
+                  if(text == "maximum" || text == "start") ++labels;
+               }
+            }
+         }
+      }
+      printf("GPD-MARKERS %d %d %d\n", stars_2d, stars_3d, labels);
+   }
+]=])
 file(WRITE "${WORKDIR}/gpd_validate.C"
-	"${_head}   cc->SaveAs(\"gpd_validated.pdf\");\n${_legend_probe}   printf(\"GPD-ROOT-VALID\\n\");\n}\n")
+	"${_head}   cc->SaveAs(\"gpd_validated.pdf\");\n${_legend_probe}${_marker_probe}   printf(\"GPD-ROOT-VALID\\n\");\n}\n")
 file(REMOVE "${WORKDIR}/gpd_validated.pdf")
 
 # 3. Run it through ROOT headless.
@@ -251,6 +277,12 @@ if(NOT _out MATCHES "GPD-CROWDED-BAND 7")
 endif()
 if(NOT _macro MATCHES "and 3 more series")
 	message(FATAL_ERROR "The macro has no summing row for the crowded band.\nstdout:\n${_out}")
+endif()
+# The markers: one filled star with its label on a 2-d pad, one open star with its label on a 3-d pad
+if(NOT _out MATCHES "GPD-MARKERS 1 1 2")
+	string(REGEX MATCH "GPD-MARKERS [0-9]+ [0-9]+ [0-9]+" _markers "${_out}")
+	message(FATAL_ERROR "ROOT drew other markers than the generator marked (want \"GPD-MARKERS 1 1 2\": "
+		"2-d stars, 3-d stars, labels), got \"${_markers}\".\nstdout:\n${_out}")
 endif()
 if(_out MATCHES "GPD-PLACED-SMALL")
 	message(FATAL_ERROR "A placed legend's text is smaller than the readable floor.\nstdout:\n${_out}")

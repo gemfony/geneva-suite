@@ -1,7 +1,7 @@
 ################################################################################
 #
 # Driver for the GPlotDesignerGnuplotValidity ctest. It confirms that the gnuplot
-# script GPlotDesigner generates (via the GNUPLOT backend) is VALID gnuplot input
+# script dietrich writes (via the GNUPLOT backend) is VALID gnuplot input
 # by feeding it to the real gnuplot interpreter and checking the rendered artifact.
 #
 # The generated script is terminal-agnostic; this driver prepends a pngcairo

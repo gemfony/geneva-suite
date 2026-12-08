@@ -1,7 +1,7 @@
 ################################################################################
 #
 # Driver for the GPlotDesignerMatplotlibValidity ctest. It confirms that the
-# Python/matplotlib script GPlotDesigner generates (via the MATPLOTLIB backend) is
+# Python/matplotlib script dietrich writes (via the MATPLOTLIB backend) is
 # VALID, RENDERING matplotlib input by running it through the real python3 +
 # matplotlib and checking the rendered artifact.
 #
@@ -27,8 +27,8 @@ gpd_run_generator(result.py)
 file(READ "${WORKDIR}/result.py" _script)
 #    Before the savefig, a probe counts for every axes of the figure the artists that carry data
 #    (lines, collections, patches, images): an emitter that draws the frames and titles but drops
-#    the data calls still renders a large PNG without an error. The generator registers seven
-#    plotters, and so the figure must hold seven plot axes (a colour bar has an axes of its own,
+#    the data calls still renders a large PNG without an error. The generator declares seven
+#    pads, and so the figure must hold seven plot axes (a colour bar has an axes of its own,
 #    labelled "<colorbar>", and is not counted), each with data.
 set(_probe [=[
 
@@ -38,6 +38,14 @@ for _i, _ax in enumerate(_axes):
     _artists = len(_ax.lines) + len(_ax.collections) + len(_ax.patches) + len(_ax.images)
     assert _artists > 0, 'axes ' + str(_i) + ' holds no data artist'
 print('GPD-MPL-AXES-WITH-DATA', len(_axes))
+# The generator marks one point of a 2-d and one of a 3-d pad with a labelled star; a marker and
+# its label are drawn above the data (zorder 5)
+_stars = sum(1 for _ax in _axes for _l in _ax.lines if _l.get_marker() == '*' and _l.get_zorder() == 5)
+_labels = sum(1 for _ax in _axes for _t in _ax.texts
+              if _t.get_zorder() == 5 and _t.get_text().strip() in ('maximum', 'start'))
+assert _stars == 2, 'expected 2 marked stars, found ' + str(_stars)
+assert _labels == 2, 'expected 2 marker labels, found ' + str(_labels)
+print('GPD-MPL-MARKERS', _stars, _labels)
 ]=])
 file(WRITE "${WORKDIR}/gpd_mpl_validate.py"
 	"${_script}\n${_probe}\nfig.savefig('gpd_mpl.png')\n")
@@ -63,4 +71,7 @@ endif()
 
 # 5. Validate via both python's exit code and the rendered artifact.
 gpd_check_picture(matplotlib "${_py_rc}" gpd_mpl.png "${_out}" "${_err}")
+if(NOT _out MATCHES "GPD-MPL-MARKERS 2 2")
+	message(FATAL_ERROR "matplotlib did not report the two marked stars and their labels.\nstdout:\n${_out}")
+endif()
 message(STATUS "GPlotDesignerMatplotlibValidity: matplotlib rendered a ${GPD_PICTURE_SIZE}-byte PNG from the generated script.")

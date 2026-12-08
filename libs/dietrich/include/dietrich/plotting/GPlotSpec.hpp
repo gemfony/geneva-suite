@@ -123,9 +123,6 @@ constexpr auto gem_enum_names(PlotKind) {
 /** @brief The number of bins of a histogram whose spec gives none */
 inline constexpr std::size_t DEFAULT_N_BINS = 10;
 
-/** @brief How ROOT draws a 2-d histogram whose spec gives no drawing arguments */
-inline constexpr std::string_view DEFAULT_HIST_2D_DRAWING = "BOX";
-
 /******************************************************************************/
 /**
  * One marker that a pad shows at a point, beside its data, with an optional text beside it. It

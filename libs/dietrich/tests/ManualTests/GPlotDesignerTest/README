@@ -1,15 +1,15 @@
-This directory contains a manual test / usage demo of the GPlotDesigner family
-of classes, which writes the same plots through all five backends of the
+This directory contains a manual test / usage demo of dietrich's data log
+(GDataLog), which writes the same plots through all six backends of the
 plotting library: ROOT (see https://root.cern), gnuplot, matplotlib, Octave and
-the data export (CSV and npz).
+the data export (CSV and NPZ).
 
 In order to try out the example, after calling the executable, have a look at
-the file result.C with a text editor -- it was created with GPlotDesigner and
-associated classes. Then, if ROOT is in your path, execute
+the file result.C with a text editor -- it was written from a GDataLog. Then, if
+ROOT is in your path, execute
 
 root -l ./result.C
 
-The same run also writes result.gp (the gnuplot backend, graph plotters only),
+The same run also writes result.gp (the gnuplot backend, graphs only),
 result.py (the matplotlib backend), result.m (the Octave backend) and the data
 exports result_data.csv, result_data.npz and result_data_full.npz. The matplotlib script is a self-
 contained, headless (Agg) Python program; it ends without a savefig, so append
@@ -17,8 +17,12 @@ one and run it, e.g.:
 
     ( cat result.py; echo "fig.savefig('result.png')" ) | python3
 
-The matplotlib and Octave backends support the graph plotters
-(GGraph2D/2ED/3D/4D) and the histogram plotters (GHistogram1D/1I/2D). Function
-plotters (GFunctionPlotter1D/2D) are not supported on the matplotlib, Octave or
-gnuplot backend -- they would require translating the ROOT TFormula formula
-dialect into the script's own expressions; use the ROOT backend for those.
+The validity tests (Run*Validity.cmake) feed these files to the real programs and
+check what they drew: among other things the legends, and the labelled stars that
+mark a point of a 2-d and of a 3-d pad.
+
+The matplotlib and Octave backends draw graphs (GRAPH_2D, GRAPH_2D_ERR, GRAPH_3D,
+GRAPH_4D) and histograms (HIST_1D, HIST_1I, HIST_2D). Functions (FUNCTION_1D,
+FUNCTION_2D) are not supported on the matplotlib, Octave or gnuplot backend --
+they would require translating the ROOT TFormula formula dialect into the
+script's own expressions; use the ROOT backend for those.

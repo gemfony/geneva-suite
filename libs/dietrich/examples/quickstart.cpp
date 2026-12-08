@@ -41,7 +41,7 @@
 #include <iostream>
 #include <numbers>
 
-#include "dietrich/GPlotDesigner.hpp"
+#include "dietrich/plotting/GDataLog.hpp"
 
 //! [dietrich-quickstart#1]
 using namespace Gem::Dietrich;

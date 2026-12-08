@@ -160,6 +160,18 @@ GPlotSpec resolvedSpec(const GPlotSpec &in) {
         }
         break;
     case PlotKind::GRAPH_4D:
+        if(in.marker_size.has_value()) {
+            const auto [min_size, max_size] = *in.marker_size;
+            Gem::Common::checkThat(
+                0. <= min_size and min_size <= max_size,
+                "the marker sizes of a 4-d graph need 0 <= minimum <= maximum; series \"",
+                in.name,
+                "\" has ",
+                min_size,
+                " and ",
+                max_size
+            );
+        }
         if(in.marker_size.has_value() and
            *in.marker_size != std::make_tuple(DEFAULT_MIN_MARKER_SIZE, DEFAULT_MAX_MARKER_SIZE)) {
             s.marker_size = in.marker_size;
@@ -190,9 +202,6 @@ GPlotSpec resolvedSpec(const GPlotSpec &in) {
         if(in.range_x.has_value() and in.range_y.has_value()) {
             s.range_x = spanning(in.range_x);
             s.range_y = spanning(in.range_y);
-        }
-        if(s.drawing_args.empty()) {
-            s.drawing_args = std::string(DEFAULT_HIST_2D_DRAWING);
         }
         break;
     case PlotKind::FUNCTION_1D:
