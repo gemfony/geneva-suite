@@ -54,11 +54,11 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * Adds variables and functions to GPersonalityTraits that are specific to parent-child
  * populations: whether the individual is a parent, and the id of the parent it descended from (its
  * position in the population lives on the GPositionPersonalityTraits base). The parent/child
- * algorithms (the evolutionary algorithm and simulated annealing) install it directly.
+ * algorithms (the evolutionary algorithm) install it directly.
  */
-class GBaseParChildPersonalityTraits // NOLINT(cppcoreguidelines-special-member-functions)
+class GParentChildPersonalityTraits // NOLINT(cppcoreguidelines-special-member-functions)
   : public Gem::Common::
-        GReflectiveInterfaceT<GBaseParChildPersonalityTraits, GPositionPersonalityTraits> {
+        GReflectiveInterfaceT<GParentChildPersonalityTraits, GPositionPersonalityTraits> {
     ///////////////////////////////////////////////////////////////////////
     // Gem::Weft::GAccess default-constructs this concrete type on load;
     // GReflectiveInterfaceAccess lets the GReflectiveInterfaceT base reach localMembers_().
@@ -81,11 +81,11 @@ class GBaseParChildPersonalityTraits // NOLINT(cppcoreguidelines-special-member-
 
 public:
     /** @brief The class name, consumed by the GReflectiveInterfaceT-generated name_() / compare token. */
-    static constexpr std::string_view class_name = "GBaseParChildPersonalityTraits";
+    static constexpr std::string_view class_name = "GParentChildPersonalityTraits";
 
-    GBaseParChildPersonalityTraits() = default;
-    GBaseParChildPersonalityTraits(const GBaseParChildPersonalityTraits &) = default;
-    ~GBaseParChildPersonalityTraits() override = default;
+    GParentChildPersonalityTraits() = default;
+    GParentChildPersonalityTraits(const GParentChildPersonalityTraits &) = default;
+    ~GParentChildPersonalityTraits() override = default;
 
     /**
      * @brief Marks the individual as a parent.

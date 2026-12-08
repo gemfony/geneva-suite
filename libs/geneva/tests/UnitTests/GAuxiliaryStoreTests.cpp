@@ -54,7 +54,7 @@
 #include "courtier/GWireSerializationContext.hpp" // the wire scope + layout registry (scratch omission)
 #include "geneva/genome/GAuxiliaryStore.hpp"
 #include "geneva/genome/GGenome.hpp"
-#include "geneva/oa/GBaseParChildPersonalityTraits.hpp"
+#include "geneva/oa/GParentChildPersonalityTraits.hpp"
 #include "geneva/oa/GSwarmAlgorithmPersonalityTraits.hpp"
 #include "weft/testing/GAllocationHook.hpp"
 
@@ -255,7 +255,7 @@ void shapeStore(GAuxiliaryStore &s, std::size_t n_blocks, float seed, bool with_
     }
     if(with_personality) {
         auto p =
-            std::make_shared<Gem::Geneva::OptimizationAlgorithms::GBaseParChildPersonalityTraits>();
+            std::make_shared<Gem::Geneva::OptimizationAlgorithms::GParentChildPersonalityTraits>();
         p->setParentId(static_cast<std::size_t>(seed));
         s.personalityRef() = std::move(p);
     }
@@ -308,7 +308,7 @@ TEST_CASE(
     "[aux]"
 ) {
     using Gem::Geneva::Individuals::GTestIndividual3;
-    using ParChild = Gem::Geneva::OptimizationAlgorithms::GBaseParChildPersonalityTraits;
+    using ParChild = Gem::Geneva::OptimizationAlgorithms::GParentChildPersonalityTraits;
     using Swarm = Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmPersonalityTraits;
     const std::vector<AuxKey> keys{KEY, KEY + 1, KEY + 2, KEY + 3, KEY + 100};
 

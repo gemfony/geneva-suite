@@ -51,7 +51,6 @@
 #include "geneva/oa/GNelderMead.hpp"
 #include "geneva/oa/GParameterScan.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
-#include "geneva/oa/GSimulatedAnnealing.hpp"
 #include "geneva/oa/GStandardPSO2011.hpp"
 #include "geneva/oa/GSwarmAlgorithm.hpp"
 
@@ -83,8 +82,6 @@ const GInitializerT<GOptimizationAlgorithmFactoryT<GParameterScan>> g_ps_registr
 //! [geneva.oa.registration#3]
 const GInitializerT<GOptimizationAlgorithmFactoryT<GSepCmaEvolutionStrategy>>
     g_sepcma_registrant;
-const GInitializerT<GOptimizationAlgorithmFactoryT<GSimulatedAnnealing>>
-    g_sa_registrant;
 const GInitializerT<GOptimizationAlgorithmFactoryT<GStandardPSO2011>> g_pso_registrant;
 const GInitializerT<GOptimizationAlgorithmFactoryT<GSwarmAlgorithm>> g_swarm_registrant;
 //! [algo-overview-registration]

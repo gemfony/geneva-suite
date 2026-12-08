@@ -1,4 +1,4 @@
-// The adaption file of GFunctionIndividual: the numbers an adapting algorithm (EA, SA) was tuned
+// The adaption file of GFunctionIndividual: the numbers an adapting algorithm (the EA) was tuned
 // with for it, e.g. geneva-optimize --individual GFunctionIndividual
 //   -a "ea(adaption=<geneva data directory>/adaption/GFunctionIndividual.json)"
 // Every double parameter gets a Gauss adaptor. For the bi-Gauss adaptor, write

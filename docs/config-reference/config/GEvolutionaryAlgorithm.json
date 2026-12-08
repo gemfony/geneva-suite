@@ -224,14 +224,18 @@
             "the best parent of the last iteration is retained",
             "unless a child at least as good has been found",
             "MU_PLUS_NU_PARETO: MUPLUSNU mode for multiple evaluation criteria, pareto selection",
-            "MU_COMMA_NU_PARETO: MUCOMMANU mode for multiple evaluation criteria, pareto selection"
+            "MU_COMMA_NU_PARETO: MUCOMMANU mode for multiple evaluation criteria, pareto selection",
+            "METROPOLIS_SINGLE: each parent is paired with a child of the same rank,",
+            "which replaces it if it is at least as good, otherwise with the",
+            "Metropolis probability exp(-delta / T) (single evaluation criterion)"
         ],
         "names": [
             "MU_PLUS_NU_SINGLE",
             "MU_COMMA_NU_SINGLE",
             "MU_COMMA_NU_KEEP_BEST_SINGLE",
             "MU_PLUS_NU_PARETO",
-            "MU_COMMA_NU_PARETO"
+            "MU_COMMA_NU_PARETO",
+            "METROPOLIS_SINGLE"
         ],
         "default": "MU_COMMA_NU_SINGLE",
         "value": "MU_COMMA_NU_SINGLE"
@@ -270,5 +274,19 @@
         ],
         "default": true,
         "value": true
+    },
+    "metropolis_temperature": {
+        "comment": [
+            "The start temperature T of METROPOLIS_SINGLE, in fitness units"
+        ],
+        "default": 1E3,
+        "value": 1E3
+    },
+    "metropolis_cooling": {
+        "comment": [
+            "The factor by which METROPOLIS_SINGLE lowers T per iteration, in ]0,1["
+        ],
+        "default": 9.5E-1,
+        "value": 9.5E-1
     }
 }

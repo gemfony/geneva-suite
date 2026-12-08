@@ -574,7 +574,7 @@ public:
 
     /**
      * @brief The OA-owned adaption configuration in effect for this run, or null. Adapting algorithms
-     * (EA / SA) build it at init() and return it here so telemetry (e.g. the adaptor-property monitor) can
+     * (the EA) build it at init() and return it here so telemetry (e.g. the adaptor-property monitor) can
      * read each group's adaptor settings without snapshotting the structure-only genome layout. The base
      * (non-adapting algorithms) returns null.
      *
@@ -820,7 +820,7 @@ protected:
     /***************************************************************************/
     /**
      * transient: a thread pool shared by all optimization algorithms for parallel per-individual
-     * "organizational" work (e.g. EA adaption and recombination, SA adaption). It is
+     * "organizational" work (e.g. EA adaption and recombination). It is
      * created in init() (sized by the setting n_adaption_threads) and released in finalize(), so it only
      * lives for the duration of a run and is neither serialized nor cloned.
      */
@@ -881,7 +881,7 @@ protected:
      *  batch had already been reconciled in place. Default: FALSE, in which case the networked consumer's
      *  late-return buffer is left DISABLED (nothing is retained on this algorithm's behalf, see
      *  consumerForSubmission_). Population-based algorithms whose selection can absorb an extra candidate
-     *  (EA/SA via GParChild, and the swarm algorithm) override this to true. Algorithms whose population
+     *  (the EA via GParentChildAlgorithm, and the swarm algorithm) override this to true. Algorithms whose population
      *  is bound to the current iteration -- gradient descent's finite-difference stencil -- or walked as
      *  an ordered grid (parameter scan) leave it false, so they neither buffer nor reap.
      * @return true if the algorithm reaps and integrates late returns; false to disable late-return buffering
@@ -894,7 +894,7 @@ protected:
      * @brief The maximum age (in optimization iterations since submission) of a late return this
      *  algorithm will integrate, applied by getOldWorkItems() ON TOP of the consumer-side TTL. Default:
      *  std::numeric_limits<std::uint32_t>::max(), i.e. NO age window -- integrate any clean, de-duplicated
-     *  late return the consumer still holds. GParChild (EA/SA) overrides this to 1: a child evaluated in
+     *  late return the consumer still holds. GParentChildAlgorithm (the EA) overrides this to 1: a child evaluated in
      *  iteration N typically returns during N+1, so a one-generation window admits exactly those late
      *  returns and drops staler ones. Only consulted for reaping algorithms (reapsLateReturns() == true).
      * @return The maximum admissible late-return age in iterations (max() disables the age window)
@@ -906,7 +906,7 @@ protected:
     /**
      * @brief Returns a fresh personality-traits object for this algorithm. Protected, non-virtual
      *  wrapper around the private getPersonalityTraits_() factory so intermediate base classes (e.g.
-     *  GParChild) can mint the correct concrete personality for slots they build themselves.
+     *  GParentChildAlgorithm) can mint the correct concrete personality for slots they build themselves.
      * @return A shared pointer to a freshly created personality-traits object for this algorithm
      */
     [[nodiscard]] std::shared_ptr<GPersonalityTraits> makePersonalityTraits() const {
@@ -1067,7 +1067,7 @@ private:
 
     /**
      * @brief The submission policy this algorithm uses when routed through courtier.
-     *  Default: clone-on-partial-return (population-based, tolerant -- EA/SA/Swarm). The "need-all"
+     *  Default: clone-on-partial-return (population-based, tolerant -- EA/Swarm). The "need-all"
      *  algorithms (GD/CGD/Nelder-Mead/ParameterScan), which cannot proceed with a missing or failed
      *  evaluation, override this to full-success-or-fatal.
      * @return The submission policy used for courtier submissions (clone-on-partial-return by default)
@@ -1111,7 +1111,7 @@ private:
      *
      * The default does nothing -- most algorithms have no per-individual state to
      * refresh on a stall. An algorithm that does reacts by overriding this hook
-     * (e.g. GParChild resets the adaption state of all but the best parent).
+     * (e.g. GParentChildAlgorithm resets the adaption state of all but the best parent).
      */
     virtual void actOnStalls_() { /* nothing */
     }

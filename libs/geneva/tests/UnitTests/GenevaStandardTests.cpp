@@ -67,7 +67,6 @@
 #include "geneva/oa/GNelderMead.hpp"
 #include "geneva/oa/GParameterScan.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
-#include "geneva/oa/GSimulatedAnnealing.hpp"
 #include "geneva/oa/GStandardPSO2011.hpp"
 #include "geneva/oa/GSwarmAlgorithm.hpp"
 #include "hap/GRandomT.hpp"
@@ -143,7 +142,6 @@ using registered_algorithm_types = std::tuple<
     OA::GNelderMead,
     OA::GParameterScan,
     OA::GSepCmaEvolutionStrategy,
-    OA::GSimulatedAnnealing,
     OA::GStandardPSO2011,
     OA::GSwarmAlgorithm>;
 

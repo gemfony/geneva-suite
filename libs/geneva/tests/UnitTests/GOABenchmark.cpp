@@ -65,7 +65,6 @@
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
-#include "geneva/oa/GSimulatedAnnealing.hpp"
 #include "geneva/oa/GStandardPSO2011.hpp"
 #include "geneva/oa/GSwarmAlgorithm.hpp"
 
@@ -153,7 +152,7 @@ public:
         this->setGenome(b.build());
     }
 
-    /** @brief A Gauss adaption config (only the EA and classic SA consume one; the others own their update). */
+    /** @brief A Gauss adaption config (only the EA consumes one; the others own their update). */
     [[nodiscard]] OA::GAdaptionConfig testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
         cfg.groupDouble(0).gauss(
@@ -251,14 +250,6 @@ void runMatrix(double budget_s) {
         pop->settings().n_neighborhood_members = 32; // 8 neighborhoods x 32 members
         pop->push_back(proto.clone());
         record("swarm (classic)", pop);
-    }
-    if(want("sa")) {
-        auto const pop = std::make_shared<OA::GSimulatedAnnealing>();
-        pop->settings().population_size = 256;
-        pop->settings().n_parents = 64; // (total, nParents)
-        pop->push_back(proto.clone());
-        pop->setAdaptionConfig(proto.testAdaptionConfig());
-        record("SA (classic)", pop);
     }
     // --- New clean-room algorithms ---
     if(want("spso")) {

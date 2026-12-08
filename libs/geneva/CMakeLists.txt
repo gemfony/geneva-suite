@@ -39,7 +39,7 @@
 #                                        GGenome, factories, constraints
 #                                        (GConstraint, GConstraintCombiner),
 #                                        priority queue, parameter-property parser)
-#     oa/*.hpp                           optimization algorithms (EA, SA, Swarm, GD,
+#     oa/*.hpp                           optimization algorithms (EA, GSA, Swarm, GD,
 #                                        CGD, NelderMead, PS) + OA monitors
 #                                        (GPluggableOptimizationMonitors) and the
 #                                        nested-EA refiner (GPostProcessorT)

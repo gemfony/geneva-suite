@@ -28,10 +28,10 @@
  ********************************************************************************/
 
 // An algorithm's settings are checked through a base reference with the base struct's check(),
-// which sees only the base's part (an SA's alpha of 1.5 would pass): the one public check of an
-// algorithm's settings is checkSettings(), which checks the most derived struct.
+// which sees only the base's part (an EA's metropolis_cooling of 1.5 would pass): the one public
+// check of an algorithm's settings is checkSettings(), which checks the most derived struct.
 
-#include "geneva/oa/GSimulatedAnnealing.hpp"
+#include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
@@ -44,6 +44,6 @@ void validate(OA::GOptimizationAlgorithmBase const &algorithm) {
 }
 
 int main() {
-    OA::GSimulatedAnnealing const sa;
-    validate(sa);
+    OA::GEvolutionaryAlgorithm const ea;
+    validate(ea);
 }

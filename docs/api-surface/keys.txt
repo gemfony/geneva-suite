@@ -62,6 +62,8 @@ GEvolutionaryAlgorithm.json: max_duration string
 GEvolutionaryAlgorithm.json: max_evaluations integer
 GEvolutionaryAlgorithm.json: max_iterations integer
 GEvolutionaryAlgorithm.json: max_stall_iterations integer
+GEvolutionaryAlgorithm.json: metropolis_cooling number
+GEvolutionaryAlgorithm.json: metropolis_temperature number
 GEvolutionaryAlgorithm.json: min_duration string
 GEvolutionaryAlgorithm.json: min_iterations integer
 GEvolutionaryAlgorithm.json: n_adaption_threads integer
@@ -74,7 +76,7 @@ GEvolutionaryAlgorithm.json: quality_threshold null
 GEvolutionaryAlgorithm.json: recombination_method enum RANDOM|BY_FITNESS
 GEvolutionaryAlgorithm.json: recombine_sigma bool
 GEvolutionaryAlgorithm.json: report_interval integer
-GEvolutionaryAlgorithm.json: sorting_mode enum MU_PLUS_NU_SINGLE|MU_COMMA_NU_SINGLE|MU_COMMA_NU_KEEP_BEST_SINGLE|MU_PLUS_NU_PARETO|MU_COMMA_NU_PARETO
+GEvolutionaryAlgorithm.json: sorting_mode enum MU_PLUS_NU_SINGLE|MU_COMMA_NU_SINGLE|MU_COMMA_NU_KEEP_BEST_SINGLE|MU_PLUS_NU_PARETO|MU_COMMA_NU_PARETO|METROPOLIS_SINGLE
 GEvolutionaryAlgorithm.json: stall_counter_threshold integer
 GEvolutionaryAlgorithm.json: step_control enum SELF_ADAPT|SELF_ADAPT_SCALED|ONE_FIFTH|CSA
 GEvolutionaryAlgorithm.json: termination_file null
@@ -88,11 +90,13 @@ GFunctionIndividual.json: min_var number
 GFunctionIndividual.json: par_dim integer
 GFunctionIndividual.json: parameter_type enum UNBOUNDED_SHARED|BOUNDED_SHARED|UNBOUNDED_PER_PARAMETER|BOUNDED_PER_PARAMETER
 GFunctionIndividual.json: steepness number
+GGeneralizedSimulatedAnnealing.json: alpha number
 GGeneralizedSimulatedAnnealing.json: checkpoint.base_name string
 GGeneralizedSimulatedAnnealing.json: checkpoint.directory string
 GGeneralizedSimulatedAnnealing.json: checkpoint.format enum BINARY|JSON
 GGeneralizedSimulatedAnnealing.json: checkpoint.interval integer
 GGeneralizedSimulatedAnnealing.json: checkpoint.overwrite bool
+GGeneralizedSimulatedAnnealing.json: cooling enum TSALLIS|GEOMETRIC
 GGeneralizedSimulatedAnnealing.json: cooling_timescale number
 GGeneralizedSimulatedAnnealing.json: emit_termination_reason bool
 GGeneralizedSimulatedAnnealing.json: max_duration string
@@ -219,32 +223,6 @@ GSepCmaEvolutionStrategy.json: quality_threshold null
 GSepCmaEvolutionStrategy.json: report_interval integer
 GSepCmaEvolutionStrategy.json: termination_file null
 GSepCmaEvolutionStrategy.json: use_diagonal_cma bool
-GSimulatedAnnealing.json: alpha number
-GSimulatedAnnealing.json: amalgamation_probability number
-GSimulatedAnnealing.json: checkpoint.base_name string
-GSimulatedAnnealing.json: checkpoint.directory string
-GSimulatedAnnealing.json: checkpoint.format enum BINARY|JSON
-GSimulatedAnnealing.json: checkpoint.interval integer
-GSimulatedAnnealing.json: checkpoint.overwrite bool
-GSimulatedAnnealing.json: emit_termination_reason bool
-GSimulatedAnnealing.json: max_duration string
-GSimulatedAnnealing.json: max_evaluations integer
-GSimulatedAnnealing.json: max_iterations integer
-GSimulatedAnnealing.json: max_stall_iterations integer
-GSimulatedAnnealing.json: min_duration string
-GSimulatedAnnealing.json: min_iterations integer
-GSimulatedAnnealing.json: n_adaption_threads integer
-GSimulatedAnnealing.json: n_record_best_individuals integer
-GSimulatedAnnealing.json: population.n_parents integer
-GSimulatedAnnealing.json: population.size integer
-GSimulatedAnnealing.json: population_growth.growth_rate integer
-GSimulatedAnnealing.json: population_growth.max_population_size integer
-GSimulatedAnnealing.json: quality_threshold null
-GSimulatedAnnealing.json: recombination_method enum RANDOM|BY_FITNESS
-GSimulatedAnnealing.json: report_interval integer
-GSimulatedAnnealing.json: stall_counter_threshold integer
-GSimulatedAnnealing.json: t0 number
-GSimulatedAnnealing.json: termination_file null
 GStandardPSO2011.json: checkpoint.base_name string
 GStandardPSO2011.json: checkpoint.directory string
 GStandardPSO2011.json: checkpoint.format enum BINARY|JSON

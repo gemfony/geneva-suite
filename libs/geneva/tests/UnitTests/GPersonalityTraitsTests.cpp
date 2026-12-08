@@ -38,7 +38,7 @@
 #include <cstdint>
 
 #include "common/GExceptions.hpp"
-#include "geneva/oa/GBaseParChildPersonalityTraits.hpp"
+#include "geneva/oa/GParentChildPersonalityTraits.hpp"
 #include "geneva/oa/GSwarmAlgorithmPersonalityTraits.hpp"
 
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
@@ -46,10 +46,10 @@ namespace OA = Gem::Geneva::OptimizationAlgorithms;
 /******************************************************************************/
 
 TEST_CASE(
-    "GBaseParChildPersonalityTraits: an object can be marked as parent or child",
+    "GParentChildPersonalityTraits: an object can be marked as parent or child",
     "[geneva][traits]"
 ) {
-    OA::GBaseParChildPersonalityTraits p_test;
+    OA::GParentChildPersonalityTraits p_test;
 
     CHECK_NOTHROW(p_test.setIsParent());
     CHECK(p_test.isParent() == true);
@@ -59,10 +59,10 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "GBaseParChildPersonalityTraits: setIsParent and setIsChild return the role before the call",
+    "GParentChildPersonalityTraits: setIsParent and setIsChild return the role before the call",
     "[geneva][traits]"
 ) {
-    OA::GBaseParChildPersonalityTraits p_test;
+    OA::GParentChildPersonalityTraits p_test;
 
     CHECK_FALSE(p_test.setIsChild()); // a new individual is a child
     CHECK_FALSE(p_test.setIsParent());
@@ -73,10 +73,10 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "GBaseParChildPersonalityTraits: the population position can be set and read",
+    "GParentChildPersonalityTraits: the population position can be set and read",
     "[geneva][traits]"
 ) {
-    OA::GBaseParChildPersonalityTraits p_test;
+    OA::GParentChildPersonalityTraits p_test;
 
     for(std::size_t i = 0; i < 10; i++) {
         CHECK_NOTHROW(p_test.setPopulationPosition(i));
@@ -85,10 +85,10 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "GBaseParChildPersonalityTraits: parent ids can be set read and unset",
+    "GParentChildPersonalityTraits: parent ids can be set read and unset",
     "[geneva][traits]"
 ) {
-    OA::GBaseParChildPersonalityTraits p_test;
+    OA::GParentChildPersonalityTraits p_test;
 
     for(std::size_t i = 0; i < 10; i++) {
         CHECK_NOTHROW(p_test.setParentId(i));
@@ -100,20 +100,20 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "GBaseParChildPersonalityTraits: every population position is a parent id",
+    "GParentChildPersonalityTraits: every population position is a parent id",
     "[geneva][traits]"
 ) {
     // No setting bounds the number of parents. Guards against a parent id beyond a narrow integer
     // type being cut off, so that a child was compared with the wrong parent or counted as having none.
     for(std::size_t const id : {std::size_t{32767}, std::size_t{40000}, std::size_t{70000}}) {
-        OA::GBaseParChildPersonalityTraits p_test;
+        OA::GParentChildPersonalityTraits p_test;
         p_test.setParentId(id);
         REQUIRE(p_test.parentIdSet());
         CHECK(p_test.parentId() == id);
 
         for(auto const mode :
             {Gem::Common::SerializationMode::BINARY, Gem::Common::SerializationMode::JSON}) {
-            OA::GBaseParChildPersonalityTraits restored;
+            OA::GParentChildPersonalityTraits restored;
             restored.fromString(p_test.toString(mode), mode);
             REQUIRE(restored.parentIdSet());
             CHECK(restored.parentId() == id);
@@ -121,8 +121,8 @@ TEST_CASE(
     }
 
     // An unset id survives the serialization as unset
-    OA::GBaseParChildPersonalityTraits const unset;
-    OA::GBaseParChildPersonalityTraits restored;
+    OA::GParentChildPersonalityTraits const unset;
+    OA::GParentChildPersonalityTraits restored;
     restored.setParentId(5);
     restored.fromString(
         unset.toString(Gem::Common::SerializationMode::JSON),
@@ -131,8 +131,8 @@ TEST_CASE(
     CHECK_FALSE(restored.parentIdSet());
 }
 
-TEST_CASE("GBaseParChildPersonalityTraits: reading an unset parent id throws", "[geneva][traits]") {
-    OA::GBaseParChildPersonalityTraits p_test;
+TEST_CASE("GParentChildPersonalityTraits: reading an unset parent id throws", "[geneva][traits]") {
+    OA::GParentChildPersonalityTraits p_test;
 
     CHECK_NOTHROW(p_test.unsetParentId());
     CHECK_THROWS_AS(p_test.parentId(), Gem::Common::GException);

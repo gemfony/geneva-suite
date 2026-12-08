@@ -81,12 +81,12 @@ static BenchmarkConfig loadConfig(const std::string &config_file) {
     BenchmarkConfig cfg;
 
     // The three parallel vectors describing the algorithm entries. Their defaults reproduce the
-    // canonical ea/sa/swarm comparison, so a freshly created config runs a meaningful benchmark.
-    std::vector<std::string> algo_tags{"ea_default", "sa_default", "swarm_default"};
-    std::vector<std::string> algo_mnemonics{"ea", "sa", "swarm"};
+    // canonical ea/gsa/swarm comparison, so a freshly created config runs a meaningful benchmark.
+    std::vector<std::string> algo_tags{"ea_default", "gsa_default", "swarm_default"};
+    std::vector<std::string> algo_mnemonics{"ea", "gsa", "swarm"};
     std::vector<std::string> algo_config_files{
         "config/GEvolutionaryAlgorithm.json",
-        "config/GSimulatedAnnealing.json",
+        "config/GGeneralizedSimulatedAnnealing.json",
         "config/GSwarmAlgorithm.json"
     };
 
@@ -109,7 +109,7 @@ static BenchmarkConfig loadConfig(const std::string &config_file) {
     gpb.registerFileParameter("algo_tags", algo_tags, algo_tags)
         << "Free labels for the algorithm entries, one per entry (e.g. ea_pop100)";
     gpb.registerFileParameter("algo_mnemonics", algo_mnemonics, algo_mnemonics)
-        << "Algorithm mnemonics, one per entry: ea, sa, swarm, gd or cgd";
+        << "Algorithm mnemonics, one per entry: ea, gsa, swarm, gd or cgd";
     gpb.registerFileParameter("algo_config_files", algo_config_files, algo_config_files)
         << "Algorithm-specific config file paths, one per entry";
 

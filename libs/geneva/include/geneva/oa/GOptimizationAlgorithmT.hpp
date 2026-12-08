@@ -56,7 +56,9 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * derives as
  *
  *     class GFoo : public GOptimizationAlgorithmT<GFoo>             // direct-from-base algorithms
- *     class GBar : public GOptimizationAlgorithmT<GBar, GParChild>  // mu/lambda algorithms
+ *     class GBar : public GOptimizationAlgorithmT<GBar, GParentChildAlgorithm>  // mu/lambda algorithms
+ *
+ * (the example 03-controlling-runs/parent-child-algorithm writes one of the second kind)
  *
  * and states its identity once, on itself: its member list (localMembers_()), its static string
  * identifiers, the alias naming the personality traits its individuals carry and its settings (all
@@ -89,7 +91,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  *
  * @tparam derived_type The concrete algorithm (CRTP).
  * @tparam parent_type  The class to derive from -- GOptimizationAlgorithmBase by default, or an
- *                 intermediate such as GParChild for the mu/lambda algorithms.
+ *                 intermediate such as GParentChildAlgorithm for the mu/lambda algorithms.
  */
 template <typename derived_type, typename parent_type = GOptimizationAlgorithmBase>
 class GOptimizationAlgorithmT // NOLINT(cppcoreguidelines-special-member-functions)

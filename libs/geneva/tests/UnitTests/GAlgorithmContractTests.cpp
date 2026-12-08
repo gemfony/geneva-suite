@@ -203,7 +203,7 @@ TEST_CASE(
     constexpr double NEAR = 0.15;
     using Gem::Geneva::MaxMode;
     auto const providers = Gem::Geneva::oaFactoryStore()->values();
-    REQUIRE(providers.size() >= 10);
+    REQUIRE(providers.size() >= 9);
 
     for(auto const &provider : providers) {
         std::string const mnemonic = provider->mnemonic();
@@ -266,7 +266,7 @@ TEST_CASE(
 ) {
     namespace Fs = std::filesystem;
     auto const providers = Gem::Geneva::oaFactoryStore()->values();
-    REQUIRE(providers.size() >= 10);
+    REQUIRE(providers.size() >= 9);
 
     for(auto const &provider : providers) {
         std::string const mnemonic = provider->mnemonic();

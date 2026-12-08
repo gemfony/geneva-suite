@@ -66,7 +66,7 @@ int main(int argc, char **argv) {
             // Let GOptimizer generate its own individuals from this factory as needed.
             go.registerContentCreator(gfi_ptr);
 
-            // An adapting algorithm (a built-in ea/sa) takes its adaption file with it, e.g.
+            // An adapting algorithm (the built-in ea) takes its adaption file with it, e.g.
             // -a "ea(adaption=<file>)"; the loaded random search does not adapt.
 
             //---------------------------------------------------------------------------

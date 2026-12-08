@@ -31,6 +31,7 @@ The examples, in reading order
 |                        | monitors              | Pluggable optimization monitors |
 |                        | algorithm-chaining    | Several algorithms in one run, each handed its predecessor's best |
 |                        | meta-optimizer        | Optimizing an algorithm's own settings |
+|                        | parent-child-algorithm | A program's own algorithm on GParentChildAlgorithm |
 | 04-mpi                 | mpi-consumer          | The MPI consumer used directly, without GOptimizer |
 |                        | mpi-subclients        | One evaluation shared among several MPI processes |
 | 05-gpu                 | cuda-worker           | The Mona-Lisa problem on the GPU, as a loadable module |
@@ -39,7 +40,7 @@ The examples, in reading order
 | 06-modules             | loadable-individual   | A runtime-loadable optimization problem, run by geneva-optimize |
 |                        | loadable-oa           | A runtime-loadable optimization algorithm |
 | 07-without-goptimizer  | direct-ea             | An evolutionary algorithm driven directly, without GOptimizer |
-|                        | direct-sa             | Simulated annealing driven directly |
+|                        | direct-gsa            | Classical simulated annealing (GSA) driven directly |
 |                        | direct-swarm          | A swarm algorithm driven directly |
 
 04-mpi is built only when the MPI consumer is (GEM_BUILD_WITH_MPI_CONSUMER),
@@ -63,7 +64,7 @@ o The long form: the program builds Geneva's description (GOptimizationDescripti
   the item processor of a client (mpi-subclients). paraboloid-2d shows it next to
   simple-optimizer.
 A program needs neither form if it builds its consumer itself, without a launcher
-(direct-ea, direct-sa, direct-swarm, mpi-consumer): courtier's buildConsumer() and
+(direct-ea, direct-gsa, direct-swarm, mpi-consumer): courtier's buildConsumer() and
 buildConsumerClient() find the consumer in its module like the launcher does.
 
 Many of the examples are also described in detail in the Geneva manual, see

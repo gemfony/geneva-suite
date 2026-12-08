@@ -1336,7 +1336,7 @@ std::vector<std::unique_ptr<Genome::GGenome>> GOptimizationAlgorithmBase::getOld
 
     // OPTIONAL per-algorithm age window (on top of the consumer-side TTL): drop late returns older than
     // lateReturnMaxAge() iterations. The default (max()) means "no window" -- the common case, skipped
-    // entirely. GParChild (EA/SA) returns 1 here: a child evaluated in iteration N typically returns
+    // entirely. GParentChildAlgorithm (the EA) returns 1 here: a child evaluated in iteration N typically returns
     // during N+1, so a one-generation window admits exactly those and discards staler returns. iteration
     // >= assignedIteration() always holds (no item from the future), so the subtraction cannot underflow.
     const std::uint32_t max_age = this->lateReturnMaxAge();

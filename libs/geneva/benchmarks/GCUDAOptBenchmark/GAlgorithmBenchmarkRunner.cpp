@@ -45,7 +45,7 @@
 #include "common/GCommonEnums.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp"
 #include "geneva/oa/GAdaptionRules.hpp"
-#include "geneva/oa/GParChild.hpp"
+#include "geneva/oa/GParentChildAlgorithm.hpp"
 
 namespace Gem::Geneva::Benchmarks {
 
@@ -189,10 +189,10 @@ GBenchmarkRunResult GAlgorithmBenchmarkRunner::runOne(
     ind->setDemoFunction(parseBenchmarkFunction(cfg_.function_name));
     alg->push_back(ind->clone());
 
-    // The genome carries only structure; an adapting algorithm (EA / SA) takes the adaption file
+    // The genome carries only structure; an adapting algorithm (the EA) takes the adaption file
     // shipped for GFunctionIndividual, which the build places beside the program. The other
     // algorithms adapt nothing.
-    if(auto *const par_child = dynamic_cast<OA::GParChild *>(alg.get())) {
+    if(auto *const par_child = dynamic_cast<OA::GParentChildAlgorithm *>(alg.get())) {
         par_child->setAdaptionRules(
             std::make_shared<const OA::GAdaptionRules>("GFunctionIndividual.json")
         );
@@ -230,8 +230,10 @@ GAlgorithmBenchmarkRunner::makeAlgorithm(const AlgorithmEntry &entry) {
         return OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm>(entry.config_file)
             .get<OA::GOptimizationAlgorithmBase>();
     }
-    if(entry.mnemonic == "sa") {
-        return OA::GOptimizationAlgorithmFactoryT<OA::GSimulatedAnnealing>(entry.config_file)
+    if(entry.mnemonic == "gsa") {
+        return OA::GOptimizationAlgorithmFactoryT<OA::GGeneralizedSimulatedAnnealing>(
+                   entry.config_file
+        )
             .get<OA::GOptimizationAlgorithmBase>();
     }
     if(entry.mnemonic == "swarm") {

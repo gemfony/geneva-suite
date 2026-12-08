@@ -34,12 +34,13 @@ SET(DEPENDENCIES
 		GParameterObjectUsagePatterns
 		GMultiCriterionParabola
 		GDirectEA
-		GDirectSA
+		GDirectGSA
 		GDirectSwarm
 		GFunctionMinimizer
 		GPostProcessing
 		GNeuralNetwork
 		GMetaOptimizer
+		GTournamentAlgorithm
 		GExternalEvaluator
 		GPluggableOptimizationMonitors
 		GDependentConstraints

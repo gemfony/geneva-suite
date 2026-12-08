@@ -27,7 +27,7 @@
  *
  ********************************************************************************/
 
-#include "geneva/oa/GParChild.hpp"
+#include "geneva/oa/GParentChildAlgorithm.hpp"
 
 #include "GAdaptionConfigInternals.hpp"
 #include "common/GChecks.hpp"
@@ -43,8 +43,8 @@
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GAdaptionRules.hpp"
-#include "geneva/oa/GBaseParChildPersonalityTraits.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
+#include "geneva/oa/GParentChildPersonalityTraits.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -70,7 +70,7 @@ using Gem::Common::checkThat;
 /**
  * @brief Refuses settings that do not fit: the base's, and a cross-over likelihood outside [0, 1].
  */
-void GParChildSettings::check() const {
+void GParentChildSettings::check() const {
     GOptimizationAlgorithmSettings::check();
     checkThat(
         amalgamation_probability >= 0. && amalgamation_probability <= 1.,
@@ -89,7 +89,7 @@ void GParChildSettings::check() const {
  *
  * @return The number of parents in the population
  */
-std::size_t GParChild::nParents() const {
+std::size_t GParentChildAlgorithm::nParents() const {
     return (std::min)(this->size(), this->settings().n_parents);
 }
 
@@ -100,7 +100,7 @@ std::size_t GParChild::nParents() const {
  *
  * @return The number of children in the population
  */
-std::size_t GParChild::nChildren() const {
+std::size_t GParentChildAlgorithm::nChildren() const {
     if(this->size() <= this->settings().n_parents) {
         // This will happen, when only the default population size has been set,
         // but no individuals have been added yet
@@ -115,7 +115,7 @@ std::size_t GParChild::nChildren() const {
  *
  * @return The nominal size of the population
  */
-std::size_t GParChild::configuredPopulationSize_() const {
+std::size_t GParentChildAlgorithm::configuredPopulationSize_() const {
     return this->settings().population_size;
 }
 
@@ -127,7 +127,7 @@ std::size_t GParChild::configuredPopulationSize_() const {
  *
  * @return The expected number of children
  */
-std::size_t GParChild::defaultNChildren() const {
+std::size_t GParentChildAlgorithm::defaultNChildren() const {
     return this->settings().population_size - this->settings().n_parents;
 }
 
@@ -137,7 +137,7 @@ std::size_t GParChild::defaultNChildren() const {
  *
  * @return The number of processible items in the current iteration
  */
-std::size_t GParChild::getNProcessableItems_() const {
+std::size_t GParentChildAlgorithm::getNProcessableItems_() const {
     const auto [first, last] = this->getEvaluationRange_();
 
     checkThat(first < last, "empty evaluation range ", first, " - ", last);
@@ -151,7 +151,7 @@ std::size_t GParChild::getNProcessableItems_() const {
  * recombination scheme: the origins of all children are drawn first, then the children are filled
  * from them in the thread pool.
  */
-void GParChild::doRecombine() {
+void GParentChildAlgorithm::doRecombine() {
     fillChildren_(drawOrigins_(this->settings().amalgamation_probability));
 }
 
@@ -168,7 +168,8 @@ void GParChild::doRecombine() {
  * @param amalgamation_probability The probability of a cross-over
  * @return The origin of each child, in the order of the child slots
  */
-std::vector<GParChild::Origin> GParChild::drawOrigins_(double amalgamation_probability) {
+std::vector<GParentChildAlgorithm::Origin>
+GParentChildAlgorithm::drawOrigins_(double amalgamation_probability) {
     const std::size_t n_parents = this->settings().n_parents;
     const bool by_fitness =
         DuplicationScheme::BY_FITNESS == this->settings().recombination_method &&
@@ -209,7 +210,7 @@ std::vector<GParChild::Origin> GParChild::drawOrigins_(double amalgamation_proba
  *
  * @param origins The origin of each child, in the order of the child slots
  */
-void GParChild::fillChildren_(const std::vector<Origin> &origins) {
+void GParentChildAlgorithm::fillChildren_(const std::vector<Origin> &origins) {
     std::vector<std::future<void>> futures;
     futures.reserve(origins.size());
     for(const auto &[c, origin] : Gem::Common::enumerate(origins)) {
@@ -217,7 +218,7 @@ void GParChild::fillChildren_(const std::vector<Origin> &origins) {
         futures.push_back(tp_ptr_->async_schedule([this, child_idx, origin] {
             std::unique_ptr<Genome::GGenome> &child = population()[child_idx];
             child->load(population()[origin.parent]);
-            auto &traits = child->template personalityTraits<GBaseParChildPersonalityTraits>();
+            auto &traits = child->template personalityTraits<GParentChildPersonalityTraits>();
             if(origin.combiner) {
                 child->crossOverInPlace(*population()[*origin.combiner]);
                 traits.unsetParentId();
@@ -243,7 +244,7 @@ void GParChild::fillChildren_(const std::vector<Origin> &origins) {
  * they will be replicated in the next iteration. We leave the best parent
  * untouched, so that otherwise successful adaptor settings may survive.
  */
-void GParChild::actOnStalls_() {
+void GParentChildAlgorithm::actOnStalls_() {
     if(this->nParents() > 1) {
         // Update parent individuals. We leave the best parent untouched. Reset the per-group
         // adaption state to its seeds via the OA-owned config (the data-oriented twin of the individual's
@@ -261,7 +262,7 @@ void GParChild::actOnStalls_() {
  * Identical for every mu/lambda algorithm, so it lives here rather than being duplicated in each
  * derived class. The config is read-only inside the parallel schedule, so the loop is lock-free.
  */
-void GParChild::adaptChildren_() {
+void GParentChildAlgorithm::adaptChildren_() {
     // Retrieve the range of individuals to be adapted
     const auto [first, last] = this->adaptionRange();
 
@@ -298,13 +299,13 @@ void GParChild::adaptChildren_() {
 
 /******************************************************************************/
 /**
- * @brief Reconciles the population after a job submission. Identical across the mu/lambda algorithms (it was
- * duplicated verbatim in EA and SA), so it lives here. The per-algorithm parent/child personality type
+ * @brief Reconciles the population after a job submission. Identical across the mu/lambda algorithms,
+ * so it lives here. The per-algorithm parent/child personality type
  * is obtained through makePersonalityTraits() (the virtual factory), and the parent/child flags are
- * read/written through the GBaseParChildPersonalityTraits base interface -- both are uniform, so no
+ * read/written through the GParentChildPersonalityTraits base interface -- both are uniform, so no
  * concrete-trait knowledge is needed.
  */
-void GParChild::fixAfterJobSubmission() {
+void GParentChildAlgorithm::fixAfterJobSubmission() {
     const std::size_t np = this->nParents();
     const std::uint32_t iteration = this->iteration();
 
@@ -329,7 +330,7 @@ void GParChild::fixAfterJobSubmission() {
     // Make sure that parents are at the beginning of the array. The sort is stable: the parents keep
     // their order (position 0 is the best parent, and a child's parent id is a position).
     std::ranges::stable_sort(population(), std::ranges::greater{}, [](const auto &p) {
-        return p->template personalityTraits<GBaseParChildPersonalityTraits>().isParent();
+        return p->template personalityTraits<GParentChildPersonalityTraits>().isParent();
     });
 
     // Attach all surviving old work items to the end of the current population and clear the array of old
@@ -378,10 +379,10 @@ void GParChild::fixAfterJobSubmission() {
 
     // Mark the first np individuals as parents and the rest as children, so we have a sane population.
     for(auto it = population().begin(); it != population().begin() + np; ++it) {
-        (*it)->template personalityTraits<GBaseParChildPersonalityTraits>().setIsParent();
+        (*it)->template personalityTraits<GParentChildPersonalityTraits>().setIsParent();
     }
     for(auto it = population().begin() + np; it != population().end(); ++it) {
-        (*it)->template personalityTraits<GBaseParChildPersonalityTraits>().setIsChild();
+        (*it)->template personalityTraits<GParentChildPersonalityTraits>().setIsChild();
     }
 
     // We care for too many returned individuals in selectBest(). Older individuals might nevertheless
@@ -392,10 +393,10 @@ void GParChild::fixAfterJobSubmission() {
 /**
  * @brief Emits a name for this class / object
  *
- * @return The string "GParChild"
+ * @return The string "GParentChildAlgorithm"
  */
-std::string GParChild::name_() const {
-    return {"GParChild"};
+std::string GParentChildAlgorithm::name_() const {
+    return {"GParentChildAlgorithm"};
 }
 
 /******************************************************************************/
@@ -408,7 +409,7 @@ std::string GParChild::name_() const {
  * present. If individuals can get lost in your setting, you must add mechanisms
  * to "repair" the population.
  */
-void GParChild::recombine() {
+void GParentChildAlgorithm::recombine() {
     // We require at this stage that at least the default number of
     // children is present. If individuals can get lost in your setting,
     // you must add mechanisms to "repair" the population.
@@ -433,7 +434,7 @@ void GParChild::recombine() {
  *
  * @return A tuple holding the half-open [start, end) range of population positions to be adapted (children only)
  */
-std::tuple<std::size_t, std::size_t> GParChild::adaptionRange() const {
+std::tuple<std::size_t, std::size_t> GParentChildAlgorithm::adaptionRange() const {
     return std::tuple<std::size_t, std::size_t>{this->settings().n_parents, this->size()};
 }
 
@@ -441,10 +442,10 @@ std::tuple<std::size_t, std::size_t> GParChild::adaptionRange() const {
 /**
  * @brief This helper function marks the first n_parents individuals in the population as parents.
  */
-void GParChild::markParents() {
+void GParentChildAlgorithm::markParents() {
     std::vector<std::unique_ptr<Genome::GGenome>>::iterator it;
     for(it = population().begin(); it != population().begin() + this->settings().n_parents; ++it) {
-        (*it)->template personalityTraits<GBaseParChildPersonalityTraits>().setIsParent();
+        (*it)->template personalityTraits<GParentChildPersonalityTraits>().setIsParent();
     }
 }
 
@@ -452,9 +453,9 @@ void GParChild::markParents() {
 /**
  * @brief This helper function marks the individuals behind the parents as children
  */
-void GParChild::markChildren() {
+void GParentChildAlgorithm::markChildren() {
     for(auto const &child : population() | std::views::drop(this->settings().n_parents)) {
-        child->template personalityTraits<GBaseParChildPersonalityTraits>().setIsChild();
+        child->template personalityTraits<GParentChildPersonalityTraits>().setIsChild();
     }
 }
 
@@ -466,7 +467,7 @@ void GParChild::markChildren() {
  * @return A tuple holding the best raw and transformed fitness achieved this iteration
  */
 //! [algo-ea:cycle-logic]
-Fitness GParChild::cycleLogic_() {
+Fitness GParentChildAlgorithm::cycleLogic_() {
     // After the first iteration, check whether the population needs to grow
     if(GOptimizationAlgorithmBase::afterFirstIteration()) {
         performScheduledPopulationGrowth();
@@ -500,7 +501,7 @@ Fitness GParChild::cycleLogic_() {
  * tagging. It is called from within GOptimizationAlgorithmBase::optimize(), before the
  * actual optimization cycle starts.
  */
-void GParChild::init() {
+void GParentChildAlgorithm::init() {
     // To be performed before any other action
     GOptimizationAlgorithmBase::init();
 
@@ -518,7 +519,7 @@ void GParChild::init() {
  * recombination copy their chosen parent's whole slot (scratch included), so the evolved state propagates
  * with the parent; a resumed run goes on with the state its checkpoint holds in the slots.
  */
-void GParChild::initRunState_() {
+void GParentChildAlgorithm::initRunState_() {
     GOptimizationAlgorithmBase::initRunState_();
 
     for(auto const &slot : population()) {
@@ -536,7 +537,7 @@ void GParChild::initRunState_() {
  *
  * @param config The adaption configuration (copied)
  */
-void GParChild::setAdaptionConfig(const GAdaptionConfig &config) {
+void GParentChildAlgorithm::setAdaptionConfig(const GAdaptionConfig &config) {
     provided_adaption_config_ = std::make_shared<const GAdaptionConfig>(config);
     adaption_rules_.reset();
 }
@@ -549,7 +550,7 @@ void GParChild::setAdaptionConfig(const GAdaptionConfig &config) {
  * @param rules The rules (shared: several algorithms may run with one file); null clears them
  *        and a configuration given with setAdaptionConfig(), so that the default is derived again
  */
-void GParChild::setAdaptionRules(std::shared_ptr<const GAdaptionRules> rules) {
+void GParentChildAlgorithm::setAdaptionRules(std::shared_ptr<const GAdaptionRules> rules) {
     adaption_rules_ = std::move(rules);
     provided_adaption_config_.reset();
 }
@@ -562,7 +563,7 @@ void GParChild::setAdaptionRules(std::shared_ptr<const GAdaptionRules> rules) {
  * been added will not be replaced. It also adopts the adaption config of the run. This function is
  * called once before the optimization cycle from within GOptimizationAlgorithmBase::optimize()
  */
-void GParChild::adjustPopulation_() {
+void GParentChildAlgorithm::adjustPopulation_() {
     // Has the population size been set at all ?
     checkThat(
         GOptimizationAlgorithmBase::configuredPopulationSize() != 0,
@@ -631,7 +632,7 @@ void GParChild::adjustPopulation_() {
  *
  * @param cfg The configuration of the run
  */
-void GParChild::adoptAdaptionRates_(GAdaptionConfig &cfg) const {
+void GParentChildAlgorithm::adoptAdaptionRates_(GAdaptionConfig &cfg) const {
     logAutomaticRates_(resolveAutomaticRates(cfg), cfg, std::nullopt, "");
 }
 
@@ -645,7 +646,7 @@ void GParChild::adoptAdaptionRates_(GAdaptionConfig &cfg) const {
  * @param scaled_c The constant of the dimension-scaled rate, or nothing for the unscaled one
  * @param rule Names the rule behind the rates, for the log ("" for the unscaled rate)
  */
-void GParChild::logAutomaticRates_(
+void GParentChildAlgorithm::logAutomaticRates_(
     const AdaptionRateCounts &counts,
     const GAdaptionConfig &cfg,
     std::optional<double> scaled_c,
@@ -689,7 +690,7 @@ void GParChild::logAutomaticRates_(
  *
  * @return true if the population grows at the next call of performScheduledPopulationGrowth()
  */
-bool GParChild::populationGrowthDue_() const {
+bool GParentChildAlgorithm::populationGrowthDue_() const {
     return this->settings().growth_rate != 0 &&
            (this->configuredPopulationSize() + this->settings().growth_rate <=
             this->settings().max_population_size) &&
@@ -706,7 +707,7 @@ bool GParChild::populationGrowthDue_() const {
  *
  * @return The number of evaluations of the next iteration
  */
-std::optional<std::uint64_t> GParChild::nextIterationEvaluations_() const {
+std::optional<std::uint64_t> GParentChildAlgorithm::nextIterationEvaluations_() const {
     auto const [start, end] = this->getEvaluationRange_();
     std::size_t const next_end =
         (this->afterFirstIteration() && this->populationGrowthDue_())
@@ -722,7 +723,7 @@ std::optional<std::uint64_t> GParChild::nextIterationEvaluations_() const {
  * population_size: the population of the run, and of a run resumed from its checkpoint, is the
  * grown one.
  */
-void GParChild::performScheduledPopulationGrowth() {
+void GParentChildAlgorithm::performScheduledPopulationGrowth() {
     if(this->populationGrowthDue_()) {
         // Set a new default population size
         auto &settings = this->settings();

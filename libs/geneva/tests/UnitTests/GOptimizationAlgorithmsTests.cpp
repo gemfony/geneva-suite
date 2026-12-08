@@ -42,6 +42,7 @@
  * optimum; in the other groups the comment of the case says what a red means.
  */
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
@@ -122,7 +123,6 @@
 #include "geneva/oa/GPluggableOptimizationMonitors.hpp"
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
-#include "geneva/oa/GSimulatedAnnealing.hpp"
 #include "geneva/oa/GStandardPSO2011.hpp"
 #include "geneva/oa/GSwarmAlgorithm.hpp"
 #include "geneva/oa/GSwarmAlgorithmPersonalityTraits.hpp"
@@ -1394,15 +1394,14 @@ TEST_CASE("a monitor's stream holds every algorithm of a GOptimizer chain", "[oa
                              ea->settings().n_parents = 2;
                              ea->settings().max_iterations = 2;
                              ea->settings().report_interval = 1;
-                             auto const sa = std::make_shared<OA::GSimulatedAnnealing>();
-                             sa->settings().population_size = 4;
-                             sa->settings().n_parents = 2;
-                             sa->settings().max_iterations = 2;
-                             sa->settings().report_interval = 1;
+                             auto const gsa =
+                                 std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
+                             gsa->settings().n_chains = 2;
+                             gsa->settings().max_iterations = 2;
+                             gsa->settings().report_interval = 1;
                              ea->setAdaptionConfig(adaption_config);
                              go.addAlgorithm(ea);
-                             sa->setAdaptionConfig(adaption_config);
-                             go.addAlgorithm(sa);
+                             go.addAlgorithm(gsa);
                              REQUIRE_NOTHROW(go.optimize());
                              return 0;
                          }});
@@ -1410,7 +1409,7 @@ TEST_CASE("a monitor's stream holds every algorithm of a GOptimizer chain", "[oa
     }
 
     // The launcher closed the stream at the end of its run: the file holds both algorithms. Each
-    // row keeps its algorithm's own iteration (SA starts again at 0), while chain_iteration counts
+    // row keeps its algorithm's own iteration (GSA starts again at 0), while chain_iteration counts
     // on through the chain, so a plot over it does not jump back (regression: the plots of a chain
     // ran from the last iteration of the first algorithm back to 0).
     std::ifstream in(base / "records" / "progress.csv");
@@ -1418,10 +1417,10 @@ TEST_CASE("a monitor's stream holds every algorithm of a GOptimizer chain", "[oa
     std::getline(in, header);
     CHECK(header == "algorithm,iteration,chain_iteration,var0,fitness");
     std::size_t ea_rows = 0;
-    std::size_t sa_rows = 0;
+    std::size_t gsa_rows = 0;
     std::uint64_t ea_last_chain = 0;
-    std::uint64_t sa_first_chain = std::numeric_limits<std::uint64_t>::max();
-    std::uint64_t sa_first_iteration = std::numeric_limits<std::uint64_t>::max();
+    std::uint64_t gsa_first_chain = std::numeric_limits<std::uint64_t>::max();
+    std::uint64_t gsa_first_iteration = std::numeric_limits<std::uint64_t>::max();
     for(std::string line; std::getline(in, line);) {
         std::vector<std::string> fields;
         for(auto const part : line | std::views::split(',')) {
@@ -1435,16 +1434,16 @@ TEST_CASE("a monitor's stream holds every algorithm of a GOptimizer chain", "[oa
             CHECK(chain == iteration);
             ea_last_chain = std::max(ea_last_chain, chain);
         }
-        else if(fields[0] == "Simulated Annealing") {
-            ++sa_rows;
-            sa_first_chain = std::min(sa_first_chain, chain);
-            sa_first_iteration = std::min(sa_first_iteration, iteration);
+        else if(fields[0] == "Generalized Simulated Annealing") {
+            ++gsa_rows;
+            gsa_first_chain = std::min(gsa_first_chain, chain);
+            gsa_first_iteration = std::min(gsa_first_iteration, iteration);
         }
     }
     CHECK(ea_rows > 0);
-    CHECK(sa_rows > 0);
-    CHECK(sa_first_iteration == 0);
-    CHECK(sa_first_chain == ea_last_chain + 1);
+    CHECK(gsa_rows > 0);
+    CHECK(gsa_first_iteration == 0);
+    CHECK(gsa_first_chain == ea_last_chain + 1);
     CHECK(Fs::exists(base / "records" / "progress.C"));
 
     recorder.setDirectory(previous_directory);
@@ -1504,7 +1503,8 @@ TEST_CASE(
                                     return 0;
                                 }});
         };
-    const auto algorithm = [&adaption_config](auto alg, std::uint32_t max_iterations) {
+    const auto ea = [&adaption_config](std::uint32_t max_iterations) {
+        auto const alg = std::make_shared<OA::GEvolutionaryAlgorithm>();
         alg->setAdaptionConfig(adaption_config);
         alg->settings().population_size = 4;
         alg->settings().n_parents = 2;
@@ -1512,30 +1512,32 @@ TEST_CASE(
         alg->settings().report_interval = 1;
         return alg;
     };
+    const auto gsa = [](std::uint32_t max_iterations) {
+        auto const alg = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
+        alg->settings().n_chains = 2;
+        alg->settings().max_iterations = max_iterations;
+        alg->settings().max_stall_iterations = 0;
+        alg->settings().report_interval = 1;
+        return alg;
+    };
 
-    // Job 1: EA (iterations 0-2 = chain 0-2), then SA (0-3 = chain 3-6) with a checkpoint each
-    auto const sa1 = algorithm(std::make_shared<OA::GSimulatedAnnealing>(), 4);
-    sa1->settings().checkpoint_interval = 1;
-    sa1->settings().checkpoint_directory = base.string();
-    sa1->settings().checkpoint_base_name = "chain.cp";
-    sa1->settings().checkpoint_overwrite = false;
-    REQUIRE(run_job({algorithm(std::make_shared<OA::GEvolutionaryAlgorithm>(), 3), sa1}, "") == 0);
-    Fs::path sa_checkpoint; // the one of SA's iteration 1 = chain iteration 4
+    // Job 1: EA (iterations 0-2 = chain 0-2), then GSA (0-3 = chain 3-6) with a checkpoint each
+    auto const gsa1 = gsa(4);
+    gsa1->settings().checkpoint_interval = 1;
+    gsa1->settings().checkpoint_directory = base.string();
+    gsa1->settings().checkpoint_base_name = "chain.cp";
+    gsa1->settings().checkpoint_overwrite = false;
+    REQUIRE(run_job({ea(3), gsa1}, "") == 0);
+    Fs::path gsa_checkpoint; // the one of GSA's iteration 1 = chain iteration 4
     for(const auto &entry : Fs::directory_iterator(base)) {
-        if(entry.path().filename().string().starts_with("checkpoint-sa-1-")) {
-            sa_checkpoint = entry.path();
+        if(entry.path().filename().string().starts_with("checkpoint-gsa-1-")) {
+            gsa_checkpoint = entry.path();
         }
     }
-    REQUIRE(not sa_checkpoint.empty());
+    REQUIRE(not gsa_checkpoint.empty());
 
-    // Job 2, a new process: SA resumed from it (iterations 2-3 = chain 5-6), then SA (0-1 = 7-8)
-    REQUIRE(
-        run_job(
-            {algorithm(std::make_shared<OA::GSimulatedAnnealing>(), 4),
-             algorithm(std::make_shared<OA::GSimulatedAnnealing>(), 2)},
-            sa_checkpoint.string()
-        ) == 0
-    );
+    // Job 2, a new process: GSA resumed from it (iterations 2-3 = chain 5-6), then GSA (0-1 = 7-8)
+    REQUIRE(run_job({gsa(4), gsa(2)}, gsa_checkpoint.string()) == 0);
 
     // The file keeps job 1's rows up to the checkpoint; job 2's rows go on from there
     std::ifstream in(base / "records" / "best_fitness.csv");
@@ -1551,12 +1553,12 @@ TEST_CASE(
                     "Evolutionary Algorithm,0,0",
                     "Evolutionary Algorithm,1,1",
                     "Evolutionary Algorithm,2,2",
-                    "Simulated Annealing,0,3",
-                    "Simulated Annealing,1,4",
-                    "Simulated Annealing,2,5",
-                    "Simulated Annealing,3,6",
-                    "Simulated Annealing,0,7",
-                    "Simulated Annealing,1,8"
+                    "Generalized Simulated Annealing,0,3",
+                    "Generalized Simulated Annealing,1,4",
+                    "Generalized Simulated Annealing,2,5",
+                    "Generalized Simulated Annealing,3,6",
+                    "Generalized Simulated Annealing,0,7",
+                    "Generalized Simulated Annealing,1,8"
                 }
     );
 
@@ -1573,29 +1575,27 @@ TEST_CASE(
     // GOptimizer hands an algorithm of a chain the best individuals of the one before -- up to the
     // number of best individuals that algorithm records, 10 by default -- which may be more than
     // its population size. The EA evaluates them all in its first iteration and selects down to its
-    // size, as SA does, also in a Debug build.
+    // size, also in a Debug build.
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
     const Individuals::GLineFitIndividual proto(data_points);
     Gem::Geneva::GOptimizer go;
     go.push_back(proto.clone());
-    auto const sa = std::make_shared<OA::GSimulatedAnnealing>();
-    sa->settings().population_size = 4;
-    sa->settings().n_parents = 2;
-    sa->settings().max_iterations = 3;
-    sa->settings().report_interval = 0;
+    auto const gsa = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
+    gsa->settings().n_chains = 2;
+    gsa->settings().max_iterations = 3;
+    gsa->settings().report_interval = 0;
     auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
     ea->settings().population_size = 4;
     ea->settings().n_parents = 2;
     ea->settings().max_iterations = 2;
     ea->settings().report_interval = 0;
-    sa->setAdaptionConfig(Gem::Tests::lineFitAdaption(proto));
-    go.addAlgorithm(sa);
+    go.addAlgorithm(gsa);
     ea->setAdaptionConfig(Gem::Tests::lineFitAdaption(proto));
     go.addAlgorithm(ea);
     REQUIRE_NOTHROW(go.optimize());
     // The EA was handed more individuals than its population size, and ran to its end
-    CHECK(sa->getBestGlobalIndividuals<Genome::GGenome>().size() > ea->configuredPopulationSize());
+    CHECK(gsa->getBestGlobalIndividuals<Genome::GGenome>().size() > ea->configuredPopulationSize());
     CHECK(ea->iteration() == 2);
 }
 
@@ -1641,8 +1641,8 @@ TEST_CASE(
 ) {
     // One adaption configuration is given to both algorithms of a chain. An EA installs its step
     // control on the configuration it works with (CSA sets every sigma_sigma to 0), not the given
-    // object itself: the user's object stays as it is, and the SA after it runs with its own step
-    // control and adapts its sigma.
+    // object itself: the user's object stays as it is, and the second EA after it runs with its own
+    // step control and adapts its sigma.
     const GSphereOA src;
     auto const registered = src.testAdaptionConfig();
     auto const authored = src.testAdaptionConfig(); // the same, untouched
@@ -1654,15 +1654,15 @@ TEST_CASE(
     ea->settings().max_iterations = 2;
     ea->settings().report_interval = 0;
     ea->settings().step_control = OA::StepControl::CSA;
-    auto const sa = std::make_shared<OA::GSimulatedAnnealing>();
-    sa->settings().population_size = 4;
-    sa->settings().n_parents = 2;
-    sa->settings().max_iterations = 2;
-    sa->settings().report_interval = 0;
+    auto const second = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    second->settings().population_size = 4;
+    second->settings().n_parents = 2;
+    second->settings().max_iterations = 2;
+    second->settings().report_interval = 0;
     ea->setAdaptionConfig(registered);
     go.addAlgorithm(ea);
-    sa->setAdaptionConfig(registered);
-    go.addAlgorithm(sa);
+    second->setAdaptionConfig(registered);
+    go.addAlgorithm(second);
     REQUIRE_NOTHROW(go.optimize());
 
     // The EA ran with CSA on a configuration of its own
@@ -1675,10 +1675,10 @@ TEST_CASE(
         authored.doubleGroups()[0].gauss.sigma_sigma
     );
 
-    // The SA after the EA adapts with the authored sigma_sigma
-    REQUIRE(sa->adaptionConfig());
+    // The second EA adapts with the authored sigma_sigma
+    REQUIRE(second->adaptionConfig());
     CHECK(
-        sa->adaptionConfig()->doubleGroups()[0].gauss.sigma_sigma ==
+        second->adaptionConfig()->doubleGroups()[0].gauss.sigma_sigma ==
         authored.doubleGroups()[0].gauss.sigma_sigma
     );
 }
@@ -2226,15 +2226,15 @@ TEST_CASE("a checkpoint names its algorithm inside the file", "[oa]") {
     std::filesystem::remove(renamed);
 
     // A checkpoint of another algorithm is refused, whatever its name says
-    OA::GSimulatedAnnealing sa;
-    sa.push_back(Individuals::GLineFitIndividual(data_points).clone());
+    OA::GSwarmAlgorithm swarm;
+    swarm.push_back(Individuals::GLineFitIndividual(data_points).clone());
     auto const misnamed = dir / "checkpoint-ea-0-0-misnamed.cp";
-    sa.saveCheckpoint(misnamed);
+    swarm.saveCheckpoint(misnamed);
     OA::GEvolutionaryAlgorithm into_ea;
     CHECK_FALSE(OA::GOptimizationAlgorithmBaseTestAccess::checkpointFits(into_ea, misnamed));
     CHECK_THROWS_WITH(
         into_ea.loadCheckpoint(misnamed),
-        Catch::Matchers::ContainsSubstring("was written by the algorithm sa") &&
+        Catch::Matchers::ContainsSubstring("was written by the algorithm swarm") &&
             Catch::Matchers::ContainsSubstring("not by this one (ea)")
     );
     std::filesystem::remove_all(dir);
@@ -2654,17 +2654,28 @@ TEST_CASE(
 
 /******************************************************************************/
 
-TEST_CASE("Simulated annealing optimizes a flat individual", "[flat][oa]") {
-    // A machinery check (Invariant 22): the algorithm drives the flat genome from the f = 45 start
-    // well below it. The bar is loose on purpose; it is not a measure of convergence quality.
-    auto const pop = std::make_shared<OA::GSimulatedAnnealing>();
-    pop->settings().population_size = 18;
+namespace {
+/** @brief An EA in the Metropolis replacement mode on GSphereOA, with 6 parents */
+std::shared_ptr<OA::GEvolutionaryAlgorithm>
+metropolisEA(std::size_t population_size, std::uint32_t max_iterations) {
+    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    pop->settings().sorting_mode = OA::SortingMode::METROPOLIS_SINGLE;
+    pop->settings().population_size = population_size;
     pop->settings().n_parents = 6;
-    pop->settings().max_iterations = 120;
+    pop->settings().max_iterations = max_iterations;
+    pop->settings().max_stall_iterations = 0;
     pop->settings().report_interval = 100000;
     GSphereOA const src;
     pop->push_back(src.clone());
     pop->setAdaptionConfig(src.testAdaptionConfig());
+    return pop;
+}
+} // namespace
+
+TEST_CASE("The Metropolis replacement of the EA optimizes a flat individual", "[flat][oa][ea]") {
+    // A machinery check (Invariant 22): the mode drives the flat genome from the f = 45 start well
+    // below it. The bar is loose on purpose; it is not a measure of convergence quality.
+    auto const pop = metropolisEA(18, 120);
     pop->optimize();
 
     auto best = pop->getBestGlobalIndividual<GSphereOA>();
@@ -2675,113 +2686,120 @@ TEST_CASE("Simulated annealing optimizes a flat individual", "[flat][oa]") {
 /******************************************************************************/
 
 TEST_CASE(
-    "Simulated annealing refuses a population with fewer children than parents",
-    "[flat][oa][sa]"
+    "The Metropolis replacement of the EA refuses a population with fewer children than parents",
+    "[flat][oa][ea]"
 ) {
-    // The selection pairs every parent with one of the n_parents best children, so the size check
-    // asks for n_parents children, not one: with 6 parents and 4 children the partial sort of the
-    // children would run past the end of the population.
-    auto const pop = std::make_shared<OA::GSimulatedAnnealing>();
-    pop->settings().population_size = 10;
-    pop->settings().n_parents = 6;
-    pop->settings().max_iterations = 3;
-    pop->settings().report_interval = 100000;
-    GSphereOA const src;
-    pop->push_back(src.clone());
-    pop->setAdaptionConfig(src.testAdaptionConfig());
+    // The replacement pairs every parent with one of the n_parents best children, so the size check
+    // asks for n_parents children, not one: with 6 parents and 4 children the pairing would run past
+    // the end of the population.
     CHECK_THROWS_WITH(
-        pop->optimize(),
-        Catch::Matchers::ContainsSubstring("at least as many children as parents")
+        metropolisEA(10, 3)->optimize(),
+        Catch::Matchers::ContainsSubstring("is below 2 * n_parents = 12") &&
+            Catch::Matchers::ContainsSubstring("METROPOLIS_SINGLE")
     );
-
     // As many children as parents is the smallest population that works
-    auto const smallest = std::make_shared<OA::GSimulatedAnnealing>();
-    smallest->settings().population_size = 12;
-    smallest->settings().n_parents = 6;
-    smallest->settings().max_iterations = 3;
-    smallest->settings().report_interval = 100000;
-    smallest->push_back(src.clone());
-    smallest->setAdaptionConfig(src.testAdaptionConfig());
-    CHECK_NOTHROW(smallest->optimize());
+    CHECK_NOTHROW(metropolisEA(12, 3)->optimize());
 }
 
 /******************************************************************************/
 
-TEST_CASE("Simulated annealing parameter validation", "[flat][oa][sa]") {
+TEST_CASE(
+    "The Metropolis replacement of the EA checks its temperature and cooling",
+    "[flat][oa][ea]"
+) {
     // checkSettings() accepts a positive start temperature and a cooling factor inside ]0, 1[ and
-    // refuses each value outside, naming the key: alpha >= 1 would never cool, alpha <= 0 is
+    // refuses each value outside, naming the key: a factor >= 1 would never cool, one <= 0 is
     // meaningless. A red means that a value which does not fit reaches a run, or that a fitting one
     // is refused.
     using Catch::Matchers::ContainsSubstring;
-    auto sa = std::make_shared<OA::GSimulatedAnnealing>();
-    CHECK_NOTHROW(sa->checkSettings()); // the defaults
-    sa->settings().t0 = 5.0;
-    sa->settings().alpha = 0.7;
-    CHECK_NOTHROW(sa->checkSettings());
+    auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    ea->settings().sorting_mode = OA::SortingMode::METROPOLIS_SINGLE;
+    CHECK_NOTHROW(ea->checkSettings()); // the defaults
+    ea->settings().metropolis_temperature = 5.0;
+    ea->settings().metropolis_cooling = 0.7;
+    CHECK_NOTHROW(ea->checkSettings());
 
-    const auto refused = [&sa](auto change, std::string const &what) {
-        const auto kept = sa->settings();
-        change(sa->settings());
-        CHECK_THROWS_WITH(sa->checkSettings(), ContainsSubstring(what));
-        sa->settings() = kept;
-        CHECK_NOTHROW(sa->checkSettings());
+    const auto refused = [&ea](auto change, std::string const &what) {
+        const auto kept = ea->settings();
+        change(ea->settings());
+        CHECK_THROWS_WITH(ea->checkSettings(), ContainsSubstring(what));
+        ea->settings() = kept;
+        CHECK_NOTHROW(ea->checkSettings());
     };
-    refused([](auto &s) { s.t0 = 0.0; }, "t0 is 0; it must be > 0");
-    refused([](auto &s) { s.t0 = -1.0; }, "t0 is -1; it must be > 0");
-    refused([](auto &s) { s.alpha = 0.0; }, "alpha is 0; it must lie in ]0, 1[");
-    refused([](auto &s) { s.alpha = 1.0; }, "alpha is 1; it must lie in ]0, 1[");
-    refused([](auto &s) { s.alpha = 1.5; }, "alpha is 1.5; it must lie in ]0, 1[");
-    refused([](auto &s) { s.alpha = -0.1; }, "alpha is -0.1; it must lie in ]0, 1[");
+    refused(
+        [](auto &s) { s.metropolis_temperature = 0.0; },
+        "metropolis_temperature is 0; it must be > 0"
+    );
+    refused(
+        [](auto &s) { s.metropolis_temperature = -1.0; },
+        "metropolis_temperature is -1; it must be > 0"
+    );
+    for(double const c : {0.0, 1.0, 1.5, -0.1}) {
+        refused(
+            [c](auto &s) { s.metropolis_cooling = c; },
+            std::format("metropolis_cooling is {}; it must lie in ]0, 1[", c)
+        );
+    }
 }
 
 /******************************************************************************/
 
-TEST_CASE("Simulated annealing cools geometrically and floors above zero", "[flat][oa][sa]") {
-    // Geometric cooling: with t0 and alpha fixed, the temperature after the run is t0 * alpha^N,
-    // strictly decreasing and still positive. A strictly-positive floor matters because saProb()
-    // divides by the temperature -- a temperature of exactly 0 would yield a 0/0 NaN.
+TEST_CASE(
+    "The Metropolis replacement of the EA cools geometrically and floors above zero",
+    "[flat][oa][ea]"
+) {
+    // Geometric cooling: the temperature after the run is metropolis_temperature *
+    // metropolis_cooling^N, strictly decreasing and still positive. A strictly positive floor
+    // matters because the acceptance divides by the temperature.
     {
-        auto const pop = std::make_shared<OA::GSimulatedAnnealing>();
-        pop->settings().population_size = 18;
-        pop->settings().n_parents = 6;
-        pop->settings().t0 = 10.0;
-        pop->settings().alpha = 0.5;
-        pop->settings().max_iterations = 40;
-        pop->settings().max_stall_iterations =
-            0; // run all 40 iterations, so the cooling is fully exercised
-        pop->settings().report_interval = 100000;
-        GSphereOA const src;
-        pop->push_back(src.clone());
-        pop->setAdaptionConfig(src.testAdaptionConfig());
+        auto const pop = metropolisEA(18, 40);
+        pop->settings().metropolis_temperature = 10.0;
+        pop->settings().metropolis_cooling = 0.5;
         pop->optimize();
 
-        const double t = pop->temperature();
+        const double t = pop->metropolisTemperature();
         CHECK(std::isfinite(t));
-        CHECK(t > 0.0);                // floor: never reaches 0 (would NaN saProb)
-        CHECK(t < pop->settings().t0); // the temperature cooled down
-        CHECK(t < 1.0e-3); // 10 * 0.5^40 is tiny -> substantial cooling after 40 iterations
+        CHECK(t > 0.0);
+        CHECK(t == Catch::Approx(10.0 * std::pow(0.5, 40)));
     }
 
-    // Drive the temperature hard into the subnormal range: it must clamp to a positive floor and
-    // never become 0 or non-finite.
+    // Driven hard into the subnormal range, the temperature clamps to a positive floor and never
+    // becomes 0 or non-finite
     {
-        auto const pop = std::make_shared<OA::GSimulatedAnnealing>();
-        pop->settings().population_size = 18;
-        pop->settings().n_parents = 6;
-        pop->settings().t0 = 1.0e-305;
-        pop->settings().alpha = 0.1;
-        pop->settings().max_iterations = 50;
-        pop->settings().max_stall_iterations = 0;
-        pop->settings().report_interval = 100000;
-        GSphereOA const src;
-        pop->push_back(src.clone());
-        pop->setAdaptionConfig(src.testAdaptionConfig());
+        auto const pop = metropolisEA(18, 50);
+        pop->settings().metropolis_temperature = 1.0e-305;
+        pop->settings().metropolis_cooling = 0.1;
         pop->optimize();
 
-        const double t = pop->temperature();
+        const double t = pop->metropolisTemperature();
         CHECK(std::isfinite(t));
-        CHECK(t > 0.0); // clamped to the smallest normalised double, not 0
+        CHECK(t == std::numeric_limits<double>::min());
     }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "The Metropolis temperature of the EA survives a checkpoint and a resumed run cools on",
+    "[flat][oa][ea]"
+) {
+    // The temperature is run state: a run resumed from a checkpoint goes on from the temperature it
+    // was saved with, not from the start temperature of the settings
+    auto const pop = metropolisEA(12, 3);
+    pop->settings().metropolis_temperature = 8.0;
+    pop->settings().metropolis_cooling = 0.5;
+    pop->optimize();
+    REQUIRE(pop->metropolisTemperature() == Catch::Approx(1.0));
+
+    auto const dir = Gem::Common::Testing::processScratchPath("geneva-metropolis-checkpoint");
+    std::filesystem::create_directories(dir);
+    auto const file = dir / "metropolis.cp";
+    pop->saveCheckpoint(file);
+
+    OA::GEvolutionaryAlgorithm resumed;
+    resumed.loadCheckpoint(file);
+    CHECK(resumed.metropolisTemperature() == Catch::Approx(1.0));
+    std::filesystem::remove_all(dir);
 }
 
 /******************************************************************************/
@@ -3500,19 +3518,23 @@ protected:
 
 } // namespace
 
-TEST_CASE("Simulated annealing accepts a child that ties its parent at infinity", "[oa]") {
+TEST_CASE(
+    "The Metropolis replacement of the EA accepts a child that ties its parent at infinity",
+    "[oa][ea]"
+) {
     // A child as good as its parent is accepted (Metropolis: Delta E <= 0). Guards against the
     // difference of two equal infinities, NaN, rejecting every child, so that the parent never moved.
     for(double const sign : {1., -1.}) {
-        auto const sa = std::make_shared<OA::GSimulatedAnnealing>();
-        sa->settings().population_size = 4;
-        sa->settings().n_parents = 1;
-        sa->settings().max_iterations = 3;
-        sa->settings().report_interval = 0;
-        sa->push_back(GInfiniteEnergy(sign).clone());
-        auto const start = populationOf(*sa).at(0)->parameterValues<double>();
-        sa->optimize();
-        CHECK(populationOf(*sa).at(0)->parameterValues<double>() != start);
+        auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        ea->settings().sorting_mode = OA::SortingMode::METROPOLIS_SINGLE;
+        ea->settings().population_size = 4;
+        ea->settings().n_parents = 1;
+        ea->settings().max_iterations = 3;
+        ea->settings().report_interval = 0;
+        ea->push_back(GInfiniteEnergy(sign).clone());
+        auto const start = populationOf(*ea).at(0)->parameterValues<double>();
+        ea->optimize();
+        CHECK(populationOf(*ea).at(0)->parameterValues<double>() != start);
     }
 }
 
@@ -5898,14 +5920,13 @@ std::shared_ptr<OA::GEvolutionaryAlgorithm> shortEA() {
     return ea;
 }
 
-/** @brief A short SA: it shows that the machinery runs, not that it converges */
-std::shared_ptr<OA::GSimulatedAnnealing> shortSA() {
-    auto sa = std::make_shared<OA::GSimulatedAnnealing>();
-    sa->settings().population_size = 4;
-    sa->settings().n_parents = 1;
-    sa->settings().max_iterations = 1;
-    sa->settings().report_interval = 0;
-    return sa;
+/** @brief A short GSA: it shows that the machinery runs, not that it converges */
+std::shared_ptr<OA::GGeneralizedSimulatedAnnealing> shortGSA() {
+    auto gsa = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
+    gsa->settings().n_chains = 2;
+    gsa->settings().max_iterations = 1;
+    gsa->settings().report_interval = 0;
+    return gsa;
 }
 
 } /* anonymous namespace */
@@ -6059,11 +6080,11 @@ TEST_CASE("addAlgorithm() by mnemonic takes its settings file by name", "[oa][go
     }
     Gem::Geneva::GOptimizer go;
     go.addAlgorithm("ea", OA::GAlgorithmFiles{{"settings", settings}});
-    go.addAlgorithm("sa", OA::GAlgorithmFiles{});
+    go.addAlgorithm("gsa", OA::GAlgorithmFiles{});
     auto const algs = go.getRegisteredAlgorithms();
     REQUIRE(algs.size() == 2);
     CHECK(algs[0]->settings().max_iterations == 7);
-    CHECK(algs[1]->algorithmMnemonic() == "sa");
+    CHECK(algs[1]->algorithmMnemonic() == "gsa");
 
     // The mnemonic's own factory still reads its own file
     std::shared_ptr<Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>> p;
@@ -6248,17 +6269,6 @@ TEST_CASE(
         CHECK(log->messagesWith({from_file}).size() == 1);
     }
 
-    SECTION("simulated annealing takes it as well") {
-        auto const [cfg, log] = run([&](Gem::Geneva::GOptimizer &go) {
-            go.addAlgorithm("sa", OA::GAlgorithmFiles{{"adaption", adaption}});
-            auto const sa = go.getRegisteredAlgorithms().at(0);
-            sa->settings().max_iterations = 1;
-            sa->settings().report_interval = 0;
-        });
-        CHECK(cfg.doubleGroups().at(0).start_sigma == 0.11);
-        CHECK(log->messagesWith({"Algorithm \"sa\"", from_file}).size() == 1);
-    }
-
     SECTION("without adaption= the default is derived from the genome, and the log says so") {
         auto const [cfg, log] =
             run([](auto &) {}, {"-a", "ea(settings=" + settings.string() + ")"});
@@ -6305,23 +6315,23 @@ TEST_CASE("The option -a replaces every algorithm set in code", "[oa][goptimizer
     using set_chain_type = std::function<void(Gem::Geneva::GOptimizer &)>;
     std::vector<std::pair<set_chain_type, std::string>> const in_code{
         {[](Gem::Geneva::GOptimizer &) {}, ""},
-        {[](Gem::Geneva::GOptimizer &go) { go.addAlgorithm("sa"); }, "sa"},
+        {[](Gem::Geneva::GOptimizer &go) { go.addAlgorithm("gsa"); }, "gsa"},
         {[](Gem::Geneva::GOptimizer &go) {
-             go.addAlgorithm("sa");
+             go.addAlgorithm("gsa");
              go.addAlgorithm("nm");
          },
-         "sa, nm"},
-        {[](Gem::Geneva::GOptimizer &go) { go.addAlgorithm(shortSA()); }, "sa"},
-        {[](Gem::Geneva::GOptimizer &go) { go.registerDefaultAlgorithm("sa"); },
-         "the default algorithm sa"},
-        {[](Gem::Geneva::GOptimizer &go) { go.registerDefaultAlgorithm(shortSA()); },
-         "the default algorithm sa"},
+         "gsa, nm"},
+        {[](Gem::Geneva::GOptimizer &go) { go.addAlgorithm(shortGSA()); }, "gsa"},
+        {[](Gem::Geneva::GOptimizer &go) { go.registerDefaultAlgorithm("gsa"); },
+         "the default algorithm gsa"},
+        {[](Gem::Geneva::GOptimizer &go) { go.registerDefaultAlgorithm(shortGSA()); },
+         "the default algorithm gsa"},
         {[](Gem::Geneva::GOptimizer &go) {
-             go.addAlgorithm(shortSA());
+             go.addAlgorithm(shortGSA());
              go.addAlgorithm("nm");
              go.registerDefaultAlgorithm("swarm");
          },
-         "sa, nm, the default algorithm swarm"},
+         "gsa, nm, the default algorithm swarm"},
     };
     for(auto const &[i, set_chain_and_log] : Gem::Common::enumerate(in_code)) {
         auto const &[set_chain, replaced] = set_chain_and_log;
@@ -6360,11 +6370,11 @@ TEST_CASE("The option -a replaces every algorithm set in code", "[oa][goptimizer
     CHECK_FALSE(parsed.geneva.checkpointFile().has_value());
     Gem::Geneva::GOptimizer go(parsed.geneva);
     go.addAlgorithm(shortEA());
-    go.addAlgorithm("sa");
+    go.addAlgorithm("gsa");
     go.addAlgorithm("cgd");
     CHECK(go.nAlgorithms() == 3);
     CHECK_THROWS(go.optimize()); // no individual
-    CHECK(chainOf(go) == std::vector<std::string>{"ea", "sa", "cgd"});
+    CHECK(chainOf(go) == std::vector<std::string>{"ea", "gsa", "cgd"});
     CHECK(
         GParsedDescription({"--checkpoint", "some/checkpoint.json"}).geneva.checkpointFile() ==
         "some/checkpoint.json"
@@ -6382,7 +6392,7 @@ TEST_CASE(
     const Fs::path dir = Gem::Common::Testing::processScratchPath("geneva-algorithms-key");
     Fs::create_directories(dir);
     writeShortEASettings(dir / "ea.json", 1);
-    const std::string file_chain = "ea(settings=" + (dir / "ea.json").string() + "),sa";
+    const std::string file_chain = "ea(settings=" + (dir / "ea.json").string() + "),gsa";
     const auto write_config = [&dir](std::string const &chain) {
         const Fs::path config = dir / "GOptimizer.json";
         std::ofstream(config) << boost::json::serialize(
@@ -6400,14 +6410,14 @@ TEST_CASE(
         REQUIRE(parsed.geneva.algorithms().size() == 2);
         Gem::Geneva::GOptimizer go(parsed.geneva);
         go.push_back(GSphereOA().clone());
-        go.addAlgorithm(shortSA());
+        go.addAlgorithm(shortGSA());
         go.registerDefaultAlgorithm("nm");
         auto const log = std::make_shared<GCapturedLog>();
         GEM_LOGGER.addLogTarget(log);
         CHECK_NOTHROW(go.optimize());
         GEM_LOGGER.resetLogTargets();
         auto const lines = log->messagesWith({"names the chain of this run"});
-        CHECK(chainOf(go) == std::vector<std::string>{"ea", "sa"});
+        CHECK(chainOf(go) == std::vector<std::string>{"ea", "gsa"});
         CHECK(go.getRegisteredAlgorithms().at(0)->settings().max_iterations == 1);
         REQUIRE(lines.size() == 1);
         CHECK_THAT(
@@ -6415,7 +6425,7 @@ TEST_CASE(
             ContainsSubstring(
                 "the key optimization_algorithms names the chain of this run (ea(settings=" +
                 (dir / "ea.json").string() +
-                "), sa); it replaces the algorithms set in code: sa, "
+                "), gsa); it replaces the algorithms set in code: gsa, "
                 "the default algorithm nm"
             )
         );
@@ -6634,11 +6644,12 @@ TEST_CASE("The option -a refuses a malformed entry and names it", "[oa][goptimiz
     ) {
         const std::string f = file.string();
         CHECK(
-            parseAlgorithmList(std::format("ea(adaption={0}, settings={0}),sa(adaption={0})", f)) ==
-            std::vector<GAlgorithmEntry>{
-                {.mnemonic = "ea", .files = {{"adaption", file}, {"settings", file}}},
-                {.mnemonic = "sa", .files = {{"adaption", file}}}
-            }
+            parseAlgorithmList(
+                std::format("ea(adaption={0}, settings={0}),gsa(settings={0})", f)
+            ) == std::vector<GAlgorithmEntry>{
+                     {.mnemonic = "ea", .files = {{"adaption", file}, {"settings", file}}},
+                     {.mnemonic = "gsa", .files = {{"settings", file}}}
+                 }
         );
         // The positional form of a settings file is refused with the named form
         CHECK_THROWS_WITH(
@@ -6812,14 +6823,6 @@ std::vector<LimitedAlgorithm> limitedAlgorithms() {
         {"ea",
          [=] {
              auto const a = sphere(std::make_shared<OA::GEvolutionaryAlgorithm>());
-             a->settings().population_size = 8;
-             a->settings().n_parents = 2;
-             a->setAdaptionConfig(GSphereOA().testAdaptionConfig());
-             return std::shared_ptr<OA::GOptimizationAlgorithmBase>(a);
-         }},
-        {"sa",
-         [=] {
-             auto const a = sphere(std::make_shared<OA::GSimulatedAnnealing>());
              a->settings().population_size = 8;
              a->settings().n_parents = 2;
              a->setAdaptionConfig(GSphereOA().testAdaptionConfig());
@@ -7224,11 +7227,12 @@ TEST_CASE("the population-based algorithms evaluate every changed individual onc
         ea->settings().n_parents = 2;
         runRepeatProbe(ea, 4);
     }
-    SECTION("SA") {
-        auto const sa = std::make_shared<OA::GSimulatedAnnealing>();
-        sa->settings().population_size = 8;
-        sa->settings().n_parents = 2;
-        runRepeatProbe(sa, 4);
+    SECTION("EA, METROPOLIS_SINGLE") {
+        auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        ea->settings().sorting_mode = OA::SortingMode::METROPOLIS_SINGLE;
+        ea->settings().population_size = 8;
+        ea->settings().n_parents = 2;
+        runRepeatProbe(ea, 4);
     }
     SECTION("swarm") {
         auto const swarm = std::make_shared<OA::GSwarmAlgorithm>();

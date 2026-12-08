@@ -47,15 +47,14 @@ SET ( OPTIMIZATIONSOURCES
     oa/GEvolutionaryAlgorithm.cpp
     oa/GMetaEvolutionaryAlgorithm.cpp
     oa/GMetaOptimizationMonitor.cpp
-    oa/GParChild.cpp
+    oa/GParentChildAlgorithm.cpp
     oa/GAdaptionRules.cpp
-    oa/GBaseParChildPersonalityTraits.cpp
+    oa/GParentChildPersonalityTraits.cpp
     oa/GPositionPersonalityTraits.cpp
     oa/GSepCmaEvolutionStrategy.cpp
     oa/GStandardPSO2011.cpp
     oa/GAntColonyOptimization.cpp
     oa/GGeneralizedSimulatedAnnealing.cpp
-    oa/GSimulatedAnnealing.cpp
     oa/GSwarmAlgorithm.cpp
     oa/GSwarmAlgorithmPersonalityTraits.cpp
     oa/GConjugateGradientDescent.cpp

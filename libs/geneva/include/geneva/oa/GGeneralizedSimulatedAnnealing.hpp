@@ -33,10 +33,12 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers go here
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 // Boost headers go here
@@ -66,6 +68,21 @@ inline constexpr std::size_t GSA_PROPOSAL = 1;
  */
 inline constexpr std::uint32_t DEFAULT_GSA_MAX_STALL_IT = 50;
 
+/**
+ * @brief How generalized simulated annealing lowers its visiting temperature (the setting cooling)
+ */
+enum class CoolingSchedule : std::uint8_t {
+    TSALLIS = 0,  ///< The power law of the Tsallis schedule (logarithmic at q_v = 1; the default)
+    GEOMETRIC = 1 ///< The temperature falls by the factor alpha per step of the clock
+};
+
+/** @brief The names of the cooling schedules, as a configuration file holds them */
+constexpr auto gem_enum_names(CoolingSchedule) {
+    return std::to_array<std::pair<CoolingSchedule, std::string_view>>(
+        {{CoolingSchedule::TSALLIS, "TSALLIS"}, {CoolingSchedule::GEOMETRIC, "GEOMETRIC"}}
+    );
+}
+
 /******************************************************************************/
 /**
  * @brief The settings of generalized simulated annealing: the base's, the chains and the Tsallis
@@ -73,13 +90,16 @@ inline constexpr std::uint32_t DEFAULT_GSA_MAX_STALL_IT = 50;
  */
 struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
     std::size_t n_chains = 4; ///< The number of independent Markov chains (> 0)
-    double qv = 2.62;         ///< The visiting (distribution) parameter q_v, in ]1,3[
-    double qa = -5.0;         ///< The acceptance parameter q_a (!= 1)
+    double qv = 2.62;         ///< The visiting (distribution) parameter q_v, in [1,3[ (1: Gaussian)
+    double qa = -5.0;         ///< The acceptance parameter q_a (1: Metropolis acceptance)
     double t0 = 0.;           ///< The initial visiting temperature (0: derived from the ranges)
     /// The per-chain stall steps before a cooling-clock restart (0: none)
     std::uint32_t reannealing_steps = 0;
     /// Divides the step counter of the schedule (1: strict Tsallis; larger cools slower; >= 1)
     double cooling_timescale = 3.;
+    /// How the visiting temperature falls
+    CoolingSchedule cooling = CoolingSchedule::TSALLIS;
+    double alpha = 0.95; ///< The factor per step of the GEOMETRIC schedule, in ]0,1[
 
     /**
      * @brief The description of the settings: the base's and this struct's
@@ -95,9 +115,15 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
                 setting(
                     "qv",
                     &S::qv,
-                    "The Tsallis visiting (distribution) parameter q_v (in ]1,3[)"
+                    "The Tsallis visiting (distribution) parameter q_v, in [1,3[\n"
+                    "(1: Gaussian jumps, as in classical simulated annealing)"
                 ),
-                setting("qa", &S::qa, "The generalized acceptance parameter q_a (!= 1)"),
+                setting(
+                    "qa",
+                    &S::qa,
+                    "The generalized acceptance parameter q_a\n"
+                    "(1: Metropolis acceptance, as in classical simulated annealing)"
+                ),
                 setting(
                     "t0",
                     &S::t0,
@@ -115,6 +141,20 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
                     "Cooling timescale stretching the schedule (1 = strict Tsallis; larger = "
                     "slower "
                     "cooling, better for long high-dimensional runs)"
+                ),
+                setting(
+                    "cooling",
+                    &S::cooling,
+                    "How the visiting temperature falls. Options\n"
+                    "TSALLIS: the power law of the Tsallis schedule (logarithmic at qv = 1)\n"
+                    "GEOMETRIC: by the factor alpha per step, as in classical simulated\n"
+                    "   annealing"
+                ),
+                setting(
+                    "alpha",
+                    &S::alpha,
+                    "The factor by which the GEOMETRIC schedule lowers the visiting\n"
+                    "temperature per step, in ]0,1["
                 )
             )
         );
@@ -147,10 +187,29 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
  * transformed fitness); the global best over all chains and iterations is
  * tracked by the standard Geneva best-individual machinery.
  *
- * GSA differs from the classical geometric-cooling Metropolis algorithm
- * (GSimulatedAnnealing) in three ways: a heavy-tailed (Tsallis) **visiting**
- * distribution, a **generalized** acceptance probability, and a **power-law**
- * cooling schedule.
+ * At its defaults GSA differs from classical simulated annealing in three ways:
+ * a heavy-tailed (Tsallis) **visiting** distribution, a **generalized** acceptance
+ * probability, and a **power-law** cooling schedule.
+ *
+ * \par The classical limit
+ * \f$q_v = 1\f$ and \f$q_a = 1\f$ are allowed and give classical simulated annealing
+ * with its own chains (Tsallis & Stariolo 1996): Gaussian visiting jumps, the Metropolis
+ * acceptance \f$\exp(-\Delta E/T_{q_a})\f$ and the logarithmic schedule
+ * \f$T_{q_v}(t) = T_{q_v}(1)\,\ln 2/\ln(1+t)\f$, the limit of the power law below. Each
+ * formula is evaluated at its limit there, not as a quotient of two vanishing terms.
+ * The logarithmic schedule lowers the jump scale by about one decade over thousands of steps,
+ * too slowly for a practical budget; the classical algorithm therefore cools geometrically
+ * (below).
+ *
+ * \par Geometric cooling
+ * With the setting \c cooling at \c GEOMETRIC the visiting temperature falls by the factor
+ * \f$\alpha\f$ (the setting \c alpha) per step of the stretched clock,
+ * \f$T_{q_v}(t) = T_{q_v}(1)\,\alpha^{\,t_{\mathrm{eff}}-1}\f$, in place of the power law; the
+ * acceptance temperature stays coupled to it as below, and reannealing restarts it at
+ * \f$T_{q_v}(1)\f$ by sending the chain's clock back to 1.
+ * Classical simulated annealing is \f$q_v = q_a = 1\f$ with \c GEOMETRIC cooling and
+ * \c max_stall_iterations at 0, so that the iteration limit ends the run (the stall limit would
+ * end it while the temperature is still high).
  *
  * \par Power-law cooling
  * The artificial visiting temperature at step \f$t=1,2,\dots\f$ follows the
@@ -161,7 +220,8 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
  * \f]
  * which decays far more slowly (polynomially) than the geometric law
  * \f$T(t)=\alpha^t T(0)\f$ of the classical algorithm, so long exploratory
- * jumps remain possible for many more steps. The acceptance temperature is
+ * jumps remain possible for many more steps; at \f$q_v = 1\f$ it is the
+ * logarithmic limit above. The acceptance temperature is
  * coupled to it by
  * \f[
  *   T_{q_a}(t) \;=\; \frac{T_{q_v}(t)}{t}
@@ -232,8 +292,8 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
  * finite. The Gaussian numerator gives a well-behaved core, while the random
  * scalar divisor \f$|z|^{-(q_v-1)/2}\f$ injects the heavy tail: for \f$q_v>1\f$
  * small \f$|z|\f$ occasionally produces very long jumps, with the tail growing
- * heavier as \f$q_v\to 3\f$ and vanishing (\f$\Delta x \to \tau\,g\f$, a pure
- * Gaussian) as \f$q_v\to 1\f$. Because every jump is multiplied by
+ * heavier as \f$q_v\to 3\f$ and absent at \f$q_v = 1\f$ (\f$\Delta x = \tau\,g\f$, a
+ * pure Gaussian). Because every jump is multiplied by
  * \f$\tau(t)\f$, the step size shrinks as the temperature cools: at high
  * \f$T_{q_v}\f$ the algorithm makes large exploratory moves on the order of the
  * search box, and as \f$T_{q_v}\to 0\f$ the proposals collapse toward local
@@ -252,8 +312,9 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
  * evaluated only where the bracket is positive (otherwise \f$P_{q_a}=0\f$) and
  * clamped to \f$[0,1]\f$. For \f$q_a<1\f$ this is a heavy-tailed acceptance rule
  * that, unlike the exponential Metropolis criterion, still occasionally accepts
- * markedly worse moves, aiding escape from local optima. As \f$q_a\to 1\f$ it
- * recovers the classical \f$\exp(-\Delta E/T_{q_a})\f$.
+ * markedly worse moves, aiding escape from local optima. Its limit for
+ * \f$q_a\to 1\f$ is the Metropolis criterion \f$\exp(-\Delta E/T_{q_a})\f$, which
+ * \f$q_a = 1\f$ uses.
  *
  * \par Reannealing
  * If a chain fails to improve its own best energy for a configurable number of
@@ -308,6 +369,9 @@ public:
 private:
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
+    // The test-access point: the unit tests pin the schedule, the jumps and the acceptance at given
+    // temperatures (GGeneralizedSimulatedAnnealingTests.cpp); no public function computes them alone.
+    friend struct GGeneralizedSimulatedAnnealingTestAccess;
 
     /**
      * @brief Single declaration of this class's local data members (drives serialize/load/compare).
