@@ -95,7 +95,7 @@
  */
 // A macro, not an enum: it is part of the plain-C contract of this header.
 // NOLINTNEXTLINE(modernize-macro-to-enum)
-#define GEM_MODULE_ABI_VERSION 7u
+#define GEM_MODULE_ABI_VERSION 8u
 
 /* Two-level stringization, and the Geneva version as a "MAJOR.MINOR.PATCH[-PRERELEASE]" string literal
  * (a module's own version string when it is a Geneva-shipped module). GEM_VERSION_PRERELEASE
@@ -113,16 +113,18 @@ extern "C" {
  * @brief One thing a module provides: a typed factory keyed by name/mnemonic. Plain C.
  *
  * @c subject is the last member, so that a hand-written contribution that names only the first
- * three leaves it null. Only a consumer contribution has a subject: the name of the item type its
- * provider distributes, as @c typeid(item type).name() gives it (consumerManifest<>() writes it).
- * The loader's cast of the factory's @c void* is unchecked, so a host refuses a consumer for
- * another item type before it calls the factory. Every other kind leaves @c subject null.
+ * three leaves it null. Two kinds have a subject: a consumer contribution the name of the item
+ * type its provider distributes, as @c typeid(item type).name() gives it (consumerManifest<>()
+ * writes it), and an evaluation-backend contribution the name of its scalar, as
+ * @c typeid(float or double).name() gives it (backendManifest<>()). The loader's cast of the
+ * factory's @c void* is unchecked, so a host refuses a contribution for another item type or
+ * scalar before it calls the factory. Every other kind leaves @c subject null.
  */
 struct GemContribution {
     const char *kind;             /* NUL-terminated; "<library>.<kind>", e.g. "mylib.solver"    */
     const char *name_or_mnemonic; /* NUL-terminated; the mnemonic/name the host resolves by     */
     void *(*make_factory)();      /* returns the base factory ptr for `kind` (loader casts it)  */
-    const char *subject;          /* consumer: typeid(item type).name(); null for other kinds   */
+    const char *subject; /* consumer: typeid(item type).name(); backend: typeid(scalar).name() */
 };
 
 /**

@@ -31,8 +31,8 @@
  * @file
  * Example loadable-gpu -- a generic optimizer that runs a RUNTIME-LOADED GPU problem. The
  * optimization individual AND its device marshaller are contributed by ONE shared object loaded
- * with --module; nothing problem-specific is compiled into this program. Selecting the GPU consumer
- * then evaluates the whole thing on the device:
+ * with --module; nothing problem-specific is compiled into this program. Selecting the batch consumer
+ * (with its default backend, cuda) then evaluates the whole thing on the device:
  *
  *   ./GGPUParaboloidOptimizer --module ./libGGPUParaboloid.so --consumer batch
  *

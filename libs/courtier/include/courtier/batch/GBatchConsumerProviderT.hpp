@@ -48,8 +48,8 @@
 #include "courtier/GCourtierEnums.hpp" // BATCH_CONSUMER_CONFIG_FILE, CUDA_BACKEND_CONFIG_FILE
 #include "courtier/batch/GBatchConsumerConfig.hpp"
 #include "courtier/batch/GCUDABackendConfig.hpp"
+#include "courtier/batch/GEvaluationBackendIT.hpp"
 #include "courtier/batch/GMarshallerProviderT.hpp"
-#include "courtier/batch/GProgramBackendT.hpp"
 
 namespace Gem::Courtier::Batch {
 
@@ -91,9 +91,10 @@ public:
     }
 
     /**
-     * @brief Writes the consumer's configuration file and those of the shipped backends
-     * (--update_configs), whether the backends were built or not, so that every build writes the
-     * same files
+     * @brief Writes the consumer's configuration file and that of every registered backend
+     * (--update_configs; GEvaluationBackendIT::materializeConfigFile()), a backend of a module or of
+     * the program included. The CUDA backend's file is written whether the build has the backend
+     * or not, so that every build writes the same files.
      */
     void materializeConfigFiles() const override {
         (void)Gem::Common::readSettings<GBatchConsumerConfig>(
@@ -102,9 +103,8 @@ public:
         (void)Gem::Common::readSettings<GCUDABackendConfig>(
             std::filesystem::path(Gem::Courtier::CUDA_BACKEND_CONFIG_FILE)
         );
-        (void)Gem::Common::readSettings<GProgramBackendConfig>(
-            std::filesystem::path(Gem::Courtier::PROGRAM_BACKEND_CONFIG_FILE)
-        );
+        materializeBackendFiles_<double>();
+        materializeBackendFiles_<float>();
     }
 
     /** @brief A marshaller for the item type, or what is missing @return Empty if there is one */
@@ -134,6 +134,14 @@ public:
     }
 
 private:
+    /** @brief Writes the file of every backend registered for @p scalar_type */
+    template <typename scalar_type>
+    static void materializeBackendFiles_() {
+        for(const auto &provider : backendProviderStore<scalar_type>()->values()) {
+            provider->provide()->materializeConfigFile();
+        }
+    }
+
     /** @brief The registered marshaller's provider, or null @return It */
     static std::shared_ptr<GMarshallerProviderIT<processable_type>> marshaller_() {
         std::shared_ptr<GMarshallerProviderIT<processable_type>> provider;

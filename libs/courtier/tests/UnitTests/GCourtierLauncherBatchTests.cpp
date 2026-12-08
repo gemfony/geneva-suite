@@ -32,25 +32,30 @@
  * The batch consumer on the launcher: it needs a marshaller for the item type, and the launcher
  * asks for it when the consumer is chosen, before anything runs. Refused without one and with one
  * only for another item type; accepted with one for the item type (prepare() ends the program
- * before the consumer is built, so no backend is needed).
+ * before the consumer is built, so no backend is needed). An evaluation backend contributed by a
+ * module loaded with --module joins the backend registry of its scalar.
  */
 
 // Standard header files go here
+#include <array>
 #include <cstddef>
 #include <memory>
 #include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <typeinfo>
 #include <vector>
 
 // Catch2 header files go here
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 // Geneva header files go here
 #include "GDemoProcessingContainers.hpp"
 #include "common/testing/GTestSupport.hpp"
 #include "courtier/GLauncherT.hpp"
+#include "courtier/batch/GBackendModule.hpp"
 #include "courtier/batch/GMarshallerProviderT.hpp"
 
 using namespace Gem::Courtier;
@@ -137,4 +142,62 @@ TEST_CASE(
     CHECK(prepared);
     store->remove(key);
     marshallerProviderStore<GFaultyContainer>()->remove(marshallerKey<GFaultyContainer>());
+}
+
+// A module loaded with --module contributes an evaluation backend: it joins the registry of its
+// scalar under the name it gives itself and evaluates as a registered one; a second contribution
+// of the name is refused, and so is a backend for a scalar that is neither float nor double.
+TEST_CASE("Launcher: a module contributes an evaluation backend", "[launcher][batch]") {
+    REQUIRE_FALSE(backendProviderStore<double>()->contains("test-halves"));
+    registerMarshaller<GIdleMarshallerT<GSimpleContainer>>();
+    Gem::Common::Testing::GCommandLine cl(
+        {"--consumer", "batch", "--module", GEM_LAUNCHER_TEST_BACKEND_MODULE}
+    );
+    GLauncherT<GSimpleContainer> launcher(cl.argc(), cl.argv());
+    launcher.setConsumerModules(
+        GConsumerModules{
+            .directory = GEM_LAUNCHER_TEST_MODULE_DIR,
+            .prefix = "libgem_launcher_batch_"
+        }
+    );
+    CHECK(launcher.run({.prepare = [](ProcessRole) -> std::optional<int> { return 0; }}) == 0);
+    marshallerProviderStore<GSimpleContainer>()->remove(marshallerKey<GSimpleContainer>());
+
+    std::shared_ptr<Gem::Common::GProviderT<GEvaluationBackendIT<double>>> provider;
+    REQUIRE(backendProviderStore<double>()->get("test-halves", provider));
+    CHECK_FALSE(backendProviderStore<float>()->contains("test-halves"));
+    const auto backend = provider->provide();
+    CHECK(backend->name() == "test-halves");
+    const std::vector<double> params{1., 3., 2., 6.};
+    std::vector<double> results(2);
+    std::vector<std::string> failures(2);
+    backend->evaluate(
+        BatchView<double>{
+            .parameters = params,
+            .n_items = 2,
+            .dim = 2,
+            .constants = {},
+            .results = results,
+            .n_results = 1,
+            .failures = failures
+        }
+    );
+    CHECK(results == std::vector<double>{2., 4.});
+
+    const auto handler = backendContributionHandler();
+    CHECK_THROWS_WITH(
+        Gem::Common::loadModule(GEM_LAUNCHER_TEST_BACKEND_MODULE, std::array{handler}),
+        Catch::Matchers::ContainsSubstring("'test-halves', but that name is already registered")
+    );
+    const GemContribution of_int{
+        .kind = BACKEND_CONTRIBUTION_KIND,
+        .name_or_mnemonic = "test-ints",
+        .make_factory = nullptr,
+        .subject = typeid(int).name()
+    };
+    CHECK_THROWS_WITH(
+        handler.check(of_int, Gem::Common::GContributionContext{}),
+        Catch::Matchers::ContainsSubstring("a backend evaluates float or double values")
+    );
+    backendProviderStore<double>()->remove("test-halves");
 }

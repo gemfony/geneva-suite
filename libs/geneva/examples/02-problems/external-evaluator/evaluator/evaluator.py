@@ -176,6 +176,7 @@ def read_input(in_file):
     #
     ind = document["individuals"][0]
 
+    # Only an archive document carries the iteration of a candidate (docs/external-program.md)
     try:
         iteration = int(ind["iteration"])
     except (KeyError, ValueError, TypeError):
@@ -190,7 +191,7 @@ def read_input(in_file):
     if nr_params != 4:
         sys.exit("\nERROR: unexpected parameter: nVars=" + str(nr_params) + " (expected 4)!")
 
-    # The flat genome (GGenome::toJSON) writes one scalar "value" per entry of the "vars" array.
+    # Geneva writes one scalar "value" per entry of the "vars" array (docs/external-program.md).
     params = ind["vars"]
     if len(params) != nr_params:
         sys.exit("\nERROR: inconsistent data in input file: nVars=" + str(nr_params)

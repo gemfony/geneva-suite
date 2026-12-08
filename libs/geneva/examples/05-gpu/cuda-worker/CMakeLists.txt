@@ -51,7 +51,7 @@ SET ( MONALISAINCLUDES
 )
 ADD_CUSTOM_TARGET ( CLION_EXAMPLE15_HEADERS SOURCES ${MONALISAINCLUDES} )
 
-# (1) The loadable GPU-problem module -> libGImageIndividual.so. It carries the Mona-Lisa individual, its GPU
+# (1) The loadable GPU-problem module -> libGImageIndividual.so. It carries the Mona-Lisa individual, its evaluation
 # marshaller, the individual's archive registration (GEM_REGISTER_ARCHIVABLE in the individual's
 # own cpp, a module's explicit line) and a TWO-contribution manifest entry point
 # (GImageIndividualModule.cpp) -- the same individual-plus-marshaller module shape as the GPU North
