@@ -103,22 +103,27 @@ public:
     void sortByFirstColumn(SeriesId id);
 
     /***************************************************************************/
-    /**
-     * @brief Sets the canvas pixel dimensions (forwarded to the built GPlotDesigner)
-     */
+    /** @brief Sets the canvas pixel dimensions (1024 x 768 unless set) */
     void setCanvasDimensions(std::uint32_t x_dim, std::uint32_t y_dim);
+    /** @return The canvas pixel dimensions (width, height) */
+    [[nodiscard]] std::tuple<std::uint32_t, std::uint32_t> canvasDimensions() const;
 
-    /**
-     * @brief Forwards the "add a print command" flag to the built GPlotDesigner (only
-     * applied when set, so an untouched log emits byte-identically to a plain designer)
-     */
+    /** @brief Sets whether a ROOT macro prints itself to a png file (not unless set) */
     void setAddPrintCommand(bool add_print_command);
+    /** @return Whether a ROOT macro prints itself to a png file */
+    [[nodiscard]] bool addPrintCommand() const;
 
-    /**
-     * @brief Forwards whether the canvas label is shown as the figure's title to the built
-     * GPlotDesigner (only applied when set; otherwise the designer's default holds)
-     */
+    /** @brief Sets whether the canvas label is shown as the figure's title (it is unless set) */
     void setShowCanvasLabel(bool show_canvas_label);
+    /** @return Whether the canvas label is shown as the figure's title */
+    [[nodiscard]] bool showCanvasLabel() const;
+
+    /** @return The canvas label */
+    [[nodiscard]] std::string const &canvasLabel() const;
+    /** @return The number of pad columns of the canvas */
+    [[nodiscard]] std::size_t padColumns() const;
+    /** @return The number of pad rows of the canvas */
+    [[nodiscard]] std::size_t padRows() const;
 
     /***************************************************************************/
     /**
@@ -129,7 +134,17 @@ public:
     [[nodiscard]] GPlotDesigner toDesigner() const;
 
     /**
-     * @brief Realizes the log and writes it to a file through the given backend
+     * @brief The document of the plot as the given backend writes it
+     * @param backend The backend (DATA: the data as CSV)
+     * @param plot_name The name of the file the document goes to; a ROOT macro that prints
+     *        itself names its picture after it
+     * @return The document (the text of a script, or the bytes of an export)
+     */
+    [[nodiscard]] std::string
+    plot(PlotBackend backend, const std::filesystem::path &plot_name = {}) const;
+
+    /**
+     * @brief Writes the plot to a file through the given backend
      */
     void
     writeToFile(const std::filesystem::path &path, PlotBackend backend = PlotBackend::ROOT) const;
@@ -148,6 +163,10 @@ public:
     [[nodiscard]] GPlotSpec &spec(SeriesId id);
     /** @brief The rows appended to a series */
     [[nodiscard]] std::vector<std::vector<double>> const &rows(SeriesId id) const;
+    /** @return The primary whose pad a series overlays; none for a primary */
+    [[nodiscard]] std::optional<SeriesId> primaryOf(SeriesId id) const;
+    /** @return Whether the rows of a series are sorted by their first value (sortByFirstColumn()) */
+    [[nodiscard]] bool sortsByFirstColumn(SeriesId id) const;
 
 private:
     /***************************************************************************/
@@ -162,14 +181,13 @@ private:
         bool sort_first_column = false;        ///< sort rows by the first column before rendering
     };
 
-    std::string canvas_label_; ///< the canvas title
-    std::size_t c_x_div_;      ///< number of pad columns
-    std::size_t c_y_div_;      ///< number of pad rows
-    std::optional<std::tuple<std::uint32_t, std::uint32_t>>
-        dims_;                              ///< optional canvas pixel dimensions
-    std::optional<bool> add_print_command_; ///< forwarded to the designer only when set
-    std::optional<bool> show_canvas_label_; ///< forwarded to the designer only when set
-    std::vector<Series> series_;            ///< the declared series, in declaration order
+    std::string canvas_label_;                                 ///< the canvas title
+    std::size_t c_x_div_;                                      ///< number of pad columns
+    std::size_t c_y_div_;                                      ///< number of pad rows
+    std::tuple<std::uint32_t, std::uint32_t> dims_{1024, 768}; ///< canvas pixel dimensions
+    bool add_print_command_ = false; ///< whether a ROOT macro prints itself to a png file
+    bool show_canvas_label_ = true;  ///< whether the canvas label is the figure's title
+    std::vector<Series> series_;     ///< the declared series, in declaration order
 };
 
 /******************************************************************************/

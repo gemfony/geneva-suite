@@ -203,7 +203,7 @@ std::string_view rootLegendOption(LegendSample sample) {
 /******************************************************************************/
 /**
  * Emits the ROOT block that builds the legend of the current pad from its description
- * (GBasePlotter::legendEntries()): one AddEntry() per entry, in its order, with its text, and a
+ * (PlotPad::legend): one AddEntry() per entry, in its order, with its text, and a
  * sample drawn from the series' own object as the description says -- a line, markers, both, the
  * series' fill, or, for a series drawn with a colour map, a box in the middle colour of the
  * palette (a small TGraph that is not drawn, for the sample alone). TPad::BuildLegend() is not used:
@@ -432,7 +432,7 @@ void emitRootPadTitle(std::ostream &s, const std::string &indent, const std::str
  * @param s The stream the ROOT macro lines are written to
  * @param indent The indentation prefix of the emitted lines
  * @param position Where the legend lies (AUTO: where ROOT puts it)
- * @param entries The entries of the pad's legend (GBasePlotter::legendEntries()); none: the pad
+ * @param entries The entries of the pad's legend (PlotPad::legend); none: the pad
  *        gets no legend
  * @param three_d Whether the pad is a 3-d box (isThreeDimensional()), for where AUTO puts the legend
  * @param room Whether the frame leaves a legend in a corner a band of its own below or above the
@@ -607,17 +607,18 @@ constexpr double GRAPH_3D_FLAT_TITLE_OFFSET = 1.25;
 
 /******************************************************************************/
 /**
- * One series of a pad as the ROOT macro draws it: what its plotter reports -- its plot spec, its
- * columns, its draw style and its data-structure marker -- and where it stands in the pad. The
- * macro is written from this alone, as the other backends write their scripts.
+ * One series of a pad as the ROOT macro draws it: the series of the document -- its plot spec,
+ * its columns, its draw style and its data-structure marker -- and where it stands in the pad.
  */
 struct RootSeries {
-    const GBasePlotter *plotter = nullptr; ///< the series' plotter (its draw style and marker)
-    GPlotSpec spec;                        ///< what the plotter reports (GBasePlotter::plotSpec())
-    std::vector<GPlotColumn> columns;      ///< its data (GBasePlotter::dataColumns())
-    bool secondary = false;                ///< an overlay of the pad's primary plotter
-    std::size_t parent_id = 0;             ///< the id of the pad's primary plotter (an overlay's)
-    std::size_t own_id = 0;  ///< the primary's id, or the overlay's place among the overlays
+    const PadSeries *series = nullptr; ///< the series of the document
+    const PlotPad *plot_pad = nullptr; ///< the pad of the document it is drawn into
+    GPlotSpec spec;                    ///< what to draw (the series' spec)
+    std::vector<GPlotColumn> columns;  ///< its data (the series' columns)
+    bool secondary = false;            ///< an overlay of the pad's primary series
+    std::size_t parent_id = 0;         ///< the place of the pad (an overlay's)
+    std::size_t own_id =
+        0; ///< the place of the pad (a primary), or of the overlay among the overlays
     bool shares_pad = false; ///< the pad holds several series
 };
 
@@ -652,7 +653,7 @@ const std::vector<double> &doublesOf(const RootSeries &s, std::size_t i) {
         "GRootEmitter: column ",
         i,
         " of ",
-        s.plotter->plotterName(),
+        s.series->plotter_name,
         " (kind \"",
         Gem::Common::enumName(s.spec.kind),
         "\") is missing or holds no doubles"
@@ -667,8 +668,8 @@ const std::vector<double> &doublesOf(const RootSeries &s, std::size_t i) {
  * @param s The series
  */
 void markerLine(std::ostream &out, const RootSeries &s) {
-    if(not s.plotter->dsMarker().empty()) {
-        out << "// " + rootEscape(s.plotter->dsMarker()) << '\n';
+    if(not s.series->ds_marker.empty()) {
+        out << "// " + rootEscape(s.series->ds_marker) << '\n';
     }
 }
 
@@ -791,7 +792,7 @@ std::string drawOptionOf(const RootSeries &s) {
             return own;
         }
         // Markers, and a line through them for a curve, as the series' draw style says.
-        const GDrawStyle style = s.plotter->drawStyle();
+        const GDrawStyle style = s.series->style;
         const std::string d_a = std::string(style.markers ? "P" : "") + (style.line ? "L" : "");
         return s.secondary ? d_a + ",same" : "A" + d_a;
     }
@@ -863,7 +864,7 @@ std::string graphHeader(const RootSeries &s, const std::string &indent) {
     const std::string n = to_string(pointsOf(s));
     for(const auto &[c, name] : Gem::Common::enumerate(arraysOf(s))) {
         out << indent << "double " << name << "[" << n << "];"
-            << (c == 0 ? dsMarkerComment(s.plotter->dsMarker()) : std::string{}) << '\n';
+            << (c == 0 ? dsMarkerComment(s.series->ds_marker) : std::string{}) << '\n';
     }
     out << '\n';
     return out.str();
@@ -921,7 +922,7 @@ void graph2DLook(
     if(s.spec.line_width.has_value()) {
         out << indent << graph << "->SetLineWidth(" << *s.spec.line_width << ");" << '\n';
     }
-    const GDrawStyle style = s.plotter->drawStyle();
+    const GDrawStyle style = s.series->style;
     emitRootLineStyle(out, indent, graph, style.line_style);
     // The points of a scatter plot are small filled circles. ROOT's own default marker is a dot of
     // one pixel: a cloud of points came out faint and its legend sample invisible. A draw option of
@@ -1421,7 +1422,7 @@ graph4DFooter(const RootSeries &s, const std::vector<RootSeries> &pad, const std
 std::string histogramHeader(const RootSeries &s, const std::string &indent) {
     GClassicStream out;
     const std::string hist = legendObjectOf(s);
-    const std::string comment = dsMarkerComment(s.plotter->dsMarker());
+    const std::string comment = dsMarkerComment(s.series->ds_marker);
     const std::size_t n_x = s.spec.n_bins_x.value_or(DEFAULT_N_BINS_GPD);
     const auto range = [&s](
                            const std::optional<std::tuple<double, double>> &fixed,
@@ -1465,7 +1466,7 @@ std::string histogramHeader(const RootSeries &s, const std::string &indent) {
 std::string histogramBody(const RootSeries &s, const std::string &indent) {
     GClassicStream out;
     const std::string hist = legendObjectOf(s);
-    const std::string comment = dsMarkerComment(s.plotter->dsMarker());
+    const std::string comment = dsMarkerComment(s.series->ds_marker);
     for(std::size_t i = 0; i < pointsOf(s); ++i) {
         out << indent << hist << "->Fill(";
         switch(s.spec.kind) {
@@ -1552,7 +1553,7 @@ std::string functionHeader(const RootSeries &s, const std::string &indent) {
         );
         out << ", " << lo_y << ", " << hi_y;
     }
-    out << ");" << dsMarkerComment(s.plotter->dsMarker()) << '\n';
+    out << ");" << dsMarkerComment(s.series->ds_marker) << '\n';
     return out.str();
 }
 
@@ -1565,7 +1566,7 @@ std::string functionFooter(const RootSeries &s, const std::string &indent) {
     GClassicStream out;
     const bool two_d = s.spec.kind == PlotKind::FUNCTION_2D;
     const std::string function = legendObjectOf(s);
-    const std::string comment = dsMarkerComment(s.plotter->dsMarker());
+    const std::string comment = dsMarkerComment(s.series->ds_marker);
     out << indent << function << "->GetXaxis()->SetTitle(\"" << rootEscape(s.spec.x_label) << "\");"
         << '\n'
         << indent << function << "->GetYaxis()->SetTitle(\"" << rootEscape(s.spec.y_label) << "\");"
@@ -1580,7 +1581,7 @@ std::string functionFooter(const RootSeries &s, const std::string &indent) {
         out << indent << function << "->SetNpy(" << s.spec.n_bins_y.value_or(DEFAULT_N_SAMPLES)
             << ");" << '\n';
     }
-    emitRootLineStyle(out, indent, function, s.plotter->drawStyle().line_style);
+    emitRootLineStyle(out, indent, function, s.series->style.line_style);
     emitRootTitle(out, indent, function, s.spec.name);
     out << indent << function << "->Draw(\"" << drawOptionOf(s) << "\");" << comment << '\n'
         << '\n';
@@ -1673,25 +1674,28 @@ footerOf(const RootSeries &s, const std::vector<RootSeries> &pad, const std::str
  * @param primary The pad's primary plotter
  * @return The pad's series
  */
-std::vector<RootSeries> padOf(const GBasePlotter &primary) {
-    const auto &overlays = primary.secondaryPlotters();
+std::vector<RootSeries> padOf(const PlotPad &plot_pad, std::size_t place) {
+    const PadSeries &primary = plot_pad.primary();
     std::vector<RootSeries> pad;
     pad.push_back(
-        {.plotter = &primary,
-         .spec = primary.plotSpec(),
-         .columns = primary.dataColumns(),
+        {.series = &primary,
+         .plot_pad = &plot_pad,
+         .spec = primary.spec,
+         .columns = primary.columns,
          .secondary = false,
          .parent_id = 0,
-         .own_id = primary.id(),
-         .shares_pad = not overlays.empty()}
+         .own_id = place,
+         .shares_pad = plot_pad.series.size() > 1}
     );
-    for(const auto &[pos, overlay] : Gem::Common::enumerate(overlays)) {
+    for(const auto &[pos, overlay] :
+        Gem::Common::enumerate(plot_pad.series | std::views::drop(1))) {
         pad.push_back(
-            {.plotter = overlay.get(),
-             .spec = overlay->plotSpec(),
-             .columns = overlay->dataColumns(),
+            {.series = &overlay,
+             .plot_pad = &plot_pad,
+             .spec = overlay.spec,
+             .columns = overlay.columns,
              .secondary = true,
-             .parent_id = primary.id(),
+             .parent_id = place,
              .own_id = static_cast<std::size_t>(pos),
              .shares_pad = true}
         );
@@ -1700,7 +1704,7 @@ std::vector<RootSeries> padOf(const GBasePlotter &primary) {
         Gem::Common::checkThat(
             s.columns.size() >= columnsNeeded(s.spec.kind),
             "GRootEmitter: ",
-            s.plotter->plotterName(),
+            s.series->plotter_name,
             " reports ",
             s.columns.size(),
             " data columns; a plot of kind \"",
@@ -1732,7 +1736,7 @@ std::string padSection(
     out << indent << "// " << section << " data for primary plotter" << '\n' << of(pad[0], indent);
     for(const auto &s : pad | std::views::drop(1)) {
         out << indent << "// " << section << " data for secondary plotter " << s.own_id << " of "
-            << pad[0].plotter->plotterName() << '\n'
+            << pad[0].series->plotter_name << '\n'
             << of(s, indent) << '\n';
     }
     return out.str();
@@ -1748,13 +1752,13 @@ std::string padSection(
  */
 std::string padFinish(const std::vector<RootSeries> &pad, const std::string &indent) {
     GClassicStream out;
-    const GBasePlotter &primary = *pad[0].plotter;
+    const PlotPad &plot_pad = *pad[0].plot_pad;
     const GPlotSpec &spec = pad[0].spec;
     const bool three_d = isThreeDimensional(spec);
     const bool room = spec.legend_room.value_or(false);
     // Several plotters share this pad: give them one frame, and the legend the description lists,
     // each sample drawn from its series' object.
-    const auto entries = primary.legendEntries();
+    const auto &entries = plot_pad.legend;
     if(pad.size() > 1) {
         std::vector<RootLegendEntry> root_entries;
         root_entries.reserve(entries.size());
@@ -1766,7 +1770,7 @@ std::string padFinish(const std::vector<RootSeries> &pad, const std::string &ind
         emitRootOverlayFrameAndLegend(
             out,
             indent,
-            primary.legendPlace(),
+            plot_pad.legend_place,
             root_entries,
             three_d,
             room
@@ -1777,7 +1781,7 @@ std::string padFinish(const std::vector<RootSeries> &pad, const std::string &ind
     // The number of rows ROOT draws of the description (the band of a 3-d pad shows at most
     // LEGEND_3D_MAX_ROWS), for a reader of the script that checks what ROOT drew (the validity test
     // of the plotting library).
-    const bool band = primary.legendPlace() == LegendPosition::AUTO and three_d;
+    const bool band = plot_pad.legend_place == LegendPosition::AUTO and three_d;
     out << indent << "// legend entries: "
         << (band ? std::min(entries.size(), LEGEND_3D_MAX_ROWS) : entries.size()) << '\n';
     // A pad title set apart from the first series' label replaces that label as the title, once
@@ -1892,30 +1896,41 @@ std::string GRootEmitter::fileExtension() const {
  * @return The complete ROOT macro source code for the canvas and all registered plotters
  */
 std::string GRootEmitter::emitDocument(const GPlotDesigner &gpd) const {
-    const std::filesystem::path &plot_name = gpd.pending_plot_name_;
-    const std::string indent = gpd.indent();
+    return emitRoot(
+        documentOf(gpd, gpd.plotters_cnt_, gpd.c_x_div_, gpd.c_y_div_),
+        gpd.pending_plot_name_
+    );
+}
+
+/******************************************************************************/
+/**
+ * The ROOT macro of a document (see GRootEmitter::emitDocument()).
+ *
+ * @param document The document
+ * @param plot_name The name of the macro's file; a macro that prints itself names its picture after it
+ * @return The macro
+ */
+std::string emitRoot(const PlotDocument &document, const std::filesystem::path &plot_name) {
+    const PlotCanvas &canvas = document.canvas;
+    const std::string &indent = canvas.indent;
 
     GClassicStream result;
-    std::size_t const max_plots = gpd.c_x_div_ * gpd.c_y_div_;
+    std::size_t const max_plots = canvas.x_div * canvas.y_div;
 
-    warnPadOverflow(
-        "GRootEmitter::emitDocument()",
-        gpd.canvasLabel(),
-        gpd.plotters_cnt_.size(),
-        max_plots
-    );
+    warnPadOverflow("GRootEmitter::emitDocument()", canvas.label, document.pads.size(), max_plots);
 
     std::vector<std::vector<RootSeries>> pads;
-    for(const auto &p : gpd.plotters_cnt_ | std::views::take(max_plots)) {
-        pads.push_back(padOf(*p));
+    for(const auto &[place, plot_pad] :
+        Gem::Common::enumerate(document.pads) | std::views::take(max_plots)) {
+        pads.push_back(padOf(plot_pad, static_cast<std::size_t>(place)));
     }
 
     result << "{" << '\n'
            << canvasOf(
-                  {gpd.c_x_dim_, gpd.c_y_dim_},
-                  {gpd.c_x_div_, gpd.c_y_div_},
-                  gpd.canvas_label_,
-                  gpd.show_canvas_label_,
+                  {canvas.x_dim, canvas.y_dim},
+                  {canvas.x_div, canvas.y_div},
+                  canvas.label,
+                  canvas.show_canvas_label,
                   indent
               )
            << '\n';
@@ -1959,7 +1974,7 @@ std::string GRootEmitter::emitDocument(const GPlotDesigner &gpd) const {
     result << indent << "graphPad->cd();" << '\n' << indent << "cc->cd();" << '\n';
 
     // Check if we are supposed to output a png file
-    if(gpd.add_print_command_ && not plot_name.empty()) {
+    if(canvas.add_print_command && not plot_name.empty()) {
         // The picture is named by the macro's file name alone, without its directory, so that the
         // macro works from wherever it lies (and is moved); make sure there are no white spaces
         std::string const plot_name_local =

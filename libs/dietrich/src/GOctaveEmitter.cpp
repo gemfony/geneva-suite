@@ -36,6 +36,7 @@
 #include "dietrich/GPlotDesigner.hpp"
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <optional>
 #include <ostream>
@@ -104,8 +105,9 @@ std::string octaveEscape(const std::string &in) {
 }
 
 /** @brief The property for a line width that was set (", 'LineWidth', N"), or nothing */
-std::string lineWidthArgument(const GBasePlotter &p) {
-    return p.lineWidth() > 0 ? ", 'LineWidth', " + std::to_string(p.lineWidth()) : std::string{};
+std::string lineWidthArgument(const PadSeries &p) {
+    const std::uint32_t width = p.spec.line_width.value_or(0);
+    return width > 0 ? ", 'LineWidth', " + std::to_string(width) : std::string{};
 }
 
 /** @brief Octave's name of a legend corner ('southeast', ...); AUTO has none */
@@ -122,7 +124,7 @@ std::string_view octaveLegendLocation(LegendPosition position) {
     case LegendPosition::CENTER_RIGHT:
         return "east";
     case LegendPosition::AUTO:
-    case LegendPosition::FREEST: // FREEST is resolved before (GBasePlotter::legendPlace())
+    case LegendPosition::FREEST: // FREEST is resolved before (PlotPad::legend_place)
         break;
     }
     return {};
@@ -183,12 +185,12 @@ octaveEdges(const std::optional<std::tuple<double, double>> &range, const std::s
  * key a second time).
  */
 // NOLINTNEXTLINE(readability-function-size) -- one switch over the plot kinds, each case the call that draws it
-std::string octPlotCall(const GBasePlotter &p, PlotKind k) {
+std::string octPlotCall(const PadSeries &p, PlotKind k) {
     GClassicStream call;
     // Columns in storage order (see plotSpec().columns). GGraph2ED's stored order is
     // (x, ex, y, ey).
-    const auto cols = p.dataColumns();
-    const GPlotSpec spec = p.plotSpec();
+    const auto &cols = p.columns;
+    const GPlotSpec &spec = p.spec;
     // How the series is drawn: the one description its legend sample comes from as well.
     const GDrawStyle style = scriptStyle(p);
     switch(k) {
@@ -344,10 +346,21 @@ std::string octPlotCall(const GBasePlotter &p, PlotKind k) {
  * @param gpd The designer holding the plotters and canvas configuration
  * @return The complete Octave / MATLAB script as a string
  */
-// NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity) -- one script, emitted line by line in the order Octave runs it
 std::string GOctaveEmitter::emitDocument(const GPlotDesigner &gpd) const {
-    const std::size_t cols = gpd.c_x_div_;
-    const std::size_t rows = gpd.c_y_div_;
+    return emitOctave(documentOf(gpd, gpd.plotters_cnt_, gpd.c_x_div_, gpd.c_y_div_));
+}
+
+/******************************************************************************/
+/**
+ * The script of a document (see GOctaveEmitter::emitDocument()).
+ *
+ * @param document The document
+ * @return The script
+ */
+// NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity) -- one script, emitted line by line in the order Octave runs it
+std::string emitOctave(const PlotDocument &document) {
+    const std::size_t cols = document.canvas.x_div;
+    const std::size_t rows = document.canvas.y_div;
     const std::size_t max_plots = cols * rows;
 
     GClassicStream result;
@@ -355,46 +368,47 @@ std::string GOctaveEmitter::emitDocument(const GPlotDesigner &gpd) const {
     // Validate ALL plotters (and their secondaries) up front, so a partial script is
     // never produced for an unsupported plotter type; a 2-d and a 3-d plotter cannot
     // share one pad.
-    validateScriptPads(gpd.plotters_cnt_, OCTAVE_BACKEND);
-    warnPadOverflow(OCTAVE_BACKEND.where, gpd.canvasLabel(), gpd.plotters_cnt_.size(), max_plots);
+    validateScriptPads(document.pads, OCTAVE_BACKEND);
+    warnPadOverflow(OCTAVE_BACKEND.where, document.canvas.label, document.pads.size(), max_plots);
 
     // Preamble: the canvas title as a leading comment (sgtitle is version-fragile, so it is
     // not emitted as a call; a figure that leaves the title out therefore looks the same), then
     // the figure.
-    result << "% Canvas: " << octaveEscape(gpd.canvasLabel()) << '\n'
+    result << "% Canvas: " << octaveEscape(document.canvas.label) << '\n'
            << "figure();" << '\n'
            << '\n';
 
     // Per pad: select the subplot, set labels/title, then plot the pad's primary-and-
     // secondary plotters into it (secondaries overlay via the active `hold on`).
-    for(const auto &[idx, p] :
-        Gem::Common::enumerate(gpd.plotters_cnt_) | std::views::take(max_plots)) {
+    for(const auto &[idx, plot_pad] :
+        Gem::Common::enumerate(document.pads) | std::views::take(max_plots)) {
+        const PadSeries &p = plot_pad.primary();
         const std::size_t pad_idx = static_cast<std::size_t>(idx) + 1; // subplot indices start at 1
 
-        const PlotKind k = scriptKindOf(*p, OCTAVE_BACKEND);
+        const PlotKind k = scriptKindOf(p, OCTAVE_BACKEND);
         const bool three_d = isThreeDimensionalScript(k);
 
         result << "subplot(" << rows << ", " << cols << ", " << pad_idx << "); hold on;" << '\n';
 
         // Per-pad axis labels and title.
-        result << "xlabel('" << octaveEscape(p->xAxisLabel()) << "');" << '\n'
-               << "ylabel('" << octaveEscape(p->yAxisLabel()) << "');" << '\n';
+        result << "xlabel('" << octaveEscape(p.spec.x_label) << "');" << '\n'
+               << "ylabel('" << octaveEscape(p.spec.y_label) << "');" << '\n';
         if(three_d) {
-            result << "zlabel('" << octaveEscape(p->zAxisLabel()) << "');" << '\n';
+            result << "zlabel('" << octaveEscape(p.spec.z_label) << "');" << '\n';
         }
-        if(p->xAxisLogarithmic()) {
+        if(p.spec.x_log) {
             result << "set(gca, 'XScale', 'log');" << '\n';
         }
-        if(p->yAxisLogarithmic()) {
+        if(p.spec.y_log) {
             result << "set(gca, 'YScale', 'log');" << '\n';
         }
-        result << "title('" << octaveEscape(p->padTitleOrLabel()) << "');" << '\n';
+        result << "title('" << octaveEscape(padTitleOf(p)) << "');" << '\n';
 
         // The primary plotter, then any secondary plotters overlaid in the same pad; the colour
         // each series is drawn in is kept for its legend sample.
-        result << "cs_ = {};" << '\n' << octPlotCall(*p, k) << "cs_{end + 1} = c_;" << '\n';
-        for(const auto &sp : p->secondaryPlotters()) {
-            result << octPlotCall(*sp, scriptKindOf(*sp, OCTAVE_BACKEND)) << "cs_{end + 1} = c_;"
+        result << "cs_ = {};" << '\n' << octPlotCall(p, k) << "cs_{end + 1} = c_;" << '\n';
+        for(const auto &sp : plot_pad.series | std::views::drop(1)) {
+            result << octPlotCall(sp, scriptKindOf(sp, OCTAVE_BACKEND)) << "cs_{end + 1} = c_;"
                    << '\n';
         }
         // The legend the description lists (scriptLegendEntries()). Its samples are line objects
@@ -402,7 +416,7 @@ std::string GOctaveEmitter::emitDocument(const GPlotDesigner &gpd) const {
         // a line, markers, both, or a filled square for a fill or a colour map -- and handed to
         // legend() with the texts, so that no object that is not listed can enter and a series whose own object
         // carries no name (a map, a histogram) is listed all the same.
-        if(const auto entries = scriptLegendEntries(*p); not entries.empty()) {
+        if(const auto entries = scriptLegendEntries(plot_pad); not entries.empty()) {
             result << "s_ = [];" << '\n';
             for(const auto &e : entries) {
                 const std::string colour = "cs_{" + std::to_string(e.series + 1) + "}";
@@ -435,7 +449,7 @@ std::string GOctaveEmitter::emitDocument(const GPlotDesigner &gpd) const {
             result << "});" << '\n';
             // AUTO on a 3-d pad is the upper left, as in the other backends (Octave's default, the
             // upper right, lies over the box).
-            std::string location{octaveLegendLocation(p->legendPlace())};
+            std::string location{octaveLegendLocation(plot_pad.legend_place)};
             if(location.empty() and three_d) {
                 location = "northwest";
             }

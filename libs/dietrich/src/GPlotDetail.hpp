@@ -36,7 +36,7 @@
  * sources and is not installed.
  */
 
-#include "dietrich/plotting/GBasePlotter.hpp" // GPlotColumn
+#include "GPlotPad.hpp"
 
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
@@ -127,12 +127,12 @@ struct ScriptBackend {
  * Throws for a plotter kind outside the backend's support set, directing the caller to the ROOT
  * backend (which supports every plotter type).
  *
- * @param p The plotter
+ * @param p The series
  * @param backend The backend the script is written for
  * @return The plotter's kind: a graph, or a histogram where the backend draws histograms
  */
-inline PlotKind scriptKindOf(const GBasePlotter &p, const ScriptBackend &backend) {
-    const PlotKind kind = p.plotSpec().kind;
+inline PlotKind scriptKindOf(const PadSeries &p, const ScriptBackend &backend) {
+    const PlotKind kind = p.spec.kind;
     switch(kind) {
     case PlotKind::GRAPH_2D:
     case PlotKind::GRAPH_2D_ERR:
@@ -153,7 +153,7 @@ inline PlotKind scriptKindOf(const GBasePlotter &p, const ScriptBackend &backend
     throw Gem::Common::GException(
         Gem::Common::GErrorStreamer() << "In " << backend.where << ": Error!" << '\n'
                                       << "the " << backend.name << " backend does not support "
-                                      << p.plotterName() << "; use the ROOT backend for it" << '\n'
+                                      << p.plotter_name << "; use the ROOT backend for it" << '\n'
     );
 }
 
@@ -169,25 +169,22 @@ inline bool isThreeDimensionalScript(PlotKind k) {
  * unsupported plotter type) and that a 2-d and a 3-d plotter do not share one pad (one is a flat
  * pad, the other a 3-d pad).
  *
- * @param plotters The designer's registered plotters
+ * @param pads The pads of the document
  * @param backend The backend the script is written for
  */
-inline void validateScriptPads(
-    const std::vector<std::shared_ptr<GBasePlotter>> &plotters,
-    const ScriptBackend &backend
-) {
-    for(const auto &p : plotters) {
-        const PlotKind k = scriptKindOf(*p, backend);
-        for(const auto &sp : p->secondaryPlotters()) {
-            const PlotKind sk = scriptKindOf(*sp, backend);
+inline void validateScriptPads(const std::vector<PlotPad> &pads, const ScriptBackend &backend) {
+    for(const auto &pad : pads) {
+        const PadSeries &p = pad.primary();
+        const PlotKind k = scriptKindOf(p, backend);
+        for(const auto &sp : pad.series | std::views::drop(1)) {
+            const PlotKind sk = scriptKindOf(sp, backend);
             Gem::Common::checkThat(
-                sp->plotSpec().projection.value_or(SurfaceProjection::NONE) ==
-                    SurfaceProjection::NONE,
+                sp.spec.projection.value_or(SurfaceProjection::NONE) == SurfaceProjection::NONE,
                 "In ",
                 backend.where,
                 ": Error!\n",
                 "an overlay (",
-                sp->plotterName(),
+                sp.plotter_name,
                 ") requests a surface projection -- only the primary plot of a pad can be drawn ",
                 "as a projected surface"
             );
@@ -199,9 +196,9 @@ inline void validateScriptPads(
                 "a 2-d and a 3-d graph cannot share a single ",
                 backend.name,
                 " pad (",
-                p->plotterName(),
+                p.plotter_name,
                 " vs. ",
-                sp->plotterName(),
+                sp.plotter_name,
                 ")"
             );
         }
@@ -268,43 +265,52 @@ inline std::pair<double, double> columnRange(const GPlotColumn &c) {
 
 /**
  * @brief Where a plotter's surface shows its colour map (NONE for anything that is not projected)
- * @param p The plotter
+ * @param p The series
  * @return The plotter's surface projection
  */
-inline SurfaceProjection projectionOf(const GBasePlotter &p) {
-    return p.plotSpec().projection.value_or(SurfaceProjection::NONE);
+inline SurfaceProjection projectionOf(const PadSeries &p) {
+    return p.spec.projection.value_or(SurfaceProjection::NONE);
 }
 
 /**
  * @brief Whether a projected 3-d graph draws its surface as well as its colour map.
- * @param p The plotter
+ * @param p The series
  * @return false if only the map is to be drawn
  */
-inline bool drawsSurface(const GBasePlotter &p) {
-    return p.plotSpec().surface.value_or(true);
+inline bool drawsSurface(const PadSeries &p) {
+    return p.spec.surface.value_or(true);
+}
+
+/**
+ * @brief The title a pad shows: its primary's pad title if one was set, otherwise its label
+ * @param p The pad's primary series
+ * @return The title
+ */
+inline std::string padTitleOf(const PadSeries &p) {
+    return p.spec.pad_title.empty() ? p.spec.name : p.spec.pad_title;
 }
 
 /**
  * @brief Whether a 3-d graph draws its points' shadows on the floor of the plot box.
- * @param p The plotter
+ * @param p The series
  * @return true if the shadows are to be drawn
  */
-inline bool castsFloorShadow(const GBasePlotter &p) {
-    return p.plotSpec().floor_shadow.value_or(false);
+inline bool castsFloorShadow(const PadSeries &p) {
+    return p.spec.floor_shadow.value_or(false);
 }
 
 /**
  * @brief How the script backends (matplotlib, Octave, and the external renderer of the data
- * export) draw a series: its draw style (GBasePlotter::drawStyle()), as far as they can draw it.
+ * export) draw a series: its draw style (PadSeries::style), as far as they can draw it.
  * They draw a 1-d histogram always as bars and a 2-d histogram always as a colour map, whatever
  * ROOT draw option it carries; everything else as the draw style says. Their drawing and their
  * legend samples both come from this.
- * @param p The plotter
+ * @param p The series
  * @return How the script backends draw the series
  */
-inline GDrawStyle scriptStyle(const GBasePlotter &p) {
-    GDrawStyle style = p.drawStyle();
-    const PlotKind kind = p.plotSpec().kind;
+inline GDrawStyle scriptStyle(const PadSeries &p) {
+    GDrawStyle style = p.style;
+    const PlotKind kind = p.spec.kind;
     if(kind == PlotKind::HIST_1D or kind == PlotKind::HIST_1I) {
         style = GDrawStyle{.fill = true, .line_width = style.line_width};
     }
@@ -316,17 +322,15 @@ inline GDrawStyle scriptStyle(const GBasePlotter &p) {
 
 /**
  * @brief The legend of a pad as the script backends draw it: the pad's description
- * (GBasePlotter::legendEntries()) with each sample taken from scriptStyle(), so that it shows
- * what these backends draw.
- * @param primary The pad's primary plotter
+ * (PlotPad::legend) with each sample taken from scriptStyle(), so that it shows what these
+ * backends draw.
+ * @param pad The pad
  * @return The entries; empty: the pad has no legend
  */
-inline std::vector<GLegendEntry> scriptLegendEntries(const GBasePlotter &primary) {
-    auto entries = primary.legendEntries();
+inline std::vector<GLegendEntry> scriptLegendEntries(const PlotPad &pad) {
+    auto entries = pad.legend;
     for(auto &e : entries) {
-        const GBasePlotter &series =
-            e.series == 0 ? primary : *primary.secondaryPlotters()[e.series - 1];
-        e.sample = legendSampleOf(scriptStyle(series));
+        e.sample = legendSampleOf(scriptStyle(pad.series.at(e.series)));
     }
     return entries;
 }

@@ -64,13 +64,12 @@ namespace {
 
 /******************************************************************************/
 /**
- * A single exportable series: one plotter's columnar data captured generically. `kind` is the
- * plotter's plotterName() and `columns` the per-axis value vectors (all equal length), named by
- * the spec's `columns`. The DATA backend reads everything through dataColumns() and plotSpec(),
- * so the series is decoupled from the concrete plotter type once captured.
+ * A single exportable series: a series of a pad with its place. `kind` names the plotter class of
+ * its kind and `columns` views the per-axis value vectors (all equal length), named by the spec's
+ * `columns`.
  */
 struct DataSeries {
-    std::string kind;                   ///< the plotter's plotterName()
+    std::string kind;                   ///< the name of the plotter class of its kind
     std::vector<GPlotColumn> columns;   ///< per-axis value vectors (type-tagged, parallel)
     GPlotSpec spec;                     ///< the plotter's full reported plot spec
     std::size_t pad = 0;                ///< the canvas pad this series draws into
@@ -109,20 +108,18 @@ struct CanvasInfo {
 };
 
 /**
- * @brief Capture a plotter's columns as a DataSeries, or std::nullopt for a plotter that
- * carries no exportable sampled data (the function plotters). The column data (float64
- * or int32) and names are read generically through dataColumns() / plotSpec(), so the
- * capture is decoupled from the concrete plotter type.
+ * @brief Capture a series of a pad as a DataSeries, or std::nullopt for a series that carries no
+ * exportable sampled data (a function). The columns (float64 or int32) are viewed, not copied.
  */
-std::optional<DataSeries> captureSeries(const GBasePlotter &p) {
+std::optional<DataSeries> captureSeries(const PadSeries &p) {
     DataSeries s;
-    s.kind = p.plotterName();
-    s.spec = p.plotSpec();
+    s.kind = p.plotter_name;
+    s.spec = p.spec;
     s.style = scriptStyle(p);
-    s.columns = p.dataColumns();
+    s.columns = p.columns;
 
-    // A plotter with no exportable columns (a function plotter) reports nothing here --
-    // those are dataless and are skipped.
+    // A series with no exportable columns (a function) reports nothing here -- those are
+    // dataless and are skipped.
     if(s.columns.empty()) {
         return std::nullopt;
     }
@@ -440,7 +437,7 @@ std::string emitNpz(const std::vector<DataSeries> &series, const CanvasInfo &can
         entry["pad"] = s.pad;
         entry["secondary"] = s.secondary;
         // Whether and with which sample the pad's legend lists the series (by its name), from
-        // GBasePlotter::legendEntries(): an external renderer draws the same legend.
+        // the pad's legend (PlotPad::legend): an external renderer draws the same legend.
         entry["draw_style"] = styleTokens(s.style);
         if(s.legend.has_value()) {
             entry["legend_sample"] = Gem::Common::enumName(*s.legend);
@@ -457,20 +454,17 @@ std::string emitNpz(const std::vector<DataSeries> &series, const CanvasInfo &can
 }
 
 /**
- * @brief Collect the exportable series from an ordered list of plotters (skipping the
- * dataless function plotters), including each plotter's secondary plotters. Shared by
- * both the CSV and NPZ paths; the plotter list is supplied by the friend emitter member
- * (free functions cannot reach GPlotDesigner's private plotter container).
+ * @brief Collect the exportable series of the pads (skipping the dataless functions), each pad's
+ * primary and then its overlays. Shared by both the CSV and NPZ paths.
  */
-std::vector<DataSeries> collectSeries(const std::vector<std::shared_ptr<GBasePlotter>> &plotters) {
+std::vector<DataSeries> collectSeries(const std::vector<PlotPad> &pads) {
     std::vector<DataSeries> series;
-    // The pad index is the primary's registration index (matching the render emitters,
-    // which place plotter i into pad i); its secondary plotters overlay the same pad. A
-    // dataless plotter (function plotter) still consumes its pad index, so the exported
-    // pad numbers line up with where ROOT / matplotlib would draw each plot.
-    for(const auto &[idx, p] : Gem::Common::enumerate(plotters)) {
+    // The pad index is the pad's place in the document (the render backends draw pad i into pad
+    // i of the canvas); its overlays share it. A dataless series (a function) still takes its pad
+    // index, so the exported pad numbers line up with where ROOT / matplotlib draw each plot.
+    for(const auto &[idx, p] : Gem::Common::enumerate(pads)) {
         const auto pad = static_cast<std::size_t>(idx);
-        const auto entries = scriptLegendEntries(*p);
+        const auto entries = scriptLegendEntries(p);
         const auto sample_of =
             [&entries](std::size_t series_in_pad) -> std::optional<LegendSample> {
             for(const auto &e : entries) {
@@ -480,15 +474,15 @@ std::vector<DataSeries> collectSeries(const std::vector<std::shared_ptr<GBasePlo
             }
             return std::nullopt;
         };
-        if(auto s = captureSeries(*p)) {
+        if(auto s = captureSeries(p.primary())) {
             s->pad = pad;
             s->secondary = false;
             s->legend = sample_of(0);
             series.push_back(std::move(*s));
         }
         // Secondary plotters are independent datasets sharing the primary's pad.
-        for(const auto &[pos, sp] : Gem::Common::enumerate(p->secondaryPlotters())) {
-            if(auto s = captureSeries(*sp)) {
+        for(const auto &[pos, sp] : Gem::Common::enumerate(p.series | std::views::drop(1))) {
+            if(auto s = captureSeries(sp)) {
                 s->pad = pad;
                 s->secondary = true;
                 s->legend = sample_of(static_cast<std::size_t>(pos) + 1);
@@ -544,13 +538,25 @@ DataFormat GDataEmitter::dataFormat() const {
  * @return The CSV text or the raw .npz bytes (a std::string holds embedded NULs intact)
  */
 std::string GDataEmitter::emitDocument(const GPlotDesigner &gpd) const {
-    const std::vector<DataSeries> series = collectSeries(gpd.plotters_cnt_);
+    return emitData(documentOf(gpd, gpd.plotters_cnt_, gpd.c_x_div_, gpd.c_y_div_), format_);
+}
+
+/******************************************************************************/
+/**
+ * The data of a document (see GDataEmitter::emitDocument()).
+ *
+ * @param document The document
+ * @param format CSV or NPZ
+ * @return The CSV text or the raw .npz bytes
+ */
+std::string emitData(const PlotDocument &document, DataFormat format) {
+    const std::vector<DataSeries> series = collectSeries(document.pads);
     const CanvasInfo canvas{
-        .label = gpd.canvasLabel(),
-        .c_x_div = gpd.c_x_div_,
-        .c_y_div = gpd.c_y_div_
+        .label = document.canvas.label,
+        .c_x_div = document.canvas.x_div,
+        .c_y_div = document.canvas.y_div
     };
-    return format_ == DataFormat::NPZ ? emitNpz(series, canvas) : emitCsv(series, canvas);
+    return format == DataFormat::NPZ ? emitNpz(series, canvas) : emitCsv(series, canvas);
 }
 
 /******************************************************************************/

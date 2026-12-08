@@ -27,7 +27,9 @@
  *
  ********************************************************************************/
 
+#include "GPlotPad.hpp"
 #include "common/GChecks.hpp"
+#include "common/GCommonHelperFunctions.hpp" // replaceFileAtomically()
 #include "dietrich/GPlotDesigner.hpp"
 #include <cstddef>
 #include <cstdint>
@@ -146,7 +148,7 @@ void GDataLog::append(SeriesId id, const std::tuple<double, double, double, doub
 
 /******************************************************************************/
 /**
- * Sets the canvas pixel dimensions, forwarded to the built GPlotDesigner.
+ * Sets the canvas pixel dimensions.
  *
  * @param x_dim The canvas width in pixels
  * @param y_dim The canvas height in pixels
@@ -168,9 +170,9 @@ void GDataLog::sortByFirstColumn(SeriesId id) {
 
 /******************************************************************************/
 /**
- * Forwards the "add a print command" flag to the built GPlotDesigner.
+ * Sets whether a ROOT macro prints itself to a png file.
  *
- * @param add_print_command Whether the designer should add a print / save command
+ * @param add_print_command Whether to add the print command
  */
 void GDataLog::setAddPrintCommand(bool add_print_command) {
     add_print_command_ = add_print_command;
@@ -178,7 +180,7 @@ void GDataLog::setAddPrintCommand(bool add_print_command) {
 
 /******************************************************************************/
 /**
- * Forwards whether the canvas label is shown as the figure's title to the built GPlotDesigner.
+ * Sets whether the canvas label is shown as the figure's title.
  *
  * @param show_canvas_label Whether to show the canvas label
  */
@@ -197,15 +199,9 @@ void GDataLog::setShowCanvasLabel(bool show_canvas_label) {
  */
 GPlotDesigner GDataLog::toDesigner() const {
     GPlotDesigner gpd(canvas_label_, c_x_div_, c_y_div_);
-    if(dims_.has_value()) {
-        gpd.setCanvasDimensions(*dims_);
-    }
-    if(add_print_command_.has_value()) {
-        gpd.setAddPrintCommand(*add_print_command_);
-    }
-    if(show_canvas_label_.has_value()) {
-        gpd.setShowCanvasLabel(*show_canvas_label_);
-    }
+    gpd.setCanvasDimensions(dims_);
+    gpd.setAddPrintCommand(add_print_command_);
+    gpd.setShowCanvasLabel(show_canvas_label_);
 
     // Build every series' plotter (primary or overlay) from its spec + rows, sorting
     // by the first column where requested.
@@ -237,16 +233,92 @@ GPlotDesigner GDataLog::toDesigner() const {
 }
 
 /******************************************************************************/
+/*
+ * The document of the plot as the given backend writes it, from the log's document (documentOf()).
+ */
+std::string GDataLog::plot(PlotBackend backend, const std::filesystem::path &plot_name) const {
+    const PlotDocument document = documentOf(*this);
+    switch(backend) {
+    case PlotBackend::ROOT:
+        break;
+    case PlotBackend::GNUPLOT:
+        return emitGnuplot(document);
+    case PlotBackend::MATPLOTLIB:
+        return emitMatplotlib(document);
+    case PlotBackend::OCTAVE:
+        return emitOctave(document);
+    case PlotBackend::DATA:
+        return emitData(document, DataFormat::CSV);
+    }
+    return emitRoot(document, plot_name);
+}
+
+/******************************************************************************/
 /**
- * Realizes the log and writes it to a file through the given backend.
+ * Writes the plot to a file through the given backend. The document is written as it is, byte for
+ * byte (an export may be binary), and replaces the file only once it is complete.
  *
  * @param path The output file path
  * @param backend The rendering backend (defaults to ROOT)
  */
 void GDataLog::writeToFile(const std::filesystem::path &path, PlotBackend backend) const {
-    GPlotDesigner gpd = this->toDesigner();
-    gpd.setPlotBackend(backend);
-    gpd.writeToFile(path);
+    const std::string document = this->plot(backend, path);
+    Gem::Common::replaceFileAtomically(
+        path,
+        [&document](std::ostream &out) {
+            out.write(document.data(), static_cast<std::streamsize>(document.size()));
+        },
+        "GDataLog::writeToFile(\"" + path.string() + "\")"
+    );
+}
+
+/******************************************************************************/
+/**
+ * @return The canvas pixel dimensions
+ */
+std::tuple<std::uint32_t, std::uint32_t> GDataLog::canvasDimensions() const {
+    return dims_;
+}
+
+/** @return Whether a ROOT macro prints itself to a png file */
+bool GDataLog::addPrintCommand() const {
+    return add_print_command_;
+}
+
+/** @return Whether the canvas label is shown as the figure's title */
+bool GDataLog::showCanvasLabel() const {
+    return show_canvas_label_;
+}
+
+/** @return The canvas label */
+std::string const &GDataLog::canvasLabel() const {
+    return canvas_label_;
+}
+
+/** @return The number of pad columns */
+std::size_t GDataLog::padColumns() const {
+    return c_x_div_;
+}
+
+/** @return The number of pad rows */
+std::size_t GDataLog::padRows() const {
+    return c_y_div_;
+}
+
+/**
+ * @param id A series
+ * @return The primary whose pad it overlays; none for a primary
+ */
+std::optional<GDataLog::SeriesId> GDataLog::primaryOf(SeriesId id) const {
+    return series_.at(id).primary;
+}
+
+/**
+ * @param id A series
+ * @return Whether its rows are sorted by their first value
+ */
+bool GDataLog::sortsByFirstColumn(SeriesId id) const {
+    return series_.at(id).sort_first_column;
 }
 
 /******************************************************************************/

@@ -34,6 +34,7 @@
 #include "dietrich/GPlotDesigner.hpp"
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <optional>
 #include <ostream>
@@ -75,8 +76,9 @@ constexpr ScriptBackend MATPLOTLIB_BACKEND{
 // matplotlib-specific plotting calls live here.
 
 /** @brief The keyword argument for a line width that was set (", linewidth=N"), or nothing */
-std::string lineWidthArgument(const GBasePlotter &p) {
-    return p.lineWidth() > 0 ? ", linewidth=" + std::to_string(p.lineWidth()) : std::string{};
+std::string lineWidthArgument(const PadSeries &p) {
+    const std::uint32_t width = p.spec.line_width.value_or(0);
+    return width > 0 ? ", linewidth=" + std::to_string(width) : std::string{};
 }
 
 /**
@@ -165,7 +167,7 @@ std::string_view matplotlibLegendLocation(LegendPosition position) {
     case LegendPosition::CENTER_RIGHT:
         return "center right";
     case LegendPosition::AUTO:
-    case LegendPosition::FREEST: // FREEST is resolved before (GBasePlotter::legendPlace())
+    case LegendPosition::FREEST: // FREEST is resolved before (PlotPad::legend_place)
         break;
     }
     return {};
@@ -179,14 +181,14 @@ std::string_view matplotlibLegendLocation(LegendPosition position) {
  */
 std::string
 // NOLINTNEXTLINE(readability-function-size) -- one switch over the plot kinds, each case the call that draws it
-mplPlotCall(const GBasePlotter &p, PlotKind k, const std::string &ax, const std::string &fig) {
+mplPlotCall(const PadSeries &p, PlotKind k, const std::string &ax, const std::string &fig) {
     GClassicStream call;
-    const std::string label = backslashEscape(p.plotLabel());
+    const std::string label = backslashEscape(p.spec.name);
     // Columns in storage order (see plotSpec().columns); histogram bin counts come
     // from the same spec. GGraph2ED's stored order is (x, ex, y, ey) -> errorbar wants
     // x, y with xerr/yerr.
-    const auto cols = p.dataColumns();
-    const GPlotSpec spec = p.plotSpec();
+    const auto &cols = p.columns;
+    const GPlotSpec &spec = p.spec;
     // How the series is drawn: the one description its legend sample comes from as well.
     const GDrawStyle style = scriptStyle(p);
     switch(k) {
@@ -320,10 +322,21 @@ mplPlotCall(const GBasePlotter &p, PlotKind k, const std::string &ax, const std:
  * @param gpd The designer holding the plotters and canvas configuration
  * @return The complete matplotlib (Python) script as a string
  */
-// NOLINTNEXTLINE(readability-function-size) -- one script, emitted line by line in the order Python runs it
 std::string GMatplotlibEmitter::emitDocument(const GPlotDesigner &gpd) const {
-    const std::size_t cols = gpd.c_x_div_;
-    const std::size_t rows = gpd.c_y_div_;
+    return emitMatplotlib(documentOf(gpd, gpd.plotters_cnt_, gpd.c_x_div_, gpd.c_y_div_));
+}
+
+/******************************************************************************/
+/**
+ * The script of a document (see GMatplotlibEmitter::emitDocument()).
+ *
+ * @param document The document
+ * @return The script
+ */
+// NOLINTNEXTLINE(readability-function-size) -- one script, emitted line by line in the order Python runs it
+std::string emitMatplotlib(const PlotDocument &document) {
+    const std::size_t cols = document.canvas.x_div;
+    const std::size_t rows = document.canvas.y_div;
     const std::size_t max_plots = cols * rows;
 
     GClassicStream result;
@@ -331,11 +344,11 @@ std::string GMatplotlibEmitter::emitDocument(const GPlotDesigner &gpd) const {
     // Validate ALL plotters (and their secondaries) up front, so a partial script is
     // never produced for an unsupported plotter type; a 2-d and a 3-d plotter cannot
     // share one pad (one is a flat Axes, the other an mplot3d Axes).
-    validateScriptPads(gpd.plotters_cnt_, MATPLOTLIB_BACKEND);
+    validateScriptPads(document.pads, MATPLOTLIB_BACKEND);
     warnPadOverflow(
         MATPLOTLIB_BACKEND.where,
-        gpd.canvasLabel(),
-        gpd.plotters_cnt_.size(),
+        document.canvas.label,
+        document.pads.size(),
         max_plots
     );
 
@@ -367,51 +380,52 @@ std::string GMatplotlibEmitter::emitDocument(const GPlotDesigner &gpd) const {
            << '\n'
            << "fig = plt.figure(figsize=(" << (cols == 0 ? 1 : cols) * 5 << ", "
            << (rows == 0 ? 1 : rows) * 4 << "))" << '\n';
-    if(gpd.showCanvasLabel()) {
-        result << "fig.suptitle(\"" << backslashEscape(gpd.canvasLabel()) << "\")" << '\n';
+    if(document.canvas.show_canvas_label) {
+        result << "fig.suptitle(\"" << backslashEscape(document.canvas.label) << "\")" << '\n';
     }
     result << '\n';
 
     // Per pad: create the Axes with the right projection, set labels/title, then plot the pad's
     // primary-and-secondary plotters into it (secondaries overlay on the same Axes).
-    for(const auto &[idx, p] :
-        Gem::Common::enumerate(gpd.plotters_cnt_) | std::views::take(max_plots)) {
+    for(const auto &[idx, plot_pad] :
+        Gem::Common::enumerate(document.pads) | std::views::take(max_plots)) {
+        const PadSeries &p = plot_pad.primary();
         const std::size_t pad_idx =
             static_cast<std::size_t>(idx) + 1; // matplotlib subplot indices start at 1
 
-        const PlotKind k = scriptKindOf(*p, MATPLOTLIB_BACKEND);
+        const PlotKind k = scriptKindOf(p, MATPLOTLIB_BACKEND);
         const bool three_d = isThreeDimensionalScript(k);
 
         result << "ax = fig.add_subplot(" << rows << ", " << cols << ", " << pad_idx
                << (three_d ? ", projection=\"3d\"" : "") << ")" << '\n';
 
         // Per-pad axis labels and title.
-        result << "ax.set_xlabel(\"" << backslashEscape(p->xAxisLabel()) << "\")" << '\n'
-               << "ax.set_ylabel(\"" << backslashEscape(p->yAxisLabel()) << "\")" << '\n';
+        result << "ax.set_xlabel(\"" << backslashEscape(p.spec.x_label) << "\")" << '\n'
+               << "ax.set_ylabel(\"" << backslashEscape(p.spec.y_label) << "\")" << '\n';
         if(three_d) {
-            result << "ax.set_zlabel(\"" << backslashEscape(p->zAxisLabel()) << "\")" << '\n';
+            result << "ax.set_zlabel(\"" << backslashEscape(p.spec.z_label) << "\")" << '\n';
         }
         // Logarithmic axes, for two-dimensional plots: matplotlib's 3-d axes do not support them.
-        if(not three_d && p->xAxisLogarithmic()) {
+        if(not three_d && p.spec.x_log) {
             result << "ax.set_xscale(\"log\")" << '\n';
         }
-        if(not three_d && p->yAxisLogarithmic()) {
+        if(not three_d && p.spec.y_log) {
             result << "ax.set_yscale(\"log\")" << '\n';
         }
-        result << "ax.set_title(\"" << backslashEscape(p->padTitleOrLabel()) << "\")" << '\n';
+        result << "ax.set_title(\"" << backslashEscape(padTitleOf(p)) << "\")" << '\n';
 
         // The primary plotter, then any secondary plotters overlaid on the same Axes; the colour
         // each series is drawn in is kept for its legend sample.
         result << "_colours = []" << '\n'
-               << mplPlotCall(*p, k, "ax", "fig") << "_colours.append(_c)" << '\n';
-        for(const auto &sp : p->secondaryPlotters()) {
-            result << mplPlotCall(*sp, scriptKindOf(*sp, MATPLOTLIB_BACKEND), "ax", "fig")
+               << mplPlotCall(p, k, "ax", "fig") << "_colours.append(_c)" << '\n';
+        for(const auto &sp : plot_pad.series | std::views::drop(1)) {
+            result << mplPlotCall(sp, scriptKindOf(sp, MATPLOTLIB_BACKEND), "ax", "fig")
                    << "_colours.append(_c)" << '\n';
         }
-        // The legend the description lists (GBasePlotter::legendEntries()), with samples made from
+        // The legend the description lists (PlotPad::legend), with samples made from
         // it: no artist that is not listed can enter, and a series whose artist cannot carry a
         // legend entry (a filled contour map) is listed all the same.
-        if(const auto entries = scriptLegendEntries(*p); not entries.empty()) {
+        if(const auto entries = scriptLegendEntries(plot_pad); not entries.empty()) {
             result << "ax.legend(handles=[";
             for(const auto &[i, e] : Gem::Common::enumerate(entries)) {
                 result << (i == 0 ? "" : ", ") << "_legend_sample(_colours[" << e.series << "], \""
@@ -425,7 +439,7 @@ std::string GMatplotlibEmitter::emitDocument(const GPlotDesigner &gpd) const {
             result << "]";
             // AUTO on a 3-d Axes is the upper left: matplotlib's "best" place is computed in the
             // flat projection and put the legend over the box and the axis labels.
-            std::string location{matplotlibLegendLocation(p->legendPlace())};
+            std::string location{matplotlibLegendLocation(plot_pad.legend_place)};
             if(location.empty() and three_d) {
                 location = "upper left";
             }
