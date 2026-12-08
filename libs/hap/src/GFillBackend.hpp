@@ -63,11 +63,10 @@ void gpuRandomSourceStartStage(GpuSourceStartStage stage); ///< the start seam f
 /**
  * @brief The library-private bulk random-number source shared by every source strategy.
  *
- * GFillBackend concentrates the "where do the raw words come from" decision in one place. It
- * exposes @c generate(dst,n), so it duck-types as a bulk URBG for @c random_container::fill_from
- * and is reused unchanged by the QUEUE producer (the factory's producer threads) and the
- * GRotatingPoolT (STAGED / QUARANTINE) -- the engine-selection and fall-back policy lives here and
- * nowhere else. The LOCAL source does not use it: each LOCAL proxy draws from a scalar engine of
+ * GFillBackend concentrates the "where do the raw words come from" decision in one place. Its
+ * @c generate(dst,n) fills the factory's packages (GRandomContainer) on the producer threads of the
+ * QUEUE source and the staging ring of STAGED / QUARANTINE (GRotatingPoolT) -- the engine-selection
+ * and fall-back policy lives here and nowhere else. The LOCAL source does not use it: each LOCAL proxy draws from a scalar engine of
  * its own.
  *
  * @par Algorithm

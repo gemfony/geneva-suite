@@ -33,7 +33,7 @@
  *
  * Vectorised xoshiro256++ that advances several independent streams in parallel
  * SIMD lanes and writes them interleaved into a destination buffer. Used for
- * the producer/refill path (random_container fill), where throughput — not
+ * the producer/refill path (GRandomContainer fill), where throughput — not
  * per-call latency — matters.
  *
  *   - AVX2 (x86_64): 4 parallel streams in __m256i   -> GXoshiro256ppSimd
@@ -101,16 +101,15 @@ public:
      * @brief Smallest value the generator can produce.
      * @return The minimum result_type value (always 0)
      */
-    static constexpr result_type(min)() noexcept {
+    static constexpr result_type min() noexcept {
         return 0;
     }
     /**
      * @brief Largest value the generator can produce.
      * @return The maximum result_type value (2^64 - 1)
      */
-    static constexpr result_type(max)() noexcept {
-        // NOLINTNEXTLINE(readability-redundant-parentheses): stops the min/max macros of <windows.h> (MSVC) from expanding
-        return (std::numeric_limits<result_type>::max)();
+    static constexpr result_type max() noexcept {
+        return std::numeric_limits<result_type>::max();
     }
 
     /**
@@ -247,16 +246,15 @@ public:
      * @brief Smallest value the generator can produce.
      * @return The minimum result_type value (always 0)
      */
-    static constexpr result_type(min)() noexcept {
+    static constexpr result_type min() noexcept {
         return 0;
     }
     /**
      * @brief Largest value the generator can produce.
      * @return The maximum result_type value (2^64 - 1)
      */
-    static constexpr result_type(max)() noexcept {
-        // NOLINTNEXTLINE(readability-redundant-parentheses): stops the min/max macros of <windows.h> (MSVC) from expanding
-        return (std::numeric_limits<result_type>::max)();
+    static constexpr result_type max() noexcept {
+        return std::numeric_limits<result_type>::max();
     }
 
     /**

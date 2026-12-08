@@ -203,7 +203,7 @@ TEST_CASE(
     // QUARANTINE proxies read spans in place from the shared rotating pools while a background
     // producer refills them. Under -fsanitize=thread the producer's refill races a stale reader by
     // design (benign, aligned 64-bit); the pool storage is marked with AnnotateBenignRaceSized in
-    // GRotatingPoolT.hpp, so a clean run confirms that no other race crept in. Built normally, the
+    // common's GSPMCStagingRingT.hpp, so a clean run confirms that no other race crept in. Built normally, the
     // words of each thread are checked as for STAGED.
     requireSoundWordsPerThread(drawRawWordsInThreads<GRandomT<RandomSource::QUARANTINE>>());
 }

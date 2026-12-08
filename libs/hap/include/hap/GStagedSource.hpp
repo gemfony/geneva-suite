@@ -40,11 +40,8 @@ namespace Gem::Hap {
 
 /******************************************************************************/
 /**
- * The number of 64-bit words a STAGED proxy claims per chunk -- and the size of
- * each of its two private double-buffer halves. One claim copies this many words
- * out of the shared staging pool into a proxy-private buffer; the proxy then
- * serves that many numbers with no further synchronisation. Sized so the copy
- * amortises the per-claim cost to a negligible fraction of a single draw.
+ * The number of 64-bit words a STAGED proxy copies per claim, and the size of each of its two private
+ * chunks: large enough that the claim costs a negligible fraction of a draw.
  */
 inline constexpr std::size_t STAGED_CHUNK_WORDS = 4096;
 
@@ -52,21 +49,12 @@ namespace Detail {
 
 /******************************************************************************/
 /**
- * @brief Copies one chunk of fresh random words out of the shared rotating pool.
+ * @brief Copies the next chunk (STAGED_CHUNK_WORDS words) of the process-wide staging ring into dst.
  *
- * STAGED's claim seam. It claims a chunk from the lock-free, bulk-filled
- * Gem::Hap::Detail::GRotatingPoolT (shared with QUARANTINE) and copies it -- word-by-word, each an
- * aligned 64-bit atomic load -- into the caller's private buffer @f$dst@f$:
- * @f[
- *   dst[i] \;\leftarrow\; \texttt{pool.claimSpan}()[i], \qquad i = 0,\dots,n-1 .
- * @f]
- * After the copy the proxy serves from its own memory and touches the pool no further, so a
- * dormant STAGED proxy pins no shared memory. See GRotatingPoolT for the ring, the producer, and
- * the (benign, aligned-64-bit) race analysis. A number can be handed out twice when the proxies claim
- * faster than the producer fills (see GRotatingPoolT); the default source QUEUE does not do that. The
- * implementation lives in GStagedSource.cpp.
+ * The ring is common's Gem::Common::Concurrency::GSPMCStagingRingT, filled by a background thread
+ * (see there for the claim and the refill).
  */
-void stagedClaim(std::uint64_t *dst, std::size_t n);
+void stagedClaim(std::uint64_t *dst);
 
 /******************************************************************************/
 

@@ -36,15 +36,12 @@ namespace Gem::Hap::Detail {
 
 /******************************************************************************/
 /**
- * @brief Claims the next span from the process-wide quarantine pool set (read in place).
+ * @brief Claims the next span of the process-wide staging ring, to be read in place.
  *
- * The pool is a function-local static, constructed on the first claim (after the
- * random factory exists) and shared by every QUARANTINE proxy. QUARANTINE reads
- * the span in place -- the lower-overhead, benign-race read mode of
- * Gem::Hap::Detail::GRotatingPoolT (see there for the ring and the conditions under which the
- * race does no harm).
+ * The ring is a function-local static, built on the first claim and shared by every QUARANTINE
+ * proxy.
  *
- * @return Pointer to a QUARANTINE_CHUNK_WORDS-word span inside a shared pool
+ * @return A pointer to QUARANTINE_CHUNK_WORDS words inside the ring
  */
 const std::uint64_t *quarantineClaimSpan() {
     static GRotatingPoolT<QUARANTINE_CHUNK_WORDS> pool; // thread-safe init (C++ magic statics)

@@ -30,11 +30,6 @@
 
 ################################################################################
 #
-# This file is part of the Geneva library collection. Apache License 2.0.
-# See the NOTICE file in the top-level directory for contributors/copyright.
-#
-################################################################################
-#
 # Hap implementation + the gemfony-hap target. Uses the xoshiro256++ engine
 # (scalar + SIMD bulk-refill) with an optional cuRAND GPU backend, and is
 # exported into the GenevaTargets set so geneva (and any other user) can consume it.
@@ -124,19 +119,11 @@ ENDIF()
 # generate, not the CPU of the build host: a hap built with -mavx2 needs a CPU
 # with AVX2 at run time, and there is no run-time check that would fall back.
 
-# Architecture policy: x86-64 and AArch64 are the ACCELERATED, TESTED targets -- only they have a
-# SIMD bulk-refill backend (AVX2 / NEON). Other 64-bit architectures are NOT excluded: they build
-# on the scalar xoshiro256++ engine (the same fallback an x86-64 CPU without AVX2 already uses).
-# The actual hard requirement -- lock-free aligned 64-bit atomics, on which the STAGED/QUARANTINE
-# benign-race sources rely -- is enforced PORTABLY by a static_assert in those sources (it fails the
-# compile on any platform that does not provide it, e.g. 32-bit), which is a precise property test
-# rather than a processor-name match, so no hard ISA gate is needed here.
-IF ( NOT CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|aarch64|arm64" )
-	MESSAGE ( WARNING
-		"Hap: '${CMAKE_SYSTEM_PROCESSOR}' is not one of the accelerated targets (x86-64 / AArch64); "
-		"building on the scalar xoshiro256++ engine (no SIMD bulk-refill). This configuration is "
-		"untested. Lock-free 64-bit atomics are still required and are checked at compile time." )
-ENDIF ()
+# Architecture policy: x86-64 and AArch64 are the accelerated, tested targets -- only they have a
+# SIMD bulk-refill backend (AVX2 / NEON). Other 64-bit architectures build on the scalar engine (the
+# warning below says so); the lock-free aligned 64-bit atomics that the STAGED / QUARANTINE sources
+# need are checked by a static_assert in common's staging ring, a property test rather than a
+# processor-name match.
 
 INCLUDE ( CheckCXXSourceCompiles )
 

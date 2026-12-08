@@ -39,8 +39,7 @@ namespace Gem::Hap {
 /**
  * @brief GPU-based bulk random-number backend built on the cuRAND host API.
  *
- * GPU-based bulk random-number backend built on the cuRAND host API. It serves
- * as a refill backend for the random-number containers: a single curandGenerate
+ * It serves as a refill backend for the random-number containers: a single curandGenerate
  * call fills a device buffer which is copied to the host. It exposes the same
  * bulk interface (generate(dst, n)) as the SIMD CPU refill engines, so the
  * producer can use it interchangeably.
@@ -85,10 +84,9 @@ public:
     static bool deviceAvailable() noexcept;
 
 private:
-    // d_buf_ / d_words_ is the "device pointer + host-side capacity, grown on demand" pair, which
-    // courtier's CUDA backend also spells out (GCUDABackendT's d_* / cap_* members). Kept separate
-    // on purpose: the two libraries share no CUDA layer, and a common facility would drag the
-    // driver API across a library boundary for six lines of bookkeeping. See the note there.
+    // d_buf_ / d_words_ is a "device pointer + host-side capacity, grown on demand" pair. hap shares
+    // no CUDA layer with other libraries: a common facility would drag the driver API across a library
+    // boundary for six lines of bookkeeping.
     void *gen_{nullptr};     ///< curandGenerator_t
     void *stream_{nullptr};  ///< cudaStream_t
     void *d_buf_{nullptr};   ///< device buffer (32-bit words)
