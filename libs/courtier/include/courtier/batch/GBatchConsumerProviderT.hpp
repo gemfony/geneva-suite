@@ -92,8 +92,8 @@ public:
 
     /**
      * @brief Writes the consumer's configuration file and that of every registered backend
-     * (--update_configs; GEvaluationBackendIT::materializeConfigFile()), a backend of a module or of
-     * the program included. The CUDA backend's file is written whether the build has the backend
+     * (--update_configs; GEvaluationBackendIT::materializeConfigFile()), a backend of a module or
+     * of the program included. The CUDA backend's file is written whether the build has the backend
      * or not, so that every build writes the same files.
      */
     void materializeConfigFiles() const override {

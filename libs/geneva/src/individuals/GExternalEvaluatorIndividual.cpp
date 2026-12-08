@@ -48,7 +48,6 @@
 #include <exception>
 #include <filesystem>
 #include <memory>
-#include <sstream>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -58,68 +57,9 @@ namespace Gem::Geneva::Individuals {
 
 /******************************************************************************/
 /**
- * @brief Turns the configured custom options into arguments of the external program.
- *
- * The program is started without a shell (Gem::Common::runExternalCommand), so the options are
- * split here: at whitespace, into words, each word one argument. Quotes are not interpreted; an
- * option value that contains a space cannot be passed this way. An empty string (the default)
- * means no options.
- *
- * @param custom_options The configured custom options
- * @return The words of @p custom_options
- */
-static std::vector<std::string> customOptionArguments(const std::string &custom_options) {
-    std::vector<std::string> words;
-    std::istringstream stream(custom_options);
-    for(std::string word; stream >> word;) {
-        words.push_back(std::move(word));
-    }
-    return words;
-}
-
-/**
  * @brief The name of the setup file in the run directory of --setup
  */
 static constexpr std::string_view SETUP_FILE = "setup.json";
-
-/******************************************************************************/
-/**
- * @brief An argument naming a file in the run directory, for the program
- *
- * @param option The option, e.g. "--input="
- * @param name The file's name in the run directory
- * @return The option with the file's absolute path (Gem::Common::RUN_DIRECTORY stands for the
- * directory)
- */
-static std::string runFileArgument(std::string_view option, std::string_view name) {
-    return std::string(option) + std::string(Gem::Common::RUN_DIRECTORY) + "/" + std::string(name);
-}
-
-/******************************************************************************/
-/**
- * @brief Whether the program ended by itself with status 0
- */
-static bool succeeded(Gem::Common::GProgramResult const &run) {
-    return run.end == Gem::Common::ProgramEnd::EXITED and run.code == 0;
-}
-
-/******************************************************************************/
-/**
- * @brief The message of a failed exchange: what went wrong, the command and the last lines of the
- * program's output
- *
- * @param what What went wrong
- * @param run The exchange
- * @return The message
- */
-static std::string failureOf(std::string const &what, Gem::Common::GFileExchangeResult const &run) {
-    std::ostringstream message;
-    message << what << '\n' << "Command: " << run.program.command << '\n';
-    if(not run.output_tail.empty()) {
-        message << "Last lines of the program's output:" << '\n' << run.output_tail << '\n';
-    }
-    return message.str();
-}
 
 /******************************************************************************/
 /**
@@ -136,7 +76,7 @@ static Gem::Common::GProgramResult runStep(
     std::string const &custom_options,
     std::string const &step
 ) {
-    std::vector<std::string> arguments = customOptionArguments(custom_options);
+    std::vector<std::string> arguments = Gem::Common::optionWords(custom_options);
     arguments.push_back(step);
     return Gem::Common::runExternalCommand(
         std::filesystem::path(program_name),
@@ -380,7 +320,7 @@ std::chrono::seconds GExternalEvaluatorIndividual::evaluationTimeLimit() const {
 static boost::json::value queryExternalSetup(const GExternalEvaluatorIndividual::Config &c) {
     // Give the external program the opportunity to perform initial work
     if(auto const run = runStep(c.program_name, c.custom_options.value_or(std::string()), "--init");
-       not succeeded(run)) {
+       not Gem::Common::exitedWithSuccess(run)) {
         throw Gem::Common::GException(
             Gem::Common::GErrorStreamer()
             << "The external program " << Gem::Common::howItEnded(run, {}) << " in its --init step."
@@ -392,17 +332,17 @@ static boost::json::value queryExternalSetup(const GExternalEvaluatorIndividual:
     // Now ask the external program for setup information
     Gem::Common::GFileExchangeSpec spec;
     spec.program = c.program_name;
-    spec.arguments = customOptionArguments(c.custom_options.value_or(std::string()));
+    spec.arguments = Gem::Common::optionWords(c.custom_options.value_or(std::string()));
     spec.arguments.emplace_back("--setup");
-    spec.arguments.push_back(runFileArgument("--output=", SETUP_FILE));
+    spec.arguments.push_back(Gem::Common::runFileArgument("--output=", SETUP_FILE));
     spec.arguments.push_back("--initvalues=" + c.init_values);
     spec.result = SETUP_FILE;
     spec.keep = not c.remove_exec_temporaries;
 
     auto const run = Gem::Common::runWithFileExchange(spec, ".");
-    if(not succeeded(run.program)) {
+    if(not Gem::Common::exitedWithSuccess(run.program)) {
         throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer() << failureOf(
+            Gem::Common::GErrorStreamer() << Gem::Common::fileExchangeFailure(
                 "The external program " + Gem::Common::howItEnded(run.program, {}) +
                     " in its --setup step.",
                 run
@@ -411,7 +351,7 @@ static boost::json::value queryExternalSetup(const GExternalEvaluatorIndividual:
     }
     if(not run.result) {
         throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer() << failureOf(
+            Gem::Common::GErrorStreamer() << Gem::Common::fileExchangeFailure(
                 "The external program exited with 0 but wrote no setup file " +
                     std::string(SETUP_FILE),
                 run
@@ -631,7 +571,7 @@ void GExternalEvaluatorIndividual::finalize(const Config &c) {
 
     if(auto const run =
            runStep(c.program_name, c.custom_options.value_or(std::string()), "--finalize");
-       not succeeded(run)) {
+       not Gem::Common::exitedWithSuccess(run)) {
         GEM_LOGGER << "In GExternalEvaluatorIndividual::finalize(): the external program "
                    << Gem::Common::howItEnded(run, {}) << " in its --finalize step." << '\n'
                    << "Command: " << run.command << '\n'
@@ -671,16 +611,16 @@ void GExternalEvaluatorIndividual::archive(
     std::string const parameter_file = arch.front()->exchangeBaseName() + ".json";
     Gem::Common::GFileExchangeSpec spec;
     spec.program = arch.front()->programName();
-    spec.arguments = customOptionArguments(arch.front()->customOptions());
+    spec.arguments = Gem::Common::optionWords(arch.front()->customOptions());
     spec.arguments.emplace_back("--archive");
-    spec.arguments.push_back(runFileArgument("--input=", parameter_file));
+    spec.arguments.push_back(Gem::Common::runFileArgument("--input=", parameter_file));
     spec.inputs.emplace_back(parameter_file, Gem::Common::prettyPrintJson(batch_out));
     spec.keep = not arch.front()->removeExecTemporaries();
 
     auto const run = Gem::Common::runWithFileExchange(spec, ".");
-    if(not succeeded(run.program)) {
+    if(not Gem::Common::exitedWithSuccess(run.program)) {
         throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer() << failureOf(
+            Gem::Common::GErrorStreamer() << Gem::Common::fileExchangeFailure(
                 "The external program " + Gem::Common::howItEnded(run.program, {}) +
                     " in its --archive step.",
                 run

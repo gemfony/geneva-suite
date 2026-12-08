@@ -46,9 +46,10 @@ namespace Gem::Geneva::Benchmarks {
 
 /******************************************************************************/
 /**
- * The evaluation marshaller of the CUDA optimisation benchmark. It adapts a batch of GFunctionIndividuals to the
- * CUDA backend of the batch consumer (Gem::Courtier::Batch::GBatchConsumerT): the whole population is
- * scored in ONE bulk, runtime-compiled kernel launch (kernels/benchmark_eval.cu via NVRTC).
+ * The evaluation marshaller of the CUDA optimisation benchmark. It adapts a batch of
+ * GFunctionIndividuals to the CUDA backend of the batch consumer
+ * (Gem::Courtier::Batch::GBatchConsumerT): the whole population is scored in ONE bulk,
+ * runtime-compiled kernel launch (kernels/benchmark_eval.cu via NVRTC).
  *
  * It derives Gem::Geneva::GGenomeMarshallerT<double>, so the mechanical part -- itemDimension() /
  * pack() / unpack() -- is inherited. Only the benchmark-specific piece remains: the function id (the

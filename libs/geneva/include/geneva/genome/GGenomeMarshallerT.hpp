@@ -37,9 +37,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <limits>
 #include <numeric>
 #include <span>
+#include <string>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 // Geneva headers go here
@@ -83,11 +86,20 @@ namespace Gem::Geneva {
  *    marshaller reads the genome's float parameters, a @c double marshaller its double parameters
  *    (GGenome::copyParameterValuesTo()), with no conversion and no per-item temporary; a large
  *    batch is split over the threads of a gather pool the marshaller owns;
+ *  - @c packedContainers() -- the containers of the genome a row holds, each contiguous, in the
+ *    given order (default: none, the channel in genome order); their offsets and lengths in a row
+ *    are @c containerTable(), which a problem marshaller puts where its backend reads it (in front
+ *    of its problem constants), so a kernel finds its parts by container, not by a length formula;
  *  - @c unpack() -- completes each individual's processing with its raw results
  *    (@c GGenome::completeProcessing(): feasibility gate, policy transform, PROCESSED,
  *    post-processor), or fails it with the reason the backend wrote.
  *
  * A derived marshaller that overrides @c pack() or @c unpack() delegates to these.
+ *
+ * A marshaller object is used by one thread at a time, as the batch consumer does (it packs, asks
+ * for the constants and unpacks on its one evaluation thread): pack() records the plan of the
+ * batch's layout, which the next pack() and containerTable() read. Two consumers use two
+ * marshallers.
  *
  * This sits in @c geneva (not @c courtier) because the generic pack/unpack necessarily know the
  * geneva individual model (@c GGenome, @c GIndividualProcessingResult); it derives from courtier's
@@ -132,6 +144,39 @@ public:
 
     /***************************************************************************/
     /**
+     * @brief The containers (GGenomeBuilder::addContainer()) whose values a row of the batch holds,
+     * by path, each container's values contiguous and the containers in this order. Together they
+     * must hold every parameter of @c scalar_type exactly once. Default: none, the row is the
+     * channel in genome order.
+     * @return The paths of the packed containers
+     */
+    [[nodiscard]] virtual std::vector<std::string> packedContainers() const {
+        return {};
+    }
+
+    /**
+     * @brief Where the packed containers lie in a row of the last batch packed: [n, offset_0,
+     * length_0, ..., offset_n-1, length_n-1] in the order of packedContainers() (n = 0 without
+     * packed containers). Computed with the pack plan, once per change of the layout. Not to be
+     * called while a pack() of the same marshaller runs on another thread.
+     * @return The table, in @c scalar_type
+     * @throws GException if no batch with packed containers has been packed yet
+     */
+    [[nodiscard]] std::vector<scalar_type> containerTable() const {
+        std::vector<scalar_type> table{static_cast<scalar_type>(plan_.containers.size())};
+        Gem::Common::checkThat(
+            plan_.packed or packedContainers().empty(),
+            "containerTable(): no batch has been packed yet"
+        );
+        for(const Range &c : plan_.containers) {
+            table.push_back(static_cast<scalar_type>(c.first));
+            table.push_back(static_cast<scalar_type>(c.length));
+        }
+        return table;
+    }
+
+    /***************************************************************************/
+    /**
      * @brief Begins every item's processing (its pre-processor runs), then copies its external
      * values row-major into @p parameters (@c scalar_type each). An item whose processing fails
      * here keeps its failure (EXCEPTION_CAUGHT) and is still packed; unpack() leaves it alone.
@@ -148,9 +193,11 @@ public:
      *        i at i*dim + j)
      * @throws GException before any item's processing begins, if an item has parameters of
      *         another type than @c scalar_type or the items do not share one layout
-     *         (checkPackable_()); if an item is not a GGenome, or if its pre-processor changed its
-     *         dimension (its values would not fit its row of the buffer); in a parallel gather,
-     *         the exception of the first failing part is thrown after all parts have finished
+     *         (checkPackable_()), or its packed containers do not hold each of these
+     *         parameters once, or the layout changed under static problem constants
+     *         (updatePlan_()); if an item is not a GGenome, or if its pre-processor changed its
+     *         dimension (its values would not fit its row of the buffer); in a parallel gather, the
+     *         exception of the first failing part is thrown after all parts have finished
      */
     void
     pack(std::span<const item_ptr> items, std::vector<scalar_type> &parameters) const override {
@@ -159,11 +206,12 @@ public:
             return;
         }
         checkPackable_(items);
+        updatePlan_(*items.front()->layout());
         const std::size_t dim = this->itemDimension(items.front());
         parameters.resize(items.size() * dim);
 
         const std::size_t n_items = items.size();
-        // A part of a parallel gather has at least 2^15 scalars; a batch with fewer gathers serially
+        // A part of a parallel gather has at least 2^15 scalars; a smaller batch gathers serially
         const auto n_parts = std::min<std::size_t>(
             {gather_pool_.nThreads(), n_items, n_items * dim / (std::size_t{1} << 15)}
         );
@@ -344,12 +392,116 @@ private:
                     << " evaluated in a batch." << '\n'
                 );
             }
-            // copyParameterValuesTo() writes the external (range-folded) values of the scalar_type
-            // channel straight into the item's row -- no per-item temporary.
-            flat->copyParameterValuesTo(std::span<scalar_type>(parameters + (i * dim), dim));
+            // The external (range-folded) values of the scalar_type channel go straight into the
+            // item's row -- no per-item temporary; with packed containers range by range of the
+            // plan.
+            scalar_type *const row = parameters + (i * dim);
+            if(plan_.copies.empty()) {
+                flat->copyParameterValuesTo(std::span<scalar_type>(row, dim));
+            }
+            for(std::size_t pos = 0; const Range &copy : plan_.copies) {
+                flat->copyParameterRangeTo_(
+                    std::span<scalar_type>(row + pos, copy.length),
+                    copy.first
+                );
+                pos += copy.length;
+            }
         }
     }
 
+    /***************************************************************************/
+    /** @brief A range of values: in a channel (a copy of the plan) or in a row (a container) */
+    struct Range {
+        std::size_t first = 0;
+        std::size_t length = 0;
+    };
+
+    /** @brief What pack() copies for the items of one layout, computed when the layout changes */
+    struct PackPlan {
+        bool packed = false;                       ///< whether a layout has been planned
+        Gem::Geneva::Genome::LayoutId layout_id{}; ///< the layout planned for
+        std::vector<Range> copies;     ///< the channel ranges a row is copied from, in row order
+        std::vector<Range> containers; ///< the packed containers in a row
+    };
+
+    /**
+     * @brief Plans the rows of the layout @p layout, unless it was planned last: the channel
+     * ranges of the groups of each packed container in turn, adjacent ranges merged, and where
+     * each container lies in a row. Runs in pack(), on the one thread that packs (the batch
+     * consumer's evaluation thread), before the gather.
+     * @param layout The layout of the batch's items
+     * @throws GException if a packed container does not exist, or the packed containers do not
+     *         hold every parameter of @c scalar_type exactly once; if the layout changed since
+     *         the last batch while the problem constants are static, as the consumer would keep
+     *         constants that carry the container table of the old layout
+     */
+    void updatePlan_(const Gem::Geneva::Genome::GGenomeLayout &layout) const {
+        if(plan_.packed and plan_.layout_id == layout.layoutId()) {
+            return;
+        }
+        Gem::Common::checkThat(
+            not plan_.packed or plan_.containers.empty() or not this->problemConstantsStatic(),
+            "GGenomeMarshallerT: a batch has another layout than the batch before. The container"
+            " table of the packed containers would change, but static problem constants (built"
+            " once) keep the table of the old layout; a marshaller whose layout changes returns"
+            " problemConstantsStatic() == false"
+        );
+        const std::vector<std::string> paths = packedContainers();
+        constexpr auto TAG = std::is_same_v<scalar_type, float> ? Genome::ChannelTag::FLOAT
+                                                                : Genome::ChannelTag::DOUBLE;
+        const auto &channel = [&layout] -> const auto & {
+            if constexpr(std::is_same_v<scalar_type, float>) {
+                return layout.f;
+            }
+            else {
+                return layout.d;
+            }
+        }();
+        PackPlan plan{.packed = true, .layout_id = layout.layoutId()};
+        std::vector<std::uint8_t> held(channel.size(), 0);
+        std::size_t row = 0;
+        for(const std::string &path : paths) {
+            Gem::Common::checkThat(
+                layout.containerId(path).has_value(),
+                "GGenomeMarshallerT: the genome has no packed container \"",
+                path,
+                "\""
+            );
+            const std::size_t start = row;
+            for(const Genome::GroupRef &g : layout.groupsInContainer(path)) {
+                if(g.channel != TAG) {
+                    continue;
+                }
+                const auto &group = channel.groups[g.index];
+                std::fill_n(held.begin() + group.start, group.len, std::uint8_t{1});
+                if(not plan.copies.empty() and
+                   plan.copies.back().first + plan.copies.back().length == group.start) {
+                    plan.copies.back().length += group.len;
+                }
+                else {
+                    plan.copies.push_back(Range{.first = group.start, .length = group.len});
+                }
+                row += group.len;
+            }
+            plan.containers.push_back(Range{.first = start, .length = row - start});
+        }
+        // A container named twice (or inside another one named) holds a value twice
+        Gem::Common::checkThat(
+            paths.empty() or
+                (row == channel.size() and std::cmp_equal(std::ranges::count(held, 1), row) and
+                 row < (std::size_t{1}
+                        << static_cast<std::size_t>(std::numeric_limits<scalar_type>::digits))),
+            "GGenomeMarshallerT: the packed containers hold ",
+            row,
+            " values of the genome's ",
+            channel.size(),
+            " parameters of the marshaller's scalar type; they must hold each of them once"
+        );
+        plan_ = std::move(plan);
+    }
+
+    /// The plan of the layout packed last (one thread at a time per marshaller object)
+    mutable PackPlan plan_;
     /// Gathers the parts of a large batch in pack(); its workers wait idle between batches
     mutable Gem::Common::Concurrency::GThreadPool gather_pool_{8};
 };

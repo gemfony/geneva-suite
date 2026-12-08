@@ -119,16 +119,17 @@ cudaWaveWarning(std::size_t n_items, std::size_t items_per_wave, std::string_vie
  * @brief The CUDA evaluation backend. It acquires the kernel at RUN TIME: a `.cu` source file from
  * its configuration file (CUDA_BACKEND_CONFIG_FILE) is compiled with NVRTC to PTX and loaded
  * through the CUDA driver API; a prebuilt `.ptx`/`.cubin` is loaded directly. The whole batch is
- * uploaded and evaluated in one cuLaunchKernel, and the results of every item are read back. What the
- * kernel asks of the problem besides the batch (definitions, threads per item, shared memory,
+ * uploaded and evaluated in one cuLaunchKernel, and the results of every item are read back. What
+ * the kernel asks of the problem besides the batch (definitions, threads per item, shared memory,
  * device memory per item) comes from the marshaller's GCUDAKernelNeedsI, asked for once in
  * initialize(). All CUDA types are hidden behind a pimpl, so this header pulls in no CUDA headers.
  *
  * The kernel's arguments are `(const scalar_type *params, int n_items, int dim, const unsigned char
  * *pconst, int pconst_size, scalar_type *results, int threads_per_item, unsigned char *scratch,
  * unsigned long long scratch_bytes_per_item, int n_results)`; a kernel may end its list after any
- * of them. It writes result k of item i at results[i * n_results + k], so a kernel of one result per
- * item need not declare n_results.
+ * of them. It writes result k of item i at results[i * n_results + k]. A kernel of one result per
+ * item need not declare n_results; for several results per item a kernel that does not declare it
+ * is refused (the driver tells the arguments a kernel declares).
  *
  * Built only when a CUDA toolkit was found at configure time; it then joins the backend registry
  * under CUDA_BACKEND_NAME for both scalars when the library is loaded.

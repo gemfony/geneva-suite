@@ -873,11 +873,20 @@ private:
 
 // Under --update_configs the batch consumer's provider writes its own file, the CUDA backend's
 // (also in a build without it) and the file of every registered backend, a user's own included.
+// The files of an earlier run are removed first, so that only what this run writes is found.
 TEST_CASE(
     "The batch consumer's provider writes the file of every registered backend",
     "[courtier][batch][configfiles]"
 ) {
     namespace Fs = std::filesystem;
+    for(const std::string_view file :
+        {Gem::Courtier::BATCH_CONSUMER_CONFIG_FILE,
+         Gem::Courtier::CUDA_BACKEND_CONFIG_FILE,
+         Gem::Courtier::PROGRAM_BACKEND_CONFIG_FILE,
+         GFileBackend::CONFIG_FILE}) {
+        Fs::remove(Fs::path(file));
+        REQUIRE_FALSE(Fs::exists(Fs::path(file)));
+    }
     Gem::Courtier::Batch::registerBackend<GFileBackend>("test-file");
     Gem::Courtier::Batch::GBatchConsumerProviderT<GFaultyContainer>().materializeConfigFiles();
     CHECK(Fs::exists(Gem::Courtier::BATCH_CONSUMER_CONFIG_FILE));
