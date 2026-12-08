@@ -63,16 +63,18 @@ class GIndividualProcessingResult {
      * @param ar The archive to read from or write to
      * @param version The serialization version (unused)
      */
+    //! [weft-archive-named]
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
         Gem::Common::archiveNamed(ar, "raw_fitness_", raw_fitness_);
         Gem::Common::archiveNamed(ar, "transformed_fitness_", transformed_fitness_);
         Gem::Common::archiveNamed(ar, "transformed_fitness_set_", transformed_fitness_set_);
     }
+    //! [weft-archive-named]
     ///////////////////////////////////////////////////////////////////////
 
 public:
-    /** @brief The default constuctor */
+    /** @brief The default constructor */
     GIndividualProcessingResult() = default;
 
     /**
@@ -100,7 +102,6 @@ public:
      */
     GIndividualProcessingResult(GIndividualProcessingResult &&) = default;
 
-    /** @brief Destructor */
     ~GIndividualProcessingResult() = default;
 
     /**

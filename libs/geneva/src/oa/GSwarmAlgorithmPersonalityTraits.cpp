@@ -225,7 +225,7 @@ Fitness GSwarmAlgorithmPersonalityTraits::personalBestQuality() const {
  *
  * @param neighborhood The index of the neighborhood this individual is assigned to
  */
-void GSwarmAlgorithmPersonalityTraits::setNeighborhood(const std::size_t &neighborhood) {
+void GSwarmAlgorithmPersonalityTraits::setNeighborhood(std::size_t neighborhood) {
     neighborhood_ = neighborhood;
 }
 

@@ -47,7 +47,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
-#include <mutex>
+#include <numeric>
 #include <random>
 #include <ranges>
 #include <span>
@@ -119,8 +119,8 @@ std::size_t GSwarmAlgorithm::configuredPopulationSize_() const {
 GSwarmAlgorithm::GSwarmAlgorithm(const GSwarmAlgorithm &cp)
   : GOptimizationAlgorithmT<GSwarmAlgorithm>(cp) {
     // The members are copied through localMembers_(); the global and neighborhood bests are deep-cloned
-    // (empty slots stay empty). vel_max_ and n_fp_parms_ are not in the list: init() recomputes them at
-    // the start of every run, so a copy starts with them fresh.
+    // (empty slots stay empty). n_fp_parms_ is not in the list: init() recomputes it at the start of
+    // every run, so a copy starts with it fresh.
     Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
 }
 
@@ -141,7 +141,6 @@ void GSwarmAlgorithm::resetToOptimizationStart_() {
         settings_.n_neighborhoods
     ); // The collection of best individuals from each neighborhood
 
-    vel_max_ = 0.;   // The dimensionless maximum velocity (recomputed in init())
     n_fp_parms_ = 0; // The active floating-point parameter count (recomputed in init())
 
     // There is no more work to be done here, so we simply call the
@@ -158,41 +157,20 @@ void GSwarmAlgorithm::resetToOptimizationStart_() {
  * @param neighborhood The id of the neighborhood for which the id of the first individual should be calculated
  * @return The position (index in the population) of the first individual of the given neighborhood
  */
-std::size_t GSwarmAlgorithm::getFirstNIPos(const std::size_t &neighborhood) const {
-    return getFirstNIPosVec(neighborhood, n_neighborhood_members_cnt_);
-}
-
-/******************************************************************************/
-/**
- * Helper function that returns the id of the first individual of a neighborhood, using a vector of neighborhood
- * sizes. "NI" stands for NeighborhoodIndividual. "neighborhood" is assumed to be a counter, starting at 0 and assuming
- * a maximum value of (nNeighborhoods_-1).
- *
- * @brief Returns the population index of the first individual of a neighborhood, using an explicit size vector
- * @param neighborhood The id of the neighborhood for which the id of the first individual should be calculated
- * @param vec A vector holding the number of members of each neighborhood, used to sum up the preceding members
- * @return The position (index in the population) of the first individual of the given neighborhood
- */
-std::size_t GSwarmAlgorithm::getFirstNIPosVec(
-    const std::size_t &neighborhood,
-    const std::vector<std::size_t> &vec
-) {
-    // The summation below reads vec[0 .. neighborhood-1], so the size vector must cover every
-    // neighborhood up to (and including) the requested one. The callers pass one entry per
-    // neighborhood, so this also catches the id of a non-existing neighborhood. (This is a static
-    // function, so the check is expressed through the argument, not the settings_.n_neighborhoods member.)
-    checkThat(neighborhood < vec.size(), "no neighborhood ", neighborhood, " among ", vec.size());
-
-    if(neighborhood == 0) {
-        return 0;
-    }
-    // Sum up the number of members in each neighborhood
-    std::size_t n_previous_members = 0;
-    for(std::size_t n = 0; n < neighborhood; n++) {
-        n_previous_members += vec[n];
-    }
-
-    return n_previous_members;
+std::size_t GSwarmAlgorithm::getFirstNIPos(std::size_t neighborhood) const {
+    checkThat(
+        neighborhood < n_neighborhood_members_cnt_.size(),
+        "no neighborhood ",
+        neighborhood,
+        " among ",
+        n_neighborhood_members_cnt_.size()
+    );
+    // The members of the neighborhoods before it
+    return std::accumulate(
+        n_neighborhood_members_cnt_.begin(),
+        n_neighborhood_members_cnt_.begin() + static_cast<std::ptrdiff_t>(neighborhood),
+        0UZ
+    );
 }
 
 /******************************************************************************/
@@ -205,7 +183,7 @@ std::size_t GSwarmAlgorithm::getFirstNIPosVec(
  * @param neighborhood The id of the neighborhood for which the id of the last individual should be calculated
  * @return The position (index in the population) one past the last individual of the given neighborhood
  */
-std::size_t GSwarmAlgorithm::getLastNIPos(const std::size_t &neighborhood) const {
+std::size_t GSwarmAlgorithm::getLastNIPos(std::size_t neighborhood) const {
     checkThat(
         neighborhood < settings_.n_neighborhoods,
         "no neighborhood ",
@@ -224,7 +202,6 @@ std::size_t GSwarmAlgorithm::getLastNIPos(const std::size_t &neighborhood) const
  * @param ind_ptr A reference to the unique_ptr-owned individual whose personal best should be (re)registered
  */
 void GSwarmAlgorithm::updatePersonalBest(const std::unique_ptr<Genome::GGenome> &ind_ptr) {
-    checkThat(nullptr != ind_ptr, "Got empty ind_ptr");
     checkThat(
         not ind_ptr->is_due_for_processing() && not ind_ptr->has_errors(),
         "ind_ptr is unprocessed or has errors"
@@ -244,7 +221,6 @@ void GSwarmAlgorithm::updatePersonalBest(const std::unique_ptr<Genome::GGenome> 
  * @param ind_ptr A reference to the unique_ptr-owned individual whose personal best should be updated when its current position is better
  */
 void GSwarmAlgorithm::updatePersonalBestIfBetter(const std::unique_ptr<Genome::GGenome> &ind_ptr) {
-    checkThat(nullptr != ind_ptr, "Got empty ind_ptr");
     checkThat(
         not ind_ptr->is_due_for_processing() && not ind_ptr->has_errors(),
         "ind_ptr is unprocessed or has errors"
@@ -271,17 +247,6 @@ void GSwarmAlgorithm::updatePersonalBestIfBetter(const std::unique_ptr<Genome::G
 
 /******************************************************************************/
 /**
- * Adds local configuration options to a GParserBuilder object
- *
- * @param gpb The GParserBuilder object to which configuration options should be added
- */
-void GSwarmAlgorithm::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    GOptimizationAlgorithmBase::addConfigurationOptions_(gpb);
-    Gem::Common::registerFileSettings(gpb, settings_);
-}
-
-/******************************************************************************/
-/**
  * This function does some preparatory work and tagging required by swarm algorithms. It is called
  * from within GOptimizationAlgorithmBase::optimize(), immediately before the actual optimization cycle starts.
  */
@@ -292,11 +257,6 @@ void GSwarmAlgorithm::init() {
     // The number of active floating point parameters fixes the per-particle velocity block size; the
     // swarm works in the normalized internal coordinate and needs no per-parameter bounds.
     n_fp_parms_ = population().at(0)->countFpParameters(ActivityMode::ADAPTED);
-
-    // The maximum velocity is a single dimensionless fraction of the normalized unit interval (the same
-    // for every parameter), used to stabilize the velocities (pruneVelocity); positions are contained by
-    // the genome's write-fold, not by clamping here.
-    vel_max_ = settings_.velocity_range_percentage;
 
     // Each particle's velocity is a per-slot POD double block (one double per active floating-point
     // parameter) installed + randomised lazily by updatePositions() (which guarantees every slot --
@@ -318,41 +278,16 @@ void GSwarmAlgorithm::init() {
     // first is optimized and the others are silently ignored -- warn once so this is not mistaken for a
     // multi-objective run.
     if(population().at(0)->hasMultipleFitnessCriteria()) {
-        static std::once_flag warned;
-        std::call_once(warned, [] {
-            GEM_LOGGER
-                << "The individuals expose more than one fitness criterion, but the swarm" << '\n'
-                << "algorithm is single-objective: it optimizes only the first criterion" << '\n'
-                << "(transformedFitness(0)) and ignores the rest. Multi-objective PSO is not"
-                << '\n'
-                << "implemented. Use an evolutionary algorithm in a PARETO sorting mode for true"
-                << '\n'
-                << "multi-objective optimization." << '\n'
-                << GEM_WARNING;
-        });
+        GEM_LOGGER << "The individuals expose more than one fitness criterion, but the swarm"
+                   << '\n'
+                   << "algorithm is single-objective: it optimizes only the first criterion" << '\n'
+                   << "(transformedFitness(0)) and ignores the rest. Multi-objective PSO is not"
+                   << '\n'
+                   << "implemented. Use an evolutionary algorithm in a PARETO sorting mode for true"
+                   << '\n'
+                   << "multi-objective optimization." << '\n'
+                   << GEM_WARNING;
     }
-}
-
-/******************************************************************************/
-/**
- * Does any necessary finalization work
- */
-void GSwarmAlgorithm::finalize() {
-    // The per-particle velocity blocks live on the slots' OA scratch and are dropped at the
-    // optimization-algorithm boundary (resetIndividualPersonalities -> clearScratch); nothing to do here.
-
-    // Last action
-    GOptimizationAlgorithmBase::finalize();
-}
-
-/******************************************************************************/
-/**
- * Retrieve a GPersonalityTraits object belonging to this algorithm
- *
- * @return A shared_ptr to a freshly created GSwarmAlgorithmPersonalityTraits object
- */
-std::shared_ptr<GPersonalityTraits> GSwarmAlgorithm::getPersonalityTraits_() const {
-    return std::make_shared<personality_traits_type>();
 }
 
 /******************************************************************************/
@@ -439,7 +374,7 @@ void GSwarmAlgorithm::adjustNeighborhoods() {
                 // stored best carries none), and a velocity drawn in the next updatePositions()
                 for(std::size_t i = 0; i < n_missing; i++) {
                     auto particle = neighborhood_bests_cnt_.at(n)->clone<Genome::GGenome>();
-                    particle->setPersonality(this->getPersonalityTraits_());
+                    particle->setPersonality(this->makePersonalityTraits());
                     auto &traits = particle->personalityTraits<GSwarmAlgorithmPersonalityTraits>();
                     traits.setNeighborhood(n);
                     traits.registerPersonalBest(*particle);
@@ -531,7 +466,10 @@ void GSwarmAlgorithm::updatePositions() {
             for(std::size_t i = 0; i < n_fp_parms_; i++) {
                 vel[i] = GOptimizationAlgorithmBase::uniform_real_distribution_(
                     gr_,
-                    std::uniform_real_distribution<double>::param_type(-vel_max_, vel_max_)
+                    std::uniform_real_distribution<double>::param_type(
+                        -settings_.velocity_range_percentage,
+                        settings_.velocity_range_percentage
+                    )
                 );
             }
         }
@@ -582,18 +520,7 @@ void GSwarmAlgorithm::updatePositions() {
                       ->personalityTraits<GSwarmAlgorithmPersonalityTraits>()
                       .checkNoPositionUpdateAndReset()) {
                 // Update the swarm positions:
-                updateIndividualPositions(
-                    n,
-                    (*current),
-                    neighborhood_bests_cnt_[n],
-                    global_best_ptr_,
-                    std::make_tuple(
-                        settings_.c_personal,
-                        settings_.c_neighborhood,
-                        settings_.c_global,
-                        settings_.c_velocity
-                    )
-                );
+                updateIndividualPositions(**current, *neighborhood_bests_cnt_[n]);
             }
 
             neighborhood_offset++;
@@ -603,51 +530,37 @@ void GSwarmAlgorithm::updatePositions() {
 
 /******************************************************************************/
 /**
- * Update the individual's positions. Note that we use a std::tuple as an argument,
- * so that we do not have to pass too many parameters. The particle's velocity is not
- * passed in: it lives as a per-slot POD double block in the slot's OA scratch (AUX_KEY_SWARM_VELOCITY)
- * and is read/written there.
+ * Update the individual's positions: its velocity is drawn towards its personal best, the best of its
+ * neighborhood and the global best, with the coefficients of the settings. The particle's velocity
+ * lives as a per-slot POD double block in the slot's OA scratch (AUX_KEY_SWARM_VELOCITY) and is
+ * read/written there.
  *
- * @param neighborhood The id of the neighborhood the individual belongs to (currently unused)
- * @param ind The slot whose wrapped individual's position should be updated
+ * @param ind The individual whose position should be updated
  * @param neighborhood_best The best data set of the individual's neighborhood
- * @param global_best The globally best individual so far
- * @param constants A std::tuple holding the c_personal, c_neighborhood, c_global and c_velocity constants needed for the position update
  */
 // NOLINTNEXTLINE(readability-function-size) -- single coherent numeric kernel: the classic PSO velocity/position update (personal/neighborhood/global attraction terms scaled by the update-rule switch, velocity scaling, pruning, then the repulsion/attraction position step), all operating on the same extracted vectors
 void GSwarmAlgorithm::updateIndividualPositions(
-    [[maybe_unused]] const std::size_t &neighborhood,
-    const std::unique_ptr<Genome::GGenome> &ind,
-    const std::shared_ptr<Genome::GGenome> &neighborhood_best,
-    const std::shared_ptr<Genome::GGenome> &global_best,
-    std::tuple<double, double, double, double> constants
+    Genome::GGenome &ind,
+    const Genome::GGenome &neighborhood_best
 ) {
-    // Extract the constants from the tuple
-    double const c_personal = std::get<0>(constants);
-    double const c_neighborhood = std::get<1>(constants);
-    double const c_global = std::get<2>(constants);
-    double const c_velocity = std::get<3>(constants);
-
-    checkThat(nullptr != ind, "Found empty individual \"ind\"");
+    double const c_personal = settings_.c_personal;
+    double const c_neighborhood = settings_.c_neighborhood;
+    double const c_global = settings_.c_global;
 
     // Extract the personal best
     std::shared_ptr<Genome::GGenome> const personal_best =
-        ind->personalityTraits<GSwarmAlgorithmPersonalityTraits>().personalBest();
-
-    // Further error checks
+        ind.personalityTraits<GSwarmAlgorithmPersonalityTraits>().personalBest();
     checkThat(nullptr != personal_best, "Found empty individual \"personal_best\"");
-    checkThat(nullptr != neighborhood_best, "Found empty individual \"neighborhood_best\"");
-    checkThat(nullptr != global_best, "Found empty individual \"global_best\"");
 
     // The particle's velocity is a per-slot POD double block in its OA scratch (installed in init()).
-    std::span<double> const velocity = ind->scratch().metaRecords<double>(AUX_KEY_SWARM_VELOCITY);
+    std::span<double> const velocity = ind.scratch().metaRecords<double>(AUX_KEY_SWARM_VELOCITY);
 
     // Extract the vectors for the individual, the personal, neighborhood and global bests,
     // as well as the velocity
-    auto ind_vec = ind->internalFpValues(ActivityMode::ADAPTED);
+    auto ind_vec = ind.internalFpValues(ActivityMode::ADAPTED);
     auto personal_best_vec = personal_best->internalFpValues(ActivityMode::ADAPTED);
-    auto nbh_best_vec = neighborhood_best->internalFpValues(ActivityMode::ADAPTED);
-    auto glb_best_vec = global_best->internalFpValues(ActivityMode::ADAPTED);
+    auto nbh_best_vec = neighborhood_best.internalFpValues(ActivityMode::ADAPTED);
+    auto glb_best_vec = global_best_ptr_->internalFpValues(ActivityMode::ADAPTED);
     std::vector<double> vel_vec(velocity.begin(), velocity.end());
 
     // Subtract the individual vector from the personal, neighborhood and global bests
@@ -659,21 +572,9 @@ void GSwarmAlgorithm::updateIndividualPositions(
     case UpdateRule::CLASSIC:
         // Multiply each floating point value with a random fp number in the range [0,1[, times a constant
         for(std::size_t i = 0; i < personal_best_vec.size(); i++) {
-            personal_best_vec[i] *=
-                (c_personal * GOptimizationAlgorithmBase::uniform_real_distribution_(
-                                  gr_,
-                                  std::uniform_real_distribution<double>::param_type(0., 1.)
-                              ));
-            nbh_best_vec[i] *=
-                (c_neighborhood * GOptimizationAlgorithmBase::uniform_real_distribution_(
-                                      gr_,
-                                      std::uniform_real_distribution<double>::param_type(0., 1.)
-                                  ));
-            glb_best_vec[i] *=
-                (c_global * GOptimizationAlgorithmBase::uniform_real_distribution_(
-                                gr_,
-                                std::uniform_real_distribution<double>::param_type(0., 1.)
-                            ));
+            personal_best_vec[i] *= (c_personal * uniform_real_distribution_(gr_));
+            nbh_best_vec[i] *= (c_neighborhood * uniform_real_distribution_(gr_));
+            glb_best_vec[i] *= (c_global * uniform_real_distribution_(gr_));
         }
         break;
 
@@ -681,30 +582,18 @@ void GSwarmAlgorithm::updateIndividualPositions(
         // Multiply each position with the same random floating point number times a constant
         Gem::Common::multVecConst<double>(
             personal_best_vec,
-            c_personal * GOptimizationAlgorithmBase::uniform_real_distribution_(
-                             gr_,
-                             std::uniform_real_distribution<double>::param_type(0., 1.)
-                         )
+            c_personal * uniform_real_distribution_(gr_)
         );
         Gem::Common::multVecConst<double>(
             nbh_best_vec,
-            c_neighborhood * GOptimizationAlgorithmBase::uniform_real_distribution_(
-                                 gr_,
-                                 std::uniform_real_distribution<double>::param_type(0., 1.)
-                             )
+            c_neighborhood * uniform_real_distribution_(gr_)
         );
-        Gem::Common::multVecConst<double>(
-            glb_best_vec,
-            c_global * GOptimizationAlgorithmBase::uniform_real_distribution_(
-                           gr_,
-                           std::uniform_real_distribution<double>::param_type(0., 1.)
-                       )
-        );
+        Gem::Common::multVecConst<double>(glb_best_vec, c_global * uniform_real_distribution_(gr_));
         break;
     }
 
     // Scale the velocity
-    Gem::Common::multVecConst<double>(vel_vec, c_velocity);
+    Gem::Common::multVecConst<double>(vel_vec, settings_.c_velocity);
 
     // Add the personal and neighborhood parameters to the velocity
     Gem::Common::addVec<double>(vel_vec, personal_best_vec);
@@ -740,7 +629,7 @@ void GSwarmAlgorithm::updateIndividualPositions(
     std::ranges::copy(vel_vec, velocity.begin());
 
     // Update the candidate solution
-    ind->setInternalFpValues(ind_vec, ActivityMode::ADAPTED);
+    ind.setInternalFpValues(ind_vec, ActivityMode::ADAPTED);
 }
 
 /******************************************************************************/
@@ -751,30 +640,16 @@ void GSwarmAlgorithm::updateIndividualPositions(
  */
 //! [swarm-prune-velocity]
 void GSwarmAlgorithm::pruneVelocity(std::vector<double> &vel_vec) const {
-    // The velocity cap vel_max_ is a single dimensionless fraction of the normalized
-    // unit interval, the same for every parameter. A zero cap (velocity range
-    // percentage of 0) freezes all velocities.
-    if(vel_max_ <= 0.) {
-        std::ranges::fill(vel_vec, 0.);
-        return;
-    }
-
-    // Find the component that exceeds the cap by the largest factor; if any does, scale
-    // the whole velocity vector down uniformly so its largest component sits exactly at
-    // the cap (preserving its direction).
+    // The velocity cap is a single dimensionless fraction of the normalized unit interval, the same
+    // for every parameter. If a component exceeds the cap, the whole velocity vector is scaled down
+    // uniformly so that its largest component sits exactly at the cap (preserving its direction).
+    const double vel_max = settings_.velocity_range_percentage;
     double max_percentage = 1.;
-    bool overflow_found = false;
     for(double const v : vel_vec) {
-        if(std::abs(v) > vel_max_) {
-            overflow_found = true;
-            max_percentage = std::max(max_percentage, std::abs(v) / vel_max_);
-        }
+        max_percentage = std::max(max_percentage, std::abs(v) / vel_max);
     }
-
-    if(overflow_found) {
-        for(double &i : vel_vec) {
-            i /= max_percentage;
-        }
+    for(double &v : vel_vec) {
+        v /= max_percentage;
     }
 }
 //! [swarm-prune-velocity]
@@ -860,13 +735,11 @@ Fitness GSwarmAlgorithm::findBests() {
  * iteration, otherwise only when the current position improves on the stored personal best.
  */
 void GSwarmAlgorithm::updateAllPersonalBests() {
-    if(inFirstIteration()) {
-        for(const auto &ind_ptr : population()) {
+    for(const auto &ind_ptr : population()) {
+        if(inFirstIteration()) {
             updatePersonalBest(ind_ptr);
         }
-    }
-    else {
-        for(const auto &ind_ptr : population()) {
+        else {
             updatePersonalBestIfBetter(ind_ptr);
         }
     }
@@ -982,8 +855,9 @@ void GSwarmAlgorithm::adjustPopulation_() {
     const std::size_t n_neighborhoods = settings_.n_neighborhoods;
 
     // The per-neighborhood bookkeeping follows the number of neighborhoods of the settings, which
-    // may have changed since construction: fillUpNeighborhood1() below indexes it by neighborhood
-    n_neighborhood_members_cnt_.resize(n_neighborhoods, settings_.n_neighborhood_members);
+    // may have changed since construction; every branch below leaves each neighborhood at its
+    // nominal number of members
+    n_neighborhood_members_cnt_.assign(n_neighborhoods, settings_.n_neighborhood_members);
     neighborhood_bests_cnt_.resize(n_neighborhoods);
 
     if(current_size <= n_neighborhoods) {
@@ -991,13 +865,7 @@ void GSwarmAlgorithm::adjustPopulation_() {
         this->resizePopulation_(n_neighborhoods, SlotFill::RANDOM);
         fillUpNeighborhood1();
     }
-    else if(current_size == default_pop_size) {
-        // Update the number of individuals in each neighborhood
-        for(std::size_t n = 0; n < settings_.n_neighborhoods; n++) {
-            n_neighborhood_members_cnt_[n] = settings_.n_neighborhood_members;
-        }
-    }
-    else {
+    else if(current_size != default_pop_size) {
         // More individuals than neighborhoods, but not exactly the default population size: normalise
         // to exactly default_pop_size without discarding usable individuals or corrupting the
         // neighborhood topology. adjustPopulation_() runs ONCE at setup; neighborhoods are assigned
@@ -1018,11 +886,6 @@ void GSwarmAlgorithm::adjustPopulation_() {
                     population().back()->randomInit(ActivityMode::ADAPTED);
                 }
             }
-        }
-
-        // Every neighborhood now holds exactly its default member count.
-        for(std::size_t n = 0; n < settings_.n_neighborhoods; n++) {
-            n_neighborhood_members_cnt_[n] = settings_.n_neighborhood_members;
         }
     }
 
@@ -1054,17 +917,13 @@ void GSwarmAlgorithm::adjustPopulation_() {
  * Small helper function that helps to fill up a neighborhood, if there is just one entry in it.
  */
 void GSwarmAlgorithm::fillUpNeighborhood1() {
-    // Do some error checking
-    if(this->size() != settings_.n_neighborhoods) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "Invalid size: " << this->size() << " Expected " << settings_.n_neighborhoods << '\n'
-        );
-    }
-
-    if(settings_.n_neighborhood_members == 1) {
-        return; // nothing to do
-    }
+    checkThat(
+        this->size() == settings_.n_neighborhoods,
+        "Invalid size: ",
+        this->size(),
+        " Expected ",
+        settings_.n_neighborhoods
+    );
 
     // Starting with the last item, loop over all neighborhoods
     for(std::size_t i = 0; i < settings_.n_neighborhoods; i++) {
@@ -1078,14 +937,9 @@ void GSwarmAlgorithm::fillUpNeighborhood1() {
             population().insert(population().begin() + n, (*(population().begin() + n))->clone());
             // Make sure it has a unique value, if requested
             if(settings_.random_fill_up) {
-                checkThat(nullptr != *(population().begin() + n + 1), "Found empty position ", n);
-
                 (*(population().begin() + n + 1))->randomInit(ActivityMode::ADAPTED);
             }
         }
-
-        // Update the number of individuals in each neighborhood
-        n_neighborhood_members_cnt_[n] = settings_.n_neighborhood_members;
     }
 }
 
@@ -1096,7 +950,7 @@ void GSwarmAlgorithm::fillUpNeighborhood1() {
  * @param neighborhood The id of the neighborhood whose current member count should be retrieved
  * @return The current number of individuals in a given neighborhood
  */
-std::size_t GSwarmAlgorithm::currentNNeighborhoodMembers(const std::size_t &neighborhood) const {
+std::size_t GSwarmAlgorithm::currentNNeighborhoodMembers(std::size_t neighborhood) const {
     return n_neighborhood_members_cnt_[neighborhood];
 }
 

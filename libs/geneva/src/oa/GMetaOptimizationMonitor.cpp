@@ -72,22 +72,12 @@ OA::GMetaUmbrellaI const &umbrellaOf(Genome::GGenome const &ind) {
 
 /******************************************************************************/
 /**
- * Sets the name of the stream, which also names its files ("<name>.csv", "<name>.C").
- *
- * @param stream_name The name of the stream
+ * A monitor with the default stream name "meta_optimization"
  */
-void GMetaOptimizationMonitor::setStreamName(std::string stream_name) {
-    stream_name_ = std::move(stream_name);
-}
-
-/******************************************************************************/
-/**
- * The name of the stream.
- *
- * @return The name of the stream
- */
-std::string GMetaOptimizationMonitor::streamName() const {
-    return stream_name_;
+GMetaOptimizationMonitor::GMetaOptimizationMonitor()
+  : Gem::Common::GReflectiveInterfaceT<GMetaOptimizationMonitor, GRecordingMonitor>(
+        "meta_optimization"
+    ) {
 }
 
 /******************************************************************************/
@@ -157,7 +147,7 @@ void GMetaOptimizationMonitor::observe_(
             layout.declareSeries(spec);
         }
         stream_.declare(
-            stream_name_,
+            this->streamName(),
             std::move(columns),
             algorithm,
             {std::make_shared<Gem::Common::Record::GCsvSink>(),

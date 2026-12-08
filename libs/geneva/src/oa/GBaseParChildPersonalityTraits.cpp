@@ -28,6 +28,7 @@
  ********************************************************************************/
 
 #include "geneva/oa/GBaseParChildPersonalityTraits.hpp"
+
 #include "common/GCommonInterfaceT.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
@@ -98,7 +99,7 @@ bool GBaseParChildPersonalityTraits::setIsChild() {
  *
  * @param parent_id The id (population position) of the individual's parent
  */
-void GBaseParChildPersonalityTraits::setParentId(const std::size_t &parent_id) {
+void GBaseParChildPersonalityTraits::setParentId(std::size_t parent_id) {
     parent_id_ = parent_id;
 }
 
@@ -115,6 +116,7 @@ void GBaseParChildPersonalityTraits::setParentId(const std::size_t &parent_id) {
  * @return The parent's id; throws a GException if the parent id is unset
  */
 std::size_t GBaseParChildPersonalityTraits::parentId() const {
+    // Not a checkThat(): clang-tidy's optional-access analysis does not see through it
     if(parent_id_) {
         return *parent_id_;
     }

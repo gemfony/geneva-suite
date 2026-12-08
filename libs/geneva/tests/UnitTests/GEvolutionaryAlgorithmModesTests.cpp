@@ -287,7 +287,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         double s = 0.;
         for(double const x : this->template parameterValues<double>()) {
             s += x * x;
@@ -326,7 +326,7 @@ protected:
                 OA::readAdaptionSigmas(
                     this->population().at(ci)->scratch(),
                     *this->adaptionConfig(),
-                    "GDoubleGaussAdaptor"
+                    Gem::Geneva::Genome::ChannelTag::DOUBLE
                 )
             );
         }
@@ -868,7 +868,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         return {v.at(0), v.at(1)};
     }
@@ -1306,7 +1306,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         double s = 0.;
         for(double const x : this->template parameterValues<double>()) {
             s += x * x;

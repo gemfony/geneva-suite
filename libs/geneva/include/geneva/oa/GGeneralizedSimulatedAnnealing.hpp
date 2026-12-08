@@ -60,6 +60,11 @@ inline constexpr std::size_t GSA_SLOTS_PER_CHAIN = 2;
 inline constexpr std::size_t GSA_CURRENT = 0;
 /** @brief Slot offset of the proposal point within a chain block */
 inline constexpr std::size_t GSA_PROPOSAL = 1;
+/**
+ * @brief The default of max_iterations without improvement of generalized simulated annealing: its
+ * slowly cooling chains take longer for an improvement than the stall limit of the other algorithms
+ */
+inline constexpr std::uint32_t DEFAULT_GSA_MAX_STALL_IT = 50;
 
 /******************************************************************************/
 /**
@@ -67,14 +72,14 @@ inline constexpr std::size_t GSA_PROPOSAL = 1;
  * parameters of visiting, acceptance and cooling.
  */
 struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
-    std::size_t n_chains = 1; ///< The number of independent Markov chains (> 0)
+    std::size_t n_chains = 4; ///< The number of independent Markov chains (> 0)
     double qv = 2.62;         ///< The visiting (distribution) parameter q_v, in ]1,3[
     double qa = -5.0;         ///< The acceptance parameter q_a (!= 1)
     double t0 = 0.;           ///< The initial visiting temperature (0: derived from the ranges)
     /// The per-chain stall steps before a cooling-clock restart (0: none)
     std::uint32_t reannealing_steps = 0;
     /// Divides the step counter of the schedule (1: strict Tsallis; larger cools slower; >= 1)
-    double cooling_timescale = 1.;
+    double cooling_timescale = 3.;
 
     /**
      * @brief The description of the settings: the base's and this struct's
@@ -175,9 +180,12 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
  *   t_{\mathrm{eff}} \;=\; 1 + \frac{t-1}{\kappa},
  * \f]
  * and both \f$T_{q_v}\f$ and \f$T_{q_a}\f$ are evaluated at \f$t_{\mathrm{eff}}\f$.
- * The faithful default \f$\kappa=1\f$ recovers the exact Tsallis schedule
- * (\f$t_{\mathrm{eff}}=t\f$); larger values cool proportionally more slowly so the
- * jumps stay useful across a long, time-bounded, high-dimensional search.
+ * \f$\kappa=1\f$ recovers the exact Tsallis schedule (\f$t_{\mathrm{eff}}=t\f$); larger
+ * values cool proportionally more slowly so the jumps stay useful across a long, time-bounded,
+ * high-dimensional search. The default is \f$\kappa=3\f$, with four chains and a stall limit of
+ * DEFAULT_GSA_MAX_STALL_IT iterations: a single chain that has not come close to the optimum in its
+ * first iterations freezes, and a slower schedule needs more iterations for an improvement than the
+ * stall limit of the other algorithms.
  * The initial visiting temperature \f$T_{q_v}(1)=T_0\f$ may be supplied
  * explicitly or, when left at \f$0\f$, defaults to one normalized parameter range
  * (the chains move in the normalized internal coordinate, whose interval has width 1).
@@ -197,21 +205,22 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
  * grow heavier (and whose long jumps become more frequent) as \f$q_v\f$
  * increases.
  *
- * \par The sampler implemented here (reproducible)
+ * \par The sampler implemented here
  * Rather than the exact (fiddly) inverse transform, this class draws a jump from
  * a Gaussian-core / heavy-tail mixture that reproduces the qualitative
  * behaviour of \f$g_{q_v}\f$ and -- crucially for a practical iteration budget --
  * makes the jump scale track the temperature \em polynomially. The strictly
  * faithful Tsallis exponent \f$1/(3-q_v)\f$ collapses the step size far too
- * quickly to be useful within a finite run, so the scale is instead tied
- * \em linearly to \f$T_{q_v}(t)\f$ (which itself decays polynomially):
+ * quickly to be useful within a finite run, so the scale is instead the
+ * visiting temperature itself (which decays polynomially), measured in
+ * normalized parameter ranges:
  * \f[
- *   \tau(t) \;=\; \bar{L}\,\frac{T_{q_v}(t)}{T_{q_v}(1)} ,
+ *   \tau(t) \;=\; T_{q_v}(t) .
  * \f]
- * where \f$\bar{L}\f$ is the jump scale. The derived initial visiting temperature
- * is set to \f$T_{q_v}(1)=\bar{L}=1\f$ (one normalized parameter range), so that the
- * \em initial jump scale is exactly \f$\tau(1)=1\f$ -- the full normalized range --
- * and \f$\tau(t)\f$ then decays exactly with the visiting
+ * The derived initial visiting temperature is \f$T_{q_v}(1)=1\f$ (one normalized
+ * parameter range), so that the \em initial jump scale is \f$\tau(1)=1\f$ -- the
+ * full normalized range; an explicit \c t0 sets the initial jump scale to \c t0
+ * ranges. \f$\tau(t)\f$ then decays exactly with the visiting
  * temperature, giving broad early exploration and fine late refinement within a
  * finite iteration budget. For each chain we then form the jump
  * \f[
@@ -323,11 +332,9 @@ private:
     ///////////////////////////////////////////////////////////////////////
 
 public:
-    /** @brief The default constructor */
-    GGeneralizedSimulatedAnnealing() = default;
-    /** @brief A standard copy constructor */
+    /** @brief The default constructor: the stall limit of this algorithm is DEFAULT_GSA_MAX_STALL_IT */
+    GGeneralizedSimulatedAnnealing();
     GGeneralizedSimulatedAnnealing(const GGeneralizedSimulatedAnnealing &) = default;
-    /** @brief The destructor */
     ~GGeneralizedSimulatedAnnealing() override = default;
 
     /** @brief The settings struct of this algorithm */
@@ -355,9 +362,6 @@ protected:
     /***************************************************************************/
     // Virtual or overridden protected functions
 
-    /** @brief Adds local configuration options to a GParserBuilder object */
-    void addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) override;
-
     // load_() and compare_() are generated by the Gem::Common::GReflectiveInterfaceT base.
 
     /** @brief Resets the settings of this population to what was configured when optimize() was issued */
@@ -367,8 +371,6 @@ protected:
     void init() override;
     /** @brief Builds the run state of a new run: the chains and their cooling clocks */
     void initRunState_() override;
-    /** @brief Does any necessary finalization work */
-    void finalize() override;
 
     /** @brief Proposes a new point for every chain into its proposal slot */
     virtual void proposeMoves();
@@ -386,9 +388,6 @@ private:
     Fitness cycleLogic_() override;
     /** @brief Triggers fitness calculation of the relevant individuals via the one process consumer */
     void evaluatePopulation_() override;
-
-    /** @brief Retrieve a GPersonalityTraits object belonging to this algorithm */
-    std::shared_ptr<GPersonalityTraits> getPersonalityTraits_() const override;
 
     /**
      * @brief The evaluations of the next iteration: in the first one both slots of every chain
@@ -443,11 +442,6 @@ private:
     std::vector<double> chain_best_energy_;
     /// Per chain: the steps since the last improvement
     std::vector<std::uint32_t> chain_stall_;
-
-    /** @brief Checks the settings (settings_type::check()) */
-    void checkSettings_() const override {
-        settings_.check();
-    }
 
     settings_type settings_; ///< The settings of this algorithm
 };

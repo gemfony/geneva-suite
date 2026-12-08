@@ -33,6 +33,8 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard header files go here
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -72,19 +74,7 @@ class GGenomeLayout;
  * @tparam T The parameter type whose adaption floating-point type is being selected.
  */
 template <typename T>
-struct AdaptionFp {
-    using type = double;
-};
-template <>
-struct AdaptionFp<double> {
-    using type = double;
-};
-template <>
-struct AdaptionFp<float> {
-    using type = float;
-};
-template <typename T>
-using adaption_fp_t = AdaptionFp<T>::type;
+using adaption_fp_t = std::conditional_t<std::is_same_v<T, float>, float, double>;
 
 /******************************************************************************/
 /**
@@ -152,8 +142,7 @@ T foldConstrainedFP(const T &val, const T &lo, const T &hi) {
 
 /******************************************************************************/
 /**
- * The reflecting fold of GConstrainedIntT::transfer(), re-expressed as a free function over (val, lo,
- * hi). Integer ranges are CLOSED [lo, hi] (both boundaries included), unlike the half-open FP range.
+ * The reflecting fold of an integer, a free function over (val, lo, hi). Integer ranges are CLOSED [lo, hi] (both boundaries included), unlike the half-open FP range.
  * A type narrower than 64 bits is folded in std::int64_t: the width of its range (hi - lo + 1) and
  * the shifted values need one bit more than the type has. The result lies in [lo, hi].
  *
@@ -596,6 +585,22 @@ ng_scale_type<T> ngAnchor(ChannelLayout<T> const &ch, std::size_t k) {
 }
 
 /******************************************************************************/
+// NOLINTBEGIN(readability-avoid-nested-conditional-operator): a type-selection table, read top down
+/** @brief The position of the channel of a type: 0 double, 1 float, 2 int32, 3 bool (4: none) */
+template <typename T>
+inline constexpr std::size_t CHANNEL_INDEX = std::is_same_v<T, double>       ? 0
+                                           : std::is_same_v<T, float>        ? 1
+                                           : std::is_same_v<T, std::int32_t> ? 2
+                                           : std::is_same_v<T, bool>         ? 3
+                                                                             : 4;
+// NOLINTEND(readability-avoid-nested-conditional-operator)
+
+/** @brief The name of the value type of a channel, for messages */
+template <typename T>
+inline constexpr std::string_view CHANNEL_NAME =
+    std::array<std::string_view, 4>{"double", "float", "std::int32_t", "bool"}[CHANNEL_INDEX<T>];
+
+/******************************************************************************/
 /** @brief Identifies one of the four value channels (used to address a group across channels). */
 enum class ChannelTag : std::uint8_t {
     DOUBLE,
@@ -827,7 +832,8 @@ private:
 public:
     /***************************************************************************/
     // The special members are the compiler's: every structural member is copied or moved, and the
-    // cached content id is not (IdCache, below) -- a new or assigned-to layout recomputes it on first use.
+    // cached content id is not (Cache, below) -- a new or assigned-to layout recomputes it on first
+    // use.
 
     /***************************************************************************/
     /**
@@ -842,11 +848,12 @@ public:
      * @return A const reference to the cached content id.
      */
     const LayoutId &layoutId() const {
-        return id_cache_.cell.getOrCompute([this] { return computeLayoutId(); });
+        return cache_.id.getOrCompute([this] { return computeLayoutId(); });
     }
 
     /**
-     * @brief Drops the cached content id, so the next layoutId() recomputes it from the current structure.
+     * @brief Drops the cached content id and parameter counts (count()), so that the next call
+     * recomputes them from the current structure.
      *
      * The structural members (`d`, `f`, `i`, `b`, `labels`, `containers`) are public and therefore mutable from outside;
      * a caller that changes them after layoutId() has already been read must say so with this call, or the
@@ -859,7 +866,34 @@ public:
      *       race a concurrent layoutId() reader.
      */
     void invalidateId() {
-        id_cache_.cell.reset();
+        cache_.id.reset();
+        cache_.counts.reset();
+    }
+
+    /**
+     * @brief The channel of a value type
+     * @tparam T double, float, std::int32_t or bool (another type does not compile)
+     * @return The channel (const iff *this is const)
+     */
+    template <typename T, typename self_type>
+    [[nodiscard]] auto &channel(this self_type &self) {
+        using channel_type = std::
+            conditional_t<std::is_const_v<self_type>, const ChannelLayout<T>, ChannelLayout<T>>;
+        return std::get<channel_type &>(std::tie(self.d, self.f, self.i, self.b));
+    }
+
+    /**
+     * @brief The number of parameters of a type that an activity mode selects, computed once for
+     * all types and modes and cached beside the content id (invalidateId() drops both)
+     * @tparam T double, float, std::int32_t or bool
+     * @param am The activity mode
+     * @return The number of parameters
+     */
+    template <typename T>
+    [[nodiscard]] std::size_t count(ActivityMode am) const {
+        static_assert(CHANNEL_INDEX<T> < 4, "GGenomeLayout::count(): unsupported parameter type");
+        auto const &counts = cache_.counts.getOrCompute([this] { return computeCounts(); });
+        return counts[CHANNEL_INDEX<T>][static_cast<std::size_t>(am)];
     }
 
     /**
@@ -903,7 +937,7 @@ public:
      * @param name The label string to look up.
      * @return The id (index into `labels`) of the string, or -1 if it is not present.
      */
-    std::int32_t labelId(const std::string &name) const {
+    std::int32_t labelId(std::string_view name) const {
         for(std::size_t k = 0; k < labels.size(); ++k) {
             if(labels[k] == name) {
                 return static_cast<std::int32_t>(k);
@@ -931,16 +965,11 @@ public:
      * @return A vector of GroupRef for every group tagged with this label; empty if the label is not interned.
      */
     std::vector<GroupRef> groupsForLabel(const std::string &name) const {
-        std::vector<GroupRef> out;
         const std::int32_t id = labelId(name);
         if(id < 0) {
-            return out;
+            return {};
         }
-        collectGroups(d, ChannelTag::DOUBLE, id, out);
-        collectGroups(f, ChannelTag::FLOAT, id, out);
-        collectGroups(i, ChannelTag::INT32, id, out);
-        collectGroups(b, ChannelTag::BOOL, id, out);
-        return out;
+        return collectGroups([id](auto const &g) { return g.label_id == id; });
     }
 
     /***************************************************************************/
@@ -972,59 +1001,36 @@ public:
      * @return The groups; empty if no container has this path.
      */
     [[nodiscard]] std::vector<GroupRef> groupsInContainer(std::string_view path) const {
-        std::vector<GroupRef> out;
         const auto id = containerId(path);
         if(not id) {
-            return out;
+            return {};
         }
         const std::vector<std::uint8_t> inside = Detail::containerSubtreeIn(containers, *id);
-        collectGroupsIn(d, ChannelTag::DOUBLE, inside, out);
-        collectGroupsIn(f, ChannelTag::FLOAT, inside, out);
-        collectGroupsIn(i, ChannelTag::INT32, inside, out);
-        collectGroupsIn(b, ChannelTag::BOOL, inside, out);
-        return out;
+        return collectGroups([&inside](auto const &g) { return inside.at(g.container_id) != 0; });
     }
 
 private:
     /**
-     * @brief Appends a GroupRef for every group in one channel that carries the given label id.
-     * @tparam T The channel's value type.
-     * @param ch The channel to scan.
-     * @param tag The channel tag recorded in each emitted GroupRef.
-     * @param id The label id to match against each group's label_id.
-     * @param out The output vector that matching GroupRef entries are appended to.
+     * @brief Every group a predicate selects, across all channels, in channel order and in the
+     * order of the groups within a channel
+     * @param selects Called with a group's GroupStructure; true selects it
+     * @return The groups
      */
-    template <typename T>
-    static void collectGroups(
-        const ChannelLayout<T> &ch,
-        ChannelTag tag,
-        std::int32_t id,
-        std::vector<GroupRef> &out
-    ) {
-        for(std::size_t gi = 0; gi < ch.groups.size(); ++gi) {
-            if(ch.groups[gi].label_id == id) {
-                out.push_back(GroupRef{.channel = tag, .index = gi});
+    template <typename select_type>
+    [[nodiscard]] std::vector<GroupRef> collectGroups(const select_type &selects) const {
+        std::vector<GroupRef> out;
+        const auto collect = [&](auto const &ch, ChannelTag tag) {
+            for(std::size_t gi = 0; gi < ch.groups.size(); ++gi) {
+                if(selects(ch.groups[gi])) {
+                    out.push_back(GroupRef{.channel = tag, .index = gi});
+                }
             }
-        }
-    }
-
-    /**
-     * @brief Appends a GroupRef for every group in one channel whose container is marked.
-     * @tparam T The channel's value type. @param ch The channel. @param tag Its tag.
-     * @param inside Per container, 1 if its groups are wanted (Detail::containerSubtreeIn()). @param out Appended to.
-     */
-    template <typename T>
-    static void collectGroupsIn(
-        const ChannelLayout<T> &ch,
-        ChannelTag tag,
-        const std::vector<std::uint8_t> &inside,
-        std::vector<GroupRef> &out
-    ) {
-        for(std::size_t gi = 0; gi < ch.groups.size(); ++gi) {
-            if(inside.at(ch.groups[gi].container_id) != 0) {
-                out.push_back(GroupRef{.channel = tag, .index = gi});
-            }
-        }
+        };
+        collect(d, ChannelTag::DOUBLE);
+        collect(f, ChannelTag::FLOAT);
+        collect(i, ChannelTag::INT32);
+        collect(b, ChannelTag::BOOL);
+        return out;
     }
 
     /**
@@ -1137,42 +1143,73 @@ private:
         return h.id();
     }
 
+    /** @brief The parameter counts [channel: d/f/i/b][activity mode: ALL/ADAPTED/FIXED] */
+    using parameter_counts = std::array<std::array<std::size_t, 3>, 4>;
+
+    /**
+     * @brief Counts the parameters of every channel by activity mode
+     * @return The counts
+     */
+    parameter_counts computeCounts() const {
+        parameter_counts counts{};
+        std::apply(
+            [&counts](auto const &...ch) {
+                std::size_t c = 0;
+                ((counts[c++] = {ch.size(), adaptedOf(ch), ch.size() - adaptedOf(ch)}), ...);
+            },
+            std::tie(d, f, i, b)
+        );
+        return counts;
+    }
+
+    /**
+     * @brief The number of active parameters of a channel
+     * @param ch The channel @return The number
+     */
+    template <typename T>
+    static std::size_t adaptedOf(ChannelLayout<T> const &ch) {
+        return static_cast<std::size_t>(std::ranges::count_if(ch.active, [](std::uint8_t a) {
+            return a != 0;
+        }));
+    }
+
     /***************************************************************************/
     /**
-     * The lazily computed content id. A copy or a move does not carry it (the cell owns a mutex and
-     * describes the structure of the object it sits in): a new layout starts with a cold cell, and an
-     * assigned-to one drops its old id, as it may already have answered layoutId() for the structure it
-     * held before. So the layout's own special members can stay the compiler's.
+     * The lazily computed content id and parameter counts. A copy or a move does not carry them
+     * (each cell owns a mutex and describes the structure of the object it sits in): a new layout
+     * starts with cold cells, and an assigned-to one drops its old values, as it may already have
+     * answered for the structure it held before. So the layout's own special members can stay the
+     * compiler's.
      */
-    struct IdCache {
-        /** @brief A cold cell. */
-        IdCache() = default;
+    struct Cache {
+        /** @brief Cold cells. */
+        Cache() = default;
         /** @brief A copy starts cold. */
-        IdCache(const IdCache &) noexcept {
+        Cache(const Cache &) noexcept {
         }
         /** @brief A move starts cold. */
-        IdCache(IdCache &&) noexcept {
+        Cache(Cache &&) noexcept {
         }
-        /** @brief An assignment drops the cached id. @return *this */
-        IdCache &operator=(const IdCache &) noexcept {
-            cell.reset();
+        /** @brief An assignment drops the cached values. @return *this */
+        Cache &operator=(const Cache &) noexcept {
+            id.reset();
+            counts.reset();
             return *this;
         }
-        /** @brief A move assignment drops the cached id. @return *this */
-        IdCache &operator=(IdCache &&) noexcept {
-            cell.reset();
+        /** @brief A move assignment drops the cached values. @return *this */
+        Cache &operator=(Cache &&) noexcept {
+            id.reset();
+            counts.reset();
             return *this;
         }
-        /** @brief The destructor. */
-        ~IdCache() = default;
+        ~Cache() = default;
 
-        /**
-         * The cell; mutable because layoutId() is logically const on the immutable layout. It makes
-         * the first concurrent computation thread-safe and every later read lock-free.
-         */
-        mutable Gem::Common::Concurrency::GLoadOnceCellT<LayoutId> cell;
+        // Mutable because the layout is immutable once shared and its readers are const. Each cell
+        // makes the first concurrent computation thread-safe and every later read lock-free.
+        mutable Gem::Common::Concurrency::GLoadOnceCellT<LayoutId> id; ///< the content id
+        mutable Gem::Common::Concurrency::GLoadOnceCellT<parameter_counts> counts; ///< count()
     };
-    IdCache id_cache_; ///< the cached content id
+    Cache cache_; ///< the cached content id and parameter counts
 };
 
 /******************************************************************************/

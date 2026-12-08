@@ -317,9 +317,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `reclaim_lease_ms` and `give_up_window_ms` are the times `reclaim_lease` and `give_up_window`.
 - **A probability is called one** (a breaking change for configuration files): `amalgamation_likelihood`
   (EA, SA) is `amalgamation_probability`, GDelayIndividual's `throw_likelihood` is `throw_probability`
-  (the members follow), the meta-optimizer's keys of the EA's knobs spell `adaption_probability`
-  and `amalgamation_probability` (`init_min_adaption_probability`, `adaption_probability_range_lb`,
-  `adapt_adaption_probability_ub`, ...; before `init_min_ad_prob`, `amalgamation_lklh_lb`, ...).
+  (the members follow).
   `n_producer_threads` of `GOptimizer.json` is `n_random_number_threads` ("producer" is courtier's
   role of Geneva); the examples' option of that name follows.
 - **A key stands only where it acts, and its comment says first what 0 means.**
@@ -392,9 +390,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   read the file and at the start of every run.
   The meta-optimizer individual's own keys are `GMetaOptimizerSettings` (`metaSettings()`,
   `setMetaSettings()`, which also sets the number of results the target needs; members
-  `n_runs_per_optimization`, `fitness_target`, `mo_target`, `sub_ea_config`); its setters and
-  getters are gone. The generated keys of its factory (`init_KEY`, `KEY_lb`, `KEY_ub`) are a
-  run-time description, `tunableSettings(manifest)`, in place of `registerTunableOptions()`.
+  `tuning_file`, `n_runs_per_optimization`, `fitness_target`, `mo_target`, `sub_ea_config`,
+  `sub_adaption_config`, `sub_individual_config`); its setters and getters are gone.
 - **The external-evaluation protocol was rewritten** (a breaking change for external
   evaluators; the bundled `evaluator.py` was rewritten to match). The exchange files of an
   evaluation live in a run directory of its own (next entry on the external evaluator) instead of
@@ -518,6 +515,15 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   units, for bounds that are only nominal; integers at least 0.5, rounded), reflected at the ends of
   its range, a boolean one flipped with `scan_flip_probability` (0.1). A parameter without bounds
   takes its standard deviation from its initialization range and is not reflected.
+- **A parameter-scan specification is read into plain values:** `Genome::parseScanSpecs(text)`
+  returns `ScanSpecs`, a vector of `ScanSpec<T>` (index, boundaries, steps) per type and the item
+  count of a simple scan (`simple_scan_items`); `GParameterPropertyParser`, `GParPropSpecT` and
+  `SimpleScanSpec` are gone. The scan holds one `ScanAxis<T>` per scanned parameter in place of
+  `GScanParInterface`, `GBaseScanParT`, `GScanParT`, the leaves `GBScanPar`, `GInt32ScanPar`,
+  `GDScanPar`, `GFScanPar` and `fillWithData()`. The grammar, the key `parameter_options` and the
+  messages stay; a checkpoint of a scan written before does not load. `GProgressPlotMonitorT::getLabel()`
+  takes a `ScanSpec<fp_type>`. *Migration*: `parseScanSpecs(text).d` for `iterators<double>()`,
+  `simple_scan_items.value_or(0)` for `nSimpleScanItems()`.
 - **The parameter scan refuses a range beyond the bounds of its parameter** when the run starts (and
   a specification naming a parameter the individual does not have): such points were evaluated
   elsewhere than asked, a double clamped to its bound (several points at one value), an integer folded
@@ -1205,9 +1211,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   its index in the value channel of its type (`d(0, -1., 1., 10)`); a trailing label such as
   `d(0, -1., 1., 10, x)` is refused when the specification is parsed, with a message that names
   it (a progress plot names its variables with `setVariableNames()`). With the label the
-  remainder of the by-name addressing left: `parPropSpec<T>::index` replaces the
-  `(mode, name, index)` tuple `var` (and the `NAMEANDIDTYPE` alias),
-  `GScanParInterface::varIndex()` replaces `getVarAddress()`.
+  remainder of the by-name addressing left: `ScanSpec<T>::index` replaces the
+  `(mode, name, index)` tuple `var` (and the `NAMEANDIDTYPE` alias) and `getVarAddress()`.
 
 - **The genome-only marker is `static constexpr bool genome_only = true;`** (was
   `using gemfony_flat_individual = void;`, then `using genome_only = void;`, which stays valid
@@ -1656,8 +1661,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   factory's `getObject_()`, `get_()` and `configureProduct_(std::unique_ptr<prod_type> &)` follow.
   `auto p = factory.get()` and passing the result straight on into a `std::shared_ptr` compile as
   before; where a named product is to be shared, write `std::shared_ptr<T>{std::move(p)}`.
-  `provide()` still hands out a `std::shared_ptr`. `GMetaOptimizerIndividualT::addContent()` takes
-  the individual by reference, and `g_ptr_conversion()` has overloads for a non-const raw pointer
+  `provide()` still hands out a `std::shared_ptr`. `g_ptr_conversion()` has overloads for a non-const raw pointer
   and for a `std::unique_ptr` (which passes the ownership on).
 - **geneva: `GMETAOPT_DEF_INDCONFIG` was removed** from `GMetaOptimizerIndividualT.hpp`; nothing
   read it.
@@ -1937,13 +1941,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   the common interface's pointers. geneva's `networkData::compare()` therefore checks the
   contents of its training sets (it checked their number), and `trainingSet::compare()` finds sets
   of different sizes unequal (it read past the end of the shorter one).
-- **geneva: parameters follow clang-tidy's value/reference rules.** `GBaseScanParT`'s constructor takes `const
-  parPropSpec<T> &` and its type description by value; `GParameterPropertyParser` and
-  `GEvolutionaryAlgorithmPostOptimizer` take their string by value (and move it);
-  `GSwarmAlgorithm::pruneVelocity()` is `const`. The constructors `GLineFitIndividual(data_points)`
-  and `GMetaOptimizerIndividualFactoryT(config_file)` are `explicit`. *Migration*: calls compile
-  unchanged, except an implicit conversion to one of the two now-explicit types (write the
-  constructor call).
+- **geneva: parameters follow clang-tidy's value/reference rules.**
+  `GEvolutionaryAlgorithmPostOptimizer` takes its string by value (and moves it);
+  `GSwarmAlgorithm::pruneVelocity()` is `const`. The constructor `GLineFitIndividual(data_points)`
+  is `explicit`. *Migration*: calls compile unchanged, except an implicit conversion to
+  `GLineFitIndividual` (write the constructor call).
 - **Geneva's examples are ordered by topic.** `libs/geneva/examples/` holds `01-getting-started` to
   `07-without-goptimizer` (the algorithms driven without GOptimizer, `direct-ea`, `direct-sa`,
   `direct-swarm`), the example directories have names without numbers (`14_GCUDAWorker` is
@@ -2073,7 +2075,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | hook `informationFunction_(infoMode, const GOptimizationAlgorithmBase *)`, public `informationFunction()` | `observe_(InfoMode when, const GOptimizationAlgorithmBase &algorithm)`, public `observe()` |
   | `infoMode::INFOINIT` / `INFOPROCESSING` / `INFOEND` | `InfoMode::INIT` / `ITERATION` / `END` |
   | `GNAdpationsLogger`, `GAllSolutionFileLogger`, `GProcessingTimesLogger` | `GNAdaptionsMonitor`, `GAllSolutionsMonitor`, `GProcessingTimesMonitor` |
-  | `GProgressPlotterT` / `GProgressPlotter`, `GAdaptorPropertyLoggerT` / `GAdaptorPropertyLogger` | `GProgressPlotMonitorT` / `GProgressPlotMonitor`, `GAdaptorPropertyMonitorT` (the alias that added nothing is gone) |
+  | `GProgressPlotterT` / `GProgressPlotter`, `GAdaptorPropertyLoggerT` / `GAdaptorPropertyLogger` | `GProgressPlotMonitor`, `GAdaptorPropertyMonitor` (neither a template any more; see the monitors in section 9) |
   | `GAllSolutionsMonitor`: `setBoundaries(v)`, `getBoundaries()`, `boundariesActive()`, `setBoundariesInactive()` | `setFitnessThresholds(std::optional<std::vector<double>>)` (null: every solution), `fitnessThresholds()` |
   | `GAllSolutionsMonitor`: `setUseTrueFitness()` / `getUseTrueFitness()`, `setPrintInitial()` / `getPrintInitial()` | `setUseRawFitness()` / `usesRawFitness()`, `setRecordInitial()` / `recordsInitial()` |
   | `setCanvasDimensions(std::tuple)` of the plotting monitors | `setCanvasDimensions(x, y)` only |
@@ -2222,6 +2224,24 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   decade alike. The meta-EA evaluates at most `max_concurrent_runs` umbrellas at once
   (`GMetaUmbrellaI`), reports the candidates a stop request interrupted in one message, and with
   `max_duration` set it does not start a meta-iteration that would end beyond it.
+- **The in-process meta-optimizer reads the tuning description of the process mode** (a breaking
+  change for its configuration and code). `GMetaOptimizerIndividualT` tunes the knobs of the
+  description its key `tuning_file` names (default `config/GMetaOptimizerInProcessTuning.json`,
+  written with the sub-EA's parents, population size and cross-over likelihood when it is missing;
+  the part `knobs` only, parsed by the process mode's parser, `geneva/individuals/GMetaKnobs.hpp`).
+  A knob is a key of the sub-EA's configuration file, set with the new
+  `Gem::Common::setSettingValue()` (read back with `settingValue()`), or of its adaption file
+  (`sub_adaption_config`, read through the new `GAdaptionRules(json, origin)`). The eleven fixed knobs
+  and their keys (`init_n_children`, `sigma_range_lb`, ...), the derived ones (start percentages,
+  ranges), `getNParents()` ... `getSigmaSigma()`, `addContent()`, `tunableSettings()`,
+  `GMetaOptimizerIndividualFactoryT`, `registerIndividualFactory()`, the aliases `FACTORYTYPE`,
+  `GEvolutionaryAlgorithm::tunableManifest()`, `TunableParam`, `EaTunable` and
+  `GTunableManifest.hpp` are gone. Its factory is `Genome::GIndividualFactoryT`; the sub-individuals
+  come from the factory of the tuned type, which reads `sub_individual_config`. A checkpoint of
+  an in-process meta-run written before does not load. *Migration*: write the knobs as keys
+  (`population/n_parents`, `population/size`, `defaults/double/sigma` ...); replace
+  `GMetaOptimizerIndividualFactoryT<T>(file)` plus `registerIndividualFactory()` by
+  `GIndividualFactoryT<GMetaOptimizerIndividualT<T>>(file)`.
 - **`GMetaOptimizationMonitor` replaces `GOptOptMonitorT`** (stream "meta_optimization"): per
   iteration it records rank, fitness and every knob of the best candidates (`setNBest()`, default
   3) of either umbrella, and plots each over the iterations. `GOptOptMonitorT` with its eight fixed
@@ -2314,9 +2334,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   algorithm starts at 0. GOptimizer tells every algorithm how many iterations of the chain ran before
   it (`setChainOffset()`); a checkpoint carries that number, so a run resumed from a checkpoint
   of a later algorithm goes on counting where it stood. A copy of a monitor has no stream of its own. The default stream
-  names: `GFitnessMonitor` "best_fitness" (it now writes its data), `GProgressPlotMonitorT`
+  names: `GFitnessMonitor` "best_fitness" (it now writes its data), `GProgressPlotMonitor`
   "progress", `GAllSolutionsMonitor` "all_solutions", `GNAdaptionsMonitor` "n_adaptions",
-  `GAdaptorPropertyMonitorT` "adaptor_properties", `GProcessingTimesMonitor` "processing_times",
+  `GAdaptorPropertyMonitor` "adaptor_properties", `GProcessingTimesMonitor` "processing_times",
   `GMetaOptimizationMonitor` "meta_optimization"; `setStreamName()` changes it. `GStandardMonitor` writes
   its summary through the logger, as before, and is registered only when a program registers it.
 - **`record_best_fitness` in `GOptimizer.json`** (default `false`) registers a `GFitnessMonitor`
@@ -2332,18 +2352,30 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `setPrintWithCommas()`, `setShowIterationBoundaries()` -- a CSV file has a header line and
   commas); `GProcessingTimesMonitor`'s two canvases (one plot now:
   `setCanvasDimensions()`). Constructors: `GAllSolutionsMonitor(fitness_thresholds)`,
-  `GAdaptorPropertyMonitorT(adaptor_name, property)`, `GProcessingTimesMonitor(n_bins_x, n_bins_y)`. The constants `DEFAULTROOTRESULTFILEOM`, `DEFAULTXDIMOM` and
+  `GAdaptorPropertyMonitor(channel)`, `GProcessingTimesMonitor(n_bins_x, n_bins_y)`. The constants `DEFAULTROOTRESULTFILEOM`, `DEFAULTXDIMOM` and
   `DEFAULTYDIMOM` are gone. 1.99 keeps no archive compatibility: a checkpoint written before
   this change that holds such a monitor is not meant to load.
 - **Corrected on the way.** The progress plotter of a GOptimizer chain kept only the last algorithm's
-  data; `GNAdaptionsMonitor` and `GAdaptorPropertyMonitorT` shared the default file `NAdaptions.C`.
-  `GAdaptorPropertyMonitorT` with `setMonitorBestOnly()` records the sigma the best individual
+  data; `GNAdaptionsMonitor` and `GAdaptorPropertyMonitor` shared the default file `NAdaptions.C`.
+  `GAdaptorPropertyMonitor` with `setMonitorBestOnly()` records the sigma the best individual
   carries (from its archive entry), no longer the configured start sigma.
   A CSV row whose text holds a line break spans several lines of the file; it is now read as one
   row, so it survives the cut-back of a resumed file and reaches `GCsvSink::readRows()` and the
   plot of a resumed stream. A stream one of whose sinks fails to open takes no further row
   (before, the next rows went to sinks that were never opened), and the end of a handle and
   `closeAll()` report a failure of a sink of any type through the log.
+- **The monitors share what they had each.** `GRecordingMonitor` holds the stream and its name
+  (`setStreamName()`, `streamName()`) of every recording monitor, `GPlottingMonitor` the canvas
+  (`setCanvasDimensions()`, `canvasDimensions()`) and the print command (`setAddPrintCommand()`,
+  `addPrintCommand()`) of those that draw; `GProcessingTimesMonitor` gains the print command.
+  `GProgressPlotMonitorT<fp_type>` is `GProgressPlotMonitor`, for double variables (the only type
+  registered for a checkpoint); a profiled variable without a name is "var<index>" on its axis as in
+  its column, and `getLabel()` is gone. `GAdaptorPropertyMonitorT<num_type>`, whose parameter was not
+  used, is `GAdaptorPropertyMonitor`: it records the sigmas of one value channel
+  (`setChannel(Genome::ChannelTag)`, double by default; the bool channel is refused), in place of an
+  adaptor name and a property name of which only "GDoubleGaussAdaptor", "GFloatGaussAdaptor",
+  "GInt32GaussAdaptor" and "sigma" recorded anything -- every other value recorded nothing, without a
+  word. `readAdaptionSigmas()` takes the channel in place of the adaptor name.
 - **The log file is a stream.** `GRecordLogTarget` (columns time, severity, source, text; plain
   text with `GTextSink`) replaces `GFileLogger`; a target may override `log(message, LogType)`.
 - **courtier's end-of-run report.** When the launcher releases a consumer that counts something,

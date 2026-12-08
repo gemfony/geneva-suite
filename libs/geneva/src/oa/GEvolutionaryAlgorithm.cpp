@@ -64,7 +64,6 @@
 #include <future>
 #include <iterator>
 #include <memory>
-#include <mutex>
 #include <optional>
 #include <ostream>
 #include <ranges>
@@ -140,14 +139,6 @@ void GEvolutionaryAlgorithmSettings::check() const {
 
 /******************************************************************************/
 
-void GType::resetToOptimizationStart_() {
-    GParChild::resetToOptimizationStart_();
-}
-
-/******************************************************************************/
-
-/******************************************************************************/
-
 void GType::extractCurrentParetoIndividuals(
     std::vector<std::unique_ptr<Genome::GGenome>> &pareto_inds
 ) {
@@ -187,105 +178,6 @@ GType::evaluatePopulationRange_(std::size_t start, std::size_t end) {
         return Gem::Courtier::SubmissionStatus{.is_complete = true, .has_errors = false};
     }
     return this->workOnPopulation(start, end);
-}
-
-/******************************************************************************/
-
-std::vector<TunableParam> GType::tunableManifest() {
-    namespace Knob = EaTunable;
-    // The keys of amalgamation and of the two start positions predate the knobs' names
-    return {
-        // The upper bound of the parents does not exceed the lower bound of the children, so that
-        // every point of the search space fits a comma selection (2 * n_parents <= population)
-        {.name = Knob::N_PARENTS,
-         .is_integer = true,
-         .init = 1.,
-         .lower = 1.,
-         .upper = 5.,
-         .description = "number of parents",
-         .config_key = "",
-         .fixed_range = false},
-        {.name = Knob::N_CHILDREN,
-         .is_integer = true,
-         .init = 100.,
-         .lower = 5.,
-         .upper = 250.,
-         .description = "number of children",
-         .config_key = "",
-         .fixed_range = false},
-        {.name = Knob::AMALGAMATION,
-         .is_integer = false,
-         .init = 0.,
-         .lower = 0.,
-         .upper = 1.,
-         .description = "likelihood that a child is created by cross-over",
-         .config_key = "amalgamation_probability",
-         .fixed_range = false},
-        {.name = Knob::MIN_AD_PROB,
-         .is_integer = false,
-         .init = 0.,
-         .lower = 0.,
-         .upper = 0.1,
-         .description = "lower bound of the adaption probability",
-         .config_key = "min_adaption_probability",
-         .fixed_range = false},
-        {.name = Knob::AD_PROB_RANGE,
-         .is_integer = false,
-         .init = 0.9,
-         .lower = 0.1,
-         .upper = 0.9,
-         .description = "range of the adaption probability above its lower bound",
-         .config_key = "adaption_probability_range",
-         .fixed_range = false},
-        {.name = Knob::AD_PROB_START_PCT,
-         .is_integer = false,
-         .init = 1.,
-         .lower = 0.,
-         .upper = 1.,
-         .description = "start of the adaption probability within its range",
-         .config_key = "adaption_probability_start_percentage",
-         .fixed_range = true},
-        {.name = Knob::ADAPT_AD_PROB,
-         .is_integer = false,
-         .init = 0.1,
-         .lower = 0.,
-         .upper = 1.,
-         .description = "strength of the adaption probability's self-adaption",
-         .config_key = "adapt_adaption_probability",
-         .fixed_range = false},
-        {.name = Knob::MIN_SIGMA,
-         .is_integer = false,
-         .init = 0.001,
-         .lower = 0.001,
-         .upper = 0.09999,
-         .description = "lower bound of sigma",
-         .config_key = "",
-         .fixed_range = false},
-        {.name = Knob::SIGMA_RANGE,
-         .is_integer = false,
-         .init = 0.2,
-         .lower = 0.1,
-         .upper = 0.9,
-         .description = "range of sigma above its lower bound",
-         .config_key = "",
-         .fixed_range = false},
-        {.name = Knob::SIGMA_RANGE_PCT,
-         .is_integer = false,
-         .init = 1.,
-         .lower = 0.,
-         .upper = 1.,
-         .description = "start of sigma within its range",
-         .config_key = "sigma_range_percentage",
-         .fixed_range = true},
-        {.name = Knob::SIGMA_SIGMA,
-         .is_integer = false,
-         .init = 0.1,
-         .lower = 0.,
-         .upper = 1.,
-         .description = "strength of sigma's self-adaption",
-         .config_key = "",
-         .fixed_range = false}
-    };
 }
 
 /******************************************************************************/
@@ -431,11 +323,6 @@ void GType::updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_
 
 /******************************************************************************/
 
-void GType::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    GParChild::addConfigurationOptions_(gpb);
-    Gem::Common::registerFileSettings(gpb, settings_);
-}
-
 /******************************************************************************/
 
 void GType::populationSanityChecks_() const {
@@ -446,7 +333,7 @@ void GType::populationSanityChecks_() const {
 /******************************************************************************/
 
 void GType::evaluatePopulation_() {
-    const std::tuple<std::size_t, std::size_t> range = getEvaluationRange_();
+    const auto [first, last] = getEvaluationRange_();
 
     // The population may be larger than its size: the first iteration of a later algorithm of a
     // GOptimizer chain holds every individual the one before handed over, and selectBest_() reduces
@@ -462,11 +349,11 @@ void GType::evaluatePopulation_() {
     // The parents (evaluated in the first iteration only) may not be replaced by a substitute when
     // their evaluation fails: a failed parent is evaluated again within the policy's budgets, or the
     // run ends. A child may be.
-    for(std::size_t i = std::get<0>(range); i < std::get<1>(range); ++i) {
+    for(std::size_t i = first; i < last; ++i) {
         population().at(i)->setSubstitutable(i >= this->nParents());
     }
 
-    const auto status = this->evaluatePopulationRange_(std::get<0>(range), std::get<1>(range));
+    const auto status = this->evaluatePopulationRange_(first, last);
 
     // Only an evaluation outside courtier (the meta-EA's) can leave unusable individuals behind
     this->discardUnusableItems_(status);
@@ -477,14 +364,6 @@ void GType::evaluatePopulation_() {
 /******************************************************************************/
 
 void GType::selectBest_() {
-    checkThat(
-        this->size() - settings_.n_parents >= this->defaultNChildren(),
-        "Too few children: ",
-        this->size() - this->nParents(),
-        " < ",
-        this->defaultNChildren()
-    );
-
     // Measure the offspring success rate (children vs. their OWN parent) NOW, while the population is
     // still laid out as parents [0, np) + children [np, size) -- i.e. before the sort below reorders
     // it. driveGlobalSigmaController() (called at the end, after selection) consumes the stored value.
@@ -529,14 +408,7 @@ void GType::selectBest_() {
 
     this->markParents();
 
-    checkThat(
-        this->size() >= this->configuredPopulationSize(),
-        "population size ",
-        this->size(),
-        " is smaller than ",
-        this->configuredPopulationSize()
-    );
-
+    // fixAfterJobSubmission() has restored at least the nominal size; the surplus goes
     population().resize(this->nParents() + this->defaultNChildren());
 
     // Drive the global-sigma controller (a no-op for the self-adaptive modes), now that the new parents
@@ -546,16 +418,25 @@ void GType::selectBest_() {
 
 /******************************************************************************/
 
-std::shared_ptr<GPersonalityTraits> GType::getPersonalityTraits_() const {
-    return std::make_shared<personality_traits_type>();
-}
-
 /******************************************************************************/
 // Step-control machinery
 /******************************************************************************/
 
 void GType::init() {
     GParChild::init();
+
+    const bool pareto = settings_.sorting_mode == SortingMode::MU_PLUS_NU_PARETO ||
+                        settings_.sorting_mode == SortingMode::MU_COMMA_NU_PARETO;
+    if(pareto and not population().at(0)->hasMultipleFitnessCriteria()) {
+        GEM_LOGGER
+            << "A PARETO sorting mode was selected, but the individuals expose only a single"
+            << '\n'
+            << "fitness criterion. Pareto selection therefore degenerates to single-objective"
+            << '\n'
+            << (settings_.sorting_mode == SortingMode::MU_PLUS_NU_PARETO ? "MUPLUSNU" : "MUCOMMANU")
+            << " selection." << '\n'
+            << GEM_WARNING;
+    }
 
     // Mirror the chosen knobs onto the OA-owned config so the kernels read them.
     installStepController();
@@ -570,15 +451,11 @@ void GType::init() {
 void GType::initRunState_() {
     GParChild::initRunState_();
 
-    if(this->adaption_config_ and (settings_.step_control == StepControl::ONE_FIFTH or
-                                   settings_.step_control == StepControl::CSA)) {
+    if(settings_.step_control == StepControl::ONE_FIFTH or
+       settings_.step_control == StepControl::CSA) {
         p_sigma_ = 0.;
-        global_sigma_ = this->empty() ? 1.
-                                      : readRepresentativeSigma(
-                                            population().at(0)->scratch(),
-                                            *this->adaption_config_,
-                                            1.
-                                        );
+        global_sigma_ =
+            readRepresentativeSigma(population().at(0)->scratch(), *this->adaption_config_, 1.);
     }
 }
 
@@ -649,10 +526,6 @@ void GType::adoptAdaptionRates_(GAdaptionConfig &cfg) const {
  */
 void GType::installStepController() {
     const auto &cfg = this->adaption_config_;
-    if(not cfg) {
-        return; // a non-adapting / non-flat individual: nothing to install
-    }
-
     controller_dim_ = adaptedDimension(*cfg);
 
     switch(settings_.step_control) {
@@ -742,9 +615,6 @@ void GType::driveGlobalSigmaController() {
         return;
     }
     const auto &cfg = this->adaption_config_;
-    if(not cfg || this->empty()) {
-        return;
-    }
 
     // The success rate was measured before selection reordered the population (measureOffspringSuccess_):
     // the fraction of children at least as good as their own parent -- the Rechenberg signal.
@@ -813,9 +683,6 @@ void GType::recombine() {
         return; // the global-sigma modes share one sigma already
     }
     const auto &cfg = this->adaption_config_;
-    if(not cfg || this->empty()) {
-        return;
-    }
 
     const std::size_t np = this->nParents();
     if(np < 2) {
@@ -931,17 +798,8 @@ void GType::selectParetoParents(bool include_parents) {
 /******************************************************************************/
 
 void GType::sortMuPlusNuParetoMode() {
+    // init() has warned that a single criterion makes the Pareto selection a plain one
     if(not(*population().begin())->hasMultipleFitnessCriteria()) {
-        static std::once_flag warned;
-        std::call_once(warned, [] {
-            GEM_LOGGER
-                << "A PARETO sorting mode was selected, but the individuals expose only a single"
-                << '\n'
-                << "fitness criterion. Pareto selection therefore degenerates to single-objective"
-                << '\n'
-                << "MUPLUSNU selection." << '\n'
-                << GEM_WARNING;
-        });
         this->sortMuPlusNuMode();
         return;
     }
@@ -952,17 +810,8 @@ void GType::sortMuPlusNuParetoMode() {
 /******************************************************************************/
 
 void GType::sortMuCommaNuParetoMode() {
+    // init() has warned that a single criterion makes the Pareto selection a plain one
     if(not(*population().begin())->hasMultipleFitnessCriteria()) {
-        static std::once_flag warned;
-        std::call_once(warned, [] {
-            GEM_LOGGER
-                << "A PARETO sorting mode was selected, but the individuals expose only a single"
-                << '\n'
-                << "fitness criterion. Pareto selection therefore degenerates to single-objective"
-                << '\n'
-                << "MUCOMMANU selection." << '\n'
-                << GEM_WARNING;
-        });
         this->sortMuCommaNuMode();
         return;
     }

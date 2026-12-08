@@ -54,7 +54,7 @@
 #include "common/GFileExchangeRun.hpp"
 #include "common/GJsonIO.hpp"
 #include "common/GStopRequest.hpp"
-#include "geneva/genome/GGenomeBuilder.hpp"
+#include "geneva/individuals/GMetaKnobs.hpp"
 
 namespace Gem::Geneva::Individuals {
 
@@ -73,22 +73,6 @@ constexpr std::array<std::string_view, 7> TUNING_PARTS{
     "arguments",
     "template_directory",
     "fixed"
-};
-
-/** @brief A knob of the tuning description */
-struct GKnob {
-    std::string file;       ///< the configuration file
-    std::string key;        ///< the path of the key in it, a/b
-    bool is_integer{false}; ///< "int" (else "double")
-    bool is_log{false};     ///< "scale": "log": the genome holds log10 of the value
-    double lower{0.};       ///< the lower end of its range
-    double upper{0.};       ///< the upper end of its range
-    double init{0.};        ///< its start value
-
-    /** @brief The label of its group in the genome @return "FILE:KEY" */
-    [[nodiscard]] std::string label() const {
-        return file + ":" + key;
-    }
 };
 
 /** @brief The tuning description, an object with known parts @param text Its JSON text */
@@ -110,127 +94,19 @@ Json::object tuningOf(std::string const &text) {
     return t;
 }
 
-/** @brief A number of the tuning description @param o The object @param name The member */
-double numberOf(Json::object const &o, std::string_view name) {
-    auto const *v = o.if_contains(name);
-    checkThat(
-        v != nullptr and v->is_number(),
-        "The tuning description lacks the number \"",
-        std::string(name),
-        "\""
-    );
-    return v->to_number<double>();
-}
-
-/** @brief A string of the tuning description @param o The object @param name The member */
-std::string stringOf(Json::object const &o, std::string_view name) {
-    auto const *v = o.if_contains(name);
-    checkThat(
-        v != nullptr and v->is_string(),
-        "The tuning description lacks the text \"",
-        std::string(name),
-        "\""
-    );
-    return std::string(v->as_string());
-}
-
-/** @brief The knobs of the tuning description, checked @param t The tuning description */
-std::vector<GKnob> knobsOf(Json::object const &t) {
-    std::vector<GKnob> knobs;
-    for(auto const &v : t.at("knobs").as_array()) {
-        Json::object const &k = v.as_object();
-        std::string const type = stringOf(k, "type");
-        checkThat(
-            type == "double" or type == "int",
-            "A knob has the type \"",
-            type,
-            R"("; known are "double" and "int")"
-        );
-        std::string const scale = k.contains("scale") ? stringOf(k, "scale") : "linear";
-        checkThat(
-            scale == "linear" or scale == "log",
-            "A knob has the scale \"",
-            scale,
-            R"("; known are "linear" and "log")"
-        );
-        GKnob knob{
-            .file = stringOf(k, "file"),
-            .key = stringOf(k, "key"),
-            .is_integer = type == "int",
-            .is_log = scale == "log",
-            .lower = numberOf(k, "lower"),
-            .upper = numberOf(k, "upper"),
-            .init = numberOf(k, "init")
-        };
-        checkThat(
-            knob.lower <= knob.init and knob.init <= knob.upper,
-            "The knob ",
-            knob.label(),
-            " needs lower <= init <= upper"
-        );
-        // A log scale searches each decade alike, so it needs a positive range of real numbers
-        checkThat(
-            not knob.is_log or (not knob.is_integer and knob.lower > 0.),
-            "The knob ",
-            knob.label(),
-            R"( has the scale "log", which needs the type "double" and lower > 0)"
-        );
-        knobs.push_back(std::move(knob));
-    }
-    checkThat(not knobs.empty(), "The tuning description has no knob");
-    return knobs;
-}
-
 /** @brief The budget of the tuning description, checked @param t The tuning description */
 OA::GMetaBudget budgetOf(Json::object const &t) {
     Json::object const &b = t.at("budget").as_object();
     OA::GMetaBudget const budget{
-        .start = numberOf(b, "start"),
-        .factor = numberOf(b, "factor"),
-        .cap = static_cast<std::uint32_t>(numberOf(b, "cap"))
+        .start = tuningNumberOf(b, "start"),
+        .factor = tuningNumberOf(b, "factor"),
+        .cap = static_cast<std::uint32_t>(tuningNumberOf(b, "cap"))
     };
     checkThat(
         budget.start >= 1. and budget.factor >= 1. and budget.cap >= 1,
         "The budget needs start >= 1, factor >= 1 and cap >= 1"
     );
     return budget;
-}
-
-/**
- * @brief The values of the knobs in their order: each channel of the genome holds its knobs in
- * that order (buildGenome()) @param g The genome @param knobs The knobs
- */
-std::vector<double> knobValues(Genome::GGenome const &g, std::vector<GKnob> const &knobs) {
-    std::vector<std::int32_t> ints;
-    std::vector<double> doubles;
-    if(g.countParameters<std::int32_t>() > 0) {
-        ints = g.parameterValues<std::int32_t>();
-    }
-    if(g.countParameters<double>() > 0) {
-        doubles = g.parameterValues<double>();
-    }
-    std::vector<double> values;
-    std::size_t i = 0;
-    std::size_t d = 0;
-    for(auto const &knob : knobs) {
-        double const value = knob.is_integer ? static_cast<double>(ints.at(i++)) : doubles.at(d++);
-        values.push_back(knob.is_log ? std::pow(10., value) : value);
-    }
-    return values;
-}
-
-/** @brief Sets the value at the path a/b of an override document */
-void setAt(Json::object &doc, std::string const &key, Json::value value) {
-    Json::object *o = &doc;
-    auto const parts = Gem::Common::splitString(key, "/");
-    for(std::size_t i = 0; i + 1 < parts.size(); ++i) {
-        Json::value &next = (*o)[parts[i]];
-        if(not next.is_object()) {
-            next = Json::object();
-        }
-        o = &next.as_object();
-    }
-    (*o)[parts.back()] = std::move(value);
 }
 
 /**
@@ -281,30 +157,7 @@ double bestFitnessOf(std::string const &csv, std::filesystem::path const &dir) {
 Genome::GGenomeData GMetaOptimizerProgramIndividual::buildGenome(const Config &c) {
     Json::object const t = tuningOf(Gem::Common::loadTextDataFromFile(c.tuning_file));
     static_cast<void>(budgetOf(t));
-    Genome::GGenomeBuilder b;
-    for(auto const &knob : knobsOf(t)) {
-        if(knob.is_integer) {
-            b.add<std::int32_t>(Genome::Bounds{
-                                    .lower = static_cast<std::int32_t>(knob.lower),
-                                    .upper = static_cast<std::int32_t>(knob.upper)
-                                })
-                .init(static_cast<std::int32_t>(knob.init))
-                .label(knob.label());
-        }
-        else if(knob.is_log) {
-            b.add<double>(
-                 Genome::Bounds{.lower = std::log10(knob.lower), .upper = std::log10(knob.upper)}
-            )
-                .init(std::log10(knob.init))
-                .label(knob.label());
-        }
-        else {
-            b.add<double>(Genome::Bounds{.lower = knob.lower, .upper = knob.upper})
-                .init(knob.init)
-                .label(knob.label());
-        }
-    }
-    return b.build();
+    return metaKnobGenome(metaKnobsOf(t));
 }
 
 /******************************************************************************/
@@ -383,8 +236,8 @@ GMetaOptimizerProgramIndividual::subRunTimeLimit(std::uint32_t meta_iteration) c
  * @return "FILE:KEY" and the value of each knob, in the order of the tuning description
  */
 std::vector<std::pair<std::string, double>> GMetaOptimizerProgramIndividual::knobs() const {
-    auto const all = knobsOf(tuningOf(tuning_));
-    auto const values = knobValues(*this, all);
+    auto const all = metaKnobsOf(tuningOf(tuning_));
+    auto const values = metaKnobValues(*this, all);
     std::vector<std::pair<std::string, double>> result;
     result.reserve(all.size());
     for(std::size_t k = 0; k < all.size(); ++k) {
@@ -424,10 +277,10 @@ GMetaOptimizerProgramIndividual::configFiles(std::uint32_t meta_iteration) const
         }
     }
 
-    auto const knobs = knobsOf(t);
-    auto const values = knobValues(*this, knobs);
+    auto const knobs = metaKnobsOf(t);
+    auto const values = metaKnobValues(*this, knobs);
     for(std::size_t k = 0; k < knobs.size(); ++k) {
-        setAt(
+        setJsonAt(
             overrides[knobs[k].file],
             knobs[k].key,
             knobs[k].is_integer ? Json::value(static_cast<std::int64_t>(values[k]))
@@ -435,16 +288,16 @@ GMetaOptimizerProgramIndividual::configFiles(std::uint32_t meta_iteration) const
         );
     }
     Json::object const &b = t.at("budget").as_object();
-    setAt(
-        overrides[stringOf(b, "file")],
-        stringOf(b, "key"),
+    setJsonAt(
+        overrides[tuningStringOf(b, "file")],
+        tuningStringOf(b, "key"),
         Json::value(static_cast<std::int64_t>(budgetOf(t).iterations(meta_iteration)))
     );
-    setAt(overrides["GOptimizer.json"], "record_best_fitness", Json::value(true));
+    setJsonAt(overrides["GOptimizer.json"], "record_best_fitness", Json::value(true));
 
     std::vector<std::pair<std::filesystem::path, std::string>> files;
     std::set<std::string> found;
-    std::filesystem::path const base = stringOf(t, "base_config_directory");
+    std::filesystem::path const base = tuningStringOf(t, "base_config_directory");
     for(auto const &entry : std::filesystem::directory_iterator(base)) {
         std::string const name = entry.path().filename().string();
         if(entry.path().extension() != ".json") {
@@ -479,8 +332,8 @@ GMetaOptimizerProgramIndividual::configFiles(std::uint32_t meta_iteration) const
  * @return One "FILE:KEY = VALUE" per line
  */
 std::string GMetaOptimizerProgramIndividual::print() const {
-    auto const knobs = knobsOf(tuningOf(tuning_));
-    auto const values = knobValues(*this, knobs);
+    auto const knobs = metaKnobsOf(tuningOf(tuning_));
+    auto const values = metaKnobValues(*this, knobs);
     std::ostringstream out;
     for(std::size_t k = 0; k < knobs.size(); ++k) {
         out << knobs[k].label() << " = " << values[k] << '\n';
@@ -500,7 +353,7 @@ std::string GMetaOptimizerProgramIndividual::print() const {
 std::vector<double> GMetaOptimizerProgramIndividual::evaluate() const {
     Json::object const t = tuningOf(tuning_);
     Gem::Common::GFileExchangeSpec spec;
-    spec.program = stringOf(t, "program");
+    spec.program = tuningStringOf(t, "program");
     if(auto const *arguments = t.if_contains("arguments")) {
         for(auto const &argument : arguments->as_array()) {
             spec.arguments.emplace_back(argument.as_string());

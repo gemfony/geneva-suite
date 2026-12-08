@@ -38,6 +38,7 @@
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <chrono>
 #include <cstddef>
@@ -90,7 +91,7 @@ public:
         this->setGenome(b.build());
     }
 
-    OA::GAdaptionConfig testAdaptionConfig() const {
+    [[nodiscard]] OA::GAdaptionConfig testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
         cfg.groupDouble(0).gauss(
             {.sigma = 0.05,
@@ -103,7 +104,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->template parameterValues<double>();
         double s = 0.;
         for(double const x : v) {
@@ -178,12 +179,12 @@ void runUnder(
 /******************************************************************************/
 
 TEST_CASE(
-    "GProgressPlotMonitorT records its stream and draws a valid ROOT macro",
+    "GProgressPlotMonitor records its stream and draws a valid ROOT macro",
     "[monitor][plot][oa]"
 ) {
     GRecordDirectory const dir("progress");
     // One profiled floating-point variable (parameter index 0) -> a 2D "fitness vs. parameter" graph.
-    auto const monitor = std::make_shared<Gem::Geneva::GProgressPlotMonitorT<double>>();
+    auto const monitor = std::make_shared<Gem::Geneva::GProgressPlotMonitor>();
     monitor->setProfileSpec("d(0, -10, 10, 100)");
     REQUIRE(monitor->nProfileVars() == 1);
     REQUIRE(monitor->streamName() == "progress");
@@ -203,11 +204,11 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE(
-    "GProgressPlotMonitorT names its axes and draws a 2-d profile over a heat map of the function",
+    "GProgressPlotMonitor names its axes and draws a 2-d profile over a heat map of the function",
     "[monitor][plot][oa]"
 ) {
     GRecordDirectory const dir("landscape");
-    auto const monitor = std::make_shared<Gem::Geneva::GProgressPlotMonitorT<double>>();
+    auto const monitor = std::make_shared<Gem::Geneva::GProgressPlotMonitor>();
     monitor->setProfileSpec("d(0, -5, 5), d(1, -5, 5)");
     monitor->setVariableNames({"x", "y"});
     monitor->setLandscapeResolution(7);
@@ -215,7 +216,7 @@ TEST_CASE(
 
     // The settings belong to the monitor's configuration, so a copy carries them.
     // NOLINTNEXTLINE(performance-unnecessary-copy-initialization): the copy constructor is under test
-    Gem::Geneva::GProgressPlotMonitorT<double> const copy(*monitor);
+    Gem::Geneva::GProgressPlotMonitor const copy(*monitor);
     CHECK(copy.variableNames() == monitor->variableNames());
     CHECK(copy.landscapeResolution() == 7);
 
@@ -224,10 +225,10 @@ TEST_CASE(
     // The columns are named after the variables; the landscape is part of the plot only.
     CHECK(linesOf(dir / "progress.csv").at(0) == "algorithm,iteration,chain_iteration,x,y,fitness");
     const std::string content = loadTextDataFromFile(dir / "progress.C");
-    // The axes carry the given names instead of "variable id N" ...
+    // The axes carry the given names instead of "var<index>" ...
     CHECK(content.contains("SetTitle(\"x\")"));
     CHECK(content.contains("SetTitle(\"y\")"));
-    CHECK_FALSE(content.contains("variable id"));
+    CHECK_FALSE(content.contains("SetTitle(\"var0\")"));
     // ... the function, sampled on the 7 x 7 grid, is a heat map on the floor (the floor cells) without
     // its surface, and the candidates lie above it with their shadows on the floor.
     CHECK(content.contains("TGraph2D *graph__0 = new TGraph2D(49,"));
@@ -240,7 +241,7 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE(
-    "GProgressPlotMonitorT shows the canvas label as the one title of its one pad",
+    "GProgressPlotMonitor shows the canvas label as the one title of its one pad",
     "[monitor][plot][oa]"
 ) {
     // One, two (without a landscape) and three profiled variables: the canvas label is the title of
@@ -249,7 +250,7 @@ TEST_CASE(
     const std::string label = "Progress of the title check";
     for(const std::string spec :
         {"d(0, -5, 5)", "d(0, -5, 5), d(1, -5, 5)", "d(0, -5, 5), d(1, -5, 5), d(2, -5, 5)"}) {
-        auto const monitor = std::make_shared<Gem::Geneva::GProgressPlotMonitorT<double>>();
+        auto const monitor = std::make_shared<Gem::Geneva::GProgressPlotMonitor>();
         monitor->setProfileSpec(spec);
         monitor->setCanvasLabel(label);
         monitor->setStreamName("title");
@@ -265,11 +266,11 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE(
-    "GProgressPlotMonitorT with no profiled variable records the fitness without a plot",
+    "GProgressPlotMonitor with no profiled variable records the fitness without a plot",
     "[monitor][plot][oa]"
 ) {
     GRecordDirectory const dir("unprofiled");
-    auto const monitor = std::make_shared<Gem::Geneva::GProgressPlotMonitorT<double>>();
+    auto const monitor = std::make_shared<Gem::Geneva::GProgressPlotMonitor>();
     REQUIRE(monitor->nProfileVars() == 0);
     runUnder(monitor, 8, 2);
 
@@ -334,18 +335,18 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE("The settings of the plot monitors read back as they were set", "[monitor][plot]") {
-    using Gem::Geneva::GProgressPlotMonitorT;
+    using Gem::Geneva::GProgressPlotMonitor;
     using canvas_type = std::tuple<std::uint32_t, std::uint32_t>;
 
     SECTION(
         "the progress monitor: the constructor's two flags, the canvas, the label, the profile"
     ) {
-        const GProgressPlotMonitorT<double> flagged(true, false);
+        const GProgressPlotMonitor flagged(true, false);
         CHECK(flagged.monitorBestOnly());
         CHECK_FALSE(flagged.monitorValidOnly());
         CHECK(flagged.canvasDimensions() == canvas_type(1024, 768));
 
-        GProgressPlotMonitorT<double> monitor;
+        GProgressPlotMonitor monitor;
         CHECK_FALSE(monitor.addPrintCommand());
         monitor.setAddPrintCommand(true);
         CHECK(monitor.addPrintCommand());
@@ -375,13 +376,12 @@ TEST_CASE("The settings of the plot monitors read back as they were set", "[moni
     }
 
     SECTION("the monitor of an adaptor's property") {
-        Gem::Geneva::GAdaptorPropertyMonitorT<double> monitor("GDoubleGaussAdaptor", "sigma");
-        CHECK(monitor.adaptorName() == "GDoubleGaussAdaptor");
-        CHECK(monitor.propertyName() == "sigma");
-        monitor.setAdaptorName("GDoubleBiGaussAdaptor");
-        monitor.setPropertyName("sigma1");
-        CHECK(monitor.adaptorName() == "GDoubleBiGaussAdaptor");
-        CHECK(monitor.propertyName() == "sigma1");
+        using Gem::Geneva::Genome::ChannelTag;
+        Gem::Geneva::GAdaptorPropertyMonitor monitor(ChannelTag::FLOAT);
+        CHECK(monitor.channel() == ChannelTag::FLOAT);
+        CHECK(Gem::Geneva::GAdaptorPropertyMonitor().channel() == ChannelTag::DOUBLE);
+        monitor.setChannel(ChannelTag::INT32);
+        CHECK(monitor.channel() == ChannelTag::INT32);
         monitor.setAddPrintCommand(true);
         CHECK(monitor.addPrintCommand());
         monitor.setMonitorBestOnly(true);
@@ -397,6 +397,8 @@ TEST_CASE("The settings of the plot monitors read back as they were set", "[moni
         CHECK(monitor.streamName() == "times");
         monitor.setCanvasDimensions(800, 600);
         CHECK(monitor.canvasDimensions() == canvas_type(800, 600));
+        monitor.setAddPrintCommand(true);
+        CHECK(monitor.addPrintCommand());
     }
 
     SECTION("the monitor of all solutions") {
@@ -461,14 +463,14 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE(
-    "GAdaptorPropertyMonitorT records sigma and draws a property histogram + fitness ROOT macro",
+    "GAdaptorPropertyMonitor records sigma and draws a property histogram + fitness ROOT macro",
     "[monitor][plot][oa]"
 ) {
-    // The default adaptor "GDoubleGaussAdaptor" and property "sigma": a column "sigma", a 2-d
+    // The default channel, double: a column "sigma", a 2-d
     // histogram of it over the iterations, a fitness curve beside it. Its default stream name is not
     // that of GNAdaptionsMonitor (both once defaulted to NAdaptions.C).
     GRecordDirectory const dir("adaptor_property");
-    auto const monitor = std::make_shared<Gem::Geneva::GAdaptorPropertyMonitorT<double>>();
+    auto const monitor = std::make_shared<Gem::Geneva::GAdaptorPropertyMonitor>();
     CHECK(monitor->streamName() != Gem::Geneva::GNAdaptionsMonitor().streamName());
     runUnder(monitor);
 
@@ -476,9 +478,9 @@ TEST_CASE(
     CHECK(rows.at(0) == "algorithm,iteration,chain_iteration,sigma,best_fitness");
     CHECK(rows.size() > 1);
     const std::string content = loadTextDataFromFile(dir / "adaptor_properties.C");
-    CHECK(content.contains("Property: sigma")); // the dynamic y-axis label
-    CHECK(content.contains("TH2D"));            // the property histogram
-    CHECK(content.contains("TGraph"));          // the fitness curve
+    CHECK(content.contains("Sigma of the double channel")); // the y-axis label
+    CHECK(content.contains("TH2D"));                        // the property histogram
+    CHECK(content.contains("TGraph"));                      // the fitness curve
 }
 
 /******************************************************************************/
@@ -511,8 +513,11 @@ private:
             return;
         }
         algorithm.visitBestGlobalIndividuals([&](Genome::GGenome const &best) {
-            for(double const sigma :
-                OA::readAdaptionSigmas(best.scratch(), *cfg, "GDoubleGaussAdaptor")) {
+            for(double const sigma : OA::readAdaptionSigmas(
+                    best.scratch(),
+                    *cfg,
+                    Gem::Geneva::Genome::ChannelTag::DOUBLE
+                )) {
                 sigmas.push_back(sigma);
             }
             return false; // the best only
@@ -524,13 +529,13 @@ private:
 GEM_REGISTER_ARCHIVABLE(GBestSigmaProbe) // NOLINT
 
 TEST_CASE(
-    "GAdaptorPropertyMonitorT records the best individual's own sigma in its best-only mode",
+    "GAdaptorPropertyMonitor records the best individual's own sigma in its best-only mode",
     "[monitor][oa]"
 ) {
     // Guards against the best-only mode recording the configured start sigma instead of the
     // evolved sigma the best individual carries in the archive
     GRecordDirectory const dir("adaptor_property_best");
-    auto const monitor = std::make_shared<Gem::Geneva::GAdaptorPropertyMonitorT<double>>();
+    auto const monitor = std::make_shared<Gem::Geneva::GAdaptorPropertyMonitor>();
     monitor->setMonitorBestOnly();
     auto const probe = std::make_shared<GBestSigmaProbe>();
 
@@ -560,6 +565,23 @@ TEST_CASE(
             Catch::Approx(probe->sigmas.at(i)).epsilon(1e-4)
         );
     }
+}
+
+TEST_CASE(
+    "GAdaptorPropertyMonitor selects its channel by type and refuses the bool channel",
+    "[monitor][oa]"
+) {
+    // Guards against the selector of free text it replaces: the names of three removed adaptor
+    // classes and a property name of which one value counted; every other value recorded nothing,
+    // without a word. A channel is a ChannelTag; the one without a sigma is refused.
+    using Gem::Geneva::Genome::ChannelTag;
+    CHECK_THROWS_WITH(
+        Gem::Geneva::GAdaptorPropertyMonitor(ChannelTag::BOOL),
+        Catch::Matchers::ContainsSubstring("bool channel")
+    );
+    Gem::Geneva::GAdaptorPropertyMonitor monitor;
+    CHECK_THROWS(monitor.setChannel(ChannelTag::BOOL));
+    CHECK(monitor.channel() == ChannelTag::DOUBLE);
 }
 
 /******************************************************************************/
@@ -753,14 +775,12 @@ TEST_CASE("GProcessingTimesMonitor refuses histograms without bins", "[monitor][
 }
 
 /******************************************************************************/
-// The test-access point of GProgressPlotMonitorT: its landscape sink is private, and no public function
+// The test-access point of GProgressPlotMonitor: its landscape sink is private, and no public function
 // shows which sink an assigned plotter draws on.
 
 namespace Gem::Geneva {
 struct GProgressPlotMonitorTestAccess {
-    template <typename fp_type>
-    static std::shared_ptr<Detail::GLandscapePlotSink> &
-    landscapeSink(GProgressPlotMonitorT<fp_type> &p) {
+    static std::shared_ptr<Detail::GLandscapePlotSink> &landscapeSink(GProgressPlotMonitor &p) {
         return p.landscape_sink_;
     }
 };

@@ -74,7 +74,7 @@ public:
 
 protected:
     /** @brief x^2 + y^2 + offset @return The single criterion */
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const [x, y] = this->parameterValues<double, 2>();
         return {x * x + y * y + offset_};
     }

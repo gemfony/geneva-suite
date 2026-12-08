@@ -90,7 +90,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         double sum = 0.;
         for(const double x : this->parameterValues<double>()) {
             sum += x * x;

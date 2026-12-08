@@ -40,7 +40,6 @@
 #include <functional>
 #include <iostream>
 #include <limits>
-#include <mutex>
 #include <numbers>
 #include <optional>
 #include <span>
@@ -53,6 +52,7 @@
 // Boost header files go here
 
 // Geneva header files go here
+#include "common/GChecks.hpp"
 #include "common/GCommonEnums.hpp"
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GCommonHelperFunctionsT.hpp"
@@ -84,19 +84,27 @@ struct TrainingSet final {
     /////////////////////////////////////////////////////////////////////////////
     friend struct Gem::Weft::GAccess;
 
-    // A single, archive-generic serialize(): the Input / Output std::vectors are
-    // serialized directly, so the container itself carries the element count and
-    // load resizes automatically -- no makeArray, no separate count field, no
-    // pre-sizing, no split. (This is a local training-data file, never a wire item.)
-    //! [weft-archive-named]
+    /**
+     * @brief The members serialize() writes and compare() checks, in archive order. The vectors carry
+     * their own element count, so a load resizes them.
+     *
+     * @param self This object (deduced as const or non-const)
+     * @return The tuple of member descriptors
+     */
+    template <typename self_type>
+    auto localMembers_(this self_type &self) {
+        return std::make_tuple(
+            Gem::Common::makeMember("nInputNodes", self.n_input_nodes),
+            Gem::Common::makeMember("nOutputNodes", self.n_output_nodes),
+            Gem::Common::makeMember("Input", self.input),
+            Gem::Common::makeMember("Output", self.output)
+        );
+    }
+
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::archiveNamed(ar, "nInputNodes", n_input_nodes);
-        Gem::Common::archiveNamed(ar, "nOutputNodes", n_output_nodes);
-        Gem::Common::archiveNamed(ar, "Input", input);
-        Gem::Common::archiveNamed(ar, "Output", output);
+        Gem::Common::serializeMembers(ar, localMembers_());
     }
-    //! [weft-archive-named]
 
     /////////////////////////////////////////////////////////////////////////////
 
@@ -113,7 +121,6 @@ struct TrainingSet final {
     TrainingSet &operator=(const TrainingSet &) = default;
     TrainingSet &operator=(TrainingSet &&) = default;
 
-    /** @brief The destructor */
     ~TrainingSet() = default;
 
     /**
@@ -125,10 +132,8 @@ struct TrainingSet final {
     /***************************************************************************/
     // Local data
 
-    std::size_t n_input_nodes =
-        0; ///< The number of input nodes (== Input.size(); kept for the archive layout)
-    std::size_t n_output_nodes =
-        0; ///< The number of output nodes (== Output.size(); kept for the archive layout)
+    std::size_t n_input_nodes = 0;  ///< The number of input nodes (== input.size())
+    std::size_t n_output_nodes = 0; ///< The number of output nodes (== output.size())
 
     std::vector<double> input;  ///< Holds the input data
     std::vector<double> output; ///< Holds the output data
@@ -201,7 +206,6 @@ public:
      */
     GNetworkData(const GNetworkData &cp);
 
-    /** @brief A standard destructor. */
     ~GNetworkData() override;
 
     /**
@@ -231,16 +235,17 @@ public:
     /**
      * @brief Retrieves the training set at a given position.
      */
-    std::optional<std::shared_ptr<TrainingSet>> trainingSet(const std::size_t &pos) const;
+    [[nodiscard]] std::optional<std::shared_ptr<TrainingSet>>
+    trainingSet(const std::size_t &pos) const;
 
     /**
      * @brief Retrieves the number of input nodes of this network.
      */
-    std::size_t nInputNodes() const;
+    [[nodiscard]] std::size_t nInputNodes() const;
     /**
      * @brief Retrieves the number of output nodes of this network.
      */
-    std::size_t nOutputNodes() const;
+    [[nodiscard]] std::size_t nOutputNodes() const;
 
     /**
      * @brief The figure of the training data (two inputs, one output), as a dietrich plot
@@ -250,7 +255,7 @@ public:
     /**
      * @brief Allows to check whether an initialization range has been set.
      */
-    bool initRangeSet() const;
+    [[nodiscard]] bool initRangeSet() const;
     /**
      * @brief Allows to set the initialization range.
      */
@@ -258,17 +263,17 @@ public:
     /**
      * @brief Allows to retrieve the initialization range.
      */
-    std::vector<std::tuple<double, double>> getInitRange() const;
+    [[nodiscard]] std::vector<std::tuple<double, double>> getInitRange() const;
 
     /**
      * @brief Allows to retrieve a string that describes the network geometry.
      */
-    std::string getNetworkGeometryString() const;
+    [[nodiscard]] std::string getNetworkGeometryString() const;
 
     /**
      * @brief Creates a deep clone of this object.
      */
-    std::shared_ptr<GNetworkData> clone() const;
+    [[nodiscard]] std::shared_ptr<GNetworkData> clone() const;
 
 private:
     /***************************************************************************/
@@ -286,9 +291,6 @@ private:
 
     /** @brief Holds the initialization range in each direction */
     std::vector<std::tuple<double, double>> init_range_;
-
-    /** @brief Locks access to the clone function */
-    mutable std::mutex m_; ///< Lock get/set operations
 };
 
 /******************************************************************************/
@@ -332,10 +334,6 @@ constexpr auto gem_enum_names(TransferFunction) {
 // specializations must precede the first in-header streaming use, hence the
 // namespace round-trip right here; the using-declarations re-export the
 // operators so ADL finds them in this namespace.
-
-} /* namespace Gem::Geneva::Individuals */
-namespace Gem::Common {} /* namespace Gem::Common */
-namespace Gem::Geneva::Individuals {
 
 using Gem::Common::operator<<;
 using Gem::Common::operator>>;
@@ -405,25 +403,34 @@ inline std::shared_ptr<GNetworkData> createNetworkData(
     }
 
     // Check that the output layer has exactly one node
-    if(architecture.back() != 1) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "In GNeuralNetworkIndividual::" << where << "(): Error!" << '\n'
-            << "The output layer must have exactly one node for this training data." << '\n'
-            << "Got " << architecture.back() << " instead." << '\n'
-        );
-    }
+    Gem::Common::checkThat(
+        architecture.back() == 1,
+        "In GNeuralNetworkIndividual::",
+        where,
+        "(): Error!",
+        '\n',
+        "The output layer must have exactly one node for this training data.",
+        '\n',
+        "Got ",
+        architecture.back(),
+        " instead."
+    );
 
     // Some generators require a fixed input dimension (e.g. the sin data needs 2)
-    if(required_input_nodes != 0 && architecture.front() != required_input_nodes) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "In GNeuralNetworkIndividual::" << where << "(): Error!" << '\n'
-            << "The input layer must have exactly " << required_input_nodes
-            << " node(s) for this example." << '\n'
-            << "Got " << architecture.front() << " instead." << '\n'
-        );
-    }
+    Gem::Common::checkThat(
+        required_input_nodes == 0 || architecture.front() == required_input_nodes,
+        "In GNeuralNetworkIndividual::",
+        where,
+        "(): Error!",
+        '\n',
+        "The input layer must have exactly ",
+        required_input_nodes,
+        " node(s) for this example.",
+        '\n',
+        "Got ",
+        architecture.front(),
+        " instead."
+    );
 
     // Create a local random number generator.
     Gem::Hap::GRandom gr_l;
@@ -433,13 +440,17 @@ inline std::shared_ptr<GNetworkData> createNetworkData(
     auto n_d = std::make_shared<GNetworkData>(n_data_sets);
     std::size_t layer_counter = 0;
     for(const auto layer_size : architecture) {
-        if(layer_size == 0) {
-            throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer()
-                << "In GNeuralNetworkIndividual::" << where << "(): Error!" << '\n'
-                << "Layer " << layer_counter << " has invalid size " << layer_size << '\n'
-            );
-        }
+        Gem::Common::checkThat(
+            layer_size != 0,
+            "In GNeuralNetworkIndividual::",
+            where,
+            "(): Error!",
+            '\n',
+            "Layer ",
+            layer_counter,
+            " has invalid size ",
+            layer_size
+        );
         n_d->push_back(layer_size);
         ++layer_counter;
     }
@@ -516,20 +527,16 @@ public:
     /** @brief The class name, consumed by the GReflectiveInterfaceT-generated name_() and compare token. */
     static constexpr std::string_view class_name = "GNeuralNetworkIndividual";
     /***************************************************************************/
-    /** @brief The default constructor */
     GNeuralNetworkIndividual();
     /**
      * @brief A constructor which initializes the individual with a suitable set of network layers.
      */
-    GNeuralNetworkIndividual(
-        [[maybe_unused]] const double &min,
-        [[maybe_unused]] const double &max
-    );
+    GNeuralNetworkIndividual(const double &min, const double &max);
 
     /**
      * @brief Initialization according to user-specifications.
      */
-    void init([[maybe_unused]] const double &min, [[maybe_unused]] const double &max);
+    void init(const double &min, const double &max);
 
     /**
      * @brief Sets the type of the transfer function.
@@ -538,7 +545,7 @@ public:
     /**
      * @brief Retrieves the type of the transfer function.
      */
-    TransferFunction transferFunction() const;
+    [[nodiscard]] TransferFunction transferFunction() const;
 
     /***************************************************************************/
     /**
@@ -929,7 +936,7 @@ protected:
     /**
      * @brief The evaluation hook: the training error of the network encoded by this individual's weights.
      */
-    std::vector<double> evaluate() const final;
+    [[nodiscard]] std::vector<double> evaluate() const final;
 
     /***************************************************************************/
 
@@ -953,7 +960,7 @@ private:
     /**
      * @brief The transfer function.
      */
-    double transfer(const double &value) const;
+    [[nodiscard]] double transfer(const double &value) const;
 
     /**
      * @brief The weights of the network, one vector per layer, read from the layers' containers

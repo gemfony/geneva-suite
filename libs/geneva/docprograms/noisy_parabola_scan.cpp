@@ -118,7 +118,7 @@ double logFitness(double fitness) {
 /**
  * A pluggable optimization monitor that feeds a dietrich data log while the algorithm runs.
  *
- * Geneva ships GProgressPlotMonitorT for the common case, but that monitor owns its canvas and writes
+ * Geneva ships GProgressPlotMonitor for the common case, but that monitor owns its canvas and writes
  * its own file. Here the individuals have to land in a series of a log this programme already
  * holds -- next to the scanned landscape they are drawn on top of -- so the monitor is written out
  * in full. It is also the shortest honest answer to "what does a custom monitor look like?".

@@ -41,6 +41,7 @@
 #include <vector>
 
 #include "common/GChecks.hpp"
+#include "common/GEnumerate.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
 #include "common/GLogger.hpp"
@@ -86,21 +87,12 @@ std::size_t GAntColonyOptimization::configuredPopulationSize_() const {
 
 /******************************************************************************/
 /**
- * Adds local configuration options to a GParserBuilder object.
- */
-void GAntColonyOptimization::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    GOptimizationAlgorithmT<GAntColonyOptimization>::addConfigurationOptions_(gpb);
-    Gem::Common::registerFileSettings(gpb, settings_);
-}
-
-/******************************************************************************/
-/**
  * Resets the settings of this population to what was configured when optimize() was issued.
  */
 void GAntColonyOptimization::resetToOptimizationStart_() {
     n_fp_parms_ = 0;
     archive_.clear();
-    selection_probabilities_.clear();
+    archive_choice_ = {};
 
     GOptimizationAlgorithmT<GAntColonyOptimization>::resetToOptimizationStart_();
 }
@@ -137,16 +129,7 @@ void GAntColonyOptimization::init() {
     // ACOR samples in the normalized internal coordinate (boundary-agnostic): a bounded parameter occupies
     // the unit interval and an out-of-range sample is folded back by the genome on assignment, so only the
     // count of active floating point parameters is needed.
-    n_fp_parms_ = population().at(0)->countFpParameters(ActivityMode::ADAPTED);
-
-    if(n_fp_parms_ == 0) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "The individual exposes no floating point parameters; Ant Colony Optimization"
-            << '\n'
-            << "(continuous) requires a continuous (double / float) genome." << '\n'
-        );
-    }
+    n_fp_parms_ = this->requireFloatingPointGenome_("Ant Colony Optimization");
 
     computeSelectionProbabilities();
     Gem::Common::checkThat(
@@ -212,14 +195,6 @@ ACOSolution GAntColonyOptimization::solutionFromSlot(std::size_t pos) {
 
 /******************************************************************************/
 /**
- * Does any necessary finalization work.
- */
-void GAntColonyOptimization::finalize() {
-    GOptimizationAlgorithmT<GAntColonyOptimization>::finalize();
-}
-
-/******************************************************************************/
-/**
  * Retrieve the number of processable items in the current iteration. While the archive is empty (in
  * the first iteration of a new run) the whole seeded archive (k individuals) is evaluated; afterwards,
  * and in every iteration of a resumed run, only the m newly constructed ants are evaluated.
@@ -241,68 +216,24 @@ std::optional<std::uint64_t> GAntColonyOptimization::nextIterationEvaluations_()
 
 /******************************************************************************/
 /**
- * Retrieve a GPersonalityTraits object belonging to this algorithm.
- */
-std::shared_ptr<GPersonalityTraits> GAntColonyOptimization::getPersonalityTraits_() const {
-    return std::make_shared<personality_traits_type>();
-}
-
-/******************************************************************************/
-/**
- * Computes the ranked Gaussian weights w_l and turns them into roulette-wheel selection probabilities
- * p_l (cached in selection_probabilities_). The weight of archive member l (rank l = 1 is best) is
+ * Builds the roulette wheel over the archive ranks from the ranked Gaussian weights. The weight of
+ * archive member l (rank l = 1 is best) is
  *
  *   w_l = (1 / (q k sqrt(2 pi))) exp( -(l-1)^2 / (2 q^2 k^2) ),  l = 1..k,
  *
- * and p_l = w_l / sum_j w_j. Because the normalization constant cancels in p_l, only the exponential
- * factor needs to be evaluated.
+ * and it is chosen with the probability p_l = w_l / sum_j w_j. Because the normalization constant
+ * cancels in p_l, only the exponential factor needs to be evaluated.
  */
 void GAntColonyOptimization::computeSelectionProbabilities() {
-    selection_probabilities_.assign(settings_.archive_size, 0.);
-
     const double qk = settings_.q * static_cast<double>(settings_.archive_size);
     const double denom_exp = 2. * qk * qk; // 2 q^2 k^2
-
-    double sum = 0.;
-    for(std::size_t l = 0; l < settings_.archive_size; ++l) {
+    std::vector<double> weights(settings_.archive_size);
+    for(auto &&[l, w] : Gem::Common::enumerate(weights)) {
         // rank is l+1, so (rank-1) == l
         const auto rank_minus_one = static_cast<double>(l);
-        const double w = std::exp(-(rank_minus_one * rank_minus_one) / denom_exp);
-        selection_probabilities_[l] = w;
-        sum += w;
+        w = std::exp(-(rank_minus_one * rank_minus_one) / denom_exp);
     }
-
-    if(sum > 0.) {
-        for(double &p : selection_probabilities_) {
-            p /= sum;
-        }
-    }
-    else {
-        // Degenerate fallback (should not happen for q,k > 0): uniform.
-        const double uni = 1. / static_cast<double>(settings_.archive_size);
-        std::ranges::fill(selection_probabilities_, uni);
-    }
-}
-
-/******************************************************************************/
-/**
- * Picks an archive index by roulette-wheel selection over the cached probabilities p_l. Reuses the
- * inherited uniform real distribution (the same facility the swarm / sep-CMA-ES algorithms use for their
- * random coefficients).
- */
-std::size_t GAntColonyOptimization::rouletteSelect() {
-    const double r =
-        uniform_real_distribution_(gr_, std::uniform_real_distribution<double>::param_type(0., 1.));
-
-    double cumulative = 0.;
-    for(std::size_t l = 0; l < selection_probabilities_.size(); ++l) {
-        cumulative += selection_probabilities_[l];
-        if(r <= cumulative) {
-            return l;
-        }
-    }
-    // Floating-point round-off fallback: return the last member.
-    return selection_probabilities_.empty() ? 0 : (selection_probabilities_.size() - 1);
+    archive_choice_ = std::discrete_distribution<std::size_t>(weights.begin(), weights.end());
 }
 
 /******************************************************************************/
@@ -322,7 +253,7 @@ void GAntColonyOptimization::constructAnts() {
         for(std::size_t i = 0; i < n_fp_parms_; ++i) {
             // 1. Choose a guiding archive member by roulette wheel on {p_l}; l is its
             //    RANK in the best-first archive, the order the ranked weights refer to.
-            const std::size_t l = rouletteSelect();
+            const std::size_t l = archive_choice_(gr_);
             const double mu = archive_.at(l).parms[i];
 
             // 2. xi-scaled average distance of member l to all others in dim i.

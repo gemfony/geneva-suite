@@ -877,6 +877,16 @@ IF (GEM_BUILD_TESTS)
 	SET_TESTS_PROPERTIES(GlobalAllocationFunctionsInHookOnly PROPERTIES LABELS "conventions")
 	GEM_TEST_SIZE(GlobalAllocationFunctionsInHookOnly S)
 
+	# A standard facility that one supported standard library lacks is used only through its portable
+	# name in common, so that a gate on one compiler cannot let a use pass that breaks the other.
+	ADD_TEST(
+		NAME PortableWrappersUsed
+		COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs
+			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckPortableWrappers.cmake
+	)
+	SET_TESTS_PROPERTIES(PortableWrappersUsed PROPERTIES LABELS "conventions")
+	GEM_TEST_SIZE(PortableWrappersUsed S)
+
 	# Every test runs with the temporary directory of its build tree (GemTestSize.cmake), so that two
 	# test runs of different build trees at the same time do not share fixed names below /tmp.
 	ADD_TEST(

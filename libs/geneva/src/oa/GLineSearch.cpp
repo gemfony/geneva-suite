@@ -117,9 +117,6 @@ GLineSearchResult GLineSearch::search(
             points.push_back(stepPoint(x0, dir, a));
             a *= opts.backtrack;
         }
-        if(points.empty()) {
-            break;
-        }
 
         // ONE batched evaluation -- this is the single courtier round for this group of probes.
         std::vector<double> values = eval_fn(points);

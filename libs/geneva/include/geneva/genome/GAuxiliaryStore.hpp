@@ -75,15 +75,15 @@ enum class AuxScope : std::uint8_t {
 struct AuxBlock {
     AuxScope scope = AuxScope::PER_GROUP; ///< per-group or per-individual
     std::uint32_t stride = 0;             ///< bytes per record (== sizeof(POD))
-    std::uint32_t tag = 0;                ///< hash of the POD type, for a debug sanity check
-    std::vector<std::byte> bytes;         ///< stride * record_count bytes
+    std::uint32_t tag = 0;        ///< hash of the POD type, checked by fetch() (0: unchecked)
+    std::vector<std::byte> bytes; ///< stride * record_count bytes
 
     /**
      * @brief Serialization of one opaque POD block (used for full-state checkpointing of the
      * per-individual OA scratch). The raw bytes are written as a binary blob (a hex string in the
      * JSON codec). The type tag is DELIBERATELY NOT serialized: it is a typeid().hash_code() that is only
      * stable within a single process, so a checkpoint written by one run would never match the reader's
-     * tag. It therefore stays at its default 0 on load, which metaRecords()'s debug check treats as
+     * tag. It therefore stays at its default 0 on load, which fetch() treats as
      * "type-unchecked" (the stride / size check, which IS stable, still applies).
      *
      * @tparam archive_type The GArchive codec type
@@ -112,7 +112,7 @@ struct AuxBlock {
 
 /******************************************************************************/
 /**
- * @brief A cheap, stable-per-process type tag used to sanity-check typed POD access (debug only)
+ * @brief A cheap, stable-per-process type tag used to check typed POD access
  *
  * @tparam pod_type The POD type whose type tag is requested
  * @return A per-process-stable hash of the POD type's typeid
@@ -169,7 +169,6 @@ class GAuxiliaryStore {
     }
 
 public:
-    /** @brief The default constructor */
     GAuxiliaryStore() = default;
 
     /**
@@ -182,10 +181,8 @@ public:
         Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
     }
 
-    /** @brief The move constructor */
     GAuxiliaryStore(GAuxiliaryStore &&) = default;
 
-    /** @brief The destructor */
     ~GAuxiliaryStore() = default;
 
     /**

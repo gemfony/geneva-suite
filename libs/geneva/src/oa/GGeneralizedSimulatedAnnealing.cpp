@@ -82,6 +82,15 @@ void GGeneralizedSimulatedAnnealingSettings::check() const {
 
 /******************************************************************************/
 /**
+ * The default constructor: the stall limit of this algorithm is DEFAULT_GSA_MAX_STALL_IT (the default
+ * of its configuration file as well).
+ */
+GGeneralizedSimulatedAnnealing::GGeneralizedSimulatedAnnealing() {
+    settings_.max_stall_iterations = DEFAULT_GSA_MAX_STALL_IT;
+}
+
+/******************************************************************************/
+/**
  * The nominal size of the population: two slots per chain.
  *
  * @return The nominal size of the population
@@ -100,15 +109,6 @@ std::size_t GGeneralizedSimulatedAnnealing::currentPos(std::size_t c) {
 /** Population index of the proposal point of chain c. */
 std::size_t GGeneralizedSimulatedAnnealing::proposalPos(std::size_t c) {
     return (c * GSA_SLOTS_PER_CHAIN) + GSA_PROPOSAL;
-}
-
-/******************************************************************************/
-/**
- * Adds local configuration options to a GParserBuilder object.
- */
-void GGeneralizedSimulatedAnnealing::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    GOptimizationAlgorithmT<GGeneralizedSimulatedAnnealing>::addConfigurationOptions_(gpb);
-    Gem::Common::registerFileSettings(gpb, settings_);
 }
 
 /******************************************************************************/
@@ -150,24 +150,16 @@ void GGeneralizedSimulatedAnnealing::init() {
 
     // The chains move in the normalized internal coordinate, so no per-parameter bounds are needed; only
     // the count of active floating point parameters matters (the proposal jump is dimensionless).
-    n_fp_parms_ = population().at(0)->countFpParameters(ActivityMode::ADAPTED);
-
-    if(n_fp_parms_ == 0) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "The individual exposes no floating point parameters; Generalized Simulated" << '\n'
-            << "Annealing requires a continuous (double / float) genome." << '\n'
-        );
-    }
+    n_fp_parms_ = this->requireFloatingPointGenome_("Generalized Simulated Annealing");
 
     // Derive the effective initial visiting temperature. If the user supplied a positive settings_.t0, use it
     // directly; otherwise the initial visiting *jump* scale is one normalized parameter range.
     //
-    // The jump scale tracks the visiting temperature linearly: tau(t) = L * T_qv(t) / T_qv(1) (see
-    // drawVisitingJump()), so the initial scale is tau(1) = L and then shrinks *polynomially* with the
-    // power-law cooling toward local moves. Parameters live in the normalized internal coordinate (interval
-    // width 1), so L is simply 1 (the full box width, a dimensionless fraction of the range) -- no
-    // per-parameter span averaging. Tying the scale to T_qv(t) (rather than to the strictly faithful
+    // The jump scale is the visiting temperature: tau(t) = T_qv(t) (see drawVisitingJump()), so the
+    // initial scale is tau(1) = T_qv(1) and then shrinks *polynomially* with the power-law cooling toward
+    // local moves. Parameters live in the normalized internal coordinate (interval width 1), so the derived
+    // T_qv(1) is simply 1 (the full box width, a dimensionless fraction of the range) -- no per-parameter
+    // span averaging. Tying the scale to T_qv(t) (rather than to the strictly faithful
     // Tsallis exponent T^{1/(3-qv)}, which collapses far too fast) is what keeps the step schedule
     // practical over a finite iteration budget -- broad early exploration, fine late refinement.
     t0_effective_ = (settings_.t0 > 0.) ? settings_.t0 : 1.;
@@ -210,22 +202,6 @@ void GGeneralizedSimulatedAnnealing::initRunState_() {
 
 /******************************************************************************/
 /**
- * Does any necessary finalization work.
- */
-void GGeneralizedSimulatedAnnealing::finalize() {
-    GOptimizationAlgorithmT<GGeneralizedSimulatedAnnealing>::finalize();
-}
-
-/******************************************************************************/
-/**
- * Retrieve a GPersonalityTraits object belonging to this algorithm.
- */
-std::shared_ptr<GPersonalityTraits> GGeneralizedSimulatedAnnealing::getPersonalityTraits_() const {
-    return std::make_shared<personality_traits_type>();
-}
-
-/******************************************************************************/
-/**
  * The Tsallis power-law visiting temperature at step t (t = 1, 2, ...):
  *
  *   T_qv(t) = T_qv(1) * (2^{qv-1} - 1) / ((1 + t_eff)^{qv-1} - 1),
@@ -241,28 +217,24 @@ double GGeneralizedSimulatedAnnealing::effectiveTime(std::uint32_t t) const {
 double GGeneralizedSimulatedAnnealing::visitingTemperature(std::uint32_t t) const {
     const double exponent = settings_.qv - 1.;
     const double numerator = std::pow(2., exponent) - 1.;
+    // The effective time is at least 1 and the exponent positive, so the denominator is at least
+    // the numerator, 2^(qv-1) - 1 > 0
     const double denominator = std::pow(1. + this->effectiveTime(t), exponent) - 1.;
-
-    if(denominator <= 0.) {
-        // Only happens at t == 1 (denominator == numerator) which is fine; this guards against any
-        // pathological rounding. Fall back to the initial value.
-        return t0_effective_;
-    }
     return t0_effective_ * (numerator / denominator);
 }
 
 /******************************************************************************/
 /**
  * Draws a single Tsallis-style heavy-tailed visiting jump of dimension n_fp_parms_ for a given visiting
- * temperature tqv. The construction is documented in the class header. The jump scale tracks the
- * temperature *linearly* (polynomially, since T_qv itself decays polynomially) so it does not collapse
- * within a finite iteration budget:
+ * temperature tqv. The construction is documented in the class header. The jump scale is the
+ * temperature itself (decaying polynomially, as T_qv does) so it does not collapse within a finite
+ * iteration budget:
  *
- *   tau   = L * tqv / T_qv(1)   (== tqv / t0_effective_ scaled by L; here L == t0_effective_, so tau = tqv)
+ *   tau   = tqv                 (in normalized parameter ranges)
  *   dx_k  = tau * g_k / |z|^{(qv-1)/2},  g_k ~ N(0,1),  z ~ N(0,1), |z| >= eps
  *
- * Because the derived initial visiting temperature is set to L (the mean parameter span), tau == tqv,
- * i.e. tau(1) == L and tau(t) decays exactly with the visiting temperature. The unit-Gaussian vector g
+ * The initial jump scale tau(1) is thus T_qv(1): one normalized parameter range when it is derived, t0
+ * ranges when t0 is given; tau(t) decays exactly with the visiting temperature. The unit-Gaussian vector g
  * supplies a well-behaved core; the shared random scalar divisor |z|^{-(qv-1)/2} injects the heavy tail
  * (heavier as qv -> 3, vanishing as qv -> 1). The whole jump scales with tau, so it shrinks as the
  * temperature cools. Reuses the algorithm's inherited RNG (gr_) and std::normal_distribution, exactly as
@@ -271,9 +243,9 @@ double GGeneralizedSimulatedAnnealing::visitingTemperature(std::uint32_t t) cons
 std::vector<double> GGeneralizedSimulatedAnnealing::drawVisitingJump(double tqv) {
     std::normal_distribution<double> gauss(0., 1.);
 
-    // The scale tracks the visiting temperature linearly. With t0_effective_ == L (the mean span), this
-    // is simply tau = tqv: tau(1) == L and tau decays polynomially with the power-law cooling.
-    const double tau = std::max(tqv, 0.);
+    // The scale is the visiting temperature: tau(1) == T_qv(1), and tau decays polynomially with the
+    // power-law cooling.
+    const double tau = tqv;
 
     // A single heavy-tail scalar shared across all coordinates of this jump.
     constexpr double EPS = 1.e-12;
@@ -295,9 +267,11 @@ std::vector<double> GGeneralizedSimulatedAnnealing::drawVisitingJump(double tqv)
  * (> 0) and acceptance temperature tqa:
  *
  *   P_qa = [ 1 - (1 - qa) * delta_e / tqa ]^{1/(1-qa)}  if the bracket > 0,
- *        = 0                                            otherwise,
+ *        = 0                                            otherwise.
  *
- * clamped to [0,1].
+ * The temperature is positive. For qa < 1 the bracket lies below 1 and its power with the positive
+ * exponent in [0, 1); for qa > 1 the bracket exceeds 1 and the exponent is negative. Either way the
+ * probability lies in [0, 1].
  */
 // clang-format off
 //! [gsa-acceptance]
@@ -305,10 +279,6 @@ double GGeneralizedSimulatedAnnealing::acceptanceProbability(
     double delta_e,
     double tqa
 ) const {
-    if(tqa <= 0.) {
-        return 0.; // zero temperature => never accept an uphill move
-    }
-
     const double one_minus_qa = 1. - settings_.qa;
     const double bracket = 1. - (one_minus_qa * (delta_e / tqa));
 
@@ -316,16 +286,7 @@ double GGeneralizedSimulatedAnnealing::acceptanceProbability(
         return 0.;
     }
 
-    double p = std::pow(bracket, 1. / one_minus_qa);
-
-    // Clamp to [0,1] to guard against rounding.
-    if(p < 0.) {
-        p = 0.;
-    }
-    else if(p > 1.) {
-        p = 1.;
-    }
-    return p;
+    return std::pow(bracket, 1. / one_minus_qa);
 }
 //! [gsa-acceptance]
 // clang-format on

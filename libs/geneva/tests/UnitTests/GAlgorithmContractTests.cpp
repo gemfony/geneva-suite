@@ -88,7 +88,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const [x, y] = this->parameterValues<double, 2>();
         return {sign_ * ((x - 1.) * (x - 1.) + (y + 2.) * (y + 2.))};
     }
@@ -146,7 +146,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const x = this->parameterValues<double>();
         double f = 0.;
         for(std::size_t k = 0; k < OPTIMUM.size(); ++k) {

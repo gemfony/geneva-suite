@@ -57,6 +57,7 @@
 #include <vector>
 
 #include "common/GReflectiveInterfaceT.hpp"
+#include "common/concurrency/GThreadPool.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GOptimizer.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
@@ -133,7 +134,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         std::vector<double> f = this->parameterValues<double>();
         f.pop_back(); // the tag
         return f;
@@ -218,32 +219,19 @@ struct GNelderMeadTestAccess {
 
 /** Lets the parent choice of an algorithm with parents fill its children */
 struct GParChildTestAccess {
-    /**
-     * @return How often each parent was chosen when every child is filled by duplication, once by
-     * the serial path (one child at a time) and once by the draws of the parallel path
-     */
-    static std::array<std::vector<std::size_t>, 2> parentCounts(GParChild &alg) {
-        std::vector<double> const threshold = alg.buildRecombinationThresholds();
-        std::array<std::vector<std::size_t>, 2> counts;
-        counts.fill(std::vector<std::size_t>(alg.settings().n_parents, 0));
-        for(auto it = alg.begin() + alg.settings().n_parents; it != alg.end(); ++it) {
-            alg.duplicateForChild(*it, threshold);
-            ++counts[0].at((*it)->personalityTraits<GBaseParChildPersonalityTraits>().parentId());
-        }
-        for(std::size_t const p :
-            alg.selectParentsForChildren(alg.size() - alg.settings().n_parents, threshold)) {
-            ++counts[1].at(p);
+    /** @return How often each parent was chosen when every child is a copy of a parent */
+    static std::vector<std::size_t> parentCounts(GParChild &alg) {
+        std::vector<std::size_t> counts(alg.settings().n_parents, 0);
+        for(auto const &origin : alg.drawOrigins_(0.)) {
+            ++counts.at(origin.parent);
         }
         return counts;
     }
 
     /** Fills every child by the cross-over of the best parent with another parent */
     static void crossOverEveryChild(GParChild &alg) {
-        std::vector<double> const threshold = alg.buildRecombinationThresholds();
-        std::bernoulli_distribution always(1.);
-        for(auto it = alg.begin() + alg.settings().n_parents; it != alg.end(); ++it) {
-            alg.recombineOneSerial(*it, threshold, always);
-        }
+        alg.tp_ptr_ = std::make_unique<Gem::Common::Concurrency::GThreadPool>(2);
+        alg.fillChildren_(alg.drawOrigins_(1.));
     }
 };
 
@@ -491,34 +479,12 @@ TEST_CASE(
     CHECK(tagsOf(retaining, 1, 3) == std::vector<double>(expected.begin(), expected.begin() + 2));
 }
 
-namespace {
-/**
- * @brief How often each of three parents was chosen, by the serial path [0] and the parallel path [1]
- * @param ea The algorithm
- * @param n_rounds How many rounds of choices are counted
- */
-std::array<std::vector<std::size_t>, 2>
-parentCountsOver(OA::GEvolutionaryAlgorithm &ea, std::size_t n_rounds) {
-    std::array<std::vector<std::size_t>, 2> counts;
-    counts.fill(std::vector<std::size_t>(3, 0));
-    for(std::size_t round = 0; round < n_rounds; ++round) {
-        auto const add = OA::GParChildTestAccess::parentCounts(ea);
-        for(std::size_t path = 0; path < 2; ++path) {
-            for(std::size_t p = 0; p < 3; ++p) {
-                counts[path][p] += add[path][p];
-            }
-        }
-    }
-    return counts;
-}
-} // namespace
-
 TEST_CASE(
-    "both paths of an algorithm with parents choose a parent by the recombination scheme",
+    "an algorithm with parents chooses a parent by the recombination scheme",
     "[oa][population]"
 ) {
-    // Guards against the serial and the parallel path choosing parents by different rules. The
-    // shares are checked within a band (about four standard deviations), as every draw is random.
+    // Guards against a parent choice that does not follow the scheme. The shares are checked
+    // within a band (about four standard deviations), as every draw is random.
     using Gem::Geneva::OptimizationAlgorithms::DuplicationScheme;
     std::size_t const n_children = 900;
     std::size_t const n_rounds = 8;
@@ -531,23 +497,24 @@ TEST_CASE(
             OA::GEvolutionaryAlgorithm ea;
             ea.settings().recombination_method = scheme;
             fill(ea, {1., 2., 3.}, std::vector<double>(n_children, 9.));
-            for(auto const &ind : ea) {
-                ind->setPersonality(std::make_shared<OA::GBaseParChildPersonalityTraits>());
-            }
             OA::GOptimizationAlgorithmBaseTestAccess::setIteration(ea, iteration);
 
-            auto const counts = parentCountsOver(ea, n_rounds);
+            std::vector<std::size_t> counts(3, 0);
+            for(std::size_t round = 0; round < n_rounds; ++round) {
+                auto const add = OA::GParChildTestAccess::parentCounts(ea);
+                for(std::size_t p = 0; p < 3; ++p) {
+                    counts[p] += add[p];
+                }
+            }
 
             // The value scheme favours the best parents, except in the first iteration
             auto const &want =
                 scheme == DuplicationScheme::BY_FITNESS && iteration > 0 ? by_value : uniform;
-            for(std::size_t path = 0; path < 2; ++path) {
-                for(std::size_t p = 0; p < 3; ++p) {
-                    double const share = static_cast<double>(counts[path][p]) /
-                                         static_cast<double>(n_children * n_rounds);
-                    INFO("path " << path << ", parent " << p << ": " << share);
-                    CHECK(std::abs(share - want[p]) < 0.025);
-                }
+            for(std::size_t p = 0; p < 3; ++p) {
+                double const share =
+                    static_cast<double>(counts[p]) / static_cast<double>(n_children * n_rounds);
+                INFO("parent " << p << ": " << share);
+                CHECK(std::abs(share - want[p]) < 0.025);
             }
         }
     }
@@ -904,7 +871,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         double s = 0.;
         for(double const x : this->parameterValues<double>()) {
             s += x * x;

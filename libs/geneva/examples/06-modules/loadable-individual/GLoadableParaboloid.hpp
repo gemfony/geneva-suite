@@ -117,7 +117,7 @@ protected:
      * @brief The objective: an n-dimensional paraboloid f(x) = sum_i x_i^2, minimised at the origin
      * (single criterion, returned as a one-element vector).
      */
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         return {std::ranges::fold_left(
             v | std::views::transform([](double x) { return x * x; }),
