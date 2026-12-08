@@ -699,17 +699,6 @@ std::vector<double> GConjugateGradientDescent::evaluateProbes(
 
 /******************************************************************************/
 /**
- * @brief Adds local configuration options to a GParserBuilder object
- *
- * @param gpb The GParserBuilder object to which the configuration options are added
- */
-void GConjugateGradientDescent::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    GOptimizationAlgorithmBase::addConfigurationOptions_(gpb);
-    Gem::Common::registerFileSettings(gpb, settings_);
-}
-
-/******************************************************************************/
-/**
  * @brief Triggers fitness calculation of all individuals through the process consumer.
  */
 void GConjugateGradientDescent::evaluatePopulation_() {
@@ -957,16 +946,6 @@ void GConjugateGradientDescent::finalize() {
 
 /******************************************************************************/
 /**
- * @brief Retrieve a GPersonalityTraits object belonging to this algorithm
- *
- * @return A new GPositionPersonalityTraits object, camouflaged as a GPersonalityTraits
- */
-std::shared_ptr<GPersonalityTraits> GConjugateGradientDescent::getPersonalityTraits_() const {
-    return std::make_shared<personality_traits_type>();
-}
-
-/******************************************************************************/
-/**
  * @brief Determines the sizes of the population and does some error checks. The population is
  * settings_.n_starting_points * (n_fp_parms_first_ * n_probes + 1) individuals, where n_probes is 1 (forward
  * difference) or 2 (central difference): each starting point plus its perturbed difference-quotient
@@ -976,7 +955,7 @@ std::shared_ptr<GPersonalityTraits> GConjugateGradientDescent::getPersonalityTra
 void GConjugateGradientDescent::adjustPopulation_() {
     // Non-empty population + at least one active FP parameter; logs a note for int/bool riders
     // (the shared precondition of the floating-point-only algorithms).
-    n_fp_parms_first_ = this->requireFloatingPointGenome_("GConjugateGradientDescent");
+    n_fp_parms_first_ = this->requireFloatingPointGenome_("Conjugate gradient descent");
 
     GEM_DEBUG_CHECK(
         std::ranges::all_of(

@@ -81,17 +81,6 @@ void GParChildSettings::check() const {
 
 /******************************************************************************/
 /**
- * @brief Resets the settings of this population to what was configured when
- * the optimize()-call was issued
- */
-void GParChild::resetToOptimizationStart_() {
-    // There is nothing to reset here, so we simply call the
-    // function of the parent class
-    GOptimizationAlgorithmBase::resetToOptimizationStart_();
-}
-
-/******************************************************************************/
-/**
  * @brief Retrieve the number of parents as set by the user. This is a fixed parameter and
  * should not be changed after it has first been set. Note that, if the size of the
  * population is smaller than the alleged number of parents, the function will return
@@ -718,15 +707,6 @@ void GParChild::setAdaptionConfig(const GAdaptionConfig &config) {
 void GParChild::setAdaptionRules(std::shared_ptr<const GAdaptionRules> rules) {
     adaption_rules_ = std::move(rules);
     provided_adaption_config_.reset();
-}
-
-/******************************************************************************/
-/**
- * @brief Does any necessary finalization work
- */
-void GParChild::finalize() {
-    // Last action
-    GOptimizationAlgorithmBase::finalize();
 }
 
 /******************************************************************************/

@@ -104,15 +104,6 @@ std::size_t GGeneralizedSimulatedAnnealing::proposalPos(std::size_t c) {
 
 /******************************************************************************/
 /**
- * Adds local configuration options to a GParserBuilder object.
- */
-void GGeneralizedSimulatedAnnealing::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    GOptimizationAlgorithmT<GGeneralizedSimulatedAnnealing>::addConfigurationOptions_(gpb);
-    Gem::Common::registerFileSettings(gpb, settings_);
-}
-
-/******************************************************************************/
-/**
  * Resets the settings of this population to what was configured when optimize() was issued.
  */
 void GGeneralizedSimulatedAnnealing::resetToOptimizationStart_() {
@@ -150,15 +141,7 @@ void GGeneralizedSimulatedAnnealing::init() {
 
     // The chains move in the normalized internal coordinate, so no per-parameter bounds are needed; only
     // the count of active floating point parameters matters (the proposal jump is dimensionless).
-    n_fp_parms_ = population().at(0)->countFpParameters(ActivityMode::ADAPTED);
-
-    if(n_fp_parms_ == 0) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "The individual exposes no floating point parameters; Generalized Simulated" << '\n'
-            << "Annealing requires a continuous (double / float) genome." << '\n'
-        );
-    }
+    n_fp_parms_ = this->requireFloatingPointGenome_("Generalized Simulated Annealing");
 
     // Derive the effective initial visiting temperature. If the user supplied a positive settings_.t0, use it
     // directly; otherwise the initial visiting *jump* scale is one normalized parameter range.
@@ -206,22 +189,6 @@ void GGeneralizedSimulatedAnnealing::initRunState_() {
     chain_step_.assign(settings_.n_chains, 1u);
     chain_best_energy_.assign(settings_.n_chains, std::numeric_limits<double>::max());
     chain_stall_.assign(settings_.n_chains, 0u);
-}
-
-/******************************************************************************/
-/**
- * Does any necessary finalization work.
- */
-void GGeneralizedSimulatedAnnealing::finalize() {
-    GOptimizationAlgorithmT<GGeneralizedSimulatedAnnealing>::finalize();
-}
-
-/******************************************************************************/
-/**
- * Retrieve a GPersonalityTraits object belonging to this algorithm.
- */
-std::shared_ptr<GPersonalityTraits> GGeneralizedSimulatedAnnealing::getPersonalityTraits_() const {
-    return std::make_shared<personality_traits_type>();
 }
 
 /******************************************************************************/

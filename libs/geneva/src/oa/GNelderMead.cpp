@@ -416,17 +416,6 @@ void GNelderMead::markVertexBorn(std::size_t s, std::size_t v) {
 
 /******************************************************************************/
 /**
- * @brief Adds local configuration options to a GParserBuilder object.
- *
- * @param gpb The GParserBuilder to which the Nelder-Mead file-configuration options are added
- */
-void GNelderMead::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    GOptimizationAlgorithmBase::addConfigurationOptions_(gpb);
-    Gem::Common::registerFileSettings(gpb, settings_);
-}
-
-/******************************************************************************/
-/**
  * @brief Triggers fitness calculation of all individuals via the consumer. Every vertex comes back
  * evaluated: the strict submission policy (getSubmissionPolicy_()) ends the run otherwise.
  */
@@ -614,26 +603,6 @@ bool GNelderMead::restartSimplices() {
 
 /******************************************************************************/
 /**
- * @brief Performs any necessary finalization work after the optimization has ended.
- *
- * Currently just delegates to the base class.
- */
-void GNelderMead::finalize() {
-    GOptimizationAlgorithmBase::finalize();
-}
-
-/******************************************************************************/
-/**
- * @brief Creates the personality traits object associated with this algorithm.
- *
- * @return A shared pointer to a freshly created GPositionPersonalityTraits object
- */
-std::shared_ptr<GPersonalityTraits> GNelderMead::getPersonalityTraits_() const {
-    return std::make_shared<personality_traits_type>();
-}
-
-/******************************************************************************/
-/**
  * @brief Determines the sizes of the population and does some error checks.
  *
  * The number of floating-point parameters is read from the first individual; any integer or boolean
@@ -645,7 +614,7 @@ std::shared_ptr<GPersonalityTraits> GNelderMead::getPersonalityTraits_() const {
 void GNelderMead::adjustPopulation_() {
     // Non-empty population + at least one active FP parameter; logs a note for int/bool riders
     // (the shared precondition of the floating-point-only algorithms).
-    n_fp_parms_first_ = this->requireFloatingPointGenome_("GNelderMead");
+    n_fp_parms_first_ = this->requireFloatingPointGenome_("Nelder-Mead");
     GOptimizationAlgorithmBase::setConfiguredPopulationSize(
         settings_.n_simplices * (n_fp_parms_first_ + 1 + NM_N_TRIALS)
     );

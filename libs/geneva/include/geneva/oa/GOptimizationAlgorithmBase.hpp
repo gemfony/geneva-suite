@@ -773,8 +773,8 @@ protected:
     // Overridden or virtual protected functions
 
     /**
-     * @brief The shared population precondition of the floating-point-only algorithms (CGD, Nelder-
-     * Mead): requires a non-empty population whose first individual carries at least one active
+     * @brief The shared population precondition of the algorithms that move floating-point
+     * parameters only: requires a non-empty population whose first individual carries at least one active
      * floating-point parameter (throws otherwise), and logs a note when integer/boolean parameters
      * ride along (they are left unchanged by such an algorithm).
      */

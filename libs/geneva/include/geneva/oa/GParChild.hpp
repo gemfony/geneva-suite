@@ -353,15 +353,10 @@ private:
     void adjustPopulation_() override;
 
 protected:
-    /** @brief Resets the settings of this population to what was configured when the optimize()-call was issued */
-    void resetToOptimizationStart_() override;
-
-    /** @brief performs initialization work before the optimization loop starts */
+    /** @brief Performs initialization work before the optimization loop starts */
     void init() override;
     /** @brief Builds the run state of a new run: the adaption state in the slots' scratch */
     void initRunState_() override;
-    /** @brief Does any necessary finalization work atfer the optimization loop has ended */
-    void finalize() override;
 
     /***************************************************************************/
 

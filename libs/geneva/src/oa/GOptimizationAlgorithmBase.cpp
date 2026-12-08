@@ -420,12 +420,12 @@ bool GOptimizationAlgorithmBase::halted() const {
 
 /******************************************************************************/
 /**
- * @brief The shared population precondition of the floating-point-only algorithms (CGD, Nelder-Mead):
- * requires a non-empty population whose first individual carries at least one active floating-point
- * parameter, and logs a note when integer/boolean parameters ride along (such an algorithm leaves
- * them unchanged).
+ * @brief The shared population precondition of the algorithms that move floating-point parameters
+ * only: requires a non-empty population whose first individual carries at least one active
+ * floating-point parameter, and logs a note when integer/boolean parameters ride along (such an
+ * algorithm leaves them unchanged).
  *
- * @param algorithm_name The calling algorithm's class name, used in the error/log texts
+ * @param algorithm_name The calling algorithm's name, used in the error/log texts
  * @return The number of active floating-point parameters of the first individual
  */
 std::size_t
@@ -437,8 +437,8 @@ GOptimizationAlgorithmBase::requireFloatingPointGenome_(const std::string &algor
     if(n_fp_parms == 0) {
         throw Gem::Common::GException(
             Gem::Common::GErrorStreamer()
-            << "In " << algorithm_name << "::adjustPopulation():" << '\n'
-            << "No floating point parameters in individual." << '\n'
+            << "The individual exposes no floating point parameters; " << algorithm_name << '\n'
+            << "requires a continuous (double / float) genome." << '\n'
         );
     }
 
@@ -448,10 +448,9 @@ GOptimizationAlgorithmBase::requireFloatingPointGenome_(const std::string &algor
     const std::size_t n_int_parms = ind0.countParameters<std::int32_t>(ActivityMode::ADAPTED);
     const std::size_t n_bool_parms = ind0.countParameters<bool>(ActivityMode::ADAPTED);
     if(n_int_parms + n_bool_parms > 0) {
-        GEM_LOGGER << "In " << algorithm_name << "::adjustPopulation_(): Note:" << '\n'
-                   << "The individual carries " << n_int_parms << " integer and " << n_bool_parms
-                   << " boolean parameter(s) alongside " << n_fp_parms
-                   << " floating point parameter(s)." << '\n'
+        GEM_LOGGER << algorithm_name << ": the individual carries " << n_int_parms
+                   << " integer and " << n_bool_parms << " boolean parameter(s) alongside "
+                   << n_fp_parms << " floating point parameter(s)." << '\n'
                    << "The algorithm only operates on the floating point parameters;" << '\n'
                    << "the non-floating-point parameters are left unchanged." << '\n'
                    << GEM_LOGGING;

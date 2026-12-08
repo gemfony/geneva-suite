@@ -48,18 +48,6 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 
 /******************************************************************************/
 /**
- * @brief Adds local configuration options to a GParserBuilder object: the settings.
- *
- * @param gpb The parser builder to which the configuration options are added
- */
-void GRandomSearch::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    // Call our parent class's function first
-    GOptimizationAlgorithmBase::addConfigurationOptions_(gpb);
-    Gem::Common::registerFileSettings(gpb, settings_);
-}
-
-/******************************************************************************/
-/**
  * @brief Random search cannot tolerate a missing/failed evaluation: submit under full-success-or-fatal.
  *
  * @return The full-success-or-fatal submission policy
@@ -114,16 +102,6 @@ std::size_t GRandomSearch::getNProcessableItems_() const {
  */
 void GRandomSearch::adjustPopulation_() {
     this->resizePopulation_(this->configuredPopulationSize(), SlotFill::CLONE);
-}
-
-/******************************************************************************/
-/**
- * @brief Retrieves a fresh personality-traits object for this algorithm.
- *
- * @return A shared pointer to a new GPositionPersonalityTraits object
- */
-std::shared_ptr<GPersonalityTraits> GRandomSearch::getPersonalityTraits_() const {
-    return std::make_shared<personality_traits_type>();
 }
 
 /******************************************************************************/

@@ -33,11 +33,15 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers go here
+#include <memory>
 #include <string>
 #include <string_view>
+#include <type_traits>
 
 // Geneva headers go here
 #include "common/GReflectiveInterfaceT.hpp" // Gem::Common::GReflectiveInterfaceT
+#include "common/GSettings.hpp"
+#include "geneva/GPersonalityTraits.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
@@ -55,8 +59,8 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  *     class GBar : public GOptimizationAlgorithmT<GBar, GParChild>  // mu/lambda algorithms
  *
  * and states its identity once, on itself: its member list (localMembers_()), its static string
- * identifiers and the alias naming the personality traits its individuals carry (all public, so this
- * layer, the mixin and the algorithm factory scaffold can read them):
+ * identifiers, the alias naming the personality traits its individuals carry and its settings (all
+ * public, so this layer, the mixin and the algorithm factory scaffold can read them):
  *
  *     static constexpr std::string_view class_name          = "GFoo";  // read by GReflectiveInterfaceT
  *     static constexpr std::string_view oa_algorithm_name   = "Foo Optimizer";
@@ -67,6 +71,11 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * whose individuals need nothing beyond their position in the population names
  * GPositionPersonalityTraits, one with more state names a traits class of its own, derived from
  * GPositionPersonalityTraits: the base stamps every individual's position after each iteration.
+ *
+ * From these this layer generates the hooks every algorithm would otherwise write alike: the
+ * personality traits of a new individual (getPersonalityTraits_()), the check of the settings
+ * (checkSettings_(), settings().check()) and their registration in the configuration file
+ * (addConfigurationOptions_()). An algorithm that needs more overrides the hook in the usual way.
  *
  * The mixin holds NO data of its own; clone_() returns a GOptimizationAlgorithmBase pointer (the
  * hierarchy root, the default GReflectiveInterfaceT clone-return). An algorithm that adds settings
@@ -103,7 +112,36 @@ public:
     /** @brief The destructor */
     ~GOptimizationAlgorithmT() override = default;
 
+protected:
+    /**
+     * @brief Registers the settings of the algorithm in the configuration file: the parent's entries
+     * first, then the settings struct of derived_type. A concrete parent (a class derived from an
+     * algorithm, as the meta EA from the EA) has registered the same settings already, so only an
+     * abstract parent leaves them to this layer.
+     *
+     * @param gpb The GParserBuilder object to which the configuration options are added
+     */
+    void addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) override {
+        parent_type::addConfigurationOptions_(gpb);
+        if constexpr(std::is_abstract_v<parent_type>) {
+            Gem::Common::registerFileSettings(gpb, static_cast<derived_type &>(*this).settings());
+        }
+    }
+
 private:
+    /**
+     * @brief Hands out the personality traits of a new individual
+     * @return A fresh object of derived_type::personality_traits_type
+     */
+    [[nodiscard]] std::shared_ptr<GPersonalityTraits> getPersonalityTraits_() const override {
+        return std::make_shared<typename derived_type::personality_traits_type>();
+    }
+
+    /** @brief Checks the settings of the algorithm (the check() of derived_type's settings struct) */
+    void checkSettings_() const override {
+        static_cast<const derived_type &>(*this).settings().check();
+    }
+
     /**
      * @brief Returns the human-readable name of this optimization algorithm
      *

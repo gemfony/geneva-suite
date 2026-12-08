@@ -94,15 +94,6 @@ std::size_t GStandardPSO2011::configuredPopulationSize_() const {
 
 /******************************************************************************/
 /**
- * Adds local configuration options to a GParserBuilder object.
- */
-void GStandardPSO2011::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    GOptimizationAlgorithmT<GStandardPSO2011>::addConfigurationOptions_(gpb);
-    Gem::Common::registerFileSettings(gpb, settings_);
-}
-
-/******************************************************************************/
-/**
  * Resets the settings of this population to what was configured when optimize() was issued.
  */
 void GStandardPSO2011::resetToOptimizationStart_() {
@@ -130,15 +121,7 @@ void GStandardPSO2011::adjustPopulation_() {
     // The swarm works in the normalized internal coordinate (boundary-agnostic): a bounded parameter
     // occupies the unit interval [-0.5, 0.5) and an unbounded one its init-range image, so no per-parameter
     // bounds are needed -- only the count of active floating point parameters.
-    n_fp_parms_ = population().at(0)->countFpParameters(ActivityMode::ADAPTED);
-
-    if(n_fp_parms_ == 0) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "The individual exposes no floating point parameters; Standard PSO 2011" << '\n'
-            << "requires a continuous (double / float) genome." << '\n'
-        );
-    }
+    n_fp_parms_ = this->requireFloatingPointGenome_("Standard PSO 2011");
 }
 
 /******************************************************************************/
@@ -218,22 +201,6 @@ void GStandardPSO2011::initRunState_() {
         // Personal best initialized to the start position.
         personal_bests_[i] = pos;
     }
-}
-
-/******************************************************************************/
-/**
- * Does any necessary finalization work.
- */
-void GStandardPSO2011::finalize() {
-    GOptimizationAlgorithmT<GStandardPSO2011>::finalize();
-}
-
-/******************************************************************************/
-/**
- * Retrieve a GPersonalityTraits object belonging to this algorithm.
- */
-std::shared_ptr<GPersonalityTraits> GStandardPSO2011::getPersonalityTraits_() const {
-    return std::make_shared<personality_traits_type>();
 }
 
 /******************************************************************************/

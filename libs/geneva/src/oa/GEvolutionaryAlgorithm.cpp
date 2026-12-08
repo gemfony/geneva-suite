@@ -140,14 +140,6 @@ void GEvolutionaryAlgorithmSettings::check() const {
 
 /******************************************************************************/
 
-void GType::resetToOptimizationStart_() {
-    GParChild::resetToOptimizationStart_();
-}
-
-/******************************************************************************/
-
-/******************************************************************************/
-
 void GType::extractCurrentParetoIndividuals(
     std::vector<std::unique_ptr<Genome::GGenome>> &pareto_inds
 ) {
@@ -431,11 +423,6 @@ void GType::updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_
 
 /******************************************************************************/
 
-void GType::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    GParChild::addConfigurationOptions_(gpb);
-    Gem::Common::registerFileSettings(gpb, settings_);
-}
-
 /******************************************************************************/
 
 void GType::populationSanityChecks_() const {
@@ -545,10 +532,6 @@ void GType::selectBest_() {
 }
 
 /******************************************************************************/
-
-std::shared_ptr<GPersonalityTraits> GType::getPersonalityTraits_() const {
-    return std::make_shared<personality_traits_type>();
-}
 
 /******************************************************************************/
 // Step-control machinery

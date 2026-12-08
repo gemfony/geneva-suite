@@ -98,17 +98,6 @@ void GSimulatedAnnealing::resetToOptimizationStart_() {
 
 /******************************************************************************/
 /**
- * @brief Adds local configuration options to a GParserBuilder object: the settings
- *
- * @param gpb The GParserBuilder object to which configuration options should be added
- */
-void GSimulatedAnnealing::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    GParChild::addConfigurationOptions_(gpb);
-    Gem::Common::registerFileSettings(gpb, settings_);
-}
-
-/******************************************************************************/
-/**
  * @brief Builds the run state of a new run: the temperature starts at the setting t0 (a resumed run
  * goes on with the temperature of its checkpoint)
  */
@@ -207,24 +196,6 @@ void GSimulatedAnnealing::selectBest_() {
     this->markChildren();
 
     // Everything should be back to normal ...
-}
-
-/******************************************************************************/
-/**
-  * @brief Retrieves the evaluation range in a given iteration and sorting scheme. Depending on the
-  * iteration and sorting scheme, the start point will be different. The end-point is not meant
-  * to be inclusive.
-  *
-  * @return A tuple holding the half-open [start, end) range of population positions to be evaluated
-  */
-/******************************************************************************/
-/**
-  * @brief Retrieve a GPersonalityTraits object belonging to this algorithm
-  *
-  * @return A shared pointer to a freshly created GBaseParChildPersonalityTraits object
-  */
-std::shared_ptr<GPersonalityTraits> GSimulatedAnnealing::getPersonalityTraits_() const {
-    return std::make_shared<personality_traits_type>();
 }
 
 /******************************************************************************/

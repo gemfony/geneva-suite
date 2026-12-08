@@ -271,17 +271,6 @@ void GSwarmAlgorithm::updatePersonalBestIfBetter(const std::unique_ptr<Genome::G
 
 /******************************************************************************/
 /**
- * Adds local configuration options to a GParserBuilder object
- *
- * @param gpb The GParserBuilder object to which configuration options should be added
- */
-void GSwarmAlgorithm::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    GOptimizationAlgorithmBase::addConfigurationOptions_(gpb);
-    Gem::Common::registerFileSettings(gpb, settings_);
-}
-
-/******************************************************************************/
-/**
  * This function does some preparatory work and tagging required by swarm algorithms. It is called
  * from within GOptimizationAlgorithmBase::optimize(), immediately before the actual optimization cycle starts.
  */
@@ -331,28 +320,6 @@ void GSwarmAlgorithm::init() {
                 << GEM_WARNING;
         });
     }
-}
-
-/******************************************************************************/
-/**
- * Does any necessary finalization work
- */
-void GSwarmAlgorithm::finalize() {
-    // The per-particle velocity blocks live on the slots' OA scratch and are dropped at the
-    // optimization-algorithm boundary (resetIndividualPersonalities -> clearScratch); nothing to do here.
-
-    // Last action
-    GOptimizationAlgorithmBase::finalize();
-}
-
-/******************************************************************************/
-/**
- * Retrieve a GPersonalityTraits object belonging to this algorithm
- *
- * @return A shared_ptr to a freshly created GSwarmAlgorithmPersonalityTraits object
- */
-std::shared_ptr<GPersonalityTraits> GSwarmAlgorithm::getPersonalityTraits_() const {
-    return std::make_shared<personality_traits_type>();
 }
 
 /******************************************************************************/
@@ -439,7 +406,7 @@ void GSwarmAlgorithm::adjustNeighborhoods() {
                 // stored best carries none), and a velocity drawn in the next updatePositions()
                 for(std::size_t i = 0; i < n_missing; i++) {
                     auto particle = neighborhood_bests_cnt_.at(n)->clone<Genome::GGenome>();
-                    particle->setPersonality(this->getPersonalityTraits_());
+                    particle->setPersonality(this->makePersonalityTraits());
                     auto &traits = particle->personalityTraits<GSwarmAlgorithmPersonalityTraits>();
                     traits.setNeighborhood(n);
                     traits.registerPersonalBest(*particle);

@@ -111,17 +111,6 @@ double GSepCmaEvolutionStrategy::sigma() const {
 
 /******************************************************************************/
 /**
- * Adds local configuration options to a GParserBuilder object.
- *
- * @param gpb The parser-builder to which this algorithm's configuration options are added
- */
-void GSepCmaEvolutionStrategy::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    GOptimizationAlgorithmT<GSepCmaEvolutionStrategy>::addConfigurationOptions_(gpb);
-    Gem::Common::registerFileSettings(gpb, settings_);
-}
-
-/******************************************************************************/
-/**
  * Resets the settings of this population to what was configured when optimize() was issued.
  */
 void GSepCmaEvolutionStrategy::resetToOptimizationStart_() {
@@ -146,15 +135,7 @@ void GSepCmaEvolutionStrategy::resetToOptimizationStart_() {
  * genome on assignment (no clamping in the algorithm).
  */
 void GSepCmaEvolutionStrategy::determineDimension() {
-    n_ = population().at(0)->countFpParameters(ActivityMode::ADAPTED);
-
-    if(n_ == 0) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "The individual exposes no floating point parameters; sep-CMA-ES" << '\n'
-            << "requires a continuous (double / float) genome." << '\n'
-        );
-    }
+    n_ = this->requireFloatingPointGenome_("sep-CMA-ES");
 }
 
 /******************************************************************************/
@@ -258,29 +239,6 @@ void GSepCmaEvolutionStrategy::init() {
     // To be performed before any other action.
     GOptimizationAlgorithmT<GSepCmaEvolutionStrategy>::init();
 
-    // sep-CMA-ES is a real-valued evolution strategy: it samples a multivariate-normal distribution over
-    // the floating-point (double/float) parameters only and never touches int32/bool parameters. Warn
-    // (once, at setup) if the start individual carries active non-FP parameters, which would otherwise be
-    // silently held at their start values for the whole run. Use a different algorithm (e.g. the EA) for
-    // problems with integer or boolean parameters.
-    if(not this->empty()) {
-        const auto &ind = (*population().at(0));
-        const std::size_t n_int = ind.countParameters<std::int32_t>(ActivityMode::ADAPTED);
-        const std::size_t n_bool = ind.countParameters<bool>(ActivityMode::ADAPTED);
-        if(n_int + n_bool > 0) {
-            GEM_LOGGER
-                << "The individual has " << n_int << " active integer and " << n_bool
-                << " active boolean parameter(s)." << '\n'
-                << "sep-CMA-ES optimizes only floating-point parameters; these will be left at "
-                   "their"
-                << '\n'
-                << "start values. Use an algorithm that adapts all parameter types (e.g. the EA)"
-                << '\n'
-                << "if the integer/boolean parameters should be optimized." << '\n'
-                << GEM_WARNING;
-        }
-    }
-
     // The dimension / constants were established in adjustPopulation_(); refresh if the dimension is
     // unset or no longer matches the genome (e.g. a resumed run carrying a stale value).
     if(n_ == 0 || n_ != population().at(0)->countFpParameters(ActivityMode::ADAPTED)) {
@@ -320,14 +278,6 @@ void GSepCmaEvolutionStrategy::init() {
             p_c_.assign(n_, 0.);
         }
     }
-}
-
-/******************************************************************************/
-/**
- * Does any necessary finalization work.
- */
-void GSepCmaEvolutionStrategy::finalize() {
-    GOptimizationAlgorithmT<GSepCmaEvolutionStrategy>::finalize();
 }
 
 /******************************************************************************/
@@ -533,14 +483,6 @@ Fitness GSepCmaEvolutionStrategy::cycleLogic_() {
     return bestFitness(population());
 }
 //! [algo-ea:sepcma-cycle]
-
-/******************************************************************************/
-/**
- * Retrieve a GPersonalityTraits object belonging to this algorithm.
- */
-std::shared_ptr<GPersonalityTraits> GSepCmaEvolutionStrategy::getPersonalityTraits_() const {
-    return std::make_shared<personality_traits_type>();
-}
 
 /******************************************************************************/
 /**

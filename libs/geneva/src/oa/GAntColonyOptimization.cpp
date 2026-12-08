@@ -86,15 +86,6 @@ std::size_t GAntColonyOptimization::configuredPopulationSize_() const {
 
 /******************************************************************************/
 /**
- * Adds local configuration options to a GParserBuilder object.
- */
-void GAntColonyOptimization::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    GOptimizationAlgorithmT<GAntColonyOptimization>::addConfigurationOptions_(gpb);
-    Gem::Common::registerFileSettings(gpb, settings_);
-}
-
-/******************************************************************************/
-/**
  * Resets the settings of this population to what was configured when optimize() was issued.
  */
 void GAntColonyOptimization::resetToOptimizationStart_() {
@@ -137,16 +128,7 @@ void GAntColonyOptimization::init() {
     // ACOR samples in the normalized internal coordinate (boundary-agnostic): a bounded parameter occupies
     // the unit interval and an out-of-range sample is folded back by the genome on assignment, so only the
     // count of active floating point parameters is needed.
-    n_fp_parms_ = population().at(0)->countFpParameters(ActivityMode::ADAPTED);
-
-    if(n_fp_parms_ == 0) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "The individual exposes no floating point parameters; Ant Colony Optimization"
-            << '\n'
-            << "(continuous) requires a continuous (double / float) genome." << '\n'
-        );
-    }
+    n_fp_parms_ = this->requireFloatingPointGenome_("Ant Colony Optimization");
 
     computeSelectionProbabilities();
     Gem::Common::checkThat(
@@ -212,14 +194,6 @@ ACOSolution GAntColonyOptimization::solutionFromSlot(std::size_t pos) {
 
 /******************************************************************************/
 /**
- * Does any necessary finalization work.
- */
-void GAntColonyOptimization::finalize() {
-    GOptimizationAlgorithmT<GAntColonyOptimization>::finalize();
-}
-
-/******************************************************************************/
-/**
  * Retrieve the number of processable items in the current iteration. While the archive is empty (in
  * the first iteration of a new run) the whole seeded archive (k individuals) is evaluated; afterwards,
  * and in every iteration of a resumed run, only the m newly constructed ants are evaluated.
@@ -237,14 +211,6 @@ std::size_t GAntColonyOptimization::getNProcessableItems_() const {
  */
 std::optional<std::uint64_t> GAntColonyOptimization::nextIterationEvaluations_() const {
     return static_cast<std::uint64_t>(this->getNProcessableItems_());
-}
-
-/******************************************************************************/
-/**
- * Retrieve a GPersonalityTraits object belonging to this algorithm.
- */
-std::shared_ptr<GPersonalityTraits> GAntColonyOptimization::getPersonalityTraits_() const {
-    return std::make_shared<personality_traits_type>();
 }
 
 /******************************************************************************/
