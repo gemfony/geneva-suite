@@ -763,52 +763,54 @@ TEST_CASE(
     }
 }
 
-// The four concrete scan-parameter leaves (GBScanPar, GInt32ScanPar, GDScanPar, GFScanPar) carry the
-// scan of one parameter: its position, range and step, and in grid mode its pre-computed grid, around the
-// start its centre and spread. A checkpoint and a copy of the scan hold them, so every leaf survives a
-// wire round-trip (BINARY, JSON) and an in-memory load() with all of it, in both modes; a member left out
-// of the member list would come back as the value of the object it was loaded into.
+// A scanned parameter (OA::ScanAxis) carries the scan of one parameter: its position, range and step, in
+// grid mode the grid's values, around the start its centre and spread. A checkpoint and a copy of the scan
+// hold it, so it survives a round-trip (BINARY, JSON) with all of it, in both modes; a member left out of
+// its serialize() would come back as the value of the object it was read into.
 namespace {
-template <typename leaf_type, typename T>
-void checkScanParRoundTrip(OA::ScanMode mode, T lower, T upper, T centre) {
+template <typename T>
+void checkScanAxisRoundTrip(OA::ScanMode mode, T lower, T upper, T centre) {
     using Gem::Common::SerializationMode;
-    Genome::GParPropSpecT<T> spec;
-    spec.index = 2;
-    spec.lower_boundary = lower;
-    spec.upper_boundary = upper;
-    spec.n_steps = 3;
-    leaf_type original(spec, mode, centre, 0.3);
-    original.goToNextItem(); // a position other than the first
-
-    // The objects loaded into differ in every member
-    Genome::GParPropSpecT<T> other;
-    other.index = 0;
-    other.lower_boundary = upper;
-    other.upper_boundary = upper;
-    other.n_steps = 2;
-    GEqualityPrinter const gep("GScanPar-roundtrip", pow(10, -7), Gem::Common::CE_WITH_MESSAGES);
-    {
-        leaf_type restored(other, OA::ScanMode::RANDOM);
-        REQUIRE_NOTHROW(restored.load(original));
-        CHECK(gep.isSimilar(restored, original));
+    OA::ScanAxis<T> original{
+        .spec = {.index = 2, .lower_boundary = lower, .upper_boundary = upper, .n_steps = 3},
+        .mode = mode,
+        .centre = centre,
+        .spread = 0.3
+    };
+    if(OA::ScanMode::GRID == mode) {
+        original.grid = {lower, centre, upper};
     }
+    original.advance(); // a position other than the first
+
     for(auto const ser_mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
-        leaf_type restored(other, OA::ScanMode::RANDOM);
-        REQUIRE_NOTHROW(restored.fromString(original.toString(ser_mode), ser_mode));
-        CHECK(gep.isSimilar(restored, original));
-        CHECK(restored.currentItemPos() == 1);
-        CHECK(restored.getSpec().lower_boundary == lower);
+        // The object read into differs in every member
+        OA::ScanAxis<T> restored{
+            .spec = {.index = 0, .lower_boundary = upper, .upper_boundary = upper, .n_steps = 2},
+            .mode = OA::ScanMode::RANDOM,
+            .centre = lower,
+            .spread = 0.,
+            .grid = {upper},
+            .step = 0
+        };
+        Gem::Common::archiveFromString(
+            "axis",
+            restored,
+            Gem::Common::archiveToString("axis", original, ser_mode),
+            ser_mode
+        );
+        CHECK(restored == original);
+        CHECK(restored.step == 1);
         if(OA::ScanMode::AROUND_START == mode) {
-            // The draws of the restored leaf scatter around the centre with the spread 0.3 (the
-            // standard deviation, or for a boolean the flip probability), not around the values
-            // of the object it was loaded into
+            // The draws of the restored parameter scatter around the centre with the spread 0.3
+            // (the standard deviation, or for a boolean the flip probability), not around the
+            // values of the object it was read into
             Gem::Hap::GRandomT<Gem::Hap::RandomSource::QUEUE> gr;
             constexpr std::size_t N_DRAWS = 20000;
             double sum = 0.;
             double sum_sq = 0.;
             for(std::size_t k = 0; k < N_DRAWS; ++k) {
                 // a boolean counts its flips: |x - centre| is 1 for a flip, 0 otherwise
-                auto const x = static_cast<double>(restored.getCurrentItem(gr));
+                auto const x = static_cast<double>(restored.current(gr));
                 double const d = std::is_same_v<T, bool> ? std::abs(x - static_cast<double>(centre))
                                                          : x - static_cast<double>(centre);
                 sum += d;
@@ -831,15 +833,15 @@ void checkScanParRoundTrip(OA::ScanMode mode, T lower, T upper, T centre) {
 } // namespace
 
 TEST_CASE(
-    "OA::GParameterScan's scan parameters round-trip in every mode (all four leaf types)",
+    "OA::GParameterScan's scanned parameters round-trip in every mode (all four types)",
     "[geneva][serialization][ps]"
 ) {
     for(auto const mode : {OA::ScanMode::GRID, OA::ScanMode::AROUND_START}) {
         CAPTURE(mode);
-        checkScanParRoundTrip<OA::GDScanPar>(mode, -5., 5., 1.5);
-        checkScanParRoundTrip<OA::GFScanPar>(mode, -5.F, 5.F, -1.5F);
-        checkScanParRoundTrip<OA::GInt32ScanPar>(mode, -5, 5, 3);
-        checkScanParRoundTrip<OA::GBScanPar>(mode, false, true, true);
+        checkScanAxisRoundTrip<double>(mode, -5., 5., 1.5);
+        checkScanAxisRoundTrip<float>(mode, -5.F, 5.F, -1.5F);
+        checkScanAxisRoundTrip<std::int32_t>(mode, -5, 5, 3);
+        checkScanAxisRoundTrip<bool>(mode, false, true, true);
     }
 }
 

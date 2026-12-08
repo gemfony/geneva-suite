@@ -51,6 +51,7 @@
 // Boost header files go here
 
 // Geneva headers go here
+#include "common/GChecks.hpp"
 #include "common/GCommonEnums.hpp"
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GLogger.hpp"
@@ -399,9 +400,8 @@ class GProgressPlotMonitorT // NOLINT(cppcoreguidelines-special-member-functions
     /**
      * Single declaration of this class's local data members, driving the
      * GReflectiveInterfaceT-generated serialize(), load_() and compare_() from one place. These are
-     * all plain CONFIG members (makeMember) plus fp_prof_var_vec_ (a
-     * std::vector<GParPropSpecT<fp_type>> of by-value Gemfony objects, handled uniformly
-     * through makeMember); the stream and its plot are transient and NOT serialized.
+     * all plain CONFIG members (makeMember), fp_prof_var_vec_ a vector of plain
+     * specifications; the stream and its plot are transient and NOT serialized.
      */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
@@ -493,29 +493,9 @@ public:
 	  * @param par_str A non-empty parameter-property specification string describing which floating-point variables to profile
 	  */
     void setProfileSpec(std::string const &par_str) {
-        // Check that the parameter string isn't empty
-        if(par_str.empty()) {
-            throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer()
-                << "Parameter string " << par_str << " is empty" << '\n'
-            );
-        }
-
-        //---------------------------------------------------------------------------
-        // Clear the parameter vectors
-        fp_prof_var_vec_.clear();
-
-        // Parse the parameter string
-        Genome::GParameterPropertyParser const ppp(par_str);
-
-        //---------------------------------------------------------------------------
-        // Retrieve the parameters
-
-        // fp_cit is already set to the begin of the double parameter arrays; append that half-open range.
-        auto [fp_cit, d_end] = ppp.iterators<fp_type>();
-        fp_prof_var_vec_.append_range(std::ranges::subrange(fp_cit, d_end));
-
-        //---------------------------------------------------------------------------
+        Gem::Common::checkThat(not par_str.empty(), "Parameter string ", par_str, " is empty");
+        const Genome::ScanSpecs specs = Genome::parseScanSpecs(par_str);
+        fp_prof_var_vec_ = specs.template of<fp_type>();
     }
 
     /***************************************************************************/
@@ -734,12 +714,12 @@ public:
 
     /***************************************************************************/
     /**
-	  * @brief Determines a suitable label for a given GParPropSpecT value
+	  * @brief Determines a suitable label for a profiled variable
 	  *
 	  * @param s A parameter-property specification whose variable descriptor is turned into a label
 	  * @return A human-readable label string for the given variable
 	  */
-    [[nodiscard]] std::string getLabel(const Genome::GParPropSpecT<fp_type> &s) const {
+    [[nodiscard]] std::string getLabel(const Genome::ScanSpec<fp_type> &s) const {
         // A name set with setVariableNames() wins; otherwise the variable is labelled by its
         // position.
         for(std::size_t i = 0; i < fp_prof_var_vec_.size() && i < variable_names_.size(); ++i) {
@@ -1023,7 +1003,7 @@ private:
 
     /************************************************************************/
 
-    std::vector<Genome::GParPropSpecT<fp_type>>
+    std::vector<Genome::ScanSpec<fp_type>>
         fp_prof_var_vec_; ///< Holds information about variables to be profiled
 
     std::string canvas_label_ = std::string("Progress information"); ///< The title of the plot

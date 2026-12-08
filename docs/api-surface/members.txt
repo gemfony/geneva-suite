@@ -491,7 +491,7 @@ Gem::Geneva::GProgressPlotMonitorT: public static variable std::string_view clas
 Gem::Geneva::GProgressPlotMonitorT: public std::size_t landscapeResolution() const
 Gem::Geneva::GProgressPlotMonitorT: public std::size_t nProfileVars() const
 Gem::Geneva::GProgressPlotMonitorT: public std::string canvasLabel() const
-Gem::Geneva::GProgressPlotMonitorT: public std::string getLabel(const Genome::GParPropSpecT<fp_type>&) const
+Gem::Geneva::GProgressPlotMonitorT: public std::string getLabel(const Genome::ScanSpec<fp_type>&) const
 Gem::Geneva::GProgressPlotMonitorT: public std::string streamName() const
 Gem::Geneva::GProgressPlotMonitorT: public std::tuple<std::uint32_t, std::uint32_t> canvasDimensions() const
 Gem::Geneva::GProgressPlotMonitorT: public std::vector<std::string> const& variableNames() const
@@ -563,8 +563,6 @@ Gem::Geneva::Genome::GConstraint: protected GConfigurableI (from Gem::Common::GC
 Gem::Geneva::Genome::GConstraint: protected GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
 Gem::Geneva::Genome::GConstraint: protected Root (from Gem::Common::GReflectiveInterfaceBaseT)
 Gem::Geneva::Genome::GConstraint: protected addConfigurationOptions_ (from Gem::Common::GConfigurableI)
-Gem::Geneva::Genome::GConstraint: protected compare_ (from Gem::Common::GCommonInterfaceT)
-Gem::Geneva::Genome::GConstraint: protected load_ (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::Genome::GConstraint: protected load_ (from Gem::Common::GReflectiveInterfaceBaseT)
 Gem::Geneva::Genome::GConstraint: protected operator= (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::Genome::GConstraint: protected operator= (from Gem::Common::GConfigurableI)

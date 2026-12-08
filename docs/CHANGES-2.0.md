@@ -518,6 +518,15 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   units, for bounds that are only nominal; integers at least 0.5, rounded), reflected at the ends of
   its range, a boolean one flipped with `scan_flip_probability` (0.1). A parameter without bounds
   takes its standard deviation from its initialization range and is not reflected.
+- **A parameter-scan specification is read into plain values:** `Genome::parseScanSpecs(text)`
+  returns `ScanSpecs`, a vector of `ScanSpec<T>` (index, boundaries, steps) per type and the item
+  count of a simple scan (`simple_scan_items`); `GParameterPropertyParser`, `GParPropSpecT` and
+  `SimpleScanSpec` are gone. The scan holds one `ScanAxis<T>` per scanned parameter in place of
+  `GScanParInterface`, `GBaseScanParT`, `GScanParT`, the leaves `GBScanPar`, `GInt32ScanPar`,
+  `GDScanPar`, `GFScanPar` and `fillWithData()`. The grammar, the key `parameter_options` and the
+  messages stay; a checkpoint of a scan written before does not load. `GProgressPlotMonitorT::getLabel()`
+  takes a `ScanSpec<fp_type>`. *Migration*: `parseScanSpecs(text).d` for `iterators<double>()`,
+  `simple_scan_items.value_or(0)` for `nSimpleScanItems()`.
 - **The parameter scan refuses a range beyond the bounds of its parameter** when the run starts (and
   a specification naming a parameter the individual does not have): such points were evaluated
   elsewhere than asked, a double clamped to its bound (several points at one value), an integer folded
@@ -1205,9 +1214,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   its index in the value channel of its type (`d(0, -1., 1., 10)`); a trailing label such as
   `d(0, -1., 1., 10, x)` is refused when the specification is parsed, with a message that names
   it (a progress plot names its variables with `setVariableNames()`). With the label the
-  remainder of the by-name addressing left: `parPropSpec<T>::index` replaces the
-  `(mode, name, index)` tuple `var` (and the `NAMEANDIDTYPE` alias),
-  `GScanParInterface::varIndex()` replaces `getVarAddress()`.
+  remainder of the by-name addressing left: `ScanSpec<T>::index` replaces the
+  `(mode, name, index)` tuple `var` (and the `NAMEANDIDTYPE` alias) and `getVarAddress()`.
 
 - **The genome-only marker is `static constexpr bool genome_only = true;`** (was
   `using gemfony_flat_individual = void;`, then `using genome_only = void;`, which stays valid
@@ -1977,9 +1985,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   the common interface's pointers. geneva's `networkData::compare()` therefore checks the
   contents of its training sets (it checked their number), and `trainingSet::compare()` finds sets
   of different sizes unequal (it read past the end of the shorter one).
-- **geneva: parameters follow clang-tidy's value/reference rules.** `GBaseScanParT`'s constructor takes `const
-  parPropSpec<T> &` and its type description by value; `GParameterPropertyParser` and
-  `GEvolutionaryAlgorithmPostOptimizer` take their string by value (and move it);
+- **geneva: parameters follow clang-tidy's value/reference rules.**
+  `GEvolutionaryAlgorithmPostOptimizer` takes its string by value (and moves it);
   `GSwarmAlgorithm::pruneVelocity()` is `const`. The constructors `GLineFitIndividual(data_points)`
   and `GMetaOptimizerIndividualFactoryT(config_file)` are `explicit`. *Migration*: calls compile
   unchanged, except an implicit conversion to one of the two now-explicit types (write the

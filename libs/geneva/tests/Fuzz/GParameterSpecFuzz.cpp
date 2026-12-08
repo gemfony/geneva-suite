@@ -27,7 +27,7 @@
  *
  ********************************************************************************/
 
-// The libFuzzer target of the reader of a parameter-scan specification (GParameterPropertyParser,
+// The libFuzzer target of the reader of a parameter-scan specification (parseScanSpecs(),
 // the text of the parameter scan's setting parameter_options, e.g. "d(0,-1,1,10) i(1,0,5)"). The
 // parser refuses what it cannot read with a GException; anything else that leaves it (another
 // exception, a crash, a read past the end, undefined behaviour) ends the run and keeps the input.
@@ -59,7 +59,8 @@
 
 namespace {
 
-using Gem::Geneva::Genome::GParameterPropertyParser;
+using Gem::Geneva::Genome::parseScanSpecs;
+using Gem::Geneva::Genome::ScanSpecs;
 
 /** @brief The shortest text that reads back to @p value @param value The value @return The text */
 template <typename T>
@@ -82,24 +83,23 @@ std::string text(T value) {
  * syntax, and checks that every boundary is finite
  */
 template <typename T>
-void writeSpecs(const GParameterPropertyParser &parser, char type, std::string &out) {
-    const auto [begin, end] = parser.iterators<T>();
-    for(auto it = begin; it != end; ++it) {
+void writeSpecs(const ScanSpecs &parser, char type, std::string &out) {
+    for(const auto &spec : parser.of<T>()) {
         if constexpr(std::is_floating_point_v<T>) {
-            if(not std::isfinite(it->lower_boundary) or not std::isfinite(it->upper_boundary)) {
+            if(not std::isfinite(spec.lower_boundary) or not std::isfinite(spec.upper_boundary)) {
                 std::abort(); // a range no scan can run
             }
         }
-        out += std::string(1, type) + "(" + text(it->index) + "," + text(it->lower_boundary) + "," +
-               text(it->upper_boundary) + "," + text(it->n_steps) + ") ";
+        out += std::string(1, type) + "(" + text(spec.index) + "," + text(spec.lower_boundary) +
+               "," + text(spec.upper_boundary) + "," + text(spec.n_steps) + ") ";
     }
 }
 
 /** @brief The specifications @p parser read, in the parser's syntax @param parser The parser */
-std::string written(const GParameterPropertyParser &parser) {
+std::string written(const ScanSpecs &parser) {
     std::string out;
-    if(parser.nSimpleScanItems() > 0) {
-        return "s(" + text(parser.nSimpleScanItems()) + ")";
+    if(parser.simple_scan_items.value_or(0) > 0) {
+        return "s(" + text(*parser.simple_scan_items) + ")";
     }
     writeSpecs<double>(parser, 'd', out);
     writeSpecs<float>(parser, 'f', out);
@@ -130,14 +130,12 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t *data, std::size_t size
     const std::string input(reinterpret_cast<const char *>(data), size);
     std::string once;
     try {
-        const GParameterPropertyParser parser(input);
-        once = written(parser);
+        once = written(parseScanSpecs(input));
     }
     catch(const Gem::Common::GException &) {
         return 0; // refused
     }
-    const GParameterPropertyParser again(once);
-    if(written(again) != once) {
+    if(written(parseScanSpecs(once)) != once) {
         std::abort(); // specifications that do not read back as they were written
     }
     return 0;

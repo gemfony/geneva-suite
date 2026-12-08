@@ -59,101 +59,9 @@
 #include <utility>
 #include <vector>
 
-GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GBScanPar)     // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GInt32ScanPar) // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GDScanPar)     // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GFScanPar)     // NOLINT
-
 GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GParameterScan) // NOLINT
 
 namespace Gem::Geneva::OptimizationAlgorithms {
-
-/******************************************************************************/
-////////////////////////////////////////////////////////////////////////////////
-/******************************************************************************/
-/**
- * @brief Returns a set of boolean data items (always both false and true).
- *
- * The traversal of a grid scan is bounded by the size of the grid, not by n_steps, so a boolean
- * scan visits exactly these two values whatever step count its spec carries.
- *
- * @param n_steps The requested number of grid steps (unused for booleans, which always yield two values)
- * @param lower The lower scan boundary (unused for booleans)
- * @param upper The upper scan boundary (unused for booleans)
- * @return A vector containing the two boolean values {false, true}
- */
-template <>
-std::vector<bool> fillWithData<bool>(
-    [[maybe_unused]] std::size_t n_steps,
-    [[maybe_unused]] bool lower,
-    [[maybe_unused]] bool upper
-) {
-    std::vector<bool> result;
-    result.push_back(false);
-    result.push_back(true);
-    return result;
-}
-
-/******************************************************************************/
-/**
- * @brief Returns a set of std::int32_t data items spread evenly over the inclusive scan interval.
- *
- * Like the float/double specializations, this honours n_steps: it generates exactly n_steps values
- * evenly spaced over [lower, upper] (endpoints included), each rounded to the nearest integer.
- * Note that for a small integer range with many steps, neighbouring grid points may round to the
- * same value (harmless, redundant evaluations).
- *
- * @param n_steps The number of grid points to generate (must be at least 2)
- * @param lower The (inclusive) lower scan boundary (first generated value)
- * @param upper The (inclusive) upper scan boundary (last generated value)
- * @return A vector of n_steps integer values evenly spaced over [lower, upper]
- */
-template <>
-std::vector<std::int32_t> fillWithData<std::int32_t>(
-    std::size_t n_steps,
-    std::int32_t lower,
-    std::int32_t upper // inclusive
-) {
-    return Gem::Common::evenlySpaced(n_steps, lower, upper);
-}
-
-/******************************************************************************/
-/**
- * @brief Returns a set of float data items spread evenly over the scan interval.
- *
- * @param n_steps The number of grid points to generate (must be at least 2)
- * @param lower The lower scan boundary (first generated value)
- * @param upper The upper scan boundary (last generated value)
- * @return A vector of n_steps float values evenly spaced over [lower, upper]
- */
-template <>
-std::vector<float> fillWithData<float>(std::size_t n_steps, float lower, float upper) {
-    return Gem::Common::evenlySpaced(n_steps, lower, upper);
-}
-
-/******************************************************************************/
-/**
- * @brief Returns a set of double data items spread evenly over the scan interval (common's
- * evenlySpaced()).
- *
- * @param n_steps The number of grid points to generate (must be at least 2)
- * @param lower The lower scan boundary (first generated value)
- * @param upper The upper scan boundary (last generated value)
- * @return A vector of n_steps double values evenly spaced over [lower, upper]
- * @throws GException if n_steps < 2
- */
-template <>
-std::vector<double> fillWithData<double>(std::size_t n_steps, double lower, double upper) {
-    return Gem::Common::evenlySpaced(n_steps, lower, upper);
-}
-
-/******************************************************************************/
-////////////////////////////////////////////////////////////////////////////////
-/******************************************************************************/
-// The concrete scan-parameter classes (GBScanPar, GInt32ScanPar, GDScanPar, GFScanPar) are fully
-// defined header-side via the GScanParT CRTP helper (construction, cloning and the default constructor
-// are all inherited / generated). Only their GEM_REGISTER_ARCHIVABLE registrations live in this
-// translation unit (see the top of the file).
 
 /******************************************************************************/
 /**
@@ -167,56 +75,27 @@ std::ostream &operator<<(std::ostream &os, const ParSet &p_s) {
     os << "###########################################################" << '\n'
        << "# New parSet object:" << '\n';
 
-    // Each entry is printed as "position:value".
-
-    // Boolean data
-    if(not p_s.b_par_vec.empty()) {
-        os << "# Boolean data" << '\n';
-        for(auto cit = p_s.b_par_vec.begin(); cit != p_s.b_par_vec.end(); ++cit) {
-            os << cit->pos << ":" << (cit->value ? "true" : "false");
-            if(cit + 1 != p_s.b_par_vec.end()) {
-                os << ", ";
+    // Each entry is printed as "position:value"
+    const auto emit = [&os](std::string_view title, const auto &pars) {
+        if(pars.empty()) {
+            return;
+        }
+        os << "# " << title << '\n';
+        for(std::size_t k = 0; k < pars.size(); ++k) {
+            os << (k == 0 ? "" : ", ") << pars[k].pos << ":";
+            if constexpr(std::is_same_v<std::remove_cvref_t<decltype(pars[k].value)>, bool>) {
+                os << (pars[k].value ? "true" : "false");
+            }
+            else {
+                os << pars[k].value;
             }
         }
         os << '\n';
-    }
-
-    // std::int32_t data
-    if(not p_s.i_par_vec.empty()) {
-        os << "# std::int32_t data" << '\n';
-        for(auto cit = p_s.i_par_vec.begin(); cit != p_s.i_par_vec.end(); ++cit) {
-            os << cit->pos << ":" << cit->value;
-            if(cit + 1 != p_s.i_par_vec.end()) {
-                os << ", ";
-            }
-        }
-        os << '\n';
-    }
-
-    // float data
-    if(not p_s.f_par_vec.empty()) {
-        os << "# float data" << '\n';
-        for(auto cit = p_s.f_par_vec.begin(); cit != p_s.f_par_vec.end(); ++cit) {
-            os << cit->pos << ":" << cit->value;
-            if(cit + 1 != p_s.f_par_vec.end()) {
-                os << ", ";
-            }
-        }
-        os << '\n';
-    }
-
-    // double data
-    if(not p_s.d_par_vec.empty()) {
-        os << "# double data" << '\n';
-        for(auto cit = p_s.d_par_vec.begin(); cit != p_s.d_par_vec.end(); ++cit) {
-            os << cit->pos << ":" << cit->value;
-            if(cit + 1 != p_s.d_par_vec.end()) {
-                os << ", ";
-            }
-        }
-        os << '\n';
-    }
-
+    };
+    emit("Boolean data", p_s.b_par_vec);
+    emit("std::int32_t data", p_s.i_par_vec);
+    emit("float data", p_s.f_par_vec);
+    emit("double data", p_s.d_par_vec);
     return os;
 }
 
@@ -249,7 +128,6 @@ std::size_t GParameterScan::configuredPopulationSize_() const {
  */
 GParameterScan::GParameterScan(const GParameterScan &cp)
   : GOptimizationAlgorithmT<GParameterScan>(cp) {
-    // The members are copied through localMembers_(); the scan parameters are deep-cloned.
     Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
 }
 
@@ -259,20 +137,9 @@ GParameterScan::GParameterScan(const GParameterScan &cp)
  * the optimize()-call was issued.
  */
 void GParameterScan::resetToOptimizationStart_() {
-    // Reset b_cnt_, int32_cnt_, d_cnt_ and f_cnt_
     this->resetParameterObjects();
-
-    // Reset the custom halt criterion
     cycle_logic_halt_ = false;
-
-    // No scans have been peformed so far
     scans_performed_ = 0;
-
-    // Make sure we start with a fresh central vector of parameter objects
-    this->clearAllParVec();
-
-    // There is no more work to be done here, so we simply call the
-    // function of the parent class
     GOptimizationAlgorithmBase::resetToOptimizationStart_();
 }
 
@@ -283,17 +150,7 @@ void GParameterScan::resetToOptimizationStart_() {
  * @return A tuple holding the best raw and transformed fitness achieved this iteration
  */
 Fitness GParameterScan::cycleLogic_() {
-    // Apply all necessary modifications to individuals
-    if(0 == simple_scan_items_) { // We have been asked to deal with specific parameters
-        updateSelectedParameters();
-    }
-    else { // We have been asked to randomly initialize the individuals a given number of times
-        randomInitPopulation();
-    }
-
-    // Trigger value calculation for all individuals
-    // This function is purely virtual and needs to be
-    // re-implemented in derived classes
+    this->fillPopulation_();
     evaluatePopulation_();
 
     // The best fitness found in this iteration (an individual that is not evaluated is refused)
@@ -319,10 +176,10 @@ std::optional<std::uint64_t> GParameterScan::nextIterationEvaluations_() const {
     if(0 == simple_scan_items_) {
         std::size_t n_sets = 1;
         std::size_t current = 0;
-        for(const auto &par : all_par_cnt_) {
-            current += par->currentItemPos() * n_sets;
-            n_sets *= par->nPositions();
-        }
+        this->forEachAxis_([&](auto const &axis) {
+            current += axis.step * n_sets;
+            n_sets *= axis.nPositions();
+        });
         left = n_sets > current ? n_sets - current : 0;
     }
     else {
@@ -333,267 +190,98 @@ std::optional<std::uint64_t> GParameterScan::nextIterationEvaluations_() const {
 
 /******************************************************************************/
 /**
- * @brief Adds new values to the population's individuals. Note that this function
- * may resize the population and set the default population size, if there
- * is no sufficient number of data sets to be evaluated left.
+ * @brief Fills the population's individuals with the next points of the scan: the parameter sets of
+ * the specification, or (simple scan) individuals initialized at random. After the last point the
+ * population shrinks to the individuals filled in this iteration, the parameters go back to their
+ * first position and the run ends (customHalt_()).
  */
-// NOLINTNEXTLINE(readability-function-size) -- single coherent per-item scan-population procedure: for each individual, fill the four typed parameter channels (bool/int32/float/double) from the ParSet, snap floating-point grid endpoints into the genome's half-open bounds, write back, then advance/terminate the scan loop; the channels and the loop-continuation logic are tightly coupled around the same work item
-void GParameterScan::updateSelectedParameters() {
-    std::size_t ind_pos = 0;
-
-    while(true) {
-        //------------------------------------------------------------------------
-        // Retrieve a work item (all parameters are addressed positionally)
-        std::shared_ptr<ParSet> const p_s = getParameterSet();
-
-        {
-            // Fill the parameter set data into the current individual.
-            // Read/write the parameter values through the genome-agnostic value channels.
-            auto &ind = (*population().at(ind_pos));
-
-            // Retrieve the parameter vectors (empty for a type the genome does not have)
-            auto const values = [&ind]<typename T>(std::type_identity<T>) {
-                return ind.countParameters<T>() > 0 ? ind.parameterValues<T>() : std::vector<T>{};
-            };
-            auto b_data = values(std::type_identity<bool>{});
-            auto i_data = values(std::type_identity<std::int32_t>{});
-            auto f_data = values(std::type_identity<float>{});
-            auto d_data = values(std::type_identity<double>{});
-
-            // Add the data items from the ParSet object to the vectors
-
-            // 1) For boolean data
-            for(const auto &b_par : p_s->b_par_vec) {
-                GParameterScan::addDataPoint<bool>(b_par, b_data);
-            }
-
-            // 2) For std::int32_t data
-            for(const auto &i_par : p_s->i_par_vec) {
-                GParameterScan::addDataPoint<std::int32_t>(i_par, i_data);
-            }
-
-            // 3) For float values
-            for(const auto &f_par : p_s->f_par_vec) {
-                GParameterScan::addDataPoint<float>(f_par, f_data);
-            }
-
-            // 4) For double values
-            for(const auto &d_par : p_s->d_par_vec) {
-                GParameterScan::addDataPoint<double>(d_par, d_data);
-            }
-
-            // A floating-point scan grid is generated over the CLOSED interval [lower, upper] the user
-            // requested, which lies within the parameter's bounds (checkSpecsFit()), but a bounded genome
-            // parameter is half-open [lower, upper) -- so a grid endpoint sitting exactly on a parameter's
-            // upper bound is not a representable value and an external write would (correctly) reject it.
-            // Snap such an endpoint to the largest representable value just inside the bound, so a "scan up
-            // to the boundary" samples the boundary instead of throwing. Unbounded parameters have no
-            // bounds, so they are left untouched.
-            const auto snap_half_open = [](auto &data, const auto &bounds) {
-                for(std::size_t k = 0; k < data.size(); ++k) {
-                    if(bounds[k] && data[k] >= bounds[k]->upper) {
-                        data[k] = std::nextafter(bounds[k]->upper, bounds[k]->lower);
-                    }
-                }
-            };
-            snap_half_open(d_data, ind.bounds<double>());
-            snap_half_open(f_data, ind.bounds<float>());
-
-            // Copy the data back into the individual
-            ind.setParameterValues<bool>(b_data);
-            ind.setParameterValues<std::int32_t>(i_data);
-            ind.setParameterValues<float>(f_data);
-            ind.setParameterValues<double>(d_data);
-        }
-
-        // We were successful
-        cycle_logic_halt_ = false;
-
-        //------------------------------------------------------------------------
-        // Make sure we continue with the next parameter set in the next iteration
-        if(not this->switchToNextParameterSet()) {
-            // Let the audience know that the optimization may be stopped
-            this->cycle_logic_halt_ = true;
-
-            // Reset all parameter objects for the next run (if desired)
-            this->resetParameterObjects();
-
-            // Resize the population, so we only have modified individuals
-            population().resize(ind_pos + 1);
-
-            // Terminate the loop
-            break;
-        }
-
-        //------------------------------------------------------------------------
-        // We do not want to exceed the boundaries of the population
-        if(++ind_pos >= this->configuredPopulationSize()) {
-            break;
-        }
-    }
-}
-
-/******************************************************************************/
-/**
- * @brief Randomly (re-)initializes the population's individuals (simple-scan mode).
- *
- * Fills as many individuals as the population holds, counting each one in scans_performed_, until the
- * requested overall number of random scans (simple_scan_items_) has been reached. When the target is
- * hit mid-population the population is trimmed to exactly the individuals initialized this iteration, so
- * the count is exact and no stale (un-initialized) clone is left behind -- mirroring the grid path's
- * resize semantics in updateSelectedParameters().
- */
-void GParameterScan::randomInitPopulation() {
-    std::size_t ind_pos = 0;
-
-    while(true) {
-        // Randomly (re-)initialize the current individual, which marks it due for evaluation.
-        population().at(ind_pos)->randomInit(ActivityMode::ADAPTED);
-
-        // Count this initialized work item.
-        ++scans_performed_;
-
-        // We were successful
-        cycle_logic_halt_ = false;
-
-        //------------------------------------------------------------------------
-        // Stop once the requested overall number of random scans has been performed. ind_pos still
-        // points at the individual just initialized, so keep exactly [0 .. ind_pos].
-        if(scans_performed_ >= simple_scan_items_) {
-            // Let the audience know that the optimization may be stopped
-            this->cycle_logic_halt_ = true;
-
-            // Reset all parameter objects for the next run (if desired)
-            this->resetParameterObjects();
-
-            // Resize the population, so we only have modified individuals
-            population().resize(ind_pos + 1);
-
-            // Terminate the loop
-            break;
-        }
-
-        //------------------------------------------------------------------------
-        // We do not want to exceed the boundaries of the population -- stop if we have reached the end
-        // of the population (the next iteration fills the rest).
-        if(++ind_pos >= this->configuredPopulationSize()) {
-            break;
-        }
-    }
-}
-
-/******************************************************************************/
-/**
- * @brief Resets all parameter objects (booleans, integers, floats and doubles) to their start position.
- */
-void GParameterScan::resetParameterObjects() {
-    for(const auto &p : b_cnt_) {
-        p->resetPosition();
-    }
-    for(const auto &p : int32_cnt_) {
-        p->resetPosition();
-    }
-    for(const auto &p : f_cnt_) {
-        p->resetPosition();
-    }
-    for(const auto &p : d_cnt_) {
-        p->resetPosition();
-    }
-    // simple_scan_items_ is NOT reset here: it is read from the setting parameter_options at the
-    // start of a new run and must survive across resetParameterObjects() calls within that run.
-}
-
-/******************************************************************************/
-/**
- * @brief Retrieves a parameter set by filling the current parameter combinations
- * into a ParSet object.
- *
- * @return A shared pointer to a freshly filled ParSet object holding the current parameter values
- */
-std::shared_ptr<ParSet> GParameterScan::getParameterSet() {
-    // Create a new ParSet object
-    auto result = std::make_shared<ParSet>();
-
-    const auto append = [this](const auto &scan_par_cnt, auto &target_vec) {
-        using single_t = std::remove_reference_t<decltype(target_vec)>::value_type;
-        for(const auto &scan_par : scan_par_cnt) {
-            target_vec.push_back(
-                single_t{
-                    scan_par->getCurrentItem(gr_), // value
-                    scan_par->varIndex()           // position
-                }
-            );
-        }
-    };
-    append(b_cnt_, result->b_par_vec);
-    append(int32_cnt_, result->i_par_vec);
-    append(f_cnt_, result->f_par_vec);
-    append(d_cnt_, result->d_par_vec);
-
-    return result;
-}
-
-/******************************************************************************/
-/**
- * @brief Switches to the next parameter set.
- *
- * @return A boolean indicating whether there indeed is a following
- * parameter set (true) or whether we have reached the end of the
- * collection (false)
- */
-bool GParameterScan::switchToNextParameterSet() {
-    // Nothing to advance through (e.g. a spec that yielded no scanned parameters) -- treat it as
-    // "all combinations exhausted" rather than dereferencing an empty vector.
-    if(all_par_cnt_.empty()) {
-        return false;
-    }
-
-    auto it = all_par_cnt_.begin();
-
-    // Switch to the next parameter set
-    while(true) {
-        if((*it)->goToNextItem()) { // Will trigger if a warp has occurred
-            if(it + 1 == all_par_cnt_.end()) {
-                return false; // All possible combinations were found
-            }
-            ++it; // Try the next parameter object
+void GParameterScan::fillPopulation_() {
+    for(std::size_t ind_pos = 0; ind_pos < this->configuredPopulationSize(); ++ind_pos) {
+        bool last = false;
+        if(0 == simple_scan_items_) {
+            this->writeCurrentPoint_(*population().at(ind_pos));
+            last = not this->switchToNextParameterSet();
         }
         else {
-            return true; // We have successfully switched to the next parameter set
+            population().at(ind_pos)->randomInit(ActivityMode::ADAPTED);
+            last = ++scans_performed_ >= simple_scan_items_;
+        }
+        if(last) {
+            cycle_logic_halt_ = true;
+            this->resetParameterObjects();
+            population().resize(ind_pos + 1);
+            return;
         }
     }
 }
 
 /******************************************************************************/
+namespace {
 /**
- * @brief Fills all parameter objects (booleans, integers, floats, doubles) into the central
- * all_par_cnt_ vector for unified handling.
+ * @brief The start individual's values of one type
+ * @param ind The start individual
+ * @return Its values of type T (none if it has no parameter of this type)
  */
-void GParameterScan::fillAllParVec() {
-    // 1) For boolean objects
-    for(const auto &item_ptr : b_cnt_) {
-        all_par_cnt_.push_back(item_ptr);
-    }
-    // 2) For std::int32_t objects
-    for(const auto &item_ptr : int32_cnt_) {
-        all_par_cnt_.push_back(item_ptr);
-    }
-    // 3) For float objects
-    for(const auto &item_ptr : f_cnt_) {
-        all_par_cnt_.push_back(item_ptr);
-    }
-    // 4) For double objects
-    for(const auto &item_ptr : d_cnt_) {
-        all_par_cnt_.push_back(item_ptr);
-    }
+template <typename T>
+std::vector<T> startValues(Genome::GGenome const &ind) {
+    return ind.countParameters<T>() > 0 ? ind.parameterValues<T>() : std::vector<T>{};
+}
+} // namespace
+
+/******************************************************************************/
+/**
+ * @brief Writes the current values of the scanned parameters into an individual. Every type is
+ * written back, also one that is not scanned.
+ *
+ * A floating-point grid spans the CLOSED interval [lower, upper] the user requested, which lies
+ * within the parameter's bounds (checkSpecsFit()), but a bounded parameter is half-open
+ * [lower, upper): a grid point on its upper bound is evaluated at the largest value below it, so that
+ * a "scan up to the boundary" samples the boundary instead of being refused. A parameter without
+ * bounds is left as it is.
+ *
+ * @param ind The individual
+ */
+void GParameterScan::writeCurrentPoint_(Genome::GGenome &ind) {
+    this->forEachAxisList_([&]<typename T>(std::vector<ScanAxis<T>> const &axes) {
+        auto values = startValues<T>(ind);
+        for(auto const &axis : axes) {
+            values.at(axis.spec.index) = axis.current(gr_);
+        }
+        if constexpr(std::is_floating_point_v<T>) {
+            const auto bounds = ind.bounds<T>();
+            for(std::size_t k = 0; k < values.size(); ++k) {
+                if(bounds[k] && values[k] >= bounds[k]->upper) {
+                    values[k] = std::nextafter(bounds[k]->upper, bounds[k]->lower);
+                }
+            }
+        }
+        ind.setParameterValues<T>(values);
+    });
 }
 
 /******************************************************************************/
 /**
- * @brief Clears the central all_par_cnt_ vector.
+ * @brief Moves every scanned parameter back to its first position.
  */
-void GParameterScan::clearAllParVec() {
-    all_par_cnt_.clear();
+void GParameterScan::resetParameterObjects() {
+    this->forEachAxis_([](auto &axis) { axis.step = 0; });
+}
+
+/******************************************************************************/
+/**
+ * @brief Switches to the next parameter set. The positions of the parameters are the digits of an
+ * odometer, the first parameter the fastest: all_of() stops at the first one that does not wrap.
+ * Without any scanned parameter there is no next set.
+ *
+ * @return Whether there is a next parameter set (true) or all were visited (false)
+ */
+bool GParameterScan::switchToNextParameterSet() {
+    return not std::apply(
+        [](auto &...axes) {
+            return (std::ranges::all_of(axes, [](auto &axis) { return axis.advance(); }) && ...);
+        },
+        this->allAxes_()
+    );
 }
 
 /******************************************************************************/
@@ -604,13 +292,7 @@ void GParameterScan::clearAllParVec() {
  * @return true if the scan has exhausted all parameter sets and should terminate, false otherwise
  */
 bool GParameterScan::customHalt_() const {
-    if(this->cycle_logic_halt_) {
-        GEM_LOGGER << "Terminating the loop as no items are left to be" << '\n'
-                   << "processed in parameter scan." << '\n'
-                   << GEM_LOGGING;
-        return true;
-    }
-    return false;
+    return cycle_logic_halt_;
 }
 
 /******************************************************************************/
@@ -659,7 +341,7 @@ void GParameterScanSettings::check() const {
     GOptimizationAlgorithmSettings::check();
     if(not parameter_options.empty()) {
         // Throws if the specification cannot be parsed
-        static_cast<void>(Genome::GParameterPropertyParser(parameter_options));
+        static_cast<void>(Genome::parseScanSpecs(parameter_options));
     }
     Gem::Common::checkThat(
         std::ranges::contains(Gem::Common::Detail::enum_values_v<ScanMode>, scan_mode),
@@ -695,15 +377,13 @@ namespace {
  * @return One specification per scanned parameter, addressed by its position in the channel
  */
 template <typename T>
-std::vector<Genome::GParPropSpecT<T>> specsFromBounds(Genome::ChannelLayout<T> const &ch) {
-    std::vector<Genome::GParPropSpecT<T>> specs;
+std::vector<Genome::ScanSpec<T>> specsFromBounds(Genome::ChannelLayout<T> const &ch) {
+    std::vector<Genome::ScanSpec<T>> specs;
     for(std::size_t k = 0; k < ch.size(); ++k) {
         if(0 == ch.active[k]) {
             continue;
         }
-        Genome::GParPropSpecT<T> spec;
-        spec.index = k;
-        spec.n_steps = Genome::GPP_DEFAULT_N_STEPS;
+        Genome::ScanSpec<T> spec{.index = k};
         if constexpr(std::is_same_v<T, bool>) {
             spec.lower_boundary = false;
             spec.upper_boundary = true;
@@ -729,78 +409,59 @@ std::vector<Genome::GParPropSpecT<T>> specsFromBounds(Genome::ChannelLayout<T> c
 }
 
 /**
- * @brief The start individual's values of one type
- * @param ind The start individual
- * @return Its values of type T (none if it has no parameter of this type)
- */
-template <typename T>
-std::vector<T> startValues(Genome::GGenome const &ind) {
-    return ind.countParameters<T>() > 0 ? ind.parameterValues<T>() : std::vector<T>{};
-}
-
-/**
- * @brief Appends a scan parameter per specification, in the scan mode of the settings. Around the
- * start, each one scatters around the start individual's value: a numeric one with the standard
- * deviation of the settings (a fraction of the range of its specification, or in its own units; an
- * integer one at least 0.5), reflected into that range, a boolean one flipped with the flip
- * probability of the settings.
- * @param cnt The scan parameters of one type
+ * @brief Appends a scanned parameter per specification, in the scan mode of the settings. On a grid,
+ * it holds the grid's values (a boolean both values). Around the start, each one scatters around the
+ * start individual's value: a numeric one with the standard deviation of the settings (a fraction of
+ * the range of its specification, or in its own units; an integer one at least 0.5), reflected into
+ * that range, a boolean one flipped with the flip probability of the settings.
+ * @param axes The scanned parameters of one type
  * @param specs The specifications
  * @param settings The settings of the scan
  * @param start The start individual's values of type T
  * @param reflected Around the start: per position in the channel, whether a parameter is reflected
  *        into the range of its specification (empty: every one); one that is not is drawn unbounded
  */
-template <typename scan_par_type, typename T>
-void appendScanParameters(
-    std::vector<std::shared_ptr<scan_par_type>> &cnt,
-    std::vector<Genome::GParPropSpecT<T>> const &specs,
+template <typename T>
+void appendAxes(
+    std::vector<ScanAxis<T>> &axes,
+    std::vector<Genome::ScanSpec<T>> const &specs,
     GParameterScanSettings const &settings,
     std::vector<T> const &start,
     std::vector<std::uint8_t> const &reflected
 ) {
     for(auto const &spec : specs) {
-        if(ScanMode::AROUND_START != settings.scan_mode) {
-            cnt.push_back(std::make_shared<scan_par_type>(spec, settings.scan_mode));
-            continue;
-        }
-        auto const centre = static_cast<T>(start.at(spec.index));
-        if constexpr(std::is_same_v<T, bool>) {
-            cnt.push_back(
-                std::make_shared<scan_par_type>(
-                    spec,
-                    ScanMode::AROUND_START,
-                    centre,
-                    settings.scan_flip_probability
-                )
-            );
-        }
-        else {
-            double const range =
-                static_cast<double>(spec.upper_boundary) - static_cast<double>(spec.lower_boundary);
-            double const sigma = settings.scan_sigma * (settings.scan_sigma_absolute ? 1. : range);
-            double const spread = std::is_integral_v<T> ? std::max(sigma, 0.5) : sigma;
-            auto drawn = spec;
-            if(not reflected.empty() && 0 == reflected.at(spec.index)) {
-                drawn.lower_boundary = std::numeric_limits<T>::lowest();
-                drawn.upper_boundary = std::numeric_limits<T>::max();
+        ScanAxis<T> axis{.spec = spec, .mode = settings.scan_mode};
+        if(ScanMode::GRID == settings.scan_mode) {
+            if constexpr(std::is_same_v<T, bool>) {
+                axis.grid = {false, true};
             }
-            cnt.push_back(
-                std::make_shared<scan_par_type>(drawn, ScanMode::AROUND_START, centre, spread)
-            );
+            else {
+                axis.grid = Gem::Common::evenlySpaced(
+                    spec.n_steps,
+                    spec.lower_boundary,
+                    spec.upper_boundary
+                );
+            }
         }
+        else if(ScanMode::AROUND_START == settings.scan_mode) {
+            axis.centre = start.at(spec.index);
+            if constexpr(std::is_same_v<T, bool>) {
+                axis.spread = settings.scan_flip_probability;
+            }
+            else {
+                double const range = static_cast<double>(spec.upper_boundary) -
+                                     static_cast<double>(spec.lower_boundary);
+                double const sigma =
+                    settings.scan_sigma * (settings.scan_sigma_absolute ? 1. : range);
+                axis.spread = std::is_integral_v<T> ? std::max(sigma, 0.5) : sigma;
+                if(not reflected.empty() && 0 == reflected.at(spec.index)) {
+                    axis.spec.lower_boundary = std::numeric_limits<T>::lowest();
+                    axis.spec.upper_boundary = std::numeric_limits<T>::max();
+                }
+            }
+        }
+        axes.push_back(std::move(axis));
     }
-}
-
-/**
- * @brief The specifications of one type a parser holds
- * @param ppp The parser
- * @return Its specifications of type T
- */
-template <typename T>
-std::vector<Genome::GParPropSpecT<T>> specsOf(Genome::GParameterPropertyParser const &ppp) {
-    auto const [begin, end] = ppp.iterators<T>();
-    return {begin, end};
 }
 
 /**
@@ -813,7 +474,7 @@ std::vector<Genome::GParPropSpecT<T>> specsOf(Genome::GParameterPropertyParser c
  */
 template <typename T>
 void checkSpecsFit(
-    std::vector<Genome::GParPropSpecT<T>> const &specs,
+    std::vector<Genome::ScanSpec<T>> const &specs,
     Genome::ChannelLayout<T> const &ch
 ) {
     for(auto const &spec : specs) {
@@ -844,40 +505,18 @@ void checkSpecsFit(
         }
     }
 }
-
-/**
- * @brief Appends a scan parameter per specification, refusing one the individual cannot take
- * (checkSpecsFit()); around the start, every one is reflected into the range of its specification
- * @param cnt The scan parameters of one type
- * @param specs The specifications
- * @param ch The layout of the individual's parameters of that type
- * @param settings The settings of the scan
- * @param start The start individual's values of type T
- */
-template <typename scan_par_type, typename T>
-void appendCheckedScanParameters(
-    std::vector<std::shared_ptr<scan_par_type>> &cnt,
-    std::vector<Genome::GParPropSpecT<T>> const &specs,
-    Genome::ChannelLayout<T> const &ch,
-    GParameterScanSettings const &settings,
-    std::vector<T> const &start
-) {
-    checkSpecsFit(specs, ch);
-    appendScanParameters(cnt, specs, settings, start, {});
-}
 } // namespace
 
 /******************************************************************************/
 /**
  * @brief Builds the parameters to be scanned from the setting parameter_options, in the mode the
  * setting scan_mode names, around the start individual (the first one) in mode AROUND_START: the run
- * state of a new run. Any existing parameter definitions are cleared.
+ * state of a new run. Any existing parameter definitions are cleared. A specification the individual
+ * cannot take is refused (checkSpecsFit()); around the start, every parameter is reflected into the
+ * range of its specification.
  */
 void GParameterScan::buildScanParameters_() {
-    d_cnt_.clear();
-    f_cnt_.clear();
-    int32_cnt_.clear();
-    b_cnt_.clear();
+    this->forEachAxisList_([](auto &axes) { axes.clear(); });
     simple_scan_items_ = 0;
 
     if(settings_.parameter_options.empty()) {
@@ -887,40 +526,16 @@ void GParameterScan::buildScanParameters_() {
 
     // A "simple scan" initializes whole individuals randomly; otherwise the specification names the
     // parameters to be scanned
-    Genome::GParameterPropertyParser const ppp(settings_.parameter_options);
-    simple_scan_items_ = ppp.nSimpleScanItems();
-    if(0 == simple_scan_items_) {
-        auto const &start = *population().at(0);
-        const Genome::GGenomeLayout &layout = *start.layout();
-        appendCheckedScanParameters(
-            d_cnt_,
-            specsOf<double>(ppp),
-            layout.d,
-            settings_,
-            startValues<double>(start)
-        );
-        appendCheckedScanParameters(
-            f_cnt_,
-            specsOf<float>(ppp),
-            layout.f,
-            settings_,
-            startValues<float>(start)
-        );
-        appendCheckedScanParameters(
-            int32_cnt_,
-            specsOf<std::int32_t>(ppp),
-            layout.i,
-            settings_,
-            startValues<std::int32_t>(start)
-        );
-        appendCheckedScanParameters(
-            b_cnt_,
-            specsOf<bool>(ppp),
-            layout.b,
-            settings_,
-            startValues<bool>(start)
-        );
+    const Genome::ScanSpecs specs = Genome::parseScanSpecs(settings_.parameter_options);
+    simple_scan_items_ = specs.simple_scan_items.value_or(0);
+    if(0 != simple_scan_items_) {
+        return;
     }
+    auto const &start = *population().at(0);
+    this->forEachAxisList_([&]<typename T>(std::vector<ScanAxis<T>> &axes) {
+        checkSpecsFit(specs.of<T>(), start.layout()->template channel<T>());
+        appendAxes(axes, specs.of<T>(), settings_, startValues<T>(start), {});
+    });
 }
 
 /******************************************************************************/
@@ -932,37 +547,20 @@ void GParameterScan::buildScanParameters_() {
  */
 void GParameterScan::buildScanParametersFromBounds_() {
     auto const &start = *population().at(0);
-    const Genome::GGenomeLayout &layout = *start.layout();
-    auto d_specs = specsFromBounds(layout.d);
-    auto f_specs = specsFromBounds(layout.f);
-    auto i_specs = specsFromBounds(layout.i);
-    auto b_specs = specsFromBounds(layout.b);
-
     // A scan that draws its points draws as many as the product of the step counts: the first
     // parameter takes DEFAULT_PAR_SCAN_POINTS draws, every other one draws once per visit, so each of the
     // DEFAULT_PAR_SCAN_POINTS points draws every parameter anew
-    if(ScanMode::GRID != settings_.scan_mode) {
-        std::size_t first_n_steps = DEFAULT_PAR_SCAN_POINTS;
-        const auto set_draws = [&first_n_steps](auto &specs) {
+    std::size_t first_n_steps = DEFAULT_PAR_SCAN_POINTS;
+    this->forEachAxisList_([&]<typename T>(std::vector<ScanAxis<T>> &axes) {
+        auto const &ch = start.layout()->template channel<T>();
+        auto specs = specsFromBounds(ch);
+        if(ScanMode::GRID != settings_.scan_mode) {
             for(auto &spec : specs) {
                 spec.n_steps = std::exchange(first_n_steps, 1);
             }
-        };
-        set_draws(d_specs);
-        set_draws(f_specs);
-        set_draws(i_specs);
-        set_draws(b_specs);
-    }
-    appendScanParameters(d_cnt_, d_specs, settings_, startValues<double>(start), layout.d.fold);
-    appendScanParameters(f_cnt_, f_specs, settings_, startValues<float>(start), layout.f.fold);
-    appendScanParameters(
-        int32_cnt_,
-        i_specs,
-        settings_,
-        startValues<std::int32_t>(start),
-        layout.i.fold
-    );
-    appendScanParameters(b_cnt_, b_specs, settings_, startValues<bool>(start), layout.b.fold);
+        }
+        appendAxes(axes, specs, settings_, startValues<T>(start), ch.fold);
+    });
 }
 
 /******************************************************************************/
@@ -993,14 +591,7 @@ void GParameterScan::init() {
     // To be performed before any other action
     GOptimizationAlgorithmBase::init();
 
-    // Reset the custom halt criterion
     cycle_logic_halt_ = false;
-
-    // Make sure we start with a fresh central vector of parameter objects
-    this->clearAllParVec();
-
-    // Copy all parameter objects to the central vector for easier handling
-    this->fillAllParVec();
 }
 
 /******************************************************************************/
@@ -1013,15 +604,6 @@ void GParameterScan::initRunState_() {
     GOptimizationAlgorithmBase::initRunState_();
     this->buildScanParameters_();
     scans_performed_ = 0;
-}
-
-/******************************************************************************/
-/**
- * @brief Does any necessary finalization work.
- */
-void GParameterScan::finalize() {
-    // Last action
-    GOptimizationAlgorithmBase::finalize();
 }
 
 /******************************************************************************/
