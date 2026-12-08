@@ -509,11 +509,13 @@ void writeDataExports() {
     dataLog("Series data (NPZ)").writeToFile("result_data.npz", PlotBackend::NPZ);
 
     // A CSV export whose names hold a quote, a backslash and text that looks like key=value pairs,
-    // and a histogram of seven bins -> result_data_names.csv; the render validity test reads them
-    // back.
+    // a column name with a comma, and a histogram of seven bins -> result_data_names.csv; the
+    // render validity test reads them back.
     {
         GDataLog log(R"(a "canvas" c_x_div=7)", 1, 2);
-        fillDataGraph(log, log.declareSeries(specOf(PlotKind::GRAPH_2D, R"(fit "A" pad=3 of \5)")));
+        GPlotSpec fit_spec = specOf(PlotKind::GRAPH_2D, R"(fit "A" pad=3 of \5)");
+        fit_spec.columns = {"time, in s", "y"};
+        fillDataGraph(log, log.declareSeries(fit_spec));
         // A histogram with a bin count other than the renderer's default of 10
         GPlotSpec binned_spec = specOf(PlotKind::HIST_1D, "seven bins");
         binned_spec.n_bins_x = 7;

@@ -55,6 +55,7 @@ With no ``-o`` the figure is the input path with a ``.png`` suffix.
 """
 
 import argparse
+import csv
 import json
 import sys
 import zipfile
@@ -97,7 +98,8 @@ def _load_csv(path):
 
     data = {}
     for k, section in enumerate(sections):
-        n_columns = len(section[0].split(","))
+        # The names are quoted as RFC 4180 has it; the values are plain numbers
+        n_columns = len(next(csv.reader([section[0]])))
         rows = [[float(v) for v in line.split(",")] for line in section[1:]]
         data["series_%d" % k] = numpy.array(rows, dtype=float).reshape(len(rows), n_columns)
     return manifest, data

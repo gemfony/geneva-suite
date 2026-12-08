@@ -33,6 +33,7 @@
 #include "common/GEnumerate.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GJsonIO.hpp"
+#include "common/record/GCsvSink.hpp" // csvField()
 #include "dietrich/GPlotDesigner.hpp"
 #include "weft/GByteOrder.hpp"
 #include <boost/json/object.hpp>
@@ -150,8 +151,9 @@ std::string emitCsv(const std::vector<DataSeries> &series, const boost::json::ob
             out << '\n'; // blank line between sections
         }
 
-        // Column-name header row.
-        out << (s.spec.columns | std::views::join_with(',') | std::ranges::to<std::string>())
+        // Column-name header row, each name quoted where RFC 4180 needs it.
+        out << (s.spec.columns | std::views::transform(Gem::Common::Record::csvField) |
+                std::views::join_with(',') | std::ranges::to<std::string>())
             << '\n';
 
         // Data rows. Each cell streams its column's value at row r -- an int32 column

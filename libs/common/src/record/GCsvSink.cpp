@@ -58,31 +58,6 @@ constexpr std::string_view TIME_STAMP_FIELD = "{:%FT%TZ}";
 
 /******************************************************************************/
 /**
- * @brief A field as RFC 4180 has it: enclosed in double quotes (and a double quote written twice)
- * when it holds a comma, a double quote or a line break, or begins or ends with a space
- * @param text The field
- * @return The field as written
- */
-std::string csvField(std::string_view text) {
-    const bool quote = text.find_first_of(",\"\r\n") != std::string_view::npos ||
-                       (not text.empty() && (text.front() == ' ' || text.back() == ' ' ||
-                                             text.front() == '\t' || text.back() == '\t'));
-    if(not quote) {
-        return std::string(text);
-    }
-    std::string out = "\"";
-    for(char const c : text) {
-        if(c == '"') {
-            out += '"';
-        }
-        out += c;
-    }
-    out += '"';
-    return out;
-}
-
-/******************************************************************************/
-/**
  * @brief The header line of the columns, without its line break
  * @param columns The columns
  * @return Their names, separated by commas
@@ -191,6 +166,31 @@ bool hasHeader(std::istream &in, std::vector<GColumn> const &columns) {
 }
 
 } /* namespace */
+
+/******************************************************************************/
+/**
+ * A field as RFC 4180 has it: enclosed in double quotes (and a double quote written twice)
+ * when it holds a comma, a double quote or a line break, or begins or ends with a space
+ * @param text The field
+ * @return The field as written
+ */
+std::string csvField(std::string_view text) {
+    const bool quote = text.find_first_of(",\"\r\n") != std::string_view::npos ||
+                       (not text.empty() && (text.front() == ' ' || text.back() == ' ' ||
+                                             text.front() == '\t' || text.back() == '\t'));
+    if(not quote) {
+        return std::string(text);
+    }
+    std::string out = "\"";
+    for(char const c : text) {
+        if(c == '"') {
+            out += '"';
+        }
+        out += c;
+    }
+    out += '"';
+    return out;
+}
 
 /******************************************************************************/
 /**

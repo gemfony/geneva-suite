@@ -2639,6 +2639,19 @@ TEST_CASE("a data log writes its data as CSV or as a numpy archive", "[plotting]
 }
 
 /******************************************************************************/
+TEST_CASE("the CSV export quotes a column name that holds a comma or a quote", "[plotting]") {
+    GDataLog log("names", 1, 1);
+    GPlotSpec spec(PlotKind::GRAPH_2D);
+    spec.columns = {"time, in s", R"(the "y")"};
+    log.append(log.declareSeries(spec), 1., 2.);
+    // Unquoted, the first name would read as two columns and the second as broken quoting
+    CHECK_THAT(
+        log.plot(PlotBackend::CSV),
+        Catch::Matchers::ContainsSubstring("\n\"time, in s\",\"the \"\"y\"\"\"\n1,2\n")
+    );
+}
+
+/******************************************************************************/
 TEST_CASE("a marker and its label reach every backend", "[plotting]") {
     const GDataLog log = markedLog();
 
