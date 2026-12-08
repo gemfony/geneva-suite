@@ -210,12 +210,14 @@ private:
  * rawFitness() are needed, so the monitor is problem-type-agnostic and can be registered by a program
  * that loads the concrete image individual from a runtime module (it never names GImageIndividual).
  */
-class GImageMonitor final : public OA::GMonitorBase {
-    ///////////////////////////////////////////////////////////////////////
+class GImageMonitor final
+  : public Gem::Common::GReflectiveInterfaceT<GImageMonitor, OA::GMonitorBase> {
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
 
     /**
-     * @brief Single declaration of this class's local data members
-     * @return A tuple of named member references driving serialize(), load_() and compare_()
+     * @brief Single declaration of this class's local data members, from which serialize(),
+     * load_() and compare_() are generated
+     * @return A tuple of named member references
      */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
@@ -228,17 +230,12 @@ class GImageMonitor final : public OA::GMonitorBase {
 
     friend struct Gem::Weft::GAccess;
 
-    template <typename archive_type>
-    void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        // The member list is derived from the single localMembers_() declaration
-        // so serialize()/load_()/compare_() stay in sync (no silently-dropped member).
-        Gem::Common::archiveNamedBase<OA::GMonitorBase>(ar, "GMonitorBase", *this);
-        Gem::Common::serializeMembers(ar, this->localMembers_());
-    }
-
     ///////////////////////////////////////////////////////////////////////
 
 public:
+    /** @brief The class name, for the generated name_() and compare token */
+    static constexpr std::string_view class_name = "GImageMonitor";
+
     /***************************************************************************/
     /**
      * The standard constructor.
@@ -266,7 +263,7 @@ public:
      * (lazily created) writer rather than sharing the original's queue.
      */
     GImageMonitor(const GImageMonitor &cp)
-      : OA::GMonitorBase(cp)
+      : Gem::Common::GReflectiveInterfaceT<GImageMonitor, OA::GMonitorBase>(cp)
       , result_image_directory_(cp.result_image_directory_)
       , emit_best_only_(cp.emit_best_only_)
       , start_population_file_(cp.start_population_file_) {
@@ -292,65 +289,7 @@ public:
         return emit_best_only_;
     }
 
-protected:
-    /************************************************************************/
-    /** @brief Loads the data of another object */
-    void load_(const OA::GMonitorBase *cp) override {
-        // Check that we are dealing with a GImageMonitor reference independent of this object
-        const GImageMonitor *p_load = Gem::Common::convertAndCompare(cp, this);
-
-        // Load the parent classes' data ...
-        OA::GMonitorBase::load_(cp);
-
-        // ... and then our local data
-        Gem::Common::loadMembers(this->localMembers_(), p_load->localMembers_());
-    }
-
-    /** @brief Allow access to this classes compare_ function */
-    friend void Gem::Common::compareBase<GImageMonitor>(
-        GImageMonitor const &,
-        GImageMonitor const &,
-        Gem::Common::GToken &
-    );
-
-    /** @brief Searches for compliance with expectations with respect to another object of the same type */
-    void compare_(
-        const OA::GMonitorBase &cp,
-        const Gem::Common::Expectation &e,
-        const double &limit
-    ) const final {
-        using namespace Gem::Common;
-
-        // Check that we are dealing with a GImageMonitor reference independent of this object
-        const GImageMonitor *p_load = Gem::Common::convertAndCompare(cp, this);
-
-        GToken token("GImageMonitor", e, limit);
-
-        // Compare our parent data ...
-        Gem::Common::compareBase<OA::GMonitorBase>(*this, *p_load, token);
-
-        // ... and then our local data
-        compareMembers(this->localMembers_(), p_load->localMembers_(), token);
-
-        // React on deviations from the expectation
-        token.evaluate();
-    }
-
-    /***************************************************************************/
-
 private:
-    /***************************************************************************/
-    /** @brief Emits a name for this class / object */
-    [[nodiscard]] std::string name_() const override {
-        return {"GImageMonitor"};
-    }
-
-    /************************************************************************/
-    /** @brief Creates a deep clone of this object */
-    [[nodiscard]] OA::GMonitorBase *clone_() const override {
-        return new GImageMonitor(*this);
-    }
-
     /***************************************************************************/
     /** @brief The default constructor. Intentionally private; only needed for (de-)serialization. */
     GImageMonitor() = default;

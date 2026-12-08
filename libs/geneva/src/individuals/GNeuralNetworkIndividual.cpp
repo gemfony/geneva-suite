@@ -126,31 +126,8 @@ void TrainingSet::compare(
     using namespace Gem::Common;
 
     Gem::Common::GToken token("trainingSet", e, limit);
-
-    // Compare our local data
-    Gem::Common::compareIdentity(
-        Gem::Common::getIdentity(n_input_nodes, cp.n_input_nodes, "nInputNodes", "cp.nInputNodes"),
-        token
-    );
-    Gem::Common::compareIdentity(
-        Gem::Common::getIdentity(
-            n_output_nodes,
-            cp.n_output_nodes,
-            "nOutputNodes",
-            "cp.nOutputNodes"
-        ),
-        token
-    );
-
-    // As whole vectors, so that sets of different sizes differ instead of being read past their end
-    Gem::Common::compareIdentity(
-        Gem::Common::getIdentity(input, cp.input, "Input", "cp.Input"),
-        token
-    );
-    Gem::Common::compareIdentity(
-        Gem::Common::getIdentity(output, cp.output, "Output", "cp.Output"),
-        token
-    );
+    // The vectors are compared whole, so that sets of different sizes differ
+    Gem::Common::compareMembers(localMembers_(), cp.localMembers_(), token);
 
     // React on deviations from the expectation
     token.evaluate();

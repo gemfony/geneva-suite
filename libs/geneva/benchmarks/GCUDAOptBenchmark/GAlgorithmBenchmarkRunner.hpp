@@ -43,6 +43,7 @@
 // Geneva headers
 #include "common/GCommonEnums.hpp"
 #include "common/GLogger.hpp"
+#include "common/GReflectiveInterfaceT.hpp"
 #include "geneva/GGenevaInitializer.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/individuals/GFunctionIndividual.hpp"
@@ -90,17 +91,28 @@ struct BenchmarkConfig {
  * Registered per optimization run via algorithm->registerMonitor().
  * At END, extracts the algorithm's final state into public members.
  */
-class GBenchmarkTerminationMonitor final : public OA::GMonitorBase {
-    ///////////////////////////////////////////////////////////////////////
+class GBenchmarkTerminationMonitor final
+  : public Gem::Common::GReflectiveInterfaceT<GBenchmarkTerminationMonitor, OA::GMonitorBase> {
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
 
-    friend struct Gem::Weft::GAccess;
-    template <typename archive_type>
-    void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::archiveNamedBase<OA::GMonitorBase>(ar, "GMonitorBase", *this);
+    /**
+     * @brief The results, from which serialize(), load_() and compare_() are generated
+     * @param self This object (deduced as const or non-const) @return The member descriptors
+     */
+    template <typename self_type>
+    auto localMembers_(this self_type &self) {
+        return std::make_tuple(
+            Gem::Common::makeMember("final_fitness", self.final_fitness),
+            Gem::Common::makeMember("final_iteration", self.final_iteration),
+            Gem::Common::makeMember("termination_reason", self.termination_reason),
+            Gem::Common::makeMember("target_reached", self.target_reached)
+        );
     }
-    ///////////////////////////////////////////////////////////////////////
 
 public:
+    /** @brief The class name, for the generated name_() and compare token */
+    static constexpr std::string_view class_name = "GBenchmarkTerminationMonitor";
+
     GBenchmarkTerminationMonitor() = default;
 
     // Results populated at END
@@ -109,24 +121,7 @@ public:
     TerminationReason termination_reason{TerminationReason::UNKNOWN};
     bool target_reached{false};
 
-protected:
-    void load_(const OA::GMonitorBase *cp) override {
-        const auto *p = dynamic_cast<const GBenchmarkTerminationMonitor *>(cp);
-        if(!p) {
-            throw std::bad_cast{};
-        }
-        OA::GMonitorBase::load_(cp);
-        final_fitness = p->final_fitness;
-        final_iteration = p->final_iteration;
-        termination_reason = p->termination_reason;
-        target_reached = p->target_reached;
-    }
-
 private:
-    [[nodiscard]] OA::GMonitorBase *clone_() const override {
-        return new GBenchmarkTerminationMonitor(*this);
-    }
-
     void observe_(InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override {
         if(when != InfoMode::END) {
             return;

@@ -84,19 +84,27 @@ struct TrainingSet final {
     /////////////////////////////////////////////////////////////////////////////
     friend struct Gem::Weft::GAccess;
 
-    // A single, archive-generic serialize(): the Input / Output std::vectors are
-    // serialized directly, so the container itself carries the element count and
-    // load resizes automatically -- no makeArray, no separate count field, no
-    // pre-sizing, no split. (This is a local training-data file, never a wire item.)
-    //! [weft-archive-named]
+    /**
+     * @brief The members serialize() writes and compare() checks, in archive order. The vectors carry
+     * their own element count, so a load resizes them.
+     *
+     * @param self This object (deduced as const or non-const)
+     * @return The tuple of member descriptors
+     */
+    template <typename self_type>
+    auto localMembers_(this self_type &self) {
+        return std::make_tuple(
+            Gem::Common::makeMember("nInputNodes", self.n_input_nodes),
+            Gem::Common::makeMember("nOutputNodes", self.n_output_nodes),
+            Gem::Common::makeMember("Input", self.input),
+            Gem::Common::makeMember("Output", self.output)
+        );
+    }
+
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::archiveNamed(ar, "nInputNodes", n_input_nodes);
-        Gem::Common::archiveNamed(ar, "nOutputNodes", n_output_nodes);
-        Gem::Common::archiveNamed(ar, "Input", input);
-        Gem::Common::archiveNamed(ar, "Output", output);
+        Gem::Common::serializeMembers(ar, localMembers_());
     }
-    //! [weft-archive-named]
 
     /////////////////////////////////////////////////////////////////////////////
 
