@@ -103,7 +103,7 @@ the project template out of the tree against the installation, and runs the thre
 websocket and MQTT consumers. `--full` adds per compiler: the RelWithDebInfo build
 type, a minimal (all-options-off) build, the `full` cell
 (Release with benchmarks and MPI: the MPI consumer under `mpirun` and the
-installed MPI module), and the `cuda` cell (Release with the GPU consumer and
+installed MPI module), and the `cuda` cell (Release with the CUDA backend and
 CUDA random numbers: the test suite and the CUDA example on the GPU). A `cuda`
 cell runs only where its container sees a GPU; otherwise it is refused, and the
 report says why (see "GPU / CUDA passthrough"). `--full` also adds one Sanitize cell

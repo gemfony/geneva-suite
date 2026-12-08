@@ -341,7 +341,7 @@ if(NOT GEM_SKIP_CUDA)
             message(STATUS "  Toolkit root: ${CUDAToolkit_ROOT}")
         else()
             # AUTO-DISABLE: behave exactly as if no CUDA toolkit were present, so every downstream gate
-            # (CUDA RNG, GPU consumer, CUDA examples/benchmark) uniformly turns off. We deliberately do
+            # (CUDA RNG, CUDA backend, CUDA examples/benchmark) uniformly turns off. We deliberately do
             # NOT enable_language(CUDA); clearing CMAKE_CUDA_COMPILER makes _gem_cuda_available FALSE.
             set(GEM_CUDA_AUTODISABLED TRUE)
             set(GEM_CUDA_DISABLE_REASON "${_gem_cuda_disable_reason}")
@@ -350,7 +350,7 @@ if(NOT GEM_SKIP_CUDA)
             message(WARNING
                 "CUDA-dependent code DISABLED: ${_gem_cuda_disable_reason}.\n"
                 "  All non-CUDA parts of Geneva still build; the CUDA examples/benchmark, the CUDA RNG "
-                "backend and the GPU consumer ('gpu' mnemonic) are skipped.\n"
+                "backend and the batch consumer's CUDA backend ('cuda') are skipped.\n"
                 "  To enable CUDA, install a toolkit AND GPU driver that both support CUDA "
                 ">= ${GEM_MIN_CUDA_VERSION}. If the build host's driver differs from the deploy "
                 "machine (build farm / CI), set -DGEM_FORCE_CUDA=ON (gcfg FORCECUDA=1) to build CUDA "
@@ -517,7 +517,7 @@ message(STATUS "  CUDA device on this host: ${GEM_CUDA_DEVICE_FOUND}")
 # The size rule, how to measure one, and the commands that select by size are
 # documented in one place, the "Running the test suite" section of INSTALL.
 # Conditional registration remains reserved for a real, configure-time-detected
-# dependency (an MPI launcher, a Python interpreter, a GPU consumer build), never
+# dependency (an MPI launcher, a Python interpreter, a CUDA backend build), never
 # for parking a failure.
 
 ###############################################################################

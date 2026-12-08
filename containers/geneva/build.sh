@@ -46,7 +46,7 @@ usage() {
 	cat <<EOF
 Usage: $(basename "$0") [--cuda] [--tag NAME] [--no-tests] [-- ENGINE-ARGS...]
 
-  --cuda        add the CUDA toolkit and build the GPU consumer (default tag geneva:cuda)
+  --cuda        add the CUDA toolkit and build the CUDA backend (default tag geneva:cuda)
   --tag NAME    the image name (default geneva:cpu, or geneva:cuda with --cuda)
   --no-tests    skip the test suite during the image build
   --            pass the remaining arguments to podman/docker build unchanged,

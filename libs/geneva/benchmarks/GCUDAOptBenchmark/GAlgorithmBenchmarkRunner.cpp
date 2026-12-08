@@ -173,7 +173,7 @@ GBenchmarkRunResult GAlgorithmBenchmarkRunner::runOne(
     // Create algorithm from factory + config file
     auto alg = makeAlgorithm(entry);
 
-    // The algorithm submits its populations through the process consumer (the GPU consumer the
+    // The algorithm submits its populations through the process consumer (the batch consumer the
     // caller registered before run()).
 
     // Attach termination monitor

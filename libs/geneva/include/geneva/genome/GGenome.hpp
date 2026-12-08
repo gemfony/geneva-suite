@@ -106,7 +106,7 @@ namespace Gem::Geneva::Genome {
  * ~ 1, confined to [-0.5, 0.5) for a bounded parameter); the user-facing EXTERNAL value is its affine
  * image (normalized-genome architecture, §2). This realizes the two-reader split: the OAs read/write the
  * raw internal value (internalFpValues()/setInternalFpValues() or the internal spans), while the
- * objective function, GPU marshaller and user inspection read the scaled external value. The fold lives at WRITE time, not read
+ * objective function, evaluation marshaller and user inspection read the scaled external value. The fold lives at WRITE time, not read
  * time. Integer parameters are not normalized (§2.7): they keep the closed-range integer fold on read.
  *
  * Feasibility is a concrete operation on the base (GGenome::checkConstraints()), reading this
@@ -360,7 +360,7 @@ public:
     }
 
     /***************************************************************************/
-    // The copy into a caller's buffer without allocation (the GPU marshallers' hot path).
+    // The copy into a caller's buffer without allocation (the evaluation marshallers' hot path).
 
     /**
      * @brief Writes the external values of the par_type channel into a caller buffer, without allocating.

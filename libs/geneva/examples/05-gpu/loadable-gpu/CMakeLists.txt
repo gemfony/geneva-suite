@@ -47,7 +47,7 @@ SET(LIBRARIES_TO_LINK
 		${Boost_LIBRARIES})
 
 
-# (1) The loadable GPU-problem module -> libGGPUParaboloid.so. It carries the individual, its GPU marshaller,
+# (1) The loadable GPU-problem module -> libGGPUParaboloid.so. It carries the individual, its evaluation marshaller,
 # the individual's archive tag and a TWO-contribution manifest entry point. GENEVA_DECLARE_MODULE
 # with MODE load is kind-agnostic -- it builds a shared MODULE that links none of the Geneva libraries (resolving their
 # symbols from the HOST PROCESS at load time via RTLD_GLOBAL, needing only their headers, with pinned ABI

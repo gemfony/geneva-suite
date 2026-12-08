@@ -873,15 +873,15 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   Nelder-Mead, CGD and the parameter scan, whose policy ends the run at a failed evaluation, have a
   setting `max_failed_retries` (`settings().max_failed_retries`, default 0 as before): a failed evaluation
   is evaluated again up to that many times before the run ends.
-- **Several submitters may use the GPU consumer at once**; their batches are queued to one device
-  thread.
-- **The GPU path keeps the processing contract of a CPU consumer.** A marshaller begins each
-  item's processing in `flatten()` (`beginProcessing()`: the item's pre-processor runs before the
-  device sees its values) and completes it in `scatter()` (`completeProcessing(results,
-  evaluation_time)`: the post-processor runs after). `scatter()` takes the time of the batch's
-  device evaluation as a third argument, and each item reports it as its processing time; an item
+- **Several submitters may use the batch consumer at once**; their batches are queued to one
+  evaluation thread.
+- **The batch path keeps the processing contract of a CPU consumer.** A marshaller begins each
+  item's processing in `pack()` (`beginProcessing()`: the item's pre-processor runs before the
+  backend sees its values) and completes it in `unpack()` (`completeProcessing(results,
+  evaluation_time)`: the post-processor runs after). `unpack()` takes the time of the batch's
+  evaluation as a third argument, and each item reports it as its processing time; an item
   whose processing fails fails alone. `process(results)` refuses an item whose processing was
-  begun so. `GBaseGPUMarshallerT` does all this for geneva's individuals.
+  begun so. `GGenomeMarshallerT` does all this for geneva's individuals.
 - **`GBaseGPUMarshallerT::flatten()` gathers a large batch on several threads** (a pool of the
   marshaller); the pre-processors of distinct items may run concurrently, as under a multi-threaded
   CPU consumer.
@@ -991,7 +991,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `geneva-individuals` library. The exception is `GDelayIndividual`, a benchmark individual
   that only sleeps: it is part of `gemfony-geneva`, so a program of yours that finds Geneva with
   `find_package(Geneva)` can measure the overhead of a consumer with it.
-- **Individuals, optimization algorithms and GPU marshallers can be shipped as
+- **Individuals, optimization algorithms and evaluation marshallers can be shipped as
   runtime-loadable `.so` modules** (`GENEVA_DECLARE_MODULE` /
   `GENEVA_ADD_INDIVIDUAL_MODULE`, `individualManifest<>` / `oaManifest<>` /
   `marshallerManifest<>`, and courtier's `consumerManifest<>` for a consumer -- Geneva's consumers

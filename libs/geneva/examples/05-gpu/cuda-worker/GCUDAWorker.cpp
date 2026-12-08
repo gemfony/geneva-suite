@@ -41,7 +41,7 @@
  * that at the image and four halvings of it (key
  * fitness_measure of config/GImageGeneral.json, read in every process with the target).
  *
- * This is a THIN program: the optimization individual (GImageIndividual) AND its GPU marshaller
+ * This is a THIN program: the optimization individual (GImageIndividual) AND its evaluation marshaller
  * (GMonaLisaGPUMarshaller) are contributed by ONE runtime-loaded shared object (libGImageIndividual.so),
  * exactly as in the GPU North Star (example loadable-gpu). Nothing problem-specific about the
  * genome or the device marshaller is compiled into this program; it names only the flat-genome base
@@ -333,7 +333,7 @@ int main(int argc, char **argv) {
     gpb.parseConfigFile("./config/GImageGeneral.json");
 
     // courtier's launcher reads the command line and GOptimizer.json and loads the --module: the
-    // module contributes BOTH the individual (claimed as the optimization problem) AND its GPU
+    // module contributes BOTH the individual (claimed as the optimization problem) AND its evaluation
     // marshaller (registered in the marshaller store of GGenome), so "--consumer batch" can build the
     // batch consumer around it. Every process then loads the target image; the submitter optimizes.
     return runOptimization(
