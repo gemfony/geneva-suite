@@ -27,6 +27,7 @@
  *
  ********************************************************************************/
 
+#include "GPlotDetail.hpp"
 #include "common/GClassicStream.hpp"
 #include "common/GCommonEnums.hpp"
 #include "common/GCommonHelperFunctions.hpp"
@@ -40,7 +41,6 @@
 #include "common/GJsonIO.hpp"
 #include "common/GLogger.hpp"
 #include "dietrich/GPlotDesigner.hpp"
-#include "dietrich/plotting/detail/GPlotDetail.hpp"
 #include "weft/GByteOrder.hpp"
 #include <algorithm>
 #include <array>

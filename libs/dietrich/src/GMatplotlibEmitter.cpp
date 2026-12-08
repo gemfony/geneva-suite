@@ -27,6 +27,7 @@
  *
  ********************************************************************************/
 
+#include "GPlotDetail.hpp"
 #include "common/GClassicStream.hpp"
 #include "common/GCommonEnums.hpp"
 #include "common/GCommonHelperFunctions.hpp"
@@ -39,7 +40,6 @@
 #include "common/GExpectationChecksT.hpp"
 #include "common/GLogger.hpp"
 #include "dietrich/GPlotDesigner.hpp"
-#include "dietrich/plotting/detail/GPlotDetail.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -83,7 +83,7 @@ namespace {
 
 /******************************************************************************/
 // Helpers backing the matplotlib backend. The classification / validation / column-literal
-// skeleton is the shared script-backend driver in detail/GPlotDetail.hpp; only the
+// skeleton is the shared script-backend driver in GPlotDetail.hpp; only the
 // matplotlib-specific plotting calls live here.
 
 /** @brief The keyword argument for a line width that was set (", linewidth=N"), or nothing */

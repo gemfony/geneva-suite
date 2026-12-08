@@ -27,6 +27,7 @@
  *
  ********************************************************************************/
 
+#include "GPlotDetail.hpp"
 #include "common/GClassicStream.hpp"
 #include "common/GCommonEnums.hpp"
 #include "common/GCommonHelperFunctions.hpp"
@@ -39,7 +40,6 @@
 #include "common/GExpectationChecksT.hpp"
 #include "common/GLogger.hpp"
 #include "dietrich/GPlotDesigner.hpp"
-#include "dietrich/plotting/detail/GPlotDetail.hpp"
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -74,6 +74,539 @@ namespace Gem::Dietrich {
 using namespace Gem::Common;
 
 namespace {
+
+/******************************************************************************/
+/**
+ * Escape a user-supplied string for safe inclusion inside a ROOT C-string literal (axis/plot/canvas
+ * labels, TF1/TF2 formulae) or a // comment. Without this, a label containing a double quote,
+ * backslash or newline would produce a non-compiling macro (or, inside a comment, inject code past
+ * the comment). Only the C-string metacharacters are touched, so ROOT TLatex markup (\#frac, \#sqrt,
+ * braces) passes through unchanged.
+ */
+std::string rootEscape(const std::string &in) {
+    std::string out;
+    out.reserve(in.size());
+    for(char const c : in) {
+        switch(c) {
+        case '\\':
+            out += "\\\\";
+            break;
+        case '"':
+            out += "\\\"";
+            break;
+        case '\n':
+            out += "\\n";
+            break;
+        case '\t':
+            out += "\\t";
+            break;
+        case '\r':
+            break; // drop bare CRs
+        default:
+            out += c;
+            break;
+        }
+    }
+    return out;
+}
+
+/******************************************************************************/
+/**
+ * Builds the "// <marker>" ROOT comment for a data-set marker, or an empty string when no marker was
+ * set. The graph and histogram plotters share it.
+ *
+ * @param ds_marker The (unescaped) data-set marker; may be empty
+ * @return The escaped ROOT comment line content, or an empty string
+ */
+std::string dsMarkerComment(const std::string &ds_marker) {
+    return ds_marker.empty() ? std::string{} : "// " + rootEscape(ds_marker);
+}
+
+/******************************************************************************/
+/**
+ * The ROOT colour of the n-th series of a pad that holds several: the primary plotter is series 0,
+ * its overlays follow. ROOT draws every graph in black unless it is told otherwise; the other
+ * backends choose their colours themselves.
+ *
+ * @param series The position of the series in its pad
+ * @return A ROOT colour index
+ */
+int rootSeriesColour(std::size_t series) {
+    static constexpr std::array<int, 8> COLOURS{4, 2, 8, 6, 7, 9, 28, 1}; // blue, red, green, ...
+    return COLOURS.at(series % COLOURS.size());
+}
+
+/******************************************************************************/
+/**
+ * Emits the two ROOT lines that give a graph the colour of its series (line and marker).
+ *
+ * @param s The stream the ROOT macro lines are written to
+ * @param indent The indentation prefix of the emitted lines
+ * @param obj The ROOT object variable name
+ * @param series The position of the series in its pad
+ */
+void emitRootSeriesColour(
+    std::ostream &s,
+    const std::string &indent,
+    const std::string &obj,
+    std::size_t series
+) {
+    s << indent << obj << "->SetLineColor(" << rootSeriesColour(series) << ");" << '\n'
+      << indent << obj << "->SetMarkerColor(" << rootSeriesColour(series) << ");" << '\n';
+}
+
+/******************************************************************************/
+/**
+ * Emits the ROOT line that gives an object the style of its line; a solid line, ROOT's default,
+ * needs none. The values of LineStyle are ROOT's line styles.
+ *
+ * @param s The stream the ROOT macro lines are written to
+ * @param indent The indentation prefix of the emitted lines
+ * @param obj The ROOT object variable name
+ * @param line_style The style of the line
+ */
+void emitRootLineStyle(
+    std::ostream &s,
+    const std::string &indent,
+    const std::string &obj,
+    LineStyle line_style
+) {
+    if(line_style != LineStyle::STRAIGHT) {
+        s << indent << obj << "->SetLineStyle(" << static_cast<int>(line_style) << ");" << '\n';
+    }
+}
+
+/******************************************************************************/
+/**
+ * One entry of a ROOT legend: the entry of the description (GLegendEntry) together with the
+ * name of the object in the script whose look its sample copies.
+ */
+struct RootLegendEntry {
+    std::string object;  ///< the name of the series' object in the script
+    std::string label;   ///< the text of the entry
+    LegendSample sample; ///< what the sample shows
+};
+
+/**
+ * @param sample A legend sample
+ * @return ROOT's TLegend::AddEntry() option that draws it from the series' object
+ */
+std::string_view rootLegendOption(LegendSample sample) {
+    switch(sample) {
+    case LegendSample::LINE:
+        return "l";
+    case LegendSample::MARKER:
+        return "p";
+    case LegendSample::LINE_AND_MARKER:
+        return "lp";
+    case LegendSample::FILL:
+    case LegendSample::COLOUR_MAP:
+        return "f";
+    }
+    return "l";
+}
+
+/******************************************************************************/
+/**
+ * Emits the ROOT block that builds the legend of the current pad from its description
+ * (GBasePlotter::legendEntries()): one AddEntry() per entry, in its order, with its text, and a
+ * sample drawn from the series' own object as the description says -- a line, markers, both, the
+ * series' fill, or, for a series drawn with a colour map, a box in the middle colour of the
+ * palette (a small TGraph that is not drawn, for the sample alone). TPad::BuildLegend() is not used:
+ * it makes an entry of every object with line, marker or fill attributes (a projected map alone
+ * gave it hundreds of cells) and shows line, marker and fill for each.
+ *
+ * AUTO is ROOT's own placement on a 2-d pad, as BuildLegend() makes it: a box of 0.3 x 0.21 of the
+ * pad, put by TPad::PlaceBox() at painting time where the drawn objects seem to leave room, with
+ * its text sized to the box -- it does not guarantee to avoid data (FREEST, resolved before, does
+ * from the data). On a 3-d
+ * pad ROOT's placement sees only the pad's 2-d grid and put the box over the front-left axis;
+ * there AUTO is the band at the top left (legendBox3D()). A corner puts the box of legendBox()
+ * there.
+ *
+ * Every box but ROOT's own has a fixed text size, so that pads of one size show their legends
+ * alike: LEGEND_TEXT_SIZE in a corner, legendTextSize3D() in the 3-d band. A label too long for the
+ * box at that size would run out of it over the pad; then the legend is drawn smaller, just small
+ * enough for its widest label (ROOT measures the labels), but never smaller than
+ * LEGEND_MIN_TEXT_SIZE, ROOT's default size of axis labels (in a crowded band, its own size). Where
+ * the widest label does not fit even at that size, the box grows instead, away from the side of
+ * the pad it is placed at (a box at the left grows to the right, one at the right to the left),
+ * at most to the pad's frame -- on a 3-d pad that keeps it left of the palette -- and the samples
+ * keep their width. A label that does not fit even the grown box is shortened at its end and
+ * marked with "...". The band of a 3-d pad shows at most LEGEND_3D_MAX_ROWS rows: with more series
+ * the last row says how many more there are, without a sample.
+ *
+ * @param s The stream the ROOT macro lines are written to
+ * @param indent The indentation prefix of the emitted lines
+ * @param position Where the legend lies
+ * @param entries The entries (not empty)
+ * @param three_d Whether the pad is a 3-d box (isThreeDimensional())
+ */
+// NOLINTNEXTLINE(readability-function-size) -- one ROOT block, emitted line by line in the order ROOT reads it
+void emitRootLegend(
+    std::ostream &s,
+    const std::string &indent,
+    LegendPosition position,
+    const std::vector<RootLegendEntry> &entries,
+    bool three_d
+) {
+    s << indent << "{ // the legend: one entry per series of the pad that carries a label" << '\n';
+    const bool roots_own = position == LegendPosition::AUTO and not three_d;
+    const bool band = position == LegendPosition::AUTO and three_d;
+    // A crowded band: its first rows, and a last one that sums up the rest.
+    const std::size_t shown = band ? std::min(entries.size(), LEGEND_3D_MAX_ROWS) : entries.size();
+    const std::size_t listed = shown < entries.size() ? shown - 1 : shown;
+    double box_x1 = 0.;
+    double box_x2 = 0.;
+    if(roots_own) {
+        s << indent << "   TLegend *legend = new TLegend(0.3, 0.21); // placed by ROOT" << '\n';
+    }
+    else {
+        const auto [x1, y1, x2, y2] =
+            band ? legendBox3D(shown) : legendBox(position, entries.size());
+        box_x1 = x1;
+        box_x2 = x2;
+        std::ostringstream box;
+        box.imbue(std::locale::classic());
+        box << "new TLegend(" << x1 << ", " << y1 << ", " << x2 << ", " << y2 << ");";
+        std::ostringstream text_size;
+        text_size.imbue(std::locale::classic());
+        text_size << (band ? legendTextSize3D(shown) : LEGEND_TEXT_SIZE);
+        s << indent << "   TLegend *legend = " << box.str()
+          << (band ? " // a 3-d pad: the band at the top left" : "") << '\n'
+          << indent << "   legend->SetTextSize(" << text_size.str() << ");" << '\n';
+    }
+    for(const auto &e : entries | std::views::take(listed)) {
+        const std::string label = "\"" + rootEscape(e.label) + "\"";
+        if(e.sample == LegendSample::COLOUR_MAP) {
+            s << indent
+              << "   { // a colour map: a box in the middle colour of the palette, a sample object "
+                 "never drawn"
+              << '\n'
+              << indent << "      TGraph *sample = new TGraph();" << '\n'
+              << indent << "      sample->SetName(\"sample\");" << '\n'
+              << indent
+              << "      sample->SetFillColor(gStyle->GetColorPalette(gStyle->GetNumberOfColors() / "
+                 "2));"
+              << '\n'
+              << indent << "      sample->SetFillStyle(1001);" << '\n'
+              << indent << "      sample->SetLineColor(0);" << '\n'
+              << indent << "      legend->AddEntry(sample, " << label << ", \"f\");" << '\n'
+              << indent << "   }" << '\n';
+        }
+        else {
+            // The object is named after its variable, so that a reader of the drawn canvas can tell it.
+            s << indent << "   " << e.object << "->SetName(\"" << e.object << "\");" << '\n'
+              << indent << "   legend->AddEntry(" << e.object << ", " << label << ", \""
+              << rootLegendOption(e.sample) << "\");" << '\n';
+        }
+        // What the description gives the entry, for a reader of the script that checks what ROOT
+        // drew (the validity test of the plotting library).
+        s << indent << "   // legend entry: " << Gem::Common::enumName(e.sample) << " "
+          << (e.sample == LegendSample::COLOUR_MAP ? std::string("sample") : e.object) << '\n';
+    }
+    if(listed < entries.size()) {
+        s << indent << "   legend->AddEntry((TObject *)nullptr, \"and " << (entries.size() - listed)
+          << R"( more series", ""); // a note: no sample)" << '\n';
+    }
+    if(not roots_own) {
+        // The room of a label is the box less the margin of the samples, and a little air. The
+        // box is written out: the legend knows its coordinates in the pad only once it is painted.
+        const bool grows_left = position == LegendPosition::TOP_RIGHT or
+                                position == LegendPosition::BOTTOM_RIGHT or
+                                position == LegendPosition::CENTER_RIGHT;
+        std::ostringstream box;
+        box.imbue(std::locale::classic());
+        box << "const double x1 = " << box_x1 << ", x2 = " << box_x2
+            << ", floor_size = " << (band ? legendTextSize3D(shown) : LEGEND_MIN_TEXT_SIZE) << ";";
+        s << indent
+          << "   { // labels too long for the box are drawn smaller, down to a readable size; then "
+             "the box grows"
+          << '\n'
+          << indent << "      " << box.str() << '\n'
+          << indent << "      const double sample_width = legend->GetMargin() * (x2 - x1);" << '\n'
+          << indent << "      const double room = 0.95 * ((x2 - x1) - sample_width);" << '\n'
+          << indent << "      const auto width_of = [&](const char *text, double size) {" << '\n'
+          << indent << "         TLatex label(0., 0., text);" << '\n'
+          << indent << "         label.SetTextFont(legend->GetTextFont());" << '\n'
+          << indent << "         label.SetTextSize(size);" << '\n'
+          << indent << "         return label.GetXsize() / (gPad->GetX2() - gPad->GetX1());" << '\n'
+          << indent << "      };" << '\n'
+          << indent << "      const auto widest_at = [&](double size) {" << '\n'
+          << indent << "         double widest = 0.;" << '\n'
+          << indent << "         TIter next_label(legend->GetListOfPrimitives());" << '\n'
+          << indent
+          << "         while(TLegendEntry *e = static_cast<TLegendEntry *>(next_label())) {" << '\n'
+          << indent << "            widest = TMath::Max(widest, width_of(e->GetLabel(), size));"
+          << '\n'
+          << indent << "         }" << '\n'
+          << indent << "         return widest;" << '\n'
+          << indent << "      };" << '\n'
+          << indent << "      double size = legend->GetTextSize();" << '\n'
+          << indent << "      double widest = widest_at(size);" << '\n'
+          << indent
+          << "      for(int pass = 0; pass < 8 && widest > room && size > floor_size; ++pass) { // "
+             "a font's width is not quite proportional to its size"
+          << '\n'
+          << indent << "         size = TMath::Max(floor_size, size * room / widest);" << '\n'
+          << indent << "         widest = widest_at(size);" << '\n'
+          << indent << "      }" << '\n'
+          << indent << "      legend->SetTextSize(size);" << '\n'
+          << indent
+          << "      if(widest > room) { // too wide even at the smallest size: the box grows, the "
+             "samples keep their width"
+          << '\n'
+          << indent << "         const double width = (widest / 0.95) + sample_width;" << '\n';
+        if(grows_left) {
+            s << indent << "         // at most to the frame's left edge" << '\n'
+              << indent
+              << "         legend->SetX1(TMath::Max(TMath::Min(x1, gPad->GetLeftMargin() + 0.01), "
+                 "x2 - width));"
+              << '\n'
+              << indent << "         legend->SetMargin(sample_width / (x2 - legend->GetX1()));"
+              << '\n';
+        }
+        else {
+            s << indent << "         // at most to the frame's right edge, left of a palette"
+              << '\n'
+              << indent
+              << "         legend->SetX2(TMath::Min(TMath::Max(x2, 1. - gPad->GetRightMargin() - "
+                 "0.02), x1 + width));"
+              << '\n'
+              << indent << "         legend->SetMargin(sample_width / (legend->GetX2() - x1));"
+              << '\n';
+        }
+        s << indent
+          << "         // a label that does not fit even the grown box: shortened at its end, "
+             "marked with \"...\""
+          << '\n'
+          << indent
+          << "         const double grown_room = 0.95 * ((legend->GetX2() - legend->GetX1()) - "
+             "sample_width);"
+          << '\n'
+          << indent << "         TIter next_long(legend->GetListOfPrimitives());" << '\n'
+          << indent
+          << "         while(TLegendEntry *e = static_cast<TLegendEntry *>(next_long())) {" << '\n'
+          << indent << "            TString text = e->GetLabel();" << '\n'
+          << indent << "            if(width_of(text.Data(), size) <= grown_room) continue;" << '\n'
+          << indent
+          << "            while(text.Length() > 1 && width_of((text + \"...\").Data(), size) > "
+             "grown_room) text.Remove(text.Length() - 1);"
+          << '\n'
+          << indent << "            e->SetLabel((text + \"...\").Data());" << '\n'
+          << indent << "         }" << '\n'
+          << indent << "      }" << '\n'
+          << indent << "   }" << '\n';
+    }
+    s << indent << "   legend->Draw();" << '\n' << indent << "}" << '\n';
+}
+
+/******************************************************************************/
+/**
+ * Emits what a ROOT pad needs to show a title set apart from the label of its first series
+ * (GBasePlotter::setPadTitle()): ROOT takes a pad's title from the first object drawn into it,
+ * the object whose title is also its legend entry. The emitted block runs after the legend has
+ * been built (the legend keeps its own copy of each entry's text) and gives the first object
+ * of the pad the pad's title.
+ *
+ * @param s The stream the ROOT macro lines are written to
+ * @param indent The indentation prefix of the emitted lines
+ * @param title The title of the pad
+ */
+void emitRootPadTitle(std::ostream &s, const std::string &indent, const std::string &title) {
+    s << indent << "{ // the title of the pad, apart from the label of its first series" << '\n'
+      << indent << "   TIter next(gPad->GetListOfPrimitives());" << '\n'
+      << indent << "   while(TObject *o = next()) {" << '\n'
+      << indent << "      if(TNamed *n = dynamic_cast<TNamed *>(o)) {" << '\n'
+      << indent << "         n->SetTitle(\"" << rootEscape(title) << "\");" << '\n'
+      << indent << "         break;" << '\n'
+      << indent << "      }" << '\n'
+      << indent << "   }" << '\n'
+      << indent << "   gPad->Modified();" << '\n'
+      << indent << "}" << '\n';
+}
+
+/******************************************************************************/
+/**
+ * Emits what a ROOT pad with overlaid graphs needs after all of them are drawn: one frame that
+ * holds every graph, and a legend. ROOT takes the frame from the first graph alone, so a graph
+ * drawn "same" that reaches beyond it would be cut off. The emitted block looks at the graphs of
+ * the current pad (it needs no names), takes in their points and their error bars, widens the
+ * first one's frame by a twentieth -- by a factor on a logarithmic axis -- and, if the pad's
+ * legend has entries, builds it (see emitRootLegend()).
+ *
+ * @param s The stream the ROOT macro lines are written to
+ * @param indent The indentation prefix of the emitted lines
+ * @param position Where the legend lies (AUTO: where ROOT puts it)
+ * @param entries The entries of the pad's legend (GBasePlotter::legendEntries()); none: the pad
+ *        gets no legend
+ * @param three_d Whether the pad is a 3-d box (isThreeDimensional()), for where AUTO puts the legend
+ * @param room Whether the frame leaves a legend in a corner a band of its own below or above the
+ *        data (GBasePlotter::setLegendRoom())
+ */
+void emitRootOverlayFrameAndLegend(
+    std::ostream &s,
+    const std::string &indent,
+    LegendPosition position,
+    const std::vector<RootLegendEntry> &entries,
+    bool three_d,
+    bool room = false
+) {
+    s << indent << "{ // one frame for all graphs of this pad"
+      << (entries.empty() ? "" : ", and a legend") << '\n'
+      << indent << "   TGraph *first = nullptr;" << '\n'
+      << indent << "   double xlo = 0., xhi = 0., ylo = 0., yhi = 0.;" << '\n'
+      << indent << "   TIter next(gPad->GetListOfPrimitives());" << '\n'
+      << indent << "   while(TObject *o = next()) {" << '\n'
+      << indent << "      TGraph *g = dynamic_cast<TGraph *>(o);" << '\n'
+      << indent << "      if(!g || g->GetN() == 0) continue;" << '\n'
+      << indent << "      double gxlo = 0., gxhi = 0., gylo = 0., gyhi = 0.;" << '\n'
+      << indent << "      for(int i = 0; i < g->GetN(); ++i) {" << '\n'
+      << indent
+      << "         // the error bars belong into the frame (a graph without them reports -1)"
+      << '\n'
+      << indent << "         const double x = g->GetX()[i], y = g->GetY()[i];" << '\n'
+      << indent << "         double xl = x - TMath::Max(0., g->GetErrorXlow(i));" << '\n'
+      << indent << "         double yl = y - TMath::Max(0., g->GetErrorYlow(i));" << '\n'
+      << indent << "         const double xh = x + TMath::Max(0., g->GetErrorXhigh(i));" << '\n'
+      << indent << "         const double yh = y + TMath::Max(0., g->GetErrorYhigh(i));" << '\n'
+      << indent << "         if(gPad->GetLogx() && xl <= 0.) xl = x; // no room below zero" << '\n'
+      << indent << "         if(gPad->GetLogy() && yl <= 0.) yl = y;" << '\n'
+      << indent << "         if(i == 0) { gxlo = xl; gxhi = xh; gylo = yl; gyhi = yh; continue; }"
+      << '\n'
+      << indent << "         gxlo = TMath::Min(gxlo, xl); gxhi = TMath::Max(gxhi, xh);" << '\n'
+      << indent << "         gylo = TMath::Min(gylo, yl); gyhi = TMath::Max(gyhi, yh);" << '\n'
+      << indent << "      }" << '\n'
+      << indent << "      if(!first) { first = g; xlo = gxlo; xhi = gxhi; ylo = gylo; yhi = gyhi; }"
+      << '\n'
+      << indent << "      xlo = TMath::Min(xlo, gxlo); xhi = TMath::Max(xhi, gxhi);" << '\n'
+      << indent << "      ylo = TMath::Min(ylo, gylo); yhi = TMath::Max(yhi, gyhi);" << '\n'
+      << indent << "   }" << '\n'
+      << indent << "   if(first) {" << '\n'
+      << indent << "      if(gPad->GetLogx()) first->GetXaxis()->SetLimits(xlo / 1.1, xhi * 1.1);"
+      << '\n'
+      << indent
+      << "      else first->GetXaxis()->SetLimits(xlo - 0.05 * (xhi - xlo), xhi + 0.05 * (xhi - "
+         "xlo));"
+      << '\n'
+      << indent
+      << "      if(gPad->GetLogy()) { first->SetMinimum(ylo / 1.1); first->SetMaximum(yhi * 1.1); }"
+      << '\n'
+      << indent
+      << "      else { first->SetMinimum(ylo - 0.05 * (yhi - ylo)); first->SetMaximum(yhi + 0.05 * "
+         "(yhi - ylo)); }"
+      << '\n';
+    const bool bottom =
+        position == LegendPosition::BOTTOM_LEFT or position == LegendPosition::BOTTOM_RIGHT;
+    const bool top = position == LegendPosition::TOP_LEFT or position == LegendPosition::TOP_RIGHT;
+    if(room and not entries.empty() and not three_d and (bottom or top)) {
+        // A band of the legend's own: the frame is extended so that the data lie above (or below)
+        // the legend's box and a little air, whatever the data are.
+        const auto [x1, y1, x2, y2] = legendBox(position, entries.size());
+        std::ostringstream edge;
+        edge.imbue(std::locale::classic());
+        edge << (bottom ? y2 + 0.02 : y1 - 0.02);
+        s << indent << "      { // the legend's band: no data under the legend, by construction"
+          << '\n'
+          << indent << "         const double edge = " << edge.str() << "; // of the pad" << '\n'
+          << indent
+          << "         const double r = (edge - gPad->GetBottomMargin()) / (1. - "
+             "gPad->GetBottomMargin() - gPad->GetTopMargin());"
+          << '\n'
+          << indent << "         const bool log_y = gPad->GetLogy();" << '\n'
+          << indent
+          << "         const auto f = [&](double v) { return log_y ? TMath::Log10(v) : v; };"
+          << '\n'
+          << indent
+          << "         const auto g = [&](double v) { return log_y ? TMath::Power(10., v) : v; };"
+          << '\n'
+          << indent
+          << "         const double lo = f(first->GetMinimum()), hi = f(first->GetMaximum());"
+          << '\n';
+        if(bottom) {
+            s << indent
+              << "         const double new_lo = (f(ylo) - r * hi) / (1. - r); // the lowest datum "
+                 "at the band's top"
+              << '\n'
+              << indent << "         if(new_lo < lo) first->SetMinimum(g(new_lo));" << '\n';
+        }
+        else {
+            s << indent
+              << "         const double new_hi = lo + ((f(yhi) - lo) / r); // the highest datum at "
+                 "the band's bottom"
+              << '\n'
+              << indent << "         if(new_hi > hi) first->SetMaximum(g(new_hi));" << '\n';
+        }
+        s << indent << "      }" << '\n';
+    }
+    s << indent << "   }" << '\n';
+    if(not entries.empty()) {
+        emitRootLegend(s, indent + "   ", position, entries, three_d);
+    }
+    s << indent << "   gPad->Modified();" << '\n' << indent << "}" << '\n';
+}
+
+/******************************************************************************/
+/**
+ * Emits what a ROOT pad with a logarithmic axis needs after everything is drawn. ROOT labels a
+ * logarithmic axis at the powers of ten only, so an axis that lies between two of them would
+ * carry no number at all. For an axis of fewer than three decades the emitted block asks for the
+ * labels in between and has them written out (300 instead of 3x10^2). It looks at the objects of
+ * the current pad and needs no names.
+ *
+ * @param s The stream the ROOT macro lines are written to
+ * @param indent The indentation prefix of the emitted lines
+ */
+void emitRootLogAxisLabels(std::ostream &s, const std::string &indent) {
+    s << indent << "{ // a logarithmic axis over few decades: more labels, written out" << '\n'
+      << indent << "   gPad->Update();" << '\n'
+      << indent
+      << "   const bool few_x = gPad->GetLogx() && gPad->GetUxmax() - gPad->GetUxmin() < 3.;"
+      << '\n'
+      << indent
+      << "   const bool few_y = gPad->GetLogy() && gPad->GetUymax() - gPad->GetUymin() < 3.;"
+      << '\n'
+      << indent << "   TIter next(gPad->GetListOfPrimitives());" << '\n'
+      << indent << "   while(TObject *o = next()) {" << '\n'
+      << indent << "      TH1 *h = dynamic_cast<TH1 *>(o);" << '\n'
+      << indent << "      if(TGraph *g = dynamic_cast<TGraph *>(o)) h = g->GetHistogram();" << '\n'
+      << indent << "      if(TF1 *f = dynamic_cast<TF1 *>(o)) h = f->GetHistogram();" << '\n'
+      << indent << "      if(!h) continue;" << '\n'
+      << indent
+      << "      if(few_x) { h->GetXaxis()->SetMoreLogLabels(); h->GetXaxis()->SetNoExponent(); }"
+      << '\n'
+      << indent
+      << "      if(few_y) { h->GetYaxis()->SetMoreLogLabels(); h->GetYaxis()->SetNoExponent(); }"
+      << '\n'
+      << indent << "   }" << '\n'
+      << indent << "   gPad->Modified();" << '\n'
+      << indent << "}" << '\n';
+}
+
+/******************************************************************************/
+/**
+ * Emits one ROOT SetTitle line for @p obj into @p s: the escaped @p label if one was set, else the
+ * single-space placeholder ROOT needs to suppress its default object title. The footers of the graph
+ * and histogram plotters share it.
+ *
+ * @param s The stream the ROOT macro line is written to
+ * @param indent The indentation prefix of the emitted line
+ * @param obj The ROOT object variable name the title is set on
+ * @param label The (unescaped) plot label; may be empty
+ */
+void emitRootTitle(
+    std::ostream &s,
+    const std::string &indent,
+    const std::string &obj,
+    const std::string &label
+) {
+    if(!label.empty()) {
+        s << indent << obj << "->SetTitle(\"" << rootEscape(label) << "\");" << '\n';
+    }
+    else {
+        s << indent << obj << "->SetTitle(\" \");" << '\n';
+    }
+}
 
 /** @brief The offset of an axis title of a 3-d graph seen from above (a colour map or contours) */
 constexpr double GRAPH_3D_FLAT_TITLE_OFFSET = 1.25;
@@ -1243,12 +1776,7 @@ std::string padFinish(const std::vector<RootSeries> &pad, const std::string &ind
         root_entries.reserve(entries.size());
         for(const auto &e : entries) {
             root_entries.push_back(
-                {.object = legendObjectOf(pad.at(e.series)),
-                 .label = e.label,
-                 .sample = e.sample,
-                 .series = e.series,
-                 .line_width = e.line_width,
-                 .line_style = e.line_style}
+                {.object = legendObjectOf(pad.at(e.series)), .label = e.label, .sample = e.sample}
             );
         }
         emitRootOverlayFrameAndLegend(

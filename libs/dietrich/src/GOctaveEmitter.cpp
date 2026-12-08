@@ -27,6 +27,7 @@
  *
  ********************************************************************************/
 
+#include "GPlotDetail.hpp"
 #include "common/GClassicStream.hpp"
 #include "common/GCommonEnums.hpp"
 #include "common/GCommonHelperFunctions.hpp"
@@ -39,7 +40,6 @@
 #include "common/GExpectationChecksT.hpp"
 #include "common/GLogger.hpp"
 #include "dietrich/GPlotDesigner.hpp"
-#include "dietrich/plotting/detail/GPlotDetail.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -83,7 +83,7 @@ namespace {
 
 /******************************************************************************/
 // Helpers backing the Octave / MATLAB backend. The classification / validation /
-// column-literal skeleton is the shared script-backend driver in detail/GPlotDetail.hpp;
+// column-literal skeleton is the shared script-backend driver in GPlotDetail.hpp;
 // only the Octave-specific escaping and plotting calls live here. Everything emitted
 // stays inside the Octave-and-MATLAB COMMON CORE (base functions only -- no toolboxes /
 // packages), so a plain `octave` can run the script.

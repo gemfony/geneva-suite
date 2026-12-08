@@ -54,7 +54,6 @@
 #include <vector>
 
 #include "dietrich/GPlotDesigner.hpp"
-#include "dietrich/plotting/detail/GPlotDetail.hpp" // emitRootLegend(), tested directly
 
 #include "common/GJsonIO.hpp" // parseJsonString(): the JSON a spec and a manifest write must parse
 #include "common/testing/GStandardTests.hpp"
@@ -2503,21 +2502,6 @@ TEST_CASE(
         CHECK(root.contains("TGraph *legend_graph__0_0 = new TGraph();"));
         CHECK(root.contains("legend->AddEntry(legend_graph__0_0, \"a curve\", \"lp\");"));
     }
-
-    SECTION("a series that names no ROOT object gets a sample object in its colour") {
-        std::ostringstream out;
-        emitRootLegend(
-            out,
-            "",
-            LegendPosition::TOP_LEFT,
-            {{"", "mine", LegendSample::LINE, 1, 3}},
-            false
-        );
-        const std::string s = out.str();
-        CHECK(s.contains("sample->SetLineColor(2);"));
-        CHECK(s.contains("sample->SetLineWidth(3);"));
-        CHECK(s.contains("legend->AddEntry(sample, \"mine\", \"l\");"));
-    }
 }
 
 /******************************************************************************/
@@ -2944,22 +2928,6 @@ TEST_CASE("A line style reaches every backend and the legend", "[plotting][lines
             std::make_shared<GFunctionPlotter1D>("x*x", std::tuple<double, double>(-1., 1.));
         f->setLineStyle(LineStyle::LONG_DASH_DOT_DOT);
         CHECK(rootMacroOf(f).contains("->SetLineStyle(6);"));
-    }
-
-    SECTION("a sample object of a ROOT legend takes the style") {
-        std::ostringstream out;
-        emitRootLegend(
-            out,
-            "",
-            LegendPosition::TOP_LEFT,
-            {{.object = "",
-              .label = "mine",
-              .sample = LegendSample::LINE,
-              .series = 1,
-              .line_style = LineStyle::DOTTED}},
-            false
-        );
-        CHECK(out.str().contains("sample->SetLineStyle(3);"));
     }
 
     SECTION("the style travels through a GPlotSpec, its JSON, a clone and a GDataLog") {
