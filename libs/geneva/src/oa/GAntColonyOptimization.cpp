@@ -41,6 +41,7 @@
 #include <vector>
 
 #include "common/GChecks.hpp"
+#include "common/GEnumerate.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
 #include "common/GLogger.hpp"
@@ -227,7 +228,7 @@ void GAntColonyOptimization::computeSelectionProbabilities() {
     const double qk = settings_.q * static_cast<double>(settings_.archive_size);
     const double denom_exp = 2. * qk * qk; // 2 q^2 k^2
     std::vector<double> weights(settings_.archive_size);
-    for(auto &&[l, w] : std::views::enumerate(weights)) {
+    for(auto &&[l, w] : Gem::Common::enumerate(weights)) {
         // rank is l+1, so (rank-1) == l
         const auto rank_minus_one = static_cast<double>(l);
         w = std::exp(-(rank_minus_one * rank_minus_one) / denom_exp);

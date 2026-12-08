@@ -32,6 +32,7 @@
 #include "GAdaptionConfigInternals.hpp"
 #include "common/GChecks.hpp"
 #include "common/GCommonInterfaceT.hpp"
+#include "common/GEnumerate.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
 #include "common/GLogger.hpp"
@@ -174,7 +175,7 @@ std::vector<GParChild::Origin> GParChild::drawOrigins_(double amalgamation_proba
         not GOptimizationAlgorithmBase::inFirstIteration();
     std::vector<double> weights(n_parents, 1.);
     if(by_fitness) {
-        for(auto &&[i, w] : std::views::enumerate(weights)) {
+        for(auto &&[i, w] : Gem::Common::enumerate(weights)) {
             w = 1. / (static_cast<double>(i) + 2.);
         }
     }
@@ -211,7 +212,7 @@ std::vector<GParChild::Origin> GParChild::drawOrigins_(double amalgamation_proba
 void GParChild::fillChildren_(const std::vector<Origin> &origins) {
     std::vector<std::future<void>> futures;
     futures.reserve(origins.size());
-    for(const auto &[c, origin] : std::views::enumerate(origins)) {
+    for(const auto &[c, origin] : Gem::Common::enumerate(origins)) {
         const auto child_idx = this->settings().n_parents + static_cast<std::size_t>(c);
         futures.push_back(tp_ptr_->async_schedule([this, child_idx, origin] {
             std::unique_ptr<Genome::GGenome> &child = population()[child_idx];
