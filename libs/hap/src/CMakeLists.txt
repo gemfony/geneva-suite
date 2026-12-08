@@ -42,23 +42,12 @@ SET ( HAPSOURCES
 	GQuarantineSource.cpp
 )
 
-SET_SOURCE_FILES_PROPERTIES(
-		${HAPSOURCES}
-		PROPERTIES
-		LANGUAGE CXX
-)
-
-# If we compile with CUDA support, add the appropriate file
+# With CUDA random numbers, the file that calls the host API of the CUDA runtime and of cuRAND (it
+# holds no device code, so the C++ compiler builds it)
 IF(GEM_USE_CUDA_RNG_ENABLED)
 	SET(HAPSOURCES
 		${HAPSOURCES}
-		GCUDARng.cu
-	)
-
-	SET_SOURCE_FILES_PROPERTIES(
-		GCUDARng.cu
-		PROPERTIES
-		LANGUAGE CUDA
+		GCUDARng.cpp
 	)
 ENDIF ()
 
@@ -68,12 +57,7 @@ SET_TARGET_PROPERTIES(
     ${HAP_LIBNAME}
     PROPERTIES
     VERSION ${GEM_VERSION}
-	CUDA_ARCHITECTURES 80 86 89
 	EXPORT_NAME hap
-)
-
-target_compile_options(${HAP_LIBNAME} PRIVATE
-		$<$<COMPILE_LANGUAGE:CUDA>:--extended-lambda>
 )
 
 # Export the include directory. The C++ standard is selected centrally in

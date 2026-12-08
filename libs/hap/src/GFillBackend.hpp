@@ -58,6 +58,7 @@ void countGpuRandomSource(
     bool engaged
 ) noexcept; ///< +1 when a source starts using the GPU, -1 when it stops
 void gpuRandomSourceStartStage(GpuSourceStartStage stage); ///< the start seam for tests
+[[nodiscard]] bool gpuRandomFailureSimulated() noexcept;   ///< the failure seam for tests
 
 /******************************************************************************/
 /**

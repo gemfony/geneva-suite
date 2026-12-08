@@ -46,13 +46,13 @@ namespace Gem::Hap {
  *
  * The cuRAND generator, CUDA stream and device buffer are held as void* so this
  * header pulls in no CUDA headers and can be included from ordinary C++
- * translation units (the producer). All CUDA code lives in GCUDARng.cu.
+ * translation units (the producer). All CUDA code lives in GCUDARng.cpp.
  */
 class GCudaRNG {
 public:
     using result_type = std::uint64_t;
 
-    /** @brief Creates a cuRAND generator seeded from the given value. @param seed The seed value for the cuRAND generator. */
+    /** @brief Creates a cuRAND generator seeded from the given value. */
     explicit GCudaRNG(std::uint64_t seed);
     /** @brief Destroys the generator, device buffer and CUDA stream. */
     ~GCudaRNG();
@@ -60,12 +60,7 @@ public:
     GCudaRNG(GCudaRNG const &) = delete;
     GCudaRNG &operator=(GCudaRNG const &) = delete;
 
-    /**
-     * @brief Fills dst[0..n) with n 64-bit values (one device generate + copy).
-     * @param dst Destination host buffer holding at least n 64-bit values. @param n The number of values to generate.
-     * @return true if dst was filled; false if a CUDA call failed or the runtime is shutting down,
-     * and dst is then left to the caller
-     */
+    /** @brief Fills dst[0..n) with n 64-bit values (one device generate + copy); false on failure. */
     [[nodiscard]] bool generate(result_type *dst, std::size_t n);
 
     /**
@@ -77,10 +72,7 @@ public:
         return failed_;
     }
 
-    /**
-     * @brief True iff at least one usable CUDA device is present at runtime.
-     * @return true if a CUDA device is available, false otherwise.
-     */
+    /** @brief True iff at least one usable CUDA device is present at runtime. */
     static bool deviceAvailable() noexcept;
 
 private:
