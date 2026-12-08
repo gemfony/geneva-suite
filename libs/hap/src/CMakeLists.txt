@@ -123,7 +123,25 @@ CHECK_CXX_SOURCE_COMPILES (
 	 int main() { uint64x2_t x = vdupq_n_u64(1); return (int)vgetq_lane_u64(x, 0); }"
 	HAP_HAS_NEON )
 
-IF ( HAP_HAS_AVX2 AND CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64" )
+# The bulk engine the producers fill with: native (the SIMD engine the probes allow, else the scalar
+# engine), portable (the engine of standard C++, GXoshiro256ppLanes.hpp, compiled with -mavx2 where
+# the probe allows it, so that the compiler may vectorize it as the SIMD engine is) or scalar. The
+# choice exists so that the engines can be measured against each other (GHapBenchmark).
+SET ( HAP_BULK_ENGINE "native" CACHE STRING "The bulk engine of hap's producers: native, portable or scalar" )
+SET_PROPERTY ( CACHE HAP_BULK_ENGINE PROPERTY STRINGS native portable scalar )
+IF ( NOT HAP_BULK_ENGINE MATCHES "^(native|portable|scalar)$" )
+	MESSAGE ( FATAL_ERROR "HAP_BULK_ENGINE is '${HAP_BULK_ENGINE}'; it must be native, portable or scalar" )
+ENDIF ()
+
+IF ( HAP_BULK_ENGINE STREQUAL "portable" )
+	IF ( HAP_HAS_AVX2 AND CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64" )
+		TARGET_COMPILE_OPTIONS ( ${HAP_LIBNAME} PRIVATE -mavx2 )
+	ENDIF ()
+	TARGET_COMPILE_DEFINITIONS ( ${HAP_LIBNAME} PRIVATE HAP_PORTABLE_BACKEND=1 )
+	MESSAGE ( STATUS "Hap: bulk-refill engine of standard C++ (HAP_BULK_ENGINE portable)" )
+ELSEIF ( HAP_BULK_ENGINE STREQUAL "scalar" )
+	MESSAGE ( STATUS "Hap: scalar xoshiro256++ refill (HAP_BULK_ENGINE scalar)" )
+ELSEIF ( HAP_HAS_AVX2 AND CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64" )
 	TARGET_COMPILE_OPTIONS     ( ${HAP_LIBNAME} PRIVATE -mavx2 )
 	TARGET_COMPILE_DEFINITIONS ( ${HAP_LIBNAME} PRIVATE HAP_AVX2_BACKEND=1 )
 	MESSAGE ( STATUS "Hap: AVX2 SIMD bulk-refill backend enabled (x86_64)" )

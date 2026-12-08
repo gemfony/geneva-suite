@@ -42,7 +42,9 @@
 #include <cstddef>
 #include <cstdint>
 
-#if defined(HAP_AVX2_BACKEND) || defined(HAP_NEON_BACKEND)
+#ifdef HAP_PORTABLE_BACKEND
+#include "GXoshiro256ppLanes.hpp" // bulk-refill engine of standard C++
+#elif defined(HAP_AVX2_BACKEND) || defined(HAP_NEON_BACKEND)
 #include "hap/GXoshiro256ppSIMD.hpp" // SIMD bulk-refill engine
 #endif
 #ifdef HAP_USE_CUDA
@@ -78,7 +80,7 @@ void gpuRandomSourceStartStage(GpuSourceStartStage stage); ///< the start seam f
  *   \text{engine} =
  *   \begin{cases}
  *     \text{GPU (cuRAND)} & \text{if built with CUDA } \wedge\; \text{GPU use allowed } \wedge\; \text{a device is present at run time},\\[2pt]
- *     \text{SIMD xoshiro256++} & \text{else if a SIMD backend (AVX2 / NEON) was compiled in},\\[2pt]
+ *     \text{bulk xoshiro256++} & \text{else if a bulk engine (AVX2 / NEON / standard C++) was compiled in},\\[2pt]
  *     \text{scalar xoshiro256++} & \text{otherwise.}
  *   \end{cases}
  * @f]
@@ -132,12 +134,7 @@ public:
      * @param seed The seed for this backend's CPU/GPU engine
      */
     explicit GFillBackend(std::uint64_t seed)
-#if defined(HAP_AVX2_BACKEND) || defined(HAP_NEON_BACKEND)
-      : cpu_(static_cast<GXoshiro256ppSimd::result_type>(seed))
-#else
-      : cpu_(static_cast<G_CPU_BASE_GENERATOR::result_type>(seed))
-#endif
-    {
+      : cpu_(seed) {
 #ifdef HAP_USE_CUDA
         bool allowed = usesGpuRandomNumbers();
         const bool device = allowed && GCudaRNG::deviceAvailable();
@@ -232,7 +229,7 @@ public:
             }
         }
 #endif
-#if defined(HAP_AVX2_BACKEND) || defined(HAP_NEON_BACKEND)
+#if defined(HAP_PORTABLE_BACKEND) || defined(HAP_AVX2_BACKEND) || defined(HAP_NEON_BACKEND)
         cpu_.generate(dst, n);
 #else
         for(std::size_t i = 0; i < n; ++i) {
@@ -242,7 +239,9 @@ public:
     }
 
 private:
-#if defined(HAP_AVX2_BACKEND) || defined(HAP_NEON_BACKEND)
+#ifdef HAP_PORTABLE_BACKEND
+    GXoshiro256ppLanes cpu_; ///< bulk-refill engine of standard C++ (HAP_BULK_ENGINE portable)
+#elif defined(HAP_AVX2_BACKEND) || defined(HAP_NEON_BACKEND)
     GXoshiro256ppSimd cpu_; ///< SIMD bulk-refill engine (universal GPU fall-back)
 #else
     G_CPU_BASE_GENERATOR cpu_; ///< scalar xoshiro256++ (no SIMD backend compiled in)
