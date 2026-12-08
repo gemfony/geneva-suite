@@ -114,4 +114,14 @@ SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}-module PROPERTIES LABELS "geneva;exampl
 	RESOURCE_LOCK GNeuralNetwork-workdir )
 GEM_TEST_SIZE(${EXECUTABLENAME}-module M)
 
+# A network of three inputs has no figure of its output; the run says that it wrote none. It shares
+# the working directory with the runs above, hence the lock.
+ADD_TEST ( NAME ${EXECUTABLENAME}-without-figure
+	COMMAND ${CMAKE_COMMAND} -DNN_EXE=$<TARGET_FILE:${EXECUTABLENAME}>
+		-P ${CMAKE_CURRENT_SOURCE_DIR}/RunWithoutFigure.cmake
+	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} )
+SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}-without-figure PROPERTIES LABELS "geneva;example"
+	TIMEOUT 300 RESOURCE_LOCK GNeuralNetwork-workdir )
+GEM_TEST_SIZE(${EXECUTABLENAME}-without-figure S)
+
 INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )

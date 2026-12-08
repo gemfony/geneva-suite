@@ -22,8 +22,7 @@ figure_run_generator(result.C)
 #    reports, for every sub-pad of the graph pad in order, the legend ROOT drew: the number of its
 #    entries ("FIG-PAD-LEGEND n", or "none"), and an entry with a blank text, without an object or
 #    with the object of an earlier entry ("FIG-LEGEND-BAD ..."). Step 5 compares the numbers with
-#    the description the macro states per pad ("// legend entries: N", written from
-#    the legend of the pad). For a legend placed in a corner (a fixed text size) it reports
+#    the entries the macro adds per pad (legend->AddEntry(...)). For a legend placed in a corner (a fixed text size) it reports
 #    whether each label fits into the box. It also counts the markers ROOT drew in the sub-pads:
 #    the filled stars of 2-d pads (TMarker, style 29), the open stars of 3-d pads (TPolyMarker3D,
 #    style 30) and their labels ("FIG-MARKERS n2d n3d nlabels"); the generator marks one point of
@@ -173,10 +172,29 @@ foreach(_surface "Schwefel function" "Noisy parabola")
 	endif()
 endforeach()
 
-# 5. Every pad shows the legend its description states: as many entries as the macro says
-#    ("// legend entries: N", one line per pad in the order of the pads), none where it says 0,
-#    and no entry with a blank text, without an object or repeating one.
-string(REGEX MATCHALL "// legend entries: [0-9]+" _expected "${_macro}")
+# 5. Every pad shows the legend its code adds: as many entries as the pad's legend->AddEntry(...)
+#    calls (a note without an object included), none where it has none, and no entry with a blank
+#    text, without an object or repeating one. The pads are the macro's stretches that start with
+#    graphPad->cd(N), in their order; the macro's semicolons and brackets are masked first, so that
+#    the stretches form a CMake list. A pad whose frame leaves its legend a band of its own is the
+#    one whose code moves its lowest datum to the band's top (new_lo).
+string(REPLACE ";" "<semicolon>" _code "${_macro}")
+string(REPLACE "[" "<open>" _code "${_code}")
+string(REPLACE "]" "<close>" _code "${_code}")
+string(REGEX REPLACE "graphPad->cd\\([0-9]+\\)" ";" _pads "${_code}")
+list(POP_FRONT _pads)
+set(_expected)
+set(_rooms)
+foreach(_pad IN LISTS _pads)
+	string(REGEX MATCHALL "legend->AddEntry\\(" _adds "${_pad}")
+	list(LENGTH _adds _n_adds)
+	list(APPEND _expected ${_n_adds})
+	if(_pad MATCHES "const double new_lo")
+		list(APPEND _rooms 1)
+	else()
+		list(APPEND _rooms 0)
+	endif()
+endforeach()
 string(REGEX MATCHALL "FIG-PAD-LEGEND [a-z0-9]+" _drawn "${_out}")
 list(LENGTH _expected _n_expected)
 list(LENGTH _drawn _n_drawn)
@@ -193,7 +211,6 @@ foreach(_i RANGE 0 ${_n_drawn})
 	set(_want "none")
 	if(_i LESS _n_expected)
 		list(GET _expected ${_i} _want)
-		string(REGEX REPLACE "// legend entries: " "" _want "${_want}")
 		if(_want EQUAL 0)
 			set(_want "none")
 		endif()
@@ -208,21 +225,22 @@ endforeach()
 if(_n_legends EQUAL 0)
 	message(FATAL_ERROR "No pad of the generator has a legend; the check proves nothing.\nstdout:\n${_out}")
 endif()
-# Every entry has the option that draws the sample the description gives it (a line "l", markers
-# "p", both "lp", a fill or a colour map "f"), and the object it names, in order.
-string(REGEX MATCHALL "// legend entry: [A-Z_]+ [A-Za-z0-9_]+" _entries_wanted "${_macro}")
-string(REGEX REPLACE "// legend entry: " "" _entries_wanted "${_entries_wanted}")
-string(REGEX REPLACE "(^|;)LINE_AND_MARKER " "\\1lp " _entries_wanted "${_entries_wanted}")
-string(REGEX REPLACE "(^|;)LINE " "\\1l " _entries_wanted "${_entries_wanted}")
-string(REGEX REPLACE "(^|;)MARKER " "\\1p " _entries_wanted "${_entries_wanted}")
-string(REGEX REPLACE "(^|;)(FILL|COLOUR_MAP) " "\\1f " _entries_wanted "${_entries_wanted}")
+# Every entry ROOT drew has the option the macro adds it with (a line "l", markers "p", both "lp",
+# a fill or a colour map "f") and the object it names, in order (the note has no object).
+string(REGEX MATCHALL "legend->AddEntry\\([A-Za-z0-9_]+, [^\n]*, \"[a-z]+\"\\)" _adds "${_code}")
+set(_entries_wanted)
+foreach(_add IN LISTS _adds)
+	string(REGEX REPLACE "legend->AddEntry\\(([A-Za-z0-9_]+), .*, \"([a-z]+)\"\\)" "\\2 \\1" _add
+		"${_add}")
+	list(APPEND _entries_wanted "${_add}")
+endforeach()
 string(REGEX MATCHALL "FIG-ENTRY [a-z]+ [A-Za-z0-9_]+" _entries_drawn "${_out}")
 string(REGEX REPLACE "FIG-ENTRY " "" _entries_drawn "${_entries_drawn}")
 if(NOT _entries_wanted)
-	message(FATAL_ERROR "The macro states no legend entry; the check proves nothing.")
+	message(FATAL_ERROR "The macro adds no legend entry; the check proves nothing.")
 endif()
 if(NOT _entries_wanted STREQUAL _entries_drawn)
-	message(FATAL_ERROR "The legend entries ROOT drew are not the described ones.\ndescribed: ${_entries_wanted}\ndrawn:     ${_entries_drawn}")
+	message(FATAL_ERROR "The legend entries ROOT drew are not the ones the macro adds.\nadded: ${_entries_wanted}\ndrawn: ${_entries_drawn}")
 endif()
 if(_out MATCHES "FIG-LEGEND-OUTSIDE")
 	message(FATAL_ERROR "A legend reaches beyond the pad's frame (over a palette).\nstdout:\n${_out}")
@@ -230,11 +248,9 @@ endif()
 if(_out MATCHES "FIG-LEGEND-BAD")
 	message(FATAL_ERROR "A legend has a bad entry.\nstdout:\n${_out}")
 endif()
-# A pad whose frame leaves its legend a band of its own ("// legend room: 1") has no data under the
-# legend: no point and no stretch of a line (the probe reports one count per legend, in the order
-# of the pads; the room comment stands in every pad).
-string(REGEX MATCHALL "// legend room: [01]" _rooms "${_macro}")
-string(REGEX MATCHALL "// legend entries: [0-9]+" _entry_counts "${_macro}")
+# A pad whose frame leaves its legend a band of its own has no data under the legend: no point and
+# no stretch of a line (the probe reports one count per legend, in the order of the pads).
+set(_entry_counts ${_expected})
 string(REGEX MATCHALL "FIG-PAD-COVERED [0-9]+" _covered "${_out}")
 set(_legend_index 0)
 set(_checked_rooms 0)
@@ -243,14 +259,13 @@ if(_n_rooms GREATER 0)
 	math(EXPR _last_room "${_n_rooms} - 1")
 	foreach(_i RANGE 0 ${_last_room})
 		list(GET _entry_counts ${_i} _count)
-		string(REGEX REPLACE "// legend entries: " "" _count "${_count}")
 		if(_count EQUAL 0)
 			continue()
 		endif()
 		list(GET _rooms ${_i} _room)
 		list(GET _covered ${_legend_index} _cov)
 		math(EXPR _legend_index "${_legend_index} + 1")
-		if(_room STREQUAL "// legend room: 1")
+		if(_room STREQUAL "1")
 			math(EXPR _checked_rooms "${_checked_rooms} + 1")
 			if(NOT _cov STREQUAL "FIG-PAD-COVERED 0")
 				message(FATAL_ERROR "Pad ${_i} leaves its legend a band of its own, yet ${_cov} samples of its data lie under the legend.\nstdout:\n${_out}")

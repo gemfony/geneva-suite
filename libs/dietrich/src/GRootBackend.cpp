@@ -281,10 +281,6 @@ void emitRootLegend(
               << indent << "   legend->AddEntry(" << e.object << ", " << label << ", \""
               << rootLegendOption(e.sample) << "\");" << '\n';
         }
-        // What the description gives the entry, for a reader of the script that checks what ROOT
-        // drew (the validity test of the plotting library).
-        s << indent << "   // legend entry: " << Gem::Common::enumName(e.sample) << " "
-          << (e.sample == LegendSample::COLOUR_MAP ? std::string("sample") : e.object) << '\n';
     }
     if(listed < entries.size()) {
         s << indent << "   legend->AddEntry((TObject *)nullptr, \"and " << (entries.size() - listed)
@@ -1678,8 +1674,8 @@ std::string padSection(
 }
 
 /**
- * What a pad draws after its series: one frame and the legend for a pad of several series, the
- * notes a reader of the macro checks it by, and a pad title set apart from the first series' label.
+ * What a pad draws after its series: one frame and the legend for a pad of several series, and a
+ * pad title set apart from the first series' label.
  *
  * @param pad The series of the pad
  * @param indent The indentation of every line
@@ -1711,14 +1707,6 @@ std::string padFinish(const std::vector<RootSeries> &pad, const std::string &ind
             room
         );
     }
-    // Whether the frame leaves the legend a band of its own, for the same reader.
-    out << indent << "// legend room: " << (room ? 1 : 0) << '\n';
-    // The number of rows ROOT draws of the description (the band of a 3-d pad shows at most
-    // LEGEND_3D_MAX_ROWS), for a reader of the script that checks what ROOT drew (the validity test
-    // of the plotting library).
-    const bool band = plot_pad.legend_place == LegendPosition::AUTO and three_d;
-    out << indent << "// legend entries: "
-        << (band ? std::min(entries.size(), LEGEND_3D_MAX_ROWS) : entries.size()) << '\n';
     // A pad title set apart from the first series' label replaces that label as the title, once
     // the legend has taken the label.
     if(not spec.pad_title.empty()) {

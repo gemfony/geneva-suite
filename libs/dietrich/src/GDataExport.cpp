@@ -111,21 +111,11 @@ struct CanvasInfo {
 };
 
 /**
- * @brief Capture a series of a pad as a DataSeries, or std::nullopt for a series that carries no
- * exportable sampled data (a function). The columns are viewed, not copied.
+ * @brief Capture a series of a pad as a DataSeries; a function has no columns. The columns are
+ * viewed, not copied.
  */
-std::optional<DataSeries> captureSeries(const PadSeries &p) {
-    DataSeries s;
-    s.spec = p.spec;
-    s.style = scriptStyle(p);
-    s.columns = p.columns;
-
-    // A series with no exportable columns (a function) reports nothing here -- those are
-    // dataless and are skipped.
-    if(s.columns.empty()) {
-        return std::nullopt;
-    }
-    return s;
+DataSeries captureSeries(const PadSeries &p) {
+    return DataSeries{.columns = p.columns, .spec = p.spec, .style = scriptStyle(p)};
 }
 
 /** @brief The number of data rows in a captured series (the common column length). */
@@ -138,18 +128,21 @@ std::size_t seriesRows(const DataSeries &s) {
 
 /**
  * @brief Render all captured series as the CSV document: the manifest (manifestOf()) as its first
- * line, `# manifest.json: {...}`, then one section per series, in the manifest's order, separated by
- * a blank line: its column-name row, then its rows. Values are full-precision and
+ * line, `# manifest.json: {...}`, then one section per series that has columns (a function has
+ * none), in the manifest's order, separated by a blank line: its column-name row, then its rows. Values are full-precision and
  * locale-independent (GClassicStream).
  */
 std::string emitCsv(const std::vector<DataSeries> &series, const boost::json::object &manifest) {
     GClassicStream out;
     out << "# manifest.json: " << boost::json::serialize(manifest) << '\n';
 
-    for(const auto &[si, s] : Gem::Common::enumerate(series)) {
-        if(si != 0) {
+    bool first = true;
+    for(const auto &s :
+        series | std::views::filter([](const DataSeries &d) { return not d.columns.empty(); })) {
+        if(not first) {
             out << '\n'; // blank line between sections
         }
+        first = false;
 
         // Column-name header row, each name quoted where RFC 4180 needs it.
         out << (s.spec.columns | std::views::transform(Gem::Common::Record::csvField) |
@@ -392,8 +385,9 @@ boost::json::object manifestOf(
 }
 
 /**
- * @brief Render all captured series as a numpy .npz: one .npy member per series (`series_0`,
- * `series_1`, ...) and the manifest (manifestOf()) as the member `manifest.json`.
+ * @brief Render all captured series as a numpy .npz: one .npy member per series of the manifest
+ * (`series_0`, `series_1`, ...; a function's of shape (0, 0)) and the manifest (manifestOf()) as
+ * the member `manifest.json`.
  */
 std::string emitNpz(const std::vector<DataSeries> &series, const boost::json::object &manifest) {
     std::vector<ZipMember> members;
@@ -410,14 +404,13 @@ std::string emitNpz(const std::vector<DataSeries> &series, const boost::json::ob
 }
 
 /**
- * @brief Collect the exportable series of the pads (skipping the dataless functions), each pad's
- * primary and then its overlays. Shared by both the CSV and NPZ paths.
+ * @brief Collect the series of the pads, each pad's primary and then its overlays. Shared by both
+ * the CSV and NPZ paths.
  */
 std::vector<DataSeries> collectSeries(const std::vector<PlotPad> &pads) {
     std::vector<DataSeries> series;
     // The pad index is the pad's place in the document (the render backends draw pad i into pad
-    // i of the canvas); its overlays share it. A dataless series (a function) still takes its pad
-    // index, so the exported pad numbers line up with where ROOT / matplotlib draw each plot.
+    // i of the canvas); its overlays share it.
     for(const auto &[idx, p] : Gem::Common::enumerate(pads)) {
         const auto pad = static_cast<std::size_t>(idx);
         const auto entries = scriptLegendEntries(p);
@@ -430,20 +423,13 @@ std::vector<DataSeries> collectSeries(const std::vector<PlotPad> &pads) {
             }
             return std::nullopt;
         };
-        if(auto s = captureSeries(p.primary())) {
-            s->pad = pad;
-            s->secondary = false;
-            s->legend = sample_of(0);
-            series.push_back(std::move(*s));
-        }
-        // The overlays are datasets of their own, sharing the primary's pad.
-        for(const auto &[pos, sp] : Gem::Common::enumerate(p.series | std::views::drop(1))) {
-            if(auto s = captureSeries(sp)) {
-                s->pad = pad;
-                s->secondary = true;
-                s->legend = sample_of(static_cast<std::size_t>(pos) + 1);
-                series.push_back(std::move(*s));
-            }
+        // The primary, then the overlays, datasets of their own sharing its pad
+        for(const auto &[pos, sp] : Gem::Common::enumerate(p.series)) {
+            DataSeries s = captureSeries(sp);
+            s.pad = pad;
+            s.secondary = pos != 0;
+            s.legend = sample_of(static_cast<std::size_t>(pos));
+            series.push_back(std::move(s));
         }
     }
     return series;

@@ -39,6 +39,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -75,26 +76,22 @@ void checkSettingsOfKind(const GPlotSpec &in) {
     const bool function = kind == FUNCTION_1D or kind == FUNCTION_2D;
     const bool two_axes = kind == HIST_2D or kind == FUNCTION_2D;
 
-    struct Setting {
-        std::string_view name; ///< its member of GPlotSpec
-        bool given;            ///< whether the spec sets it
-        bool used;             ///< whether the spec's kind uses it
-    };
-    const std::array<Setting, 13> settings{
-        Setting{"plot_mode", in.plot_mode.has_value(), graph_2d or kind == GRAPH_3D},
-        Setting{"arrows", in.arrows.has_value(), kind == GRAPH_2D},
-        Setting{"n_bins_x", in.n_bins_x.has_value(), histogram or function or kind == GRAPH_3D},
-        Setting{"n_bins_y", in.n_bins_y.has_value(), two_axes or kind == GRAPH_3D},
-        Setting{"range_x", in.range_x.has_value(), histogram or function},
-        Setting{"range_y", in.range_y.has_value(), two_axes},
-        Setting{"function", not in.function.empty(), function},
-        Setting{"marker_size", in.marker_size.has_value(), kind == GRAPH_4D},
-        Setting{"small_w_large_marker", in.small_w_large_marker.has_value(), kind == GRAPH_4D},
-        Setting{"n_best", in.n_best.has_value(), kind == GRAPH_4D},
-        Setting{"projection", in.projection.has_value(), kind == GRAPH_3D},
-        Setting{"surface", in.surface.has_value(), kind == GRAPH_3D},
-        Setting{"floor_shadow", in.floor_shadow.has_value(), kind == GRAPH_3D},
-    };
+    // Per setting: its member of GPlotSpec, whether the spec sets it, whether its kind uses it
+    const std::array<std::tuple<std::string_view, bool, bool>, 13> settings{{
+        {"plot_mode", in.plot_mode.has_value(), graph_2d or kind == GRAPH_3D},
+        {"arrows", in.arrows.has_value(), kind == GRAPH_2D},
+        {"n_bins_x", in.n_bins_x.has_value(), histogram or function or kind == GRAPH_3D},
+        {"n_bins_y", in.n_bins_y.has_value(), two_axes or kind == GRAPH_3D},
+        {"range_x", in.range_x.has_value(), histogram or function},
+        {"range_y", in.range_y.has_value(), two_axes},
+        {"function", not in.function.empty(), function},
+        {"marker_size", in.marker_size.has_value(), kind == GRAPH_4D},
+        {"small_w_large_marker", in.small_w_large_marker.has_value(), kind == GRAPH_4D},
+        {"n_best", in.n_best.has_value(), kind == GRAPH_4D},
+        {"projection", in.projection.has_value(), kind == GRAPH_3D},
+        {"surface", in.surface.has_value(), kind == GRAPH_3D},
+        {"floor_shadow", in.floor_shadow.has_value(), kind == GRAPH_3D},
+    }};
     for(const auto &[name, given, used] : settings) {
         Gem::Common::checkThat(
             used or not given,

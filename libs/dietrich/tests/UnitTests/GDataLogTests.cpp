@@ -1493,7 +1493,7 @@ TEST_CASE(
         // or the frame, which TPad::BuildLegend() would have listed.
         CHECK(s.contains("legend->AddEntry(graph__0_0, \"evaluated candidates\", \"p\");"));
         CHECK(s.contains("legend->AddEntry(sample, \"the landscape\", \"f\");"));
-        CHECK(s.contains("legend entries: 2"));
+        CHECK(occurrences(s, "legend->AddEntry(") == 2);
         CHECK_FALSE(s.contains("BuildLegend"));
         // The legend comes after everything of the pad is drawn.
         CHECK(drawnBeforeLegend(s));
@@ -1634,7 +1634,7 @@ TEST_CASE(
         CHECK(oct.contains("legend(s_, {'the landscape'});"));
         const std::string root = render(pad, PlotBackend::ROOT);
         CHECK(root.contains("legend->AddEntry(sample, \"the landscape\", \"f\");"));
-        CHECK(root.contains("legend entries: 1"));
+        CHECK(occurrences(root, "legend->AddEntry(") == 1);
     }
 
     SECTION("matplotlib and Octave draw a scatter plot as markers alone, as its sample shows") {
@@ -1865,7 +1865,7 @@ TEST_CASE(
     CHECK(root.contains("\"series 5\""));
     CHECK_FALSE(root.contains("\"series 6\", "));
     CHECK(root.contains("legend->AddEntry((TObject *)nullptr, \"and 3 more series\", \"\");"));
-    CHECK(root.contains("legend entries: 7"));
+    CHECK(occurrences(root, "legend->AddEntry(") == 7);
 }
 /******************************************************************************/
 // ROOT's own placement of a 2-d legend does not avoid data; FREEST puts it in the corner that
@@ -2017,7 +2017,10 @@ TEST_CASE("A pad can leave its legend a band of its own", "[plotting][overlay][l
     CHECK(below.contains("the legend's band: no data under the legend, by construction"));
     CHECK(below.contains("const double edge = 0.31; // of the pad"));
     CHECK(below.contains("if(new_lo < lo) first->SetMinimum(g(new_lo));"));
-    CHECK(below.contains("// legend room: 1"));
+    // The macro is the user's: it carries no notes for a test that reads it
+    CHECK_FALSE(below.contains("// legend room:"));
+    CHECK_FALSE(below.contains("// legend entries:"));
+    CHECK_FALSE(below.contains("// legend entry:"));
     first.legend = LegendPosition::TOP_LEFT;
     const std::string above = render(pad, PlotBackend::ROOT);
     CHECK(above.contains("const double edge = 0.7; // of the pad"));
@@ -2995,12 +2998,13 @@ TEST_CASE("a spec is completed with the defaults of its kind", "[plotting]") {
     }
 
     SECTION("the settings of another kind are refused, naming the setting") {
-        const auto refused = [&](const GPlotSpec &spec, std::vector<double> row, std::string what) {
-            CHECK_THROWS_WITH(
-                one(spec, std::move(row)).plot(PlotBackend::ROOT),
-                Catch::Matchers::ContainsSubstring(what)
-            );
-        };
+        const auto refused =
+            [&](const GPlotSpec &spec, std::vector<double> row, const std::string &what) {
+                CHECK_THROWS_WITH(
+                    one(spec, std::move(row)).plot(PlotBackend::ROOT),
+                    Catch::Matchers::ContainsSubstring(what)
+                );
+            };
         GPlotSpec curve(PlotKind::GRAPH_2D);
         curve.name = "curve";
         curve.projection = SurfaceProjection::FLOOR;
@@ -3146,8 +3150,18 @@ TEST_CASE("a data export the matplotlib backend cannot draw carries no script", 
     log.append(log.declareSeries(curve), 0., 1.);
     log.declareSeries(function);
 
-    const auto manifest = csvManifest(log.plot(PlotBackend::CSV));
-    CHECK(manifest.at("series").as_array().size() == 1); // a function has no data to export
+    // The manifest names the function too; it has no section in the CSV and an empty array in the
+    // .npz
+    const std::string csv = log.plot(PlotBackend::CSV);
+    const auto manifest = csvManifest(csv);
+    const auto &series = manifest.at("series").as_array();
+    REQUIRE(series.size() == 2);
+    CHECK(textOf(series.at(1).as_object().at("name")) == "a function");
+    CHECK(textOf(series.at(1).as_object().at("kind")) == "FUNCTION_1D");
+    CHECK(csv.ends_with("\nx,y\n0,1\n"));
+    const std::string npz = log.plot(PlotBackend::NPZ);
+    CHECK(npz.contains("series_1.npy"));
+    CHECK(npz.contains("'shape': (0, 0)"));
     CHECK_FALSE(manifest.contains("matplotlib"));
     CHECK(textOf(manifest.at("matplotlib_refused")).contains("does not support"));
 }

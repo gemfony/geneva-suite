@@ -46,8 +46,8 @@ It reads either format the data export has:
   * a numpy ``.npz`` archive: ``series_0.npy`` ... ``series_N.npy`` (each an array of shape
     ``(rows, columns)``) and the member ``manifest.json``, or
   * a ``.csv`` text file: the manifest as its first line, ``# manifest.json: {...}``, then one
-    section per series of the manifest, in its order, each its column-name row and its rows,
-    separated by a blank line.
+    section per series of the manifest that has data (a function has none), in its order, each its
+    column-name row and its rows, separated by a blank line.
 
 Usage:
     gem_plot_render.py EXPORT                          writes EXPORT.py (markers.csv.py), runs nothing
@@ -98,11 +98,14 @@ def _load_csv(path):
         elif sections[-1]:
             sections.append([])
     sections = [s for s in sections if s]
-    if len(sections) != len(manifest["series"]):
-        raise ValueError("%s holds %d sections for %d series" % (path, len(sections), len(manifest["series"])))
+    # A function has no data and no section; its array is empty, as in the .npz
+    with_data = [k for k, entry in enumerate(manifest["series"])
+                 if not entry["kind"].startswith("FUNCTION")]
+    if len(sections) != len(with_data):
+        raise ValueError("%s holds %d sections for %d series with data" % (path, len(sections), len(with_data)))
 
-    data = {}
-    for k, section in enumerate(sections):
+    data = {"series_%d" % k: numpy.zeros((0, 0)) for k in range(len(manifest["series"]))}
+    for k, section in zip(with_data, sections):
         # The names are quoted as RFC 4180 has it; the values are plain numbers
         n_columns = len(next(csv.reader([section[0]])))
         rows = [[float(v) for v in line.split(",")] for line in section[1:]]
