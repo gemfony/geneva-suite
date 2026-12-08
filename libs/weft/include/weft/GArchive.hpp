@@ -84,11 +84,10 @@ namespace Gem::Weft {
  * codec makes the framing hooks no-ops and writes a flat byte stream; the JSON
  * codec makes them build a @c boost::json tree keyed by member name.
  *
- * @par The two spellings of a member
- * A @c serialize body reaches an archive through two spellings:
- * @c "ar & makeNvp(name, ref)" and @c "ar & makeNvp(name, baseObject<Base>(derived))"
- * (@ref Gem::Weft::makeNvp, @ref Gem::Weft::baseObject), the shapes Boost.Serialization
- * uses as well.
+ * @par The spellings in a serialize body
+ * A member is written @c "ar & makeNvp(name, member)" (@ref Gem::Weft::makeNvp); a base class
+ * @c "ar & namedBase<Base>(name, *this)" as a nested object (@ref Gem::Weft::namedBase) or
+ * @c "ar & baseObject<Base>(*this)" inline (@ref Gem::Weft::baseObject).
  *
  * @par Trees, not graphs
  * Weft serializes trees without shared-object tracking: a cloneable member is
@@ -119,7 +118,7 @@ Nvp<T> makeNvp(const char *name, T &value) {
 
 /**
  * @brief Wraps a derived object so that only its @p base_type slice is serialized in
- * place (the archive analogue of @c boost::serialization::baseObject).
+ * place.
  * @tparam base_type The base slice to serialize.
  * @tparam derived_type The concrete object providing that slice.
  */
@@ -140,10 +139,8 @@ BaseObject<base_type, derived_type> baseObject(derived_type &derived) {
 
 /**
  * @brief Like @ref BaseObject but serializes the @p base_type slice as a @b named,
- * @b nested member (a sub-object under @c name) rather than inline. This mirrors
- * Boost's @c makeNvp(name, baseObject<base_type>(d)) nesting -- used for a
- * hierarchy's parent slice -- so base and derived members cannot collide on a
- * shared name in the self-describing (JSON) codec.
+ * @b nested member (a sub-object under @c name) rather than inline, so that base and
+ * derived members cannot collide on a shared name in the self-describing (JSON) codec.
  * @tparam base_type The base slice to serialize.
  * @tparam derived_type The concrete object providing that slice.
  */
@@ -177,8 +174,7 @@ inline constexpr bool is_gem_archive_v =
 
 /******************************************************************************/
 /**
- * @brief A caller-managed raw range of @p count contiguous @c T elements (the
- * @c GArchive analogue of @c boost::serialization::makeArray). The count is
+ * @brief A caller-managed raw range of @p count contiguous @c T elements. The count is
  * @b not stored -- the caller serializes/recovers it separately and the buffer
  * is pre-sized on load -- so the same value count must be supplied both ways.
  * @tparam T The element type (possibly const on save).
@@ -196,8 +192,7 @@ ArrayWrapper<T> makeArray(T *data, std::size_t count) {
 }
 
 /**
- * @brief A caller-managed raw block of @p bytes opaque bytes (the @c GArchive
- * analogue of @c boost::serialization::make_binary_object). Like @ref makeArray
+ * @brief A caller-managed raw block of @p bytes opaque bytes. Like @ref makeArray
  * the length is caller-managed; the block is stored verbatim (binary) or as a
  * hex string (JSON).
  */
@@ -213,14 +208,12 @@ inline BinaryWrapper makeBinary(void *data, std::size_t bytes) {
 
 /******************************************************************************/
 /**
- * @par Type coverage vs Boost.Serialization's out-of-the-box catalogue
- * The @c GArchive family aims for parity with the std types Boost.Serialization
- * ships support for. Status of every Boost-native serializer:
- *
- *  Supported (value dispatch in @ref GOArchiveT / @ref GIArchiveT):
+ * @par The types the archives handle
+ *  Supported (value dispatch in @ref GOArchiveT / @ref GIArchiveT), besides classes with a
+ *  @c serialize member or a free @c gem_archive_serialize:
  *    - all arithmetic types, @c bool, @c enum, @c float / @c double / @c long double
  *    - @c std::string, @c std::filesystem::path
- *    - @c std::atomic<T>
+ *    - @c std::atomic<T>, @c std::chrono::duration (by its count)
  *    - @c std::pair, @c std::tuple, @c std::array, @c std::optional, @c std::variant,
  *      @c std::complex<T>, @c std::bitset<N>
  *    - @c std::vector, @c std::deque, @c std::list, @c std::forward_list
@@ -239,11 +232,10 @@ inline BinaryWrapper makeBinary(void *data, std::size_t bytes) {
  *    - @c std::valarray -- semantically a @c std::vector; use that.
  *    - C-style arrays @c T[N] -- use @c std::array or @ref makeArray.
  *
- *  Intentionally unsupported (incompatible with the design, not an omission):
- *    - @c std::weak_ptr and Boost's shared-pointer @e tracking -- these express a
- *      shared object graph. Weft serializes @b trees (deep-clone on load, zero
+ *  Unsupported by design:
+ *    - @c std::weak_ptr and objects shared between pointers -- these express a
+ *      shared object graph. Weft serializes @b trees (deep-clone on load, no
  *      object tracking); a weak_ptr has no owning tree edge to reconstruct.
- *    - @c boost::scoped_ptr and other Boost-only wrappers -- deprecated / use std.
  */
 /******************************************************************************/
 
@@ -285,19 +277,13 @@ struct GAccess {
 
 /******************************************************************************/
 /**
- * @brief Construction seam for the polymorphic-registry factory of a
- * reflection-managed type whose default constructor is private.
+ * @brief Construction seam for the registry's factory of a type whose default constructor is
+ * private and reached through an access shim of a library above weft.
  *
- * @b Declared here (in the reflection-free codec base) but @b defined in
- * @c GReflectiveInterfaceT.hpp, which owns the @c GReflectiveInterfaceAccess friend
- * shim that can reach the private constructor. This indirection is what lets
- * @c GArchivePolymorphic.hpp call the seam @e without including the reflection
- * layer -- breaking the otherwise-cyclic
- * @c GArchivePolymorphic -> @c GReflectiveInterfaceT -> @c GCommonInterfaceT
- * include chain, so the codec/dispatch layer can be pulled into @c GCommonInterfaceT
- * (the @c toStream / @c fromStream codec arm). It is only ever instantiated at a
- * @c GEM_REGISTER_ARCHIVABLE site, which includes the concrete type's header and
- * hence the definition.
+ * @b Declared here, without a definition: the library that owns the shim defines it (a user such
+ * as Geneva's common library, for its reflection-managed classes), so the archive headers need not
+ * include that library. It is only instantiated where a type is registered
+ * (@c GEM_REGISTER_ARCHIVABLE), which includes the type's header and hence the definition.
  *
  * @tparam T The concrete reflection-managed type to reconstruct.
  * @return An owning pointer to a freshly default-constructed @p T, as its hierarchy root.
@@ -307,8 +293,7 @@ std::unique_ptr<typename T::gemfony_common_root_t> gem_registry_construct_reflec
 
 /**
  * @brief Whether @ref gem_registry_construct_reflective can default-construct @p T. False here,
- * in the codec base, which knows no access shim; the reflection layer, which defines the seam,
- * specializes it to whether its shim reaches @p T's default constructor (which may be private).
+ * as weft knows no such shim; the library that defines the seam specializes it to whether its shim reaches @p T's default constructor (which may be private).
  * @c registerArchivable asks it so that a class without any default constructor is refused at
  * compile time with a message of its own, instead of at link time or with the compiler's own
  * "no matching constructor".
@@ -421,9 +406,9 @@ struct is_atomic : std::false_type {};
 template <typename T>
 struct is_atomic<std::atomic<T>> : std::true_type {};
 
-// A std::chrono::duration is serialized by its raw count (its Rep), matching the
-// Boost split-free handling in GSerializationHelperFunctionsT.hpp. std types cannot
-// be reached by an ADL free gem_archive_serialize, so this is a built-in codec arm.
+// A std::chrono::duration is serialized by its raw count (its Rep). A free
+// gem_archive_serialize for a type of namespace std would not be found by ADL, so this is a
+// built-in codec arm.
 template <typename T>
 struct is_chrono_duration : std::false_type {};
 template <typename rep_type, typename period_type>
@@ -437,10 +422,10 @@ struct is_smart_ptr<std::unique_ptr<T, D>> : std::true_type {};
 template <typename T>
 struct is_smart_ptr<std::shared_ptr<T>> : std::true_type {};
 
-// Whether a pointee type belongs to a GCommonInterfaceT hierarchy (exposes
-// gemfony_common_root_t). Such a pointer is dispatched POLYMORPHICALLY through the
-// registry (GArchivePolymorphic.hpp); a pointer to a non-polymorphic non-hierarchy type
-// is instead serialized inline by value (present flag + pointee), needing no registry.
+// Whether a pointee type belongs to a registered hierarchy (names its root as
+// gemfony_common_root_t). Such a pointer is archived with the tag of the object's dynamic type
+// through the registry (GArchivePolymorphic.hpp); a pointer outside a hierarchy is serialized
+// inline by value (present flag + pointee), needing no registry.
 template <typename pointee_type>
 concept HasCommonRoot = requires { typename pointee_type::gemfony_common_root_t; };
 
@@ -451,13 +436,11 @@ template <typename pointee_type>
 concept ArchivableInline = not std::is_polymorphic_v<pointee_type> or std::is_final_v<pointee_type>;
 
 // A "value class" is anything not covered above that is (de)serializable in one
-// of two ways, mirroring Boost's intrusive/non-intrusive split:
+// of two ways:
 //   - INTRUSIVE: a serialize member reachable via the access shim (checked
-//     structurally, so a private serialize + friend access still qualifies) --
-//     the reflective-mixin classes;
+//     structurally, so a private serialize + friend access still qualifies);
 //   - NON-INTRUSIVE: a free gem_archive_serialize(archive_type&, T&) found by ADL in
-//     the type's own namespace -- the analogue of a Boost non-intrusive free
-//     serialize(), for the POD-clean structs kept free of a serialize member.
+//     the type's own namespace, for a type kept free of a serialize member.
 // The class dispatch below prefers the member form and otherwise takes the free
 // form; a type offering neither trips the static_assert.
 template <typename archive_type, typename T>
@@ -541,7 +524,7 @@ public:
         return process(v);
     }
 
-    /** @brief Boost-style save alias. @param v The value to save. */
+    /** @brief Saves @p v, as @c operator& does. @param v The value to save. */
     template <typename T>
     derived_type &operator<<(const T &v) {
         return *this & v;
@@ -554,7 +537,7 @@ private:
 
     // Yields the @p base_type slice as a non-const reference regardless of the derived
     // object's constness. A saving archive never mutates what it visits, but a
-    // genuinely const derived (e.g. a Boost-style split save(), which is const)
+    // genuinely const derived (e.g. one reached from a const save() member)
     // must still route its base slice through the one serialize() that serves both
     // directions -- so const is cast away here on the save side only.
     template <typename base_type, typename der_type>
@@ -702,14 +685,9 @@ private:
         }
         else if constexpr(Detail::is_smart_ptr<U>::value) {
             if constexpr(Detail::HasCommonRoot<typename U::element_type>) {
-                // POLYMORPHIC owning pointer (element type is a GCommonInterfaceT
-                // hierarchy root): dispatched through the registry by
-                // gem_serialize_pointer, an ADL customization point defined in
-                // GArchivePolymorphic.hpp. Kept out of this base so the base never
-                // depends on the registry/codecs -- the include-cycle break of the
-                // "codec layer owns pointer dispatch" layering. Found at instantiation
-                // via ADL on the archive type; a TU serializing such a pointer must
-                // include GArchivePolymorphic.hpp (registration sites / choke points do).
+                // A pointer of a registered hierarchy: archived by gem_serialize_pointer, found
+                // by ADL in GArchivePolymorphic.hpp, which a translation unit archiving such a
+                // pointer includes; this base does not depend on the registry or the codecs.
                 gem_serialize_pointer(d(), v);
             }
             else {
@@ -822,7 +800,7 @@ public:
         return process(v);
     }
 
-    /** @brief Boost-style load alias. @param v The value to fill. */
+    /** @brief Loads @p v, as @c operator& does. @param v The value to fill. */
     template <typename T>
     derived_type &operator>>(T &v) {
         return *this & v;
@@ -1051,7 +1029,7 @@ private:
         }
         else if constexpr(Detail::is_smart_ptr<U>::value) {
             if constexpr(Detail::HasCommonRoot<typename U::element_type>) {
-                // POLYMORPHIC owning pointer -- see the matching note in GOArchiveT.
+                // A pointer of a registered hierarchy -- see GOArchiveT.
                 gem_serialize_pointer(d(), v);
             }
             else {
@@ -1112,7 +1090,7 @@ private:
 } // namespace Gem::Weft
 
 /**
- * @brief Serializes a named member, deducing the name from the identifier.
- * The @c GArchive analogue of @c "ar & BOOST_SERIALIZATION_NVP(x)".
+ * @brief Serializes a named member, deducing the name from the identifier:
+ * @c "ar & GEM_NVP(x)" is @c "ar & makeNvp(\"x\", x)".
  */
 #define GEM_NVP(member) ::Gem::Weft::makeNvp(#member, member)

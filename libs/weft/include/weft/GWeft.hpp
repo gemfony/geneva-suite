@@ -43,22 +43,23 @@
  * foundation layer of the Geneva library collection: a small, dependency-free
  * serialization engine that other libraries are woven onto. It provides
  *
- *   - a Boost.Serialization-style intrusive/non-intrusive @c serialize contract
- *     (member @c serialize reachable through @c Gem::Weft::GAccess, or a free
- *     @c gem_archive_serialize found by ADL);
+ *   - an intrusive or non-intrusive @c serialize contract (a member @c serialize
+ *     reachable through @c Gem::Weft::GAccess, or a free @c gem_archive_serialize
+ *     found by ADL);
  *   - two value codecs — a compact little-endian binary codec
  *     (@ref Gem::Weft::GBinaryOArchive / @ref Gem::Weft::GBinaryIArchive) and a
  *     human-readable JSON codec (@ref Gem::Weft::GJsonOArchive /
- *     @ref Gem::Weft::GJsonIArchive), a capability Boost.Serialization lacks;
+ *     @ref Gem::Weft::GJsonIArchive);
  *   - numbers in little-endian byte order for any binary format
  *     (@ref Gem::Weft::appendLittleEndian, @ref Gem::Weft::readLittleEndian);
- *   - polymorphic-pointer support through a content-addressed type registry
- *     (@ref Gem::Weft::GPolymorphicRegistryT) and a registry-thunk dispatch
- *     (@ref GEM_REGISTER_ARCHIVABLE);
+ *   - pointers to a polymorphic hierarchy, archived as the dynamic type of the object
+ *     through the registry of its hierarchy (@ref Gem::Weft::GPolymorphicRegistryT,
+ *     @ref GEM_REGISTER_ARCHIVABLE);
  *   - its own tiny error facility (@ref Gem::Weft::GWeftException).
  *
- * Weft depends on nothing beyond the C++23 standard library and — for the JSON
- * codec only — Boost.JSON, so it can be reused outside Geneva. This umbrella
+ * Weft depends on nothing beyond the C++23 standard library, Boost.JSON for the
+ * JSON codec and Boost.Core (header-only) for the readable type names in the
+ * registry's messages, so it can be reused outside Geneva. This umbrella
  * header pulls in the whole public surface.
  */
 
@@ -78,9 +79,9 @@ namespace Gem::Weft {
  * @brief Returns the Weft library version as a human-readable string, a view of a
  * string literal (valid for the whole run of the program).
  *
- * This is a genuine out-of-line symbol that anchors the @c gemfony-weft shared
- * object (the codecs and registry are otherwise header-only templates), so the
- * library builds and installs uniformly with the other Geneva libraries.
+ * The library's sources are this function and the hexadecimal text of a @c long
+ * @c double for a standard library without an exact @c std::to_chars; the codecs
+ * and the registry are header-only templates.
  */
 [[nodiscard]] std::string_view version();
 

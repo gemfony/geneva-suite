@@ -43,7 +43,8 @@
 #     GPolymorphicRegistryT.hpp           content-addressed polymorphic type registry
 #     GArchivePolymorphic.hpp            polymorphic-pointer registry-thunk dispatch
 #     GWeftError.hpp                     dependency-free error facility
-#   weft/src/GWeft.cpp                 identity/version anchor for the shared object
+#   weft/src/GWeft.cpp                 the library version
+#   weft/src/GJsonArchive.cpp          a long double as hex text, for a library without an exact to_chars
 #   weft/tests/                        UnitTests (Catch2) and CompileFail checks
 #   weft/examples/                     standalone usage examples, each also a test
 #

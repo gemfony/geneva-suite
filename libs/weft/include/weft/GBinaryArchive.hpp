@@ -85,14 +85,9 @@ namespace Detail {
 static_assert(sizeof(__float128) == 16, "binary128 must be 16 bytes");
 
 /**
- * @brief Encodes a @c long @c double as a little-endian IEEE-754 binary128 (16 bytes).
- *
- * The value is widened to @c __float128 (IEEE binary128) and its bytes canonicalised to
- * little-endian order. This makes the @c long @c double encoding portable across
- * architectures (x86-64's 80-bit extended, AArch64's native binary128) AND free of the
- * indeterminate padding bytes an 80-bit @c long @c double carries in its 16-byte storage
- * slot. The 80->128 widening is lossless (binary128's 113-bit significand holds the 80-bit
- * format's 64-bit significand exactly).
+ * @brief Encodes a @c long @c double as a little-endian IEEE-754 binary128 (16 bytes), widened
+ * through @c __float128 (see the file's portability note). The widening is lossless: binary128's
+ * 113-bit significand holds the 64 bits of the 80-bit format.
  */
 inline std::array<std::byte, 16> longDoubleToLe128(long double v) noexcept {
     auto raw = std::bit_cast<std::array<std::byte, 16>>(static_cast<__float128>(v));
@@ -165,10 +160,6 @@ public:
         }
         else {
 #ifdef __SIZEOF_FLOAT128__
-            // long double: canonicalised to a little-endian IEEE-754 binary128 (16 bytes), so it is
-            // portable across architectures (x86-64's 80-bit extended and AArch64's native binary128
-            // both encode identically) and carries none of the indeterminate padding bytes an 80-bit
-            // long double has in its 16-byte slot. See Detail::longDoubleToLe128.
             auto raw = Detail::longDoubleToLe128(v);
             put_bytes(raw.data(), raw.size());
 #else
@@ -252,7 +243,7 @@ public:
         v = readLittleEndian<int_type>(take(sizeof(int_type)));
     }
 
-    /** @brief Reads a floating-point value into @p v (LE IEEE bits for float/double; raw bytes for long double). */
+    /** @brief Reads a floating-point value into @p v (as put_fp() wrote it). */
     template <typename float_type>
     void get_fp(float_type &v) {
         static_assert(std::is_floating_point_v<float_type>);
