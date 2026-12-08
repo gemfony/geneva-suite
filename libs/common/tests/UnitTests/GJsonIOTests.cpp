@@ -202,8 +202,8 @@ TEST_CASE("parseJsonFile: throws a GException for a missing file", "[common][jso
     CHECK_THROWS_AS(parseJsonFile(scratchPath("does_not_exist.json")), GException);
     CHECK_THROWS_WITH(
         parseJsonFile(scratchPath("does_not_exist.json")),
-        ContainsSubstring("Could not open JSON file ") &&
-            ContainsSubstring("does_not_exist.json") && ContainsSubstring(" for reading")
+        ContainsSubstring("The file ") && ContainsSubstring("does_not_exist.json") &&
+            ContainsSubstring(" does not exist")
     );
 }
 
@@ -214,7 +214,7 @@ TEST_CASE("parseJsonFile: a file without read permission is refused", "[common][
     const auto path = scratchPath("unreadable.json");
     std::ofstream(path) << "{}\n";
     std::filesystem::permissions(path, std::filesystem::perms::none);
-    CHECK_THROWS_WITH(parseJsonFile(path), ContainsSubstring("Could not open JSON file "));
+    CHECK_THROWS_WITH(parseJsonFile(path), ContainsSubstring("Could not open file "));
     std::filesystem::permissions(
         path,
         std::filesystem::perms::owner_read | std::filesystem::perms::owner_write

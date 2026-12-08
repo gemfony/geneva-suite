@@ -425,78 +425,52 @@ void recordError(std::string_view where, std::string_view what) {
  *
  * @param gm A GManipulator object (e.g. produced by the GEM_ERROR / GEM_WARNING / GEM_LOGGING macros) whose log type selects the action taken
  */
-// NOLINTNEXTLINE(readability-function-size) -- one switch-driven dispatcher over LogType (error report/termination/warning/logging/file/stdout/stderr/exit); each case is a short, self-contained action and splitting would only scatter the dispatch table
 void GLogStreamer::operator<<(GManipulator const &gm) {
-    switch(gm.logType()) {
-    //------------------------------------------------------------------------
-    case Gem::Common::LogType::ERROR_REPORT: {
-        const std::string error = assembleBanner(
-            "ERROR",
+    // The boxed banner of an error or a warning around the streamed text
+    auto const banner = [&](std::string_view heading, std::string_view advice) {
+        return assembleBanner(
+            heading,
             Gem::Common::currentTimeAsString(),
             gm.accompInfo(),
             oss_.str(),
-            ERROR_ADVICE
+            advice
         );
+    };
 
+    switch(gm.logType()) {
+    //------------------------------------------------------------------------
+    case Gem::Common::LogType::ERROR_REPORT: {
         // An error at the place where it is finally handled: to the log targets, and recorded in
         // the central exception file (as recordError() does). It does not throw.
-        if(this->hasExtension()) {
-            GEM_LOGGER_PTR->logWithSource(error, this->extension(), LogType::ERROR_REPORT);
-        }
-        else {
-            GEM_LOGGER_PTR->log(error, LogType::ERROR_REPORT);
-        }
+        const std::string error = banner("ERROR", ERROR_ADVICE);
+        this->toTargets_(error, LogType::ERROR_REPORT);
         appendToFile(EXCEPTION_LOG_FILE, error);
     } break;
 
     //------------------------------------------------------------------------
     case Gem::Common::LogType::TERMINATION: {
-        const std::string error = assembleBanner(
-            "ERROR",
-            Gem::Common::currentTimeAsString(),
-            gm.accompInfo(),
-            oss_.str(),
-            ERROR_ADVICE
-        );
-
-        // Record the error in a central termination file; terminateApplication() also
-        // prints it on std::cerr. Note that we ignore any "source" information, as this is
-        // already contained in the logged message.
+        // Recorded in a central termination file; terminateApplication() also prints it on
+        // std::cerr. The source of the streamer is not used: the message names its place.
+        const std::string error = banner("ERROR", ERROR_ADVICE);
         appendToFile("GEM-TERMINATION.log", error);
-
-        // Initiate the termination sequence.
         GEM_LOGGER_PTR->terminateApplication(error);
     } break;
 
     //------------------------------------------------------------------------
     case Gem::Common::LogType::WARNING: {
-        const std::string warning = assembleBanner(
-            "WARNING",
-            Gem::Common::currentTimeAsString(),
-            gm.accompInfo(),
-            oss_.str(),
-            "If you suspect that there is an underlying problem with Geneva,\n"
-            "then please consider filing a bug."
+        this->toTargets_(
+            banner(
+                "WARNING",
+                "If you suspect that there is an underlying problem with Geneva,\n"
+                "then please consider filing a bug."
+            ),
+            LogType::WARNING
         );
-
-        // Do all necessary logging.
-        if(this->hasExtension()) {
-            GEM_LOGGER_PTR->logWithSource(warning, this->extension(), LogType::WARNING);
-        }
-        else {
-            GEM_LOGGER_PTR->log(warning, LogType::WARNING);
-        }
     } break;
 
     //------------------------------------------------------------------------
     case Gem::Common::LogType::LOGGING: {
-        // Do all necessary logging.
-        if(this->hasExtension()) {
-            GEM_LOGGER_PTR->logWithSource(oss_.str(), this->extension(), LogType::LOGGING);
-        }
-        else {
-            GEM_LOGGER_PTR->log(oss_.str(), LogType::LOGGING);
-        }
+        this->toTargets_(oss_.str(), LogType::LOGGING);
     } break;
 
     //------------------------------------------------------------------------
@@ -527,21 +501,29 @@ void GLogStreamer::operator<<(GManipulator const &gm) {
         // A deliberate, clean exit with a chosen return code -- NOT a crash, so no "please file a
         // bug" framing. Record the message in the normal log, then print it and exit cleanly
         // (std::exit, no core dump).
-        std::ostringstream msg;
-        msg << oss_.str() << '\n';
-
-        if(this->hasExtension()) {
-            GEM_LOGGER_PTR->logWithSource(msg.str(), this->extension(), LogType::EXIT);
-        }
-        else {
-            GEM_LOGGER_PTR->log(msg.str(), LogType::EXIT);
-        }
-
-        GEM_LOGGER_PTR->exitApplication(msg.str(), gm.returnCode());
+        const std::string message = oss_.str() + '\n';
+        this->toTargets_(message, LogType::EXIT);
+        GEM_LOGGER_PTR->exitApplication(message, gm.returnCode());
     } break;
 
         //------------------------------------------------------------------------
     };
+}
+
+/******************************************************************************/
+/**
+ * @brief Hands a text to the logger's targets, with the source of this streamer if it has one
+ *
+ * @param text The text
+ * @param severity The kind of message
+ */
+void GLogStreamer::toTargets_(std::string const &text, LogType severity) const {
+    if(this->hasExtension()) {
+        GEM_LOGGER_PTR->logWithSource(text, this->extension(), severity);
+    }
+    else {
+        GEM_LOGGER_PTR->log(text, severity);
+    }
 }
 
 /******************************************************************************/

@@ -220,8 +220,8 @@ struct GemCompat {
 
 /*
  * UBSan has no predefined macro on GCC or Clang. CMake injects -DGEM_ABI_UBSAN_ACTIVE=1 when the
- * undefined-behaviour sanitizer is enabled; default off. Conservative -- plain UBSan is link-compatible
- * with uninstrumented code, so this bit is informational.
+ * undefined-behaviour sanitizer is enabled; default off. The bit is part of abi_flags, which the
+ * loader matches exactly, so that a UBSan module and an uninstrumented host are told apart.
  */
 #if defined(GEM_ABI_UBSAN_ACTIVE) && (GEM_ABI_UBSAN_ACTIVE + 0)
 #define GEM_FP_FLAG_UBSAN GEM_ABI_FLAG_UBSAN

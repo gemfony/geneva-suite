@@ -951,7 +951,7 @@ void compareBase(base_type const &x, base_type const &y, GToken &token) {
  *  - CmpAtomic : compares the LOADED values of a std::atomic member rather than the atomic objects;
  *  - CmpSkip   : compares nothing (the member is not part of the object's comparable identity).
  *
- * The two descriptors carry the same three policies (they come from the same localMembers()
+ * The two descriptors carry the same three policies (they come from the same localMembers_()
  * declaration), but the referenced type differs (const vs non-const context), so A and B are
  * independent template parameters.
  *
@@ -1010,15 +1010,15 @@ void compareMembersImpl(
  *
  * @tparam a_tuple_type The tuple type of the first object's local member descriptors
  * @tparam b_tuple_type The tuple type of the second object's local member descriptors
- * @param a The first object's tuple of local member descriptors (e.g. from localMembers())
- * @param b The second object's tuple of local member descriptors (e.g. from localMembers())
+ * @param a The first object's tuple of local member descriptors (e.g. from localMembers_())
+ * @param b The second object's tuple of local member descriptors (e.g. from localMembers_())
  * @param token The token holding the expectation and accumulating the per-member comparison results
  */
 template <typename a_tuple_type, typename b_tuple_type>
 void compareMembers(a_tuple_type a, b_tuple_type b, GToken &token) {
     static_assert(
         std::tuple_size_v<a_tuple_type> == std::tuple_size_v<b_tuple_type>,
-        "compareMembers: localMembers() arity mismatch"
+        "compareMembers: localMembers_() arity mismatch"
     );
     compareMembersImpl(a, b, token, std::make_index_sequence<std::tuple_size_v<a_tuple_type>>{});
 }

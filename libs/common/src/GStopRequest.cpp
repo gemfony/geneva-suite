@@ -50,20 +50,10 @@ static_assert(
     "a signal handler may only use lock-free atomics"
 );
 
-#if defined(_MSC_VER) && (_MSC_VER >= 1020)
-BOOL WINAPI onConsoleEvent(DWORD event) {
-    if(event == CTRL_CLOSE_EVENT) {
-        stop_flag.store(true);
-        return TRUE;
-    }
-    return FALSE;
-}
-#else
 // Notes the request and nothing else (async-signal safety)
 void onStopSignal(int /* signum */) {
     stop_flag.store(true);
 }
-#endif
 
 } // namespace
 
@@ -74,9 +64,6 @@ void onStopSignal(int /* signum */) {
  * @throws GException if a handler cannot be installed
  */
 void installStopHandlers() {
-#if defined(_MSC_VER) && (_MSC_VER >= 1020)
-    const bool installed = SetConsoleCtrlHandler(onConsoleEvent, TRUE) != 0;
-#else
     struct sigaction action{};
     action.sa_handler = onStopSignal;
     sigemptyset(&action.sa_mask);
@@ -85,7 +72,6 @@ void installStopHandlers() {
     for(const int signum : {SIGHUP, SIGUSR1}) {
         installed = installed && sigaction(signum, &action, nullptr) == 0;
     }
-#endif
     if(not installed) {
         throw GException(
             GErrorStreamer() << "A handler of a stop request could not be installed" << '\n'

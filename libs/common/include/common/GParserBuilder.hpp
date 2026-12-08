@@ -624,7 +624,7 @@ public:
     explicit GCommentLevel(std::size_t cl);
 
     /*************************************************************************/
-    // Defaulted or deleted functions functions
+    // Defaulted or deleted functions
 
     GCommentLevel() = delete;
 
@@ -777,7 +777,7 @@ public:
     GFileParsableI &operator=(GFileParsableI const &) = delete;
     GFileParsableI &operator=(GFileParsableI &&) = delete;
 
-    /** @brief Checks whether this is an essential variable at a given position */
+    /** @brief Checks whether this is an essential variable */
     [[nodiscard]] bool isEssential() const;
 
     /** @brief Executes a stored call-back function */
@@ -1513,12 +1513,9 @@ inline constexpr std::string_view CONFIG_BASENAME_ENV = "GEM_CONFIG_BASENAME";
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
- * This class implements a "parser builder", that allows to easily specify
- * the options that the parser should search for in a configuration file.
- * Results of the parsing process will be written directly into the supplied
- * variables. If not found, a default value will be used. Note that this
- * class assumes that the parameter_type can be streamed using operator<< or
- * operator>>
+ * This class implements a "parser builder": a program registers the options it reads from a
+ * configuration file and from the command line, each with its default, and the parse writes the
+ * values into the registered variables or hands them to call-backs.
  *
  * Command-line options may be hidden (listed by --show_all, not by --help), grouped into sections of
  * the help text, flags or repeatable; a malformed command line throws GCommandLineError; an early
@@ -2150,10 +2147,7 @@ private:
     /**
      * @brief Locates the proxy registered under @p option_name, or the end iterator.
      *
-     * The one place that states how a proxy is identified: by its FIRST option name. Both users --
-     * the duplicate-registration guard below and file_at()'s retrieval -- ask exactly that
-     * question, and spelling the predicate twice is how the two would eventually come to disagree
-     * about it.
+     * A proxy is identified by its first option name.
      * @tparam proxy_vector_type The proxy-vector type (file or command-line proxies; const or not)
      * @param proxies The proxy store to search
      * @param option_name The (first) option name to look for
@@ -2228,12 +2222,7 @@ private:
 
     /***************************************************************************/
 
-    // Plain ordered vectors on purpose, not a keyed store: REGISTRATION ORDER IS THE CONTRACT --
-    // it is the order options are emitted in a written configuration file, which a user reads and
-    // diffs. A hash map would destroy it, and lookup is not the hot path (a handful of options,
-    // consulted at registration and at retrieval, never in an iteration loop), so the linear
-    // findProxyByName_() above is the right shape. Single-threaded by construction: a parser
-    // builder belongs to the one object being configured (Inv 2 governs thread-safe primitives).
+    // In registration order, the order of the written file
     std::vector<std::shared_ptr<GFileParsableI>>
         file_parameter_proxies_; ///< Holds file parameter proxies, in registration order
     std::vector<std::shared_ptr<GCLParsableI>>

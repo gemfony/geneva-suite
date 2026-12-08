@@ -44,19 +44,13 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers go here
-#include <atomic>
 #include <memory>
 #include <mutex>
 #include <type_traits>
-#include <utility>
-#include <version>
 
 // Boost headers go here
 
 // Geneva headers go here
-#ifndef __cpp_lib_atomic_shared_ptr
-#include "common/concurrency/GMutableCellT.hpp"
-#endif
 
 namespace Gem::Common {
 
@@ -121,89 +115,48 @@ public:
 
     /***************************************************************************/
     /**
-	  * @brief Returns the singleton instance, creating it on first access. It is handed
-	  * out as a std::shared_ptr so other objects may keep it alive past this
-	  * static's own destruction, which fixes inter-singleton destruction order.
-	  *
-	  * @return A std::shared_ptr to the (lazily created) singleton instance of T
-	  */
+     * @brief Returns the singleton instance, creating it on first access. It is handed
+     * out as a std::shared_ptr so other objects may keep it alive past this
+     * static's own destruction, which fixes inter-singleton destruction order.
+     *
+     * @return A std::shared_ptr to the (lazily created) singleton instance of T
+     */
     [[nodiscard]] static std::shared_ptr<T> instance() {
         StorageType &s = storage();
-        // Load once into a local. An implicit `if(not s.p)` on the atomic would
-        // construct-and-destroy a temporary shared_ptr (extra refcount round-trip)
-        // on every check; loading into `sp` once covers both checks and the return.
-        auto sp = s.load();
-        if(not sp) {
-            // Prevent concurrent "first" access. Re-check under the lock: another
-            // thread may have completed initialisation between our unlocked load
-            // and our acquisition of the mutex.
-            std::scoped_lock const lk(s.creation_mutex);
-            sp = s.load();
-            if(not sp) {
-                sp = Gem::Common::singletonFactory<T>();
-                s.store(sp);
-            }
+        std::scoped_lock const lk(s.mutex);
+        if(not s.p) {
+            s.p = Gem::Common::singletonFactory<T>();
         }
-        return sp;
+        return s.p;
     }
 
     /***************************************************************************/
     /**
-	  * @brief Drops the stored instance so the next instance() call creates a fresh one.
-	  * Disabled for never-destroy singletons (see SingletonNeverDestroy): for
-	  * those, resetting would drop the instance that must outlive every other
-	  * static, while users may still hold it and instance() builds a second one.
-	  * Calling reset() on such a type is therefore a compile error.
-	  *
-	  * @tparam U Defaulted to T; exists only so the requires-clause can disable reset()
-	  *           for never-destroy types. Must not be supplied explicitly.
-	  */
-    template <typename U = T>
+     * @brief Drops the stored instance so the next instance() call creates a fresh one.
+     * Disabled for never-destroy singletons (see SingletonNeverDestroy): for
+     * those, resetting would drop the instance that must outlive every other
+     * static, while users may still hold it and instance() builds a second one.
+     * Calling reset() on such a type is therefore a compile error.
+     */
     static void reset()
-        requires (not SingletonNeverDestroy<U>::value)
+        requires (not SingletonNeverDestroy<T>::value)
     {
-        static_assert(
-            std::is_same_v<U, T>,
-            "GSingletonT::reset() does not take an explicit template argument"
-        );
+        // The instance is released after the lock: its destructor may itself reach a singleton
+        std::shared_ptr<T> released;
         StorageType &s = storage();
-        // Reset must be ordered against any in-flight instance() initialiser:
-        // without this lock, an initialiser could store the freshly-built
-        // singleton AFTER our reset, silently undoing it.
-        std::scoped_lock const lk(s.creation_mutex);
-        s.store(nullptr);
+        std::scoped_lock const lk(s.mutex);
+        released.swap(s.p);
     }
 
 private:
     /***************************************************************************/
     /**
-	  * Storage shared by instance() and reset(). The pointer is published thread-safely, which
-	  * makes the unlocked first check in instance() a well-defined load instead of a data race
-	  * against the locked init / reset writes. Where the standard library has
-	  * std::atomic<std::shared_ptr> (feature-test macro __cpp_lib_atomic_shared_ptr) it holds the
-	  * pointer; where it has none (libc++), a GMutableCellT, which guards it with a mutex.
-	  */
+     * Storage shared by instance() and reset(): the pointer and the mutex that guards it, so that
+     * creating, handing out and dropping the instance are ordered against each other.
+     */
     struct StorageType {
-#ifdef __cpp_lib_atomic_shared_ptr
-        std::atomic<std::shared_ptr<T>> p;
-
-        [[nodiscard]] std::shared_ptr<T> load() const {
-            return p.load();
-        }
-        void store(std::shared_ptr<T> sp) {
-            p.store(std::move(sp));
-        }
-#else
-        Concurrency::GMutableCellT<std::shared_ptr<T>> p;
-
-        [[nodiscard]] std::shared_ptr<T> load() const {
-            return p.get();
-        }
-        void store(std::shared_ptr<T> sp) {
-            p.set(std::move(sp));
-        }
-#endif
-        std::mutex creation_mutex;
+        std::mutex mutex;
+        std::shared_ptr<T> p;
     };
 
     /**
@@ -217,9 +170,7 @@ private:
             // destruction), and it is reached through this storage: so the storage, which holds
             // its owning reference, is leaked on purpose and reclaimed by the OS at process exit
             // (LSan reports it as still reachable). A destroyed storage would be a use after the
-            // end of its life. No test can show that defect with libstdc++, whose destroyed
-            // std::atomic<std::shared_ptr> keeps its pointer, so a use appears to work; a
-            // lifetime sanitizer would see it.
+            // end of its life.
             // NOLINTNEXTLINE(readability-identifier-naming) -- changed behind a const pointer: a variable
             static auto *const s = new StorageType;
             return *s;

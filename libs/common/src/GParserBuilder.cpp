@@ -366,7 +366,7 @@ bool GFileParsableI::isEssential() const {
 }
 
 /******************************************************************************/
-/** @brief Executes a stored callbacl function */
+/** @brief Executes a stored call-back function */
 void GFileParsableI::executeCallBackFunction() {
     executeCallBackFunction_();
 }

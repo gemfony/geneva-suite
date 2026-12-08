@@ -52,7 +52,7 @@ namespace Gem::Common::Record {
 /******************************************************************************/
 /**
  * The common part of the sinks that write a text file, one line per row (GCsvSink,
- * GJsonLinesSink): the output rule. The file is `<directory>/<stream name><extension>`; the
+ * GJsonLinesSink, GTextSink): the output rule. The file is `<directory>/<stream name><extension>`; the
  * directory is created when needed. An existing file is backed up when the sink opens, that is at
  * the stream's first write (Gem::Common::backupExistingFile()), so nothing is overwritten
  * silently -- except that a resuming stream (GStreamInfo::resume) appends to an existing file

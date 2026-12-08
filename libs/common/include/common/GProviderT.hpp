@@ -98,8 +98,8 @@ public:
  * @brief A process-global, mnemonic-keyed registry of providers for an interface @c T.
  *
  * This is the single, reusable spelling of the "map of named providers" idiom: a
- * @c GSingletonT wrapping a @c GGlobalOptionsT (the sanctioned keyed store over
- * @c GThreadSafeKeyedStoreT, Inv 2) of @c GProviderT<T> handles. Each provider self-registers under its
+ * @c GSingletonT wrapping a @c GGlobalOptionsT (a keyed store over
+ * @c GThreadSafeKeyedStoreT) of @c GProviderT<T> handles. Each provider self-registers under its
  * mnemonic at static init and hands out a usable @c T on @c provide() (see @c GProviderT for the two
  * flavours -- a config-driven factory, or a shared prototype). A library that needs a registry of
  * named providers instantiates THIS template rather than building a bespoke store; a provider with
@@ -107,16 +107,7 @@ public:
  * beside the interface whose storeWitness() names it; common/GProviderStoreT.hpp is the header
  * its users include.
  *
- * @par The three-store rule (binding)
- * There are exactly three store shapes in @c common/, and any new "registry", "global constant" or
- * process-global slot must be an instantiation of one of them, never a hand-rolled fourth:
- *  - @c GProviderStoreT<T> (this) -- a mutable, keyed, iterable map of named providers;
- *  - @c Gem::Common::Concurrency::GLoadOnceCellT<T> -- one load-once-then-immutable payload; and
- *  - @c Gem::Common::Concurrency::GMutableCellT<T> -- one mutable slot that may be set, replaced and
- *    cleared at any time.
- * Growing a bespoke registry (a table + switch, an ad-hoc mutex + map), a bespoke load-once constant (a
- * hand-rolled @c once_flag + @c atomic) or a bespoke global slot (a mutex + pointer) instead of these is an
- * Inv-2 violation. The keyed shape is the
+ * The keyed store it holds satisfies the
  * KeyedStore concept (@c common/concurrency/GStoreCommon.hpp), which @c GGlobalOptionsT static_asserts.
  *
  * @tparam T The interface type the registered providers hand out (e.g. an optimization-algorithm base)

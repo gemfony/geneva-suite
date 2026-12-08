@@ -812,7 +812,7 @@ TEST_CASE(
 ) {
     std::string const where = placeOfThisFunction();
     CHECK(where.starts_with("in file "));
-    CHECK(where.contains("GLoggerTests.cpp near line "));
+    CHECK(where.contains("GLoggerTests.cpp at line "));
     CHECK(where.contains("placeOfThisFunction"));
 }
 

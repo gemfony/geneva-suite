@@ -35,7 +35,6 @@
 // Standard header files go here
 #include <concepts>
 #include <filesystem>
-#include <fstream>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -206,23 +205,7 @@ public:
      * @param ser_mod The desired serialization mode
      */
     void fromFile(const std::filesystem::path &p, Gem::Common::SerializationMode ser_mod) {
-        // Check that the file exists
-        if(not std::filesystem::exists(p)) {
-            throw GException(
-                GErrorStreamer() << "Requested input file " << p.string() << '\n'
-                                 << "does not exist." << '\n'
-            );
-        }
-
-        std::ifstream ifstr(p);
-
-        if(not ifstr) {
-            throw GException(
-                GErrorStreamer() << "Problem connecting to file " << p.string() << '\n'
-            );
-        }
-
-        fromStream(ifstr, ser_mod);
+        fromString(Gem::Common::loadTextDataFromFile(p), ser_mod);
     }
 
     /***************************************************************************/

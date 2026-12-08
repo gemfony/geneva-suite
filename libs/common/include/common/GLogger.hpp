@@ -598,6 +598,9 @@ public:
     /****************************************************************************/
 
 private:
+    /** @brief Hands a text to the logger's targets, with the source of this streamer if it has one */
+    void toTargets_(std::string const &text, LogType severity) const;
+
     std::ostringstream oss_;         ///< Holds the actual streamed data
     std::string extension_;          ///< Additional information about the logging source
     std::filesystem::path log_file_; ///< The name of a manually specified log file
@@ -680,7 +683,7 @@ namespace Gem::Common {
 /**
  * @brief Returns a string describing the call site
  *
- * Returns an "in file <file> near line <line> (<function>)" string describing the
+ * Returns an "in file <file> at line <line> (<function>)" string describing the
  * call site via std::source_location, the function name included.
  * Used directly by the GEM_ERROR / GEM_TERMINATION / GEM_WARNING / GEM_STDERR manipulators.
  *
@@ -689,8 +692,7 @@ namespace Gem::Common {
  */
 [[nodiscard]] inline std::string
 locationString(std::source_location const &loc = std::source_location::current()) {
-    return std::string("in file ") + loc.file_name() + std::string(" near line ") +
-           std::to_string(loc.line()) + " (" + loc.function_name() + ")";
+    return "in file " + sourcePlace(loc);
 }
 
 /**
