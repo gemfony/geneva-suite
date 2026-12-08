@@ -2616,6 +2616,11 @@ TEST_CASE(
              {38., 9.}}
         }; // and in the top right
         CHECK(freestLegendCorner(crossing, markers, 2) == LegendPosition::BOTTOM_RIGHT);
+        // A segment is straight in the pad, as it is drawn: on a logarithmic x axis the line from
+        // (1, 0) to (1000, 1) runs diagonally across the pad and leaves the lower right free. (As a
+        // straight line in the data it would hug the bottom and rise at the right.)
+        const std::vector<std::vector<std::pair<double, double>>> diagonal{{{1., 0.}, {1000., 1.}}};
+        CHECK(freestLegendCorner(diagonal, {}, 1, true) == LegendPosition::BOTTOM_RIGHT);
     }
 
     SECTION("every backend places a FREEST legend in that corner; a 3-d pad keeps its band") {
