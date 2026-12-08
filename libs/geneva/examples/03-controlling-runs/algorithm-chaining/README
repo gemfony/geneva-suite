@@ -30,7 +30,7 @@ Run it with, e.g.:
 
     ./GAlgorithmChaining
 
-Other algorithm mnemonics (sa, swarm, nm, cgd, ps) can be chained in the same
+Other algorithm mnemonics (gsa, swarm, nm, cgd, ps) can be chained in the same
 way in code. On the command line, -a names the whole chain of a run and replaces
 the one set in code (a log line says so); each entry may name files of its own in
 parentheses, each as name=path (settings= its settings file, adaption= the adaption

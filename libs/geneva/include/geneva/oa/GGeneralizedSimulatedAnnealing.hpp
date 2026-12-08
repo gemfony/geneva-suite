@@ -187,10 +187,9 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
  * transformed fitness); the global best over all chains and iterations is
  * tracked by the standard Geneva best-individual machinery.
  *
- * GSA differs from the classical geometric-cooling Metropolis algorithm
- * (GSimulatedAnnealing) in three ways: a heavy-tailed (Tsallis) **visiting**
- * distribution, a **generalized** acceptance probability, and a **power-law**
- * cooling schedule.
+ * At its defaults GSA differs from classical simulated annealing in three ways:
+ * a heavy-tailed (Tsallis) **visiting** distribution, a **generalized** acceptance
+ * probability, and a **power-law** cooling schedule.
  *
  * \par The classical limit
  * \f$q_v = 1\f$ and \f$q_a = 1\f$ are allowed and give classical simulated annealing
@@ -208,6 +207,9 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
  * \f$T_{q_v}(t) = T_{q_v}(1)\,\alpha^{\,t_{\mathrm{eff}}-1}\f$, in place of the power law; the
  * acceptance temperature stays coupled to it as below, and reannealing restarts it at
  * \f$T_{q_v}(1)\f$ by sending the chain's clock back to 1.
+ * Classical simulated annealing is \f$q_v = q_a = 1\f$ with \c GEOMETRIC cooling and
+ * \c max_stall_iterations at 0, so that the iteration limit ends the run (the stall limit would
+ * end it while the temperature is still high).
  *
  * \par Power-law cooling
  * The artificial visiting temperature at step \f$t=1,2,\dots\f$ follows the

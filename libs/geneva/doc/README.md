@@ -3,8 +3,8 @@
 Per-library documentation directory for the **Geneva** library
 (the largest of the six; core optimisation: `GOptimizer` driver, the flat
 `GGenome` model with OA-owned adaption configs, the optimisation
-algorithms -- EA, SA, swarm, CGD, Nelder-Mead, parameter scan, ACO,
-PSO, generalized SA, sepCMA-ES, the meta-EA -- per-category
+algorithms -- EA, swarm, CGD, Nelder-Mead, parameter scan, ACO,
+PSO, generalized simulated annealing, sepCMA-ES, the meta-EA -- per-category
 `GCommonInterfaceT<Root>` CRTP roots, individuals, pluggable monitors;
 the reusable problem definitions included).
 

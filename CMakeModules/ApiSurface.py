@@ -233,7 +233,7 @@ def config_keys(generator, work):
 # these functions, enumerations and constants are a user's).
 GENEVA, GENOME, OA = "Gem::Geneva", "Gem::Geneva::Genome", "Gem::Geneva::OptimizationAlgorithms"
 ALGORITHM = ("class_name", "oa_mnemonic", "oa_algorithm_name", "settings_type")
-ALGORITHMS = ["GEvolutionaryAlgorithm", "GSimulatedAnnealing", "GSwarmAlgorithm", "GStandardPSO2011",
+ALGORITHMS = ["GEvolutionaryAlgorithm", "GSwarmAlgorithm", "GStandardPSO2011",
               "GAntColonyOptimization", "GConjugateGradientDescent", "GNelderMead", "GParameterScan",
               "GSepCmaEvolutionStrategy", "GGeneralizedSimulatedAnnealing"]
 MONITORS = ["GRecordingMonitor", "GPlottingMonitor", "GStandardMonitor", "GFitnessMonitor",

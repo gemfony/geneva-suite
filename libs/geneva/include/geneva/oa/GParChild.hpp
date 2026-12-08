@@ -307,7 +307,7 @@ protected:
      * @return A tuple holding the [start, end) index range of individuals to be evaluated
      */
     virtual std::tuple<std::size_t, std::size_t> getEvaluationRange_() const {
-        // Default shared by the parent/child algorithms (EA / SA): submit everything in the first
+        // Default shared by the parent/child algorithms (the EA): submit everything in the first
         // iteration of a run (so pluggable optimization monitors need not distinguish between
         // algorithms; of it, the consumer evaluates what is due), and only the children afterwards --
         // from the first parent not yet evaluated,
@@ -372,13 +372,13 @@ protected:
     /**
      * @brief Reconciles the population after a job submission: admits late (asynchronous) returns,
      * re-orders parents to the front, refills to the nominal size with clones, and re-marks
-     * parents/children. Shared by all mu/lambda algorithms (EA, SA); the per-algorithm selection
+     * parents/children. Shared by all mu/lambda algorithms (the EA); the per-algorithm selection
      * scheme runs afterwards in selectBest_().
      */
     void fixAfterJobSubmission();
 
     /**
-     * @brief EA/SA reuse late returns: an asynchronously-returned child is admitted as an extra
+     * @brief The EA reuses late returns: an asynchronously-returned child is admitted as an extra
      * candidate and kept only if the subsequent selection finds it competitive.
      * @return true (mu/lambda algorithms reap late returns)
      */
@@ -386,7 +386,7 @@ protected:
         return true;
     }
     /**
-     * @brief EA/SA admit a late return only from the current or immediately-preceding iteration: a child
+     * @brief The EA admits a late return only from the current or immediately-preceding iteration: a child
      * evaluated in iteration N typically returns during N+1, so a one-generation window catches exactly
      * those late returns and drops staler ones.
      * @return 1 (a one-generation age window)
@@ -483,7 +483,7 @@ private:
     /**
      * @brief Adapts all children of this population in parallel, driven by the OA-owned adaption
      * config. Uniform across all mu/lambda algorithms, so it is concrete here (was duplicated
-     * verbatim in EA and SA).
+     * verbatim in each parent/child algorithm).
      */
     virtual void adaptChildren_();
     /** @brief Choose new parents, based on the selection scheme set by the user */
@@ -491,7 +491,7 @@ private:
 
     /**
      * @brief Some error checks related to population sizes (implemented per algorithm, e.g.
-     * GEvolutionaryAlgorithm / GSimulatedAnnealing; invoked from GParChild::init).
+     * GEvolutionaryAlgorithm; invoked from GParChild::init).
      */
     virtual void populationSanityChecks_() const = 0;
 

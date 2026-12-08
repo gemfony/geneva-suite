@@ -86,7 +86,6 @@
 #include "geneva/oa/GNelderMead.hpp"
 #include "geneva/oa/GParameterScan.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
-#include "geneva/oa/GSimulatedAnnealing.hpp"
 #include "geneva/oa/GStandardPSO2011.hpp"
 #include "geneva/oa/GSwarmAlgorithm.hpp"
 
@@ -275,24 +274,6 @@ std::vector<Showcase> showcases() {
              [](Ind const &proto, Cfg const &) {
                  auto const oa = std::make_shared<OA::GSepCmaEvolutionStrategy>();
                  oa->push_back(proto.clone());
-                 return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
-             }},
-        {.mnemonic = "sa",
-         .function_name = "Styblinski-Tang",
-         .function = F::STYBLINSKI_TANG,
-         .lower = -5.,
-         .upper = 5.,
-         .start = std::array<double, 2>{2.75, 2.75},
-         .iterations = 100,
-         .make =
-             [](Ind const &proto, Cfg const &) {
-                 auto const oa = std::make_shared<OA::GSimulatedAnnealing>();
-                 oa->settings().population_size = 30;
-                 oa->settings().n_parents = 6;
-                 oa->push_back(proto.clone());
-                 oa->setAdaptionRules(
-                     std::make_shared<const OA::GAdaptionRules>("GFunctionIndividual.json")
-                 );
                  return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
              }},
         {.mnemonic = "gsa",

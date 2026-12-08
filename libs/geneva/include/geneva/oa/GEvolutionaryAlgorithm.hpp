@@ -63,6 +63,10 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
     /// The constant c of an automatic rate under SELF_ADAPT_SCALED (tau = c/sqrt(2n))
     double learning_rate_c = 1.;
     bool recombine_sigma = true; ///< Whether the parents' sigmas are averaged into the children's
+    /// The start temperature of the METROPOLIS_SINGLE replacement, in fitness units (> 0)
+    double metropolis_temperature = 1000.;
+    /// The factor by which METROPOLIS_SINGLE lowers its temperature per iteration, in ]0,1[
+    double metropolis_cooling = 0.95;
 
     /**
      * @brief The description of the settings: GParChild's and this struct's
@@ -87,7 +91,10 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
                     "MU_PLUS_NU_PARETO: MUPLUSNU mode for multiple evaluation criteria, pareto "
                     "selection\n"
                     "MU_COMMA_NU_PARETO: MUCOMMANU mode for multiple evaluation criteria, pareto "
-                    "selection"
+                    "selection\n"
+                    "METROPOLIS_SINGLE: each parent is paired with a child of the same rank,\n"
+                    "   which replaces it if it is at least as good, otherwise with the\n"
+                    "   Metropolis probability exp(-delta / T) (single evaluation criterion)"
                 ),
                 setting(
                     "step_control",
@@ -111,12 +118,22 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
                     "recombine_sigma",
                     &S::recombine_sigma,
                     "Whether to average the parents' sigmas into the children's, per Gauss group"
+                ),
+                setting(
+                    "metropolis_temperature",
+                    &S::metropolis_temperature,
+                    "The start temperature T of METROPOLIS_SINGLE, in fitness units"
+                ),
+                setting(
+                    "metropolis_cooling",
+                    &S::metropolis_cooling,
+                    "The factor by which METROPOLIS_SINGLE lowers T per iteration, in ]0,1["
                 )
             )
         );
     }
 
-    /** @brief Refuses settings that do not fit (GParChild's check()) */
+    /** @brief Refuses settings that do not fit (GParChild's check() first) */
     // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): extends the base's check()
     void check() const;
 
@@ -161,7 +178,25 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
  * \c MU_COMMA_NU_SINGLE (non-elitist \f$\mu,\lambda\f$: parents are discarded — the default, and the
  * theoretically correct pairing for mutative \f$\sigma\f$ self-adaption), \c MU_COMMA_NU_KEEP_BEST_SINGLE
  * (comma selection, but the single best parent is retained), and the two multi-objective variants
- * \c MU_PLUS_NU_PARETO / \c MU_COMMA_NU_PARETO (see the Pareto selection below).
+ * \c MU_PLUS_NU_PARETO / \c MU_COMMA_NU_PARETO (see the Pareto selection below), and
+ * \c METROPOLIS_SINGLE (below).
+ *
+ * @par Metropolis replacement (\c METROPOLIS_SINGLE)
+ * The children are sorted best first and the \f$i\f$-th parent is paired with the \f$i\f$-th child,
+ * which replaces it with the Metropolis probability
+ * \f[
+ *   P = \begin{cases}
+ *     1 & \text{if } f_{\text{child}} \le f_{\text{parent}},\\[2pt]
+ *     \exp\!\bigl(-(f_{\text{child}}-f_{\text{parent}})/T\bigr) & \text{otherwise,}
+ *   \end{cases}
+ * \f]
+ * on the min-only transformed fitness; the new parents are then sorted best first. The temperature
+ * starts at @c metropolis_temperature (in fitness units) and falls geometrically,
+ * \f$T \leftarrow \max(\alpha T, T_{\min})\f$ with \f$\alpha=\f$ @c metropolis_cooling, once per
+ * iteration; the floor, the smallest normalized double, keeps it positive. The mode changes only the
+ * replacement: recombination, the step-size control, the recombination of \f$\sigma\f$ and the
+ * success measurement act as in every other mode. (Classical simulated annealing with chains of its
+ * own is GGeneralizedSimulatedAnnealing with \f$q_v = q_a = 1\f$ and geometric cooling.)
  *
  * @par Multi-objective (Pareto) selection
  * In the two PARETO sorting modes the \f$\mu\f$ survivors are chosen by the standard @b NSGA-II procedure
@@ -330,7 +365,8 @@ private:
         return std::make_tuple(
             Gem::Common::makeMember("settings_", self.settings_),
             Gem::Common::makeMember("global_sigma_", self.global_sigma_),
-            Gem::Common::makeMember("p_sigma_", self.p_sigma_)
+            Gem::Common::makeMember("p_sigma_", self.p_sigma_),
+            Gem::Common::makeMember("metropolis_t_", self.metropolis_t_)
         );
     }
 
@@ -369,6 +405,15 @@ public:
      */
     double globalSigma() const noexcept {
         return global_sigma_;
+    }
+
+    /**
+     * @brief The current temperature of the METROPOLIS_SINGLE replacement (run state: a new run starts
+     * at the setting metropolis_temperature, a resumed run goes on with its checkpoint's)
+     * @return The temperature
+     */
+    double metropolisTemperature() const noexcept {
+        return metropolis_t_;
     }
 
     /**
@@ -478,6 +523,8 @@ private:
     void sortMunu1pretainMode();
     void sortMuPlusNuParetoMode();
     void sortMuCommaNuParetoMode();
+    /** @brief The Metropolis replacement of METROPOLIS_SINGLE; cools the temperature afterwards */
+    void sortMetropolisMode();
     /**
      * @brief NSGA-II Pareto selection of the mu survivors (non-dominated front + crowding distance, via
      * the shared OptimizationAlgorithms::nonDominatedRank). @param include_parents true for mu+nu (parents
@@ -499,6 +546,8 @@ private:
     // new run from the sigma in the slots' scratch; a resumed run goes on with its checkpoint's.
     double global_sigma_ = 1.; ///< The single global step size (ONE_FIFTH / CSA)
     double p_sigma_ = 0.;      ///< The CSA evolution-path accumulator (scalar proxy)
+    /// The temperature of METROPOLIS_SINGLE (run state: initRunState_() starts it for a new run)
+    double metropolis_t_ = GEvolutionaryAlgorithmSettings{}.metropolis_temperature;
     /**
      * transient: the offspring success rate (fraction of children beating their own parent),
      * measured anew before selection reorders the population (see measureOffspringSuccess_)

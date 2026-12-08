@@ -78,7 +78,6 @@
 #include "geneva/oa/GPopulationTools.hpp"
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
-#include "geneva/oa/GSimulatedAnnealing.hpp"
 #include "geneva/oa/GStandardPSO2011.hpp"
 #include "geneva/oa/GSwarmAlgorithm.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE
@@ -197,6 +196,9 @@ struct GEvolutionaryAlgorithmTestAccess {
     static void sortMuNu1Retain(GEvolutionaryAlgorithm &ea) {
         ea.sortMunu1pretainMode();
     }
+    static void sortMetropolis(GEvolutionaryAlgorithm &ea) {
+        ea.sortMetropolisMode();
+    }
     /** Measures the success rate of the children against their own parents and returns it */
     static double offspringSuccess(GEvolutionaryAlgorithm &ea) {
         ea.measureOffspringSuccess_();
@@ -232,13 +234,6 @@ struct GParChildTestAccess {
     static void crossOverEveryChild(GParChild &alg) {
         alg.tp_ptr_ = std::make_unique<Gem::Common::Concurrency::GThreadPool>(2);
         alg.fillChildren_(alg.drawOrigins_(1.));
-    }
-};
-
-/** Runs the selection of a simulated annealing on the population it holds */
-struct GSimulatedAnnealingTestAccess {
-    static void sortSA(GSimulatedAnnealing &sa) {
-        sa.sortSAMode();
     }
 };
 
@@ -685,21 +680,22 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "the selection of simulated annealing orders the new parents with ties in their order",
+    "the Metropolis replacement orders the new parents with ties in their order",
     "[oa][population]"
 ) {
     // Every child is better than every parent, so each parent slot takes the child behind it: the
     // new parents are the best children, best first, tied ones in their order
-    OA::GSimulatedAnnealing sa;
+    OA::GEvolutionaryAlgorithm ea;
+    ea.settings().sorting_mode = OA::SortingMode::METROPOLIS_SINGLE;
     auto const children = manyTies(64);
-    fill(sa, std::vector<double>(32, 9.), children);
-    OA::GSimulatedAnnealingTestAccess::sortSA(sa);
+    fill(ea, std::vector<double>(32, 9.), children);
+    OA::GEvolutionaryAlgorithmTestAccess::sortMetropolis(ea);
 
     auto expected = stableOrder(children);
     for(auto &tag : expected) {
         tag += 32.;
     }
-    CHECK(tagsOf(sa, 0, 32) == std::vector<double>(expected.begin(), expected.begin() + 32));
+    CHECK(tagsOf(ea, 0, 32) == std::vector<double>(expected.begin(), expected.begin() + 32));
 }
 
 TEST_CASE(
@@ -997,7 +993,9 @@ TEST_CASE(
         CHECK(monitor->n_misplaced == 0);
     };
     check(shortRun<OA::GEvolutionaryAlgorithm>(3));
-    check(shortRun<OA::GSimulatedAnnealing>(3));
+    auto const metropolis = shortRun<OA::GEvolutionaryAlgorithm>(3);
+    metropolis->settings().sorting_mode = OA::SortingMode::METROPOLIS_SINGLE;
+    check(metropolis);
     check(shortRun<OA::GSwarmAlgorithm>(3));
     check(shortRun<OA::GSepCmaEvolutionStrategy>(3));
     check(shortRun<OA::GNelderMead>(3));
@@ -1182,7 +1180,6 @@ TEST_CASE(
         );
     };
     refuses.template operator()<OA::GEvolutionaryAlgorithm>();
-    refuses.template operator()<OA::GSimulatedAnnealing>();
     refuses.template operator()<OA::GNelderMead>();
     refuses.template operator()<OA::GConjugateGradientDescent>();
     refuses.template operator()<OA::GStandardPSO2011>();
@@ -1224,7 +1221,6 @@ TEST_CASE(
         CHECK(from_several.front() == std::vector<double>(3, 1.));
     };
     check.template operator()<OA::GEvolutionaryAlgorithm>();
-    check.template operator()<OA::GSimulatedAnnealing>();
     check.template operator()<OA::GNelderMead>();
     check.template operator()<OA::GConjugateGradientDescent>();
     check.template operator()<OA::GStandardPSO2011>();

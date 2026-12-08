@@ -32,8 +32,7 @@
  * Xiang et al. 1997) algorithm on flat-genome individuals. GSA is an FP-only, archive-free global
  * optimizer that runs P independent Markov chains with a heavy-tailed Tsallis visiting distribution, a
  * generalized acceptance rule and a power-law cooling schedule. It needs no adaption config (it mutates
- * by sampling, not via per-parameter adaptors). This is distinct from the classic geometric-cooling
- * Metropolis GSimulatedAnnealing.
+ * by sampling, not via per-parameter adaptors).
  */
 
 #include <catch2/catch_approx.hpp>

@@ -27,10 +27,10 @@
 #
 ################################################################################
 
-SET ( EXECUTABLENAME GDirectSA )
+SET ( EXECUTABLENAME GDirectGSA )
 
 SET ( ${EXECUTABLENAME}_SRCS
-	GDirectSA.cpp
+	GDirectGSA.cpp
 )
 
 ADD_EXECUTABLE(${EXECUTABLENAME}
@@ -51,11 +51,8 @@ TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 
 GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/config )
 
-# The adaption file shipped for GFunctionIndividual, beside the program
-GEM_COPY_ADAPTION_FILE ( GFunctionIndividual ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )
-
-# The algorithm is driven directly (no GOptimizer), on its own code defaults; the stall criterion
-# halts it in well under a second.
+# The algorithm is driven directly (no GOptimizer), set up as classical simulated annealing; the
+# iteration limit ends it.
 # The result is checked: one of 3 runs ends with a best result of at most 1e-2 (a parabola with its
 # minimum 0).
 GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 3 BEST_BELOW 1e-2

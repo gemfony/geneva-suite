@@ -13,7 +13,7 @@ Call the executable "GSimpleOptimizer" with the option --help to see the availab
 command line options. Of particular interest for exploring Geneva are:
 o The option "-a <algorithm-mnemonic>". It lets you choose from the registered optimization
   algorithms; --help lists them all (e.g. "ea" for evolutionary algorithms, "swarm" for
-  particle swarm optimization, "sa" for simulated annealing, "cgd" for conjugate gradient
+  particle swarm optimization, "gsa" for generalized simulated annealing, "cgd" for conjugate gradient
   descent, "ps" for parameter scans). A comma-separated list such as -a "ea,cgd" chains
   the algorithms: the same set of individuals is optimized by each of them in turn. An
   entry may name files of its own in parentheses, each as name=path, e.g. its settings
@@ -23,8 +23,9 @@ o The option "-a <algorithm-mnemonic>". It lets you choose from the registered o
   starts every parameter with a sigma of 10% of its range (the build places the
   file in config/); without one, the algorithm derives the library default and says so.
   This is the third way to configure the change of the parameters: a file named on the command line
-  (the examples direct-ea and direct-sa show the other two, a configuration built in code and a file
-  handed to the algorithm in code); the test of this example runs it.
+  (the example direct-ea shows a configuration built in code; a program may also read such a file
+  itself with GAdaptionRules and hand it to the algorithm with setAdaptionRules()); the test of this
+  example runs it.
 o The option "-c <consumer-mnemonic>" selects where the evaluations run. The default,
   "threads", uses all cores of the local machine ("--n_threads 1" makes it serial).
   "websocket" distributes the work over the network (websocket), "mpi" over an MPI job, and

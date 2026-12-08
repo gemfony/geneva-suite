@@ -8,8 +8,8 @@ algorithm can be accessed directly.
 This example configures how the parameters change in code: main() asks makeAdaptionConfig() for a
 configuration that describes the groups of the individual, gives every group of double parameters a Gauss
 adaptor with gauss({...}) (a group may also be addressed by its label with forLabel()), and hands the
-result to the algorithm with setAdaptionConfig(). The example direct-sa reads the same numbers from a
-file instead, and simple-optimizer names such a file on the command line.
+result to the algorithm with setAdaptionConfig(). The example simple-optimizer names a file with the
+same numbers on its command line instead.
 NOTE: Usually, the user will not do so, but will
 rather use the GOptimizer class, which wraps all necessary functionality. However, there
 may be special use cases where one might want to interact directly with a given

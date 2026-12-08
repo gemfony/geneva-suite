@@ -298,8 +298,8 @@ void GParChild::adaptChildren_() {
 
 /******************************************************************************/
 /**
- * @brief Reconciles the population after a job submission. Identical across the mu/lambda algorithms (it was
- * duplicated verbatim in EA and SA), so it lives here. The per-algorithm parent/child personality type
+ * @brief Reconciles the population after a job submission. Identical across the mu/lambda algorithms,
+ * so it lives here. The per-algorithm parent/child personality type
  * is obtained through makePersonalityTraits() (the virtual factory), and the parent/child flags are
  * read/written through the GBaseParChildPersonalityTraits base interface -- both are uniform, so no
  * concrete-trait knowledge is needed.

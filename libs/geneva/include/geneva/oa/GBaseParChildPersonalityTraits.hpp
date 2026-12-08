@@ -54,7 +54,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * Adds variables and functions to GPersonalityTraits that are specific to parent-child
  * populations: whether the individual is a parent, and the id of the parent it descended from (its
  * position in the population lives on the GPositionPersonalityTraits base). The parent/child
- * algorithms (the evolutionary algorithm and simulated annealing) install it directly.
+ * algorithms (the evolutionary algorithm) install it directly.
  */
 class GBaseParChildPersonalityTraits // NOLINT(cppcoreguidelines-special-member-functions)
   : public Gem::Common::

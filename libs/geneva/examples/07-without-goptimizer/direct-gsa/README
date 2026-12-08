@@ -1,14 +1,14 @@
 This directory contains a simple Geneva application that searches for
-the minimum of a function, using simulated annealing. Parallelisation
+the minimum of a function, using generalized simulated annealing set up as classical
+simulated annealing (qv = 1, qa = 1, cooling GEOMETRIC, no stall limit). Parallelisation
 can happen at your choice in networked mode, via threads, or serially (the local
 thread consumer with a single worker).
 
 The example demonstrates how the functionality of a given optimization
 algorithm can be accessed directly.
-This example configures how the parameters change with a file: the adaption file shipped for
-GFunctionIndividual is read by GAdaptionRules and handed to the algorithm with setAdaptionRules(). The
-example direct-ea writes the same numbers in code instead, and simple-optimizer names such a file on the
-command line.
+The algorithm draws its jumps itself, so the example needs no adaption file. The evolutionary
+algorithm's replacement mode METROPOLIS_SINGLE is not this algorithm: there the mechanisms of the
+evolutionary algorithm (recombination, step-size control) act as in its other modes.
 NOTE: Usually, the user will not do so, but will
 rather use the GOptimizer class, which wraps all necessary functionality. However, there
 may be special use cases where one might want to interact directly with a given

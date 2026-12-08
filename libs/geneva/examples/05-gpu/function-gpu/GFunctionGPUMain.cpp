@@ -266,11 +266,11 @@ int main(int argc, char **argv) {
 
             // ---- create the individual factory and wire the optimization ------------------------------
             auto const gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>();
-            // How the adapting algorithms (EA / SA) change the individuals is given with the algorithm,
+            // How the adapting algorithms (the EA) change the individuals is given with the algorithm,
             // -a "ea(adaption=GFunctionIndividual.json)" (the file Geneva ships, placed beside the program).
             go.registerContentCreator(gfi_ptr);
 
-            // Default algorithm is "ea"; override on the command line (e.g. --optimization_algorithms "sa").
+            // Default algorithm is "ea"; override on the command line (e.g. --optimization_algorithms "gsa").
             go.registerDefaultAlgorithm("ea");
 
             // Perform the optimization. With "--consumer batch" every generation is scored in one bulk kernel launch.

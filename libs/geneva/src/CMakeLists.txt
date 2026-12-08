@@ -55,7 +55,6 @@ SET ( OPTIMIZATIONSOURCES
     oa/GStandardPSO2011.cpp
     oa/GAntColonyOptimization.cpp
     oa/GGeneralizedSimulatedAnnealing.cpp
-    oa/GSimulatedAnnealing.cpp
     oa/GSwarmAlgorithm.cpp
     oa/GSwarmAlgorithmPersonalityTraits.cpp
     oa/GConjugateGradientDescent.cpp

@@ -65,7 +65,7 @@ int main(int argc, char **argv) {
         auto const geei_ptr = std::make_shared<Individuals::GExternalEvaluatorIndividualFactory>();
 
         // Add a content creator so GOptimizer can generate its own individuals, if necessary. How the
-        // adapting algorithms (EA / SA) change the active variables is given with the algorithm,
+        // adapting algorithms (the EA) change the active variables is given with the algorithm,
         // -a "ea(adaption=GExternalEvaluatorIndividual.json)" (the file Geneva ships, placed beside the
         // program); fixed variables stay un-adapted.
         go.registerContentCreator(geei_ptr);

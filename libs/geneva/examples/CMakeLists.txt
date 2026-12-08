@@ -34,7 +34,7 @@ SET(DEPENDENCIES
 		GParameterObjectUsagePatterns
 		GMultiCriterionParabola
 		GDirectEA
-		GDirectSA
+		GDirectGSA
 		GDirectSwarm
 		GFunctionMinimizer
 		GPostProcessing

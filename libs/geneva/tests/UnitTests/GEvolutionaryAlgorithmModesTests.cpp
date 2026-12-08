@@ -83,7 +83,6 @@
 #include "geneva/oa/GMonitorBase.hpp"
 #include "geneva/oa/GOptimizationAlgorithmFactoryT.hpp"
 #include "geneva/oa/GParetoTools.hpp"
-#include "geneva/oa/GSimulatedAnnealing.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (the recording monitor)
 
 #include "GOptimizationAlgorithmBaseTestAccess.hpp"
@@ -389,9 +388,13 @@ TEST_CASE("ea recombines the sigma of each Gauss group by itself", "[ea][oa]") {
 // no adaption changed because its adaption probability drifted to its lower bound 0, as a
 // meta-optimization's inner EA allows. Kept PROCESSED, it would fail the EA's check that every
 // child is due, and end the run in a Debug build.
-TEST_CASE("ea and sa evaluate a child that no adaption changed", "[ea][oa]") {
-    for(auto const *mnemonic : {"ea", "sa"}) {
-        INFO("algorithm " << mnemonic);
+TEST_CASE(
+    "ea evaluates a child that no adaption changed in every single-criterion mode",
+    "[ea][oa]"
+) {
+    for(auto const mode :
+        {OA::SortingMode::MU_COMMA_NU_SINGLE, OA::SortingMode::METROPOLIS_SINGLE}) {
+        INFO("sorting mode " << Gem::Common::enumName(mode));
         GHighDimSphereT<2> const src;
         auto cfg = OA::makeAdaptionConfig(src);
         cfg.groupDouble(0).gauss(
@@ -402,13 +405,8 @@ TEST_CASE("ea and sa evaluate a child that no adaption changed", "[ea][oa]") {
              .adaption_probability = 0.}
         ); // an adaption probability of 0
         cfg.setMaxUnsuccessfulAdaptions(3);
-        std::shared_ptr<OA::GParChild> p;
-        if(std::string_view(mnemonic) == "ea") {
-            p = std::make_shared<OA::GEvolutionaryAlgorithm>();
-        }
-        else {
-            p = std::make_shared<OA::GSimulatedAnnealing>();
-        }
+        auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        p->settings().sorting_mode = mode;
         p->settings().population_size = 8;
         p->settings().n_parents = 2;
         p->settings().max_iterations = 3;
@@ -1278,7 +1276,8 @@ TEST_CASE("ea writes its sorting method by name and reads a name or a number", "
         gpb.loadFromDocument(boost::json::parse(R"({ "sorting_mode": { "value": "MUPLUSNU" } })")),
         Catch::Matchers::ContainsSubstring(
             "which is not one of the names MU_PLUS_NU_SINGLE, MU_COMMA_NU_SINGLE, "
-            "MU_COMMA_NU_KEEP_BEST_SINGLE, MU_PLUS_NU_PARETO or MU_COMMA_NU_PARETO"
+            "MU_COMMA_NU_KEEP_BEST_SINGLE, MU_PLUS_NU_PARETO, MU_COMMA_NU_PARETO or "
+            "METROPOLIS_SINGLE"
         )
     );
 }
@@ -1379,8 +1378,8 @@ std::shared_ptr<OA::GEvolutionaryAlgorithm> eaWith(StepControl sc, double c = 1.
 
 // The EA's default step control uses every given rate, not one computed rate for all. The three
 // rates of the example (a, b, c) and the group of four are used as written, in both self-adaptive
-// modes of the EA and in simulated annealing.
-TEST_CASE("a given sigma_sigma is used under every self-adaptive step control", "[ea][sa][oa]") {
+// modes of the EA.
+TEST_CASE("a given sigma_sigma is used under every self-adaptive step control", "[ea][oa]") {
     GRateGroups const src;
     auto const cfg = rateConfig(src, {0.2, 0.5, 0.9, 0.3}, 0.7);
     std::array<double, 5> const given{0.2, 0.5, 0.9, 0.3, 0.7};
@@ -1394,18 +1393,14 @@ TEST_CASE("a given sigma_sigma is used under every self-adaptive step control", 
         auto const ea = eaWith(StepControl::SELF_ADAPT);
         CHECK(usedRates(*ea, cfg) == given);
     }
-    SECTION("sa") {
-        auto const sa = std::make_shared<OA::GSimulatedAnnealing>();
-        CHECK(usedRates(*sa, cfg) == given);
-    }
     // The user's object is not changed by a run
     CHECK(cfg.doubleGroups()[1].gauss.sigma_sigma == 0.5);
 }
 
 // An automatic rate is: the EA's dimension-scaled rate under SELF_ADAPT_SCALED, 0.2
-// (DEFAULT_SIGMA_SIGMA) under SELF_ADAPT and in simulated annealing, 0.2 on an int32 group always,
-// 0 where a global step control owns sigma.
-TEST_CASE("an automatic sigma_sigma is the number each algorithm chooses", "[ea][sa][oa]") {
+// (DEFAULT_SIGMA_SIGMA) under SELF_ADAPT, 0.2 on an int32 group always, 0 where a global step
+// control owns sigma.
+TEST_CASE("an automatic sigma_sigma is the number each step control chooses", "[ea][oa]") {
     GRateGroups const src;
     auto const cfg = rateConfig(
         src,
@@ -1433,10 +1428,6 @@ TEST_CASE("an automatic sigma_sigma is the number each algorithm chooses", "[ea]
     }
     SECTION("ea, SELF_ADAPT") {
         CHECK(usedRates(*eaWith(StepControl::SELF_ADAPT), cfg) == std::array{d, d, d, d, d});
-    }
-    SECTION("sa") {
-        auto const sa = std::make_shared<OA::GSimulatedAnnealing>();
-        CHECK(usedRates(*sa, cfg) == std::array{d, d, d, d, d});
     }
     SECTION("ea, CSA and ONE_FIFTH: the global controller owns sigma") {
         for(StepControl const sc : {StepControl::CSA, StepControl::ONE_FIFTH}) {
@@ -1492,12 +1483,12 @@ TEST_CASE("the start of a run states the automatic rates and the unused given on
             "adaption configuration is used as written.\n"
         );
     }
-    SECTION("sa: the unscaled rate") {
-        auto const sa = std::make_shared<OA::GSimulatedAnnealing>();
-        auto const lines = loggedLines(*sa, mixed, "automatic sigma_sigma");
+    SECTION("SELF_ADAPT: the unscaled rate") {
+        auto const lines =
+            loggedLines(*eaWith(StepControl::SELF_ADAPT), mixed, "automatic sigma_sigma");
         REQUIRE(lines.size() == 1);
         CHECK(lines.front().starts_with(
-            "Algorithm \"sa\": the automatic sigma_sigma is 0.2 on 3 group(s)."
+            "Algorithm \"ea\": the automatic sigma_sigma is 0.2 on 3 group(s)."
         ));
     }
     SECTION("no automatic rate, no line") {

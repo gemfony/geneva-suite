@@ -87,7 +87,7 @@ IF ( GEM_BUILD_TESTS )
 			-DPROGRAM=$<TARGET_FILE:geneva-optimize>
 			-DWORKDIR=${CMAKE_CURRENT_BINARY_DIR}/update-configs-run
 			-DARGS=--update_configs
-			"-DEXPECT_FILES=config/GOptimizer.json;config/GEvolutionaryAlgorithm.json;config/GSimulatedAnnealing.json"
+			"-DEXPECT_FILES=config/GOptimizer.json;config/GEvolutionaryAlgorithm.json;config/GGeneralizedSimulatedAnnealing.json"
 			"-DFORBIDDEN_TEXTS=No optimization problem;Error"
 			-P ${CMAKE_CURRENT_SOURCE_DIR}/RunInEmptyDirectory.cmake )
 	SET_TESTS_PROPERTIES ( GenevaOptimizeUpdateConfigsWithoutProblem PROPERTIES

@@ -49,10 +49,10 @@
 #include "geneva/individuals/GFunctionIndividual.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
+#include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 #include "geneva/oa/GOptimizationAlgorithmFactoryT.hpp"
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
-#include "geneva/oa/GSimulatedAnnealing.hpp"
 #include "geneva/oa/GSwarmAlgorithm.hpp"
 #include "geneva/oa/GSwarmAlgorithmPersonalityTraits.hpp"
 
@@ -67,7 +67,7 @@ namespace Gem::Geneva::Benchmarks {
  */
 struct AlgorithmEntry {
     std::string tag;         ///< Free label, e.g. "ea_pop100"
-    std::string mnemonic;    ///< Algorithm type: "ea", "sa", "swarm", "gd", or "cgd"
+    std::string mnemonic;    ///< Algorithm type: "ea", "gsa", "swarm", "gd", or "cgd"
     std::string config_file; ///< Path to algorithm-specific JSON config
 };
 

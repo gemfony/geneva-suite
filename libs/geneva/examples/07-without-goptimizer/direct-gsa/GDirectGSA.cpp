@@ -1,5 +1,5 @@
 /**
- * @file GDirectSA.cpp
+ * @file GDirectGSA.cpp
  */
 
 /********************************************************************************
@@ -34,7 +34,8 @@
 /*
  * *****************************************************************************
  * NOTE: This file shows how to access some of the optimization algorithms
- * directly (SA in this case), without going through the GOptimizer class. Usually, GOptimizer
+ * directly (generalized simulated annealing in this case, set up as classical simulated annealing),
+ * without going through the GOptimizer class. Usually, GOptimizer
  * is the recommended way and will relieve you from many burdensome tasks you
  * otherwise have to perform. Thus, if you are new to Geneva, we recommend that
  * you start with example simple-optimizer first rather than following what is shown in this file.
@@ -61,8 +62,7 @@
 #include "courtier/consumers/GWebsocketConsumerConfig.hpp"
 #include "geneva/GGenevaInitializer.hpp"
 #include "geneva/GOptimizationDescription.hpp"
-#include "geneva/oa/GAdaptionRules.hpp"
-#include "geneva/oa/GSimulatedAnnealing.hpp"
+#include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
 
 // The individual that should be optimized
 #include "geneva/individuals/GFunctionIndividual.hpp"
@@ -90,12 +90,10 @@ struct ProgramOptions {
     Gem::Common::SerializationMode ser_mode = Gem::Common::SerializationMode::BINARY;
     std::uint16_t n_random_number_threads = 10;
     std::uint16_t n_evaluation_threads = 4;
-    std::size_t population_size = 100;
-    std::size_t n_parents = 5;
-    std::uint32_t max_iterations = 200;
+    std::size_t n_chains = 4;
+    std::uint32_t max_iterations = 1000;
     std::uint32_t report_iteration = 1;
     long max_minutes = 10;
-    OA::DuplicationScheme r_scheme = OA::DuplicationScheme::BY_FITNESS;
 
     /** @brief The options, on the command line and in its help text @return The description */
     static auto keys() {
@@ -127,16 +125,7 @@ struct ProgramOptions {
                 &ProgramOptions::n_evaluation_threads,
                 "The amount of threads processing individuals simultaneously in multi-threaded mode"
             ),
-            setting(
-                "population_size",
-                &ProgramOptions::population_size,
-                "The desired size of the population"
-            ),
-            setting(
-                "n_parents",
-                &ProgramOptions::n_parents,
-                "The number of parents in the population"
-            ),
+            setting("n_chains", &ProgramOptions::n_chains, "The number of annealing chains"),
             setting(
                 "max_iterations",
                 &ProgramOptions::max_iterations,
@@ -152,11 +141,6 @@ struct ProgramOptions {
                 "max_minutes",
                 &ProgramOptions::max_minutes,
                 "The maximum number of minutes the optimization of the population should run"
-            ),
-            setting(
-                "r_scheme",
-                &ProgramOptions::r_scheme,
-                "The recombination scheme of the evolutionary algorithm"
             )
         );
     }
@@ -245,39 +229,31 @@ int main(int argc, char **argv) {
     // any necessary initial work.
     Individuals::GFunctionIndividualFactory gfi;
 
-    // Create the first set of parent individuals. Initialization of parameters is done randomly.
-    std::vector<std::shared_ptr<Individuals::GFunctionIndividual>> parent_individuals;
-    parent_individuals.reserve(options.n_parents);
-    for(std::size_t p = 0; p < options.n_parents; p++) {
-        parent_individuals.push_back(gfi.get_as<Individuals::GFunctionIndividual>());
-    }
-
     /****************************************************************************/
 
-    //! [sa-direct-setup#1]
+    //! [gsa-direct-setup#1]
     // Create an empty population
-    auto const pop_ptr = std::make_shared<OA::GSimulatedAnnealing>();
+    auto const pop_ptr = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
 
     // General settings
-    pop_ptr->settings().population_size = options.population_size;
-    pop_ptr->settings().n_parents = options.n_parents;
+    pop_ptr->settings().n_chains = options.n_chains;
     pop_ptr->settings().max_iterations = options.max_iterations;
     pop_ptr->settings().max_duration =
         Gem::Common::GHmsDuration{std::chrono::minutes(options.max_minutes)};
     pop_ptr->settings().report_interval = options.report_iteration;
-    pop_ptr->settings().recombination_method = options.r_scheme;
 
-    // Add individuals to the population.
-    for(const auto &ind : parent_individuals) {
-        pop_ptr->push_back(ind->clone());
-    }
+    // Classical simulated annealing: Gaussian jumps, Metropolis acceptance and geometric cooling;
+    // the iteration limit ends the run, as the slowly cooling chains often go longer than a stall
+    // limit without an improvement
+    pop_ptr->settings().qv = 1.;
+    pop_ptr->settings().qa = 1.;
+    pop_ptr->settings().cooling = OA::CoolingSchedule::GEOMETRIC;
+    pop_ptr->settings().max_stall_iterations = 0;
 
-    // The genome carries only structure; how the annealing changes it is the adaption file shipped
-    // for GFunctionIndividual, which the build places beside the program.
-    pop_ptr->setAdaptionRules(
-        std::make_shared<const OA::GAdaptionRules>("GFunctionIndividual.json")
-    );
-    //! [sa-direct-setup#1]
+    // The start point of the first chain; the other chains start at random points. The algorithm
+    // samples its jumps itself, so it needs no adaption rules.
+    pop_ptr->push_back(gfi.get_as<Individuals::GFunctionIndividual>()->clone());
+    //! [gsa-direct-setup#1]
 
     // Build and register the ONE process-wide consumer, depending on the parallelisation mode.
     // The algorithm submits through it automatically.
@@ -314,14 +290,14 @@ int main(int argc, char **argv) {
         //----------------------------------------------------------------------------
     }
 
-    //! [sa-direct-setup#2]
+    //! [gsa-direct-setup#2]
     /****************************************************************************/
     // Perform the actual optimization
     pop_ptr->optimize();
 
     // Retrieve the best individual found
     auto const p = pop_ptr->getBestGlobalIndividual<Individuals::GFunctionIndividual>();
-    //! [sa-direct-setup#2]
+    //! [gsa-direct-setup#2]
 
     // Here you can do something with the best individual ("p") found.
     // We simply print its content here, by means of an operator<< implemented

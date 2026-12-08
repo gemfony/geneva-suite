@@ -863,7 +863,7 @@ Gem::Geneva::Interface::GOptimizerIT: public template<typename individual_type> 
 Gem::Geneva::OptimizationAlgorithms: public GAdaptionConfig defaultAdaptionConfig(const Genome::GGenome&, const GaussSettings& = {}, const FlipSettings& = {})
 Gem::Geneva::OptimizationAlgorithms: public GAdaptionConfig makeAdaptionConfig(const Genome::GGenome&)
 Gem::Geneva::OptimizationAlgorithms: public enum Gem::Common::ENUMBASETYPE DuplicationScheme {RANDOM, BY_FITNESS}
-Gem::Geneva::OptimizationAlgorithms: public enum Gem::Common::ENUMBASETYPE SortingMode {MU_PLUS_NU_SINGLE, MU_COMMA_NU_SINGLE, MU_COMMA_NU_KEEP_BEST_SINGLE, MU_PLUS_NU_PARETO, MU_COMMA_NU_PARETO}
+Gem::Geneva::OptimizationAlgorithms: public enum Gem::Common::ENUMBASETYPE SortingMode {MU_PLUS_NU_SINGLE, MU_COMMA_NU_SINGLE, MU_COMMA_NU_KEEP_BEST_SINGLE, MU_PLUS_NU_PARETO, MU_COMMA_NU_PARETO, METROPOLIS_SINGLE}
 Gem::Geneva::OptimizationAlgorithms: public enum Gem::Common::ENUMBASETYPE UpdateRule {LINEAR, CLASSIC}
 Gem::Geneva::OptimizationAlgorithms: public enum std::uint8_t StepControl {SELF_ADAPT, SELF_ADAPT_SCALED, ONE_FIFTH, CSA}
 Gem::Geneva::OptimizationAlgorithms: public variable GNumberOrAuto AUTOMATIC
@@ -1037,6 +1037,8 @@ Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public vari
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public variable StepControl step_control = StepControl::SELF_ADAPT_SCALED
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public variable bool recombine_sigma = true
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public variable double learning_rate_c = 1.
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public variable double metropolis_cooling = 0.95
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public variable double metropolis_temperature = 1000.
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public void check() const
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealing: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmT<GGeneralizedSimulatedAnnealing>
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealing: public static variable std::string_view class_name = "GGeneralizedSimulatedAnnealing"
@@ -1404,44 +1406,6 @@ Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public va
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public variable std::size_t lambda = 0
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public variable std::size_t mu = 0
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public void check() const
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealing: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmT<GSimulatedAnnealing, GParChild>
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealing: public static variable std::string_view class_name = "GSimulatedAnnealing"
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealing: public static variable std::string_view oa_algorithm_name = "Simulated Annealing"
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealing: public static variable std::string_view oa_mnemonic = "sa"
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealing: public typedef GSimulatedAnnealingSettings settings_type
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: base public Gem::Geneva::OptimizationAlgorithms::GParChildSettings
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public amalgamation_probability (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public bool operator==(const GSimulatedAnnealingSettings&) const =default
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public checkpoint_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public checkpoint_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public checkpoint_format (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public checkpoint_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public checkpoint_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public growth_rate (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public max_population_size (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public max_stall_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public min_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public min_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public n_adaption_threads (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public n_parents (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public n_record_best_individuals (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public population_size (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public recombination_method (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public static auto keys()
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public variable double alpha = 0.95
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public variable double t0 = 1000.
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public void check() const
 Gem::Geneva::OptimizationAlgorithms::GStandaloneAdaptor: public GStandaloneAdaptor(const Genome::GGenome&, GAdaptionConfig)
 Gem::Geneva::OptimizationAlgorithms::GStandaloneAdaptor: public std::size_t adapt(Genome::GGenome&)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmT<GStandardPSO2011>
