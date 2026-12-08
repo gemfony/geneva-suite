@@ -247,7 +247,7 @@ double runEAmode(
 /******************************************************************************/
 /**
  * A constraint whose check throws a GCommandLineError (a type derived from GException, carrying
- * state of its own). The EA checks constraints in its parallel adaption (GParChild::adaptChildren_()),
+ * state of its own). The EA checks constraints in its parallel adaption (GParentChildAlgorithm::adaptChildren_()),
  * on the threads of its pool; the exception has to reach the caller of optimize() with its type.
  */
 class GThrowingConstraint
@@ -1347,7 +1347,7 @@ OA::GAdaptionConfig rateConfig(
  * @brief Runs one iteration of @p p on GRateGroups with @p cfg and returns the rates the run used:
  * the four double groups, then the int32 group
  */
-std::array<double, 5> usedRates(OA::GParChild &p, const OA::GAdaptionConfig &cfg) {
+std::array<double, 5> usedRates(OA::GParentChildAlgorithm &p, const OA::GAdaptionConfig &cfg) {
     p.settings().population_size = 4;
     p.settings().n_parents = 1;
     p.settings().max_iterations = 1;
@@ -1454,7 +1454,7 @@ namespace {
 
 /** @brief The lines containing @p text that one iteration of @p p on GRateGroups with @p cfg logs */
 std::vector<std::string>
-loggedLines(OA::GParChild &p, const OA::GAdaptionConfig &cfg, std::string const &text) {
+loggedLines(OA::GParentChildAlgorithm &p, const OA::GAdaptionConfig &cfg, std::string const &text) {
     auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
     GEM_LOGGER.addLogTarget(log);
     const Gem::Common::GScopeExitT reset([] { GEM_LOGGER.resetLogTargets(); });

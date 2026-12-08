@@ -47,16 +47,16 @@
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GBaseParChildPersonalityTraits.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
-#include "geneva/oa/GParChild.hpp"
+#include "geneva/oa/GParentChildAlgorithm.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 
 /******************************************************************************/
 /**
- * @brief The settings of the evolutionary algorithm: those of GParChild, the sorting scheme and the
+ * @brief The settings of the evolutionary algorithm: those of GParentChildAlgorithm, the sorting scheme and the
  * step-size control. GMetaEvolutionaryAlgorithm has the same.
  */
-struct GEvolutionaryAlgorithmSettings : GParChildSettings {
+struct GEvolutionaryAlgorithmSettings : GParentChildSettings {
     SortingMode sorting_mode = SortingMode::MU_COMMA_NU_SINGLE; ///< The sorting scheme
     /// The step-size-control strategy (StepControl)
     StepControl step_control = StepControl::SELF_ADAPT_SCALED;
@@ -69,14 +69,14 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
     double metropolis_cooling = 0.95;
 
     /**
-     * @brief The description of the settings: GParChild's and this struct's
+     * @brief The description of the settings: GParentChildAlgorithm's and this struct's
      * @return A tuple of the entries
      */
     static auto keys() {
         using S = GEvolutionaryAlgorithmSettings;
         using Gem::Common::setting;
         return std::tuple_cat(
-            GParChildSettings::keys(),
+            GParentChildSettings::keys(),
             std::make_tuple(
                 setting(
                     "sorting_mode",
@@ -133,7 +133,7 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
         );
     }
 
-    /** @brief Refuses settings that do not fit (GParChild's check() first) */
+    /** @brief Refuses settings that do not fit (GParentChildAlgorithm's check() first) */
     // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): extends the base's check()
     void check() const;
 
@@ -157,7 +157,7 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
  *
  * @details
  * This is the canonical Geneva EA. It evolves a population through the standard generational loop on the
- * GParChild spine and adds a @c StepControl strategy (the setting @c step_control) selecting
+ * GParentChildAlgorithm spine and adds a @c StepControl strategy (the setting @c step_control) selecting
  * @e how the mutation step size \f$\sigma\f$ is controlled. The classic mutative self-adaption is the
  * \c SELF_ADAPT mode; the other controllers are opt-in improvements.
  *
@@ -306,7 +306,7 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
  * the mean of the \f$\mu\f$ parents' \f$\sigma\f$ in that group, clamped to the group's
  * [min_sigma, max_sigma],
  * \f[ \sigma_{\text{child},g} \leftarrow \frac{1}{\mu}\sum_{i=1}^{\mu}\sigma_{i,g}, \f]
- * the standard σSA variance-reducing stabiliser that the classic GParChild::recombine (values only) omits.
+ * the standard σSA variance-reducing stabiliser that the classic GParentChildAlgorithm::recombine (values only) omits.
  * Groups with different sigma bands keep their own sigmas. It is a no-op for the
  * global-\f$\sigma\f$ modes (every slot already shares one \f$\sigma\f$).
  *
@@ -337,7 +337,7 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
  */
 //! [geneva.oa.identifiers]
 class GEvolutionaryAlgorithm // NOLINT(cppcoreguidelines-special-member-functions)
-  : public GOptimizationAlgorithmT<GEvolutionaryAlgorithm, GParChild> {
+  : public GOptimizationAlgorithmT<GEvolutionaryAlgorithm, GParentChildAlgorithm> {
 public:
     // Identifiers consumed by the GOptimizationAlgorithmT scaffold.
     static constexpr std::string_view class_name = "GEvolutionaryAlgorithm";

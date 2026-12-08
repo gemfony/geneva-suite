@@ -220,9 +220,9 @@ struct GNelderMeadTestAccess {
 };
 
 /** Lets the parent choice of an algorithm with parents fill its children */
-struct GParChildTestAccess {
+struct GParentChildAlgorithmTestAccess {
     /** @return How often each parent was chosen when every child is a copy of a parent */
-    static std::vector<std::size_t> parentCounts(GParChild &alg) {
+    static std::vector<std::size_t> parentCounts(GParentChildAlgorithm &alg) {
         std::vector<std::size_t> counts(alg.settings().n_parents, 0);
         for(auto const &origin : alg.drawOrigins_(0.)) {
             ++counts.at(origin.parent);
@@ -231,7 +231,7 @@ struct GParChildTestAccess {
     }
 
     /** Fills every child by the cross-over of the best parent with another parent */
-    static void crossOverEveryChild(GParChild &alg) {
+    static void crossOverEveryChild(GParentChildAlgorithm &alg) {
         alg.tp_ptr_ = std::make_unique<Gem::Common::Concurrency::GThreadPool>(2);
         alg.fillChildren_(alg.drawOrigins_(1.));
     }
@@ -496,7 +496,7 @@ TEST_CASE(
 
             std::vector<std::size_t> counts(3, 0);
             for(std::size_t round = 0; round < n_rounds; ++round) {
-                auto const add = OA::GParChildTestAccess::parentCounts(ea);
+                auto const add = OA::GParentChildAlgorithmTestAccess::parentCounts(ea);
                 for(std::size_t p = 0; p < 3; ++p) {
                     counts[p] += add[p];
                 }
@@ -608,7 +608,7 @@ TEST_CASE("the one-fifth rule leaves a child made by cross-over out", "[oa][popu
     );
     OA::GOptimizationAlgorithmBaseTestAccess::setIteration(ea, 1);
 
-    OA::GParChildTestAccess::crossOverEveryChild(ea);
+    OA::GParentChildAlgorithmTestAccess::crossOverEveryChild(ea);
     for(std::size_t c = 3; c < ea.size(); ++c) {
         auto &child = *populationOf(ea).at(c);
         CHECK_FALSE(child.personalityTraits<OA::GBaseParChildPersonalityTraits>().parentIdSet());
@@ -664,7 +664,7 @@ TEST_CASE(
     "[oa][population]"
 ) {
     // Guards against the key standing in the files of algorithms that never act on it
-    static_assert(HasStallCounterThreshold<OA::GParChildSettings>);
+    static_assert(HasStallCounterThreshold<OA::GParentChildSettings>);
     static_assert(not HasStallCounterThreshold<OA::GOptimizationAlgorithmSettings>);
     static_assert(not HasStallCounterThreshold<OA::GNelderMeadSettings>);
 

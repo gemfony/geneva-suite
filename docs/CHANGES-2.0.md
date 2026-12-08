@@ -190,8 +190,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   that leaves an active group without an adaptor is refused at the start. Gone, each a second way to
   the same result: `GOptimizer::registerAdaptionConfig([mnemonic,] cfg)` with its registry,
   `addAlgorithm(mnemonic, cfg)` and `addAlgorithm(mnemonic, settings_file, cfg)`, the algorithm
-  base's `setAdaptionConfig()` / `hasAdaptionConfig()` (they stay on `GParChild`), the problem's hook
-  `GGenomeFactory::getAdaptionConfig()` with the individuals' `buildAdaptionConfig()` /
+  base's `setAdaptionConfig()` / `hasAdaptionConfig()` (they stay on `GParentChildAlgorithm`), the problem's
+  hook `GGenomeFactory::getAdaptionConfig()` with the individuals' `buildAdaptionConfig()` /
   `getAdaptionConfig()`, and the mutation keys of the individuals' files (`sigma*`, `ad_prob*`,
   `delta*`, `use_bi_gaussian`, `adaption_threshold`; the Mona Lisa's `loc_*`).
   *Migration:* move such keys into an adaption file (the files Geneva ships for its individuals lie
@@ -322,7 +322,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   role of Geneva); the examples' option of that name follows.
 - **A key stands only where it acts, and its comment says first what 0 means.**
   `stall_counter_threshold` (reset the adaption state of all parents but the best after that many
-  iterations without improvement; 0: never) is a key of the EA only (`GParChildSettings`); the
+  iterations without improvement; 0: never) is a key of the EA only (`GParentChildSettings`); the
   files of the other algorithms, which never acted on it, no longer hold it. Every key whose 0 has a
   meaning says so at the start of its comment (`0: none`, `0: no limit`, `-1: at every improvement,
   0: never`, ...). A configuration file spells an enumerator exactly as its C++ name: the benchmark
@@ -357,7 +357,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `throw_likelihood` outside [0, 1] is refused rather than clamped. The example
   `libs/common/examples/settings` shows the whole of it.
 - **Every optimization algorithm has a settings struct, and it is the API** (a breaking change):
-  `GOptimizationAlgorithmSettings` (the keys every algorithm has), `GParChildSettings` derived from
+  `GOptimizationAlgorithmSettings` (the keys every algorithm has), `GParentChildSettings` derived from
   it, and one struct per algorithm derived from one of the two (`GEvolutionaryAlgorithmSettings`,
   ..., the meta-EA has the EA's). `alg.settings().max_iterations = 100;` sets a value,
   `alg.settings() = s;` takes a whole struct and `alg.checkSettings()` checks it at once (one way, as
@@ -1128,6 +1128,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   replaces the i-th parent if it is at least as good, otherwise with the Metropolis probability. It is
   not the old algorithm: the EA's step-size control, sigma recombination and success measurement act
   in it as in every mode.
+- **`GParChild` is `GParentChildAlgorithm`** (source-breaking): the public base of the algorithms with
+  parents and children, `geneva/oa/GParentChildAlgorithm.hpp`, and its settings `GParChildSettings`
+  are `GParentChildSettings`. A program's own algorithm derives as
+  `GOptimizationAlgorithmT<GMyAlgorithm, GParentChildAlgorithm>`; the example
+  `03-controlling-runs/parent-child-algorithm` shows one.
 - **The genome builder's add calls say what their numbers are.** `addDouble(2, -5., 5.)` compiled
   and was one parameter with the value 2; a reader of `addDoublePlainGroup(8, -1., 1.)` could not
   see that -1 and 1 were no bounds. One template, `add<T>`, adds every type: `add<T>(n, spec)` adds
@@ -1323,8 +1328,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   the newest of tied worst vertices is reflected next and an old best stays the best (Lagarias et al.
   1998); the lower index decided before. The crowding distance and the order by it keep members of
   equal value in their order, so the ranking no longer depends on the library's sort.
-- **One choice of a parent in `GParChild`** (source-breaking for derived classes): the protected
-  `randomRecombine()` and `valueRecombine()` are removed; the serial and the parallel recombination
+- **One choice of a parent in `GParentChildAlgorithm`** (source-breaking for derived classes): the
+  protected `randomRecombine()` and `valueRecombine()` are removed; the serial and the parallel recombination
   draw every child's parent through the one private choice by the recombination scheme.
 - **The swarm refills a neighborhood from its best** (behaviour change): a particle whose evaluation
   was lost after the first iteration is replaced by a copy of its neighborhood's best, a particle of

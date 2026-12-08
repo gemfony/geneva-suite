@@ -31,6 +31,7 @@ The examples, in reading order
 |                        | monitors              | Pluggable optimization monitors |
 |                        | algorithm-chaining    | Several algorithms in one run, each handed its predecessor's best |
 |                        | meta-optimizer        | Optimizing an algorithm's own settings |
+|                        | parent-child-algorithm | A program's own algorithm on GParentChildAlgorithm |
 | 04-mpi                 | mpi-consumer          | The MPI consumer used directly, without GOptimizer |
 |                        | mpi-subclients        | One evaluation shared among several MPI processes |
 | 05-gpu                 | cuda-worker           | The Mona-Lisa problem on the GPU, as a loadable module |

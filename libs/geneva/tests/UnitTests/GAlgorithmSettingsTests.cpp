@@ -63,8 +63,8 @@
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GNelderMead.hpp"
 #include "geneva/oa/GOptimizationAlgorithmFactoryT.hpp"
-#include "geneva/oa/GParChild.hpp"
 #include "geneva/oa/GParameterScan.hpp"
+#include "geneva/oa/GParentChildAlgorithm.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
 #include "geneva/oa/GStandardPSO2011.hpp"
 #include "geneva/oa/GSwarmAlgorithm.hpp"
@@ -80,8 +80,8 @@ using Gem::Common::Testing::scratchPath;
 /** Changes one setting of an algorithm's own struct (the base's are changed by the caller) */
 void changeOwn(OA::GEvolutionaryAlgorithmSettings &s) {
     s.sorting_mode = Gem::Geneva::OptimizationAlgorithms::SortingMode::MU_PLUS_NU_SINGLE;
-    s.population_size = 17; // a member of GParChild's part
-    s.growth_rate = 2;      // a member of a pair of GParChild's part
+    s.population_size = 17; // a member of GParentChildAlgorithm's part
+    s.growth_rate = 2;      // a member of a pair of GParentChildAlgorithm's part
     s.metropolis_cooling = 0.5;
 }
 /** @copydoc changeOwn(OA::GEvolutionaryAlgorithmSettings &) */
@@ -291,7 +291,7 @@ TEST_CASE("check() refuses settings that do not fit and does not correct them", 
 
     SECTION("a derived struct checks its base's part first") {
         OA::GEvolutionaryAlgorithmSettings ea;
-        ea.amalgamation_probability = 1.5; // GParChild's part
+        ea.amalgamation_probability = 1.5; // GParentChildAlgorithm's part
         CHECK_THROWS_WITH(
             ea.check(),
             ContainsSubstring("amalgamation_probability is 1.5; it must lie in [0, 1]")
@@ -335,10 +335,10 @@ TEST_CASE("The settings of the algorithm bases serialize on their own", "[oa][se
         );
         CHECK(restored_base == base);
 
-        OA::GParChildSettings par_child;
+        OA::GParentChildSettings par_child;
         par_child.amalgamation_probability = 0.25;
         par_child.max_iterations = 55;
-        OA::GParChildSettings restored_par_child;
+        OA::GParentChildSettings restored_par_child;
         Gem::Common::archiveFromString(
             "settings",
             restored_par_child,

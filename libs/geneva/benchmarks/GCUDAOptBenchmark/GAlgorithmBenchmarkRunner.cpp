@@ -45,7 +45,7 @@
 #include "common/GCommonEnums.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp"
 #include "geneva/oa/GAdaptionRules.hpp"
-#include "geneva/oa/GParChild.hpp"
+#include "geneva/oa/GParentChildAlgorithm.hpp"
 
 namespace Gem::Geneva::Benchmarks {
 
@@ -192,7 +192,7 @@ GBenchmarkRunResult GAlgorithmBenchmarkRunner::runOne(
     // The genome carries only structure; an adapting algorithm (the EA) takes the adaption file
     // shipped for GFunctionIndividual, which the build places beside the program. The other
     // algorithms adapt nothing.
-    if(auto *const par_child = dynamic_cast<OA::GParChild *>(alg.get())) {
+    if(auto *const par_child = dynamic_cast<OA::GParentChildAlgorithm *>(alg.get())) {
         par_child->setAdaptionRules(
             std::make_shared<const OA::GAdaptionRules>("GFunctionIndividual.json")
         );

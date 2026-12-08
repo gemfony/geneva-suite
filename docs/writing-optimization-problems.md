@@ -274,8 +274,8 @@ program without it calls it in the first line of `main()`.
 
 ## 5. Adapting without a config: the default is derived, and said so
 
-An adapting algorithm (the EA, or a loaded one deriving from `GParChild`) that has **no** adaption
-configuration from any of the ways above derives one from the genome, `OA::defaultAdaptionConfig(genome)`: a
+An adapting algorithm (the EA, or a loaded one deriving from `GParentChildAlgorithm`) that has **no**
+adaption configuration from any of the ways above derives one from the genome, `OA::defaultAdaptionConfig(genome)`: a
 Gauss adaptor on every floating-point group, an integer Gauss adaptor on every int32 group and a flip
 adaptor on every bool group, with the library defaults (sigma 0.025 of the range, the flip probability 0.05, the other
 values those of `GaussSettings` and `FlipSettings`) and automatic self-adaption rates

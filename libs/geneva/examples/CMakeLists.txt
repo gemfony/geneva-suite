@@ -40,6 +40,7 @@ SET(DEPENDENCIES
 		GPostProcessing
 		GNeuralNetwork
 		GMetaOptimizer
+		GTournamentAlgorithm
 		GExternalEvaluator
 		GPluggableOptimizationMonitors
 		GDependentConstraints

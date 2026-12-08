@@ -53,7 +53,7 @@
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GBaseParChildPersonalityTraits.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
-#include "geneva/oa/GParChild.hpp"
+#include "geneva/oa/GParentChildAlgorithm.hpp"
 #include "geneva/oa/GParetoTools.hpp"
 #include <algorithm>
 #include <cmath>
@@ -133,12 +133,12 @@ static void checkPopulationFits(GEvolutionaryAlgorithmSettings const &s, std::si
 
 /******************************************************************************/
 /**
- * @brief Refuses settings that do not fit: those of GParChild, a population size the sorting
+ * @brief Refuses settings that do not fit: those of GParentChildAlgorithm, a population size the sorting
  * scheme cannot select from, a start temperature of METROPOLIS_SINGLE that is not positive and a
  * cooling factor outside ]0, 1[
  */
 void GEvolutionaryAlgorithmSettings::check() const {
-    GParChildSettings::check();
+    GParentChildSettings::check();
     checkPopulationFits(*this, population_size);
     checkThat(
         metropolis_temperature > 0.,
@@ -446,7 +446,7 @@ void GType::selectBest_() {
 /******************************************************************************/
 
 void GType::init() {
-    GParChild::init();
+    GParentChildAlgorithm::init();
 
     const bool pareto = settings_.sorting_mode == SortingMode::MU_PLUS_NU_PARETO ||
                         settings_.sorting_mode == SortingMode::MU_COMMA_NU_PARETO;
@@ -467,12 +467,12 @@ void GType::init() {
 
 /******************************************************************************/
 /**
- * @brief Builds the run state of a new run: the slots' adaption state (GParChild) and, for the global
+ * @brief Builds the run state of a new run: the slots' adaption state (GParentChildAlgorithm) and, for the global
  * step-size controllers ONE_FIFTH / CSA, the global sigma -- seeded from a representative sigma in the
  * slots' scratch, the config's seed sigma -- and an empty evolution path.
  */
 void GType::initRunState_() {
-    GParChild::initRunState_();
+    GParentChildAlgorithm::initRunState_();
     metropolis_t_ = settings_.metropolis_temperature;
 
     if(settings_.step_control == StepControl::ONE_FIFTH or
@@ -487,7 +487,7 @@ void GType::initRunState_() {
 /**
  * @brief Writes the numbers of the automatic self-adaption rates into the run's configuration: under
  * SELF_ADAPT_SCALED the dimension-scaled rate with learning_rate_c, under SELF_ADAPT the unscaled one
- * (GParChild); a given rate is used as written. Under ONE_FIFTH and CSA the global step width replaces
+ * (GParentChildAlgorithm); a given rate is used as written. Under ONE_FIFTH and CSA the global step width replaces
  * the rates of the floating-point groups: the log counts the given ones it does not use, and a bi-Gauss
  * group, which the global step width does not reach, is refused.
  *
@@ -525,7 +525,7 @@ void GType::adoptAdaptionRates_(GAdaptionConfig &cfg) const {
         return;
     }
     if(sc == StepControl::SELF_ADAPT) {
-        GParChild::adoptAdaptionRates_(cfg);
+        GParentChildAlgorithm::adoptAdaptionRates_(cfg);
         return;
     }
     const double c = settings_.learning_rate_c;
@@ -692,12 +692,12 @@ void GType::driveGlobalSigmaController() {
  * SELF_ADAPT_SCALED) we additionally average the surviving parents' sigma into every child, group
  * by group: the child's sigma in Gauss group i becomes the mean of the parents' sigmas in group i,
  * clamped to group i's [min_sigma, max_sigma] (recombineSigmaPerGroup()). This is the "intermediate
- * recombination of sigma" the classic GParChild lacks, which reduces sigma's variance and markedly
+ * recombination of sigma" the classic GParentChildAlgorithm lacks, which reduces sigma's variance and markedly
  * improves fine convergence. A no-op for the global-sigma modes (every slot already shares one
  * sigma), with a single parent, and when sigma-recombination is disabled.
  */
 void GType::recombine() {
-    GParChild::recombine();
+    GParentChildAlgorithm::recombine();
 
     if(not settings_.recombine_sigma) {
         return;

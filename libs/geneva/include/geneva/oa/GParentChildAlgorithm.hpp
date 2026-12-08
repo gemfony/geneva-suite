@@ -70,11 +70,11 @@ struct AdaptionRateCounts;
 
 /******************************************************************************/
 /**
- * @brief The settings of the algorithms with parents and children (GParChild): the base's, the size
+ * @brief The settings of the algorithms with parents and children (GParentChildAlgorithm): the base's, the size
  * of the population and the number of its parents, its growth, and how children are made from
  * parents.
  */
-struct GParChildSettings : GOptimizationAlgorithmSettings {
+struct GParentChildSettings : GOptimizationAlgorithmSettings {
     /**
      * The likelihood for a child to be created by cross-over rather than by duplication (it may
      * be mutated nevertheless), in [0, 1]
@@ -99,7 +99,7 @@ struct GParChildSettings : GOptimizationAlgorithmSettings {
      * @return A tuple of the entries
      */
     static auto keys() {
-        using S = GParChildSettings;
+        using S = GParentChildSettings;
         using Gem::Common::setting;
         using Gem::Common::settingGroup;
         return std::tuple_cat(
@@ -149,7 +149,7 @@ struct GParChildSettings : GOptimizationAlgorithmSettings {
     }
 
     /** @brief Compares two settings @return Whether they are equal */
-    bool operator==(const GParChildSettings &) const = default;
+    bool operator==(const GParentChildSettings &) const = default;
 
     /** @brief Serializes the settings, each under its key @param ar The archive */
     template <typename archive_type>
@@ -171,7 +171,7 @@ protected:
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
- * @brief The GParChild class adds the notion of parents and children to
+ * @brief The GParentChildAlgorithm class adds the notion of parents and children to
  * the GOptimizationAlgorithmBase class. The evolutionary adaptation is realized
  * through the cycle of adaption, evaluation, and sorting, as defined in this
  * class.
@@ -189,8 +189,9 @@ protected:
  * The population will then be "filled up" with missing individuals as required, before the
  * optimization starts.
  */
-class GParChild // NOLINT(cppcoreguidelines-special-member-functions)
-  : public Gem::Common::GReflectiveInterfaceBaseT<GParChild, GOptimizationAlgorithmBase> {
+class GParentChildAlgorithm // NOLINT(cppcoreguidelines-special-member-functions)
+  : public Gem::Common::
+        GReflectiveInterfaceBaseT<GParentChildAlgorithm, GOptimizationAlgorithmBase> {
     /////////////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
@@ -206,28 +207,28 @@ class GParChild // NOLINT(cppcoreguidelines-special-member-functions)
     /////////////////////////////////////////////////////////////////////////////
 
     // The test-access point: the unit tests count the parents the one parent choice draws
-    friend struct GParChildTestAccess;
+    friend struct GParentChildAlgorithmTestAccess;
 
 public:
     /** @brief The class name, consumed by the GReflectiveInterfaceBaseT-generated name_()/compare token. */
-    static constexpr std::string_view class_name = "GParChild";
+    static constexpr std::string_view class_name = "GParentChildAlgorithm";
 
     /***************************************************************************/
-    GParChild() = default;
+    GParentChildAlgorithm() = default;
     /**
      * @brief A standard copy constructor
-     * @param cp Another GParChild object to be copied
+     * @param cp Another GParentChildAlgorithm object to be copied
      */
-    GParChild(const GParChild &cp) = default;
-    ~GParChild() override = default;
+    GParentChildAlgorithm(const GParentChildAlgorithm &cp) = default;
+    ~GParentChildAlgorithm() override = default;
 
     /**
      * @brief The settings of this algorithm (its most derived settings struct)
      * @return The settings
      */
-    [[nodiscard]] GParChildSettings &settings() override = 0;
+    [[nodiscard]] GParentChildSettings &settings() override = 0;
     /** @brief The settings of this algorithm @return The settings */
-    [[nodiscard]] const GParChildSettings &settings() const override = 0;
+    [[nodiscard]] const GParentChildSettings &settings() const override = 0;
 
     /** @brief Retrieve the number of parents as set by the user */
     std::size_t nParents() const;
@@ -491,7 +492,7 @@ private:
 
     /**
      * @brief Some error checks related to population sizes (implemented per algorithm, e.g.
-     * GEvolutionaryAlgorithm; invoked from GParChild::init).
+     * GEvolutionaryAlgorithm; invoked from GParentChildAlgorithm::init).
      */
     virtual void populationSanityChecks_() const = 0;
 
