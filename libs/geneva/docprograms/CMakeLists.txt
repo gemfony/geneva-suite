@@ -110,6 +110,21 @@ GEM_TEST_SIZE ( geneva_three_layer_network S )
 INSTALL ( TARGETS geneva_three_layer_network DESTINATION ${INSTALL_PREFIX_DATA}/docprograms/geneva )
 INSTALL ( FILES three_layer_network_adaption.json DESTINATION ${INSTALL_PREFIX_DATA}/docprograms/geneva )
 
+# An evaluation backend of one's own, for the manual's chapter on the batch consumer: it writes the
+# batch consumer's configuration file, so it runs in a directory of its own. Its adaption file lies
+# beside it.
+ADD_EXECUTABLE ( geneva_own_backend own_backend.cpp )
+TARGET_LINK_LIBRARIES ( geneva_own_backend ${GENEVA_LIBRARIES} ${Boost_LIBRARIES} )
+FILE ( MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/own_backend )
+CONFIGURE_FILE ( own_backend_adaption.json
+	${CMAKE_CURRENT_BINARY_DIR}/own_backend/own_backend_adaption.json COPYONLY )
+ADD_TEST ( NAME geneva_own_backend COMMAND geneva_own_backend
+	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/own_backend )
+SET_TESTS_PROPERTIES ( geneva_own_backend PROPERTIES LABELS "geneva;docprogram" TIMEOUT 120 )
+GEM_TEST_SIZE ( geneva_own_backend S )
+INSTALL ( TARGETS geneva_own_backend DESTINATION ${INSTALL_PREFIX_DATA}/docprograms/geneva )
+INSTALL ( FILES own_backend_adaption.json DESTINATION ${INSTALL_PREFIX_DATA}/docprograms/geneva )
+
 # The code blocks of docs/writing-optimization-problems.md, built and run
 ADD_SUBDIRECTORY ( guide )
 
