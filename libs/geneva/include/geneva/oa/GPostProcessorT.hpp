@@ -225,7 +225,7 @@ public:
 protected:
     /**************************************************************************/
     /**
-     * @brief Single declaration of this class'es local data members (mutable access)
+     * @brief Single declaration of this class's local data members (mutable access)
      *
      * @return A tuple of named, comparable/serializable references to this object's local data members
      */

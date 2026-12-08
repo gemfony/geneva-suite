@@ -46,7 +46,7 @@ class GGraph2D
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
     /**
-	 * @brief Single declaration of this class'es local data members, used by the
+	 * @brief Single declaration of this class's local data members, used by the
 	 * GReflectiveInterfaceT-generated serialize()/load_()/compare_()
 	 * @return A tuple of named local members of this object
 	 */
@@ -137,7 +137,7 @@ class GGraph2ED
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
     /**
-	 * @brief Single declaration of this class'es local data members, used by the
+	 * @brief Single declaration of this class's local data members, used by the
 	 * GReflectiveInterfaceT-generated serialize()/load_()/compare_()
 	 * @return A tuple of named local members of this object
 	 */
@@ -216,7 +216,7 @@ class GGraph3D
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
     /**
-	 * @brief Single declaration of this class'es local data members, used by the
+	 * @brief Single declaration of this class's local data members, used by the
 	 * GReflectiveInterfaceT-generated serialize()/load_()/compare_()
 	 * @return A tuple of named local members of this object
 	 */
@@ -359,7 +359,7 @@ class GGraph4D
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
     /**
-	 * @brief Single declaration of this class'es local data members, used by the
+	 * @brief Single declaration of this class's local data members, used by the
 	 * GReflectiveInterfaceT-generated serialize()/load_()/compare_()
 	 * @return A tuple of named local members of this object
 	 */
@@ -473,7 +473,7 @@ class GFunctionPlotter1D
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
     /**
-	 * @brief Single declaration of this class'es local data members, used by the
+	 * @brief Single declaration of this class's local data members, used by the
 	 * GReflectiveInterfaceT-generated serialize()/load_()/compare_()
 	 * @return A tuple of named local members of this object
 	 */
@@ -548,7 +548,7 @@ class GFunctionPlotter2D
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
     /**
-	 * @brief Single declaration of this class'es local data members, used by the
+	 * @brief Single declaration of this class's local data members, used by the
 	 * GReflectiveInterfaceT-generated serialize()/load_()/compare_()
 	 * @return A tuple of named local members of this object
 	 */

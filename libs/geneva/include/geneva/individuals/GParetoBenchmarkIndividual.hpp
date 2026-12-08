@@ -107,7 +107,7 @@ class GParetoBenchmarkIndividual : public Genome::GGenomeT<GParetoBenchmarkIndiv
     // base (via GGenomeT) from localMembers_(); GReflectiveInterfaceAccess lets the mixin reach it.
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
-    /** @brief Single declaration of this class'es local data members */
+    /** @brief Single declaration of this class's local data members */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(Gem::Common::makeMember("problem_", self.problem_));

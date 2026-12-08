@@ -199,7 +199,7 @@ public:
     }
 
     /***************************************************************************/
-    // Defaulted constructos, destructor and assignment operators. The default-
+    // Defaulted constructors, destructor and assignment operators. The default-
     // constructor is private, as it is only needed for (de)serialization.
 
     GMarkerT(GMarkerT<coordinate_type> const &cp) = default;
@@ -269,7 +269,7 @@ public:
 protected:
     /***************************************************************************/
     /**
-     * @brief The single declaration of this class'es local data members. load_() and
+     * @brief The single declaration of this class's local data members. load_() and
      * compare_() are derived from it, so the member list lives in one place.
      *
      * @return A tuple of named handles to this object's local data members
@@ -595,7 +595,7 @@ public:
     /** @brief The class name, consumed by the GReflectiveInterfaceT-generated name_() / compare token. */
     static constexpr std::string_view class_name = "GDecoratorContainer2DT<coordinate_type>";
 
-    // Relay to the parent class'es constructors (propagated down through the mixin's inherited ctors).
+    // Relay to the parent class's constructors (propagated down through the mixin's inherited ctors).
     using Gem::Common::GReflectiveInterfaceT<
         GDecoratorContainer2DT<coordinate_type>,
         GDecoratorContainerT<Dimensions::TWO, coordinate_type>>::GReflectiveInterfaceT;
@@ -791,7 +791,7 @@ public:
     /** @brief The class name, consumed by the GReflectiveInterfaceT-generated name_() / compare token. */
     static constexpr std::string_view class_name = "GDecoratorContainer3DT<coordinate_type>";
 
-    // Relay to the parent class'es constructors (propagated down through the mixin's inherited ctors).
+    // Relay to the parent class's constructors (propagated down through the mixin's inherited ctors).
     using Gem::Common::GReflectiveInterfaceT<
         GDecoratorContainer3DT<coordinate_type>,
         GDecoratorContainerT<Dimensions::THREE, coordinate_type>>::GReflectiveInterfaceT;

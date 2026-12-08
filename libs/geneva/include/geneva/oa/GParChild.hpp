@@ -195,7 +195,7 @@ class GParChild // NOLINT(cppcoreguidelines-special-member-functions)
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
     /**
-     * @brief Single declaration of this class'es local data members. Drives the
+     * @brief Single declaration of this class's local data members. Drives the
      * GReflectiveInterfaceBaseT-generated serialize()/load_()/compare_() from one place.
      */
     template <typename self_type>

@@ -549,7 +549,7 @@ protected:
      * @param gpb The GParserBuilder object to which configuration options should be added
      */
     void addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) override {
-        // Call our parent class'es function
+        // Call our parent class's function
         Genome::GGenome::addConfigurationOptions_(gpb);
 
         // The settings of the meta-optimizer; the factory checks them after the parse
@@ -558,7 +558,7 @@ protected:
 
     /***************************************************************************/
     /**
-     * The single declaration of this class'es local data members. load_() and
+     * The single declaration of this class's local data members. load_() and
      * compare_() are derived from it, so the member list lives in one place.
      * Note: ind_factory_ is deliberately NOT listed here -- load_() keeps the
      * object's own factory (see the comment there) and compare_() ignores it, so

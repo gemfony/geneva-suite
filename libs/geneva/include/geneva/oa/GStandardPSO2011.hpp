@@ -224,7 +224,7 @@ private:
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
     /**
-     * @brief Single declaration of this class'es local data members (drives serialize/load/compare).
+     * @brief Single declaration of this class's local data members (drives serialize/load/compare).
      * The configuration and the swarm's run state (velocities, personal and global bests) are
      * persisted, so a run resumed from a checkpoint goes on with them; the informant topology is
      * transient (see below).

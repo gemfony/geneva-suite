@@ -99,7 +99,7 @@ class GImageIndividual final : public Genome::GGenomeT<GImageIndividual> {
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
     /**
-     * @brief Single declaration of this class'es local data members
+     * @brief Single declaration of this class's local data members
      * @return A tuple of named member references driving the generated serialize()/load_()/compare_()
      */
     template <typename self_type>
