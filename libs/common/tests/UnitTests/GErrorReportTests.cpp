@@ -331,25 +331,11 @@ namespace {
 /** @brief A log target that appends each message with its severity to a file */
 class GFileTarget : public GBaseLogTarget {
 public:
-    using GBaseLogTarget::log;
-    using GBaseLogTarget::logWithSource;
-    void log(std::string const &message) const override {
-        this->log(message, LogType::LOGGING);
-    }
-    void logWithSource(std::string const &message, std::string const &extension) const override {
-        this->logWithSource(message, extension, LogType::LOGGING);
-    }
-    void log(std::string const &message, LogType severity) const override {
+    void
+    log(std::string const &message, LogType severity, std::string const &source) const override {
         std::ofstream("targets.txt", std::ios_base::app)
-            << Gem::Common::enumName(severity) << ": " << message;
-    }
-    void logWithSource(
-        std::string const &message,
-        std::string const &extension,
-        LogType severity
-    ) const override {
-        std::ofstream("targets.txt", std::ios_base::app)
-            << Gem::Common::enumName(severity) << " [" << extension << "]: " << message;
+            << Gem::Common::enumName(severity) << (source.empty() ? "" : " [" + source + "]")
+            << ": " << message;
     }
 };
 

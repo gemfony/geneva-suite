@@ -160,40 +160,21 @@ TEST_CASE("GLogStreamer::reset() drops the accumulated content", "[common][logge
 // ---------------------------------------------------------------------------
 // GConsoleLogger
 
-TEST_CASE("GConsoleLogger: log() and logWithSource() write to std::clog", "[common][logger]") {
-    std::ostringstream const captured;
-    std::streambuf *const old_buffer = std::clog.rdbuf(captured.rdbuf());
-    GConsoleLogger const l;
-    l.log("hello\n");
-    l.logWithSource("with source\n", "source-x");
-    std::clog.rdbuf(old_buffer);
-
-    CHECK(captured.str().contains("hello\n"));
-    CHECK(captured.str().contains("\"source-x\""));
-    CHECK(captured.str().contains("with source\n"));
-}
-
-// The severity overloads of GBaseLogTarget are callable through the concrete type. GConsoleLogger
-// overrides only the forms without severity; a using-declaration keeps the severity forms callable.
-static_assert(requires(GConsoleLogger const &l) {
-    l.log(std::string(), LogType::WARNING);
-    l.logWithSource(std::string(), std::string(), LogType::WARNING);
-});
-
 TEST_CASE(
-    "GConsoleLogger: the severity overloads log through the concrete type",
+    "GConsoleLogger: log() writes to std::clog and names the source of a message that has one",
     "[common][logger]"
 ) {
     std::ostringstream const captured;
     std::streambuf *const old_buffer = std::clog.rdbuf(captured.rdbuf());
     GConsoleLogger const l;
-    l.log("with severity\n", LogType::WARNING);
-    l.logWithSource("with source and severity\n", "source-y", LogType::WARNING);
+    l.log("hello\n", LogType::LOGGING, "");
+    l.log("with source\n", LogType::WARNING, "source-x");
     std::clog.rdbuf(old_buffer);
 
-    CHECK(captured.str().contains("with severity\n"));
-    CHECK(captured.str().contains("\"source-y\""));
-    CHECK(captured.str().contains("with source and severity\n"));
+    CHECK(captured.str().contains("hello\n"));
+    CHECK_FALSE(captured.str().contains("source \"\""));
+    CHECK(captured.str().contains("\"source-x\""));
+    CHECK(captured.str().contains("with source\n"));
 }
 
 // ---------------------------------------------------------------------------
@@ -382,17 +363,13 @@ private:
 // A target that logs again through GEM_LOGGER from inside log(), with the given manipulator
 class GReenteringTarget : public GBaseLogTarget {
 public:
-    using GBaseLogTarget::log;
-    using GBaseLogTarget::logWithSource;
     explicit GReenteringTarget(LogType inner)
       : inner_(inner) {
     }
-    void log(std::string const &msg) const override {
-        messages.push_back(msg);
+    void
+    log(std::string const &msg, LogType /* severity */, std::string const &src) const override {
+        messages.push_back(src.empty() ? msg : std::format("[{}] {}", src, msg));
         GEM_LOGGER << "inner message" << '\n' << GManipulator(inner_);
-    }
-    void logWithSource(std::string const &msg, std::string const &src) const override {
-        this->log(std::format("[{}] {}", src, msg));
     }
     mutable std::vector<std::string> messages;
 
@@ -458,17 +435,7 @@ public:
         std::string source;
         std::string message;
     };
-    void log(std::string const &msg) const override {
-        entries.push_back({LogType::FILE, "", msg}); // only the severity overloads are expected
-    }
-    void logWithSource(std::string const &msg, std::string const &src) const override {
-        entries.push_back({LogType::FILE, src, msg});
-    }
-    void log(std::string const &msg, LogType severity) const override {
-        entries.push_back({severity, "", msg});
-    }
-    void
-    logWithSource(std::string const &msg, std::string const &src, LogType severity) const override {
+    void log(std::string const &msg, LogType severity, std::string const &src) const override {
         entries.push_back({severity, src, msg});
     }
     mutable std::vector<Entry> entries;
@@ -542,8 +509,6 @@ namespace {
 
 class GLogsWhenDestroyedTarget : public GBaseLogTarget {
 public:
-    using GBaseLogTarget::log;
-    using GBaseLogTarget::logWithSource;
     GLogsWhenDestroyedTarget() = default;
     GLogsWhenDestroyedTarget(GLogsWhenDestroyedTarget const &) = delete;
     GLogsWhenDestroyedTarget(GLogsWhenDestroyedTarget &&) = delete;
@@ -552,9 +517,7 @@ public:
     ~GLogsWhenDestroyedTarget() override {
         GEM_LOGGER << "a target is destroyed" << '\n' << GEM_LOGGING;
     }
-    void log(std::string const &) const override { /* nothing */
-    }
-    void logWithSource(std::string const &, std::string const &) const override { /* nothing */
+    void log(std::string const &, LogType, std::string const &) const override { /* nothing */
     }
 };
 

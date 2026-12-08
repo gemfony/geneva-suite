@@ -84,23 +84,11 @@ public:
         std::vector<std::shared_ptr<Record::GSink>> sinks = {}
     );
 
-    /** @brief Records a message without a severity, as LogType::LOGGING */
-    void log(std::string const &message) const override;
-    /** @brief Records a message and its source without a severity, as LogType::LOGGING */
-    void logWithSource(std::string const &message, std::string const &extension) const override;
-    /** @brief Records a message of a given severity */
-    void log(std::string const &message, LogType severity) const override;
-    /** @brief Records a message of a given severity, with its source */
-    void logWithSource(
-        std::string const &message,
-        std::string const &extension,
-        LogType severity
-    ) const override;
+    /** @brief Appends one message as a row; declares the stream at the first */
+    void
+    log(std::string const &message, LogType severity, std::string const &source) const override;
 
 private:
-    /** @brief Appends one message as a row; declares the stream at the first */
-    void record_(std::string const &message, std::string const &source, LogType severity) const;
-
     std::string stream_name_;                           ///< The name of the stream
     std::vector<std::shared_ptr<Record::GSink>> sinks_; ///< Its sinks; none: a CSV file
     mutable std::optional<Record::GStream> stream_;     ///< Declared at the first message

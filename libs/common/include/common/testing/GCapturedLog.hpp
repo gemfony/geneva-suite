@@ -42,6 +42,7 @@
 #include <mutex>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 // Geneva header files go here
@@ -58,19 +59,18 @@ namespace Gem::Common::Testing {
  */
 class GCapturedLog final : public Gem::Common::GBaseLogTarget {
 public:
-    using Gem::Common::GBaseLogTarget::log;
-    using Gem::Common::GBaseLogTarget::logWithSource;
-
-    /** @brief Keeps @p message */
-    void log(std::string const &message) const override {
+    /** @brief Keeps @p message, preceded by its @p source in brackets if it has one */
+    void
+    log(std::string const &message,
+        [[maybe_unused]] Gem::Common::LogType severity,
+        std::string const &source) const override {
+        std::string line;
+        if(not source.empty()) {
+            line.append("[").append(source).append("] ");
+        }
+        line.append(message);
         std::scoped_lock const lock(mutex_);
-        messages_.push_back(message);
-    }
-    /** @brief Keeps @p message, preceded by its @p extension in brackets */
-    void logWithSource(std::string const &message, std::string const &extension) const override {
-        std::string line = "[";
-        line.append(extension).append("] ").append(message);
-        this->log(line);
+        messages_.push_back(std::move(line));
     }
     /** @return The messages kept so far */
     [[nodiscard]] std::vector<std::string> messages() const {

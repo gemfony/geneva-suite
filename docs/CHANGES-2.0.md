@@ -1468,11 +1468,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   in `common/GExceptions.hpp`, so that every library can say what an exception says; its header
   `courtier/GCourtierHelperFunctions.hpp`, which held nothing else, is gone. Its behaviour is
   unchanged.
-- **common: `GConsoleLogger` offers the severity overloads** `log(message, severity)` and
-  `logWithSource(message, extension, severity)` through its own type; they were hidden by its
-  overrides of the forms without severity. A user's log target that overrides only some of the
-  four overloads brings the others in with `using GBaseLogTarget::log;` and
-  `using GBaseLogTarget::logWithSource;`.
+- **common: a log target implements one function** (source-breaking for a user's target):
+  `GBaseLogTarget::log(message, severity, source)`, the source empty for a message without one,
+  in place of the four overloads `log()` and `logWithSource()` with and without a severity.
+  `GLogger::log()`, `GLogger::logWithSource()`, `withSource()` and the macros are unchanged.
 - **common: the parser's reference-parameter proxy classes were removed**
   (`GFileReferenceParsableParameterT` and its vector/array siblings). The
   `registerFileParameter(name, reference, default, ...)` overloads are **unchanged** —

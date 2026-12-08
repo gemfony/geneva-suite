@@ -76,12 +76,7 @@ namespace Gem::Common {
  * the log function. Pointers to this class are stored in the GLogger. They point
  * to a GConsoleLogger (the default), a GRecordLogTarget (the log as a record
  * stream: a CSV, JSON Lines or plain-text file) or other log targets defined by
- * the user.
- *
- * log() and logWithSource() each come with and without a severity. A target that overrides only
- * some of these overloads brings the others into its scope with
- * `using GBaseLogTarget::log; using GBaseLogTarget::logWithSource;`; otherwise they are hidden
- * when the target is called through its own type.
+ * the user, each of which implements log().
  */
 class GBaseLogTarget {
 public:
@@ -100,48 +95,18 @@ public:
     /*************************************************************************/
 
     /**
-     * @brief The logging interface
+     * @brief Writes a message
      *
-     * @param message The log message to be emitted by the target
-     */
-    virtual void log(std::string const &message) const = 0;
-
-    /**
-     * @brief Logs a message together with information about its source
+     * GLogger calls it under its mutex, one message at a time: GEM_LOGGING passes
+     * LogType::LOGGING, GEM_WARNING LogType::WARNING, GEM_ERROR LogType::ERROR_REPORT and
+     * GEM_LOGEXIT LogType::EXIT.
      *
-     * @param message The log message to be emitted by the target
-     * @param extension An identifier of the logging source (e.g. appended to a file name)
-     */
-    virtual void logWithSource(std::string const &message, std::string const &extension) const = 0;
-
-    /**
-     * @brief Logs a message of a given severity; unless overridden, as log(message)
-     *
-     * GLogger calls this overload: GEM_LOGGING passes LogType::LOGGING, GEM_WARNING LogType::WARNING,
-     * GEM_ERROR LogType::ERROR_REPORT and GEM_LOGEXIT LogType::EXIT. A target that has a use for the severity overrides it.
-     *
-     * @param message The log message to be emitted by the target
+     * @param message The message
      * @param severity The kind of message
+     * @param source The source the message names (GLogger::withSource()); empty: none
      */
-    virtual void log(std::string const &message, [[maybe_unused]] LogType severity) const {
-        this->log(message);
-    }
-
-    /**
-     * @brief Logs a message of a given severity with its source; unless overridden, as
-     * logWithSource(message, extension)
-     *
-     * @param message The log message to be emitted by the target
-     * @param extension An identifier of the logging source
-     * @param severity The kind of message (see log(message, severity))
-     */
-    virtual void logWithSource(
-        std::string const &message,
-        std::string const &extension,
-        [[maybe_unused]] LogType severity
-    ) const {
-        this->logWithSource(message, extension);
-    }
+    virtual void
+    log(std::string const &message, LogType severity, std::string const &source) const = 0;
 };
 
 /******************************************************************************/
@@ -166,19 +131,11 @@ public:
 
     /*************************************************************************/
 
-    // The severity overloads stay callable through a GConsoleLogger
-    using GBaseLogTarget::log;
-    using GBaseLogTarget::logWithSource;
-
     /**
-     * @brief Implements the logging to the console
+     * @brief Writes a message to the console, a message with a source preceded by its name
      */
-    void log(std::string const &msg) const override;
-
-    /**
-     * @brief Writes a message to the console, prefixed with its source specifier
-     */
-    void logWithSource(std::string const &msg, std::string const &extension) const override;
+    void
+    log(std::string const &message, LogType severity, std::string const &source) const override;
 };
 
 /******************************************************************************/

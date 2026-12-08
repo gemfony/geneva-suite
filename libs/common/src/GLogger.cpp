@@ -59,25 +59,25 @@ namespace Gem::Common {
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
- * @brief Logs a message to the console.
+ * @brief Logs a message to the console, a message with a source preceded by its name
  *
- * @param msg The log message to be written to the console
+ * @param message The message
+ * @param severity The kind of message (not shown: the banner of a warning or an error says it)
+ * @param source The source the message names; empty: none
  */
-void GConsoleLogger::log(std::string const &msg) const {
+void GConsoleLogger::log(
+    std::string const &message,
+    [[maybe_unused]] LogType severity,
+    std::string const &source
+) const {
     // std::clog is fully buffered; flush so console diagnostics are not lost
     // if the process exits abnormally (signal / abort / _exit).
-    std::clog << msg << std::flush;
-}
-
-/******************************************************************************/
-/**
- * @brief Logs a message to the console, adding information about the source
- *
- * @param msg The log message to be written to the console
- * @param extension An identifier of the logging source, emitted as a textual prefix
- */
-void GConsoleLogger::logWithSource(std::string const &msg, std::string const &extension) const {
-    this->log(std::format("Message from source \"{}\":\n{}", extension, msg));
+    if(source.empty()) {
+        std::clog << message << std::flush;
+    }
+    else {
+        std::clog << std::format("Message from source \"{}\":\n{}", source, message) << std::flush;
+    }
 }
 
 /******************************************************************************/
@@ -146,7 +146,7 @@ void GLogger::logWithSource(
  * std::cerr instead and returns: it does not lock again and does not reach the targets.
  *
  * @param message The message
- * @param extension The identifier of the message's source; none: the targets' log() is called
+ * @param extension The identifier of the message's source; none: the targets get an empty source
  * @param severity The kind of message
  */
 void GLogger::deliver_(
@@ -164,19 +164,12 @@ void GLogger::deliver_(
     this_thread_delivers = true;
     const GScopeExitT delivering([] { this_thread_delivers = false; });
 
-    auto const call = [&](GBaseLogTarget const &target) {
-        if(extension != nullptr) {
-            target.logWithSource(message, *extension, severity);
-        }
-        else {
-            target.log(message, severity);
-        }
-    };
+    std::string const &source = extension != nullptr ? *extension : std::string();
     if(log_cnt_.empty()) {
-        call(*default_logger_);
+        default_logger_->log(message, severity, source);
     }
     for(auto const &target : log_cnt_) {
-        call(*target);
+        target->log(message, severity, source);
     }
 }
 

@@ -412,10 +412,11 @@ namespace {
 
 /** @brief A log sink that records every message it is handed, so the warning can be inspected */
 struct BackupCapturingTarget : Gem::Common::GBaseLogTarget {
-    void log(const std::string &msg) const override {
-        messages.push_back(msg);
-    }
-    void logWithSource(const std::string &msg, const std::string &) const override {
+    void log(
+        std::string const &msg,
+        Gem::Common::LogType /* severity */,
+        std::string const & /* source */
+    ) const override {
         messages.push_back(msg);
     }
     mutable std::vector<std::string> messages;
