@@ -83,11 +83,8 @@ public:
     /** @brief The class name, consumed by the GReflectiveInterfaceT-generated name_() / compare token. */
     static constexpr std::string_view class_name = "GBaseParChildPersonalityTraits";
 
-    /** @brief The default constructor */
     GBaseParChildPersonalityTraits() = default;
-    /** @brief The copy constructor */
     GBaseParChildPersonalityTraits(const GBaseParChildPersonalityTraits &) = default;
-    /** @brief The standard destructor */
     ~GBaseParChildPersonalityTraits() override = default;
 
     /**
@@ -107,7 +104,7 @@ public:
     /**
      * @brief Stores the parent's id with this object.
      */
-    void setParentId(const std::size_t &parent_id);
+    void setParentId(std::size_t parent_id);
     /**
      * @brief Retrieves the parent id's value.
      */

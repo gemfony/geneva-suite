@@ -13,8 +13,8 @@ options ask for:
                                   population)
   --monitor_adaptions [name]      GNAdaptionsMonitor: the number of adaptions of
                                   every individual
-  --log_sigma [name]              GAdaptorPropertyMonitorT: the step width sigma
-                                  of the Gauss adaptors
+  --log_sigma [name]              GAdaptorPropertyMonitor: the step width sigma
+                                  of the Gauss groups of the double parameters
   --monitor_timings [name]        GProcessingTimesMonitor: the times of the
                                   processing steps
 

@@ -165,15 +165,11 @@ public:
 	  * @param pluggable_om The pluggable optimization monitor to register; must be non-empty
 	  */
     void registerMonitor(const std::shared_ptr<GMonitorBase> &pluggable_om) {
-        if(pluggable_om) {
-            pluggable_om_ = pluggable_om;
-        }
-        else {
-            throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer()
-                << "Tried to register empty pluggable optimization monitor" << '\n'
-            );
-        }
+        Gem::Common::checkThat(
+            pluggable_om != nullptr,
+            "Tried to register empty pluggable optimization monitor"
+        );
+        pluggable_om_ = pluggable_om;
     }
 
     /***************************************************************************/

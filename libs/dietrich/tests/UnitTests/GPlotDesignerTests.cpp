@@ -1287,7 +1287,7 @@ TEST_CASE(
 
     SECTION("sortX + setAddPrintCommand + canvas dimensions round-trip") {
         // Unsorted x data exercises sortByFirstColumn; print command + canvas dims
-        // exercise the forwarded designer settings. (These are exactly the GProgressPlotMonitorT
+        // exercise the forwarded designer settings. (These are exactly the GProgressPlotMonitor
         // END touchpoints.)
         auto const g = std::make_shared<GGraph2D>();
         g->setPlotLabel("progress");

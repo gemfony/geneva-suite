@@ -100,7 +100,6 @@ public:
      * The factory is copied member-wise (default copy).
      */
     GOptimizationAlgorithmFactoryT(const GOptimizationAlgorithmFactoryT &) = default;
-    /** @brief The destructor. */
     ~GOptimizationAlgorithmFactoryT() override = default;
 
     /**

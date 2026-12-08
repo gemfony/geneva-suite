@@ -84,7 +84,6 @@ struct GMetaBudget {
  */
 class GMetaUmbrellaI { // NOLINT(cppcoreguidelines-special-member-functions)
 public:
-    /** @brief The destructor */
     virtual ~GMetaUmbrellaI() = default;
     /** @brief The evaluations that may run at once (0: no limit) @return Their number */
     [[nodiscard]] virtual std::size_t maxConcurrentEvaluations() const = 0;
@@ -184,7 +183,6 @@ public:
     static constexpr std::string_view class_name = "GMetaEvolutionaryAlgorithm";
     static constexpr std::string_view oa_algorithm_name = "Meta Evolutionary Algorithm";
 
-    /** @brief The default constructor */
     GMetaEvolutionaryAlgorithm() = default;
     /**
      * @brief The copy constructor. The orchestration pool is transient run state, so a copy starts
@@ -199,7 +197,6 @@ public:
     }
     /** @brief Takes over every setting of a configured evolutionary algorithm */
     explicit GMetaEvolutionaryAlgorithm(const GEvolutionaryAlgorithm &settings);
-    /** @brief The standard destructor */
     ~GMetaEvolutionaryAlgorithm() override = default;
 
     /**

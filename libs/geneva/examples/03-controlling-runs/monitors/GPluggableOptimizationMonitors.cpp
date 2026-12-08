@@ -114,9 +114,9 @@ struct ProgramOptions {
             setting(
                 "log_sigma",
                 &ProgramOptions::log_sigma,
-                "Records the value of sigma of all adaptors, if GDoubleGaussAdaptors are being "
-                "used, "
-                "into the stream of the name given (a CSV file and a plot in the record directory)"
+                "Records the sigma of every Gauss group of the double parameters into the stream "
+                "of "
+                "the name given (a CSV file and a plot in the record directory)"
             )
                 .implicitValue("adaptor_properties"),
             setting(
@@ -229,7 +229,7 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
 
     if(log_sigma) {
         auto const sigma_logger_ptr =
-            std::make_shared<GAdaptorPropertyMonitorT<double>>("GDoubleGaussAdaptor", "sigma");
+            std::make_shared<GAdaptorPropertyMonitor>(Genome::ChannelTag::DOUBLE);
         sigma_logger_ptr->setStreamName(*log_sigma);
 
         sigma_logger_ptr->setMonitorBestOnly(false); // Output information for all individuals

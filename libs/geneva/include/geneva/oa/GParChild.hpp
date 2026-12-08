@@ -213,14 +213,12 @@ public:
     static constexpr std::string_view class_name = "GParChild";
 
     /***************************************************************************/
-    /** @brief The default constructor */
     GParChild() = default;
     /**
      * @brief A standard copy constructor
      * @param cp Another GParChild object to be copied
      */
     GParChild(const GParChild &cp) = default;
-    /** @brief The standard destructor */
     ~GParChild() override = default;
 
     /**
@@ -353,15 +351,10 @@ private:
     void adjustPopulation_() override;
 
 protected:
-    /** @brief Resets the settings of this population to what was configured when the optimize()-call was issued */
-    void resetToOptimizationStart_() override;
-
-    /** @brief performs initialization work before the optimization loop starts */
+    /** @brief Performs initialization work before the optimization loop starts */
     void init() override;
     /** @brief Builds the run state of a new run: the adaption state in the slots' scratch */
     void initRunState_() override;
-    /** @brief Does any necessary finalization work atfer the optimization loop has ended */
-    void finalize() override;
 
     /***************************************************************************/
 
@@ -506,36 +499,16 @@ private:
 
     /** @brief This function assigns a new value to each child individual */
     void doRecombine();
-    /** @brief doRecombine() helper: builds the value-duplication weight (threshold) vector. */
-    [[nodiscard]] std::vector<double> buildRecombinationThresholds() const;
-    /** @brief doRecombine() fast path: sequential parent selection + parallel deep-copy (no cross-over). */
-    void recombineParallel(const std::vector<double> &threshold);
-    /** @brief recombineParallel() phase 1: pick each child's parent slot sequentially (on the orchestration thread). */
-    [[nodiscard]] std::vector<std::size_t>
-    selectParentsForChildren(std::size_t n_children, const std::vector<double> &threshold);
-    /**
-     * @brief The one choice of a parent for a child, by the recombination scheme: the parent-slot
-     * index (both paths, the parallel and the serial one, draw through it).
-     */
-    [[nodiscard]] std::size_t selectParentForChild(const std::vector<double> &threshold);
-    /** @brief recombineParallel() phase 2: deep-copy each selected parent into its child slot in parallel. */
-    void copyParentsIntoChildrenParallel(const std::vector<std::size_t> &parent_pos);
-    /** @brief doRecombine() serial path: per-child cross-over / duplication (original behaviour). */
-    void recombineSerial(const std::vector<double> &threshold);
-    /** @brief recombineSerial() body for a single child slot: cross-over (amalgamation) or duplication. */
-    void recombineOneSerial(
-        const std::unique_ptr<Genome::GGenome> &child,
-        const std::vector<double> &threshold,
-        std::bernoulli_distribution &amalgamation_wanted
-    );
-    /**
-     * @brief recombineOneSerial() duplication path: load the parent selectParentForChild() chooses
-     * into one child slot.
-     */
-    void duplicateForChild(
-        const std::unique_ptr<Genome::GGenome> &child,
-        const std::vector<double> &threshold
-    );
+
+    /** @brief Where a child comes from: a copy of one parent, or a cross-over of two */
+    struct Origin {
+        std::size_t parent = 0;              ///< The parent slot the child is a copy of
+        std::optional<std::size_t> combiner; ///< The parent slot whose tails a cross-over takes
+    };
+    /** @brief Draws the origin of every child */
+    [[nodiscard]] std::vector<Origin> drawOrigins_(double amalgamation_probability);
+    /** @brief Fills the child slots from their origins */
+    void fillChildren_(const std::vector<Origin> &origins);
 
     /***************************************************************************/
     // Data

@@ -615,17 +615,6 @@ bool GParameterScan::customHalt_() const {
 
 /******************************************************************************/
 /**
- * @brief Adds local configuration options to a GParserBuilder object.
- *
- * @param gpb The GParserBuilder object to which configuration options should be added
- */
-void GParameterScan::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    GOptimizationAlgorithmBase::addConfigurationOptions_(gpb);
-    Gem::Common::registerFileSettings(gpb, settings_);
-}
-
-/******************************************************************************/
-/**
  * @brief Triggers fitness calculation of a number of individuals by delegating work to the process
  * consumer.
  *
@@ -1022,16 +1011,6 @@ void GParameterScan::initRunState_() {
 void GParameterScan::finalize() {
     // Last action
     GOptimizationAlgorithmBase::finalize();
-}
-
-/******************************************************************************/
-/**
- * @brief Retrieve a GPersonalityTraits object belonging to this algorithm.
- *
- * @return A shared pointer to a new GPositionPersonalityTraits object
- */
-std::shared_ptr<GPersonalityTraits> GParameterScan::getPersonalityTraits_() const {
-    return std::make_shared<personality_traits_type>();
 }
 
 /******************************************************************************/

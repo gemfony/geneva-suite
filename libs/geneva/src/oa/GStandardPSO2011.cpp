@@ -94,15 +94,6 @@ std::size_t GStandardPSO2011::configuredPopulationSize_() const {
 
 /******************************************************************************/
 /**
- * Adds local configuration options to a GParserBuilder object.
- */
-void GStandardPSO2011::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    GOptimizationAlgorithmT<GStandardPSO2011>::addConfigurationOptions_(gpb);
-    Gem::Common::registerFileSettings(gpb, settings_);
-}
-
-/******************************************************************************/
-/**
  * Resets the settings of this population to what was configured when optimize() was issued.
  */
 void GStandardPSO2011::resetToOptimizationStart_() {
@@ -110,7 +101,6 @@ void GStandardPSO2011::resetToOptimizationStart_() {
     velocities_.clear();
     personal_bests_.clear();
     personal_best_fitness_.clear();
-    global_best_.clear();
     global_best_fitness_ = 0.;
     informs_.clear();
     global_best_improved_ = true;
@@ -130,15 +120,7 @@ void GStandardPSO2011::adjustPopulation_() {
     // The swarm works in the normalized internal coordinate (boundary-agnostic): a bounded parameter
     // occupies the unit interval [-0.5, 0.5) and an unbounded one its init-range image, so no per-parameter
     // bounds are needed -- only the count of active floating point parameters.
-    n_fp_parms_ = population().at(0)->countFpParameters(ActivityMode::ADAPTED);
-
-    if(n_fp_parms_ == 0) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "The individual exposes no floating point parameters; Standard PSO 2011" << '\n'
-            << "requires a continuous (double / float) genome." << '\n'
-        );
-    }
+    n_fp_parms_ = this->requireFloatingPointGenome_("Standard PSO 2011");
 }
 
 /******************************************************************************/
@@ -162,8 +144,7 @@ void GStandardPSO2011::init() {
     };
     Gem::Common::checkThat(
         fits(velocities_) && fits(personal_bests_) &&
-            personal_best_fitness_.size() == settings_.swarm_size &&
-            global_best_.size() == n_fp_parms_,
+            personal_best_fitness_.size() == settings_.swarm_size,
         "The swarm state does not fit the population: expected ",
         settings_.swarm_size,
         " particles with ",
@@ -171,7 +152,7 @@ void GStandardPSO2011::init() {
         " floating point parameters, found ",
         velocities_.size(),
         " particles with ",
-        global_best_.size(),
+        personal_bests_.empty() ? 0UZ : personal_bests_.front().size(),
         " parameters."
     );
 }
@@ -188,7 +169,6 @@ void GStandardPSO2011::initRunState_() {
     velocities_.assign(settings_.swarm_size, std::vector<double>(n_fp_parms_, 0.));
     personal_bests_.assign(settings_.swarm_size, std::vector<double>(n_fp_parms_, 0.));
     personal_best_fitness_.assign(settings_.swarm_size, std::numeric_limits<double>::max());
-    global_best_.assign(n_fp_parms_, 0.);
     global_best_fitness_ = std::numeric_limits<double>::max();
 
     for(std::size_t i = 0; i < settings_.swarm_size; ++i) {
@@ -218,22 +198,6 @@ void GStandardPSO2011::initRunState_() {
         // Personal best initialized to the start position.
         personal_bests_[i] = pos;
     }
-}
-
-/******************************************************************************/
-/**
- * Does any necessary finalization work.
- */
-void GStandardPSO2011::finalize() {
-    GOptimizationAlgorithmT<GStandardPSO2011>::finalize();
-}
-
-/******************************************************************************/
-/**
- * Retrieve a GPersonalityTraits object belonging to this algorithm.
- */
-std::shared_ptr<GPersonalityTraits> GStandardPSO2011::getPersonalityTraits_() const {
-    return std::make_shared<personality_traits_type>();
 }
 
 /******************************************************************************/
@@ -414,7 +378,6 @@ Fitness GStandardPSO2011::updateBests() {
         // Update the global best.
         if(fit < global_best_fitness_) {
             global_best_fitness_ = fit;
-            global_best_ = ind.internalFpValues(ActivityMode::ADAPTED);
             global_best_improved_ = true;
         }
     }

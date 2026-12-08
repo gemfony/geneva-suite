@@ -84,31 +84,6 @@ void GSimulatedAnnealingSettings::check() const {
 
 /******************************************************************************/
 /**
- * @brief Resets the settings of this population to what was configured when
- * the optimize()-call was issued
- */
-void GSimulatedAnnealing::resetToOptimizationStart_() {
-    // Reset the temperature
-    t_ = settings_.t0;
-
-    // There is no more work to be done here, so we simply call the
-    // function of the parent class
-    GParChild::resetToOptimizationStart_();
-}
-
-/******************************************************************************/
-/**
- * @brief Adds local configuration options to a GParserBuilder object: the settings
- *
- * @param gpb The GParserBuilder object to which configuration options should be added
- */
-void GSimulatedAnnealing::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    GParChild::addConfigurationOptions_(gpb);
-    Gem::Common::registerFileSettings(gpb, settings_);
-}
-
-/******************************************************************************/
-/**
  * @brief Builds the run state of a new run: the temperature starts at the setting t0 (a resumed run
  * goes on with the temperature of its checkpoint)
  */
@@ -135,11 +110,7 @@ void GSimulatedAnnealing::populationSanityChecks_() const {
     // First check that we have been given a suitable value for the number of parents.
     // Note that a number of checks (e.g. population size != 0) has already been done
     // in the parent class.
-    if(settings_.n_parents == 0) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer() << "Number of parents is set to 0"
-        );
-    }
+    checkThat(settings_.n_parents != 0, "Number of parents is set to 0");
 
     // We need at least as many children as parents: sortSAMode() pairs each parent with one of the
     // n_parents best children
@@ -163,13 +134,13 @@ void GSimulatedAnnealing::evaluatePopulation_() {
     // Start by marking the work to be done in the individuals.
     // "range" will hold the start- and end-points of the range
     // to be worked on
-    std::tuple<std::size_t, std::size_t> range = getEvaluationRange_();
+    const auto [first, last] = getEvaluationRange_();
 
     //--------------------------------------------------------------------------------
     // Submit the [start, end) evaluation range and wait for results. courtier evaluates the
     // individuals that are due (changed) and reconciles the span in place; a failed evaluation
     // comes back as a marked substitute.
-    this->workOnPopulation(std::get<0>(range), std::get<1>(range));
+    this->workOnPopulation(first, last);
 
     //--------------------------------------------------------------------------------
     // Now admit late returns and re-mark parents and children
@@ -187,44 +158,14 @@ void GSimulatedAnnealing::selectBest_() {
     // Let parents know they are parents
     this->markParents();
 
-    // Make sure our population is not smaller than its nominal size -- this
-    // should have been taken care of in fixAfterJobSubmission() .
-    checkThat(
-        this->size() >= this->configuredPopulationSize(),
-        "population size ",
-        this->size(),
-        " is smaller than ",
-        this->configuredPopulationSize()
-    );
-
-    ////////////////////////////////////////////////////////////
-    // At this point we have a sorted list of individuals and can take care of
-    // too many members, so the next iteration finds a "standard" population. This
-    // function will remove the last items.
+    // fixAfterJobSubmission() has restored at least the nominal size; the surplus goes, so the
+    // next iteration finds a "standard" population
     population().resize(this->nParents() + this->defaultNChildren());
 
     // Let children know they are children
     this->markChildren();
 
     // Everything should be back to normal ...
-}
-
-/******************************************************************************/
-/**
-  * @brief Retrieves the evaluation range in a given iteration and sorting scheme. Depending on the
-  * iteration and sorting scheme, the start point will be different. The end-point is not meant
-  * to be inclusive.
-  *
-  * @return A tuple holding the half-open [start, end) range of population positions to be evaluated
-  */
-/******************************************************************************/
-/**
-  * @brief Retrieve a GPersonalityTraits object belonging to this algorithm
-  *
-  * @return A shared pointer to a freshly created GBaseParChildPersonalityTraits object
-  */
-std::shared_ptr<GPersonalityTraits> GSimulatedAnnealing::getPersonalityTraits_() const {
-    return std::make_shared<personality_traits_type>();
 }
 
 /******************************************************************************/
@@ -247,17 +188,8 @@ void GSimulatedAnnealing::sortSAMode() {
             minOnlyTransformedFitness((*population().at(np))),
             minOnlyTransformedFitness((*population().at(settings_.n_parents + np)))
         );
-        if(p_pass >= 1.) {
+        if(p_pass >= 1. or this->uniform_real_distribution_(this->gr_) < p_pass) {
             population().at(np)->load(population().at(settings_.n_parents + np));
-        }
-        else {
-            double const challenge = this->uniform_real_distribution_(
-                this->gr_,
-                std::uniform_real_distribution<double>::param_type(0., 1.)
-            );
-            if(challenge < p_pass) {
-                population().at(np)->load(population().at(settings_.n_parents + np));
-            }
         }
     }
 
@@ -287,8 +219,8 @@ void GSimulatedAnnealing::sortSAMode() {
 // clang-format off
 //! [sa-cooling#1]
 double GSimulatedAnnealing::saProb(
-    const double &f_min_only_parent,
-    const double &f_min_only_child
+    double f_min_only_parent,
+    double f_min_only_child
 ) const {
     // Minimisation: a child that is at least as good is always accepted. It is
     // tested before the difference is formed, which for two equal infinities would

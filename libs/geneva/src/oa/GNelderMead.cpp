@@ -145,7 +145,8 @@ Fitness GNelderMead::cycleLogic_() {
     // in this iteration's submission.
     if(settings_.restart_threshold != 0 && afterFirstIteration() &&
        stallCounter() >= settings_.restart_threshold &&
-       (stallCounter() % settings_.restart_threshold == 0) && this->restartSimplices()) {
+       (stallCounter() % settings_.restart_threshold == 0)) {
+        this->restartSimplices();
         trials_pending_.clear();
     }
 
@@ -416,17 +417,6 @@ void GNelderMead::markVertexBorn(std::size_t s, std::size_t v) {
 
 /******************************************************************************/
 /**
- * @brief Adds local configuration options to a GParserBuilder object.
- *
- * @param gpb The GParserBuilder to which the Nelder-Mead file-configuration options are added
- */
-void GNelderMead::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    GOptimizationAlgorithmBase::addConfigurationOptions_(gpb);
-    Gem::Common::registerFileSettings(gpb, settings_);
-}
-
-/******************************************************************************/
-/**
  * @brief Triggers fitness calculation of all individuals via the consumer. Every vertex comes back
  * evaluated: the strict submission policy (getSubmissionPolicy_()) ends the run otherwise.
  */
@@ -552,12 +542,9 @@ void GNelderMead::buildInitialSimplices() {
  * Only the n non-best vertices are moved (and thereby invalidated); the best
  * vertex -- and hence the best-so-far recorded globally -- is preserved, so a
  * restart can never worsen the reported result.
- *
- * @return true if at least one simplex was restarted (its vertices then need re-evaluation),
- *   false otherwise
  */
 // NOLINTNEXTLINE(readability-function-size) -- single coherent numeric kernel: one oriented-restart step per simplex (best vertex, descent-orienting centroid, then the per-coordinate perturbation of every non-best vertex derived from that centroid); splitting would scatter one tightly coupled procedure
-bool GNelderMead::restartSimplices() {
+void GNelderMead::restartSimplices() {
     const std::size_t n_vert = n_fp_parms_first_ + 1;
     for(std::size_t s = 0; s < settings_.n_simplices; s++) {
         // Best vertex and the centroid of the remaining vertices (for the descent orientation).
@@ -609,27 +596,6 @@ bool GNelderMead::restartSimplices() {
             k++;
         }
     }
-    return settings_.n_simplices > 0;
-}
-
-/******************************************************************************/
-/**
- * @brief Performs any necessary finalization work after the optimization has ended.
- *
- * Currently just delegates to the base class.
- */
-void GNelderMead::finalize() {
-    GOptimizationAlgorithmBase::finalize();
-}
-
-/******************************************************************************/
-/**
- * @brief Creates the personality traits object associated with this algorithm.
- *
- * @return A shared pointer to a freshly created GPositionPersonalityTraits object
- */
-std::shared_ptr<GPersonalityTraits> GNelderMead::getPersonalityTraits_() const {
-    return std::make_shared<personality_traits_type>();
 }
 
 /******************************************************************************/
@@ -645,7 +611,7 @@ std::shared_ptr<GPersonalityTraits> GNelderMead::getPersonalityTraits_() const {
 void GNelderMead::adjustPopulation_() {
     // Non-empty population + at least one active FP parameter; logs a note for int/bool riders
     // (the shared precondition of the floating-point-only algorithms).
-    n_fp_parms_first_ = this->requireFloatingPointGenome_("GNelderMead");
+    n_fp_parms_first_ = this->requireFloatingPointGenome_("Nelder-Mead");
     GOptimizationAlgorithmBase::setConfiguredPopulationSize(
         settings_.n_simplices * (n_fp_parms_first_ + 1 + NM_N_TRIALS)
     );

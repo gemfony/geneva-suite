@@ -236,15 +236,15 @@ ALGORITHM = ("class_name", "oa_mnemonic", "oa_algorithm_name", "settings_type")
 ALGORITHMS = ["GEvolutionaryAlgorithm", "GSimulatedAnnealing", "GSwarmAlgorithm", "GStandardPSO2011",
               "GAntColonyOptimization", "GConjugateGradientDescent", "GNelderMead", "GParameterScan",
               "GSepCmaEvolutionStrategy", "GGeneralizedSimulatedAnnealing"]
-MONITORS = ["GStandardMonitor", "GFitnessMonitor", "GCollectiveMonitor", "GProgressPlotMonitorT",
-            "GAllSolutionsMonitor", "GNAdaptionsMonitor", "GAdaptorPropertyMonitorT",
-            "GProcessingTimesMonitor", "GMetaOptimizationMonitor"]
+MONITORS = ["GRecordingMonitor", "GPlottingMonitor", "GStandardMonitor", "GFitnessMonitor",
+            "GCollectiveMonitor", "GProgressPlotMonitor", "GAllSolutionsMonitor", "GNAdaptionsMonitor",
+            "GAdaptorPropertyMonitor", "GProcessingTimesMonitor", "GMetaOptimizationMonitor"]
 ENTRIES = {
     f"{GENEVA}::GOptimizer": None, f"{GENEVA}::Interface::GOptimizerIT": None,
     f"{GENEVA}::OptimizationSteps": None, f"{GENEVA}::GOptimizationCall": None,
     f"{GENEVA}::GOptimizationDescription": None,
     GENEVA: ("runOptimization", "individualManifest", "MaxMode", "ActivityMode", "AdaptionMode",
-             "EvaluationPolicy", "InfoMode", "ConstraintCombinerPolicy", "GProgressPlotMonitor"),
+             "EvaluationPolicy", "InfoMode", "ConstraintCombinerPolicy"),
     f"{GENEVA}::Fitness": None,
     f"{GENOME}::GGenomeBuilder": None, f"{GENOME}::GParameterAdderT": None,
     f"{GENOME}::GContainerHandle": None, f"{GENOME}::ContainerPath": None,
@@ -303,7 +303,7 @@ ROLES = {
     **{f"{OA}::GMonitorBase": MONITOR, **{f"{GENEVA}::{m}": MONITOR for m in MONITORS}},
     GENEVA: {"runOptimization": PROGRAM, "individualManifest": PROBLEM, "ActivityMode": PROBLEM,
              "MaxMode": PROBLEM, "EvaluationPolicy": PROBLEM, "ConstraintCombinerPolicy": PROBLEM,
-             "AdaptionMode": PROGRAM, "InfoMode": MONITOR, "GProgressPlotMonitor": MONITOR},
+             "AdaptionMode": PROGRAM, "InfoMode": MONITOR},
     "Gem::Common": {"setting": PROBLEM, "settingGroup": PROBLEM, "makeMember": PROBLEM,
                     "GEM_MODULE_MANIFEST_SYMBOL": PROGRAM, "CONFIG_REFERENCE_ENV": PROGRAM,
                     "CONFIG_BASENAME_ENV": PROGRAM},

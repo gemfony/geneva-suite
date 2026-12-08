@@ -55,5 +55,17 @@ GStandaloneAdaptor::GStandaloneAdaptor(const Genome::GGenome &ind, GAdaptionConf
 }
 
 /******************************************************************************/
+/**
+ * @brief Resets an individual's per-group adaption state to the config's seed values: the state
+ * blocks are seeded anew, as at the start of a run
+ *
+ * @param scratch The auxiliary store of the individual
+ * @param cfg The configuration
+ */
+void resetAdaptionState(Genome::GAuxiliaryStore &scratch, const GAdaptionConfig &cfg) {
+    seedAdaptionState(scratch, cfg);
+}
+
+/******************************************************************************/
 
 } /* namespace Gem::Geneva::OptimizationAlgorithms */
