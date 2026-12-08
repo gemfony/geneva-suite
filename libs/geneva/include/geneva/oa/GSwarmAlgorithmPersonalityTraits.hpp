@@ -80,15 +80,12 @@ public:
     /** @brief The class name, consumed by the GReflectiveInterfaceT-generated name_() / compare token. */
     static constexpr std::string_view class_name = "GSwarmAlgorithmPersonalityTraits";
 
-    /** @brief The default constructor */
     GSwarmAlgorithmPersonalityTraits() = default;
     /**
      * @brief The copy constructor
      */
     GSwarmAlgorithmPersonalityTraits(const GSwarmAlgorithmPersonalityTraits &cp);
-    /** @brief The move constructor */
     GSwarmAlgorithmPersonalityTraits(GSwarmAlgorithmPersonalityTraits &&) noexcept = default;
-    /** @brief The standard destructor */
     ~GSwarmAlgorithmPersonalityTraits() override = default;
 
     /**
@@ -102,7 +99,7 @@ public:
     /**
      * @brief Specifies in which neighborhood the individual is at present
      */
-    void setNeighborhood(const std::size_t &neighborhood);
+    void setNeighborhood(std::size_t neighborhood);
     /**
      * @brief Retrieves the id of the neighborhood the individual is in at present
      */

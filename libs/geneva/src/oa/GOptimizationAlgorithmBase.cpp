@@ -420,12 +420,12 @@ bool GOptimizationAlgorithmBase::halted() const {
 
 /******************************************************************************/
 /**
- * @brief The shared population precondition of the floating-point-only algorithms (CGD, Nelder-Mead):
- * requires a non-empty population whose first individual carries at least one active floating-point
- * parameter, and logs a note when integer/boolean parameters ride along (such an algorithm leaves
- * them unchanged).
+ * @brief The shared population precondition of the algorithms that move floating-point parameters
+ * only: requires a non-empty population whose first individual carries at least one active
+ * floating-point parameter, and logs a note when integer/boolean parameters ride along (such an
+ * algorithm leaves them unchanged).
  *
- * @param algorithm_name The calling algorithm's class name, used in the error/log texts
+ * @param algorithm_name The calling algorithm's name, used in the error/log texts
  * @return The number of active floating-point parameters of the first individual
  */
 std::size_t
@@ -437,8 +437,8 @@ GOptimizationAlgorithmBase::requireFloatingPointGenome_(const std::string &algor
     if(n_fp_parms == 0) {
         throw Gem::Common::GException(
             Gem::Common::GErrorStreamer()
-            << "In " << algorithm_name << "::adjustPopulation():" << '\n'
-            << "No floating point parameters in individual." << '\n'
+            << "The individual exposes no floating point parameters; " << algorithm_name << '\n'
+            << "requires a continuous (double / float) genome." << '\n'
         );
     }
 
@@ -448,10 +448,9 @@ GOptimizationAlgorithmBase::requireFloatingPointGenome_(const std::string &algor
     const std::size_t n_int_parms = ind0.countParameters<std::int32_t>(ActivityMode::ADAPTED);
     const std::size_t n_bool_parms = ind0.countParameters<bool>(ActivityMode::ADAPTED);
     if(n_int_parms + n_bool_parms > 0) {
-        GEM_LOGGER << "In " << algorithm_name << "::adjustPopulation_(): Note:" << '\n'
-                   << "The individual carries " << n_int_parms << " integer and " << n_bool_parms
-                   << " boolean parameter(s) alongside " << n_fp_parms
-                   << " floating point parameter(s)." << '\n'
+        GEM_LOGGER << algorithm_name << ": the individual carries " << n_int_parms
+                   << " integer and " << n_bool_parms << " boolean parameter(s) alongside "
+                   << n_fp_parms << " floating point parameter(s)." << '\n'
                    << "The algorithm only operates on the floating point parameters;" << '\n'
                    << "the non-floating-point parameters are left unchanged." << '\n'
                    << GEM_LOGGING;
@@ -584,17 +583,14 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
     // A job resumed from a checkpoint goes on with a run that is past its first iteration
     continues_run_ = resumed_from_checkpoint_;
 
-    // A new run takes over the individuals it is given in the form of the hand-over
+    // A new run takes over the individuals it is given in the form of the hand-over, and stores
+    // any *clean* individuals that have been added to this algorithm in the priority queue, so that
+    // the best individuals of a previous "chained" optimization run aren't lost. A run resumed from
+    // a checkpoint goes on with the archive the checkpoint holds: its population was offered to it
+    // in the iteration that wrote the checkpoint, and offering it again would admit individuals the
+    // archive left out.
     if(not resumed_from_checkpoint_) {
         acceptHandOver_();
-    }
-
-    // Store any *clean* individuals that have been added to this algorithm
-    // in the priority queue. This happens so that best individuals from a
-    // previous "chained" optimization run aren't lost. A run resumed from a checkpoint goes on
-    // with the archive the checkpoint holds: its population was offered to it in the iteration
-    // that wrote the checkpoint, and offering it again would admit individuals the archive left out.
-    if(not resumed_from_checkpoint_) {
         addCleanStoredBests(best_global_individuals_pq_);
     }
 
@@ -893,15 +889,8 @@ bool GOptimizationAlgorithmBase::progress() const {
 void GOptimizationAlgorithmBase::registerMonitor(
     const std::shared_ptr<GMonitorBase> &pluggable_om
 ) {
-    if(pluggable_om) {
-        pluggable_monitors_cnt_.push_back(pluggable_om);
-    }
-    else {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "Tried to register empty pluggable optimization monitor" << '\n'
-        );
-    }
+    checkThat(pluggable_om != nullptr, "Tried to register empty pluggable optimization monitor");
+    pluggable_monitors_cnt_.push_back(pluggable_om);
 }
 
 /************************************************************************/
@@ -1078,9 +1067,8 @@ std::size_t GOptimizationAlgorithmBase::getNProcessableItems() const {
 
 /******************************************************************************/
 /**
- * Retrieve the number of processable items in the current iteration. This function should
- * be overloaded for derived classes. It is used to determine a suitable wait factor for
- * networked execution.
+ * Retrieve the number of processable items in the current iteration (the whole population;
+ * an algorithm that evaluates fewer may say so).
  *
  * @return The number of processable items in the current iteration
  */
@@ -1415,80 +1403,74 @@ void GOptimizationAlgorithmBase::saveCheckpoint(std::filesystem::path const &out
 
 /******************************************************************************/
 /**
- * @brief Retrieves the best individual found up to now (which is usually the best individual
- * in the priority queue).
- *
- * @return A sole-ownership pointer to a clone of the globally best individual found so far, or an empty
- * pointer if none was recorded
+ * @brief The best individual of an archive, as a copy without algorithm scratch (the archive solely
+ * owns its entries)
+ * @param pq The archive
+ * @return The copy, or an empty pointer if the archive is empty
  */
-std::unique_ptr<Genome::GGenome> GOptimizationAlgorithmBase::getBestGlobalIndividual_() const {
-    // Always clone: the archive solely owns its entries and callers get a copy
-    if(best_global_individuals_pq_.empty()) {
+namespace {
+std::unique_ptr<Genome::GGenome> bestCopyOf(const Genome::GGenomeFixedSizePriorityQueue &pq) {
+    if(pq.empty()) {
         return nullptr; // nothing recorded: GOptimizerIT says so
     }
-    auto best = best_global_individuals_pq_.best().clone<Genome::GGenome>();
-    best->resetPersonality(); // a copy handed out carries no algorithm scratch
+    auto best = pq.best().clone<Genome::GGenome>();
+    best->resetPersonality();
     return best;
+}
+
+/**
+ * @brief The individuals of an archive, best first, as copies without algorithm scratch
+ * @param pq The archive
+ * @return The copies
+ */
+std::vector<std::unique_ptr<Genome::GGenome>>
+copiesOf(const Genome::GGenomeFixedSizePriorityQueue &pq) {
+    std::vector<std::unique_ptr<Genome::GGenome>> copies;
+    copies.reserve(pq.size());
+    for(const auto &ind : pq) {
+        copies.push_back(ind.clone<Genome::GGenome>());
+        copies.back()->resetPersonality();
+    }
+    return copies;
+}
+} // namespace
+
+/******************************************************************************/
+/**
+ * @brief Retrieves the best individual found up to now
+ * @return A copy of the globally best individual found so far, or an empty pointer if none was recorded
+ */
+std::unique_ptr<Genome::GGenome> GOptimizationAlgorithmBase::getBestGlobalIndividual_() const {
+    return bestCopyOf(best_global_individuals_pq_);
 }
 
 /******************************************************************************/
 /**
- * @brief Retrieves a list of the best individuals found (equal to the content of
- * the priority queue)
- *
- * @return A vector of sole-ownership pointers to clones of the globally best individuals found so far
+ * @brief Retrieves the best individuals found up to now (the content of the archive)
+ * @return Copies of the globally best individuals found so far
  */
 std::vector<std::unique_ptr<Genome::GGenome>>
 GOptimizationAlgorithmBase::getBestGlobalIndividuals_() const {
-    std::vector<std::unique_ptr<Genome::GGenome>> best_individuals_vec;
-    best_individuals_vec.reserve(best_global_individuals_pq_.size());
-
-    for(const auto &ind : best_global_individuals_pq_) {
-        best_individuals_vec.push_back(ind.clone<Genome::GGenome>());
-        best_individuals_vec.back()->resetPersonality(); // no algorithm scratch leaves with a copy
-    }
-
-    return best_individuals_vec;
+    return copiesOf(best_global_individuals_pq_);
 }
 
 /******************************************************************************/
 /**
- * @brief Retrieves the best individual found in the iteration (which is the best individual
- * in the priority queue).
- *
- * @return A sole-ownership pointer to a clone of the best individual of the current iteration, or an empty
- * pointer if none was recorded
+ * @brief Retrieves the best individual of the iteration
+ * @return A copy of the best individual of the current iteration, or an empty pointer if none was recorded
  */
 std::unique_ptr<Genome::GGenome> GOptimizationAlgorithmBase::getBestIterationIndividual_() const {
-    // See getBestGlobalIndividual_()
-    if(best_iteration_individuals_pq_.empty()) {
-        return nullptr;
-    }
-    auto best = best_iteration_individuals_pq_.best().clone<Genome::GGenome>();
-    best->resetPersonality(); // a copy handed out carries no algorithm scratch
-    return best;
+    return bestCopyOf(best_iteration_individuals_pq_);
 }
 
 /******************************************************************************/
 /**
- * @brief Retrieves a list of the best individuals found in the iteration (equal to the content of
- * the priority queue)
- *
- * @return A vector of sole-ownership pointers to clones of the current iteration's best individuals
+ * @brief Retrieves the best individuals of the iteration (the content of the archive)
+ * @return Copies of the current iteration's best individuals
  */
 std::vector<std::unique_ptr<Genome::GGenome>>
 GOptimizationAlgorithmBase::getBestIterationIndividuals_() const {
-    std::vector<std::unique_ptr<Genome::GGenome>> best_individuals_vec;
-    best_individuals_vec.reserve(best_iteration_individuals_pq_.size());
-
-    // Clone, exactly like the global-best accessor above: the documented contract hands out copies,
-    // and the archive owns its individuals outright.
-    for(const auto &ind : best_iteration_individuals_pq_) {
-        best_individuals_vec.push_back(ind.clone<Genome::GGenome>());
-        best_individuals_vec.back()->resetPersonality(); // no algorithm scratch leaves with a copy
-    }
-
-    return best_individuals_vec;
+    return copiesOf(best_iteration_individuals_pq_);
 }
 
 /******************************************************************************/
@@ -1633,38 +1615,6 @@ void GOptimizationAlgorithmBase::updateStallCounter(const Fitness &best_eval) {
 
 /******************************************************************************/
 /**
- * This function returns true once a given time (set with
- * the setting max_duration) has passed.
- * It is used in the GOptimizationAlgorithmBase::halt() function.
- *
- * @return true if the maximum duration has been exceeded, false otherwise
- */
-bool GOptimizationAlgorithmBase::timedHalt() const {
-    if(run_time_limit_.expired()) {
-        if(this->settings().emit_termination_reason) {
-            GEM_LOGGER
-                << "Terminating optimization run because maximum time frame has been exceeded."
-                << '\n'
-                << GEM_LOGGING;
-        }
-
-        return true;
-    }
-    return false;
-}
-
-/******************************************************************************/
-/**
- * @brief This function checks whether a minimum amount of time has passed
- *
- * @return A boolean indicating whether the minimum required processing time has elapsed
- */
-bool GOptimizationAlgorithmBase::minTimePassed() const {
-    return run_time_limit_.elapsed() > this->settings().min_duration.value;
-}
-
-/******************************************************************************/
-/**
  * This function returns true once the best quality found reaches a given threshold: it is equal to
  * the threshold or better (below it when minimizing, above it when maximizing), so a threshold set to
  * a known optimum can be reached. This function uses user-visible (i.e. untransformed) fitness
@@ -1703,37 +1653,19 @@ bool GOptimizationAlgorithmBase::qualityHalt() const {
 
 /******************************************************************************/
 /**
- * This function returns true once a given number of stalls has been exceeded in a row
+ * This function returns true once a given number of stalls has been exceeded in a row (never with
+ * the setting max_stall_iterations 0)
  *
  * @return A boolean indicating whether the optimization has stalled too often in a row
  */
 bool GOptimizationAlgorithmBase::stallHalt() const {
-    if(stall_counter_ >= this->settings().max_stall_iterations) {
+    if(this->settings().max_stall_iterations != 0 &&
+       stall_counter_ >= this->settings().max_stall_iterations) {
         if(this->settings().emit_termination_reason) {
             GEM_LOGGER << "Terminating optimization run because" << '\n'
                        << "maximum number of stalls " << this->settings().max_stall_iterations
                        << " has been exceeded." << '\n'
                        << "This is considered to be a criterion for convergence." << '\n'
-                       << GEM_LOGGING;
-        }
-
-        return true;
-    }
-    return false;
-}
-
-/******************************************************************************/
-/**
- * This function returns true once a maximum number of iterations has been exceeded
- *
- * @return A boolean indicating whether the maximum number of iterations has been exceeded
- */
-bool GOptimizationAlgorithmBase::iterationHalt() const {
-    if(iteration_ >= this->settings().max_iterations) {
-        if(this->settings().emit_termination_reason) {
-            GEM_LOGGER << "Terminating optimization run because" << '\n'
-                       << "iteration threshold " << this->settings().max_iterations
-                       << " has been exceeded." << '\n'
                        << GEM_LOGGING;
         }
 
@@ -1803,41 +1735,6 @@ std::uint64_t GOptimizationAlgorithmBase::announcedEvaluations_(bool first_of_jo
 
 /******************************************************************************/
 /**
- * @brief This function returns true when the minimum number of iterations has
- * been passed.
- *
- * @return A boolean indicating whether the minimum number of iterations has been reached
- */
-bool GOptimizationAlgorithmBase::minIterationPassed() const {
-    // iteration_ is incremented before halt()/this check is evaluated, so after
-    // the N-th cycle iteration_ == N. ">=" makes the minimum pass at exactly
-    // min_iterations cycles; ">" would run one extra iteration (and is
-    // inconsistent with iterationHalt(), which uses ">=" for the maximum).
-    return iteration_ >= this->settings().min_iterations;
-}
-
-/******************************************************************************/
-/**
- * Ends the run when a stop was requested (Gem::Common::stopRequested(); courtier's launcher
- * installs its handlers), e.g. by the warning a batch system sends before it ends a job. The run
- * then ends after the current iteration and writes its final checkpoint.
- *
- * @return true if a stop was requested
- */
-bool GOptimizationAlgorithmBase::stopRequestHalt() const {
-    if(Gem::Common::stopRequested()) {
-        if(this->settings().emit_termination_reason) {
-            GEM_LOGGER << "Terminating optimization run because a stop was requested" << '\n'
-                       << GEM_LOGGING;
-        }
-
-        return true;
-    }
-    return false;
-}
-
-/******************************************************************************/
-/**
  * Triggers termination of the optimization run, when a file with a user-defined
  * name is modified (e.g. "touch'ed") after the optimization run was started. Note
  * that the function will silently return false if the file does not exist, as it
@@ -1876,26 +1773,6 @@ bool GOptimizationAlgorithmBase::touchHalt() const {
 
 /******************************************************************************/
 /**
- * A wrapper for the customHalt() function that allows us to emit the termination reason
- *
- * @return A boolean indicating whether a custom halt criterion has been reached
- */
-bool GOptimizationAlgorithmBase::customHalt() const {
-    if(customHalt_()) {
-        if(this->settings().emit_termination_reason) {
-            GEM_LOGGER
-                << "Terminating optimization run because custom halt criterion has triggered."
-                << '\n'
-                << GEM_LOGGING;
-        }
-
-        return true;
-    }
-    return false;
-}
-
-/******************************************************************************/
-/**
  * Custom halt condition
  *
  * @return A boolean indicating whether a custom halt criterion has been reached
@@ -1906,96 +1783,48 @@ bool GOptimizationAlgorithmBase::customHalt_() const {
 
 /******************************************************************************/
 /**
- * This function checks whether a halt criterion has been reached. The most
- * common criterion is the maximum number of iterations. Set the setting max_iterations
- * counter to 0 if you want to disable this criterion.
+ * This function checks whether a halt criterion has been reached. A stop request and the termination
+ * file end a run at once; every other criterion only once the minimum number of iterations and the
+ * minimum duration have passed. A limit set to 0 (a quality threshold not set) is off.
  *
  * @return A boolean indicating whether a halt criterion has been reached
  */
 bool GOptimizationAlgorithmBase::halt() const {
-    //------------------------------------------------------------------------
-    // The following halt criteria are triggered by the user. They override
-    // all other (automatic) criteria
+    const auto &s = this->settings();
+    // Says why the run ends (if the settings ask for it) when a criterion has triggered
+    const auto reached = [&s](bool condition, const auto &...reason) {
+        if(condition and s.emit_termination_reason) {
+            ((GEM_LOGGER << "Terminating optimization run because") << ... << reason)
+                << '\n'
+                << GEM_LOGGING;
+        }
+        return condition;
+    };
 
-    // Was a stop requested (e.g. by a batch system's signal)?
-    if(stopRequestHalt()) {
+    // The criteria the user triggers override all others
+    if(reached(Gem::Common::stopRequested(), " a stop was requested") or touchHalt()) {
         return true;
     }
 
-    // Was the termination file (if one is set) modified after the start of the run ?
-    if(touchHalt()) {
-        return true;
-    }
-
-    //------------------------------------------------------------------------
-    // With the exception of the above criteria, no other halt criterion will
-    // have an effect unless some minimum criteria have been met. E.g., if the
-    // minimum number of iterations, as defined by the user, hasn't been passwd,
-    // the optimization will continue (no matter whether e.g. the optimization
-    // has stalled for a given number of times).
-
-    // Has the minimum number of iterations, as defined by the user, been passed?
-    if(not minIterationPassed()) {
+    // No other criterion has an effect before the minima have passed. iteration_ is incremented
+    // before halt() is asked, so after the N-th cycle it is N: the minimum passes at exactly
+    // min_iterations cycles, as the maximum ends the run at exactly max_iterations.
+    if(iteration_ < s.min_iterations or run_time_limit_.elapsed() <= s.min_duration.value) {
         return false;
     }
 
-    // Has the minimum required optimization time been passed?
-    if(not minTimePassed()) {
-        return false;
-    }
-
-    //------------------------------------------------------------------------
-    // The following halt criteria are evaluated by Geneva at run-time,
-    // without any user-interaction.
-
-    // Have we exceeded the maximum number of iterations and
-    // do we indeed intend to stop in this case ?
-    if(maxIterationHaltset() && iterationHalt()) {
-        return true;
-    }
-
-    // Could the next iteration take the run beyond its maximum number of evaluations ?
-    if(maxEvaluationsHaltSet() && evaluationHalt()) {
-        return true;
-    }
-
-    // Has the optimization stalled too often ?
-    if(stallHaltSet() && stallHalt()) {
-        return true;
-    }
-
-    // Do we have a scheduled halt time ?
-    if(maxDurationHaltSet() && timedHalt()) {
-        return true;
-    }
-
-    // Are we supposed to stop when the quality has exceeded a threshold ?
-    if(qualityThresholdHaltSet() && qualityHalt()) {
-        return true;
-    }
-
-    // Has the user specified an additional stop criterion ?
-    return customHalt();
-}
-
-/******************************************************************************/
-/**
- * Check whether the max-iteration halt is set
- *
- * @return A boolean indicating whether the "max-iteration halt" has been set
- */
-bool GOptimizationAlgorithmBase::maxIterationHaltset() const {
-    return 0 != this->settings().max_iterations;
-}
-
-/******************************************************************************/
-/**
- * Check whether a halt criterion based on the number of stalls has been set
- *
- * @return A boolean indicating whether a halt criterion based on the number of stalls has been set
- */
-bool GOptimizationAlgorithmBase::stallHaltSet() const {
-    return 0 != this->settings().max_stall_iterations;
+    return reached(
+               s.max_iterations != 0 and iteration_ >= s.max_iterations,
+               "\niteration threshold ",
+               s.max_iterations,
+               " has been exceeded."
+           ) or
+           (maxEvaluationsHaltSet() and evaluationHalt()) or stallHalt() or
+           reached(
+               s.max_duration.value.count() != 0 and run_time_limit_.expired(),
+               " maximum time frame has been exceeded."
+           ) or
+           qualityHalt() or reached(customHalt_(), " custom halt criterion has triggered.");
 }
 
 /******************************************************************************/
@@ -2006,26 +1835,6 @@ bool GOptimizationAlgorithmBase::stallHaltSet() const {
  */
 bool GOptimizationAlgorithmBase::maxEvaluationsHaltSet() const {
     return 0 != this->settings().max_evaluations;
-}
-
-/******************************************************************************/
-/**
- * Check whether the max_duration-halt criterion has been set
- *
- * @return A boolean indication whether the max-duration halt criterion has been set
- */
-bool GOptimizationAlgorithmBase::maxDurationHaltSet() const {
-    return 0 != this->settings().max_duration.value.count();
-}
-
-/******************************************************************************/
-/**
- * Check whether the quality-threshold halt-criterion has been set
- *
- * @return A boolean indicating whether the quality-threshold halt-criterion has been set
- */
-bool GOptimizationAlgorithmBase::qualityThresholdHaltSet() const {
-    return this->settings().quality_threshold.has_value();
 }
 
 /******************************************************************************/

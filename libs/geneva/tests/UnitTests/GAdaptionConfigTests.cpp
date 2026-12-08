@@ -318,19 +318,23 @@ TEST_CASE("GAdaption: readAdaptionSigmas + resetAdaptionState round-trip", "[fla
     OA::seedAdaptionState(scratch, cfg);
 
     // One sigma per Gauss group (3 FP groups here); all start at the seed 0.5.
-    std::vector<double> const sig0 = OA::readAdaptionSigmas(scratch, cfg, "GDoubleGaussAdaptor");
+    std::vector<double> const sig0 =
+        OA::readAdaptionSigmas(scratch, cfg, Gem::Geneva::Genome::ChannelTag::DOUBLE);
     REQUIRE(sig0.size() == 3);
     for(double const s : sig0) {
         CHECK(s == 0.5);
     }
     // The integer Gauss adaptor reports its single group's sigma too.
-    CHECK(OA::readAdaptionSigmas(scratch, cfg, "GInt32GaussAdaptor").size() == 1);
+    CHECK(OA::readAdaptionSigmas(scratch, cfg, Gem::Geneva::Genome::ChannelTag::INT32).size() == 1);
+    // The bool channel has no Gauss adaption, and so no sigma
+    CHECK_THROWS(OA::readAdaptionSigmas(scratch, cfg, Gem::Geneva::Genome::ChannelTag::BOOL));
 
     // Drive sigma away from its seed, then reset it back.
     bool moved = false;
     for(int it = 0; it < 50 && not moved; ++it) {
         OA::runAdaptionKernels(ind, scratch, cfg, gr);
-        std::vector<double> const s = OA::readAdaptionSigmas(scratch, cfg, "GDoubleGaussAdaptor");
+        std::vector<double> const s =
+            OA::readAdaptionSigmas(scratch, cfg, Gem::Geneva::Genome::ChannelTag::DOUBLE);
         for(double const v : s) {
             if(v != 0.5) {
                 moved = true;
@@ -341,7 +345,7 @@ TEST_CASE("GAdaption: readAdaptionSigmas + resetAdaptionState round-trip", "[fla
 
     OA::resetAdaptionState(scratch, cfg);
     std::vector<double> const sig_reset =
-        OA::readAdaptionSigmas(scratch, cfg, "GDoubleGaussAdaptor");
+        OA::readAdaptionSigmas(scratch, cfg, Gem::Geneva::Genome::ChannelTag::DOUBLE);
     REQUIRE(sig_reset.size() == 3);
     for(double const s : sig_reset) {
         CHECK(s == 0.5); // back to the configured seed
@@ -364,7 +368,8 @@ TEST_CASE("GAdaptionConfig: seedAdaptionState seeds the per-group state", "[flat
     GAuxiliaryStore scratch;
     OA::seedAdaptionState(scratch, cfg);
 
-    std::vector<double> sig = OA::readAdaptionSigmas(scratch, cfg, "GDoubleGaussAdaptor");
+    std::vector<double> sig =
+        OA::readAdaptionSigmas(scratch, cfg, Gem::Geneva::Genome::ChannelTag::DOUBLE);
     REQUIRE(sig.size() == 3);
     CHECK(sig[0] == 1.25); // the re-seeded group
     CHECK(sig[1] == 0.5);  // the others keep their original seed

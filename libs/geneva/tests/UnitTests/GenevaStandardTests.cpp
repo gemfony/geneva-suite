@@ -219,7 +219,7 @@ using monitor_types = std::tuple<
     GProgressPlotMonitor,
     GAllSolutionsMonitor,
     GNAdaptionsMonitor,
-    GAdaptorPropertyMonitorT<double>,
+    GAdaptorPropertyMonitor,
     GProcessingTimesMonitor,
     GMetaOptimizationMonitor>;
 

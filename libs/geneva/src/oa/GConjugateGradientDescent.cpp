@@ -31,6 +31,8 @@
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 
 #include <algorithm>
+#include <cmath>
+#include <functional>
 #include <istream>
 #include <limits>
 #include <ostream>
@@ -53,6 +55,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <numeric>
 #include <ranges>
 #include <span>
 #include <stdexcept>
@@ -65,6 +68,23 @@ GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GConjugateGradientD
 namespace Gem::Geneva::OptimizationAlgorithms {
 
 using Gem::Common::checkThat;
+
+namespace {
+/**
+ * @brief The dot product of two vectors of the same length, each product and the sum in long double
+ * @param a The first vector @param b The second vector @return The dot product
+ */
+long double dot(std::span<const double> a, std::span<const double> b) {
+    return std::inner_product(
+        a.begin(),
+        a.end(),
+        b.begin(),
+        0.L,
+        std::plus<>{},
+        [](double x, double y) { return static_cast<long double>(x) * y; }
+    );
+}
+} /* namespace */
 
 /******************************************************************************/
 /**
@@ -127,19 +147,6 @@ GHesseErrorResult GConjugateGradientDescent::lastErrorEstimate() const {
 
 /******************************************************************************/
 /**
- * @brief Resets the settings of this population to what was configured when
- * the optimize()-call was issued
- */
-void GConjugateGradientDescent::resetToOptimizationStart_() {
-    adjusted_finite_step_ = 0.;
-    // The per-starting-point conjugate-gradient memory lives on the central slots' OA scratch and is
-    // dropped at the optimization-algorithm boundary (resetIndividualPersonalities -> clearScratch).
-
-    GOptimizationAlgorithmBase::resetToOptimizationStart_();
-}
-
-/******************************************************************************/
-/**
  * The actual business logic to be performed during each iteration.
  *
  * The conjugate-gradient step uses
@@ -184,10 +191,7 @@ Fitness GConjugateGradientDescent::cycleLogic_() {
  */
 void GConjugateGradientDescent::updateChildParameters() {
     // One probe per direction (forward) by default, two (forward + backward) for central differences.
-    // child_pos = settings_.n_starting_points + i*children_per_sp + j*n_probes + probe; with n_probes == 1 this
-    // is settings_.n_starting_points + i*n_fp + j.
     const std::size_t n_probes = settings_.central_differences ? 2 : 1;
-    const std::size_t children_per_sp = n_fp_parms_first_ * n_probes;
     for(std::size_t i = 0; i < settings_.n_starting_points; i++) {
         if(this->afterFirstIteration() && not population().at(i)->is_due_for_processing()) {
             continue; // unmoved: its children are its evaluated difference quotients
@@ -197,21 +201,36 @@ void GConjugateGradientDescent::updateChildParameters() {
         for(std::size_t j = 0; j < n_fp_parms_first_; j++) {
             const double orig_parm_val = parm_vec[j];
             for(std::size_t probe = 0; probe < n_probes; probe++) {
-                const std::size_t child_pos =
-                    settings_.n_starting_points + (i * children_per_sp) + (j * n_probes) + probe;
+                const std::size_t child_pos = probePosition_(i, j) + probe;
 
                 // Load the current "parent" into the "child"
                 population().at(child_pos)->load(population().at(i));
 
                 // probe 0 = forward (+h); probe 1 (central only) = backward (-h)
                 const double sign = (probe == 0) ? 1. : -1.;
-                parm_vec[j] = orig_parm_val + (sign * adjusted_finite_step_);
+                parm_vec[j] = orig_parm_val + (sign * finiteStep());
                 population().at(child_pos)->setInternalFpValues(parm_vec, ActivityMode::ADAPTED);
             }
             // Restore the original value for the next direction
             parm_vec[j] = orig_parm_val;
         }
     }
+}
+
+/******************************************************************************/
+/**
+ * @brief The population position of a forward probe: the children of the starting points follow the
+ * starting points, n_fp * n_probes per starting point, n_probes (1: forward, 2: central) per direction.
+ *
+ * @param starting_point The starting point
+ * @param direction The parameter whose difference quotient the probe measures
+ * @return The position of the forward probe; the backward probe of a central difference follows it
+ */
+std::size_t
+GConjugateGradientDescent::probePosition_(std::size_t starting_point, std::size_t direction) const {
+    const std::size_t n_probes = settings_.central_differences ? 2 : 1;
+    return settings_.n_starting_points + (starting_point * n_fp_parms_first_ * n_probes) +
+           (direction * n_probes);
 }
 
 /******************************************************************************/
@@ -231,23 +250,13 @@ void GConjugateGradientDescent::updateChildParameters() {
  *   d    = -g + beta * d_prev          (with d = -g on the first step or on a restart)
  *
  * and the parameter vector is moved along d by the step length an Armijo backtracking line search
- * accepts (GLineSearch), starting from step_ratio * h with
- * step_ratio = settings_.step_size / settings_.finite_step; a starting point for which no trial step
- * is accepted stays in place. A non-positive / numerically unstable denominator triggers an
+ * accepts (GLineSearch), starting from settings_.step_size / 1000 (the step size is given in per
+ * mill of the normalized parameter range, as the difference-quotient step); a starting point for
+ * which no trial step is accepted stays in place. A non-positive / numerically unstable denominator triggers an
  * automatic restart (beta = 0), which keeps the method globally convergent.
  */
 // NOLINTNEXTLINE(readability-function-size) -- single coherent numeric kernel implementing the documented 6-step nonlinear-CG/line-search algorithm per starting point; the steps share loop-carried gradient/direction/scratch state and splitting them would scatter one tightly coupled numeric procedure
 void GConjugateGradientDescent::updateParentIndividuals() {
-    // The line search's first trial step is settings_.step_size/settings_.finite_step; it
-    // backtracks from there and -- by the Armijo sufficient-decrease test -- never moves a starting
-    // point uphill.
-    const double step_ratio = settings_.step_size / settings_.finite_step;
-
-    // A representative parameter-space scale for the initial trial step. The gradient below is
-    // normalised (units of 1/parameter), so a bare step_ratio would be mis-scaled; multiplying by the
-    // (uniform) difference-quotient step gives the first trial the magnitude of one difference step.
-    const double mean_h = adjusted_finite_step_;
-
     // A conjugate direction loses accuracy after about n steps, so restart to steepest descent every
     // n_fp_parms iterations (the classical periodic restart) to keep the nonlinear CG globally
     // convergent.
@@ -267,8 +276,7 @@ void GConjugateGradientDescent::updateParentIndividuals() {
         const double parent_fitness = minOnlyTransformedFitness((*population().at(i)));
 
         // The conjugate-gradient memory for this starting point lives on its central individual's slot
-        // scratch (position i); ensureGradientScratch_() installs any blocks a freshly spliced-in slot
-        // is missing, so it restarts cleanly with steepest descent.
+        // scratch (position i).
         auto &cg_scratch = population().at(i)->scratch();
         this->ensureGradientScratch_(cg_scratch);
         std::span<double> const prev_gradient =
@@ -302,10 +310,7 @@ void GConjugateGradientDescent::updateParentIndividuals() {
         // 3) The directional derivative grad f . d must be negative for a descent direction. A stale
         //    conjugate direction occasionally fails this; fall back to steepest descent so the line
         //    search has an acceptable direction.
-        double g_dot_d = 0.;
-        for(std::size_t j = 0; j < n_fp_parms_first_; j++) {
-            g_dot_d += gradient[j] * direction[j];
-        }
+        auto g_dot_d = Gem::Common::narrow<double>(dot(gradient, direction));
         if(not(g_dot_d < 0.)) {
             g_dot_d = 0.;
             for(std::size_t j = 0; j < n_fp_parms_first_; j++) {
@@ -314,14 +319,15 @@ void GConjugateGradientDescent::updateParentIndividuals() {
             }
         }
 
-        // 4) Line search along the direction. The probes are evaluated through the same consumer the
+        // 4) Line search along the direction, from a first trial step of step_size per mill of the
+        //    range; it backtracks from there and -- by the Armijo sufficient-decrease test -- never
+        //    moves a starting point uphill. The probes are evaluated through the same consumer the
         //    algorithm uses (so they run on the device when the batch consumer is active).
         GLineSearchOptions opts;
-        opts.alpha_init = (mean_h > 0.) ? step_ratio * mean_h : step_ratio;
-        const std::size_t starting_point = i;
+        opts.alpha_init = settings_.step_size / 1000.;
         const GLineSearchResult lr = GLineSearch::search(
-            [this, starting_point](std::vector<std::vector<double>> const &points) {
-                return this->evaluateProbes(starting_point, points);
+            [this, i](std::vector<std::vector<double>> const &points) {
+                return this->evaluateProbes(i, points);
             },
             parm_vec,
             direction,
@@ -347,55 +353,57 @@ void GConjugateGradientDescent::updateParentIndividuals() {
 
 /******************************************************************************/
 /**
- * @brief Installs any missing conjugate-gradient / L-BFGS scratch blocks on a central slot's store.
- *
- * Robustness: a central slot spliced in after a lost return has no CG block -- install it (history
- * invalid) so it restarts cleanly with steepest descent. In L-BFGS mode each starting point also
- * keeps the last m (s, y) curvature pairs, the previous parameter vector and a live pair count,
- * installed just as lazily so a spliced-in slot picks up a clean (empty) history.
+ * @brief Installs the conjugate-gradient / L-BFGS scratch blocks on a central slot's store where they
+ * are missing. A new run has them from resetCGState(), but the scratch is cleared when a run ends,
+ * so a run resumed from a checkpoint written after the end of a run arrives without them; such a
+ * starting point restarts with steepest descent.
  *
  * @param cg_scratch The central slot's scratch store the blocks are installed on
  */
 void GConjugateGradientDescent::ensureGradientScratch_(Genome::GAuxiliaryStore &cg_scratch) const {
-    if(not cg_scratch.hasAux(AUX_KEY_CGD_HISTORY_VALID)) {
-        cg_scratch.installAuxBlock<double>(
-            AUX_KEY_CGD_PREV_GRADIENT,
-            n_fp_parms_first_,
-            Genome::AuxScope::PER_INDIVIDUAL
-        );
-        cg_scratch.installAuxBlock<double>(
-            AUX_KEY_CGD_PREV_DIRECTION,
-            n_fp_parms_first_,
-            Genome::AuxScope::PER_INDIVIDUAL
-        );
-        cg_scratch.installAuxBlock<std::uint8_t>(
-            AUX_KEY_CGD_HISTORY_VALID,
-            1,
-            Genome::AuxScope::PER_INDIVIDUAL
-        );
+    if(not cg_scratch.hasAux(AUX_KEY_CGD_HISTORY_VALID) or
+       (settings_.gradient_method == GradientMethod::LBFGS and
+        not cg_scratch.hasAux(AUX_KEY_CGD_LBFGS_COUNT))) {
+        installGradientScratch_(cg_scratch);
     }
-    if(settings_.gradient_method == GradientMethod::LBFGS &&
-       not cg_scratch.hasAux(AUX_KEY_CGD_LBFGS_COUNT)) {
-        cg_scratch.installAuxBlock<double>(
-            AUX_KEY_CGD_LBFGS_S,
-            settings_.lbfgs_memory * n_fp_parms_first_,
-            Genome::AuxScope::PER_INDIVIDUAL
-        );
-        cg_scratch.installAuxBlock<double>(
-            AUX_KEY_CGD_LBFGS_Y,
-            settings_.lbfgs_memory * n_fp_parms_first_,
-            Genome::AuxScope::PER_INDIVIDUAL
-        );
+}
+
+/******************************************************************************/
+/**
+ * @brief Installs the conjugate-gradient / L-BFGS scratch blocks of one starting point on its central
+ * slot's store, zeroed: the previous gradient and direction and the "history valid" flag (false, so
+ * the first step falls back to steepest descent), and in L-BFGS mode the last m (s, y) curvature
+ * pairs, the previous parameter vector and the live pair count (0: an empty history).
+ *
+ * @param cg_scratch The central slot's scratch store the blocks are installed on
+ */
+void GConjugateGradientDescent::installGradientScratch_(Genome::GAuxiliaryStore &cg_scratch) const {
+    using Genome::AuxScope;
+    cg_scratch.installAuxBlock<double>(
+        AUX_KEY_CGD_PREV_GRADIENT,
+        n_fp_parms_first_,
+        AuxScope::PER_INDIVIDUAL
+    );
+    cg_scratch.installAuxBlock<double>(
+        AUX_KEY_CGD_PREV_DIRECTION,
+        n_fp_parms_first_,
+        AuxScope::PER_INDIVIDUAL
+    );
+    cg_scratch
+        .installAuxBlock<std::uint8_t>(AUX_KEY_CGD_HISTORY_VALID, 1, AuxScope::PER_INDIVIDUAL);
+    if(settings_.gradient_method == GradientMethod::LBFGS) {
+        const std::size_t history_size = settings_.lbfgs_memory * n_fp_parms_first_;
+        cg_scratch
+            .installAuxBlock<double>(AUX_KEY_CGD_LBFGS_S, history_size, AuxScope::PER_INDIVIDUAL);
+        cg_scratch
+            .installAuxBlock<double>(AUX_KEY_CGD_LBFGS_Y, history_size, AuxScope::PER_INDIVIDUAL);
         cg_scratch.installAuxBlock<double>(
             AUX_KEY_CGD_LBFGS_PREV_X,
             n_fp_parms_first_,
-            Genome::AuxScope::PER_INDIVIDUAL
+            AuxScope::PER_INDIVIDUAL
         );
-        cg_scratch.installAuxBlock<std::uint32_t>(
-            AUX_KEY_CGD_LBFGS_COUNT,
-            1,
-            Genome::AuxScope::PER_INDIVIDUAL
-        );
+        cg_scratch
+            .installAuxBlock<std::uint32_t>(AUX_KEY_CGD_LBFGS_COUNT, 1, AuxScope::PER_INDIVIDUAL);
     }
 }
 
@@ -418,16 +426,10 @@ std::vector<double> GConjugateGradientDescent::computeProxyGradient_(
     std::size_t starting_point,
     double parent_fitness
 ) const {
-    const std::size_t n_probes = settings_.central_differences ? 2 : 1;
-    const std::size_t children_per_sp = n_fp_parms_first_ * n_probes;
     std::vector<double> gradient(n_fp_parms_first_, 0.);
-    const double h = adjusted_finite_step_; // one step for all parameters (normalized)
+    const double h = finiteStep(); // one step for all parameters (normalized)
     for(std::size_t j = 0; j < n_fp_parms_first_; j++) {
-        if(h <= 0.) {
-            continue;
-        }
-        const std::size_t fwd =
-            settings_.n_starting_points + (starting_point * children_per_sp) + (j * n_probes);
+        const std::size_t fwd = probePosition_(starting_point, j);
         const double f_fwd = minOnlyTransformedFitness((*population().at(fwd)));
         if(settings_.central_differences) {
             const double f_bwd = minOnlyTransformedFitness((*population().at(fwd + 1)));
@@ -516,14 +518,17 @@ std::vector<double> GConjugateGradientDescent::lbfgsDirection_(
     std::vector<double> q(gradient.begin(), gradient.end());
     std::vector<double> rho(count, 0.);
     std::vector<double> alpha(count, 0.);
+    // The k-th stored pair (oldest first)
+    const auto s_k = [&](std::size_t k) {
+        return std::span<const double>(s_hist).subspan(k * n, n);
+    };
+    const auto y_k = [&](std::size_t k) {
+        return std::span<const double>(y_hist).subspan(k * n, n);
+    };
     for(std::size_t k = count; k-- > 0;) {
         const std::size_t slot = k * n;
-        long double y_dot_s = 0.L;
-        long double s_dot_q = 0.L;
-        for(std::size_t j = 0; j < n; j++) {
-            y_dot_s += static_cast<long double>(y_hist[slot + j]) * s_hist[slot + j];
-            s_dot_q += static_cast<long double>(s_hist[slot + j]) * q[j];
-        }
+        const long double y_dot_s = dot(y_k(k), s_k(k));
+        const long double s_dot_q = dot(s_k(k), q);
         rho[k] = (y_dot_s > std::numeric_limits<long double>::min())
                    ? Gem::Common::narrow<double>(1.L / y_dot_s)
                    : 0.;
@@ -536,13 +541,8 @@ std::vector<double> GConjugateGradientDescent::lbfgsDirection_(
     // 1 when no pair is available, which makes the direction plain steepest descent.
     double gamma = 1.;
     if(count > 0) {
-        const std::size_t slot = (count - 1) * n;
-        long double s_dot_y = 0.L;
-        long double y_dot_y = 0.L;
-        for(std::size_t j = 0; j < n; j++) {
-            s_dot_y += static_cast<long double>(s_hist[slot + j]) * y_hist[slot + j];
-            y_dot_y += static_cast<long double>(y_hist[slot + j]) * y_hist[slot + j];
-        }
+        const long double s_dot_y = dot(s_k(count - 1), y_k(count - 1));
+        const long double y_dot_y = dot(y_k(count - 1), y_k(count - 1));
         if(y_dot_y > std::numeric_limits<long double>::min()) {
             gamma = Gem::Common::narrow<double>(s_dot_y / y_dot_y);
         }
@@ -553,11 +553,7 @@ std::vector<double> GConjugateGradientDescent::lbfgsDirection_(
     }
     for(std::size_t k = 0; k < count; k++) {
         const std::size_t slot = k * n;
-        long double y_dot_r = 0.L;
-        for(std::size_t j = 0; j < n; j++) {
-            y_dot_r += static_cast<long double>(y_hist[slot + j]) * r[j];
-        }
-        const auto beta_k = Gem::Common::narrow<double>(rho[k] * y_dot_r);
+        const auto beta_k = Gem::Common::narrow<double>(rho[k] * dot(y_k(k), r));
         for(std::size_t j = 0; j < n; j++) {
             r[j] += (alpha[k] - beta_k) * s_hist[slot + j];
         }
@@ -613,8 +609,7 @@ std::vector<double> GConjugateGradientDescent::conjugateDirection_(
         // Powell restart (Powell, "Restart procedures for the conjugate gradient method", Math.
         // Prog. 12, 1977): restart to steepest descent when successive gradients are insufficiently
         // orthogonal, i.e. |g_k . g_{k-1}| / ||g_k||^2 >= 0.1.
-        const long double abs_overlap = (g_dot_gprev >= 0.L) ? g_dot_gprev : -g_dot_gprev;
-        const bool powell_restart = (g_dot_g > 0.L) && (abs_overlap / g_dot_g >= 0.1L);
+        const bool powell_restart = (g_dot_g > 0.L) && (std::abs(g_dot_gprev) / g_dot_g >= 0.1L);
 
         // Per-formula numerator / denominator (the conjugate-gradient family differs only here):
         //   PR+ : g.(g-g_prev) / g_prev.g_prev    FR : g.g / g_prev.g_prev
@@ -647,10 +642,8 @@ std::vector<double> GConjugateGradientDescent::conjugateDirection_(
         // i.e. an automatic restart when beta would be negative) keeps every variant globally
         // convergent and matches PR+/HS+.
         constexpr long double BETA_MAX = 1.0e4L;
-        const long double abs_num = (num >= 0.L) ? num : -num;
-        const long double abs_den = (den >= 0.L) ? den : -den;
-        if(not powell_restart && abs_den > std::numeric_limits<long double>::min() &&
-           abs_den * BETA_MAX > abs_num) {
+        if(not powell_restart && std::abs(den) > std::numeric_limits<long double>::min() &&
+           std::abs(den) * BETA_MAX > std::abs(num)) {
             const long double beta_cg = num / den;
             beta = (beta_cg > 0.L) ? Gem::Common::narrow<double>(beta_cg) : 0.;
         }
@@ -658,7 +651,7 @@ std::vector<double> GConjugateGradientDescent::conjugateDirection_(
 
     std::vector<double> direction(n_fp_parms_first_, 0.);
     for(std::size_t j = 0; j < n_fp_parms_first_; j++) {
-        direction[j] = -gradient[j] + (history_valid ? beta * prev_direction[j] : 0.);
+        direction[j] = -gradient[j] + (beta * prev_direction[j]); // beta is 0 without a history
     }
     return direction;
 }
@@ -699,22 +692,9 @@ std::vector<double> GConjugateGradientDescent::evaluateProbes(
 
 /******************************************************************************/
 /**
- * @brief Adds local configuration options to a GParserBuilder object
- *
- * @param gpb The GParserBuilder object to which the configuration options are added
- */
-void GConjugateGradientDescent::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    GOptimizationAlgorithmBase::addConfigurationOptions_(gpb);
-    Gem::Common::registerFileSettings(gpb, settings_);
-}
-
-/******************************************************************************/
-/**
  * @brief Triggers fitness calculation of all individuals through the process consumer.
  */
 void GConjugateGradientDescent::evaluatePopulation_() {
-    using namespace Gem::Courtier;
-
     // A conjugate-gradient method needs a complete set of evaluated solutions: the strict submission
     // policy (getSubmissionPolicy_()) ends the run otherwise.
     this->workOnPopulation(0, population().size());
@@ -724,7 +704,7 @@ void GConjugateGradientDescent::evaluatePopulation_() {
 /**
  * @brief Does some preparatory work before every start of a run
  *
- * Checks the step sizes, recomputes the difference-quotient step, checks the population -- laid out by
+ * Checks the population -- laid out by
  * initRunState_() or held by the checkpoint of a resumed run -- and records the per-individual population
  * positions.
  */
@@ -743,20 +723,6 @@ void GConjugateGradientDescent::init() {
         " set one of the two to 0 / NONE"
     );
 
-    checkThat(
-        settings_.step_size > 0. && settings_.step_size <= 1000.,
-        "settings_.step_size ",
-        settings_.step_size,
-        " is outside ]0:1000]"
-    );
-    checkThat(
-        settings_.finite_step > 0. && settings_.finite_step <= 1000.,
-        "settings_.finite_step ",
-        settings_.finite_step,
-        " is outside ]0:1000]"
-    );
-
-    updateDerivedQuantities();
     checkThat(
         this->size() == this->configuredPopulationSize(),
         "The population held does not fit the population of the starting points: expected ",
@@ -793,65 +759,15 @@ void GConjugateGradientDescent::initRunState_() {
 
 /******************************************************************************/
 /**
- * @brief Recomputes the dimensionless difference-quotient step from settings_.finite_step. Parameters live in the
- * normalized internal coordinate (interval width 1), so the step is simply settings_.finite_step/1000 (a fraction
- * of each parameter's range, applied uniformly) -- no per-parameter boundary scaling.
- */
-void GConjugateGradientDescent::updateDerivedQuantities() {
-    adjusted_finite_step_ = settings_.finite_step / 1000.;
-}
-
-/******************************************************************************/
-/**
  * @brief (Re-)initialises the per-starting-point conjugate-gradient memory. Called from initRunState_()
  * once n_fp_parms_first_ is known (it is set in adjustPopulation_, which runs before it). A resumed run
  * goes on with the memory its checkpoint holds in the central slots.
  */
 void GConjugateGradientDescent::resetCGState() {
-    // The per-starting-point conjugate-gradient memory lives on the OA scratch of each starting point's
-    // central individual slot (position == starting point). Install a zeroed g_{k-1} / d_{k-1} double
-    // block and a "history invalid" flag on each, so the first cgStep falls back to steepest descent.
-    for(std::size_t i = 0; i < settings_.n_starting_points && i < this->size(); ++i) {
-        auto &scratch = population().at(i)->scratch();
-        scratch.installAuxBlock<double>(
-            AUX_KEY_CGD_PREV_GRADIENT,
-            n_fp_parms_first_,
-            Genome::AuxScope::PER_INDIVIDUAL
-        );
-        scratch.installAuxBlock<double>(
-            AUX_KEY_CGD_PREV_DIRECTION,
-            n_fp_parms_first_,
-            Genome::AuxScope::PER_INDIVIDUAL
-        );
-        scratch.installAuxBlock<std::uint8_t>(
-            AUX_KEY_CGD_HISTORY_VALID,
-            1,
-            Genome::AuxScope::PER_INDIVIDUAL
-        );
-        // installAuxBlock zero-initialises, so the gradient/direction are 0 and the flag is false.
-        if(settings_.gradient_method == GradientMethod::LBFGS) {
-            // The L-BFGS curvature history (last m (s, y) pairs, previous x, live pair count) starts empty.
-            scratch.installAuxBlock<double>(
-                AUX_KEY_CGD_LBFGS_S,
-                settings_.lbfgs_memory * n_fp_parms_first_,
-                Genome::AuxScope::PER_INDIVIDUAL
-            );
-            scratch.installAuxBlock<double>(
-                AUX_KEY_CGD_LBFGS_Y,
-                settings_.lbfgs_memory * n_fp_parms_first_,
-                Genome::AuxScope::PER_INDIVIDUAL
-            );
-            scratch.installAuxBlock<double>(
-                AUX_KEY_CGD_LBFGS_PREV_X,
-                n_fp_parms_first_,
-                Genome::AuxScope::PER_INDIVIDUAL
-            );
-            scratch.installAuxBlock<std::uint32_t>(
-                AUX_KEY_CGD_LBFGS_COUNT,
-                1,
-                Genome::AuxScope::PER_INDIVIDUAL
-            );
-        }
+    // The memory of each starting point lives on the OA scratch of its central individual slot
+    // (position == starting point).
+    for(std::size_t i = 0; i < settings_.n_starting_points; ++i) {
+        installGradientScratch_(population().at(i)->scratch());
     }
 }
 
@@ -886,18 +802,14 @@ std::optional<std::uint64_t> GConjugateGradientDescent::nextIterationEvaluations
 void GConjugateGradientDescent::finalize() {
     // Optional MINUIT-style parameter-error estimate at the converged minimum (opt-in). The curvature
     // probes are evaluated through the same consumer the algorithm uses, exactly like the line search.
-    if(settings_.error_estimation != ErrorEstimationMode::NONE && n_fp_parms_first_ > 0 &&
-       not this->empty()) {
+    if(settings_.error_estimation != ErrorEstimationMode::NONE) {
         // Pick the best starting point (the lowest min-only fitness).
-        std::size_t best = 0;
-        double best_fitness = minOnlyTransformedFitness((*population().at(0)));
-        for(std::size_t i = 1; i < settings_.n_starting_points && i < this->size(); ++i) {
-            const double f = minOnlyTransformedFitness((*population().at(i)));
-            if(f < best_fitness) {
-                best_fitness = f;
-                best = i;
-            }
-        }
+        const auto starting_points = std::span(population()).first(settings_.n_starting_points);
+        const auto best_it = std::ranges::min_element(starting_points, {}, [](const auto &p) {
+            return minOnlyTransformedFitness(*p);
+        });
+        const auto best = static_cast<std::size_t>(best_it - starting_points.begin());
+        const double best_fitness = minOnlyTransformedFitness(**best_it);
 
         auto const x_min = population().at(best)->internalFpValues(ActivityMode::ADAPTED);
 
@@ -910,13 +822,12 @@ void GConjugateGradientDescent::finalize() {
              settings_.error_estimation == ErrorEstimationMode::MINOS);
         opts.minos = (settings_.error_estimation == ErrorEstimationMode::MINOS);
 
-        const std::size_t best_point = best;
         // The difference-quotient step is uniform across parameters; the Hesse estimator takes a
         // per-parameter step vector, so expand the scalar to x_min's dimension.
-        const std::vector<double> hesse_step(x_min.size(), adjusted_finite_step_);
+        const std::vector<double> hesse_step(x_min.size(), finiteStep());
         last_error_estimate_ = GHesseError::estimate(
-            [this, best_point](std::vector<std::vector<double>> const &points) {
-                return this->evaluateProbes(best_point, points);
+            [this, best](std::vector<std::vector<double>> const &points) {
+                return this->evaluateProbes(best, points);
             },
             x_min,
             best_fitness,
@@ -957,16 +868,6 @@ void GConjugateGradientDescent::finalize() {
 
 /******************************************************************************/
 /**
- * @brief Retrieve a GPersonalityTraits object belonging to this algorithm
- *
- * @return A new GPositionPersonalityTraits object, camouflaged as a GPersonalityTraits
- */
-std::shared_ptr<GPersonalityTraits> GConjugateGradientDescent::getPersonalityTraits_() const {
-    return std::make_shared<personality_traits_type>();
-}
-
-/******************************************************************************/
-/**
  * @brief Determines the sizes of the population and does some error checks. The population is
  * settings_.n_starting_points * (n_fp_parms_first_ * n_probes + 1) individuals, where n_probes is 1 (forward
  * difference) or 2 (central difference): each starting point plus its perturbed difference-quotient
@@ -976,7 +877,7 @@ std::shared_ptr<GPersonalityTraits> GConjugateGradientDescent::getPersonalityTra
 void GConjugateGradientDescent::adjustPopulation_() {
     // Non-empty population + at least one active FP parameter; logs a note for int/bool riders
     // (the shared precondition of the floating-point-only algorithms).
-    n_fp_parms_first_ = this->requireFloatingPointGenome_("GConjugateGradientDescent");
+    n_fp_parms_first_ = this->requireFloatingPointGenome_("Conjugate gradient descent");
 
     GEM_DEBUG_CHECK(
         std::ranges::all_of(

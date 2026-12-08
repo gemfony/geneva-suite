@@ -1572,7 +1572,8 @@ TEST_CASE("GGenome: OA stall-reset restores sigma to its seed", "[flat][oa]") {
     }
 
     auto const sigma_now = [&] {
-        std::vector<double> s = OA::readAdaptionSigmas(scratch, cfg, "GDoubleGaussAdaptor");
+        std::vector<double> s =
+            OA::readAdaptionSigmas(scratch, cfg, Gem::Geneva::Genome::ChannelTag::DOUBLE);
         REQUIRE(s.size() == 1);
         return s[0];
     };

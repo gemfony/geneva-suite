@@ -130,7 +130,7 @@ private:
         final_iteration = algorithm.iteration();
         final_fitness = algorithm.bestGlobalFitness().raw;
 
-        // stallHalt() and stallHaltSet() are private; replicate with public API:
+        // stallHalt() is private; replicate with public API:
         // settings().max_stall_iterations != 0 guards whether the criterion is active, and the run
         // halts as soon as the counter reaches the maximum. (No unit test: this monitor belongs to the
         // GPU benchmark program, which has no unit-test target and runs only with a GPU.)

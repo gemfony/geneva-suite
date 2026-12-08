@@ -36,8 +36,8 @@
             "0: none. The maximum number of iterations without improvement, after",
             "which the run stops"
         ],
-        "default": 20,
-        "value": 20
+        "default": 50,
+        "value": 50
     },
     "max_evaluations": {
         "comment": [
@@ -157,8 +157,8 @@
         "comment": [
             "The number of independent Markov chains"
         ],
-        "default": 1,
-        "value": 1
+        "default": 4,
+        "value": 4
     },
     "qv": {
         "comment": [
@@ -193,7 +193,7 @@
         "comment": [
             "Cooling timescale stretching the schedule (1 = strict Tsallis; larger = slower cooling, better for long high-dimensional runs)"
         ],
-        "default": 1E0,
-        "value": 1E0
+        "default": 3E0,
+        "value": 3E0
     }
 }
