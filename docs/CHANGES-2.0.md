@@ -1572,7 +1572,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   an empty pointer comes back empty instead of throwing in a Debug build); `std::erase_if`
   replaces `erase_if`.
 - **common: `sharedPtrFromString()` throws on a string it cannot decode.** It returned an empty
-  pointer and logged a warning; the decode error (a `Gem::Weft::weft_exception`, or another
+  pointer and logged a warning; the decode error (a `Gem::Weft::GWeftException`, or another
   `std::exception`) now reaches the caller, as with `sharedPtrToString()`.
 - **geneva: the build options `GENEVA_ALGO_SA`, `GENEVA_ALGO_SWARM`, `GENEVA_ALGO_CGD`,
   `GENEVA_ALGO_NM` and `GENEVA_ALGO_PS` were removed.** Every algorithm is always built; an
@@ -1855,7 +1855,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `Gem::Weft::appendLittleEndian(buffer, value)` appends an integer (a signed one as its
   two's-complement bits) or a `float` / `double` to a `std::string` in little-endian order at its
   natural width; `Gem::Weft::readLittleEndian<T>(bytes)` reads one back from the first bytes of a
-  `std::string_view` and throws `weft_exception` if there are too few. The binary archive writes
+  `std::string_view` and throws `GWeftException` if there are too few. The binary archive writes
   its numbers with them, and so do courtier's frame length and dietrich's `.npz` writer. The
   numbers of a `.npy` member are now little-endian on every host, as its `<f8` / `<i4` header
   says; they were written in the byte order of the machine.
@@ -2201,7 +2201,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   3) of either umbrella, and plots each over the iterations. `GOptOptMonitorT` with its eight fixed
   columns, whose first curve was titled "Number of solver calls", is removed. `howItEnded()` in
   `common/GCommonHelperFunctions.hpp` says how a program that `runExternalCommand()` ran ended.
-- **A malformed JSON checkpoint or archive throws `Gem::Weft::weft_exception`** naming the path
+- **A malformed JSON checkpoint or archive throws `Gem::Weft::GWeftException`** naming the path
   of the value in the document and the reason (text that is no JSON, a value of the wrong type, a
   missing key, an array of the wrong length, a number out of range, a malformed floating-point or
   hex string), as a malformed binary archive does; no exception of Boost.JSON leaves the codec.
