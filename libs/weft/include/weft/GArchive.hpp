@@ -272,13 +272,11 @@ struct GAccess {
     static std::false_type has_member_probe(...);
 
     /**
-     * @brief Default-constructs a @p T on the heap through this friend shim,
-     * reaching a *private* default constructor (the analogue of Boost's
-     * @c access::construct). A concrete pointee kept default-constructible only for
-     * de-serialization grants access with @c "friend struct Gem::Weft::GAccess;";
-     * the non-polymorphic owned-pointer load path calls this when the pointee is
-     * not publicly default-constructible. (Hierarchy types instead reconstruct
-     * through @c GReflectiveInterfaceAccess::construct via the registry.)
+     * @brief Default-constructs a @p T on the heap through this friend shim, which
+     * reaches a public default constructor and a private one alike. A concrete pointee
+     * kept default-constructible only for de-serialization grants access with
+     * @c "friend struct Gem::Weft::GAccess;"; the load of an owning pointer outside a
+     * hierarchy builds its pointee here.
      * @tparam T The concrete pointee to construct.
      * @return A raw owning pointer, adopted by the caller's smart pointer.
      */
@@ -356,8 +354,8 @@ template <typename K, typename V, typename... R>
 struct is_map<std::unordered_multimap<K, V, R...>> : std::true_type {};
 
 // Sequence and set-like containers: a size, a value_type, iterable, and
-// (for load) clearable + able to grow one element at a time. std::forward_list
-// is handled on its own arm (no size(), front insertion) -- not here.
+// (for load) clearable + able to grow at the end one element at a time. std::forward_list
+// is not one: it has no size() and grows only after a position.
 template <typename T>
 struct is_sequence : std::false_type {};
 template <typename T, typename... R>
@@ -475,19 +473,6 @@ template <typename archive_type, typename T>
 concept SerializableClass =
     HasMemberSerialize<archive_type, T> || HasFreeSerialize<archive_type, T>;
 
-// set-family containers grow via insert(), std::vector/deque/list via
-// push_back(); distinguish so the load base picks the right insertion.
-template <typename T>
-inline constexpr bool is_set_like_v = false;
-template <typename T, typename... R>
-inline constexpr bool is_set_like_v<std::set<T, R...>> = true;
-template <typename T, typename... R>
-inline constexpr bool is_set_like_v<std::multiset<T, R...>> = true;
-template <typename T, typename... R>
-inline constexpr bool is_set_like_v<std::unordered_set<T, R...>> = true;
-template <typename T, typename... R>
-inline constexpr bool is_set_like_v<std::unordered_multiset<T, R...>> = true;
-
 } // namespace Detail
 
 /******************************************************************************/
@@ -556,10 +541,7 @@ public:
     /** @brief Serializes an unnamed value. @param v The value to save. */
     template <typename T>
     derived_type &operator&(const T &v) {
-        return process(
-            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): see the comment below
-            const_cast<T &>(v)
-        ); // save never mutates; const_cast lets one serialize() serve both directions
+        return process(v);
     }
 
     /** @brief Boost-style save alias. @param v The value to save. */
@@ -582,6 +564,20 @@ private:
     static base_type &base_slice(der_type &derived) {
         // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): the save side only, see above
         return const_cast<base_type &>(static_cast<const base_type &>(derived));
+    }
+
+    // An optional or an owning pointer outside a hierarchy: an object {present[, value]}
+    template <typename T>
+    void put_present(T &v) {
+        d().begin_object();
+        bool present = static_cast<bool>(v);
+        d().member("present");
+        process(present);
+        if(present) {
+            d().member("value");
+            process(*v);
+        }
+        d().end_object();
     }
 
     template <typename T>
@@ -623,15 +619,7 @@ private:
             process(count);
         }
         else if constexpr(Detail::is_optional<U>::value) {
-            d().begin_object();
-            bool present = v.has_value();
-            d().member("present");
-            process(present);
-            if(present) {
-                d().member("value");
-                process(*v);
-            }
-            d().end_object();
+            put_present(v);
         }
         else if constexpr(Detail::is_complex<U>::value) {
             typename U::value_type re = v.real();
@@ -663,16 +651,6 @@ private:
             std::visit([this](auto &alt) { process(alt); }, v);
             d().end_object();
         }
-        else if constexpr(Detail::is_forward_list<U>::value) {
-            const auto n = static_cast<std::size_t>(std::distance(v.begin(), v.end()));
-            d().begin_seq(n);
-            for(auto &e : v) {
-                d().begin_elem();
-                process(e);
-                d().end_elem();
-            }
-            d().end_seq();
-        }
         else if constexpr(Detail::is_pair<U>::value) {
             d().begin_object();
             d().member("first");
@@ -687,15 +665,6 @@ private:
                 [&](auto &...elems) { ((d().begin_elem(), process(elems), d().end_elem()), ...); },
                 v
             );
-            d().end_seq();
-        }
-        else if constexpr(Detail::is_std_array<U>::value) {
-            d().begin_seq(v.size());
-            for(auto &e : v) {
-                d().begin_elem();
-                process(e);
-                d().end_elem();
-            }
             d().end_seq();
         }
         else if constexpr(Detail::is_map<U>::value) {
@@ -721,8 +690,12 @@ private:
             }
             d().end_seq();
         }
-        else if constexpr(Detail::is_sequence<U>::value) {
-            d().begin_seq(v.size());
+        else if constexpr(
+            Detail::is_sequence<U>::value || Detail::is_std_array<U>::value ||
+            Detail::is_forward_list<U>::value
+        ) {
+            // std::ranges::distance is size() for a sized container and the walk for forward_list
+            d().begin_seq(static_cast<std::size_t>(std::ranges::distance(v)));
             for(auto &e : v) {
                 d().begin_elem();
                 process(e);
@@ -757,15 +730,7 @@ private:
                     "and register the derived classes (GEM_REGISTER_ARCHIVABLE), or declare the "
                     "type final"
                 );
-                d().begin_object();
-                bool present = static_cast<bool>(v);
-                d().member("present");
-                process(present);
-                if(present) {
-                    d().member("value");
-                    process(*v);
-                }
-                d().end_object();
+                put_present(v);
             }
         }
         else {
@@ -1082,12 +1047,8 @@ private:
                 typename U::value_type elem{};
                 process(elem);
                 d().end_elem();
-                if constexpr(Detail::is_set_like_v<U>) {
-                    v.insert(std::move(elem));
-                }
-                else {
-                    v.push_back(std::move(elem));
-                }
+                // At the end of a sequence; for a set the hint of input written in order
+                v.insert(v.end(), std::move(elem));
             }
             d().end_seq();
         }
@@ -1111,20 +1072,10 @@ private:
                 d().member("present");
                 process(present);
                 if(present) {
-                    using Pointee = U::element_type;
                     // reset(ptr) serves shared_ptr and a unique_ptr with any deleter alike
-                    // (make_unique cannot build a unique_ptr<T, D>, hence the naked new below).
-                    // A publicly default-constructible pointee is built inline; one whose default
-                    // ctor is private (kept only for de-serialization) is built through the access
-                    // shim it befriends -- the concrete-pointer analogue of the polymorphic
-                    // factory seam.
-                    if constexpr(std::is_default_constructible_v<Pointee>) {
-                        // NOLINTNEXTLINE(modernize-make-shared,modernize-make-unique)
-                        v.reset(new Pointee());
-                    }
-                    else {
-                        v.reset(GAccess::construct_raw<Pointee>());
-                    }
+                    // (make_unique cannot build a unique_ptr<T, D>). The access shim reaches a
+                    // public default constructor and a private one of a pointee that befriends it.
+                    v.reset(GAccess::construct_raw<typename U::element_type>());
                     d().member("value");
                     process(*v);
                 }

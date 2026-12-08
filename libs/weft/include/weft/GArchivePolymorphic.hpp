@@ -299,12 +299,6 @@ private:
 template <typename archive_type, typename smart_ptr_type>
 void gem_serialize_pointer(archive_type &ar, smart_ptr_type &p) {
     using T = smart_ptr_type::element_type;
-    static_assert(
-        requires { typename T::gemfony_common_root_t; },
-        "gem_serialize_pointer: the pointer's element type must be a GCommonInterfaceT hierarchy "
-        "type "
-        "(exposing gemfony_common_root_t) to be dispatched polymorphically"
-    );
     using Root = T::gemfony_common_root_t;
 
     // The pointer serializes as ONE nested object {present[, tag, data]} so that,
