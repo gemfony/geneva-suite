@@ -98,8 +98,8 @@ void writeSpecs(const ScanSpecs &parser, char type, std::string &out) {
 /** @brief The specifications @p parser read, in the parser's syntax @param parser The parser */
 std::string written(const ScanSpecs &parser) {
     std::string out;
-    if(parser.simple_scan_items.value_or(0) > 0) {
-        return "s(" + text(*parser.simple_scan_items) + ")";
+    if(const auto n_items = parser.simple_scan_items.value_or(0); n_items > 0) {
+        return "s(" + text(n_items) + ")";
     }
     writeSpecs<double>(parser, 'd', out);
     writeSpecs<float>(parser, 'f', out);
