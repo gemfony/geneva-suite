@@ -2,8 +2,9 @@ This directory contains programs whose results are meant for the eye.
 GRandomUsage and DependentDistributionTests write files from which the ROOT
 analysis toolkit (http://root.cern.ch) draws random number distributions.
 
-GRandomThroughput measures raw proxy throughput for a single random-number
-source (--source), but is sort-bound and does not differentiate the sources.
+GRandomThroughput measures the throughput of one random-number source
+(--source) with one or more threads that draw at the same time (--threads),
+each through a proxy of its own.
 
 Registered as tests, they are smoke runs: a crash, a hang or an exception turns
 them red. GRandomUsage's macro is in addition checked to hold every number drawn,

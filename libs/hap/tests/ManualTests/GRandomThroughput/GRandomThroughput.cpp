@@ -1,10 +1,12 @@
 /**
  * @file GRandomThroughput.cpp
  *
- * A benchmark of one random source (--source): it fills a vector with uniform values through a proxy
- * and sorts it, --cycles times, and prints the numbers per second. The sort dominates, so the
- * figure hardly tells the sources apart. It checks nothing; registered as a test once per source
- * with a few cycles, it is a smoke run of each source's draw path.
+ * A benchmark of one random source (--source): --threads threads, each with a proxy of its own,
+ * draw --cycles times --package_size uniform values and drop them into a sink, and the program prints
+ * the numbers per second of all threads together. Nothing but the draw is timed, so the figure tells
+ * the sources apart, also under contention when several threads draw at once. It checks nothing;
+ * registered as a test once per source with a few cycles, it is a smoke run of each source's draw
+ * path.
  */
 
 /********************************************************************************
@@ -37,10 +39,10 @@
  ********************************************************************************/
 
 // Standard header files go here
-#include <algorithm>
+#include <barrier>
 #include <chrono>
+#include <cstdint>
 #include <iostream>
-#include <mutex>
 #include <random>
 #include <string>
 #include <thread>
@@ -50,45 +52,69 @@
 #include "common/GCommandLineParser.hpp"
 #include "common/GFatalReport.hpp"
 #include "common/GParserBuilder.hpp"
-#include "hap/GRandomDistributionsT.hpp"
 #include "hap/GRandomT.hpp"
 
 /******************************************************************************/
 /**
- * @brief Times one source: fill+sort a payload n_cycles times and report numbers/s.
+ * @brief Times one source: n_threads threads draw n_cycles * package_size values each.
  *
- * Templated on the random source so the same loop measures QUEUE, LOCAL, STAGED
- * and QUARANTINE identically (the proxy is the only thing that differs).
+ * Each thread builds its proxy before the clock starts (the first proxy starts the factory's
+ * producers), then all threads start drawing together; the clock stops when the last one is done.
+ * The values go into a sink, so that the draw is all that is measured.
  *
- * @tparam S The random source the proxy draws from
- * @return The achieved throughput in double random numbers per second
+ * @tparam S The random source the proxies draw from
+ * @param n_threads The number of threads that draw at the same time, each with its own proxy
+ * @param package_size The number of values one cycle draws
+ * @param n_cycles The number of cycles of each thread
+ * @param lo The lower boundary of the values
+ * @param hi The upper boundary of the values
+ * @return The achieved throughput of all threads together, in double random numbers per second
  */
 template <Gem::Hap::RandomSource S>
-double runMeasurement(std::uint32_t package_size, std::uint32_t n_cycles, double lo, double hi) {
-    Gem::Hap::GRandomT<S> gr;
-    std::vector<double> payload(package_size);
-    // Drawing with the proxy of the dependent type changes the distribution; the check does not see
-    // that call as a change
-    // NOLINTNEXTLINE(misc-const-correctness)
-    std::uniform_real_distribution<double> uniform_real(lo, hi);
+double runMeasurement(
+    std::uint32_t n_threads,
+    std::uint32_t package_size,
+    std::uint32_t n_cycles,
+    double lo,
+    double hi
+) {
+    std::barrier start(static_cast<std::ptrdiff_t>(n_threads) + 1);
+    std::vector<std::thread> threads;
+    threads.reserve(n_threads);
+    for(std::uint32_t t = 0; t < n_threads; ++t) {
+        threads.emplace_back([&start, package_size, n_cycles, lo, hi] {
+            Gem::Hap::GRandomT<S> gr;
+            // Drawing with the proxy of the dependent type changes the distribution; the check
+            // does not see that call as a change
+            // NOLINTNEXTLINE(misc-const-correctness)
+            std::uniform_real_distribution<double> uniform_real(lo, hi);
+            volatile double sink = 0.;
+            start.arrive_and_wait();
+            for(std::uint32_t c = 0; c < n_cycles; c++) {
+                for(std::uint32_t i = 0; i < package_size; i++) {
+                    sink = sink + uniform_real(gr);
+                }
+            }
+        });
+    }
 
+    start.arrive_and_wait();
     std::chrono::steady_clock::time_point const start_time = std::chrono::steady_clock::now();
-    for(std::uint32_t c = 0; c < n_cycles; c++) {
-        for(auto &p : payload) {
-            p = uniform_real(gr);
-        }
-        std::ranges::sort(payload);
+    for(auto &t : threads) {
+        t.join();
     }
     std::chrono::steady_clock::time_point const end_time = std::chrono::steady_clock::now();
     std::chrono::duration<double> const duration = end_time - start_time;
 
-    return static_cast<double>(n_cycles * package_size) / duration.count();
+    return static_cast<double>(n_threads) * static_cast<double>(n_cycles) *
+           static_cast<double>(package_size) / duration.count();
 }
 
 // NOLINTNEXTLINE(readability-function-size) -- main() of a manual test: CLI parsing, then a switch selecting which RandomSource to benchmark via runMeasurement()
 int main(int argc, char **argv) {
     Gem::Common::installFatalReport(); // an error nobody handles: its message and the exit code 1
     std::uint16_t n_producer_threads = 4;
+    std::uint32_t n_threads = 1;
     std::uint32_t package_size = 10000;
     std::uint32_t n_cycles = 1000;
     double lower_boundary = 0.;
@@ -110,12 +136,21 @@ int main(int argc, char **argv) {
     );
 
     gpb.registerCLParameter<std::uint32_t>(
+        "threads,t",
+        n_threads // the variable to be filled
+        ,
+        n_threads // the default
+        ,
+        "The number of threads that draw at the same time, each with a proxy of its own"
+    );
+
+    gpb.registerCLParameter<std::uint32_t>(
         "package_size,p",
         package_size // the variable to be filled
         ,
         package_size // the default
         ,
-        "The amount of random numbers to be read in one go"
+        "The number of random numbers one cycle draws"
     );
 
     gpb.registerCLParameter<std::uint32_t>(
@@ -124,7 +159,7 @@ int main(int argc, char **argv) {
         ,
         n_cycles // the default
         ,
-        "The number of times that a vector should be filled with random numbers"
+        "The number of times each thread draws package_size random numbers"
     );
 
     gpb.registerCLParameter<double>(
@@ -158,6 +193,10 @@ int main(int argc, char **argv) {
     if(Gem::Common::GCL_HELP_REQUESTED == gpb.parseCommandLine(argc, argv, true /*verbose*/)) {
         return 0;
     }
+    if(n_threads == 0) {
+        std::cerr << "Error: --threads must be at least 1" << '\n';
+        return 1;
+    }
 
     //----------------------------------------------------------------
 
@@ -169,6 +208,7 @@ int main(int argc, char **argv) {
     double throughput = 0.;
     if(source == "queue") {
         throughput = runMeasurement<Gem::Hap::RandomSource::QUEUE>(
+            n_threads,
             package_size,
             n_cycles,
             lower_boundary,
@@ -177,6 +217,7 @@ int main(int argc, char **argv) {
     }
     else if(source == "local") {
         throughput = runMeasurement<Gem::Hap::RandomSource::LOCAL>(
+            n_threads,
             package_size,
             n_cycles,
             lower_boundary,
@@ -185,6 +226,7 @@ int main(int argc, char **argv) {
     }
     else if(source == "staged") {
         throughput = runMeasurement<Gem::Hap::RandomSource::STAGED>(
+            n_threads,
             package_size,
             n_cycles,
             lower_boundary,
@@ -193,6 +235,7 @@ int main(int argc, char **argv) {
     }
     else if(source == "quarantine") {
         throughput = runMeasurement<Gem::Hap::RandomSource::QUARANTINE>(
+            n_threads,
             package_size,
             n_cycles,
             lower_boundary,
@@ -207,6 +250,7 @@ int main(int argc, char **argv) {
 
     // Let the audience know
     double const megabytes = 8. * throughput / (1024 * 1024);
-    std::cout << "[" << source << "] achieved a throughput of " << throughput
-              << " double random numbers/s (equivalent to " << megabytes << " MB/s)" << '\n';
+    std::cout << "[" << source << ", " << n_threads << " threads] achieved a throughput of "
+              << throughput << " double random numbers/s (equivalent to " << megabytes << " MB/s)"
+              << '\n';
 }
