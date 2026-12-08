@@ -53,9 +53,9 @@
 #include "geneva/GenevaHelperFunctions.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
-#include "geneva/oa/GBaseParChildPersonalityTraits.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
 #include "geneva/oa/GParentChildAlgorithm.hpp"
+#include "geneva/oa/GParentChildPersonalityTraits.hpp"
 #include "weft/GArchivePolymorphic.hpp"
 
 using namespace Gem::Geneva;
@@ -113,7 +113,7 @@ public:
     static constexpr std::string_view class_name = "GTournamentAlgorithm";
     static constexpr std::string_view oa_algorithm_name = "Tournament Algorithm";
     static constexpr std::string_view oa_mnemonic = "tournament";
-    using personality_traits_type = OA::GBaseParChildPersonalityTraits;
+    using personality_traits_type = OA::GParentChildPersonalityTraits;
     using settings_type = GTournamentSettings;
 
     [[nodiscard]] settings_type &settings() override {

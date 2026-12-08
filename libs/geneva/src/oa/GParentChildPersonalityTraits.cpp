@@ -27,7 +27,7 @@
  *
  ********************************************************************************/
 
-#include "geneva/oa/GBaseParChildPersonalityTraits.hpp"
+#include "geneva/oa/GParentChildPersonalityTraits.hpp"
 
 #include "common/GCommonInterfaceT.hpp"
 #include "common/GExceptions.hpp"
@@ -40,7 +40,7 @@
 #include <utility>
 
 GEM_REGISTER_ARCHIVABLE(
-    Gem::Geneva::OptimizationAlgorithms::GBaseParChildPersonalityTraits
+    Gem::Geneva::OptimizationAlgorithms::GParentChildPersonalityTraits
 ) // NOLINT
 namespace Gem::Geneva::OptimizationAlgorithms {
 
@@ -54,7 +54,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  *
  * @return true if this object is currently a parent, false otherwise
  */
-bool GBaseParChildPersonalityTraits::isParent() const {
+bool GParentChildPersonalityTraits::isParent() const {
     return is_parent_;
 }
 
@@ -69,7 +69,7 @@ bool GBaseParChildPersonalityTraits::isParent() const {
  *
  * @return true if this individual was already a parent before the call, false if it was a child
  */
-bool GBaseParChildPersonalityTraits::setIsParent() {
+bool GParentChildPersonalityTraits::setIsParent() {
     return std::exchange(is_parent_, true);
 }
 
@@ -84,7 +84,7 @@ bool GBaseParChildPersonalityTraits::setIsParent() {
  *
  * @return true if this individual was previously a parent, false if it was already a child
  */
-bool GBaseParChildPersonalityTraits::setIsChild() {
+bool GParentChildPersonalityTraits::setIsChild() {
     return std::exchange(is_parent_, false);
 }
 
@@ -99,7 +99,7 @@ bool GBaseParChildPersonalityTraits::setIsChild() {
  *
  * @param parent_id The id (population position) of the individual's parent
  */
-void GBaseParChildPersonalityTraits::setParentId(std::size_t parent_id) {
+void GParentChildPersonalityTraits::setParentId(std::size_t parent_id) {
     parent_id_ = parent_id;
 }
 
@@ -115,7 +115,7 @@ void GBaseParChildPersonalityTraits::setParentId(std::size_t parent_id) {
  *
  * @return The parent's id; throws a GException if the parent id is unset
  */
-std::size_t GBaseParChildPersonalityTraits::parentId() const {
+std::size_t GParentChildPersonalityTraits::parentId() const {
     // Not a checkThat(): clang-tidy's optional-access analysis does not see through it
     if(parent_id_) {
         return *parent_id_;
@@ -134,7 +134,7 @@ std::size_t GBaseParChildPersonalityTraits::parentId() const {
  *
  * @return true if a parent id has been set, false otherwise
  */
-bool GBaseParChildPersonalityTraits::parentIdSet() const {
+bool GParentChildPersonalityTraits::parentIdSet() const {
     return parent_id_.has_value();
 }
 
@@ -147,7 +147,7 @@ bool GBaseParChildPersonalityTraits::parentIdSet() const {
 /**
  * @brief Marks the parent id as unset
  */
-void GBaseParChildPersonalityTraits::unsetParentId() {
+void GParentChildPersonalityTraits::unsetParentId() {
     parent_id_.reset();
 }
 
@@ -162,7 +162,7 @@ void GBaseParChildPersonalityTraits::unsetParentId() {
  *
  * @return Whether the traits were changed (always true)
  */
-bool GBaseParChildPersonalityTraits::modifyForTest() {
+bool GParentChildPersonalityTraits::modifyForTest() {
     GPositionPersonalityTraits::modifyForTest();
     is_parent_ = not is_parent_;
     return true;

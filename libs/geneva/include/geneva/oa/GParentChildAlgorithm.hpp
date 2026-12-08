@@ -54,8 +54,8 @@
 #include "common/GReflectiveInterfaceT.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GGenome.hpp"
-#include "geneva/oa/GBaseParChildPersonalityTraits.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
+#include "geneva/oa/GParentChildPersonalityTraits.hpp"
 
 namespace Gem::Geneva::Genome {
 class GGenome;

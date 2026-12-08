@@ -1130,7 +1130,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   in it as in every mode.
 - **`GParChild` is `GParentChildAlgorithm`** (source-breaking): the public base of the algorithms with
   parents and children, `geneva/oa/GParentChildAlgorithm.hpp`, and its settings `GParChildSettings`
-  are `GParentChildSettings`. A program's own algorithm derives as
+  are `GParentChildSettings`; the personality traits of its individuals, `GBaseParChildPersonalityTraits`,
+  are `GParentChildPersonalityTraits` (`geneva/oa/GParentChildPersonalityTraits.hpp`, also the name in
+  checkpoints). A program's own algorithm derives as
   `GOptimizationAlgorithmT<GMyAlgorithm, GParentChildAlgorithm>`; the example
   `03-controlling-runs/parent-child-algorithm` shows one.
 - **The genome builder's add calls say what their numbers are.** `addDouble(2, -5., 5.)` compiled
@@ -1343,12 +1345,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   traits derive from `GPositionPersonalityTraits`, as a user's traits class must. Removed, as
   written but never read: sep-CMA-ES's `setRank()` / `getRank()`, the `GParetoTag` mixin of the
   EA's and sep-CMA-ES's traits (`isOnParetoFront()`, `setIsNotOnParetoFront()`,
-  `resetParetoTag()`), and the parent counter of `GBaseParChildPersonalityTraits`
+  `resetParetoTag()`), and the parent counter of `GParentChildPersonalityTraits`
   (`getParentCounter()`; `isParent()` stays). Checkpoints written before this change do not load.
 - **The EA and sep-CMA-ES install the general traits** (source-breaking): their traits classes held
   nothing of their own, so `GEvolutionaryAlgorithm_PersonalityTraits` and
   `GSepCmaEvolutionStrategy_PersonalityTraits` (and their headers) are gone. The evolutionary
-  algorithm installs `GBaseParChildPersonalityTraits`, sep-CMA-ES
+  algorithm installs `GParentChildPersonalityTraits`, sep-CMA-ES
   `GPositionPersonalityTraits`; code that named the removed classes names these. Checkpoints of the
   two algorithms written before this change do not load.
 - **Fitness comparisons have four explicit names** (source-breaking): `Gem::Common::isBetter()` and

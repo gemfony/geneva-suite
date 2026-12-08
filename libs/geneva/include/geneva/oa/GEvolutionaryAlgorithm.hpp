@@ -45,9 +45,9 @@
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
-#include "geneva/oa/GBaseParChildPersonalityTraits.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
 #include "geneva/oa/GParentChildAlgorithm.hpp"
+#include "geneva/oa/GParentChildPersonalityTraits.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 
@@ -347,7 +347,7 @@ public:
      * @brief The personality traits getPersonalityTraits_() hands out, the
      * per-individual scratch of this algorithm.
      */
-    using personality_traits_type = GBaseParChildPersonalityTraits;
+    using personality_traits_type = GParentChildPersonalityTraits;
     //! [geneva.oa.identifiers]
 
 private:

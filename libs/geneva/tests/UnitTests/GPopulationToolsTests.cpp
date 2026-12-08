@@ -67,13 +67,13 @@
 #include "geneva/individuals/GParetoBenchmarkIndividual.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp" // StepControl
 #include "geneva/oa/GAntColonyOptimization.hpp"
-#include "geneva/oa/GBaseParChildPersonalityTraits.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
 #include "geneva/oa/GMonitorBase.hpp"
 #include "geneva/oa/GNelderMead.hpp"
 #include "geneva/oa/GParameterScan.hpp"
+#include "geneva/oa/GParentChildPersonalityTraits.hpp"
 #include "geneva/oa/GParetoTools.hpp"
 #include "geneva/oa/GPopulationTools.hpp"
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
@@ -584,7 +584,7 @@ TEST_CASE(
     fill(ea, {1., 2.}, {1., 3., 2., 0.});
     std::vector<std::size_t> const parent_of{0, 1, 1, 0};
     for(std::size_t c = 0; c < parent_of.size(); ++c) {
-        auto const traits = std::make_shared<OA::GBaseParChildPersonalityTraits>();
+        auto const traits = std::make_shared<OA::GParentChildPersonalityTraits>();
         traits->setParentId(parent_of[c]);
         populationOf(ea).at(2 + c)->setPersonality(traits);
     }
@@ -600,18 +600,16 @@ TEST_CASE("the one-fifth rule leaves a child made by cross-over out", "[oa][popu
     ea.settings().step_control = OA::StepControl::ONE_FIFTH;
     fill(ea, {1., 5., 9.}, std::vector<double>(4, 9.));
     for(auto const &ind : ea) {
-        ind->setPersonality(std::make_shared<OA::GBaseParChildPersonalityTraits>());
+        ind->setPersonality(std::make_shared<OA::GParentChildPersonalityTraits>());
     }
     // The best parent was made as a child of the parent now in the last parent slot
-    populationOf(ea).front()->personalityTraits<OA::GBaseParChildPersonalityTraits>().setParentId(
-        2
-    );
+    populationOf(ea).front()->personalityTraits<OA::GParentChildPersonalityTraits>().setParentId(2);
     OA::GOptimizationAlgorithmBaseTestAccess::setIteration(ea, 1);
 
     OA::GParentChildAlgorithmTestAccess::crossOverEveryChild(ea);
     for(std::size_t c = 3; c < ea.size(); ++c) {
         auto &child = *populationOf(ea).at(c);
-        CHECK_FALSE(child.personalityTraits<OA::GBaseParChildPersonalityTraits>().parentIdSet());
+        CHECK_FALSE(child.personalityTraits<OA::GParentChildPersonalityTraits>().parentIdSet());
         child.process(); // the best parent's criterion with another parent's tag: fitness 1
     }
     CHECK(OA::GEvolutionaryAlgorithmTestAccess::offspringSuccess(ea) == 0.);
@@ -1024,7 +1022,7 @@ TEST_CASE(
             CHECK(ind->personality() == "PERSONALITY_NONE");
         }
     };
-    check(shortRun<OA::GEvolutionaryAlgorithm>(3), "GBaseParChildPersonalityTraits");
+    check(shortRun<OA::GEvolutionaryAlgorithm>(3), "GParentChildPersonalityTraits");
     check(shortRun<OA::GSepCmaEvolutionStrategy>(3), "GPositionPersonalityTraits");
 }
 
@@ -1265,7 +1263,7 @@ TEST_CASE(
     auto const nm = shortRun<OA::GNelderMead>(1);
     nm->push_back(GHandOverSphere(1.).clone());
     auto marked = GHandOverSphere(2.).clone();
-    marked->setPersonality(std::make_shared<OA::GBaseParChildPersonalityTraits>());
+    marked->setPersonality(std::make_shared<OA::GParentChildPersonalityTraits>());
     nm->push_back(std::move(marked));
     CHECK_THROWS_WITH(
         nm->optimize(),

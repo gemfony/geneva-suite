@@ -43,8 +43,8 @@
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GAdaptionRules.hpp"
-#include "geneva/oa/GBaseParChildPersonalityTraits.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
+#include "geneva/oa/GParentChildPersonalityTraits.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -218,7 +218,7 @@ void GParentChildAlgorithm::fillChildren_(const std::vector<Origin> &origins) {
         futures.push_back(tp_ptr_->async_schedule([this, child_idx, origin] {
             std::unique_ptr<Genome::GGenome> &child = population()[child_idx];
             child->load(population()[origin.parent]);
-            auto &traits = child->template personalityTraits<GBaseParChildPersonalityTraits>();
+            auto &traits = child->template personalityTraits<GParentChildPersonalityTraits>();
             if(origin.combiner) {
                 child->crossOverInPlace(*population()[*origin.combiner]);
                 traits.unsetParentId();
@@ -302,7 +302,7 @@ void GParentChildAlgorithm::adaptChildren_() {
  * @brief Reconciles the population after a job submission. Identical across the mu/lambda algorithms,
  * so it lives here. The per-algorithm parent/child personality type
  * is obtained through makePersonalityTraits() (the virtual factory), and the parent/child flags are
- * read/written through the GBaseParChildPersonalityTraits base interface -- both are uniform, so no
+ * read/written through the GParentChildPersonalityTraits base interface -- both are uniform, so no
  * concrete-trait knowledge is needed.
  */
 void GParentChildAlgorithm::fixAfterJobSubmission() {
@@ -330,7 +330,7 @@ void GParentChildAlgorithm::fixAfterJobSubmission() {
     // Make sure that parents are at the beginning of the array. The sort is stable: the parents keep
     // their order (position 0 is the best parent, and a child's parent id is a position).
     std::ranges::stable_sort(population(), std::ranges::greater{}, [](const auto &p) {
-        return p->template personalityTraits<GBaseParChildPersonalityTraits>().isParent();
+        return p->template personalityTraits<GParentChildPersonalityTraits>().isParent();
     });
 
     // Attach all surviving old work items to the end of the current population and clear the array of old
@@ -379,10 +379,10 @@ void GParentChildAlgorithm::fixAfterJobSubmission() {
 
     // Mark the first np individuals as parents and the rest as children, so we have a sane population.
     for(auto it = population().begin(); it != population().begin() + np; ++it) {
-        (*it)->template personalityTraits<GBaseParChildPersonalityTraits>().setIsParent();
+        (*it)->template personalityTraits<GParentChildPersonalityTraits>().setIsParent();
     }
     for(auto it = population().begin() + np; it != population().end(); ++it) {
-        (*it)->template personalityTraits<GBaseParChildPersonalityTraits>().setIsChild();
+        (*it)->template personalityTraits<GParentChildPersonalityTraits>().setIsChild();
     }
 
     // We care for too many returned individuals in selectBest(). Older individuals might nevertheless
@@ -445,7 +445,7 @@ std::tuple<std::size_t, std::size_t> GParentChildAlgorithm::adaptionRange() cons
 void GParentChildAlgorithm::markParents() {
     std::vector<std::unique_ptr<Genome::GGenome>>::iterator it;
     for(it = population().begin(); it != population().begin() + this->settings().n_parents; ++it) {
-        (*it)->template personalityTraits<GBaseParChildPersonalityTraits>().setIsParent();
+        (*it)->template personalityTraits<GParentChildPersonalityTraits>().setIsParent();
     }
 }
 
@@ -455,7 +455,7 @@ void GParentChildAlgorithm::markParents() {
  */
 void GParentChildAlgorithm::markChildren() {
     for(auto const &child : population() | std::views::drop(this->settings().n_parents)) {
-        child->template personalityTraits<GBaseParChildPersonalityTraits>().setIsChild();
+        child->template personalityTraits<GParentChildPersonalityTraits>().setIsChild();
     }
 }
 

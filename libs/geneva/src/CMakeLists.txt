@@ -49,7 +49,7 @@ SET ( OPTIMIZATIONSOURCES
     oa/GMetaOptimizationMonitor.cpp
     oa/GParentChildAlgorithm.cpp
     oa/GAdaptionRules.cpp
-    oa/GBaseParChildPersonalityTraits.cpp
+    oa/GParentChildPersonalityTraits.cpp
     oa/GPositionPersonalityTraits.cpp
     oa/GSepCmaEvolutionStrategy.cpp
     oa/GStandardPSO2011.cpp

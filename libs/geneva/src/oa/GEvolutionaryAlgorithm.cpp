@@ -51,9 +51,9 @@
 #include "geneva/genome/GGenomeFixedSizePriorityQueue.hpp"
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
-#include "geneva/oa/GBaseParChildPersonalityTraits.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 #include "geneva/oa/GParentChildAlgorithm.hpp"
+#include "geneva/oa/GParentChildPersonalityTraits.hpp"
 #include "geneva/oa/GParetoTools.hpp"
 #include <algorithm>
 #include <cmath>
@@ -613,7 +613,7 @@ void GType::measureOffspringSuccess_() {
     std::size_t n_success = 0;
     for(std::size_t ci = np; ci < this->size(); ++ci) {
         const auto &traits =
-            population().at(ci)->template personalityTraits<GBaseParChildPersonalityTraits>();
+            population().at(ci)->template personalityTraits<GParentChildPersonalityTraits>();
         if(not traits.parentIdSet()) {
             continue; // no recorded lineage (e.g. a cross-over child) -- leave it out of the estimate
         }
