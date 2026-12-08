@@ -32,7 +32,7 @@
 // build host is x86_64. Validates the NEON SIMD engine WITHOUT the full Geneva
 // stack.
 //
-//   aarch64-linux-gnu-g++ -std=c++23 -O2 -static -I hap/include \
+//   aarch64-linux-gnu-g++ -std=c++23 -O2 -static -I hap/include -I hap/src \
 //       neon_crossarch_selftest.cpp -o neon_crossarch_selftest
 //   qemu-aarch64 ./neon_crossarch_selftest
 //
@@ -48,8 +48,8 @@
 #include <cstdio>
 #include <vector>
 
-#include "hap/GXoshiro256pp.hpp"     // scalar reference
-#include "hap/GXoshiro256ppSIMD.hpp" // NEON engine under test
+#include "GXoshiro256ppSIMD.hpp" // NEON engine under test
+#include "hap/GXoshiro256pp.hpp" // scalar reference
 
 using namespace Gem::Hap;
 using u64 = std::uint64_t;

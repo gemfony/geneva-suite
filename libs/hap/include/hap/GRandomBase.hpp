@@ -32,22 +32,8 @@
 // Global checks, defines and includes needed for all of Geneva
 #include "common/GGlobalDefines.hpp"
 
-// Standard headers go here
-
-#include <algorithm>
-#include <cassert>
-#include <cmath>
-#include <cstdlib>
-#include <ctime>
-#include <iomanip>
-#include <iostream>
-#include <random>
-#include <sstream>
-
 // Hap headers go here
-#include "hap/GHapEnums.hpp"
-#include "hap/GRandomDefines.hpp"
-#include "hap/GRandomFactory.hpp"
+#include "hap/GRandomFactory.hpp" // G_CPU_BASE_GENERATOR
 
 /******************************************************************************/
 
@@ -55,13 +41,13 @@ namespace Gem::Hap {
 
 /******************************************************************************/
 /**
- * This class defines ways of obtaining different random number distributions
- * from "raw" random numbers, which can be obtained in derived classes using
- * various different ways.
+ * The interface of hap's random-number proxies: a uniform random bit generator of 64-bit words, for
+ * the distributions of the standard library and of hap. Where the words come from is decided by the
+ * derived class (GRandomT); code that draws takes a GRandomBase & and does not depend on the source.
  */
 class GRandomBase {
 public:
-    /** @brief Helps to use this object as a generator for C++11 std::distributions */
+    /** @brief Helps to use this object as a generator for the distributions of the standard library */
     using result_type = G_CPU_BASE_GENERATOR::result_type;
 
     /***************************************************************************/
@@ -72,7 +58,7 @@ public:
     /**
      * @brief Retrieves a single "raw" uniformly distributed random item.
      *
-     * Acts as the call operator required by the C++11 UniformRandomBitGenerator
+     * Acts as the call operator required by the uniform random bit generator
      * interface, forwarding to the derived class' int_random() implementation.
      * Defined inline: this is the hot draw path of every distribution built on
      * a hap random proxy, so it costs no out-of-line forwarder call (the virtual
@@ -87,36 +73,28 @@ public:
     /***************************************************************************/
     // Prevent copying
     GRandomBase(const GRandomBase &) = delete;
-    GRandomBase(const GRandomBase &&) = delete;
     GRandomBase &operator=(const GRandomBase &) = delete;
-    GRandomBase &operator=(const GRandomBase &&) = delete;
 
     /***************************************************************************/
     /**
-	  * This function is part of the standard interface of C++11 random number
-	  * engines. It returns the minimum value returned by the generator. Since
-	  * this class acts as a proxy for a wrapped generator or a generator running
-	  * as a factory, we simply return the base generators min()-Value.
+	  * The smallest value a draw can return, as the uniform random bit generator interface asks:
+	  * that of the base generator.
 	  *
 	  * @return The minimum value the underlying base generator can produce
 	  */
-    static constexpr result_type(min)() {
-        // NOLINTNEXTLINE(readability-redundant-parentheses): stops the min/max macros of <windows.h> (MSVC) from expanding
-        return (G_CPU_BASE_GENERATOR::min)();
+    static constexpr result_type min() {
+        return G_CPU_BASE_GENERATOR::min();
     }
 
     /***************************************************************************/
     /**
-	  * This function is part of the standard interface of C++11 random number
-	  * engines. It returns the maximum value returned by the generator. Since
-	  * this class acts as a proxy for a wrapped generator or a generator running
-	  * as a factory, we simply return the base generators max()-Value.
+	  * The largest value a draw can return, as the uniform random bit generator interface asks:
+	  * that of the base generator.
 	  *
 	  * @return The maximum value the underlying base generator can produce
 	  */
-    static constexpr result_type(max)() {
-        // NOLINTNEXTLINE(readability-redundant-parentheses): stops the min/max macros of <windows.h> (MSVC) from expanding
-        return (G_CPU_BASE_GENERATOR::max)();
+    static constexpr result_type max() {
+        return G_CPU_BASE_GENERATOR::max();
     }
 
 private:

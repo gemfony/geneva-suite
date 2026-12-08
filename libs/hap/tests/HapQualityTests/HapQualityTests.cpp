@@ -30,8 +30,8 @@
 /*
  * The statistical quality of the numbers hap delivers, and the contract of its engines.
  *
- * The source cases draw a million words from a proxy of each source (QUEUE, LOCAL, STAGED,
- * QUARANTINE) and check what any sound generator shows: values uniform on [0,1)
+ * The source cases draw a million words from a proxy of each source (QUEUE, LOCAL) and
+ * check what any sound generator shows: values uniform on [0,1)
  * (Kolmogorov-Smirnov), uniform top bits (chi-squared), no correlation of neighbours, half of all
  * bits set. They run through the shipped pipeline -- the producers, the shared pools, and the SIMD
  * bulk refill on hosts where it is compiled in -- so a broken lane, a package served in pieces, or a
@@ -70,12 +70,10 @@ TEMPLATE_TEST_CASE(
     "Hap quality: the words of a source are uniform and independent",
     "[hap][quality]",
     GRandomT<RandomSource::QUEUE>,
-    GRandomT<RandomSource::LOCAL>,
-    GRandomT<RandomSource::STAGED>,
-    GRandomT<RandomSource::QUARANTINE>
+    GRandomT<RandomSource::LOCAL>
 ) {
-    // A million words cross many packages (QUEUE: 10000 words each), chunks and pool refills
-    // (STAGED and QUARANTINE: 4096 words each), so the seams between them are checked as well.
+    // A million words cross many packages (QUEUE: 10000 words each), so the seams between them are
+    // checked as well.
     TestType rng;
     std::vector<std::uint64_t> words(N);
     for(auto &w : words) {
