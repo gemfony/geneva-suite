@@ -65,6 +65,9 @@ if(NOT DEFINED KILL_AFTER)
     set(KILL_AFTER 10)
 endif()
 
+# A launcher that stays after MPI_Abort with no rank of its job left is ended by
+# endStrandedLauncher.sh (it says why: a deadlock in Open MPI's launcher); where bash is missing,
+# such a launcher counts as a job that did not end
 find_program(_timeout_program timeout)
 if(_timeout_program)
     set(_run ${_timeout_program} --kill-after=${KILL_AFTER} ${LIMIT} ${COMMAND})
@@ -72,6 +75,10 @@ if(_timeout_program)
 else()
     set(_run ${COMMAND})
     set(_backstop ${LIMIT})
+endif()
+find_program(_bash_program bash)
+if(_bash_program)
+    list(PREPEND _run ${_bash_program} ${CMAKE_CURRENT_LIST_DIR}/endStrandedLauncher.sh)
 endif()
 
 string(TIMESTAMP _started "%s" UTC)
@@ -98,10 +105,16 @@ if((_timeout_program AND (_rc STREQUAL "124" OR _elapsed GREATER LIMIT)) OR _rc 
     message(FATAL_ERROR "FAIL: the job did not end within ${LIMIT} s (${_rc}); "
         "processes named GCourtierMpiCas still running: ${_left}")
 endif()
-# The job ended, but the launcher by a signal (a text instead of a number): Open MPI 5.0.10's
-# prterun was seen to crash in PMIx_server_finalize while it tore a job down after MPI_Abort. That
-# is a non-zero end of the job -- all a job that must end otherwise asks for; one that must end
-# with 0 or with a given code fails.
+# The job ended, but the launcher by a signal (a text instead of a number; through
+# endStrandedLauncher.sh 128 plus the signal's number, an ordinary non-zero end), or it was ended
+# after MPI_Abort with no rank left (endStrandedLauncher.sh): Open MPI 5.0.10's prterun was seen to
+# crash in PMIx_server_finalize, and to deadlock, while it tore a job down after MPI_Abort. That is
+# a non-zero end of the job -- all a job that must end otherwise asks for; one that must end with 0
+# or with a given code fails.
+string(FIND "${_out}" "the launcher stayed after MPI_Abort with no rank left" _at)
+if(NOT _at EQUAL -1)
+    set(_rc "SIGKILL: it stayed after MPI_Abort with no rank left")
+endif()
 if(NOT _rc MATCHES "^-?[0-9]+$")
     if(NOT EXPECT_EXIT STREQUAL "nonzero")
         message(FATAL_ERROR
