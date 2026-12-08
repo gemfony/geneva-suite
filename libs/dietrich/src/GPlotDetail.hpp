@@ -275,8 +275,11 @@ inline std::vector<PlotMarker> padMarkers(const PlotPad &pad) {
 }
 
 /**
- * @brief The coordinates of a marker, x, y and (on a 3-d pad) z, each as a stream writes it
+ * @brief The coordinates of a marker, x, y and (where the pad is drawn in 3-d) z, each as a stream
+ * writes it
  * @param m The marker
+ * @param three_d Whether the pad is drawn in 3-d: a 2-d histogram that ROOT draws as a surface is
+ *        drawn flat by the script backends, and its markers' heights are left out there
  * @param separator What stands between two of them
  * @param open What stands before each (a list's bracket, say)
  * @param close What stands after each
@@ -284,13 +287,14 @@ inline std::vector<PlotMarker> padMarkers(const PlotPad &pad) {
  */
 inline std::string markerCoordinates(
     const PlotMarker &m,
+    bool three_d,
     std::string_view separator,
     std::string_view open = "",
     std::string_view close = ""
 ) {
     Gem::Common::GClassicStream out;
     out << open << m.x << close << separator << open << m.y << close;
-    if(m.z.has_value()) {
+    if(three_d and m.z.has_value()) {
         out << separator << open << *m.z << close;
     }
     return out.str();

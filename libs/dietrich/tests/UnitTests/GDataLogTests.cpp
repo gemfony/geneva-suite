@@ -2050,14 +2050,50 @@ TEST_CASE(
     CHECK(textOf(series[1].at("drawing_args")) == "BOX");
     CHECK(render(pad, PlotBackend::ROOT).contains("->Draw(\"BOX,same\");"));
 
-    // Arguments that are not one of ROOT's 2-d options are taken as they are
-    GPlotSpec own = boxes;
-    own.drawing_args = "LEGO2 same";
-    const std::vector<Series> own_pad{
-        Series{boxes, {{0., 0.}, {1., 1.}}},
-        Series{own, {{0.5, 0.5}, {0.2, 0.8}}}
-    };
-    CHECK(render(own_pad, PlotBackend::ROOT).contains("->Draw(\"LEGO2 same\");"));
+    // Any option of an overlay is laid over the primary, in whatever case it is written; one that
+    // says "same" itself is taken as it is
+    for(const auto &[args, drawn] : std::vector<std::pair<std::string, std::string>>{
+            {"COL", "COL,same"},
+            {"colz", "colz,same"},
+            {"LEGO2", "LEGO2,same"},
+            {"LEGO2 same", "LEGO2 same"},
+            {"SURF Same", "SURF Same"}
+        }) {
+        GPlotSpec own = boxes;
+        own.drawing_args = args;
+        const std::vector<Series> own_pad{
+            Series{boxes, {{0., 0.}, {1., 1.}}},
+            Series{own, {{0.5, 0.5}, {0.2, 0.8}}}
+        };
+        CHECK(render(own_pad, PlotBackend::ROOT).contains("->Draw(\"" + drawn + "\");"));
+    }
+}
+
+/******************************************************************************/
+// matplotlib and Octave draw a 2-d histogram flat, also where ROOT draws it as a surface: a
+// marker of such a pad carries a height (ROOT's pad is 3-d), which the flat drawing leaves out.
+TEST_CASE("a marker of a 2-d histogram drawn flat is placed without its height", "[plotting]") {
+    GPlotSpec lego = histogramOf(PlotKind::HIST_2D, 10);
+    lego.n_bins_y = 10;
+    lego.drawing_args = "LEGO";
+    lego.markers.push_back(
+        PlotMarker{.x = 1.5, .y = 2.5, .z = 7., .shape = Marker::OPEN_CIRCLE, .label = "opt"}
+    );
+    const std::vector<Series> pad{Series{lego, {{1., 2.}, {2., 3.}}}};
+
+    const std::string py = render(pad, PlotBackend::MATPLOTLIB);
+    CHECK(py.contains("ax.plot([1.5], [2.5], marker="));
+    CHECK(py.contains("ax.annotate(\"opt\", (1.5, 2.5)"));
+    CHECK_FALSE(py.contains("[7]"));
+    CHECK_FALSE(py.contains("ax.text(1.5, 2.5, 7"));
+
+    const std::string m = render(pad, PlotBackend::OCTAVE);
+    CHECK(m.contains("plot(1.5, 2.5, 'LineStyle'"));
+    CHECK(m.contains("text(1.5, 2.5, '"));
+    CHECK_FALSE(m.contains("plot3(1.5"));
+
+    // ROOT draws the pad in 3-d and the marker at its height
+    CHECK(render(pad, PlotBackend::ROOT).contains("SetPoint(0, 1.5, 2.5, 7)"));
 }
 
 /******************************************************************************/

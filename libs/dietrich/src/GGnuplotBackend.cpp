@@ -239,7 +239,8 @@ void emitDatablocks(
         if(const auto markers = padMarkers(pad); not markers.empty()) {
             result << "$M" << pad_idx << " << EOD" << '\n';
             for(const auto &m : markers) {
-                result << markerCoordinates(m, " ") << '\n';
+                // gnuplot draws the graphs only, whose markers carry a height exactly on a 3-d pad
+                result << markerCoordinates(m, m.z.has_value(), " ") << '\n';
             }
             result << "EOD" << '\n';
         }
@@ -389,7 +390,7 @@ void emitMultiplot(
         for(const auto &[pos, m] : Gem::Common::enumerate(markers)) {
             if(not m.label.empty()) {
                 result << indent << "set label " << pos + 1 << " \"" << backslashEscape(m.label)
-                       << "\" at " << markerCoordinates(m, ",")
+                       << "\" at " << markerCoordinates(m, m.z.has_value(), ",")
                        << " offset character 1,0 textcolor rgb \"" << scriptColour(m.colour).hex
                        << "\" front" << '\n';
                 labelled = true;

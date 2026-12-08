@@ -589,30 +589,6 @@ void emitRootTitle(
     }
 }
 
-/**
- * @brief ROOT's draw options of a 2-d histogram that the ROOT backend lays over the pad's primary
- * with "same" when an overlay names one of them as its drawing arguments
- */
-constexpr std::array<std::string_view, 17> ROOT_2D_OPTIONS{
-    "SURF1",
-    "SURF2Z",
-    "SURF3",
-    "SURF4",
-    "CONTZ",
-    "CONT1",
-    "CONT2",
-    "CONT3",
-    "TEXT",
-    "SCAT",
-    "BOX",
-    "ARR",
-    "COLZ",
-    "LEGO",
-    "LEGO1",
-    "SURF1POL",
-    "SURF1CYL"
-};
-
 /** @brief The offset of an axis title of a 3-d graph seen from above (a colour map or contours) */
 constexpr double GRAPH_3D_FLAT_TITLE_OFFSET = 1.25;
 
@@ -748,6 +724,18 @@ std::string legendObjectOf(const RootSeries &s) {
 }
 
 /**
+ * @param option A ROOT draw option
+ * @return Whether it holds "same" (in any case): it is then drawn over what the pad holds
+ */
+bool holdsSame(const std::string &option) {
+    const auto upper =
+        option |
+        std::views::transform([](unsigned char c) { return static_cast<char>(std::toupper(c)); }) |
+        std::ranges::to<std::string>();
+    return upper.contains("SAME");
+}
+
+/**
  * ROOT's draw option of a series: its spec's drawing arguments, or one made from its draw
  * style or its kind, with "same" for an overlay where ROOT needs it.
  *
@@ -781,10 +769,9 @@ std::string drawOptionOf(const RootSeries &s) {
         }
         return s.secondary ? "same" : "";
     case PlotKind::HIST_2D:
-        // Drawing arguments that are one of ROOT's 2-d options are laid over the pad's primary with
-        // "same"; any others are taken as they are.
-        if(own.empty() or std::ranges::contains(ROOT_2D_OPTIONS, std::string_view{own})) {
-            return s.secondary ? own + ",same" : own;
+        // An overlay is laid over the pad's primary: without "same" ROOT would clear the pad first
+        if(s.secondary and not holdsSame(own)) {
+            return own + ",same";
         }
         return own;
     case PlotKind::FUNCTION_1D:
@@ -1760,7 +1747,8 @@ std::string rootMarkers(const PlotPad &pad, std::size_t place, const std::string
             // On a 3-d pad: a poly-marker of one point in the pad's 3-d view
             out << indent << "TPolyMarker3D *" << name << " = new TPolyMarker3D(1, "
                 << std::to_underlying(m.shape) << ");" << '\n'
-                << indent << name << "->SetPoint(0, " << markerCoordinates(m, ", ") << ");" << '\n'
+                << indent << name << "->SetPoint(0, " << markerCoordinates(m, true, ", ") << ");"
+                << '\n'
                 << indent << name << "->SetMarkerColor(" << std::to_underlying(m.colour) << ");"
                 << '\n'
                 << indent << name << "->SetMarkerSize(" << m.size << ");" << '\n'
@@ -1779,7 +1767,7 @@ std::string rootMarkers(const PlotPad &pad, std::size_t place, const std::string
             // the pad has been painted
             const std::string label = "marker_label_" + id;
             out << indent << "gPad->Update();" << '\n'
-                << indent << "Double_t " << name << "_at[3] = {" << markerCoordinates(m, ", ")
+                << indent << "Double_t " << name << "_at[3] = {" << markerCoordinates(m, true, ", ")
                 << "};" << '\n'
                 << indent << "Double_t " << name << "_on[3];" << '\n'
                 << indent << "gPad->GetView()->WCtoNDC(" << name << "_at, " << name << "_on);"

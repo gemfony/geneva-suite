@@ -115,16 +115,17 @@ std::string_view octMarker(Marker m) {
 
 /**
  * @brief The markers of a pad (padMarkers()), drawn after its data and outside its legend, each a
- * one-point plot without a line, and a label beside its point
+ * one-point plot without a line, and a label beside its point; on a flat subplot without their
+ * heights
  */
-std::string octMarkers(const PlotPad &pad) {
+std::string octMarkers(const PlotPad &pad, bool three_d) {
     GClassicStream out;
     for(const auto &m : padMarkers(pad)) {
         const auto [r, g, b] = scriptColour(m.colour).rgb;
         GClassicStream colour;
         colour << "[" << r << " " << g << " " << b << "]";
         if(m.shape != Marker::NONE) {
-            out << (m.z.has_value() ? "plot3(" : "plot(") << markerCoordinates(m, ", ")
+            out << (three_d ? "plot3(" : "plot(") << markerCoordinates(m, three_d, ", ")
                 << ", 'LineStyle', 'none', 'Marker', '" << octMarker(m.shape) << "', 'MarkerSize', "
                 << 6. * m.size << ", 'Color', " << colour.str() << ", 'MarkerFaceColor', "
                 << (isOpenMarker(m.shape) ? std::string{"'none'"} : colour.str()) << ");" << '\n';
@@ -133,7 +134,7 @@ std::string octMarkers(const PlotPad &pad) {
             // Octave has no offset for a text, so leading spaces keep it off the marker: two
             // per unit of the marker's size.
             const auto gap = static_cast<std::size_t>(2. * std::ceil(std::max(m.size, 1.)));
-            out << "text(" << markerCoordinates(m, ", ") << ", '" << std::string(gap, ' ')
+            out << "text(" << markerCoordinates(m, three_d, ", ") << ", '" << std::string(gap, ' ')
                 << octaveEscape(m.label) << "', 'Color', " << colour.str() << ");" << '\n';
         }
     }
@@ -424,7 +425,7 @@ std::string emitOctave(const PlotDocument &document) {
             result << octPlotCall(sp, scriptKindOf(sp, OCTAVE_BACKEND)) << "cs_{end + 1} = c_;"
                    << '\n';
         }
-        result << octMarkers(plot_pad);
+        result << octMarkers(plot_pad, three_d);
         // The legend the description lists (scriptLegendEntries()). Its samples are line objects
         // of their own, drawn at no point (NaN) in the series' colour as the description says --
         // a line, markers, both, or a filled square for a fill or a colour map -- and handed to

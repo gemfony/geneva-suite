@@ -85,23 +85,23 @@ std::string_view mplMarker(Marker m) {
 
 /**
  * @brief The markers of a pad (padMarkers()), drawn after its data and outside its legend, each a
- * one-point plot at zorder 5, and a label beside its point
+ * one-point plot at zorder 5, and a label beside its point; on a flat Axes without their heights
  */
-std::string mplMarkers(const PlotPad &pad) {
+std::string mplMarkers(const PlotPad &pad, bool three_d) {
     GClassicStream out;
     for(const auto &m : padMarkers(pad)) {
         const std::string_view colour = scriptColour(m.colour).hex;
         if(m.shape != Marker::NONE) {
-            out << "ax.plot(" << markerCoordinates(m, ", ", "[", "]") << ", marker=\""
+            out << "ax.plot(" << markerCoordinates(m, three_d, ", ", "[", "]") << ", marker=\""
                 << mplMarker(m.shape) << "\", markersize=" << 6. * m.size << ", color=\"" << colour
                 << "\", markerfacecolor=\""
                 << (isOpenMarker(m.shape) ? std::string_view{"none"} : colour)
                 << R"(", linestyle="none", zorder=5))" << '\n';
         }
-        if(not m.label.empty() and m.z.has_value()) {
+        if(not m.label.empty() and three_d) {
             // A 3-d Axes places a text at a point of its box; leading spaces keep it off the marker
-            out << "ax.text(" << markerCoordinates(m, ", ") << ", \"  " << backslashEscape(m.label)
-                << "\", color=\"" << colour << "\", zorder=5)" << '\n';
+            out << "ax.text(" << markerCoordinates(m, three_d, ", ") << ", \"  "
+                << backslashEscape(m.label) << "\", color=\"" << colour << "\", zorder=5)" << '\n';
         }
         else if(not m.label.empty()) {
             // The text starts a little beyond the marker's half width (its size is 6 * size).
@@ -469,7 +469,7 @@ std::string emitMatplotlib(const PlotDocument &document, ScriptData data) {
                       )
                    << "_colours.append(_c)" << '\n';
         }
-        result << mplMarkers(plot_pad);
+        result << mplMarkers(plot_pad, three_d);
         // The legend the description lists (PlotPad::legend), with samples made from
         // it: no artist that is not listed can enter, and a series whose artist cannot carry a
         // legend entry (a filled contour map) is listed all the same.
