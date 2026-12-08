@@ -410,24 +410,14 @@ public:
     // --- framing hooks ----------------------------------------------------
 
     void enter_object() {
-        const boost::json::value &s = slot();
-        if(not s.is_object()) {
-            fail(expected("an object", s));
-        }
-        stack_.push_back(Cursor{.node = &s, .idx = 0, .where = where_});
+        enter(false);
     }
     void leave_object() {
         stack_.pop_back();
     }
     /** @brief Reads a container's element count. @return The number of elements. */
     std::size_t begin_seq() {
-        const boost::json::value &s = slot();
-        if(not s.is_array()) {
-            fail(expected("an array", s));
-        }
-        const std::size_t n = s.get_array().size();
-        stack_.push_back(Cursor{.node = &s, .idx = 0, .where = where_});
-        return n;
+        return enter(true).get_array().size();
     }
     void end_seq() {
         leave_array();
@@ -443,11 +433,7 @@ public:
 
     // Raw caller-managed range framing (makeArray / makeBinary).
     void begin_raw() {
-        const boost::json::value &s = slot();
-        if(not s.is_array()) {
-            fail(expected("an array", s));
-        }
-        stack_.push_back(Cursor{.node = &s, .idx = 0, .where = where_});
+        static_cast<void>(begin_seq());
     }
     void end_raw() {
         leave_array();
@@ -466,22 +452,23 @@ private:
                 std::to_string(2 * n) + " were expected (for " + std::to_string(n) + " bytes)"
             );
         }
-        const auto nibble = [this](char c) -> unsigned {
-            if(c >= '0' && c <= '9') {
-                return static_cast<unsigned>(c - '0');
-            }
-            if(c >= 'a' && c <= 'f') {
-                return static_cast<unsigned>(c - 'a' + 10);
-            }
-            if(c >= 'A' && c <= 'F') {
-                return static_cast<unsigned>(c - 'A' + 10);
-            }
-            fail(std::string("'") + c + "' is no hex digit");
-        };
         auto *b = static_cast<unsigned char *>(p);
         for(std::size_t i = 0; i < n; ++i) {
-            b[i] = static_cast<unsigned char>((nibble(hex[2 * i]) << 4) | nibble(hex[2 * i + 1]));
+            const char *const first = hex.data() + 2 * i;
+            if(const auto r = std::from_chars(first, first + 2, b[i], 16); r.ptr != first + 2) {
+                fail(std::string("'") + *r.ptr + "' is no hex digit");
+            }
         }
+    }
+
+    // Takes the next value, which must be an array (@p array) or an object, and enters it
+    const boost::json::value &enter(bool array) {
+        const boost::json::value &s = slot();
+        if(array ? not s.is_array() : not s.is_object()) {
+            fail(expected(array ? "an array" : "an object", s));
+        }
+        stack_.push_back(Cursor{.node = &s, .idx = 0, .where = where_});
+        return s;
     }
 
     struct Cursor {

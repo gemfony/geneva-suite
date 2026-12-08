@@ -170,11 +170,11 @@ public:
             // both encode identically) and carries none of the indeterminate padding bytes an 80-bit
             // long double has in its 16-byte slot. See Detail::longDoubleToLe128.
             auto raw = Detail::longDoubleToLe128(v);
-            append_raw(raw.data(), raw.size());
+            put_bytes(raw.data(), raw.size());
 #else
             // No 128-bit float type on this toolchain: fall back to raw platform bytes. Round-trips
             // bit-exactly within one binary on one architecture, but is not cross-arch portable.
-            append_raw(&v, sizeof(v));
+            put_bytes(&v, sizeof(v));
 #endif
         }
     }
@@ -212,15 +212,10 @@ public:
     }
     /** @brief Writes @p n opaque bytes verbatim. @param p The block address. @param n The byte count. */
     void put_bytes(const void *p, std::size_t n) {
-        append_raw(p, n);
+        buffer_.append(static_cast<const char *>(p), n);
     }
 
 private:
-    void append_raw(const void *p, std::size_t n) {
-        const char *bytes = static_cast<const char *>(p);
-        buffer_.append(bytes, n);
-    }
-
     std::string buffer_;
 };
 
@@ -246,7 +241,7 @@ public:
     /** @brief Reads a single 0/1 byte into @p b. @param b The value to fill. */
     void get_bool(bool &b) {
         char c = 0;
-        read_raw(&c, 1);
+        get_bytes(&c, 1);
         b = (c != 0);
     }
 
@@ -270,10 +265,10 @@ public:
             // Detail::le128ToLongDouble). The 128->native narrowing is exact for the value ranges
             // an 80-bit or binary128 long double can represent.
             std::array<std::byte, 16> raw{};
-            read_raw(raw.data(), raw.size());
+            get_bytes(raw.data(), raw.size());
             v = Detail::le128ToLongDouble(raw);
 #else
-            read_raw(&v, sizeof(v));
+            get_bytes(&v, sizeof(v));
 #endif
         }
     }
@@ -282,9 +277,8 @@ public:
     void get_string(std::string &s) {
         std::uint64_t n = 0;
         get_scalar(n);
-        require(n);
-        s.assign(data_.data() + pos_, static_cast<std::size_t>(n));
-        pos_ += static_cast<std::size_t>(n);
+        require(n); // before the narrowing to std::size_t, which could wrap a forged length
+        s.assign(take(static_cast<std::size_t>(n)));
     }
 
     // --- framing hooks ----------------------------------------------------
@@ -324,7 +318,7 @@ public:
     }
     /** @brief Reads @p n opaque bytes verbatim into @p p. @param p The pre-sized destination. @param n The byte count. */
     void get_bytes(void *p, std::size_t n) {
-        read_raw(p, n);
+        std::memcpy(p, take(n).data(), n);
     }
 
 private:
@@ -341,10 +335,6 @@ private:
                 << "). Truncated or malformed archive." << '\n'
             );
         }
-    }
-    void read_raw(void *p, std::size_t n) {
-        const std::string_view bytes = take(n);
-        std::memcpy(p, bytes.data(), n);
     }
     // The next n bytes of the stream (checked by require()); the cursor moves past them.
     std::string_view take(std::size_t n) {
