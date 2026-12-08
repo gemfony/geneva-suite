@@ -352,7 +352,7 @@ private:
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
     /**
-     * @brief Single declaration of this class'es local data members (drives serialize/load/compare).
+     * @brief Single declaration of this class's local data members (drives serialize/load/compare).
      * The configuration (k, m, q, xi) and the solution archive are persisted, so a run resumed from a
      * checkpoint goes on with its archive; the selection probabilities follow from k and q.
      */

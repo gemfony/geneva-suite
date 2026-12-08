@@ -17,20 +17,10 @@
 #
 ################################################################################
 
+include("${CMAKE_CURRENT_LIST_DIR}/GpdValidityCommon.cmake")
+
 # 1. Run the generator -> WORKDIR/result_data_full.npz and result_data.csv (among others).
-execute_process(
-	COMMAND "${GEN_EXE}"
-	WORKING_DIRECTORY "${WORKDIR}"
-	RESULT_VARIABLE gen_rc
-)
-if(NOT gen_rc EQUAL 0)
-	message(FATAL_ERROR "GPlotDesignerTest generator failed (rc=${gen_rc})")
-endif()
-foreach(_f result_data_full.npz result_data.csv result_data_names.csv)
-	if(NOT EXISTS "${WORKDIR}/${_f}")
-		message(FATAL_ERROR "generator did not produce ${_f} in ${WORKDIR}")
-	endif()
-endforeach()
+gpd_run_generator(result_data_full.npz result_data.csv result_data_names.csv)
 
 # Render one input through the external tool and assert it produced a non-trivial PNG
 # with no Python error. MPLCONFIGDIR keeps matplotlib from touching $HOME when run
@@ -52,19 +42,8 @@ function(render_and_check _input _png)
 			"gem_plot_render reported an error rendering ${_input}.\n"
 			"stdout:\n${_out}\nstderr:\n${_err}")
 	endif()
-	if(NOT _py_rc EQUAL 0)
-		message(FATAL_ERROR
-			"gem_plot_render exited non-zero (rc=${_py_rc}) rendering ${_input}.\n"
-			"stdout:\n${_out}\nstderr:\n${_err}")
-	endif()
-	if(NOT EXISTS "${WORKDIR}/${_png}")
-		message(FATAL_ERROR "the renderer produced no PNG for ${_input}.\nstdout:\n${_out}\nstderr:\n${_err}")
-	endif()
-	file(SIZE "${WORKDIR}/${_png}" _sz)
-	if(_sz LESS 1000)
-		message(FATAL_ERROR "the renderer produced a suspiciously small PNG for ${_input} (${_sz} bytes).")
-	endif()
-	message(STATUS "GPlotDesignerRenderValidity: rendered ${_input} -> ${_sz}-byte PNG.")
+	gpd_check_picture(gem_plot_render "${_py_rc}" "${_png}" "${_out}" "${_err}")
+	message(STATUS "GPlotDesignerRenderValidity: rendered ${_input} -> ${GPD_PICTURE_SIZE}-byte PNG.")
 endfunction()
 
 # 2. Render the comprehensive .npz and the .csv.

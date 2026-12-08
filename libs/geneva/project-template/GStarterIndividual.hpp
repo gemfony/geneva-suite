@@ -102,7 +102,7 @@ class GStarterIndividual : public Genome::GGenomeT<GStarterIndividual> {
     //! [weft-local-members#1]
 
     /**
-     * @brief Single declaration of this class'es local data members. The GReflectiveInterfaceT mixin (via
+     * @brief Single declaration of this class's local data members. The GReflectiveInterfaceT mixin (via
      * GGenomeT) generates serialize() / load_() / compare_() / clone_() / name_() from this one list
      * (plus the GGenome base slice), so a stateful flat individual lives in exactly one place -- no
      * hand-written quartet, no silently-dropped member.

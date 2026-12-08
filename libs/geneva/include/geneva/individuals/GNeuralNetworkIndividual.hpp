@@ -504,7 +504,7 @@ class GNeuralNetworkIndividual : public Genome::GGenomeT<GNeuralNetworkIndividua
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
     /**
-     * @brief The single declaration of this class'es serialised local data members. n_d_ (the training
+     * @brief The single declaration of this class's serialised local data members. n_d_ (the training
      * data) is intentionally NOT listed: every constructor -- including the one used before an
      * archive is loaded into the object -- sets it from the global nnTrainingDataStore() singleton,
      * so it never needs to travel in the archive; a single generated serialize() suffices.

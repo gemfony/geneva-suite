@@ -601,7 +601,7 @@ protected:
      * @brief Adds local configuration options to a GParserBuilder object.
      */
     void addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) override;
-    /** @brief Single declaration of this class'es local data members */
+    /** @brief Single declaration of this class's local data members */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(Gem::Common::makeMember("demo_function_", self.demo_function_));
@@ -663,7 +663,7 @@ class GDoubleSumConstraint // NOLINT(cppcoreguidelines-special-member-functions)
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
-    /** @brief Single declaration of this class'es local data members */
+    /** @brief Single declaration of this class's local data members */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(Gem::Common::makeMember("c_", self.c_));
@@ -729,7 +729,7 @@ class GDoubleSumGapConstraint // NOLINT(cppcoreguidelines-special-member-functio
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
-    /** @brief The single declaration of this class'es local data members. */
+    /** @brief The single declaration of this class's local data members. */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
@@ -790,7 +790,7 @@ class GSphereConstraint // NOLINT(cppcoreguidelines-special-member-functions)
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
-    /** @brief Single declaration of this class'es local data members */
+    /** @brief Single declaration of this class's local data members */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(Gem::Common::makeMember("diameter_", self.diameter_));

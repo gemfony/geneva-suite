@@ -53,7 +53,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * @param gpb The parser builder to which the configuration options are added
  */
 void GRandomSearch::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    // Call our parent class'es function first
+    // Call our parent class's function first
     GOptimizationAlgorithmBase::addConfigurationOptions_(gpb);
     Gem::Common::registerFileSettings(gpb, settings_);
 }

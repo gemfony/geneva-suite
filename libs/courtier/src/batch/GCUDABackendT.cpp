@@ -58,6 +58,9 @@ namespace Gem::Courtier::Batch {
 
 namespace {
 
+/// The position of the kernel's argument n_results in its list (see GCUDABackendT)
+constexpr std::size_t N_RESULTS_ARGUMENT = 9;
+
 /**
  * @brief Throws a GException if a CUDA driver call failed.
  * @param r The result code returned by the CUDA driver call
@@ -210,8 +213,9 @@ struct GCUDABackendT<scalar_type>::Impl {
     CUcontext context = nullptr;
     CUmodule module = nullptr;
     CUfunction kernel = nullptr;
-    int n_multiprocessors = 0;     ///< The device's multiprocessors, for the size of a wave
-    int max_threads_per_block = 0; ///< The most threads a block of the kernel may have
+    int n_multiprocessors = 0;       ///< The device's multiprocessors, for the size of a wave
+    int max_threads_per_block = 0;   ///< The most threads a block of the kernel may have
+    bool declares_n_results = false; ///< Whether the kernel declares its argument n_results
 
     /**
      * @brief The threads of a block of a launch: @p threads_per_item when an item has more than
@@ -468,6 +472,13 @@ void GCUDABackendT<scalar_type>::acquireKernel(
         ),
         "cuFuncGetAttribute(max threads per block)"
     );
+    // The tenth argument, n_results, an int: a kernel that does not declare it writes one result
+    // per item (the driver refuses to describe an argument the kernel does not have)
+    std::size_t offset = 0;
+    std::size_t size = 0;
+    p_->declares_n_results =
+        drv.funcGetParamInfo(p_->kernel, N_RESULTS_ARGUMENT, &offset, &size) == CUDA_SUCCESS and
+        size == sizeof(int);
 }
 
 /**
@@ -539,8 +550,8 @@ std::size_t GCUDABackendT<scalar_type>::itemsPerWave(
  *
  * @tparam scalar_type The host-side scalar element type of the parameter/result buffers
  * @param batch The packed batch (parameters row-major, n_items * dim) and its result buffer
- * @throws GException before the launch for a geometry the device cannot run; if a driver call
- *         fails
+ * @throws GException before the launch for a geometry the device cannot run, or for several
+ *         results per item with a kernel that does not declare n_results; if a driver call fails
  */
 template <typename scalar_type>
 void GCUDABackendT<scalar_type>::evaluate(const BatchView<scalar_type> &batch) {
@@ -551,6 +562,17 @@ void GCUDABackendT<scalar_type>::evaluate(const BatchView<scalar_type> &batch) {
         p_->needs != nullptr,
         "GCUDABackendT::evaluate(): the backend was not initialized"
     );
+    if(batch.n_results > 1 and not p_->declares_n_results) {
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
+            << "GCUDABackendT: the marshaller asks for " << batch.n_results
+            << " results per item, but the kernel '" << p_->spec.entry
+            << "' does not declare its argument int n_results (the tenth), so it writes one result"
+            << " per item." << '\n'
+            << "Declare n_results in the kernel and write result k of item i at"
+            << " results[i * n_results + k]." << '\n'
+        );
+    }
     int n_items = static_cast<int>(batch.n_items);
     int dim = static_cast<int>(batch.dim);
     int threads_per_item = std::max(p_->needs->parallelWorkPerItem(), 1);

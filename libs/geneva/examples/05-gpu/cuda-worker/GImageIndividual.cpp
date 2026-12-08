@@ -115,8 +115,9 @@ void GImageIndividual::Config::check() const {
 
 /******************************************************************************/
 /**
-	 * Builds the flat genome's STRUCTURE for one candidate image. The genome holds 10 contiguous values
-	 * per triangle -- cx, cy, radius, angle1..3, r, g, b, a -- followed by the 3 background colours, all
+	 * Builds the flat genome's STRUCTURE for one candidate image. The container "triangles" holds 10
+	 * contiguous values per triangle -- cx, cy, radius, angle1..3, r, g, b, a -- and the container
+	 * "background" after it the 3 background colours, all
 	 * constrained gimage_fp_t in their own Gauss group; the centre (cx, cy) groups carry the "loc" label
 	 * and everything else "main", so the adaption file (GImageAdaption.json) can configure the matching
 	 * Gauss adaptor by label.
@@ -127,17 +128,21 @@ Genome::GGenomeData GImageIndividual::buildGenome(const Config &c) {
 
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     // Build the flat genome via GGenomeBuilder. The parameter order is a positional contract --
-    // per triangle: cx, cy, radius, angle1..3, r, g, b, a (10 values), then the 3 background colours --
-    // so getTriangleData() / getBackGroundColor() / the evaluation marshaller read it positionally and the
-    // rasteriser matches. Every value is a constrained gimage_fp_t with its own Gauss group; the
-    // location params (cx, cy) use the "loc" adaptor config, everything else the main one.
+    // per triangle: cx, cy, radius, angle1..3, r, g, b, a (10 values) in the container "triangles",
+    // then the 3 background colours in the container "background" -- so getTriangleData() /
+    // getBackGroundColor() and the CPU rasteriser read it positionally; the evaluation marshaller
+    // packs the two containers and the kernel finds them by the marshaller's container table.
+    // Every value is a constrained gimage_fp_t with its own Gauss group; the location params
+    // (cx, cy) use the "loc" adaptor config, everything else the main one.
     const std::size_t n_triangles = c.n_triangles;
 
     Genome::GGenomeBuilder bld;
 
-    // Adds one constrained float parameter (the example's scalar, gimage_fp_t)
-    auto add_param = [&bld](float init, float lo, float hi) -> Genome::GParameterHandleT<float> {
-        return bld.add<float>(Genome::Bounds{.lower = lo, .upper = hi}).init(init);
+    auto triangles = bld.addContainer("triangles");
+    auto background = bld.addContainer("background");
+    // Adds one constrained float parameter (the example's scalar, gimage_fp_t) to a container
+    auto add_param = [](auto &container, float init, float lo, float hi) {
+        return container.template add<float>(Genome::Bounds{.lower = lo, .upper = hi}).init(init);
     };
     // The Gauss adaptors are set in the adaption file GImageAdaption.json (OA-owned), not in the genome layout.
     // Tag each group with its adaptor class -- "main" (size / angles / colours / alpha / background) or
@@ -147,6 +152,7 @@ Genome::GGenomeData GImageIndividual::buildGenome(const Config &c) {
     // Adds one parameter in [0, 1], starting at 0, tagged with the adaptor class @p label
     auto const add_unit = [&](const char *label) {
         auto h = add_param(
+            triangles,
             static_cast<gimage_fp_t>(0),
             static_cast<gimage_fp_t>(0),
             static_cast<gimage_fp_t>(1)
@@ -161,6 +167,7 @@ Genome::GGenomeData GImageIndividual::buildGenome(const Config &c) {
 
         // radius: drawn by applyConfig(), which then applies start_size; the main adaptor.
         auto rad = add_param(
+            triangles,
             static_cast<gimage_fp_t>(c.min_size),
             static_cast<gimage_fp_t>(c.min_size),
             static_cast<gimage_fp_t>(c.max_size)
@@ -174,6 +181,7 @@ Genome::GGenomeData GImageIndividual::buildGenome(const Config &c) {
 
         // alpha channel: frozen at maxOpaqueness unless alpha mutation is enabled.
         auto ca = add_param(
+            triangles,
             static_cast<gimage_fp_t>(c.max_opaqueness),
             static_cast<gimage_fp_t>(c.min_opaqueness),
             static_cast<gimage_fp_t>(c.max_opaqueness)
@@ -190,7 +198,8 @@ Genome::GGenomeData GImageIndividual::buildGenome(const Config &c) {
     // are fixed and keep their seed across the whole population (randomInit skips them).
     auto const add_bg = [&](double bg_val) {
         const auto init = static_cast<gimage_fp_t>(bg_val >= 0. ? bg_val : 0.);
-        auto h = add_param(init, static_cast<gimage_fp_t>(0), static_cast<gimage_fp_t>(1));
+        auto h =
+            add_param(background, init, static_cast<gimage_fp_t>(0), static_cast<gimage_fp_t>(1));
         main_gauss(h);
         if(not c.change_bg_color) {
             h.fixed();

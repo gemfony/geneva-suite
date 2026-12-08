@@ -48,9 +48,8 @@ class GPlotDesigner; // forward declaration
 /**
  * The modern, plotter-object-free way to produce a plot: DECLARE what to draw (a
  * GPlotSpec per series) and PUSH the data, instead of building concrete plotter
- * objects (GGraph2D / GHistogram ...) and mutating them. This is the API production
- * code -- the optimization monitors -- programs against, so it expresses INTENT
- * (the separated plot-choice value) decoupled from the rendering object model.
+ * objects (GGraph2D / GHistogram ...) and mutating them. It expresses INTENT (the
+ * separated plot-choice value) decoupled from the rendering object model.
  *
  * A GDataLog carries the canvas (title + pad grid + optional pixel dimensions) and an
  * ordered list of series. A primary series occupies its own pad; an overlay series
@@ -117,7 +116,7 @@ public:
 
     /**
      * @brief Forwards whether the canvas label is shown as the figure's title to the built
-     * GPlotDesigner (only applied when set, so an untouched log emits as before)
+     * GPlotDesigner (only applied when set; otherwise the designer's default holds)
      */
     void setShowCanvasLabel(bool show_canvas_label);
 

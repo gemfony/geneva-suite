@@ -77,13 +77,16 @@
 // Only nvcc's contraction of a multiply and an add into one fused operation in the per-pixel steps,
 // and the device sine and cosine, can make a pixel's value differ from the host's.
 //
-// problem-constant blob (floats): [W, H, target(W*H*3)], for multi_resolution followed by
+// problem-constant blob (floats): the marshaller's container table [2, triangles offset, triangles
+// length, background offset, background length] (GGenomeMarshallerT::containerTable()), then
+// [W, H, target(W*H*3)], for multi_resolution followed by
 // [weight1, weight2, level1((W/2)*(H/2)*3), level2((W/4)*(H/4)*3)] (the target's block means), for
 // ssim by [window weights along one axis(11), per window centre (W-10)*(H-10) and channel the
 // target's mean and variance] (the host's SsimStatistics), for ms_ssim by the same for scale 1 and
 // then per scale 2..5 [the target at that scale(Wj*Hj*3), its window statistics] (MsSsimStatistics).
 // scratch (ms_ssim only): per item the rendered image at scales 2..5, one after the other.
-// per-item parameters (dim = 10*NT + 3): per triangle [cx cy radius a1 a2 a3 r g b alpha], then bg[3].
+// per-item parameters: the containers of the table, "triangles" with 10 per triangle [cx cy radius
+// a1 a2 a3 r g b alpha] and "background" bg[3].
 //
 // Shared memory (dynamic, sized at launch by GMonaLisaGPUMarshaller::sharedMemoryPerBlock()):
 // 8 doubles for the warp sums, the tile's bit mask (one 32-bit word per 32 triangles, padded to an
@@ -188,8 +191,8 @@ __device__ __forceinline__ float deviation(float target, float colour) {
 __device__ __forceinline__ void colourOf(
     int x,
     int y,
-    const float *p,
-    int NT,
+    const float *tri_p,
+    const float *bg,
     int words,
     const unsigned int *s_mask,
     const float *s_tri,
@@ -199,9 +202,9 @@ __device__ __forceinline__ void colourOf(
 ) {
     const float px = x + 0.5f;
     const float py = y + 0.5f;
-    r = p[10 * NT + 0];
-    g = p[10 * NT + 1];
-    b = p[10 * NT + 2];
+    r = bg[0];
+    g = bg[1];
+    b = bg[2];
     for(int w = 0; w < words; ++w) {
         unsigned int bits = s_mask[w];
         while(bits != 0u) {
@@ -209,7 +212,7 @@ __device__ __forceinline__ void colourOf(
             bits &= bits - 1u;
             const float *tri = s_tri + t * TRI_SCALARS;
             if(insideCircle(px, py, tri) && insideTriangle(px, py, tri + 3)) {
-                blend(r, g, b, p + t * 10);
+                blend(r, g, b, tri_p + t * 10);
             }
         }
     }
@@ -549,12 +552,19 @@ extern "C" __global__ void evaluate(
     }
 
     const float *pc = reinterpret_cast<const float *>(pconst);
-    // A blob too short to hold the size, or of another size than its layout, is not read
-    const bool sized = pconst_size >= 2 * (int)sizeof(float);
-    const int W = sized ? (int)pc[0] : 0;
-    const int H = sized ? (int)pc[1] : 0;
-    const float *target = pc + 2;
-    const int NT = (dim - 3) / 10;
+    // A blob too short to hold the table and the size, or of another size than its layout, or a
+    // table of other containers than a row of triangles and a background, is not read
+    constexpr int TABLE = 5;
+    const bool sized = pconst_size >= (TABLE + 2) * (int)sizeof(float);
+    const int tri_offset = sized ? (int)pc[1] : 0;
+    const int NT = sized ? (int)pc[2] / 10 : 0;
+    const int bg_offset = sized ? (int)pc[3] : 0;
+    const bool tabled = sized && pc[0] == 2.0f && pc[2] == 10.0f * NT && pc[4] == 3.0f &&
+                        tri_offset >= 0 && tri_offset + 10 * NT <= dim && bg_offset >= 0 &&
+                        bg_offset + 3 <= dim;
+    const int W = sized ? (int)pc[TABLE] : 0;
+    const int H = sized ? (int)pc[TABLE + 1] : 0;
+    const float *target = pc + TABLE + 2;
 #if MULTI_RESOLUTION
     const float *coarse = target + (long long)W * H * 3;
 #endif
@@ -577,7 +587,7 @@ extern "C" __global__ void evaluate(
 
     if(blockDim.x != TILE_PARTS || threads_per_item != TILE_PARTS ||
        sharedBytes(NT) > (long long)cache_bytes || W < 1 || H < 1 ||
-       constantBytes(W, H) != pconst_size || !scaled) {
+       constantBytes(W, H) + TABLE * (int)sizeof(float) != pconst_size || !scaled || !tabled) {
         const long long gid = (long long)blockIdx.x * blockDim.x + threadIdx.x;
         if(gid % threads_per_item == 0 && gid / threads_per_item < n_items) {
             fitness[gid / threads_per_item] = __int_as_float(0x7fc00000); // NaN
@@ -588,7 +598,8 @@ extern "C" __global__ void evaluate(
     if(item >= n_items) {
         return;
     }
-    const float *p = params + (long long)item * dim;
+    const float *tri_p = params + (long long)item * dim + tri_offset;
+    const float *bg = params + (long long)item * dim + bg_offset;
     const int tid = threadIdx.x;
     const int lane = tid % 32;
     const int warp = tid / 32;
@@ -611,8 +622,8 @@ extern "C" __global__ void evaluate(
 #endif
 
     for(int t = tid; t < NT; t += TILE_PARTS) {
-        circleOf(p + t * 10, W, H, s_tri + t * TRI_SCALARS);
-        cornersOf(p + t * 10, W, H, s_tri + t * TRI_SCALARS + 3);
+        circleOf(tri_p + t * 10, W, H, s_tri + t * TRI_SCALARS);
+        cornersOf(tri_p + t * 10, W, H, s_tri + t * TRI_SCALARS + 3);
     }
     __syncthreads();
 
@@ -651,7 +662,7 @@ extern "C" __global__ void evaluate(
                 const int y = y0 - SSIM_RADIUS + k / fresh;
                 float r = 0.0f, g = 0.0f, b = 0.0f; // outside the image: in no window
                 if(x >= 0 && x < W && y >= 0 && y < H) {
-                    colourOf(x, y, p, NT, words, s_mask, s_tri, r, g, b);
+                    colourOf(x, y, tri_p, bg, words, s_mask, s_tri, r, g, b);
                 }
                 float *const px = s_img + (k / fresh * REGION + slotOf(x)) * 3;
                 px[0] = r;
@@ -670,7 +681,7 @@ extern "C" __global__ void evaluate(
             const int y = y0 + tid / TILE;
             float r = 0.0f, g = 0.0f, b = 0.0f; // outside the image: in no block
             if(x < W && y < H) {
-                colourOf(x, y, p, NT, words, s_mask, s_tri, r, g, b);
+                colourOf(x, y, tri_p, bg, words, s_mask, s_tri, r, g, b);
                 addDeviation(part, target, W, x, y, r, g, b);
             }
 #if MULTI_RESOLUTION

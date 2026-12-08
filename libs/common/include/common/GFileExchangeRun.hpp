@@ -146,5 +146,40 @@ GFileExchangeResult
 runWithFileExchange(GFileExchangeSpec const &spec, std::filesystem::path const &parent);
 
 /******************************************************************************/
+/**
+ * @brief A program's configured options as separate arguments: split at whitespace into words.
+ * The program is started without a shell, so quotes are not interpreted; an option value that
+ * contains a space cannot be passed this way. An empty string gives no arguments.
+ * @param options The options
+ * @return The words of @p options
+ */
+[[nodiscard]] std::vector<std::string> optionWords(std::string_view options);
+
+/**
+ * @brief An argument naming a file in the run directory, for the program
+ * @param option The option, e.g. "--input="
+ * @param name The file's name in the run directory
+ * @return The option with the file's path (RUN_DIRECTORY stands for the directory)
+ */
+[[nodiscard]] std::string runFileArgument(std::string_view option, std::string_view name);
+
+/**
+ * @brief Whether a program ended by itself with status 0
+ * @param run How it ended
+ * @return true if it EXITED with 0
+ */
+[[nodiscard]] bool exitedWithSuccess(GProgramResult const &run);
+
+/**
+ * @brief The message of a failed exchange: what went wrong, the command and the last lines of the
+ * program's output
+ * @param what What went wrong
+ * @param run The exchange
+ * @return The message
+ */
+[[nodiscard]] std::string
+fileExchangeFailure(std::string const &what, GFileExchangeResult const &run);
+
+/******************************************************************************/
 
 } /* namespace Gem::Common */

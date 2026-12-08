@@ -66,7 +66,7 @@ class GBasePlotter
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
     /**
-     * @brief Single declaration of this class'es local data members
+     * @brief Single declaration of this class's local data members
      * @return A tuple of named member references driving the GReflectiveInterfaceBaseT-generated serialize()/load_()/compare_()
      */
     template <typename self_type>
@@ -366,7 +366,7 @@ public:
 
     /**
      * @brief Changes this plotter for the standard tests (common/testing/GStandardTests.hpp).
-     * Mutates this base class'es serialized members (the labels, drawing arguments, data-structure
+     * Mutates this base class's serialized members (the labels, drawing arguments, data-structure
      * marker and id); derived plotters call it and then mutate their own state. It is never
      * invoked on the rendered objects, so it does not affect emitted output.
      * @return Whether the plotter was changed (always true)

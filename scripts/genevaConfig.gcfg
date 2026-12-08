@@ -150,13 +150,13 @@ SANITIZER="none"
 SKIPALLCUDA="0"
 
 # By default, CUDA-dependent code (CUDA examples/benchmark, the CUDA RNG backend and the CUDA
-# backend of the batch consumer) is only enabled when BOTH the CUDA toolkit AND the build host's GPU driver support the
-# required CUDA version (>= 13.3). A new toolkit paired with an older driver compiles but fails at
-# runtime in the NVRTC/PTX JIT, so that combination is auto-disabled (the rest of Geneva still builds,
-# with a clear warning). Set FORCECUDA="1" to bypass the DRIVER check and build CUDA code whenever a
-# new-enough toolkit is present, regardless of the build host's driver -- intended for build farms / CI
-# where the machine that builds Geneva is not the machine that runs it. The toolkit-version
-# requirement is NOT bypassed.
+# backend of the batch consumer) is only enabled when BOTH the CUDA toolkit AND the build host's GPU
+# driver support the required CUDA version (>= 13.3). A new toolkit paired with an older driver
+# compiles but fails at runtime in the NVRTC/PTX JIT, so that combination is auto-disabled (the rest
+# of Geneva still builds, with a clear warning). Set FORCECUDA="1" to bypass the DRIVER check and
+# build CUDA code whenever a new-enough toolkit is present, regardless of the build host's driver --
+# intended for build farms / CI where the machine that builds Geneva is not the machine that runs
+# it. The toolkit-version requirement is NOT bypassed.
 FORCECUDA="0"
 
 # CUDA toolkit selection.

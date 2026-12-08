@@ -665,14 +665,21 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `program` (one call of an external program per batch, the documents of
   `docs/external-program.md` with `n_individuals` the batch size; `config/GProgramBackend.json`).
   A marshaller of one scalar refuses a genome with parameters of another type, and a batch of
-  items of several layouts, instead of leaving parameters out. A CUDA kernel gets the number of
-  results per item as its last argument and writes them row-major. A backend of one's own is
+  items of several layouts, instead of leaving parameters out. A marshaller may name the
+  containers a row holds (`packedContainers()`); they are packed contiguously in that order by a
+  plan made when the layout changes, and `containerTable()` tells the
+  backend where each lies. A CUDA kernel gets the number of
+  results per item as its last argument and writes them row-major; for several results a kernel
+  that does not declare it is refused. A backend of one's own is
   registered from `main()` or shipped as a module (`backendManifest<b>()`, kind
   `courtier.backend`, loaded with `--module`), and writes its file under `--update_configs`
   (`materializeConfigFile()`). `GExternalEvaluatorIndividual` evaluates its candidate through the
-  program backend's code, as a batch of one. `geneva/testing/GBatchParityTests.hpp`
+  program backend's code, as a batch of one; the parameter document of `--evaluate` is the
+  program backend's and no longer carries `iteration`, `is_dirty`, `has_errors`, `isValid`,
+  `transformationPolicy`, `type` or the last `results` (an evaluator that read them reads the
+  documents of `docs/external-program.md`). `geneva/testing/GBatchParityTests.hpp`
   (`checkBatchParity<T>()`) checks that a marshaller and its backend give the results of
-  `evaluate()`. Migration from the GPU consumer
+  `evaluate()`. Module ABI version 8. Migration from the GPU consumer
   (the old names are gone, without aliases):
 
   | Old | New |
@@ -889,7 +896,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   evaluation as a third argument, and each item reports it as its processing time; an item
   whose processing fails fails alone. `process(results)` refuses an item whose processing was
   begun so. `GGenomeMarshallerT` does all this for geneva's individuals.
-- **`GBaseGPUMarshallerT::flatten()` gathers a large batch on several threads** (a pool of the
+- **`GGenomeMarshallerT::pack()` gathers a large batch on several threads** (a pool of the
   marshaller); the pre-processors of distinct items may run concurrently, as under a multi-threaded
   CPU consumer.
 - **A batch may hold up to 2^24 items** (`GNetworkedConsumerT::maxBatchSize()`); a larger span
@@ -1153,7 +1160,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   are collection-neutral: inside a name `geneva` became `gem`, `Geneva` became `Gem`, `GENEVA`
   became `GEM`; nothing else changed. What a user changes:
   - the CMake options and compile switches passed with `-D`: `GEM_BUILD_TESTS`, `GEM_BUILD_EXAMPLES`, `GEM_BUILD_BENCHMARKS`,
-    `GEM_BUILD_WITH_MPI_CONSUMER`, `GEM_BUILD_WITH_GPU_CONSUMER`, `GEM_USE_CUDA_RNG`,
+    `GEM_BUILD_WITH_MPI_CONSUMER`, `GEM_BUILD_WITH_CUDA_BACKEND`, `GEM_USE_CUDA_RNG`,
     `GEM_SKIP_CUDA`, `GEM_FORCE_CUDA`, `GEM_MIN_CUDA_VERSION`, `GEM_SANITIZER`,
     `GEM_BUILD_WITH_COVERAGE` (each was `GENEVA_...`). The keys of `genevaConfig.gcfg` are
     unchanged; a build directory configured with the old names is configured again

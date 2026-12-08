@@ -50,7 +50,7 @@ class GHistogram1D
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
     /**
-	 * @brief Single declaration of this class'es local data members, used by
+	 * @brief Single declaration of this class's local data members, used by
 	 * the GReflectiveInterfaceT-generated serialize()/load_()/compare_()
 	 * @return A tuple of named local members of this object
 	 */
@@ -159,7 +159,7 @@ class GHistogram1I
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
     /**
-	 * @brief Single declaration of this class'es local data members, used by the
+	 * @brief Single declaration of this class's local data members, used by the
 	 * GReflectiveInterfaceT-generated serialize()/load_()/compare_()
 	 * @return A tuple of named local members of this object
 	 */
@@ -265,7 +265,7 @@ class GHistogram2D
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
     /**
-	 * @brief Single declaration of this class'es local data members, used by the
+	 * @brief Single declaration of this class's local data members, used by the
 	 * GReflectiveInterfaceT-generated serialize()/load_()/compare_()
 	 * @return A tuple of named local members of this object
 	 */

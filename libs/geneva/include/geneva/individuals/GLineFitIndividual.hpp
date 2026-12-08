@@ -72,7 +72,7 @@ class GLineFitIndividual
     // GReflectiveInterfaceAccess lets the mixin reach the private localMembers_().
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
-    /** @brief Single declaration of this class'es local data members */
+    /** @brief Single declaration of this class's local data members */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(

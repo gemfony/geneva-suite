@@ -59,7 +59,7 @@ class GSwarmAlgorithmPersonalityTraits // NOLINT(cppcoreguidelines-special-membe
 
     /***************************************************************************/
     /**
-     * Single declaration of this class'es local data members. It drives the
+     * Single declaration of this class's local data members. It drives the
      * GReflectiveInterfaceT-generated serialize()/load_()/compare_() from one place.
      * personal_best_ (a std::shared_ptr<Genome::GGenome>) is a deep-cloned
      * pointer with no post-load transform, so makeCloneableMember handles it

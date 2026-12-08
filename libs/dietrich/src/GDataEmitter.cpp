@@ -27,40 +27,24 @@
  *
  ********************************************************************************/
 
+#include "GPlotDetail.hpp"
 #include "common/GClassicStream.hpp"
 #include "common/GCommonEnums.hpp"
-#include "common/GCommonHelperFunctions.hpp"
-#include "common/GCommonHelperFunctionsT.hpp"
-#include "common/GCommonInterfaceT.hpp"
-#include "common/GCommonMathHelperFunctionsT.hpp"
 #include "common/GEnumerate.hpp"
-#include "common/GErrorStreamer.hpp"
-#include "common/GExceptions.hpp"
-#include "common/GExpectationChecksT.hpp"
 #include "common/GJsonIO.hpp"
-#include "common/GLogger.hpp"
 #include "dietrich/GPlotDesigner.hpp"
-#include "dietrich/plotting/detail/GPlotDetail.hpp"
 #include "weft/GByteOrder.hpp"
-#include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
-#include <fstream>
-#include <iomanip>
-#include <ios>
-#include <istream>
-#include <limits>
-#include <locale>
 #include <memory>
 #include <optional>
 #include <ostream>
 #include <ranges>
-#include <sstream>
+#include <string>
 #include <tuple>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace Gem::Dietrich {
@@ -80,20 +64,17 @@ namespace {
 
 /******************************************************************************/
 /**
- * A single exportable series: one plotter's columnar data captured generically. `name`
- * is the plotter's plot label, `kind` its plotterName(), `column_names` the per-axis
- * labels (x, y, ...) and `columns` the per-axis value vectors (all equal length). The
- * DATA backend reads everything through the public column<I>() accessor, so the series
- * is decoupled from the concrete plotter type once captured.
+ * A single exportable series: one plotter's columnar data captured generically. `kind` is the
+ * plotter's plotterName() and `columns` the per-axis value vectors (all equal length), named by
+ * the spec's `columns`. The DATA backend reads everything through dataColumns() and plotSpec(),
+ * so the series is decoupled from the concrete plotter type once captured.
  */
 struct DataSeries {
-    std::string name;                      ///< the plotter's plot label
-    std::string kind;                      ///< the plotter's plotterName()
-    std::vector<std::string> column_names; ///< per-axis names (x, ex, y, ...)
-    std::vector<GPlotColumn> columns;      ///< per-axis value vectors (type-tagged, parallel)
-    GPlotSpec spec;                        ///< the plotter's full reported plot spec
-    std::size_t pad = 0;                   ///< the canvas pad this series draws into
-    bool secondary = false;                ///< true if it overlays a primary in the same pad
+    std::string kind;                   ///< the plotter's plotterName()
+    std::vector<GPlotColumn> columns;   ///< per-axis value vectors (type-tagged, parallel)
+    GPlotSpec spec;                     ///< the plotter's full reported plot spec
+    std::size_t pad = 0;                ///< the canvas pad this series draws into
+    bool secondary = false;             ///< true if it overlays a primary in the same pad
     std::optional<LegendSample> legend; ///< its sample, if the pad's legend lists it (by its name)
     GDrawStyle style; ///< how it is drawn (scriptStyle(), as the external renderer draws it)
 };
@@ -135,7 +116,6 @@ struct CanvasInfo {
  */
 std::optional<DataSeries> captureSeries(const GBasePlotter &p) {
     DataSeries s;
-    s.name = p.plotLabel();
     s.kind = p.plotterName();
     s.spec = p.plotSpec();
     s.style = scriptStyle(p);
@@ -146,10 +126,6 @@ std::optional<DataSeries> captureSeries(const GBasePlotter &p) {
     if(s.columns.empty()) {
         return std::nullopt;
     }
-
-    // The per-axis names are the spec's column labels, in the same storage order as
-    // dataColumns() (e.g. {"x","ex","y","ey"} for GGraph2ED, {"value"} for GHistogram1D).
-    s.column_names = s.spec.columns;
     return s;
 }
 
@@ -180,9 +156,9 @@ std::string csvSeriesHeader(const DataSeries &s, std::size_t si) {
     GClassicStream out;
     // Comma-list of column names for the header comment.
     std::string const col_list =
-        s.column_names | std::views::join_with(',') | std::ranges::to<std::string>();
+        s.spec.columns | std::views::join_with(',') | std::ranges::to<std::string>();
 
-    out << "# series " << si << ": " << csvQuoted(s.name) << " kind=" << s.kind
+    out << "# series " << si << ": " << csvQuoted(s.spec.name) << " kind=" << s.kind
         << " plotkind=" << Gem::Common::enumName(s.spec.kind) << " role=" << s.spec.role
         << " columns=" << col_list << " pad=" << s.pad << " secondary=" << (s.secondary ? 1 : 0);
     // How the series is drawn (scriptStyle()), and whether and with which sample the pad's
@@ -235,8 +211,8 @@ std::string emitCsv(const std::vector<DataSeries> &series, const CanvasInfo &can
         out << csvSeriesHeader(s, si) << '\n';
 
         // Column-name header row.
-        for(std::size_t c = 0; c < s.column_names.size(); ++c) {
-            out << (c == 0 ? "" : ",") << s.column_names[c];
+        for(std::size_t c = 0; c < s.spec.columns.size(); ++c) {
+            out << (c == 0 ? "" : ",") << s.spec.columns[c];
         }
         out << '\n';
 

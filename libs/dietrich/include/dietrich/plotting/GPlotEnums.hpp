@@ -33,33 +33,19 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard header files go here
-#include <algorithm>
-#include <filesystem>
-#include <fstream>
-#include <functional>
-#include <iostream>
-#include <ranges>
-#include <span>
-#include <sstream>
-#include <string>
-#include <tuple>
-#include <type_traits>
-#include <vector>
+#include <array>
+#include <cstddef>
+#include <string_view>
+#include <utility>
 
 // Boost headers go here
 
 // Geneva headers go here
 #include "common/GCommonEnums.hpp"
-#include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GCommonInterfaceT.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp"
 #include "common/GContainerT.hpp"
-#include "common/GErrorStreamer.hpp"
-#include "common/GExceptions.hpp"
-#include "common/GExpectationChecksT.hpp"
-#include "common/GLogger.hpp"
-#include "common/GSerializationHelperFunctionsT.hpp"
-#include "common/GTypeTraitsT.hpp"
+#include "common/GMemberReflectionT.hpp"
 
 namespace Gem::Dietrich {
 
@@ -69,18 +55,14 @@ namespace Gem::Dietrich {
 using Gem::Common::operator<<;
 using Gem::Common::operator>>;
 
-// dietrich builds on a small, explicit set of common's names that participate in its
-// own API surface (enum base type, comparison tokens, member reflection). They are imported per-name here -- the public headers deliberately do NOT
-// re-export all of Gem::Common with a using-directive (that would hand every common name to
-// all users of dietrich, where a name such as to_string can shadow their own).
-using Gem::Common::compareIdentity;
-using Gem::Common::convertAndCompare;
+// dietrich's headers use a few of common's names (the enum base type, the interface and container
+// templates, member reflection). They are imported per name; the public headers do not re-export all
+// of Gem::Common with a using-directive (that would hand every common name to all users of
+// dietrich, where a name such as to_string can shadow their own).
 using Gem::Common::ENUMBASETYPE;
-using Gem::Common::Expectation;
 using Gem::Common::GCommonInterfaceT;
 using Gem::Common::getMinMax;
 using Gem::Common::GPtrContainerT;
-using Gem::Common::GToken;
 using Gem::Common::loadMembers;
 using Gem::Common::makeMember;
 
@@ -334,7 +316,7 @@ inline constexpr std::size_t DEFAULT_N_SAMPLES = 100;
 /** @brief The default number of bins of a histogram */
 inline constexpr std::size_t DEFAULT_N_BINS_GPD = 100;
 
-const GraphPlotMode DEFAULT_PLOT_MODE = GraphPlotMode::CURVE;
+inline constexpr GraphPlotMode DEFAULT_PLOT_MODE = GraphPlotMode::CURVE;
 
 inline constexpr double DEFAULT_MIN_MARKER_SIZE = 0.001;
 inline constexpr double DEFAULT_MAX_MARKER_SIZE = 1.;

@@ -71,10 +71,9 @@ inline constexpr std::chrono::seconds GEEI_DEFAULT_EVALUATION_TIME_LIMIT{0};
 
 /******************************************************************************/
 /**
- * This individual calls an external program to evaluate a given set of parameters.
- * Data exchange happens partially through the GNumericParameterT class. The
- * structure of the individual is determined from information given by the external
- * program. Currently double-, bool- and std::int32_t values are supported.
+ * This individual calls an external program to evaluate a given set of parameters. The
+ * structure of the individual is determined from information given by the external program; its
+ * parameters are double values.
  *
  * External programs should understand at least the following command line
  * arguments with obvious meanings
@@ -110,7 +109,7 @@ class GExternalEvaluatorIndividual : public Genome::GGenomeT<GExternalEvaluatorI
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
     /**
-     * @brief Single declaration of this class'es local data members
+     * @brief Single declaration of this class's local data members
      * @return A tuple of named member references driving the generated serialize()/load_()/compare_()
      */
     template <typename self_type>

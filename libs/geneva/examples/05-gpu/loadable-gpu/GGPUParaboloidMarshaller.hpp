@@ -34,7 +34,8 @@
 
 /******************************************************************************/
 /**
- * @brief The evaluation marshaller for GGPUParaboloid -- shipped in the SAME loadable module as the individual.
+ * @brief The evaluation marshaller for GGPUParaboloid -- shipped in the SAME loadable module as the
+ * individual.
  *
  * The paraboloid kernel (kernels/paraboloid.cu) needs no problem-specific constants and every item packs
  * the same way, so this marshaller adds nothing to the base scaffolding: @c GGenomeMarshallerT<double>

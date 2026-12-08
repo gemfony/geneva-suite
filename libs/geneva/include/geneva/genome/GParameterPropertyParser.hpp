@@ -141,7 +141,7 @@ public:
 protected:
     /************************************************************************/
     /**
-     * @brief The single declaration of this class'es local data members. load_() and
+     * @brief The single declaration of this class's local data members. load_() and
      * compare_() are derived from it, so the member list lives in one place.
      *
      * @return A tuple of named members (mutable references) bundling index, lowerBoundary, upperBoundary and nSteps
