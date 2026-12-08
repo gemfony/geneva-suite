@@ -128,7 +128,7 @@ Genome::GGenomeData GImageIndividual::buildGenome(const Config &c) {
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     // Build the flat genome via GGenomeBuilder. The parameter order is a positional contract --
     // per triangle: cx, cy, radius, angle1..3, r, g, b, a (10 values), then the 3 background colours --
-    // so getTriangleData() / getBackGroundColor() / the GPU marshaller read it positionally and the
+    // so getTriangleData() / getBackGroundColor() / the evaluation marshaller read it positionally and the
     // rasteriser matches. Every value is a constrained gimage_fp_t with its own Gauss group; the
     // location params (cx, cy) use the "loc" adaptor config, everything else the main one.
     const std::size_t n_triangles = c.n_triangles;

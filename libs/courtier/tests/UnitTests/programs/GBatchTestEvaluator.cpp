@@ -165,8 +165,13 @@ int main(int argc, char *const *argv) {
             std::memcpy(&offset, bytes.data(), sizeof(double));
         }
     }
-    std::ofstream(call.output) << boost::json::serialize(
-        resultDocument(boost::json::parse(readFile(call.input)), offset, call.negative_invalid)
-    );
+    // Parsed with full precision, so that every value reads back as it was written
+    boost::json::parse_options precise;
+    precise.numbers = boost::json::number_precision::precise;
+    std::ofstream(call.output) << boost::json::serialize(resultDocument(
+        boost::json::parse(readFile(call.input), {}, precise),
+        offset,
+        call.negative_invalid
+    ));
     return 0;
 }

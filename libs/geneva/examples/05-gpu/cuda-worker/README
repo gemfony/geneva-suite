@@ -48,7 +48,7 @@ courtier consumer framework and Hap.
 
 Structure: a loadable module + a thin program
 ----------------------------------------------
-The optimization individual (GImageIndividual) AND its GPU marshaller (GMonaLisaGPUMarshaller) are
+The optimization individual (GImageIndividual) AND its evaluation marshaller (GMonaLisaGPUMarshaller) are
 packaged into ONE runtime-loadable shared object, libGImageIndividual.so (built by
 GImageIndividualModule.cpp, a two-contribution manifest -- the same GPU-problem-as-a-module shape as
 example loadable-gpu). GCUDAWorker is a thin program: it loads that module with `--module`, names
@@ -58,8 +58,8 @@ per-iteration PNG output).
 
 Building
 --------
-The example is built automatically when libpng is available (it is skipped otherwise) and the GPU
-consumer is enabled. The whole example computes in float: a consumer GPU runs FP64 at a fraction of
+The example is built automatically when libpng is available (it is skipped otherwise) and the CUDA
+backend is enabled. The whole example computes in float: a consumer GPU runs FP64 at a fraction of
 its FP32 rate, and an 8-bit image needs no more.
 
 Running

@@ -34,8 +34,8 @@ The examples, in reading order
 | 04-mpi                 | mpi-consumer          | The MPI consumer used directly, without GOptimizer |
 |                        | mpi-subclients        | One evaluation shared among several MPI processes |
 | 05-gpu                 | cuda-worker           | The Mona-Lisa problem on the GPU, as a loadable module |
-|                        | function-gpu          | A library individual evaluated on the GPU by choosing the GPU consumer |
-|                        | loadable-gpu          | One loadable module with an individual and its GPU marshaller |
+|                        | function-gpu          | A library individual evaluated on the GPU through the batch consumer |
+|                        | loadable-gpu          | One loadable module with an individual and its evaluation marshaller |
 | 06-modules             | loadable-individual   | A runtime-loadable optimization problem, run by geneva-optimize |
 |                        | loadable-oa           | A runtime-loadable optimization algorithm |
 | 07-without-goptimizer  | direct-ea             | An evolutionary algorithm driven directly, without GOptimizer |
@@ -43,8 +43,8 @@ The examples, in reading order
 |                        | direct-swarm          | A swarm algorithm driven directly |
 
 04-mpi is built only when the MPI consumer is (GEM_BUILD_WITH_MPI_CONSUMER),
-05-gpu only when the GPU consumer is; the GPU examples need a CUDA device to run
-on the GPU.
+05-gpu only when the CUDA backend is (GEM_BUILD_WITH_CUDA_BACKEND); the GPU examples need
+a CUDA device to run on the GPU.
 
 The two forms of main()
 -----------------------

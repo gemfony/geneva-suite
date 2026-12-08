@@ -315,7 +315,7 @@ void GConjugateGradientDescent::updateParentIndividuals() {
         }
 
         // 4) Line search along the direction. The probes are evaluated through the same consumer the
-        //    algorithm uses (so they run on the GPU when the GPU consumer is active).
+        //    algorithm uses (so they run on the device when the batch consumer is active).
         GLineSearchOptions opts;
         opts.alpha_init = (mean_h > 0.) ? step_ratio * mean_h : step_ratio;
         const std::size_t starting_point = i;

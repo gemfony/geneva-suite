@@ -49,9 +49,12 @@
 #include <utility>
 #include <vector>
 
+#include <boost/json.hpp>
+
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include "common/GJsonIO.hpp"
 #include "common/testing/GScratchDirectory.hpp"
 #include "courtier/GProcessable.hpp"
 #include "geneva/individuals/GExternalEvaluatorIndividual.hpp"
@@ -476,6 +479,7 @@ TEST_CASE(
             R"("parameter_file": { "value": "params" }, "remove_exec_temporaries": { "value": false })"
         ));
         auto ind = factory.get_as<Individuals::GExternalEvaluatorIndividual>();
+        ind->setRunId("run-7");
         auto const before = scratch.entries();
         for(int i = 0; i < 2; ++i) {
             ind->mark_as_due_for_processing();
@@ -494,6 +498,22 @@ TEST_CASE(
             CHECK(Fs::exists(run / "params.json"));
             CHECK(Fs::exists(run / "result.json"));
         }
+
+        // The parameter document is that of a batch of one: the run id and the candidate's values
+        std::ifstream params_in(runs.front() / "params.json");
+        std::string const params_text(
+            (std::istreambuf_iterator<char>(params_in)),
+            std::istreambuf_iterator<char>()
+        );
+        auto const params = Gem::Common::parseJsonString(params_text, "params.json").as_object();
+        CHECK(params.at("run_id").as_string() == "run-7");
+        CHECK(params.at("n_individuals").to_number<std::size_t>() == 1);
+        auto const &vars = params.at("individuals").as_array().at(0).at("vars").as_array();
+        std::vector<double> values;
+        for(auto const &var : vars) {
+            values.push_back(var.at("value").to_number<double>());
+        }
+        CHECK(values == ind->parameterValues<double>());
 
         std::ifstream cwd_in(cwd_file);
         std::string cwd;
@@ -679,7 +699,7 @@ TEST_CASE(
     SECTION("a result document that does not fit") {
         CHECK_THAT(
             resultRefusal(scratch, resultWriting(R"({"n_individuals":2,"individuals":[]})")),
-            ContainsSubstring("Number of result individuals != 1: 2")
+            ContainsSubstring("The result document has 2 individuals (0 entries), the batch 1")
         );
         CHECK_THAT(
             resultRefusal(
@@ -688,12 +708,19 @@ TEST_CASE(
                     R"({"n_individuals":1,"individuals":[{"isValid":true,"n_results":3,"results":[]}]})"
                 )
             ),
-            ContainsSubstring("Result file provides n_results = 3") &&
-                ContainsSubstring("while we expected 1")
+            ContainsSubstring("Individual 0 of the result document has 3 results") &&
+                ContainsSubstring("expected 1")
         );
         CHECK_THAT(
             resultRefusal(scratch, resultWriting(R"({"n_individuals":1})")),
-            ContainsSubstring("Error reading the result file of ")
+            ContainsSubstring("The result document of the external program is malformed: ")
+        );
+        CHECK_THAT(
+            resultRefusal(
+                scratch,
+                resultWriting(R"({"n_individuals":1,"individuals":[{"isValid":false}]})")
+            ),
+            ContainsSubstring("marked the candidate as invalid")
         );
         GEvaluatorScript none;
         none.evaluate = "exit 0";

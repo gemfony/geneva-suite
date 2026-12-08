@@ -50,14 +50,6 @@
 #include <boost/version.hpp>
 
 //-----------------------------------------------------------
-// For Microsoft-compatible compilers
-#if defined(_MSC_VER) && (_MSC_VER >= 1020)
-
-#include <windows.h>
-#include <winsock2.h>
-
-#endif /* _MSC_VER */
-//-----------------------------------------------------------
 
 // Tell Boost not to compile std::auto_ptr compatibility functions — std::auto_ptr
 // was removed in C++17, and Geneva is built to a later standard.

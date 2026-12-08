@@ -8,7 +8,7 @@ the genome). This guide covers the current API after the "config-strip": the gen
 The words, as Geneva uses them: a **problem** is the user's class (derived from `GGenomeT`), an
 **individual** is one candidate solution of it (an object of that class), and the **genome** is its
 parameters. A **module** is a shared library (`.so`) loaded at run time that contributes a problem,
-algorithms or GPU marshallers.
+algorithms or evaluation marshallers.
 
 Canonical examples: `libs/geneva/project-template/` (a project of its own), `examples/01-getting-started/parameter-usage`
 (parameter patterns), `examples/02-problems/neural-network` (an architecture-decoded flat genome).

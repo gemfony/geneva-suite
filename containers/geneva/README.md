@@ -24,7 +24,7 @@ From anywhere inside the checkout:
 
 ```sh
 containers/geneva/build.sh            # CPU image with MPI support, tagged geneva:cpu
-containers/geneva/build.sh --cuda     # adds CUDA and the GPU consumer, geneva:cuda
+containers/geneva/build.sh --cuda     # adds CUDA and the CUDA backend, geneva:cuda
 ```
 
 `build.sh` uses Podman if it is installed and Docker otherwise; `CONTAINER_ENGINE=docker` forces
@@ -112,7 +112,7 @@ cannot exercise it on a device; that happens when the container runs on a machin
 host driver must support CUDA 13.3 or newer (`INSTALL`, "GPU support on Ubuntu 26.10").
 
 Geneva loads the driver library `libcuda.so.1`, which the NVIDIA Container Toolkit brings in from
-the host, only when the GPU consumer is used. Started without access to a GPU, the CUDA image runs
+the host, only when the CUDA backend is used. Started without access to a GPU, the CUDA image runs
 everything else on the CPU; the `geneva:cpu` image is the smaller choice for such machines.
 
 ## Your own project in an image

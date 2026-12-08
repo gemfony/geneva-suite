@@ -2161,8 +2161,8 @@ TEST_CASE(
         GParserBuilder gpb;
         CHECK_THROWS_WITH(
             gpb.parseConfigFile("answer.json"),
-            ContainsSubstring("Base-directory ") &&
-                ContainsSubstring("plain-file/below does not exist and could not be created")
+            ContainsSubstring("Could not create the target directory ") &&
+                ContainsSubstring("plain-file/below")
         );
     }
     SECTION("GEM_CONFIG_BASENAME names a file") {

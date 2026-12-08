@@ -59,17 +59,6 @@ namespace {
 
 /******************************************************************************/
 /**
- * @brief A place of the source, for messages
- * @param where The place
- * @return "file:line (function)"
- */
-std::string place(std::source_location const &where) {
-    return std::string(where.file_name()) + ":" + std::to_string(where.line()) + " (" +
-           where.function_name() + ")";
-}
-
-/******************************************************************************/
-/**
  * @brief Throws the refusal of a declaration
  * @param name The name of the stream
  * @param reason Why it is refused
@@ -152,8 +141,8 @@ GStream GRecorder::stream(
     if(const auto it = streams_.find(name); it != streams_.end()) {
         refuse(
             name,
-            "it is declared at " + place(declarer) + ", but a stream of that name is open, " +
-                "declared at " + place(it->second->declarer()) +
+            "it is declared at " + sourcePlace(declarer) + ", but a stream of that name is open, " +
+                "declared at " + sourcePlace(it->second->declarer()) +
                 ". Two declarers -- also two objects of one class -- need different stream "
                 "names; a name is free again once its stream is closed."
         );
@@ -231,7 +220,7 @@ void GRecorder::addSink(std::string const &name, std::shared_ptr<GSink> sink) {
         throw GException(
             GErrorStreamer()
             << "The stream \"" << name << "\" is open already (declared at "
-            << place(it->second->declarer())
+            << sourcePlace(it->second->declarer())
             << "): a sink is added before the stream is declared, so that it gets every row" << '\n'
         );
     }

@@ -61,10 +61,10 @@ when present but are never required:
    can generate it, with a scalar fallback otherwise. The CPU is not checked at
    run time: a hap built with AVX2 needs a CPU with AVX2 (Intel and AMD since
    2013 and 2015).
- - A CUDA-capable NVIDIA GPU: enables the optional GPU consumer and an optional
-   CUDA random-number backend. Without a usable CUDA toolkit the random numbers
-   come from the CPU (SIMD where available) and the GPU consumer is not built, so
-   evaluations run on the CPU consumers. Even with the backend, random numbers
+ - A CUDA-capable NVIDIA GPU: enables the optional CUDA backend of the batch
+   consumer and an optional CUDA random-number backend. Without a usable CUDA toolkit the random numbers
+   come from the CPU (SIMD where available) and the CUDA backend is not built, so
+   evaluations run on the CPU. Even with the backend, random numbers
    come from the CPU unless a program chooses the GPU (hap's
    setUseGpuRandomNumbers(); in a Geneva program the option gpu_random_numbers).
 
@@ -102,7 +102,8 @@ Prerequisites
 
 Optional:
 
- - A CUDA toolkit, for the GPU consumer and/or the CUDA random-number backend.
+ - A CUDA toolkit, for the CUDA backend of the batch consumer and/or the CUDA
+   random-number backend.
  - An MPI implementation, for the MPI consumer.
  - An MQTT broker, for the MQTT consumer (built by default; it needs
    Boost.MQTT5, part of Boost since 1.88 and so of every Boost Geneva accepts;
@@ -147,7 +148,7 @@ distributed measurement).
 GPU support on Ubuntu 26.10
 ---------------------------
 
-The GPU consumer and the CUDA random-number backend need CUDA 13.3 or newer, and
+The CUDA backend and the CUDA random-number backend need CUDA 13.3 or newer, and
 the build checks this twice: the CUDA toolkit must be at least 13.3, and so must
 the CUDA version the installed NVIDIA driver supports. If either is older, the
 configure output says which. With the GPU switches at their default ("auto")
@@ -355,7 +356,7 @@ test TestsCarryOwner checks it --, "example" for the end-to-end runs of libs/*/e
 convergence- or throughput-scale measurement and for the checks of their tools,
 and "fuzz" for the short runs of the libFuzzer programs.
 The longest of them (GParallelisationOverhead with its reference run and, in a
-GPU-consumer build, GCUDAOptBenchmark) are XL, but it
+CUDA-backend build, GCUDAOptBenchmark) are XL, but it
 is their size that keeps them out of a commit gate, not their name -- a
 benchmark turned down to ten seconds would be an L and would gate like any
 other L. The exception are the three convergence shards of GenevaStandardTests
@@ -380,7 +381,7 @@ work around it. Sizes are re-measured when a test's cost genuinely changes.
 
 A handful of tests are registered only when what they need was actually found at
 configure time -- example external-evaluator needs a Python 3 interpreter, and the GPU examples and the GPU benchmark exist only in a
-build with the GPU consumer enabled. Configure says so for each one it leaves
+build with the CUDA backend enabled. Configure says so for each one it leaves
 out, so a missing test always has a stated reason. The MPI consumer's tests
 need the MPI launcher (openmpi-bin): built with tests and without a launcher,
 the configure stops and says so.

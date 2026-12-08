@@ -58,8 +58,6 @@ class GJsonLinesSink final : public GFileSink {
 protected:
     /** @brief The extension */
     [[nodiscard]] std::string extension_() const override;
-    /** @brief A JSON Lines file begins with its first row: writes nothing */
-    void writeStart_(std::ostream &out, std::vector<GColumn> const &columns) override;
     /** @brief Writes one row as one JSON object on one line */
     void writeRow_(std::ostream &out, GRow const &row) override;
     /**
@@ -69,8 +67,6 @@ protected:
         std::filesystem::path const &existing,
         std::vector<GColumn> const &columns
     ) const override;
-    /** @brief A JSON Lines file begins with its first row @return 0 */
-    [[nodiscard]] std::size_t startLines_() const override;
     /** @brief The value of one column of a JSON Lines row, as a number */
     [[nodiscard]] std::optional<double>
     numberIn_(std::string const &line, std::size_t column) const override;

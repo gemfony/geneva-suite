@@ -13,7 +13,7 @@
     },
     "modules": {
         "comment": [
-            "Modules (.so) loaded at the start, e.g. consumer modules. Repeated --module options add to this list."
+            "Modules (.so) loaded at the start, e.g. consumer or evaluation-backend modules. Repeated --module options add to this list."
         ],
         "default": [],
         "value": []

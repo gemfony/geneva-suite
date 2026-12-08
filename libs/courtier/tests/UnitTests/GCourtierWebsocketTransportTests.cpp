@@ -733,13 +733,14 @@ TEST_CASE(
     if(child == 0) {
         // Counts the warnings of failed accepts
         struct GAcceptFailures : Gem::Common::GBaseLogTarget {
-            void log(const std::string &message) const override {
+            void log(
+                const std::string &message,
+                Gem::Common::LogType /* severity */,
+                const std::string & /* source */
+            ) const override {
                 if(message.contains("pausing before the next accept")) {
                     n.fetch_add(1);
                 }
-            }
-            void logWithSource(const std::string &message, const std::string &) const override {
-                log(message);
             }
             mutable std::atomic<int> n{0};
         };

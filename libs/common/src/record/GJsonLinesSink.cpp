@@ -45,50 +45,6 @@
 
 namespace Gem::Common::Record {
 
-namespace {
-
-/******************************************************************************/
-/**
- * @brief A JSON string: in double quotes, with a double quote, a backslash and the control
- * characters escaped
- * @param text The text (UTF-8)
- * @return The JSON string
- */
-std::string jsonString(std::string_view text) {
-    std::string out = "\"";
-    for(char const c : text) {
-        switch(c) {
-        case '"':
-            out += "\\\"";
-            break;
-        case '\\':
-            out += "\\\\";
-            break;
-        case '\n':
-            out += "\\n";
-            break;
-        case '\r':
-            out += "\\r";
-            break;
-        case '\t':
-            out += "\\t";
-            break;
-        default:
-            if(static_cast<unsigned char>(c) < 0x20) {
-                out += std::format("\\u{:04x}", static_cast<unsigned int>(c));
-            }
-            else {
-                out += c;
-            }
-            break;
-        }
-    }
-    out += '"';
-    return out;
-}
-
-} /* namespace */
-
 /******************************************************************************/
 /**
  * The extension of a JSON Lines file.
@@ -97,19 +53,6 @@ std::string jsonString(std::string_view text) {
  */
 std::string GJsonLinesSink::extension_() const {
     return ".jsonl";
-}
-
-/******************************************************************************/
-/**
- * A JSON Lines file begins with its first row; nothing is written.
- *
- * @param out The file
- * @param columns The columns
- */
-void GJsonLinesSink::writeStart_(
-    [[maybe_unused]] std::ostream &out,
-    [[maybe_unused]] std::vector<GColumn> const &columns
-) { /* nothing */
 }
 
 /******************************************************************************/
@@ -123,7 +66,8 @@ void GJsonLinesSink::writeRow_(std::ostream &out, GRow const &row) {
     auto const &columns = this->streamColumns_();
     std::string line = "{";
     for(std::size_t i = 0; i < row.size(); ++i) {
-        line += (i == 0 ? "" : ",") + jsonString(columns.at(i).name) + ":";
+        line += (i == 0 ? "" : ",") +
+                boost::json::serialize(boost::json::string_view(columns.at(i).name)) + ":";
         std::visit(
             [&line](auto const &value) {
                 using V = std::remove_cvref_t<decltype(value)>;
@@ -131,10 +75,12 @@ void GJsonLinesSink::writeRow_(std::ostream &out, GRow const &row) {
                     line += value ? "true" : "false";
                 }
                 else if constexpr(std::is_same_v<V, std::string>) {
-                    line += jsonString(value);
+                    line += boost::json::serialize(boost::json::string_view(value));
                 }
                 else if constexpr(std::is_same_v<V, GTimeStamp>) {
-                    line += jsonString(std::format("{:%FT%TZ}", value));
+                    line += boost::json::serialize(
+                        boost::json::string_view(std::format("{:%FT%TZ}", value))
+                    );
                 }
                 else if constexpr(std::is_same_v<V, double>) {
                     line += std::isfinite(value) ? std::format("{}", value) : std::string("null");
@@ -187,16 +133,6 @@ bool GJsonLinesSink::holdsColumns_(
     catch(std::exception const &) {
         return false; // not a JSON object: not this stream's file
     }
-}
-
-/******************************************************************************/
-/**
- * A JSON Lines file begins with its first row.
- *
- * @return 0
- */
-std::size_t GJsonLinesSink::startLines_() const {
-    return 0;
 }
 
 /******************************************************************************/

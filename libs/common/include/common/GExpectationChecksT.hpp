@@ -864,6 +864,37 @@ void compare(
 }
 
 /******************************************************************************/
+namespace Detail {
+/**
+ * @brief Runs one comparison of a token: counts it, records its success or its violation on the
+ * token, and re-throws any other exception as a GException
+ *
+ * @tparam comparison_type A callable without arguments that throws GExpectationViolation when the
+ *         expectation is not met
+ * @param token The token holding the expectation and the limit, accumulating test / success
+ *        counts and error messages
+ * @param comparison The comparison
+ */
+template <typename comparison_type>
+void runComparison(GToken &token, comparison_type const &comparison) {
+    try {
+        token.incrTestCounter();
+        comparison();
+        token.incrSuccessCounter();
+    }
+    catch(const GExpectationViolation &g) {
+        token.registerErrorMessage(g);
+    }
+    catch(...) {
+        throw GException(
+            GErrorStreamer() << "Caught an exception with message" << '\n'
+                             << describeException(std::current_exception()) << '\n'
+        );
+    }
+}
+} /* namespace Detail */
+
+/******************************************************************************/
 /**
  * @brief This function checks whether two types fulfill a given expectation.
  *
@@ -879,20 +910,9 @@ void compare(
  */
 template <typename T>
 void compareIdentity(Identity<T> const &data, GToken &token) {
-    try {
-        token.incrTestCounter();
+    Detail::runComparison(token, [&] {
         compare(data.x, data.y, data.x_name, data.y_name, token.expectation(), token.limit());
-        token.incrSuccessCounter();
-    }
-    catch(const GExpectationViolation &g) {
-        token.registerErrorMessage(g);
-    }
-    catch(...) {
-        throw GException(
-            GErrorStreamer() << "Caught an exception with message" << '\n'
-                             << describeException(std::current_exception()) << '\n'
-        );
-    }
+    });
 }
 
 /******************************************************************************/
@@ -911,24 +931,10 @@ void compareIdentity(Identity<T> const &data, GToken &token) {
  */
 template <typename base_type>
 void compareBase(base_type const &x, base_type const &y, GToken &token) {
-    try {
-        token.incrTestCounter();
-        x.base_type::compare_( // Force usage of the base-type compare_ function
-            y
-            , token.expectation()
-            , token.limit()
-        );
-        token.incrSuccessCounter();
-    }
-    catch(const GExpectationViolation &g) {
-        token.registerErrorMessage(g);
-    }
-    catch(...) {
-        throw GException(
-            GErrorStreamer() << "Caught an exception with message" << '\n'
-                             << describeException(std::current_exception()) << '\n'
-        );
-    }
+    Detail::runComparison(token, [&] {
+        // Force usage of the base-type compare_ function
+        x.base_type::compare_(y, token.expectation(), token.limit());
+    });
 }
 
 /******************************************************************************/
@@ -951,7 +957,7 @@ void compareBase(base_type const &x, base_type const &y, GToken &token) {
  *  - CmpAtomic : compares the LOADED values of a std::atomic member rather than the atomic objects;
  *  - CmpSkip   : compares nothing (the member is not part of the object's comparable identity).
  *
- * The two descriptors carry the same three policies (they come from the same localMembers()
+ * The two descriptors carry the same three policies (they come from the same localMembers_()
  * declaration), but the referenced type differs (const vs non-const context), so A and B are
  * independent template parameters.
  *
@@ -1010,15 +1016,15 @@ void compareMembersImpl(
  *
  * @tparam a_tuple_type The tuple type of the first object's local member descriptors
  * @tparam b_tuple_type The tuple type of the second object's local member descriptors
- * @param a The first object's tuple of local member descriptors (e.g. from localMembers())
- * @param b The second object's tuple of local member descriptors (e.g. from localMembers())
+ * @param a The first object's tuple of local member descriptors (e.g. from localMembers_())
+ * @param b The second object's tuple of local member descriptors (e.g. from localMembers_())
  * @param token The token holding the expectation and accumulating the per-member comparison results
  */
 template <typename a_tuple_type, typename b_tuple_type>
 void compareMembers(a_tuple_type a, b_tuple_type b, GToken &token) {
     static_assert(
         std::tuple_size_v<a_tuple_type> == std::tuple_size_v<b_tuple_type>,
-        "compareMembers: localMembers() arity mismatch"
+        "compareMembers: localMembers_() arity mismatch"
     );
     compareMembersImpl(a, b, token, std::make_index_sequence<std::tuple_size_v<a_tuple_type>>{});
 }

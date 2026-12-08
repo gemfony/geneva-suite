@@ -111,7 +111,7 @@ parseAlgorithmList(const std::string &value, const std::string &source = "-a");
  *    individual, optimization_algorithms, checkpoint, record_best_fitness, gpu_random_numbers) and
  *    the option --individual,
  *    read before modules are loaded;
- *  - what Geneva takes from a module (an individual, optimization algorithms, GPU marshallers)
+ *  - what Geneva takes from a module (an individual, optimization algorithms, evaluation marshallers)
  *    and the module of the individual; the consumer modules of GGenome (consumerModules());
  *  - the options -a, --checkpoint and --gpu_random_numbers;
  *  - once the role of the process is known: the random number factory, GPU random numbers on the
@@ -130,7 +130,7 @@ public:
     void addConfiguration(Gem::Common::GParserBuilder &gpb) override;
     /** @brief --individual, which names a module to load @param gpb The launcher's parser */
     void addEarlyOptions(Gem::Common::GParserBuilder &gpb) override;
-    /** @brief Individuals, optimization algorithms and GPU marshallers @return The handlers */
+    /** @brief Individuals, optimization algorithms and evaluation marshallers @return The handlers */
     std::vector<Gem::Common::GContributionHandler> moduleHandlers() override;
     /**
      * @brief The module of the individual, if one is named (a plain name: one shipped with Geneva)

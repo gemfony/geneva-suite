@@ -297,14 +297,6 @@ protected:
 
 private:
     /***************************************************************************/
-    /**
-     * @brief Parses+validates the external result document into the per-criterion result vector,
-     * honouring the isValid flag (the result-parse branch of evaluate()).
-     */
-    std::vector<double>
-    parseExternalResults_(const std::string &result_text, const std::string &command) const;
-
-    /***************************************************************************/
 
     std::string program_name_; ///< The name of the external program to be executed
     std::string

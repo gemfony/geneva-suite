@@ -447,29 +447,51 @@ extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
     );
 }
 
-// The CUDA kernel writes one result per item: a batch that asks for more is refused before the
-// launch, naming the case. No device is needed: the refusal comes first.
+// A kernel with several results per item gets their number as its last argument and writes them
+// row-major; the backend reads all of them back (guards against a result buffer sized or read back
+// for one result per item).
 TEST_CASE(
-    "courtier(cuda): the CUDA backend refuses more than one result per item",
-    "[courtier][cuda]"
+    "courtier(cuda): the CUDA backend reads several results per item",
+    "[courtier][cuda][device]"
 ) {
-    using Catch::Matchers::ContainsSubstring;
+    const auto kernel = kernelFile("GCourtierResultsKernel.cu", R"(
+extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
+    const unsigned char *pconst, int pconst_size, double *results, int threads_per_item,
+    unsigned char *scratch, unsigned long long scratch_bytes_per_item, int n_results) {
+    const int item = blockIdx.x * blockDim.x + threadIdx.x;
+    if(item < n_items) {
+        for(int k = 0; k < n_results; ++k) {
+            results[item * n_results + k] = params[item] + 10. * k;
+        }
+    }
+}
+)");
     GCUDABackendT<double> backend;
-    const std::vector<double> params(2, 0.);
-    std::vector<double> results(4, 0.);
-    std::vector<std::string> failures(2);
-    CHECK_THROWS_WITH(
+    const GTestKernelNeeds needs;
+    backend.acquireKernel(KernelSpec{.path = kernel.string(), .block_x = 32}, needs);
+
+    const std::vector<double> params{1., 2., 3., 4., 5.};
+    for(const std::size_t n_results : {1UL, 3UL}) {
+        std::vector<double> results(params.size() * n_results, -1.);
+        std::vector<std::string> failures(params.size());
         backend.evaluate(
             BatchView<double>{
                 .parameters = params,
-                .n_items = 2,
+                .n_items = params.size(),
                 .dim = 1,
                 .constants = {},
                 .results = results,
-                .n_results = 2,
+                .n_results = n_results,
                 .failures = failures
             }
-        ),
-        ContainsSubstring("one result per item, but the marshaller asks for 2")
-    );
+        );
+        std::vector<double> expected;
+        for(const double value : params) {
+            for(std::size_t k = 0; k < n_results; ++k) {
+                expected.push_back(value + 10. * static_cast<double>(k));
+            }
+        }
+        CHECK(results == expected);
+        CHECK(failures == std::vector<std::string>(params.size()));
+    }
 }

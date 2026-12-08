@@ -144,7 +144,7 @@ inline std::uint32_t auxTypeTag() {
  * reset for *both* channels; it is therefore called on hand-over, not per iteration.
  *
  * Both channels are OA-installed scratch and are kept OUT of the individual's COMPARED identity (they
- * are not in localMembers()): two individuals differing only in which OA last touched them compare
+ * are not in localMembers_()): two individuals differing only in which OA last touched them compare
  * equal. They are deep-copied on CLONE (a clone mid-optimization keeps the live scratch) and dropped
  * by clearScratch(). Both are serialized (so a checkpoint/resume restores the evolved per-individual
  * state in place): the personality is serialized explicitly by the individual's serialize() (NOT via

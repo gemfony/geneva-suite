@@ -162,8 +162,15 @@ SET_TARGET_PROPERTIES(gem_launcher_batch PROPERTIES PREFIX "lib" OUTPUT_NAME gem
 TARGET_INCLUDE_DIRECTORIES(gem_launcher_batch PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
 	$<TARGET_PROPERTY:courtier-test-support,INTERFACE_INCLUDE_DIRECTORIES>)
 ADD_DEPENDENCIES(GCourtierLauncherBatchTests gem_launcher_batch)
+# A module that contributes an evaluation backend, loaded with --module
+ADD_LIBRARY(gem_launcher_backend MODULE launcher/GLauncherBackendModule.cpp)
+SET_TARGET_PROPERTIES(gem_launcher_backend PROPERTIES PREFIX "lib")
+TARGET_INCLUDE_DIRECTORIES(gem_launcher_backend PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
+	$<TARGET_PROPERTY:courtier-test-support,INTERFACE_INCLUDE_DIRECTORIES>)
+ADD_DEPENDENCIES(GCourtierLauncherBatchTests gem_launcher_backend)
 TARGET_COMPILE_DEFINITIONS(GCourtierLauncherBatchTests PRIVATE
-	GEM_LAUNCHER_TEST_MODULE_DIR="$<TARGET_FILE_DIR:gem_launcher_batch>")
+	GEM_LAUNCHER_TEST_MODULE_DIR="$<TARGET_FILE_DIR:gem_launcher_batch>"
+	GEM_LAUNCHER_TEST_BACKEND_MODULE="$<TARGET_FILE:gem_launcher_backend>")
 # run() returns only once no evaluation of the client runs any more, also when it is asked to close
 # while one runs
 gem_courtier_test(GCourtierClientRunEndTests M  GCourtierClientRunEndTests.cpp)
@@ -268,7 +275,12 @@ ENDIF()
 
 # The batch consumer's own logic, exercised against stand-in backends: it needs no device and no
 # program, and is built in every build.
-gem_courtier_test(GCourtierBatchConsumerTests S GCourtierBatchConsumerTests.cpp)
+gem_courtier_test(GCourtierBatchConsumerTests S SPEC "~[configfiles]" GCourtierBatchConsumerTests.cpp)
+# The configuration files the batch consumer's provider writes (./config): in a directory of its own
+gem_courtier_test_entry(GCourtierBatchConfigFileTests GCourtierBatchConsumerTests S "[configfiles]")
+FILE(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/batch-config-files)
+SET_TESTS_PROPERTIES(GCourtierBatchConfigFileTests PROPERTIES
+	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/batch-config-files)
 # The program backend, with a tiny evaluator program the build makes: no interpreter is needed
 ADD_EXECUTABLE(GBatchTestEvaluator programs/GBatchTestEvaluator.cpp)
 TARGET_LINK_LIBRARIES(GBatchTestEvaluator ${COMMON_LIBNAME} ${Boost_LIBRARIES})

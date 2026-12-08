@@ -157,14 +157,7 @@ public:
     template <typename gem_type>
         requires Gem::Common::CommonInterface<gem_type>
     [[nodiscard]] bool isEqual(const gem_type &x, const gem_type &y) const {
-        try {
-            x.compare(y, Gem::Common::Expectation::EQUALITY, limit_);
-            return true;
-        }
-        catch(GExpectationViolation &g) {
-            this->report(g);
-            return false;
-        }
+        return this->meets(x, y, Gem::Common::Expectation::EQUALITY);
     }
 
     /***************************************************************************/
@@ -199,14 +192,7 @@ public:
     template <typename gem_type>
         requires Gem::Common::CommonInterface<gem_type>
     [[nodiscard]] bool isSimilar(const gem_type &x, const gem_type &y) const {
-        try {
-            x.compare(y, Gem::Common::Expectation::FP_SIMILARITY, limit_);
-            return true;
-        }
-        catch(GExpectationViolation &g) {
-            this->report(g);
-            return false;
-        }
+        return this->meets(x, y, Gem::Common::Expectation::FP_SIMILARITY);
     }
 
     /***************************************************************************/
@@ -232,6 +218,27 @@ public:
     /***************************************************************************/
 
 private:
+    /**
+     * @brief Compares two objects of one type with the reflective interface under an expectation,
+     * with the limit, and reports a violation
+     * @param x The first object
+     * @param y The second object
+     * @param e The expectation
+     * @return Whether the expectation was met
+     */
+    template <typename gem_type>
+    [[nodiscard]] bool
+    meets(gem_type const &x, gem_type const &y, Gem::Common::Expectation e) const {
+        try {
+            x.compare(y, e, limit_);
+            return true;
+        }
+        catch(GExpectationViolation &g) {
+            this->report(g);
+            return false;
+        }
+    }
+
     /**
      * @brief Compares the elements of a container with a std::vector under an expectation, with the
      * limit, and reports a violation
@@ -567,7 +574,7 @@ template <typename T>
 void checkRoundTrips() {
     // The test cases are generated from type lists and named by index; name the type in every failure.
     INFO("Tested type: " << Gem::Common::typeName<T>());
-    GEqualityPrinter const gep("checkRoundTrips", std::pow(10, -7), Gem::Common::CE_WITH_MESSAGES);
+    GEqualityPrinter const gep("checkRoundTrips", 1e-7, Gem::Common::CE_WITH_MESSAGES);
 
     testCopyConstruction<T>(gep);
     testCloneToCategoryRoot<T>(gep);

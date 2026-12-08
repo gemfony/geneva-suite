@@ -83,11 +83,13 @@
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/batch/GBatchConsumerT.hpp" // the batch path, on a host stand-in backend
 #include "courtier/batch/GMarshallerProviderT.hpp"
+#include "courtier/batch/GProgramBackendT.hpp"
 #include "geneva/GOptimizationDescription.hpp"
 #include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenomeMarshallerT.hpp"
 #include "geneva/oa/GAdaptionRules.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
+#include "geneva/testing/GBatchParityTests.hpp"
 
 using namespace Gem::Geneva; // ActivityMode, serializationMode helpers
 using namespace Gem::Geneva::Genome;
@@ -984,18 +986,14 @@ private:
 /** @brief A log target that counts the error reports (GEM_ERROR) that contain a text */
 class GErrorReportCounter : public Gem::Common::GBaseLogTarget {
 public:
-    using Gem::Common::GBaseLogTarget::logWithSource;
     explicit GErrorReportCounter(std::string text)
       : text_(std::move(text)) {
     }
-    void log(std::string const &message) const override {
-        this->log(message, Gem::Common::LogType::LOGGING);
-    }
-    void
-    logWithSource(std::string const &message, std::string const & /*extension*/) const override {
-        this->log(message, Gem::Common::LogType::LOGGING);
-    }
-    void log(std::string const &message, Gem::Common::LogType severity) const override {
+    void log(
+        std::string const &message,
+        Gem::Common::LogType severity,
+        std::string const & /* source */
+    ) const override {
         if(severity == Gem::Common::LogType::ERROR_REPORT && message.contains(text_)) {
             ++count;
         }
@@ -1749,5 +1747,37 @@ TEST_CASE(
     }
     // The program's result is the parabola's own fitness
     CHECK(best->rawFitness(0) == Catch::Approx(sum_of_squares).epsilon(1e-9));
+    Fs::remove_all(base);
+}
+
+/******************************************************************************/
+// The program backend scores GFunctionIndividual as its evaluate() does: the courtier tests'
+// evaluator computes the parabola's sum of squares in the same order, and the values reach it and
+// come back as JSON numbers that read back exactly, so the two paths give the same results
+// (measured: equal in 400 comparisons; a tolerance of 0). Guards against a value that loses its
+// last bit on the way, as a document parsed with less than full precision does.
+TEST_CASE(
+    "The program backend scores GFunctionIndividual as its evaluate() does",
+    "[candidate][batch][program]"
+) {
+    namespace Fs = std::filesystem;
+    const Fs::path base = Gem::Common::Testing::processScratchPath("geneva-batch-parity-test");
+    Fs::remove_all(base);
+    Fs::create_directories(base);
+    const Fs::path config = base / "GProgramBackend.json";
+    std::ofstream(config) << R"({ "program_name": { "value": ")" << GEM_BATCH_TEST_EVALUATOR
+                          << R"(" } })" << '\n';
+
+    const GGenomeMarshallerT<double> marshaller;
+    Gem::Courtier::Batch::GProgramBackendT<double> backend(config);
+    backend.initialize(marshaller);
+    Individuals::GFunctionIndividualFactory factory(base / "GFunctionIndividual.json");
+    const double largest = Testing::checkBatchParity<Individuals::GFunctionIndividual>(
+        marshaller,
+        backend,
+        {.n_individuals = 16,
+         .make_individual = [&] { return factory.get_as<Individuals::GFunctionIndividual>(); }}
+    );
+    CHECK(largest == 0.);
     Fs::remove_all(base);
 }

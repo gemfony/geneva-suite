@@ -61,69 +61,18 @@ GRecordLogTarget::GRecordLogTarget(
 
 /******************************************************************************/
 /**
- * Records a message logged without a severity, as LogType::LOGGING.
- *
- * @param message The message
- */
-void GRecordLogTarget::log(std::string const &message) const {
-    this->record_(message, std::string(), LogType::LOGGING);
-}
-
-/******************************************************************************/
-/**
- * Records a message and its source, logged without a severity, as LogType::LOGGING.
- *
- * @param message The message
- * @param extension The identifier of its source
- */
-void GRecordLogTarget::logWithSource(
-    std::string const &message,
-    std::string const &extension
-) const {
-    this->record_(message, extension, LogType::LOGGING);
-}
-
-/******************************************************************************/
-/**
- * Records a message of a given severity.
- *
- * @param message The message
- * @param severity The kind of message
- */
-void GRecordLogTarget::log(std::string const &message, LogType severity) const {
-    this->record_(message, std::string(), severity);
-}
-
-/******************************************************************************/
-/**
- * Records a message of a given severity, with its source.
- *
- * @param message The message
- * @param extension The identifier of its source
- * @param severity The kind of message
- */
-void GRecordLogTarget::logWithSource(
-    std::string const &message,
-    std::string const &extension,
-    LogType severity
-) const {
-    this->record_(message, extension, severity);
-}
-
-/******************************************************************************/
-/**
  * Appends one message as a row of the stream, declaring the stream at the first message. A
  * declaration is tried once; a refused one leaves the handle empty. A message the stream does not
  * take goes to std::cerr, with the reason if there is one.
  *
  * @param message The message
- * @param source The identifier of its source, or empty
  * @param severity The kind of message
+ * @param source The identifier of its source, or empty
  */
-void GRecordLogTarget::record_(
+void GRecordLogTarget::log(
     std::string const &message,
-    std::string const &source,
-    LogType severity
+    LogType severity,
+    std::string const &source
 ) const {
     std::string reason = "the stream is closed, or its name was refused";
     try {

@@ -34,6 +34,7 @@
 #include <span>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // Boost headers
@@ -51,8 +52,6 @@ namespace Gem::Courtier::Batch {
 
 namespace {
 
-/// The parameter document of a call in its run directory
-constexpr std::string_view PARAMETER_FILE = "parameters.json";
 /// The result document of a call in its run directory
 constexpr std::string_view RESULT_FILE = "result.json";
 /// The problem constants of a call in its run directory
@@ -74,13 +73,15 @@ std::string runFileArgument(std::string_view option, std::string_view name) {
  * @param n_items The items
  * @param dim The values of an item
  * @param n_results The results of an item
+ * @param run_id The run id of the document
  * @return The document
  */
 boost::json::object parameterDocument(
     std::span<const double> parameters,
     std::size_t n_items,
     std::size_t dim,
-    std::size_t n_results
+    std::size_t n_results,
+    std::string_view run_id
 ) {
     boost::json::array individuals;
     for(std::size_t i = 0; i < n_items; ++i) {
@@ -94,7 +95,7 @@ boost::json::object parameterDocument(
     }
     return boost::json::object{
         {"dataType", "run_parameters"},
-        {"run_id", "0"},
+        {"run_id", run_id},
         {"n_individuals", n_items},
         {"individuals", std::move(individuals)}
     };
@@ -178,7 +179,9 @@ ProgramBatchResults evaluateWithProgram(
     std::size_t n_items,
     std::size_t dim,
     std::span<const std::byte> constants,
-    std::size_t n_results
+    std::size_t n_results,
+    std::string_view run_id,
+    std::string_view parameter_file
 ) {
     ProgramBatchResults out{
         .results = std::vector<double>(n_items * n_results, 0.),
@@ -194,11 +197,11 @@ ProgramBatchResults evaluateWithProgram(
         spec.arguments.push_back(std::move(word));
     }
     spec.arguments.emplace_back("--evaluate");
-    spec.arguments.push_back(runFileArgument("--input=", PARAMETER_FILE));
+    spec.arguments.push_back(runFileArgument("--input=", parameter_file));
     spec.arguments.push_back(runFileArgument("--output=", RESULT_FILE));
     spec.inputs.emplace_back(
-        PARAMETER_FILE,
-        Gem::Common::prettyPrintJson(parameterDocument(parameters, n_items, dim, n_results))
+        parameter_file,
+        Gem::Common::prettyPrintJson(parameterDocument(parameters, n_items, dim, n_results, run_id))
     );
     if(not constants.empty()) {
         spec.arguments.push_back(runFileArgument("--constants=", CONSTANTS_FILE));

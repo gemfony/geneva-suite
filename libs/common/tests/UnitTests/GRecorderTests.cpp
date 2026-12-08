@@ -853,10 +853,11 @@ TEST_CASE(
     // assignment and destructor) survives a log target that throws: it does not end the program
     // through std::terminate()
     struct ThrowingTarget final : Gem::Common::GBaseLogTarget {
-        void log(std::string const &) const override {
-            throw std::runtime_error("the log fails");
-        }
-        void logWithSource(std::string const &, std::string const &) const override {
+        void log(
+            std::string const & /* message */,
+            Gem::Common::LogType /* severity */,
+            std::string const & /* source */
+        ) const override {
             throw std::runtime_error("the log fails");
         }
     };

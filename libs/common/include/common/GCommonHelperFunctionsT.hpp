@@ -61,7 +61,6 @@
 #include <vector>
 
 // Boost headers go here
-#include <boost/core/demangle.hpp>
 
 // Geneva headers go here
 #include "common/GChecks.hpp"
@@ -146,8 +145,8 @@ to_type narrow(from_type value) {
         auto const what = std::format(
             "narrow: the value {} of type {} does not fit into {}",
             +refused,
-            boost::core::demangle(typeid(from_type).name()),
-            boost::core::demangle(typeid(to_type).name())
+            typeName<from_type>(),
+            typeName<to_type>()
         );
         return GNarrowingError(GErrorStreamer() << what << '\n');
     };
@@ -363,17 +362,6 @@ std::optional<target_type> environmentVariableAs(std::string const &var) {
     std::string result_str;
 
     {
-#if defined(_MSC_VER) && (_MSC_VER >= 1020)
-        char *env_ptr = 0;
-        size_t sz = 0;
-        if(0 == _dupenv_s(&env_ptr, &sz, var.c_str()) && nullptr != env_ptr) {
-            result_str = std::string(env_ptr);
-            free(env_ptr);
-        }
-        else {
-            return {};
-        }
-#else
         // NOLINTNEXTLINE(concurrency-mt-unsafe) -- only reads; the collection never calls putenv/setenv
         const char *env_ptr = std::getenv(var.c_str());
         if(env_ptr) {
@@ -382,7 +370,6 @@ std::optional<target_type> environmentVariableAs(std::string const &var) {
         else {
             return {};
         }
-#endif
     }
 
     std::optional<target_type> value = parseWhole<target_type>(trimWhitespace(result_str));
@@ -583,7 +570,6 @@ std::shared_ptr<target_type> convertAndCompare(
 template <typename base_type, typename target_type>
     requires std::derived_from<target_type, base_type>
 const target_type *convertAndCompare(const base_type *convert_ptr, const target_type *compare_ptr) {
-    // NOLINTEND(readability-identifier-naming)
     const auto *p = ptrConversion<base_type, target_type>(convert_ptr);
     ptrDifferenceCheck(p, compare_ptr);
     return p;
@@ -603,7 +589,6 @@ const target_type *convertAndCompare(const base_type *convert_ptr, const target_
 template <typename base_type, typename target_type>
     requires std::derived_from<target_type, base_type>
 const target_type *convertAndCompare(const base_type &convert_ref, const target_type *compare_ptr) {
-    // NOLINTEND(readability-identifier-naming)
     const auto *p = ptrConversion<base_type, target_type>(&convert_ref);
     ptrDifferenceCheck(p, compare_ptr);
     return p;

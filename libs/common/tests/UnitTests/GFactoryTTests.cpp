@@ -668,10 +668,11 @@ namespace {
 
 /** @brief A log target that records every message it is handed */
 struct CapturingLogTarget : GBaseLogTarget {
-    void log(std::string const &msg) const override {
-        messages.push_back(msg);
-    }
-    void logWithSource(std::string const &msg, std::string const &) const override {
+    void log(
+        std::string const &msg,
+        Gem::Common::LogType /* severity */,
+        std::string const & /* source */
+    ) const override {
         messages.push_back(msg);
     }
     mutable std::vector<std::string> messages;

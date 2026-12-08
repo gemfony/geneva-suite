@@ -137,15 +137,11 @@ public:
     template <typename U>
         requires std::constructible_from<T, U &&>
     [[nodiscard]] bool try_push(U &&item) {
-        {
-            std::scoped_lock const lock(mutex_);
-            if(closed_ || full_unlocked()) {
-                return false;
-            }
-            container_.emplace_front(std::forward<U>(item));
-        } // release the lock before notifying
-        not_empty_.notify_one();
-        return true;
+        std::unique_lock lock(mutex_);
+        if(full_unlocked()) {
+            return false;
+        }
+        return this->store_(lock, std::forward<U>(item));
     }
 
     /*************************************************************************/
@@ -161,18 +157,11 @@ public:
     template <typename U>
         requires std::constructible_from<T, U &&>
     [[nodiscard]] bool push(U &&item) {
-        {
-            std::unique_lock lock(mutex_);
-            // The predicate is re-checked under the lock, which both handles
-            // spurious wake-ups and makes the post-unlock notify safe.
-            not_full_.wait(lock, [this] -> bool { return closed_ || not full_unlocked(); });
-            if(closed_) {
-                return false;
-            }
-            container_.emplace_front(std::forward<U>(item));
-        }
-        not_empty_.notify_one();
-        return true;
+        std::unique_lock lock(mutex_);
+        // The predicate is re-checked under the lock, which both handles
+        // spurious wake-ups and makes the post-unlock notify safe.
+        not_full_.wait(lock, [this] -> bool { return closed_ || not full_unlocked(); });
+        return this->store_(lock, std::forward<U>(item));
     }
 
     /*************************************************************************/
@@ -192,20 +181,13 @@ public:
         requires std::constructible_from<T, U &&>
     [[nodiscard]] bool
     push_wait(U &&item, std::chrono::duration<rep_type, period_type> const &timeout) {
-        {
-            std::unique_lock lock(mutex_);
-            if(not not_full_.wait_for(lock, timeout, [this] -> bool {
-                   return closed_ || not full_unlocked();
-               })) {
-                return false; // timed out with no space
-            }
-            if(closed_) {
-                return false;
-            }
-            container_.emplace_front(std::forward<U>(item));
+        std::unique_lock lock(mutex_);
+        if(not not_full_.wait_for(lock, timeout, [this] -> bool {
+               return closed_ || not full_unlocked();
+           })) {
+            return false; // timed out with no space
         }
-        not_empty_.notify_one();
-        return true;
+        return this->store_(lock, std::forward<U>(item));
     }
 
     /*************************************************************************/
@@ -216,18 +198,8 @@ public:
      * @return The item, or std::nullopt if the queue was empty
      */
     [[nodiscard]] std::optional<T> try_pop() {
-        std::optional<T> result;
-        {
-            std::scoped_lock const lock(mutex_);
-            if(not container_.empty()) {
-                result.emplace(std::move(container_.back()));
-                container_.pop_back();
-            }
-        }
-        if(result.has_value()) {
-            not_full_.notify_one();
-        }
-        return result;
+        std::unique_lock lock(mutex_);
+        return this->take_(lock);
     }
 
     /*************************************************************************/
@@ -239,21 +211,11 @@ public:
      * @return The item, or std::nullopt if the queue is closed and empty
      */
     [[nodiscard]] std::optional<T> pop() {
-        std::optional<T> result;
-        {
-            std::unique_lock lock(mutex_);
-            not_empty_.wait(lock, [this] -> bool { return closed_ || not container_.empty(); });
-            // Drain remaining items even after close; only report end-of-stream
-            // once the queue is both closed and empty.
-            if(not container_.empty()) {
-                result.emplace(std::move(container_.back()));
-                container_.pop_back();
-            }
-        }
-        if(result.has_value()) {
-            not_full_.notify_one();
-        }
-        return result;
+        std::unique_lock lock(mutex_);
+        not_empty_.wait(lock, [this] -> bool { return closed_ || not container_.empty(); });
+        // Drain remaining items even after close; only report end-of-stream
+        // once the queue is both closed and empty.
+        return this->take_(lock);
     }
 
     /*************************************************************************/
@@ -269,23 +231,13 @@ public:
     template <typename rep_type, typename period_type>
     [[nodiscard]] std::optional<T>
     pop_wait(std::chrono::duration<rep_type, period_type> const &timeout) {
-        std::optional<T> result;
-        {
-            std::unique_lock lock(mutex_);
-            if(not not_empty_.wait_for(lock, timeout, [this] -> bool {
-                   return closed_ || not container_.empty();
-               })) {
-                return std::nullopt; // timed out with no item
-            }
-            if(not container_.empty()) {
-                result.emplace(std::move(container_.back()));
-                container_.pop_back();
-            }
+        std::unique_lock lock(mutex_);
+        if(not not_empty_.wait_for(lock, timeout, [this] -> bool {
+               return closed_ || not container_.empty();
+           })) {
+            return std::nullopt; // timed out with no item
         }
-        if(result.has_value()) {
-            not_full_.notify_one();
-        }
-        return result;
+        return this->take_(lock);
     }
 
     /*************************************************************************/
@@ -339,8 +291,7 @@ public:
      */
     [[nodiscard]] std::size_t remaining_space() const {
         if constexpr(T_CAPACITY == 0) {
-            // NOLINTNEXTLINE(readability-redundant-parentheses): stops the min/max macros of <windows.h> (MSVC) from expanding
-            return (std::numeric_limits<std::size_t>::max)();
+            return std::numeric_limits<std::size_t>::max();
         }
         else {
             std::scoped_lock const lock(mutex_);
@@ -365,6 +316,46 @@ private:
         else {
             return container_.size() >= T_CAPACITY;
         }
+    }
+
+    /*************************************************************************/
+    /**
+     * @brief Adds an item unless the queue is closed; the caller has waited for room under
+     * @p lock. The lock is released before a consumer is woken.
+     *
+     * @tparam U The forwarded argument type (must be usable to construct a T)
+     * @param lock The held lock of the queue
+     * @param item The item to add
+     * @return true if the item was added, false if the queue is closed
+     */
+    template <typename U>
+    [[nodiscard]] bool store_(std::unique_lock<std::mutex> &lock, U &&item) {
+        if(closed_) {
+            return false;
+        }
+        container_.emplace_front(std::forward<U>(item));
+        lock.unlock();
+        not_empty_.notify_one();
+        return true;
+    }
+
+    /*************************************************************************/
+    /**
+     * @brief Removes the oldest item, if there is one, under @p lock. The lock is released before
+     * a producer is woken.
+     *
+     * @param lock The held lock of the queue
+     * @return The item, or std::nullopt if the queue is empty
+     */
+    [[nodiscard]] std::optional<T> take_(std::unique_lock<std::mutex> &lock) {
+        if(container_.empty()) {
+            return std::nullopt;
+        }
+        std::optional<T> result(std::in_place, std::move(container_.back()));
+        container_.pop_back();
+        lock.unlock();
+        not_full_.notify_one();
+        return result;
     }
 
     /*************************************************************************/

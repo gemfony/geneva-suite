@@ -45,12 +45,12 @@ SET(LIBRARIES_TO_LINK
 TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 		${LIBRARIES_TO_LINK})
 
-# The measurement -- the full sweep, 1 to 16 producers and as many consumers, about 3 minutes on the
-# development host in Release and about 4 in Debug -- is started by hand:
+# The measurement -- all three loads, about 5 minutes on the development host with -O2 and about 6 in
+# Debug -- is started by hand:
 #   ./GMPMCQueueBackendBenchmark
 #   ./GMPMCQueueBackendBenchmark --items 20000000 --max 16
-# The registered run is the short sweep (--quick: the same thread counts, less work per row), about 6 s
-# in Debug. Every run checks that no item is lost; a lost one prints "*** FAIL ***", which fails the
+# The registered run is the short form (--quick: the same rows, less work per row), about 12 s in
+# Debug. Every run checks that no item is lost; a lost one prints "*** FAIL ***", which fails the
 # test.
 ADD_TEST ( NAME ${EXECUTABLENAME} COMMAND ${EXECUTABLENAME} --quick )
 SET_TESTS_PROPERTIES ( ${EXECUTABLENAME} PROPERTIES LABELS "common;benchmark" TIMEOUT 120 PROCESSORS 32

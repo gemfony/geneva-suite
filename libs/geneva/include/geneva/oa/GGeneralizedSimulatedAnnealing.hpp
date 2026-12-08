@@ -306,7 +306,7 @@ private:
      * are persisted, so a run resumed from a checkpoint goes on with them; the chains' points are the
      * population.
      */
-    // The member list is written ONCE, in the static template helper below; the two localMembers()
+    // The member list is written ONCE, in the static template helper below; the two localMembers_()
     // overloads are trivial forwarders. self_type is deduced as the (const) class type.
     template <typename self_type>
     auto localMembers_(this self_type &self) {

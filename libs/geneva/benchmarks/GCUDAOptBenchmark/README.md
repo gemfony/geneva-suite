@@ -40,8 +40,8 @@ would arise if each run used its own `GOptimizer` instance.
 | Boost | ≥ 1.90 (program_options, json) |
 
 The benchmark itself builds with an ordinary C++ toolchain — it does **not** require the CUDA
-language at build time. The GPU backend lives in the optional GPU consumer folded into
-`gemfony-courtier`: a CUDA toolkit enables the CUDA backend. To run on the CPU, use a CPU consumer
+language at build time. The evaluations run through the batch consumer of
+`gemfony-courtier` and its CUDA backend, which a CUDA toolkit enables. To run on the CPU, use a CPU consumer
 instead (e.g. `--consumer threads`), which evaluates via the individual's own `evaluate()`. The
 kernel is chosen at run time in `config/GCUDABackend.json`, so no
 compute-capability list needs editing.
@@ -121,8 +121,6 @@ The set of algorithms to compare is described by three equal-length, parallel st
 | `n_dimensions` | integer | `10` | Parameter-space dimensionality passed to `GFunctionIndividual` |
 | `individual_config` | string | `"config/GFunctionIndividual.json"` | Path to `GFunctionIndividual` JSON config (relative to CWD) |
 | `output_dir` | string | `"."` | Directory for output CSV files; created automatically if absent |
-| `batch_size` | integer | `0` | GPU batch size. `0` = flush by timeout; `>0` = flush when exactly that many individuals have arrived. Setting this to the population size gives the most predictable GPU utilization. |
-| `flush_timeout_ms` | integer | `50` | When `batch_size == 0`: flush the GPU batch this many milliseconds after the first individual arrives in a new generation |
 | `algo_tags` | string array | `["ea_default", "sa_default", "swarm_default"]` | Free labels used in output file names and the summary table, one per algorithm entry |
 | `algo_mnemonics` | string array | `["ea", "sa", "swarm"]` | Algorithm types, one per entry: `"ea"`, `"sa"`, `"swarm"`, `"gd"` or `"cgd"` |
 | `algo_config_files` | string array | `["config/GEvolutionaryAlgorithm.json", "config/GSimulatedAnnealing.json", "config/GSwarmAlgorithm.json"]` | Paths to the algorithm-specific JSON configs (relative to CWD), one per entry |
