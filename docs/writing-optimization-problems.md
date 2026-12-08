@@ -425,3 +425,99 @@ GEM_STAMP_PROGRAM(MyOptimizer IDENTITY "release-7-float")
 ```
 
 Example cuda-worker (`GCUDAWorker`) stamps its float or double build in this way.
+
+## 7. Evaluating a whole batch at once: the batch consumer
+
+Some evaluations are cheaper for a whole population at once than one individual at a time: a kernel
+on a GPU, code that the compiler vectorizes over many candidates, an external program whose start
+costs more than one evaluation. The batch consumer (`--consumer batch`) gives each round of the
+optimizer's work to an **evaluation backend** in one call. `evaluate()` stays the one definition of
+the fitness; the batch path must give the same results, and a CPU run (`--consumer threads`) still
+uses `evaluate()`.
+
+Two parts work together:
+
+- **A marshaller** packs the individuals of a batch into one buffer of parameters (`pack()`) and
+  hands each its results (`unpack()`). For a problem built with `GGenomeBuilder`
+  `Gem::Geneva::GGenomeMarshallerT<double>` (or `<float>`) is all it needs: a row of the buffer is
+  the genome's parameters of that type, in genome order. A problem whose backend needs more derives
+  from it: `problemConstants()` adds data the backend reads besides the rows (a target image, say),
+  and `packedContainers()` names containers (section 2) that a row holds, each contiguous and in
+  that order; `containerTable()` tells the backend where each lies, so that a kernel finds its parts
+  by container rather than by a length formula. The problem registers its marshaller with
+  `Gem::Courtier::Batch::registerMarshaller<m>()` before its launcher runs, or contributes it from a
+  module (`marshallerManifest<m>()`).
+- **A backend** evaluates the packed batch. It is chosen by its name in the key `backend` of
+  `config/GBatchConsumer.json`. Geneva ships `cuda` (a kernel compiled at run time, with the CUDA
+  toolkit; `config/GCUDABackend.json`) and `program` (an external program, one call per batch; the
+  documents of `docs/external-program.md`, `config/GProgramBackend.json`).
+
+A backend of one's own implements `GEvaluationBackendIT<scalar>`: `initialize()` once before the
+first batch, `evaluate()` for every batch, `name()` for messages. It reads the rows of
+`batch.parameters` (`batch.n_items` rows of `batch.dim` values) and writes `batch.n_results` results
+per item, or the reason it could not evaluate an item into `batch.failures`; it never sees an
+individual. This one computes the parabola on the CPU (`libs/geneva/docprograms/own_backend.cpp`):
+
+<!-- compiled: libs/geneva/docprograms/own_backend.cpp [own-backend] -->
+```cpp
+/**
+ * An evaluation backend of one's own: the parabola's fitness of every row of a packed batch, on
+ * the CPU. Four partial sums are independent of each other, so the compiler computes them with
+ * vector instructions, several at once.
+ */
+class GVectorParabolaBackend final : public Batch::GEvaluationBackendIT<double> {
+public:
+    /** Nothing to prepare: no configuration file, no device */
+    void initialize(const Batch::GMarshallerBase & /*marshaller*/) override { /* nothing */
+    }
+
+    /** The sum of squares of every row; a row with a value that is not finite is not evaluated */
+    void evaluate(const Batch::BatchView<double> &batch) override {
+        for(std::size_t i = 0; i < batch.n_items; ++i) {
+            const std::span<const double> row = batch.parameters.subspan(i * batch.dim, batch.dim);
+            std::array<double, 4> part{};
+            for(std::size_t j = 0; j < row.size(); ++j) {
+                part[j % 4] += row[j] * row[j];
+            }
+            const double sum = (part[0] + part[1]) + (part[2] + part[3]);
+            if(not std::isfinite(sum)) {
+                batch.failures[i] = "the sum of squares is not finite";
+                continue;
+            }
+            batch.results[i * batch.n_results] = sum;
+        }
+    }
+
+    [[nodiscard]] std::string name() const override {
+        return "vector-parabola";
+    }
+};
+```
+
+The program registers the marshaller and the backend under a name, names the backend in the batch
+consumer's file, and builds its consumer:
+
+<!-- compiled: libs/geneva/docprograms/own_backend.cpp [own-backend-register] -->
+```cpp
+// The problem's marshaller and the backend, registered under the name the batch consumer's
+// configuration file names
+Batch::registerMarshaller<GGenomeMarshallerT<double>>();
+Batch::registerBackend<GVectorParabolaBackend>("vector-parabola");
+std::filesystem::create_directories("config");
+std::ofstream(std::string(Gem::Courtier::BATCH_CONSUMER_CONFIG_FILE))
+    << R"({ "backend": { "value": "vector-parabola" } })" << '\n';
+Gem::Courtier::buildConsumer<Genome::GGenome>(
+    Gem::Courtier::ConsumerSpec{.mnemonic = "batch"},
+    consumerModules()
+);
+```
+
+A program that runs through the launcher passes `--consumer batch` instead of building the consumer.
+A backend with settings reads a configuration file of its own in `initialize()` and writes it with
+its defaults in `materializeConfigFile()`, which `--update_configs` calls for every registered
+backend. A module contributes a backend with `backendManifest<b>()` (the kind `"courtier.backend"`),
+loaded with `--module` like any other. Before a run relies on a backend, the test kit
+`geneva/testing/GBatchParityTests.hpp` (`checkBatchParity<T>()`) checks it: it packs random
+individuals, evaluates them with the backend and compares each result with `evaluate()` within a
+tolerance the test states. Example `05-gpu/cuda-worker` (the Mona Lisa problem) shows a marshaller
+with problem constants and packed containers for its CUDA kernel.
