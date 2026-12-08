@@ -45,15 +45,17 @@ class GPlotDesigner; // forward declaration
  * The set of backends a GPlotDesigner can emit through. ROOT (the default)
  * generates a ROOT macro; GNUPLOT generates a gnuplot script for the graph plotters;
  * MATPLOTLIB generates a Python/matplotlib script and OCTAVE an Octave/MATLAB (.m) script,
- * both covering graph plotters and histograms; DATA exports the raw series data (CSV text
- * or a numpy .npz archive) rather than a rendered plot. See the per-enumerator notes below.
+ * both covering graph plotters and histograms; CSV and NPZ export the series data (as CSV
+ * text or as a numpy .npz archive) rather than a rendered plot. See the per-enumerator notes
+ * below.
  */
 enum class PlotBackend {
     ROOT,       ///< Emit a ROOT macro (the default; every plot kind)
     GNUPLOT,    ///< Emit a gnuplot script (graph plotters only)
     MATPLOTLIB, ///< Emit a Python/matplotlib script (graph plotters and histograms)
     OCTAVE, ///< Emit an Octave / MATLAB script (.m; graph plotters and histograms, common-core syntax)
-    DATA    ///< Emit the raw series data (NOT a rendered plot); CSV text or a numpy .npz archive
+    CSV,    ///< Export the series data (NOT a rendered plot) as CSV text, its manifest first
+    NPZ     ///< Export the series data (NOT a rendered plot) as a numpy .npz archive
 };
 
 /** @brief The names of the backends */
@@ -63,14 +65,15 @@ constexpr auto gem_enum_names(PlotBackend) {
          {PlotBackend::GNUPLOT, "GNUPLOT"},
          {PlotBackend::MATPLOTLIB, "MATPLOTLIB"},
          {PlotBackend::OCTAVE, "OCTAVE"},
-         {PlotBackend::DATA, "DATA"}}
+         {PlotBackend::CSV, "CSV"},
+         {PlotBackend::NPZ, "NPZ"}}
     );
 }
 
 /**
  * @brief The extension of the files a backend writes
  * @param backend The backend
- * @return ".C", ".gp", ".py", ".m", or ".csv" for the data
+ * @return ".C", ".gp", ".py", ".m", ".csv" or ".npz"
  */
 [[nodiscard]] constexpr std::string_view fileExtension(PlotBackend backend) {
     switch(backend) {
@@ -82,10 +85,12 @@ constexpr auto gem_enum_names(PlotBackend) {
         return ".py";
     case PlotBackend::OCTAVE:
         return ".m";
-    case PlotBackend::DATA:
+    case PlotBackend::CSV:
+        return ".csv";
+    case PlotBackend::NPZ:
         break;
     }
-    return ".csv";
+    return ".npz";
 }
 
 /******************************************************************************/

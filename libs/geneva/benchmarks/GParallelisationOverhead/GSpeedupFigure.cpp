@@ -201,7 +201,7 @@ std::pair<std::string, std::string> splitLabel(const std::string &argument) {
 PlotBackend backendFromName(const std::string &name) {
     // The data export is not a figure
     if(const auto backend = Gem::Common::enumFromName<PlotBackend>(name);
-       backend && *backend != PlotBackend::DATA) {
+       backend && *backend != PlotBackend::CSV && *backend != PlotBackend::NPZ) {
         return *backend;
     }
     throw std::runtime_error(

@@ -1,9 +1,9 @@
 ################################################################################
 #
 # Driver for the GPlotDesignerRenderValidity ctest. It confirms that the EXTERNAL
-# renderer (scripts/gem_plot_render.py) reproduces a figure from a Geneva DATA
+# renderer (scripts/gem_plot_render.py) reproduces a figure from a Geneva data
 # export -- i.e. that rendering can live entirely OUTSIDE the C++ library, consuming
-# only the raw series data plus the self-describing manifest the DATA backend writes.
+# only the raw series data plus the self-describing manifest the CSV and NPZ backends write.
 #
 # It renders BOTH a comprehensive .npz (result_data_full.npz: every kind the renderer
 # understands -- GRAPH_2D + a secondary overlay, GRAPH_2D_ERR, GRAPH_3D, GRAPH_4D,

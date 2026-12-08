@@ -487,7 +487,7 @@ int main(int /*argc*/, char *const * /*argv*/) {
     gpd_oct.writeToFile("result.m");
 
     // -------------------------------------------------------------------------
-    // The DATA backend (GDataEmitter): export the raw series data (NOT a rendered plot)
+    // The CSV and NPZ backends (GDataEmitter): export the raw series data (NOT a rendered plot)
     // in BOTH formats -- a human-inspectable CSV and a binary numpy .npz. A fresh set of
     // plotters is used because a plotter is registered into exactly one designer; the
     // values are deterministic so the validity harness can round-trip them exactly.

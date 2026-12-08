@@ -137,7 +137,7 @@ ELSE()
 	MESSAGE(STATUS "GPlotDesigner: Octave validity test skipped (octave not found)")
 ENDIF()
 
-# Optional data-validity test: confirm the raw series data GPlotDesigner exports (via the DATA backend /
+# Optional data-validity test: confirm the raw series data GPlotDesigner exports (via the CSV and NPZ backends /
 # GDataEmitter) is correct in BOTH formats -- the binary numpy .npz (built by hand) and the CSV. The check
 # loads the .npz with numpy.load() and asserts a known series' shape and a couple of values round-trip
 # BIT-EXACTLY, then parses a couple of CSV values back. Enabled only when python3 is present AND
@@ -160,8 +160,8 @@ ELSE()
 	MESSAGE(STATUS "GPlotDesigner: data validity test skipped (python3 and/or numpy not found)")
 ENDIF()
 
-# Optional render-validity test: feed a DATA export (the raw series data + self-describing manifest the
-# DATA backend writes) to the EXTERNAL renderer scripts/gem_plot_render.py and confirm it reproduces a
+# Optional render-validity test: feed a data export (the raw series data + self-describing manifest the
+# CSV and NPZ backends write) to the EXTERNAL renderer scripts/gem_plot_render.py and confirm it reproduces a
 # figure -- i.e. that rendering can live entirely outside the C++ library. Enabled only when python3 +
 # numpy + matplotlib are all present; skipped gracefully otherwise. Keys off a produced (non-trivial) PNG,
 # a zero exit code AND the absence of a Python traceback.

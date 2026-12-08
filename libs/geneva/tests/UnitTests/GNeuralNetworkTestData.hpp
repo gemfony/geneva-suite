@@ -89,7 +89,7 @@ struct PlotSeries {
  * @return Its series, in their order
  */
 inline std::vector<PlotSeries> seriesOf(const Gem::Dietrich::GDataLog &log) {
-    std::istringstream csv(log.plot(Gem::Dietrich::PlotBackend::DATA));
+    std::istringstream csv(log.plot(Gem::Dietrich::PlotBackend::CSV));
     std::string line;
     std::getline(csv, line);
     const std::string prefix = "# manifest.json: ";

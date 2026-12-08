@@ -39,7 +39,7 @@ SET ( _DIETRICH_EXAMPLES
 	gallery          # one multi-pad canvas: graphs + histograms
 	overlays         # primary + secondary plotters; CURVE vs SCATTER plot modes
 	functions        # formula-driven function plotters (ROOT-only capability)
-	external_render  # the DATA backend (CSV + .npz) for the external renderer
+	external_render  # the CSV and NPZ backends for the external renderer
 	markers          # a marker with a label: a curve with its minimum marked
 )
 

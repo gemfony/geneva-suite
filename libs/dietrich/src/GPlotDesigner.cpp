@@ -877,7 +877,8 @@ void GPlotDesigner::writeToFile(const std::filesystem::path &file_name) const {
  * Selects the backend the designer emits through, installing the standard emitter
  * for the requested backend. plot() then delegates to it.
  *
- * @param backend The plotting backend to use (ROOT, the default; GNUPLOT; MATPLOTLIB; OCTAVE; DATA)
+ * @param backend The plotting backend to use (ROOT, the default; GNUPLOT; MATPLOTLIB; OCTAVE; CSV;
+ *        NPZ)
  */
 void GPlotDesigner::setPlotBackend(PlotBackend backend) {
     emitter_ = makeEmitter(backend);
@@ -887,7 +888,7 @@ void GPlotDesigner::setPlotBackend(PlotBackend backend) {
 /**
  * The standard emitter of a backend.
  *
- * @param backend The plotting backend (ROOT, GNUPLOT, MATPLOTLIB, OCTAVE, or DATA as CSV)
+ * @param backend The plotting backend (ROOT, GNUPLOT, MATPLOTLIB, OCTAVE, CSV or NPZ)
  * @return A new emitter of that backend
  */
 std::shared_ptr<GPlotEmitterI> makeEmitter(PlotBackend backend) {
@@ -900,8 +901,10 @@ std::shared_ptr<GPlotEmitterI> makeEmitter(PlotBackend backend) {
         return std::make_shared<GMatplotlibEmitter>();
     case PlotBackend::OCTAVE:
         return std::make_shared<GOctaveEmitter>();
-    case PlotBackend::DATA:
-        return std::make_shared<GDataEmitter>();
+    case PlotBackend::CSV:
+        return std::make_shared<GDataEmitter>(DataFormat::CSV);
+    case PlotBackend::NPZ:
+        return std::make_shared<GDataEmitter>(DataFormat::NPZ);
     }
     return std::make_shared<GRootEmitter>();
 }

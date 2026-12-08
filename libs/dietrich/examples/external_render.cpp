@@ -29,9 +29,9 @@
 
 /**
  * @file external_render.cpp
- * @brief The DATA backend: export the raw series data instead of a rendered plot.
+ * @brief The data export: the raw series data instead of a rendered plot.
  *
- * The DATA backend writes the columnar series data plus a self-describing manifest
+ * The CSV and NPZ backends write the columnar series data plus a self-describing manifest
  * (canvas + per-series plot kind / labels / bins), so rendering can happen entirely
  * OUTSIDE the C++ library. Two on-disk formats are shown: a human-inspectable CSV and
  * a binary numpy .npz. The bundled scripts/gem_plot_render.py turns either back
@@ -60,15 +60,9 @@ int main() {
     }
 
     //! [dietrich-data-export]
-    // CSV is the DATA backend's default format -- one writeToFile() through GDataLog.
-    log.writeToFile("exported.csv", PlotBackend::DATA);
-
-    // The binary numpy .npz needs the designer-level format control, so realize the
-    // log into a GPlotDesigner and select the format explicitly.
-    GPlotDesigner gpd = log.toDesigner();
-    gpd.setPlotBackend(PlotBackend::DATA);
-    gpd.setDataFormat(DataFormat::NPZ);
-    gpd.writeToFile("exported.npz");
+    // The data as CSV text, and as a binary numpy .npz archive
+    log.writeToFile("exported.csv", PlotBackend::CSV);
+    log.writeToFile("exported.npz", PlotBackend::NPZ);
     //! [dietrich-data-export]
 
     std::cout << "external_render: wrote exported.csv and exported.npz\n"

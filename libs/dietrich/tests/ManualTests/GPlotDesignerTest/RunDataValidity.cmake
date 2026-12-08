@@ -1,7 +1,7 @@
 ################################################################################
 #
 # Driver for the GPlotDesignerDataValidity ctest. It confirms that the raw series
-# data GPlotDesigner exports (via the DATA backend / GDataEmitter) is CORRECT in
+# data GPlotDesigner exports (via the CSV and NPZ backends / GDataEmitter) is CORRECT in
 # BOTH formats:
 #   - result_data.npz : a binary numpy .npz archive, built by hand (an uncompressed
 #     ZIP of float64 .npy members + a manifest.json). The check loads it with

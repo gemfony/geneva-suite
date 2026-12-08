@@ -139,7 +139,7 @@ public:
      * @brief Selects the backend the designer emits through
      *
      * Installs the standard emitter for the requested backend (ROOT, GNUPLOT,
-     * MATPLOTLIB, OCTAVE, or DATA). plot() then delegates to the selected emitter.
+     * MATPLOTLIB, OCTAVE, CSV or NPZ). plot() then delegates to the selected emitter.
      */
     void setPlotBackend(PlotBackend backend);
 

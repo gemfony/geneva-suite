@@ -67,7 +67,7 @@ namespace Gem::Dietrich {
  * and then adds the new rows. Without a GCsvSink on the stream there is nothing it may read: it
  * plots the rows after the resume only, and the earlier plot is backed up.
  *
- * The DATA backend is refused: it writes the data rather than a plot, which the stream's
+ * The CSV and NPZ backends are refused: it writes the data rather than a plot, which the stream's
  * GCsvSink or GJsonLinesSink do, and its file would be theirs.
  *
  * A program adds the sink to a stream by name (Gem::Common::Record::GRecorder::addSink()), also to

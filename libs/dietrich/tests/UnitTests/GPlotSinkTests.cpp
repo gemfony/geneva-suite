@@ -141,7 +141,8 @@ TEST_CASE("the backend is chosen per sink and names the extension", "[dietrich][
         s.append(1., 2.);
     }
     CHECK(std::filesystem::exists(dir / "curve.gp"));
-    CHECK_THROWS_AS(GPlotSink(layout, PlotBackend::DATA), Gem::Common::GException);
+    CHECK_THROWS_AS(GPlotSink(layout, PlotBackend::CSV), Gem::Common::GException);
+    CHECK_THROWS_AS(GPlotSink(layout, PlotBackend::NPZ), Gem::Common::GException);
 }
 
 TEST_CASE(
@@ -389,7 +390,8 @@ TEST_CASE("dietrich's enums: every value has its name", "[dietrich][names]") {
          {PlotBackend::GNUPLOT, "GNUPLOT"},
          {PlotBackend::MATPLOTLIB, "MATPLOTLIB"},
          {PlotBackend::OCTAVE, "OCTAVE"},
-         {PlotBackend::DATA, "DATA"}}
+         {PlotBackend::CSV, "CSV"},
+         {PlotBackend::NPZ, "NPZ"}}
     );
 
     // A spec's JSON carries the names

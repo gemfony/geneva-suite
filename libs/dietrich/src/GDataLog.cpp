@@ -310,8 +310,10 @@ std::string GDataLog::plot(PlotBackend backend, const std::filesystem::path &plo
         return emitMatplotlib(document);
     case PlotBackend::OCTAVE:
         return emitOctave(document);
-    case PlotBackend::DATA:
+    case PlotBackend::CSV:
         return emitData(document, DataFormat::CSV);
+    case PlotBackend::NPZ:
+        return emitData(document, DataFormat::NPZ);
     }
     return emitRoot(document, plot_name);
 }

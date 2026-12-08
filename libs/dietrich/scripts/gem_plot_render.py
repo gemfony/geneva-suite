@@ -27,7 +27,7 @@
 # collection for a list of contributors and copyright information.
 #
 # ******************************************************************************
-"""Render a dietrich data export (the DATA backend) to an image.
+"""Render a dietrich data export (the CSV or NPZ backend) to an image.
 
 dietrich's data export writes the data of a plot and a manifest that describes it. The manifest
 carries, under the key ``matplotlib``, the script dietrich's matplotlib backend writes for the same
@@ -39,7 +39,7 @@ runs the script and saves the figure, so a figure from the export is the figure 
 backend. Running the script runs the Python code the export carries: use ``--run-script`` only for
 exports you trust.
 
-It reads either format the DATA backend writes:
+It reads either format the data export has:
 
   * a numpy ``.npz`` archive: ``series_0.npy`` ... ``series_N.npy`` (each an array of shape
     ``(rows, columns)``) and the member ``manifest.json``, or

@@ -101,7 +101,7 @@ inline std::string backslashEscape(const std::string &in) {
 /******************************************************************************/
 /**
  * @brief The number of elements in a column (visits whichever value vector it holds). Shared by the
- * gnuplot and DATA backends, so it lives here rather than in one backend's translation unit.
+ * gnuplot and data backends, so it lives here rather than in one backend's translation unit.
  */
 inline std::size_t columnSize(const GPlotColumn &c) {
     return std::visit([](const auto *v) { return v->size(); }, c);

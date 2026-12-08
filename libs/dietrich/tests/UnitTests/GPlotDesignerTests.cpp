@@ -565,7 +565,7 @@ TEST_CASE("octave backend throws for function plotters", "[plotting]") {
 }
 
 /******************************************************************************/
-// The DATA backend in CSV mode exports the raw series data: the manifest as the first line, then
+// The CSV backend exports the raw series data: the manifest as the first line, then
 // a column-name row and the data rows for a GGraph2D (NOT a rendered plot).
 TEST_CASE("data backend (CSV) emits the raw series data for a GGraph2D", "[plotting]") {
     auto const g = std::make_shared<GGraph2D>();
@@ -719,7 +719,7 @@ TEST_CASE("data backend (NPZ) writes a manifest that parses", "[plotting]") {
 }
 
 /******************************************************************************/
-// The DATA backend in NPZ mode produces a non-empty binary numpy .npz archive: the bytes
+// The NPZ backend produces a non-empty binary numpy .npz archive: the bytes
 // begin with the ZIP local-file-header signature "PK\x03\x04".
 TEST_CASE("data backend (NPZ) emits a non-empty ZIP/.npz archive", "[plotting]") {
     auto const g = std::make_shared<GGraph2D>();
@@ -3293,10 +3293,10 @@ TEST_CASE("every backend bins a histogram over its fixed range", "[plotting]") {
 
     // The data export carries the range for the external renderer, in the CSV's manifest
     CHECK(
-        firstSeriesOf(render(h1, PlotBackend::DATA)).at("range_x").as_array() ==
+        firstSeriesOf(render(h1, PlotBackend::CSV)).at("range_x").as_array() ==
         boost::json::array{-4., 4.}
     );
-    const auto h2x_series = firstSeriesOf(render(h2x, PlotBackend::DATA));
+    const auto h2x_series = firstSeriesOf(render(h2x, PlotBackend::CSV));
     CHECK(h2x_series.at("range_x").as_array() == boost::json::array{-2., 2.});
     CHECK_FALSE(h2x_series.contains("range_y"));
 }
@@ -3339,7 +3339,7 @@ TEST_CASE("the CSV export quotes names so that a reader gets them back", "[plott
     g->setPlotLabel(R"(fit "A" pad=3 of \5)");
     (*g) & std::tuple<double, double>(1.0, 2.0);
     GPlotDesigner gpd(R"(a "canvas" c_x_div=7)", 1, 1);
-    gpd.setPlotBackend(PlotBackend::DATA);
+    gpd.setPlotBackend(PlotBackend::CSV);
     gpd.registerPlotter(g);
     const std::string s = gpd.plot();
 
@@ -3356,16 +3356,16 @@ TEST_CASE("the CSV export quotes names so that a reader gets them back", "[plott
 TEST_CASE("the CSV export carries a histogram's bin counts", "[plotting]") {
     auto const h1 = std::make_shared<GHistogram1D>(7, 0.0, 1.0);
     (*h1) & 0.5;
-    CHECK(firstSeriesOf(render(h1, PlotBackend::DATA)).at("n_bins_x").to_number<int>() == 7);
+    CHECK(firstSeriesOf(render(h1, PlotBackend::CSV)).at("n_bins_x").to_number<int>() == 7);
     auto const h2 = std::make_shared<GHistogram2D>(5, 3, 0.0, 1.0, 0.0, 1.0);
     (*h2) & std::tuple<double, double>(0.25, 0.5);
-    const auto h2_series = firstSeriesOf(render(h2, PlotBackend::DATA));
+    const auto h2_series = firstSeriesOf(render(h2, PlotBackend::CSV));
     CHECK(h2_series.at("n_bins_x").to_number<int>() == 5);
     CHECK(h2_series.at("n_bins_y").to_number<int>() == 3);
     // A graph has no bins
     auto const g = std::make_shared<GGraph2D>();
     (*g) & std::tuple<double, double>(1.0, 2.0);
-    CHECK_FALSE(firstSeriesOf(render(g, PlotBackend::DATA)).contains("n_bins_x"));
+    CHECK_FALSE(firstSeriesOf(render(g, PlotBackend::CSV)).contains("n_bins_x"));
 }
 
 /******************************************************************************/
@@ -3434,11 +3434,25 @@ TEST_CASE("GDataLog plot() writes what its designer writes", "[plotting]") {
          PlotBackend::GNUPLOT,
          PlotBackend::MATPLOTLIB,
          PlotBackend::OCTAVE,
-         PlotBackend::DATA}) {
+         PlotBackend::CSV,
+         PlotBackend::NPZ}) {
         GPlotDesigner gpd = log.toDesigner();
         gpd.setPlotBackend(backend);
         CHECK(log.plot(backend) == gpd.plot());
     }
+}
+
+/******************************************************************************/
+TEST_CASE("a data log writes its data as CSV or as a numpy archive", "[plotting]") {
+    const GDataLog log = twoPadLog();
+    CHECK(log.plot(PlotBackend::CSV).starts_with("# manifest.json: "));
+    CHECK(log.plot(PlotBackend::NPZ).starts_with("PK")); // a zip archive
+    CHECK(fileExtension(PlotBackend::ROOT) == ".C");
+    CHECK(fileExtension(PlotBackend::GNUPLOT) == ".gp");
+    CHECK(fileExtension(PlotBackend::MATPLOTLIB) == ".py");
+    CHECK(fileExtension(PlotBackend::OCTAVE) == ".m");
+    CHECK(fileExtension(PlotBackend::CSV) == ".csv");
+    CHECK(fileExtension(PlotBackend::NPZ) == ".npz");
 }
 
 /******************************************************************************/
@@ -3527,7 +3541,7 @@ TEST_CASE("a marker and its label reach every backend", "[plotting]") {
     }
 
     SECTION("the data export") {
-        const auto manifest = csvManifest(log.plot(PlotBackend::DATA));
+        const auto manifest = csvManifest(log.plot(PlotBackend::CSV));
         const auto &series = manifest.at("series").as_array().at(0).as_object();
         CHECK(series.at("markers").as_array().size() == 2);
         // The script the export carries draws the markers as the matplotlib backend does
@@ -3812,7 +3826,7 @@ TEST_CASE("a data export the matplotlib backend cannot draw carries no script", 
     log.append(log.declareSeries(curve), 0., 1.);
     log.declareSeries(function);
 
-    const auto manifest = csvManifest(log.plot(PlotBackend::DATA));
+    const auto manifest = csvManifest(log.plot(PlotBackend::CSV));
     CHECK(manifest.at("series").as_array().size() == 1); // a function has no data to export
     CHECK_FALSE(manifest.contains("matplotlib"));
     CHECK(textOf(manifest.at("matplotlib_refused")).contains("does not support"));

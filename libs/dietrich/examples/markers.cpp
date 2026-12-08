@@ -94,7 +94,7 @@ int main() {
     log.writeToFile("markers.gp",  PlotBackend::GNUPLOT);
     log.writeToFile("markers.py",  PlotBackend::MATPLOTLIB);
     log.writeToFile("markers.m",   PlotBackend::OCTAVE);
-    log.writeToFile("markers.csv", PlotBackend::DATA);
+    log.writeToFile("markers.csv", PlotBackend::CSV);
     //! [markers]
     // clang-format on
 
