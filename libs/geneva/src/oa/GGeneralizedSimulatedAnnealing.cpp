@@ -35,6 +35,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <numbers>
 #include <random>
 #include <ranges>
 #include <tuple>
@@ -60,17 +61,16 @@ using Gem::Geneva::ActivityMode;
 
 /******************************************************************************/
 /**
- * Refuses settings that do not fit: the base's, no chains, a q_v outside ]1,3[, a q_a of 1, a negative
- * start temperature and a cooling timescale below 1.
+ * Refuses settings that do not fit: the base's, no chains, a q_v outside [1,3[, a negative start
+ * temperature and a cooling timescale below 1. q_v = 1 and q_a = 1 are the limits of classical
+ * simulated annealing.
  */
 void GGeneralizedSimulatedAnnealingSettings::check() const {
     using Gem::Common::checkThat;
     GOptimizationAlgorithmSettings::check();
     checkThat(n_chains > 0, "n_chains is ", n_chains, "; it must be at least 1");
-    // The Tsallis visiting form is defined for 1 < q_v < 3
-    checkThat(qv > 1. && qv < 3., "qv is ", qv, "; it must lie in ]1, 3[");
-    // q_a == 1 is the classical exponential limit, intentionally excluded here
-    checkThat(qa != 1., "qa is 1; it must not be 1 (the classical exponential limit)");
+    // The Tsallis visiting form is defined for 1 < q_v < 3; q_v = 1 is its Gaussian limit
+    checkThat(qv >= 1. && qv < 3., "qv is ", qv, "; it must lie in [1, 3[");
     checkThat(t0 >= 0., "t0 is ", t0, "; it must be >= 0 (0 derives it from the parameter ranges)");
     checkThat(
         cooling_timescale >= 1.,
@@ -207,7 +207,10 @@ void GGeneralizedSimulatedAnnealing::initRunState_() {
  *   T_qv(t) = T_qv(1) * (2^{qv-1} - 1) / ((1 + t_eff)^{qv-1} - 1),
  *
  * where t_eff = 1 + (t - 1) / settings_.cooling_timescale stretches the schedule. With the faithful default
- * timescale of 1, t_eff == t and the strict Tsallis schedule is recovered.
+ * timescale of 1, t_eff == t and the strict Tsallis schedule is recovered. At qv = 1 it is the limit of
+ * this quotient, the logarithmic schedule of classical simulated annealing,
+ *
+ *   T_qv(t) = T_qv(1) * ln 2 / ln(1 + t_eff).
  */
 double GGeneralizedSimulatedAnnealing::effectiveTime(std::uint32_t t) const {
     return 1. + ((static_cast<double>(t) - 1.) / settings_.cooling_timescale);
@@ -215,11 +218,15 @@ double GGeneralizedSimulatedAnnealing::effectiveTime(std::uint32_t t) const {
 
 /******************************************************************************/
 double GGeneralizedSimulatedAnnealing::visitingTemperature(std::uint32_t t) const {
-    const double exponent = settings_.qv - 1.;
-    const double numerator = std::pow(2., exponent) - 1.;
+    const double log_one_plus_t = std::log1p(this->effectiveTime(t));
+    if(settings_.qv == 1.) {
+        return t0_effective_ * (std::numbers::ln2 / log_one_plus_t);
+    }
     // The effective time is at least 1 and the exponent positive, so the denominator is at least
-    // the numerator, 2^(qv-1) - 1 > 0
-    const double denominator = std::pow(1. + this->effectiveTime(t), exponent) - 1.;
+    // the numerator, 2^(qv-1) - 1 > 0; expm1 keeps both precise for a qv close to 1
+    const double exponent = settings_.qv - 1.;
+    const double numerator = std::expm1(exponent * std::numbers::ln2);
+    const double denominator = std::expm1(exponent * log_one_plus_t);
     return t0_effective_ * (numerator / denominator);
 }
 
@@ -236,8 +243,8 @@ double GGeneralizedSimulatedAnnealing::visitingTemperature(std::uint32_t t) cons
  * The initial jump scale tau(1) is thus T_qv(1): one normalized parameter range when it is derived, t0
  * ranges when t0 is given; tau(t) decays exactly with the visiting temperature. The unit-Gaussian vector g
  * supplies a well-behaved core; the shared random scalar divisor |z|^{-(qv-1)/2} injects the heavy tail
- * (heavier as qv -> 3, vanishing as qv -> 1). The whole jump scales with tau, so it shrinks as the
- * temperature cools. Reuses the algorithm's inherited RNG (gr_) and std::normal_distribution, exactly as
+ * (heavier as qv -> 3, absent at qv = 1, where the jump is Gaussian). The whole jump scales with tau,
+ * so it shrinks as the temperature cools. Reuses the algorithm's inherited RNG (gr_) and std::normal_distribution, exactly as
  * the sibling strategies draw their randomness.
  */
 std::vector<double> GGeneralizedSimulatedAnnealing::drawVisitingJump(double tqv) {
@@ -271,7 +278,8 @@ std::vector<double> GGeneralizedSimulatedAnnealing::drawVisitingJump(double tqv)
  *
  * The temperature is positive. For qa < 1 the bracket lies below 1 and its power with the positive
  * exponent in [0, 1); for qa > 1 the bracket exceeds 1 and the exponent is negative. Either way the
- * probability lies in [0, 1].
+ * probability lies in [0, 1]. At qa = 1 it is the limit of this power, the Metropolis criterion
+ * exp(-delta_e / tqa).
  */
 // clang-format off
 //! [gsa-acceptance]
@@ -279,6 +287,10 @@ double GGeneralizedSimulatedAnnealing::acceptanceProbability(
     double delta_e,
     double tqa
 ) const {
+    if(settings_.qa == 1.) {
+        return std::exp(-delta_e / tqa);
+    }
+
     const double one_minus_qa = 1. - settings_.qa;
     const double bracket = 1. - (one_minus_qa * (delta_e / tqa));
 

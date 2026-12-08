@@ -397,8 +397,8 @@ TEST_CASE(
     }
     SECTION("generalized simulated annealing") {
         using S = OA::GGeneralizedSimulatedAnnealingSettings;
-        refused(S{}, [](S &s) { s.qv = 3.; }, "qv is 3; it must lie in ]1, 3[");
-        refused(S{}, [](S &s) { s.qa = 1.; }, "qa is 1; it must not be 1");
+        refused(S{}, [](S &s) { s.qv = 3.; }, "qv is 3; it must lie in [1, 3[");
+        refused(S{}, [](S &s) { s.qv = 0.5; }, "qv is 0.5; it must lie in [1, 3[");
         refused(S{}, [](S &s) { s.t0 = -1.; }, "t0 is -1; it must be >= 0");
         refused(
             S{},

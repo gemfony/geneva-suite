@@ -36,6 +36,7 @@
  * Metropolis GSimulatedAnnealing.
  */
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
@@ -49,6 +50,7 @@
 #include <numbers>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "common/GTemplateClassName.hpp"
@@ -148,6 +150,39 @@ TEST_CASE(
         f = (std::min)(f, run());
     }
     INFO("best-of-5 sphere f=" << f);
+    CHECK(f < BAR);
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Generalized Simulated Annealing runs as classical annealing at qv 1 and qa 1",
+    "[oa][gsa-short]"
+) {
+    // The limits q_v = q_a = 1 are accepted by a run, which runs the iterations it was given and
+    // searches: the four chains bring the 5-dim sphere from its start f = 45 below BAR. Best of
+    // three with early out.
+    constexpr std::uint32_t ITER = 100;
+    constexpr double BAR = 10.;
+    auto const run = [] {
+        auto const pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
+        pop->settings().qv = 1.;
+        pop->settings().qa = 1.;
+        pop->settings().max_iterations = ITER;
+        pop->settings().max_stall_iterations = 0;
+        pop->settings().report_interval = 100000;
+        pop->push_back(GFlatSphereT<5>().clone());
+        pop->optimize();
+        CHECK(pop->iteration() == ITER);
+        auto best = pop->getBestGlobalIndividual<GFlatSphereT<5>>();
+        REQUIRE(best);
+        return bestSphere(*best);
+    };
+    double f = run();
+    for(int rerun = 1; rerun < 3 && f >= BAR; ++rerun) {
+        f = (std::min)(f, run());
+    }
+    INFO("best-of-3 sphere f=" << f);
     CHECK(f < BAR);
 }
 
@@ -281,8 +316,9 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE("Generalized Simulated Annealing parameter validation", "[oa][gsa-short]") {
-    // checkSettings() accepts values inside every range and refuses each value outside, naming the
-    // key -- a cooling timescale below 1 as well, which is not clamped to the strict schedule. A red
+    // checkSettings() accepts values inside every range, the limits q_v = q_a = 1 included, and refuses
+    // each value outside, naming the key -- a cooling timescale below 1 as well, which is not clamped
+    // to the strict schedule. A red
     // means that a value which does not fit reaches a run, or that a fitting one is refused.
     using Catch::Matchers::ContainsSubstring;
     auto gsa = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
@@ -294,6 +330,9 @@ TEST_CASE("Generalized Simulated Annealing parameter validation", "[oa][gsa-shor
     gsa->settings().reannealing_steps = 50;
     gsa->settings().cooling_timescale = 250.;
     CHECK_NOTHROW(gsa->checkSettings());
+    gsa->settings().qv = 1.0; // the limits of classical simulated annealing
+    gsa->settings().qa = 1.0;
+    CHECK_NOTHROW(gsa->checkSettings());
 
     const auto refused = [&gsa](auto change, std::string const &what) {
         const auto kept = gsa->settings();
@@ -304,9 +343,8 @@ TEST_CASE("Generalized Simulated Annealing parameter validation", "[oa][gsa-shor
     };
     refused([](auto &s) { s.cooling_timescale = 0.1; }, "cooling_timescale is 0.1");
     refused([](auto &s) { s.n_chains = 0; }, "n_chains is 0; it must be at least 1");
-    refused([](auto &s) { s.qv = 1.0; }, "qv is 1; it must lie in ]1, 3[");
-    refused([](auto &s) { s.qv = 3.0; }, "qv is 3; it must lie in ]1, 3[");
-    refused([](auto &s) { s.qa = 1.0; }, "qa is 1; it must not be 1");
+    refused([](auto &s) { s.qv = 0.5; }, "qv is 0.5; it must lie in [1, 3[");
+    refused([](auto &s) { s.qv = 3.0; }, "qv is 3; it must lie in [1, 3[");
     refused([](auto &s) { s.t0 = -1.0; }, "t0 is -1; it must be >= 0");
 }
 
@@ -366,3 +404,113 @@ TEST_CASE("Generalized Simulated Annealing accepts a proposal that ties at infin
 }
 
 /******************************************************************************/
+
+namespace Gem::Geneva::OptimizationAlgorithms {
+/**
+ * The tests' access to the formulas of GGeneralizedSimulatedAnnealing: the schedule, the jumps and the
+ * acceptance at a given start temperature, without a run.
+ */
+struct GGeneralizedSimulatedAnnealingTestAccess {
+    /** Gives @p gsa the start temperature @p t0 and @p n_fp floating point parameters, as init() does */
+    static void prepare(GGeneralizedSimulatedAnnealing &gsa, double t0, std::size_t n_fp) {
+        gsa.t0_effective_ = t0;
+        gsa.n_fp_parms_ = n_fp;
+    }
+    /** @return The visiting temperature of @p gsa at step @p t */
+    static double visitingTemperature(GGeneralizedSimulatedAnnealing const &gsa, std::uint32_t t) {
+        return gsa.visitingTemperature(t);
+    }
+    /** @return One visiting jump of @p gsa at the visiting temperature @p tqv */
+    static std::vector<double> visitingJump(GGeneralizedSimulatedAnnealing &gsa, double tqv) {
+        return gsa.drawVisitingJump(tqv);
+    }
+    /** @return The probability with which @p gsa accepts an uphill move */
+    static double
+    acceptanceProbability(GGeneralizedSimulatedAnnealing const &gsa, double delta_e, double tqa) {
+        return gsa.acceptanceProbability(delta_e, tqa);
+    }
+};
+} /* namespace Gem::Geneva::OptimizationAlgorithms */
+
+namespace {
+using GSAAccess = OA::GGeneralizedSimulatedAnnealingTestAccess;
+} // namespace
+
+TEST_CASE("Generalized Simulated Annealing cools logarithmically at qv 1", "[oa][gsa-short]") {
+    // At q_v = 1 the schedule is the limit of the power law, T(1) ln 2 / ln(1 + t_eff), with the
+    // stretched clock as at every q_v; a q_v close to 1 gives nearly the same. Guards against the
+    // quotient of the power law, 0 / 0 at q_v = 1, reaching a run as NaN.
+    constexpr double T0 = 2.;
+    OA::GGeneralizedSimulatedAnnealing gsa;
+    GSAAccess::prepare(gsa, T0, 1);
+    for(double const timescale : {1., 3.}) {
+        gsa.settings().cooling_timescale = timescale;
+        for(std::uint32_t const t : {1U, 2U, 10U, 1000U}) {
+            double const t_eff = 1. + ((static_cast<double>(t) - 1.) / timescale);
+            INFO("timescale " << timescale << " step " << t);
+            gsa.settings().qv = 1.;
+            double const limit = GSAAccess::visitingTemperature(gsa, t);
+            CHECK(limit == Catch::Approx(T0 * std::numbers::ln2 / std::log(1. + t_eff)));
+            gsa.settings().qv = 1. + 1.e-9;
+            CHECK(GSAAccess::visitingTemperature(gsa, t) == Catch::Approx(limit).epsilon(1.e-6));
+            // q_v = 2 is the 1/t schedule of fast annealing
+            gsa.settings().qv = 2.;
+            CHECK(GSAAccess::visitingTemperature(gsa, t) == Catch::Approx(T0 / t_eff));
+        }
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE("Generalized Simulated Annealing accepts by Metropolis at qa 1", "[oa][gsa-short]") {
+    // At q_a = 1 an uphill move is accepted with exp(-Delta E / T), the limit of the generalized rule;
+    // a q_a close to 1 on either side gives nearly the same. Guards against the generalized rule at
+    // q_a = 1 accepting every uphill move (its bracket is 1 there, its exponent infinite).
+    OA::GGeneralizedSimulatedAnnealing gsa;
+    constexpr std::array<std::pair<double, double>, 4> MOVES{
+        {{1., 1.}, {2., 0.5}, {0.01, 3.}, {50., 1.}}
+    };
+    for(auto const &[delta_e, tqa] : MOVES) {
+        INFO("Delta E " << delta_e << " T " << tqa);
+        gsa.settings().qa = 1.;
+        double const metropolis = std::exp(-delta_e / tqa);
+        CHECK(GSAAccess::acceptanceProbability(gsa, delta_e, tqa) == Catch::Approx(metropolis));
+        for(double const qa : {1. - 1.e-9, 1. + 1.e-9}) {
+            gsa.settings().qa = qa;
+            CHECK(
+                GSAAccess::acceptanceProbability(gsa, delta_e, tqa) ==
+                Catch::Approx(metropolis).epsilon(1.e-6).margin(1.e-12)
+            );
+        }
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE("Generalized Simulated Annealing jumps by a Gaussian at qv 1", "[oa][gsa-short]") {
+    // At q_v = 1 a jump at visiting temperature 1 is a standard Gaussian: variance 1 (20000 draws: a
+    // standard error of 0.01) and no draw beyond 6.5 (chance about 2e-6 for all of them together). At
+    // the default q_v the heavy tail reaches beyond 6.5 in a few per cent of the draws.
+    constexpr std::size_t N_DRAWS = 20000;
+    constexpr double FAR = 6.5;
+    OA::GGeneralizedSimulatedAnnealing gsa;
+    GSAAccess::prepare(gsa, 1., 1);
+    auto const draw = [&gsa] {
+        double sum_sq = 0.;
+        double largest = 0.;
+        for(std::size_t i = 0; i < N_DRAWS; ++i) {
+            double const dx = GSAAccess::visitingJump(gsa, 1.).at(0);
+            sum_sq += dx * dx;
+            largest = (std::max)(largest, std::fabs(dx));
+        }
+        return std::pair{sum_sq / static_cast<double>(N_DRAWS), largest};
+    };
+    gsa.settings().qv = 1.;
+    auto const [variance, largest] = draw();
+    INFO("q_v 1: variance " << variance << " largest " << largest);
+    CHECK(variance > 0.95);
+    CHECK(variance < 1.05);
+    CHECK(largest < FAR);
+    gsa.settings().qv = OA::GGeneralizedSimulatedAnnealingSettings{}.qv;
+    CHECK(draw().second > FAR);
+}
