@@ -148,8 +148,14 @@ struct PlotDocument {
 emitRoot(const PlotDocument &document, const std::filesystem::path &plot_name);
 /** @return The gnuplot script of @p document */
 [[nodiscard]] std::string emitGnuplot(const PlotDocument &document);
-/** @return The matplotlib script of @p document */
-[[nodiscard]] std::string emitMatplotlib(const PlotDocument &document);
+/** How a matplotlib script holds its data: as literals, or read from a data export's arrays */
+enum class ScriptData {
+    LITERALS, ///< every column written into the script
+    EXPORT    ///< column c of the k-th exported series read as `_data["series_<k>"][:, c]`
+};
+/** @return The matplotlib script of @p document, its data held as @p data says */
+[[nodiscard]] std::string
+emitMatplotlib(const PlotDocument &document, ScriptData data = ScriptData::LITERALS);
 /** @return The Octave script of @p document */
 [[nodiscard]] std::string emitOctave(const PlotDocument &document);
 /** @return The data of @p document as CSV text or as the bytes of an .npz archive */

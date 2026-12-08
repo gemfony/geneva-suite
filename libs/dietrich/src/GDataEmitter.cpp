@@ -31,9 +31,13 @@
 #include "common/GClassicStream.hpp"
 #include "common/GCommonEnums.hpp"
 #include "common/GEnumerate.hpp"
+#include "common/GExceptions.hpp"
 #include "common/GJsonIO.hpp"
 #include "dietrich/GPlotDesigner.hpp"
 #include "weft/GByteOrder.hpp"
+#include <boost/json/object.hpp>
+#include <boost/json/serialize.hpp>
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -135,83 +139,23 @@ std::size_t seriesRows(const DataSeries &s) {
 // CSV mode.
 
 /**
- * @brief A label as a JSON string literal for a CSV comment line: quoted, with `"`, `\` and control
- * characters escaped, so that the line stays single and a reader gets the label back whole, whatever
- * it holds (a quote, or text that looks like the line's `key=value` pairs).
+ * @brief Render all captured series as the CSV document: the manifest (manifestOf()) as its first
+ * line, `# manifest.json: {...}`, then one section per series, in the manifest's order, separated by
+ * a blank line: its column-name row, then its rows. Values are full-precision and
+ * locale-independent (GClassicStream).
  */
-std::string csvQuoted(const std::string &in) {
-    return boost::json::serialize(boost::json::string_view(in));
-}
-
-/**
- * @brief The `# series ...` comment line of one CSV section, without its line end: the series'
- * name (a JSON string), kind, role, columns and pad, its `draw_style`, its `line_width` and
- * `line_style` if set, if the pad's legend lists it its `legend_sample`, and a histogram's bin
- * counts `n_bins_x` / `n_bins_y` and fixed range `range_x` / `range_y` (as `lo,hi`).
- */
-std::string csvSeriesHeader(const DataSeries &s, std::size_t si) {
+std::string emitCsv(const std::vector<DataSeries> &series, const boost::json::object &manifest) {
     GClassicStream out;
-    // Comma-list of column names for the header comment.
-    std::string const col_list =
-        s.spec.columns | std::views::join_with(',') | std::ranges::to<std::string>();
+    out << "# manifest.json: " << boost::json::serialize(manifest) << '\n';
 
-    out << "# series " << si << ": " << csvQuoted(s.spec.name) << " kind=" << s.kind
-        << " plotkind=" << Gem::Common::enumName(s.spec.kind) << " role=" << s.spec.role
-        << " columns=" << col_list << " pad=" << s.pad << " secondary=" << (s.secondary ? 1 : 0);
-    // How the series is drawn (scriptStyle()), and whether and with which sample the pad's
-    // legend lists it (scriptLegendEntries()): an external renderer draws both from these.
-    out << " draw_style=" << styleTokens(s.style);
-    if(s.style.line_width > 0) {
-        out << " line_width=" << s.style.line_width;
-    }
-    if(s.style.line_style != LineStyle::STRAIGHT) {
-        out << " line_style=" << Gem::Common::enumName(s.style.line_style);
-    }
-    if(s.legend.has_value()) {
-        out << " legend_sample=" << Gem::Common::enumName(*s.legend);
-    }
-    // A histogram's bin counts and fixed range, which an external renderer bins with
-    for(const auto &[key, n_bins] :
-        {std::pair{"n_bins_x", s.spec.n_bins_x}, {"n_bins_y", s.spec.n_bins_y}}) {
-        if(n_bins.has_value()) {
-            out << " " << key << "=" << *n_bins;
-        }
-    }
-    for(const auto &[key, range] :
-        {std::pair{"range_x", s.spec.range_x}, {"range_y", s.spec.range_y}}) {
-        if(range.has_value()) {
-            out << " " << key << "=" << std::get<0>(*range) << "," << std::get<1>(*range);
-        }
-    }
-    return out.str();
-}
-
-/**
- * @brief Render all captured series as the CSV document: one section per series separated
- * by a blank line; each section a `# series ...` comment header (csvSeriesHeader()), a
- * column-name header row, then the data rows. Values are full-precision and locale-independent
- * (GClassicStream).
- */
-std::string emitCsv(const std::vector<DataSeries> &series, const CanvasInfo &canvas) {
-    GClassicStream out;
-
-    // A leading canvas comment so an external reader can reproduce the pad grid.
-    out << "# canvas: " << csvQuoted(canvas.label) << " c_x_div=" << canvas.c_x_div
-        << " c_y_div=" << canvas.c_y_div << '\n';
-
-    for(std::size_t si = 0; si < series.size(); ++si) {
-        const DataSeries &s = series[si];
+    for(const auto &[si, s] : Gem::Common::enumerate(series)) {
         if(si != 0) {
             out << '\n'; // blank line between sections
         }
 
-        out << csvSeriesHeader(s, si) << '\n';
-
         // Column-name header row.
-        for(std::size_t c = 0; c < s.spec.columns.size(); ++c) {
-            out << (c == 0 ? "" : ",") << s.spec.columns[c];
-        }
-        out << '\n';
+        out << (s.spec.columns | std::views::join_with(',') | std::ranges::to<std::string>())
+            << '\n';
 
         // Data rows. Each cell streams its column's value at row r -- an int32 column
         // prints integers, a float64 column full-precision doubles.
@@ -403,19 +347,25 @@ std::string buildZip(const std::vector<ZipMember> &members) {
 }
 
 /**
- * @brief Render all captured series as a numpy .npz: one float64 .npy member per series
- * (`series_0`, `series_1`, ...) plus a `manifest.json`. The manifest is a self-describing
- * object -- the canvas (title + pad grid) and an ordered `series` array -- so (data +
- * manifest) fully describes the multi-pad figure for an external renderer. Each series
- * entry is the plotter's GPlotSpec augmented with the `pad` it draws into, a
- * `secondary` flag (true if it overlays a primary in that pad), its `draw_style`
- * (scriptStyle()) and, if the pad's legend lists the series (scriptLegendEntries()), its
- * `legend_sample`; an external renderer draws each series and the legend of the series that
- * carry a sample, in their order, with their names, from these.
+ * @brief The manifest of an export, one object for the .npz and the .csv: the canvas (title and
+ * pad grid) and an ordered `series` array, so that data and manifest describe the whole figure.
+ * Each series entry is its GPlotSpec augmented with the `pad` it draws into, a `secondary` flag
+ * (true if it overlays a primary in that pad), its `draw_style` (scriptStyle()) and, if the pad's
+ * legend lists the series (scriptLegendEntries()), its `legend_sample`. The key `matplotlib`
+ * holds the script the matplotlib backend writes for the figure, reading its columns from the
+ * export (ScriptData::EXPORT); a figure that backend does not draw has `matplotlib_refused`, the
+ * reason, in its place.
+ *
+ * @param series The exported series
+ * @param canvas The canvas
+ * @param document The document, for the script
+ * @return The manifest
  */
-std::string emitNpz(const std::vector<DataSeries> &series, const CanvasInfo &canvas) {
-    std::vector<ZipMember> members;
-
+boost::json::object manifestOf(
+    const std::vector<DataSeries> &series,
+    const CanvasInfo &canvas,
+    const PlotDocument &document
+) {
     boost::json::object manifest;
     manifest["canvas"] = boost::json::object{
         {"label", canvas.label},
@@ -423,21 +373,10 @@ std::string emitNpz(const std::vector<DataSeries> &series, const CanvasInfo &can
         {"c_y_div", canvas.c_y_div}
     };
     boost::json::array entries;
-    for(const auto &[si, s] : Gem::Common::enumerate(series)) {
-        const std::size_t rows = seriesRows(s);
-
-        // The .npy member.
-        ZipMember member;
-        member.name = "series_" + std::to_string(si) + ".npy";
-        member.data = buildNpy(s.columns, rows);
-        members.push_back(std::move(member));
-
-        // The manifest entry: the plotter's GPlotSpec augmented with its pad / secondary placement
+    for(const auto &s : series) {
         boost::json::object entry = s.spec.toJsonObject();
         entry["pad"] = s.pad;
         entry["secondary"] = s.secondary;
-        // Whether and with which sample the pad's legend lists the series (by its name), from
-        // the pad's legend (PlotPad::legend): an external renderer draws the same legend.
         entry["draw_style"] = styleTokens(s.style);
         if(s.legend.has_value()) {
             entry["legend_sample"] = Gem::Common::enumName(*s.legend);
@@ -445,11 +384,32 @@ std::string emitNpz(const std::vector<DataSeries> &series, const CanvasInfo &can
         entries.emplace_back(std::move(entry));
     }
     manifest["series"] = std::move(entries);
+    // The backend refuses a figure it does not draw (a function, say) with an exception; the
+    // export stays valid without the script and says why.
+    try {
+        manifest["matplotlib"] = emitMatplotlib(document, ScriptData::EXPORT);
+    }
+    catch(const Gem::Common::GException &e) {
+        manifest["matplotlib_refused"] = e.what();
+    }
+    return manifest;
+}
 
+/**
+ * @brief Render all captured series as a numpy .npz: one .npy member per series (`series_0`,
+ * `series_1`, ...) and the manifest (manifestOf()) as the member `manifest.json`.
+ */
+std::string emitNpz(const std::vector<DataSeries> &series, const boost::json::object &manifest) {
+    std::vector<ZipMember> members;
+    for(const auto &[si, s] : Gem::Common::enumerate(series)) {
+        members.push_back(
+            {.name = "series_" + std::to_string(si) + ".npy",
+             .data = buildNpy(s.columns, seriesRows(s))}
+        );
+    }
     members.push_back(
         {.name = "manifest.json", .data = Gem::Common::prettyPrintJson(manifest) + '\n'}
     );
-
     return buildZip(members);
 }
 
@@ -556,7 +516,8 @@ std::string emitData(const PlotDocument &document, DataFormat format) {
         .c_x_div = document.canvas.x_div,
         .c_y_div = document.canvas.y_div
     };
-    return format == DataFormat::NPZ ? emitNpz(series, canvas) : emitCsv(series, canvas);
+    const boost::json::object manifest = manifestOf(series, canvas, document);
+    return format == DataFormat::NPZ ? emitNpz(series, manifest) : emitCsv(series, manifest);
 }
 
 /******************************************************************************/

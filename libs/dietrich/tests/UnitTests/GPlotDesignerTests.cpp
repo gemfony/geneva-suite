@@ -41,6 +41,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <filesystem>
@@ -71,6 +72,37 @@ std::string rootMacroOf(const std::shared_ptr<GBasePlotter> &p) {
     GPlotDesigner gpd("one pad", 1, 1);
     gpd.registerPlotter(p);
     return gpd.plot();
+}
+
+/**
+ * The manifest of a CSV data export: the JSON of its first line, `# manifest.json: {...}`.
+ * @param csv The export
+ * @return The manifest
+ */
+boost::json::object csvManifest(const std::string &csv) {
+    const std::string prefix = "# manifest.json: ";
+    REQUIRE(csv.starts_with(prefix));
+    const auto end = csv.find('\n');
+    return parseJsonString(csv.substr(prefix.size(), end - prefix.size()), "csv manifest")
+        .as_object();
+}
+
+/**
+ * A JSON string as a std::string.
+ * @param v The JSON value, a string
+ * @return Its text
+ */
+std::string textOf(const boost::json::value &v) {
+    return std::string(v.as_string());
+}
+
+/**
+ * The manifest entry of the first series of a CSV data export.
+ * @param csv The export
+ * @return The entry
+ */
+boost::json::object firstSeriesOf(const std::string &csv) {
+    return csvManifest(csv).at("series").as_array().at(0).as_object();
 }
 } // namespace
 
@@ -533,7 +565,7 @@ TEST_CASE("octave backend throws for function plotters", "[plotting]") {
 }
 
 /******************************************************************************/
-// The DATA backend in CSV mode exports the raw series data: a `# series` header comment,
+// The DATA backend in CSV mode exports the raw series data: the manifest as the first line, then
 // a column-name row and the data rows for a GGraph2D (NOT a rendered plot).
 TEST_CASE("data backend (CSV) emits the raw series data for a GGraph2D", "[plotting]") {
     auto const g = std::make_shared<GGraph2D>();
@@ -547,21 +579,28 @@ TEST_CASE("data backend (CSV) emits the raw series data for a GGraph2D", "[plott
 
     const std::string s = gpd.plot();
 
-    // A leading canvas comment records the title and the pad grid for an external renderer.
-    CHECK(s.contains("# canvas: \"data csv\" c_x_div=1 c_y_div=1"));
-    // The section header comment names the series, its class name, canonical plot kind,
-    // (spec) role, columns and its pad / overlay placement.
-    CHECK(s.contains(
-        "# series 0: \"my series\" kind=GGraph2D plotkind=GRAPH_2D role=xy "
-        "columns=x,y pad=0 secondary=0"
-    ));
+    // The manifest records the title and the pad grid, and per series its name, plot kind, role,
+    // columns and pad / overlay placement, and the script that draws the export.
+    const auto manifest = csvManifest(s);
+    const auto &canvas = manifest.at("canvas").as_object();
+    CHECK(canvas.at("label").as_string() == "data csv");
+    CHECK(canvas.at("c_x_div").to_number<int>() == 1);
+    CHECK(canvas.at("c_y_div").to_number<int>() == 1);
+    const auto series = firstSeriesOf(s);
+    CHECK(series.at("name").as_string() == "my series");
+    CHECK(series.at("kind").as_string() == "GRAPH_2D");
+    CHECK(series.at("role").as_string() == "xy");
+    CHECK(series.at("columns").as_array() == boost::json::array{"x", "y"});
+    CHECK(series.at("pad").to_number<int>() == 0);
+    CHECK(series.at("secondary").as_bool() == false);
+    CHECK(textOf(manifest.at("matplotlib")).contains(R"(_data["series_0"][:, 1])"));
     // The column-name header row, on a line of its own.
     CHECK(s.contains("\nx,y\n"));
     // The data rows, full precision, dot decimal separator.
     CHECK(s.contains("1,2"));
     CHECK(s.contains("3,4"));
-    // No rendering / script content leaks into the data export.
-    CHECK(!s.contains("import"));
+    // No data is written into the manifest's script, and no other backend's text is in the export.
+    CHECK(!textOf(manifest.at("matplotlib")).contains("[1, 3]"));
     CHECK(!s.contains("TCanvas"));
 }
 
@@ -2334,9 +2373,12 @@ TEST_CASE(
         GPlotDesigner gpd("data csv", 1, 1);
         gpd.setDataFormat(DataFormat::CSV);
         gpd.registerPlotter(pad());
-        const std::string csv = gpd.plot();
-        CHECK(csv.contains("secondary=0 draw_style=markers legend_sample=MARKER\n"));
-        CHECK(csv.contains("secondary=1 draw_style=line+markers\n"));
+        const auto series = csvManifest(gpd.plot()).at("series").as_array();
+        REQUIRE(series.size() == 2);
+        CHECK(textOf(series[0].at("draw_style")) == "markers");
+        CHECK(textOf(series[0].at("legend_sample")) == "MARKER");
+        CHECK(textOf(series[1].at("draw_style")) == "line+markers");
+        CHECK_FALSE(series[1].as_object().contains("legend_sample"));
     }
 }
 
@@ -2449,9 +2491,9 @@ TEST_CASE(
         GPlotDesigner gpd("data", 1, 1);
         gpd.setDataFormat(DataFormat::CSV);
         gpd.registerPlotter(first);
-        CHECK(
-            gpd.plot().contains("draw_style=line+markers+error_bars legend_sample=LINE_AND_MARKER")
-        );
+        const auto series = firstSeriesOf(gpd.plot());
+        CHECK(textOf(series.at("draw_style")) == "line+markers+error_bars");
+        CHECK(textOf(series.at("legend_sample")) == "LINE_AND_MARKER");
     }
 
     SECTION("a line sample takes the series' line width in matplotlib and Octave") {
@@ -2909,9 +2951,14 @@ TEST_CASE("A line style reaches every backend and the legend", "[plotting][lines
         GPlotDesigner gpd("data", 1, 1);
         gpd.setDataFormat(DataFormat::CSV);
         gpd.registerPlotter(pad(true));
-        const std::string s = gpd.plot();
-        CHECK(s.contains("line_style=SHORT_DASHED"));
-        CHECK(s.contains("line_style=DOTTED"));
+        std::vector<std::string> styles;
+        for(const auto &series : csvManifest(gpd.plot()).at("series").as_array()) {
+            if(series.as_object().contains("line_style")) {
+                styles.push_back(textOf(series.at("line_style")));
+            }
+        }
+        CHECK(std::ranges::contains(styles, "SHORT_DASHED"));
+        CHECK(std::ranges::contains(styles, "DOTTED"));
     }
 
     SECTION("a graph with errors draws its line in its style") {
@@ -3243,12 +3290,14 @@ TEST_CASE("every backend bins a histogram over its fixed range", "[plotting]") {
     );
     CHECK_FALSE(render(h1a, PlotBackend::OCTAVE).contains("linspace("));
 
-    // The data export carries the range for the external renderer, in the CSV as in the manifest
-    const std::string csv1 = render(h1, PlotBackend::DATA);
-    CHECK(csv1.contains(" range_x=-4,4"));
-    const std::string csv2 = render(h2x, PlotBackend::DATA);
-    CHECK(csv2.contains(" range_x=-2,2"));
-    CHECK_FALSE(csv2.contains("range_y="));
+    // The data export carries the range for the external renderer, in the CSV's manifest
+    CHECK(
+        firstSeriesOf(render(h1, PlotBackend::DATA)).at("range_x").as_array() ==
+        boost::json::array{-4., 4.}
+    );
+    const auto h2x_series = firstSeriesOf(render(h2x, PlotBackend::DATA));
+    CHECK(h2x_series.at("range_x").as_array() == boost::json::array{-2., 2.});
+    CHECK_FALSE(h2x_series.contains("range_y"));
 }
 
 /******************************************************************************/
@@ -3282,8 +3331,8 @@ TEST_CASE("the y projection of a graph with errors histograms its y values", "[p
 }
 
 /******************************************************************************/
-// The CSV comment lines quote the canvas title and a series' name as JSON strings, so that a reader
-// gets back a name holding a quote, a backslash or text that looks like the line's key=value pairs.
+// The CSV manifest holds the canvas title and a series' name as JSON strings, so that a reader gets
+// back a name holding a quote, a backslash or text that looks like a key=value pair.
 TEST_CASE("the CSV export quotes names so that a reader gets them back", "[plotting]") {
     auto const g = std::make_shared<GGraph2D>();
     g->setPlotLabel(R"(fit "A" pad=3 of \5)");
@@ -3293,8 +3342,11 @@ TEST_CASE("the CSV export quotes names so that a reader gets them back", "[plott
     gpd.registerPlotter(g);
     const std::string s = gpd.plot();
 
-    CHECK(s.contains(R"(# canvas: "a \"canvas\" c_x_div=7" c_x_div=1 c_y_div=1)"));
-    CHECK(s.contains(R"(# series 0: "fit \"A\" pad=3 of \\5" kind=GGraph2D)"));
+    const auto manifest = csvManifest(s);
+    CHECK(manifest.at("canvas").at("label").as_string() == R"(a "canvas" c_x_div=7)");
+    CHECK(manifest.at("canvas").at("c_x_div").to_number<int>() == 1);
+    CHECK(firstSeriesOf(s).at("name").as_string() == R"(fit "A" pad=3 of \5)");
+    CHECK(firstSeriesOf(s).at("pad").to_number<int>() == 0);
 }
 
 /******************************************************************************/
@@ -3303,16 +3355,16 @@ TEST_CASE("the CSV export quotes names so that a reader gets them back", "[plott
 TEST_CASE("the CSV export carries a histogram's bin counts", "[plotting]") {
     auto const h1 = std::make_shared<GHistogram1D>(7, 0.0, 1.0);
     (*h1) & 0.5;
-    CHECK(render(h1, PlotBackend::DATA).contains(" n_bins_x=7"));
+    CHECK(firstSeriesOf(render(h1, PlotBackend::DATA)).at("n_bins_x").to_number<int>() == 7);
     auto const h2 = std::make_shared<GHistogram2D>(5, 3, 0.0, 1.0, 0.0, 1.0);
     (*h2) & std::tuple<double, double>(0.25, 0.5);
-    const std::string csv2 = render(h2, PlotBackend::DATA);
-    CHECK(csv2.contains(" n_bins_x=5"));
-    CHECK(csv2.contains(" n_bins_y=3"));
+    const auto h2_series = firstSeriesOf(render(h2, PlotBackend::DATA));
+    CHECK(h2_series.at("n_bins_x").to_number<int>() == 5);
+    CHECK(h2_series.at("n_bins_y").to_number<int>() == 3);
     // A graph has no bins
     auto const g = std::make_shared<GGraph2D>();
     (*g) & std::tuple<double, double>(1.0, 2.0);
-    CHECK_FALSE(render(g, PlotBackend::DATA).contains("n_bins_"));
+    CHECK_FALSE(firstSeriesOf(render(g, PlotBackend::DATA)).contains("n_bins_x"));
 }
 
 /******************************************************************************/
@@ -3473,6 +3525,14 @@ TEST_CASE("a marker and its label reach every backend", "[plotting]") {
         );
     }
 
+    SECTION("the data export") {
+        const auto manifest = csvManifest(log.plot(PlotBackend::DATA));
+        const auto &series = manifest.at("series").as_array().at(0).as_object();
+        CHECK(series.at("markers").as_array().size() == 2);
+        // The script the export carries draws the markers as the matplotlib backend does
+        CHECK(textOf(manifest.at("matplotlib")).contains("ax.plot([1], [0.5], marker=\"*\""));
+    }
+
     SECTION("the JSON of the spec") {
         const auto json = Gem::Common::parseJsonString(log.spec(0).toJson()).as_object();
         const auto &markers = json.at("markers").as_array();
@@ -3518,4 +3578,22 @@ TEST_CASE("a marker a pad cannot draw is refused", "[plotting]") {
             );
         }
     }
+}
+
+/******************************************************************************/
+TEST_CASE("a data export the matplotlib backend cannot draw carries no script", "[plotting]") {
+    GPlotSpec curve(PlotKind::GRAPH_2D);
+    curve.name = "curve";
+    GPlotSpec function(PlotKind::FUNCTION_1D);
+    function.name = "a function";
+    function.function = "x*x";
+    function.range_x = std::make_tuple(0., 1.);
+    GDataLog log("with a function", 2, 1);
+    log.append(log.declareSeries(curve), 0., 1.);
+    log.declareSeries(function);
+
+    const auto manifest = csvManifest(log.plot(PlotBackend::DATA));
+    CHECK(manifest.at("series").as_array().size() == 1); // a function has no data to export
+    CHECK_FALSE(manifest.contains("matplotlib"));
+    CHECK(textOf(manifest.at("matplotlib_refused")).contains("does not support"));
 }

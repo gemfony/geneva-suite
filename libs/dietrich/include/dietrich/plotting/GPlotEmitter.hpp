@@ -221,14 +221,17 @@ public:
  *
  * Two formats are offered (selected via the constructor or
  * GPlotDesigner::setDataFormat()):
- *   - CSV (the default): a single human-inspectable text file, one section per plotter
- *     separated by a blank line, each section a `# series ...` comment header (the series'
- *     name first, as a JSON string, then its `key=value` pairs), a column-name header row,
- *     then the data rows (locale-independent, full precision).
+ *   - CSV (the default): a single human-inspectable text file: the manifest as its first
+ *     line, `# manifest.json: {...}`, then one section per series, separated by a blank line,
+ *     each a column-name header row and the data rows (locale-independent, full precision).
  *   - NPZ: a single binary numpy `.npz` archive (an uncompressed ZIP of float64 `.npy`
- *     members `series_0`, `series_1`, ... plus a `manifest.json`), readable by
+ *     members `series_0`, `series_1`, ... plus the manifest as `manifest.json`), readable by
  *     numpy.load(). emitDocument() returns the raw bytes as a std::string; the file
  *     must be written in binary, as GPlotDesigner::writeToFile() writes every document.
+ *
+ * The manifest is the same in both: the canvas, each series' plot spec and place, and the
+ * script the matplotlib backend writes for the figure, reading its columns from the export
+ * (`scripts/gem_plot_render.py` runs it).
  */
 class GDataEmitter : public GPlotEmitterI {
 public:

@@ -167,8 +167,8 @@ TEST_CASE(
     const auto series = Individuals::Testing::seriesOf(ind.outputPlot());
 
     REQUIRE(series.size() == 1);
-    CHECK(series[0].header.contains("plotkind=GRAPH_3D"));
-    CHECK(series[0].header.contains("colour_map"));
+    CHECK(series[0].kind == "GRAPH_3D");
+    CHECK(series[0].draw_style.contains("colour_map"));
 
     constexpr std::size_t N = GNeuralNetworkIndividual::OUTPUT_PLOT_POINTS_PER_AXIS;
     const auto &rows = series[0].rows;

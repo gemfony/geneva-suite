@@ -304,9 +304,9 @@ TEST_CASE("The figure of the training data holds every training set", "[individu
 
     // makeSampleData(): set 1 has the desired output 0.01, sets 0 and 2 have 0.99
     REQUIRE(series.size() == 2);
-    CHECK(series[0].header.contains("plotkind=GRAPH_2D"));
-    CHECK(series[0].header.contains("desired output < 0.5"));
-    CHECK(series[1].header.contains("desired output >= 0.5"));
+    CHECK(series[0].kind == "GRAPH_2D");
+    CHECK(series[0].name.contains("desired output < 0.5"));
+    CHECK(series[1].name.contains("desired output >= 0.5"));
     REQUIRE(series[0].rows.size() == 1);
     CHECK(series[0].rows[0] == std::vector<double>{1.25, 1.50});
     REQUIRE(series[1].rows.size() == 2);

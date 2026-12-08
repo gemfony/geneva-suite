@@ -36,6 +36,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <format>
 #include <optional>
 #include <ostream>
 #include <ranges>
@@ -117,6 +118,20 @@ std::string mplMarkers(const PlotPad &pad) {
         }
     }
     return out.str();
+}
+
+/**
+ * @brief The place of the next series a script draws among the series of the export it reads from
+ * @param data How the script holds its data
+ * @param next_series The place of the next series drawn; advanced
+ * @return The place; none for a script that holds its data
+ */
+std::optional<std::size_t> exportedPlace(ScriptData data, std::size_t &next_series) {
+    const std::size_t place = next_series++;
+    if(data == ScriptData::LITERALS) {
+        return std::nullopt;
+    }
+    return place;
 }
 
 /** @brief The keyword argument for a line width that was set (", linewidth=N"), or nothing */
@@ -225,7 +240,13 @@ std::string_view matplotlibLegendLocation(LegendPosition position) {
  */
 std::string
 // NOLINTNEXTLINE(readability-function-size) -- one switch over the plot kinds, each case the call that draws it
-mplPlotCall(const PadSeries &p, PlotKind k, const std::string &ax, const std::string &fig) {
+mplPlotCall(
+    const PadSeries &p,
+    PlotKind k,
+    const std::string &ax,
+    const std::string &fig,
+    std::optional<std::size_t> exported
+) {
     GClassicStream call;
     const std::string label = backslashEscape(p.spec.name);
     // Columns in storage order (see plotSpec().columns); histogram bin counts come
@@ -233,19 +254,24 @@ mplPlotCall(const PadSeries &p, PlotKind k, const std::string &ax, const std::st
     // x, y with xerr/yerr.
     const auto &cols = p.columns;
     const GPlotSpec &spec = p.spec;
+    // A column as the script holds it: a list literal, or the column of the series' exported array.
+    const auto column = [&cols, exported](std::size_t c) {
+        return exported.has_value() ? std::format(R"(_data["series_{}"][:, {}])", *exported, c)
+                                    : bracketedRowCol(cols[c]);
+    };
     // How the series is drawn: the one description its legend sample comes from as well.
     const GDrawStyle style = scriptStyle(p);
     switch(k) {
     case PlotKind::GRAPH_2D: {
         if(style.fill) {
-            call << "_a = " << ax << ".fill_between(" << bracketedRowCol(cols[0]) << ", "
-                 << bracketedRowCol(cols[1]) << ", label=\"" << label << "\")" << '\n'
+            call << "_a = " << ax << ".fill_between(" << column(0) << ", " << column(1)
+                 << ", label=\"" << label << "\")" << '\n'
                  << "_c = _a.get_facecolor()[0]" << '\n';
         }
         else {
-            call << "_a = " << ax << ".plot(" << bracketedRowCol(cols[0]) << ", "
-                 << bracketedRowCol(cols[1]) << mplLineAndMarker(style) << ", label=\"" << label
-                 << "\"" << lineWidthArgument(p) << ")" << '\n'
+            call << "_a = " << ax << ".plot(" << column(0) << ", " << column(1)
+                 << mplLineAndMarker(style) << ", label=\"" << label << "\"" << lineWidthArgument(p)
+                 << ")" << '\n'
                  << "_c = _a[0].get_color()" << '\n';
         }
     } break;
@@ -255,10 +281,9 @@ mplPlotCall(const PadSeries &p, PlotKind k, const std::string &ax, const std::st
         const std::string format = (style.line and style.line_style != LineStyle::STRAIGHT)
                                      ? "\"\"" + mplLineAndMarker(style)
                                      : "\"" + std::string(mplFormat(style)) + "\"";
-        call << "_a = " << ax << ".errorbar(" << bracketedRowCol(cols[0]) << ", "
-             << bracketedRowCol(cols[2]) << ", xerr=" << bracketedRowCol(cols[1])
-             << ", yerr=" << bracketedRowCol(cols[3]) << ", fmt=" << format << ", label=\"" << label
-             << "\"" << lineWidthArgument(p) << ")" << '\n'
+        call << "_a = " << ax << ".errorbar(" << column(0) << ", " << column(2)
+             << ", xerr=" << column(1) << ", yerr=" << column(3) << ", fmt=" << format
+             << ", label=\"" << label << "\"" << lineWidthArgument(p) << ")" << '\n'
              << "_c = _a[0].get_color()" << '\n';
     } break;
     case PlotKind::GRAPH_3D: {
@@ -275,9 +300,9 @@ mplPlotCall(const PadSeries &p, PlotKind k, const std::string &ax, const std::st
             // at the same height in arbitrary order; a fixed order is used instead: the map, then
             // the surface, then the pad's overlays (default zorder 2), which therefore stay visible.
             call << ax << ".computed_zorder = False" << '\n'
-                 << "_x = " << bracketedRowCol(cols[0]) << '\n'
-                 << "_y = " << bracketedRowCol(cols[1]) << '\n'
-                 << "_z = " << bracketedRowCol(cols[2]) << '\n';
+                 << "_x = " << column(0) << '\n'
+                 << "_y = " << column(1) << '\n'
+                 << "_z = " << column(2) << '\n';
             if(drawsSurface(p)) {
                 call << "_surf = " << ax
                      << ".plot_trisurf(_x, _y, _z, cmap=\"viridis\", linewidth=0, alpha=0.85, "
@@ -294,22 +319,19 @@ mplPlotCall(const PadSeries &p, PlotKind k, const std::string &ax, const std::st
         }
         else if(style.colour_map) {
             // A colour-mapped surface of its own drawing arguments (ROOT's SURF, COL, ...).
-            call << "_surf = " << ax << ".plot_trisurf(" << bracketedRowCol(cols[0]) << ", "
-                 << bracketedRowCol(cols[1]) << ", " << bracketedRowCol(cols[2])
-                 << ", cmap=\"viridis\", linewidth=0, alpha=0.85, zorder=1)" << '\n'
+            call << "_surf = " << ax << ".plot_trisurf(" << column(0) << ", " << column(1) << ", "
+                 << column(2) << ", cmap=\"viridis\", linewidth=0, alpha=0.85, zorder=1)" << '\n'
                  << fig << ".colorbar(_surf, ax=" << ax << ", shrink=0.6)" << '\n'
                  << "_c = matplotlib.colormaps[\"viridis\"](0.5)" << '\n';
         }
         else {
             if(castsFloorShadow(p)) {
                 // The points' shadows on the floor, small and grey, drawn before the points.
-                call << ax << ".scatter(" << bracketedRowCol(cols[0]) << ", "
-                     << bracketedRowCol(cols[1]) << ", zs=" << ax
+                call << ax << ".scatter(" << column(0) << ", " << column(1) << ", zs=" << ax
                      << ".get_zlim()[0], s=2, c=\"0.6\", zorder=1)" << '\n';
             }
             // Points (red, as ROOT draws them), a line through them, or a line alone.
-            call << "_a = " << ax << ".plot(" << bracketedRowCol(cols[0]) << ", "
-                 << bracketedRowCol(cols[1]) << ", " << bracketedRowCol(cols[2])
+            call << "_a = " << ax << ".plot(" << column(0) << ", " << column(1) << ", " << column(2)
                  << mplLineAndMarker(style) << (style.markers ? ", markersize=3" : "")
                  << (style.line ? "" : ", color=\"red\"") << lineWidthArgument(p) << ", label=\""
                  << label << "\", zorder=2)" << '\n'
@@ -318,10 +340,8 @@ mplPlotCall(const PadSeries &p, PlotKind k, const std::string &ax, const std::st
     } break;
     case PlotKind::GRAPH_4D: {
         // 3-d scatter coloured by the w-component, with a colourbar.
-        call << "_sc = " << ax << ".scatter(" << bracketedRowCol(cols[0]) << ", "
-             << bracketedRowCol(cols[1]) << ", " << bracketedRowCol(cols[2])
-             << ", c=" << bracketedRowCol(cols[3]) << R"(, cmap="viridis", label=")" << label
-             << "\")" << '\n'
+        call << "_sc = " << ax << ".scatter(" << column(0) << ", " << column(1) << ", " << column(2)
+             << ", c=" << column(3) << R"(, cmap="viridis", label=")" << label << "\")" << '\n'
              << fig << ".colorbar(_sc, ax=" << ax << ")" << '\n'
              << "_c = matplotlib.colormaps[\"viridis\"](0.5)" << '\n';
     } break;
@@ -329,17 +349,17 @@ mplPlotCall(const PadSeries &p, PlotKind k, const std::string &ax, const std::st
     case PlotKind::HIST_1I: {
         // A 1-d histogram of the raw samples (float64 or int32); same matplotlib call.
         // A histogram spec always carries its bin counts; the fallback is unreachable
-        call << "_a = " << ax << ".hist(" << bracketedRowCol(cols[0])
+        call << "_a = " << ax << ".hist(" << column(0)
              << ", bins=" << spec.n_bins_x.value_or(DEFAULT_N_BINS_GPD)
              << rangeArgument(spec, false) << ", label=\"" << label << "\")" << '\n'
              << "_c = _a[2][0].get_facecolor()" << '\n';
     } break;
     case PlotKind::HIST_2D: {
         // A histogram spec always carries its bin counts; the fallbacks are unreachable
-        call << "_h = " << ax << ".hist2d(" << bracketedRowCol(cols[0]) << ", "
-             << bracketedRowCol(cols[1]) << ", bins=[" << spec.n_bins_x.value_or(DEFAULT_N_BINS_GPD)
-             << ", " << spec.n_bins_y.value_or(DEFAULT_N_BINS_GPD) << "]"
-             << rangeArgument(spec, true) << ")" << '\n'
+        call << "_h = " << ax << ".hist2d(" << column(0) << ", " << column(1) << ", bins=["
+             << spec.n_bins_x.value_or(DEFAULT_N_BINS_GPD) << ", "
+             << spec.n_bins_y.value_or(DEFAULT_N_BINS_GPD) << "]" << rangeArgument(spec, true)
+             << ")" << '\n'
              << fig << ".colorbar(_h[3], ax=" << ax << ")" << '\n'
              << "_c = matplotlib.colormaps[\"viridis\"](0.5)" << '\n';
     } break;
@@ -372,13 +392,18 @@ std::string GMatplotlibEmitter::emitDocument(const GPlotDesigner &gpd) const {
 
 /******************************************************************************/
 /**
- * The script of a document (see GMatplotlibEmitter::emitDocument()).
+ * The script of a document (see GMatplotlibEmitter::emitDocument()). For a data export
+ * (ScriptData::EXPORT) the k-th series drawn reads its columns from `_data["series_<k>"]`: the
+ * export holds the series of the pads in the same order, so the script draws the export's arrays.
  *
  * @param document The document
+ * @param data How the script holds its data
  * @return The script
  */
 // NOLINTNEXTLINE(readability-function-size) -- one script, emitted line by line in the order Python runs it
-std::string emitMatplotlib(const PlotDocument &document) {
+std::string emitMatplotlib(const PlotDocument &document, ScriptData data) {
+    // The place of the next series drawn among the exported ones, for a script of an export.
+    std::size_t next_series = 0;
     const std::size_t cols = document.canvas.x_div;
     const std::size_t rows = document.canvas.y_div;
     const std::size_t max_plots = cols * rows;
@@ -461,9 +486,16 @@ std::string emitMatplotlib(const PlotDocument &document) {
         // The primary plotter, then any secondary plotters overlaid on the same Axes; the colour
         // each series is drawn in is kept for its legend sample.
         result << "_colours = []" << '\n'
-               << mplPlotCall(p, k, "ax", "fig") << "_colours.append(_c)" << '\n';
+               << mplPlotCall(p, k, "ax", "fig", exportedPlace(data, next_series))
+               << "_colours.append(_c)" << '\n';
         for(const auto &sp : plot_pad.series | std::views::drop(1)) {
-            result << mplPlotCall(sp, scriptKindOf(sp, MATPLOTLIB_BACKEND), "ax", "fig")
+            result << mplPlotCall(
+                          sp,
+                          scriptKindOf(sp, MATPLOTLIB_BACKEND),
+                          "ax",
+                          "fig",
+                          exportedPlace(data, next_series)
+                      )
                    << "_colours.append(_c)" << '\n';
         }
         result << mplMarkers(plot_pad);

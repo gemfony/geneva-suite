@@ -99,7 +99,17 @@ file(WRITE "${WORKDIR}/gpd_data_validate.py"
 "# the CSV keeps all 17 digits: the parsed values equal the doubles the generator wrote\n"
 "assert [5.0, 1.0 / 3.0] in rows, rows\n"
 "assert [6.0, 0.1 + 0.2] in rows, rows\n"
-"print('GPlotDesignerDataValidity: numpy round-trip exact; CSV values matched.')\n"
+"\n"
+"# --- the manifest: the same in the .csv (its first line) and the .npz, with the matplotlib script ---\n"
+"with open('result_data.csv') as f:\n"
+"    first = f.readline()\n"
+"assert first.startswith('# manifest.json: '), 'the CSV does not start with its manifest: ' + first[:40]\n"
+"cman = json.loads(first[len('# manifest.json: '):])\n"
+"assert [e['name'] for e in cman['series']] == ['data graph', 'data histogram'], cman['series']\n"
+"assert cman['canvas']['c_y_div'] == 2, cman['canvas']\n"
+"for m in (cman, man):\n"
+"    assert '_data[\"series_0\"][:, 0]' in m['matplotlib'], 'no export script: ' + repr(list(m.keys()))\n"
+"print('GPlotDesignerDataValidity: numpy round-trip exact; CSV values matched; the manifests carry the script.')\n"
 )
 
 # 3. Run it through python3. A Traceback / AssertionError -> failure.
