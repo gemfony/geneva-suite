@@ -163,11 +163,11 @@ void GGeneralizedSimulatedAnnealing::init() {
     // Derive the effective initial visiting temperature. If the user supplied a positive settings_.t0, use it
     // directly; otherwise the initial visiting *jump* scale is one normalized parameter range.
     //
-    // The jump scale tracks the visiting temperature linearly: tau(t) = L * T_qv(t) / T_qv(1) (see
-    // drawVisitingJump()), so the initial scale is tau(1) = L and then shrinks *polynomially* with the
-    // power-law cooling toward local moves. Parameters live in the normalized internal coordinate (interval
-    // width 1), so L is simply 1 (the full box width, a dimensionless fraction of the range) -- no
-    // per-parameter span averaging. Tying the scale to T_qv(t) (rather than to the strictly faithful
+    // The jump scale is the visiting temperature: tau(t) = T_qv(t) (see drawVisitingJump()), so the
+    // initial scale is tau(1) = T_qv(1) and then shrinks *polynomially* with the power-law cooling toward
+    // local moves. Parameters live in the normalized internal coordinate (interval width 1), so the derived
+    // T_qv(1) is simply 1 (the full box width, a dimensionless fraction of the range) -- no per-parameter
+    // span averaging. Tying the scale to T_qv(t) (rather than to the strictly faithful
     // Tsallis exponent T^{1/(3-qv)}, which collapses far too fast) is what keeps the step schedule
     // practical over a finite iteration budget -- broad early exploration, fine late refinement.
     t0_effective_ = (settings_.t0 > 0.) ? settings_.t0 : 1.;
@@ -254,15 +254,15 @@ double GGeneralizedSimulatedAnnealing::visitingTemperature(std::uint32_t t) cons
 /******************************************************************************/
 /**
  * Draws a single Tsallis-style heavy-tailed visiting jump of dimension n_fp_parms_ for a given visiting
- * temperature tqv. The construction is documented in the class header. The jump scale tracks the
- * temperature *linearly* (polynomially, since T_qv itself decays polynomially) so it does not collapse
- * within a finite iteration budget:
+ * temperature tqv. The construction is documented in the class header. The jump scale is the
+ * temperature itself (decaying polynomially, as T_qv does) so it does not collapse within a finite
+ * iteration budget:
  *
- *   tau   = L * tqv / T_qv(1)   (== tqv / t0_effective_ scaled by L; here L == t0_effective_, so tau = tqv)
+ *   tau   = tqv                 (in normalized parameter ranges)
  *   dx_k  = tau * g_k / |z|^{(qv-1)/2},  g_k ~ N(0,1),  z ~ N(0,1), |z| >= eps
  *
- * Because the derived initial visiting temperature is set to L (the mean parameter span), tau == tqv,
- * i.e. tau(1) == L and tau(t) decays exactly with the visiting temperature. The unit-Gaussian vector g
+ * The initial jump scale tau(1) is thus T_qv(1): one normalized parameter range when it is derived, t0
+ * ranges when t0 is given; tau(t) decays exactly with the visiting temperature. The unit-Gaussian vector g
  * supplies a well-behaved core; the shared random scalar divisor |z|^{-(qv-1)/2} injects the heavy tail
  * (heavier as qv -> 3, vanishing as qv -> 1). The whole jump scales with tau, so it shrinks as the
  * temperature cools. Reuses the algorithm's inherited RNG (gr_) and std::normal_distribution, exactly as
@@ -271,8 +271,8 @@ double GGeneralizedSimulatedAnnealing::visitingTemperature(std::uint32_t t) cons
 std::vector<double> GGeneralizedSimulatedAnnealing::drawVisitingJump(double tqv) {
     std::normal_distribution<double> gauss(0., 1.);
 
-    // The scale tracks the visiting temperature linearly. With t0_effective_ == L (the mean span), this
-    // is simply tau = tqv: tau(1) == L and tau decays polynomially with the power-law cooling.
+    // The scale is the visiting temperature: tau(1) == T_qv(1), and tau decays polynomially with the
+    // power-law cooling.
     const double tau = std::max(tqv, 0.);
 
     // A single heavy-tail scalar shared across all coordinates of this jump.

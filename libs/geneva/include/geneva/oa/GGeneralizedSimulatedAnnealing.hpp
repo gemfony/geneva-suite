@@ -197,21 +197,22 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
  * grow heavier (and whose long jumps become more frequent) as \f$q_v\f$
  * increases.
  *
- * \par The sampler implemented here (reproducible)
+ * \par The sampler implemented here
  * Rather than the exact (fiddly) inverse transform, this class draws a jump from
  * a Gaussian-core / heavy-tail mixture that reproduces the qualitative
  * behaviour of \f$g_{q_v}\f$ and -- crucially for a practical iteration budget --
  * makes the jump scale track the temperature \em polynomially. The strictly
  * faithful Tsallis exponent \f$1/(3-q_v)\f$ collapses the step size far too
- * quickly to be useful within a finite run, so the scale is instead tied
- * \em linearly to \f$T_{q_v}(t)\f$ (which itself decays polynomially):
+ * quickly to be useful within a finite run, so the scale is instead the
+ * visiting temperature itself (which decays polynomially), measured in
+ * normalized parameter ranges:
  * \f[
- *   \tau(t) \;=\; \bar{L}\,\frac{T_{q_v}(t)}{T_{q_v}(1)} ,
+ *   \tau(t) \;=\; T_{q_v}(t) .
  * \f]
- * where \f$\bar{L}\f$ is the jump scale. The derived initial visiting temperature
- * is set to \f$T_{q_v}(1)=\bar{L}=1\f$ (one normalized parameter range), so that the
- * \em initial jump scale is exactly \f$\tau(1)=1\f$ -- the full normalized range --
- * and \f$\tau(t)\f$ then decays exactly with the visiting
+ * The derived initial visiting temperature is \f$T_{q_v}(1)=1\f$ (one normalized
+ * parameter range), so that the \em initial jump scale is \f$\tau(1)=1\f$ -- the
+ * full normalized range; an explicit \c t0 sets the initial jump scale to \c t0
+ * ranges. \f$\tau(t)\f$ then decays exactly with the visiting
  * temperature, giving broad early exploration and fine late refinement within a
  * finite iteration budget. For each chain we then form the jump
  * \f[
