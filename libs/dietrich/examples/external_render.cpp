@@ -73,6 +73,7 @@ int main() {
 
     std::cout << "external_render: wrote exported.csv and exported.npz\n"
               << "Render outside C++ with the bundled renderer, e.g.:\n"
-              << "  python3 dietrich/scripts/gem_plot_render.py --run-script exported.npz -o exported.png\n";
+              << "  python3 dietrich/scripts/gem_plot_render.py --run-script exported.npz -o "
+                 "exported.png\n";
     return 0;
 }
