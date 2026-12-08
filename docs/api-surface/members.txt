@@ -1065,6 +1065,8 @@ Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: pub
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public variable CoolingSchedule cooling = CoolingSchedule::TSALLIS
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public variable double alpha = 0.95
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public variable double cooling_timescale = 3.
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public variable double qa = -5.0
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public variable double qv = 2.62

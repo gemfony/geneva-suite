@@ -318,8 +318,8 @@ TEST_CASE(
 TEST_CASE("Generalized Simulated Annealing parameter validation", "[oa][gsa-short]") {
     // checkSettings() accepts values inside every range, the limits q_v = q_a = 1 included, and refuses
     // each value outside, naming the key -- a cooling timescale below 1 as well, which is not clamped
-    // to the strict schedule. A red
-    // means that a value which does not fit reaches a run, or that a fitting one is refused.
+    // to the strict schedule; the cooling schedule and its factor alpha as well. A red means that a
+    // value which does not fit reaches a run, or that a fitting one is refused.
     using Catch::Matchers::ContainsSubstring;
     auto gsa = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
     CHECK_NOTHROW(gsa->checkSettings()); // the defaults
@@ -332,6 +332,8 @@ TEST_CASE("Generalized Simulated Annealing parameter validation", "[oa][gsa-shor
     CHECK_NOTHROW(gsa->checkSettings());
     gsa->settings().qv = 1.0; // the limits of classical simulated annealing
     gsa->settings().qa = 1.0;
+    gsa->settings().cooling = OA::CoolingSchedule::GEOMETRIC;
+    gsa->settings().alpha = 0.5;
     CHECK_NOTHROW(gsa->checkSettings());
 
     const auto refused = [&gsa](auto change, std::string const &what) {
@@ -346,6 +348,12 @@ TEST_CASE("Generalized Simulated Annealing parameter validation", "[oa][gsa-shor
     refused([](auto &s) { s.qv = 0.5; }, "qv is 0.5; it must lie in [1, 3[");
     refused([](auto &s) { s.qv = 3.0; }, "qv is 3; it must lie in [1, 3[");
     refused([](auto &s) { s.t0 = -1.0; }, "t0 is -1; it must be >= 0");
+    refused([](auto &s) { s.alpha = 0.; }, "alpha is 0; it must lie in ]0, 1[");
+    refused([](auto &s) { s.alpha = 1.; }, "alpha is 1; it must lie in ]0, 1[");
+    refused(
+        [](auto &s) { s.cooling = static_cast<OA::CoolingSchedule>(7); },
+        "cooling is <invalid value 7>; it is one of TSALLIS or GEOMETRIC"
+    );
 }
 
 /******************************************************************************/
@@ -420,6 +428,10 @@ struct GGeneralizedSimulatedAnnealingTestAccess {
     static double visitingTemperature(GGeneralizedSimulatedAnnealing const &gsa, std::uint32_t t) {
         return gsa.visitingTemperature(t);
     }
+    /** @return The cooling clock of chain @p c of @p gsa */
+    static std::uint32_t chainStep(GGeneralizedSimulatedAnnealing const &gsa, std::size_t c) {
+        return gsa.chain_step_.at(c);
+    }
     /** @return One visiting jump of @p gsa at the visiting temperature @p tqv */
     static std::vector<double> visitingJump(GGeneralizedSimulatedAnnealing &gsa, double tqv) {
         return gsa.drawVisitingJump(tqv);
@@ -458,6 +470,56 @@ TEST_CASE("Generalized Simulated Annealing cools logarithmically at qv 1", "[oa]
             CHECK(GSAAccess::visitingTemperature(gsa, t) == Catch::Approx(T0 / t_eff));
         }
     }
+}
+
+/******************************************************************************/
+
+TEST_CASE("Generalized Simulated Annealing cools geometrically by alpha", "[oa][gsa-short]") {
+    // The GEOMETRIC schedule is T(1) alpha^(t_eff - 1) on the stretched clock, whatever q_v. Guards
+    // against the setting being ignored (the power law at every step but the first).
+    constexpr double T0 = 2.;
+    constexpr double ALPHA = 0.9;
+    OA::GGeneralizedSimulatedAnnealing gsa;
+    GSAAccess::prepare(gsa, T0, 1);
+    gsa.settings().cooling = OA::CoolingSchedule::GEOMETRIC;
+    gsa.settings().alpha = ALPHA;
+    for(double const qv : {1., 2.62}) {
+        gsa.settings().qv = qv;
+        for(double const timescale : {1., 3.}) {
+            gsa.settings().cooling_timescale = timescale;
+            for(std::uint32_t const t : {1U, 2U, 10U, 100U}) {
+                double const t_eff = 1. + ((static_cast<double>(t) - 1.) / timescale);
+                INFO("q_v " << qv << " timescale " << timescale << " step " << t);
+                CHECK(
+                    GSAAccess::visitingTemperature(gsa, t) ==
+                    Catch::Approx(T0 * std::pow(ALPHA, t_eff - 1.))
+                );
+            }
+        }
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Generalized Simulated Annealing restarts the geometric schedule of a reannealed chain",
+    "[oa][gsa-short]"
+) {
+    // A chain that does not improve for reannealing_steps steps goes back to step 1, so the GEOMETRIC
+    // schedule restarts at T(1), as the Tsallis schedule does.
+    GSteppedGSA gsa;
+    gsa.settings().cooling = OA::CoolingSchedule::GEOMETRIC;
+    gsa.settings().reannealing_steps = 1;
+    GSAAccess::prepare(gsa, 1., 1);
+    gsa.place(OA::GSA_CURRENT, 0.25, 0.);
+    gsa.place(OA::GSA_PROPOSAL, 0.5, 0.);
+    gsa.applyAcceptance(); // the first energy improves on the chain's best: the clock advances
+    CHECK(GSAAccess::chainStep(gsa, 0) == 2);
+    CHECK(GSAAccess::visitingTemperature(gsa, 2) < 1.);
+    gsa.place(OA::GSA_PROPOSAL, 0.5, 0.);
+    gsa.applyAcceptance(); // no improvement: the chain reanneals
+    CHECK(GSAAccess::chainStep(gsa, 0) == 1);
+    CHECK(GSAAccess::visitingTemperature(gsa, 1) == 1.);
 }
 
 /******************************************************************************/

@@ -62,7 +62,7 @@ using Gem::Geneva::ActivityMode;
 /******************************************************************************/
 /**
  * Refuses settings that do not fit: the base's, no chains, a q_v outside [1,3[, a negative start
- * temperature and a cooling timescale below 1. q_v = 1 and q_a = 1 are the limits of classical
+ * temperature, a cooling timescale below 1, an unknown cooling schedule and an alpha outside ]0,1[. q_v = 1 and q_a = 1 are the limits of classical
  * simulated annealing.
  */
 void GGeneralizedSimulatedAnnealingSettings::check() const {
@@ -78,6 +78,14 @@ void GGeneralizedSimulatedAnnealingSettings::check() const {
         cooling_timescale,
         "; it must be >= 1 (1: the strict Tsallis schedule)"
     );
+    checkThat(
+        std::ranges::contains(Gem::Common::Detail::enum_values_v<CoolingSchedule>, cooling),
+        "cooling is ",
+        Gem::Common::enumName(cooling),
+        "; it is one of ",
+        Gem::Common::enumNameList<CoolingSchedule>()
+    );
+    checkThat(alpha > 0. && alpha < 1., "alpha is ", alpha, "; it must lie in ]0, 1[");
 }
 
 /******************************************************************************/
@@ -211,6 +219,9 @@ void GGeneralizedSimulatedAnnealing::initRunState_() {
  * this quotient, the logarithmic schedule of classical simulated annealing,
  *
  *   T_qv(t) = T_qv(1) * ln 2 / ln(1 + t_eff).
+ *
+ * The GEOMETRIC schedule replaces the power law by T_qv(t) = T_qv(1) * alpha^(t_eff - 1); a chain's
+ * reannealing restarts it, as its clock goes back to 1.
  */
 double GGeneralizedSimulatedAnnealing::effectiveTime(std::uint32_t t) const {
     return 1. + ((static_cast<double>(t) - 1.) / settings_.cooling_timescale);
@@ -218,7 +229,11 @@ double GGeneralizedSimulatedAnnealing::effectiveTime(std::uint32_t t) const {
 
 /******************************************************************************/
 double GGeneralizedSimulatedAnnealing::visitingTemperature(std::uint32_t t) const {
-    const double log_one_plus_t = std::log1p(this->effectiveTime(t));
+    const double t_eff = this->effectiveTime(t);
+    if(settings_.cooling == CoolingSchedule::GEOMETRIC) {
+        return t0_effective_ * std::pow(settings_.alpha, t_eff - 1.);
+    }
+    const double log_one_plus_t = std::log1p(t_eff);
     if(settings_.qv == 1.) {
         return t0_effective_ * (std::numbers::ln2 / log_one_plus_t);
     }

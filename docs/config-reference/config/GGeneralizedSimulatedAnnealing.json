@@ -197,5 +197,27 @@
         ],
         "default": 3E0,
         "value": 3E0
+    },
+    "cooling": {
+        "comment": [
+            "How the visiting temperature falls. Options",
+            "TSALLIS: the power law of the Tsallis schedule (logarithmic at qv = 1)",
+            "GEOMETRIC: by the factor alpha per step, as in classical simulated",
+            "annealing"
+        ],
+        "names": [
+            "TSALLIS",
+            "GEOMETRIC"
+        ],
+        "default": "TSALLIS",
+        "value": "TSALLIS"
+    },
+    "alpha": {
+        "comment": [
+            "The factor by which the GEOMETRIC schedule lowers the visiting",
+            "temperature per step, in ]0,1["
+        ],
+        "default": 9.5E-1,
+        "value": 9.5E-1
     }
 }

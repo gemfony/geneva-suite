@@ -88,11 +88,13 @@ GFunctionIndividual.json: min_var number
 GFunctionIndividual.json: par_dim integer
 GFunctionIndividual.json: parameter_type enum UNBOUNDED_SHARED|BOUNDED_SHARED|UNBOUNDED_PER_PARAMETER|BOUNDED_PER_PARAMETER
 GFunctionIndividual.json: steepness number
+GGeneralizedSimulatedAnnealing.json: alpha number
 GGeneralizedSimulatedAnnealing.json: checkpoint.base_name string
 GGeneralizedSimulatedAnnealing.json: checkpoint.directory string
 GGeneralizedSimulatedAnnealing.json: checkpoint.format enum BINARY|JSON
 GGeneralizedSimulatedAnnealing.json: checkpoint.interval integer
 GGeneralizedSimulatedAnnealing.json: checkpoint.overwrite bool
+GGeneralizedSimulatedAnnealing.json: cooling enum TSALLIS|GEOMETRIC
 GGeneralizedSimulatedAnnealing.json: cooling_timescale number
 GGeneralizedSimulatedAnnealing.json: emit_termination_reason bool
 GGeneralizedSimulatedAnnealing.json: max_duration string

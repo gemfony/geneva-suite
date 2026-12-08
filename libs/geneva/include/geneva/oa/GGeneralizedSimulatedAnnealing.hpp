@@ -33,10 +33,12 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers go here
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 // Boost headers go here
@@ -66,6 +68,21 @@ inline constexpr std::size_t GSA_PROPOSAL = 1;
  */
 inline constexpr std::uint32_t DEFAULT_GSA_MAX_STALL_IT = 50;
 
+/**
+ * @brief How generalized simulated annealing lowers its visiting temperature (the setting cooling)
+ */
+enum class CoolingSchedule : std::uint8_t {
+    TSALLIS = 0,  ///< The power law of the Tsallis schedule (logarithmic at q_v = 1; the default)
+    GEOMETRIC = 1 ///< The temperature falls by the factor alpha per step of the clock
+};
+
+/** @brief The names of the cooling schedules, as a configuration file holds them */
+constexpr auto gem_enum_names(CoolingSchedule) {
+    return std::to_array<std::pair<CoolingSchedule, std::string_view>>(
+        {{CoolingSchedule::TSALLIS, "TSALLIS"}, {CoolingSchedule::GEOMETRIC, "GEOMETRIC"}}
+    );
+}
+
 /******************************************************************************/
 /**
  * @brief The settings of generalized simulated annealing: the base's, the chains and the Tsallis
@@ -80,6 +97,9 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
     std::uint32_t reannealing_steps = 0;
     /// Divides the step counter of the schedule (1: strict Tsallis; larger cools slower; >= 1)
     double cooling_timescale = 3.;
+    /// How the visiting temperature falls
+    CoolingSchedule cooling = CoolingSchedule::TSALLIS;
+    double alpha = 0.95; ///< The factor per step of the GEOMETRIC schedule, in ]0,1[
 
     /**
      * @brief The description of the settings: the base's and this struct's
@@ -121,6 +141,20 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
                     "Cooling timescale stretching the schedule (1 = strict Tsallis; larger = "
                     "slower "
                     "cooling, better for long high-dimensional runs)"
+                ),
+                setting(
+                    "cooling",
+                    &S::cooling,
+                    "How the visiting temperature falls. Options\n"
+                    "TSALLIS: the power law of the Tsallis schedule (logarithmic at qv = 1)\n"
+                    "GEOMETRIC: by the factor alpha per step, as in classical simulated\n"
+                    "   annealing"
+                ),
+                setting(
+                    "alpha",
+                    &S::alpha,
+                    "The factor by which the GEOMETRIC schedule lowers the visiting\n"
+                    "temperature per step, in ]0,1["
                 )
             )
         );
@@ -164,6 +198,16 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
  * acceptance \f$\exp(-\Delta E/T_{q_a})\f$ and the logarithmic schedule
  * \f$T_{q_v}(t) = T_{q_v}(1)\,\ln 2/\ln(1+t)\f$, the limit of the power law below. Each
  * formula is evaluated at its limit there, not as a quotient of two vanishing terms.
+ * The logarithmic schedule lowers the jump scale by about one decade over thousands of steps,
+ * too slowly for a practical budget; the classical algorithm therefore cools geometrically
+ * (below).
+ *
+ * \par Geometric cooling
+ * With the setting \c cooling at \c GEOMETRIC the visiting temperature falls by the factor
+ * \f$\alpha\f$ (the setting \c alpha) per step of the stretched clock,
+ * \f$T_{q_v}(t) = T_{q_v}(1)\,\alpha^{\,t_{\mathrm{eff}}-1}\f$, in place of the power law; the
+ * acceptance temperature stays coupled to it as below, and reannealing restarts it at
+ * \f$T_{q_v}(1)\f$ by sending the chain's clock back to 1.
  *
  * \par Power-law cooling
  * The artificial visiting temperature at step \f$t=1,2,\dots\f$ follows the
