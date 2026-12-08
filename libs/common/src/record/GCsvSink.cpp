@@ -178,6 +178,18 @@ std::optional<GValue> valueOf(std::string const &field, ColumnType type) {
     return std::nullopt;
 }
 
+/******************************************************************************/
+/**
+ * @brief Reads the header of a CSV file and tells whether it is that of the columns
+ * @param in The file, at its beginning
+ * @param columns The columns
+ * @return Whether it is
+ */
+bool hasHeader(std::istream &in, std::vector<GColumn> const &columns) {
+    std::string first;
+    return readCsvRecord(in, first) && first == headerLine(columns);
+}
+
 } /* namespace */
 
 /******************************************************************************/
@@ -289,10 +301,10 @@ std::optional<GTimeStamp> Detail::parseTimeStampFallback(std::string_view text) 
 std::optional<std::vector<std::vector<std::string>>>
 GCsvSink::readRows(std::filesystem::path const &file, std::vector<GColumn> const &columns) {
     std::ifstream in(file);
-    std::string line;
-    if(not readCsvRecord(in, line) || line != headerLine(columns)) {
+    if(not hasHeader(in, columns)) {
         return std::nullopt;
     }
+    std::string line;
     std::vector<std::vector<std::string>> rows;
     while(readCsvRecord(in, line)) {
         std::vector<std::string> fields = fieldsOf(line);
@@ -405,11 +417,7 @@ bool GCsvSink::holdsColumns_(
     std::vector<GColumn> const &columns
 ) const {
     std::ifstream in(existing);
-    std::string first;
-    if(not readCsvRecord(in, first)) {
-        return false;
-    }
-    return first == headerLine(columns);
+    return hasHeader(in, columns);
 }
 
 /******************************************************************************/

@@ -1,0 +1,12 @@
+GSettingsUpdate: a configuration file that outlives a version of its program, and a setting that is
+a fixed number of values (common/GSettings.hpp, common/GParserBuilder.hpp).
+
+- The first version of the program wrote ./config/GPlot.json, and its user changed two values in it.
+  The second version reads a height that the first did not know and no longer reads the font.
+  GParserBuilder::updateConfigFile() reads the file, keeps the user's values, adds the new key with
+  its default, drops the key no version reads (and names it) and writes the file anew. The option
+  --update_configs of a program does the same for all of its files.
+- The colour of the plot is a std::array of three values, a JSON array of exactly three: a file
+  that holds another number of them is refused, naming the key.
+
+Run the program from a working directory of your own.

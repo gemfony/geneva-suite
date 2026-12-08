@@ -129,7 +129,7 @@ def checkpoint_identity(ctx: JobContext) -> CheckResult:
     the restore-side run NOT to print Geneva's "Checkpoint file ... does not fit"
     rejection -- i.e. the serialised state actually round-tripped through
     save/load. This is a high-value smoke for the recent
-    serialise/load/localMembers() refactor.
+    serialise/load/localMembers_() refactor.
     """
     tier = Tier.SHORT
     if not ctx.job.spec.build_examples:

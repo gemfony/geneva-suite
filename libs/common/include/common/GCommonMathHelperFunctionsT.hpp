@@ -37,16 +37,13 @@
 #include <cmath>
 #include <concepts>
 #include <cstddef>
-#include <cstdlib>
-#include <fstream>
-#include <iostream>
 #include <limits>
+#include <ostream>
 #include <ranges>
 #include <sstream>
 #include <string>
 #include <string_view>
 #include <tuple>
-#include <typeinfo>
 #include <utility>
 #include <vector>
 
@@ -90,16 +87,6 @@ struct GRangeCaller {
 };
 
 /**
- * @brief The prefix of a range message naming the caller (see GRangeCaller).
- *
- * @param caller The name of the calling context
- * @return The prefix, to be streamed into a message
- */
-inline GRangeCaller rangeCaller(std::string_view caller) {
-    return GRangeCaller{caller};
-}
-
-/**
  * @brief Checks whether a value lies in a range; the one body of the range checks.
  *
  * The boundaries must be ordered, lower <= upper; a NaN boundary orders with nothing and is
@@ -128,7 +115,7 @@ bool inRange(
 ) {
     checkThat(
         lower <= upper,
-        rangeCaller(caller),
+        GRangeCaller{caller},
         "Lower boundary > upper boundary: ",
         lower,
         " / ",
@@ -169,11 +156,11 @@ fp_type enforceRangeConstraint(
         return val;
     }
 
-    checkThat(not std::isnan(val), Detail::rangeCaller(caller), "value NaN lies in no range");
+    checkThat(not std::isnan(val), Detail::GRangeCaller{caller}, "value NaN lies in no range");
     const bool below = val < lower;
     const fp_type bound = below ? lower : upper;
     if(verbose) {
-        GEM_LOGGER << Detail::rangeCaller(caller) << "value " << val
+        GEM_LOGGER << Detail::GRangeCaller{caller} << "value " << val
                    << (below ? " < lower boundary " : " > upper boundary ") << bound << '\n'
                    << "Will be adapted to " << bound << '\n'
                    << GEM_WARNING;

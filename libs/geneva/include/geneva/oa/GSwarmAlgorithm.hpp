@@ -227,7 +227,7 @@ private:
      * deep-clone them element-wise -- correctly reproducing every iteration state, including iteration 0
      * (a null best clones to null) and a fresh, differently-sized target (the container resizes on clone).
      */
-    // The member list is written ONCE, in the static template helper below; the two localMembers()
+    // The member list is written ONCE, in the static template helper below; the two localMembers_()
     // overloads are trivial forwarders. self_type is deduced as the (const) class type.
     template <typename self_type>
     auto localMembers_(this self_type &self) {

@@ -59,6 +59,7 @@
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
 #include "common/GMoveOnlyFunctionT.hpp"
+#include "common/GScopeExitT.hpp"
 #include "common/concurrency/GBlockingMPMCQueueT.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
 #include "common/concurrency/GThreadGroup.hpp"
@@ -270,10 +271,7 @@ public:
                 auto task = [elem, &per_item, latch] {
                     // Counted down on every way out of the task -- also if the report below
                     // throws -- so that the join never hangs
-                    const std::unique_ptr<GCompletionLatch, void (*)(GCompletionLatch *)> arrival(
-                        latch.get(),
-                        [](GCompletionLatch *l) { l->count_down(); }
-                    );
+                    const GScopeExitT arrival([&latch] { latch->count_down(); });
                     try {
                         per_item(*elem);
                     }

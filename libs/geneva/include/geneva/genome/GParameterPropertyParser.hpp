@@ -168,7 +168,7 @@ protected:
 
         // No parent class with loadable data
 
-        // Load local data, derived from the single localMembers() declaration
+        // Load local data, derived from the single localMembers_() declaration
         Gem::Common::loadMembers(this->localMembers_(), p_load->localMembers_());
     }
 
@@ -207,7 +207,7 @@ protected:
         // Compare our parent data ...
         Gem::Common::compareBase<GCommonInterfaceT<GParPropSpecT<par_type>>>(*this, *p_load, token);
 
-        // ... and then the local data, derived from the single localMembers() declaration
+        // ... and then the local data, derived from the single localMembers_() declaration
         Gem::Common::compareMembers(this->localMembers_(), p_load->localMembers_(), token);
 
         // React on deviations from the expectation

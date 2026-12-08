@@ -386,7 +386,7 @@ private:
     [[nodiscard]] static std::chrono::nanoseconds poll_slice_(duration_type const &remaining) {
         const auto r = std::chrono::duration_cast<std::chrono::nanoseconds>(remaining);
         const auto p = std::chrono::duration_cast<std::chrono::nanoseconds>(CLOSE_POLL);
-        return (std::min)(r, p);
+        return std::min(r, p);
     }
 
     /*************************************************************************/

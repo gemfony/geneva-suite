@@ -561,7 +561,7 @@ TEST_CASE(
     }
 }
 
-// GGenome serializes, loads and compares the members of a single localMembers() declaration.
+// GGenome serializes, loads and compares the members of a single localMembers_() declaration.
 // GGenome is the central serialised base for all individuals. This test gives members of that list
 // values other than those of the object it loads into -- the assigned iteration, the parameter
 // values and, through evaluation, the stored result and the processing status -- and checks them by
@@ -624,7 +624,7 @@ TEST_CASE(
     }
 }
 
-// OA::GSwarmAlgorithm serializes, loads and compares through a single localMembers() declaration
+// OA::GSwarmAlgorithm serializes, loads and compares through a single localMembers_() declaration
 // (the unconditional members) plus a manual tail for the conditionally-reconstructed
 // neighborhood/global-best members. This test sets several of these members to NON-DEFAULT values
 // and verifies they survive a wire round-trip AND an in-memory load() (clone path), guarding
@@ -638,7 +638,7 @@ TEST_CASE(
 
     auto const make_original = [] {
         OA::GSwarmAlgorithm a;
-        // Non-default values for several of the localMembers()-tied members.
+        // Non-default values for several of the localMembers_()-tied members.
         a.settings().c_personal = 1.75;
         a.settings().c_neighborhood = 2.25;
         a.settings().c_global = 3.5;
@@ -698,7 +698,7 @@ TEST_CASE(
     }
 }
 
-// OA::GParameterScan serializes, loads and compares through a single localMembers() declaration
+// OA::GParameterScan serializes, loads and compares through a single localMembers_() declaration
 // (the plain members) plus a manual tail (the scan-parameter vectors, whose element type lacks the
 // Gemfony common interface, and the load-only transient cycle_logic_halt_). This test sets several
 // of the plain members to NON-DEFAULT values and verifies they survive a
@@ -711,7 +711,7 @@ TEST_CASE(
 
     auto const make_original = [] {
         OA::GParameterScan a;
-        // Non-default values for the localMembers()-tied plain members.
+        // Non-default values for the localMembers_()-tied plain members.
         a.settings().scan_mode = OA::ScanMode::AROUND_START; // default is random
         a.settings().scan_sigma = 0.25;                      // default is 0.05
         a.settings().scan_sigma_absolute = true;             // default is false

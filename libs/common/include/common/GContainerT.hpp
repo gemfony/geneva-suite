@@ -401,66 +401,33 @@ public:
     // ------------------------------------------------------------------
     // Capacity
     // ------------------------------------------------------------------
+    // A function below without a comment of its own is the function of the same name of the
+    // stored container, forwarded; a requires clause names the containers that have it.
 
-    /**
-     * @brief Returns the number of elements in the container.
-     *
-     * @return The element count.
-     * @note noexcept: this function never throws.
-     */
     [[nodiscard]] size_type size() const noexcept {
         return data_cnt_.size();
     }
 
-    /**
-     * @brief Returns true if the container contains no elements.
-     *
-     * @return true when empty, false otherwise.
-     * @note noexcept: this function never throws.
-     */
     [[nodiscard]] bool empty() const noexcept {
         return data_cnt_.empty();
     }
 
-    /**
-     * @brief Returns the maximum number of elements the container can hold.
-     *
-     * @return The theoretical maximum size.
-     */
     [[nodiscard]] size_type max_size() const {
         return data_cnt_.max_size();
     }
 
-    /**
-     * @brief Returns the number of elements the container has allocated space for.
-     *
-     * @note Only available when ContainerType satisfies HasCapacity
-     *       (e.g., std::vector, but not std::deque).
-     * @return The capacity.
-     */
     [[nodiscard]] size_type capacity() const
         requires HasCapacity<ContainerType>
     {
         return data_cnt_.capacity();
     }
 
-    /**
-     * @brief Requests that the container increase its capacity to at least @p amount.
-     *
-     * @note Only available when ContainerType satisfies HasCapacity.
-     * @param amount The minimum desired capacity.
-     */
     void reserve(size_type amount)
         requires HasCapacity<ContainerType>
     {
         data_cnt_.reserve(amount);
     }
 
-    /**
-     * @brief Requests that unused capacity be released to the system.
-     *
-     * @note Only available when ContainerType satisfies HasCapacity.
-     */
     void shrink_to_fit()
         requires HasCapacity<ContainerType>
     {
@@ -495,64 +462,26 @@ public:
         return data_cnt_[pos];
     }
 
-    /**
-     * @brief Returns a reference to the element at position @p pos.
-     *
-     * @param pos The zero-based position.
-     * @return A reference to the element.
-     * @throws std::out_of_range when @p pos >= size().
-     */
     reference at(size_type pos) {
         return data_cnt_.at(pos);
     }
 
-    /**
-     * @brief Returns a const reference to the element at position @p pos.
-     *
-     * @param pos The zero-based position.
-     * @return A const reference to the element.
-     * @throws std::out_of_range when @p pos >= size().
-     */
     [[nodiscard]] const_reference at(size_type pos) const {
         return data_cnt_.at(pos);
     }
 
-    /**
-     * @brief Returns a reference to the first element.
-     *
-     * @return A reference to the first element.
-     * @note Calling this on an empty container is undefined behaviour.
-     */
     reference front() {
         return data_cnt_.front();
     }
 
-    /**
-     * @brief Returns a const reference to the first element.
-     *
-     * @return A const reference to the first element.
-     * @note Calling this on an empty container is undefined behaviour.
-     */
     [[nodiscard]] const_reference front() const {
         return data_cnt_.front();
     }
 
-    /**
-     * @brief Returns a reference to the last element.
-     *
-     * @return A reference to the last element.
-     * @note Calling this on an empty container is undefined behaviour.
-     */
     reference back() {
         return data_cnt_.back();
     }
 
-    /**
-     * @brief Returns a const reference to the last element.
-     *
-     * @return A const reference to the last element.
-     * @note Calling this on an empty container is undefined behaviour.
-     */
     [[nodiscard]] const_reference back() const {
         return data_cnt_.back();
     }
@@ -586,98 +515,50 @@ public:
     // Iterators
     // ------------------------------------------------------------------
 
-    /**
-     * @brief Returns an iterator to the first element.
-     * @note noexcept: iterator construction never throws.
-     */
     iterator begin() noexcept {
         return data_cnt_.begin();
     }
 
-    /**
-     * @brief Returns a const iterator to the first element.
-     * @note noexcept: iterator construction never throws.
-     */
     [[nodiscard]] const_iterator begin() const noexcept {
         return data_cnt_.begin();
     }
 
-    /**
-     * @brief Returns a past-the-end iterator.
-     * @note noexcept: iterator construction never throws.
-     */
     iterator end() noexcept {
         return data_cnt_.end();
     }
 
-    /**
-     * @brief Returns a const past-the-end iterator.
-     * @note noexcept: iterator construction never throws.
-     */
     [[nodiscard]] const_iterator end() const noexcept {
         return data_cnt_.end();
     }
 
-    /**
-     * @brief Returns a const iterator to the first element.
-     * @note noexcept: iterator construction never throws.
-     */
     [[nodiscard]] const_iterator cbegin() const noexcept {
         return data_cnt_.cbegin();
     }
 
-    /**
-     * @brief Returns a const past-the-end iterator.
-     * @note noexcept: iterator construction never throws.
-     */
     [[nodiscard]] const_iterator cend() const noexcept {
         return data_cnt_.cend();
     }
 
-    /**
-     * @brief Returns a reverse iterator to the last element.
-     * @note noexcept: iterator construction never throws.
-     */
     reverse_iterator rbegin() noexcept {
         return data_cnt_.rbegin();
     }
 
-    /**
-     * @brief Returns a const reverse iterator to the last element.
-     * @note noexcept: iterator construction never throws.
-     */
     [[nodiscard]] const_reverse_iterator rbegin() const noexcept {
         return data_cnt_.rbegin();
     }
 
-    /**
-     * @brief Returns a reverse past-the-end iterator.
-     * @note noexcept: iterator construction never throws.
-     */
     reverse_iterator rend() noexcept {
         return data_cnt_.rend();
     }
 
-    /**
-     * @brief Returns a const reverse past-the-end iterator.
-     * @note noexcept: iterator construction never throws.
-     */
     [[nodiscard]] const_reverse_iterator rend() const noexcept {
         return data_cnt_.rend();
     }
 
-    /**
-     * @brief Returns a const reverse iterator to the last element.
-     * @note noexcept: iterator construction never throws.
-     */
     [[nodiscard]] const_reverse_iterator crbegin() const noexcept {
         return data_cnt_.crbegin();
     }
 
-    /**
-     * @brief Returns a const reverse past-the-end iterator.
-     * @note noexcept: iterator construction never throws.
-     */
     [[nodiscard]] const_reverse_iterator crend() const noexcept {
         return data_cnt_.crend();
     }
@@ -686,11 +567,6 @@ public:
     // Modifiers — clear / resize
     // ------------------------------------------------------------------
 
-    /**
-     * @brief Removes all elements from the container.
-     *
-     * The capacity (if applicable) is left unchanged.
-     */
     void clear() {
         data_cnt_.clear();
     }
@@ -729,13 +605,6 @@ public:
         data_cnt_.resize(amount);
     }
 
-    /**
-     * @brief Resizes the container to @p amount elements, initialising new ones
-     *        with copies of @p item.
-     *
-     * @param amount The desired number of elements.
-     * @param item   The value used for new elements.
-     */
     void resize(size_type amount, const StoredType &item) {
         data_cnt_.resize(amount, item);
     }
@@ -744,33 +613,15 @@ public:
     // Modifiers — assign
     // ------------------------------------------------------------------
 
-    /**
-     * @brief Replaces the contents with @p count copies of @p value.
-     *
-     * @param count The number of copies.
-     * @param value The value to assign.
-     */
     void assign(size_type count, const StoredType &value) {
         data_cnt_.assign(count, value);
     }
 
-    /**
-     * @brief Replaces the contents with elements from the range [@p first, @p last).
-     *
-     * @tparam input_it_type An input iterator type.
-     * @param first The beginning of the source range.
-     * @param last  The past-the-end of the source range.
-     */
     template <std::input_iterator input_it_type>
     void assign(const input_it_type &first, const input_it_type &last) {
         data_cnt_.assign(first, last);
     }
 
-    /**
-     * @brief Replaces the contents with elements from an initializer list.
-     *
-     * @param il The initializer list.
-     */
     void assign(std::initializer_list<StoredType> il) {
         data_cnt_.assign(il);
     }
@@ -791,11 +642,6 @@ public:
         data_cnt_.push_back(item);
     }
 
-    /**
-     * @brief Appends a moved item to the back of the container.
-     *
-     * @param item The item to move-append.
-     */
     void push_back(StoredType &&item) {
         data_cnt_.push_back(std::move(item));
     }
@@ -837,11 +683,6 @@ public:
         return data_cnt_.emplace_back(std::forward<args_type>(args)...);
     }
 
-    /**
-     * @brief Removes the last element from the container.
-     *
-     * Calling this on an empty container is undefined behaviour.
-     */
     void pop_back() {
         data_cnt_.pop_back();
     }
@@ -850,25 +691,12 @@ public:
     // Modifiers — push / emplace / pop (front) — conditional
     // ------------------------------------------------------------------
 
-    /**
-     * @brief Prepends a copy of @p item to the front of the container.
-     *
-     * @note Only available when ContainerType satisfies HasFrontInsertion
-     *       (e.g., std::deque, but not std::vector).
-     * @param item The item to prepend.
-     */
     void push_front(const StoredType &item)
         requires HasFrontInsertion<ContainerType>
     {
         data_cnt_.push_front(item);
     }
 
-    /**
-     * @brief Prepends a moved item to the front of the container.
-     *
-     * @note Only available when ContainerType satisfies HasFrontInsertion.
-     * @param item The item to move-prepend.
-     */
     void push_front(StoredType &&item)
         requires HasFrontInsertion<ContainerType>
     {
@@ -890,12 +718,6 @@ public:
         data_cnt_.emplace_front(std::forward<args_type>(args)...);
     }
 
-    /**
-     * @brief Removes the first element from the container.
-     *
-     * @note Only available when ContainerType satisfies HasFrontInsertion.
-     *       Calling this on an empty container is undefined behaviour.
-     */
     void pop_front()
         requires HasFrontInsertion<ContainerType>
     {
@@ -906,61 +728,23 @@ public:
     // Modifiers — insert / emplace
     // ------------------------------------------------------------------
 
-    /**
-     * @brief Inserts @p item before the element at @p pos.
-     *
-     * @param pos  An iterator pointing to the insertion position.
-     * @param item The item to insert.
-     * @return An iterator to the inserted element.
-     */
     iterator insert(const_iterator pos, const StoredType &item) {
         return data_cnt_.insert(pos, item);
     }
 
-    /**
-     * @brief Inserts a moved @p item before the element at @p pos.
-     *
-     * @param pos  An iterator pointing to the insertion position.
-     * @param item The item to move-insert.
-     * @return An iterator to the inserted element.
-     */
     iterator insert(const_iterator pos, StoredType &&item) {
         return data_cnt_.insert(pos, std::move(item));
     }
 
-    /**
-     * @brief Inserts @p count copies of @p item before @p pos.
-     *
-     * @param pos   An iterator pointing to the insertion position.
-     * @param count The number of copies to insert.
-     * @param item  The value to insert.
-     * @return An iterator to the first inserted element.
-     */
     iterator insert(const_iterator pos, size_type count, const StoredType &item) {
         return data_cnt_.insert(pos, count, item);
     }
 
-    /**
-     * @brief Inserts elements from the range [@p first, @p last) before @p pos.
-     *
-     * @tparam input_it_type An input iterator type.
-     * @param pos   An iterator pointing to the insertion position.
-     * @param first The beginning of the source range.
-     * @param last  The past-the-end of the source range.
-     * @return An iterator to the first inserted element.
-     */
     template <std::input_iterator input_it_type>
     iterator insert(const_iterator pos, input_it_type first, input_it_type last) {
         return data_cnt_.insert(pos, first, last);
     }
 
-    /**
-     * @brief Inserts elements from an initializer list before @p pos.
-     *
-     * @param pos An iterator pointing to the insertion position.
-     * @param il  The initializer list.
-     * @return An iterator to the first inserted element.
-     */
     iterator insert(const_iterator pos, std::initializer_list<StoredType> il) {
         return data_cnt_.insert(pos, il);
     }
@@ -986,23 +770,10 @@ public:
     // Modifiers — erase
     // ------------------------------------------------------------------
 
-    /**
-     * @brief Erases the element at @p pos.
-     *
-     * @param pos An iterator to the element to remove.
-     * @return An iterator following the removed element.
-     */
     iterator erase(const_iterator pos) {
         return data_cnt_.erase(pos);
     }
 
-    /**
-     * @brief Erases elements in the range [@p first, @p last).
-     *
-     * @param first An iterator to the first element to remove.
-     * @param last  A past-the-end iterator of the range to remove.
-     * @return An iterator following the last removed element.
-     */
     iterator erase(const_iterator first, const_iterator last) {
         return data_cnt_.erase(first, last);
     }
@@ -1223,10 +994,8 @@ public:
             return;
         }
 
-        // Pre-build the inserted range: the original item_ptr first, followed by
-        // (count-1) independent clones. The single range insert that follows
-        // preserves the existing test contract that the original item_ptr ends up
-        // at exactly `pos`.
+        // The inserted range: the original item_ptr first, so that it ends up at exactly `pos`,
+        // followed by (count-1) independent clones.
         std::vector<StoredType> to_insert;
         to_insert.reserve(count);
         to_insert.push_back(std::move(item_ptr));

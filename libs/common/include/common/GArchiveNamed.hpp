@@ -91,7 +91,6 @@ inline void archiveNamedBase(archive_type &ar, const char *name, derived_type &d
  */
 template <typename archive_type>
 inline void archiveNamedBinary(archive_type &ar, const char *name, void *data, std::size_t bytes) {
-    // NOLINTEND(readability-identifier-naming)
     ar.member(name); // key the blob (a JSON member; a no-op for the flat binary codec)
     ar &Gem::Weft::makeBinary(data, bytes);
 }

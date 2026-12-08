@@ -51,10 +51,11 @@ namespace {
 
 /** @brief A log target that keeps every message routed to it */
 struct CapturingTarget : Gem::Common::GBaseLogTarget {
-    void log(const std::string &msg) const override {
-        messages.push_back(msg);
-    }
-    void logWithSource(const std::string &msg, const std::string & /* extension */) const override {
+    void log(
+        std::string const &msg,
+        Gem::Common::LogType /* severity */,
+        std::string const & /* source */
+    ) const override {
         messages.push_back(msg);
     }
     mutable std::vector<std::string> messages;
