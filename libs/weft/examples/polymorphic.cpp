@@ -37,14 +37,12 @@
  *   - the root exposes @c gemfony_common_root_t (deducing the hierarchy) and is
  *     polymorphic (a virtual), so the dynamic type is recoverable;
  *   - each concrete type has a @c serialize reachable through @c Gem::Weft::GAccess;
- *   - one @c GEM_REGISTER_ARCHIVABLE(Type) at namespace scope wires the type into
- *     both the content-addressed identity registry (tag <-> factory) and the codec
- *     dispatch table.
+ *   - one @c GEM_REGISTER_ARCHIVABLE(Type) at namespace scope enters the type in
+ *     the registry of its hierarchy: its tag, a factory and its serialize entry points.
  *
  * On save Weft writes the dynamic type's wire tag then its members; on load it
- * reads the tag, constructs that type from the registry and fills it. This is the
- * capability behind Boost.Serialization's BOOST_CLASS_EXPORT — here with a JSON
- * codec as well, and a self-contained, dependency-free engine.
+ * reads the tag, constructs that type from the registry and fills it, in the binary
+ * and in the JSON codec.
  */
 
 #include <cmath>
@@ -113,7 +111,7 @@ private:
 } // namespace Shapes
 
 // One line per concrete type, at namespace scope. The wire tag is the stringized
-// fully-qualified type name, exactly as BOOST_CLASS_EXPORT_IMPLEMENT's GUID.
+// fully-qualified type name.
 GEM_REGISTER_ARCHIVABLE(Shapes::GCircle)
 GEM_REGISTER_ARCHIVABLE(Shapes::GRectangle)
 
@@ -176,12 +174,6 @@ int main() {
     std::cout << "circle area  = " << c_bin->area() << '\n';
     std::cout << "rect area    = " << r_bin->area() << '\n';
     std::cout << "circle json  = " << json << '\n';
-
-    // The boot-time completeness check: every identity-registered type is also
-    // archive-dispatchable, so this passes silently (it would throw otherwise).
-    verifyArchiveRegistrations();
-    std::cout << archiveRegisteredHierarchyCount()
-              << " hierarchy(ies) fully archive-dispatchable\n";
 
     std::cout << "polymorphic: OK\n";
     return 0;

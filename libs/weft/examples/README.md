@@ -8,7 +8,7 @@ other Geneva library — so they double as proof that Weft is reusable on its ow
 |---|---|
 | `quickstart.cpp` | The minimal case: a value type with an intrusive member `serialize`, round-tripped through the **binary** and **JSON** codecs. |
 | `nonintrusive.cpp` | Serializing a **third-party type you cannot modify**, via a free `gem_archive_serialize(archive_type&, T&)` found by argument-dependent lookup in the type's namespace. Nested containers compose automatically. |
-| `polymorphic.cpp` | Round-tripping a `shared_ptr` to a hierarchy root and **reconstructing the exact dynamic type**, using one `GEM_REGISTER_ARCHIVABLE(Type)` per concrete class (the analogue of `BOOST_CLASS_EXPORT`), plus the boot-time completeness check. |
+| `polymorphic.cpp` | Round-tripping a `shared_ptr` to a hierarchy root and **reconstructing the exact dynamic type**, using one `GEM_REGISTER_ARCHIVABLE(Type)` per concrete class (the analogue of `BOOST_CLASS_EXPORT`). |
 
 ## Building and running
 

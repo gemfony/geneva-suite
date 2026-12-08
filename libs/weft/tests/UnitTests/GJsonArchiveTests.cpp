@@ -448,53 +448,53 @@ TEST_CASE(
         const std::string m = malformedMessage(
             R"({"point":{"x":"one","y":"2.5","name":"p"},"three":[1,2,3],"values":[]})"
         );
-        CHECK(holds(m, "/point/x"));
+        CHECK(holds(m, "at /point/x:"));
         CHECK(holds(m, "a number was expected"));
     }
     SECTION("an object where an array belongs") {
         const std::string m =
             malformedMessage(R"({"point":{"x":1,"y":"2.5","name":"p"},"three":{},"values":[]})");
-        CHECK(holds(m, "/three"));
+        CHECK(holds(m, "at /three:"));
         CHECK(holds(m, "an array was expected"));
     }
     SECTION("a floating-point value that is no number") {
         const std::string m = malformedMessage(
             R"({"point":{"x":1,"y":"two","name":"p"},"three":[1,2,3],"values":[]})"
         );
-        CHECK(holds(m, "/point/y"));
+        CHECK(holds(m, "at /point/y:"));
         CHECK(holds(m, "floating-point"));
     }
     SECTION("a missing key") {
         const std::string m =
             malformedMessage(R"({"point":{"x":1,"y":"2.5"},"three":[1,2,3],"values":[]})");
-        CHECK(holds(m, "/point/name"));
+        CHECK(holds(m, "at /point/name:"));
         CHECK(holds(m, "missing"));
     }
     SECTION("a fixed-size array that is too short") {
         const std::string m =
             malformedMessage(R"({"point":{"x":1,"y":"2.5","name":"p"},"three":[1,2],"values":[]})");
-        CHECK(holds(m, "/three"));
+        CHECK(holds(m, "at /three:"));
         CHECK(holds(m, "holds 2 elements"));
     }
     SECTION("a fixed-size array that is too long") {
         const std::string m = malformedMessage(
             R"({"point":{"x":1,"y":"2.5","name":"p"},"three":[1,2,3,4],"values":[]})"
         );
-        CHECK(holds(m, "/three"));
+        CHECK(holds(m, "at /three:"));
         CHECK(holds(m, "holds 4 elements"));
     }
     SECTION("an element of an array of the wrong type") {
         const std::string m = malformedMessage(
             R"({"point":{"x":1,"y":"2.5","name":"p"},"three":[1,2,3],"values":["1",2]})"
         );
-        CHECK(holds(m, "/values/1"));
+        CHECK(holds(m, "at /values/1:"));
         CHECK(holds(m, "a floating-point number as a string was expected"));
     }
     SECTION("a number out of the range of its type") {
         const std::string m = malformedMessage(
             R"({"point":{"x":99999999999,"y":"2.5","name":"p"},"three":[1,2,3],"values":[]})"
         );
-        CHECK(holds(m, "/point/x"));
+        CHECK(holds(m, "at /point/x:"));
     }
 }
 

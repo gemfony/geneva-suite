@@ -60,7 +60,6 @@ TEST_CASE("GWeft: the library names its version", "[weft][version]") {
     // The version is stamped in at build time and starts with the major number
     const std::string_view v = Gem::Weft::version();
     REQUIRE_FALSE(v.empty());
-    CHECK(v != "unknown");
     CHECK(v.front() >= '0');
     CHECK(v.front() <= '9');
 }

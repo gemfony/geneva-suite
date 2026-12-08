@@ -40,10 +40,11 @@
 #     GBinaryArchive.hpp                 compact little-endian binary value codec
 #     GByteOrder.hpp                     numbers in little-endian byte order
 #     GJsonArchive.hpp                   human-readable JSON value codec (Boost.JSON)
-#     GPolymorphicRegistryT.hpp           content-addressed polymorphic type registry
-#     GArchivePolymorphic.hpp            polymorphic-pointer registry-thunk dispatch
+#     GPolymorphicRegistryT.hpp          the registry of the polymorphic types of a hierarchy
+#     GArchivePolymorphic.hpp            archiving pointers to a hierarchy, GEM_REGISTER_ARCHIVABLE
 #     GWeftError.hpp                     dependency-free error facility
-#   weft/src/GWeft.cpp                 identity/version anchor for the shared object
+#   weft/src/GWeft.cpp                 the library version
+#   weft/src/GJsonArchive.cpp          a long double as hex text (no exact std::to_chars)
 #   weft/tests/                        UnitTests (Catch2) and CompileFail checks
 #   weft/examples/                     standalone usage examples, each also a test
 #

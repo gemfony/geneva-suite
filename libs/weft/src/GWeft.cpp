@@ -42,11 +42,7 @@ namespace Gem::Weft {
  * @return The Weft version string (e.g. "1.99.0-beta1"), a view of a string literal
  */
 std::string_view version() {
-#ifdef WEFT_VERSION_STRING
     return WEFT_VERSION_STRING;
-#else
-    return "unknown";
-#endif
 }
 
 /******************************************************************************/

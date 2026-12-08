@@ -145,6 +145,11 @@ def run_ceiling(ceiling: int, **variables: pathlib.Path) -> subprocess.Completed
                            *definitions, "-P", str(CEILING)], capture_output=True, text=True, check=False)
 
 
+def unwrapped(text: str) -> str:
+    """CMake wraps a MESSAGE at a width, so where a line breaks depends on the length of the paths in it."""
+    return " ".join(text.split())
+
+
 class ListCeiling(unittest.TestCase):
     """The count is the number of lines, whatever semicolons they hold; a missing input is an error."""
 
@@ -153,7 +158,7 @@ class ListCeiling(unittest.TestCase):
         self.assertEqual(run_ceiling(3, LIST_FILE=lines).returncode, 0)
         result = run_ceiling(2, LIST_FILE=lines)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("has 3 lines counted", result.stderr)
+        self.assertIn("has 3 lines counted", unwrapped(result.stderr))
         self.assertIn("four; five; six", result.stderr)
 
     def test_a_source_directory_counts_the_matching_lines_not_their_semicolons(self) -> None:
@@ -161,7 +166,7 @@ class ListCeiling(unittest.TestCase):
         self.assertEqual(run_ceiling(3, SOURCE_DIR=source, PATTERN="counted").returncode, 0)
         result = run_ceiling(2, SOURCE_DIR=source, PATTERN="counted")
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("has 3 lines counted", result.stderr)
+        self.assertIn("has 3 lines counted", unwrapped(result.stderr))
 
     def test_a_missing_list_file_fails(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

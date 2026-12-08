@@ -145,37 +145,12 @@ private:
         default; ///< Private: only reachable through the befriended access shim (de-serialization).
 };
 
-// A type registered IDENTITY-ONLY (GEM_REGISTER_TYPE) rather than archivable: it lands in the
-// GPolymorphicRegistryT but has no dispatch thunk, so the boot-time completeness self-check must
-// flag it. This is the exact mistake (identity-only where GEM_REGISTER_ARCHIVABLE was needed) the
-// check exists to catch at startup instead of at the first deserialization.
-class GPolyIdentityOnly : public GReflectiveInterfaceT<GPolyIdentityOnly, GPolyBase> {
-    friend struct Gem::Common::GReflectiveInterfaceAccess;
-
-    template <typename self_type>
-    auto localMembers_(this self_type &self) {
-        return std::make_tuple(makeMember("io_val_", self.io_val));
-    }
-
-public:
-    static constexpr std::string_view class_name = "GPolyIdentityOnly";
-    GPolyIdentityOnly() = default;
-
-    int io_val = 0;
-    [[nodiscard]] int kind() const override {
-        return 4;
-    }
-
-protected:
-};
-
 } // namespace
 
 GEM_REGISTER_ARCHIVABLE(GPolyBase)
 GEM_REGISTER_ARCHIVABLE(GPolyA)
 GEM_REGISTER_ARCHIVABLE(GPolyB)
 GEM_REGISTER_ARCHIVABLE(GPolyC)
-GEM_REGISTER_TYPE(GPolyIdentityOnly) // identity only -- deliberately NOT archive-dispatchable
 
 namespace {
 
@@ -331,29 +306,6 @@ TEST_CASE("GArchive polymorphic: JSON output records the dynamic tag", "[common]
     std::string const text = oa.str();
     CHECK(text.contains("\"tag\":\"GPolyA\""));
     CHECK(text.contains("\"present\":true"));
-}
-
-TEST_CASE(
-    "GArchive polymorphic: the completeness self-check flags an identity-only registration",
-    "[common][archive][poly]"
-) {
-    // The archivable GPolyBase/GPolyA/GPolyB/GPolyC are fully dispatchable; GPolyIdentityOnly was
-    // registered identity-only (GEM_REGISTER_TYPE), so it must surface as a gap.
-    const auto gaps = Gem::Weft::archiveRegistrationGaps();
-
-    // At least one hierarchy (GPolyBase) has archivable types, so a checker is registered.
-    CHECK(Gem::Weft::archiveRegisteredHierarchyCount() >= 1);
-
-    // The identity-only type is reported, and it is the only gap: the archivable types are not (a
-    // gap names the wire tag, which is the type name, "GPolyA").
-    REQUIRE(gaps.size() == 1);
-    CHECK(gaps.front().contains("\"GPolyIdentityOnly\""));
-    for(const char *ok : {"\"GPolyBase\"", "\"GPolyA\"", "\"GPolyB\"", "\"GPolyC\""}) {
-        CHECK_FALSE(gaps.front().contains(ok));
-    }
-
-    // The hard assertion form throws while the gap stands.
-    CHECK_THROWS(Gem::Weft::verifyArchiveRegistrations());
 }
 
 TEST_CASE(

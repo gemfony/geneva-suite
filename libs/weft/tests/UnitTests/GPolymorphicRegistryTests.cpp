@@ -29,9 +29,10 @@
 
 // The registry of a polymorphic hierarchy, through which a pointer to its root is written with the
 // tag of its dynamic type and read back as an object of that type: registering, creating by tag,
-// the tag of an object, the messages for an unregistered type or tag, and registering and reading
-// on several threads at once. A red means that a checkpoint or a message of such a hierarchy would
-// be written or read as the wrong type, or not at all.
+// the tag of an object, the messages for an unregistered type or tag, a type with a private default
+// constructor, and registering and reading on several threads at once. A red means that a
+// checkpoint or a message of such a hierarchy would be written or read as the wrong type, or not at
+// all.
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
@@ -57,6 +58,7 @@
 
 using Gem::Weft::GPolymorphicRegistryT;
 using Gem::Weft::GWeftException; // the registry throws Weft's own dependency-free exception type
+using Gem::Weft::registerArchivable;
 using Gem::Weft::Testing::allocationControl;
 
 // ---------------------------------------------------------------------------
@@ -70,7 +72,7 @@ namespace {
 
 template <typename tag_type>
 struct RootT {
-    using gemfony_common_root_t = RootT; // lets GEM_REGISTER_TYPE route here
+    using gemfony_common_root_t = RootT; // names the registry of the hierarchy
     virtual ~RootT() = default;
     [[nodiscard]] virtual int kind() const = 0;
 };
@@ -80,12 +82,18 @@ struct DerA : RootT<tag_type> {
     [[nodiscard]] int kind() const override {
         return 1;
     }
+    template <typename archive_type>
+    void serialize(archive_type & /*ar*/, unsigned /*version*/) {
+    }
 };
 
 template <typename tag_type>
 struct DerB : RootT<tag_type> {
     [[nodiscard]] int kind() const override {
         return 2;
+    }
+    template <typename archive_type>
+    void serialize(archive_type & /*ar*/, unsigned /*version*/) {
     }
 };
 
@@ -102,8 +110,8 @@ TEST_CASE("GPolymorphicRegistryT: register / create / tagOf round trip", "[weft]
 
     CHECK(GPolymorphicRegistryT<Root>::size() == 0);
 
-    CHECK(GPolymorphicRegistryT<Root>::template reg<A>("A"));
-    CHECK(GPolymorphicRegistryT<Root>::template reg<B>("B"));
+    CHECK(registerArchivable<A>("A"));
+    CHECK(registerArchivable<B>("B"));
     CHECK(GPolymorphicRegistryT<Root>::size() == 2);
 
     CHECK(GPolymorphicRegistryT<Root>::contains("A"));
@@ -133,7 +141,7 @@ TEST_CASE(
     using Root = RootT<Tag>;
     using A = DerA<Tag>;
 
-    GPolymorphicRegistryT<Root>::template reg<A>("A");
+    registerArchivable<A>("A");
 
     const A concrete;
     const Root &as_base = concrete; // static type Root, dynamic type A
@@ -151,8 +159,8 @@ TEST_CASE(
     using Root = RootT<Tag>;
     using A = DerA<Tag>;
 
-    CHECK(GPolymorphicRegistryT<Root>::template reg<A>("A"));       // first: true
-    CHECK_FALSE(GPolymorphicRegistryT<Root>::template reg<A>("A")); // repeat: false, no throw
+    CHECK(registerArchivable<A>("A"));       // first: true
+    CHECK_FALSE(registerArchivable<A>("A")); // repeat: false, no throw
     CHECK(GPolymorphicRegistryT<Root>::size() == 1);
 }
 
@@ -162,8 +170,8 @@ TEST_CASE("GPolymorphicRegistryT: a tag bound to a different type throws", "[wef
     using A = DerA<Tag>;
     using B = DerB<Tag>;
 
-    GPolymorphicRegistryT<Root>::template reg<A>("shared");
-    CHECK_THROWS_AS(GPolymorphicRegistryT<Root>::template reg<B>("shared"), GWeftException);
+    registerArchivable<A>("shared");
+    CHECK_THROWS_AS(registerArchivable<B>("shared"), GWeftException);
 }
 
 TEST_CASE(
@@ -174,8 +182,8 @@ TEST_CASE(
     using Root = RootT<Tag>;
     using A = DerA<Tag>;
 
-    GPolymorphicRegistryT<Root>::template reg<A>("first");
-    CHECK_THROWS_AS(GPolymorphicRegistryT<Root>::template reg<A>("second"), GWeftException);
+    registerArchivable<A>("first");
+    CHECK_THROWS_AS(registerArchivable<A>("second"), GWeftException);
 }
 
 // ---------------------------------------------------------------------------
@@ -219,7 +227,7 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// tags() is a sorted enumeration (basis for the boot-time completeness check).
+// tags() is a sorted enumeration.
 
 TEST_CASE(
     "GPolymorphicRegistryT: tags() returns every tag in sorted order",
@@ -230,8 +238,8 @@ TEST_CASE(
     using A = DerA<Tag>;
     using B = DerB<Tag>;
 
-    GPolymorphicRegistryT<Root>::template reg<B>("zeta");
-    GPolymorphicRegistryT<Root>::template reg<A>("alpha");
+    registerArchivable<B>("zeta");
+    registerArchivable<A>("alpha");
 
     std::vector<std::string> tags = GPolymorphicRegistryT<Root>::tags();
     REQUIRE(tags.size() == 2);
@@ -251,7 +259,7 @@ TEST_CASE(
     using RootX = RootT<TagX>;
     using RootY = RootT<TagY>;
 
-    GPolymorphicRegistryT<RootX>::template reg<DerA<TagX>>("A");
+    registerArchivable<DerA<TagX>>("A");
 
     // RootY's registry is untouched by RootX's registration.
     CHECK(GPolymorphicRegistryT<RootX>::size() == 1);
@@ -261,8 +269,8 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// Explicit-factory overload: the seam for a private-constructor type, whose
-// ctor the registration site cannot reach directly.
+// A type whose default constructor is private, reached through the access shim it befriends: the
+// registration site cannot reach the constructor itself.
 
 namespace {
 
@@ -277,21 +285,19 @@ public:
     [[nodiscard]] int kind() const override {
         return 42;
     }
-    // A public maker that reaches the private ctor from inside the class.
-    static std::unique_ptr<PrivRoot> make() {
-        // The test needs GPrivDer's constructor private, so make_unique cannot reach it.
-        // NOLINTNEXTLINE(modernize-make-unique)
-        return std::unique_ptr<PrivRoot>(new GPrivDer());
-    }
 
 private:
+    friend struct Gem::Weft::GAccess;
     GPrivDer() = default;
+    template <typename archive_type>
+    void serialize(archive_type & /*ar*/, unsigned /*version*/) {
+    }
 };
 
 } // namespace
 
 TEST_CASE(
-    "GPolymorphicRegistryT: explicit-factory overload constructs a private-ctor type",
+    "GPolymorphicRegistryT: a type with a private default constructor is built through GAccess",
     "[weft][polyregistry]"
 ) {
     static_assert(
@@ -299,11 +305,7 @@ TEST_CASE(
         "PrivDer's default ctor must be inaccessible for this test to exercise the seam"
     );
 
-    GPolymorphicRegistryT<PrivRoot>::reg(
-        "PrivDer",
-        std::type_index(typeid(GPrivDer)),
-        +[] -> std::unique_ptr<PrivRoot> { return GPrivDer::make(); }
-    );
+    CHECK(registerArchivable<GPrivDer>("PrivDer"));
 
     std::unique_ptr<PrivRoot> p = GPolymorphicRegistryT<PrivRoot>::create("PrivDer");
     REQUIRE(p);
@@ -312,7 +314,7 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// The GEM_REGISTER_TYPE macro registers at static-init time, routing to the
+// The GEM_REGISTER_ARCHIVABLE macro registers at static-init time, routing to the
 // hierarchy deduced from the type (gemfony_common_root_t) and keying on the
 // stringized type name.
 
@@ -328,21 +330,27 @@ struct MacroA : MacroRoot {
     [[nodiscard]] int kind() const override {
         return 1;
     }
+    template <typename archive_type>
+    void serialize(archive_type & /*ar*/, unsigned /*version*/) {
+    }
 };
 
 struct MacroB : MacroRoot {
     [[nodiscard]] int kind() const override {
         return 2;
     }
+    template <typename archive_type>
+    void serialize(archive_type & /*ar*/, unsigned /*version*/) {
+    }
 };
 
 } // namespace
 
-GEM_REGISTER_TYPE(MacroA)
-GEM_REGISTER_TYPE(MacroB)
+GEM_REGISTER_ARCHIVABLE(MacroA)
+GEM_REGISTER_ARCHIVABLE(MacroB)
 
 TEST_CASE(
-    "GPolymorphicRegistryT: GEM_REGISTER_TYPE populated the registry at startup",
+    "GPolymorphicRegistryT: GEM_REGISTER_ARCHIVABLE populated the registry at startup",
     "[weft][polyregistry]"
 ) {
     CHECK(GPolymorphicRegistryT<MacroRoot>::contains("MacroA"));
@@ -356,10 +364,10 @@ TEST_CASE(
 
 // ---------------------------------------------------------------------------
 // A polymorphic pointer is written and read without copying its tag: the registry hands the tag
-// out as a view and both maps look a tag up as a view. Guards against a copy of the tag on writing
-// (out of the registry, as the key of the dispatch look-up) and on reading (the tag read from the
-// archive, the keys of create() and of the dispatch look-up). Tags are class
-// names, mostly longer than a short string holds without the heap, as the tags below are. The
+// out as a view and looks a tag up as a view. Guards against a copy of the tag on writing (out of
+// the registry) and on reading (the tag read from the archive, as the key of the look-up). Tags
+// are class names, mostly longer than a short string holds without the heap, as the tags below
+// are. The
 // allocations are counted by replacing the global allocation functions in this executable.
 
 namespace {
@@ -506,7 +514,7 @@ TEST_CASE(
 // ---------------------------------------------------------------------------
 // The registries are written while they are read: a loadable module registers its types on the
 // thread that loads it, while other threads serialize. Several threads register here while
-// others round-trip pointers and run the completeness check. Under ThreadSanitizer a missing lock
+// others round-trip pointers. Under ThreadSanitizer a missing lock
 // is reported; in every build no registration may be lost.
 
 namespace {
@@ -517,7 +525,7 @@ struct ConcurrentRoot {
     [[nodiscard]] virtual int kind() const = 0;
 };
 
-/// A second hierarchy, whose dispatch table is first touched while other threads read
+/// A second hierarchy, whose registry is first touched while other threads read
 struct ConcurrentLateRoot {
     using gemfony_common_root_t = ConcurrentLateRoot;
     virtual ~ConcurrentLateRoot() = default;
@@ -599,7 +607,6 @@ TEST_CASE(
                !Registry::contains(leafTag(0)) || Registry::tags().empty()) {
                 reader_failed = true;
             }
-            static_cast<void>(Gem::Weft::archiveRegistrationGaps());
         }
     };
     const auto write = [&](auto register_leaves) {
@@ -625,14 +632,15 @@ TEST_CASE(
     CHECK(Registry::size() == 1 + N_WRITERS * LEAVES_PER_WRITER);
     for(int kind = 0; kind <= N_WRITERS * LEAVES_PER_WRITER; ++kind) {
         INFO("kind " << kind);
-        REQUIRE(Gem::Weft::GArchivePointerDispatchT<ConcurrentRoot>::contains(leafTag(kind)));
+        REQUIRE(Registry::contains(leafTag(kind)));
         const auto made = Registry::create(leafTag(kind));
         REQUIRE(made);
         CHECK(made->kind() == kind);
     }
-    std::vector<std::string> gaps;
-    Gem::Weft::GArchivePointerDispatchT<ConcurrentRoot>::collectGaps(gaps);
-    Gem::Weft::GArchivePointerDispatchT<ConcurrentLateRoot>::collectGaps(gaps);
-    CHECK(gaps.empty());
+    // Every type registered while the others serialized is archived as its type
+    for(int kind = 0; kind <= N_WRITERS * LEAVES_PER_WRITER; ++kind) {
+        INFO("kind " << kind);
+        CHECK(binaryRoundTrip(Registry::create(leafTag(kind)))->kind() == kind);
+    }
     CHECK(GPolymorphicRegistryT<ConcurrentLateRoot>::contains("late-leaf"));
 }
