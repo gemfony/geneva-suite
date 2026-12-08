@@ -310,9 +310,10 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
  *     \Big[\,1-(1-q_a)\,\frac{\Delta E}{T_{q_a}(t)}\,\Big]^{\frac{1}{1-q_a}},
  * \f]
  * evaluated only where the bracket is positive (otherwise \f$P_{q_a}=0\f$) and
- * clamped to \f$[0,1]\f$. For \f$q_a<1\f$ this is a heavy-tailed acceptance rule
- * that, unlike the exponential Metropolis criterion, still occasionally accepts
- * markedly worse moves, aiding escape from local optima. Its limit for
+ * clamped to \f$[0,1]\f$. For \f$q_a<1\f$ the rule has a cutoff: an uphill move
+ * with \f$\Delta E \ge T_{q_a}/(1-q_a)\f$ is never accepted (at the default
+ * \f$q_a=-5\f$, one sixth of the acceptance temperature), so it is stricter than
+ * the exponential Metropolis criterion for large steps uphill. Its limit for
  * \f$q_a\to 1\f$ is the Metropolis criterion \f$\exp(-\Delta E/T_{q_a})\f$, which
  * \f$q_a = 1\f$ uses.
  *

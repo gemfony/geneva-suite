@@ -122,6 +122,32 @@ IF ( GEM_MPI_CONSUMER_ENABLED )
 	SET_TESTS_PROPERTIES ( GCourtierCheckJobEndsLauncherIgnoresTerm PROPERTIES LABELS "courtier"
 		PASS_REGULAR_EXPRESSION "FAIL: the job did not end within 1 s" )
 	GEM_TEST_SIZE ( GCourtierCheckJobEndsLauncherIgnoresTerm M )
+
+	# ... a launcher that stays after the abort message while its only child has ended but was not
+	# reaped (a zombie, as the aborted rank of Open MPI's deadlocked launcher) is ended and counted
+	# as a non-zero end
+	ADD_TEST ( NAME GCourtierCheckJobEndsLauncherStranded
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=sh;-c;echo MPI_ABORT was invoked on rank 0 && sleep 0 & exec sleep 60"
+			-DEXPECT_EXIT=nonzero
+			"-DEXPECT=the launcher stayed after MPI_Abort with no rank left"
+			-DLIMIT=30
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/CheckJobEnds.cmake )
+	SET_TESTS_PROPERTIES ( GCourtierCheckJobEndsLauncherStranded PROPERTIES LABELS "courtier" )
+	GEM_TEST_SIZE ( GCourtierCheckJobEndsLauncherStranded M )
+
+	# ... but one whose child still runs after the abort message is a job that did not end: a rank
+	# that hangs is never taken for the launcher's deadlock
+	ADD_TEST ( NAME GCourtierCheckJobEndsLauncherRankAlive
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=sh;-c;echo MPI_ABORT was invoked on rank 0 && sleep 60 & exec sleep 60"
+			-DEXPECT_EXIT=nonzero
+			-DLIMIT=8
+			-DKILL_AFTER=1
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/CheckJobEnds.cmake )
+	SET_TESTS_PROPERTIES ( GCourtierCheckJobEndsLauncherRankAlive PROPERTIES LABELS "courtier"
+		PASS_REGULAR_EXPRESSION "FAIL: the job did not end within 8 s" )
+	GEM_TEST_SIZE ( GCourtierCheckJobEndsLauncherRankAlive M )
 ENDIF ()
 
 GEM_AGGREGATE_TARGET( "tests-courtier" )

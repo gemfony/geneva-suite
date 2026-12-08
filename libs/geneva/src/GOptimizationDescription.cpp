@@ -409,11 +409,6 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
 }
 
 /******************************************************************************/
-/**
- * The archive check runs once per process, after every module is loaded: a type that is registered
- * for its identity but not for the archive fails here, not at the first (possibly remote)
- * deserialization.
- */
 void GOptimizationDescription::configure(Gem::Courtier::ProcessRole role) {
     // A malformed entry of -a or of the key optimization_algorithms is refused at the start, not when the chain
     // is made, and before anything of the process is configured
