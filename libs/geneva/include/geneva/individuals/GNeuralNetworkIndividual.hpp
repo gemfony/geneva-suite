@@ -40,7 +40,6 @@
 #include <functional>
 #include <iostream>
 #include <limits>
-#include <mutex>
 #include <numbers>
 #include <optional>
 #include <span>
@@ -231,16 +230,17 @@ public:
     /**
      * @brief Retrieves the training set at a given position.
      */
-    std::optional<std::shared_ptr<TrainingSet>> trainingSet(const std::size_t &pos) const;
+    [[nodiscard]] std::optional<std::shared_ptr<TrainingSet>>
+    trainingSet(const std::size_t &pos) const;
 
     /**
      * @brief Retrieves the number of input nodes of this network.
      */
-    std::size_t nInputNodes() const;
+    [[nodiscard]] std::size_t nInputNodes() const;
     /**
      * @brief Retrieves the number of output nodes of this network.
      */
-    std::size_t nOutputNodes() const;
+    [[nodiscard]] std::size_t nOutputNodes() const;
 
     /**
      * @brief The figure of the training data (two inputs, one output), as a dietrich plot
@@ -254,7 +254,7 @@ public:
     /**
      * @brief Allows to check whether an initialization range has been set.
      */
-    bool initRangeSet() const;
+    [[nodiscard]] bool initRangeSet() const;
     /**
      * @brief Allows to set the initialization range.
      */
@@ -262,17 +262,17 @@ public:
     /**
      * @brief Allows to retrieve the initialization range.
      */
-    std::vector<std::tuple<double, double>> getInitRange() const;
+    [[nodiscard]] std::vector<std::tuple<double, double>> getInitRange() const;
 
     /**
      * @brief Allows to retrieve a string that describes the network geometry.
      */
-    std::string getNetworkGeometryString() const;
+    [[nodiscard]] std::string getNetworkGeometryString() const;
 
     /**
      * @brief Creates a deep clone of this object.
      */
-    std::shared_ptr<GNetworkData> clone() const;
+    [[nodiscard]] std::shared_ptr<GNetworkData> clone() const;
 
 private:
     /***************************************************************************/
@@ -290,9 +290,6 @@ private:
 
     /** @brief Holds the initialization range in each direction */
     std::vector<std::tuple<double, double>> init_range_;
-
-    /** @brief Locks access to the clone function */
-    mutable std::mutex m_; ///< Lock get/set operations
 };
 
 /******************************************************************************/
@@ -525,15 +522,12 @@ public:
     /**
      * @brief A constructor which initializes the individual with a suitable set of network layers.
      */
-    GNeuralNetworkIndividual(
-        [[maybe_unused]] const double &min,
-        [[maybe_unused]] const double &max
-    );
+    GNeuralNetworkIndividual(const double &min, const double &max);
 
     /**
      * @brief Initialization according to user-specifications.
      */
-    void init([[maybe_unused]] const double &min, [[maybe_unused]] const double &max);
+    void init(const double &min, const double &max);
 
     /**
      * @brief Sets the type of the transfer function.

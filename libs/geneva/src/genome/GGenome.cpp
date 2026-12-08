@@ -48,6 +48,7 @@
 #include "common/GExpectationChecksT.hpp"
 #include "common/GLogger.hpp"
 #include "geneva/GOptimizationEnums.hpp"
+#include "geneva/GenevaHelperFunctions.hpp"
 #include "hap/GRandomLeasePool.hpp"
 
 #include "common/GEnumerate.hpp"
@@ -663,85 +664,61 @@ void GGenome::processingCore_(
 /******************************************************************************/
 /**
  * @brief Adopts the raw results into the result store -- from a non-empty res_vec, from the
- * evaluation supplied to process(), or from a local evaluate() -- returning the main (index-0) raw
- * result and storing the secondary criteria. Worst-cases the whole surface and rethrows on any
- * failure. A result that is not a number (NaN) is such a failure: it cannot be ordered.
+ * evaluation supplied to process(), or from a local evaluate(). Worst-cases the whole surface and
+ * rethrows on any failure. A result that is not a number (NaN) is such a failure: it cannot be
+ * ordered.
  * @param res_vec Optional pre-computed raw results
  * @param evaluation The evaluation to call in place of evaluate(), or nullptr
- * @return The main raw result
  */
-double GGenome::adoptRawResults_(
+void GGenome::adoptRawResults_(
     const std::vector<GIndividualProcessingResult> &res_vec,
     evaluation_function *evaluation
 ) {
-    double main_raw_result = 0.;
-
-    // A result that is not a number cannot be ordered: every sort by fitness would be undefined, and
-    // no comparison would ever replace it. It is an evaluation error, like an exception of evaluate().
-    const auto require_number = [](double value, std::size_t pos) {
-        if(std::isnan(value)) {
-            throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer()
-                << "Result " << pos << " of the evaluation is not a number (NaN)." << '\n'
-            );
-        }
-    };
-
     try {
+        // Results handed in (by a GPU or network evaluation) or computed here, inside the
+        // lifecycle: the evaluation supplied to process(), if any, otherwise the virtual evaluate().
+        std::string_view source = "evaluate()";
+        std::vector<double> raw;
         if(not res_vec.empty()) {
-            if(res_vec.size() != this->numberOfResults()) {
-                throw Gem::Common::GException(
-                    Gem::Common::GErrorStreamer()
-                    << "res_vec has invalid size. Got " << res_vec.size() << '\n'
-                    << "Expected " << this->numberOfResults() << '\n'
-                );
-            }
-
-            main_raw_result = res_vec.begin()->rawFitness();
-
-            for(const auto &[i, res] : Gem::Common::enumerate(res_vec)) {
-                auto const pos = static_cast<std::size_t>(i);
-                require_number(res.rawFitness(), pos);
-                if(pos != 0) { // the main raw result is stored above
-                    this->setResult(pos, res.rawFitness());
-                }
-            }
+            source = "The results handed in";
+            raw = res_vec | std::views::transform(&GIndividualProcessingResult::rawFitness) |
+                  std::ranges::to<std::vector<double>>();
+        }
+        else if(evaluation != nullptr) {
+            source = "The evaluation given to process()";
+            raw = (*evaluation)(std::as_const(*this));
         }
         else {
-            // Evaluation here, inside the lifecycle: the evaluation supplied to process(), if
-            // any, otherwise the virtual evaluate(). Either RETURNS the raw result vector (main at
-            // index 0, secondary criteria after) rather than writing into the individual,
-            // mirroring the res_vec path above so the evaluation-policy transform below sees a
-            // fully-populated result store. (External GPU/network results took the res_vec
-            // branch; all converge into the one feasibility + policy + PROCESSED pass in
-            // runEvaluation_().)
-            const std::vector<double> raw =
-                evaluation != nullptr ? (*evaluation)(std::as_const(*this)) : this->evaluate();
-            if(raw.size() != this->numberOfResults()) {
-                throw Gem::Common::GException(
-                    Gem::Common::GErrorStreamer()
-                    << (evaluation != nullptr ? "The evaluation given to process()" : "evaluate()")
-                    << " returned " << raw.size() << " result(s), but " << this->numberOfResults()
-                    << " were expected." << '\n'
-                    << "A class that returns more than one result declares their number in its "
-                    << "constructor, with setNumberOfResults(<number>)." << '\n'
-                );
-            }
-            for(std::size_t pos = 0; pos < raw.size(); ++pos) {
-                require_number(raw[pos], pos);
-            }
-            main_raw_result = raw.front();
-            for(std::size_t pos = 1; pos < raw.size(); ++pos) {
-                this->setResult(pos, raw[pos]);
-            }
+            raw = this->evaluate();
+        }
+        checkThat(
+            raw.size() == this->numberOfResults(),
+            source,
+            " returned ",
+            raw.size(),
+            " result(s), but ",
+            this->numberOfResults(),
+            " were expected.\n",
+            "A class that returns more than one result declares their number in its ",
+            "constructor, with setNumberOfResults(<number>).\n"
+        );
+        for(std::size_t pos = 0; pos < raw.size(); ++pos) {
+            // A result that is not a number cannot be ordered: every sort by fitness would be
+            // undefined, and no comparison would ever replace it. It is an evaluation error, like an
+            // exception of evaluate().
+            checkThat(
+                not std::isnan(raw[pos]),
+                "Result ",
+                pos,
+                " of the evaluation is not a number (NaN)."
+            );
+            this->setResult(pos, raw[pos]);
         }
     }
     catch(...) {
         this->setAllFitnessTo(this->worstCase());
         throw;
     }
-
-    return main_raw_result;
 }
 
 /******************************************************************************/
@@ -779,21 +756,24 @@ void GGenome::finalizeFeasibleEvaluation_(
     const std::vector<GIndividualProcessingResult> &res_vec,
     evaluation_function *evaluation
 ) {
-    const double main_raw_result = this->adoptRawResults_(res_vec, evaluation);
-
-    this->setResult(0, main_raw_result);
-    this->modifyStoredResult(0).setTransformedFitnessToRaw();
-
+    this->adoptRawResults_(res_vec, evaluation);
     for(std::size_t i = 0; i < this->numberOfResults(); i++) {
-        if(EvaluationPolicy::SIGMOID == this->settings().eval_policy) {
-            this->modifyStoredResult(i).setTransformedFitnessWith([this](const double raw_value) {
-                return policy_->sigmoidTransform(raw_value);
-            });
-        }
-        else {
-            this->modifyStoredResult(i).setTransformedFitnessToRaw();
-        }
+        auto &result = this->modifyStoredResult(i);
+        result.setTransformedFitnessTo(this->transformed_(result.rawFitness()));
     }
+}
+
+/******************************************************************************/
+/**
+ * @brief The transformed fitness of a raw value under the evaluation policy: its sigmoid
+ * (SIGMOID), or the raw value itself
+ * @param raw The raw fitness
+ * @return The transformed fitness
+ */
+double GGenome::transformed_(double raw) const {
+    return EvaluationPolicy::SIGMOID == this->settings().eval_policy
+             ? policy_->sigmoidTransform(raw)
+             : raw;
 }
 
 /******************************************************************************/
@@ -820,15 +800,7 @@ void GGenome::setFitness_(std::vector<double> const &f_cnt) {
 
         for(auto &&[p, f] : std::views::zip(processing_results, f_cnt)) {
             p.reset(f);
-
-            if(EvaluationPolicy::SIGMOID == this->settings().eval_policy) {
-                p.setTransformedFitnessWith([this](const double raw_value) {
-                    return policy_->sigmoidTransform(raw_value);
-                });
-            }
-            else {
-                p.setTransformedFitnessToRaw();
-            }
+            p.setTransformedFitnessTo(this->transformed_(f));
         }
 
         this->markAsProcessedWith(processing_results);
@@ -849,18 +821,10 @@ void GGenome::applyInvalidityPolicy_() {
         this->setAllFitnessTo(this->worstCase());
     }
     else if(EvaluationPolicy::SIGMOID == this->settings().eval_policy) {
-        double uniform_fitness_value = 0.;
-        const double barrier = this->settings().barrier;
-        if(MaxMode::MAXIMIZE == this->settings().max_mode) {
-            uniform_fitness_value = (std::numeric_limits<double>::max() == validity_level_)
-                                      ? this->worstCase()
-                                      : -validity_level_ * barrier;
-        }
-        else {
-            uniform_fitness_value = (std::numeric_limits<double>::max() == validity_level_)
-                                      ? this->worstCase()
-                                      : validity_level_ * barrier;
-        }
+        const double sign = MaxMode::MAXIMIZE == this->settings().max_mode ? -1. : 1.;
+        const double uniform_fitness_value = std::numeric_limits<double>::max() == validity_level_
+                                               ? this->worstCase()
+                                               : sign * validity_level_ * this->settings().barrier;
         this->setAllFitnessTo(this->worstCase(), uniform_fitness_value);
     }
 }
@@ -893,21 +857,11 @@ bool GGenome::isGoodEnough(std::vector<double> const &boundaries) const {
         "Trying to compare fitness values of an unprocessed individual"
     );
 
-    if(MaxMode::MAXIMIZE == this->settings().max_mode) {
-        for(std::size_t i = 0; i < boundaries.size(); i++) {
-            if(this->rawFitness(i) < boundaries.at(i)) {
-                return false;
-            }
+    for(std::size_t i = 0; i < boundaries.size(); i++) {
+        if(isStrictlyWorse(this->rawFitness(i), boundaries.at(i), this->settings().max_mode)) {
+            return false;
         }
     }
-    else {
-        for(std::size_t i = 0; i < boundaries.size(); i++) {
-            if(this->rawFitness(i) > boundaries.at(i)) {
-                return false;
-            }
-        }
-    }
-
     return true;
 }
 

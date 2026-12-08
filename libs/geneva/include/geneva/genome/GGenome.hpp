@@ -216,11 +216,11 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
         // forms: SELF-CONTAINED (full layout by value, the only form
         // with no active scope -- checkpoint / file) and SEND-ONCE (referenced by content id, shipped to a
         // peer only the first time the id is seen). A leading `layout_interned` tag is self-describing.
-        bool interned = (ctx != nullptr) && ctx->enabled && ctx->may_intern_blobs &&
-                        (ctx->registry != nullptr) && (layout_ != nullptr);
+        bool interned =
+            (ctx != nullptr) && ctx->enabled && ctx->may_intern_blobs && (ctx->registry != nullptr);
         archiveNamed(ar, "layout_interned", interned);
         if(not interned) {
-            GGenomeLayout layout_copy = layout_ ? *layout_ : GGenomeLayout{};
+            GGenomeLayout layout_copy = *layout_;
             archiveNamed(ar, "layout_", layout_copy);
             return;
         }
@@ -1209,10 +1209,10 @@ public:
 
     /**
      * @brief @return The number of adaptions performed during the last adaption (read from the OA
-     * scratch, where the adaption machinery records it; 0 if no scratch is attached)
+     * scratch, where the adaption machinery records it)
      */
     [[nodiscard]] std::size_t nAdaptions() const {
-        return scratch_ ? scratch_->nAdaptions() : 0;
+        return scratch_->nAdaptions();
     }
 
     /**
@@ -1755,7 +1755,7 @@ private:
      */
     void graftRetainedStateFrom_(const Gem::Courtier::GProcessable &original) override {
         const auto *src = dynamic_cast<const GGenome *>(&original);
-        if(src != nullptr && src->scratch_) {
+        if(src != nullptr) {
             // This deep-copy runs under the consumer's mutex (the original is reconciled in place). It is
             // deliberately a COPY, not a move: every call site discards the original immediately afterwards,
             // so a move WOULD be safe and O(1) -- but coupling correctness to that "source dies next"
@@ -1824,13 +1824,15 @@ private:
     /**
      * @brief Adopts the raw results into the result store -- either from a non-empty res_vec
      * (external GPU/network path), from the evaluation supplied to process(), or from a local
-     * evaluate() -- returning the main (index-0) raw result and storing the secondary criteria.
-     * Worst-cases the whole surface and rethrows on any failure. Extracted from runEvaluation_().
+     * evaluate(). Worst-cases the whole surface and rethrows on any failure.
      */
-    double adoptRawResults_(
+    void adoptRawResults_(
         const std::vector<GIndividualProcessingResult> &res_vec,
         evaluation_function *evaluation
     );
+
+    /** @brief The transformed fitness of a raw value under the evaluation policy */
+    [[nodiscard]] double transformed_(double raw) const;
 
     /**
      * @brief Applies the configured invalidity policy (worst-case, or the sigmoid barrier value)

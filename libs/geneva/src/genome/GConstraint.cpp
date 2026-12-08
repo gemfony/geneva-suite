@@ -65,15 +65,9 @@ double GConstraint::check(const GGenome *cp) const {
  * @brief Checks whether the constraint holds for a candidate
  */
 bool GConstraint::isValid(const GGenome *cp, double &validity_level) const {
+    // check() gives 0 for a valid candidate, a value above 1 or NaN for an invalid one
     validity_level = this->check(cp);
-    if(std::numeric_limits<double>::max() == validity_level ||
-       std::numeric_limits<double>::lowest() == validity_level) {
-        return false;
-    }
-    if(allow_negative_) {
-        return validity_level <= 1.;
-    }
-    return validity_level >= 0. && validity_level <= 1.;
+    return validity_level <= 1.;
 }
 
 /******************************************************************************/
@@ -101,9 +95,8 @@ double combineConstraints(
             continue;
         }
         any_invalid = true;
-        // An invalidity at the numeric limits makes the combination the largest double
-        if(std::numeric_limits<double>::max() == level ||
-           std::numeric_limits<double>::lowest() == level) {
+        // An invalidity at the numeric limit makes the combination the largest double
+        if(std::numeric_limits<double>::max() == level) {
             return std::numeric_limits<double>::max();
         }
         switch(policy) {
