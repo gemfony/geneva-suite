@@ -50,7 +50,7 @@ namespace Gem::Geneva::Genome {
  * already runs under its @c init_mutex_, so the fill is serialised process-wide), and is thereafter
  * immutable. Immutability is what lets both readers reach it with no locking: the free evaluator reads it in
  * its body, and -- when a device runs -- the consumer's problem-specific plug packs it for the device, from
- * the same single source (retiring today's duplicate load between the CPU path and the GPU marshaller).
+ * the same single source (so the CPU path and the evaluation marshaller never load it twice).
  *
  * It is the domain name/vocabulary for the shared @c Gem::Common::Concurrency::GLoadOnceCellT cell: the
  * externally-filled flavour (@c ensureLoaded() to fill, @c get() to read lock-free on the eval hot path).

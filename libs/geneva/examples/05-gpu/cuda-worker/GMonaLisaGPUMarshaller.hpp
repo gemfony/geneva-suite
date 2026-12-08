@@ -47,7 +47,7 @@ namespace Gem::Geneva::MonaLisa {
 
 /******************************************************************************/
 /**
- * GPU marshaller for the Mona-Lisa problem of the example cuda-worker.
+ * The evaluation marshaller of the Mona-Lisa problem of the example cuda-worker.
  *
  * The generic prepare/reconcile plumbing (itemDimension / pack / unpack) is inherited from
  * GGenomeMarshallerT; this class supplies only the problem-specific device pieces, the last four

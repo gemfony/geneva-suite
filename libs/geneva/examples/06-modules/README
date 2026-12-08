@@ -11,5 +11,5 @@ Read them in this order:
   2. loadable-oa          -- an optimization algorithm as a module, loaded with
                              --module and selected by its mnemonic
 
-A module that carries a problem together with its GPU marshaller is shown in
+A module that carries a problem together with its evaluation marshaller is shown in
 ../05-gpu/loadable-gpu.

@@ -105,10 +105,6 @@ static BenchmarkConfig loadConfig(const std::string &config_file) {
     ) << "The path to the GFunctionIndividual configuration file";
     gpb.registerFileParameter("output_dir", cfg.output_dir, cfg.output_dir)
         << "The directory into which the output CSV files are written";
-    gpb.registerFileParameter("batch_size", cfg.batch_size, cfg.batch_size)
-        << "The GPU consumer batch size (0 = flush by timeout)";
-    gpb.registerFileParameter("flush_timeout_ms", cfg.flush_timeout_ms, cfg.flush_timeout_ms)
-        << "The GPU consumer flush timeout in milliseconds (used when batch_size == 0)";
 
     gpb.registerFileParameter("algo_tags", algo_tags, algo_tags)
         << "Free labels for the algorithm entries, one per entry (e.g. ea_pop100)";

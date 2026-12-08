@@ -302,13 +302,13 @@ struct GCUDABackendT<scalar_type>::Impl {
      * @brief Uploads a batch: grows the device buffers to fit it, copies the parameters and, when
      * they changed, the problem constants, and zeroes the results, so that an item the kernel
      * leaves unwritten reads 0, not the value of an earlier batch. The context is current.
-     * @param batch The batch (one result per item)
+     * @param batch The batch (n_results results per item)
      * @param scratch_bytes_per_item The device memory of each item for the kernel's own use
      */
     void upload(const BatchView<scalar_type> &batch, std::size_t scratch_bytes_per_item) {
         const GCUDADriver &drv = cudaDriver();
         const std::size_t param_bytes = batch.n_items * batch.dim * sizeof(scalar_type);
-        const std::size_t result_bytes = batch.n_items * sizeof(scalar_type);
+        const std::size_t result_bytes = batch.n_items * batch.n_results * sizeof(scalar_type);
         const std::span<const std::byte> pconst = batch.constants;
         const std::size_t pconst_bytes =
             pconst.empty() ? 1 : pconst.size(); // avoid a 0-byte allocation
@@ -525,7 +525,7 @@ std::size_t GCUDABackendT<scalar_type>::itemsPerWave(
 }
 
 /**
- * @brief Evaluates a batch of work items on the GPU and writes one result value per item.
+ * @brief Evaluates a batch of work items on the GPU and writes n_results result values per item.
  *
  * Asks the kernel's needs for the launch geometry of the batch's dimension, refuses a geometry the
  * device cannot run (checkCudaLaunch()) and warns once about a batch larger than one wave
@@ -534,25 +534,19 @@ std::size_t GCUDABackendT<scalar_type>::itemsPerWave(
  * thread per item the launch has blocks of the configured size (block_x) and one thread per item;
  * with more, it has one block of exactly threads_per_item threads per item (grid = n_items), so
  * the kernel finds its item in blockIdx.x and joins the item's parts inside the block. Device
- * buffers grow lazily to fit the largest batch seen. The kernel writes one result per item and
- * no failures.
+ * buffers grow lazily to fit the largest batch seen. The kernel writes n_results results per
+ * item, row-major (result k of item i at i * n_results + k), and no failures.
  *
  * @tparam scalar_type The host-side scalar element type of the parameter/result buffers
  * @param batch The packed batch (parameters row-major, n_items * dim) and its result buffer
- * @throws GException before the launch if the batch asks for more than one result per item, or
- *         for a geometry the device cannot run; if a driver call fails
+ * @throws GException before the launch for a geometry the device cannot run; if a driver call
+ *         fails
  */
 template <typename scalar_type>
 void GCUDABackendT<scalar_type>::evaluate(const BatchView<scalar_type> &batch) {
     if(batch.n_items == 0) {
         return;
     }
-    Gem::Common::checkThat(
-        batch.n_results == 1,
-        "The CUDA backend evaluates one result per item, but the marshaller asks for ",
-        batch.n_results,
-        "; a kernel with several results per item is not supported yet"
-    );
     Gem::Common::checkThat(
         p_->needs != nullptr,
         "GCUDABackendT::evaluate(): the backend was not initialized"
@@ -583,12 +577,13 @@ void GCUDABackendT<scalar_type>::evaluate(const BatchView<scalar_type> &batch) {
     // Kernel ABI: evaluate(const scalar_type* params, int n_items, int dim,
     //                      const unsigned char* pconst, int pconst_size, scalar_type* results,
     //                      int threads_per_item, unsigned char* scratch,
-    //                      unsigned long long scratch_bytes_per_item)
+    //                      unsigned long long scratch_bytes_per_item, int n_results)
     // The driver reads only the arguments a kernel declares, so a kernel without scratch memory may
-    // end after threads_per_item.
+    // end after threads_per_item, and a kernel of one result per item after scratch_bytes_per_item.
     int pconst_size_arg = static_cast<int>(batch.constants.size());
     CUdeviceptr scratch = scratch_bytes_per_item > 0 ? p_->d_scratch : 0;
     auto scratch_bytes_arg = static_cast<unsigned long long>(scratch_bytes_per_item);
+    int n_results = static_cast<int>(batch.n_results);
     void *args[] = {
         &p_->d_params,
         &n_items,
@@ -598,7 +593,8 @@ void GCUDABackendT<scalar_type>::evaluate(const BatchView<scalar_type> &batch) {
         &p_->d_results,
         &threads_per_item,
         &scratch,
-        &scratch_bytes_arg
+        &scratch_bytes_arg,
+        &n_results
     };
 
     // One block per item with more than one thread per item, otherwise one thread per item.
@@ -627,7 +623,11 @@ void GCUDABackendT<scalar_type>::evaluate(const BatchView<scalar_type> &batch) {
     cuCheck(drv.ctxSynchronize(), "cuCtxSynchronize");
 
     cuCheck(
-        drv.memcpyDtoH(batch.results.data(), p_->d_results, batch.n_items * sizeof(scalar_type)),
+        drv.memcpyDtoH(
+            batch.results.data(),
+            p_->d_results,
+            batch.n_items * batch.n_results * sizeof(scalar_type)
+        ),
         "cuMemcpyDtoH(results)"
     );
 }

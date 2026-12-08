@@ -79,8 +79,6 @@ struct BenchmarkConfig {
     std::uint32_t n_dimensions{10};        ///< Parameter dimension
     std::size_t n_runs{30};                ///< Runs per algorithm entry
     std::string individual_config_file{Individuals::GFunctionIndividualFactory().configFile()};
-    std::size_t batch_size{0};              ///< 0 = flush by timeout
-    std::uint32_t flush_timeout_ms{50};     ///< Flush timeout in ms (batch_size==0)
     std::string output_dir{"."};            ///< Directory for output CSV files
     std::vector<AlgorithmEntry> algorithms; ///< Algorithm entries to benchmark
 };
@@ -182,7 +180,7 @@ private:
 class GAlgorithmBenchmarkRunner {
 public:
     /**
-     * @brief Constructs the runner. The GPU consumer must already be registered as the process
+     * @brief Constructs the runner. The batch consumer must already be registered as the process
      * consumer (GConsumerRegistryT::setConsumer) before run() is called; each algorithm submits
      * through it automatically.
      */

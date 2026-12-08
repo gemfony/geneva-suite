@@ -33,7 +33,7 @@
  * @file GImageScalar.hpp
  *
  * The scalar of example cuda-worker (the Mona-Lisa problem): genome parameters, host rasteriser,
- * GPU marshaller, device ABI and the runtime CUDA kernel all use float. A consumer GPU runs FP64
+ * evaluation marshaller, device ABI and the runtime CUDA kernel all use float. A consumer GPU runs FP64
  * at a fraction of its FP32 rate, and an 8-bit image needs no more than float.
  */
 

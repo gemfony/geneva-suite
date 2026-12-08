@@ -3,7 +3,7 @@
 Per-library documentation directory for the **Courtier** library
 (consumer-based parallelisation framework: one consumer per process held
 in the `GConsumerRegistry` -- local thread-pool / websocket / MQTT / MPI /
-optional GPU consumers -- the launcher, command-container protocol,
+batch consumers with their evaluation backends -- the launcher, command-container protocol,
 processing-container CRTP).
 
 ## Building the docs

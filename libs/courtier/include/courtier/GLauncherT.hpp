@@ -77,6 +77,7 @@
 #include "courtier/GConsumerSpec.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/GProcessable.hpp"
+#include "courtier/batch/GBackendModule.hpp" // backendContributionHandler()
 #include "courtier/consumers/GMPIConsumerConfig.hpp"
 #include "courtier/consumers/GMqttConsumerConfig.hpp"
 #include "courtier/consumers/GStdThreadConsumerConfig.hpp"
@@ -327,7 +328,8 @@ public:
  *  2. the configuration file (keys "consumer", "modules", the description's);
  *  3. an early parse of --consumer, --module and the description's early options; the modules
  *     are loaded (configuration, addModulePath(), --module, the description's), each with the
- *     consumer handler and the description's handlers; then, if none of them provides the chosen
+ *     handlers of consumers and evaluation backends and the description's handlers; then, if none
+ *     of them provides the chosen
  *     consumer, its module from setConsumerModules() or the description's location;
  *  4. the full parse: the launcher's, the chosen consumer's (the consumers share option names,
  *     so only the chosen one's are known), the description's and the program's options; --help
@@ -737,7 +739,8 @@ void GLauncherT<processable_type>::loadModules_(GProducerDescriptionI &descripti
         file_modules_,
         std::vector<std::string>(),
         Gem::Common::VAR_IS_SECONDARY,
-        "Modules (.so) loaded at the start, e.g. consumer modules. Repeated --module options add "
+        "Modules (.so) loaded at the start, e.g. consumer or evaluation-backend modules. Repeated "
+        "--module options add "
         "to "
         "this list."
     );
@@ -786,7 +789,8 @@ void GLauncherT<processable_type>::loadModules_(GProducerDescriptionI &descripti
     }
 
     std::vector<Gem::Common::GContributionHandler> handlers{
-        consumerContributionHandler<processable_type>()
+        consumerContributionHandler<processable_type>(),
+        Batch::backendContributionHandler()
     };
     for(auto &handler : description.moduleHandlers()) {
         handlers.push_back(std::move(handler));

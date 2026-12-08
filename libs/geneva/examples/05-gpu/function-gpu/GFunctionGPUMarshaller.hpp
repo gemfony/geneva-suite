@@ -49,9 +49,9 @@ namespace Gem::Geneva::FunctionGPU {
 
 /******************************************************************************/
 /**
- * @brief The GPU marshaller for the GFunctionIndividual benchmark-function demo.
+ * @brief The evaluation marshaller for the GFunctionIndividual benchmark-function demo.
  *
- * This is the whole GPU-specific contribution a problem makes: it adapts a batch of GFunctionIndividuals
+ * This is the whole device-specific contribution a problem makes: it adapts a batch of GFunctionIndividuals
  * to the device kernel. A concrete marshaller adds little, because
  * Gem::Geneva::GGenomeMarshallerT supplies the mechanical part -- itemDimension() / pack() / unpack()
  * are all inherited. Only

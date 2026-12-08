@@ -38,6 +38,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -112,18 +113,22 @@ struct ProgramBatchResults {
 /**
  * @brief Evaluates a batch with ONE call of the external program of @p config:
  * `program [custom_options] --evaluate --input=FILE --output=FILE [--constants=FILE]`, in a run
- * directory of its own. The documents are those of docs/external-program.md, with n_individuals the
- * size of the batch: the parameter document carries the values of each item in `vars`, the result
- * document `isValid` and `results[].rawResult` per item. The problem constants, if there are any,
- * are one more file of raw bytes. A call that ends otherwise than with exit status 0, reaches the
- * time limit, or writes no or a malformed result document fails every item with the reason;
- * `isValid: false` fails its item alone.
+ * directory of its own. This is the one writer of the parameter document and the one reader of the
+ * result document of docs/external-program.md, with n_individuals the size of the batch: the
+ * parameter document carries the values of each item in `vars`, the result document `isValid` and
+ * `results[].rawResult` per item. A user that evaluates one candidate at a time (a user such as
+ * Geneva's external evaluator individual) calls it with a batch of one. The problem constants, if
+ * there are any, are one more file of raw bytes. A call that ends otherwise than with exit status 0,
+ * reaches the time limit, or writes no or a malformed result document fails every item with the
+ * reason; `isValid: false` fails its item alone.
  * @param config The program and its limits
  * @param parameters n_items * dim values, row-major
  * @param n_items The items of the batch
  * @param dim The values of one item
  * @param constants The problem constants (may be empty)
  * @param n_results The results of one item
+ * @param run_id The run id the parameter document carries
+ * @param parameter_file The name of the parameter document in the run directory
  * @return The results and the failures
  */
 [[nodiscard]] ProgramBatchResults evaluateWithProgram(
@@ -132,7 +137,9 @@ struct ProgramBatchResults {
     std::size_t n_items,
     std::size_t dim,
     std::span<const std::byte> constants,
-    std::size_t n_results
+    std::size_t n_results,
+    std::string_view run_id = "0",
+    std::string_view parameter_file = "parameters.json"
 );
 
 /******************************************************************************/
@@ -200,6 +207,11 @@ public:
         for(std::size_t i = 0; i < batch.n_items; ++i) {
             batch.failures[i] = out.failures[i];
         }
+    }
+
+    /** @brief Writes PROGRAM_BACKEND_CONFIG_FILE's defaults, keeping present values */
+    void materializeConfigFile() const override {
+        (void)Gem::Common::readSettings<GProgramBackendConfig>(config_file_);
     }
 
     /** @brief The name the backend is registered under @return PROGRAM_BACKEND_NAME */

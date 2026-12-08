@@ -90,6 +90,13 @@ public:
      * @return The backend's name
      */
     [[nodiscard]] virtual std::string name() const = 0;
+
+    /**
+     * @brief Writes the backend's configuration file with its defaults, keeping the values of a
+     * present one (--update_configs). Default: the backend has no file.
+     */
+    virtual void materializeConfigFile() const { /* no file */
+    }
 };
 
 /******************************************************************************/
@@ -118,6 +125,11 @@ public:
     /** @brief A provider under @p name @param name The name in the registry */
     explicit GBackendProviderT(std::string name)
       : name_(std::move(name)) { /* nothing */
+    }
+
+    /** @brief A provider under the name the backend gives itself (its name()) */
+    GBackendProviderT()
+      : name_(backend_type().name()) { /* nothing */
     }
 
     /** @brief A new backend @return It */
