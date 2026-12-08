@@ -150,7 +150,7 @@ public:
      */
     void addOptions(Gem::Common::GParserBuilder &gpb) override;
     /**
-     * @brief Random numbers and the archive check, by role; on the submitter the check of the
+     * @brief Random numbers, by role; on the submitter the check of the
      * chain (-a, the key optimization_algorithms)
      * @param role The role of the process
      * @throws GException for a malformed entry of -a
