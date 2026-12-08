@@ -66,6 +66,7 @@
 #include "GImageMonitor.hpp" // the start population
 #include "GMonaLisaGPUMarshaller.hpp"
 #include "GMonaLisaProblem.hpp" // loadTarget()
+#include "geneva/testing/GBatchParityTests.hpp"
 #include "geneva/testing/GIndividualTests.hpp"
 
 using namespace Gem::Geneva;
@@ -957,6 +958,57 @@ TEST_CASE("The GPU kernel scores an individual as the CPU does", "[examples][mon
         // score, one verification run 7.1e-7 (500 triangles); a tile left out of the CPU score moved it by
         // 5e-4 to 1e-2 of it and more (median 1.5e-2, 112 checks)
         checkParity(5e-6, measure);
+    }
+}
+
+// The batch path -- the marshaller packs the individuals, the CUDA backend scores them with the
+// kernel -- gives every individual the score of its own evaluate(), with every fitness measure. The
+// individuals are random and made unambiguous() as in checkParity(), so the two sides may differ
+// only by the rounding of the sums (measured on an RTX 4090: equal for all 24 individuals; the
+// tolerance is that of the kernel's own parity check); a parameter packed out of place, a result
+// read from another individual or a target the kernel misreads moves the score by far more.
+TEST_CASE("The batch path scores an individual as evaluate() does", "[examples][monalisa][gpu]") {
+    for(auto const measure : BUILT_MEASURES) {
+        INFO(Gem::Common::enumName(measure));
+        MonaLisa::loadTarget(GIMAGE_TEST_TARGET, measure);
+        const MonaLisa::GMonaLisaGPUMarshaller marshaller;
+        Gem::Courtier::Batch::GCUDABackendT<float> backend;
+        backend.acquireKernel(
+            Gem::Courtier::Batch::KernelSpec{
+                .path = GIMAGE_TEST_KERNEL,
+                .definitions = marshaller.kernelDefinitions()
+            },
+            marshaller
+        );
+        GImageIndividual::Config c;
+        c.n_triangles = 40;
+        c.mutate_alpha_channel = true;
+        c.min_opaqueness = 0.; // so that unambiguous() may make a triangle transparent
+        const MonaLisa::Target &target = MonaLisa::target();
+        const double largest = Gem::Geneva::Testing::checkBatchParity<GImageIndividual>(
+            marshaller,
+            backend,
+            {.n_individuals = 6,
+             .relative_tolerance = 5e-6,
+             .make_individual =
+                 [&] {
+                     auto ind = std::make_shared<GImageIndividual>();
+                     ind->setGenome(GImageIndividual::buildGenome(c));
+                     GImageIndividual::applyConfig(*ind, c);
+                     return ind;
+                 },
+             .prepare =
+                 [&](GImageIndividual &ind) {
+                     const auto values = ind.parameterValues<gimage_fp_t>();
+                     ind.setParameterValues<gimage_fp_t>(unambiguous(
+                         std::vector<float>(values.begin(), values.end()),
+                         target.width,
+                         target.height
+                     ));
+                 }}
+        );
+        INFO("largest relative deviation " << largest);
+        CHECK(largest <= 5e-6);
     }
 }
 
