@@ -29,12 +29,11 @@
 
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
-#include "common/GLogger.hpp"
 #include "dietrich/GPlotDesigner.hpp"
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <ranges>
 #include <span>
 #include <string>

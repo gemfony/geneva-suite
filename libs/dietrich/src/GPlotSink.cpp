@@ -42,6 +42,9 @@
 #include "common/GExceptions.hpp"
 #include "common/record/GCsvSink.hpp"
 #include "dietrich/plotting/GPlotDesigner.hpp"
+#include <cstddef>
+#include <span>
+#include <vector>
 
 namespace Gem::Dietrich {
 
