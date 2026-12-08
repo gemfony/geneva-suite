@@ -51,11 +51,10 @@ namespace Gem::Geneva::FunctionGPU {
 /**
  * @brief The evaluation marshaller for the GFunctionIndividual benchmark-function demo.
  *
- * This is the whole device-specific contribution a problem makes: it adapts a batch of GFunctionIndividuals
- * to the device kernel. A concrete marshaller adds little, because
- * Gem::Geneva::GGenomeMarshallerT supplies the mechanical part -- itemDimension() / pack() / unpack()
- * are all inherited. Only
- * two things are genuinely problem-specific:
+ * This is the whole device-specific contribution a problem makes: it adapts a batch of
+ * GFunctionIndividuals to the device kernel. A concrete marshaller adds little, because
+ * Gem::Geneva::GGenomeMarshallerT supplies the mechanical part -- itemDimension() / pack() /
+ * unpack() are all inherited. Only two things are genuinely problem-specific:
  *
  *  - @c problemConstants() -- the opaque blob the kernel also needs. Here it is a single int: the benchmark
  *    function id (matching @c Gem::Geneva::Benchmarks::FUNC_*), so one kernel serves any of the demo

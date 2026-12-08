@@ -118,8 +118,8 @@ struct ProgramBatchResults {
  * parameter document carries the values of each item in `vars`, the result document `isValid` and
  * `results[].rawResult` per item. A user that evaluates one candidate at a time (a user such as
  * Geneva's external evaluator individual) calls it with a batch of one. The problem constants, if
- * there are any, are one more file of raw bytes. A call that ends otherwise than with exit status 0,
- * reaches the time limit, or writes no or a malformed result document fails every item with the
+ * there are any, are one more file of raw bytes. A call that ends otherwise than with exit status
+ * 0, reaches the time limit, or writes no or a malformed result document fails every item with the
  * reason; `isValid: false` fails its item alone.
  * @param config The program and its limits
  * @param parameters n_items * dim values, row-major

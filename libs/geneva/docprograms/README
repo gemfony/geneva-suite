@@ -59,6 +59,18 @@ benchmark_function_plots
                         benchmark-parabola-2d.C
                       Nothing is random; a rerun writes the same figures.
 
+Listings
+--------
+
+own_backend           An evaluation backend of one's own for the batch consumer:
+                      the parabola's fitness of a whole packed batch on the
+                      CPU, four partial sums per row that the compiler
+                      vectorizes. It checks that the backend gives each
+                      individual the fitness of its evaluate() (within the
+                      rounding of the reordered sum), registers the backend by
+                      name, names it in config/GBatchConsumer.json and runs a
+                      short evolutionary algorithm through it. Writes no figure.
+
 The guide's code
 ----------------
 

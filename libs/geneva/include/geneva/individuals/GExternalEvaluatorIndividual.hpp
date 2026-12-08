@@ -71,10 +71,9 @@ inline constexpr std::chrono::seconds GEEI_DEFAULT_EVALUATION_TIME_LIMIT{0};
 
 /******************************************************************************/
 /**
- * This individual calls an external program to evaluate a given set of parameters.
- * Data exchange happens partially through the GNumericParameterT class. The
- * structure of the individual is determined from information given by the external
- * program. Currently double-, bool- and std::int32_t values are supported.
+ * This individual calls an external program to evaluate a given set of parameters. The
+ * structure of the individual is determined from information given by the external program; its
+ * parameters are double values.
  *
  * External programs should understand at least the following command line
  * arguments with obvious meanings

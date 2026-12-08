@@ -29,10 +29,11 @@
 
 /**
  * @file
- * The module glue that turns GGPUParaboloid into a RUNTIME-LOADABLE module carrying TWO contributions in one
- * shared object -- the optimization individual AND its evaluation marshaller. This is the North Star of the loadable
- * module scheme: with both in one .so, `--individual libGGPUParaboloid.so --consumer batch` runs a
- * runtime-loaded problem entirely on the device.
+ * The module glue that turns GGPUParaboloid into a RUNTIME-LOADABLE module carrying TWO
+ * contributions in one shared object -- the optimization individual AND its evaluation marshaller.
+ * This is the North Star of the loadable module scheme: with both in one .so,
+ * `--individual libGGPUParaboloid.so --consumer batch` runs a runtime-loaded problem entirely on
+ * the device.
  *
  * The single-contribution author helpers (individualManifest / oaManifest / marshallerManifest) each emit a
  * one-entry manifest; a module carrying SEVERAL contributions hand-assembles the manifest from the same

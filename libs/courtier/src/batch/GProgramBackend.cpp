@@ -32,7 +32,6 @@
 #include <chrono>
 #include <cstddef>
 #include <span>
-#include <sstream>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -56,16 +55,6 @@ namespace {
 constexpr std::string_view RESULT_FILE = "result.json";
 /// The problem constants of a call in its run directory
 constexpr std::string_view CONSTANTS_FILE = "constants.bin";
-
-/**
- * @brief An argument naming a file in the run directory, for the program
- * @param option The option, e.g. "--input="
- * @param name The file's name in the run directory
- * @return The option with the file's absolute path
- */
-std::string runFileArgument(std::string_view option, std::string_view name) {
-    return std::string(option) + std::string(Gem::Common::RUN_DIRECTORY) + "/" + std::string(name);
-}
 
 /**
  * @brief The parameter document of a batch (docs/external-program.md, n_individuals the batch size)
@@ -151,21 +140,6 @@ void readResultDocument(
     }
 }
 
-/**
- * @brief The reason of a failed call, with the command and the last lines of its output
- * @param what What happened
- * @param run The run
- * @return The reason
- */
-std::string failureOf(const std::string &what, const Gem::Common::GFileExchangeResult &run) {
-    std::ostringstream message;
-    message << what << '\n' << "Command: " << run.program.command << '\n';
-    if(not run.output_tail.empty()) {
-        message << "Last lines of the program's output:" << '\n' << run.output_tail << '\n';
-    }
-    return message.str();
-}
-
 } // namespace
 
 /******************************************************************************/
@@ -192,19 +166,16 @@ ProgramBatchResults evaluateWithProgram(
 
     Gem::Common::GFileExchangeSpec spec;
     spec.program = config.program_name;
-    std::istringstream words(config.custom_options.value_or(""));
-    for(std::string word; words >> word;) {
-        spec.arguments.push_back(std::move(word));
-    }
+    spec.arguments = Gem::Common::optionWords(config.custom_options.value_or(""));
     spec.arguments.emplace_back("--evaluate");
-    spec.arguments.push_back(runFileArgument("--input=", parameter_file));
-    spec.arguments.push_back(runFileArgument("--output=", RESULT_FILE));
+    spec.arguments.push_back(Gem::Common::runFileArgument("--input=", parameter_file));
+    spec.arguments.push_back(Gem::Common::runFileArgument("--output=", RESULT_FILE));
     spec.inputs.emplace_back(
         parameter_file,
         Gem::Common::prettyPrintJson(parameterDocument(parameters, n_items, dim, n_results, run_id))
     );
     if(not constants.empty()) {
-        spec.arguments.push_back(runFileArgument("--constants=", CONSTANTS_FILE));
+        spec.arguments.push_back(Gem::Common::runFileArgument("--constants=", CONSTANTS_FILE));
         spec.inputs.emplace_back(
             CONSTANTS_FILE,
             std::string(reinterpret_cast<const char *>(constants.data()), constants.size())
@@ -222,19 +193,23 @@ ProgramBatchResults evaluateWithProgram(
             failure = reason;
         }
     };
-    if(run.program.end != Gem::Common::ProgramEnd::EXITED || run.program.code != 0) {
-        fail_all(failureOf(
-            "The external program " + Gem::Common::howItEnded(run.program, time_limit),
-            run
-        ));
+    if(not Gem::Common::exitedWithSuccess(run.program)) {
+        fail_all(
+            Gem::Common::fileExchangeFailure(
+                "The external program " + Gem::Common::howItEnded(run.program, time_limit),
+                run
+            )
+        );
         return out;
     }
     if(not run.result) {
-        fail_all(failureOf(
-            "The external program exited with 0 but wrote no result file " +
-                std::string(RESULT_FILE),
-            run
-        ));
+        fail_all(
+            Gem::Common::fileExchangeFailure(
+                "The external program exited with 0 but wrote no result file " +
+                    std::string(RESULT_FILE),
+                run
+            )
+        );
         return out;
     }
     try {
@@ -242,10 +217,13 @@ ProgramBatchResults evaluateWithProgram(
     }
     catch(const std::exception &e) {
         std::ranges::fill(out.results, 0.);
-        fail_all(failureOf(
-            std::string("The result document of the external program is malformed: ") + e.what(),
-            run
-        ));
+        fail_all(
+            Gem::Common::fileExchangeFailure(
+                std::string("The result document of the external program is malformed: ") +
+                    e.what(),
+                run
+            )
+        );
     }
     return out;
 }

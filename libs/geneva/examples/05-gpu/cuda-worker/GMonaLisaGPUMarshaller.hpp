@@ -53,13 +53,15 @@ namespace Gem::Geneva::MonaLisa {
  * GGenomeMarshallerT; this class supplies only the problem-specific device pieces, the last four
  * as courtier's GCUDAKernelNeedsI, which the CUDA backend asks for:
  *
- * problemConstants()  packs, as scalars, [W, H, target(W*H*3)] -- the loaded target image; for
+ * packedContainers()  "triangles" (10 scalars per triangle), then "background" (3 scalars).
+ * problemConstants()  packs, as scalars, the container table of the two (GGenomeMarshallerT::
+ *                     containerTable(): [2, offset, length, offset, length]), then
+ *                     [W, H, target(W*H*3)] -- the loaded target image; for
  *                     multi_resolution followed by [weight1, weight2, level1, level2] (Pyramid),
  *                     for ssim by [window weights, the target's window statistics]
  *                     (SsimStatistics), for ms_ssim by the same for scale 1 and then per scale
  *                     2..5 [the target at that scale, its window statistics] (MsSsimStatistics).
- *                     Built and uploaded once. NT and the background come from the per-item
- *                     parameters.
+ *                     Built and uploaded once, after the first batch is packed.
  * kernelDefinitions() MONALISA_FITNESS_MEASURE, the run's fitness measure (FitnessMeasure), so the
  *                     kernel is compiled for that measure only.
  * parallelWorkPerItem() 256 cooperating threads per individual, one pixel of a tile each.
@@ -82,14 +84,22 @@ class GMonaLisaGPUMarshaller final
   , public Gem::Courtier::Batch::GCUDAKernelNeedsI {
 public:
     //! [monalisa-marshaller]
-    [[nodiscard]] std::vector<std::byte> problemConstants() const override {
-        return problemConstantsOf(target());
+    [[nodiscard]] std::vector<std::string> packedContainers() const override {
+        return {"triangles", "background"};
     }
 
-    /** @brief The problem constants of the target @p t in the layout of its fitness measure */
-    [[nodiscard]] static std::vector<std::byte> problemConstantsOf(const Target &t) {
-        std::vector<gimage_fp_t> blob;
-        blob.reserve(2 + t.rgb.size());
+    [[nodiscard]] std::vector<std::byte> problemConstants() const override {
+        return problemConstantsOf(target(), containerTable());
+    }
+
+    /**
+     * @brief The problem constants of the target @p t in the layout of its fitness measure, behind
+     * the container table @p table of the packed rows
+     */
+    [[nodiscard]] static std::vector<std::byte>
+    problemConstantsOf(const Target &t, const std::vector<gimage_fp_t> &table) {
+        std::vector<gimage_fp_t> blob(table);
+        blob.reserve(table.size() + 2 + t.rgb.size());
         blob.push_back(static_cast<gimage_fp_t>(t.width));
         blob.push_back(static_cast<gimage_fp_t>(t.height));
         // The target image already uses the selected scalar -- pack it natively.
@@ -135,11 +145,16 @@ public:
     }
 
     /**
-     * @brief The kernel's shared memory (kernels/monalisa_eval.cu), for an individual of
-     * @p dim scalars; see kernelSharedBytes(). The CUDA backend refuses more than a block gets.
+     * @brief The kernel's shared memory (kernels/monalisa_eval.cu), for the triangles of the
+     * container "triangles" of the batch; see kernelSharedBytes(). The CUDA backend refuses more
+     * than a block gets.
      */
-    [[nodiscard]] std::size_t sharedMemoryPerBlock(std::size_t dim) const override {
-        return kernelSharedBytes((dim - 3) / 10, target().measure);
+    [[nodiscard]] std::size_t sharedMemoryPerBlock(std::size_t /*dim*/) const override {
+        // The table is [2, triangles offset, triangles length, background offset, length]
+        return kernelSharedBytes(
+            static_cast<std::size_t>(containerTable()[2]) / 10,
+            target().measure
+        );
     }
 
     /** @brief The device memory of an individual the kernel needs; see kernelScratchBytes(). */

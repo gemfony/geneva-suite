@@ -62,11 +62,12 @@ when present but are never required:
    run time: a hap built with AVX2 needs a CPU with AVX2 (Intel and AMD since
    2013 and 2015).
  - A CUDA-capable NVIDIA GPU: enables the optional CUDA backend of the batch
-   consumer and an optional CUDA random-number backend. Without a usable CUDA toolkit the random numbers
-   come from the CPU (SIMD where available) and the CUDA backend is not built, so
-   evaluations run on the CPU. Even with the backend, random numbers
-   come from the CPU unless a program chooses the GPU (hap's
-   setUseGpuRandomNumbers(); in a Geneva program the option gpu_random_numbers).
+   consumer and an optional CUDA random-number backend. Without a usable CUDA
+   toolkit the random numbers come from the CPU (SIMD where available) and the
+   CUDA backend is not built, so evaluations run on the CPU. Even with the
+   backend, random numbers come from the CPU unless a program chooses the GPU
+   (hap's setUseGpuRandomNumbers(); in a Geneva program the option
+   gpu_random_numbers).
 
 
 Prerequisites

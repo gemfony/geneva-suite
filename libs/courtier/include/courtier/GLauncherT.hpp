@@ -739,10 +739,8 @@ void GLauncherT<processable_type>::loadModules_(GProducerDescriptionI &descripti
         file_modules_,
         std::vector<std::string>(),
         Gem::Common::VAR_IS_SECONDARY,
-        "Modules (.so) loaded at the start, e.g. consumer or evaluation-backend modules. Repeated "
-        "--module options add "
-        "to "
-        "this list."
+        "Modules (.so) loaded at the start, e.g. consumer or evaluation-backend modules. "
+        "Repeated --module options add to this list."
     );
     description.addConfiguration(gpb_);
     // --help and --show_all write no file into the run directory: without the file, the defaults
