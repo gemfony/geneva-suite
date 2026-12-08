@@ -35,7 +35,12 @@
 #include <fstream>
 #include <ios>
 #include <iterator>
+#include <sstream>
+#include <string>
+#include <string_view>
 #include <system_error>
+#include <utility>
+#include <vector>
 
 // Geneva header files go here
 #include "common/GChecks.hpp"
@@ -223,6 +228,38 @@ runWithFileExchange(GFileExchangeSpec const &spec, std::filesystem::path const &
         result.result = loadTextDataFromFile(dir / spec.result);
     }
     return result;
+}
+
+/******************************************************************************/
+
+/******************************************************************************/
+std::vector<std::string> optionWords(std::string_view options) {
+    std::vector<std::string> words;
+    std::istringstream stream{std::string(options)};
+    for(std::string word; stream >> word;) {
+        words.push_back(std::move(word));
+    }
+    return words;
+}
+
+/******************************************************************************/
+std::string runFileArgument(std::string_view option, std::string_view name) {
+    return std::string(option) + std::string(RUN_DIRECTORY) + "/" + std::string(name);
+}
+
+/******************************************************************************/
+bool exitedWithSuccess(GProgramResult const &run) {
+    return run.end == ProgramEnd::EXITED and run.code == 0;
+}
+
+/******************************************************************************/
+std::string fileExchangeFailure(std::string const &what, GFileExchangeResult const &run) {
+    std::ostringstream message;
+    message << what << '\n' << "Command: " << run.program.command << '\n';
+    if(not run.output_tail.empty()) {
+        message << "Last lines of the program's output:" << '\n' << run.output_tail << '\n';
+    }
+    return message.str();
 }
 
 /******************************************************************************/
