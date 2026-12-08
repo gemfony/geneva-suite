@@ -1451,10 +1451,11 @@ TEST_CASE(
 /******************************************************************************/
 // A POPULATED individual -- one carrying a non-null polymorphic owned member (a registered constraint) --
 // round-trips through both GArchive codecs. This exercises the polymorphic-pointer path end to end: the
-// constraint is dispatched from GProblemPolicy::constraints_ through GArchivePointerDispatchT, its wire
-// tag written by tagOf() and resolved by create() on load. An unregistered concrete type would throw
-// "unknown tag" at the read, so a clean round-trip that reconstructs the constraint proves the
-// GEM_REGISTER_ARCHIVABLE registration (GConstraintCombiner, registered in GConstraint.cpp).
+// constraint is written from GProblemPolicy::constraints_ through the registry of its hierarchy,
+// its wire tag written on save and resolved to its type on load. An unregistered concrete type
+// would throw "unknown tag" at the read, so a clean round-trip that reconstructs the constraint
+// proves the GEM_REGISTER_ARCHIVABLE registration (GConstraintCombiner, registered in
+// GConstraint.cpp).
 TEST_CASE(
     "GGenome: a populated individual (registered polymorphic constraint) round-trips through "
     "GArchive",

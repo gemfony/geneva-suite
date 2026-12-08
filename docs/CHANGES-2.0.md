@@ -1862,6 +1862,14 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **weft: `Gem::Weft::version()` returns `std::string_view`** (`weft/GWeft.hpp`), a view of the
   version literal stamped in at build time, valid for the whole run of the program. *Migration*
   (source-breaking where a `std::string` is needed): `std::string{Gem::Weft::version()}`.
+- **weft: one registry per hierarchy, entered only through `GEM_REGISTER_ARCHIVABLE` /
+  `registerArchivable<T>(tag)`.** Its entry holds a type's tag, factory and serialize thunks, so
+  every registered type is archivable and there is nothing left to cross-check: `GEM_REGISTER_TYPE`,
+  `GPolymorphicRegistryT::reg()`, `GArchivePointerDispatchT` and `archiveRegistrationGaps()`,
+  `archiveRegisteredHierarchyCount()`, `verifyArchiveRegistrations()` are removed, and with them
+  the start-up line "GArchive registration self-check passed". *Migration*: register a type with
+  `GEM_REGISTER_ARCHIVABLE(T)` (it needs a `serialize`); a private default constructor is reached
+  when the class befriends `Gem::Weft::GAccess`; drop calls of the check functions.
 - **dietrich: `Gem::Dietrich::defaultRole(PlotKind)` returns `std::string_view`**
   (`dietrich/plotting/GPlotSpec.hpp`), a view of a literal, valid for the whole run of the
   program. *Migration* (source-breaking where a `std::string` is initialized from it):

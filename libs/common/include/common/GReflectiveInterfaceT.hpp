@@ -128,8 +128,8 @@ struct GReflectiveInterfaceAccess {
      * needs it) and befriends this struct. The polymorphic-pointer registry factory
      * therefore reconstructs the type *here* -- where the friendship grants ctor
      * access -- rather than at the (non-friend) @c GEM_REGISTER_ARCHIVABLE site.
-     * @c registerArchivable routes through this whenever the concrete type is not
-     * publicly default-constructible.
+     * @c registerArchivable routes through this whenever weft's own shim
+     * (@c Gem::Weft::GAccess) cannot reach the default constructor.
      *
      * @tparam T The managed concrete class to construct
      * @return An owning pointer to a freshly default-constructed T

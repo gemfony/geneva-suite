@@ -273,6 +273,13 @@ struct GAccess {
     static T *construct_raw() {
         return new T();
     }
+
+    /**
+     * @brief Whether @ref construct_raw can build a @p T: it has a default constructor that is
+     * public, or private in a class that befriends this shim
+     */
+    template <typename T>
+    static constexpr bool CONSTRUCTIBLE = requires { new T(); };
 };
 
 /******************************************************************************/
@@ -293,7 +300,8 @@ std::unique_ptr<typename T::gemfony_common_root_t> gem_registry_construct_reflec
 
 /**
  * @brief Whether @ref gem_registry_construct_reflective can default-construct @p T. False here,
- * as weft knows no such shim; the library that defines the seam specializes it to whether its shim reaches @p T's default constructor (which may be private).
+ * as weft knows no such shim; the library that defines the seam specializes it to whether its
+ * shim reaches @p T's default constructor (which may be private).
  * @c registerArchivable asks it so that a class without any default constructor is refused at
  * compile time with a message of its own, instead of at link time or with the compiler's own
  * "no matching constructor".

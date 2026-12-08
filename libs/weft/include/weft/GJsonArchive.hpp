@@ -497,7 +497,8 @@ private:
     }
 
     // Throws the GWeftException of a malformed archive, naming the path of the value last taken
-    // from the first @p depth levels (all of them by default): built here, as only a failure needs it
+    // from the first @p depth levels (all of them by default); the path is built only here, as only
+    // a failure needs it
     [[noreturn]] void fail(const std::string &reason, std::size_t depth = SIZE_MAX) const {
         std::string where;
         for(const Cursor &c : std::span(stack_).first(std::min(depth, stack_.size()))) {
