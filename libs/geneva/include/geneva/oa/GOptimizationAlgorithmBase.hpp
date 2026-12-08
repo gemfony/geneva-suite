@@ -1155,52 +1155,27 @@ private:
     void updateStallCounter(const Fitness &best_eval);
 
     /**
-     * @brief This function returns true once a given time has passed.
-     */
-    [[nodiscard]] bool timedHalt() const;
-    /**
-     * @brief This function checks whether a minimum amount of time has passed.
-     */
-    [[nodiscard]] bool minTimePassed() const;
-
-    /**
      * @brief This function returns true once the quality has passed a given threshold.
      */
     [[nodiscard]] bool qualityHalt() const;
 
     /**
-     * @brief This function returns true once a given number of stalls has been exceeded in a row.
+     * @brief This function returns true once a given number of stalls has been exceeded in a row
+     * (never with max_stall_iterations 0).
      */
     [[nodiscard]] bool stallHalt() const;
 
-    /**
-     * @brief This function returns true once a maximum number of iterations has been exceeded.
-     */
-    [[nodiscard]] bool iterationHalt() const;
     /**
      * @brief This function returns true when the next iteration could exceed the maximum number of
      * evaluations.
      */
     [[nodiscard]] bool evaluationHalt() const;
-    /**
-     * @brief This function returns true when the minimum number of iterations has been passed.
-     */
-    [[nodiscard]] bool minIterationPassed() const;
-
-    /**
-     * @brief This function returns true if a stop was requested (Gem::Common::stopRequested()).
-     */
-    [[nodiscard]] bool stopRequestHalt() const;
 
     /**
      * @brief Triggers termination of the optimization run when a user-defined file is modified.
      */
     [[nodiscard]] bool touchHalt() const;
 
-    /**
-     * @brief A wrapper for customHalt_ that allows to emit the termination reason.
-     */
-    [[nodiscard]] bool customHalt() const;
     /**
      * @brief Custom setting of halt criteria.
      */
@@ -1212,27 +1187,9 @@ private:
     [[nodiscard]] bool halt() const;
 
     /**
-     * @brief Check whether the max-iteration halt is set.
-     */
-    [[nodiscard]] bool maxIterationHaltset() const;
-    /**
-     * @brief Check whether a halt criterion based on the number of stalls has been set.
-     */
-    [[nodiscard]] bool stallHaltSet() const;
-    /**
      * @brief Check whether a limit on the number of evaluations has been set.
      */
     [[nodiscard]] bool maxEvaluationsHaltSet() const;
-
-    /**
-     * @brief Check whether the max_duration-halt criterion has been set.
-     */
-    [[nodiscard]] bool maxDurationHaltSet() const;
-
-    /**
-     * @brief Check whether the quality-threshold halt-criterion has been set.
-     */
-    [[nodiscard]] bool qualityThresholdHaltSet() const;
 
     /**
      * @brief Whether the stall counter has reached the algorithm's stall-action threshold
