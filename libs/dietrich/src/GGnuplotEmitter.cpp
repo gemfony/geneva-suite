@@ -77,11 +77,8 @@ constexpr ScriptBackend GNUPLOT_BACKEND{
 constexpr int GNUPLOT_SURFACE_GRID = 50;
 
 /******************************************************************************/
-// Shared helpers for reading a GPlotColumn (the type-tagged float64 / int32 view a
-// plotter exposes via dataColumns()). These let every non-ROOT backend consume a
-// column generically; an int32 column streams as integers and exports as a real
-// int32 numpy array, while a double column is unchanged. Declared first so the
-// gnuplot, matplotlib and data sections below can all use them.
+// Reading a GPlotColumn (the type-tagged float64 / int32 view a plotter exposes via
+// dataColumns()); gnuplot draws the graph plotters, whose columns are float64.
 
 /**
  * @brief The double-typed value vector behind a column. Only valid for a column known
@@ -92,11 +89,9 @@ const std::vector<double> &asDoubleColumn(const GPlotColumn &c) {
 }
 
 /******************************************************************************/
-// Helpers backing the gnuplot backend. A "dataset" is one plotter's inline data
-// block (`x y ...` rows terminated by `e`); a "spec" is the leading
-// `'-' with <style> title "..."` fragment naming that dataset inside a (s)plot
-// command. The graph plotters expose their columns via the public const
-// column<I>() accessor added to GDataCollectorT.
+// Helpers backing the gnuplot backend. A "dataset" is one plotter's data, written as a `$Dn`
+// datablock; a "spec" is the `with <style> title "..."` fragment that draws that dataset inside a
+// (s)plot command.
 
 /**
  * @brief gnuplot's dash pattern of a line style ("-" a short dash, "_" a long one, "." a dot);
@@ -433,7 +428,7 @@ void emitMultiplot(
  * GGraph4D). Any other plotter type triggers a clear GException. The script
  * is terminal-agnostic (the caller / validity harness prepends `set terminal` and
  * `set output`): it lays the pads out as a `set multiplot` grid and, per pad, sets
- * the axis labels and title and emits a `plot`/`splot` with one inline dataset per
+ * the axis labels and title and emits a `plot`/`splot` that draws the datablock of each
  * primary-or-secondary plotter sharing that pad.
  *
  * The key follows the pad's legend description (GBasePlotter::legendEntries()): the datasets of
