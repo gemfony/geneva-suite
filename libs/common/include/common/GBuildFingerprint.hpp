@@ -77,8 +77,8 @@
 /******************************************************************************/
 /*
  * Compat struct version. Bump ONLY when the layout of GemCompat itself changes; the leading
- * struct_version / struct_size fields let a loader read this much under any toolchain skew and tolerate a
- * module built against a later (larger) struct.
+ * struct_version field lets a loader read this much under any toolchain skew, and a loader refuses a
+ * struct of another version.
  */
 #define GEM_COMPAT_STRUCT_VERSION 1u
 
@@ -115,7 +115,7 @@ extern "C" {
 
 struct GemCompat {
     std::uint32_t struct_version;  /* == GEM_COMPAT_STRUCT_VERSION                         */
-    std::uint32_t struct_size;     /* sizeof(GemCompat), for forward tolerance             */
+    std::uint32_t struct_size;     /* sizeof(GemCompat)                                    */
     std::uint32_t gem_version;     /* GEM_VERSION baked in at build time                   */
     std::uint32_t compiler_family; /* GEM_COMPILER_FAMILY_*                                */
     std::uint32_t compiler_major;
@@ -220,8 +220,8 @@ struct GemCompat {
 
 /*
  * UBSan has no predefined macro on GCC or Clang. CMake injects -DGEM_ABI_UBSAN_ACTIVE=1 when the
- * undefined-behaviour sanitizer is enabled; default off. Conservative -- plain UBSan is link-compatible
- * with uninstrumented code, so this bit is informational.
+ * undefined-behaviour sanitizer is enabled; default off. The bit is part of abi_flags, which the
+ * loader matches exactly, so that a UBSan module and an uninstrumented host are told apart.
  */
 #if defined(GEM_ABI_UBSAN_ACTIVE) && (GEM_ABI_UBSAN_ACTIVE + 0)
 #define GEM_FP_FLAG_UBSAN GEM_ABI_FLAG_UBSAN

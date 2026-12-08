@@ -126,34 +126,6 @@ inline constexpr bool is_optional_v<std::optional<T>> = true;
 
 /******************************************************************************/
 /**
- * @brief Converts a scalar configuration value to its on-disk string form.
- * @tparam T The scalar parameter type
- * @param v The value to convert
- * @return The string stored under a parameter's "value"/"default" key
- */
-template <typename T>
-std::string cfgScalarToString(T const &v) {
-    if constexpr(std::is_same_v<T, std::string>) {
-        return v; // stored verbatim so embedded spaces survive
-    }
-    else if constexpr(std::is_same_v<T, bool>) {
-        return v ? "true" : "false";
-    }
-    else if constexpr(std::is_same_v<T, std::int8_t> || std::is_same_v<T, std::uint8_t>) {
-        // Render (u)int8_t numerically (via a wider integer), not as the character it aliases.
-        using wider = std::conditional_t<std::is_signed_v<T>, int, unsigned int>;
-        return Gem::Common::to_string(static_cast<wider>(v));
-    }
-    else if constexpr(IntegralDuration<T>) {
-        return std::to_string(v.count()); // the count, in the duration's unit
-    }
-    else {
-        return Gem::Common::to_string(v);
-    }
-}
-
-/******************************************************************************/
-/**
  * @brief Names, for an error text, what a configuration value of type T must be.
  * @tparam T The type of the value
  * @return "a boolean (true, false, 1 or 0)", "an integer from 0 to 255" (an 8-bit integer), "an
@@ -202,8 +174,8 @@ std::string cfgExpectedValue() {
 /******************************************************************************/
 /**
  * @brief Parses an on-disk scalar string back into its parameter type (inverse of
- * cfgScalarToString), with the collection's strict reader Gem::Common::parseWhole(): a value that
- * does not read as a whole as its type is refused, never read as far as it goes or wrapped around.
+ * Gem::Common::to_string()), with the collection's strict reader Gem::Common::parseWhole(): a value
+ * that does not read as a whole as its type is refused, never read as far as it goes or wrapped around.
  * Besides parseWhole()'s cases, refused is a value the type's own reader fails on (a number that is
  * none of an enum's values, see gem_enum_names()).
  * @tparam T The scalar parameter type
@@ -235,8 +207,8 @@ T cfgScalarFromString(std::string const &s, std::string const &key) {
  * as the JSON string of its name (every enumeration of a configuration file has a name table,
  * gem_enum_names(); this is checked at compile time); strings are stored as JSON strings, a
  * duration as the JSON number of its count; everything else is stored as a JSON string produced
- * by cfgScalarToString, preserving that type's to_string/from_string round-trip. A std::optional
- * that is not set is JSON null. The read path is cfgScalarFromJson().
+ * by Gem::Common::to_string(), preserving that type's to_string/from_string round-trip. A
+ * std::optional that is not set is JSON null. The read path is cfgScalarFromJson().
  * @tparam T The scalar parameter type
  * @param v The value to convert
  * @return The JSON value stored under a parameter's "value"/"default" key
@@ -273,7 +245,7 @@ boost::json::value cfgScalarToJson(T const &v) {
                                : boost::json::value(v.number().value());
     }
     else {
-        return boost::json::value(cfgScalarToString(v));
+        return boost::json::value(Gem::Common::to_string(v));
     }
 }
 
@@ -403,12 +375,7 @@ T cfgEnumFromJson(boost::json::value const &v, std::string const &key) {
         if(const std::optional<T> value = enumFromName<T>(name)) {
             return *value;
         }
-        std::vector<std::string> names;
-        names.reserve(enum_names_v<T>.size());
-        for(auto const &entry : enum_names_v<T>) {
-            names.emplace_back(entry.second);
-        }
-        const std::optional<std::string> nearest = nearestName(name, names);
+        const std::optional<std::string> nearest = nearestName(name, enumNames<T>());
         throw GException(
             GErrorStreamer()
             << "The configuration entry \"" << key << "\" has the name "
@@ -418,13 +385,15 @@ T cfgEnumFromJson(boost::json::value const &v, std::string const &key) {
             << '\n'
         );
     }
-    if(v.is_int64() || v.is_uint64()) {
-        for(auto const &entry : enum_names_v<T>) {
-            if(v.is_int64() ? std::cmp_equal(v.get_int64(), std::to_underlying(entry.first))
-                            : std::cmp_equal(v.get_uint64(), std::to_underlying(entry.first))) {
-                return entry.first;
-            }
-        }
+    std::optional<T> numbered;
+    if(v.is_int64()) {
+        numbered = enumFromNumber<T>(v.get_int64());
+    }
+    else if(v.is_uint64()) {
+        numbered = enumFromNumber<T>(v.get_uint64());
+    }
+    if(numbered) {
+        return *numbered;
     }
     throw GException(
         GErrorStreamer() << "The configuration entry \"" << key << "\" has the value "
@@ -624,7 +593,7 @@ public:
     explicit GCommentLevel(std::size_t cl);
 
     /*************************************************************************/
-    // Defaulted or deleted functions functions
+    // Defaulted or deleted functions
 
     GCommentLevel() = delete;
 
@@ -767,17 +736,7 @@ public:
         bool is_essential_var
     );
 
-    /** @brief The destructor */
-    ~GFileParsableI() override = default;
-
-    // Prevent copying, moving and default construction
-    GFileParsableI() = delete;
-    GFileParsableI(GFileParsableI const &) = delete;
-    GFileParsableI(GFileParsableI &&) = delete;
-    GFileParsableI &operator=(GFileParsableI const &) = delete;
-    GFileParsableI &operator=(GFileParsableI &&) = delete;
-
-    /** @brief Checks whether this is an essential variable at a given position */
+    /** @brief Checks whether this is an essential variable */
     [[nodiscard]] bool isEssential() const;
 
     /** @brief Executes a stored call-back function */
@@ -866,22 +825,6 @@ public:
 
     /***************************************************************************/
     /**
-	  * The destructor
-	  */
-    ~GFileSingleParsableParameterT() override = default;
-
-    /***************************************************************************/
-    // Prevent copying, moving and default construction
-    GFileSingleParsableParameterT() = delete;
-    GFileSingleParsableParameterT(GFileSingleParsableParameterT<parameter_type> const &) = delete;
-    GFileSingleParsableParameterT(GFileSingleParsableParameterT<parameter_type> &&) = delete;
-    GFileSingleParsableParameterT<parameter_type> &
-    operator=(GFileSingleParsableParameterT<parameter_type> const &) = delete;
-    GFileSingleParsableParameterT<parameter_type> &
-    operator=(GFileSingleParsableParameterT<parameter_type> &&) = delete;
-
-    /***************************************************************************/
-    /**
 	  * Allows to register a call-back function with this object
 	  *
 	  * @param call_back The function to be executed
@@ -935,15 +878,7 @@ private:
     void save_to(boost::json::object &root) const override {
         boost::json::object entry;
 
-        // Check that we have the right number of comments
-        if(this->hasComments()) {
-            checkThat(
-                this->numberOfComments() == 1,
-                "Expected 0 or 1 comment but got ",
-                this->numberOfComments()
-            );
-            Detail::cfgWriteComments(entry, GParsableI::splitComment(this->comment(0)));
-        }
+        Detail::cfgWriteComments(entry, GParsableI::splitComment(this->comment(0)));
 
         Detail::cfgWriteEnumNames<parameter_type>(entry);
         entry["default"] = Detail::cfgScalarToJson(def_val_);
@@ -1023,17 +958,6 @@ public:
             "\" needs one name and one comment per parameter"
         );
     }
-
-    /***************************************************************************/
-    /** @brief The destructor */
-    ~GFileGroupParsableParameterT() override = default;
-
-    // Prevent copying, moving and default construction
-    GFileGroupParsableParameterT() = delete;
-    GFileGroupParsableParameterT(GFileGroupParsableParameterT const &) = delete;
-    GFileGroupParsableParameterT(GFileGroupParsableParameterT &&) = delete;
-    GFileGroupParsableParameterT &operator=(GFileGroupParsableParameterT const &) = delete;
-    GFileGroupParsableParameterT &operator=(GFileGroupParsableParameterT &&) = delete;
 
     /***************************************************************************/
     /**
@@ -1134,9 +1058,7 @@ private:
     template <std::size_t I>
     void saveOne_(boost::json::object &group) const {
         boost::json::object entry;
-        if(this->hasComments()) {
-            Detail::cfgWriteComments(entry, GParsableI::splitComment(this->comment(I)));
-        }
+        Detail::cfgWriteComments(entry, GParsableI::splitComment(this->comment(I)));
         Detail::cfgWriteEnumNames<std::tuple_element_t<I, values_type>>(entry);
         entry["default"] = Detail::cfgScalarToJson(std::get<I>(def_vals_));
         entry["value"] = Detail::cfgScalarToJson(std::get<I>(pars_));
@@ -1204,21 +1126,6 @@ public:
 
     /***************************************************************************/
     /**
-	  * The destructor
-	  */
-    ~GFileVectorParsableParameterT() override = default;
-
-    // Prevent copying, moving and default construction
-    GFileVectorParsableParameterT() = delete;
-    GFileVectorParsableParameterT(GFileVectorParsableParameterT<parameter_type> const &) = delete;
-    GFileVectorParsableParameterT(GFileVectorParsableParameterT<parameter_type> &&) = delete;
-    GFileVectorParsableParameterT<parameter_type> &
-    operator=(GFileVectorParsableParameterT<parameter_type> const &) = delete;
-    GFileVectorParsableParameterT<parameter_type> &
-    operator=(GFileVectorParsableParameterT<parameter_type> &&) = delete;
-
-    /***************************************************************************/
-    /**
 	  * Allows to register a call-back function with this object
 	  *
 	  * @param call_back The function to be executed
@@ -1277,20 +1184,11 @@ private:
 	  * @param root The JSON object to which data should be saved
 	  */
     void save_to(boost::json::object &root) const override {
-        // Check that we have the right number of comments
-        checkThat(
-            not this->hasComments() || this->numberOfComments() == 1,
-            "Expected 0 or 1 comment but got ",
-            this->numberOfComments()
-        );
-
         // An empty default is valid: it denotes a list-valued parameter that is empty unless the user fills
         // it in (e.g. a set of optional paths). save_to() and load_from() both round-trip it as "[]"; the
         // two loops below iterate def_val_cnt_ / par_cnt_ independently, so an empty vector is harmless.
         boost::json::object entry;
-        if(this->hasComments()) {
-            Detail::cfgWriteComments(entry, GParsableI::splitComment(this->comment(0)));
-        }
+        Detail::cfgWriteComments(entry, GParsableI::splitComment(this->comment(0)));
 
         boost::json::array default_arr;
         default_arr.reserve(def_val_cnt_.size());
@@ -1345,6 +1243,8 @@ private:
  */
 template <typename parameter_type, std::size_t N>
 class GFileArrayParsableParameterT : public GFileParsableI {
+    static_assert(N > 0, "An array parameter has at least one value");
+
     // We want GParserBuilder to be able to call our load- and save functions and resetDefault()
     friend class GParserBuilder;
 
@@ -1368,22 +1268,6 @@ public:
       , def_val_arr_(def_val)
       , par_arr_(def_val) { /* nothing */
     }
-
-    /***************************************************************************/
-    /**
-	  * The destructor
-	  */
-    ~GFileArrayParsableParameterT() override = default;
-
-    /***************************************************************************/
-    // Prevent copying, moving and default construction
-    GFileArrayParsableParameterT() = delete;
-    GFileArrayParsableParameterT(GFileArrayParsableParameterT<parameter_type, N> const &) = delete;
-    GFileArrayParsableParameterT(GFileArrayParsableParameterT<parameter_type, N> &&) = delete;
-    GFileArrayParsableParameterT<parameter_type, N> &
-    operator=(GFileArrayParsableParameterT<parameter_type, N> const &) = delete;
-    GFileArrayParsableParameterT<parameter_type, N> &
-    operator=(GFileArrayParsableParameterT<parameter_type, N> &&) = delete;
 
     /***************************************************************************/
     /**
@@ -1446,20 +1330,8 @@ private:
 	  * @param root The JSON object to which data should be saved
 	  */
     void save_to(boost::json::object &root) const override {
-        // Check that we have the right number of comments
-        checkThat(
-            not this->hasComments() || this->numberOfComments() == 1,
-            "Expected 0 or 1 comment but got ",
-            this->numberOfComments()
-        );
-
-        // Do some error checking
-        checkThat(not def_val_arr_.empty(), "You need to provide at least one default value");
-
         boost::json::object entry;
-        if(this->hasComments()) {
-            Detail::cfgWriteComments(entry, GParsableI::splitComment(this->comment(0)));
-        }
+        Detail::cfgWriteComments(entry, GParsableI::splitComment(this->comment(0)));
 
         boost::json::array default_arr;
         default_arr.reserve(def_val_arr_.size());
@@ -1513,12 +1385,9 @@ inline constexpr std::string_view CONFIG_BASENAME_ENV = "GEM_CONFIG_BASENAME";
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
- * This class implements a "parser builder", that allows to easily specify
- * the options that the parser should search for in a configuration file.
- * Results of the parsing process will be written directly into the supplied
- * variables. If not found, a default value will be used. Note that this
- * class assumes that the parameter_type can be streamed using operator<< or
- * operator>>
+ * This class implements a "parser builder": a program registers the options it reads from a
+ * configuration file and from the command line, each with its default, and the parse writes the
+ * values into the registered variables or hands them to call-backs.
  *
  * Command-line options may be hidden (listed by --show_all, not by --help), grouped into sections of
  * the help text, flags or repeatable; a malformed command line throws GCommandLineError; an early
@@ -1660,8 +1529,7 @@ public:
 	  * @return A shared pointer to the matching parameter cast to the requested type, or an empty pointer if none matches
 	  */
     template <typename file_parsable_derivative_type>
-    std::shared_ptr<file_parsable_derivative_type>
-    file_at(std::string const &option_name) { // NOLINT(misc-unused-parameters)
+    std::shared_ptr<file_parsable_derivative_type> file_at(std::string const &option_name) {
         auto const it = findProxyByName_(file_parameter_proxies_, option_name);
         if(it != file_parameter_proxies_.end()) {
             return std::dynamic_pointer_cast<file_parsable_derivative_type>(*it);
@@ -1705,9 +1573,7 @@ public:
 
         single_parm_ptr->registerCallBackFunction(std::move(call_back));
 
-        // Add to the proxy store
-        file_parameter_proxies_.push_back(single_parm_ptr);
-        return *single_parm_ptr;
+        return this->addFileProxy_(single_parm_ptr);
     }
 
     /***************************************************************************/
@@ -1815,9 +1681,7 @@ public:
         );
         group_ptr->registerCallBackFunction(std::move(call_back));
 
-        // Add to the proxy store
-        file_parameter_proxies_.push_back(group_ptr);
-        return *group_ptr;
+        return this->addFileProxy_(group_ptr);
     }
 
     /***************************************************************************/
@@ -1877,9 +1741,7 @@ public:
 
         vec_parm_ptr->registerCallBackFunction(std::move(call_back));
 
-        // Add to the proxy store
-        file_parameter_proxies_.push_back(vec_parm_ptr);
-        return *vec_parm_ptr;
+        return this->addFileProxy_(vec_parm_ptr);
     }
 
     /***************************************************************************/
@@ -1979,9 +1841,7 @@ public:
         // Register the call back function
         array_parm_ptr->registerCallBackFunction(std::move(call_back));
 
-        // Add to the proxy store
-        file_parameter_proxies_.push_back(array_parm_ptr);
-        return *array_parm_ptr;
+        return this->addFileProxy_(array_parm_ptr);
     }
 
     /***************************************************************************/
@@ -2150,10 +2010,7 @@ private:
     /**
      * @brief Locates the proxy registered under @p option_name, or the end iterator.
      *
-     * The one place that states how a proxy is identified: by its FIRST option name. Both users --
-     * the duplicate-registration guard below and file_at()'s retrieval -- ask exactly that
-     * question, and spelling the predicate twice is how the two would eventually come to disagree
-     * about it.
+     * A proxy is identified by its first option name.
      * @tparam proxy_vector_type The proxy-vector type (file or command-line proxies; const or not)
      * @param proxies The proxy store to search
      * @param option_name The (first) option name to look for
@@ -2228,12 +2085,7 @@ private:
 
     /***************************************************************************/
 
-    // Plain ordered vectors on purpose, not a keyed store: REGISTRATION ORDER IS THE CONTRACT --
-    // it is the order options are emitted in a written configuration file, which a user reads and
-    // diffs. A hash map would destroy it, and lookup is not the hot path (a handful of options,
-    // consulted at registration and at retrieval, never in an iteration loop), so the linear
-    // findProxyByName_() above is the right shape. Single-threaded by construction: a parser
-    // builder belongs to the one object being configured (Inv 2 governs thread-safe primitives).
+    // In registration order, the order of the written file
     std::vector<std::shared_ptr<GFileParsableI>>
         file_parameter_proxies_; ///< Holds file parameter proxies, in registration order
     std::vector<std::shared_ptr<GCLParsableI>>
@@ -2256,6 +2108,18 @@ private:
     /** @brief The path of a configuration file below config_base_dir_ (as given if it is empty) */
     [[nodiscard]] std::filesystem::path
     belowBaseDir_(std::filesystem::path const &config_file) const;
+
+    /**
+     * @brief Stores a file proxy, in registration order
+     * @tparam proxy_type The type of the proxy
+     * @param proxy The proxy
+     * @return The proxy, to allow further configuration
+     */
+    template <typename proxy_type>
+    proxy_type &addFileProxy_(std::shared_ptr<proxy_type> const &proxy) {
+        file_parameter_proxies_.push_back(proxy);
+        return *proxy;
+    }
 
     /** @brief Stores a command-line proxy in the current section of the help text */
     GCLParsableI &addCLProxy_(std::shared_ptr<GCLParsableI> proxy);
@@ -2293,6 +2157,8 @@ private:
         bool do_rewrite,
         std::string const &rewrite_header = ""
     );
+    /** @brief The top-level keys the registered parameters occupy, each with the keys of its group */
+    [[nodiscard]] std::map<std::string, std::vector<std::string>> knownConfigKeys_() const;
     /**
      * @brief The unknown-key diagnostic of loadFromDocument(): warns about (or refuses) each key of
      * @p obj that no registered parameter consumes, naming the nearest known key

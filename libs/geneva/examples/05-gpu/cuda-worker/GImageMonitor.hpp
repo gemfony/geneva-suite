@@ -230,7 +230,7 @@ class GImageMonitor final : public OA::GMonitorBase {
 
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        // The member list is derived from the single localMembers() declaration
+        // The member list is derived from the single localMembers_() declaration
         // so serialize()/load_()/compare_() stay in sync (no silently-dropped member).
         Gem::Common::archiveNamedBase<OA::GMonitorBase>(ar, "GMonitorBase", *this);
         Gem::Common::serializeMembers(ar, this->localMembers_());

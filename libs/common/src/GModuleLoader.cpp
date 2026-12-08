@@ -31,7 +31,9 @@
 
 // Standard headers go here
 #include <cstdint>
+#include <filesystem>
 #include <mutex>
+#include <ranges>
 #include <set>
 #include <sstream>
 #include <string>
@@ -74,17 +76,6 @@ std::vector<boost::dll::shared_library> &keptModules() {
     return *libs;
 }
 
-/******************************************************************************/
-/**
- * This host's own toolchain fingerprint, built from the compiling toolchain's predefined macros.
- * Internal linkage (a function-local static), so it is this translation unit's toolchain, never
- * merged with a module's copy under RTLD_GLOBAL.
- */
-const GemCompat &hostCompat() {
-    static const GemCompat COMPAT = GEM_BUILD_FINGERPRINT;
-    return COMPAT;
-}
-
 const char *compilerFamilyName(std::uint32_t family) {
     switch(family) {
     case GEM_COMPILER_FAMILY_GNU:
@@ -120,70 +111,18 @@ std::string describeCompat(const GemCompat &c) {
 }
 
 /**
- * @brief Returns an empty string if @p mod is ABI-compatible with @p host, otherwise a diagnostic
- * naming the first offending axis. Everything is matched exactly (Boost to major.minor), as in the
- * prior art GBuildFingerprint.hpp names.
- */
-std::string compatMismatch(const GemCompat &host, const GemCompat &mod) {
-    std::ostringstream os;
-    auto const axis = [&os](const char *name, unsigned long long modv, unsigned long long hostv) {
-        os << "toolchain mismatch on " << name << ": module=" << modv << ", this program=" << hostv;
-    };
-    if(mod.compiler_family != host.compiler_family) {
-        os << "compiler family: module=" << compilerFamilyName(mod.compiler_family)
-           << ", this program=" << compilerFamilyName(host.compiler_family);
-    }
-    else if(mod.compiler_major != host.compiler_major) {
-        axis("compiler major version", mod.compiler_major, host.compiler_major);
-    }
-    else if(mod.compiler_minor != host.compiler_minor) {
-        axis("compiler minor version", mod.compiler_minor, host.compiler_minor);
-    }
-    else if(mod.stdlib_family != host.stdlib_family) {
-        os << "standard-library family: module=" << stdlibFamilyName(mod.stdlib_family)
-           << ", this program=" << stdlibFamilyName(host.stdlib_family);
-    }
-    else if(mod.stdlib_version != host.stdlib_version) {
-        axis("standard-library version", mod.stdlib_version, host.stdlib_version);
-    }
-    else if(mod.cxx_standard != host.cxx_standard) {
-        axis("C++ standard", mod.cxx_standard, host.cxx_standard);
-    }
-    else if(mod.glibcxx_cxx11_abi != host.glibcxx_cxx11_abi) {
-        axis("_GLIBCXX_USE_CXX11_ABI", mod.glibcxx_cxx11_abi, host.glibcxx_cxx11_abi);
-    }
-    else if((mod.boost_version / 100) != (host.boost_version / 100)) { // major.minor, ignore patch
-        axis("Boost version", mod.boost_version, host.boost_version);
-    }
-    else if(mod.abi_flags != host.abi_flags) {
-        axis("build-mode ABI flags (debug/sanitizer)", mod.abi_flags, host.abi_flags);
-    }
-    else if(mod.gem_version != host.gem_version) {
-        axis("Geneva version", mod.gem_version, host.gem_version);
-    }
-    else {
-        return {}; // compatible
-    }
-    return os.str();
-}
-
-/**
  * @brief dlopens @p path (RTLD_GLOBAL | RTLD_NOW) and keeps the handle resident for the process
  * lifetime. Caller must hold module_mutex. Returns a reference to the stored handle.
  */
-boost::dll::shared_library &openAndKeep(const std::string &path_str) {
+boost::dll::shared_library &openAndKeep(const std::filesystem::path &path) {
     boost::dll::shared_library lib;
     try {
-        // dll::fs::path is std::filesystem::path here (BOOST_DLL_USE_STD_FS); build it from the
-        // string.
-        lib.load(
-            boost::dll::fs::path(path_str),
-            boost::dll::load_mode::rtld_global | boost::dll::load_mode::rtld_now
-        );
+        // dll::fs::path is std::filesystem::path here (BOOST_DLL_USE_STD_FS)
+        lib.load(path, boost::dll::load_mode::rtld_global | boost::dll::load_mode::rtld_now);
     }
     catch(const std::exception &e) {
         throw GException(
-            GErrorStreamer() << "Could not load the module '" << path_str << "':" << '\n'
+            GErrorStreamer() << "Could not load the module '" << path.string() << "':" << '\n'
                              << e.what() << '\n'
         );
     }
@@ -193,12 +132,10 @@ boost::dll::shared_library &openAndKeep(const std::string &path_str) {
 
 /**
  * @brief Validates a module's GemCompat against this host; throws with an axis-naming diagnostic
- * on any mismatch. Checks the struct-version/size envelope first (readable under any toolchain
- * skew).
+ * on any mismatch. Checks the struct version first (readable under any toolchain skew).
  */
 void validateCompatOrThrow(const GemCompat &mod, const std::string &path_str) {
-    if(mod.struct_version != GEM_COMPAT_STRUCT_VERSION ||
-       mod.struct_size < sizeof(std::uint32_t) * 4) {
+    if(mod.struct_version != GEM_COMPAT_STRUCT_VERSION) {
         throw GException(
             GErrorStreamer() << "The module '" << path_str
                              << "' carries an incompatible GemCompat layout" << '\n'
@@ -208,14 +145,14 @@ void validateCompatOrThrow(const GemCompat &mod, const std::string &path_str) {
                              << '\n'
         );
     }
-    const std::string mismatch = compatMismatch(hostCompat(), mod);
+    const std::string mismatch = moduleCompatMismatch(mod);
     if(not mismatch.empty()) {
         throw GException(
             GErrorStreamer()
             << "The module '" << path_str << "' is not ABI-compatible with this program." << '\n'
             << mismatch << '\n'
             << "  module:       " << describeCompat(mod) << '\n'
-            << "  this program: " << describeCompat(hostCompat()) << '\n'
+            << "  this program: " << describeCompat(thisHostCompat()) << '\n'
             << "Rebuild the module with the same toolchain as the Geneva libraries this program"
             << " uses." << '\n'
         );
@@ -244,28 +181,25 @@ void validateAbiStampOrThrow(const GemModuleManifest &manifest, const std::strin
             << " against the Geneva libraries this program uses." << '\n'
         );
     }
-    if(manifest.manifest_size != static_cast<std::uint32_t>(sizeof(GemModuleManifest))) {
-        throw GException(
-            GErrorStreamer()
-            << "The module '" << path_str << "' claims module ABI version " << manifest.abi_version
-            << " but carries a manifest of " << manifest.manifest_size
-            << " bytes, where this program's is " << sizeof(GemModuleManifest) << "." << '\n'
-            << "The ABI version was not bumped for a layout change (a Geneva bug) or the module"
-            << " was built with mismatched headers. Rebuild the module against the Geneva libraries"
-            << " this program uses." << '\n'
-        );
-    }
-    if(manifest.contribution_size != static_cast<std::uint32_t>(sizeof(GemContribution))) {
-        throw GException(
-            GErrorStreamer()
-            << "The module '" << path_str << "' claims module ABI version " << manifest.abi_version
-            << " but carries contributions of " << manifest.contribution_size
-            << " bytes, where this program's are " << sizeof(GemContribution) << "." << '\n'
-            << "The ABI version was not bumped for a layout change (a Geneva bug) or the module"
-            << " was built with mismatched headers. Rebuild the module against the Geneva libraries"
-            << " this program uses." << '\n'
-        );
-    }
+    // A size of the module that is not this program's, with the ABI version the same
+    auto const check_size = [&](std::uint32_t module_size,
+                                std::size_t own_size,
+                                const char *what,
+                                const char *verb) {
+        if(module_size != static_cast<std::uint32_t>(own_size)) {
+            throw GException(
+                GErrorStreamer()
+                << "The module '" << path_str << "' claims module ABI version "
+                << manifest.abi_version << " but carries " << what << " of " << module_size
+                << " bytes, where this program's " << verb << ' ' << own_size << "." << '\n'
+                << "The ABI version was not bumped for a layout change (a Geneva bug) or the module"
+                << " was built with mismatched headers. Rebuild the module against the Geneva"
+                << " libraries this program uses." << '\n'
+            );
+        }
+    };
+    check_size(manifest.manifest_size, sizeof(GemModuleManifest), "a manifest", "is");
+    check_size(manifest.contribution_size, sizeof(GemContribution), "contributions", "are");
 }
 
 /**
@@ -293,17 +227,16 @@ std::string describeModule(const GemModuleManifest &manifest, const std::string 
  * the shared object, requires the unified manifest entry point, and runs both gates -- the
  * GemCompat toolchain fingerprint and the module-ABI stamp -- BEFORE any C++ contribution is
  * touched. The caller must hold module_mutex.
- * @param path_str The module path (as a string, for the error texts)
- * @param caller The calling function's name, used in the error texts
+ * @param path The module path
  * @return The module's (non-null, fully gated) manifest
  */
-const GemModuleManifest *openModuleLocked(const std::string &path_str, std::string_view caller) {
-    boost::dll::shared_library const &lib = openAndKeep(path_str);
+const GemModuleManifest *openModuleLocked(const std::filesystem::path &path) {
+    const std::string path_str = path.string();
+    boost::dll::shared_library const &lib = openAndKeep(path);
 
     if(not lib.has(GEM_MODULE_MANIFEST_SYMBOL)) {
         throw GException(
             GErrorStreamer()
-            << "In Gem::Common::" << caller << "(): Error!" << '\n'
             << "'" << path_str << "' is not a Geneva module: it does not export the '"
             << GEM_MODULE_MANIFEST_SYMBOL << "' manifest entry point" << '\n'
             << "(it may predate the module scheme, or was built without a gem_module_manifest()"
@@ -314,8 +247,7 @@ const GemModuleManifest *openModuleLocked(const std::string &path_str, std::stri
         lib.get<gem_module_manifest_fn>(GEM_MODULE_MANIFEST_SYMBOL)();
     if(manifest == nullptr) {
         throw GException(
-            GErrorStreamer() << "In Gem::Common::" << caller << "(): Error!" << '\n'
-                             << "The module '" << path_str << "' returned a null manifest." << '\n'
+            GErrorStreamer() << "The module '" << path_str << "' returned a null manifest." << '\n'
         );
     }
     // Gate 1 -- before any C++ contribution is touched; gate 2 -- before any field behind the stamp
@@ -331,16 +263,10 @@ const GemModuleManifest *openModuleLocked(const std::string &path_str, std::stri
  * @return The list, e.g. "\"mylib.solver\" (solver), \"mylib.reader\" (reader)"
  */
 std::string describeKinds(std::span<const GContributionHandler> handlers) {
-    std::ostringstream os;
-    bool first = true;
-    for(const GContributionHandler &handler : handlers) {
-        if(not first) {
-            os << ", ";
-        }
-        os << '"' << handler.kind << "\" (" << handler.noun << ")";
-        first = false;
-    }
-    return os.str();
+    return handlers | std::views::transform([](const GContributionHandler &handler) {
+               return '"' + handler.kind + "\" (" + handler.noun + ")";
+           }) |
+           std::views::join_with(std::string(", ")) | std::ranges::to<std::string>();
 }
 
 /**
@@ -421,21 +347,79 @@ std::string_view contributionName(const GemContribution &contribution) {
 
 /******************************************************************************/
 
+/**
+ * This program's own toolchain fingerprint, built from the compiling toolchain's predefined macros.
+ * A function-local static of this translation unit, so it is this library's toolchain, never merged
+ * with a module's copy under RTLD_GLOBAL.
+ *
+ * @return The fingerprint
+ */
 const GemCompat &thisHostCompat() {
-    return hostCompat();
+    static const GemCompat COMPAT = GEM_BUILD_FINGERPRINT;
+    return COMPAT;
 }
 
+/******************************************************************************/
+
+/**
+ * @brief Returns an empty string if @p module_compat is ABI-compatible with this program, otherwise a
+ * diagnostic naming the first offending axis. Everything is matched exactly (Boost to
+ * major.minor), as in the prior art GBuildFingerprint.hpp names.
+ *
+ * @param module_compat The fingerprint of a module
+ * @return The diagnostic, or an empty string
+ */
 std::string moduleCompatMismatch(const GemCompat &module_compat) {
-    return compatMismatch(hostCompat(), module_compat);
+    const GemCompat &host = thisHostCompat();
+    std::ostringstream os;
+    auto const axis = [&os](const char *name, unsigned long long modv, unsigned long long hostv) {
+        os << "toolchain mismatch on " << name << ": module=" << modv << ", this program=" << hostv;
+    };
+    if(module_compat.compiler_family != host.compiler_family) {
+        os << "compiler family: module=" << compilerFamilyName(module_compat.compiler_family)
+           << ", this program=" << compilerFamilyName(host.compiler_family);
+    }
+    else if(module_compat.compiler_major != host.compiler_major) {
+        axis("compiler major version", module_compat.compiler_major, host.compiler_major);
+    }
+    else if(module_compat.compiler_minor != host.compiler_minor) {
+        axis("compiler minor version", module_compat.compiler_minor, host.compiler_minor);
+    }
+    else if(module_compat.stdlib_family != host.stdlib_family) {
+        os << "standard-library family: module=" << stdlibFamilyName(module_compat.stdlib_family)
+           << ", this program=" << stdlibFamilyName(host.stdlib_family);
+    }
+    else if(module_compat.stdlib_version != host.stdlib_version) {
+        axis("standard-library version", module_compat.stdlib_version, host.stdlib_version);
+    }
+    else if(module_compat.cxx_standard != host.cxx_standard) {
+        axis("C++ standard", module_compat.cxx_standard, host.cxx_standard);
+    }
+    else if(module_compat.glibcxx_cxx11_abi != host.glibcxx_cxx11_abi) {
+        axis("_GLIBCXX_USE_CXX11_ABI", module_compat.glibcxx_cxx11_abi, host.glibcxx_cxx11_abi);
+    }
+    else if(
+        (module_compat.boost_version / 100) != (host.boost_version / 100)
+    ) { // major.minor, ignore patch
+        axis("Boost version", module_compat.boost_version, host.boost_version);
+    }
+    else if(module_compat.abi_flags != host.abi_flags) {
+        axis("build-mode ABI flags (debug/sanitizer)", module_compat.abi_flags, host.abi_flags);
+    }
+    else if(module_compat.gem_version != host.gem_version) {
+        axis("Geneva version", module_compat.gem_version, host.gem_version);
+    }
+    else {
+        return {}; // compatible
+    }
+    return os.str();
 }
 
 /******************************************************************************/
 
 const GemModuleManifest *openModule(const std::filesystem::path &module_path) {
-    const std::string path_str = module_path.string();
     std::scoped_lock const lock(module_mutex);
-
-    return openModuleLocked(path_str, "openModule");
+    return openModuleLocked(module_path);
 }
 
 /******************************************************************************/
@@ -453,7 +437,7 @@ void loadModule(
 
     // Open + require-manifest + validate GemCompat and the ABI stamp, via the prologue shared
     // with openModule(); then hand every contribution to the handler of its kind.
-    const GemModuleManifest *manifest = openModuleLocked(path_str, "loadModule");
+    const GemModuleManifest *manifest = openModuleLocked(module_path);
 
     const std::string described = describeModule(*manifest, path_str);
 

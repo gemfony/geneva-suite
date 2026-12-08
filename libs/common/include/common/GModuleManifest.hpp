@@ -131,7 +131,7 @@ struct GemContribution {
  * @brief The single manifest a module exports via gem_module_manifest(). Plain C.
  *
  * Field order is load-bearing and must not be rearranged without a GEM_MODULE_ABI_VERSION bump: the
- * loader reads @c compat first (it is self-describing via its own struct_version/struct_size, so it can be
+ * loader reads @c compat first (it is self-describing via its own struct_version, so it can be
  * read under any toolchain skew), then the stamp fields at their fixed offset right behind it
  * (the ABI version first: only a module of this version is known to have the two sizes behind
  * it), and only once BOTH gates pass does it touch anything further along.

@@ -51,7 +51,6 @@
 #include "geneva/GOptimizer.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
 #include "hap/GRandomFactory.hpp"
-#include "weft/GArchivePolymorphic.hpp" // verifyArchiveRegistrations()
 
 // The launcher of Geneva's item type, instantiated once for every Geneva program
 template class Gem::Courtier::GLauncherT<Gem::Geneva::Genome::GGenome>;
@@ -427,14 +426,6 @@ void GOptimizationDescription::configure(Gem::Courtier::ProcessRole role) {
     if(role == Gem::Courtier::ProcessRole::SUBMITTER && gpu_random_numbers_) {
         Gem::Hap::setUseGpuRandomNumbers(true);
     }
-    static std::once_flag archive_check;
-    std::call_once(archive_check, [] {
-        Gem::Weft::verifyArchiveRegistrations();
-        GEM_LOGGER << "GArchive registration self-check passed: "
-                   << Gem::Weft::archiveRegisteredHierarchyCount()
-                   << " polymorphic hierarchies are fully archive-dispatchable." << '\n'
-                   << GEM_LOGGING;
-    });
     static std::once_flag random_numbers;
     std::call_once(random_numbers, [this] {
         Gem::Hap::randomFactory()->setNRandomNumberThreads(n_random_number_threads_);

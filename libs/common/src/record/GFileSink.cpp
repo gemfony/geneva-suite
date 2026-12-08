@@ -147,6 +147,49 @@ void GFileSink::cutBack_(GStreamInfo const &info) const {
 
 /******************************************************************************/
 /**
+ * Writes what begins a new file: by default nothing, the file begins with its first row.
+ */
+void GFileSink::writeStart_(
+    [[maybe_unused]] std::ostream &out,
+    [[maybe_unused]] std::vector<GColumn> const &columns
+) { /* nothing */
+}
+
+/******************************************************************************/
+/**
+ * Whether an existing file holds the given columns: by default not, a file without a header cannot
+ * be recognized as a stream's own (it is backed up and begun anew, as for a stream that does not
+ * resume).
+ */
+bool GFileSink::holdsColumns_(
+    [[maybe_unused]] std::filesystem::path const &existing,
+    [[maybe_unused]] std::vector<GColumn> const &columns
+) const {
+    return false;
+}
+
+/******************************************************************************/
+/**
+ * The number of lines before the rows: by default none.
+ */
+std::size_t GFileSink::startLines_() const {
+    return 0;
+}
+
+/******************************************************************************/
+/**
+ * The value of one column in a row, as a number: by default none, as a file that never resumes
+ * (holdsColumns_()) is never cut back.
+ */
+std::optional<double> GFileSink::numberIn_(
+    [[maybe_unused]] std::string const &line,
+    [[maybe_unused]] std::size_t column
+) const {
+    return std::nullopt;
+}
+
+/******************************************************************************/
+/**
  * Reads the next row of the file, or a line it begins with: by default one line. A kind of file
  * whose rows may span several lines (GCsvSink) reads such a row as a whole.
  *

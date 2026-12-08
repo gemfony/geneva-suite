@@ -228,7 +228,7 @@ class GBaseScanParT
      */
     // The member list is written ONCE, in the static template helper below. self_type is deduced as
     // GBaseScanParT or const GBaseScanParT, so each member binds with the matching const-ness and
-    // makeMember() deduces accordingly; the two localMembers() overloads are trivial forwarders.
+    // makeMember() deduces accordingly; the two localMembers_() overloads are trivial forwarders.
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
@@ -968,7 +968,7 @@ private:
      * load and compares them element-by-element through each scan parameter's compare_() -- no hand-written
      * tail is needed.
      */
-    // The member list is written ONCE, in the static template helper below; the two localMembers()
+    // The member list is written ONCE, in the static template helper below; the two localMembers_()
     // overloads are trivial forwarders. self_type is deduced as GParameterScan or const GParameterScan, so
     // each member binds with the matching const-ness and makeMember()/makeCloneableContainerMember()
     // deduce accordingly.

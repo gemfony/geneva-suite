@@ -986,18 +986,14 @@ private:
 /** @brief A log target that counts the error reports (GEM_ERROR) that contain a text */
 class GErrorReportCounter : public Gem::Common::GBaseLogTarget {
 public:
-    using Gem::Common::GBaseLogTarget::logWithSource;
     explicit GErrorReportCounter(std::string text)
       : text_(std::move(text)) {
     }
-    void log(std::string const &message) const override {
-        this->log(message, Gem::Common::LogType::LOGGING);
-    }
-    void
-    logWithSource(std::string const &message, std::string const & /*extension*/) const override {
-        this->log(message, Gem::Common::LogType::LOGGING);
-    }
-    void log(std::string const &message, Gem::Common::LogType severity) const override {
+    void log(
+        std::string const &message,
+        Gem::Common::LogType severity,
+        std::string const & /* source */
+    ) const override {
         if(severity == Gem::Common::LogType::ERROR_REPORT && message.contains(text_)) {
             ++count;
         }

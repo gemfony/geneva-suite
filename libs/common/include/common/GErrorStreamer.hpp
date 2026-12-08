@@ -52,6 +52,19 @@ std::string currentTimeAsString();
 
 /******************************************************************************/
 /**
+ * Describes a place of the source, for messages
+ *
+ * @param loc The source location (defaulted to std::source_location::current(), i.e. the caller)
+ * @return "<file> at line <line> (<function>)"
+ */
+[[nodiscard]] inline std::string
+sourcePlace(std::source_location const &loc = std::source_location::current()) {
+    return std::string(loc.file_name()) + " at line " + std::to_string(loc.line()) + " (" +
+           loc.function_name() + ")";
+}
+
+/******************************************************************************/
+/**
  * Returns a "Recorded on <time> / in File <file> at line <line> (<function>)"
  * string describing the call site via C++20 std::source_location. The defaulted
  * source_location captures the caller. GErrorStreamer puts it in front of every
@@ -62,9 +75,7 @@ std::string currentTimeAsString();
  */
 [[nodiscard]] inline std::string
 timeAndPlace(std::source_location const &loc = std::source_location::current()) {
-    return std::string("Recorded on ") + currentTimeAsString() + "\n" + "in File " +
-           loc.file_name() + " at line " + std::to_string(loc.line()) + " (" + loc.function_name() +
-           ") :\n";
+    return "Recorded on " + currentTimeAsString() + "\nin File " + sourcePlace(loc) + " :\n";
 }
 
 /******************************************************************************/

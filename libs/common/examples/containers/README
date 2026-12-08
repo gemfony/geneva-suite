@@ -1,0 +1,14 @@
+GContainerExample: GContainerT (common/GContainerT.hpp), the container that a class of the
+collection derives from when it is a sequence of values or of objects of a hierarchy. Nothing here is
+about optimization: a drawing holds shapes, a row holds numbers.
+
+- GPtrContainerT<T> holds objects of a hierarchy by std::shared_ptr. A copy of the container copies
+  the objects (each as its own type), so that the copy and the original do not share them.
+  push_back_clone() adds a copy of an object, push_back_noclone() the object itself; resize_clone()
+  fills new places with copies of one object.
+- filteredView<U>() shows the elements of one type U of the hierarchy, attachViewTo() collects them
+  into a vector, and clone_at<U>() hands out a copy of one element as its own type.
+- GValueContainerT<T> holds values; crossOver() swaps the elements of two containers from a
+  position on.
+- Each container offers the functions of std::vector besides (size(), at(), begin(), insert(),
+  ...), and is serialized and compared with the collection's other classes.

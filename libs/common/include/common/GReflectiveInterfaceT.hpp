@@ -128,8 +128,8 @@ struct GReflectiveInterfaceAccess {
      * needs it) and befriends this struct. The polymorphic-pointer registry factory
      * therefore reconstructs the type *here* -- where the friendship grants ctor
      * access -- rather than at the (non-friend) @c GEM_REGISTER_ARCHIVABLE site.
-     * @c registerArchivable routes through this whenever the concrete type is not
-     * publicly default-constructible.
+     * @c registerArchivable routes through this whenever weft's own shim
+     * (@c Gem::Weft::GAccess) cannot reach the default constructor.
      *
      * @tparam T The managed concrete class to construct
      * @return An owning pointer to a freshly default-constructed T
@@ -234,12 +234,7 @@ protected:
      * @param cp The other object, passed as a hierarchy-root pointer
      */
     void load_(Root const *cp) override {
-        static_assert(
-            ReflectiveInterfaceManaged<derived_type>,
-            "GReflectiveInterfaceBaseT: derived_type must declare its own localMembers_() and a "
-            "static "
-            "class_name"
-        );
+        requireManaged_();
         auto const *p_load =
             Gem::Common::convertAndCompare(cp, static_cast<derived_type const *>(this));
 
@@ -274,6 +269,15 @@ protected:
     }
 
 private:
+    /** @brief Refuses, at compile time, a derived_type that does not manage its own members */
+    static void requireManaged_() {
+        static_assert(
+            ReflectiveInterfaceManaged<derived_type>,
+            "GReflectiveInterfaceBaseT: derived_type must declare its own localMembers_() and a "
+            "static class_name"
+        );
+    }
+
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
     // Lets a GArchive codec reach this generated serialize().
@@ -307,12 +311,7 @@ private:
      */
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] unsigned int const version) {
-        static_assert(
-            ReflectiveInterfaceManaged<derived_type>,
-            "GReflectiveInterfaceBaseT: derived_type must declare its own localMembers_() and a "
-            "static "
-            "class_name"
-        );
+        requireManaged_();
         if constexpr(!std::same_as<parent_type, Gem::Common::GCommonInterfaceT<Root>>) {
             // parent_type is the direct base of this layer, so its slice is reached from *this; the
             // codec narrows to the parent_type sub-object itself.
@@ -341,12 +340,7 @@ private:
         Gem::Common::Expectation const &e,
         double const &limit
     ) const override {
-        static_assert(
-            ReflectiveInterfaceManaged<derived_type>,
-            "GReflectiveInterfaceBaseT: derived_type must declare its own localMembers_() and a "
-            "static "
-            "class_name"
-        );
+        requireManaged_();
         // Convert cp to derived_type, guarding against self-comparison.
         auto const *p_load =
             Gem::Common::convertAndCompare(cp, static_cast<derived_type const *>(this));

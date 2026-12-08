@@ -48,14 +48,8 @@ namespace Gem::Weft {
  */
 class GWeftException : public std::runtime_error {
 public:
-    /** @brief Constructs the exception from a ready-made diagnostic string. */
-    explicit GWeftException(const std::string &what_arg)
-      : std::runtime_error(what_arg) {
-    }
-    /** @brief Constructs the exception from a C-string diagnostic. */
-    explicit GWeftException(const char *what_arg)
-      : std::runtime_error(what_arg) {
-    }
+    /** @brief The constructors of std::runtime_error: from a diagnostic string or C string */
+    using std::runtime_error::runtime_error;
 };
 
 /******************************************************************************/

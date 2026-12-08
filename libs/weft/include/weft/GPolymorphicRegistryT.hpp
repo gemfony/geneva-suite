@@ -32,14 +32,14 @@
 // Global checks, defines and includes needed for all of Geneva
 
 // Standard headers go here
-#include <algorithm>
 #include <cstddef>
 #include <functional>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
 #include <string_view>
-#include <type_traits>
+#include <tuple>
 #include <typeindex>
 #include <typeinfo>
 #include <unordered_map>
@@ -53,264 +53,105 @@
 
 namespace Gem::Weft {
 
-namespace Detail {
+// The four codecs, named here only as the archive types of the serialize thunks; defined in their
+// own headers, which this one does not need
+class GBinaryOArchive;
+class GBinaryIArchive;
+class GJsonOArchive;
+class GJsonIArchive;
 
-/**
- * @brief The hash of a wire tag, for a @c std::string and a @c std::string_view alike, so that a
- * map keyed by @c std::string looks a tag given as a view up without building a string from it.
- */
-struct GTagHash {
-    // NOLINTNEXTLINE(readability-identifier-naming): the name the standard looks for
-    using is_transparent = void;
-    /** @brief The hash of @p tag @param tag A wire tag @return Its hash */
-    std::size_t operator()(std::string_view tag) const noexcept {
-        return std::hash<std::string_view>{}(tag);
-    }
-};
-
-/** @brief A map from a wire tag to @p value_type that finds a tag given as a @c std::string_view. */
-template <typename value_type>
-using tag_map_t = std::unordered_map<std::string, value_type, GTagHash, std::equal_to<>>;
-
-} // namespace Detail
+// The two functions that reach the entries (GArchivePolymorphic.hpp)
+template <typename T>
+bool registerArchivable(std::string_view tag);
+template <typename archive_type, typename smart_ptr_type>
+void gem_serialize_pointer(archive_type &ar, smart_ptr_type &p);
 
 /******************************************************************************/
 /**
- * @brief A per-hierarchy "wire tag <-> concrete-type factory" registry, the
- * polymorphic-dispatch substrate of the @c GArchive codecs.
+ * @brief The registry of the polymorphic types of one hierarchy: for each registered concrete type
+ * its wire tag, a factory that builds a default object of it, and one serialize thunk per codec.
  *
- * @par An explicit, enumerable map
- * A stable @b tag string identifies a concrete type, and a factory reconstructs
- * it. Writing a polymorphic pointer emits @c tagOf(obj); reading looks the tag
- * up and calls the factory. There is no hidden global graph of casts: a missing
- * registration fails loudly at the read (unknown tag) or, earlier, at the
- * boot-time completeness self-check @ref verifyArchiveRegistrations.
+ * Writing a pointer to the hierarchy's root writes the tag of the object's dynamic type and then
+ * the object through that type's thunk; reading looks the tag up, builds the object with the
+ * factory and reads it through the thunk. An unknown tag, or an object of a type that was never
+ * registered, throws a @c GWeftException that names the registration macro.
  *
- * @par One registry per category root
- * The template parameter @p root_type is the category root of a hierarchy (the type a
- * class passes to @c GCommonInterfaceT, recoverable from any derivative as
- * @c gemfony_common_root_t). Each @c GPolymorphicRegistryT<root_type> is an
- * independent map, so tags need only be unique @e within a hierarchy, and the
- * factory can hand back a @c std::unique_ptr<root_type>. The @ref GEM_REGISTER_TYPE
- * macro auto-routes a concrete type @c T to @c GPolymorphicRegistryT<T::gemfony_common_root_t>.
+ * @par One registry per hierarchy
+ * @p root_type is the root of the hierarchy (the type a class names as @c gemfony_common_root_t).
+ * Each root has a registry of its own, so a tag need only be unique within its hierarchy, and the
+ * factory hands back a @c std::unique_ptr<root_type>. A type is registered by
+ * @ref GEM_REGISTER_ARCHIVABLE or @ref Gem::Weft::registerArchivable, the one way in.
  *
- * @par The tag is chosen by the registration site
- * The tag is supplied by the registration site: the fully-qualified, stringized
- * type name for @ref GEM_REGISTER_TYPE and, unless the type names a tag of its own
- * (a static @c archiveTag(), as for a class that registers itself),
- * @c GEM_REGISTER_ARCHIVABLE. The registry itself never reads a type's
- * @c class_name. @c class_name is overloaded as a config @e filename
- * (<tt>./config/\<class_name\>.json</tt>), so it is constrained to a filename-safe
- * alphabet; a wire tag by contrast wants a globally-unique, namespace- and
- * template-argument-bearing string (@c "Gem::Some::GWrapperT<Gem::Some::GPayload>"),
- * every one of whose @c :: @c < @c > @c , characters is filename-hostile. The
- * registry key is only ever a map key, never a path, so it is free to be fully
- * qualified -- and per-instantiation-unique for templates for free (the
- * registration site names the concrete @c T).
+ * @par The tag
+ * The registration chooses the tag; the registry never derives one from the type. A tag is only a
+ * key of the registry, never a file name, so it may be the fully qualified type with its template
+ * arguments (@c "Gem::Some::GWrapperT<Gem::Some::GPayload>"), unique per instantiation.
  *
- * @par Lifetime (important)
- * Registration happens during dynamic initialisation across many translation
- * units, and a program can additionally register types at runtime when a loadable
- * module is @c dlopen 'd (for example the modules of a user such as Geneva). The
- * singleton is therefore heap-allocated and @b never destroyed (leaked
- * deliberately): a function-local @c static of object type would be torn down at
- * process exit in an order unrelated to the registering TUs, and a late
- * registration (or a late serialization on a worker thread) could then touch
- * freed memory. A leaked singleton sidesteps all static-destruction-order
- * hazards. Its maps are mutex-guarded so a module load on one thread cannot race
- * a lookup on another. An entry, once in a map, is never erased or changed: a type
- * keeps its tag for the life of the process (@ref tagOf relies on this).
+ * @par Lifetime
+ * Types register while the program starts, from many translation units, and later from a loadable
+ * module on the thread that loads it. The registry is therefore built on the heap at first use and
+ * never destroyed: a static object would be destroyed at exit in an order unrelated to the
+ * registering units, and a late registration or serialization would touch freed memory. Its maps
+ * are guarded by a mutex. An entry is never erased or changed once registered, and keeps its
+ * address (a node of a @c std::map), so a tag or an entry handed out stays valid for the life of
+ * the process.
  *
- * @par Cross-module singleton (the guarantee loadable modules rely on)
- * A loadable module registers its concrete types (@ref GEM_REGISTER_TYPE /
- * @c GEM_REGISTER_ARCHIVABLE) from the module's own @c .so. For that registration
- * to be visible to the host that serializes the type, the module and the host
- * must share @b one @ref instance(). Two project-wide conditions make that so,
- * and both must hold:
- *   - @c GModuleLoader @c dlopen's every module @c RTLD_GLOBAL @c | @c RTLD_NOW, so the
- *     module's references to this template's vague-linkage singleton resolve against the
- *     definition already loaded from @c libgemfony-common (RTLD_NOW forces the binding,
- *     and the registering static initializer, at module load);
- *   - Geneva builds with default ELF symbol visibility (no @c -fvisibility=hidden), so the
- *     singleton's guard/state symbols are interposable weak symbols rather than
- *     module-private ones.
- * This is the same interposition Boost.Serialization's own singleton relies on. If a future
- * build ever adopts hidden visibility, this singleton (and @c GArchivePointerDispatchT's) must
- * be marked default-visible (as Boost marks its registry @c BOOST_SYMBOL_VISIBLE), or a
- * module's registrations would land in a per-module copy and fail as "unknown tag" at the read.
+ * @par One registry per process, also across shared objects
+ * A loadable module registers its types from its own shared object, and the program that serializes
+ * them must see the same registry. That holds when the module is loaded with @c RTLD_GLOBAL and the
+ * libraries are built with default symbol visibility: the module's references to the registry,
+ * a template with vague linkage, then bind to the definition already loaded. A build with hidden
+ * visibility would have to mark the registry visible, or a module's types would land in a registry
+ * of their own and be read as an unknown tag.
  *
- * @tparam root_type The category root of the hierarchy this registry serves.
+ * @tparam root_type The root of the hierarchy this registry serves
  */
 template <typename root_type>
 class GPolymorphicRegistryT {
 public:
-    /** @brief A capture-less factory reconstructing a default @p root_type derivative on the heap. */
+    /** @brief A factory that builds a default object of a registered type on the heap */
     using factory_t = std::unique_ptr<root_type> (*)();
 
-    /******************************************************************************/
     /**
-     * @brief Registers concrete type @p derived_type under wire tag @p tag, using
-     * @c std::make_unique<derived_type> as the factory.
-     *
-     * Requires @p derived_type to be a @p root_type derivative with a default constructor
-     * accessible at the call site. For a type whose default constructor is
-     * private (constructed on load through a friend), register via the explicit
-     * @ref reg(std::string_view,std::type_index,factory_t) overload with a
-     * factory that has the necessary access.
-     *
-     * Registration is @b idempotent for an identical (type, tag) pair -- so an
-     * accidental placement of @ref GEM_REGISTER_TYPE in a header, re-run by every
-     * including TU, is harmless rather than a static-init crash. It throws a
-     * @c GWeftException if @p tag is already bound to a @e different type
-     * (a tag collision), or if @p derived_type was already registered under a
-     * @e different tag (a type must have one stable tag).
-     *
-     * @tparam derived_type The concrete type to register.
-     * @param tag The stable wire tag identifying @p derived_type within this hierarchy.
-     * @return @c true on first registration, @c false if this exact (type, tag) pair was already present.
-     */
-    template <typename derived_type>
-    static bool reg(std::string_view tag) {
-        static_assert(
-            std::is_base_of_v<root_type, derived_type>,
-            "GPolymorphicRegistryT::reg<derived_type>: derived_type must derive from root_type"
-        );
-        static_assert(
-            std::is_default_constructible_v<derived_type>,
-            "GPolymorphicRegistryT::reg<derived_type>: derived_type needs an accessible default "
-            "constructor; "
-            "for a private-ctor type register via the explicit (tag, type_index, factory) overload"
-        );
-        return reg(
-            tag,
-            std::type_index(typeid(derived_type)),
-            +[] -> std::unique_ptr<root_type> { return std::make_unique<derived_type>(); }
-        );
-    }
-
-    /******************************************************************************/
-    /**
-     * @brief Registers a concrete type identified by @p ti under wire tag @p tag
-     * with an explicit @p factory.
-     *
-     * This is the seam for a type whose default constructor is not accessible at
-     * the registration site: the caller supplies a factory that does have access
-     * (e.g. one routed through @c GReflectiveInterfaceAccess). Idempotency and
-     * collision rules are as for the templated overload.
-     *
-     * @param tag The stable wire tag.
-     * @param ti The @c std::type_index of the concrete type (its dynamic type on the wire).
-     * @param factory A factory reconstructing a default instance on the heap.
-     * @return @c true on first registration, @c false if this exact (type, tag) pair was already present.
-     */
-    static bool reg(std::string_view tag, std::type_index ti, factory_t factory) {
-        const std::scoped_lock lock{instance().mutex_};
-        auto &tag_to_entry = instance().tag_to_entry_;
-        auto &type_to_tag = instance().type_to_tag_;
-
-        if(const auto it = tag_to_entry.find(tag); it != tag_to_entry.end()) {
-            if(it->second.type == ti) {
-                return false; // identical (type, tag) -- idempotent
-            }
-            throw GWeftException(
-                GWeftErrorStreamer()
-                << "In GPolymorphicRegistryT::reg(): the classes "
-                << boost::core::demangle(it->second.type.name()) << " and "
-                << boost::core::demangle(ti.name()) << " are both registered under the tag \""
-                << tag << "\". Two classes of one hierarchy need two tags." << '\n'
-            );
-        }
-        if(const auto rit = type_to_tag.find(ti); rit != type_to_tag.end()) {
-            throw GWeftException(
-                GWeftErrorStreamer()
-                << "In GPolymorphicRegistryT::reg(): the type being registered under tag \"" << tag
-                << "\" is already registered under a different tag \"" << rit->second
-                << "\". A type must have exactly one stable wire tag." << '\n'
-            );
-        }
-        tag_to_entry.emplace(std::string{tag}, Entry{.factory = factory, .type = ti});
-        type_to_tag.emplace(ti, std::string{tag});
-        return true;
-    }
-
-    /******************************************************************************/
-    /**
-     * @brief Reconstructs a default instance of the type registered under @p tag.
-     * @param tag The wire tag read from the archive.
-     * @return An owning pointer to a freshly default-constructed @p root_type derivative.
-     * @throws GWeftException if no type is registered under @p tag.
+     * @brief Builds a default object of the type registered under @p tag
+     * @param tag The wire tag read from an archive
+     * @return The new object
+     * @throws GWeftException if no type is registered under @p tag
      */
     static std::unique_ptr<root_type> create(std::string_view tag) {
-        const std::scoped_lock lock{instance().mutex_};
-        auto &tag_to_entry = instance().tag_to_entry_;
-        const auto it = tag_to_entry.find(tag);
-        if(it == tag_to_entry.end()) {
-            throw GWeftException(
-                GWeftErrorStreamer()
-                << "In GPolymorphicRegistryT::create(): no type is registered under tag \"" << tag
-                << "\". "
-                << "The archive references a type that was never registered (missing "
-                   "GEM_REGISTER_ARCHIVABLE(<the class>) in the program that reads it?)."
-                << '\n'
-            );
-        }
-        return it->second.factory();
+        return find(tag).second.factory();
     }
 
-    /******************************************************************************/
     /**
-     * @brief Returns the wire tag registered for the @e dynamic type of @p obj.
-     *
-     * The tag is handed out as a view into the registry, valid for the life of the process: an
-     * entry is never erased or changed once registered (no member erases, @c reg() only adds), and
-     * an element of a @c std::unordered_map keeps its address when the map rehashes. So the view
-     * stays valid after the lock is released and while other types register.
-     *
-     * @param obj A live object whose most-derived type's tag is wanted.
-     * @return The registered tag, a view that stays valid for the life of the process.
-     * @throws GWeftException if the dynamic type of @p obj was never registered.
+     * @brief The wire tag of the dynamic type of @p obj, a view into the registry that stays valid
+     * for the life of the process
+     * @param obj An object of the hierarchy
+     * @return The tag
+     * @throws GWeftException if the dynamic type of @p obj was never registered
      */
     static std::string_view tagOf(const root_type &obj) {
-        const std::type_index ti{typeid(obj)};
-        const std::scoped_lock lock{instance().mutex_};
-        auto &type_to_tag = instance().type_to_tag_;
-        const auto it = type_to_tag.find(ti);
-        if(it == type_to_tag.end()) {
-            throw GWeftException(
-                GWeftErrorStreamer()
-                << "In GPolymorphicRegistryT::tagOf(): the class "
-                << boost::core::demangle(ti.name())
-                << " was never registered. A class that is checkpointed or sent to another "
-                   "process needs one line at namespace scope in one of its source files: "
-                << "GEM_REGISTER_ARCHIVABLE(" << boost::core::demangle(ti.name()) << ")" << '\n'
-            );
-        }
-        return it->second;
+        return of(obj).first;
     }
 
-    /** @brief Whether a type is registered under @p tag. @param tag The wire tag to probe. */
+    /** @brief Whether a type is registered under @p tag @param tag The wire tag */
     static bool contains(std::string_view tag) {
         const std::scoped_lock lock{instance().mutex_};
         return instance().tag_to_entry_.contains(tag);
     }
 
-    /** @brief Whether the concrete type @p ti has been registered. @param ti The type to probe. */
+    /** @brief Whether the concrete type @p ti is registered @param ti The type */
     static bool registered(std::type_index ti) {
         const std::scoped_lock lock{instance().mutex_};
-        return instance().type_to_tag_.contains(ti);
+        return instance().type_to_entry_.contains(ti);
     }
 
-    /** @brief The number of registered types. */
+    /** @brief The number of registered types */
     static std::size_t size() {
         const std::scoped_lock lock{instance().mutex_};
         return instance().tag_to_entry_.size();
     }
 
-    /**
-     * @brief All registered tags, sorted -- for diagnostics and the boot-time
-     * completeness self-check.
-     * @return A sorted copy of every registered tag.
-     */
+    /** @brief All registered tags, sorted @return A copy of the tags */
     static std::vector<std::string> tags() {
         const std::scoped_lock lock{instance().mutex_};
         std::vector<std::string> out;
@@ -318,29 +159,123 @@ public:
         for(const auto &kv : instance().tag_to_entry_) {
             out.push_back(kv.first);
         }
-        std::ranges::sort(out);
         return out;
     }
 
 private:
-    /** @brief The value stored per tag: the factory plus the concrete type it builds. */
-    // std::type_index has no default state: an Entry is only built with both fields given.
+    template <typename T>
+    friend bool registerArchivable(std::string_view tag);
+    template <typename archive_type, typename smart_ptr_type>
+    friend void gem_serialize_pointer(archive_type &ar, smart_ptr_type &p);
+
+    /** @brief Serializes an object of the hierarchy as the type it was registered for */
+    template <typename archive_type>
+    using thunk_t = void (*)(root_type &, archive_type &);
+
+    /** @brief What is registered for a tag: the factory, the type it builds and its thunks */
+    // std::type_index has no default state: an Entry is only built with all fields given.
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
     struct Entry {
         factory_t factory;
         std::type_index type;
+        std::tuple<
+            thunk_t<GBinaryOArchive>,
+            thunk_t<GBinaryIArchive>,
+            thunk_t<GJsonOArchive>,
+            thunk_t<GJsonIArchive>>
+            thunks;
     };
+
+    /** @brief A map from a tag to its entry that finds a tag given as a @c std::string_view */
+    using tag_map_t = std::map<std::string, Entry, std::less<>>;
+    /** @brief A tag and its entry */
+    using value_type = tag_map_t::value_type;
 
     GPolymorphicRegistryT() = default;
 
     /**
-     * @brief The process-wide, deliberately-leaked singleton for this @p root_type.
-     *
-     * Heap-allocated and never freed (see the class-level lifetime note): this
-     * defeats static-destruction-order hazards for cross-TU and module-time
-     * registration. A function-local @c static pointer gives the standard
-     * thread-safe first-use initialisation.
+     * @brief Registers @p entry under @p tag. Registering the same type under the same tag again
+     * changes nothing, so a registration that runs twice (a module that registers a type of the
+     * program again) is harmless.
+     * @param tag The wire tag
+     * @param entry The factory, type and thunks of the type
+     * @return Whether the type was registered now (false: it already was, under this tag)
+     * @throws GWeftException if @p tag belongs to another type, or the type has another tag
      */
+    static bool add(std::string_view tag, const Entry &entry) {
+        const std::scoped_lock lock{instance().mutex_};
+        auto &tag_to_entry = instance().tag_to_entry_;
+        auto &type_to_entry = instance().type_to_entry_;
+
+        if(const auto it = tag_to_entry.find(tag); it != tag_to_entry.end()) {
+            if(it->second.type == entry.type) {
+                return false;
+            }
+            throw GWeftException(
+                GWeftErrorStreamer() << "In GPolymorphicRegistryT: the classes "
+                                     << boost::core::demangle(it->second.type.name()) << " and "
+                                     << boost::core::demangle(entry.type.name())
+                                     << " are both registered under the tag \"" << tag
+                                     << "\". Two classes of one hierarchy need two tags." << '\n'
+            );
+        }
+        if(const auto it = type_to_entry.find(entry.type); it != type_to_entry.end()) {
+            throw GWeftException(
+                GWeftErrorStreamer()
+                << "In GPolymorphicRegistryT: the type being registered under tag \"" << tag
+                << "\" is already registered under a different tag \"" << it->second->first
+                << "\". A type must have exactly one stable wire tag." << '\n'
+            );
+        }
+        const auto it = tag_to_entry.emplace(std::string{tag}, entry).first;
+        type_to_entry.emplace(entry.type, &*it);
+        return true;
+    }
+
+    /**
+     * @brief The tag and entry of the type registered under @p tag
+     * @param tag The wire tag
+     * @return The tag and entry, valid for the life of the process
+     * @throws GWeftException if no type is registered under @p tag
+     */
+    static const value_type &find(std::string_view tag) {
+        const std::scoped_lock lock{instance().mutex_};
+        const auto it = instance().tag_to_entry_.find(tag);
+        if(it == instance().tag_to_entry_.end()) {
+            throw GWeftException(
+                GWeftErrorStreamer()
+                << "In GPolymorphicRegistryT: no type is registered under tag \"" << tag << "\". "
+                << "The archive references a type that was never registered (missing "
+                   "GEM_REGISTER_ARCHIVABLE(<the class>) in the program that reads it?)."
+                << '\n'
+            );
+        }
+        return *it;
+    }
+
+    /**
+     * @brief The tag and entry of the dynamic type of @p obj
+     * @param obj An object of the hierarchy
+     * @return The tag and entry, valid for the life of the process
+     * @throws GWeftException if the dynamic type of @p obj was never registered
+     */
+    static const value_type &of(const root_type &obj) {
+        const std::type_index ti{typeid(obj)};
+        const std::scoped_lock lock{instance().mutex_};
+        const auto it = instance().type_to_entry_.find(ti);
+        if(it == instance().type_to_entry_.end()) {
+            throw GWeftException(
+                GWeftErrorStreamer()
+                << "In GPolymorphicRegistryT: the class " << boost::core::demangle(ti.name())
+                << " was never registered. A class that is checkpointed or sent to another "
+                   "process needs one line at namespace scope in one of its source files: "
+                << "GEM_REGISTER_ARCHIVABLE(" << boost::core::demangle(ti.name()) << ")" << '\n'
+            );
+        }
+        return *it->second;
+    }
+
+    /** @brief The registry of this hierarchy, built at first use and never destroyed */
     static GPolymorphicRegistryT &instance() {
         // NOLINTNEXTLINE(readability-identifier-naming) -- changed behind a const pointer: a variable
         static auto *const inst = new GPolymorphicRegistryT();
@@ -348,48 +283,13 @@ private:
     }
 
     /**
-     * @brief Guards the two maps below: a
-     * plain data guard over the leaked, never-destroyed registry described above -- a
-     * common/concurrency store would bring its own static lifetime and reintroduce exactly
-     * the initialization-order hazard this class is designed to defeat.
+     * @brief Guards the two maps: a plain mutex, a member of the registry, which needs no static
+     * object of its own that could be destroyed before the registry is last used
      */
     std::mutex mutex_;
-    Detail::tag_map_t<Entry> tag_to_entry_;
-    std::unordered_map<std::type_index, std::string> type_to_tag_;
+    tag_map_t tag_to_entry_;
+    std::unordered_map<std::type_index, const value_type *> type_to_entry_;
 };
-
-/******************************************************************************/
-// Internal token-pasting helpers for GEM_REGISTER_TYPE's unique variable name.
-#define GEM_REGISTRY_CAT_INNER(a, b) a##b
-#define GEM_REGISTRY_CAT(a, b)       GEM_REGISTRY_CAT_INNER(a, b)
-
-/**
- * @brief Registers a concrete polymorphic type with its hierarchy's
- * @ref Gem::Weft::GPolymorphicRegistryT, keyed by its fully-qualified,
- * stringized type name.
- *
- * Place exactly one @c GEM_REGISTER_TYPE(FullyQualifiedType) at namespace scope
- * in a single translation unit per type -- the mechanical 1:1 counterpart of a
- * @c BOOST_CLASS_EXPORT_IMPLEMENT (whose default GUID is likewise the
- * fully-qualified stringized type, so the existing export sites already carry
- * the exact tags to reuse). The macro is variadic so a template instantiation
- * with comma-separated arguments -- @c GEM_REGISTER_TYPE(A<B, C>) -- is passed
- * through intact; the tag then reads @c "A<B, C>", per-instantiation unique.
- *
- * The hierarchy root is deduced from the type itself
- * (@c Type::gemfony_common_root_t), so only the concrete type is named. The
- * default constructor must be accessible here; for a private-ctor type call
- * @c GPolymorphicRegistryT<Root>::reg(tag, type_index, factory) directly with an
- * access-bearing factory instead.
- *
- * @param ... The fully-qualified concrete type to register.
- */
-#define GEM_REGISTER_TYPE(...)                                                                     \
-    namespace {                                                                                    \
-    const bool                                                                                     \
-        GEM_REGISTRY_CAT(gem_registry_tag_, __COUNTER__) = ::Gem::Weft::GPolymorphicRegistryT<     \
-            __VA_ARGS__::gemfony_common_root_t>::template reg<__VA_ARGS__>(#__VA_ARGS__);          \
-    }
 
 /******************************************************************************/
 

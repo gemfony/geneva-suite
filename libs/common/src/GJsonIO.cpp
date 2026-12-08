@@ -30,8 +30,6 @@
 #include "common/GJsonIO.hpp"
 
 // Standard library headers used directly in this translation unit
-#include <fstream>
-#include <iterator>
 #include <sstream>
 #include <system_error>
 
@@ -42,7 +40,7 @@
 #include <boost/json/serialize.hpp>
 
 // Other Geneva headers whose symbols are used directly
-#include "common/GCommonHelperFunctions.hpp" // replaceFileAtomically()
+#include "common/GCommonHelperFunctions.hpp" // loadTextDataFromFile(), replaceFileAtomically()
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 
@@ -159,18 +157,7 @@ boost::json::value parseJsonString(std::string_view text, std::string_view conte
  * @return The parsed JSON value
  */
 boost::json::value parseJsonFile(std::filesystem::path const &path) {
-    std::ifstream ifs(path, std::ios::binary);
-    if(not ifs) {
-        throw GException(
-            GErrorStreamer() << "Could not open JSON file " << path.string() << " for reading"
-                             << '\n'
-        );
-    }
-    std::string const content(
-        (std::istreambuf_iterator<char>(ifs)),
-        (std::istreambuf_iterator<char>())
-    );
-    return parseJsonString(content, path.string());
+    return parseJsonString(loadTextDataFromFile(path), path.string());
 }
 
 /******************************************************************************/

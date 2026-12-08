@@ -62,8 +62,8 @@ namespace Gem::Common {
 /**
  * Single-source-of-truth machinery for a GCommonInterfaceT subclass's local data members.
  *
- * A class declares its local members exactly once through a localMembers() pair
- * (const + non-const) that returns a tuple of descriptors (a name plus a reference
+ * A class declares its local members exactly once through localMembers_(), one member
+ * function with a deduced this, that returns a tuple of descriptors (a name plus a reference
  * to the member). serialize(), load_() and compare_() then all derive their
  * behaviour from that single declaration -- via serializeMembers(),
  * loadMembers() and compareMembers() -- instead of each function enumerating
@@ -73,18 +73,21 @@ namespace Gem::Common {
  * How a member participates is factored into THREE INDEPENDENT AXES, each chosen by
  * a small policy:
  *
- *  - serialize : SerEmit (through the archive by NVP) | SerSkip (omit);
+ *  - serialize : SerEmit (through the archive by NVP) | SerSkip (omit) | SerBaseObject
+ *                (a base slice as a named sub-object);
  *  - load      : LoadAssign (plain =) | LoadClonePtr | LoadCloneContainer
- *                (deep clone) | LoadAtomic (.store(.load()));
+ *                (deep clone) | LoadAtomic (.store(.load())) | LoadCopyPtr (deep copy
+ *                through the copy constructor) | LoadBaseSlice (assign a base slice);
  *  - compare   : CmpValue (compareIdentity / getIdentity) | CmpAtomic (compare the
  *                loaded value) | CmpSkip (not part of comparable identity).
  *
- * A descriptor (MemberDesc) composes one policy per axis; the make_* factories
- * name the combinations actually in use (member_t, cloneable_member_t, atomic_member_t,
+ * A descriptor (MemberDesc) composes one policy per axis; the factories makeMember(),
+ * makeCloneableMember() and their siblings name the combinations actually in use (member_t, cloneable_member_t, atomic_member_t,
  * load_only_member_t, transient_member_t). Because the axes are orthogonal, a new
  * participation pattern is a new factory line -- NOT a new descriptor type carrying
  * a fresh set of serializeOne / loadOne / compareOne overloads. The three
- * g_*_one dispatchers are each written once and forward to the relevant policy.
+ * dispatchers serializeOne(), loadOne() and compareOne() are each written once and forward
+ * to the relevant policy.
  *
  * This header holds the descriptors, the serialize and load policies (whose
  * dependencies live here) and the serialize/load derivations. The compare
@@ -348,11 +351,11 @@ using transient_member_t = MemberDesc<T, SerSkip, LoadAssign, CmpValue>;
 
 /******************************************************************************/
 // Factories. Each names one policy composition; a class lists ALL of its members
-// -- of whatever kind -- through these in one localMembers() declaration, so
+// -- of whatever kind -- through these in one localMembers_() declaration, so
 // serialize()/load_()/compare_() all derive from the same single source.
 
 /**
- * @brief Builds one named plain member for a localMembers() tuple.
+ * @brief Builds one named plain member for a localMembers_() tuple.
  * @tparam T The (deduced) type of the referenced member
  * @param name The member's name, used as the serialization NVP tag (a static string literal)
  * @param ref A reference to the data member being described
@@ -364,7 +367,7 @@ member_t<T> makeMember(const char *name, T &ref) {
 }
 
 /**
- * @brief Builds one named, deep-cloned single-pointer member for a localMembers() tuple.
+ * @brief Builds one named, deep-cloned single-pointer member for a localMembers_() tuple.
  *
  * On load the pointee is deep-cloned via copyCloneableSmartPointer() rather than the shared_ptr
  * being shared, so no aliasing of shared state occurs.
@@ -380,7 +383,7 @@ cloneable_member_t<T> makeCloneableMember(const char *name, T &ref) {
 }
 
 /**
- * @brief Builds one named, deep-cloned pointer-container member for a localMembers() tuple.
+ * @brief Builds one named, deep-cloned pointer-container member for a localMembers_() tuple.
  *
  * On load each element is deep-cloned via copyCloneableSmartPointerContainer().
  *
@@ -395,7 +398,7 @@ cloneable_container_member_t<T> makeCloneableContainerMember(const char *name, T
 }
 
 /**
- * @brief Builds one named atomic member for a localMembers() tuple.
+ * @brief Builds one named atomic member for a localMembers_() tuple.
  *
  * The GArchive codecs serialise a std::atomic by its value, so it is emitted like any other member;
  * but an atomic is neither copy-assignable nor directly comparable, so it is loaded via .store(.load())
@@ -412,7 +415,7 @@ atomic_member_t<T> makeAtomicMember(const char *name, T &ref) {
 }
 
 /**
- * @brief Builds one named load-only member for a localMembers() tuple.
+ * @brief Builds one named load-only member for a localMembers_() tuple.
  *
  * The member is plain-assigned on load (sharing a std::shared_ptr, copying a scalar) but skipped by
  * BOTH serializeMembers() and compareMembers(). Use it for a member that is copied when one object
@@ -437,7 +440,7 @@ load_only_member_t<T> makeLoadOnlyMember(const char *name, T &ref) {
 }
 
 /**
- * @brief Builds one named transient member for a localMembers() tuple.
+ * @brief Builds one named transient member for a localMembers_() tuple.
  *
  * A transient member is copied when one object is loaded from another and IS part of the object's
  * comparable identity, yet is deliberately NOT serialized -- it is per-run / per-iteration state that
@@ -491,7 +494,6 @@ MemberDesc<T, SerEmit, LoadAssign, CmpSkip> makeUncomparedMember(const char *nam
 template <typename T>
 MemberDesc<T, SerEmit, LoadClonePtr, CmpSkip>
 makeUncomparedCloneableMember(const char *name, T &ref) {
-    // NOLINTEND(readability-identifier-naming)
     return MemberDesc<T, SerEmit, LoadClonePtr, CmpSkip>{name, ref};
 }
 
@@ -514,7 +516,6 @@ makeUncomparedCloneableMember(const char *name, T &ref) {
 template <typename base_type, typename self_type>
 MemberDesc<self_type, SerBaseObject<base_type>, LoadBaseSlice<base_type>, CmpSkip>
 makeBaseObjectMember(const char *name, self_type &self) {
-    // NOLINTEND(readability-identifier-naming)
     return MemberDesc<self_type, SerBaseObject<base_type>, LoadBaseSlice<base_type>, CmpSkip>{
         name,
         self
@@ -526,7 +527,7 @@ makeBaseObjectMember(const char *name, self_type &self) {
  * @brief Loads a single member by applying its descriptor's load policy.
  *
  * The destination and source descriptors carry the same three policies (they come from the same
- * localMembers() declaration), but the referenced type differs -- the destination tuple is built in a
+ * localMembers_() declaration), but the referenced type differs -- the destination tuple is built in a
  * non-const context (dst_type) and the source tuple in a const one (src_type) -- so the two are independent
  * template parameters.
  *
@@ -553,8 +554,8 @@ void loadOne(
 
 /**
  * @brief Loads each member of the two tuples pairwise (implementation helper).
- * @tparam dst_tuple_type The destination localMembers() tuple type
- * @tparam src_tuple_type The source localMembers() tuple type
+ * @tparam dst_tuple_type The destination localMembers_() tuple type
+ * @tparam src_tuple_type The source localMembers_() tuple type
  * @tparam I The compile-time member indices expanded by the fold
  * @param dst The destination member tuple (written to)
  * @param src The source member tuple (read from)
@@ -571,8 +572,8 @@ void loadMembersImpl(
 
 /**
  * @brief Copies each local member from src to dst, member by member.
- * @tparam dst_tuple_type The destination localMembers() tuple type
- * @tparam src_tuple_type The source localMembers() tuple type
+ * @tparam dst_tuple_type The destination localMembers_() tuple type
+ * @tparam src_tuple_type The source localMembers_() tuple type
  * @param dst The destination member tuple (taken by value; its references write through)
  * @param src The source member tuple (taken by value; its references read through)
  */
@@ -580,7 +581,7 @@ template <typename dst_tuple_type, typename src_tuple_type>
 void loadMembers(dst_tuple_type dst, src_tuple_type src) {
     static_assert(
         std::tuple_size_v<dst_tuple_type> == std::tuple_size_v<src_tuple_type>,
-        "loadMembers: localMembers() arity mismatch"
+        "loadMembers: localMembers_() arity mismatch"
     );
     loadMembersImpl(dst, src, std::make_index_sequence<std::tuple_size_v<dst_tuple_type>>{});
 }
@@ -590,7 +591,7 @@ void loadMembers(dst_tuple_type dst, src_tuple_type src) {
  * @brief Serializes one member descriptor by applying its serialize policy.
  *
  * SerEmit puts the member through the archive under its name; SerSkip emits nothing. This lets a
- * class's serialize() derive its member list from the same single localMembers() declaration that
+ * class's serialize() derive its member list from the same single localMembers_() declaration that
  * load_() and compare_() use.
  *
  * @tparam archive_type The GArchive codec type
@@ -612,33 +613,15 @@ void serializeOne(archive_type &ar, MemberDesc<T, ser_type, load_type, cmp_type>
 }
 
 /**
- * @brief Serializes each entry of a localMembers() tuple (implementation helper).
+ * @brief Serializes every entry of a localMembers_() tuple through the archive, name by name.
  * @tparam archive_type The GArchive codec type
- * @tparam tuple_type The localMembers() tuple type
- * @tparam I The compile-time member indices expanded by the fold
+ * @tparam tuple_type The localMembers_() tuple type
  * @param ar The archive to serialize through
- * @param members The localMembers() tuple whose entries are serialized
- * @param seq Index sequence used to expand the pack; its value is unused
- */
-template <typename archive_type, typename tuple_type, std::size_t... I>
-void serializeMembersImpl(
-    archive_type &ar,
-    tuple_type &members,
-    [[maybe_unused]] std::index_sequence<I...> seq
-) {
-    (serializeOne(ar, std::get<I>(members)), ...);
-}
-
-/**
- * @brief Serializes every entry of a localMembers() tuple through the archive, name by name.
- * @tparam archive_type The GArchive codec type
- * @tparam tuple_type The localMembers() tuple type
- * @param ar The archive to serialize through
- * @param members The localMembers() tuple whose entries are serialized (taken by value)
+ * @param members The localMembers_() tuple whose entries are serialized (taken by value)
  */
 template <typename archive_type, typename tuple_type>
 void serializeMembers(archive_type &ar, tuple_type members) {
-    serializeMembersImpl(ar, members, std::make_index_sequence<std::tuple_size_v<tuple_type>>{});
+    std::apply([&ar](auto &...member) { (serializeOne(ar, member), ...); }, members);
 }
 
 /******************************************************************************/

@@ -115,9 +115,6 @@ std::unique_ptr<Link> chainOf(std::size_t n) {
     return head;
 }
 
-/// A type registered for identity only, without the dispatch an archive needs
-struct Ghost : Animal {};
-
 enum class Mood : std::uint8_t {
     CALM = 1,
     WILD = 2
@@ -267,7 +264,6 @@ Outcome tryLoad(std::string_view bytes) {
 GEM_REGISTER_ARCHIVABLE(Cat)
 GEM_REGISTER_ARCHIVABLE(Dog)
 GEM_REGISTER_ARCHIVABLE(ChainLink)
-GEM_REGISTER_TYPE(Ghost)
 
 // ---------------------------------------------------------------------------
 
@@ -440,10 +436,6 @@ TEMPLATE_TEST_CASE(
         (load<TestType, std::unique_ptr<Animal>>(saved_with_tag("Unicorn"))),
         ContainsSubstring("no type is registered under tag \"Unicorn\"")
     );
-    CHECK_THROWS_WITH(
-        (load<TestType, std::unique_ptr<Animal>>(saved_with_tag("Ghost"))),
-        ContainsSubstring("no serialize thunk is registered under tag \"Ghost\"")
-    );
     CHECK_NOTHROW(load<TestType, std::unique_ptr<Animal>>(saved_with_tag("Dog")));
     CHECK_THROWS_WITH(
         (load<TestType, std::shared_ptr<Cat>>(saved_with_tag("Dog"))),
@@ -470,7 +462,10 @@ TEST_CASE(
 ) {
     // A bool that is a number, an object that is an array, a raw range that is no array, a hex
     // string of the wrong length or with a character that is no hex digit
-    CHECK_THROWS_WITH((load<JsonFormat, bool>("1")), ContainsSubstring("a bool was expected"));
+    CHECK_THROWS_WITH(
+        (load<JsonFormat, bool>("1")),
+        ContainsSubstring("at /: a bool was expected")
+    );
     CHECK_THROWS_WITH(
         (load<JsonFormat, std::pair<int, int>>("[1,2]")),
         ContainsSubstring("an object was expected, found array")
@@ -520,22 +515,6 @@ TEST_CASE(
     CHECK_THROWS_WITH(
         (load<JsonFormat, Inner>(R"({"words":["a"],"maybe":{"value":1.5}})")),
         ContainsSubstring("the key \"present\" is missing")
-    );
-}
-
-TEST_CASE(
-    "Weft malformed input: the registration check names a type registered for identity only",
-    "[weft][archive][malformed]"
-) {
-    // Ghost is in the identity registry of a hierarchy that has archive dispatch, but has none
-    const auto gaps = archiveRegistrationGaps();
-    REQUIRE(gaps.size() == 1);
-    CHECK_THAT(gaps.front(), ContainsSubstring("\"Ghost\""));
-    CHECK(archiveRegisteredHierarchyCount() >= 1);
-    CHECK_THROWS_WITH(
-        verifyArchiveRegistrations(),
-        ContainsSubstring("1 type(s) are identity-registered but not archive-dispatchable") &&
-            ContainsSubstring("Ghost")
     );
 }
 

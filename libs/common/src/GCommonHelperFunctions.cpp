@@ -61,9 +61,7 @@
 #ifdef __linux__
 #include <sched.h> // sched_getaffinity
 #endif
-#ifndef _MSC_VER
 #include <sys/wait.h> // WIFSIGNALED, WTERMSIG, WEXITSTATUS
-#endif
 
 // Boost.Process v2: BOOST_PROCESS_USE_STD_FS is set for this library in its CMakeLists.txt, so the
 // process paths are std::filesystem paths, whichever filesystem the Boost.Process library uses
@@ -110,6 +108,81 @@ unsigned int askNHardwareThreads() {
 
 /******************************************************************************/
 /**
+ * Reads a text from left to right: whitespace, single characters and numbers. The parsers of
+ * lists below are written with it.
+ */
+class GTextScanner {
+public:
+    /**
+     * @brief Starts at the beginning of @p text, which must outlive the scanner
+     * @param text The text
+     */
+    explicit GTextScanner(std::string_view text)
+      : text_(text) { /* nothing */
+    }
+
+    /** @brief Moves past whitespace */
+    void skipWhitespace() {
+        while(not atEnd() && std::isspace(static_cast<unsigned char>(text_[pos_])) != 0) {
+            ++pos_;
+        }
+    }
+
+    /**
+     * @brief Whether the whole text has been read
+     * @return true at the end of the text
+     */
+    [[nodiscard]] bool atEnd() const {
+        return pos_ >= text_.size();
+    }
+
+    /**
+     * @brief The text not read yet, for messages
+     * @return The rest of the text
+     */
+    [[nodiscard]] std::string_view rest() const {
+        return text_.substr(pos_);
+    }
+
+    /**
+     * @brief Moves past whitespace and then past @p c, if @p c comes next
+     * @param c The character
+     * @return Whether @p c came next
+     */
+    [[nodiscard]] bool consume(char c) {
+        skipWhitespace();
+        if(atEnd() || text_[pos_] != c) {
+            return false;
+        }
+        ++pos_;
+        return true;
+    }
+
+    /**
+     * @brief Moves past whitespace and then reads a number (std::from_chars)
+     * @tparam num_type The arithmetic type of the number
+     * @return The number, or none if no number of the type comes next
+     */
+    template <typename num_type>
+    [[nodiscard]] std::optional<num_type> number() {
+        skipWhitespace();
+        num_type value{};
+        const char *first = text_.data() + pos_;
+        auto [ptr, ec] = std::from_chars(first, text_.data() + text_.size(), value);
+        if(ec != std::errc() || ptr == first) {
+            return std::nullopt;
+        }
+        pos_ = static_cast<std::size_t>(ptr - text_.data());
+        return value;
+    }
+
+private:
+    std::string_view text_; ///< The text
+    std::size_t pos_ = 0;   ///< Where the next read starts
+};
+
+/******************************************************************************/
+/**
  * Parses a non-empty, separator-delimited list of numbers, tolerating arbitrary
  * surrounding whitespace.
  *
@@ -123,42 +196,41 @@ template <typename num_type>
 std::expected<std::vector<num_type>, std::string>
 parseSeparatedNumbers(std::string_view s, char sep) {
     std::vector<num_type> out;
-    std::size_t i = 0;
-    const std::size_t n = s.size();
-    auto const skipws = [&] {
-        while(i < n && std::isspace(static_cast<unsigned char>(s[i])) != 0) {
-            ++i;
-        }
-    };
-
-    skipws();
-    if(i >= n) { // the grammar `num % sep` requires at least one element
-        return std::unexpected(std::string(s.substr(i)));
+    GTextScanner scan(s);
+    scan.skipWhitespace();
+    if(scan.atEnd()) { // the grammar `num % sep` requires at least one element
+        return std::unexpected(std::string(scan.rest()));
     }
-
     while(true) {
-        skipws();
-        num_type value{};
-        const char *first = s.data() + i;
-        const char *last = s.data() + n;
-        auto [ptr, ec] = std::from_chars(first, last, value);
-        if(ec != std::errc() || ptr == first) {
-            return std::unexpected(std::string(s.substr(i)));
+        const std::optional<num_type> value = scan.number<num_type>();
+        if(not value) {
+            return std::unexpected(std::string(scan.rest()));
         }
-        i = static_cast<std::size_t>(ptr - s.data());
-        out.push_back(value);
-
-        skipws();
-        if(i >= n) {
+        out.push_back(*value);
+        scan.skipWhitespace();
+        if(scan.atEnd()) {
             break; // list fully consumed
         }
-        if(s[i] != sep) { // trailing garbage -> the original would leave `from != to`
-            return std::unexpected(std::string(s.substr(i)));
+        if(not scan.consume(sep)) { // trailing garbage
+            return std::unexpected(std::string(scan.rest()));
         }
-        ++i; // consume the separator and parse the next element
     }
-
     return out;
+}
+
+/******************************************************************************/
+/**
+ * Refuses a text that stringToUIntTupleVec() cannot read
+ *
+ * @param raw The whole text
+ * @param rest Where it stops being a list of pairs
+ */
+[[noreturn]] void refusePairList(std::string const &raw, std::string_view rest) {
+    throw Gem::Common::GException(
+        Gem::Common::GErrorStreamer()
+        << "the text \"" << raw << "\" is not a list of pairs (a,b) of integers >= 0 separated by"
+        << " ','; it stops being one at \"" << rest << "\"" << '\n'
+    );
 }
 
 /******************************************************************************/
@@ -287,28 +359,15 @@ unsigned int getNHardwareThreads() {
  * @return The data contained in the file, as a single string
  */
 std::string loadTextDataFromFile(std::filesystem::path const &p) {
-    // Check that the file exists
-    if(not std::filesystem::exists(p)) {
-        throw GException(
-            GErrorStreamer() << "Tried to load data from file " << p.string() << '\n'
-                             << "which does not exist" << '\n'
-        );
-    }
-
+    checkThat(std::filesystem::exists(p), "The file ", p.string(), " does not exist");
     std::ifstream source_file_stream(p);
-
-    if(not source_file_stream) {
-        throw GException(
-            GErrorStreamer() << "Stream from file " << p.string() << '\n'
-                             << "is not valid" << '\n'
-        );
-    }
-
-    std::string source_file(
-        std::istreambuf_iterator<char>(source_file_stream),
-        (std::istreambuf_iterator<char>())
+    checkThat(
+        static_cast<bool>(source_file_stream),
+        "Could not open file ",
+        p.string(),
+        " for reading"
     );
-    return source_file;
+    return {std::istreambuf_iterator<char>(source_file_stream), std::istreambuf_iterator<char>()};
 }
 
 /******************************************************************************/
@@ -320,33 +379,15 @@ std::string loadTextDataFromFile(std::filesystem::path const &p) {
  * @return A std::vector holding the non-empty lines of the file
  */
 std::vector<std::string> loadTextLinesFromFile(std::filesystem::path const &p) {
-    // Check that the file exists
-    if(not std::filesystem::exists(p)) {
-        throw GException(
-            GErrorStreamer() << "Tried to load data from file " << p.string() << '\n'
-                             << "which does not exist" << '\n'
-        );
-    }
-
-    std::ifstream source_file_stream(p);
-
-    if(not source_file_stream) {
-        throw GException(
-            GErrorStreamer() << "Stream from file " << p.string() << '\n'
-                             << "is not valid" << '\n'
-        );
-    }
-
+    std::istringstream source(loadTextDataFromFile(p));
     std::string line;
     std::vector<std::string> str_result_vec;
-
-    while(std::getline(source_file_stream, line)) {
+    while(std::getline(source, line)) {
         // Omit empty lines, store everything else in the vector
         if(not line.empty()) {
             str_result_vec.push_back(line);
         }
     }
-
     return str_result_vec;
 }
 
@@ -507,9 +548,6 @@ GProgramResult runExternalCommand(
         context.run();
 
         if(not ec) {
-#ifdef _MSC_VER
-            result.code = child.exit_code(); // no signals on Windows
-#else
             int const status = child.native_exit_code();
             if(WIFSIGNALED(status)) {
                 result.end = ProgramEnd::SIGNALLED;
@@ -518,7 +556,6 @@ GProgramResult runExternalCommand(
             else {
                 result.code = WEXITSTATUS(status);
             }
-#endif
             if(ended_by) {
                 result.end = *ended_by;
             }
@@ -726,47 +763,23 @@ std::vector<double> stringToDoubleVec(std::string const &raw) {
 std::vector<std::tuple<unsigned int, unsigned int>> stringToUIntTupleVec(std::string const &raw) {
     // A non-empty, comma-separated list of "(a,b)" unsigned-int pairs with arbitrary whitespace.
     std::vector<std::tuple<unsigned int, unsigned int>> result;
-
-    const std::string_view s(raw);
-    std::size_t i = 0;
-    const std::size_t n = s.size();
-
-    auto skipws = [&] {
-        while(i < n && std::isspace(static_cast<unsigned char>(s[i])) != 0) {
-            ++i;
-        }
-    };
-    auto throw_fail = [&] {
-        throw GException(
-            GErrorStreamer() << "the text \"" << raw
-                             << "\" is not a list of pairs (a,b) of integers >= 0 separated by"
-                             << " ','; it stops being one at \"" << s.substr(i) << "\"" << '\n'
-        );
-    };
+    GTextScanner scan(raw);
     auto const expect = [&](char c) {
-        skipws();
-        if(i >= n || s[i] != c) {
-            throw_fail();
+        if(not scan.consume(c)) {
+            refusePairList(raw, scan.rest());
         }
-        ++i;
     };
     auto const parse_uint = [&] -> unsigned int {
-        skipws();
-        unsigned int value = 0;
-        const char *first = s.data() + i;
-        auto [ptr, ec] = std::from_chars(first, s.data() + n, value);
-        if(ec != std::errc() || ptr == first) {
-            throw_fail();
+        if(const std::optional<unsigned int> value = scan.number<unsigned int>()) {
+            return *value;
         }
-        i = static_cast<std::size_t>(ptr - s.data());
-        return value;
+        refusePairList(raw, scan.rest());
     };
 
-    skipws();
-    if(i >= n) { // the grammar requires at least one tuple
-        throw_fail();
+    scan.skipWhitespace();
+    if(scan.atEnd()) { // the grammar requires at least one tuple
+        refusePairList(raw, scan.rest());
     }
-
     while(true) {
         expect('(');
         unsigned int const a = parse_uint();
@@ -775,14 +788,11 @@ std::vector<std::tuple<unsigned int, unsigned int>> stringToUIntTupleVec(std::st
         expect(')');
         result.emplace_back(a, b);
 
-        skipws();
-        if(i >= n) {
+        scan.skipWhitespace();
+        if(scan.atEnd()) {
             break; // list fully consumed
         }
-        if(s[i] != ',') { // trailing garbage
-            throw_fail();
-        }
-        ++i; // consume the tuple separator and parse the next pair
+        expect(','); // the tuple separator; anything else is trailing garbage
     }
 
     return result;
@@ -851,11 +861,7 @@ std::string currentTimeAsString() {
     std::time_t const now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
     struct tm timeinfo{};
 
-#if defined(_MSC_VER) && (_MSC_VER >= 1020)
-    localtime_s(&timeinfo, &now);
-#else // We assume a POSIX-compliant platform
     localtime_r(&now, &timeinfo);
-#endif
 
     oss << std::put_time(&timeinfo, "%c");
     return oss.str();
