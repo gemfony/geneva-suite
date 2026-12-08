@@ -43,8 +43,9 @@
  * probes HAP_HAS_AVX2 / HAP_HAS_NEON (-> HAP_AVX2_BACKEND / HAP_NEON_BACKEND
  * compile definitions). On every other ISA this header defines nothing and Hap
  * falls back to the scalar xoshiro256++ (GXoshiro256pp.hpp). No runtime
- * dispatch. The interleaving of N independent streams is statistically sound
- * (each stream is a full xoshiro256++); Hap has no cross-thread determinism
+ * dispatch. The header is private to the library, as the two definitions are.
+ * The interleaving of N independent streams is statistically sound (each
+ * stream is a full xoshiro256++); Hap has no cross-thread determinism
  * requirement.
  *
  * Algorithm: David Blackman & Sebastiano Vigna, xoshiro256++ 1.0, public domain

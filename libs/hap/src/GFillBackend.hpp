@@ -43,7 +43,7 @@
 #include <cstdint>
 
 #if defined(HAP_AVX2_BACKEND) || defined(HAP_NEON_BACKEND)
-#include "hap/GXoshiro256ppSIMD.hpp" // SIMD bulk-refill engine
+#include "GXoshiro256ppSIMD.hpp" // SIMD bulk-refill engine
 #endif
 #ifdef HAP_USE_CUDA
 #include "hap/GCUDARng.hpp" // GPU bulk-refill backend (cuRAND host API)

@@ -27,8 +27,8 @@
 #
 ################################################################################
 
-# The known-answer tests of the SIMD engine of hap's producers (GXoshiro256ppSIMD.hpp). The engine
-# is private to the library: this program is compiled with the backend the library was built with
+# The known-answer tests of the SIMD engine of hap's producers (../../src/GXoshiro256ppSIMD.hpp). The
+# engine is private to the library: this program is compiled with the backend the library was built with
 # (the probes and the selection in ../../src/CMakeLists.txt) and is not registered where the library
 # has no SIMD backend -- there is then no SIMD engine to test (Invariant 9: detected at configure
 # time).
@@ -47,6 +47,7 @@ IF ( _hap_simd_definition )
 	ADD_EXECUTABLE ( ${EXECUTABLENAME} HapSimdEngineTests.cpp )
 	TARGET_COMPILE_DEFINITIONS ( ${EXECUTABLENAME} PRIVATE ${_hap_simd_definition} )
 	TARGET_COMPILE_OPTIONS ( ${EXECUTABLENAME} PRIVATE ${_hap_simd_option} )
+	TARGET_INCLUDE_DIRECTORIES ( ${EXECUTABLENAME} PRIVATE ${PROJECT_SOURCE_DIR}/libs/hap/src )
 	TARGET_LINK_LIBRARIES ( ${EXECUTABLENAME}
 		${HAP_LIBNAME}
 		${COMMON_LIBNAME}

@@ -1390,6 +1390,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   by design, the producer-thread count has its own setter, and the singleton's destructor
   joins the threads at static teardown). Access it only through `Gem::Hap::randomFactory()`.
   The generic `Gem::Common::GSingletonT<T>::reset()` is unaffected.
+- **`hap/GXoshiro256ppSIMD.hpp` is no longer installed.** It defined nothing outside hap's own
+  build, whose private definitions select the AVX2 or NEON engine; the header is now a private
+  source of the library. Use `Gem::Hap::GXoshiro256pp` or a proxy (`GRandomT`) instead.
 - **`Gem::Hap::bi_normal_distribution::reset()` has the standard meaning** (behaviour change):
   it discards cached values, as the standard distributions do, and keeps the parameters.
   Restoring the parameters of the construction is `restoreParams()`. The class is now
