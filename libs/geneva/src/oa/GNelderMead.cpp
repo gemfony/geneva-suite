@@ -145,7 +145,8 @@ Fitness GNelderMead::cycleLogic_() {
     // in this iteration's submission.
     if(settings_.restart_threshold != 0 && afterFirstIteration() &&
        stallCounter() >= settings_.restart_threshold &&
-       (stallCounter() % settings_.restart_threshold == 0) && this->restartSimplices()) {
+       (stallCounter() % settings_.restart_threshold == 0)) {
+        this->restartSimplices();
         trials_pending_.clear();
     }
 
@@ -541,12 +542,9 @@ void GNelderMead::buildInitialSimplices() {
  * Only the n non-best vertices are moved (and thereby invalidated); the best
  * vertex -- and hence the best-so-far recorded globally -- is preserved, so a
  * restart can never worsen the reported result.
- *
- * @return true if at least one simplex was restarted (its vertices then need re-evaluation),
- *   false otherwise
  */
 // NOLINTNEXTLINE(readability-function-size) -- single coherent numeric kernel: one oriented-restart step per simplex (best vertex, descent-orienting centroid, then the per-coordinate perturbation of every non-best vertex derived from that centroid); splitting would scatter one tightly coupled procedure
-bool GNelderMead::restartSimplices() {
+void GNelderMead::restartSimplices() {
     const std::size_t n_vert = n_fp_parms_first_ + 1;
     for(std::size_t s = 0; s < settings_.n_simplices; s++) {
         // Best vertex and the centroid of the remaining vertices (for the descent orientation).
@@ -598,7 +596,6 @@ bool GNelderMead::restartSimplices() {
             k++;
         }
     }
-    return settings_.n_simplices > 0;
 }
 
 /******************************************************************************/

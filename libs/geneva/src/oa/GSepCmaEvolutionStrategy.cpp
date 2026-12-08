@@ -120,7 +120,6 @@ void GSepCmaEvolutionStrategy::resetToOptimizationStart_() {
     c_diag_.clear();
     p_sigma_.clear();
     p_c_.clear();
-    state_initialized_ = false;
     mu_eff_ = 0.;
     c_sigma_ = d_sigma_ = c_c_ = c_1_ = c_mu_ = chi_n_ = 0.;
     weights_.clear();
@@ -232,52 +231,36 @@ void GSepCmaEvolutionStrategy::adjustPopulation_() {
 
 /******************************************************************************/
 /**
- * Does any necessary initialization work before the optimization cycle starts. Seeds the distribution
- * mean from the registered start individual (unless resumed from a checkpoint).
+ * Does any necessary initialization work before every start of a run: checks that the distribution
+ * state -- seeded by initRunState_() or held by the checkpoint of a resumed run -- fits the genome.
  */
 void GSepCmaEvolutionStrategy::init() {
-    // To be performed before any other action.
     GOptimizationAlgorithmT<GSepCmaEvolutionStrategy>::init();
 
-    // The dimension / constants were established in adjustPopulation_(); refresh if the dimension is
-    // unset or no longer matches the genome (e.g. a resumed run carrying a stale value).
-    if(n_ == 0 || n_ != population().at(0)->countFpParameters(ActivityMode::ADAPTED)) {
-        determineDimension();
-        setUpStrategyParameters();
-    }
+    Gem::Common::checkThat(
+        m_.size() == n_ && c_diag_.size() == n_ && p_sigma_.size() == n_ && p_c_.size() == n_,
+        "The distribution state does not fit the population: ",
+        n_,
+        " floating point parameters, a mean of ",
+        m_.size()
+    );
+}
 
-    auto const mean = population().at(0)->internalFpValues(ActivityMode::ADAPTED);
+/******************************************************************************/
+/**
+ * Builds the run state of a new run: the distribution is centred on the first individual, with the
+ * initial step size, a unit diagonal covariance and empty evolution paths. The initial step size is a
+ * dimensionless fraction of the parameter range: parameters live in the normalized internal
+ * coordinate (interval width 1), so settings_.initial_sigma is used directly.
+ */
+void GSepCmaEvolutionStrategy::initRunState_() {
+    GOptimizationAlgorithmT<GSepCmaEvolutionStrategy>::initRunState_();
 
-    if(not state_initialized_) {
-        // Fresh start (not resumed from a checkpoint): seed the distribution.
-        m_ = mean; // mean from the registered start individual
-
-        // The initial step size is a dimensionless fraction of the parameter range: parameters live in
-        // the normalized internal coordinate (interval width 1), so settings_.initial_sigma is used directly (no
-        // per-parameter range scaling -- the physical scale is reapplied by the external transform).
-        sigma_ = settings_.initial_sigma;
-
-        c_diag_.assign(n_, 1.); // unit diagonal covariance
-        p_sigma_.assign(n_, 0.);
-        p_c_.assign(n_, 0.);
-        state_initialized_ = true;
-    }
-    else {
-        // Resumed from a checkpoint: keep the loaded distribution state but make sure the bookkeeping
-        // vectors are dimensionally consistent.
-        if(m_.size() != n_) {
-            m_ = mean;
-        }
-        if(c_diag_.size() != n_) {
-            c_diag_.assign(n_, 1.);
-        }
-        if(p_sigma_.size() != n_) {
-            p_sigma_.assign(n_, 0.);
-        }
-        if(p_c_.size() != n_) {
-            p_c_.assign(n_, 0.);
-        }
-    }
+    m_ = population().at(0)->internalFpValues(ActivityMode::ADAPTED);
+    sigma_ = settings_.initial_sigma;
+    c_diag_.assign(n_, 1.);
+    p_sigma_.assign(n_, 0.);
+    p_c_.assign(n_, 0.);
 }
 
 /******************************************************************************/
@@ -367,27 +350,19 @@ std::vector<std::size_t> GSepCmaEvolutionStrategy::rankPopulationPareto() const 
  */
 // NOLINTNEXTLINE(readability-function-size) -- single coherent numeric kernel: the textbook (sep-)CMA-ES update sequence (weighted-mean recombination -> CSA evolution path -> rank-1 path with h_sigma stall guard -> step-size update -> diagonal covariance update), each phase consuming the previous phase's output (m_new, y_w, sigma_old, ...); splitting would scatter one tightly sequential algorithm
 void GSepCmaEvolutionStrategy::updateDistribution(const std::vector<std::size_t> &ranked) {
-    const std::size_t mu = (std::min)(mu_, ranked.size());
-    if(mu == 0) {
-        return;
-    }
+    // The ranking has lambda >= mu entries, and the mu weights are positive and sum to 1
+    const std::size_t mu = mu_;
 
     // --- weighted recombination of the mu best -> new mean ----------------------
     std::vector<std::vector<double>> selected(mu);
-    double w_used = 0.;
     for(std::size_t i = 0; i < mu; ++i) {
         selected[i] = population().at(ranked[i])->internalFpValues(ActivityMode::ADAPTED);
-        w_used += weights_[i];
-    }
-    if(not(w_used > 0.)) {
-        return;
     }
 
     std::vector<double> m_new(n_, 0.);
     for(std::size_t i = 0; i < mu; ++i) {
-        double const w = weights_[i] / w_used; // re-normalize in case mu was truncated
         for(std::size_t j = 0; j < n_; ++j) {
-            m_new[j] += w * selected[i][j];
+            m_new[j] += weights_[i] * selected[i][j];
         }
     }
     const std::vector<double> m_old = std::exchange(m_, std::move(m_new));
@@ -437,9 +412,8 @@ void GSepCmaEvolutionStrategy::updateDistribution(const std::vector<std::size_t>
         for(std::size_t j = 0; j < n_; ++j) {
             double rank_mu = 0.;
             for(std::size_t i = 0; i < mu; ++i) {
-                double const w = weights_[i] / w_used;
                 double const yj = (selected[i][j] - m_old[j]) / sigma_old;
-                rank_mu += w * yj * yj;
+                rank_mu += weights_[i] * yj * yj;
             }
             c_diag_[j] = ((1. - c_1_ - c_mu_) * c_diag_[j]) +
                          (c_1_ * (p_c_[j] * p_c_[j] + delta_hsig * c_diag_[j])) + (c_mu_ * rank_mu);

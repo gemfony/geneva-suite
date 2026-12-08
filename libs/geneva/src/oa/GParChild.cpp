@@ -394,7 +394,7 @@ void GParChild::duplicateForChild(
  * untouched, so that otherwise successful adaptor settings may survive.
  */
 void GParChild::actOnStalls_() {
-    if(adaption_config_ && this->nParents() > 1) {
+    if(this->nParents() > 1) {
         // Update parent individuals. We leave the best parent untouched. Reset the per-group
         // adaption state to its seeds via the OA-owned config (the data-oriented twin of the individual's
         // updateAdaptorsOnStall()), so otherwise-successful adaptor settings are not carried into a stall.
@@ -674,10 +674,8 @@ void GParChild::init() {
 void GParChild::initRunState_() {
     GOptimizationAlgorithmBase::initRunState_();
 
-    if(adaption_config_) {
-        for(auto const &slot : population()) {
-            seedAdaptionState(slot->scratch(), *adaption_config_);
-        }
+    for(auto const &slot : population()) {
+        seedAdaptionState(slot->scratch(), *adaption_config_);
     }
 }
 
@@ -743,48 +741,43 @@ void GParChild::adjustPopulation_() {
     // must give every active group one as well; without either, the default is derived from the
     // genome, and the log says so.
     adaption_config_.reset();
-    if(not this->empty()) {
-        const Genome::GGenome &genome = *population().at(0);
-        if(provided_adaption_config_) {
-            provided_adaption_config_->checkConsistency(genome);
-            checkActiveGroupsHaveAdaptors(*provided_adaption_config_, algorithmMnemonic());
-            // A copy: the algorithm rewrites its configuration (the EA's step control), and the
-            // given object is the user's and may be given to the next algorithm of a chain too. The
-            // copy is of the base on purpose: the class has no virtual function besides its
-            // destructor, so an algorithm reads nothing a derived class could add.
-            adaption_config_ = std::make_shared<GAdaptionConfig>(*provided_adaption_config_);
-        }
-        else if(adaption_rules_) {
-            adaption_config_ = std::make_shared<GAdaptionConfig>(adaption_rules_->resolve(genome));
-            checkActiveGroupsHaveAdaptors(*adaption_config_, algorithmMnemonic());
-            GEM_LOGGER << "Algorithm \"" << algorithmMnemonic()
-                       << "\": the adaption configuration comes from the adaption file "
-                       << adaption_rules_->file().string() << '\n'
-                       << GEM_LOGGING;
-        }
-        else {
-            const GaussSettings gauss{};
-            const FlipSettings flip{};
-            adaption_config_ =
-                std::make_shared<GAdaptionConfig>(defaultAdaptionConfig(genome, gauss, flip));
-            GEM_LOGGER << "Algorithm \"" << algorithmMnemonic()
-                       << "\": no adaption configuration was given, so the default is derived from "
-                          "the genome: a Gauss adaptor (sigma "
-                       << gauss.sigma << " of the range) on "
-                       << adaption_config_->doubleGroups().size() << " double and "
-                       << adaption_config_->floatGroups().size()
-                       << " float groups, an integer Gauss adaptor on "
-                       << adaption_config_->int32Groups().size()
-                       << " int32 groups, a flip adaptor (probability " << flip.adaption_probability
-                       << ") on " << adaption_config_->boolGroups().size() << " bool groups."
-                       << '\n'
-                       << "To choose another, give an adaption file, -a \"" << algorithmMnemonic()
-                       << "(adaption=<file>)\", or a configuration with setAdaptionConfig()."
-                       << '\n'
-                       << GEM_LOGGING;
-        }
-        adoptAdaptionRates_(*adaption_config_);
+    const Genome::GGenome &genome = *population().at(0);
+    if(provided_adaption_config_) {
+        provided_adaption_config_->checkConsistency(genome);
+        checkActiveGroupsHaveAdaptors(*provided_adaption_config_, algorithmMnemonic());
+        // A copy: the algorithm rewrites its configuration (the EA's step control), and the
+        // given object is the user's and may be given to the next algorithm of a chain too. The
+        // copy is of the base on purpose: the class has no virtual function besides its
+        // destructor, so an algorithm reads nothing a derived class could add.
+        adaption_config_ = std::make_shared<GAdaptionConfig>(*provided_adaption_config_);
     }
+    else if(adaption_rules_) {
+        adaption_config_ = std::make_shared<GAdaptionConfig>(adaption_rules_->resolve(genome));
+        checkActiveGroupsHaveAdaptors(*adaption_config_, algorithmMnemonic());
+        GEM_LOGGER << "Algorithm \"" << algorithmMnemonic()
+                   << "\": the adaption configuration comes from the adaption file "
+                   << adaption_rules_->file().string() << '\n'
+                   << GEM_LOGGING;
+    }
+    else {
+        const GaussSettings gauss{};
+        const FlipSettings flip{};
+        adaption_config_ =
+            std::make_shared<GAdaptionConfig>(defaultAdaptionConfig(genome, gauss, flip));
+        GEM_LOGGER << "Algorithm \"" << algorithmMnemonic()
+                   << "\": no adaption configuration was given, so the default is derived from "
+                      "the genome: a Gauss adaptor (sigma "
+                   << gauss.sigma << " of the range) on " << adaption_config_->doubleGroups().size()
+                   << " double and " << adaption_config_->floatGroups().size()
+                   << " float groups, an integer Gauss adaptor on "
+                   << adaption_config_->int32Groups().size()
+                   << " int32 groups, a flip adaptor (probability " << flip.adaption_probability
+                   << ") on " << adaption_config_->boolGroups().size() << " bool groups." << '\n'
+                   << "To choose another, give an adaption file, -a \"" << algorithmMnemonic()
+                   << "(adaption=<file>)\", or a configuration with setAdaptionConfig()." << '\n'
+                   << GEM_LOGGING;
+    }
+    adoptAdaptionRates_(*adaption_config_);
 }
 
 /******************************************************************************/

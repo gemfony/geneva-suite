@@ -339,7 +339,7 @@ private:
      * @brief Rebuilds every simplex around its best vertex, oriented down the local descent
      *  direction. Used to escape a degenerate collapse once the run has stalled.
      */
-    bool restartSimplices();
+    void restartSimplices();
     /**
      * @brief Shrinks simplex s by moving every non-best vertex towards the best vertex b.
      */

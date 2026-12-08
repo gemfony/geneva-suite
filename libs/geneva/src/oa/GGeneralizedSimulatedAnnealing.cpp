@@ -208,13 +208,9 @@ double GGeneralizedSimulatedAnnealing::effectiveTime(std::uint32_t t) const {
 double GGeneralizedSimulatedAnnealing::visitingTemperature(std::uint32_t t) const {
     const double exponent = settings_.qv - 1.;
     const double numerator = std::pow(2., exponent) - 1.;
+    // The effective time is at least 1 and the exponent positive, so the denominator is at least
+    // the numerator, 2^(qv-1) - 1 > 0
     const double denominator = std::pow(1. + this->effectiveTime(t), exponent) - 1.;
-
-    if(denominator <= 0.) {
-        // Only happens at t == 1 (denominator == numerator) which is fine; this guards against any
-        // pathological rounding. Fall back to the initial value.
-        return t0_effective_;
-    }
     return t0_effective_ * (numerator / denominator);
 }
 
@@ -240,7 +236,7 @@ std::vector<double> GGeneralizedSimulatedAnnealing::drawVisitingJump(double tqv)
 
     // The scale is the visiting temperature: tau(1) == T_qv(1), and tau decays polynomially with the
     // power-law cooling.
-    const double tau = std::max(tqv, 0.);
+    const double tau = tqv;
 
     // A single heavy-tail scalar shared across all coordinates of this jump.
     constexpr double EPS = 1.e-12;
@@ -262,9 +258,11 @@ std::vector<double> GGeneralizedSimulatedAnnealing::drawVisitingJump(double tqv)
  * (> 0) and acceptance temperature tqa:
  *
  *   P_qa = [ 1 - (1 - qa) * delta_e / tqa ]^{1/(1-qa)}  if the bracket > 0,
- *        = 0                                            otherwise,
+ *        = 0                                            otherwise.
  *
- * clamped to [0,1].
+ * The temperature is positive. For qa < 1 the bracket lies below 1 and its power with the positive
+ * exponent in [0, 1); for qa > 1 the bracket exceeds 1 and the exponent is negative. Either way the
+ * probability lies in [0, 1].
  */
 // clang-format off
 //! [gsa-acceptance]
@@ -272,10 +270,6 @@ double GGeneralizedSimulatedAnnealing::acceptanceProbability(
     double delta_e,
     double tqa
 ) const {
-    if(tqa <= 0.) {
-        return 0.; // zero temperature => never accept an uphill move
-    }
-
     const double one_minus_qa = 1. - settings_.qa;
     const double bracket = 1. - (one_minus_qa * (delta_e / tqa));
 
@@ -283,16 +277,7 @@ double GGeneralizedSimulatedAnnealing::acceptanceProbability(
         return 0.;
     }
 
-    double p = std::pow(bracket, 1. / one_minus_qa);
-
-    // Clamp to [0,1] to guard against rounding.
-    if(p < 0.) {
-        p = 0.;
-    }
-    else if(p > 1.) {
-        p = 1.;
-    }
-    return p;
+    return std::pow(bracket, 1. / one_minus_qa);
 }
 //! [gsa-acceptance]
 // clang-format on

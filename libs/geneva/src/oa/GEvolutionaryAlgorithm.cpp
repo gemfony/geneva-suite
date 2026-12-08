@@ -553,15 +553,11 @@ void GType::init() {
 void GType::initRunState_() {
     GParChild::initRunState_();
 
-    if(this->adaption_config_ and (settings_.step_control == StepControl::ONE_FIFTH or
-                                   settings_.step_control == StepControl::CSA)) {
+    if(settings_.step_control == StepControl::ONE_FIFTH or
+       settings_.step_control == StepControl::CSA) {
         p_sigma_ = 0.;
-        global_sigma_ = this->empty() ? 1.
-                                      : readRepresentativeSigma(
-                                            population().at(0)->scratch(),
-                                            *this->adaption_config_,
-                                            1.
-                                        );
+        global_sigma_ =
+            readRepresentativeSigma(population().at(0)->scratch(), *this->adaption_config_, 1.);
     }
 }
 
@@ -632,10 +628,6 @@ void GType::adoptAdaptionRates_(GAdaptionConfig &cfg) const {
  */
 void GType::installStepController() {
     const auto &cfg = this->adaption_config_;
-    if(not cfg) {
-        return; // a non-adapting / non-flat individual: nothing to install
-    }
-
     controller_dim_ = adaptedDimension(*cfg);
 
     switch(settings_.step_control) {
@@ -725,9 +717,6 @@ void GType::driveGlobalSigmaController() {
         return;
     }
     const auto &cfg = this->adaption_config_;
-    if(not cfg || this->empty()) {
-        return;
-    }
 
     // The success rate was measured before selection reordered the population (measureOffspringSuccess_):
     // the fraction of children at least as good as their own parent -- the Rechenberg signal.
@@ -796,9 +785,6 @@ void GType::recombine() {
         return; // the global-sigma modes share one sigma already
     }
     const auto &cfg = this->adaption_config_;
-    if(not cfg || this->empty()) {
-        return;
-    }
 
     const std::size_t np = this->nParents();
     if(np < 2) {
