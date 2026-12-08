@@ -669,7 +669,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   containers a row holds (`packedContainers()`); they are packed contiguously in that order by a
   plan made once per layout, and `containerTable()` tells the
   backend where each lies. A CUDA kernel gets the number of
-  results per item as its last argument and writes them row-major. A backend of one's own is
+  results per item as its last argument and writes them row-major; for several results a kernel
+  that does not declare it is refused. A backend of one's own is
   registered from `main()` or shipped as a module (`backendManifest<b>()`, kind
   `courtier.backend`, loaded with `--module`), and writes its file under `--update_configs`
   (`materializeConfigFile()`). `GExternalEvaluatorIndividual` evaluates its candidate through the

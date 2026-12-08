@@ -495,3 +495,47 @@ extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
         CHECK(failures == std::vector<std::string>(params.size()));
     }
 }
+
+// A kernel that does not declare n_results writes one result per item: with several results per
+// item it is refused before the launch, rather than writing the results of item i where those of
+// an earlier item are read (guards against results of other items, silently)
+TEST_CASE(
+    "courtier(cuda): a kernel without n_results is refused for several results per item",
+    "[courtier][cuda][device]"
+) {
+    const auto kernel = kernelFile("GCourtierOneResultKernel.cu", R"(
+extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
+    const unsigned char *pconst, int pconst_size, double *results, int threads_per_item,
+    unsigned char *scratch, unsigned long long scratch_bytes_per_item) {
+    const int item = blockIdx.x * blockDim.x + threadIdx.x;
+    if(item < n_items) {
+        results[item] = params[item];
+    }
+}
+)");
+    GCUDABackendT<double> backend;
+    const GTestKernelNeeds needs;
+    backend.acquireKernel(KernelSpec{.path = kernel.string(), .block_x = 32}, needs);
+
+    const std::vector<double> params{1., 2., 3.};
+    std::vector<std::string> failures(params.size());
+    std::vector<double> results(params.size() * 3, -1.);
+    const auto batch_of = [&](std::size_t n_results) {
+        return BatchView<double>{
+            .parameters = params,
+            .n_items = params.size(),
+            .dim = 1,
+            .constants = {},
+            .results = results,
+            .n_results = n_results,
+            .failures = failures
+        };
+    };
+    CHECK_THROWS_WITH(
+        backend.evaluate(batch_of(3)),
+        Catch::Matchers::ContainsSubstring("does not declare its argument int n_results")
+    );
+    // One result per item needs no n_results
+    backend.evaluate(batch_of(1));
+    CHECK(std::vector<double>(results.begin(), results.begin() + 3) == params);
+}

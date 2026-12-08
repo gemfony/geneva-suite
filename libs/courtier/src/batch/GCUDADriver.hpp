@@ -65,6 +65,7 @@ struct GCUDADriver {
     decltype(&::cuModuleGetFunction) moduleGetFunction = nullptr;
     decltype(&::cuModuleUnload) moduleUnload = nullptr;
     decltype(&::cuFuncGetAttribute) funcGetAttribute = nullptr;
+    decltype(&::cuFuncGetParamInfo) funcGetParamInfo = nullptr;
     decltype(&::cuMemAlloc) memAlloc = nullptr;
     decltype(&::cuMemFree) memFree = nullptr;
     decltype(&::cuMemcpyHtoD) memcpyHtoD = nullptr;
