@@ -131,8 +131,6 @@ public:
     static constexpr std::string_view class_name = "GExternalEvaluatorIndividual";
 
     /***************************************************************************/
-    using FACTORYTYPE = Gem::Geneva::Genome::GIndividualFactoryT<GExternalEvaluatorIndividual>;
-
     GExternalEvaluatorIndividual();
 
     /**

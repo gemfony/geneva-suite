@@ -192,21 +192,10 @@ TEST_CASE("No comment line of a library setting ends in a semicolon", "[geneva][
         found
     );
     checkIndividual<Individuals::GParetoBenchmarkIndividual>("GParetoBenchmarkIndividual", found);
-    {
-        // The meta-optimizer: the individual's settings and the knobs of the algorithm it tunes
-        Gem::Common::GParserBuilder gpb;
-        Individuals::GMetaOptimizerIndividualT<Individuals::GFunctionIndividual> individual;
-        individual.addConfigurationOptions(gpb);
-        auto knobs = OA::GEvolutionaryAlgorithm::tunableManifest();
-        const auto defaults = knobs;
-        Gem::Common::registerFileSettings(
-            gpb,
-            knobs,
-            Individuals::tunableSettings(defaults),
-            defaults
-        );
-        checkWritten(gpb, "GMetaOptimizerIndividualT", found);
-    }
+    checkIndividual<Individuals::GMetaOptimizerIndividualT<Individuals::GFunctionIndividual>>(
+        "GMetaOptimizerIndividualT",
+        found
+    );
 
     // The consumers
     checkSettings<Gem::Courtier::GStdThreadConsumerConfig>("GStdThreadConsumerConfig", found);

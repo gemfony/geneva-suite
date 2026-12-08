@@ -332,8 +332,6 @@ public:
     /** @brief The class name, consumed by the GReflectiveInterfaceT-generated name_() and compare token. */
     static constexpr std::string_view class_name = "GFunctionIndividual";
 
-    using FACTORYTYPE = Gem::Geneva::Genome::GIndividualFactoryT<GFunctionIndividual>;
-
     GFunctionIndividual() = default;
     /**
      * @brief Initialization with the desired demo function.

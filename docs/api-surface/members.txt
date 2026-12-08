@@ -799,7 +799,8 @@ Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public void checkConsisten
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public void setMaxRetriesUntilValid(std::size_t)
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public void setMaxUnsuccessfulAdaptions(std::size_t)
 Gem::Geneva::OptimizationAlgorithms::GAdaptionRules: public GAdaptionConfig resolve(const Genome::GGenome&) const
-Gem::Geneva::OptimizationAlgorithms::GAdaptionRules: public GAdaptionRules(std::filesystem::path)
+Gem::Geneva::OptimizationAlgorithms::GAdaptionRules: public GAdaptionRules(const boost::json::value&, std::filesystem::path)
+Gem::Geneva::OptimizationAlgorithms::GAdaptionRules: public GAdaptionRules(const std::filesystem::path&)
 Gem::Geneva::OptimizationAlgorithms::GAdaptionRules: public GAdaptorSettings settingsFor(const std::string&, const std::string&, const std::string&) const
 Gem::Geneva::OptimizationAlgorithms::GAdaptionRules: public const std::filesystem::path& file() const
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimization: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmT<GAntColonyOptimization>

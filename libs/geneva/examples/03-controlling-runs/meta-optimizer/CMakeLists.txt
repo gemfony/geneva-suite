@@ -91,6 +91,20 @@ GEM_TEST_SIZE(GMetaOptimizerBestTitle S)
 # before it), job 2 goes on from the final checkpoint with --checkpoint (checkpointRestart.sh says what it
 # requires). The meta level is the program's default algorithm, built from the configured EA, so the
 # script passes no -a ("+ea"); the example's configuration keeps every sub-run short.
+# The in-process tuning description of the tests: a small population, so that a sub-run is cheap
+FILE ( GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/config/GMetaOptimizerInProcessTuning.json CONTENT "{
+  \"knobs\": [
+    { \"file\": \"GSubEvolutionaryAlgorithm.json\", \"key\": \"population/n_parents\", \"type\": \"int\",
+      \"lower\": 1, \"upper\": 3, \"init\": 1 },
+    { \"file\": \"GSubEvolutionaryAlgorithm.json\", \"key\": \"population/size\", \"type\": \"int\",
+      \"lower\": 6, \"upper\": 25, \"init\": 6 },
+    { \"file\": \"GSubEvolutionaryAlgorithm.json\", \"key\": \"amalgamation_probability\",
+      \"type\": \"double\", \"lower\": 0, \"upper\": 1, \"init\": 0 } ]
+}
+" )
+SET_PROPERTY ( GLOBAL APPEND PROPERTY GEM_GENERATED_CONFIG_PATHS
+	${CMAKE_CURRENT_BINARY_DIR}/config/GMetaOptimizerInProcessTuning.json )
+
 SET ( META_RESTART_WORKDIR ${CMAKE_CURRENT_BINARY_DIR}/checkpoint-restart )
 FILE ( MAKE_DIRECTORY ${META_RESTART_WORKDIR} )
 FOREACH ( _mode IN ITEMS limit USR1 )

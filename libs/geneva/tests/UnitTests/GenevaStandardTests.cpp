@@ -365,11 +365,9 @@ TEST_CASE(
     "[geneva][standard][individual-kit]"
 ) {
     using meta_type = Individuals::GMetaOptimizerIndividualT<Individuals::GFunctionIndividual>;
-    auto const sub_factory = std::make_shared<Individuals::GFunctionIndividualFactory>();
-    Individuals::GMetaOptimizerIndividualFactoryT<Individuals::GFunctionIndividual> factory(
+    Genome::GIndividualFactoryT<meta_type> factory(
         Individuals::GMETAOPTIMIZERINDIVIDUAL_CONFIG_FILE
     );
-    factory.registerIndividualFactory(sub_factory);
     Gem::Geneva::Testing::checkIndividual<meta_type>(
         {.repeatable_evaluation = false, .n_random_inits = 10, .make_individual = [&] {
              return factory.get_as<meta_type>();
@@ -1087,78 +1085,32 @@ TEST_CASE("GOAFactoryT: an assigned copy does not share the monitor", "[geneva][
 }
 
 // ============================================================================
-// Meta-optimizer: the search genome is built from the EA tunable manifest and
-// read back by name (no MOT_* index math). This pins that the manifest -> genome
-// -> readTuned() chain reproduces the manifest's values under their names, and
-// that the derived getters (ad_prob etc.) compute correctly.
-// ============================================================================
-
-TEST_CASE(
-    "Meta-optimizer genome is built from the tunable manifest and read by name",
-    "[geneva][meta]"
-) {
-    using Meta = Individuals::GMetaOptimizerIndividualT<Individuals::GFunctionIndividual>;
-    namespace Knob = OA::EaTunable;
-
-    auto const p = std::make_shared<Meta>();
-    const auto manifest = OA::GEvolutionaryAlgorithm::tunableManifest();
-    Meta::addContent(*p, manifest);
-
-    // The defaults come straight from the manifest, addressed by name.
-    CHECK(p->getNParents() == 1);
-    CHECK(p->getNChildren() == 100);
-    CHECK(std::abs(p->getMinSigma() - 0.001) < 1e-9);
-    CHECK(std::abs(p->getSigmaRange() - 0.2) < 1e-9);
-    CHECK(std::abs(p->getSigmaSigma() - 0.1) < 1e-9);
-    // getAdProb = min_ad_prob + ad_prob_start_pct * ad_prob_range = 0 + 1 * 0.9.
-    CHECK(std::abs(p->getAdProb() - 0.9) < 1e-9);
-
-    // A reordered / re-valued manifest still reads back correctly by name: build with custom values and
-    // confirm the named getters follow the values, not any fixed position.
-    auto custom = manifest;
-    auto const set_knob = [&custom](const char *name, double init, double lo, double hi) {
-        for(auto &tp : custom) {
-            if(tp.name == name) {
-                tp.init = init;
-                tp.lower = lo;
-                tp.upper = hi;
-            }
-        }
-    };
-    set_knob(Knob::N_PARENTS, 3, 1, 6);
-    set_knob(Knob::N_CHILDREN, 42, 5, 250);
-    set_knob(Knob::MIN_SIGMA, 0.01, 0.001, 0.1);
-    set_knob(Knob::SIGMA_SIGMA, 0.5, 0., 1.);
-
-    auto const q = std::make_shared<Meta>();
-    Meta::addContent(*q, custom);
-    CHECK(q->getNParents() == 3);
-    CHECK(q->getNChildren() == 42);
-    CHECK(std::abs(q->getMinSigma() - 0.01) < 1e-9);
-    CHECK(std::abs(q->getSigmaSigma() - 0.5) < 1e-9);
-}
-
-// ============================================================================
 // Every point of the meta-optimizer's default search space is an evolutionary algorithm that runs:
-// the corner with the most parents and the fewest children fits each sorting mode, also a comma
-// selection, which needs at least twice as many individuals as parents (6 parents and 5 children
-// would make the sub-run of such a point throw).
+// the corner with the most parents and the smallest population fits each sorting mode, also a comma
+// selection, which needs at least twice as many individuals as parents.
 // ============================================================================
 
 TEST_CASE("The meta-optimizer's default search space fits every sorting mode", "[geneva][meta]") {
-    namespace Knob = OA::EaTunable;
+    using meta_type = Individuals::GMetaOptimizerIndividualT<Individuals::GFunctionIndividual>;
+    const auto dir = Gem::Common::Testing::processScratchPath("geneva-meta-default-space");
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    Individuals::GMetaOptimizerSettings c;
+    c.tuning_file = dir / "GMetaOptimizerTuning.json";
+    static_cast<void>(meta_type::buildGenome(c)); // writes the default description
     double max_parents = 0.;
-    double min_children = 0.;
-    for(const auto &tp : OA::GEvolutionaryAlgorithm::tunableManifest()) {
-        if(tp.name == std::string(Knob::N_PARENTS)) {
-            max_parents = tp.upper;
+    double min_size = 0.;
+    for(auto const &knob :
+        Individuals::metaKnobsOf(Gem::Common::parseJsonFile(c.tuning_file).as_object())) {
+        if(knob.key == "population/n_parents") {
+            max_parents = knob.upper;
         }
-        if(tp.name == std::string(Knob::N_CHILDREN)) {
-            min_children = tp.lower;
+        if(knob.key == "population/size") {
+            min_size = knob.lower;
         }
     }
     REQUIRE(max_parents >= 1.);
-    REQUIRE(min_children >= 1.);
+    REQUIRE(min_size >= 1.);
     for(const auto mode :
         {OA::SortingMode::MU_PLUS_NU_SINGLE,
          OA::SortingMode::MU_COMMA_NU_SINGLE,
@@ -1168,288 +1120,10 @@ TEST_CASE("The meta-optimizer's default search space fits every sorting mode", "
         OA::GEvolutionaryAlgorithmSettings s;
         s.sorting_mode = mode;
         s.n_parents = static_cast<std::size_t>(max_parents);
-        s.population_size = static_cast<std::size_t>(max_parents + min_children);
+        s.population_size = static_cast<std::size_t>(min_size);
         CHECK_NOTHROW(s.check());
     }
-}
-
-// ============================================================================
-// The meta-optimizer factory's configuration file sets the start value and the search range of
-// the knobs under the keys that existing configuration files use (CODING-STYLE 4.4: keys are
-// frozen). Without a file the factory writes one with these keys and the manifest's defaults.
-// ============================================================================
-
-namespace {
-/** @brief The meta genome a factory produced: values and bounds per channel, in manifest order */
-struct MetaSearchSpace {
-    std::vector<std::int32_t> int_values, int_lower, int_upper;
-    std::vector<double> values, lower, upper;
-};
-
-/** @brief Produces one meta individual from the configuration file @p config_file */
-MetaSearchSpace producedSearchSpace(std::filesystem::path const &config_file) {
-    auto const sub_factory = std::make_shared<Individuals::GFunctionIndividualFactory>(
-        config_file.parent_path() / "GFunctionIndividual.json"
-    );
-    Individuals::GMetaOptimizerIndividualFactoryT<Individuals::GFunctionIndividual> factory(
-        config_file
-    );
-    factory.registerIndividualFactory(sub_factory);
-    auto p =
-        factory.get_as<Individuals::GMetaOptimizerIndividualT<Individuals::GFunctionIndividual>>();
-
-    MetaSearchSpace s;
-    s.int_values = p->parameterValues<std::int32_t>();
-    for(auto const &b : p->bounds<std::int32_t>()) {
-        REQUIRE(b.has_value());
-        s.int_lower.push_back(b.value_or(Genome::Bounds<std::int32_t>{}).lower);
-        s.int_upper.push_back(b.value_or(Genome::Bounds<std::int32_t>{}).upper);
-    }
-    s.values = p->parameterValues<double>();
-    for(auto const &b : p->bounds<double>()) {
-        REQUIRE(b.has_value());
-        s.lower.push_back(b.value_or(Genome::Bounds<double>{}).lower);
-        s.upper.push_back(b.value_or(Genome::Bounds<double>{}).upper);
-    }
-    return s;
-}
-
-/** @brief Whether two vectors of genome values agree (the genome may round a value it stores) */
-bool sameValues(std::vector<double> const &a, std::vector<double> const &b) {
-    return a.size() == b.size() &&
-           std::ranges::equal(a, b, [](double x, double y) { return std::abs(x - y) < 1e-9; });
-}
-
-/** @brief A fresh, empty directory for one test's configuration files */
-std::filesystem::path freshConfigDirectory(std::string const &name) {
-    // One directory per process: two test runs at the same time (of two build trees, say) must not
-    // remove or overwrite each other's files
-    const auto dir = Gem::Common::Testing::processScratchPath(name);
     std::filesystem::remove_all(dir);
-    std::filesystem::create_directories(dir);
-    return dir;
-}
-} // namespace
-
-TEST_CASE(
-    "Meta-optimizer factory: without a configuration file the knobs keep the manifest's defaults",
-    "[geneva][meta]"
-) {
-    const auto dir = freshConfigDirectory("geneva-meta-config-defaults");
-    const auto config_file = dir / "GMetaOptimizerIndividual.json";
-    const MetaSearchSpace s = producedSearchSpace(config_file);
-
-    MetaSearchSpace expected;
-    for(const auto &tp : OA::GEvolutionaryAlgorithm::tunableManifest()) {
-        if(tp.is_integer) {
-            expected.int_values.push_back(static_cast<std::int32_t>(tp.init));
-            expected.int_lower.push_back(static_cast<std::int32_t>(tp.lower));
-            expected.int_upper.push_back(static_cast<std::int32_t>(tp.upper));
-        }
-        else {
-            expected.values.push_back(tp.init);
-            expected.lower.push_back(tp.lower);
-            expected.upper.push_back(tp.upper);
-        }
-    }
-    CHECK(s.int_values == expected.int_values);
-    CHECK(s.int_lower == expected.int_lower);
-    CHECK(s.int_upper == expected.int_upper);
-    CHECK(sameValues(s.values, expected.values));
-    CHECK(sameValues(s.lower, expected.lower));
-    CHECK(sameValues(s.upper, expected.upper));
-
-    // The file the factory wrote carries today's keys, each with its default
-    const auto written = Gem::Common::parseJsonFile(config_file).as_object();
-    const std::vector<std::pair<std::string, double>> keys{
-        {"init_n_parents", 1.},
-        {"n_parents_lb", 1.},
-        {"n_parents_ub", 5.},
-        {"init_n_children", 100.},
-        {"n_children_lb", 5.},
-        {"n_children_ub", 250.},
-        {"init_amalgamation_probability", 0.},
-        {"amalgamation_probability_lb", 0.},
-        {"amalgamation_probability_ub", 1.},
-        {"init_min_adaption_probability", 0.},
-        {"min_adaption_probability_lb", 0.},
-        {"min_adaption_probability_ub", 0.1},
-        {"init_adaption_probability_range", 0.9},
-        {"adaption_probability_range_lb", 0.1},
-        {"adaption_probability_range_ub", 0.9},
-        {"init_adaption_probability_start_percentage", 1.},
-        {"init_adapt_adaption_probability", 0.1},
-        {"adapt_adaption_probability_lb", 0.},
-        {"adapt_adaption_probability_ub", 1.},
-        {"init_min_sigma", 0.001},
-        {"min_sigma_lb", 0.001},
-        {"min_sigma_ub", 0.09999},
-        {"init_sigma_range", 0.2},
-        {"sigma_range_lb", 0.1},
-        {"sigma_range_ub", 0.9},
-        {"init_sigma_range_percentage", 1.},
-        {"init_sigma_sigma", 0.1},
-        {"sigma_sigma_lb", 0.},
-        {"sigma_sigma_ub", 1.}
-    };
-    for(const auto &[key, default_value] : keys) {
-        INFO(key);
-        REQUIRE(written.contains(key));
-        CHECK(boost::json::value_to<double>(written.at(key).at("default")) == default_value);
-    }
-    // The two start positions within a band have no range keys: their range is [0, 1]
-    for(const char *absent :
-        {"adaption_probability_start_percentage_lb",
-         "adaption_probability_start_percentage_ub",
-         "sigma_range_percentage_lb",
-         "sigma_range_percentage_ub"}) {
-        INFO(absent);
-        CHECK(not written.contains(absent));
-    }
-}
-
-TEST_CASE(
-    "Meta-optimizer factory: a configuration file with today's keys sets every knob",
-    "[geneva][meta]"
-) {
-    const auto dir = freshConfigDirectory("geneva-meta-config-keys");
-    const auto config_file = dir / "GMetaOptimizerIndividual.json";
-    {
-        std::ofstream out(config_file);
-        out << R"({
-            "init_n_parents": { "value": 2 },
-            "n_parents_lb": { "value": 1 },
-            "n_parents_ub": { "value": 4 },
-            "init_n_children": { "value": 20 },
-            "n_children_lb": { "value": 10 },
-            "n_children_ub": { "value": 40 },
-            "init_amalgamation_probability": { "value": 0.2 },
-            "amalgamation_probability_lb": { "value": 0.1 },
-            "amalgamation_probability_ub": { "value": 0.6 },
-            "init_min_adaption_probability": { "value": 0.01 },
-            "min_adaption_probability_lb": { "value": 0.005 },
-            "min_adaption_probability_ub": { "value": 0.05 },
-            "init_adaption_probability_range": { "value": 0.5 },
-            "adaption_probability_range_lb": { "value": 0.2 },
-            "adaption_probability_range_ub": { "value": 0.8 },
-            "init_adaption_probability_start_percentage": { "value": 0.5 },
-            "init_adapt_adaption_probability": { "value": 0.2 },
-            "adapt_adaption_probability_lb": { "value": 0.05 },
-            "adapt_adaption_probability_ub": { "value": 0.7 },
-            "init_min_sigma": { "value": 0.01 },
-            "min_sigma_lb": { "value": 0.002 },
-            "min_sigma_ub": { "value": 0.05 },
-            "init_sigma_range": { "value": 0.3 },
-            "sigma_range_lb": { "value": 0.15 },
-            "sigma_range_ub": { "value": 0.6 },
-            "init_sigma_range_percentage": { "value": 0.25 },
-            "init_sigma_sigma": { "value": 0.3 },
-            "sigma_sigma_lb": { "value": 0.1 },
-            "sigma_sigma_ub": { "value": 0.9 }
-        })";
-    }
-    const MetaSearchSpace s = producedSearchSpace(config_file);
-
-    // n_parents, n_children
-    CHECK(s.int_values == std::vector<std::int32_t>{2, 20});
-    CHECK(s.int_lower == std::vector<std::int32_t>{1, 10});
-    CHECK(s.int_upper == std::vector<std::int32_t>{4, 40});
-    // amalgamation, min_ad_prob, ad_prob_range, ad_prob_start_pct, adapt_ad_prob, min_sigma,
-    // sigma_range, sigma_range_pct, sigma_sigma
-    CHECK(sameValues(s.values, {0.2, 0.01, 0.5, 0.5, 0.2, 0.01, 0.3, 0.25, 0.3}));
-    CHECK(sameValues(s.lower, {0.1, 0.005, 0.2, 0., 0.05, 0.002, 0.15, 0., 0.1}));
-    CHECK(sameValues(s.upper, {0.6, 0.05, 0.8, 1., 0.7, 0.05, 0.6, 1., 0.9}));
-}
-
-// ============================================================================
-// The options of a tunable manifest come from its knobs alone (tunableSettings()): every knob of a
-// test manifest, including one added to it, is registered with its default and range and is set
-// from a file; an integer knob refuses a value with a fraction.
-// ============================================================================
-
-TEST_CASE(
-    "Meta-optimizer: every knob of a tunable manifest is an option with its default and range",
-    "[geneva][meta]"
-) {
-    const auto dir = freshConfigDirectory("geneva-meta-tunable-options");
-    std::vector<OA::TunableParam> manifest{
-        {"count", true, 3., 1., 9., "number of things", "", false},
-        {"rate", false, 0.5, 0.1, 0.9, "rate of things", "speed", false},
-        {"share", false, 0.25, 0., 1., "share of things", "", true}
-    };
-    // A knob added to the manifest needs nothing else
-    manifest.push_back({"weight", false, 2., 1., 4., "weight of things", "", false});
-
-    // The defaults: the file written from the registered options
-    const auto description = Individuals::tunableSettings(manifest);
-    CHECK(description.size() == 3 + 3 + 1 + 3);
-    {
-        auto knobs = manifest;
-        Gem::Common::GParserBuilder gpb;
-        Gem::Common::registerFileSettings(gpb, knobs, description);
-        CHECK(gpb.numberOfFileOptions() == 3 + 3 + 1 + 3);
-        gpb.writeConfigFile(dir / "defaults.json");
-    }
-    const auto written = Gem::Common::parseJsonFile(dir / "defaults.json").as_object();
-    const std::vector<std::pair<std::string, double>> defaults{
-        {"init_count", 3.},
-        {"count_lb", 1.},
-        {"count_ub", 9.},
-        {"init_speed", 0.5},
-        {"speed_lb", 0.1},
-        {"speed_ub", 0.9},
-        {"init_share", 0.25},
-        {"init_weight", 2.},
-        {"weight_lb", 1.},
-        {"weight_ub", 4.}
-    };
-    for(const auto &[key, default_value] : defaults) {
-        INFO(key);
-        REQUIRE(written.contains(key));
-        CHECK(boost::json::value_to<double>(written.at(key).at("default")) == default_value);
-    }
-    CHECK(
-        written.at("init_count").at("default").is_int64()
-    ); // an integer knob is read as an integer
-    CHECK(not written.contains("share_lb"));
-    CHECK(not written.contains("share_ub"));
-
-    // The values: a file sets every knob; the fixed range stays as it is
-    {
-        std::ofstream out(dir / "values.json");
-        out << R"({
-            "init_count": { "value": 4 }, "count_lb": { "value": 2 }, "count_ub": { "value": 7 },
-            "init_speed": { "value": 0.3 }, "speed_lb": { "value": 0.2 }, "speed_ub": { "value": 0.4 },
-            "init_share": { "value": 0.75 },
-            "init_weight": { "value": 3 }, "weight_lb": { "value": 2.5 }, "weight_ub": { "value": 3.5 }
-        })";
-    }
-    std::vector<OA::TunableParam> knobs = manifest;
-    {
-        Gem::Common::GParserBuilder gpb;
-        Gem::Common::registerFileSettings(gpb, knobs, description);
-        gpb.parseConfigFile(dir / "values.json");
-    }
-    const std::vector<std::array<double, 3>>
-        expected{{4., 2., 7.}, {0.3, 0.2, 0.4}, {0.75, 0., 1.}, {3., 2.5, 3.5}};
-    REQUIRE(knobs.size() == expected.size());
-    for(std::size_t i = 0; i < knobs.size(); ++i) {
-        INFO(knobs[i].name);
-        CHECK(std::abs(knobs[i].init - expected[i][0]) < 1e-12);
-        CHECK(std::abs(knobs[i].lower - expected[i][1]) < 1e-12);
-        CHECK(std::abs(knobs[i].upper - expected[i][2]) < 1e-12);
-    }
-
-    // An integer knob is refused a value with a fraction
-    {
-        std::ofstream out(dir / "fraction.json");
-        out << R"({ "init_count": { "value": 2.5 } })";
-    }
-    std::vector<OA::TunableParam> refused = manifest;
-    Gem::Common::GParserBuilder gpb;
-    Gem::Common::registerFileSettings(gpb, refused, description);
-    CHECK_THROWS(gpb.parseConfigFile(dir / "fraction.json"));
-    CHECK(refused[0].init == 3.); // the knob keeps its value
 }
 
 // ============================================================================
@@ -1502,7 +1176,6 @@ TEST_CASE("geneva's enums: every value has its name", "[geneva][names]") {
     // The meta-optimizer's report and an individual's JSON carry the names
     using Meta = Individuals::GMetaOptimizerIndividualT<Individuals::GFunctionIndividual>;
     auto const p = std::make_shared<Meta>();
-    Meta::addContent(*p, OA::GEvolutionaryAlgorithm::tunableManifest());
     CHECK(p->print(false).contains("Optimization target: \"BEST_FITNESS\""));
     CHECK(p->toJSON().at("transformationPolicy").as_string() == "SIMPLE");
 }
