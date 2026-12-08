@@ -665,7 +665,14 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `program` (one call of an external program per batch, the documents of
   `docs/external-program.md` with `n_individuals` the batch size; `config/GProgramBackend.json`).
   A marshaller of one scalar refuses a genome with parameters of another type, and a batch of
-  items of several layouts, instead of leaving parameters out. Migration from the GPU consumer
+  items of several layouts, instead of leaving parameters out. A CUDA kernel gets the number of
+  results per item as its last argument and writes them row-major. A backend of one's own is
+  registered from `main()` or shipped as a module (`backendManifest<b>()`, kind
+  `courtier.backend`, loaded with `--module`), and writes its file under `--update_configs`
+  (`materializeConfigFile()`). `GExternalEvaluatorIndividual` evaluates its candidate through the
+  program backend's code, as a batch of one. `geneva/testing/GBatchParityTests.hpp`
+  (`checkBatchParity<T>()`) checks that a marshaller and its backend give the results of
+  `evaluate()`. Migration from the GPU consumer
   (the old names are gone, without aliases):
 
   | Old | New |

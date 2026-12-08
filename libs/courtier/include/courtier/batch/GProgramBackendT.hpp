@@ -209,6 +209,11 @@ public:
         }
     }
 
+    /** @brief Writes PROGRAM_BACKEND_CONFIG_FILE's defaults, keeping present values */
+    void materializeConfigFile() const override {
+        (void)Gem::Common::readSettings<GProgramBackendConfig>(config_file_);
+    }
+
     /** @brief The name the backend is registered under @return PROGRAM_BACKEND_NAME */
     // NOLINTNEXTLINE(modernize-use-string-view): an override of a virtual; another backend may build its name, which a view would leave dangling
     [[nodiscard]] std::string name() const override {

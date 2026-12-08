@@ -57,9 +57,11 @@
 
 #include "GDemoProcessingContainers.hpp"
 #include "common/GCommonEnums.hpp"
+#include "common/GSettings.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
 #include "common/testing/GTestSupport.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
+#include "courtier/batch/GBatchConsumerProviderT.hpp"
 #include "courtier/batch/GBatchConsumerT.hpp"
 #include "courtier/batch/GCUDABackendT.hpp" // the launch decisions, which need no device
 
@@ -826,4 +828,61 @@ TEST_CASE(
     CHECK(cudaWaveWarning(1, 4, "cuda").empty());
     CHECK(cudaWaveWarning(9, 0, "cuda").empty());
     CHECK(cudaWaveWarning(9, 4, "cuda").contains("population 9 needs 3 waves of 4 candidates"));
+}
+
+namespace {
+
+/** @brief The configuration of GFileBackend: one key */
+struct GFileBackendConfig {
+    double scale = 1.; ///< A factor
+
+    /** @brief The keys @return The description */
+    static auto keys() {
+        return std::make_tuple(
+            Gem::Common::setting("scale", &GFileBackendConfig::scale, "A factor")
+        );
+    }
+};
+
+/** @brief A user's backend with a configuration file of its own, ./config/GFileBackend.json */
+class GFileBackend final : public GEvaluationBackendIT<double> {
+public:
+    void initialize(const GMarshallerBase & /*marshaller*/) override {
+        config_ = Gem::Common::readSettings<GFileBackendConfig>(CONFIG_FILE);
+    }
+    void evaluate(const BatchView<double> &batch) override {
+        for(std::size_t i = 0; i < batch.n_items; ++i) {
+            batch.results[i] = config_.scale * batch.parameters[i * batch.dim];
+        }
+    }
+    // NOLINTNEXTLINE(modernize-use-string-view): an override of a virtual
+    [[nodiscard]] std::string name() const override {
+        return "test-file";
+    }
+    void materializeConfigFile() const override {
+        (void)Gem::Common::readSettings<GFileBackendConfig>(CONFIG_FILE);
+    }
+
+    static constexpr std::string_view CONFIG_FILE = "./config/GFileBackend.json"; ///< Its file
+
+private:
+    GFileBackendConfig config_; ///< Read in initialize()
+};
+
+} // namespace
+
+// Under --update_configs the batch consumer's provider writes its own file, the CUDA backend's
+// (also in a build without it) and the file of every registered backend, a user's own included.
+TEST_CASE(
+    "The batch consumer's provider writes the file of every registered backend",
+    "[courtier][batch][configfiles]"
+) {
+    namespace Fs = std::filesystem;
+    Gem::Courtier::Batch::registerBackend<GFileBackend>("test-file");
+    Gem::Courtier::Batch::GBatchConsumerProviderT<GFaultyContainer>().materializeConfigFiles();
+    CHECK(Fs::exists(Gem::Courtier::BATCH_CONSUMER_CONFIG_FILE));
+    CHECK(Fs::exists(Gem::Courtier::CUDA_BACKEND_CONFIG_FILE));
+    CHECK(Fs::exists(Gem::Courtier::PROGRAM_BACKEND_CONFIG_FILE));
+    CHECK(Fs::exists(GFileBackend::CONFIG_FILE));
+    Gem::Courtier::Batch::backendProviderStore<double>()->remove("test-file");
 }
