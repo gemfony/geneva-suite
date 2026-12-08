@@ -2161,10 +2161,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | a projection of a 2-d histogram or a 3-d graph (`projectX()`, ...) | `GDataLog::declareProjection(source, column, n_bins)`: a 1-d histogram of one column, in its own pad |
   | a `GMarkerT` decorator | a `PlotMarker` in `GPlotSpec::markers` (with a height on a 3-d pad), drawn and labelled by every backend |
 
-  Settings a kind cannot take are refused when the log is written: a projection or surface
-  setting outside a 3-d graph, an integer histogram without a range, a function without its
-  formula or range, marker sizes outside 0 <= minimum <= maximum, a marker without a height on a
-  3-d pad or with one on a 2-d pad. Every backend draws a series as its draw style says
+  What a spec cannot mean is refused when the log is written, naming the series: a setting its
+  kind does not use (`range_x` on a 2-d graph, `arrows` on a 3-d graph, ...), 0 bins or samples,
+  column names of a number its kind does not have, an integer histogram without a range, a
+  function without its formula or range, marker sizes outside 0 <= minimum <= maximum, a marker
+  without a height on a 3-d pad or with one on a 2-d pad. A 2-d histogram takes a fixed range
+  along one axis alone, the other from the data, in every backend. Every backend draws a series as its draw style says
   (`drawStyleOf()`): a 2-d scatter plot as markers alone, an error-bar curve with its line, a 3-d
   curve as a line through markers. An integer histogram holds whole numbers (a fraction cut off)
   and refuses a value beyond 32 bits.

@@ -2966,8 +2966,9 @@ TEST_CASE("a projection counts one column of a series in a pad of its own", "[pl
 }
 
 /******************************************************************************/
-// A spec says only what it changes; the defaults of its kind fill the rest, and settings its kind
-// cannot have are refused, naming the kind.
+// A spec says only what it changes; the defaults of its kind fill the rest. A setting its kind does
+// not use, 0 bins and column names of the wrong number are refused, naming the series and the
+// setting.
 TEST_CASE("a spec is completed with the defaults of its kind", "[plotting]") {
     const auto one = [](const GPlotSpec &spec, std::vector<double> row) {
         GDataLog log("defaults", 1, 1);
@@ -2993,22 +2994,102 @@ TEST_CASE("a spec is completed with the defaults of its kind", "[plotting]") {
         );
     }
 
-    SECTION("the settings of another kind are refused") {
+    SECTION("the settings of another kind are refused, naming the setting") {
+        const auto refused = [&](const GPlotSpec &spec, std::vector<double> row, std::string what) {
+            CHECK_THROWS_WITH(
+                one(spec, std::move(row)).plot(PlotBackend::ROOT),
+                Catch::Matchers::ContainsSubstring(what)
+            );
+        };
         GPlotSpec curve(PlotKind::GRAPH_2D);
+        curve.name = "curve";
         curve.projection = SurfaceProjection::FLOOR;
-        CHECK_THROWS_WITH(
-            one(curve, {0., 0.}).plot(PlotBackend::ROOT),
-            Catch::Matchers::ContainsSubstring(
-                "a surface projection was requested for a plot of "
-                "kind \"GRAPH_2D\""
-            )
+        refused(
+            curve,
+            {0., 0.},
+            R"(series "curve" of kind "GRAPH_2D" sets "projection", which a plot of its kind does )"
+            "not use"
         );
+        GPlotSpec fixed(PlotKind::GRAPH_2D);
+        fixed.range_x = std::make_tuple(0., 1.);
+        refused(fixed, {0., 0.}, R"(sets "range_x")");
         GPlotSpec flat(PlotKind::GRAPH_2D);
         flat.floor_shadow = true;
+        refused(flat, {0., 0.}, R"(sets "floor_shadow")");
+        GPlotSpec best(PlotKind::GRAPH_2D);
+        best.n_best = 3;
+        refused(best, {0., 0.}, R"(sets "n_best")");
+        GPlotSpec cloud(PlotKind::GRAPH_3D);
+        cloud.arrows = true;
+        refused(cloud, {0., 0., 0.}, R"(of kind "GRAPH_3D" sets "arrows")");
+        GPlotSpec counts(PlotKind::HIST_1D);
+        counts.plot_mode = GraphPlotMode::CURVE;
+        refused(counts, {0.}, R"(of kind "HIST_1D" sets "plot_mode")");
+    }
+
+    SECTION("column names of a number the kind does not have are refused") {
+        GPlotSpec curve(PlotKind::GRAPH_2D);
+        curve.name = "curve";
+        curve.columns = {"t", "v", "w"};
         CHECK_THROWS_WITH(
-            one(flat, {0., 0.}).plot(PlotBackend::ROOT),
+            one(curve, {0., 0.}).plot(PlotBackend::CSV),
             Catch::Matchers::ContainsSubstring(
-                "only a 3-d graph (GRAPH_3D) has a surface or a floor"
+                R"(series "curve" names 3 columns, a plot of kind "GRAPH_2D" has 2)"
+            )
+        );
+        curve.columns = {"t", "v"};
+        CHECK_THAT(
+            one(curve, {0., 0.}).plot(PlotBackend::CSV),
+            Catch::Matchers::ContainsSubstring("t,v")
+        );
+    }
+
+    SECTION("a 2-d histogram with a fixed range along one axis alone takes it in every backend") {
+        GPlotSpec h(PlotKind::HIST_2D);
+        h.name = "h2";
+        h.n_bins_x = 4;
+        h.n_bins_y = 2;
+        h.range_x = std::make_tuple(-3., 3.);
+        const GDataLog log = one(h, {0.5, 0.5});
+        CHECK_THAT(log.plot(PlotBackend::ROOT), Catch::Matchers::ContainsSubstring("4, -3, 3,2, "));
+        CHECK_THAT(
+            log.plot(PlotBackend::MATPLOTLIB),
+            Catch::Matchers::ContainsSubstring("range=[(-3, 3), None]")
+        );
+        const auto series = firstSeriesOf(log.plot(PlotBackend::CSV));
+        CHECK(series.at("range_x").as_array() == boost::json::array{-3., 3.});
+        CHECK_FALSE(series.contains("range_y"));
+    }
+
+    SECTION("0 bins are refused, also in a projection") {
+        GPlotSpec h(PlotKind::HIST_1D);
+        h.name = "h";
+        h.n_bins_x = 0;
+        CHECK_THROWS_WITH(
+            one(h, {0.5}).plot(PlotBackend::MATPLOTLIB),
+            Catch::Matchers::ContainsSubstring(R"(series "h" sets "n_bins_x" to 0)")
+        );
+        GDataLog log("defaults", 1, 1);
+        GPlotSpec curve(PlotKind::GRAPH_2D);
+        curve.name = "curve";
+        const auto id = log.declareSeries(curve);
+        log.append(id, std::vector<double>{0., 1.});
+        static_cast<void>(log.declareProjection(id, 1, 0));
+        CHECK_THROWS_WITH(
+            log.plot(PlotBackend::MATPLOTLIB),
+            Catch::Matchers::ContainsSubstring(
+                R"(series "curve / y-projection" sets "n_bins_x" to 0)"
+            )
+        );
+    }
+
+    SECTION("a row of the wrong size is refused, naming its series") {
+        GPlotSpec curve(PlotKind::GRAPH_2D);
+        curve.name = "curve";
+        CHECK_THROWS_WITH(
+            one(curve, {0., 1., 2.}).plot(PlotBackend::ROOT),
+            Catch::Matchers::ContainsSubstring(
+                R"(series "curve" holds a row of 3 values, its kind has 2 columns)"
             )
         );
     }

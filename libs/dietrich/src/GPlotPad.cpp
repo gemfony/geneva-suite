@@ -32,11 +32,13 @@
 #include "common/GEnumerate.hpp"
 #include "dietrich/plotting/GDataLog.hpp"
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -59,16 +61,90 @@ spanning(const std::optional<std::tuple<double, double>> &range) {
 
 /******************************************************************************/
 /**
- * A spec as the backends read it: the defaults of its kind applied, and only the settings its kind
- * has. The role and the column names stay the caller's (the names where their number fits the kind).
+ * Refuses the settings of @p in that its kind does not use, naming the first such setting, and
+ * a number of bins or samples of 0
+ *
+ * @param in The spec as declared
+ * @throws GException as described
+ */
+void checkSettingsOfKind(const GPlotSpec &in) {
+    using enum PlotKind;
+    const PlotKind kind = in.kind;
+    const bool graph_2d = kind == GRAPH_2D or kind == GRAPH_2D_ERR;
+    const bool histogram = kind == HIST_1D or kind == HIST_1I or kind == HIST_2D;
+    const bool function = kind == FUNCTION_1D or kind == FUNCTION_2D;
+    const bool two_axes = kind == HIST_2D or kind == FUNCTION_2D;
+
+    struct Setting {
+        std::string_view name; ///< its member of GPlotSpec
+        bool given;            ///< whether the spec sets it
+        bool used;             ///< whether the spec's kind uses it
+    };
+    const std::array<Setting, 13> settings{
+        Setting{"plot_mode", in.plot_mode.has_value(), graph_2d or kind == GRAPH_3D},
+        Setting{"arrows", in.arrows.has_value(), kind == GRAPH_2D},
+        Setting{"n_bins_x", in.n_bins_x.has_value(), histogram or function or kind == GRAPH_3D},
+        Setting{"n_bins_y", in.n_bins_y.has_value(), two_axes or kind == GRAPH_3D},
+        Setting{"range_x", in.range_x.has_value(), histogram or function},
+        Setting{"range_y", in.range_y.has_value(), two_axes},
+        Setting{"function", not in.function.empty(), function},
+        Setting{"marker_size", in.marker_size.has_value(), kind == GRAPH_4D},
+        Setting{"small_w_large_marker", in.small_w_large_marker.has_value(), kind == GRAPH_4D},
+        Setting{"n_best", in.n_best.has_value(), kind == GRAPH_4D},
+        Setting{"projection", in.projection.has_value(), kind == GRAPH_3D},
+        Setting{"surface", in.surface.has_value(), kind == GRAPH_3D},
+        Setting{"floor_shadow", in.floor_shadow.has_value(), kind == GRAPH_3D},
+    };
+    for(const auto &[name, given, used] : settings) {
+        Gem::Common::checkThat(
+            used or not given,
+            "series \"",
+            in.name,
+            "\" of kind \"",
+            Gem::Common::enumName(kind),
+            "\" sets \"",
+            name,
+            "\", which a plot of its kind does not use"
+        );
+    }
+    for(const auto &[name, n] :
+        {std::pair{"n_bins_x", in.n_bins_x}, std::pair{"n_bins_y", in.n_bins_y}}) {
+        Gem::Common::checkThat(
+            n.value_or(1) > 0,
+            "series \"",
+            in.name,
+            "\" sets \"",
+            name,
+            "\" to 0"
+        );
+    }
+    Gem::Common::checkThat(
+        in.columns.empty() or in.columns.size() == columnsOf(kind).size(),
+        "series \"",
+        in.name,
+        "\" names ",
+        in.columns.size(),
+        " columns, a plot of kind \"",
+        Gem::Common::enumName(kind),
+        "\" has ",
+        columnsOf(kind).size()
+    );
+}
+
+/******************************************************************************/
+/**
+ * A spec as the backends read it: the defaults of its kind applied. The role and the column names
+ * stay the caller's.
  *
  * @param in The spec as declared
  * @return The resolved spec
- * @throws GException for an integer histogram without a range, a function without its formula or
- *         range, and a surface setting on a plot that is not a 3-d graph
+ * @throws GException for a setting its kind does not use, 0 bins or samples, column names of a
+ *         number its kind does not have (checkSettingsOfKind()), an integer histogram without a
+ *         range, a function without its formula or range
  */
 // NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity) -- one case per plot kind, each the settings that kind has
 GPlotSpec resolvedSpec(const GPlotSpec &in) {
+    checkSettingsOfKind(in);
     const PlotKind kind = in.kind;
     GPlotSpec s(kind);
     s.role = in.role.empty() ? std::string(defaultRole(kind)) : in.role;
@@ -81,10 +157,7 @@ GPlotSpec resolvedSpec(const GPlotSpec &in) {
     s.drawing_args = in.drawing_args;
     s.pad_title = in.pad_title;
     s.markers = in.markers;
-    s.columns = columnsOf(kind);
-    if(in.columns.size() == s.columns.size()) {
-        s.columns = in.columns;
-    }
+    s.columns = in.columns.empty() ? columnsOf(kind) : in.columns;
     if(in.legend.value_or(LegendPosition::AUTO) != LegendPosition::AUTO) {
         s.legend = in.legend;
     }
@@ -100,19 +173,6 @@ GPlotSpec resolvedSpec(const GPlotSpec &in) {
 
     const bool projected =
         in.projection.value_or(SurfaceProjection::NONE) != SurfaceProjection::NONE;
-    Gem::Common::checkThat(
-        kind == PlotKind::GRAPH_3D or not projected,
-        "a surface projection was requested for a plot of kind \"",
-        Gem::Common::enumName(kind),
-        "\" -- only a 3-d graph (GRAPH_3D) can be drawn as a projected surface."
-    );
-    Gem::Common::checkThat(
-        kind == PlotKind::GRAPH_3D or
-            (not in.surface.has_value() and not in.floor_shadow.has_value()),
-        R"("surface" or "floor_shadow" was given for a plot of kind ")",
-        Gem::Common::enumName(kind),
-        "\" -- only a 3-d graph (GRAPH_3D) has a surface or a floor."
-    );
 
     switch(kind) {
     case PlotKind::GRAPH_2D:
@@ -137,12 +197,8 @@ GPlotSpec resolvedSpec(const GPlotSpec &in) {
         if(in.floor_shadow.value_or(false)) {
             s.floor_shadow = true;
         }
-        if(in.n_bins_x.value_or(0) > 0) {
-            s.n_bins_x = in.n_bins_x;
-        }
-        if(in.n_bins_y.value_or(0) > 0) {
-            s.n_bins_y = in.n_bins_y;
-        }
+        s.n_bins_x = in.n_bins_x;
+        s.n_bins_y = in.n_bins_y;
         break;
     case PlotKind::GRAPH_4D:
         if(in.marker_size.has_value()) {
@@ -183,11 +239,9 @@ GPlotSpec resolvedSpec(const GPlotSpec &in) {
     case PlotKind::HIST_2D:
         s.n_bins_x = in.n_bins_x.value_or(DEFAULT_N_BINS);
         s.n_bins_y = in.n_bins_y.value_or(DEFAULT_N_BINS);
-        // A fixed range takes both axes; with one alone both come from the data
-        if(in.range_x.has_value() and in.range_y.has_value()) {
-            s.range_x = spanning(in.range_x);
-            s.range_y = spanning(in.range_y);
-        }
+        // Each axis has its fixed range or that of its data
+        s.range_x = spanning(in.range_x);
+        s.range_y = spanning(in.range_y);
         break;
     case PlotKind::FUNCTION_1D:
     case PlotKind::FUNCTION_2D: {
@@ -239,10 +293,13 @@ PadSeries seriesOf(const GPlotSpec &spec, std::vector<std::vector<double>> rows,
     for(const auto &row : rows) {
         Gem::Common::checkThat(
             row.size() == n_columns,
-            "row size ",
+            "series \"",
+            s.spec.name,
+            "\" holds a row of ",
             row.size(),
-            " != axis count ",
-            n_columns
+            " values, its kind has ",
+            n_columns,
+            " columns"
         );
     }
     if(sorted) {

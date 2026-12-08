@@ -1389,10 +1389,9 @@ std::string histogramHeader(const RootSeries &s, const std::string &indent) {
     };
     if(s.spec.kind == PlotKind::HIST_2D) {
         const std::size_t n_y = s.spec.n_bins_y.value_or(DEFAULT_N_BINS);
-        // A fixed range needs both axes; otherwise both come from the data.
-        const bool fixed = s.spec.range_x.has_value() and s.spec.range_y.has_value();
-        const auto [lo_x, hi_x] = range(fixed ? s.spec.range_x : std::nullopt, 0, n_x);
-        const auto [lo_y, hi_y] = range(fixed ? s.spec.range_y : std::nullopt, 1, n_y);
+        // Each axis has its fixed range or that of its data
+        const auto [lo_x, hi_x] = range(s.spec.range_x, 0, n_x);
+        const auto [lo_y, hi_y] = range(s.spec.range_y, 1, n_y);
         out << indent << "TH2D *" << hist << " = new TH2D(\"" << hist << "\", \"" << hist << "\","
             << n_x << ", " << lo_x << ", " << hi_x << "," << n_y << ", " << lo_y << ", " << hi_y
             << ");" << '\n'
