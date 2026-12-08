@@ -1695,7 +1695,8 @@ TEST_CASE("A projection refuses custom drawing arguments and being an overlay", 
 TEST_CASE("The script backends draw a projected surface with their own means", "[plotting]") {
     const std::string gp_floor =
         render(smallSurface(SurfaceProjection::FLOOR), PlotBackend::GNUPLOT);
-    CHECK(gp_floor.contains("set dgrid3d"));
+    // Weighted by the 8th power of the distance: gnuplot's default leaves a spike at every point
+    CHECK(gp_floor.contains("set dgrid3d 50,50 qnorm 8\n"));
     CHECK(gp_floor.contains("set pm3d at bs"));
     CHECK(gp_floor.contains("with pm3d"));
     CHECK(gp_floor.contains("unset pm3d")); // the next pad starts from the defaults again
@@ -3561,11 +3562,11 @@ TEST_CASE("a marker a pad cannot draw is refused", "[plotting]") {
         );
     }
 
-    SECTION("a marker on a 3-d pad") {
+    SECTION("a marker without a z value on a 3-d pad") {
         GDataLog log("refused", 1, 1);
         GPlotSpec spec(PlotKind::GRAPH_3D);
         spec.name = "space";
-        spec.markers.push_back(PlotMarker{.x = 1., .y = 1., .z = 2.});
+        spec.markers.push_back(PlotMarker{.x = 1., .y = 1.});
         log.append(log.declareSeries(spec), 0., 0., 0.);
         for(const PlotBackend backend :
             {PlotBackend::ROOT,
@@ -3574,9 +3575,228 @@ TEST_CASE("a marker a pad cannot draw is refused", "[plotting]") {
              PlotBackend::OCTAVE}) {
             CHECK_THROWS_WITH(
                 log.plot(backend),
-                Catch::Matchers::ContainsSubstring("markers on a 3-d pad are not drawn yet")
+                Catch::Matchers::ContainsSubstring(
+                    "marker 0 of series \"space\" has no z value, but its pad is 3-d"
+                )
             );
         }
+    }
+}
+
+/******************************************************************************/
+TEST_CASE("a marker on a 3-d pad and its label reach every backend", "[plotting]") {
+    GDataLog log("space", 1, 1);
+    GPlotSpec spec(PlotKind::GRAPH_3D);
+    spec.name = "points";
+    spec.markers.push_back(
+        PlotMarker{
+            .x = 1.,
+            .y = 2.,
+            .z = 3.,
+            .shape = Marker::OPEN_CIRCLE,
+            .colour = Color::RED,
+            .size = 2.,
+            .label = "top"
+        }
+    );
+    const auto id = log.declareSeries(spec);
+    log.append(id, 0., 0., 0.);
+    log.append(id, 1., 2., 3.);
+
+    SECTION("ROOT") {
+        const std::string macro = log.plot(PlotBackend::ROOT);
+        CHECK_THAT(macro, Catch::Matchers::ContainsSubstring("new TPolyMarker3D(1, 4);"));
+        CHECK_THAT(macro, Catch::Matchers::ContainsSubstring("marker_0_0->SetPoint(0, 1, 2, 3);"));
+        CHECK_THAT(
+            macro,
+            Catch::Matchers::ContainsSubstring(
+                "gPad->GetView()->WCtoNDC(marker_0_0_at, marker_0_0_on);"
+            )
+        );
+        CHECK_THAT(
+            macro,
+            Catch::Matchers::ContainsSubstring(
+                "new TLatex(marker_0_0_on[0], marker_0_0_on[1], \"  top\");"
+            )
+        );
+        CHECK_THAT(macro, not Catch::Matchers::ContainsSubstring("new TMarker("));
+    }
+
+    SECTION("gnuplot") {
+        const std::string script = log.plot(PlotBackend::GNUPLOT);
+        CHECK_THAT(script, Catch::Matchers::ContainsSubstring("$M0 << EOD\n1 2 3\nEOD\n"));
+        CHECK_THAT(script, Catch::Matchers::ContainsSubstring("set label 1 \"top\" at 1,2,3 "));
+        CHECK_THAT(script, Catch::Matchers::ContainsSubstring(", $M0 every ::0::0 with points"));
+    }
+
+    SECTION("matplotlib") {
+        const std::string script = log.plot(PlotBackend::MATPLOTLIB);
+        CHECK_THAT(
+            script,
+            Catch::Matchers::ContainsSubstring("ax.plot([1], [2], [3], marker=\"o\"")
+        );
+        CHECK_THAT(
+            script,
+            Catch::Matchers::ContainsSubstring(
+                "ax.text(1, 2, 3, \"  top\", color=\"#ff0000\", zorder=5)"
+            )
+        );
+    }
+
+    SECTION("Octave") {
+        const std::string script = log.plot(PlotBackend::OCTAVE);
+        CHECK_THAT(
+            script,
+            Catch::Matchers::ContainsSubstring("plot3(1, 2, 3, 'LineStyle', 'none', 'Marker', 'o'")
+        );
+        CHECK_THAT(script, Catch::Matchers::ContainsSubstring("text(1, 2, 3, '    top'"));
+    }
+}
+
+/******************************************************************************/
+TEST_CASE("a projection counts one column of a series in a pad of its own", "[plotting]") {
+    GDataLog log("projections", 2, 2);
+    GPlotSpec fit(PlotKind::GRAPH_2D_ERR);
+    fit.name = "fit";
+    fit.x_label = "t";
+    fit.y_label = "v";
+    const auto id = log.declareSeries(fit);
+    log.append(id, std::vector<double>{1., 0.1, 10., 0.5});
+    log.append(id, std::vector<double>{2., 0.2, 20., 0.5});
+    log.append(id, std::vector<double>{3., 0.3, 30., 0.5});
+
+    // On a graph with errors (x ex y ey) the y values are column 2, not the x errors
+    const auto py = log.declareProjection(id, 2, 4);
+    CHECK(log.rows(py) == std::vector<std::vector<double>>{{10.}, {20.}, {30.}});
+    CHECK(log.spec(py).kind == PlotKind::HIST_1D);
+    CHECK(log.spec(py).name == "fit / y-projection");
+    CHECK(log.spec(py).x_label == "v");
+    CHECK(log.spec(py).y_label == "Number of entries");
+    CHECK(log.spec(py).n_bins_x == 4);
+    CHECK_FALSE(log.spec(py).range_x.has_value()); // the range comes from the data
+    CHECK_FALSE(log.primaryOf(py).has_value());    // a pad of its own
+
+    const auto px = log.declareProjection(id, 0, 4);
+    CHECK(log.rows(px) == std::vector<std::vector<double>>{{1.}, {2.}, {3.}});
+    CHECK(log.spec(px).x_label == "t");
+    // A column without an axis of its own is labelled with its name
+    CHECK(log.spec(log.declareProjection(id, 1, 4)).x_label == "ex");
+
+    // It takes the rows the source holds when it is called
+    log.append(id, std::vector<double>{4., 0.4, 40., 0.5});
+    CHECK(log.rows(py).size() == 3);
+
+    // Drawn as a histogram of its own
+    CHECK_THAT(
+        log.plot(PlotBackend::MATPLOTLIB),
+        Catch::Matchers::ContainsSubstring("fit / y-projection")
+    );
+
+    CHECK_THROWS_WITH(
+        log.declareProjection(id, 4, 4),
+        Catch::Matchers::ContainsSubstring(
+            "series \"fit\" (kind GRAPH_2D_ERR) has no column 4 to project"
+        )
+    );
+    GPlotSpec function(PlotKind::FUNCTION_1D);
+    function.name = "f";
+    function.function = "x";
+    function.range_x = std::make_tuple(0., 1.);
+    CHECK_THROWS_WITH(
+        log.declareProjection(log.declareSeries(function), 0, 4),
+        Catch::Matchers::ContainsSubstring("has no column 0 to project")
+    );
+    CHECK_THROWS_WITH(
+        log.declareProjection(99, 0, 4),
+        Catch::Matchers::ContainsSubstring("series id 99 is out of range")
+    );
+}
+
+/******************************************************************************/
+// A spec says only what it changes; the defaults of its kind fill the rest, and settings its kind
+// cannot have are refused, naming the kind.
+TEST_CASE("a spec is completed with the defaults of its kind", "[plotting]") {
+    const auto one = [](const GPlotSpec &spec, std::vector<double> row) {
+        GDataLog log("defaults", 1, 1);
+        log.append(log.declareSeries(spec), row);
+        return log;
+    };
+
+    SECTION("a histogram has ten bins unless its spec says otherwise") {
+        GPlotSpec h(PlotKind::HIST_1D);
+        h.name = "h";
+        CHECK_THAT(
+            one(h, {0.5}).plot(PlotBackend::MATPLOTLIB),
+            Catch::Matchers::ContainsSubstring("bins=10")
+        );
+    }
+
+    SECTION("a 2-d histogram is drawn as boxes unless its spec says otherwise") {
+        GPlotSpec h(PlotKind::HIST_2D);
+        h.name = "h2";
+        CHECK_THAT(
+            one(h, {0.5, 0.5}).plot(PlotBackend::ROOT),
+            Catch::Matchers::ContainsSubstring("->Draw(\"BOX\")")
+        );
+    }
+
+    SECTION("the settings of another kind are refused") {
+        GPlotSpec curve(PlotKind::GRAPH_2D);
+        curve.projection = SurfaceProjection::FLOOR;
+        CHECK_THROWS_WITH(
+            one(curve, {0., 0.}).plot(PlotBackend::ROOT),
+            Catch::Matchers::ContainsSubstring(
+                "a surface projection was requested for a plot of "
+                "kind \"GRAPH_2D\""
+            )
+        );
+        GPlotSpec flat(PlotKind::GRAPH_2D);
+        flat.floor_shadow = true;
+        CHECK_THROWS_WITH(
+            one(flat, {0., 0.}).plot(PlotBackend::ROOT),
+            Catch::Matchers::ContainsSubstring(
+                "only a 3-d graph (GRAPH_3D) has a surface or a floor"
+            )
+        );
+    }
+
+    SECTION("an integer histogram needs its range, a function its formula and range") {
+        const GPlotSpec counts(PlotKind::HIST_1I);
+        CHECK_THROWS_WITH(
+            one(counts, {1.}).plot(PlotBackend::ROOT),
+            Catch::Matchers::ContainsSubstring(
+                "an integer histogram (kind \"HIST_1I\") needs a "
+                "fixed value range"
+            )
+        );
+        GPlotSpec function(PlotKind::FUNCTION_1D);
+        function.function = "x";
+        GDataLog log("defaults", 1, 1);
+        log.declareSeries(function);
+        CHECK_THROWS_WITH(
+            log.plot(PlotBackend::ROOT),
+            Catch::Matchers::ContainsSubstring(
+                "a function (kind \"FUNCTION_1D\") needs its "
+                "formula and the range it is drawn over"
+            )
+        );
+    }
+
+    SECTION("an overlay of another kind is refused, naming both kinds") {
+        GDataLog log("mixed", 1, 1);
+        GPlotSpec curve(PlotKind::GRAPH_2D);
+        curve.name = "curve";
+        GPlotSpec histogram(PlotKind::HIST_1D);
+        histogram.name = "counts";
+        const auto id = log.declareSeries(curve);
+        log.append(id, 0., 0.);
+        log.append(log.overlaySeries(id, histogram), std::vector<double>{1.});
+        CHECK_THROWS_WITH(
+            log.plot(PlotBackend::ROOT),
+            Catch::Matchers::ContainsSubstring(
+                "a pad of kinds GRAPH_2D and HIST_1D is not drawn yet (overlay \"counts\")"
+            )
+        );
     }
 }
 

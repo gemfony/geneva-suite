@@ -247,8 +247,7 @@ class GCollectiveMonitor // NOLINT(cppcoreguidelines-special-member-functions)
      * Single declaration of this class's only local data member,
      * pluggable_monitors_ (a container of cloneable monitor pointers). It drives
      * the GReflectiveInterfaceT-generated serialize()/load_()/compare_() from one place
-     * via makeCloneableContainerMember -- the same shape GBasePlotter uses for
-     * its secondary_plotter_.
+     * via makeCloneableContainerMember.
      */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
@@ -1039,8 +1038,7 @@ private:
     bool observe_boundaries_ =
         false; ///< When set to true, the plotter will ignore values outside of a scan boundary
 
-    bool add_print_command_ =
-        false; ///< Asks the GPlotDesigner to add a print command to result files
+    bool add_print_command_ = false; ///< Asks for a ROOT macro that prints itself to a png file
     std::vector<std::string>
         variable_names_; ///< axis names of the profiled variables, in profile order
     std::size_t landscape_resolution_ = 0; ///< grid points per axis of the 2-d landscape (0: none)
@@ -1339,8 +1337,7 @@ private:
 
     bool monitor_best_only_ =
         false; ///< Indicates whether only the best individuals should be monitored
-    bool add_print_command_ =
-        false; ///< Asks the GPlotDesigner to add a print command to result files
+    bool add_print_command_ = false; ///< Asks for a ROOT macro that prints itself to a png file
 
     OA::GMonitorStream stream_; ///< transient: the stream of the running job; a copy has none
 };
@@ -1687,8 +1684,7 @@ private:
 
     bool monitor_best_only_ =
         false; ///< Indicates whether only the best individuals should be monitored
-    bool add_print_command_ =
-        false; ///< Asks the GPlotDesigner to add a print command to result files
+    bool add_print_command_ = false; ///< Asks for a ROOT macro that prints itself to a png file
 
     OA::GMonitorStream stream_; ///< transient: the stream of the running job; a copy has none
 };
@@ -1812,10 +1808,8 @@ private:
     std::tuple<std::uint32_t, std::uint32_t> canvas_dimensions_ =
         std::tuple<std::uint32_t, std::uint32_t>(1600, 1200); ///< The dimensions of the canvas
 
-    std::size_t n_bins_x_ =
-        Gem::Dietrich::DEFAULT_N_BINS_GPD; ///< The number of bins in the histograms in x-direction
-    std::size_t n_bins_y_ =
-        Gem::Dietrich::DEFAULT_N_BINS_GPD; ///< The number of bins in the histograms in y-direction
+    std::size_t n_bins_x_ = 100; ///< The number of bins in the histograms in x-direction
+    std::size_t n_bins_y_ = 100; ///< The number of bins in the histograms in y-direction
 
     OA::GMonitorStream stream_; ///< transient: the stream of the running job; a copy has none
 };

@@ -103,6 +103,69 @@ GDataLog::SeriesId GDataLog::overlaySeries(SeriesId primary, GPlotSpec spec) {
 
 /******************************************************************************/
 /**
+ * Declares a histogram (HIST_1D) of one column of a series, in a pad of its own. It takes the values
+ * the source holds when it is called; rows appended to the source later do not reach it. Its value
+ * range comes from the data, its axis is labelled as the source labels the column, and it is named
+ * after the source and the column ("<name> / y-projection").
+ *
+ * @param source The series whose column is counted
+ * @param column The position of the column among the source's columns, in the order a row holds
+ *        them (on a graph with errors, x ex y ey: the y values are column 2)
+ * @param n_bins The number of bins
+ * @return The id of the histogram
+ * @throws GException for an unknown source, a function (which has no rows) and a column the
+ *         source does not have
+ */
+GDataLog::SeriesId
+GDataLog::declareProjection(SeriesId source, std::size_t column, std::size_t n_bins) {
+    Gem::Common::checkThat(source < series_.size(), "series id ", source, " is out of range");
+    const GPlotSpec &from = series_[source].spec;
+    const std::vector<std::string> names = columnsOf(from.kind);
+    Gem::Common::checkThat(
+        column < names.size(),
+        "series \"",
+        from.name,
+        "\" (kind ",
+        Gem::Common::enumName(from.kind),
+        ") has no column ",
+        column,
+        " to project"
+    );
+    const std::string &name = names[column];
+    GPlotSpec spec(PlotKind::HIST_1D);
+    spec.name = from.name + " / " + name + "-projection";
+    // The axis label of the column, its name for a column without an axis (an error, w)
+    spec.x_label = name;
+    if(name == "x") {
+        spec.x_label = from.x_label;
+    }
+    else if(name == "y") {
+        spec.x_label = from.y_label;
+    }
+    else if(name == "z") {
+        spec.x_label = from.z_label;
+    }
+    spec.y_label = "Number of entries";
+    spec.n_bins_x = n_bins;
+
+    std::vector<std::vector<double>> rows;
+    rows.reserve(series_[source].rows.size());
+    for(const auto &row : series_[source].rows) {
+        Gem::Common::checkThat(
+            column < row.size(),
+            "a row of series \"",
+            from.name,
+            "\" has no column ",
+            column
+        );
+        rows.push_back({row[column]});
+    }
+    series_.push_back(Series{.spec = std::move(spec), .rows = std::move(rows), .primary = {}});
+    return series_.size() - 1;
+}
+
+/******************************************************************************/
+/**
  * Appends one data row (one value per column) to a series.
  *
  * @param id The series to append to

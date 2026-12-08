@@ -62,9 +62,166 @@ void viewColumns(PadSeries &s) {
 
 /******************************************************************************/
 /**
- * A series of a data log as the backends draw it: its spec as a plotter of its kind reports it
- * (the defaults and the fixed column names of the kind applied), and its rows as columns, sorted by
- * the first column where the log asks for it. An integer histogram holds its values as int32.
+ * @return @p range if it spans an interval, none if it is absent or empty (from the data then)
+ */
+std::optional<std::tuple<double, double>>
+spanning(const std::optional<std::tuple<double, double>> &range) {
+    if(range.has_value() and std::get<0>(*range) != std::get<1>(*range)) {
+        return range;
+    }
+    return std::nullopt;
+}
+
+/******************************************************************************/
+/**
+ * A spec as the backends read it: the defaults of its kind applied, and only the settings its kind
+ * has. The role and the column names stay the caller's (the names where their number fits the kind).
+ *
+ * @param in The spec as declared
+ * @return The resolved spec
+ * @throws GException for an integer histogram without a range, a function without its formula or
+ *         range, and a surface setting on a plot that is not a 3-d graph
+ */
+// NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity) -- one case per plot kind, each the settings that kind has
+GPlotSpec resolvedSpec(const GPlotSpec &in) {
+    const PlotKind kind = in.kind;
+    GPlotSpec s(kind);
+    s.role = in.role.empty() ? std::string(defaultRole(kind)) : in.role;
+    s.name = in.name;
+    s.x_label = in.x_label;
+    s.y_label = in.y_label;
+    s.z_label = in.z_label;
+    s.x_log = in.x_log;
+    s.y_log = in.y_log;
+    s.drawing_args = in.drawing_args;
+    s.pad_title = in.pad_title;
+    s.markers = in.markers;
+    s.columns = columnsOf(kind);
+    if(in.columns.size() == s.columns.size()) {
+        s.columns = in.columns;
+    }
+    if(in.legend.value_or(LegendPosition::AUTO) != LegendPosition::AUTO) {
+        s.legend = in.legend;
+    }
+    if(in.line_width.value_or(0) > 0) {
+        s.line_width = in.line_width;
+    }
+    if(in.line_style.value_or(LineStyle::STRAIGHT) != LineStyle::STRAIGHT) {
+        s.line_style = in.line_style;
+    }
+    if(in.legend_room.value_or(false)) {
+        s.legend_room = true;
+    }
+
+    const bool projected =
+        in.projection.value_or(SurfaceProjection::NONE) != SurfaceProjection::NONE;
+    Gem::Common::checkThat(
+        kind == PlotKind::GRAPH_3D or not projected,
+        "a surface projection was requested for a plot of kind \"",
+        Gem::Common::enumName(kind),
+        "\" -- only a 3-d graph (GRAPH_3D) can be drawn as a projected surface."
+    );
+    Gem::Common::checkThat(
+        kind == PlotKind::GRAPH_3D or
+            (not in.surface.has_value() and not in.floor_shadow.has_value()),
+        R"("surface" or "floor_shadow" was given for a plot of kind ")",
+        Gem::Common::enumName(kind),
+        "\" -- only a 3-d graph (GRAPH_3D) has a surface or a floor."
+    );
+
+    switch(kind) {
+    case PlotKind::GRAPH_2D:
+        s.plot_mode = in.plot_mode.value_or(DEFAULT_PLOT_MODE);
+        if(in.arrows.value_or(false)) {
+            s.arrows = true;
+        }
+        break;
+    case PlotKind::GRAPH_2D_ERR:
+        s.plot_mode = in.plot_mode.value_or(DEFAULT_PLOT_MODE);
+        break;
+    case PlotKind::GRAPH_3D:
+        if(in.plot_mode == GraphPlotMode::CURVE) {
+            s.plot_mode = GraphPlotMode::CURVE;
+        }
+        if(projected) {
+            s.projection = in.projection;
+            if(not in.surface.value_or(true)) {
+                s.surface = false;
+            }
+        }
+        if(in.floor_shadow.value_or(false)) {
+            s.floor_shadow = true;
+        }
+        if(in.n_bins_x.value_or(0) > 0) {
+            s.n_bins_x = in.n_bins_x;
+        }
+        if(in.n_bins_y.value_or(0) > 0) {
+            s.n_bins_y = in.n_bins_y;
+        }
+        break;
+    case PlotKind::GRAPH_4D:
+        if(in.marker_size.has_value() and
+           *in.marker_size != std::make_tuple(DEFAULT_MIN_MARKER_SIZE, DEFAULT_MAX_MARKER_SIZE)) {
+            s.marker_size = in.marker_size;
+        }
+        if(not in.small_w_large_marker.value_or(true)) {
+            s.small_w_large_marker = false;
+        }
+        if(in.n_best.value_or(0) > 0) {
+            s.n_best = in.n_best;
+        }
+        break;
+    case PlotKind::HIST_1I:
+        Gem::Common::checkThat(
+            spanning(in.range_x).has_value(),
+            "an integer histogram (kind \"",
+            Gem::Common::enumName(kind),
+            "\") needs a fixed value range -- an integer histogram has no range from the data."
+        );
+        [[fallthrough]];
+    case PlotKind::HIST_1D:
+        s.n_bins_x = in.n_bins_x.value_or(DEFAULT_N_BINS);
+        s.range_x = spanning(in.range_x);
+        break;
+    case PlotKind::HIST_2D:
+        s.n_bins_x = in.n_bins_x.value_or(DEFAULT_N_BINS);
+        s.n_bins_y = in.n_bins_y.value_or(DEFAULT_N_BINS);
+        // A fixed range takes both axes; with one alone both come from the data
+        if(in.range_x.has_value() and in.range_y.has_value()) {
+            s.range_x = spanning(in.range_x);
+            s.range_y = spanning(in.range_y);
+        }
+        if(s.drawing_args.empty()) {
+            s.drawing_args = std::string(DEFAULT_HIST_2D_DRAWING);
+        }
+        break;
+    case PlotKind::FUNCTION_1D:
+    case PlotKind::FUNCTION_2D: {
+        const bool two_d = kind == PlotKind::FUNCTION_2D;
+        Gem::Common::checkThat(
+            not in.function.empty() and in.range_x.has_value() and
+                (not two_d or in.range_y.has_value()),
+            "a function (kind \"",
+            Gem::Common::enumName(kind),
+            "\") needs its formula and the range it is drawn over."
+        );
+        s.function = in.function;
+        s.range_x = in.range_x;
+        s.n_bins_x = in.n_bins_x.value_or(DEFAULT_N_SAMPLES);
+        if(two_d) {
+            s.range_y = in.range_y;
+            s.n_bins_y = in.n_bins_y.value_or(DEFAULT_N_SAMPLES);
+        }
+    } break;
+    }
+    return s;
+}
+
+/******************************************************************************/
+/**
+ * A series of a data log as the backends draw it: its resolved spec (resolvedSpec()), and its rows
+ * as columns, sorted by the first column where the log asks for it. An integer histogram holds its
+ * values as int32.
  *
  * @param spec The series' spec
  * @param rows Its rows
@@ -73,17 +230,17 @@ void viewColumns(PadSeries &s) {
  */
 PadSeries seriesOf(const GPlotSpec &spec, std::vector<std::vector<double>> rows, bool sorted) {
     PadSeries s;
-    const auto plotter = makePlotter(spec);
-    s.spec = plotter->plotSpec();
-    s.spec.markers = spec.markers; // a plotter does not hold markers
-    s.plotter_name = plotter->plotterName();
+    s.spec = resolvedSpec(spec);
     s.style = drawStyleOf(s.spec);
 
     const std::size_t n_columns = s.spec.columns.size();
     Gem::Common::checkThat(
         n_columns > 0 or rows.empty(),
-        s.plotter_name,
-        " does not support generic row append."
+        "a plot of kind ",
+        Gem::Common::enumName(s.spec.kind),
+        " has no rows: series \"",
+        s.spec.name,
+        "\" was given some"
     );
     for(const auto &row : rows) {
         Gem::Common::checkThat(
@@ -131,7 +288,6 @@ PadSeries seriesOf(const GPlotSpec &spec, std::vector<std::vector<double>> rows,
 PadSeries seriesOf(const GBasePlotter &p) {
     PadSeries s;
     s.spec = p.plotSpec();
-    s.plotter_name = p.plotterName();
     s.ds_marker = p.dsMarker();
     s.style = drawStyleOf(s.spec);
     for(const auto &column : p.dataColumns()) {
@@ -233,8 +389,8 @@ legendPlaceOf(const std::vector<PadSeries> &series, const std::vector<GLegendEnt
 
 /******************************************************************************/
 /**
- * Refuses the markers a pad cannot draw: any marker on a 3-d pad (not drawn yet), and a marker with
- * a height on a 2-d pad.
+ * Refuses the markers a pad cannot draw: a marker with a height on a 2-d pad, and one without a
+ * height on a 3-d pad.
  *
  * @param series The series of the pad
  */
@@ -243,20 +399,13 @@ void checkMarkers(const std::vector<PadSeries> &series) {
     for(const auto &s : series) {
         for(const auto &[pos, marker] : Gem::Common::enumerate(s.spec.markers)) {
             Gem::Common::checkThat(
-                not three_d,
-                "markers on a 3-d pad are not drawn yet (marker ",
-                pos,
-                " of series \"",
-                s.spec.name,
-                "\")"
-            );
-            Gem::Common::checkThat(
-                not marker.z.has_value(),
+                marker.z.has_value() == three_d,
                 "marker ",
                 pos,
                 " of series \"",
                 s.spec.name,
-                "\" has a z value, but its pad is 2-d"
+                three_d ? "\" has no z value, but its pad is 3-d"
+                        : "\" has a z value, but its pad is 2-d"
             );
         }
     }
@@ -279,6 +428,31 @@ PlotPad padOf(std::vector<PadSeries> series) {
 }
 
 } // anonymous namespace
+
+/******************************************************************************/
+/**
+ * The names of the columns of a plot kind (see the declaration).
+ */
+std::vector<std::string> columnsOf(PlotKind kind) {
+    switch(kind) {
+    case PlotKind::GRAPH_2D:
+    case PlotKind::HIST_2D:
+        return {"x", "y"};
+    case PlotKind::GRAPH_2D_ERR:
+        return {"x", "ex", "y", "ey"};
+    case PlotKind::GRAPH_3D:
+        return {"x", "y", "z"};
+    case PlotKind::GRAPH_4D:
+        return {"x", "y", "z", "w"};
+    case PlotKind::HIST_1D:
+    case PlotKind::HIST_1I:
+        return {"value"};
+    case PlotKind::FUNCTION_1D:
+    case PlotKind::FUNCTION_2D:
+        break;
+    }
+    return {};
+}
 
 /******************************************************************************/
 /*
@@ -308,11 +482,14 @@ PlotDocument documentOf(const GDataLog &log) {
             auto &pad = pads.at(pad_of_primary.at(*primary).value());
             PadSeries s = seriesOf(log.spec(id), log.rows(id), log.sortsByFirstColumn(id));
             Gem::Common::checkThat(
-                s.plotter_name == pad.front().plotter_name,
-                "Received incompatible secondary plotter\n",
-                s.plotter_name,
-                " in plotter ",
-                pad.front().plotter_name
+                s.spec.kind == pad.front().spec.kind,
+                "a pad of kinds ",
+                Gem::Common::enumName(pad.front().spec.kind),
+                " and ",
+                Gem::Common::enumName(s.spec.kind),
+                " is not drawn yet (overlay \"",
+                s.spec.name,
+                "\")"
             );
             pad.push_back(std::move(s));
         }

@@ -62,7 +62,7 @@
 #include "common/GCommonMathHelperFunctionsT.hpp"
 #include "courtier/GLauncherT.hpp"
 #include "courtier/consumers/GStdThreadConsumerConfig.hpp"
-#include "dietrich/GPlotDesigner.hpp"
+#include "dietrich/plotting/GDataLog.hpp"
 #include "geneva/GOptimizer.hpp"
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
@@ -351,24 +351,22 @@ inline void writeResults(
     // The plot shows the speed-up only, over the evaluation time: once with a linear and once
     // with a logarithmic speed-up axis. The serial and the parallel run times are straight lines
     // of little interest; they go to the text file.
-    const auto linear = std::make_shared<Gem::Dietrich::GGraph2ED>();
-    linear->setPlotLabel("Speed-up over serial execution");
-    linear->setXAxisLabel("Evaluation time [s]");
-    linear->setYAxisLabel("Speed-up");
-    (*linear) & ratio;
-
-    const auto logarithmic = std::make_shared<Gem::Dietrich::GGraph2ED>();
-    logarithmic->setPlotLabel("Speed-up over serial execution, logarithmic speed-up axis");
-    logarithmic->setXAxisLabel("Evaluation time [s]");
-    logarithmic->setYAxisLabel("Speed-up");
-    logarithmic->setYAxisLogarithmic(true);
-    (*logarithmic) & ratio;
-
-    Gem::Dietrich::GPlotDesigner gpd("Speed-up as a function of the evaluation time", 1, 2);
-    gpd.registerPlotter(linear);
-    gpd.registerPlotter(logarithmic);
-    gpd.setCanvasDimensions(800, 1000);
-    gpd.writeToFile(result_file);
+    Gem::Dietrich::GDataLog log("Speed-up as a function of the evaluation time", 1, 2);
+    log.setCanvasDimensions(800, 1000);
+    Gem::Dietrich::GPlotSpec linear(Gem::Dietrich::PlotKind::GRAPH_2D_ERR);
+    linear.name = "Speed-up over serial execution";
+    linear.x_label = "Evaluation time [s]";
+    linear.y_label = "Speed-up";
+    Gem::Dietrich::GPlotSpec logarithmic = linear;
+    logarithmic.name = "Speed-up over serial execution, logarithmic speed-up axis";
+    logarithmic.y_log = true;
+    for(const auto &spec : {linear, logarithmic}) {
+        const auto id = log.declareSeries(spec);
+        for(const auto &row : ratio) {
+            log.append(id, row);
+        }
+    }
+    log.writeToFile(result_file);
 
     std::ofstream table(short_result_file);
     table << "# evaluation time [s]; serial run time [s] (fitted) and its error; parallel run time "

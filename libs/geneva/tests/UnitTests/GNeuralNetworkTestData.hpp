@@ -44,7 +44,7 @@
 
 #include "common/GJsonIO.hpp"
 #include "common/testing/GStandardTests.hpp"
-#include "dietrich/plotting/GPlotDesigner.hpp"
+#include "dietrich/plotting/GDataLog.hpp"
 #include "geneva/individuals/GNeuralNetworkIndividual.hpp"
 
 namespace Gem::Geneva::Individuals::Testing {
@@ -80,17 +80,16 @@ struct PlotSeries {
 };
 
 /**
- * The series of a figure as dietrich's DATA backend (CSV) describes them -- the description every
+ * The series of a figure as dietrich's data export (CSV) describes them -- the description every
  * backend draws from -- so a test can check what a figure holds without a plotting program. The
  * export's first line is its manifest (`# manifest.json: {...}`); then each series' section, a
  * column-name row and its rows, in the manifest's order.
  *
- * @param gpd The figure
+ * @param log The figure
  * @return Its series, in their order
  */
-inline std::vector<PlotSeries> seriesOf(Gem::Dietrich::GPlotDesigner gpd) {
-    gpd.setDataFormat(Gem::Dietrich::DataFormat::CSV);
-    std::istringstream csv(gpd.plot());
+inline std::vector<PlotSeries> seriesOf(const Gem::Dietrich::GDataLog &log) {
+    std::istringstream csv(log.plot(Gem::Dietrich::PlotBackend::DATA));
     std::string line;
     std::getline(csv, line);
     const std::string prefix = "# manifest.json: ";

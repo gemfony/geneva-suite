@@ -38,6 +38,7 @@
 
 #include "GPlotPad.hpp"
 
+#include "common/GClassicStream.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
@@ -151,9 +152,10 @@ inline PlotKind scriptKindOf(const PadSeries &p, const ScriptBackend &backend) {
         break;
     }
     throw Gem::Common::GException(
-        Gem::Common::GErrorStreamer() << "In " << backend.where << ": Error!" << '\n'
-                                      << "the " << backend.name << " backend does not support "
-                                      << p.plotter_name << "; use the ROOT backend for it" << '\n'
+        Gem::Common::GErrorStreamer()
+        << "In " << backend.where << ": Error!" << '\n'
+        << "the " << backend.name << " backend does not support "
+        << Gem::Common::enumName(p.spec.kind) << "; use the ROOT backend for it" << '\n'
     );
 }
 
@@ -184,7 +186,7 @@ inline void validateScriptPads(const std::vector<PlotPad> &pads, const ScriptBac
                 backend.where,
                 ": Error!\n",
                 "an overlay (",
-                sp.plotter_name,
+                Gem::Common::enumName(sp.spec.kind),
                 ") requests a surface projection -- only the primary plot of a pad can be drawn ",
                 "as a projected surface"
             );
@@ -196,9 +198,9 @@ inline void validateScriptPads(const std::vector<PlotPad> &pads, const ScriptBac
                 "a 2-d and a 3-d graph cannot share a single ",
                 backend.name,
                 " pad (",
-                p.plotter_name,
+                Gem::Common::enumName(p.spec.kind),
                 " vs. ",
-                sp.plotter_name,
+                Gem::Common::enumName(sp.spec.kind),
                 ")"
             );
         }
@@ -292,6 +294,28 @@ inline std::vector<PlotMarker> padMarkers(const PlotPad &pad) {
         markers.insert(markers.end(), s.spec.markers.begin(), s.spec.markers.end());
     }
     return markers;
+}
+
+/**
+ * @brief The coordinates of a marker, x, y and (on a 3-d pad) z, each as a stream writes it
+ * @param m The marker
+ * @param separator What stands between two of them
+ * @param open What stands before each (a list's bracket, say)
+ * @param close What stands after each
+ * @return The text
+ */
+inline std::string markerCoordinates(
+    const PlotMarker &m,
+    std::string_view separator,
+    std::string_view open = "",
+    std::string_view close = ""
+) {
+    Gem::Common::GClassicStream out;
+    out << open << m.x << close << separator << open << m.y << close;
+    if(m.z.has_value()) {
+        out << separator << open << *m.z << close;
+    }
+    return out.str();
 }
 
 /** @brief A colour as the script backends write it: as "#rrggbb" and as red, green, blue in [0, 1] */

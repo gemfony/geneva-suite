@@ -50,7 +50,7 @@
 // Geneva header files go here
 #include "GTestIndividual2.hpp"
 #include "common/GFatalReport.hpp"
-#include "dietrich/GPlotDesigner.hpp"
+#include "dietrich/plotting/GDataLog.hpp"
 #include "geneva/oa/GAdaption.hpp"
 
 // The number of consecutive adaptions, and of consecutive round trips, of one measurement
@@ -73,18 +73,18 @@ int main() {
                                 " measurements each; serialization in " +
                                 std::string(serializationModeToString(SER_MODE)) + ")";
     auto const &structures = gem_enum_names(ParameterType{});
-    GPlotDesigner gpd(caption, 2, structures.size());
+    GDataLog log(caption, 2, structures.size());
 
     for(auto const &[structure, name] : structures) {
-        auto const adapt_graph = std::make_shared<GGraph2D>();
-        auto const ser_graph = std::make_shared<GGraph2D>();
-        for(auto const &[graph, what] :
-            {std::pair{adapt_graph, "Adaption"}, std::pair{ser_graph, "Serialization"}}) {
-            graph->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
-            graph->setPlotLabel(std::string(name) + " / " + what);
-            graph->setXAxisLabel("Number of parameters");
-            graph->setYAxisLabel("Time (s)");
-        }
+        // The two pads of a structure, side by side
+        GPlotSpec spec(PlotKind::GRAPH_2D);
+        spec.plot_mode = Gem::Dietrich::GraphPlotMode::CURVE;
+        spec.x_label = "Number of parameters";
+        spec.y_label = "Time (s)";
+        spec.name = std::string(name) + " / Adaption";
+        auto const adapt_graph = log.declareSeries(spec);
+        spec.name = std::string(name) + " / Serialization";
+        auto const ser_graph = log.declareSeries(spec);
 
         for(std::size_t s = 1; s <= MAX_SIZE; s += (s < 10 ? 1 : 10)) {
             auto const gti_ptr = std::make_shared<GTestIndividual2>(s, structure);
@@ -117,21 +117,20 @@ int main() {
             }
             auto const post_serialization = std::chrono::steady_clock::now();
 
-            adapt_graph->add(
+            log.append(
+                adapt_graph,
                 static_cast<double>(s),
                 std::chrono::duration<double>(post_adapt - pre_adapt).count()
             );
-            ser_graph->add(
+            log.append(
+                ser_graph,
                 static_cast<double>(s),
                 std::chrono::duration<double>(post_serialization - pre_serialization).count()
             );
         }
-
-        gpd.registerPlotter(adapt_graph);
-        gpd.registerPlotter(ser_graph);
     }
 
     // Emit the result file
-    gpd.writeToFile("result.C");
+    log.writeToFile("result.C");
     return 0;
 }

@@ -62,7 +62,6 @@ class GPlotDesigner;
  */
 struct PadSeries {
     GPlotSpec spec;                   ///< what to draw (see resolvedSpec())
-    std::string plotter_name;         ///< the name of the plotter class of its kind, for texts
     std::string ds_marker;            ///< a comment for the ROOT macro (plotter objects only)
     GDrawStyle style;                 ///< how it is drawn (drawStyleOf(spec))
     std::vector<GPlotColumn> columns; ///< its data, one view per column
@@ -119,9 +118,16 @@ struct PlotDocument {
  * @return Its document
  * @throws GException for a row whose length is not the series' number of columns, a row of a
  *         function, a value an integer histogram cannot hold, an overlay of another kind, a
- *         marker on a 3-d pad or a marker with a height on a 2-d pad
+ *         marker with a height on a 2-d pad or one without a height on a 3-d pad
  */
 [[nodiscard]] PlotDocument documentOf(const GDataLog &log);
+
+/**
+ * @brief The names of the columns of a plot kind, in the order a row holds them
+ * @param kind The plot kind
+ * @return The names; none for a function, which has no rows
+ */
+[[nodiscard]] std::vector<std::string> columnsOf(PlotKind kind);
 
 /**
  * The document of a plot designer: one pad per registered plotter, in their order, with its

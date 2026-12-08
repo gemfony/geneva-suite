@@ -68,12 +68,10 @@ namespace {
 
 /******************************************************************************/
 /**
- * A single exportable series: a series of a pad with its place. `kind` names the plotter class of
- * its kind and `columns` views the per-axis value vectors (all equal length), named by the spec's
+ * A single exportable series: a series of a pad with its place. `columns` views the per-axis value vectors (all equal length), named by the spec's
  * `columns`.
  */
 struct DataSeries {
-    std::string kind;                   ///< the name of the plotter class of its kind
     std::vector<GPlotColumn> columns;   ///< per-axis value vectors (type-tagged, parallel)
     GPlotSpec spec;                     ///< the plotter's full reported plot spec
     std::size_t pad = 0;                ///< the canvas pad this series draws into
@@ -117,7 +115,6 @@ struct CanvasInfo {
  */
 std::optional<DataSeries> captureSeries(const PadSeries &p) {
     DataSeries s;
-    s.kind = p.plotter_name;
     s.spec = p.spec;
     s.style = scriptStyle(p);
     s.columns = p.columns;

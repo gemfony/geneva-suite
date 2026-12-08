@@ -103,13 +103,18 @@ std::string mplMarkers(const PlotPad &pad) {
     for(const auto &m : padMarkers(pad)) {
         const std::string_view colour = scriptColour(m.colour).hex;
         if(m.shape != Marker::NONE) {
-            out << "ax.plot([" << m.x << "], [" << m.y << "], marker=\"" << mplMarker(m.shape)
-                << "\", markersize=" << 6. * m.size << ", color=\"" << colour
+            out << "ax.plot(" << markerCoordinates(m, ", ", "[", "]") << ", marker=\""
+                << mplMarker(m.shape) << "\", markersize=" << 6. * m.size << ", color=\"" << colour
                 << "\", markerfacecolor=\""
                 << (isOpenMarker(m.shape) ? std::string_view{"none"} : colour)
                 << R"(", linestyle="none", zorder=5))" << '\n';
         }
-        if(not m.label.empty()) {
+        if(not m.label.empty() and m.z.has_value()) {
+            // A 3-d Axes places a text at a point of its box; leading spaces keep it off the marker
+            out << "ax.text(" << markerCoordinates(m, ", ") << ", \"  " << backslashEscape(m.label)
+                << "\", color=\"" << colour << "\", zorder=5)" << '\n';
+        }
+        else if(not m.label.empty()) {
             // The text starts a little beyond the marker's half width (its size is 6 * size).
             out << "ax.annotate(\"" << backslashEscape(m.label) << "\", (" << m.x << ", " << m.y
                 << "), xytext=(" << (3. * m.size) + 4.
@@ -350,16 +355,16 @@ mplPlotCall(
         // A 1-d histogram of the raw samples (float64 or int32); same matplotlib call.
         // A histogram spec always carries its bin counts; the fallback is unreachable
         call << "_a = " << ax << ".hist(" << column(0)
-             << ", bins=" << spec.n_bins_x.value_or(DEFAULT_N_BINS_GPD)
-             << rangeArgument(spec, false) << ", label=\"" << label << "\")" << '\n'
+             << ", bins=" << spec.n_bins_x.value_or(DEFAULT_N_BINS) << rangeArgument(spec, false)
+             << ", label=\"" << label << "\")" << '\n'
              << "_c = _a[2][0].get_facecolor()" << '\n';
     } break;
     case PlotKind::HIST_2D: {
         // A histogram spec always carries its bin counts; the fallbacks are unreachable
         call << "_h = " << ax << ".hist2d(" << column(0) << ", " << column(1) << ", bins=["
-             << spec.n_bins_x.value_or(DEFAULT_N_BINS_GPD) << ", "
-             << spec.n_bins_y.value_or(DEFAULT_N_BINS_GPD) << "]" << rangeArgument(spec, true)
-             << ")" << '\n'
+             << spec.n_bins_x.value_or(DEFAULT_N_BINS) << ", "
+             << spec.n_bins_y.value_or(DEFAULT_N_BINS) << "]" << rangeArgument(spec, true) << ")"
+             << '\n'
              << fig << ".colorbar(_h[3], ax=" << ax << ")" << '\n'
              << "_c = matplotlib.colormaps[\"viridis\"](0.5)" << '\n';
     } break;

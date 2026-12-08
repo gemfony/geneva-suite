@@ -29,13 +29,15 @@
 
 /**
  * @file markers.cpp
- * @brief A marker with a label: a curve with its minimum marked.
+ * @brief Markers with labels: a curve with its minimum marked, and a surface with its optimum.
  *
  * A marker is part of a series' description (GPlotSpec::markers): a point with a shape, a colour,
  * a size and an optional text beside it. It is drawn in the series' pad, after the data, and has
- * no legend entry. The same log is written to every backend.
+ * no legend entry. On a 3-d pad a marker has a height (PlotMarker::z). The same log is written to
+ * every backend.
  */
 
+#include <cmath>
 #include <iostream>
 
 #include "dietrich/GPlotDesigner.hpp"
@@ -45,7 +47,7 @@ using namespace Gem::Dietrich;
 int main() {
     // clang-format off
     //! [markers]
-    GDataLog log("A curve and its minimum", 1, 1);
+    GDataLog log("Two functions and their optima", 2, 1);
 
     GPlotSpec spec(PlotKind::GRAPH_2D);
     spec.plot_mode = GraphPlotMode::CURVE;
@@ -64,6 +66,28 @@ int main() {
     for(int i = 0; i <= 100; ++i) {
         const double x = -1. + 4. * static_cast<double>(i) / 100.;
         log.append(id, x, (x - 1.) * (x - 1.) + 0.5);
+    }
+
+    // A surface with its maximum, marked with an open circle at its height.
+    GPlotSpec surface(PlotKind::GRAPH_3D);
+    surface.name = "g(x, y) = exp(-(x^2 + y^2))";
+    surface.x_label = "x";
+    surface.y_label = "y";
+    surface.z_label = "g(x, y)";
+    surface.columns = {"x", "y", "z"};
+    surface.projection = SurfaceProjection::FLOOR;
+    surface.markers.push_back(PlotMarker{
+        .x = 0., .y = 0., .z = 1., .shape = Marker::OPEN_CIRCLE, .colour = Color::RED, .size = 2.,
+        .label = "maximum"
+    });
+    const auto sid = log.declareSeries(surface);
+
+    for(int i = 0; i <= 20; ++i) {
+        for(int j = 0; j <= 20; ++j) {
+            const double x = -2. + 0.2 * static_cast<double>(i);
+            const double y = -2. + 0.2 * static_cast<double>(j);
+            log.append(sid, x, y, std::exp(-(x * x + y * y)));
+        }
     }
 
     log.writeToFile("markers.C",   PlotBackend::ROOT);

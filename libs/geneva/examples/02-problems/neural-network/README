@@ -34,8 +34,8 @@ a ROOT macro drawn through the dietrich plotting library:
 
 root -l visualization.C
 
-GNeuralNetworkIndividual::writeVisualizationFile() can write the same figure as a gnuplot,
-matplotlib or Octave script, too.
+GNeuralNetworkIndividual::outputPlot() returns the figure as a dietrich data log, which
+writeToFile() also writes as a gnuplot, matplotlib or Octave script, or as its data.
 
 Check out GNeuralNetworkIndividual::createHyperSphereNetworkData() in 
 geneva/include/geneva/individuals/GNeuralNetworkIndividual.hpp for information on how to create

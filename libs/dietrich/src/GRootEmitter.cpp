@@ -652,11 +652,9 @@ const std::vector<double> &doublesOf(const RootSeries &s, std::size_t i) {
         i < s.columns.size() and std::holds_alternative<const std::vector<double> *>(s.columns[i]),
         "GRootEmitter: column ",
         i,
-        " of ",
-        s.series->plotter_name,
-        " (kind \"",
+        " of a plot of kind \"",
         Gem::Common::enumName(s.spec.kind),
-        "\") is missing or holds no doubles"
+        "\" is missing or holds no doubles"
     );
     return *std::get<const std::vector<double> *>(s.columns[i]);
 }
@@ -1423,7 +1421,7 @@ std::string histogramHeader(const RootSeries &s, const std::string &indent) {
     GClassicStream out;
     const std::string hist = legendObjectOf(s);
     const std::string comment = dsMarkerComment(s.series->ds_marker);
-    const std::size_t n_x = s.spec.n_bins_x.value_or(DEFAULT_N_BINS_GPD);
+    const std::size_t n_x = s.spec.n_bins_x.value_or(DEFAULT_N_BINS);
     const auto range = [&s](
                            const std::optional<std::tuple<double, double>> &fixed,
                            std::size_t column,
@@ -1436,7 +1434,7 @@ std::string histogramHeader(const RootSeries &s, const std::string &indent) {
         return rangeHolding(s.columns[column], n_bins);
     };
     if(s.spec.kind == PlotKind::HIST_2D) {
-        const std::size_t n_y = s.spec.n_bins_y.value_or(DEFAULT_N_BINS_GPD);
+        const std::size_t n_y = s.spec.n_bins_y.value_or(DEFAULT_N_BINS);
         // A fixed range needs both axes; otherwise both come from the data.
         const bool fixed = s.spec.range_x.has_value() and s.spec.range_y.has_value();
         const auto [lo_x, hi_x] = range(fixed ? s.spec.range_x : std::nullopt, 0, n_x);
@@ -1703,9 +1701,7 @@ std::vector<RootSeries> padOf(const PlotPad &plot_pad, std::size_t place) {
     for(const auto &s : pad) {
         Gem::Common::checkThat(
             s.columns.size() >= columnsNeeded(s.spec.kind),
-            "GRootEmitter: ",
-            s.series->plotter_name,
-            " reports ",
+            "GRootEmitter: a series has ",
             s.columns.size(),
             " data columns; a plot of kind \"",
             Gem::Common::enumName(s.spec.kind),
@@ -1736,7 +1732,7 @@ std::string padSection(
     out << indent << "// " << section << " data for primary plotter" << '\n' << of(pad[0], indent);
     for(const auto &s : pad | std::views::drop(1)) {
         out << indent << "// " << section << " data for secondary plotter " << s.own_id << " of "
-            << pad[0].series->plotter_name << '\n'
+            << Gem::Common::enumName(pad[0].spec.kind) << '\n'
             << of(s, indent) << '\n';
     }
     return out.str();
@@ -1806,8 +1802,18 @@ std::string rootMarkers(const PlotPad &pad, std::size_t place, const std::string
     GClassicStream out;
     for(const auto &[pos, m] : Gem::Common::enumerate(padMarkers(pad))) {
         const std::string id = std::to_string(place) + "_" + std::to_string(pos);
-        if(m.shape != Marker::NONE) {
-            const std::string name = "marker_" + id;
+        const std::string name = "marker_" + id;
+        if(m.shape != Marker::NONE and m.z.has_value()) {
+            // On a 3-d pad: a poly-marker of one point in the pad's 3-d view
+            out << indent << "TPolyMarker3D *" << name << " = new TPolyMarker3D(1, "
+                << std::to_underlying(m.shape) << ");" << '\n'
+                << indent << name << "->SetPoint(0, " << markerCoordinates(m, ", ") << ");" << '\n'
+                << indent << name << "->SetMarkerColor(" << std::to_underlying(m.colour) << ");"
+                << '\n'
+                << indent << name << "->SetMarkerSize(" << m.size << ");" << '\n'
+                << indent << name << "->Draw();" << '\n';
+        }
+        else if(m.shape != Marker::NONE) {
             out << indent << "TMarker *" << name << " = new TMarker(" << m.x << ", " << m.y << ", "
                 << std::to_underlying(m.shape) << ");" << '\n'
                 << indent << name << "->SetMarkerColor(" << std::to_underlying(m.colour) << ");"
@@ -1815,7 +1821,25 @@ std::string rootMarkers(const PlotPad &pad, std::size_t place, const std::string
                 << indent << name << "->SetMarkerSize(" << m.size << ");" << '\n'
                 << indent << name << "->Draw();" << '\n';
         }
-        if(not m.label.empty()) {
+        if(not m.label.empty() and m.z.has_value()) {
+            // On a 3-d pad the label lies where the view projects the point: the view exists once
+            // the pad has been painted
+            const std::string label = "marker_label_" + id;
+            out << indent << "gPad->Update();" << '\n'
+                << indent << "Double_t " << name << "_at[3] = {" << markerCoordinates(m, ", ")
+                << "};" << '\n'
+                << indent << "Double_t " << name << "_on[3];" << '\n'
+                << indent << "gPad->GetView()->WCtoNDC(" << name << "_at, " << name << "_on);"
+                << '\n'
+                << indent << "TLatex *" << label << " = new TLatex(" << name << "_on[0], " << name
+                << "_on[1], \"  " << rootEscape(m.label) << "\");" << '\n'
+                << indent << label << "->SetTextAlign(12);" << '\n'
+                << indent << label << "->SetTextSize(0.04);" << '\n'
+                << indent << label << "->SetTextColor(" << std::to_underlying(m.colour) << ");"
+                << '\n'
+                << indent << label << "->Draw();" << '\n';
+        }
+        else if(not m.label.empty()) {
             const std::string name = "marker_label_" + id;
             out << indent << "TLatex *" << name << " = new TLatex(" << m.x << ", " << m.y
                 << ", \"  " << rootEscape(m.label) << "\");" << '\n'

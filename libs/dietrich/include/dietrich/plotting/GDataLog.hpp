@@ -80,6 +80,12 @@ public:
      */
     SeriesId overlaySeries(SeriesId primary, GPlotSpec spec);
 
+    /**
+     * @brief Declares a histogram of one column of a series, in a pad of its own, from the rows
+     * that series holds now
+     */
+    SeriesId declareProjection(SeriesId source, std::size_t column, std::size_t n_bins);
+
     /***************************************************************************/
     /**
      * @brief Appends one data row (one value per column, in column order) to a series

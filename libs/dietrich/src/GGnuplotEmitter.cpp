@@ -73,9 +73,15 @@ constexpr ScriptBackend GNUPLOT_BACKEND{
 
 /**
  * Grid nodes per axis onto which a projected surface's scattered points are interpolated, unless
- * the graph sets a resolution of its own (GGraph3D::setSurfaceResolution()).
+ * the spec sets a resolution of its own (GPlotSpec::n_bins_x, GPlotSpec::n_bins_y).
  */
 constexpr int GNUPLOT_SURFACE_GRID = 50;
+
+// How dgrid3d weighs the scattered points of a surface: by the inverse 8th power of their distance.
+// Its default (the first power) averages over far points and leaves a spike at every data point;
+// "splines" draws through the points but solves one linear system over all of them (about a minute
+// for 5000 points), the weighting takes grid points times data points.
+constexpr std::string_view GNUPLOT_SURFACE_WEIGHTING = "qnorm 8";
 
 /******************************************************************************/
 // Reading a GPlotColumn (the type-tagged float64 / int32 view a plotter exposes via
@@ -257,7 +263,7 @@ void emitDatablocks(
         if(const auto markers = padMarkers(pad); not markers.empty()) {
             result << "$M" << pad_idx << " << EOD" << '\n';
             for(const auto &m : markers) {
-                result << m.x << " " << m.y << '\n';
+                result << markerCoordinates(m, " ") << '\n';
             }
             result << "EOD" << '\n';
         }
@@ -271,7 +277,8 @@ void emitDatablocks(
                 const GPlotSpec &spec = dp.spec;
                 // gnuplot's "rows" run along x, its "columns" along y.
                 result << "set dgrid3d " << spec.n_bins_x.value_or(GNUPLOT_SURFACE_GRID) << ","
-                       << spec.n_bins_y.value_or(GNUPLOT_SURFACE_GRID) << '\n'
+                       << spec.n_bins_y.value_or(GNUPLOT_SURFACE_GRID) << " "
+                       << GNUPLOT_SURFACE_WEIGHTING << '\n'
                        << "set table $G" << db_idx << '\n'
                        << "splot $D" << db_idx << " using 1:2:3" << '\n'
                        << "unset table" << '\n'
@@ -406,8 +413,9 @@ void emitMultiplot(
         for(const auto &[pos, m] : Gem::Common::enumerate(markers)) {
             if(not m.label.empty()) {
                 result << indent << "set label " << pos + 1 << " \"" << backslashEscape(m.label)
-                       << "\" at " << m.x << "," << m.y << " offset character 1,0 textcolor rgb \""
-                       << scriptColour(m.colour).hex << "\" front" << '\n';
+                       << "\" at " << markerCoordinates(m, ",")
+                       << " offset character 1,0 textcolor rgb \"" << scriptColour(m.colour).hex
+                       << "\" front" << '\n';
                 labelled = true;
             }
         }

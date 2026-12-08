@@ -64,7 +64,7 @@
 #include "common/GNumberOrAuto.hpp"
 #include "common/GSettings.hpp"
 #include "common/GSingletonT.hpp"
-#include "dietrich/plotting/GPlotDesigner.hpp"
+#include "dietrich/plotting/GDataLog.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
@@ -245,11 +245,7 @@ public:
     /**
      * @brief The figure of the training data (two inputs, one output), as a dietrich plot
      */
-    [[nodiscard]] Gem::Dietrich::GPlotDesigner trainingDataPlot() const;
-    /**
-     * @brief Writes the figure of the training data (trainingDataPlot()) as a ROOT macro
-     */
-    void toROOT(const std::string &output_file) const;
+    [[nodiscard]] Gem::Dietrich::GDataLog trainingDataPlot() const;
 
     /**
      * @brief Allows to check whether an initialization range has been set.
@@ -803,18 +799,22 @@ public:
 
     /***************************************************************************/
     /**
-	  * Creates a data set of the desired type or throws, if that type is not available
+	  * Creates a data set of the desired type or throws, if that type is not available. Data with
+	  * two input nodes and one output node also get their figure (GNetworkData::trainingDataPlot()),
+	  * in a file beside the data whose name adds the backend's extension.
 	  *
 	  * @param t The type of network data to be created
 	  * @param output_file The name of the output training data file
 	  * @param architecture_string The desired architecture of the network in std::string format
 	  * @param n_data_sets The number of data sets to be produced
+	  * @param figure_backend The dietrich backend the figure is written through
 	  */
     static void createNetworkData(
         const Gem::Geneva::Individuals::TrainingDataType &t,
         const std::string &output_file,
         const std::string &architecture_string,
-        const std::size_t &n_data_sets
+        const std::size_t &n_data_sets,
+        Gem::Dietrich::PlotBackend figure_backend = Gem::Dietrich::PlotBackend::ROOT
     ) {
         // Split the architecture_string as needed. I
         std::vector<std::size_t> const architecture =
@@ -855,9 +855,14 @@ public:
         } // no break: the default case always throws (the trailing break was unreachable)
         }
 
-        // Write distribution to file, and its figure as a ROOT macro (see http://root.cern.ch)
+        // Write the data to file, and their figure where they have one
         n_d_ptr->saveToDisk(output_file);
-        n_d_ptr->toROOT(output_file + ".C");
+        if(n_d_ptr->nInputNodes() == 2 and n_d_ptr->nOutputNodes() == 1) {
+            n_d_ptr->trainingDataPlot().writeToFile(
+                output_file + std::string(Gem::Dietrich::fileExtension(figure_backend)),
+                figure_backend
+            );
+        }
     }
 
     /***************************************************************************/
@@ -867,15 +872,7 @@ public:
     /**
      * @brief The figure of the network's output over its two input dimensions, as a dietrich plot
      */
-    [[nodiscard]] Gem::Dietrich::GPlotDesigner outputPlot() const;
-    /**
-     * @brief Writes the figure of the network's output (outputPlot()) to a file, through a dietrich
-     * backend (a ROOT macro by default)
-     */
-    void writeVisualizationFile(
-        const std::string &vis_file,
-        Gem::Dietrich::PlotBackend backend = Gem::Dietrich::PlotBackend::ROOT
-    ) const;
+    [[nodiscard]] Gem::Dietrich::GDataLog outputPlot() const;
     /**
      * @brief Creates a C++ output file for the trained network.
      */

@@ -29,8 +29,9 @@
 
 /**
  * @file gallery.cpp
- * @brief A 2x2 canvas exercising the data-driven plot kinds in one figure: a 2-d
- * curve, a 3-d helix, a 1-d histogram and a fixed-range 2-d histogram. The
+ * @brief A 3x2 canvas exercising the data-driven plot kinds in one figure: a 2-d
+ * curve, a 3-d helix, a 1-d histogram, a fixed-range 2-d histogram and its two
+ * projections (GDataLog::declareProjection()). The
  * histogram data is drawn from the standard library's RNG. Rendered through the
  * three histogram-capable backends (ROOT, matplotlib, Octave). (Formula-driven
  * function plotters are shown separately in functions.cpp.)
@@ -45,13 +46,13 @@
 
 using namespace Gem::Dietrich;
 
-// NOLINTNEXTLINE(readability-function-size) -- single demo main assembling the four gallery pads (curve, helix, 1-d and 2-d histograms) and writing all three backend scripts
+// NOLINTNEXTLINE(readability-function-size) -- single demo main assembling the six gallery pads (curve, helix, 1-d and 2-d histograms, two projections) and writing all three backend scripts
 int main() {
     // A standard engine with a fixed seed: the figures are the same in every run
     std::mt19937 rng(20260623); // NOLINT(bugprone-random-generator-seed)
     std::normal_distribution<double> nd(0., 1.);
 
-    GDataLog log("Dietrich gallery", 2, 2); // four pads
+    GDataLog log("Dietrich gallery", 3, 2); // six pads, three per row
 
     // Pad 1: a 2-d curve (a damped sine).
     GPlotSpec curve(PlotKind::GRAPH_2D);
@@ -108,6 +109,10 @@ int main() {
     for(int i = 0; i < 30000; ++i) {
         log.append(h2id, nd(rng), nd(rng));
     }
+
+    // Pads 5 and 6: the 2-d Gaussian's columns counted one at a time, its two marginals.
+    log.declareProjection(h2id, 0, 40);
+    log.declareProjection(h2id, 1, 40);
 
     log.writeToFile("gallery.C", PlotBackend::ROOT);
     log.writeToFile("gallery.py", PlotBackend::MATPLOTLIB);

@@ -157,9 +157,11 @@ int main(int argc, char **argv) {
 
         //-----------------------------------------------------------------------
         // Write the trained network as a C++ header, and the figure of its output over the
-        // input space as a ROOT macro (for a network with two input nodes)
+        // input space as a ROOT macro (a network with two input nodes has one)
         p->writeTrainedNetwork(options.result_program);
-        p->writeVisualizationFile(options.visualization_file);
+        if(Individuals::nnTrainingDataStore()->nInputNodes() == 2) {
+            p->outputPlot().writeToFile(options.visualization_file);
+        }
         return 0;
     };
 

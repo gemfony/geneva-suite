@@ -67,6 +67,27 @@ constexpr auto gem_enum_names(PlotBackend) {
     );
 }
 
+/**
+ * @brief The extension of the files a backend writes
+ * @param backend The backend
+ * @return ".C", ".gp", ".py", ".m", or ".csv" for the data
+ */
+[[nodiscard]] constexpr std::string_view fileExtension(PlotBackend backend) {
+    switch(backend) {
+    case PlotBackend::ROOT:
+        return ".C";
+    case PlotBackend::GNUPLOT:
+        return ".gp";
+    case PlotBackend::MATPLOTLIB:
+        return ".py";
+    case PlotBackend::OCTAVE:
+        return ".m";
+    case PlotBackend::DATA:
+        break;
+    }
+    return ".csv";
+}
+
 /******************************************************************************/
 /**
  * The on-disk format the DATA backend (GDataEmitter) exports. CSV (the default) is a

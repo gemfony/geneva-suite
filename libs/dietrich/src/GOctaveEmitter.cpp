@@ -135,16 +135,16 @@ std::string octMarkers(const PlotPad &pad) {
         GClassicStream colour;
         colour << "[" << r << " " << g << " " << b << "]";
         if(m.shape != Marker::NONE) {
-            out << "plot(" << m.x << ", " << m.y << ", 'LineStyle', 'none', 'Marker', '"
-                << octMarker(m.shape) << "', 'MarkerSize', " << 6. * m.size << ", 'Color', "
-                << colour.str() << ", 'MarkerFaceColor', "
+            out << (m.z.has_value() ? "plot3(" : "plot(") << markerCoordinates(m, ", ")
+                << ", 'LineStyle', 'none', 'Marker', '" << octMarker(m.shape) << "', 'MarkerSize', "
+                << 6. * m.size << ", 'Color', " << colour.str() << ", 'MarkerFaceColor', "
                 << (isOpenMarker(m.shape) ? std::string{"'none'"} : colour.str()) << ");" << '\n';
         }
         if(not m.label.empty()) {
             // Octave has no offset for a text, so leading spaces keep it off the marker: two
             // per unit of the marker's size.
             const auto gap = static_cast<std::size_t>(2. * std::ceil(std::max(m.size, 1.)));
-            out << "text(" << m.x << ", " << m.y << ", '" << std::string(gap, ' ')
+            out << "text(" << markerCoordinates(m, ", ") << ", '" << std::string(gap, ' ')
                 << octaveEscape(m.label) << "', 'Color', " << colour.str() << ");" << '\n';
         }
     }
@@ -336,14 +336,14 @@ std::string octPlotCall(const PadSeries &p, PlotKind k) {
             // Binned over the fixed range: hist() takes the bin centres, and the samples outside
             // the range are left out (hist() would count them into the outermost bins).
             call << "e_ = " << octaveEdges(spec.range_x, "")
-                 << spec.n_bins_x.value_or(DEFAULT_N_BINS_GPD) + 1 << ");" << '\n'
+                 << spec.n_bins_x.value_or(DEFAULT_N_BINS) + 1 << ");" << '\n'
                  << "d_ = " << bracketedRowCol(cols[0]) << "; d_ = d_(d_ >= e_(1) & d_ <= e_(end));"
                  << '\n'
                  << "hist(d_, (e_(1:end - 1) + e_(2:end)) / 2);" << '\n';
         }
         else {
             call << "hist(" << bracketedRowCol(cols[0]) << ", "
-                 << spec.n_bins_x.value_or(DEFAULT_N_BINS_GPD) << ");" << '\n';
+                 << spec.n_bins_x.value_or(DEFAULT_N_BINS) << ");" << '\n';
         }
         call << "b_ = findobj(gca, 'Type', 'patch'); c_ = get(b_(1), 'FaceColor');"
              << '\n'
@@ -356,8 +356,8 @@ std::string octPlotCall(const PadSeries &p, PlotKind k) {
         // -- it needs the statistics toolbox / package).
         call << "hx_ = " << bracketedRowCol(cols[0]) << "; hy_ = " << bracketedRowCol(cols[1])
              << ";" << '\n'
-             << "nbx_ = " << spec.n_bins_x.value_or(DEFAULT_N_BINS_GPD)
-             << "; nby_ = " << spec.n_bins_y.value_or(DEFAULT_N_BINS_GPD) << ";" << '\n'
+             << "nbx_ = " << spec.n_bins_x.value_or(DEFAULT_N_BINS)
+             << "; nby_ = " << spec.n_bins_y.value_or(DEFAULT_N_BINS) << ";" << '\n'
              << "ex_ = " << octaveEdges(spec.range_x, "hx_") << "nbx_ + 1); "
              << "ey_ = " << octaveEdges(spec.range_y, "hy_") << "nby_ + 1);"
              << '\n'

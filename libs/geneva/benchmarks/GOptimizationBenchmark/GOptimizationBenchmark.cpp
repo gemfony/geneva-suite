@@ -41,7 +41,7 @@
 // Geneva header files go here
 #include "common/GChecks.hpp"
 #include "common/GCommonHelperFunctionsT.hpp"
-#include "dietrich/GPlotDesigner.hpp"
+#include "dietrich/plotting/GDataLog.hpp"
 #include "geneva/GOptimizer.hpp"
 
 #include "GOptimizationBenchmarkConfig.hpp"
@@ -196,34 +196,31 @@ int main(int argc, char **argv) {
             //-------------------------------------------------------------------------
             // Create plots from the result vector
 
-            auto const timing_ptr = std::make_shared<GGraph2ED>();
-            timing_ptr->setPlotMode(GraphPlotMode::CURVE);
-            timing_ptr->setPlotLabel("Timings of optimization runs [s]");
-            timing_ptr->setXAxisLabel("Function Dimension");
-            timing_ptr->setYAxisLabel("Seconds consumed");
-
-            auto const gopt_ptr = std::make_shared<GGraph2ED>();
-            gopt_ptr->setPlotMode(GraphPlotMode::CURVE);
-            gopt_ptr->setPlotLabel("Best measurements and errors");
-            gopt_ptr->setXAxisLabel("Function Dimension");
-            gopt_ptr->setYAxisLabel("Best Result");
-
-            // Add the data to the plots
-            (*timing_ptr) & timing_vec;
-            (*gopt_ptr) & result_vec;
-
-            // Create the canvas
             std::string const canvas_label =
                 "Optimization benchmarks for function " + function_name;
-            GPlotDesigner gpd(canvas_label, 1, 2);
-            gpd.setCanvasDimensions(800, 1200);
+            GDataLog log(canvas_label, 1, 2);
+            log.setCanvasDimensions(800, 1200);
 
-            // Register the two plots
-            gpd.registerPlotter(timing_ptr);
-            gpd.registerPlotter(gopt_ptr);
+            GPlotSpec timing(PlotKind::GRAPH_2D_ERR);
+            timing.plot_mode = GraphPlotMode::CURVE;
+            timing.name = "Timings of optimization runs [s]";
+            timing.x_label = "Function Dimension";
+            timing.y_label = "Seconds consumed";
+            GPlotSpec best = timing;
+            best.name = "Best measurements and errors";
+            best.y_label = "Best Result";
+
+            // One pad each, with its data
+            for(const auto &[spec, rows] :
+                {std::pair{timing, &timing_vec}, std::pair{best, &result_vec}}) {
+                const auto id = log.declareSeries(spec);
+                for(const auto &row : *rows) {
+                    log.append(id, row);
+                }
+            }
 
             // Emit the result file
-            gpd.writeToFile(gbc.resultFileName());
+            log.writeToFile(gbc.resultFileName());
             return 0;
         }}
     );
