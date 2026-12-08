@@ -55,6 +55,7 @@
 #include <string_view>
 #include <vector>
 
+#include "common/GChecks.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/GLauncherT.hpp"
 #include "courtier/batch/GEvaluationBackendIT.hpp"
@@ -113,6 +114,11 @@ public:
 
     /** The sum of squares of every row; a row with a value that is not finite is not evaluated */
     void evaluate(const Batch::BatchView<double> &batch) override {
+        Gem::Common::checkThat(
+            batch.n_results == 1,
+            "vector-parabola computes one result per item, the problem asks for ",
+            batch.n_results
+        );
         for(std::size_t i = 0; i < batch.n_items; ++i) {
             const std::span<const double> row = batch.parameters.subspan(i * batch.dim, batch.dim);
             std::array<double, 4> part{};

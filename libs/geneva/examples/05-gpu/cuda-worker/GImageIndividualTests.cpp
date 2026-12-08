@@ -1059,7 +1059,7 @@ void checkWrongLaunchGivesNaN(MonaLisa::FitnessMeasure measure) {
     // A container table the kernel does not know: one container, triangles not 10 scalars each,
     // a background of 4, a part beyond the row
     for(std::vector<float> const &table : std::vector<std::vector<float>>{
-            {1.f, 0.f, 3003.f},
+            {1.f, 0.f, 3003.f, 0.f, 0.f},
             {2.f, 0.f, 2999.f, 3000.f, 3.f},
             {2.f, 0.f, 3000.f, 2999.f, 4.f},
             {2.f, 3.f, 3000.f, 3001.f, 3.f}
