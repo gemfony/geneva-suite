@@ -209,8 +209,7 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
             (ctx != nullptr) && ctx->enabled && ctx->may_intern_blobs && (ctx->registry != nullptr);
         archiveNamed(ar, "layout_interned", interned);
         if(not interned) {
-            GGenomeLayout layout_copy = *layout_;
-            archiveNamed(ar, "layout_", layout_copy);
+            archiveNamed(ar, "layout_", *layout_);
             return;
         }
 
@@ -222,8 +221,7 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
             ctx->registry->internFor(ctx->peer, wid, [this] { return layoutToWireBlob(*layout_); });
         archiveNamed(ar, "layout_present", layout_present);
         if(layout_present) {
-            GGenomeLayout layout_copy = *layout_;
-            archiveNamed(ar, "layout_", layout_copy);
+            archiveNamed(ar, "layout_", *layout_);
         }
     }
 
@@ -304,11 +302,8 @@ public:
     /** @brief The class name, consumed by the GReflectiveInterfaceBaseT-generated name_() / compare token. */
     static constexpr std::string_view class_name = "GGenome";
 
-    /** @brief The default constructor */
     GGenome();
-    /** @brief The copy constructor. */
     GGenome(GGenome const &cp);
-    /** @brief The destructor */
     ~GGenome() override = default;
 
     /**
@@ -419,7 +414,7 @@ public:
     virtual void crossOverInPlace(GGenome const &other);
 
     /** @brief Retrieves parameters relevant for the evaluation from another GGenome. */
-    virtual void cannibalize(GGenome &cp_base);
+    virtual void cannibalize(GGenome &cp);
 
     /**
      * @brief Absorbs the parameter values and the shared structural layout of @p src into this genome,

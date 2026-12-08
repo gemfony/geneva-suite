@@ -562,6 +562,7 @@ Gem::Geneva::Genome::GConstraint: protected GCommonInterfaceT (from Gem::Common:
 Gem::Geneva::Genome::GConstraint: protected GConfigurableI (from Gem::Common::GConfigurableI)
 Gem::Geneva::Genome::GConstraint: protected GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
 Gem::Geneva::Genome::GConstraint: protected Root (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::Genome::GConstraint: protected addConfigurationOptions_ (from Gem::Common::GConfigurableI)
 Gem::Geneva::Genome::GConstraint: protected compare_ (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::Genome::GConstraint: protected load_ (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::Genome::GConstraint: protected load_ (from Gem::Common::GReflectiveInterfaceBaseT)
@@ -571,7 +572,6 @@ Gem::Geneva::Genome::GConstraint: protected operator= (from Gem::Common::GReflec
 Gem::Geneva::Genome::GConstraint: protected postLoad_ (from Gem::Common::GReflectiveInterfaceBaseT)
 Gem::Geneva::Genome::GConstraint: protected pure-virtual double check_(const GGenome*) const =0
 Gem::Geneva::Genome::GConstraint: protected template<typename self_type> auto localMembers_(this self_type&)
-Gem::Geneva::Genome::GConstraint: protected virtual void addConfigurationOptions_(Gem::Common::GParserBuilder&) override
 Gem::Geneva::Genome::GConstraint: protected ~GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::Genome::GConstraint: protected ~GConfigurableI (from Gem::Common::GConfigurableI)
 Gem::Geneva::Genome::GConstraint: protected ~GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)

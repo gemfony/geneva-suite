@@ -117,7 +117,6 @@ public:
     GMetaOptimizerProgramIndividual() = default;
     /** @brief The copy constructor @param cp The individual to copy */
     GMetaOptimizerProgramIndividual(const GMetaOptimizerProgramIndividual &cp) = default;
-    /** @brief The destructor */
     ~GMetaOptimizerProgramIndividual() override = default;
 
     /** @brief The values of the configuration file (GIndividualFactoryT) */

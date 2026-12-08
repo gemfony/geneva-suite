@@ -112,7 +112,6 @@ public:
     /** @brief The class name, consumed by the GReflectiveInterfaceT-generated name_() and compare token. */
     static constexpr std::string_view class_name = "GDelayIndividual";
 
-    /** @brief The default constructor */
     GDelayIndividual();
 
     /**
@@ -187,7 +186,7 @@ public:
                     "delays",
                     &Config::delays,
                     "A list of delays through which the benchmark should cycle. Format: "
-                    "seconds:milliseconds"
+                    "(seconds,milliseconds), ..."
                 ),
                 setting(
                     "sleep_randomly",

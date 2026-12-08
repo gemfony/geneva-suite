@@ -52,6 +52,7 @@
 // Boost header files go here
 
 // Geneva header files go here
+#include "common/GChecks.hpp"
 #include "common/GCommonEnums.hpp"
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GCommonHelperFunctionsT.hpp"
@@ -112,7 +113,6 @@ struct TrainingSet final {
     TrainingSet &operator=(const TrainingSet &) = default;
     TrainingSet &operator=(TrainingSet &&) = default;
 
-    /** @brief The destructor */
     ~TrainingSet() = default;
 
     /**
@@ -124,10 +124,8 @@ struct TrainingSet final {
     /***************************************************************************/
     // Local data
 
-    std::size_t n_input_nodes =
-        0; ///< The number of input nodes (== Input.size(); kept for the archive layout)
-    std::size_t n_output_nodes =
-        0; ///< The number of output nodes (== Output.size(); kept for the archive layout)
+    std::size_t n_input_nodes = 0;  ///< The number of input nodes (== input.size())
+    std::size_t n_output_nodes = 0; ///< The number of output nodes (== output.size())
 
     std::vector<double> input;  ///< Holds the input data
     std::vector<double> output; ///< Holds the output data
@@ -200,7 +198,6 @@ public:
      */
     GNetworkData(const GNetworkData &cp);
 
-    /** @brief A standard destructor. */
     ~GNetworkData() override;
 
     /**
@@ -334,10 +331,6 @@ constexpr auto gem_enum_names(TransferFunction) {
 // namespace round-trip right here; the using-declarations re-export the
 // operators so ADL finds them in this namespace.
 
-} /* namespace Gem::Geneva::Individuals */
-namespace Gem::Common {} /* namespace Gem::Common */
-namespace Gem::Geneva::Individuals {
-
 using Gem::Common::operator<<;
 using Gem::Common::operator>>;
 
@@ -406,25 +399,34 @@ inline std::shared_ptr<GNetworkData> createNetworkData(
     }
 
     // Check that the output layer has exactly one node
-    if(architecture.back() != 1) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "In GNeuralNetworkIndividual::" << where << "(): Error!" << '\n'
-            << "The output layer must have exactly one node for this training data." << '\n'
-            << "Got " << architecture.back() << " instead." << '\n'
-        );
-    }
+    Gem::Common::checkThat(
+        architecture.back() == 1,
+        "In GNeuralNetworkIndividual::",
+        where,
+        "(): Error!",
+        '\n',
+        "The output layer must have exactly one node for this training data.",
+        '\n',
+        "Got ",
+        architecture.back(),
+        " instead."
+    );
 
     // Some generators require a fixed input dimension (e.g. the sin data needs 2)
-    if(required_input_nodes != 0 && architecture.front() != required_input_nodes) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "In GNeuralNetworkIndividual::" << where << "(): Error!" << '\n'
-            << "The input layer must have exactly " << required_input_nodes
-            << " node(s) for this example." << '\n'
-            << "Got " << architecture.front() << " instead." << '\n'
-        );
-    }
+    Gem::Common::checkThat(
+        required_input_nodes == 0 || architecture.front() == required_input_nodes,
+        "In GNeuralNetworkIndividual::",
+        where,
+        "(): Error!",
+        '\n',
+        "The input layer must have exactly ",
+        required_input_nodes,
+        " node(s) for this example.",
+        '\n',
+        "Got ",
+        architecture.front(),
+        " instead."
+    );
 
     // Create a local random number generator.
     Gem::Hap::GRandom gr_l;
@@ -434,13 +436,17 @@ inline std::shared_ptr<GNetworkData> createNetworkData(
     auto n_d = std::make_shared<GNetworkData>(n_data_sets);
     std::size_t layer_counter = 0;
     for(const auto layer_size : architecture) {
-        if(layer_size == 0) {
-            throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer()
-                << "In GNeuralNetworkIndividual::" << where << "(): Error!" << '\n'
-                << "Layer " << layer_counter << " has invalid size " << layer_size << '\n'
-            );
-        }
+        Gem::Common::checkThat(
+            layer_size != 0,
+            "In GNeuralNetworkIndividual::",
+            where,
+            "(): Error!",
+            '\n',
+            "Layer ",
+            layer_counter,
+            " has invalid size ",
+            layer_size
+        );
         n_d->push_back(layer_size);
         ++layer_counter;
     }
@@ -517,7 +523,6 @@ public:
     /** @brief The class name, consumed by the GReflectiveInterfaceT-generated name_() and compare token. */
     static constexpr std::string_view class_name = "GNeuralNetworkIndividual";
     /***************************************************************************/
-    /** @brief The default constructor */
     GNeuralNetworkIndividual();
     /**
      * @brief A constructor which initializes the individual with a suitable set of network layers.

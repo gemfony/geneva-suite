@@ -124,18 +124,12 @@ protected:
     /**************************************************************************/
     // Defaulted constructors / destructors / assignment operators
 
-    /** @brief The default constructor. */
     GRateableI() = default;
-    /** @brief The copy constructor. */
     GRateableI(GRateableI const &) = default;
-    /** @brief The move constructor. */
     GRateableI(GRateableI &&) = default;
-    /** @brief The destructor. */
     ~GRateableI() = default;
 
-    /** @brief The copy assignment operator. */
     GRateableI &operator=(GRateableI const &) = default;
-    /** @brief The move assignment operator. */
     GRateableI &operator=(GRateableI &&) = default;
 
 private:

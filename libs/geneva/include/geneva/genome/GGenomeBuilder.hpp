@@ -33,6 +33,7 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard header files go here
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <concepts>
@@ -41,7 +42,7 @@
 #include <limits>
 #include <memory>
 #include <numeric>
-#include <set>
+#include <ranges>
 #include <string>
 #include <tuple>
 #include <type_traits>
@@ -233,12 +234,10 @@ public:
      * @return *this, for fluent chaining.
      */
     GParameterHandleT &fixed() {
-        this->forEachGroup([&](GroupStructure<T> &g) {
-            g.active = false;
-            for(std::uint32_t k = 0; k < g.len; ++k) {
-                ch_->active.at(g.start + k) = 0;
-            }
-        });
+        this->forEachGroup([](GroupStructure<T> &g) { g.active = false; });
+        for(const std::size_t k : this->valueRange()) {
+            ch_->active.at(k) = 0;
+        }
         return *this;
     }
 
@@ -248,12 +247,10 @@ public:
      * @return *this, for fluent chaining.
      */
     GParameterHandleT &init(T v) {
-        this->forEachGroup([&](GroupStructure<T> &g) {
-            for(std::uint32_t k = 0; k < g.len; ++k) {
-                values_->at(g.start + k) = v;
-                given_->at(g.start + k) = 1;
-            }
-        });
+        for(const std::size_t k : this->valueRange()) {
+            values_->at(k) = v;
+            given_->at(k) = 1;
+        }
         return *this;
     }
 
@@ -273,12 +270,10 @@ public:
             " parameter(s)"
         );
         std::size_t pos = 0;
-        this->forEachGroup([&](GroupStructure<T> &g) {
-            for(std::uint32_t k = 0; k < g.len; ++k) {
-                values_->at(g.start + k) = starts[pos++];
-                given_->at(g.start + k) = 1;
-            }
-        });
+        for(const std::size_t k : this->valueRange()) {
+            values_->at(k) = starts[pos++];
+            given_->at(k) = 1;
+        }
         return *this;
     }
 
@@ -336,35 +331,29 @@ public:
             hi,
             "] is inverted (the lower end comes first)"
         );
-        this->forEachGroup([&](GroupStructure<T> const &g) {
-            for(std::uint32_t k = g.start; k < g.start + g.len; ++k) {
-                Gem::Common::checkThat(
-                    ch_->fold.at(k) != 0,
-                    "GParameterHandleT::initRange() narrows the init range of a bounded parameter; "
-                    "a "
-                    "parameter",
-                    " without bounds says it in Genome::Unbounded{.init_range = {lo, hi}}"
-                );
-                Gem::Common::checkThat(
-                    not(lo < ch_->lower.at(k)) && not(ch_->upper.at(k) < hi),
-                    "GParameterHandleT::initRange(): the range [",
-                    lo,
-                    ", ",
-                    hi,
-                    "] is not inside the bounds [",
-                    ch_->lower.at(k),
-                    ", ",
-                    ch_->upper.at(k),
-                    "] of the parameter"
-                );
-            }
-        });
-        this->forEachGroup([&](GroupStructure<T> const &g) {
-            for(std::uint32_t k = g.start; k < g.start + g.len; ++k) {
-                ch_->init_lower.at(k) = lo;
-                ch_->init_upper.at(k) = hi;
-            }
-        });
+        // The parameters of a handle come from one add call: one kind and one pair of bounds
+        const std::size_t first = this->valueRange().front();
+        Gem::Common::checkThat(
+            ch_->fold.at(first) != 0,
+            "GParameterHandleT::initRange() narrows the init range of a bounded parameter; a "
+            "parameter without bounds says it in Genome::Unbounded{.init_range = {lo, hi}}"
+        );
+        Gem::Common::checkThat(
+            not(lo < ch_->lower.at(first)) && not(ch_->upper.at(first) < hi),
+            "GParameterHandleT::initRange(): the range [",
+            lo,
+            ", ",
+            hi,
+            "] is not inside the bounds [",
+            ch_->lower.at(first),
+            ", ",
+            ch_->upper.at(first),
+            "] of the parameter"
+        );
+        for(const std::size_t k : this->valueRange()) {
+            ch_->init_lower.at(k) = lo;
+            ch_->init_upper.at(k) = hi;
+        }
         return *this;
     }
 
@@ -395,15 +384,24 @@ private:
     }
 
     /**
+     * @brief The positions of the parameters of this handle in its channel: one range, as the groups
+     * of a handle follow each other and each begins where the one before it ends.
+     * @return The positions
+     */
+    [[nodiscard]] auto valueRange() const {
+        GroupStructure<T> const &last = ch_->groups.at(gi_ + count_ - 1);
+        return std::views::iota(
+            std::size_t{ch_->groups.at(gi_).start},
+            std::size_t{last.start} + last.len
+        );
+    }
+
+    /**
      * @brief The number of parameters this handle refers to.
-     * @return The sum of the lengths of the groups the handle spans.
+     * @return The number
      */
     [[nodiscard]] std::size_t parameterCount() const {
-        std::size_t n = 0;
-        for(std::size_t gi = gi_; gi < gi_ + count_; ++gi) {
-            n += ch_->groups.at(gi).len;
-        }
-        return n;
+        return this->valueRange().size();
     }
 
     ChannelLayout<T> *ch_;             ///< the channel this group lives in (owned by the builder)
@@ -738,8 +736,6 @@ private:
     std::vector<bool> bv_bool_;
     /** Per channel (double, float, int32, bool) and value: 1 if init() gave its start value */
     std::array<std::vector<std::uint8_t>, 4> given_;
-    /** The (parent, name) of every container added, so that a second child of one name is refused */
-    std::set<std::pair<std::uint32_t, std::string>> container_names_;
 };
 
 /******************************************************************************/
@@ -815,7 +811,10 @@ GGenomeBuilder::addContainerIn_(std::uint32_t parent, const std::string &name) {
         "\" contains '/', which separates the names of a container's path"
     );
     Gem::Common::checkThat(
-        container_names_.emplace(parent, name).second,
+        std::ranges::none_of(
+            containers,
+            [&](ContainerStructure const &c) { return c.parent == parent && c.name == name; }
+        ),
         "GGenomeBuilder::addContainer(): ",
         parent == 0 ? std::string("the root")
                     : "the container \"" + layout_.containerPath(parent) + "\"",

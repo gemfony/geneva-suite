@@ -72,14 +72,6 @@ bool GConstraint::isValid(const GGenome *cp, double &validity_level) const {
 
 /******************************************************************************/
 /**
- * @brief Adds local configuration options to a GParserBuilder object (a constraint has none)
- */
-void GConstraint::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    Gem::Common::GCommonInterfaceT<GConstraint>::addConfigurationOptions_(gpb);
-}
-
-/******************************************************************************/
-/**
  * @brief Combines the validity levels of several constraints by a policy
  */
 double combineConstraints(

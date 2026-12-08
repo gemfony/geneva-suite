@@ -103,9 +103,6 @@ public:
     GParPropSpecT(const GParPropSpecT<par_type> &cp) = default;
 
     /***************************************************************************/
-    /**
-	  * @brief The standard destructor
-	  * */
     ~GParPropSpecT() override = default;
 
     /***************************************************************************/
@@ -298,7 +295,6 @@ public:
     GParameterPropertyParser() = delete;
     /** @brief The standard constructor -- assignment of the "raw" parameter property string */
     explicit GParameterPropertyParser(std::string rw);
-    /** @brief The destructor */
     ~GParameterPropertyParser() = default;
 
     /** @brief Retrieves the raw parameter description */

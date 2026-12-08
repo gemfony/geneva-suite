@@ -478,14 +478,14 @@ public:
                << "population::n_children = " << nch << '\n'
                << "population::amalgamation_probability = " << amalgamation << '\n'
                << "individual::ad_prob_range = " << ad_prob_range << '\n'
-               << "individual::ad_prob_start_percentage_ptr = " << ad_prob_start_percentage << '\n'
+               << "individual::ad_prob_start_percentage = " << ad_prob_start_percentage << '\n'
                << "individual::ad_prob = "
                << min_ad_prob + (ad_prob_range * ad_prob_start_percentage) << '\n'
                << "individual::min_ad_prob = " << min_ad_prob << '\n'
                << "individual::max_ad_prob = " << min_ad_prob + ad_prob_range << '\n'
                << "individual::adapt_ad_prob = " << adapt_adprob << '\n'
-               << "individual::sigmarange_ptr = " << sigmarange << '\n'
-               << "individual::sigma_range_percentage_ptr = " << sigma_range_percentage << '\n'
+               << "individual::sigma_range = " << sigmarange << '\n'
+               << "individual::sigma_range_percentage = " << sigma_range_percentage << '\n'
                << "individual::sigma1 = " << minsigma + (sigmarange * sigma_range_percentage)
                << '\n'
                << "individual::min_sigma1 = " << minsigma << '\n'
@@ -650,8 +650,7 @@ protected:
         ea.settings().population_size = pop_size;
         ea.settings().n_parents = n_parents;
         for(std::size_t ind = 0; ind < pop_size; ind++) {
-            std::unique_ptr<Genome::GGenome> const gi_ptr = ind_factory_->get();
-            ea.push_back(gi_ptr->clone());
+            ea.push_back(ind_factory_->get());
         }
         // Drive the sub-individuals' adaption through the OA-owned config, and set the
         // likelihood for work items to be produced through cross-over rather than

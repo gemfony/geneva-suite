@@ -113,12 +113,7 @@ void GOptimizer::registerDefaultAlgorithm(std::string const &mn) {
 void GOptimizer::registerDefaultAlgorithm(
     const std::shared_ptr<OA::GOptimizationAlgorithmBase> &default_algorithm
 ) {
-    // Check that the pointer isn't empty
-    if(not default_algorithm) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer() << "Got empty algorithm." << '\n'
-        );
-    }
+    Gem::Common::checkThat(default_algorithm != nullptr, "Got empty algorithm.");
     refuseIndividualsIn_(*default_algorithm);
 
     // Register the algorithm
@@ -260,12 +255,7 @@ std::size_t GOptimizer::nAlgorithms() const {
  * @param alg A base pointer to another optimization algorithm
  */
 void GOptimizer::addAlgorithm(const std::shared_ptr<OA::GOptimizationAlgorithmBase> &alg) {
-    // Check that the pointer is not empty
-    if(not alg) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer() << "Tried to register an empty pointer" << '\n'
-        );
-    }
+    Gem::Common::checkThat(alg != nullptr, "Tried to register an empty pointer");
 
     refuseIndividualsIn_(*alg);
     algorithms_cnt_.push_back(alg);
@@ -355,12 +345,12 @@ void GOptimizer::claimContentCreator_(
         }
     };
 
-    if(not cc_ptr) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer() << "Tried to register an empty content creator (source: "
-                                          << source_str(source) << ")" << '\n'
-        );
-    }
+    Gem::Common::checkThat(
+        cc_ptr != nullptr,
+        "Tried to register an empty content creator (source: ",
+        source_str(source),
+        ")"
+    );
 
     if(content_creator_source_ != IndividualSource::NONE) {
         throw Gem::Common::GException(
@@ -467,12 +457,11 @@ void GOptimizer::ensureAlgorithmPresent() {
         if(not default_algorithm_) {
             // No algorithms given, no default algorithm specified by the user:
             // Simply add the Geneva-side default algorithm
-            this->registerDefaultAlgorithm(default_algorithm_str_);
+            this->registerDefaultAlgorithm(std::string("ea"));
 
             GEM_LOGGER << "In GOptimizer::optimize(): INFORMATION:" << '\n'
                        << "No user-defined optimization algorithm available." << '\n'
-                       << "Using default algorithm \"" << default_algorithm_str_ << "\" instead."
-                       << '\n'
+                       << "Using default algorithm \"ea\" instead." << '\n'
                        << GEM_LOGGING;
         }
 
@@ -500,7 +489,7 @@ std::uint32_t GOptimizer::prepareInitialPopulation() {
 
     // Load the checkpoint file or create individuals from the content creator
     if(cp_file_) {
-        this->loadFirstAlgorithmCheckpoint();
+        algorithms_cnt_[0]->loadCheckpoint(cp_file_.value());
         // The checkpoint holds the whole population of the run: the individuals registered with this
         // object (push_back) start a new run only, as the content creator does. Kept, they would be
         // added to the restored population (runAlgorithmChain()), beyond its size.
@@ -523,18 +512,17 @@ std::uint32_t GOptimizer::prepareInitialPopulation() {
 void GOptimizer::checkIndividualHasParameters() const {
     const Genome::GGenome &first = *seeds_.front();
     const auto all = ActivityMode::ALL;
-    if(first.countParameters<double>(all) + first.countParameters<float>(all) +
-           first.countParameters<std::int32_t>(all) + first.countParameters<bool>(all) ==
-       0) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "The individual of class " << Gem::Common::typeName(typeid(first))
-            << " has no parameters: there is nothing to optimize." << '\n'
-            << "Add its parameters with a Genome::GGenomeBuilder and install the result with "
-               "setGenome() (or return it from the hook buildGenome())."
-            << '\n'
-        );
-    }
+    Gem::Common::checkThat(
+        first.countParameters<double>(all) + first.countParameters<float>(all) +
+                first.countParameters<std::int32_t>(all) + first.countParameters<bool>(all) >
+            0,
+        "The individual of class ",
+        Gem::Common::typeName(typeid(first)),
+        " has no parameters: there is nothing to optimize.",
+        '\n',
+        "Add its parameters with a Genome::GGenomeBuilder and install the result with "
+        "setGenome() (or return it from the hook buildGenome())."
+    );
 }
 
 /******************************************************************************/
@@ -580,14 +568,6 @@ void GOptimizer::validateCheckpointFitsFirstAlgorithm() const {
 
 /******************************************************************************/
 /**
- * @brief Loads the configured checkpoint into the first algorithm in the chain.
- */
-void GOptimizer::loadFirstAlgorithmCheckpoint() {
-    algorithms_cnt_[0]->loadCheckpoint(cp_file_.value());
-}
-
-/******************************************************************************/
-/**
  * @brief Completes the start population: the individuals given with push_back() are seeds and
  * stay first and unchanged; a content creator fills the rest up to the first algorithm's
  * population size. Without a content creator the algorithm fills up from the seeds; without
@@ -611,16 +591,8 @@ void GOptimizer::fillPopulationFromContentCreator() {
             << "      the rest of the start population." << '\n'
         );
     }
-    createIndividualsFromContentCreator();
-}
-
-/******************************************************************************/
-/**
- * @brief fillPopulationFromContentCreator() loop: fill up to the first algorithm's default population size
- * by calling the registered content creator, after the seeds, stopping early if it runs empty (but
- * throwing if there is not a single individual).
- */
-void GOptimizer::createIndividualsFromContentCreator() {
+    // Fill up to the first algorithm's population size, after the seeds; stop early if the content
+    // creator runs empty, but throw if there is not a single individual
     for(std::size_t ind = seeds_.size(); ind < algorithms_cnt_.at(0)->configuredPopulationSize();
         ind++) {
         std::shared_ptr<Genome::GGenome> const p_ind = content_creator_ptr_->get();

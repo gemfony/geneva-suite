@@ -74,19 +74,7 @@ class GGenomeLayout;
  * @tparam T The parameter type whose adaption floating-point type is being selected.
  */
 template <typename T>
-struct AdaptionFp {
-    using type = double;
-};
-template <>
-struct AdaptionFp<double> {
-    using type = double;
-};
-template <>
-struct AdaptionFp<float> {
-    using type = float;
-};
-template <typename T>
-using adaption_fp_t = AdaptionFp<T>::type;
+using adaption_fp_t = std::conditional_t<std::is_same_v<T, float>, float, double>;
 
 /******************************************************************************/
 /**
@@ -154,8 +142,7 @@ T foldConstrainedFP(const T &val, const T &lo, const T &hi) {
 
 /******************************************************************************/
 /**
- * The reflecting fold of GConstrainedIntT::transfer(), re-expressed as a free function over (val, lo,
- * hi). Integer ranges are CLOSED [lo, hi] (both boundaries included), unlike the half-open FP range.
+ * The reflecting fold of an integer, a free function over (val, lo, hi). Integer ranges are CLOSED [lo, hi] (both boundaries included), unlike the half-open FP range.
  * A type narrower than 64 bits is folded in std::int64_t: the width of its range (hi - lo + 1) and
  * the shifted values need one bit more than the type has. The result lies in [lo, hi].
  *
@@ -1215,7 +1202,6 @@ private:
             counts.reset();
             return *this;
         }
-        /** @brief The destructor. */
         ~Cache() = default;
 
         // Mutable because the layout is immutable once shared and its readers are const. Each cell

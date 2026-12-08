@@ -75,13 +75,18 @@ void GGenome::setGenome(GGenomeData const &g) {
     // Reject inverted bounds up front with a clear message (lower == upper is a valid frozen parameter).
     const auto check_bounds = [](const auto &ch, const char *type_name) {
         for(std::size_t k = 0; k < ch.size(); ++k) {
-            if(ch.fold[k] && ch.lower[k] > ch.upper[k]) {
-                throw Gem::Common::GException(
-                    Gem::Common::GErrorStreamer() << "Bounded " << type_name << " parameter " << k
-                                                  << " has inverted bounds (lower " << ch.lower[k]
-                                                  << " > upper " << ch.upper[k] << ")." << '\n'
-                );
-            }
+            Gem::Common::checkThat(
+                not(ch.fold[k] && ch.lower[k] > ch.upper[k]),
+                "Bounded ",
+                type_name,
+                " parameter ",
+                k,
+                " has inverted bounds (lower ",
+                ch.lower[k],
+                " > upper ",
+                ch.upper[k],
+                ")."
+            );
         }
     };
     check_bounds(layout_->d, "double");
@@ -106,13 +111,17 @@ void GGenome::setGenome(GGenomeData const &g) {
     fv_ = to_internal(g.floats_);
     for(std::size_t k = 0; k < g.int32s_.size(); ++k) {
         const auto &ch = layout_->i;
-        if(ch.fold[k] and (g.int32s_[k] < ch.lower[k] or g.int32s_[k] > ch.upper[k])) {
-            throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer()
-                << "External value " << g.int32s_[k] << " is outside the range [" << ch.lower[k]
-                << ", " << ch.upper[k] << "] of bounded parameter " << k << '\n'
-            );
-        }
+        Gem::Common::checkThat(
+            ch.fold[k] == 0 or (g.int32s_[k] >= ch.lower[k] and g.int32s_[k] <= ch.upper[k]),
+            "External value ",
+            g.int32s_[k],
+            " is outside the range [",
+            ch.lower[k],
+            ", ",
+            ch.upper[k],
+            "] of bounded parameter ",
+            k
+        );
     }
     iv_ = g.int32s_;
     bv_ = g.bools_;
@@ -247,17 +256,15 @@ bool GGenome::randomInitBool(ActivityMode am, Gem::Hap::GRandomBase &gr) {
  * @return A uniformly drawn position in the half-open range [lower, upper)
  */
 std::size_t GGenome::getCrossOverPos(const std::size_t lower, const std::size_t upper) {
-    if(lower == 0) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer() << "lower boundary is 0, but must be > 0" << '\n'
-        );
-    }
-    if(upper <= lower) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "Invalid range: upper (" << upper << ") must be > lower (" << lower << ")" << '\n'
-        );
-    }
+    Gem::Common::checkThat(lower != 0, "lower boundary is 0, but must be > 0");
+    Gem::Common::checkThat(
+        not(upper <= lower),
+        "Invalid range: upper (",
+        upper,
+        ") must be > lower (",
+        lower,
+        ")"
+    );
     const auto lease = Gem::Hap::randomLeasePool().acquire();
     std::uniform_int_distribution<std::size_t> dist;
     return dist(*lease, std::uniform_int_distribution<std::size_t>::param_type(lower, upper - 1));
@@ -329,16 +336,14 @@ void GGenome::crossOverInPlace(GGenome const &other) {
 /******************************************************************************/
 /**
  * @brief Retrieves parameters relevant for the evaluation from another GGenome.
- * @param cp_base The foreign genome (a GGenome) whose evaluation-relevant parameters are absorbed
+ * @param cp The foreign genome (a GGenome) whose evaluation-relevant parameters are absorbed
  *   into this one; it is moved-from and cleared
  */
-void GGenome::cannibalize(GGenome &cp_base) {
-    auto &cp = cp_base;
-    if(cp.is_due_for_processing() || cp.has_errors()) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer() << "cp isn't processed or has errors" << '\n'
-        );
-    }
+void GGenome::cannibalize(GGenome &cp) {
+    Gem::Common::checkThat(
+        not(cp.is_due_for_processing() || cp.has_errors()),
+        "cp isn't processed or has errors"
+    );
 
     dv_ = std::move(cp.dv_);
     fv_ = std::move(cp.fv_);
@@ -470,11 +475,7 @@ GGenome::GGenome(GGenome const &cp) {
  * @param policy The shared policy to reference (must not be empty)
  */
 void GGenome::setPolicy(std::shared_ptr<GProblemPolicy> policy) {
-    if(not policy) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer() << "Tried to install an empty problem policy" << '\n'
-        );
-    }
+    Gem::Common::checkThat(policy != nullptr, "Tried to install an empty problem policy");
     policy_ = std::move(policy);
 }
 
@@ -501,11 +502,7 @@ GGenome::process(const std::vector<GIndividualProcessingResult> &res_vec) {
  * @throws GException if @p evaluation is empty (the candidate is left untouched)
  */
 GIndividualProcessingResult GGenome::process(evaluation_function evaluation) {
-    if(not evaluation) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer() << "The evaluation is empty" << '\n'
-        );
-    }
+    Gem::Common::checkThat(evaluation != nullptr, "The evaluation is empty");
     return this->processWith_({}, &evaluation);
 }
 

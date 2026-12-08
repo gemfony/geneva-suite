@@ -67,7 +67,6 @@ SET ( OPTIMIZATIONSOURCES
 	genome/GGenome.cpp
 	genome/GGenomeFixedSizePriorityQueue.cpp
 	genome/GConstraint.cpp
-	GPersonalityTraits.cpp
 	# A benchmarking / testing individual (its fitness just sleeps, its genome is transport ballast; it owns
 	# its config parsing instead of going through GIndividualFactoryT). It is compiled into the library so that a
 	# program of a user, who finds Geneva with find_package, can measure the overhead of a consumer with it;
@@ -117,17 +116,6 @@ INSTALL ( TARGETS GLineFitIndividual GNeuralNetworkIndividual GExternalEvaluator
 GENEVA_DECLARE_MODULE(GParetoBenchmarkIndividual
 	MODE    compile
 	SOURCES individuals/GParetoBenchmarkIndividual.cpp)
-
-# GMetaOptimizerIndividualT is the meta-optimization umbrella individual (example meta-optimizer).
-# It is a class template whose default and only exported instantiation is
-# GMetaOptimizerIndividualT<GFunctionIndividual>, so it needs GFunctionIndividual at compile and
-# link time and must never be loaded (loading a meta-umbrella individual is meaningless). Hence MODE
-# compile: an object library its consumers link, no module. A consumer that links this object
-# library must ALSO link GFunctionIndividual-obj (its instantiation's symbols); the two meta
-# consumers (example meta-optimizer and the unit tests) do so explicitly.
-GENEVA_DECLARE_MODULE(GMetaOptimizerIndividualT
-	MODE    compile
-	SOURCES individuals/GMetaOptimizerIndividualT.cpp)
 
 # GMetaOptimizerProgramIndividual is the umbrella of the meta-optimizer's process mode: every
 # sub-optimization is a run of a finished program. Like the in-process umbrella it is evaluated by

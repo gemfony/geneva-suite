@@ -133,7 +133,6 @@ public:
     /***************************************************************************/
     using FACTORYTYPE = Gem::Geneva::Genome::GIndividualFactoryT<GExternalEvaluatorIndividual>;
 
-    /** @brief The default constructor */
     GExternalEvaluatorIndividual();
 
     /**

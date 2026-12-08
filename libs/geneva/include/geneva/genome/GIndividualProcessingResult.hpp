@@ -100,7 +100,6 @@ public:
      */
     GIndividualProcessingResult(GIndividualProcessingResult &&) = default;
 
-    /** @brief Destructor */
     ~GIndividualProcessingResult() = default;
 
     /**
