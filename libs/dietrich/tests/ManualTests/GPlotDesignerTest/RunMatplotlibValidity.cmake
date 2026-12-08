@@ -17,18 +17,10 @@
 #
 ################################################################################
 
+include("${CMAKE_CURRENT_LIST_DIR}/GpdValidityCommon.cmake")
+
 # 1. Run the generator -> WORKDIR/result.py (it also writes result.C / result.gp).
-execute_process(
-	COMMAND "${GEN_EXE}"
-	WORKING_DIRECTORY "${WORKDIR}"
-	RESULT_VARIABLE gen_rc
-)
-if(NOT gen_rc EQUAL 0)
-	message(FATAL_ERROR "GPlotDesignerTest generator failed (rc=${gen_rc})")
-endif()
-if(NOT EXISTS "${WORKDIR}/result.py")
-	message(FATAL_ERROR "generator did not produce result.py in ${WORKDIR}")
-endif()
+gpd_run_generator(result.py)
 
 # 2. Build a probe script: the generated, terminal-agnostic body (which already sets
 #    the Agg backend and builds `fig`) followed by a savefig of a known PNG.
@@ -70,18 +62,5 @@ if(_err MATCHES "Traceback" OR _err MATCHES "Error")
 endif()
 
 # 5. Validate via both python's exit code and the rendered artifact.
-if(NOT _py_rc EQUAL 0)
-	message(FATAL_ERROR
-		"python3 exited non-zero (rc=${_py_rc}) -- the generated script is not valid matplotlib input.\n"
-		"stdout:\n${_out}\nstderr:\n${_err}")
-endif()
-if(NOT EXISTS "${WORKDIR}/gpd_mpl.png")
-	message(FATAL_ERROR
-		"matplotlib did not render the generated script -- no PNG was produced.\n"
-		"stdout:\n${_out}\nstderr:\n${_err}")
-endif()
-file(SIZE "${WORKDIR}/gpd_mpl.png" _sz)
-if(_sz LESS 1000)
-	message(FATAL_ERROR "matplotlib produced a suspiciously small PNG (${_sz} bytes); the script likely did not render.")
-endif()
-message(STATUS "GPlotDesignerMatplotlibValidity: matplotlib rendered a ${_sz}-byte PNG from the generated script.")
+gpd_check_picture(matplotlib "${_py_rc}" gpd_mpl.png "${_out}" "${_err}")
+message(STATUS "GPlotDesignerMatplotlibValidity: matplotlib rendered a ${GPD_PICTURE_SIZE}-byte PNG from the generated script.")
