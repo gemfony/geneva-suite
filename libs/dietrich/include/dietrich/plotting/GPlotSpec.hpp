@@ -36,6 +36,7 @@
 #include <cstdint>
 #include <limits>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -603,13 +604,14 @@ inline constexpr double LEGEND_CROWDED_TEXT_SIZE = 0.025;
  * the lower right, the middle of the right side, the top left, the lower left and the top right
  * (in this order of preference), the one that covers the least of the data: every point of a cloud
  * and every vertex of a curve counts one, and a straight segment of a curve that crosses the box
- * without a vertex inside counts one too (it is sampled along its length), so that a curve is
- * never cheaper to cover than a cloud; the data are placed in the pad
- * as ROOT frames them (the range of the data widened by a twentieth on each side, by a factor of
- * 1.1 on a logarithmic axis, inside margins of a tenth). It is the freest corner, not a free one:
- * where every corner covers data, the legend covers the fewest. A box narrower than @p width is
- * judged at that width, grown away from its side of the pad as a legend grows for long labels
- * (at most to the frame).
+ * without a vertex inside counts one too, so that a curve is never cheaper to cover than a cloud;
+ * the data are placed in the pad as ROOT frames them (the range of the data widened by a twentieth
+ * on each side, by a factor of 1.1 on a logarithmic axis, inside margins of a tenth), and a segment
+ * is straight in the pad, as it is drawn. A point off a logarithmic axis (at or below zero) is not
+ * shown and counts nothing, nor does a segment that ends in one. It is the freest corner, not a
+ * free one: where every corner covers data, the legend covers the fewest. A box narrower than
+ * @p width is judged at that width, grown away from its side of the pad as a legend grows for long
+ * labels (at most to the frame).
  *
  * @param curves Series drawn with a line, each its points in drawing order
  * @param points Series drawn as markers alone, each its points
@@ -619,7 +621,7 @@ inline constexpr double LEGEND_CROWDED_TEXT_SIZE = 0.025;
  * @param width The width the box will take at least (0: legendBox()'s own)
  * @return The freest of the five places
  */
-// NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity) -- one computation: the lambdas share the pad's mapping and the samples of the series
+// NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity) -- one computation: the lambdas share the pad's mapping
 [[nodiscard]] inline LegendPosition freestLegendCorner(
     const std::vector<std::vector<std::pair<double, double>>> &curves,
     const std::vector<std::vector<std::pair<double, double>>> &points,
@@ -628,6 +630,11 @@ inline constexpr double LEGEND_CROWDED_TEXT_SIZE = 0.025;
     bool y_log = false,
     double width = 0.
 ) {
+    using Point = std::pair<double, double>;
+    // not(x <= 0.) rather than x > 0.: a NaN coordinate counts as shown, as on a linear axis.
+    const auto shown = [&](const Point &p) {
+        return (not x_log or not(p.first <= 0.)) and (not y_log or not(p.second <= 0.));
+    };
     const auto axis = [](double v, bool log) { return log ? std::log10(v) : v; };
     double x_lo = std::numeric_limits<double>::max();
     double x_hi = std::numeric_limits<double>::lowest();
@@ -635,14 +642,11 @@ inline constexpr double LEGEND_CROWDED_TEXT_SIZE = 0.025;
     double y_hi = x_hi;
     for(const auto *set : {&curves, &points}) {
         for(const auto &series : *set) {
-            for(const auto &[x, y] : series) {
-                if((x_log and x <= 0.) or (y_log and y <= 0.)) {
-                    continue; // not shown on a logarithmic axis
-                }
-                x_lo = std::min(x_lo, axis(x, x_log));
-                x_hi = std::max(x_hi, axis(x, x_log));
-                y_lo = std::min(y_lo, axis(y, y_log));
-                y_hi = std::max(y_hi, axis(y, y_log));
+            for(const auto &p : series | std::views::filter(shown)) {
+                x_lo = std::min(x_lo, axis(p.first, x_log));
+                x_hi = std::max(x_hi, axis(p.first, x_log));
+                y_lo = std::min(y_lo, axis(p.second, y_log));
+                y_hi = std::max(y_hi, axis(p.second, y_log));
             }
         }
     }
@@ -651,51 +655,26 @@ inline constexpr double LEGEND_CROWDED_TEXT_SIZE = 0.025;
         const double widen = log ? std::log10(1.1) : 0.05 * width;
         return 0.1 + (0.8 * (v - (lo - widen)) / (width + (2. * widen)));
     };
-    constexpr int SAMPLES = 200;
-    // Every point of a cloud and every vertex of a curve counts one; a straight segment of a curve
-    // that crosses a box without a vertex inside counts one as well (it is sampled along its length),
-    // so that a curve is never cheaper to cover than a cloud of as many points.
-    std::vector<std::pair<double, double>> vertices;
-    std::vector<std::vector<std::pair<double, double>>>
-        segments; // a segment's samples between its vertices
-    // not(x <= 0.) rather than x > 0.: a NaN coordinate counts as shown, as on a linear axis.
-    const auto shown = [&](double x, double y) {
-        return (not x_log or not(x <= 0.)) and (not y_log or not(y <= 0.));
-    };
-    const auto in_pad = [&](double x, double y) {
-        return std::pair{
-            to_pad(axis(x, x_log), x_lo, x_hi, x_log),
-            to_pad(axis(y, y_log), y_lo, y_hi, y_log)
+    const auto in_pad = [&](const Point &p) {
+        return Point{
+            to_pad(axis(p.first, x_log), x_lo, x_hi, x_log),
+            to_pad(axis(p.second, y_log), y_lo, y_hi, y_log)
         };
     };
+    std::vector<Point> vertices;
     for(const auto *set : {&curves, &points}) {
         for(const auto &series : *set) {
-            for(const auto &[x, y] : series) {
-                if(shown(x, y)) {
-                    vertices.push_back(in_pad(x, y));
-                }
+            for(const auto &p : series | std::views::filter(shown)) {
+                vertices.push_back(in_pad(p));
             }
         }
     }
+    std::vector<std::pair<Point, Point>> segments; // the drawn segments of the curves, in the pad
     for(const auto &curve : curves) {
         for(std::size_t i = 0; i + 1 < curve.size(); i++) {
-            std::vector<std::pair<double, double>> segment;
-            for(int k = 1; k < SAMPLES; k++) {
-                const double t = static_cast<double>(k) / SAMPLES;
-                const double x = curve[i].first + (t * (curve[i + 1].first - curve[i].first));
-                const double y = curve[i].second + (t * (curve[i + 1].second - curve[i].second));
-                if(shown(x, y)) {
-                    segment.push_back(in_pad(x, y));
-                }
+            if(shown(curve[i]) and shown(curve[i + 1])) {
+                segments.emplace_back(in_pad(curve[i]), in_pad(curve[i + 1]));
             }
-            if(shown(curve[i].first, curve[i].second) and
-               shown(curve[i + 1].first, curve[i + 1].second)) {
-                segment.push_back(in_pad(curve[i].first, curve[i].second)); // the ends, to tell a
-                segment.push_back(
-                    in_pad(curve[i + 1].first, curve[i + 1].second)
-                ); // crossing segment
-            }
-            segments.push_back(std::move(segment));
         }
     }
     LegendPosition best = LegendPosition::BOTTOM_RIGHT;
@@ -719,14 +698,42 @@ inline constexpr double LEGEND_CROWDED_TEXT_SIZE = 0.025;
                 x2 = std::min(0.9, x1 + width);
             }
         }
-        const auto inside = [&](const std::pair<double, double> &p) {
+        const auto inside = [&](const Point &p) {
             return p.first >= x1 and p.first <= x2 and p.second >= y1 and p.second <= y2;
         };
+        // Whether the segment from a to b meets the box (Liang-Barsky: the part of the segment's
+        // parameter range [0, 1] that lies between each pair of the box's edges).
+        const auto crosses = [&](const Point &a, const Point &b) {
+            if(not(std::isfinite(a.first) and std::isfinite(a.second) and std::isfinite(b.first) and
+                   std::isfinite(b.second))) {
+                return false;
+            }
+            const double dx = b.first - a.first;
+            const double dy = b.second - a.second;
+            double t_in = 0.;
+            double t_out = 1.;
+            for(const auto &[p, q] :
+                {Point{-dx, a.first - x1},
+                 Point{dx, x2 - a.first},
+                 Point{-dy, a.second - y1},
+                 Point{dy, y2 - a.second}}) {
+                if(p == 0.) {
+                    if(q < 0.) {
+                        return false; // parallel to this edge and outside it
+                    }
+                }
+                else if(p < 0.) {
+                    t_in = std::max(t_in, q / p);
+                }
+                else {
+                    t_out = std::min(t_out, q / p);
+                }
+            }
+            return t_in <= t_out;
+        };
         auto covered = static_cast<double>(std::ranges::count_if(vertices, inside));
-        for(const auto &segment : segments) {
-            const bool ends_inside = segment.size() >= 2 and (inside(segment[segment.size() - 1]) or
-                                                              inside(segment[segment.size() - 2]));
-            if(not ends_inside and std::ranges::any_of(segment, inside)) {
+        for(const auto &[a, b] : segments) {
+            if(not inside(a) and not inside(b) and crosses(a, b)) {
                 covered += 1.; // crosses the box without a vertex inside
             }
         }

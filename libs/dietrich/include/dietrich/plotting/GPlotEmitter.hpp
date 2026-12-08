@@ -217,7 +217,7 @@ public:
  * series data -- it does NOT render a plot. The graph plotters (GGraph2D / GGraph2ED /
  * GGraph3D / GGraph4D) and the histogram plotters (GHistogram1D / GHistogram1I / GHistogram2D) export
  * their axis columns; the function plotters (GFunctionPlotter1D / GFunctionPlotter2D)
- * carry no sampled data and are skipped (with a comment in CSV mode).
+ * carry no sampled data and are skipped.
  *
  * Two formats are offered (selected via the constructor or
  * GPlotDesigner::setDataFormat()):
@@ -228,7 +228,7 @@ public:
  *   - NPZ: a single binary numpy `.npz` archive (an uncompressed ZIP of float64 `.npy`
  *     members `series_0`, `series_1`, ... plus a `manifest.json`), readable by
  *     numpy.load(). emitDocument() returns the raw bytes as a std::string; the file
- *     MUST be written in binary (GPlotDesigner::writeToFile keys off fileExtension()).
+ *     must be written in binary, as GPlotDesigner::writeToFile() writes every document.
  */
 class GDataEmitter : public GPlotEmitterI {
 public:

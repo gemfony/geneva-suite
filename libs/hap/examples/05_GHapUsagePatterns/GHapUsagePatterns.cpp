@@ -71,9 +71,8 @@ double drawRealNumbers(
         double const d_even_01 = uniform_real_distribution(gr);
         sum += d_even_01;
 
-        // Note: GRandomBase defines an operator(), hence
-        // you could also use gr_() to obtain a random number
-        // of this type.
+        // Note: GRandomBase defines an operator(), hence gr() returns a raw
+        // 64-bit random word, from which the distributions make their values.
     }
 
     {

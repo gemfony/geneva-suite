@@ -66,17 +66,15 @@ namespace Gem::Geneva {
  *     the fatal report, the modules (each registers its consumer providers and types), then the
  *     consumer, which it registers in GConsumerRegistryT.
  *  3. On first use: the logger, the recorder and its streams, the factory's producer threads (at
- *     the first draw), the lease pool of random-number proxies, the pools of the STAGED and
- *     QUARANTINE sources with their refill threads, the MPI environment, the training data of the
- *     neural-network individual.
+ *     the first draw), the lease pool of random-number proxies, the MPI environment, the training
+ *     data of the neural-network individual.
  *
  * @par End
  *  1. In main(), when the launcher's run() ends: the consumer leaves the registry (its threads are
  *     joined when its last holder lets go), the recorder closes its streams. Then GOptimizer and
  *     this object end. The factory still runs: random numbers can be drawn after a run.
  *  2. After main() has returned, the statics made during main() end, the newest first: the lease
- *     pool (its proxies return their packages to the factory), the STAGED and QUARANTINE pools
- *     (their refill threads are joined), the consumer registry (with a consumer a program
+ *     pool (its proxies return their packages to the factory), the consumer registry (with a consumer a program
  *     registered without the launcher, whose threads are joined here), the training data.
  *  3. Then the statics made before main(), the program's first and each library's before those
  *     of the libraries it depends on. hap's lifecycle guard ends after those of geneva: it

@@ -33,7 +33,7 @@
  *
  * Vectorised xoshiro256++ that advances several independent streams in parallel
  * SIMD lanes and writes them interleaved into a destination buffer. Used for
- * the producer/refill path (random_container fill), where throughput — not
+ * the producer/refill path (GRandomContainer fill), where throughput — not
  * per-call latency — matters.
  *
  *   - AVX2 (x86_64): 4 parallel streams in __m256i   -> GXoshiro256ppSimd
@@ -43,8 +43,9 @@
  * probes HAP_HAS_AVX2 / HAP_HAS_NEON (-> HAP_AVX2_BACKEND / HAP_NEON_BACKEND
  * compile definitions). On every other ISA this header defines nothing and Hap
  * falls back to the scalar xoshiro256++ (GXoshiro256pp.hpp). No runtime
- * dispatch. The interleaving of N independent streams is statistically sound
- * (each stream is a full xoshiro256++); Hap has no cross-thread determinism
+ * dispatch. The header is private to the library, as the two definitions are.
+ * The interleaving of N independent streams is statistically sound (each
+ * stream is a full xoshiro256++); Hap has no cross-thread determinism
  * requirement.
  *
  * Algorithm: David Blackman & Sebastiano Vigna, xoshiro256++ 1.0, public domain
@@ -101,16 +102,15 @@ public:
      * @brief Smallest value the generator can produce.
      * @return The minimum result_type value (always 0)
      */
-    static constexpr result_type(min)() noexcept {
+    static constexpr result_type min() noexcept {
         return 0;
     }
     /**
      * @brief Largest value the generator can produce.
      * @return The maximum result_type value (2^64 - 1)
      */
-    static constexpr result_type(max)() noexcept {
-        // NOLINTNEXTLINE(readability-redundant-parentheses): stops the min/max macros of <windows.h> (MSVC) from expanding
-        return (std::numeric_limits<result_type>::max)();
+    static constexpr result_type max() noexcept {
+        return std::numeric_limits<result_type>::max();
     }
 
     /**
@@ -247,16 +247,15 @@ public:
      * @brief Smallest value the generator can produce.
      * @return The minimum result_type value (always 0)
      */
-    static constexpr result_type(min)() noexcept {
+    static constexpr result_type min() noexcept {
         return 0;
     }
     /**
      * @brief Largest value the generator can produce.
      * @return The maximum result_type value (2^64 - 1)
      */
-    static constexpr result_type(max)() noexcept {
-        // NOLINTNEXTLINE(readability-redundant-parentheses): stops the min/max macros of <windows.h> (MSVC) from expanding
-        return (std::numeric_limits<result_type>::max)();
+    static constexpr result_type max() noexcept {
+        return std::numeric_limits<result_type>::max();
     }
 
     /**

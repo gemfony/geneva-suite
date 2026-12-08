@@ -33,11 +33,11 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers go here
-#include <chrono>
+#include <array>
 #include <cstddef>
 #include <cstdint>
-#include <iostream>
-#include <string>
+#include <string_view>
+#include <utility>
 
 // Boost headers go here
 
@@ -47,15 +47,12 @@
 
 namespace Gem::Hap {
 /******************************************************************************/
-// For bi_normal_distribution
-
-/******************************************************************************/
 // The constants of the random factory (GRandomFactory). They are fixed here, not build switches:
 // the package size and the queue type are part of installed classes whose inline code a program
 // compiles, so a program and the library must agree on them.
 
 /**
- * The number of random words in one package (random_container, a std::array member). A QUEUE proxy
+ * The number of random words in one package (GRandomContainer, a std::array member). A QUEUE proxy
  * takes one package from the factory's queue per DEFAULT_ARRAY_SIZE draws, so the size spreads the
  * cost of the queue over many draws.
  */
@@ -106,25 +103,18 @@ inline constexpr std::uint16_t MAX_AUTO_PRODUCER_THREADS = 8;
 /**
  * The source strategy a Gem::Hap::GRandomT<source> proxy uses to obtain random numbers.
  *
- * The integer values are fixed (QUEUE=0, LOCAL=1, STAGED=2, QUARANTINE=3), so a streamed or
- * serialized value keeps its meaning.
+ * The integer values are fixed (QUEUE=0, LOCAL=1), so a streamed or serialized value keeps its
+ * meaning.
  */
 enum class RandomSource : Gem::Common::ENUMBASETYPE {
-    QUEUE = 0, ///< numbers are taken from the central factory (the package queue) -- the default
-    LOCAL = 1, ///< numbers are produced locally, from a per-proxy engine seeded by the factory
-    STAGED =
-        2, ///< numbers are claimed in chunks from a shared, bulk-filled staging pool into a per-proxy double buffer (a number can be handed out twice)
-    QUARANTINE =
-        3 ///< numbers are read in place from N rotating, bulk-filled pools (benign-race; relies on aligned-64-bit atomicity; a number can be handed out twice)
+    QUEUE = 0, ///< packages of the central factory's producer threads -- the default
+    LOCAL = 1  ///< an engine of each proxy's own, seeded by the factory
 };
 
 /** @brief The names of the random sources (see gem_enum_names() in GCommonEnums.hpp) */
 constexpr auto gem_enum_names(RandomSource) {
     return std::to_array<std::pair<RandomSource, std::string_view>>(
-        {{RandomSource::QUEUE, "QUEUE"},
-         {RandomSource::LOCAL, "LOCAL"},
-         {RandomSource::STAGED, "STAGED"},
-         {RandomSource::QUARANTINE, "QUARANTINE"}}
+        {{RandomSource::QUEUE, "QUEUE"}, {RandomSource::LOCAL, "LOCAL"}}
     );
 }
 

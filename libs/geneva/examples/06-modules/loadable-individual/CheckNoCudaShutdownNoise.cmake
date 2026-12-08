@@ -1,4 +1,4 @@
-# Checks that the GCudaRNG teardown (libs/hap/src/GCUDARng.cu) prints no cuRAND error at exit.
+# Checks that the GCudaRNG teardown (libs/hap/src/GCUDARng.cpp) prints no cuRAND error at exit.
 #
 # At process exit the CUDA runtime unloads (atexit) while the GRandomFactory's producer threads may still be
 # refilling on the GPU. cuRAND reports that as a generic CURAND_STATUS_LAUNCH_FAILURE, which the
@@ -40,7 +40,7 @@ if(_bad_runs GREATER 0)
     message(FATAL_ERROR
         "GCudaRNG teardown regression: 'cuRAND call failed' appeared on stderr in "
         "${_bad_runs} of ${RUNS} runs. The cuRAND shutdown-noise suppression in "
-        "libs/hap/src/GCUDARng.cu (checkCurand) has regressed.")
+        "libs/hap/src/GCUDARng.cpp (checkCurand) has regressed.")
 endif()
 
 message(STATUS "GCudaRngShutdownNoise: clean -- no cuRAND teardown noise across ${RUNS} runs")

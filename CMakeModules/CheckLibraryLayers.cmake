@@ -44,14 +44,12 @@
 #              include
 #   weft       weft                               weft
 #   common     common, weft                       common, weft
-#   hap        hap, common, weft                  hap, common, weft, dietrich
+#   hap        hap, common, weft                  hap, common, weft
 #   dietrich   dietrich, common, weft             dietrich, common, weft
 #   courtier   courtier, common, weft             courtier, common, weft
 #   geneva     everything                         everything
 #
-# (hap's programs may include dietrich: one of its test programs plots what it draws; dietrich is a
-# peer, used there by test code only.) A C++ file in any other directory of a library is reported
-# too, so that a new directory is placed in one of the two groups rather than escaping the check.
+# A C++ file in any other directory of a library is reported too, so that a new directory is placed in one of the two groups rather than escaping the check.
 #
 # Input (passed via -D):
 #   SOURCE_DIR   the libs/ directory
@@ -73,7 +71,7 @@ SET(_code_courtier courtier common weft)
 SET(_code_geneva "*")
 SET(_programs_weft weft)
 SET(_programs_common common weft)
-SET(_programs_hap hap common weft dietrich)
+SET(_programs_hap hap common weft)
 SET(_programs_dietrich dietrich common weft)
 SET(_programs_courtier courtier common weft)
 SET(_programs_geneva "*")

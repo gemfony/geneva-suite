@@ -220,7 +220,7 @@ class GBaseScanParT
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
     /**
-     * @brief Single declaration of this class'es members, so the GReflectiveInterfaceBaseT-generated
+     * @brief Single declaration of this class's members, so the GReflectiveInterfaceBaseT-generated
      * name_()/load_()/compare_() (and the disambiguating serialize() below) all derive from one list.
      * The pre-computed grid held by the GValueContainerT base is tied in here as data_cnt_ (the container's
      * only state -- GContainerT serialises just data_cnt_), so the container stays a behaviour-only base
@@ -957,7 +957,7 @@ public:
 
 private:
     /**
-     * @brief Single declaration of this class'es local data members.
+     * @brief Single declaration of this class's local data members.
      *
      * The plain members are handled identically (plain assignment / direct compare / NVP) in serialize(),
      * load_() and compare_() -- including cycle_logic_halt_, which is persisted like the rest (it is reset

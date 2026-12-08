@@ -34,9 +34,7 @@
 
 // Standard includes go here
 #include <algorithm>
-#include <chrono>
 #include <cstdint>
-#include <cstdlib>
 #include <random>
 
 // Geneva headers go here
@@ -65,9 +63,11 @@ using seed_type = std::mt19937::result_type;
  */
 inline std::uint16_t autoProducerThreadCount() {
     const unsigned int hw = Gem::Common::getNHardwareThreads();
-    const unsigned int scaled =
-        std::max<unsigned int>(DEFAULT_01_PRODUCER_THREADS, hw / PRODUCER_THREADS_HW_DIVISOR);
-    return static_cast<std::uint16_t>(std::min<unsigned int>(scaled, MAX_AUTO_PRODUCER_THREADS));
+    return static_cast<std::uint16_t>(std::clamp<unsigned int>(
+        hw / PRODUCER_THREADS_HW_DIVISOR,
+        DEFAULT_01_PRODUCER_THREADS,
+        MAX_AUTO_PRODUCER_THREADS
+    ));
 }
 
 /******************************************************************************/

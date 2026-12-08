@@ -52,13 +52,11 @@ namespace Gem::Hap {
 /******************************************************************************/
 /**
  * Fast uniform draw in [0,1) from a 64-bit uniform-random-bit generator, bypassing
- * std::generate_canonical. The latter recomputes std::log2 of the generator's range in
- * long double on EVERY call (to decide how many generator invocations to consume); for a
- * 2^64-range generator (xoshiro256++) that long-double log dominated the float adaption path
- * -- ~19% of host time, measured. Here the high bits are simply scaled: 53 for double, 24 for
- * float. That needs a generator of 64 random bits (Hap's G_CPU_BASE_GENERATOR); any other
- * generator (std::mt19937 with its 32 bits) is served by std::generate_canonical, whose result is
- * kept below 1 (a standard library may round it up to 1).
+ * std::generate_canonical, which computes std::log2 of the generator's range in long double on
+ * every call. Here the high bits are simply scaled: 53 for double, 24 for float. That needs a
+ * generator of 64 random bits (Hap's G_CPU_BASE_GENERATOR); any other generator (std::mt19937 with
+ * its 32 bits), and any other floating point type, is served by std::generate_canonical, whose
+ * result is kept below 1 (a standard library may round it up to 1).
  *
  * @tparam fp_type The floating point type to produce (float or double)
  * @tparam urbg_type The uniform-random-bit-generator type
@@ -67,16 +65,13 @@ namespace Gem::Hap {
  */
 template <std::floating_point fp_type, std::uniform_random_bit_generator urbg_type>
 inline fp_type fastUniform01(urbg_type &g) {
-    if constexpr(
-        urbg_type::min() == 0 && urbg_type::max() == std::numeric_limits<std::uint64_t>::max()
-    ) {
-        const auto x = static_cast<std::uint64_t>(g());
-        if constexpr(std::is_same_v<fp_type, double>) {
-            return static_cast<double>(x >> 11) * 0x1.0p-53; // 53-bit mantissa
-        }
-        else {
-            return static_cast<float>(x >> 40) * 0x1.0p-24f; // 24-bit mantissa
-        }
+    constexpr bool BITS_64 =
+        urbg_type::min() == 0 && urbg_type::max() == std::numeric_limits<std::uint64_t>::max();
+    if constexpr(BITS_64 && std::is_same_v<fp_type, double>) {
+        return static_cast<double>(static_cast<std::uint64_t>(g()) >> 11) * 0x1.0p-53; // 53 bits
+    }
+    else if constexpr(BITS_64 && std::is_same_v<fp_type, float>) {
+        return static_cast<float>(static_cast<std::uint64_t>(g()) >> 40) * 0x1.0p-24f; // 24 bits
     }
     else {
         return std::min(
@@ -205,10 +200,8 @@ private:
  *
  * A Bernoulli distribution that is API-compatible with std::bernoulli_distribution
  * (param_type{p}, operator()(g), operator()(g,param), p()/param()/reset()), but draws its
- * uniform via fastUniform01() rather than std::generate_canonical. std::bernoulli_distribution
- * pulls in generate_canonical's per-call long-double log2 just like the normal distribution did;
- * this is the per-parameter adaption-probability coin flip (weighted_bool_), so it is on the
- * hottest path of every adaption.
+ * uniform via fastUniform01() rather than std::generate_canonical, whose per-call long-double
+ * log2 std::bernoulli_distribution pulls in.
  */
 class GBernoulliDistributionT {
 public:
@@ -282,10 +275,8 @@ private:
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
- * @brief A random distribution consisting of two adjacent normal distributions (peaks).
- *
- * This class implements a random distribution consisting of two adjacent
- * normal distributions. It models the API common for std C++11 random distributions.
+ * @brief A random distribution consisting of two adjacent normal distributions (peaks), with the
+ * interface of the random distributions of the standard library.
  *
  * @tparam fp_type The floating point type of the generated deviates (float or double)
  */
@@ -296,25 +287,13 @@ public:
     using result_type = fp_type;
 
     /**************************************************************************/
-    /**
-	  * @brief Holds the parameters needed for the bi_normal_distribution.
-	  *
-	  * This embedded class identifies parameters needed for the bi_normal_distribution
-	  */
-    class param_type { // NOLINT(cppcoreguidelines-special-member-functions)
+    /** @brief The parameters of a GBiNormalDistributionT */
+    class param_type {
     public:
         using distribution_type = GBiNormalDistributionT<fp_type>;
 
-        param_type() = delete;
-
-        // Do not allow "empty" parameter types
-        param_type(param_type &&) = delete;
-        param_type &operator=(param_type &&) = delete;
-
         /**
- 			* @brief Constructs the parameters of a bi_normal_distribution.
- 			*
- 			* Constructs the parameters of a bi_normal_distribution<fp_type>
+ 			* @brief Constructs the parameters of a GBiNormalDistributionT.
  			*
  			* @param mean The position midway between the two peaks
  			* @param sigma1 The standard deviation (width) of the left peak
@@ -327,11 +306,6 @@ public:
           , sigma2_(sigma2)
           , distance_(distance) { /* nothing */
         }
-
-        /** @brief The copy constructor (memberwise over four scalars) */
-        param_type(const param_type &) = default;
-        /** @brief The copy-assignment operator (memberwise over four scalars) */
-        param_type &operator=(param_type const &) = default;
 
         /**
 		   * @brief Access to the mean() value.
@@ -377,7 +351,6 @@ public:
     };
 
     /********************************************************************************************/
-    // Deleted or defaulted constructors and assignment operators
 
     GBiNormalDistributionT() = default;
 
@@ -405,13 +378,6 @@ public:
       : params_(params)
       , params_store_(params) { /* nothing */
     }
-
-    /** @brief The copy constructor (memberwise, so it cannot silently drop a member) */
-    GBiNormalDistributionT(GBiNormalDistributionT<fp_type> const &) = default;
-    /** @brief The copy assignment (memberwise) @return This distribution */
-    GBiNormalDistributionT &operator=(GBiNormalDistributionT<fp_type> const &) = default;
-    /** @brief The destructor (nothing to release) */
-    ~GBiNormalDistributionT() = default;
 
     /**
      * @brief Returns the middle between both peaks.
@@ -465,29 +431,23 @@ public:
     }
 
     /**
-     * @brief Returns the minimum value of the distribution.
-     *
-     * Returns the minimum value of the distribution. As we are
-     * essentially dealing with gaussian distributions, any floating
-     * point value is allowed.
+     * @brief Returns the minimum value of the distribution: any value is possible, as for a normal
+     * distribution.
      *
      * @return The lowest representable value of fp_type
      */
-    [[nodiscard]] fp_type(min)() const {
+    [[nodiscard]] fp_type min() const {
         return std::numeric_limits<fp_type>::lowest();
     }
 
     /**
-      * @brief Returns the maximum value of the distribution.
-      *
-     * Returns the maximum value of the distribution. As we are
-     * essentially dealing with gaussian distributions, any floating
-     * point value is allowed.
-      *
-      * @return The largest representable value of fp_type
-      */
-    [[nodiscard]] fp_type(max)() const {
-        return (std::numeric_limits<fp_type>::max)();
+     * @brief Returns the maximum value of the distribution: any value is possible, as for a normal
+     * distribution.
+     *
+     * @return The largest representable value of fp_type
+     */
+    [[nodiscard]] fp_type max() const {
+        return std::numeric_limits<fp_type>::max();
     }
 
     /**
@@ -507,10 +467,7 @@ public:
     }
 
     /**
-      * @brief Returns the next random number with a bi_normal distribution.
-      *
-      * Returns a the next random number with a bi_normal distribution
-      * according to the data contained in the param_type object
+      * @brief Returns the next random number with the parameters given.
       *
       * @tparam generator_type The uniform-random-bit-generator type
       * @param g The generator to draw from
@@ -530,10 +487,7 @@ public:
     }
 
     /**
-      * @brief Returns the next random number with a bi_normal distribution.
-      *
-      * Returns a the next random number with a bi_normal distribution,
-      * using the distribution parameters stored internally.
+      * @brief Returns the next random number with the stored parameters.
       *
       * @tparam generator_type The uniform-random-bit-generator type
       * @param g The generator to draw from
@@ -563,7 +517,7 @@ private:
 
 /******************************************************************************/
 /**
- * @brief Checks two bi_normal_distribution distributions for equality.
+ * @brief Checks two GBiNormalDistributionT objects for equality.
  *
  * @tparam fp_type The floating point type of the deviates (float or double)
  * @param lhs The left-hand-side distribution

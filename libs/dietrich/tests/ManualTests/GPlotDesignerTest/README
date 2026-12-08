@@ -1,7 +1,7 @@
 This directory contains a manual test / usage demo of the GPlotDesigner family
-of classes, which lets you produce ROOT (see https://root.cern) plots in an 
-intuitive way. The library will create input files for ROOT, which can then be 
-further processed.
+of classes, which writes the same plots through all five backends of the
+plotting library: ROOT (see https://root.cern), gnuplot, matplotlib, Octave and
+the data export (CSV and npz).
 
 In order to try out the example, after calling the executable, have a look at
 the file result.C with a text editor -- it was created with GPlotDesigner and

@@ -94,7 +94,7 @@ class GFMinIndividual : public Genome::GGenomeT<GFMinIndividual> {
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
     /**
-     * @brief The single declaration of this class'es local data members, driving the generated
+     * @brief The single declaration of this class's local data members, driving the generated
      * serialize()/load_()/compare_().
      */
     template <typename self_type>

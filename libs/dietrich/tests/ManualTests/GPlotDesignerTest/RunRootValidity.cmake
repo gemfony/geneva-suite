@@ -12,18 +12,10 @@
 #
 ################################################################################
 
+include("${CMAKE_CURRENT_LIST_DIR}/GpdValidityCommon.cmake")
+
 # 1. Run the generator -> WORKDIR/result.C
-execute_process(
-	COMMAND "${GEN_EXE}"
-	WORKING_DIRECTORY "${WORKDIR}"
-	RESULT_VARIABLE gen_rc
-)
-if(NOT gen_rc EQUAL 0)
-	message(FATAL_ERROR "GPlotDesignerTest generator failed (rc=${gen_rc})")
-endif()
-if(NOT EXISTS "${WORKDIR}/result.C")
-	message(FATAL_ERROR "generator did not produce result.C in ${WORKDIR}")
-endif()
+gpd_run_generator(result.C)
 
 # 2. Build a probe macro: the generated macro with a SaveAs + sentinel inserted before
 #    its final closing brace (so a successful render leaves a verifiable artifact). The probe also

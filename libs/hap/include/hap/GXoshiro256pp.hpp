@@ -100,16 +100,15 @@ public:
      * @brief Smallest value the generator can produce.
      * @return The minimum result_type value (always 0)
      */
-    static constexpr result_type(min)() noexcept {
+    static constexpr result_type min() noexcept {
         return 0;
     }
     /**
      * @brief Largest value the generator can produce.
      * @return The maximum result_type value (2^64 - 1)
      */
-    static constexpr result_type(max)() noexcept {
-        // NOLINTNEXTLINE(readability-redundant-parentheses): stops the min/max macros of <windows.h> (MSVC) from expanding
-        return (std::numeric_limits<result_type>::max)();
+    static constexpr result_type max() noexcept {
+        return std::numeric_limits<result_type>::max();
     }
 
     /**
@@ -146,7 +145,7 @@ public:
     //! [hap-xoshiro-step]
 
     /**
-     * @brief Advance the state by z steps (UniformRandomBitGenerator nicety).
+     * @brief Advance the state by z steps (as the random number engines of the standard library offer).
      *
      * @param z The number of generated values to skip (state is advanced z times)
      */

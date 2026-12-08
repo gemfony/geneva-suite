@@ -33,37 +33,24 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers go here
-
-#include <algorithm>
 #include <array>
 #include <atomic>
-#include <cassert>
 #include <chrono>
-#include <cmath>
-#include <cstdlib>
-#include <ctime>
-#include <fstream>
-#include <iomanip>
-#include <iostream>
-#include <limits>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
 #include <mutex>
 #include <random>
-#include <sstream>
 #include <string>
-#include <thread>
 #include <type_traits>
+#include <vector>
 
 // Geneva headers go here
-
 #include "common/GChecks.hpp"
-#include "common/GCommonHelperFunctions.hpp"
-#include "common/GCommonHelperFunctionsT.hpp"
-#include "common/GErrorStreamer.hpp"
-#include "common/GExceptions.hpp"
 #include "common/GSingletonT.hpp"
-#include "common/concurrency/GCompletionLatch.hpp"
 #include "common/concurrency/GMPMCQueueT.hpp"
 #include "common/concurrency/GThreadGroup.hpp"
+#include "hap/GHapEnums.hpp"
 #include "hap/GRandomDefines.hpp"
 #include "hap/GXoshiro256pp.hpp"
 
@@ -71,11 +58,8 @@
 
 namespace Gem::Hap {
 
-// CPU engine: xoshiro256++ (local implementation in GXoshiro256pp.hpp).
-// 64-bit output with a 32-byte state (vs ~2.5 KiB for the Mersenne twister),
-// giving far better cache locality in the producer thread. Any
-// std::uniform_random_bit_generator (e.g. std::mt19937_64) can be substituted
-// here; every call site is engine-agnostic.
+// The scalar CPU engine: xoshiro256++ (GXoshiro256pp.hpp), 64-bit output from a 32-byte state (the
+// Mersenne twister has about 2.5 KiB). Another engine put here must deliver 64 random bits per call.
 using G_CPU_BASE_GENERATOR = GXoshiro256pp;
 
 /**
@@ -96,43 +80,25 @@ inline const char *cpuEngineName() noexcept {
     }
 }
 
-class GRandomFactory; // Forward declaration, so we can make random_container constructor private
+class GRandomFactory;
+
+namespace Detail {
+class GFillBackend;
+} /* namespace Detail */
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
- * @brief A fixed-size package of @f$B@f$ pre-generated raw random words, handed to a QUEUE proxy.
+ * @brief A package of DEFAULT_ARRAY_SIZE raw random words and a read cursor, handed to a QUEUE proxy.
  *
- * A @c random_container is the unit of work the factory ships to a @c GRandomT<QUEUE> proxy: a flat
- * array of @f$B=@f$ @c DEFAULT_ARRAY_SIZE 64-bit words plus a read cursor. The proxy consumes it one
- * word at a time and returns the empty shell for recycling. It does minimal error checking (it is
- * an internal hot-path type) and is @b not thread-safe: exactly one proxy owns a container at a
- * time, so no synchronization is needed on it -- all cross-thread coordination lives in the
- * factory's bounded buffers instead.
- *
- * @par Data structure
- * @verbatim
-   random_container
-   +-------------------------------------------+
-   | r_ : array<uint64_t, B>   (B = DEFAULT_ARRAY_SIZE)
-   | current_pos_ : read cursor 0..B           |
-   +-------------------------------------------+
-     fill_from(rng,n): bulk-generate n words   (one SIMD/cuRAND call when rng supports it)
-     next(): return r_[current_pos_++]         empty() == (current_pos_ >= B)
-   @endverbatim
- *
- * @par Algorithm -- bulk fill, scalar serve
- * Filling is delegated to the engine's bulk path when available: @c fill_from() uses
- * @f$\texttt{rng.generate}(r\_,n)@f$ if the engine exposes it (the SIMD / cuRAND backends do --
- * one vectorised or device call fills many words), and otherwise draws @f$n@f$ words one at a time.
- * Serving is then a single array read per draw, @f$\texttt{next}()=r\_[\,p{+}{+}\,]@f$. Recycling
- * regenerates only the consumed prefix: @c refresh() refills @f$[0,\texttt{current\_pos\_})@f$ and
- * resets the cursor, so a returned container costs only as much as was actually used.
+ * The factory fills a package in one bulk call of its fill backend; the proxy reads it one word at a
+ * time and returns it, and the factory refills only the words that were read. One proxy owns a
+ * package at a time, so the package needs no synchronization. Only the factory, its friend, can
+ * construct and refill one.
  */
 class GRandomContainer {
-    friend class
-        GRandomFactory; // Needed so we can prevent construction of containers outside of the factory
+    friend class GRandomFactory;
 
 public:
     /***************************************************************************/
@@ -197,63 +163,12 @@ public:
     }
 
 private:
-    /***************************************************************************/
-    /**
-	  * Fills the first n entries of the buffer. If the engine exposes a bulk
-	  * generate(dst, n) method (the SIMD bulk-refill engines do), it is used —
-	  * one vectorised call fills many words. Otherwise (plain
-	  * std::uniform_random_bit_generator, e.g. the scalar xoshiro256++ or
-	  * std::mt19937_64) values are drawn one at a time. Selected at compile
-	  * time via a requires-expression; no virtual dispatch.
-	  *
-	  * @tparam rng_type A std::uniform_random_bit_generator, or a bulk engine exposing generate(dst, n)
-	  * @param rng The random number generator used to fill the buffer
-	  * @param n The number of entries (from the front of the buffer) to fill
-	  */
-    template <typename rng_type>
-    void fill_from(rng_type &rng, std::size_t n) {
-        if constexpr(requires { rng.generate(r_.data(), n); }) {
-            rng.generate(r_.data(), n);
-        }
-        else {
-            std::generate(r_.begin(), r_.begin() + n, [&] { return rng(); });
-        }
-    }
+    /** @brief Builds the package and fills all of it from the backend */
+    explicit GRandomContainer(Detail::GFillBackend &backend);
 
-    /***************************************************************************/
-    /**
-	  * @brief Constructs the container and fills it completely from the generator.
-	  *
-	  * Private (only the friend GRandomFactory may construct containers). Wraps
-	  * the fill in try/catch and rethrows allocation or unknown failures as a
-	  * GException.
-	  *
-	  * @tparam rng_type A std::uniform_random_bit_generator, or a bulk engine exposing generate(dst, n)
-	  * @param rng A reference to an external random number generator used to fill the whole buffer
-	  */
-    template <typename rng_type>
-    explicit GRandomContainer(rng_type &rng) {
-        // fill_from writes into the in-object std::array -- it allocates nothing, so there is
-        // no bad_alloc to guard against here (the producer's `new` has its own catch-all).
-        fill_from(rng, r_.size());
-    }
+    /** @brief Refills the words that were read and resets the cursor */
+    void refresh(Detail::GFillBackend &backend);
 
-    /***************************************************************************/
-    /**
-	  * @brief Replaces "used" random numbers by new numbers and resets the read position.
-	  *
-	  * Only the already-consumed leading entries (up to current_pos_) are
-	  * regenerated, then the read position is reset to zero so the container can
-	  * be recycled.
-	  *
-	  * @tparam rng_type A std::uniform_random_bit_generator, or a bulk refill engine exposing generate(dst, n)
-	  * @param rng A reference to the random number generator used to refill the consumed entries
-	  */
-    template <typename rng_type>
-    void refresh(rng_type &rng) {
-        fill_from(rng, current_pos_);
-        current_pos_ = 0;
-    }
     /***************************************************************************/
 
     std::size_t current_pos_ = 0; ///< The current position in the array
@@ -265,39 +180,15 @@ private:
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
- * @brief The process-global producer/consumer factory that backs the QUEUE source.
+ * @brief The process-global factory of random-number packages behind the QUEUE source.
  *
- * Rather than seed a generator per consumer (a bottleneck), a single factory runs a
- * pool of producer threads that bulk-fill @c random_container packages and publish them on a
- * bounded "fresh" buffer; QUEUE proxies pop full packages and push the empty shells back on a
- * "return" buffer for recycling. Producers thus run ahead of demand and -- crucially for the
- * bursty EA workload -- keep refilling during the evaluation gaps between bursts, so a burst finds
- * packages already waiting. A single instance exists per process (a @c GSingletonT, reached via
- * @c randomFactory()); it also vends seeds (@c getSeed()) to the LOCAL / STAGED / QUARANTINE
- * sources.
- *
- * @par Data structure
- * @verbatim
-   n producer threads                  bounded buffers                    QUEUE proxies
-   +-----------------+                                                     +-----------+
-   | GFillBackend    |  full pkg  ===> [ p_fresh_bfr_ : MPMC ] ==pop==>   |  proxy A  |
-   | (GPU/SIMD/CPU)  |                                                     +-----------+
-   |  fill package   |  <== reuse  <== [ p_ret_bfr_ : MPMC ] <==push==     |  proxy B  |
-   +-----------------+   empty shells                                      +-----------+
-        ^  refills while consumers are in their evaluation GAP
-   @endverbatim
- *
- * @par Algorithm
- * Each producer thread loops: take a recycled shell from the return buffer (or allocate one),
- * fill it through the shared @c Detail::GFillBackend (one SIMD or cuRAND bulk call per package),
- * and block-push it onto the fresh buffer; at shutdown the buffers close and the loop exits. A
- * producer never lets an exception escape (that would call @c std::terminate); it logs and the
- * remaining producers carry on. Consumers (@c getNewRandomContainer()) pop with a timeout and
- * retry, so the path is wait-free of the consumer's logic. The factory's getSeed() hands each
- * producer and each non-QUEUE source a distinct seed, so streams do not overlap. The raw engine is
- * xoshiro256++ (scalar in the header; SIMD / cuRAND inside @c GFillBackend) -- in an evolutionary
- * algorithm the geometry of the quality surface tolerates fast generators, so throughput is
- * favoured over cryptographic strength.
+ * A pool of producer threads fills GRandomContainer packages and pushes them onto a bounded "fresh"
+ * buffer; QUEUE proxies pop full packages and push used ones onto a "return" buffer, from which the
+ * producers take them for refilling. The producers thus run ahead of demand and refill while the
+ * consumers do other work. A producer that fails logs its error and ends; the others carry on. The
+ * factory also hands out seeds (getSeed()) to the other sources. One instance exists per process,
+ * reached through randomFactory(). The engines (xoshiro256++, on the CPU or, where chosen, numbers from
+ * cuRAND) favour throughput over cryptographic strength.
  */
 class GRandomFactory {
 public:
@@ -396,7 +287,7 @@ public:
     /**
      * @brief Retrieval of a new seed for external or internal random number generators.
      *
-     * Thread-safe; hands out a unique seed from the pre-calculated seed collection.
+     * Thread-safe; hands out the next seed of a batch made from fresh non-deterministic entropy.
      */
     seed_type getSeed();
 
@@ -472,9 +363,6 @@ private:
     std::atomic<bool> finalized_{false};
     /// Whether the producer threads have been launched (their start may still run)
     std::atomic<bool> threads_started_{false};
-    std::atomic<bool> threads_stop_requested_{
-        false
-    }; ///< Indicates whether all threads were requested to stop
     std::atomic<std::uint16_t> n_producer_threads_{
         autoProducerThreadCount()
     }; ///< The number of threads used to produce random numbers (hardware-derived by default)
@@ -495,7 +383,7 @@ private:
         std::unique_ptr<GRandomContainer>,
         DEFAULT_FACTORY_BUFFER_SIZE,
         FACTORY_QUEUE_BACKEND>
-        p_fresh_bfr_; // Note: Absolutely needs to be defined after the thread group !!!
+        p_fresh_bfr_;
     /** @brief A bounded buffer holding random number packages ready for recycling */
     Gem::Common::Concurrency::GMPMCQueueT<
         std::unique_ptr<GRandomContainer>,
@@ -522,9 +410,8 @@ private:
     mutable std::mutex seeding_mutex_; ///< Regulates start-up of the seeding process
     std::vector<seed_type> seed_collection_ =
         std::vector<seed_type>(DEFAULT_SEED_VECTOR_SIZE); ///< Holds pre-calculated seeds
-    std::vector<seed_type>::const_iterator seed_cit_ =
-        seed_collection_.begin(); ///< Iterator over the seed_collection_
-    std::atomic<bool> seeding_has_started_{false};
+    /// The next seed of seed_collection_ to hand out; at the end, a new batch is made first
+    std::vector<seed_type>::const_iterator seed_cit_ = seed_collection_.end();
 };
 
 /******************************************************************************/

@@ -360,7 +360,7 @@ private:
 
     /***************************************************************************/
     /**
-     * Single declaration of this class'es local data members. This drives the
+     * Single declaration of this class's local data members. This drives the
      * GReflectiveInterfaceBaseT-generated serialize(), load_(), compare_() and name_() from one
      * place. Plain members use makeMember(); the cloneable pointer container
      * pluggable_monitors_cnt_ uses makeCloneableContainerMember() (deep-cloned on load);

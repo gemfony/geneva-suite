@@ -71,7 +71,7 @@ class GPlotDesigner
     friend class GDataEmitter;
 
     /**
-     * @brief Single declaration of this class'es local data members, driving the
+     * @brief Single declaration of this class's local data members, driving the
      * GReflectiveInterfaceT-generated serialize()/load_()/compare_(). plotters_cnt_ (the plot
      * list) is included so a checkpointed monitor's accumulated plots survive a resume.
      * @return A tuple of named member references

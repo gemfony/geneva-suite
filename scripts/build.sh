@@ -314,8 +314,8 @@ _check_bool WITHCOVERAGE     "${WITHCOVERAGE}"
 _check_bool WITHFUZZTESTS    "${WITHFUZZTESTS}"
 
 case "${RANDOMSOURCE}" in
-	queue|local|staged|quarantine) ;;
-	*) echo -e "\nError: RANDOMSOURCE must be one of queue|local|staged|quarantine (got '${RANDOMSOURCE}'). Leaving...\n"; exit 1 ;;
+	queue|local) ;;
+	*) echo -e "\nError: RANDOMSOURCE must be one of queue|local (got '${RANDOMSOURCE}'). Leaving...\n"; exit 1 ;;
 esac
 
 # Sanitizer: validate and, when enabled, force CUDA + the MPI consumer OFF

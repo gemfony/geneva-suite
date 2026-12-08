@@ -39,7 +39,6 @@
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
 #include "common/GLogger.hpp"
-#include "dietrich/plotting/detail/GPlotDetail.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 #include <algorithm>
 #include <array>
@@ -952,62 +951,6 @@ std::string GPlotDesigner::plot(const std::filesystem::path &plot_name) const {
     }
 
     return emitter_->emitDocument(*this);
-}
-
-/******************************************************************************/
-/**
- * Realizes the log and writes it to a file through the given backend.
- *
- * @param path The output file path
- * @param backend The rendering backend (defaults to ROOT)
- */
-void GDataLog::writeToFile(const std::filesystem::path &path, PlotBackend backend) const {
-    GPlotDesigner gpd = this->toDesigner();
-    gpd.setPlotBackend(backend);
-    gpd.writeToFile(path);
-}
-
-/******************************************************************************/
-/**
- * The number of declared series (primaries + overlays).
- *
- * @return The series count
- */
-std::size_t GDataLog::nSeries() const {
-    return series_.size();
-}
-
-/******************************************************************************/
-/**
- * The plot spec of a series.
- *
- * @param id The series
- * @return Its spec
- */
-GPlotSpec const &GDataLog::spec(SeriesId id) const {
-    return series_.at(id).spec;
-}
-
-/******************************************************************************/
-/**
- * The plot spec of a series, to be changed before the log is realized.
- *
- * @param id The series
- * @return Its spec; valid until the next series is declared
- */
-GPlotSpec &GDataLog::spec(SeriesId id) {
-    return series_.at(id).spec;
-}
-
-/******************************************************************************/
-/**
- * The rows appended to a series.
- *
- * @param id The series
- * @return Its rows, one value per column each
- */
-std::vector<std::vector<double>> const &GDataLog::rows(SeriesId id) const {
-    return series_.at(id).rows;
 }
 
 /******************************************************************************/

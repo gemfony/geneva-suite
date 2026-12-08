@@ -30,7 +30,7 @@
 /*
  * Known-answer tests of the SIMD engine (GXoshiro256ppSimd) that hap's producers fill their
  * packages with: the AVX2 variant on x86-64, the NEON variant on AArch64. The engine is private to
- * the library, so CMakeLists.txt compiles this file with the backend definition (and -mavx2) the
+ * the library (its header lies under src/), so CMakeLists.txt compiles this file with the backend definition (and -mavx2) the
  * library itself is built with, and registers it only where the library has such a backend.
  *
  * The engine runs one xoshiro256++ stream per lane, seeded from one splitmix64 sequence: lane k
@@ -49,8 +49,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "GXoshiro256ppSIMD.hpp"
 #include "hap/GXoshiro256pp.hpp"
-#include "hap/GXoshiro256ppSIMD.hpp"
 
 using namespace Gem::Hap;
 

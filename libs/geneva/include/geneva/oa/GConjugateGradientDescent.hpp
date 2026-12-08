@@ -310,7 +310,7 @@ private:
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
     /**
-     * @brief Single declaration of this class'es local data members.
+     * @brief Single declaration of this class's local data members.
      *
      * @return A tuple of named members used by the comparison and serialization framework
      */

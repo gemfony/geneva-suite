@@ -16,18 +16,10 @@
 #
 ################################################################################
 
+include("${CMAKE_CURRENT_LIST_DIR}/GpdValidityCommon.cmake")
+
 # 1. Run the generator -> WORKDIR/result.m (it also writes result.C / result.gp / result.py).
-execute_process(
-	COMMAND "${GEN_EXE}"
-	WORKING_DIRECTORY "${WORKDIR}"
-	RESULT_VARIABLE gen_rc
-)
-if(NOT gen_rc EQUAL 0)
-	message(FATAL_ERROR "GPlotDesignerTest generator failed (rc=${gen_rc})")
-endif()
-if(NOT EXISTS "${WORKDIR}/result.m")
-	message(FATAL_ERROR "generator did not produce result.m in ${WORKDIR}")
-endif()
+gpd_run_generator(result.m)
 
 # 2. Build a probe script: a headless preamble (invisible figures + the gnuplot toolkit
 #    when present, both no-ops when unsupported), the generated terminal-agnostic body,
@@ -83,17 +75,7 @@ if(_err_check MATCHES "(^|\n)error:" OR _err_check MATCHES "(^|\n)parse error:")
 endif()
 
 # 5. Validate via both octave's exit code and the rendered artifact.
-if(NOT _oct_rc EQUAL 0)
-	message(FATAL_ERROR
-		"octave exited non-zero (rc=${_oct_rc}) -- the generated script is not valid Octave input.\n"
-		"stdout:\n${_out}\nstderr:\n${_err}")
-endif()
-if(NOT EXISTS "${WORKDIR}/gpd_oct.png")
-	message(FATAL_ERROR
-		"octave did not render the generated script -- no PNG was produced.\n"
-		"stdout:\n${_out}\nstderr:\n${_err}")
-endif()
-file(SIZE "${WORKDIR}/gpd_oct.png" _sz)
+gpd_check_picture(octave "${_oct_rc}" gpd_oct.png "${_out}" "${_err}")
 # 6. Every text of every legend names a line object, which the gnuplot toolkit keys.
 string(REGEX MATCHALL "GPD-OCT-LEGEND [0-9]+ [0-9]+" _legends "${_out}")
 if(NOT _legends)
@@ -106,7 +88,4 @@ foreach(_legend IN LISTS _legends)
 		message(FATAL_ERROR "A legend names ${_names} series but only ${_keyed} line objects carry them; the others never reach the gnuplot toolkit's key.\nstdout:\n${_out}")
 	endif()
 endforeach()
-if(_sz LESS 1000)
-	message(FATAL_ERROR "octave produced a suspiciously small PNG (${_sz} bytes); the script likely did not render.")
-endif()
-message(STATUS "GPlotDesignerOctaveValidity: octave rendered a ${_sz}-byte PNG from the generated script.")
+message(STATUS "GPlotDesignerOctaveValidity: octave rendered a ${GPD_PICTURE_SIZE}-byte PNG from the generated script.")
