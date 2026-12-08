@@ -90,7 +90,7 @@ concept HasMemberNamedApplyConfig = requires { &derived_type::applyConfig; };
  *
  * The derived_type individual must provide:
  *  - a nested @c Config type (a plain, copyable struct holding the configurable values, e.g. par_dim,
- *    bounds, sigma) that describes its keys: @c static @c auto @c settings(), a tuple of
+ *    bounds, sigma) that describes its keys: @c static @c auto @c keys(), a tuple of
  *    Gem::Common::setting() entries (common/GSettings.hpp; registered once per produced object on a
  *    fresh parser and a fresh Config, whose initializers are the defaults), and optionally a
  *    @c void @c check() @c const that refuses values that do not fit (run after every read);
