@@ -30,11 +30,6 @@
 
 ################################################################################
 #
-# This file is part of the Geneva library collection. Apache License 2.0.
-# See the NOTICE file in the top-level directory for contributors/copyright.
-#
-################################################################################
-#
 # Orchestrator for the Hap library subtree: the random number library, namespace
 # Gem::Hap, target gemfony-hap, include prefix <hap/...>.
 #

@@ -46,7 +46,7 @@ an external library's public interface.
   generators implement this algorithm. The reference implementations are released
   into the public domain under the Creative Commons CC0 1.0 dedication
   (http://prng.di.unimi.it/). Geneva's versions (hap/include/hap/GXoshiro256pp.hpp
-  and hap/include/hap/GXoshiro256ppSIMD.hpp) are independent C++ re-implementations
+  and hap/src/GXoshiro256ppSIMD.hpp) are independent C++ re-implementations
   with no vendored code; the Geneva wrappers themselves are licensed under Apache v2.
 
 * NVIDIA cuRAND, part of the NVIDIA CUDA Toolkit. When Geneva is built with the

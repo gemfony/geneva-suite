@@ -39,21 +39,20 @@ namespace Gem::Hap {
 /**
  * @brief GPU-based bulk random-number backend built on the cuRAND host API.
  *
- * GPU-based bulk random-number backend built on the cuRAND host API. It serves
- * as a refill backend for the random-number containers: a single curandGenerate
+ * It serves as a refill backend for the random-number containers: a single curandGenerate
  * call fills a device buffer which is copied to the host. It exposes the same
  * bulk interface (generate(dst, n)) as the SIMD CPU refill engines, so the
  * producer can use it interchangeably.
  *
  * The cuRAND generator, CUDA stream and device buffer are held as void* so this
  * header pulls in no CUDA headers and can be included from ordinary C++
- * translation units (the producer). All CUDA code lives in GCUDARng.cu.
+ * translation units (the producer). All CUDA code lives in GCUDARng.cpp.
  */
 class GCudaRNG {
 public:
     using result_type = std::uint64_t;
 
-    /** @brief Creates a cuRAND generator seeded from the given value. @param seed The seed value for the cuRAND generator. */
+    /** @brief Creates a cuRAND generator seeded from the given value. */
     explicit GCudaRNG(std::uint64_t seed);
     /** @brief Destroys the generator, device buffer and CUDA stream. */
     ~GCudaRNG();
@@ -61,12 +60,7 @@ public:
     GCudaRNG(GCudaRNG const &) = delete;
     GCudaRNG &operator=(GCudaRNG const &) = delete;
 
-    /**
-     * @brief Fills dst[0..n) with n 64-bit values (one device generate + copy).
-     * @param dst Destination host buffer holding at least n 64-bit values. @param n The number of values to generate.
-     * @return true if dst was filled; false if a CUDA call failed or the runtime is shutting down,
-     * and dst is then left to the caller
-     */
+    /** @brief Fills dst[0..n) with n 64-bit values (one device generate + copy); false on failure. */
     [[nodiscard]] bool generate(result_type *dst, std::size_t n);
 
     /**
@@ -78,17 +72,13 @@ public:
         return failed_;
     }
 
-    /**
-     * @brief True iff at least one usable CUDA device is present at runtime.
-     * @return true if a CUDA device is available, false otherwise.
-     */
+    /** @brief True iff at least one usable CUDA device is present at runtime. */
     static bool deviceAvailable() noexcept;
 
 private:
-    // d_buf_ / d_words_ is the "device pointer + host-side capacity, grown on demand" pair, which
-    // courtier's CUDA backend also spells out (GCUDABackendT's d_* / cap_* members). Kept separate
-    // on purpose: the two libraries share no CUDA layer, and a common facility would drag the
-    // driver API across a library boundary for six lines of bookkeeping. See the note there.
+    // d_buf_ / d_words_ is a "device pointer + host-side capacity, grown on demand" pair. hap shares
+    // no CUDA layer with other libraries: a common facility would drag the driver API across a library
+    // boundary for six lines of bookkeeping.
     void *gen_{nullptr};     ///< curandGenerator_t
     void *stream_{nullptr};  ///< cudaStream_t
     void *d_buf_{nullptr};   ///< device buffer (32-bit words)

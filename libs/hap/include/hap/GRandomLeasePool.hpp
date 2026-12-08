@@ -62,7 +62,7 @@ namespace Gem::Hap {
  * proxies rather than pulling a new package per candidate.
  *
  * Thread-safety: the free list is a shared MPMC queue, so @c acquire()/release are safe to call from
- * many worker threads at once (e.g. the EA's parallel @c adaptChildren_). Each leased proxy is used by
+ * many worker threads at once. Each leased proxy is used by
  * exactly one thread for the lifetime of its lease, which is what a @c GRandomT proxy requires.
  *
  * Lifetime: the process-global instance (@c randomLeasePool()) is a function-local static, first
@@ -78,23 +78,19 @@ public:
     class GLease {
     public:
         GLease(GRandomLeasePool &pool, std::unique_ptr<GRandom> proxy) noexcept
-          : pool_(&pool)
+          : pool_(pool)
           , proxy_(std::move(proxy)) { /* nothing */
         }
 
-        GLease(GLease &&other) noexcept
-          : pool_(other.pool_)
-          , proxy_(std::move(other.proxy_)) {
-            other.pool_ = nullptr;
-        }
+        GLease(GLease &&) noexcept = default;
 
         GLease(const GLease &) = delete;
         GLease &operator=(const GLease &) = delete;
         GLease &operator=(GLease &&) = delete;
 
         ~GLease() {
-            if(pool_ != nullptr && proxy_) {
-                pool_->release(std::move(proxy_));
+            if(proxy_) { // a lease moved from holds no proxy
+                pool_.release(std::move(proxy_));
             }
         }
 
@@ -107,7 +103,7 @@ public:
         }
 
     private:
-        GRandomLeasePool *pool_;         ///< the owning pool (null once moved-from)
+        GRandomLeasePool &pool_;         ///< the owning pool
         std::unique_ptr<GRandom> proxy_; ///< the leased proxy
     };
 

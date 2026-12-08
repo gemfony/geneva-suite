@@ -28,20 +28,16 @@
  ********************************************************************************/
 
 #include "hap/GCUDARng.hpp"
+#include "GFillBackend.hpp" // Detail::gpuRandomFailureSimulated()
+#include "common/GLogger.hpp"
 
 #include <cuda_runtime.h>
 #include <curand.h>
 
 #include <atomic>
 #include <cstdint>
-#include <cstdio>
 
 namespace Gem::Hap {
-
-namespace Detail {
-// Defined in GRandomFactory.cpp next to the process-wide GPU switch.
-[[nodiscard]] bool gpuRandomFailureSimulated() noexcept; ///< the failure seam for tests
-} /* namespace Detail */
 
 namespace {
 
@@ -50,29 +46,33 @@ namespace {
 // ("driver shutting down") or a downstream LAUNCH_FAILURE. That is expected and
 // benign — the numbers are no longer needed. Once any thread observes it we set
 // this flag so every backend stops issuing CUDA work quietly. Genuine errors
-// (not during shutdown) are reported to stderr.
-std::atomic<bool> g_cudaShuttingDown{false};
+// (not during shutdown) are logged as warnings.
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
+constinit std::atomic<bool> g_cuda_shutting_down{false};
 
 /**
  * @brief Reports a failed CUDA runtime call (unless during shutdown) and signals success.
  *
  * Treats cudaErrorCudartUnloading as benign process-shutdown noise (setting the
- * global shutdown flag). Genuine errors are printed to stderr.
+ * global shutdown flag). Genuine errors are logged as warnings.
  *
  * @param st The status returned by the CUDA runtime call
  * @param what A short label identifying the call, for the error message
  * @return true if the call succeeded, false on any error or during shutdown
  */
-inline bool checkCuda(cudaError_t st, char const *what) {
-    if(st == cudaSuccess)
+bool checkCuda(cudaError_t st, char const *what) {
+    if(st == cudaSuccess) {
         return true;
+    }
     if(st == cudaErrorCudartUnloading) {
-        g_cudaShuttingDown.store(true, std::memory_order_relaxed);
+        g_cuda_shutting_down.store(true, std::memory_order_relaxed);
         return false;
     }
-    if(g_cudaShuttingDown.load(std::memory_order_relaxed))
+    if(g_cuda_shutting_down.load(std::memory_order_relaxed)) {
         return false;
-    std::fprintf(stderr, "GCudaRNG: CUDA call failed (%s): %s\n", what, cudaGetErrorString(st));
+    }
+    GEM_LOGGER << "GCudaRNG: CUDA call failed (" << what << "): " << cudaGetErrorString(st) << '\n'
+               << GEM_WARNING;
     return false;
 }
 /**
@@ -82,27 +82,26 @@ inline bool checkCuda(cudaError_t st, char const *what) {
  * @param what A short label identifying the call, for the error message
  * @return true if the call succeeded, false on any error or during shutdown
  */
-inline bool checkCurand(curandStatus_t st, char const *what) {
-    if(st == CURAND_STATUS_SUCCESS)
+bool checkCurand(curandStatus_t st, char const *what) {
+    if(st == CURAND_STATUS_SUCCESS) {
         return true;
-    if(g_cudaShuttingDown.load(std::memory_order_relaxed))
+    }
+    if(g_cuda_shutting_down.load(std::memory_order_relaxed)) {
         return false;
+    }
     // cuRAND has no dedicated "runtime unloading" status: at process teardown the CUDA runtime unloads
     // (atexit) while producer threads may still call generate(), and cuRAND reports that as a generic
-    // CURAND_STATUS_LAUNCH_FAILURE -- which arrives BEFORE any cudaXxx call has set g_cudaShuttingDown. So
+    // CURAND_STATUS_LAUNCH_FAILURE -- which arrives BEFORE any cudaXxx call has set g_cuda_shutting_down. So
     // probe the runtime with a cheap no-op (cudaFree(nullptr)): if IT reports unloading, this cuRAND
     // failure is benign shutdown noise -- flag it (so peer threads go quiet) and suppress. Only a failure
     // seen while the runtime is genuinely alive is a real error worth reporting.
     if(cudaFree(nullptr) == cudaErrorCudartUnloading) {
-        g_cudaShuttingDown.store(true, std::memory_order_relaxed);
+        g_cuda_shutting_down.store(true, std::memory_order_relaxed);
         return false;
     }
-    std::fprintf(
-        stderr,
-        "GCudaRNG: cuRAND call failed (%s), status %d\n",
-        what,
-        static_cast<int>(st)
-    );
+    GEM_LOGGER << "GCudaRNG: cuRAND call failed (" << what << "), status " << static_cast<int>(st)
+               << '\n'
+               << GEM_WARNING;
     return false;
 }
 
@@ -112,7 +111,7 @@ inline bool checkCurand(curandStatus_t st, char const *what) {
  * @return true once any backend has observed a shutdown-related CUDA error
  */
 bool cudaShuttingDown() noexcept {
-    return g_cudaShuttingDown.load(std::memory_order_relaxed);
+    return g_cuda_shutting_down.load(std::memory_order_relaxed);
 }
 
 } // namespace
@@ -127,8 +126,6 @@ bool cudaShuttingDown() noexcept {
  */
 bool GCudaRNG::deviceAvailable() noexcept {
     int count = 0;
-    // On a host without a driver/device cudaGetDeviceCount returns an error,
-    // which correctly yields "not available" -> CPU fallback.
     return cudaGetDeviceCount(&count) == cudaSuccess && count > 0;
 }
 
@@ -167,12 +164,15 @@ GCudaRNG::GCudaRNG(std::uint64_t seed) {
  * @brief Destroys the cuRAND generator, frees the device buffer and destroys the CUDA stream.
  */
 GCudaRNG::~GCudaRNG() {
-    if(gen_ != nullptr)
+    if(gen_ != nullptr) {
         curandDestroyGenerator(static_cast<curandGenerator_t>(gen_));
-    if(d_buf_ != nullptr)
+    }
+    if(d_buf_ != nullptr) {
         cudaFree(d_buf_);
-    if(stream_ != nullptr)
+    }
+    if(stream_ != nullptr) {
         cudaStreamDestroy(static_cast<cudaStream_t>(stream_));
+    }
 }
 
 /**
@@ -188,26 +188,31 @@ GCudaRNG::~GCudaRNG() {
  * @return true if dst was filled, false if a CUDA call failed or the runtime is shutting down
  */
 bool GCudaRNG::generate(result_type *dst, std::size_t n) {
-    if(n == 0)
+    if(n == 0) {
         return true;
-    if(cudaShuttingDown())
+    }
+    if(cudaShuttingDown()) {
         return false;
+    }
 
-    auto failure = [this]() {
-        if(!cudaShuttingDown())
+    const auto failure = [this] {
+        if(!cudaShuttingDown()) {
             failed_ = true;
+        }
         return false;
     };
-    if(Detail::gpuRandomFailureSimulated())
+    if(Detail::gpuRandomFailureSimulated()) {
         return failure();
+    }
 
     // cuRAND's curandGenerate produces 32-bit words; two of them make one
     // 64-bit result_type, so we request 2*n words of raw uniform bits.
     const std::size_t words = 2 * n;
 
     if(words > d_words_) {
-        if(d_buf_ != nullptr)
+        if(d_buf_ != nullptr) {
             cudaFree(d_buf_);
+        }
         if(!checkCuda(cudaMalloc(&d_buf_, words * sizeof(std::uint32_t)), "cudaMalloc")) {
             d_buf_ = nullptr;
             d_words_ = 0;
@@ -216,7 +221,7 @@ bool GCudaRNG::generate(result_type *dst, std::size_t n) {
         d_words_ = words;
     }
 
-    auto stream = static_cast<cudaStream_t>(stream_);
+    auto *stream = static_cast<cudaStream_t>(stream_);
     if(!checkCurand(
            curandGenerate(
                static_cast<curandGenerator_t>(gen_),

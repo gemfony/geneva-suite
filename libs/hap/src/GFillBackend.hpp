@@ -43,7 +43,7 @@
 #include <cstdint>
 
 #if defined(HAP_AVX2_BACKEND) || defined(HAP_NEON_BACKEND)
-#include "hap/GXoshiro256ppSIMD.hpp" // SIMD bulk-refill engine
+#include "GXoshiro256ppSIMD.hpp" // SIMD bulk-refill engine
 #endif
 #ifdef HAP_USE_CUDA
 #include "hap/GCUDARng.hpp" // GPU bulk-refill backend (cuRAND host API)
@@ -58,16 +58,15 @@ void countGpuRandomSource(
     bool engaged
 ) noexcept; ///< +1 when a source starts using the GPU, -1 when it stops
 void gpuRandomSourceStartStage(GpuSourceStartStage stage); ///< the start seam for tests
+[[nodiscard]] bool gpuRandomFailureSimulated() noexcept;   ///< the failure seam for tests
 
 /******************************************************************************/
 /**
  * @brief The library-private bulk random-number source shared by every source strategy.
  *
- * GFillBackend concentrates the "where do the raw words come from" decision in one place. It
- * exposes @c generate(dst,n), so it duck-types as a bulk URBG for @c random_container::fill_from
- * and is reused unchanged by the QUEUE producer (the factory's producer threads) and the
- * GRotatingPoolT (STAGED / QUARANTINE) -- the engine-selection and fall-back policy lives here and
- * nowhere else. The LOCAL source does not use it: each LOCAL proxy draws from a scalar engine of
+ * GFillBackend concentrates the "where do the raw words come from" decision in one place. Its
+ * @c generate(dst,n) fills the factory's packages (GRandomContainer) on the producer threads of the
+ * QUEUE source -- the engine-selection and fall-back policy lives here and nowhere else. The LOCAL source does not use it: each LOCAL proxy draws from a scalar engine of
  * its own.
  *
  * @par Algorithm

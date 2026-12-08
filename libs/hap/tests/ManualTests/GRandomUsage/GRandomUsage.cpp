@@ -43,15 +43,18 @@
  */
 
 // Standard header files
-#include <filesystem>
+#include <cmath>
+#include <cstdint>
 #include <fstream>
-#include <iostream>
+#include <memory>
 #include <random>
-#include <utility>
-#include <vector>
+#include <string>
+#include <string_view>
 
 // Geneva header files
 #include "common/GCommandLineParser.hpp"
+#include "common/GErrorStreamer.hpp"
+#include "common/GExceptions.hpp"
 #include "common/GFatalReport.hpp"
 #include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
@@ -115,180 +118,20 @@ bool parseCommandLine(
 }
 
 /************************************************************************************************/
-
-enum class DistType : Gem::Common::ENUMBASETYPE {
-    GAUSSIAN,
-    DOUBLEGAUSSIAN,
-    EVEN,
-    EVENWITHBOUNDARIES,
-    DISCRETE,
-    DISCRETEBOUND,
-    BITPROB,
-    BITSIMPLE,
-    EXPGAUSS01,
-    EXPGAUSS02,
-    EXPGAUSS04,
-    EXPGAUSS08,
-    EXPGAUSS16
-};
-
-/************************************************************************************************/
-// DistType streams as its underlying numeric value through the shared machinery in
-// GCommonEnums.hpp, which takes its values from the name table; the using-declaration makes its
-// operator<< reachable for this global-namespace enum (argument-dependent lookup searches the
-// global namespace).
-constexpr auto gem_enum_names(DistType) {
-    return std::to_array<std::pair<DistType, std::string_view>>(
-        {{DistType::GAUSSIAN, "GAUSSIAN"},
-         {DistType::DOUBLEGAUSSIAN, "DOUBLEGAUSSIAN"},
-         {DistType::EVEN, "EVEN"},
-         {DistType::EVENWITHBOUNDARIES, "EVENWITHBOUNDARIES"},
-         {DistType::DISCRETE, "DISCRETE"},
-         {DistType::DISCRETEBOUND, "DISCRETEBOUND"},
-         {DistType::BITPROB, "BITPROB"},
-         {DistType::BITSIMPLE, "BITSIMPLE"},
-         {DistType::EXPGAUSS01, "EXPGAUSS01"},
-         {DistType::EXPGAUSS02, "EXPGAUSS02"},
-         {DistType::EXPGAUSS04, "EXPGAUSS04"},
-         {DistType::EXPGAUSS08, "EXPGAUSS08"},
-         {DistType::EXPGAUSS16, "EXPGAUSS16"}}
-    );
-}
-// The operator is found from inside GErrorStreamer's template, which the check does not count as a use
-using Gem::Common::operator<<; // NOLINT(misc-unused-using-decls)
-
-/************************************************************************************************/
-
-template <class T>
-// NOLINTNEXTLINE(readability-function-size) -- one switch-driven dispatcher, one case per distribution type sampled into the same output vector
-void createRandomVector(
-    std::vector<T> &vec_t,
-    const DistType &d_type,
-    const std::size_t &n_entries,
-    const std::shared_ptr<Gem::Hap::GRandomBase> &gr_ptr
-) {
-    std::size_t i = 0;
-
-    std::normal_distribution<double> normal_distribution(-3., 1.);
-    Gem::Hap::GBiNormalDistributionT<double> bi_normal_distribution(-3, 0.5, 0.5, 3.);
-    std::uniform_real_distribution<double> uniform_real_distribution_01;
-    std::uniform_int_distribution<std::int32_t> uniform_int_distribution;
-
-    switch(d_type) {
-    case DistType::GAUSSIAN: // standard distribution
-        for(i = 0; i < n_entries; i++) {
-            vec_t.push_back(T(normal_distribution(*gr_ptr)));
-        }
-        break;
-
-    case DistType::DOUBLEGAUSSIAN:
-        for(i = 0; i < n_entries; i++) {
-            vec_t.push_back(T(bi_normal_distribution(*gr_ptr)));
-        } // (mean, sigma, distance)
-        break;
-
-    case DistType::EVEN: // double in the range [0,1[
-        for(i = 0; i < n_entries; i++) {
-            vec_t.push_back(T(uniform_real_distribution_01(*gr_ptr)));
-        }
-        break;
-
-    case DistType::EVENWITHBOUNDARIES: // double in the range [-3,2[
-        for(i = 0; i < n_entries; i++) {
-            vec_t.push_back(T(uniform_real_distribution_01(
-                *gr_ptr,
-                std::uniform_real_distribution<double>::param_type(-3., 2.)
-            )));
-        }
-        break;
-
-    case DistType::DISCRETE:
-        for(i = 0; i < n_entries; i++) {
-            vec_t.push_back(uniform_int_distribution(
-                *gr_ptr,
-                std::uniform_int_distribution<std::int32_t>::param_type(0, 10)
-            ));
-        }
-        break;
-
-    case DistType::DISCRETEBOUND:
-        for(i = 0; i < n_entries; i++) {
-            vec_t.push_back(uniform_int_distribution(
-                *gr_ptr,
-                std::uniform_int_distribution<std::int32_t>::param_type(-3, 10)
-            ));
-        }
-        break;
-
-    case DistType::BITPROB: {
-        // Note: A probaility of 0.7 results in roughly 70% "true" values
-        std::bernoulli_distribution weighted_bool(0.7);
-        for(i = 0; i < n_entries; i++) {
-            if(weighted_bool(*gr_ptr)) {
-                vec_t.push_back(1);
-            }
-            else {
-                vec_t.push_back(0);
-            }
-        }
-    } break;
-
-    case DistType::BITSIMPLE: {
-        std::bernoulli_distribution uniform_bool; // defaults to 0.5
-        for(i = 0; i < n_entries; i++) {
-            if(uniform_bool(*gr_ptr)) {
-                vec_t.push_back(1);
-            }
-            else {
-                vec_t.push_back(0);
-            }
-        }
-    } break;
-
-    case DistType::EXPGAUSS01:
-        for(i = 0; i < n_entries; i++) {
-            vec_t.push_back(T(exp(
-                normal_distribution(*gr_ptr, std::normal_distribution<double>::param_type(0., 0.1))
-            )));
-        }
-        break;
-
-    case DistType::EXPGAUSS02:
-        for(i = 0; i < n_entries; i++) {
-            vec_t.push_back(T(exp(
-                normal_distribution(*gr_ptr, std::normal_distribution<double>::param_type(0., 0.2))
-            )));
-        }
-        break;
-
-    case DistType::EXPGAUSS04:
-        for(i = 0; i < n_entries; i++) {
-            vec_t.push_back(T(exp(
-                normal_distribution(*gr_ptr, std::normal_distribution<double>::param_type(0., 0.4))
-            )));
-        }
-        break;
-
-    case DistType::EXPGAUSS08:
-        for(i = 0; i < n_entries; i++) {
-            vec_t.push_back(T(exp(
-                normal_distribution(*gr_ptr, std::normal_distribution<double>::param_type(0., 0.8))
-            )));
-        }
-        break;
-
-    case DistType::EXPGAUSS16:
-        for(i = 0; i < n_entries; i++) {
-            vec_t.push_back(T(exp(
-                normal_distribution(*gr_ptr, std::normal_distribution<double>::param_type(0., 1.6))
-            )));
-        }
-        break;
-
-    default: {
-        throw GException(GErrorStreamer() << "Received invalid distType " << d_type << '\n');
-    } break;
+/**
+ * Writes n_entries Fill() calls of one histogram of the macro, each with a value of draw().
+ *
+ * @param ofs The macro
+ * @param histogram The name of the histogram in the macro
+ * @param n_entries The number of values
+ * @param draw Draws one value
+ */
+template <typename draw_type>
+void fill(std::ofstream &ofs, std::string_view histogram, std::size_t n_entries, draw_type draw) {
+    for(std::size_t i = 0; i < n_entries; i++) {
+        ofs << "  " << histogram << "->Fill(" << draw() << ");" << '\n';
     }
+    ofs << '\n';
 }
 
 /************************************************************************************************/
@@ -315,7 +158,7 @@ std::shared_ptr<Gem::Hap::GRandomBase> newRandomProxy(std::uint16_t rnr_producti
 
 /************************************************************************************************/
 
-// NOLINTNEXTLINE(readability-function-size) -- main() of a manual test: CLI parsing, a switch selecting the RNG source, then the fixed ROOT-macro header + per-distribution sampling/Fill() sections
+// NOLINTNEXTLINE(readability-function-size) -- main() of a manual test: CLI parsing, then the ROOT macro: its header, one Fill() section per histogram and the drawing
 int main(int argc, char **argv) {
     Gem::Common::installFatalReport(); // an error nobody handles: its message and the exit code 1
 
@@ -335,26 +178,11 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    std::size_t i = 0;
-    std::vector<double> gaussian;
-    std::vector<double> doublegaussian;
-    std::vector<double> even;
-    std::vector<double> evenwithboundaries;
-    std::vector<double> expgauss01;
-    std::vector<double> expgauss02;
-    std::vector<double> expgauss04;
-    std::vector<double> expgauss08;
-    std::vector<double> expgauss16;
-    std::vector<std::int32_t> discrete;
-    std::vector<std::int32_t> discretebound;
-    std::vector<std::int32_t> bitprob;
-    std::vector<std::int32_t> bitsimple;
-    std::vector<double> init_corr;
-
     randomFactory()->setNRandomNumberThreads(n_producer_threads);
 
     // Set the random number generation mode as requested
     auto const gr_ptr = newRandomProxy(rnr_production_mode);
+    auto &gr = *gr_ptr;
 
     std::ofstream ofs(result_file);
     if(!ofs) {
@@ -393,134 +221,63 @@ int main(int argc, char **argv) {
         << 100.5 << ");" << '\n'
         << '\n';
 
-    // In this test correlations between sequential random numbers (with same proxy/seed) are sought for
+    std::uniform_real_distribution<double> uniform_01(0., 1.);
+
+    // Correlations between successive numbers of one proxy
+    for(std::size_t i = 0; i < n_entries; i++) {
+        double const first = uniform_01(gr);
+        ofs << "  evenSelfCorrelation->Fill(" << first << ", " << uniform_01(gr) << ");" << '\n';
+    }
+    ofs << '\n';
+
+    // Correlations between the numbers of two proxies, drawn alternately
     {
-        std::uniform_real_distribution<double> uniform_real_distribution(0., 1.);
-        for(i = 0; i < n_entries; i++) {
-            ofs << "  evenSelfCorrelation->Fill(" << uniform_real_distribution(*gr_ptr) << ", "
-                << uniform_real_distribution(*gr_ptr) << ");" << '\n';
+        auto const gr_ptr_one = newRandomProxy(rnr_production_mode);
+        auto const gr_ptr_two = newRandomProxy(rnr_production_mode);
+        for(std::size_t i = 0; i < n_entries; i++) {
+            ofs << "  evenRNGCorrelation->Fill(" << uniform_01(*gr_ptr_one) << ", "
+                << uniform_01(*gr_ptr_two) << ");" << '\n';
+            ofs << "  rngDiff->Fill(double(" << i << "), "
+                << uniform_01(*gr_ptr_one) - uniform_01(*gr_ptr_two) << ");" << '\n';
         }
         ofs << '\n';
     }
 
-    // In this test correlations between subsequent numbers of two generators (with different seeds) are sought for
-    auto const gr_ptr_one = newRandomProxy(rnr_production_mode);
-    auto const gr_ptr_two = newRandomProxy(rnr_production_mode);
+    std::normal_distribution<double> normal(-3., 1.);
+    Gem::Hap::GBiNormalDistributionT<double> bi_normal(-3, 0.5, 0.5, 3.);
+    std::uniform_int_distribution<std::int32_t> uniform_int;
+    std::bernoulli_distribution weighted_bool(0.7); // about 70 % true values
+    std::bernoulli_distribution uniform_bool;
 
-    {
-        std::uniform_real_distribution<double> uniform_real_distribution(0., 1.);
-        for(i = 0; i < n_entries; i++) {
-            ofs << "  evenRNGCorrelation->Fill(" << uniform_real_distribution(*gr_ptr_one) << ", "
-                << uniform_real_distribution(*gr_ptr_two) << ");" << '\n';
-            ofs << "  rngDiff->Fill(double(" << i << "), "
-                << uniform_real_distribution(*gr_ptr_one) - uniform_real_distribution(*gr_ptr_two)
-                << ");" << '\n';
-        }
+    fill(ofs, "gauss", n_entries, [&] { return normal(gr); });
+    fill(ofs, "dgauss", n_entries, [&] { return bi_normal(gr); });
+    for(auto const &[histogram, sigma] :
+        {std::pair{"expGauss01", 0.1},
+         std::pair{"expGauss02", 0.2},
+         std::pair{"expGauss04", 0.4},
+         std::pair{"expGauss08", 0.8},
+         std::pair{"expGauss16", 1.6}}) {
+        fill(ofs, histogram, n_entries, [&] {
+            return std::exp(normal(gr, std::normal_distribution<double>::param_type(0., sigma)));
+        });
     }
+    fill(ofs, "even", n_entries, [&] { return uniform_01(gr); });
+    fill(ofs, "evenwb", n_entries, [&] {
+        return uniform_01(gr, std::uniform_real_distribution<double>::param_type(-3., 2.));
+    });
+    fill(ofs, "discrete", n_entries, [&] {
+        return uniform_int(gr, std::uniform_int_distribution<std::int32_t>::param_type(0, 10));
+    });
+    fill(ofs, "discretewb", n_entries, [&] {
+        return uniform_int(gr, std::uniform_int_distribution<std::int32_t>::param_type(-3, 10));
+    });
+    fill(ofs, "bitprob", n_entries, [&] { return weighted_bool(gr) ? 1 : 0; });
+    fill(ofs, "bitsimple", n_entries, [&] { return uniform_bool(gr) ? 1 : 0; });
 
-    // In this test, a number of GRandomT objects are instantiated and their
-    // initial values (after a number of calls) are asked for. There should be no
-    // correlation.
-    {
-        std::uniform_real_distribution<double> uniform_real_distribution(0., 1.);
-        for(i = 1; i <= 10; i++) {
-            auto const gr_ptr_seed = newRandomProxy(rnr_production_mode);
-            init_corr.push_back(uniform_real_distribution(*gr_ptr_seed));
-        }
-    }
-
-    createRandomVector<double>(gaussian, DistType::GAUSSIAN, n_entries, gr_ptr);
-    createRandomVector<double>(doublegaussian, DistType::DOUBLEGAUSSIAN, n_entries, gr_ptr);
-    createRandomVector<double>(even, DistType::EVEN, n_entries, gr_ptr);
-    createRandomVector<double>(evenwithboundaries, DistType::EVENWITHBOUNDARIES, n_entries, gr_ptr);
-    createRandomVector<std::int32_t>(discrete, DistType::DISCRETE, n_entries, gr_ptr);
-    createRandomVector<std::int32_t>(discretebound, DistType::DISCRETEBOUND, n_entries, gr_ptr);
-    createRandomVector<std::int32_t>(bitprob, DistType::BITPROB, n_entries, gr_ptr);
-    createRandomVector<std::int32_t>(bitsimple, DistType::BITSIMPLE, n_entries, gr_ptr);
-    createRandomVector<double>(expgauss01, DistType::EXPGAUSS01, n_entries, gr_ptr);
-    createRandomVector<double>(expgauss02, DistType::EXPGAUSS02, n_entries, gr_ptr);
-    createRandomVector<double>(expgauss04, DistType::EXPGAUSS04, n_entries, gr_ptr);
-    createRandomVector<double>(expgauss08, DistType::EXPGAUSS08, n_entries, gr_ptr);
-    createRandomVector<double>(expgauss16, DistType::EXPGAUSS16, n_entries, gr_ptr);
-
-    if(gaussian.size() != n_entries || doublegaussian.size() != n_entries ||
-       even.size() != n_entries || evenwithboundaries.size() != n_entries ||
-       discrete.size() != n_entries || discretebound.size() != n_entries ||
-       bitprob.size() != n_entries || bitsimple.size() != n_entries ||
-       expgauss01.size() != n_entries || expgauss02.size() != n_entries ||
-       expgauss04.size() != n_entries || expgauss08.size() != n_entries ||
-       expgauss16.size() != n_entries) {
-        std::cout << "Error: received invalid sizes for at least one vector" << '\n';
-        return 1;
-    }
-
-    for(i = 0; i < n_entries; i++) {
-        ofs << "  gauss->Fill(" << gaussian.at(i) << ");" << '\n';
-    }
-    ofs << '\n';
-
-    for(i = 0; i < n_entries; i++) {
-        ofs << "  dgauss->Fill(" << doublegaussian.at(i) << ");" << '\n';
-    }
-    ofs << '\n';
-
-    for(i = 0; i < n_entries; i++) {
-        ofs << "  expGauss01->Fill(" << expgauss01.at(i) << ");" << '\n';
-    }
-    ofs << '\n';
-
-    for(i = 0; i < n_entries; i++) {
-        ofs << "  expGauss02->Fill(" << expgauss02.at(i) << ");" << '\n';
-    }
-    ofs << '\n';
-
-    for(i = 0; i < n_entries; i++) {
-        ofs << "  expGauss04->Fill(" << expgauss04.at(i) << ");" << '\n';
-    }
-    ofs << '\n';
-
-    for(i = 0; i < n_entries; i++) {
-        ofs << "  expGauss08->Fill(" << expgauss08.at(i) << ");" << '\n';
-    }
-    ofs << '\n';
-
-    for(i = 0; i < n_entries; i++) {
-        ofs << "  expGauss16->Fill(" << expgauss16.at(i) << ");" << '\n';
-    }
-    ofs << '\n';
-
-    for(i = 0; i < n_entries; i++) {
-        ofs << "  even->Fill(" << even.at(i) << ");" << '\n';
-    }
-    ofs << '\n';
-
-    for(i = 0; i < n_entries; i++) {
-        ofs << "  evenwb->Fill(" << evenwithboundaries.at(i) << ");" << '\n';
-    }
-    ofs << '\n';
-
-    for(i = 0; i < n_entries; i++) {
-        ofs << "  discrete->Fill(" << discrete.at(i) << ");" << '\n';
-    }
-    ofs << '\n';
-
-    for(i = 0; i < n_entries; i++) {
-        ofs << "  discretewb->Fill(" << discretebound.at(i) << ");" << '\n';
-    }
-    ofs << '\n';
-
-    for(i = 0; i < n_entries; i++) {
-        ofs << "  bitprob->Fill(" << bitprob.at(i) << ");" << '\n';
-    }
-    ofs << '\n';
-
-    for(i = 0; i < n_entries; i++) {
-        ofs << "  bitsimple->Fill(" << bitsimple.at(i) << ");" << '\n';
-    }
-    ofs << '\n';
-
-    for(i = 1; i <= 10; i++) {
-        ofs << "  initCorrelation->Fill(" << i << ", " << init_corr.at(i - 1) << ");" << '\n';
+    // The first number of each of ten new proxies: no correlation should show
+    for(std::size_t i = 1; i <= 10; i++) {
+        auto const gr_ptr_seed = newRandomProxy(rnr_production_mode);
+        ofs << "  initCorrelation->Fill(" << i << ", " << uniform_01(*gr_ptr_seed) << ");" << '\n';
     }
     ofs << '\n';
 

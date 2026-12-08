@@ -61,7 +61,7 @@ GEM_ADD_BEST_OF_TEST(NAME GLoadableIndividual ATTEMPTS 3 BEST_BELOW 1e-2
 SET_TESTS_PROPERTIES(GLoadableIndividual PROPERTIES LABELS "geneva;example" TIMEOUT 120)
 GEM_TEST_SIZE(GLoadableIndividual S)
 
-# No cuRAND error text on stderr at exit (the GCudaRNG teardown in hap/src/GCUDARng.cu). At process
+# No cuRAND error text on stderr at exit (the GCudaRNG teardown in hap/src/GCUDARng.cpp). At process
 # exit the CUDA runtime unloads while the GRandomFactory's producer threads may still be refilling
 # on the GPU; cuRAND reports that as CURAND_STATUS_LAUNCH_FAILURE, and the cuRAND error path must
 # recognise that as shutdown instead of printing "cuRAND call failed" to stderr. This module

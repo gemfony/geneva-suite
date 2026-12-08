@@ -47,7 +47,6 @@
 #include "common/concurrency/GAgingStoreT.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
 #include "common/concurrency/GContentAddressedStoreT.hpp"
-#include "common/concurrency/GSPMCStagingRingT.hpp"
 #include "common/concurrency/GThreadSafeKeyedStoreT.hpp"
 #include "common/concurrency/GThreadSafeSetT.hpp"
 
@@ -156,45 +155,6 @@ bool demoCompletionLatch() {
 }
 
 /**
- * @brief Demonstrates GSPMCStagingRingT: a lock-free ring of bulk-filled pools refilled by one
- * background producer ahead of a claim cursor (the Hap RNG prefetch substrate). Here a trivial fill
- * paints a sentinel; readers claim chunks and must only ever see filled words.
- * @return true iff every demonstrated invariant held.
- */
-bool demoSpmcStagingRing() {
-    std::cout << "== GSPMCStagingRingT ==\n";
-    bool ok = true;
-
-    constexpr std::size_t K_CHUNK_WORDS = 8;
-    constexpr std::uint64_t K_SENTINEL = 0xC0FFEEULL;
-
-    // The fill callback bulk-populates one pool's worth of words; it runs only on the producer thread.
-    GSPMCStagingRingT<K_CHUNK_WORDS> ring([](std::uint64_t *dst, std::size_t n) {
-        for(std::size_t i = 0; i < n; ++i) {
-            dst[i] = K_SENTINEL;
-        }
-    });
-
-    // In-place read of a claimed chunk.
-    const std::uint64_t *span = ring.claimSpan();
-    for(std::size_t i = 0; i < K_CHUNK_WORDS; ++i) {
-        ok = ok && span[i] == K_SENTINEL;
-    }
-
-    // Copy-out read of the next chunk into a private buffer.
-    std::uint64_t buf[K_CHUNK_WORDS] = {0};
-    ring.copyChunkInto(buf);
-    for(unsigned long long const w : buf) {
-        ok = ok && w == K_SENTINEL;
-    }
-
-    std::cout << "  claimed 2 chunks of " << K_CHUNK_WORDS << " words; all words == sentinel? "
-              << std::boolalpha << ok << "\n";
-    std::cout << "  -> " << (ok ? "OK" : "FAILED") << "\n";
-    return ok;
-}
-
-/**
  * @brief Demonstrates GAgingStoreT: an epoch-stamped store with a keyed face and a FIFO face, both
  * aged by TTL + capacity (retain un-returned originals by id, park late arrivals for a reader to
  * reap). @return true iff every demonstrated invariant held.
@@ -262,7 +222,6 @@ int main() {
     ok = demoContentAddressedStore() && ok;
     ok = demoThreadSafeKeyedStore() && ok;
     ok = demoCompletionLatch() && ok;
-    ok = demoSpmcStagingRing() && ok;
     ok = demoAgingStore() && ok;
     ok = demoThreadSafeSet() && ok;
 

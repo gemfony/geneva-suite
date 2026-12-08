@@ -62,13 +62,14 @@ IF ( HAP_AARCH64_CXX AND HAP_QEMU_AARCH64 )
 		SET ( _src ${CMAKE_CURRENT_SOURCE_DIR}/neon_crossarch_selftest.cpp )
 		SET ( _bin ${CMAKE_CURRENT_BINARY_DIR}/neon_crossarch_selftest )
 		SET ( _inc ${PROJECT_SOURCE_DIR}/libs/hap/include )
+		SET ( _src_dir ${PROJECT_SOURCE_DIR}/libs/hap/src )
 
 		ADD_CUSTOM_COMMAND (
 			OUTPUT  ${_bin}
-			COMMAND ${HAP_AARCH64_CXX} -std=c++23 -O2 -static -I ${_inc} ${_src} -o ${_bin}
+			COMMAND ${HAP_AARCH64_CXX} -std=c++23 -O2 -static -I ${_inc} -I ${_src_dir} ${_src} -o ${_bin}
 			DEPENDS ${_src}
 			        ${_inc}/hap/GXoshiro256pp.hpp
-			        ${_inc}/hap/GXoshiro256ppSIMD.hpp
+			        ${_src_dir}/GXoshiro256ppSIMD.hpp
 			COMMENT "Cross-compiling Hap NEON self-test for AArch64"
 			VERBATIM )
 

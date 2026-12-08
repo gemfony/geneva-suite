@@ -107,24 +107,41 @@ void producerThreadCreationHook() {
 /******************************************************************************/
 /**
  * The state of one start of producer threads, shared by the call that starts them and by each of them:
- * how many are at which stage of their start, and the latch that the call waits on. A producer is first
- * building its random-number engine (on the GPU: its CUDA context, stream and cuRAND generator), then
- * filling its first container; when that is done, or the producer has ended before, it counts down the
- * latch.
+ * the latch that the call waits on. A producer builds its random-number engine (on the GPU: its CUDA
+ * context, stream and cuRAND generator) and fills its first container; when that is done, or the
+ * producer has ended before, it counts down the latch.
  */
 struct GRandomFactory::GProducerStart {
     /** @brief Prepares the start of n producers @param n The number of producers */
     explicit GProducerStart(std::uint16_t n)
       : n_producers(n)
-      , n_building(n)
       , finished(n) { /* nothing */
     }
 
-    std::uint16_t n_producers;             ///< How many producers this start launched
-    std::atomic<std::size_t> n_building;   ///< How many are building their engine
-    std::atomic<std::size_t> n_filling{0}; ///< How many are filling their first container
+    std::uint16_t n_producers;                           ///< How many producers this start launched
     Gem::Common::Concurrency::GCompletionLatch finished; ///< Counted down by each producer once
 };
+
+/******************************************************************************/
+/**
+ * @brief Builds the package and fills all of it from the backend.
+ *
+ * @param backend The fill backend of the producer that builds the package
+ */
+GRandomContainer::GRandomContainer(Detail::GFillBackend &backend) {
+    backend.generate(r_.data(), r_.size());
+}
+
+/******************************************************************************/
+/**
+ * @brief Refills the words that were read, [0, current_pos_), and resets the cursor.
+ *
+ * @param backend The fill backend of the producer that refills the package
+ */
+void GRandomContainer::refresh(Detail::GFillBackend &backend) {
+    backend.generate(r_.data(), current_pos_);
+    current_pos_ = 0;
+}
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
@@ -143,11 +160,8 @@ GRandomFactory::~GRandomFactory() {
 /**
  * @brief Finalization code for the GRandomFactory.
  *
- * All producer threads are flagged to stop and the fresh/return buffers are
- * closed to wake any producer parked in a blocking push(); the function then
- * waits for the threads to join. This performs useful work only on the first
- * call and returns immediately on subsequent calls, so it can be called as
- * often as you wish.
+ * Closes the fresh and return buffers, which ends every producer at its next push (and wakes one
+ * that waits in a push), and joins the producer threads. Only the first call does anything.
  */
 void GRandomFactory::finalize() {
     // Only allow one finalization action to be carried out
@@ -155,10 +169,6 @@ void GRandomFactory::finalize() {
         return;
     }
 
-    // Flag all threads to stop
-    threads_stop_requested_.store(true);
-    // Wake any producer parked in a blocking push() so it observes the stop flag
-    // and exits -- otherwise join_all() below would deadlock on a full buffer.
     p_fresh_bfr_.close();
     p_ret_bfr_.close();
     // Wait for all threads to return
@@ -217,7 +227,7 @@ seed_type GRandomFactory::getSeed() {
     // the very same values into seed_collection_ on every refill, so the seeds handed out
     // would repeat with a period of seed_collection_.size() -- two RNGs seeded that far
     // apart would produce identical streams.
-    if(not seeding_has_started_ || seed_cit_ == seed_collection_.end()) {
+    if(seed_cit_ == seed_collection_.end()) {
         std::array<std::random_device::result_type, SEED_SEQ_ENTROPY_WORDS> entropy{};
         for(auto &entropy_word : entropy) {
             entropy_word = nondet_rng_();
@@ -233,7 +243,6 @@ seed_type GRandomFactory::getSeed() {
             seed_collection_[i] = static_cast<seed_type>(seed);
         }
         seed_cit_ = seed_collection_.begin();
-        seeding_has_started_.store(true);
     }
 
     seed_type const result = *seed_cit_;
@@ -370,9 +379,9 @@ std::unique_ptr<GRandomContainer> GRandomFactory::getNewRandomContainer() {
 
         // Nothing came, and no producer is left that could still deliver: every one has ended with an
         // error. Waiting on would last for ever, so the draw fails with the reason. (At shutdown the
-        // producers end as well; finalize() has then asked them to stop, and the caller sees
+        // producers end as well; finalize() has then closed the buffers, and the caller sees
         // finalized().)
-        if(0 == n_living_producers_.load() && not threads_stop_requested_.load()) {
+        if(0 == n_living_producers_.load() && not p_fresh_bfr_.is_closed()) {
             std::string last_error;
             {
                 std::unique_lock<std::mutex> const tc_lk(thread_creation_mutex_);
@@ -412,38 +421,33 @@ GRandomFactory::startProducers(std::uint16_t n_new) {
     // Shared with every new producer: the latch must outlive the last count_down() (see GCompletionLatch)
     auto start = std::make_shared<GProducerStart>(n_new);
     std::uint16_t n_started = 0;
-    try {
-        for(; n_started < n_new; n_started++) {
-            // Counted before it runs: the producer counts itself out when it ends
-            n_living_producers_.fetch_add(1);
-            try {
-                producerThreadCreationHook();
-                producer_threads_.create_thread([this, start] {
-                    this->producer(this->getSeed(), start);
-                });
-            }
-            catch(...) {
-                n_living_producers_.fetch_sub(1);
+    for(; n_started < n_new; n_started++) {
+        // Counted before it runs: the producer counts itself out when it ends
+        n_living_producers_.fetch_add(1);
+        try {
+            producerThreadCreationHook();
+            producer_threads_.create_thread([this, start] {
+                this->producer(this->getSeed(), start);
+            });
+        }
+        catch(...) {
+            n_living_producers_.fetch_sub(1);
+            if(0 == n_started) {
                 throw;
             }
+            GEM_LOGGER << "Only " << n_started << " of " << n_new
+                       << " producer thread(s) could be started:" << '\n'
+                       << Gem::Common::describeException(std::current_exception()) << '\n'
+                       << "Random-number production goes on with " << n_started
+                       << " producer thread(s)." << '\n'
+                       << GEM_WARNING;
+            break;
         }
-    }
-    catch(const std::exception &e) {
-        if(0 == n_started) {
-            throw;
-        }
-        GEM_LOGGER << "Only " << n_started << " of " << n_new
-                   << " producer thread(s) could be started:" << '\n'
-                   << e.what() << '\n'
-                   << "Random-number production goes on with " << n_started
-                   << " producer thread(s)." << '\n'
-                   << GEM_WARNING;
     }
 
-    // The producers that were never started neither build an engine nor count down the latch
+    // The producers that were never started do not count down the latch
     const auto n_missing = static_cast<std::size_t>(n_new - n_started);
     start->n_producers = n_started;
-    start->n_building.fetch_sub(n_missing);
     for(std::size_t i = 0; i < n_missing; i++) {
         std::ignore = start->finished.count_down();
     }
@@ -467,7 +471,7 @@ GRandomFactory::startProducers(std::uint16_t n_new) {
  * and finish close together.
  *
  * The wait has no time limit: a start that never ends cannot be left behind safely. So that a wedged
- * device is seen as such, a warning names how many producers are at which stage of their start after
+ * device is seen as such, a warning names how many producers have not finished their start after
  * 10 s, and again every 60 s while the wait goes on.
  *
  * @param start The state of the start, as startProducers() returned it
@@ -480,10 +484,8 @@ void GRandomFactory::awaitStart(GProducerStart &start) {
             << "The start of " << start.finished.remaining() << " of " << start.n_producers
             << " producer thread(s) has not finished after "
             << std::format("{:.3f}", waiting.elapsedSeconds()) << " s:" << '\n'
-            << start.n_building.load()
-            << " still building its random-number engine (on a GPU: its CUDA"
-            << " context, stream and cuRAND generator), " << start.n_filling.load()
-            << " still filling its first container." << '\n'
+            << "each is building its random-number engine (on a GPU: its CUDA context, stream and"
+            << " cuRAND generator) or filling its first container." << '\n'
             << "The call that starts random-number production waits for them; a GPU that does not"
             << " answer keeps it waiting." << '\n'
             << GEM_WARNING;
@@ -511,25 +513,17 @@ void GRandomFactory::awaitStart(GProducerStart &start) {
  * @param seed A seed for this producer thread's local random number generator
  * @param start The state of the start this producer belongs to; it reports its stages there
  */
-// NOLINTNEXTLINE(readability-function-size): one thread body; its local start report serves only this loop
 void GRandomFactory::producer(seed_type seed, std::shared_ptr<GProducerStart> start) {
-    // Reports the stages of this producer's start: that its engine is built, and -- exactly once --
-    // that the start has finished: after its first fill, or, through the destructor, on any path that
-    // leaves the producer before it (an exception, a closed buffer).
+    // Reports, exactly once, that this producer's start has finished: after its first fill, or,
+    // through the destructor, on any path that leaves the producer before it (an exception, a closed
+    // buffer).
     struct GStartReport {
         explicit GStartReport(std::shared_ptr<GProducerStart> s)
           : start(std::move(s)) { /* nothing */
         }
         std::shared_ptr<GProducerStart> start;
-        bool built = false;
-        void engineBuilt() {
-            built = true;
-            start->n_filling.fetch_add(1);
-            start->n_building.fetch_sub(1);
-        }
         void operator()() {
             if(start) {
-                (built ? start->n_filling : start->n_building).fetch_sub(1);
                 Detail::gpuRandomSourceStartStage(GpuSourceStartStage::START_FINISHED);
                 std::ignore = start->finished.count_down();
                 start.reset();
@@ -545,51 +539,23 @@ void GRandomFactory::producer(seed_type seed, std::shared_ptr<GProducerStart> st
         }
     } report_start(std::move(start));
 
-    // Keeps this producer's error for a draw that finds no producer left. The start is reported as
-    // finished first: setNRandomNumberThreads() holds thread_creation_mutex_ while it waits for a start.
-    const auto keep_error = [&](std::string const &what) {
-        report_start();
-        std::unique_lock<std::mutex> const tc_lk(thread_creation_mutex_);
-        last_producer_error_ = what;
-    };
-
     try {
-        // The fill backend picks -- once -- the engine of this build (GPU cuRAND when
-        // GPU use is allowed and a device is present, else the SIMD xoshiro256++,
-        // else the scalar engine) and logs the CUDA decision once for the whole
-        // process. It duck-types as a bulk URBG, so containers (re)fill straight
-        // from it. The engine-selection / fall-back policy lives entirely in
-        // GFillBackend and is shared with the staged source.
+        // The fill backend picks, once, the engine of this producer (GFillBackend.hpp)
         Detail::GFillBackend backend(static_cast<std::uint64_t>(seed));
-        report_start.engineBuilt();
-
-        // Fills (fresh=true) or refreshes (fresh=false) a container from the backend.
-        const auto fill = [&](std::unique_ptr<GRandomContainer> &cont, bool fresh) {
-            if(fresh) {
-                // random_container's constructor is private to its friend, this factory, so
-                // make_unique cannot reach it.
-                // NOLINTNEXTLINE(modernize-make-unique)
-                cont.reset(new GRandomContainer(backend));
-            }
-            else {
-                cont->refresh(backend);
-            }
-        };
 
         std::unique_ptr<GRandomContainer> p;
-
-        while(not threads_stop_requested_) {
-            // First we try to retrieve a "recycled" item from the p_ret_bfr_ buffer. If this
-            // fails (likely because the buffer is empty), we create a new item instead
+        for(;;) {
+            // A package handed back (returnUsedPackage() admits no empty pointer) is refilled where
+            // it was read; without one, a new package is made
             if(auto recycled = p_ret_bfr_.try_pop()) {
-                // returnUsedPackage() admits no empty pointer
                 p = std::move(*recycled);
-
-                // Replace "used" random numbers with new ones
-                fill(p, /*fresh=*/false);
+                p->refresh(backend);
             }
-            else { // O.k., so we need to create a new container
-                fill(p, /*fresh=*/true);
+            else {
+                // The constructor is private to its friend, this factory, so make_unique cannot
+                // reach it
+                // NOLINTNEXTLINE(modernize-make-unique)
+                p.reset(new GRandomContainer(backend));
             }
             report_start(); // a no-op after the first fill
 
@@ -618,7 +584,11 @@ void GRandomFactory::producer(seed_type seed, std::shared_ptr<GProducerStart> st
                    << "This producer thread will now terminate cleanly. Random-number" << '\n'
                    << "production continues on the remaining producer threads, if any." << '\n'
                    << GEM_WARNING;
-        keep_error(what);
+        // Kept for a draw that finds no producer left. The start is reported as finished first:
+        // setNRandomNumberThreads() holds thread_creation_mutex_ while it waits for a start.
+        report_start();
+        std::unique_lock<std::mutex> const tc_lk(thread_creation_mutex_);
+        last_producer_error_ = what;
     }
 
     // Counted out after its error is kept, so that a draw that sees no producer left finds the error
@@ -657,35 +627,19 @@ GGpuSourceStartHold &gpuSourceStartHold(GpuSourceStartStage stage) {
 /**
  * @brief Process-lifetime guard that brackets the global random-number factory around main().
  *
- * A single object with static storage duration, living in the hap library. It is constructed during
- * this shared library's dynamic initialization -- i.e. BEFORE main() -- and destroyed at library
- * unload / static teardown -- i.e. AFTER main() returns. Its constructor brings the factory online and
- * its destructor finalizes it exactly once (joining the producer threads and closing the buffers).
+ * One object with static storage duration in the hap library: built during the library's dynamic
+ * initialization, before main(), and destroyed after main() returns, when it finalizes the factory
+ * once (closing the buffers, joining the producers). Only this guard finalizes the factory, so no
+ * short-lived user object can end it during a run.
  *
- * Making the factory's finalize the responsibility of this ONE library-global -- rather than of
- * every initializing object of a user -- is what keeps a short-lived one from tearing the shared
- * factory down mid-run (a finalized factory can never hand out another random-number container, so
- * every later consumer would spin/throw; see GRandomT::getNewRandomContainer()). finalize() is
- * idempotent, so the factory's own destructor calling it again when the singleton storage is
- * released is a harmless no-op.
- *
- * Ordering is correct by construction: because the RNG consumers (every library that draws from
- * hap) depend on this library, their statics are destroyed BEFORE this guard's destructor runs, so
- * nothing still draws random numbers when the producers are joined. And because the guard's
- * constructor lazily builds the factory singleton, that singleton's storage completes construction
- * during this guard's construction and is therefore destroyed AFTER it -- so randomFactory() is
- * still valid inside the guard's destructor. (This relies on hap being a shared library, whose
- * object files are all loaded; if hap is ever linked statically and this TU's guard is dropped by
- * the linker, behaviour falls back to the factory being finalized by its own singleton destructor
- * -- correct, just less deterministically timed. No functional regression either way.)
+ * The order is right by construction: the libraries that draw from hap depend on it, so their statics
+ * are destroyed before this guard and nothing draws any more when the producers are joined; and the
+ * factory singleton, built inside the guard's constructor, is destroyed after the guard. The guard
+ * holds a strong reference to the factory, so finalize() always runs on a live object. If hap were
+ * linked statically and the linker dropped this guard, the factory's own destructor would finalize it.
  */
 namespace {
 struct GRandomFactoryLifecycleGuard {
-    // Acquire and HOLD a strong reference to the factory. This is what makes the destructor safe against
-    // static-destruction ORDER: the factory object cannot be torn down while this guard is alive, so the
-    // finalize() below always runs against a live factory (and we never re-enter the GSingletonT storage
-    // at teardown, where it may already be gone). Constructing factory_ is what brings the singleton
-    // online before main(); no further initialization call is needed (producer threads start lazily).
     GRandomFactoryLifecycleGuard()
       : factory_(randomFactory()) { /* see above */
     }
