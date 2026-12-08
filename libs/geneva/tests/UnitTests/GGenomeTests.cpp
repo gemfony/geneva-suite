@@ -178,7 +178,7 @@ public:
     }
 
     /** @brief The OA-owned Gauss adaption config for this genome's double group(s). */
-    OA::GAdaptionConfig getAdaptionConfig() const {
+    [[nodiscard]] OA::GAdaptionConfig getAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
         for(std::size_t i = 0; i < cfg.doubleGroups().size(); i++) {
             cfg.groupDouble(i).gauss(
@@ -193,7 +193,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         return {std::ranges::fold_left(
             v | std::views::transform([](double x) { return x * x; }),
@@ -255,7 +255,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         return {std::ranges::fold_left(
             v | std::views::transform([](double x) { return x * x; }),
@@ -1606,7 +1606,7 @@ public:
     }
 
     /** @brief The OA-owned config: a bi-Gauss adaptor on the FP group, flip adaptors on the int + bool groups. */
-    OA::GAdaptionConfig getAdaptionConfig() const {
+    [[nodiscard]] OA::GAdaptionConfig getAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
         cfg.groupDouble(0).biGauss(
             {.sigma1 = 0.5,
@@ -1629,7 +1629,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         return {0.};
     }
 };
@@ -1654,7 +1654,7 @@ public:
     }
 
     /** @brief The OA-owned config: an integer Gauss adaptor on groups 0..2, a flip adaptor on group 3. */
-    OA::GAdaptionConfig getAdaptionConfig() const {
+    [[nodiscard]] OA::GAdaptionConfig getAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
         cfg.groupInt32(0).int32Gauss(
             {.sigma = 0.2,
@@ -1682,7 +1682,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         return {0.};
     }
 };
@@ -1705,7 +1705,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         return {std::ranges::fold_left(
             v | std::views::transform([](double x) { return x * x; }),
@@ -1741,7 +1741,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         return {std::ranges::fold_left(
             v | std::views::transform([](double x) { return x * x; }),
@@ -1778,7 +1778,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         return {
             std::ranges::fold_left(

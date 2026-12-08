@@ -743,7 +743,7 @@ protected:
      * @param v The meta-optimised tunable parameters (by name; see readTuned())
      * @return An OA-owned single-Gauss adaption config for the sub-individuals
      */
-    auto buildSubAdaptionConfig(const std::map<std::string, double> &v) const {
+    [[nodiscard]] auto buildSubAdaptionConfig(const std::map<std::string, double> &v) const {
         namespace Knob = OA::EaTunable;
         double const min_sigma = v.at(Knob::MIN_SIGMA);
         double const sigma_range = v.at(Knob::SIGMA_RANGE);
@@ -788,7 +788,8 @@ protected:
      * @param measurements The per-run solver-call / iteration / best-evaluation accumulators
      * @return The raw result vector for this meta-individual
      */
-    std::vector<double> assembleEvaluationResult(const SubRunMeasurements &measurements) const {
+    [[nodiscard]] std::vector<double>
+    assembleEvaluationResult(const SubRunMeasurements &measurements) const {
         std::tuple<double, double> sd = Gem::Common::standardDeviation(measurements.solver_calls);
         std::tuple<double, double> itmean = Gem::Common::standardDeviation(measurements.iterations);
         std::tuple<double, double> best_mean =

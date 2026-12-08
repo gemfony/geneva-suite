@@ -175,7 +175,7 @@ public:
     }
 
     /** @brief The OA-owned Gauss adaption config for this genome's single double group. */
-    OA::GAdaptionConfig testAdaptionConfig() const {
+    [[nodiscard]] OA::GAdaptionConfig testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
         cfg.groupDouble(0).gauss(
             {.sigma = 0.5,
@@ -188,7 +188,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         double s = 0.;
         for(double const x : v) {
@@ -238,7 +238,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         double s = 0.;
         for(double const x : v) {
@@ -268,7 +268,7 @@ public:
     }
 
     /** @brief The OA-owned bi-gaussian adaption config for this genome's single double group. */
-    OA::GAdaptionConfig testAdaptionConfig() const {
+    [[nodiscard]] OA::GAdaptionConfig testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
         // sigma1, sigmaSigma1, minSigma1, maxSigma1, sigma2, sigmaSigma2, minSigma2, maxSigma2,
         // delta, sigmaDelta, minDelta, maxDelta, adProb
@@ -291,7 +291,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         double s = 0.;
         for(double const x : v) {
@@ -316,14 +316,14 @@ public:
     }
 
     /** @brief The OA-owned flip adaption config for this genome's single int32 group. */
-    OA::GAdaptionConfig testAdaptionConfig() const {
+    [[nodiscard]] OA::GAdaptionConfig testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
         cfg.groupInt32(0).flip({.adaption_probability = 1.0});
         return cfg;
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<std::int32_t>();
         double s = 0.;
         for(std::int32_t const x : v) {
@@ -347,14 +347,14 @@ public:
     }
 
     /** @brief The OA-owned flip adaption config for this genome's single bool group. */
-    OA::GAdaptionConfig testAdaptionConfig() const {
+    [[nodiscard]] OA::GAdaptionConfig testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
         cfg.groupBool(0).flip({.adaption_probability = 0.25});
         return cfg;
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<bool>();
         double false_count = 0.;
         for(bool const x : v) {
@@ -385,7 +385,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         double s = 0.;
         for(double const x : v) {
@@ -427,7 +427,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<std::int32_t>();
         {
             std::scoped_lock const lock(g_scan_probe_mutex);
@@ -450,7 +450,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<bool>();
         {
             std::scoped_lock const lock(g_scan_probe_mutex);
@@ -474,7 +474,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const b = this->parameterValues<bool>();
         auto const x = this->parameterValues<double>();
         {
@@ -498,7 +498,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         {
             std::scoped_lock const lock(g_scan_probe_mutex);
@@ -530,7 +530,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         double const x = this->parameterValues<double>()[0];
         std::int32_t const i = this->parameterValues<std::int32_t>()[0];
         bool const flag = this->parameterValues<bool>()[0];
@@ -562,7 +562,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         {
             std::scoped_lock const lock(g_scan_probe_mutex);
@@ -588,7 +588,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         return {v[0] * v[0]};
     }
@@ -616,7 +616,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         double s = 0.;
         for(double const x : v) {
@@ -644,7 +644,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         auto const iv = this->parameterValues<std::int32_t>();
         double s = 0.;
@@ -678,7 +678,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         return {0.};
     }
 };
@@ -694,7 +694,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         return {0.};
     }
 };
@@ -3170,7 +3170,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         double s = 0.;
         for(std::size_t k = 0; k < v.size(); ++k) {
@@ -3384,7 +3384,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->internalFpValues(ActivityMode::ADAPTED);
         return {(v[0] * v[0]) + (4. * v[1] * v[1])};
     }
@@ -3490,7 +3490,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         return {std::copysign(
             std::numeric_limits<double>::infinity(),
             this->parameterValues<double>()[0]
@@ -4200,7 +4200,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         std::vector<double> point;
         auto const append = [this, &point]<typename T>(std::type_identity<T>) {
             if(this->countParameters<T>() > 0) {
@@ -5208,7 +5208,7 @@ public:
     }
 
     /** @brief A Gauss adaption config for the EA (sep-CMA needs none). */
-    OA::GAdaptionConfig testAdaptionConfig() const {
+    [[nodiscard]] OA::GAdaptionConfig testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
         cfg.groupDouble(0).gauss(
             {.sigma = 0.5,
@@ -5221,7 +5221,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         double f1 = 0.;
         double f2 = 0.;
@@ -5250,7 +5250,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         double const f1 = (v[0] * v[0]) + (v[1] * v[1]);
         return {f1, -f1};

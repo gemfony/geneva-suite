@@ -200,7 +200,7 @@ public:
 
 protected:
     /** @brief The mean best fitness of the runs */
-    std::vector<double> evaluate() const override;
+    [[nodiscard]] std::vector<double> evaluate() const override;
 
 private:
     std::string tuning_;                      ///< The tuning description, as JSON text

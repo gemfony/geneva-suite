@@ -536,7 +536,7 @@ public:
     /**
      * @brief Retrieves the type of the transfer function.
      */
-    TransferFunction transferFunction() const;
+    [[nodiscard]] TransferFunction transferFunction() const;
 
     /***************************************************************************/
     /**
@@ -926,7 +926,7 @@ protected:
     /**
      * @brief The evaluation hook: the training error of the network encoded by this individual's weights.
      */
-    std::vector<double> evaluate() const final;
+    [[nodiscard]] std::vector<double> evaluate() const final;
 
     /***************************************************************************/
 
@@ -950,7 +950,7 @@ private:
     /**
      * @brief The transfer function.
      */
-    double transfer(const double &value) const;
+    [[nodiscard]] double transfer(const double &value) const;
 
     /**
      * @brief The weights of the network, one vector per layer, read from the layers' containers

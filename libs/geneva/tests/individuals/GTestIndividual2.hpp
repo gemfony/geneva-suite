@@ -100,13 +100,13 @@ public:
      * @brief The OA-owned Gauss adaption config authoring every double group of this genome (used by the
      *  self-driven GStandaloneAdaptor benchmark / manual-test sites).
      */
-    OptimizationAlgorithms::GAdaptionConfig testAdaptionConfig() const;
+    [[nodiscard]] OptimizationAlgorithms::GAdaptionConfig testAdaptionConfig() const;
 
 protected:
     /**
      * @brief The evaluation hook: computes this individual's fitness.
      */
-    std::vector<double> evaluate() const final;
+    [[nodiscard]] std::vector<double> evaluate() const final;
 
 private:
     /** @brief The default constructor -- protected, as it is only needed for (de-)serialization purposes */

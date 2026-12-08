@@ -118,7 +118,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto values = this->parameterValues<double>();
         double sum = 0.;
         for(double const x : values) {

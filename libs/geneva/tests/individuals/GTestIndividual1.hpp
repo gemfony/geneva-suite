@@ -93,7 +93,7 @@ public:
      * @brief The OA-owned Gauss adaption config authoring this genome's single shared group (used by the
      *  self-driven modify hook + the data-oriented adaption unit tests).
      */
-    OptimizationAlgorithms::GAdaptionConfig testAdaptionConfig() const;
+    [[nodiscard]] OptimizationAlgorithms::GAdaptionConfig testAdaptionConfig() const;
 
     /**
      * @brief Changes this individual for the standard tests: the genome's change and one adaption
@@ -107,7 +107,7 @@ protected:
     /**
      * @brief The evaluation hook: computes this individual's fitness.
      */
-    std::vector<double> evaluate() const final;
+    [[nodiscard]] std::vector<double> evaluate() const final;
 };
 
 /******************************************************************************/

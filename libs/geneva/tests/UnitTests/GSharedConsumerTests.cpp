@@ -74,7 +74,7 @@ public:
         this->setGenome(b.build());
     }
 
-    OA::GAdaptionConfig testAdaptionConfig() const {
+    [[nodiscard]] OA::GAdaptionConfig testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
         cfg.groupDouble(0).gauss(
             {.sigma = 0.5,
@@ -87,7 +87,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         double s = 0.;
         for(double const x : v) {
@@ -113,7 +113,7 @@ public:
         this->setGenome(b.build());
     }
 
-    OA::GAdaptionConfig testAdaptionConfig() const {
+    [[nodiscard]] OA::GAdaptionConfig testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
         cfg.groupDouble(0).gauss(
             {.sigma = 0.5,
@@ -126,7 +126,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const inner = std::make_shared<OA::GEvolutionaryAlgorithm>();
         inner->settings().population_size = 4;
         inner->settings().n_parents = 2;

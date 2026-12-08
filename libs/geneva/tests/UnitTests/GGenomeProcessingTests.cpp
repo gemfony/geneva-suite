@@ -121,7 +121,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         return {std::ranges::fold_left(
             v | std::views::transform([](double x) { return x * x; }),
@@ -169,7 +169,7 @@ public:
 
 protected:
     /** @brief The evaluation hook: the sum of squares of the genome's external parameters (size-1 vector). */
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         return {std::ranges::fold_left(
             v | std::views::transform([](double x) { return x * x; }),
@@ -202,7 +202,7 @@ protected:
      * @brief The evaluation hook: one distinguishable criterion per parameter (main result first), returned
      * as the full raw result vector.
      */
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         return std::vector<double>{
             v.at(0) * v.at(0),
@@ -522,7 +522,7 @@ public:
 
 protected:
     /** @brief A fitness function that divides zero by zero, as a simulation may for some input. */
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         return {std::numeric_limits<double>::quiet_NaN()};
     }
 };
@@ -602,7 +602,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         return {(v.at(0) * v.at(0)) + (v.at(1) * v.at(1)) + (v.at(2) * v.at(2))};
     }
@@ -667,7 +667,7 @@ public:
 
 protected:
     /** @brief Counts the call; the sum of squares of the double channel. */
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         ++supplied_evaluation_log.evaluate_calls;
         auto const v = this->parameterValues<double>();
         return {std::ranges::fold_left(
@@ -1251,7 +1251,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         return {0.};
     }
 };
@@ -1473,7 +1473,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         return {0.};
     }
 };

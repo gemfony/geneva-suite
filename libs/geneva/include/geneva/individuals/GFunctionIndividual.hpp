@@ -356,12 +356,12 @@ public:
     /**
      * @brief Allows retrieving the current demo function.
      */
-    SolverFunction demoFunction() const;
+    [[nodiscard]] SolverFunction demoFunction() const;
 
     /**
      * @brief Allows to cross check the parameter size.
      */
-    std::size_t getParameterSize() const;
+    [[nodiscard]] std::size_t getParameterSize() const;
 
     //---------------------------------------------------------------------------
     /**
@@ -610,7 +610,7 @@ protected:
     /**
      * @brief The evaluation hook: evaluates the selected benchmark function on the individual's parameters.
      */
-    std::vector<double> evaluate() const final;
+    [[nodiscard]] std::vector<double> evaluate() const final;
 
     //---------------------------------------------------------------------------
 

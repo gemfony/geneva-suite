@@ -84,7 +84,7 @@ public:
 
 protected:
     /** @brief The sum of the squares of the parameter values, computed in this process alone */
-    std::vector<double> evaluate() const final;
+    [[nodiscard]] std::vector<double> evaluate() const final;
 };
 
 /******************************************************************************/

@@ -614,26 +614,6 @@ private:
     }
 
     /**
-     * @brief The index of the channel of T in given_.
-     * @tparam T The type of the parameters. @return 0 double, 1 float, 2 int32, 3 bool
-     */
-    template <typename T>
-    static constexpr std::size_t channelIndex() {
-        if constexpr(std::is_same_v<T, double>) {
-            return 0;
-        }
-        else if constexpr(std::is_same_v<T, float>) {
-            return 1;
-        }
-        else if constexpr(std::is_same_v<T, std::int32_t>) {
-            return 2;
-        }
-        else {
-            return 3;
-        }
-    }
-
-    /**
      * @brief Appends one group of n parameters to the root of the genome (the add calls' hook).
      * @tparam T The type of the parameters. @param n The number of parameters.
      * @param lower The lower end of the range. @param upper The upper end of the range.
@@ -687,10 +667,9 @@ private:
             );
         }
         // The channel of T and its start values: the member of each row that has the type asked for
-        auto &ch =
-            std::get<ChannelLayout<T> &>(std::tie(layout_.d, layout_.f, layout_.i, layout_.b));
+        auto &ch = layout_.template channel<T>();
         auto &values = std::get<std::vector<T> &>(std::tie(dv_, fv_, iv_, bv_bool_));
-        auto &given = given_.at(channelIndex<T>());
+        auto &given = given_.at(CHANNEL_INDEX<T>);
 
         GroupStructure<T> group;
         group.start = static_cast<std::uint32_t>(ch.size());

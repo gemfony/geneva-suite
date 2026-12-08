@@ -90,24 +90,20 @@ void GGenome::setGenome(GGenomeData const &g) {
     // The builder's floating-point start values are EXTERNAL; convert each to the normalized internal
     // store (range-validated). The int / bool channels are not normalized and are stored as-is; a
     // bounded int32 start value is refused outside [lower, upper], as a double one is.
-    dv_.resize(g.doubles_.size());
-    for(std::size_t k = 0; k < g.doubles_.size(); ++k) {
-        dv_[k] = externalToInternalChecked<double>(
-            layout_->d,
-            g.doubles_[k],
-            k,
-            /*allow_upper_bound=*/true
-        );
-    }
-    fv_.resize(g.floats_.size());
-    for(std::size_t k = 0; k < g.floats_.size(); ++k) {
-        fv_[k] = externalToInternalChecked<float>(
-            layout_->f,
-            g.floats_[k],
-            k,
-            /*allow_upper_bound=*/true
-        );
-    }
+    const auto to_internal = [this]<typename T>(std::vector<T> const &external) {
+        std::vector<T> internal(external.size());
+        for(std::size_t k = 0; k < external.size(); ++k) {
+            internal[k] = externalToInternalChecked<T>(
+                channelLayout<T>(),
+                external[k],
+                k,
+                /*allow_upper_bound=*/true
+            );
+        }
+        return internal;
+    };
+    dv_ = to_internal(g.doubles_);
+    fv_ = to_internal(g.floats_);
     for(std::size_t k = 0; k < g.int32s_.size(); ++k) {
         const auto &ch = layout_->i;
         if(ch.fold[k] and (g.int32s_[k] < ch.lower[k] or g.int32s_[k] > ch.upper[k])) {
@@ -156,19 +152,10 @@ bool GGenome::randomInit_(ActivityMode am) {
     const auto lease = Gem::Hap::randomLeasePool().acquire();
     Gem::Hap::GRandomBase &gr = *lease;
 
-    bool modified = false;
-    if(randomInitFP<double>(dv_, layout_->d, am, gr)) {
-        modified = true;
-    }
-    if(randomInitFP<float>(fv_, layout_->f, am, gr)) {
-        modified = true;
-    }
-    if(randomInitInt(am, gr)) {
-        modified = true;
-    }
-    if(randomInitBool(am, gr)) {
-        modified = true;
-    }
+    bool modified = randomInitFP<double>(dv_, layout_->d, am, gr);
+    modified |= randomInitFP<float>(fv_, layout_->f, am, gr);
+    modified |= randomInitInt(am, gr);
+    modified |= randomInitBool(am, gr);
     return modified;
 }
 
@@ -189,29 +176,25 @@ bool GGenome::randomInitFP(
     ActivityMode am,
     Gem::Hap::GRandomBase &gr
 ) {
-    bool modified = false;
     std::uniform_real_distribution<T> dist;
-    for(std::size_t k = 0; k < store.size(); ++k) {
-        if(not amMatch(ch.active[k], am)) {
-            continue;
-        }
-        T x = dist(
-            gr,
-            typename std::uniform_real_distribution<T>::param_type(
-                ch.init_lower[k],
-                ch.init_upper[k]
-            )
-        );
-        // The distribution may return its upper end, which the half-open range excludes:
-        // lower + (upper - lower) * u rounds up to upper for u close enough to 1 (LWG 2524). The
-        // nearest value below it takes its place.
-        if(not(x < ch.init_upper[k]) && ch.init_lower[k] < ch.init_upper[k]) [[unlikely]] {
-            x = std::nextafter(ch.init_upper[k], ch.init_lower[k]);
-        }
-        store[k] = externalToInternalChecked<T>(ch, x, k);
-        modified = true;
-    }
-    return modified;
+    const std::size_t n_initialized =
+        forSelected(store.size(), ch.active, am, [&](std::size_t k, std::size_t) {
+            T x = dist(
+                gr,
+                typename std::uniform_real_distribution<T>::param_type(
+                    ch.init_lower[k],
+                    ch.init_upper[k]
+                )
+            );
+            // The distribution may return its upper end, which the half-open range excludes:
+            // lower + (upper - lower) * u rounds up to upper for u close enough to 1
+            // (LWG 2524). The nearest value below it takes its place.
+            if(not(x < ch.init_upper[k]) && ch.init_lower[k] < ch.init_upper[k]) [[unlikely]] {
+                x = std::nextafter(ch.init_upper[k], ch.init_lower[k]);
+            }
+            store[k] = externalToInternalChecked<T>(ch, x, k);
+        });
+    return n_initialized > 0;
 }
 
 /******************************************************************************/
@@ -223,24 +206,21 @@ bool GGenome::randomInitFP(
  * @return true if at least one entry was modified, false otherwise
  */
 bool GGenome::randomInitInt(ActivityMode am, Gem::Hap::GRandomBase &gr) {
-    bool modified = false;
     std::uniform_int_distribution<std::int32_t> dist;
     const ChannelLayout<std::int32_t> &ch = layout_->i;
-    for(std::size_t k = 0; k < iv_.size(); ++k) {
-        if(not amMatch(ch.active[k], am)) {
-            continue;
-        }
-        // The region of the random start, as for the floating-point channels: the bounds of a bounded
-        // parameter unless initRange() narrowed it, the init range of one without bounds
-        std::int32_t lo = ch.init_lower[k];
-        std::int32_t hi = ch.init_upper[k];
-        if(hi < lo) {
-            std::swap(lo, hi);
-        }
-        iv_[k] = dist(gr, std::uniform_int_distribution<std::int32_t>::param_type(lo, hi));
-        modified = true;
-    }
-    return modified;
+    const std::size_t n_initialized =
+        forSelected(iv_.size(), ch.active, am, [&](std::size_t k, std::size_t) {
+            // The region of the random start, as for the floating-point channels: the bounds of
+            // a bounded parameter unless initRange() narrowed it, the init range of one without
+            // bounds
+            std::int32_t lo = ch.init_lower[k];
+            std::int32_t hi = ch.init_upper[k];
+            if(hi < lo) {
+                std::swap(lo, hi);
+            }
+            iv_[k] = dist(gr, std::uniform_int_distribution<std::int32_t>::param_type(lo, hi));
+        });
+    return n_initialized > 0;
 }
 
 /******************************************************************************/
@@ -251,17 +231,12 @@ bool GGenome::randomInitInt(ActivityMode am, Gem::Hap::GRandomBase &gr) {
  * @return true if at least one entry was modified, false otherwise
  */
 bool GGenome::randomInitBool(ActivityMode am, Gem::Hap::GRandomBase &gr) {
-    bool modified = false;
     std::bernoulli_distribution dist(0.5);
-    const ChannelLayout<bool> &ch = layout_->b;
-    for(std::size_t k = 0; k < bv_.size(); ++k) {
-        if(not amMatch(ch.active[k], am)) {
-            continue;
-        }
-        bv_[k] = dist(gr) ? static_cast<std::uint8_t>(1) : static_cast<std::uint8_t>(0);
-        modified = true;
-    }
-    return modified;
+    const std::size_t n_initialized =
+        forSelected(bv_.size(), layout_->b.active, am, [&](std::size_t k, std::size_t) {
+            bv_[k] = dist(gr) ? static_cast<std::uint8_t>(1) : static_cast<std::uint8_t>(0);
+        });
+    return n_initialized > 0;
 }
 
 /******************************************************************************/
