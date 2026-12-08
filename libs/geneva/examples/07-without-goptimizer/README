@@ -9,5 +9,6 @@ a program. A program of your own normally uses GOptimizer (01-getting-started).
 Read them in this order:
 
   1. direct-ea     -- an evolutionary algorithm driven directly
-  2. direct-sa     -- simulated annealing driven directly
+  2. direct-gsa    -- generalized simulated annealing, set up as classical
+                     simulated annealing, driven directly
   3. direct-swarm  -- a swarm algorithm driven directly

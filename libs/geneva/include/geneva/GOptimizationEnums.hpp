@@ -221,13 +221,17 @@ namespace OptimizationAlgorithms {
  * MU_COMMA_NU_KEEP_BEST_SINGLE means that the best parent of the last generation will also become a new parent
  * (unless a child at least as good was found). All other parents are selected from children only.
  * Of a parent and a child of equal fitness the child survives, in this mode and in MU_PLUS_NU_SINGLE.
+ * METROPOLIS_SINGLE pairs the i-th parent with the i-th best child, which replaces it if it is at least as
+ * good, and otherwise with the Metropolis probability exp(-delta / T) at a temperature T that falls by a
+ * constant factor per iteration.
  */
 enum class SortingMode : Gem::Common::ENUMBASETYPE {
     MU_PLUS_NU_SINGLE = 0,
     MU_COMMA_NU_SINGLE = 1,
     MU_COMMA_NU_KEEP_BEST_SINGLE = 2,
     MU_PLUS_NU_PARETO = 3,
-    MU_COMMA_NU_PARETO = 4
+    MU_COMMA_NU_PARETO = 4,
+    METROPOLIS_SINGLE = 5
 };
 
 /**
@@ -239,7 +243,8 @@ constexpr auto gem_enum_names(SortingMode) {
          {SortingMode::MU_COMMA_NU_SINGLE, "MU_COMMA_NU_SINGLE"},
          {SortingMode::MU_COMMA_NU_KEEP_BEST_SINGLE, "MU_COMMA_NU_KEEP_BEST_SINGLE"},
          {SortingMode::MU_PLUS_NU_PARETO, "MU_PLUS_NU_PARETO"},
-         {SortingMode::MU_COMMA_NU_PARETO, "MU_COMMA_NU_PARETO"}}
+         {SortingMode::MU_COMMA_NU_PARETO, "MU_COMMA_NU_PARETO"},
+         {SortingMode::METROPOLIS_SINGLE, "METROPOLIS_SINGLE"}}
     );
 }
 

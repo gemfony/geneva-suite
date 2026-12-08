@@ -140,7 +140,7 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
     //---------------------------------------------------------------------------
 
     // Add a content creator so GOptimizer can generate its own individuals, if necessary. How the
-    // adapting algorithms (EA / SA) change them is given with the algorithm as its adaption file,
+    // adapting algorithms (the EA) change them is given with the algorithm as its adaption file,
     // e.g. -a "ea(adaption=GFunctionIndividual.json)" (the file Geneva ships, placed beside the program)
     go.registerContentCreator(gfi_ptr);
 

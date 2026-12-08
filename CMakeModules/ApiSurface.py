@@ -233,7 +233,7 @@ def config_keys(generator, work):
 # these functions, enumerations and constants are a user's).
 GENEVA, GENOME, OA = "Gem::Geneva", "Gem::Geneva::Genome", "Gem::Geneva::OptimizationAlgorithms"
 ALGORITHM = ("class_name", "oa_mnemonic", "oa_algorithm_name", "settings_type")
-ALGORITHMS = ["GEvolutionaryAlgorithm", "GSimulatedAnnealing", "GSwarmAlgorithm", "GStandardPSO2011",
+ALGORITHMS = ["GEvolutionaryAlgorithm", "GSwarmAlgorithm", "GStandardPSO2011",
               "GAntColonyOptimization", "GConjugateGradientDescent", "GNelderMead", "GParameterScan",
               "GSepCmaEvolutionStrategy", "GGeneralizedSimulatedAnnealing"]
 MONITORS = ["GRecordingMonitor", "GPlottingMonitor", "GStandardMonitor", "GFitnessMonitor",
@@ -262,7 +262,7 @@ ENTRIES = {
     OA: ("makeAdaptionConfig", "defaultAdaptionConfig", "AUTOMATIC", "StepControl", "SortingMode",
          "DuplicationScheme", "UpdateRule"),
     f"{OA}::GOptimizationAlgorithmBase": None, f"{OA}::GOptimizationAlgorithmSettings": None,
-    f"{OA}::GParChildSettings": None, f"{OA}::GAdaptionConfig": None,
+    f"{OA}::GParentChildSettings": None, f"{OA}::GAdaptionConfig": None,
     f"{OA}::GaussSettings": None, f"{OA}::BiGaussSettings": None, f"{OA}::FlipSettings": None,
     f"{OA}::GAdaptionRules": None, f"{OA}::GGroupConfigHandleT": None, f"{OA}::GGroupSelectionHandle": None,
     f"{OA}::GStandaloneAdaptor": None,
@@ -294,7 +294,7 @@ ROLES = {
     **{f"{GENEVA}::{c}": PROGRAM for c in ("GOptimizer", "Interface::GOptimizerIT", "OptimizationSteps",
                                            "GOptimizationCall", "GOptimizationDescription", "Fitness")},
     "Gem::Courtier::GLauncherT": PROGRAM,
-    **{f"{OA}::{c}": PROGRAM for c in ("GOptimizationAlgorithmSettings", "GParChildSettings",
+    **{f"{OA}::{c}": PROGRAM for c in ("GOptimizationAlgorithmSettings", "GParentChildSettings",
                                        "GAdaptionConfig", "GaussSettings", "BiGaussSettings",
                                        "FlipSettings", "GAdaptionRules", "GGroupConfigHandleT",
                                        "GGroupSelectionHandle", "GStandaloneAdaptor", *ALGORITHMS,

@@ -159,7 +159,7 @@ protected:
     }
 
 private:
-    /** @brief Whether oa_type takes the rules of an adaption file (GParChild::setAdaptionRules()) */
+    /** @brief Whether oa_type takes the rules of an adaption file (GParentChildAlgorithm::setAdaptionRules()) */
     static constexpr bool TAKES_ADAPTION_FILE =
         requires(oa_type &alg, std::shared_ptr<const GAdaptionRules> rules) {
             alg.setAdaptionRules(rules);

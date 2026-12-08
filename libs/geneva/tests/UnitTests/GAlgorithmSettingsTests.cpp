@@ -63,10 +63,9 @@
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GNelderMead.hpp"
 #include "geneva/oa/GOptimizationAlgorithmFactoryT.hpp"
-#include "geneva/oa/GParChild.hpp"
 #include "geneva/oa/GParameterScan.hpp"
+#include "geneva/oa/GParentChildAlgorithm.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
-#include "geneva/oa/GSimulatedAnnealing.hpp"
 #include "geneva/oa/GStandardPSO2011.hpp"
 #include "geneva/oa/GSwarmAlgorithm.hpp"
 
@@ -81,12 +80,9 @@ using Gem::Common::Testing::scratchPath;
 /** Changes one setting of an algorithm's own struct (the base's are changed by the caller) */
 void changeOwn(OA::GEvolutionaryAlgorithmSettings &s) {
     s.sorting_mode = Gem::Geneva::OptimizationAlgorithms::SortingMode::MU_PLUS_NU_SINGLE;
-    s.population_size = 17; // a member of GParChild's part
-}
-/** @copydoc changeOwn(OA::GEvolutionaryAlgorithmSettings &) */
-void changeOwn(OA::GSimulatedAnnealingSettings &s) {
-    s.t0 = 3.5;
-    s.growth_rate = 2; // a member of a pair of GParChild's part
+    s.population_size = 17; // a member of GParentChildAlgorithm's part
+    s.growth_rate = 2;      // a member of a pair of GParentChildAlgorithm's part
+    s.metropolis_cooling = 0.5;
 }
 /** @copydoc changeOwn(OA::GEvolutionaryAlgorithmSettings &) */
 void changeOwn(OA::GAntColonyOptimizationSettings &s) {
@@ -142,7 +138,6 @@ TEMPLATE_TEST_CASE(
     "An algorithm's settings round-trip through its file and its serialization",
     "[oa][settings]",
     OA::GEvolutionaryAlgorithm,
-    OA::GSimulatedAnnealing,
     OA::GAntColonyOptimization,
     OA::GConjugateGradientDescent,
     OA::GGeneralizedSimulatedAnnealing,
@@ -296,7 +291,7 @@ TEST_CASE("check() refuses settings that do not fit and does not correct them", 
 
     SECTION("a derived struct checks its base's part first") {
         OA::GEvolutionaryAlgorithmSettings ea;
-        ea.amalgamation_probability = 1.5; // GParChild's part
+        ea.amalgamation_probability = 1.5; // GParentChildAlgorithm's part
         CHECK_THROWS_WITH(
             ea.check(),
             ContainsSubstring("amalgamation_probability is 1.5; it must lie in [0, 1]")
@@ -340,10 +335,10 @@ TEST_CASE("The settings of the algorithm bases serialize on their own", "[oa][se
         );
         CHECK(restored_base == base);
 
-        OA::GParChildSettings par_child;
+        OA::GParentChildSettings par_child;
         par_child.amalgamation_probability = 0.25;
         par_child.max_iterations = 55;
-        OA::GParChildSettings restored_par_child;
+        OA::GParentChildSettings restored_par_child;
         Gem::Common::archiveFromString(
             "settings",
             restored_par_child,
@@ -397,8 +392,8 @@ TEST_CASE(
     }
     SECTION("generalized simulated annealing") {
         using S = OA::GGeneralizedSimulatedAnnealingSettings;
-        refused(S{}, [](S &s) { s.qv = 3.; }, "qv is 3; it must lie in ]1, 3[");
-        refused(S{}, [](S &s) { s.qa = 1.; }, "qa is 1; it must not be 1");
+        refused(S{}, [](S &s) { s.qv = 3.; }, "qv is 3; it must lie in [1, 3[");
+        refused(S{}, [](S &s) { s.qv = 0.5; }, "qv is 0.5; it must lie in [1, 3[");
         refused(S{}, [](S &s) { s.t0 = -1.; }, "t0 is -1; it must be >= 0");
         refused(
             S{},
@@ -418,10 +413,18 @@ TEST_CASE(
         using S = OA::GSepCmaEvolutionStrategySettings;
         refused(S{}, [](S &s) { s.initial_sigma = 0.; }, "initial_sigma is 0; it must be > 0");
     }
-    SECTION("simulated annealing") {
-        using S = OA::GSimulatedAnnealingSettings;
-        refused(S{}, [](S &s) { s.t0 = 0.; }, "t0 is 0; it must be > 0");
-        refused(S{}, [](S &s) { s.alpha = 1.; }, "alpha is 1; it must lie in ]0, 1[");
+    SECTION("the Metropolis replacement of the evolutionary algorithm") {
+        using S = OA::GEvolutionaryAlgorithmSettings;
+        refused(
+            S{},
+            [](S &s) { s.metropolis_temperature = 0.; },
+            "metropolis_temperature is 0; it must be > 0"
+        );
+        refused(
+            S{},
+            [](S &s) { s.metropolis_cooling = 1.; },
+            "metropolis_cooling is 1; it must lie in ]0, 1["
+        );
     }
     SECTION("particle swarm 2011") {
         using S = OA::GStandardPSO2011Settings;
@@ -496,36 +499,37 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE(
-    "Simulated annealing starts a run at the start temperature of its settings",
-    "[oa][settings][sa]"
+    "The Metropolis replacement starts a run at the start temperature of its settings",
+    "[oa][settings]"
 ) {
-    // The setting t0 (a configuration file's or one set in code) is the temperature of a new run,
-    // not only after resetToOptimizationStart()
+    // The setting metropolis_temperature (a configuration file's or one set in code) is the
+    // temperature of a new run, not only after resetToOptimizationStart()
     const std::vector<std::tuple<double, double>> points{{0., 0.}, {1., 1.}, {2., 2.}};
     const Gem::Geneva::Individuals::GLineFitIndividual src(points);
-    OA::GSimulatedAnnealing sa;
-    sa.push_back(src.clone());
-    sa.setAdaptionConfig(Gem::Tests::lineFitAdaption(src));
-    sa.settings().population_size = 6;
-    sa.settings().n_parents = 2;
-    sa.settings().max_iterations = 2;
-    sa.settings().report_interval = 0;
-    sa.settings().t0 = 5.;
-    sa.settings().alpha = 0.5;
-    sa.optimize();
+    OA::GEvolutionaryAlgorithm ea;
+    ea.push_back(src.clone());
+    ea.setAdaptionConfig(Gem::Tests::lineFitAdaption(src));
+    ea.settings().sorting_mode = OA::SortingMode::METROPOLIS_SINGLE;
+    ea.settings().population_size = 6;
+    ea.settings().n_parents = 2;
+    ea.settings().max_iterations = 2;
+    ea.settings().report_interval = 0;
+    ea.settings().metropolis_temperature = 5.;
+    ea.settings().metropolis_cooling = 0.5;
+    ea.optimize();
     // At most one cooling step per iteration, from 5: not the default start temperature's range
-    CHECK(sa.temperature() <= 5.);
-    CHECK(sa.temperature() >= 5. * 0.5 * 0.5 * 0.5);
+    CHECK(ea.metropolisTemperature() <= 5.);
+    CHECK(ea.metropolisTemperature() >= 5. * 0.5 * 0.5 * 0.5);
 }
 
 TEST_CASE(
     "An algorithm's settings are checked whole through a base reference",
     "[geneva][settings]"
 ) {
-    // A value of the most derived struct (SA's alpha) is refused through the one public check an
-    // algorithm offers, also where only a base reference is at hand
-    OA::GSimulatedAnnealing sa;
-    sa.settings().alpha = 1.5;
-    const OA::GOptimizationAlgorithmBase &base = sa;
-    CHECK_THROWS_WITH(base.checkSettings(), ContainsSubstring("alpha"));
+    // A value of the most derived struct (the EA's metropolis_cooling) is refused through the one
+    // public check an algorithm offers, also where only a base reference is at hand
+    OA::GEvolutionaryAlgorithm ea;
+    ea.settings().metropolis_cooling = 1.5;
+    const OA::GOptimizationAlgorithmBase &base = ea;
+    CHECK_THROWS_WITH(base.checkSettings(), ContainsSubstring("metropolis_cooling"));
 }

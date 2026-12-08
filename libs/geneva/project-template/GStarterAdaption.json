@@ -1,4 +1,4 @@
-// The adaption file of GStarterIndividual: how an adapting algorithm (EA, SA) changes the parameters.
+// The adaption file of GStarterIndividual: how an adapting algorithm (the EA) changes the parameters.
 // It belongs to the algorithm, not to the problem, and is given with the algorithm, e.g.
 //   ./GStarter -a "ea(adaption=../GStarterAdaption.json)"
 // Every double parameter gets a Gauss adaptor with these numbers; a key left out takes the library

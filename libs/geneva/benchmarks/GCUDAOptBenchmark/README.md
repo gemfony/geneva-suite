@@ -1,7 +1,7 @@
 # GCUDAOptBenchmark
 
 A GPU-accelerated multi-algorithm comparison benchmark for the Geneva optimization library.
-Runs one or more Geneva optimization algorithms (EA, SA, Swarm, CGD) against a set of
+Runs one or more Geneva optimization algorithms (EA, GSA, Swarm, CGD) against a set of
 mathematical benchmark functions, with all fitness evaluations offloaded to a CUDA GPU.
 Produces per-run and summary CSV files for offline analysis.
 
@@ -103,10 +103,10 @@ default file in full:
     },
     "algo_mnemonics": {
         "comment": [
-            "Algorithm mnemonics, one per entry: ea, sa, swarm, gd or cgd"
+            "Algorithm mnemonics, one per entry: ea, gsa, swarm, gd or cgd"
         ],
-        "default": ["ea", "sa", "swarm"],
-        "value": ["ea", "sa", "swarm"]
+        "default": ["ea", "gsa", "swarm"],
+        "value": ["ea", "gsa", "swarm"]
     }
 }
 ```
@@ -121,9 +121,9 @@ The set of algorithms to compare is described by three equal-length, parallel st
 | `n_dimensions` | integer | `10` | Parameter-space dimensionality passed to `GFunctionIndividual` |
 | `individual_config` | string | `"config/GFunctionIndividual.json"` | Path to `GFunctionIndividual` JSON config (relative to CWD) |
 | `output_dir` | string | `"."` | Directory for output CSV files; created automatically if absent |
-| `algo_tags` | string array | `["ea_default", "sa_default", "swarm_default"]` | Free labels used in output file names and the summary table, one per algorithm entry |
-| `algo_mnemonics` | string array | `["ea", "sa", "swarm"]` | Algorithm types, one per entry: `"ea"`, `"sa"`, `"swarm"`, `"gd"` or `"cgd"` |
-| `algo_config_files` | string array | `["config/GEvolutionaryAlgorithm.json", "config/GSimulatedAnnealing.json", "config/GSwarmAlgorithm.json"]` | Paths to the algorithm-specific JSON configs (relative to CWD), one per entry |
+| `algo_tags` | string array | `["ea_default", "gsa_default", "swarm_default"]` | Free labels used in output file names and the summary table, one per algorithm entry |
+| `algo_mnemonics` | string array | `["ea", "gsa", "swarm"]` | Algorithm types, one per entry: `"ea"`, `"gsa"`, `"swarm"`, `"gd"` or `"cgd"` |
+| `algo_config_files` | string array | `["config/GEvolutionaryAlgorithm.json", "config/GGeneralizedSimulatedAnnealing.json", "config/GSwarmAlgorithm.json"]` | Paths to the algorithm-specific JSON configs (relative to CWD), one per entry |
 
 The three `algo_*` arrays must all have the same length; the benchmark aborts with a diagnostic if
 they do not.
@@ -135,7 +135,7 @@ Each algorithm entry points to its own JSON config file. The provided defaults a
 | File | Algorithm | Key tuning parameters |
 |------|-----------|----------------------|
 | `config/GEvolutionaryAlgorithm.json` | Evolutionary Algorithm | `population/size`, `population/n_parents`, `max_iterations`, `max_stall_iterations` |
-| `config/GSimulatedAnnealing.json` | Simulated Annealing | `population/size`, `t0`, `max_iterations`, `max_stall_iterations` |
+| `config/GGeneralizedSimulatedAnnealing.json` | Generalized Simulated Annealing | `n_chains`, `qv`, `qa`, `cooling`, `max_iterations`, `max_stall_iterations` |
 | `config/GSwarmAlgorithm.json` | Swarm Algorithm | `neighborhoods/count`, `max_iterations`, `max_stall_iterations` |
 | `config/GConjugateGradientDescent.json` | Conjugate Gradient Descent | `n_starting_points`, `max_iterations` |
 | `config/GFunctionIndividual.json` | Individual | Parameter bounds and adaptor settings |

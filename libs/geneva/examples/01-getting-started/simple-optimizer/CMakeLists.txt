@@ -137,7 +137,6 @@ SET ( CHECKPOINT_RESUME_ALGORITHMS
 	gsa:GGeneralizedSimulatedAnnealing
 	nm:GNelderMead
 	ps:GParameterScan
-	sa:GSimulatedAnnealing
 	sepcma:GSepCmaEvolutionStrategy
 	spso2011:GStandardPSO2011
 	swarm:GSwarmAlgorithm )

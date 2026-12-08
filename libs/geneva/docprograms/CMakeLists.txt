@@ -70,7 +70,7 @@ ENDFOREACH ()
 # Every figure the programs write shows each text once, and a figure of one pad has one title
 # (CheckFigureTitles.cmake): read after the programs have written them.
 SET ( _GENEVA_DOCPROGRAM_FIGURES noisy-parabola-scan noisy-parabola-progress )
-FOREACH ( _algorithm ea sepcma sa gsa swarm spso2011 acor cgd nm ps )
+FOREACH ( _algorithm ea sepcma gsa swarm spso2011 acor cgd nm ps )
 	LIST ( APPEND _GENEVA_DOCPROGRAM_FIGURES search-${_algorithm} )
 ENDFOREACH ()
 FOREACH ( _function parabola noisy-parabola salomon parabola-2d rosenbrock ackley rastrigin schwefel

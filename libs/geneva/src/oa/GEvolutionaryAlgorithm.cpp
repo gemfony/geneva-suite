@@ -51,9 +51,9 @@
 #include "geneva/genome/GGenomeFixedSizePriorityQueue.hpp"
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
-#include "geneva/oa/GBaseParChildPersonalityTraits.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
-#include "geneva/oa/GParChild.hpp"
+#include "geneva/oa/GParentChildAlgorithm.hpp"
+#include "geneva/oa/GParentChildPersonalityTraits.hpp"
 #include "geneva/oa/GParetoTools.hpp"
 #include <algorithm>
 #include <cmath>
@@ -63,6 +63,7 @@
 #include <format>
 #include <future>
 #include <iterator>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <ostream>
@@ -102,9 +103,12 @@ static void checkPopulationFits(GEvolutionaryAlgorithmSettings const &s, std::si
         "GEvolutionaryAlgorithm: n_parents = 0 (key population.n_parents); the population needs at "
         "least one parent"
     );
+    // The comma modes take every parent from the children; METROPOLIS_SINGLE pairs every parent with
+    // a child
     const bool comma = s.sorting_mode == SortingMode::MU_COMMA_NU_SINGLE ||
                        s.sorting_mode == SortingMode::MU_COMMA_NU_KEEP_BEST_SINGLE ||
-                       s.sorting_mode == SortingMode::MU_COMMA_NU_PARETO;
+                       s.sorting_mode == SortingMode::MU_COMMA_NU_PARETO ||
+                       s.sorting_mode == SortingMode::METROPOLIS_SINGLE;
     checkThat(
         not comma or pop_size >= 2 * s.n_parents,
         "GEvolutionaryAlgorithm: the population size ",
@@ -129,12 +133,25 @@ static void checkPopulationFits(GEvolutionaryAlgorithmSettings const &s, std::si
 
 /******************************************************************************/
 /**
- * @brief Refuses settings that do not fit: those of GParChild, and a population size the sorting
- * scheme cannot select from
+ * @brief Refuses settings that do not fit: those of GParentChildAlgorithm, a population size the sorting
+ * scheme cannot select from, a start temperature of METROPOLIS_SINGLE that is not positive and a
+ * cooling factor outside ]0, 1[
  */
 void GEvolutionaryAlgorithmSettings::check() const {
-    GParChildSettings::check();
+    GParentChildSettings::check();
     checkPopulationFits(*this, population_size);
+    checkThat(
+        metropolis_temperature > 0.,
+        "metropolis_temperature is ",
+        metropolis_temperature,
+        "; it must be > 0"
+    );
+    checkThat(
+        metropolis_cooling > 0. && metropolis_cooling < 1.,
+        "metropolis_cooling is ",
+        metropolis_cooling,
+        "; it must lie in ]0, 1["
+    );
 }
 
 /******************************************************************************/
@@ -276,6 +293,7 @@ void GType::updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_ind
     case SortingMode::MU_PLUS_NU_SINGLE:
     case SortingMode::MU_COMMA_NU_KEEP_BEST_SINGLE:
     case SortingMode::MU_COMMA_NU_SINGLE:
+    case SortingMode::METROPOLIS_SINGLE:
         best_individuals.addClone(
             population().begin(),
             population().begin() + this->nParents(),
@@ -306,7 +324,8 @@ void GType::updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_
     switch(settings_.sorting_mode) {
     case SortingMode::MU_PLUS_NU_SINGLE:
     case SortingMode::MU_COMMA_NU_KEEP_BEST_SINGLE:
-    case SortingMode::MU_COMMA_NU_SINGLE: {
+    case SortingMode::MU_COMMA_NU_SINGLE:
+    case SortingMode::METROPOLIS_SINGLE: {
         best_individuals
             .addClone(population().begin(), population().begin() + this->nParents(), REPLACE);
     } break;
@@ -404,6 +423,10 @@ void GType::selectBest_() {
             this->sortMuCommaNuParetoMode();
         }
     } break;
+
+    case SortingMode::METROPOLIS_SINGLE:
+        this->sortMetropolisMode();
+        break;
     }
 
     this->markParents();
@@ -423,7 +446,7 @@ void GType::selectBest_() {
 /******************************************************************************/
 
 void GType::init() {
-    GParChild::init();
+    GParentChildAlgorithm::init();
 
     const bool pareto = settings_.sorting_mode == SortingMode::MU_PLUS_NU_PARETO ||
                         settings_.sorting_mode == SortingMode::MU_COMMA_NU_PARETO;
@@ -444,12 +467,13 @@ void GType::init() {
 
 /******************************************************************************/
 /**
- * @brief Builds the run state of a new run: the slots' adaption state (GParChild) and, for the global
+ * @brief Builds the run state of a new run: the slots' adaption state (GParentChildAlgorithm) and, for the global
  * step-size controllers ONE_FIFTH / CSA, the global sigma -- seeded from a representative sigma in the
  * slots' scratch, the config's seed sigma -- and an empty evolution path.
  */
 void GType::initRunState_() {
-    GParChild::initRunState_();
+    GParentChildAlgorithm::initRunState_();
+    metropolis_t_ = settings_.metropolis_temperature;
 
     if(settings_.step_control == StepControl::ONE_FIFTH or
        settings_.step_control == StepControl::CSA) {
@@ -463,7 +487,7 @@ void GType::initRunState_() {
 /**
  * @brief Writes the numbers of the automatic self-adaption rates into the run's configuration: under
  * SELF_ADAPT_SCALED the dimension-scaled rate with learning_rate_c, under SELF_ADAPT the unscaled one
- * (GParChild); a given rate is used as written. Under ONE_FIFTH and CSA the global step width replaces
+ * (GParentChildAlgorithm); a given rate is used as written. Under ONE_FIFTH and CSA the global step width replaces
  * the rates of the floating-point groups: the log counts the given ones it does not use, and a bi-Gauss
  * group, which the global step width does not reach, is refused.
  *
@@ -501,7 +525,7 @@ void GType::adoptAdaptionRates_(GAdaptionConfig &cfg) const {
         return;
     }
     if(sc == StepControl::SELF_ADAPT) {
-        GParChild::adoptAdaptionRates_(cfg);
+        GParentChildAlgorithm::adoptAdaptionRates_(cfg);
         return;
     }
     const double c = settings_.learning_rate_c;
@@ -589,7 +613,7 @@ void GType::measureOffspringSuccess_() {
     std::size_t n_success = 0;
     for(std::size_t ci = np; ci < this->size(); ++ci) {
         const auto &traits =
-            population().at(ci)->template personalityTraits<GBaseParChildPersonalityTraits>();
+            population().at(ci)->template personalityTraits<GParentChildPersonalityTraits>();
         if(not traits.parentIdSet()) {
             continue; // no recorded lineage (e.g. a cross-over child) -- leave it out of the estimate
         }
@@ -668,12 +692,12 @@ void GType::driveGlobalSigmaController() {
  * SELF_ADAPT_SCALED) we additionally average the surviving parents' sigma into every child, group
  * by group: the child's sigma in Gauss group i becomes the mean of the parents' sigmas in group i,
  * clamped to group i's [min_sigma, max_sigma] (recombineSigmaPerGroup()). This is the "intermediate
- * recombination of sigma" the classic GParChild lacks, which reduces sigma's variance and markedly
+ * recombination of sigma" the classic GParentChildAlgorithm lacks, which reduces sigma's variance and markedly
  * improves fine convergence. A no-op for the global-sigma modes (every slot already shares one
  * sigma), with a single parent, and when sigma-recombination is disabled.
  */
 void GType::recombine() {
-    GParChild::recombine();
+    GParentChildAlgorithm::recombine();
 
     if(not settings_.recombine_sigma) {
         return;
@@ -819,6 +843,47 @@ void GType::sortMuCommaNuParetoMode() {
     this->selectParetoParents(/* include_parents = */ false);
 }
 
+/******************************************************************************/
+/**
+ * The Metropolis replacement: the i-th best child replaces the i-th parent if it is at least as good,
+ * otherwise with the probability exp(-(f_child - f_parent) / T) on the min-only fitness; the new
+ * parents are sorted best first and the temperature falls by metropolis_cooling, floored at the
+ * smallest normalized double so that it stays positive.
+ */
+void GType::sortMetropolisMode() {
+    //! [algo-ea:metropolis-selection]
+    // The children best first, so that the n_parents best stand right behind the parents; tied
+    // children keep their order
+    std::ranges::stable_sort(
+        population().begin() + settings_.n_parents,
+        population().end(),
+        GBestFirst{}
+    );
+
+    for(std::size_t i = 0; i < settings_.n_parents; ++i) {
+        double const f_parent = minOnlyTransformedFitness(*population().at(i));
+        double const f_child = minOnlyTransformedFitness(*population().at(settings_.n_parents + i));
+        // A child at least as good is tested before the difference is formed, which for two equal
+        // infinities would be NaN
+        if(f_child <= f_parent or this->uniform_real_distribution_(this->gr_) <
+                                      std::exp(-(f_child - f_parent) / metropolis_t_)) {
+            population().at(i)->load(population().at(settings_.n_parents + i));
+        }
+    }
+
+    // A worse child may have replaced a parent
+    std::ranges::stable_sort(
+        population().begin(),
+        population().begin() + settings_.n_parents,
+        GBestFirst{}
+    );
+
+    metropolis_t_ =
+        std::max(metropolis_t_ * settings_.metropolis_cooling, std::numeric_limits<double>::min());
+    //! [algo-ea:metropolis-selection]
+}
+
+/******************************************************************************/
 /**
  * Changes this algorithm for the standard tests: the base's change and its sorting scheme.
  *

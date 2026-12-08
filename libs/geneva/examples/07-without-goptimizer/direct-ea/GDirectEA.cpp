@@ -282,7 +282,7 @@ int main(int argc, char **argv) {
 
     // The genome carries only structure; how the EA changes it is assembled here, in code: a Gauss
     // adaptor per group of double parameters, with the numbers of the adaption file shipped for
-    // GFunctionIndividual (the example direct-sa reads that file instead).
+    // GFunctionIndividual (the example simple-optimizer names that file on its command line).
     auto adaption_config = OA::makeAdaptionConfig(*parent_individuals.front());
     for(std::size_t g = 0; g < adaption_config.doubleGroups().size(); ++g) {
         adaption_config.groupDouble(g).gauss(

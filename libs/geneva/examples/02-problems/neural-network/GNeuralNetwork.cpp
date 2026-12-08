@@ -147,7 +147,7 @@ int main(int argc, char **argv) {
         auto const gnn_ptr = std::make_shared<Individuals::GNeuralNetworkIndividualFactory>();
 
         // Add a content creator so GOptimizer can generate its own individuals, if necessary. How the
-        // adapting algorithms (EA / SA) change the weights is given with the algorithm,
+        // adapting algorithms (the EA) change the weights is given with the algorithm,
         // -a "ea(adaption=GNeuralNetworkIndividual.json)" (the file Geneva ships, placed beside the
         // program).
         go.registerContentCreator(gnn_ptr);

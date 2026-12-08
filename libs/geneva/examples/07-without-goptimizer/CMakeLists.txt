@@ -28,5 +28,5 @@
 
 # Optimization algorithms driven directly, without GOptimizer. The order of reading is in README.
 ADD_SUBDIRECTORY( direct-ea )
-ADD_SUBDIRECTORY( direct-sa )
+ADD_SUBDIRECTORY( direct-gsa )
 ADD_SUBDIRECTORY( direct-swarm )

@@ -2,7 +2,8 @@
 ===================
 
 What happens around an optimization run: work after an evaluation, watching a
-run, several algorithms in one run, and tuning the settings of an algorithm.
+run, several algorithms in one run, tuning the settings of an algorithm, and an
+algorithm of a program's own.
 
 Read them in this order:
 
@@ -12,3 +13,6 @@ Read them in this order:
   3. algorithm-chaining  -- several algorithms in one run, each handed the best
                             individuals of its predecessor
   4. meta-optimizer      -- an optimization of an algorithm's own settings
+  5. parent-child-algorithm
+                         -- a program's own algorithm with parents and
+                            children, on GParentChildAlgorithm

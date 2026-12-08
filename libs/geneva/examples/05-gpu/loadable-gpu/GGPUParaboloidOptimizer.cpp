@@ -73,7 +73,7 @@ int main(int argc, char **argv) {
                 go.optimize();
             }
 
-            // The adapting algorithms (EA / SA) take the loaded problem's adaption configuration from its
+            // The adapting algorithms (the EA) take the loaded problem's adaption configuration from its
             // factory by themselves; the program never needs the concrete type.
             if(not go.contentCreator()) {
                 std::cerr

@@ -1,0 +1,21 @@
+parent-child-algorithm
+======================
+
+A program's own optimization algorithm. GParentChildAlgorithm is the public base of
+the algorithms with parents and children; the evolutionary algorithm is one. It
+brings the population, the recombination, the adaption of the children by the
+adaption configuration and the evaluation. An algorithm on it adds:
+
+  - its settings, derived from GParentChildSettings (here tournament_size);
+  - its identity: class_name, oa_algorithm_name, oa_mnemonic and the personality
+    traits of its individuals;
+  - its members (localMembers_()), which are copied, compared and serialized;
+  - the check of its population, the evaluation and the selection.
+
+GTournamentAlgorithm chooses each new parent as the best of tournament_size
+individuals drawn at random among parents and children. The program hands it to
+GOptimizer like a built-in algorithm and minimizes a parabola in three dimensions.
+
+    ./GTournamentAlgorithm
+
+The test of this example checks that one of three runs ends below 1e-2.

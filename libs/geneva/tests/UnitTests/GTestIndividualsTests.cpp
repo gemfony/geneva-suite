@@ -42,7 +42,7 @@
 #include "common/GExceptions.hpp"
 #include "geneva/genome/GAuxiliaryStore.hpp"
 #include "geneva/oa/GAdaption.hpp"
-#include "geneva/oa/GBaseParChildPersonalityTraits.hpp"
+#include "geneva/oa/GParentChildPersonalityTraits.hpp"
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include "geneva/oa/GSwarmAlgorithmPersonalityTraits.hpp"
 #include "hap/GRandomLeasePool.hpp"
@@ -226,13 +226,13 @@ TEST_CASE("GTestIndividual1: the personality can be set read and reset", "[genev
     CHECK_NOTHROW(ind.resetPersonality());
     CHECK(ind.personality() == "PERSONALITY_NONE");
 
-    CHECK_NOTHROW(ind.setPersonality(std::make_shared<OA::GBaseParChildPersonalityTraits>()));
-    CHECK(ind.personality() == "GBaseParChildPersonalityTraits");
+    CHECK_NOTHROW(ind.setPersonality(std::make_shared<OA::GParentChildPersonalityTraits>()));
+    CHECK(ind.personality() == "GParentChildPersonalityTraits");
     CHECK(
-        ind.personalityTraits<OA::GBaseParChildPersonalityTraits>().name() ==
-        "GBaseParChildPersonalityTraits"
+        ind.personalityTraits<OA::GParentChildPersonalityTraits>().name() ==
+        "GParentChildPersonalityTraits"
     );
-    CHECK(&ind.personalityTraits() == &ind.personalityTraits<OA::GBaseParChildPersonalityTraits>());
+    CHECK(&ind.personalityTraits() == &ind.personalityTraits<OA::GParentChildPersonalityTraits>());
 
     CHECK_NOTHROW(ind.setPersonality(std::make_shared<OA::GPositionPersonalityTraits>()));
     CHECK(ind.personality() == "GPositionPersonalityTraits");
@@ -281,13 +281,13 @@ TEST_CASE(
 
     CHECK_NOTHROW(ind.resetPersonality());
     CHECK_THROWS_AS(
-        ind.personalityTraits<OA::GBaseParChildPersonalityTraits>(),
+        ind.personalityTraits<OA::GParentChildPersonalityTraits>(),
         Gem::Common::GException
     );
     CHECK_THROWS_AS(ind.personalityTraits(), Gem::Common::GException);
     const auto &const_ind = ind;
     CHECK_THROWS_AS(
-        const_ind.personalityTraits<OA::GBaseParChildPersonalityTraits>(),
+        const_ind.personalityTraits<OA::GParentChildPersonalityTraits>(),
         Gem::Common::GException
     );
     CHECK_THROWS_AS(const_ind.personalityTraits(), Gem::Common::GException);
@@ -295,7 +295,7 @@ TEST_CASE(
 #ifndef NDEBUG // a personality of another type is found by GEM_DEBUG_CHECK (ptrConversion)
     CHECK_NOTHROW(ind.setPersonality(std::make_shared<OA::GSwarmAlgorithmPersonalityTraits>()));
     CHECK_THROWS_AS(
-        ind.personalityTraits<OA::GBaseParChildPersonalityTraits>(),
+        ind.personalityTraits<OA::GParentChildPersonalityTraits>(),
         Gem::Common::GException
     );
 #endif

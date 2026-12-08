@@ -179,7 +179,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   *Migration:* replace `double fitnessCalculation()` with
   `std::vector<double> evaluate() const` returning the raw vector.
 - **The genome is pure data; mutation lives on the algorithm.** Adaptors are no longer
-  attached to parameters, and the problem knows nothing of them. An adapting algorithm (EA, SA)
+  attached to parameters, and the problem knows nothing of them. An adapting algorithm (the EA)
   takes its **adaption file** with it, `-a "ea(adaption=mut.json)"` (or the key `algorithms`, or
   `GOptimizer::addAlgorithm(mnemonic, files)`): rules per value type and per label
   (`OA::GAdaptionRules`), resolved for the genome when the run starts. In code a typed algorithm
@@ -190,8 +190,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   that leaves an active group without an adaptor is refused at the start. Gone, each a second way to
   the same result: `GOptimizer::registerAdaptionConfig([mnemonic,] cfg)` with its registry,
   `addAlgorithm(mnemonic, cfg)` and `addAlgorithm(mnemonic, settings_file, cfg)`, the algorithm
-  base's `setAdaptionConfig()` / `hasAdaptionConfig()` (they stay on `GParChild`), the problem's hook
-  `GGenomeFactory::getAdaptionConfig()` with the individuals' `buildAdaptionConfig()` /
+  base's `setAdaptionConfig()` / `hasAdaptionConfig()` (they stay on `GParentChildAlgorithm`), the problem's
+  hook `GGenomeFactory::getAdaptionConfig()` with the individuals' `buildAdaptionConfig()` /
   `getAdaptionConfig()`, and the mutation keys of the individuals' files (`sigma*`, `ad_prob*`,
   `delta*`, `use_bi_gaussian`, `adaption_threshold`; the Mona Lisa's `loc_*`).
   *Migration:* move such keys into an adaption file (the files Geneva ships for its individuals lie
@@ -212,7 +212,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `Gem::Common::GNumberOrAuto`), `"auto"` in a configuration file. Under the EA's default
   `step_control` `SELF_ADAPT_SCALED` every given rate was replaced by one computed rate; it is now
   used as written by every algorithm that self-adapts per group (EA under `SELF_ADAPT` and
-  `SELF_ADAPT_SCALED`, SA, a loaded algorithm, `GStandaloneAdaptor`). An automatic rate gets the
+  `SELF_ADAPT_SCALED`, a loaded algorithm, `GStandaloneAdaptor`). An automatic rate gets the
   number used before: the dimension-scaled rate under `SELF_ADAPT_SCALED` (`learning_rate_c` acts on
   it only), 0.2 otherwise and on int32 groups; the start of a run states it. The derived default
   (`OA::defaultAdaptionConfig()`) and the rates of the adaption files shipped with the individuals,
@@ -316,13 +316,13 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   "00:00:00.300"; `GHmsDuration::value` is `std::chrono::milliseconds`), so the networked consumers'
   `reclaim_lease_ms` and `give_up_window_ms` are the times `reclaim_lease` and `give_up_window`.
 - **A probability is called one** (a breaking change for configuration files): `amalgamation_likelihood`
-  (EA, SA) is `amalgamation_probability`, GDelayIndividual's `throw_likelihood` is `throw_probability`
+  (EA) is `amalgamation_probability`, GDelayIndividual's `throw_likelihood` is `throw_probability`
   (the members follow).
   `n_producer_threads` of `GOptimizer.json` is `n_random_number_threads` ("producer" is courtier's
   role of Geneva); the examples' option of that name follows.
 - **A key stands only where it acts, and its comment says first what 0 means.**
   `stall_counter_threshold` (reset the adaption state of all parents but the best after that many
-  iterations without improvement; 0: never) is a key of EA and SA only (`GParChildSettings`); the
+  iterations without improvement; 0: never) is a key of the EA only (`GParentChildSettings`); the
   files of the other algorithms, which never acted on it, no longer hold it. Every key whose 0 has a
   meaning says so at the start of its comment (`0: none`, `0: no limit`, `-1: at every improvement,
   0: never`, ...). A configuration file spells an enumerator exactly as its C++ name: the benchmark
@@ -339,7 +339,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `checkpoint_location.cp_directory`, `checkpoint_location.cp_base_name`, `cp_overwrite` and
   `cp_serialization_mode`; the members of the settings struct are `checkpoint_interval`,
   `checkpoint_directory`, `checkpoint_base_name`, `checkpoint_overwrite` and `checkpoint_format`. The
-  parameter scan's `size` is `"population": {"size"}`, as for EA and SA. `settingGroup(label,
+  parameter scan's `size` is `"population": {"size"}`, as for the EA. `settingGroup(label,
   entries...)` holds one or more entries under a group key and replaces `settingPair()`; the parser's
   `registerFileGroup()` and `resetFileGroupDefaults()` replace its two-parameter registration. An old
   key is refused, naming the nearest known one.
@@ -357,7 +357,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `throw_likelihood` outside [0, 1] is refused rather than clamped. The example
   `libs/common/examples/settings` shows the whole of it.
 - **Every optimization algorithm has a settings struct, and it is the API** (a breaking change):
-  `GOptimizationAlgorithmSettings` (the keys every algorithm has), `GParChildSettings` derived from
+  `GOptimizationAlgorithmSettings` (the keys every algorithm has), `GParentChildSettings` derived from
   it, and one struct per algorithm derived from one of the two (`GEvolutionaryAlgorithmSettings`,
   ..., the meta-EA has the EA's). `alg.settings().max_iterations = 100;` sets a value,
   `alg.settings() = s;` takes a whole struct and `alg.checkSettings()` checks it at once (one way, as
@@ -369,7 +369,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `check()` refuses what does not fit and corrects nothing: a cooling timescale below 1, an L-BFGS
   memory of 0, no swarm neighborhood, fewer than two neighborhood members, which the setters raised,
   are refused now. It runs after the factory read the file and at the start of every run. A
-  default-constructed algorithm has the defaults of its configuration file (an EA or SA now has 42
+  default-constructed algorithm has the defaults of its configuration file (an EA now has 42
   individuals with 2 parents, not 100 with 1). A negative number for an unsigned option of a
   command line is refused.
   The constructors that took a value are gone as well (`GAntColonyOptimization(archive_size)`,
@@ -888,7 +888,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   algorithm forbids it for its parents, so a parent whose evaluation fails in the first iteration
   ends the run. The algorithms' own code for failed items, which could no longer run, is gone:
   `GOptimizationAlgorithmBase::requireCompleteEvaluation_()` and its calls, the calls of
-  `discardUnusableItems_()` in simulated annealing, sep-CMA-ES and the swarm (it stays for the
+  `discardUnusableItems_()` in sep-CMA-ES and the swarm (it stays for the
   meta-EA, which evaluates on a pool of its own), and the failed-vertex case of Nelder-Mead.
   Nelder-Mead, CGD and the parameter scan, whose policy ends the run at a failed evaluation, have a
   setting `max_failed_retries` (`settings().max_failed_retries`, default 0 as before): a failed evaluation
@@ -1097,8 +1097,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   need nothing beyond their position install it directly, so the traits classes of Nelder-Mead,
   CGD, ACO, GSA, the parameter scan and SPSO2011 (`G*_PersonalityTraits`), the scaffold
   `GAlgorithmPersonalityTraitsT` and SPSO2011's `setParticle()` / `getParticle()` are gone, and
-  simulated annealing installs `GBaseParChildPersonalityTraits` (its own empty
-  `GSimulatedAnnealing_PersonalityTraits` is gone); a
+  the empty `GSimulatedAnnealing_PersonalityTraits` is gone; a
   checkpoint names its algorithm in its own first field, so algorithms sharing a traits type are
   told apart there. For a module author (example loadable-oa): add `oa_mnemonic` to the algorithm
   and, if its individuals need no state of their own, name `GPositionPersonalityTraits` as its
@@ -1107,8 +1106,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   change do not load. `GMetaEvolutionaryAlgorithm` now reports its own name.
 - **The mnemonic replaces the personality type.** `oa_personality_type` and
   `getAlgorithmPersonalityType()` are gone; everything that read them reads the mnemonic.
-  An algorithm is named by its mnemonic: `"PERSONALITY_EA"` becomes `"ea"`, `"PERSONALITY_SA"`
-  becomes `"sa"`, and so on (the meta-EA still shares the EA's key, `"ea"`). A checkpoint's first field and its file name carry the mnemonic
+  An algorithm is named by its mnemonic: `"PERSONALITY_EA"` becomes `"ea"`, `"PERSONALITY_SWARM"`
+  becomes `"swarm"`, and so on (the meta-EA still shares the EA's key, `"ea"`). A checkpoint's first field and its file name carry the mnemonic
   (`checkpoint-ea-<iteration>-...`), so checkpoints written before this change do not load. The check whether a
   checkpoint fits an algorithm (formerly the public `cp_personality_fits()`) is internal: GOptimizer
   makes it before it loads a checkpoint.
@@ -1119,6 +1118,23 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `docs/api-surface/` record -- public classes and members, configuration keys and their values,
   command-line options, algorithm mnemonics, the build interface -- are a contract from here on: the
   renames and removals of this section are the last before 2.0 (CODING-STYLE 4.4).
+- **Simulated annealing (`GSimulatedAnnealing`, mnemonic `sa`) is gone** (source- and
+  configuration-breaking): its class, settings, `GSimulatedAnnealing.json` and the example `direct-sa`
+  are removed. Classical simulated annealing is a configuration of the generalized simulated
+  annealing: `gsa` with `qv = 1`, `qa = 1`, `cooling = GEOMETRIC` (the factor `alpha`, 0.95 by default)
+  and `max_stall_iterations = 0`, so that the iteration limit ends the run; the example
+  `07-without-goptimizer/direct-gsa` sets it up in code. The evolutionary algorithm has the replacement
+  mode `METROPOLIS_SINGLE` (keys `metropolis_temperature` and `metropolis_cooling`): the i-th best child
+  replaces the i-th parent if it is at least as good, otherwise with the Metropolis probability. It is
+  not the old algorithm: the EA's step-size control, sigma recombination and success measurement act
+  in it as in every mode.
+- **`GParChild` is `GParentChildAlgorithm`** (source-breaking): the public base of the algorithms with
+  parents and children, `geneva/oa/GParentChildAlgorithm.hpp`, and its settings `GParChildSettings`
+  are `GParentChildSettings`; the personality traits of its individuals, `GBaseParChildPersonalityTraits`,
+  are `GParentChildPersonalityTraits` (`geneva/oa/GParentChildPersonalityTraits.hpp`, also the name in
+  checkpoints). A program's own algorithm derives as
+  `GOptimizationAlgorithmT<GMyAlgorithm, GParentChildAlgorithm>`; the example
+  `03-controlling-runs/parent-child-algorithm` shows one.
 - **The genome builder's add calls say what their numbers are.** `addDouble(2, -5., 5.)` compiled
   and was one parameter with the value 2; a reader of `addDoublePlainGroup(8, -1., 1.)` could not
   see that -1 and 1 were no bounds. One template, `add<T>`, adds every type: `add<T>(n, spec)` adds
@@ -1314,8 +1330,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   the newest of tied worst vertices is reflected next and an old best stays the best (Lagarias et al.
   1998); the lower index decided before. The crowding distance and the order by it keep members of
   equal value in their order, so the ranking no longer depends on the library's sort.
-- **One choice of a parent in `GParChild`** (source-breaking for derived classes): the protected
-  `randomRecombine()` and `valueRecombine()` are removed; the serial and the parallel recombination
+- **One choice of a parent in `GParentChildAlgorithm`** (source-breaking for derived classes): the
+  protected `randomRecombine()` and `valueRecombine()` are removed; the serial and the parallel recombination
   draw every child's parent through the one private choice by the recombination scheme.
 - **The swarm refills a neighborhood from its best** (behaviour change): a particle whose evaluation
   was lost after the first iteration is replaced by a copy of its neighborhood's best, a particle of
@@ -1324,17 +1340,17 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **The base stamps every individual's position before the monitors run** (behaviour change,
   source-breaking): `GOptimizationAlgorithmBase` stamps the population position when the
   personalities are set and after every iteration, so a monitor reads each individual's slot (after
-  the selection of the evolutionary algorithm and simulated annealing it read the slot before it);
+  the selection of the evolutionary algorithm it read the slot before it);
   the algorithms stamp nothing themselves and `markIndividualPositions()` is private. The swarm's
   traits derive from `GPositionPersonalityTraits`, as a user's traits class must. Removed, as
   written but never read: sep-CMA-ES's `setRank()` / `getRank()`, the `GParetoTag` mixin of the
   EA's and sep-CMA-ES's traits (`isOnParetoFront()`, `setIsNotOnParetoFront()`,
-  `resetParetoTag()`), and the parent counter of `GBaseParChildPersonalityTraits`
+  `resetParetoTag()`), and the parent counter of `GParentChildPersonalityTraits`
   (`getParentCounter()`; `isParent()` stays). Checkpoints written before this change do not load.
 - **The EA and sep-CMA-ES install the general traits** (source-breaking): their traits classes held
   nothing of their own, so `GEvolutionaryAlgorithm_PersonalityTraits` and
   `GSepCmaEvolutionStrategy_PersonalityTraits` (and their headers) are gone. The evolutionary
-  algorithm installs `GBaseParChildPersonalityTraits`, as simulated annealing does, sep-CMA-ES
+  algorithm installs `GParentChildPersonalityTraits`, sep-CMA-ES
   `GPositionPersonalityTraits`; code that named the removed classes names these. Checkpoints of the
   two algorithms written before this change do not load.
 - **Fitness comparisons have four explicit names** (source-breaking): `Gem::Common::isBetter()` and
@@ -1947,7 +1963,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   is `explicit`. *Migration*: calls compile unchanged, except an implicit conversion to
   `GLineFitIndividual` (write the constructor call).
 - **Geneva's examples are ordered by topic.** `libs/geneva/examples/` holds `01-getting-started` to
-  `07-without-goptimizer` (the algorithms driven without GOptimizer, `direct-ea`, `direct-sa`,
+  `07-without-goptimizer` (the algorithms driven without GOptimizer, `direct-ea`, `direct-gsa`,
   `direct-swarm`), the example directories have names without numbers (`14_GCUDAWorker` is
   `05-gpu/cuda-worker`), and `libs/geneva/examples/README` maps them; program names are unchanged.
 
@@ -1989,7 +2005,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | every `class` without a G (test, example and benchmark classes too), class templates without a T, and the names that carried a "frozen public name" marker: `g_error_streamer`, `g_ptr_conversion`, `identity`, `ea_tunable`, weft's `nvp`, `make_nvp`, `access`, hap's `g_normal_distribution` | `GErrorStreamer`, `ptrConversion`, `Identity`, `EaTunable`, `Nvp`, `makeNvp`, `GAccess`, `GNormalDistributionT`; public members of settings structs are snake_case; clang-tidy checks the G, the tests `ClassTemplatesEndInT` and `EnumeratorsNotRepeatingType` the rest |
   | member `error_up` of conjugate gradient descent | `error_definition` (as the key) |
   | `max_iteration`, `min_iteration`, `max_stall_iteration`, `report_iteration` (keys and members) | `max_iterations`, `min_iterations`, `max_stall_iterations`, `report_interval` |
-  | member `default_population_size` of the settings of evolutionary algorithms, simulated annealing and the parameter scan | `population_size` (the keys `population/size` and the scan's `size` stay) |
+  | member `default_population_size` of the settings of evolutionary algorithms and the parameter scan | `population_size` (the keys `population/size` and the scan's `size` stay) |
   | the swarm's group `swarm_size` with `n_neighborhoods` and `n_neighborhood_members`; member `default_n_neighborhood_members` | the group `neighborhoods` with `count` and `members`; member `n_neighborhood_members` (spso2011 keeps its number `swarm_size`) |
 
 - **Cross-over happens in place.** `GGenome::crossOverInPlace(other)` (new) lets a genome take the tail
@@ -2110,7 +2126,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `GGenome::evaluate()` not `const`: it could change the individual it evaluated, also flag an error with `force_set_error()` | `std::vector<double> evaluate() const override`: add `const`; a member it writes that is no part of the individual (a cache, a counter) is `mutable`; a failed evaluation throws |
   | `GGenome::sumCombiner()`, `fabsSumCombiner()`, `squaredSumCombiner()`, `weighedSquaredSumCombiner()` (they read the fitness of the previous evaluation) | gone: `evaluate()` combines the values it computes itself |
   | `GGenome::setSettings(s)` | `ind.settings() = s;` and `ind.checkSettings()` |
-  | an algorithm's `setSettings(s)` (EA, SA, GSA, ACO, CGD, NM, PS, sepCMA, PSO, swarm) | `alg.settings() = s;` and `alg.checkSettings()` |
+  | an algorithm's `setSettings(s)` (EA, GSA, ACO, CGD, NM, PS, sepCMA, PSO, swarm) | `alg.settings() = s;` and `alg.checkSettings()` |
   | `std::string` / `std::optional<std::string>` for `cp_directory`, `termination_file`, `GOptimizationDescription::checkpointFile()`, and the files and directories of `GDelayIndividual`, `GLineFitIndividual` and `GMetaOptimizerProgramIndividual` | `std::filesystem::path` / `std::optional<std::filesystem::path>`; a settings struct, a configuration file and the command line take a path as its text, blanks included |
 - **First contact: a problem's name is written once** (source-breaking where a name below is gone):
 
@@ -2121,9 +2137,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `GENEVA_DECLARE_INDIVIDUAL(... CONFIG ./config/<name>.json)` | `CONFIG` defaults to `./config/<name>.json` |
   | `runOptimization(argc, argv, GOptimizationProgram{.configFile, .userOptions, .prepare, .produce = [](GOptimizer &, const GOptimizationDescription &) {...}})` | `runOptimization(argc, argv, OptimizationSteps{.config_file, .user_options, .prepare, .optimize = [](GOptimizer &go) {...}})`; `optimize` may also take the description as its second parameter |
   | courtier: `GLauncherT<T>::Program{.userOptions, .prepare, .produce}` | `GLauncherT<T>::Steps{.user_options, .prepare, .produce}` |
-  | `gpb.registerCLParameter(...)` for a program's own options | a settings struct with `keys()` and `Gem::Common::registerCLSettings(gpb, options)`; `registerCLParameter` is the parser's internal entry. `setting(...).implicitValue(v)` works for a `std::optional` member too. The examples' short options are gone: `GDirectEA`/`GDirectSA` `-p`, `-s` (`--parallelization_mode`, `--server_mode`), `GDirectSwarm` `-c` (`--client`), `GConfigFileCreation` `-c`, `-o`, `-f` (`--creation_switcher`, `--use_operator`, `--file_name`) |
+  | `gpb.registerCLParameter(...)` for a program's own options | a settings struct with `keys()` and `Gem::Common::registerCLSettings(gpb, options)`; `registerCLParameter` is the parser's internal entry. `setting(...).implicitValue(v)` works for a `std::optional` member too. The examples' short options are gone: `GDirectEA` `-p`, `-s` (`--parallelization_mode`, `--server_mode`), `GDirectSwarm` `-c` (`--client`), `GConfigFileCreation` `-c`, `-o`, `-f` (`--creation_switcher`, `--use_operator`, `--file_name`) |
   | `libs/geneva/quickstart/` (the downstream template; two things were called "quickstart") | `libs/geneva/project-template/`; `01-getting-started/quickstart` stays the first example |
-  | `examples/01-getting-started/direct-ea`, `direct-sa`, `direct-swarm` | `examples/07-without-goptimizer/` (an algorithm driven without GOptimizer) |
+  | `examples/01-getting-started/direct-ea`, `direct-sa`, `direct-swarm` | `examples/07-without-goptimizer/` (an algorithm driven without GOptimizer; `direct-sa` is `direct-gsa`, classical simulated annealing as a GSA configuration) |
   | the template's `GStarterIndividual(prod_id, start, lower, upper)` and `addContent()` | gone: the individual is made by its factory (`buildGenome()`, `applyConfig()`) |
   | the marker `using genome_only = void;` | `static constexpr bool genome_only = true;` (the alias stays valid during the beta) |
   | `GGenomeT::archiveTag()` public | private (the registration's call; the tag is the `class_name`) |

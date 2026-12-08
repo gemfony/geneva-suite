@@ -71,7 +71,7 @@
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/genome/GProblemStoreT.hpp"
-#include "geneva/oa/GBaseParChildPersonalityTraits.hpp" // the parent id the cross-over keeps
+#include "geneva/oa/GParentChildPersonalityTraits.hpp" // the parent id the cross-over keeps
 
 #include "common/GSerializableFunctionObjectT.hpp"    // the pre-processor of process(evaluation)
 #include "common/testing/GTestSupport.hpp"            // eventually()
@@ -1515,7 +1515,7 @@ void checkSplice(const GGenome &child, const GGenome &head, const GGenome &tail,
 TEST_CASE("GGenome: cross-over in place equals the cross-over of a copy", "[candidate]") {
     using Gem::Tests::checkSplice;
     using Gem::Tests::GAllChannels;
-    using ParChild = Gem::Geneva::OptimizationAlgorithms::GBaseParChildPersonalityTraits;
+    using ParChild = Gem::Geneva::OptimizationAlgorithms::GParentChildPersonalityTraits;
 
     GAllChannels best;
     best.fill(1);
