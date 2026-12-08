@@ -60,6 +60,11 @@ inline constexpr std::size_t GSA_SLOTS_PER_CHAIN = 2;
 inline constexpr std::size_t GSA_CURRENT = 0;
 /** @brief Slot offset of the proposal point within a chain block */
 inline constexpr std::size_t GSA_PROPOSAL = 1;
+/**
+ * @brief The default of max_iterations without improvement of generalized simulated annealing: its
+ * slowly cooling chains take longer for an improvement than the stall limit of the other algorithms
+ */
+inline constexpr std::uint32_t DEFAULT_GSA_MAX_STALL_IT = 50;
 
 /******************************************************************************/
 /**
@@ -67,14 +72,14 @@ inline constexpr std::size_t GSA_PROPOSAL = 1;
  * parameters of visiting, acceptance and cooling.
  */
 struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
-    std::size_t n_chains = 1; ///< The number of independent Markov chains (> 0)
+    std::size_t n_chains = 4; ///< The number of independent Markov chains (> 0)
     double qv = 2.62;         ///< The visiting (distribution) parameter q_v, in ]1,3[
     double qa = -5.0;         ///< The acceptance parameter q_a (!= 1)
     double t0 = 0.;           ///< The initial visiting temperature (0: derived from the ranges)
     /// The per-chain stall steps before a cooling-clock restart (0: none)
     std::uint32_t reannealing_steps = 0;
     /// Divides the step counter of the schedule (1: strict Tsallis; larger cools slower; >= 1)
-    double cooling_timescale = 1.;
+    double cooling_timescale = 3.;
 
     /**
      * @brief The description of the settings: the base's and this struct's
@@ -175,9 +180,12 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
  *   t_{\mathrm{eff}} \;=\; 1 + \frac{t-1}{\kappa},
  * \f]
  * and both \f$T_{q_v}\f$ and \f$T_{q_a}\f$ are evaluated at \f$t_{\mathrm{eff}}\f$.
- * The faithful default \f$\kappa=1\f$ recovers the exact Tsallis schedule
- * (\f$t_{\mathrm{eff}}=t\f$); larger values cool proportionally more slowly so the
- * jumps stay useful across a long, time-bounded, high-dimensional search.
+ * \f$\kappa=1\f$ recovers the exact Tsallis schedule (\f$t_{\mathrm{eff}}=t\f$); larger
+ * values cool proportionally more slowly so the jumps stay useful across a long, time-bounded,
+ * high-dimensional search. The default is \f$\kappa=3\f$, with four chains and a stall limit of
+ * DEFAULT_GSA_MAX_STALL_IT iterations: a single chain that has not come close to the optimum in its
+ * first iterations freezes, and a slower schedule needs more iterations for an improvement than the
+ * stall limit of the other algorithms.
  * The initial visiting temperature \f$T_{q_v}(1)=T_0\f$ may be supplied
  * explicitly or, when left at \f$0\f$, defaults to one normalized parameter range
  * (the chains move in the normalized internal coordinate, whose interval has width 1).
@@ -324,7 +332,8 @@ private:
     ///////////////////////////////////////////////////////////////////////
 
 public:
-    GGeneralizedSimulatedAnnealing() = default;
+    /** @brief The default constructor: the stall limit of this algorithm is DEFAULT_GSA_MAX_STALL_IT */
+    GGeneralizedSimulatedAnnealing();
     GGeneralizedSimulatedAnnealing(const GGeneralizedSimulatedAnnealing &) = default;
     ~GGeneralizedSimulatedAnnealing() override = default;
 

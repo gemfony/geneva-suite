@@ -82,6 +82,15 @@ void GGeneralizedSimulatedAnnealingSettings::check() const {
 
 /******************************************************************************/
 /**
+ * The default constructor: the stall limit of this algorithm is DEFAULT_GSA_MAX_STALL_IT (the default
+ * of its configuration file as well).
+ */
+GGeneralizedSimulatedAnnealing::GGeneralizedSimulatedAnnealing() {
+    settings_.max_stall_iterations = DEFAULT_GSA_MAX_STALL_IT;
+}
+
+/******************************************************************************/
+/**
  * The nominal size of the population: two slots per chain.
  *
  * @return The nominal size of the population
