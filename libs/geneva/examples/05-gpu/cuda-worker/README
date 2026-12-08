@@ -52,8 +52,9 @@ courtier consumer framework and Hap.
 
 Structure: a loadable module + a thin program
 ----------------------------------------------
-The optimization individual (GImageIndividual) AND its evaluation marshaller (GMonaLisaGPUMarshaller) are
-packaged into ONE runtime-loadable shared object, libGImageIndividual.so (built by
+The optimization individual (GImageIndividual) AND its evaluation marshaller
+(GMonaLisaGPUMarshaller) are packaged into ONE runtime-loadable shared object,
+libGImageIndividual.so (built by
 GImageIndividualModule.cpp, a two-contribution manifest -- the same GPU-problem-as-a-module shape as
 example loadable-gpu). GCUDAWorker is a thin program: it loads that module with `--module`, names
 only the flat-genome base and the loaded factory, and adds the two pieces a generic optimizer cannot

@@ -31,10 +31,11 @@
  * @file
  * The module glue that turns the Mona-Lisa problem of example cuda-worker into a RUNTIME-LOADABLE
  * module carrying TWO contributions in one shared object -- the optimization individual
- * (GImageIndividual) AND its evaluation marshaller (GMonaLisaGPUMarshaller). This is the GPU-problem
- * pattern of example loadable-gpu applied to a real, image-fitting problem: with both in one .so, a
- * generic optimizer program runs a runtime-loaded image problem on the device (`--consumer batch`) or
- * cross-checks it on the CPU (`--consumer threads`, the individual's own evaluate()).
+ * (GImageIndividual) AND its evaluation marshaller (GMonaLisaGPUMarshaller). This is the
+ * GPU-problem pattern of example loadable-gpu applied to a real, image-fitting problem: with both
+ * in one .so, a generic optimizer program runs a runtime-loaded image problem on the device
+ * (`--consumer batch`) or cross-checks it on the CPU (`--consumer threads`, the individual's own
+ * evaluate()).
  *
  * The single-contribution author helpers (individualManifest / oaManifest / marshallerManifest) each emit a
  * one-entry manifest; a module carrying SEVERAL contributions hand-assembles the manifest from the same

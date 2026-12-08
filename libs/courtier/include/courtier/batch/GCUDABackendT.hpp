@@ -119,8 +119,8 @@ cudaWaveWarning(std::size_t n_items, std::size_t items_per_wave, std::string_vie
  * @brief The CUDA evaluation backend. It acquires the kernel at RUN TIME: a `.cu` source file from
  * its configuration file (CUDA_BACKEND_CONFIG_FILE) is compiled with NVRTC to PTX and loaded
  * through the CUDA driver API; a prebuilt `.ptx`/`.cubin` is loaded directly. The whole batch is
- * uploaded and evaluated in one cuLaunchKernel, and the results of every item are read back. What the
- * kernel asks of the problem besides the batch (definitions, threads per item, shared memory,
+ * uploaded and evaluated in one cuLaunchKernel, and the results of every item are read back. What
+ * the kernel asks of the problem besides the batch (definitions, threads per item, shared memory,
  * device memory per item) comes from the marshaller's GCUDAKernelNeedsI, asked for once in
  * initialize(). All CUDA types are hidden behind a pimpl, so this header pulls in no CUDA headers.
  *

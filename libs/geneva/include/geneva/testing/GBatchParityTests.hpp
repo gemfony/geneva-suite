@@ -107,7 +107,10 @@ struct GBatchParitySettings {
      * latter (0: equal), as measured for the backend
      */
     double relative_tolerance = 0.;
-    /// Makes an individual as a run gets it (from the class's factory, say); empty: makeTestObject<T>()
+    /**
+     * Makes an individual as a run gets it (from the class's factory, say); empty:
+     * makeTestObject<T>()
+     */
     std::function<std::shared_ptr<T>()> make_individual;
     /**
      * Changes each individual after its random initialization, before either path evaluates it

@@ -131,8 +131,9 @@ Genome::GGenomeData GImageIndividual::buildGenome(const Config &c) {
     // per triangle: cx, cy, radius, angle1..3, r, g, b, a (10 values) in the container "triangles",
     // then the 3 background colours in the container "background" -- so getTriangleData() /
     // getBackGroundColor() and the CPU rasteriser read it positionally; the evaluation marshaller
-    // packs the two containers and the kernel finds them by the marshaller's container table. Every value is a constrained gimage_fp_t with its own Gauss group; the
-    // location params (cx, cy) use the "loc" adaptor config, everything else the main one.
+    // packs the two containers and the kernel finds them by the marshaller's container table.
+    // Every value is a constrained gimage_fp_t with its own Gauss group; the location params
+    // (cx, cy) use the "loc" adaptor config, everything else the main one.
     const std::size_t n_triangles = c.n_triangles;
 
     Genome::GGenomeBuilder bld;

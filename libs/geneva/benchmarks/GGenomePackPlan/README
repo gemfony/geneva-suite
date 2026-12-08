@@ -1,5 +1,6 @@
 GGenomePackPlan measures what GGenomeMarshallerT::pack() costs with packed containers (a pack
-plan, computed when the layout changes) against packing the whole channel of the genome in its order.
+plan, computed when the layout changes) against packing the whole channel of the genome in its
+order.
 
 The genome has the shape of the Mona Lisa problem of the example cuda-worker: a container
 "triangles" of 10 float parameters per triangle, one group each, and a container "background"

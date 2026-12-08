@@ -53,8 +53,9 @@
 
 /******************************************************************************/
 /**
- * @brief An n-dimensional paraboloid problem, written from scratch, shipped as a RUNTIME-LOADABLE module
- * that ALSO carries its own evaluation marshaller (see GGPUParaboloidMarshaller.hpp / GGPUParaboloidModule.cpp).
+ * @brief An n-dimensional paraboloid problem, written from scratch, shipped as a RUNTIME-LOADABLE
+ * module that ALSO carries its own evaluation marshaller (see GGPUParaboloidMarshaller.hpp /
+ * GGPUParaboloidModule.cpp).
  *
  * This is an ordinary Geneva flat individual -- identical in spirit to example
  * loadable-individual's loadable paraboloid; nothing about it is GPU- or module-specific. Its @c

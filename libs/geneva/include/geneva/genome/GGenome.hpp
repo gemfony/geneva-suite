@@ -105,14 +105,16 @@ namespace Gem::Geneva::Genome {
  * the clone/load/compare/serialize machinery is provided here and reused unchanged via GGenomeT.
  *
  * Value access is genome-agnostic: the public per-type templates (parameterValues<T>() and its
- * siblings) choose the value channel of their type at compile time (if constexpr) and call the templated
- * channel helpers of this class, so the algorithms read and write parameter values without knowing the
- * storage layout. A floating-point parameter is stored in the NORMALIZED INTERNAL coordinate (magnitude
- * ~ 1, confined to [-0.5, 0.5) for a bounded parameter); the user-facing EXTERNAL value is its affine
- * image (normalized-genome architecture, §2). This realizes the two-reader split: the OAs read/write the
- * raw internal value (internalFpValues()/setInternalFpValues() or the internal spans), while the
- * objective function, evaluation marshaller and user inspection read the scaled external value. The fold lives at WRITE time, not read
- * time. Integer parameters are not normalized (§2.7): they keep the closed-range integer fold on read.
+ * siblings) choose the value channel of their type at compile time (if constexpr) and call the
+ * templated channel helpers of this class, so the algorithms read and write parameter values
+ * without knowing the storage layout. A floating-point parameter is stored in the NORMALIZED
+ * INTERNAL coordinate (magnitude ~ 1, confined to [-0.5, 0.5) for a bounded parameter); the
+ * user-facing EXTERNAL value is its affine image (normalized-genome architecture, §2). This
+ * realizes the two-reader split: the OAs read/write the raw internal value
+ * (internalFpValues()/setInternalFpValues() or the internal spans), while the objective function,
+ * evaluation marshaller and user inspection read the scaled external value. The fold lives at WRITE
+ * time, not read time. Integer parameters are not normalized (§2.7): they keep the closed-range
+ * integer fold on read.
  *
  * Feasibility is a concrete operation on the base (GGenome::checkConstraints()), reading this
  * genome's values through the shared GProblemPolicy's constraints -- the genome adds no feasibility hook.
@@ -133,7 +135,7 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
      * population element, which is exactly what the protected result/validity setters exist for.
      */
     friend struct Gem::Courtier::GWireProtocolT<GGenome>;
-    /** The evaluation marshaller copies the containers of its pack plan (copyParameterRangeTo_()) */
+    /** The evaluation marshaller copies the containers of its pack plan (copyParameterRangeTo_) */
     template <typename>
     friend class Gem::Geneva::GGenomeMarshallerT;
 
