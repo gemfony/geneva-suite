@@ -82,6 +82,11 @@
 #include <ranges>
 #include <utility>
 
+namespace Gem::Geneva {
+template <typename scalar_type>
+class GGenomeMarshallerT; // befriended below
+} // namespace Gem::Geneva
+
 namespace Gem::Geneva::Genome {
 
 /******************************************************************************/
@@ -128,6 +133,9 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
      * population element, which is exactly what the protected result/validity setters exist for.
      */
     friend struct Gem::Courtier::GWireProtocolT<GGenome>;
+    /** The evaluation marshaller copies the containers of its pack plan (copyParameterRangeTo_()) */
+    template <typename>
+    friend class Gem::Geneva::GGenomeMarshallerT;
 
     /** @brief The typed half this class derives (result store and pre-/post-processors) */
     using typed_base = Gem::Courtier::GTypedProcessableT<GGenome, GIndividualProcessingResult>;
@@ -465,6 +473,34 @@ protected:
     virtual bool randomInit_(ActivityMode am);
 
 private:
+    /**
+     * @brief Writes the external values of the par_type channel's parameters [first, first +
+     * dst.size()) into a caller buffer, without allocating: a part of what copyParameterValuesTo()
+     * writes with ActivityMode::ALL. The evaluation marshaller copies a container of its pack plan
+     * this way; a private member, so that a problem class does not see it on this->.
+     * @tparam par_type The parameter value type (double, float or std::int32_t)
+     * @param dst The destination buffer; its size is the number of values written
+     * @param first The position in the channel of the first value
+     * @throws GException if the range reaches beyond the channel (nothing is written)
+     */
+    template <typename par_type>
+    void copyParameterRangeTo_(std::span<par_type> dst, std::size_t first) const {
+        auto const &ch = channelLayout<par_type>();
+        auto const &store = channelStore<par_type>();
+        Gem::Common::checkThat(
+            first <= store.size() && dst.size() <= store.size() - first,
+            "copyParameterRangeTo_(): the values from ",
+            first,
+            " to ",
+            first + dst.size(),
+            " of a channel of ",
+            store.size()
+        );
+        for(std::size_t j = 0; j < dst.size(); ++j) {
+            dst[j] = externalValue<par_type>(ch, store[first + j], first + j);
+        }
+    }
+
     /**
      * The values setParameterValues<T>() takes: a span, for bool the std::vector<bool> that
      * parameterValues<bool>() returns (a vector of bools is no contiguous array of them).

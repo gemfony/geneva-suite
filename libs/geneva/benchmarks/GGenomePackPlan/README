@@ -1,0 +1,15 @@
+GGenomePackPlan measures what GGenomeMarshallerT::pack() costs with packed containers (a pack
+plan, computed once per layout) against packing the whole channel of the genome in its order.
+
+The genome has the shape of the Mona Lisa problem of the example cuda-worker: a container
+"triangles" of 10 float parameters per triangle, one group each, and a container "background"
+of 3. Three marshallers pack the same batch: without packed containers, with the two containers
+in genome order (one range per row, as the whole channel), and with them reversed (two ranges).
+The program prints a Markdown table: per marshaller the median of the medians of five
+interleaved rounds, and its ratio to the whole channel.
+
+Usage: GGenomePackPlan [triangles [items [repetitions]]]
+       (default: 300 triangles, 768 items, 200 repetitions)
+
+Build it in Release for meaningful times. A pack includes the start of each item's processing,
+as in a run; the times vary with the host's load, so compare runs made on the same host.

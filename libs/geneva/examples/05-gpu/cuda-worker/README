@@ -24,6 +24,10 @@ The kernel (kernels/monalisa_eval.cu) is compiled at RUN TIME (NVRTC), so:
   * the example builds with an ordinary C++ toolchain -- no CUDA language is enabled at build time;
   * the kernel is chosen in config/GCUDABackend.json, so you can switch it without recompiling.
 
+A candidate's genome holds two containers, "triangles" (10 values per triangle) and "background"
+(3 values). The marshaller packs them (packedContainers()) and puts their offsets and lengths in
+front of the problem constants (containerTable()), so the kernel finds them by container.
+
 The kernel is pixel-parallel: one block of 256 threads per candidate, one pixel each of a tile of
 16 x 16 pixels, so even a modest population fills the GPU. Per tile it first lists the triangles that
 can touch the tile, so a pixel tests only those. Each candidate's triangles are cached in shared

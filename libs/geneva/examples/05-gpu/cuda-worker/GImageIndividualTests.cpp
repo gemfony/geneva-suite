@@ -698,7 +698,8 @@ public:
      * @p shared bytes of shared memory per block and @p threads threads per item; the problem
      * constants in the layout of @p blob_measure (by default the kernel's measure), as the
      * marshaller packs them; @p scratch bytes of device memory per item (by default what the
-     * marshaller asks for).
+     * marshaller asks for); the container table @p table in front of them (by default the
+     * triangles, then the background).
      */
     std::vector<float> evaluate(
         std::vector<std::vector<float>> const &genomes,
@@ -706,11 +707,14 @@ public:
         std::size_t shared,
         int threads = MonaLisa::TILE_PARTS,
         std::optional<MonaLisa::FitnessMeasure> blob_measure = std::nullopt,
-        std::optional<std::size_t> scratch = std::nullopt
+        std::optional<std::size_t> scratch = std::nullopt,
+        const std::optional<std::vector<float>> &table = std::nullopt
     ) {
         auto const layout = blob_measure.value_or(measure_);
+        const auto dim = static_cast<float>(genomes.front().size());
         auto const bytes = MonaLisa::GMonaLisaGPUMarshaller::problemConstantsOf(
-            MonaLisa::targetOf(canvas.width, canvas.height, canvas.rgb, layout)
+            MonaLisa::targetOf(canvas.width, canvas.height, canvas.rgb, layout),
+            table.value_or(std::vector<float>{2.f, 0.f, dim - 3.f, dim - 3.f, 3.f})
         );
         std::vector<float> params;
         for(auto const &g : genomes) {
@@ -925,8 +929,6 @@ TEST_CASE(
 
 TEST_CASE("The GPU kernel scores an individual as the CPU does", "[examples][monalisa][gpu]") {
     // The kernel's shared memory is sized for the triangles in use
-    MonaLisa::GMonaLisaGPUMarshaller const marshaller;
-    CHECK(marshaller.sharedMemoryPerBlock(3003) == sharedFor(3003));
     CHECK(sharedFor(3003) == 64 + 10 * 4 + 300 * 36);
     CHECK(sharedFor(5003) == 64 + 16 * 4 + 500 * 36);
     CHECK(sharedFor(13) == 64 + 2 * 4 + 1 * 36);
@@ -1008,6 +1010,10 @@ TEST_CASE("The batch path scores an individual as evaluate() does", "[examples][
                  }}
         );
         INFO("largest relative deviation " << largest);
+        // The marshaller packed the container "triangles" first, the background after it, and sizes
+        // the kernel's shared memory for the triangles in use
+        CHECK(marshaller.containerTable() == std::vector<float>{2.f, 0.f, 400.f, 400.f, 3.f});
+        CHECK(marshaller.sharedMemoryPerBlock(403) == sharedFor(403, measure));
         CHECK(largest <= 5e-6);
     }
 }
@@ -1048,6 +1054,27 @@ void checkWrongLaunchGivesNaN(MonaLisa::FitnessMeasure measure) {
                     .evaluate(genomes, canvas, needed, MonaLisa::TILE_PARTS, std::nullopt, bytes)) {
                 CHECK(std::isnan(score));
             }
+        }
+    }
+    // A container table the kernel does not know: one container, triangles not 10 scalars each,
+    // a background of 4, a part beyond the row
+    for(std::vector<float> const &table : std::vector<std::vector<float>>{
+            {1.f, 0.f, 3003.f},
+            {2.f, 0.f, 2999.f, 3000.f, 3.f},
+            {2.f, 0.f, 3000.f, 2999.f, 4.f},
+            {2.f, 3.f, 3000.f, 3001.f, 3.f}
+        }) {
+        INFO("the container table starting " << table[0] << ", " << table[1] << ", " << table[2]);
+        for(float const score : kernel.evaluate(
+                genomes,
+                canvas,
+                needed,
+                MonaLisa::TILE_PARTS,
+                std::nullopt,
+                std::nullopt,
+                table
+            )) {
+            CHECK(std::isnan(score));
         }
     }
     INFO("a configured block size of 128");

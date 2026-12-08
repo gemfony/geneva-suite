@@ -28,6 +28,7 @@
 ################################################################################
 
 ADD_SUBDIRECTORY ( GOptimizationBenchmark )
+ADD_SUBDIRECTORY ( GGenomePackPlan )
 ADD_SUBDIRECTORY ( GParallelisationOverhead )
 ADD_SUBDIRECTORY ( GParetoArchiveTrim )
 

@@ -1688,6 +1688,75 @@ TEST_CASE(
     CHECK(params == std::vector<double>(6, 1.));
 }
 
+namespace {
+/** @brief A marshaller that packs the containers it is given */
+class GContainerMarshaller final : public GGenomeMarshallerT<double> {
+public:
+    explicit GContainerMarshaller(std::vector<std::string> paths)
+      : paths_(std::move(paths)) { /* nothing */
+    }
+
+    [[nodiscard]] std::vector<std::string> packedContainers() const override {
+        return paths_;
+    }
+
+private:
+    std::vector<std::string> paths_;
+};
+} // namespace
+
+TEST_CASE(
+    "GGenomeMarshallerT: packed containers are rows in the order the marshaller names",
+    "[candidate][batch]"
+) {
+    using Catch::Matchers::ContainsSubstring;
+    // "a" holds 1, "b" holds 2 2 2 and its container "c" 3, in this order in the genome
+    const auto batch_of = [] {
+        auto item = std::make_unique<Gem::Tests::GCountingSphere>();
+        GGenomeBuilder b;
+        b.addContainer("a").add<double>(1, Genome::Bounds{-10., 10.}).init(1.);
+        auto bc = b.addContainer("b");
+        bc.add<double>(3, Genome::Bounds{-10., 10.}).init(2.);
+        bc.addContainer("c").add<double>(1, Genome::Bounds{-10., 10.}).init(3.);
+        item->setGenome(b.build());
+        item->set_processing_status(Gem::Courtier::ProcessingStatus::DO_PROCESS);
+        std::vector<std::unique_ptr<GGenome>> batch;
+        batch.push_back(std::move(item));
+        return batch;
+    };
+    std::vector<double> params;
+
+    const GContainerMarshaller b_then_a({"b", "a"});
+    CHECK_THROWS_WITH(b_then_a.containerTable(), ContainsSubstring("no batch has been packed"));
+    b_then_a.pack(batch_of(), params);
+    CHECK(params == std::vector<double>{2., 2., 2., 3., 1.});
+    CHECK(b_then_a.containerTable() == std::vector<double>{2., 0., 4., 4., 1.});
+    // Without packed containers the row is the genome in its order
+    const GGenomeMarshallerT<double> whole;
+    whole.pack(batch_of(), params);
+    CHECK(params == std::vector<double>{1., 2., 2., 2., 3.});
+    CHECK(whole.containerTable() == std::vector<double>{0.});
+
+    // A container that does not exist, a parameter in no packed container, one in two, and one in
+    // two while another is in none (as many values as the genome has)
+    CHECK_THROWS_WITH(
+        GContainerMarshaller({"a", "x"}).pack(batch_of(), params),
+        ContainsSubstring("no packed container \"x\"")
+    );
+    CHECK_THROWS_WITH(
+        GContainerMarshaller({"a", "b/c"}).pack(batch_of(), params),
+        ContainsSubstring("hold 2 values of the genome's 5")
+    );
+    CHECK_THROWS_WITH(
+        GContainerMarshaller({"a", "b", "b/c"}).pack(batch_of(), params),
+        ContainsSubstring("hold 6 values of the genome's 5")
+    );
+    CHECK_THROWS_WITH(
+        GContainerMarshaller({"b", "b/c"}).pack(batch_of(), params),
+        ContainsSubstring("hold 5 values of the genome's 5")
+    );
+}
+
 /******************************************************************************/
 // The batch path end to end: GFunctionIndividual is optimized for a few iterations through
 // --consumer batch, its batches evaluated by an external program (the courtier tests' evaluator,
