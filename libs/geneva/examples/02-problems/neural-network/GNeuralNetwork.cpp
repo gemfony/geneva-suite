@@ -43,6 +43,7 @@
 
 // Geneva header files go here
 #include "common/GCommandLineParser.hpp" // registerCLSettings() needs the command-line proxies
+#include "common/GLogger.hpp"
 #include "common/GSettings.hpp"
 #include "geneva/GOptimizer.hpp"
 
@@ -157,9 +158,17 @@ int main(int argc, char **argv) {
 
         //-----------------------------------------------------------------------
         // Write the trained network as a C++ header, and the figure of its output over the
-        // input space as a ROOT macro (for a network with two input nodes)
+        // input space as a ROOT macro (a network with two input nodes has one)
         p->writeTrainedNetwork(options.result_program);
-        p->writeVisualizationFile(options.visualization_file);
+        if(const std::size_t n_inputs = Individuals::nnTrainingDataStore()->nInputNodes();
+           n_inputs == 2) {
+            p->outputPlot().writeToFile(options.visualization_file);
+        }
+        else {
+            GEM_LOGGER << "The figure of the network's output needs two input nodes; the network "
+                       << "has " << n_inputs << ". No file was written." << '\n'
+                       << GEM_WARNING;
+        }
         return 0;
     };
 

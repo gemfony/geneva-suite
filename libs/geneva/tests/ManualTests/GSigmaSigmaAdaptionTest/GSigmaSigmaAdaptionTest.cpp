@@ -53,7 +53,7 @@
 #include <vector>
 
 // Geneva header files go here
-#include "dietrich/GPlotDesigner.hpp"
+#include "dietrich/plotting/GDataLog.hpp"
 #include "geneva/genome/GAdaptionKernels.hpp"
 #include "hap/GRandomT.hpp"
 
@@ -78,9 +78,15 @@ void adaptOnce(GaussConfig<double> const &cfg, GaussState<double> &st, Gem::Hap:
  * @brief Draws N_POINTS multipliers of sigma through the kernel, from a sigma that no bound reaches,
  * into a histogram, and checks the mean and the spread of their logarithms
  * @param sigma_sigma The rate of the sigma adaption @param gr The random numbers
- * @param dist The histogram @return Whether the logarithms have the mean 0 and the spread sigma_sigma
+ * @param log The figure @param dist The histogram in it
+ * @return Whether the logarithms have the mean 0 and the spread sigma_sigma
  */
-bool multipliersHold(double sigma_sigma, Gem::Hap::GRandomBase &gr, GHistogram1D &dist) {
+bool multipliersHold(
+    double sigma_sigma,
+    Gem::Hap::GRandomBase &gr,
+    GDataLog &log,
+    GDataLog::SeriesId dist
+) {
     GaussConfig<double> cfg;
     cfg.mode = AdaptionMode::ALWAYS;
     cfg.adaption_threshold = 1; // sigma is adapted at every call
@@ -94,7 +100,7 @@ bool multipliersHold(double sigma_sigma, Gem::Hap::GRandomBase &gr, GHistogram1D
         GaussState<double> st;
         st.sigma = 1.;
         adaptOnce(cfg, st, gr);
-        dist.add(st.sigma);
+        log.append(dist, std::span<const double>(&st.sigma, 1));
         double const log_mult = std::log(st.sigma);
         sum += log_mult;
         sum2 += log_mult * log_mult;
@@ -121,9 +127,14 @@ bool multipliersHold(double sigma_sigma, Gem::Hap::GRandomBase &gr, GHistogram1D
 /**
  * @brief Adapts one sigma, held to [0, 1], N_POINTS times and draws its development
  * @param sigma_sigma The rate of the sigma adaption @param gr The random numbers
- * @param devel The graph
+ * @param log The figure @param devel The graph in it
  */
-void drawDevelopment(double sigma_sigma, Gem::Hap::GRandomBase &gr, GGraph2D &devel) {
+void drawDevelopment(
+    double sigma_sigma,
+    Gem::Hap::GRandomBase &gr,
+    GDataLog &log,
+    GDataLog::SeriesId devel
+) {
     GaussConfig<double> cfg;
     cfg.mode = AdaptionMode::ALWAYS;
     cfg.adaption_threshold = 1;
@@ -134,39 +145,38 @@ void drawDevelopment(double sigma_sigma, Gem::Hap::GRandomBase &gr, GGraph2D &de
     st.sigma = SIGMA_START;
     for(std::size_t p = 0; p < N_POINTS; p++) {
         adaptOnce(cfg, st, gr);
-        devel.add(static_cast<double>(p), st.sigma);
+        log.append(devel, static_cast<double>(p), st.sigma);
     }
 }
 
 int main() {
     Gem::Hap::GRandomT<Gem::Hap::RandomSource::QUEUE> gr;
 
-    GPlotDesigner gpd_dist("Multipliers of sigma in the Gauss adaption, varying sigma_sigma", 2, 2);
-    gpd_dist.setCanvasDimensions(1200, 1200);
-    GPlotDesigner gpd_devel("Development of a sigma adapted without selection pressure", 2, 2);
-    gpd_devel.setCanvasDimensions(1200, 1200);
+    GDataLog distributions("Multipliers of sigma in the Gauss adaption, varying sigma_sigma", 2, 2);
+    distributions.setCanvasDimensions(1200, 1200);
+    GDataLog development("Development of a sigma adapted without selection pressure", 2, 2);
+    development.setCanvasDimensions(1200, 1200);
 
     int result = 0;
     for(double const sigma_sigma : {0.2, 0.4, 0.6, 0.8}) {
-        auto const dist = std::make_shared<GHistogram1D>(NBINS, 0., 3.);
-        dist->setXAxisLabel("Multiplier of sigma");
-        dist->setYAxisLabel("Number of entries");
-        dist->setPlotLabel(std::format("sigma_sigma = {}", sigma_sigma));
-        if(not multipliersHold(sigma_sigma, gr, *dist)) {
+        GPlotSpec dist(PlotKind::HIST_1D);
+        dist.n_bins_x = NBINS;
+        dist.range_x = std::make_tuple(0., 3.);
+        dist.x_label = "Multiplier of sigma";
+        dist.y_label = "Number of entries";
+        dist.name = std::format("sigma_sigma = {}", sigma_sigma);
+        if(not multipliersHold(sigma_sigma, gr, distributions, distributions.declareSeries(dist))) {
             result = 1;
         }
 
-        auto const devel = std::make_shared<GGraph2D>();
-        devel->setXAxisLabel("Call");
-        devel->setYAxisLabel("Sigma");
-        devel->setPlotLabel(std::format("sigma_sigma = {}", sigma_sigma));
-        drawDevelopment(sigma_sigma, gr, *devel);
-
-        gpd_dist.registerPlotter(dist);
-        gpd_devel.registerPlotter(devel);
+        GPlotSpec devel(PlotKind::GRAPH_2D);
+        devel.x_label = "Call";
+        devel.y_label = "Sigma";
+        devel.name = std::format("sigma_sigma = {}", sigma_sigma);
+        drawDevelopment(sigma_sigma, gr, development, development.declareSeries(devel));
     }
 
-    gpd_dist.writeToFile("multiplierDistributions.C");
-    gpd_devel.writeToFile("sigmaDevelopment.C");
+    distributions.writeToFile("multiplierDistributions.C");
+    development.writeToFile("sigmaDevelopment.C");
     return result;
 }

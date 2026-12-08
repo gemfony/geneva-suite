@@ -40,7 +40,6 @@
 #include "common/GChecks.hpp"
 #include "common/GCommonHelperFunctions.hpp" // backupExistingFile()
 #include "common/record/GCsvSink.hpp"
-#include "dietrich/plotting/GPlotDesigner.hpp"
 #include <cstddef>
 #include <span>
 #include <vector>
@@ -78,16 +77,16 @@ std::size_t distinctValues(std::vector<std::vector<double>> const &rows, std::si
  * A sink that writes the given plot through the given backend.
  *
  * @param layout The canvas and the series (their GPlotSpec::columns name stream columns), without data
- * @param backend The backend the plot is written through; not DATA (refused: the stream's data
- *        are written by its GCsvSink or GJsonLinesSink)
+ * @param backend The backend the plot is written through; not CSV or NPZ (refused: the stream's
+ *        data are written by its GCsvSink or GJsonLinesSink)
  */
 GPlotSink::GPlotSink(GDataLog layout, PlotBackend backend)
   : log_(std::move(layout))
   , backend_(backend) {
     Gem::Common::checkThat(
-        backend_ != PlotBackend::DATA,
-        "The DATA backend writes the data, not a plot: the data of a stream are written by its "
-        "GCsvSink or GJsonLinesSink (whose file a DATA plot would also take)"
+        backend_ != PlotBackend::CSV and backend_ != PlotBackend::NPZ,
+        "The CSV and NPZ backends write the data, not a plot: the data of a stream are written by "
+        "its GCsvSink or GJsonLinesSink (whose file a CSV export would also take)"
     );
 }
 
@@ -98,7 +97,7 @@ GPlotSink::GPlotSink(GDataLog layout, PlotBackend backend)
  * @param info The stream
  */
 void GPlotSink::open(GStreamInfo const &info) {
-    path_ = info.directory / (info.name + makeEmitter(backend_)->fileExtension());
+    path_ = info.directory / (info.name + std::string(fileExtension(backend_)));
     feeds_.assign(log_.nSeries(), {});
     for(std::size_t id = 0; id < log_.nSeries(); ++id) {
         auto const &wanted = log_.spec(id).columns;

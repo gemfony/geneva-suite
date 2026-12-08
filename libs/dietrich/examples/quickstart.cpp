@@ -29,7 +29,7 @@
 
 /**
  * @file quickstart.cpp
- * @brief Dietrich in five lines: the modern, plotter-object-free GDataLog API.
+ * @brief Dietrich in five lines: the GDataLog API.
  *
  * Declare ONE series as a GPlotSpec, push (x, y) rows, and write the SAME log to
  * every backend. This is the "one painter, many idioms" idea in code: a single
@@ -41,7 +41,7 @@
 #include <iostream>
 #include <numbers>
 
-#include "dietrich/GPlotDesigner.hpp"
+#include "dietrich/plotting/GDataLog.hpp"
 
 //! [dietrich-quickstart#1]
 using namespace Gem::Dietrich;
@@ -53,7 +53,7 @@ int main() {
     // A 1x1 canvas (one pad) titled for the figure.
     GDataLog log("Dietrich quickstart: y = sin(x)", 1, 1);
 
-    // Declare what the plot IS (a 2-d curve), not how to build a plotter.
+    // Declare what the plot IS (a 2-d curve).
     GPlotSpec spec(PlotKind::GRAPH_2D);
     spec.plot_mode = GraphPlotMode::CURVE;
     spec.name = "sin(x)";
@@ -69,12 +69,12 @@ int main() {
         log.append(id, x, std::sin(x));
     }
 
-    // One source -> many backends. The same log renders through each emitter.
+    // One source -> many backends. The same log renders through each backend.
     log.writeToFile("quickstart.C",   PlotBackend::ROOT);       // a ROOT macro
     log.writeToFile("quickstart.gp",  PlotBackend::GNUPLOT);    // a gnuplot script
     log.writeToFile("quickstart.py",  PlotBackend::MATPLOTLIB); // a matplotlib script
     log.writeToFile("quickstart.m",   PlotBackend::OCTAVE);     // an Octave / MATLAB script
-    log.writeToFile("quickstart.csv", PlotBackend::DATA);       // the data, as CSV
+    log.writeToFile("quickstart.csv", PlotBackend::CSV);        // the data, as CSV
     //! [dietrich-quickstart#2]
     // clang-format on
 

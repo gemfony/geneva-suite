@@ -1,13 +1,13 @@
 ################################################################################
 #
-# Driver for the GPlotDesignerMatplotlibValidity ctest. It confirms that the
-# Python/matplotlib script GPlotDesigner generates (via the MATPLOTLIB backend) is
+# Driver for the GDataLogMatplotlibValidity ctest. It confirms that the
+# Python/matplotlib script dietrich writes (via the MATPLOTLIB backend) is
 # VALID, RENDERING matplotlib input by running it through the real python3 +
 # matplotlib and checking the rendered artifact.
 #
 # The generated script is terminal-agnostic (it selects the headless Agg backend and
 # builds `fig` but does NOT call savefig); this driver appends a
-# `fig.savefig('gpd_mpl.png')` before running it. Success is asserted via a zero exit
+# `fig.savefig('figure_mpl.png')` before running it. Success is asserted via a zero exit
 # code, a produced (non-trivial) PNG, the absence of a Python traceback / error in
 # stderr, and a probe that every plot axes of the figure holds a data artist. The first
 # three catch a script that does not run; only the probe catches one that runs and draws
@@ -17,18 +17,18 @@
 #
 ################################################################################
 
-include("${CMAKE_CURRENT_LIST_DIR}/GpdValidityCommon.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/FigureValidityCommon.cmake")
 
 # 1. Run the generator -> WORKDIR/result.py (it also writes result.C / result.gp).
-gpd_run_generator(result.py)
+figure_run_generator(result.py)
 
 # 2. Build a probe script: the generated, terminal-agnostic body (which already sets
 #    the Agg backend and builds `fig`) followed by a savefig of a known PNG.
 file(READ "${WORKDIR}/result.py" _script)
 #    Before the savefig, a probe counts for every axes of the figure the artists that carry data
-#    (lines, collections, patches, images): an emitter that draws the frames and titles but drops
-#    the data calls still renders a large PNG without an error. The generator registers seven
-#    plotters, and so the figure must hold seven plot axes (a colour bar has an axes of its own,
+#    (lines, collections, patches, images): a backend that draws the frames and titles but drops
+#    the data calls still renders a large PNG without an error. The generator declares seven
+#    pads, and so the figure must hold seven plot axes (a colour bar has an axes of its own,
 #    labelled "<colorbar>", and is not counted), each with data.
 set(_probe [=[
 
@@ -37,15 +37,23 @@ assert len(_axes) == 7, 'expected 7 plot axes, found ' + str(len(_axes))
 for _i, _ax in enumerate(_axes):
     _artists = len(_ax.lines) + len(_ax.collections) + len(_ax.patches) + len(_ax.images)
     assert _artists > 0, 'axes ' + str(_i) + ' holds no data artist'
-print('GPD-MPL-AXES-WITH-DATA', len(_axes))
+print('FIG-MPL-AXES-WITH-DATA', len(_axes))
+# The generator marks one point of a 2-d and one of a 3-d pad with a labelled star; a marker and
+# its label are drawn above the data (zorder 5)
+_stars = sum(1 for _ax in _axes for _l in _ax.lines if _l.get_marker() == '*' and _l.get_zorder() == 5)
+_labels = sum(1 for _ax in _axes for _t in _ax.texts
+              if _t.get_zorder() == 5 and _t.get_text().strip() in ('maximum', 'start'))
+assert _stars == 2, 'expected 2 marked stars, found ' + str(_stars)
+assert _labels == 2, 'expected 2 marker labels, found ' + str(_labels)
+print('FIG-MPL-MARKERS', _stars, _labels)
 ]=])
-file(WRITE "${WORKDIR}/gpd_mpl_validate.py"
-	"${_script}\n${_probe}\nfig.savefig('gpd_mpl.png')\n")
-file(REMOVE "${WORKDIR}/gpd_mpl.png")
+file(WRITE "${WORKDIR}/figure_mpl_validate.py"
+	"${_script}\n${_probe}\nfig.savefig('figure_mpl.png')\n")
+file(REMOVE "${WORKDIR}/figure_mpl.png")
 
 # 3. Run it through python3 headless (Agg is forced both in the script and via env).
 execute_process(
-	COMMAND "${CMAKE_COMMAND}" -E env "MPLBACKEND=Agg" "${PYTHON_EXE}" gpd_mpl_validate.py
+	COMMAND "${CMAKE_COMMAND}" -E env "MPLBACKEND=Agg" "${PYTHON_EXE}" figure_mpl_validate.py
 	WORKING_DIRECTORY "${WORKDIR}"
 	RESULT_VARIABLE _py_rc
 	OUTPUT_VARIABLE _out
@@ -62,5 +70,8 @@ if(_err MATCHES "Traceback" OR _err MATCHES "Error")
 endif()
 
 # 5. Validate via both python's exit code and the rendered artifact.
-gpd_check_picture(matplotlib "${_py_rc}" gpd_mpl.png "${_out}" "${_err}")
-message(STATUS "GPlotDesignerMatplotlibValidity: matplotlib rendered a ${GPD_PICTURE_SIZE}-byte PNG from the generated script.")
+figure_check_picture(matplotlib "${_py_rc}" figure_mpl.png "${_out}" "${_err}")
+if(NOT _out MATCHES "FIG-MPL-MARKERS 2 2")
+	message(FATAL_ERROR "matplotlib did not report the two marked stars and their labels.\nstdout:\n${_out}")
+endif()
+message(STATUS "GDataLogMatplotlibValidity: matplotlib rendered a ${FIGURE_PICTURE_SIZE}-byte PNG from the generated script.")

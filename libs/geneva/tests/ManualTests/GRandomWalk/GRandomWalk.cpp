@@ -43,11 +43,10 @@
 #include <iostream>
 #include <memory>
 #include <string>
-#include <tuple>
 
 // Geneva header files go here
 #include "GTestIndividual2.hpp"
-#include "dietrich/GPlotDesigner.hpp"
+#include "dietrich/plotting/GDataLog.hpp"
 #include "geneva/oa/GAdaption.hpp"
 
 using namespace Gem::Common;
@@ -59,14 +58,15 @@ const std::size_t N_POINTS = 1000;
 
 int main() {
     std::string const caption = "Random walks by adaption of the four genome structures";
-    GPlotDesigner gpd(caption, 2, 2);
+    GDataLog log(caption, 2, 2);
 
     for(auto const &[structure, name] : gem_enum_names(ParameterType{})) {
-        auto const walk = std::make_shared<GGraph2D>();
-        walk->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
-        walk->setPlotLabel(std::string(name));
-        walk->setXAxisLabel("x");
-        walk->setYAxisLabel("y");
+        GPlotSpec spec(PlotKind::GRAPH_2D);
+        spec.plot_mode = GraphPlotMode::CURVE;
+        spec.name = std::string(name);
+        spec.x_label = "x";
+        spec.y_label = "y";
+        auto const walk = log.declareSeries(spec);
 
         auto const gti_ptr = std::make_shared<GTestIndividual2>(2, structure);
         bool const bounded = structure == ParameterType::BOUNDED_SHARED ||
@@ -83,7 +83,7 @@ int main() {
         bool moved = false;
         for(std::size_t i = 0; i < N_POINTS; i++) {
             auto const par = gti_ptr->parameterValues<double>();
-            (*walk) & std::tuple<double, double>(par[0], par[1]);
+            log.append(walk, par[0], par[1]);
             moved = moved || par != start;
             for(double const x : par) {
                 if(bounded && (x < -10. || x > 10.)) {
@@ -99,11 +99,9 @@ int main() {
             std::cout << "FAIL: " << name << ": the walk never left its start" << '\n';
             return 1;
         }
-
-        gpd.registerPlotter(walk);
     }
 
     // Emit the result file
-    gpd.writeToFile("result.C");
+    log.writeToFile("result.C", PlotBackend::ROOT);
     return 0;
 }

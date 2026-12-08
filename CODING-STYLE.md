@@ -434,7 +434,7 @@ configuration file as the key:
 An enumerator that a configuration file names is a configuration value: the file spells it exactly as
 its C++ name (one name table, no mapping of case or spelling between the two). This holds for a name table
 whose file is no configuration file as well, record and plot files included; only a string another program
-fixes keeps that program's spelling, as ROOT's draw options of `DrawOption2D`. The enumerator is renamed
+fixes keeps that program's spelling, as ROOT's draw options in a plot's drawing arguments. The enumerator is renamed
 together with the configuration reference (§4.4). Where enumerators of one type differ by a property,
 each of them names it, so that none reads as the general case: the sorting modes of the EA say on
 both sides whether they rank by one evaluation criterion or by Pareto dominance
@@ -646,9 +646,9 @@ families.
 inline constexpr std::size_t DEFAULT_POPULATION_SIZE = 100;
 
 // Not this:
-//   std::shared_ptr<GHistogram1D> histogram(new GHistogram1D(100, 0., 1.));
+//   std::shared_ptr<GDataLog> log(new GDataLog("progress", 2, 1));
 // but this:
-auto histogram = std::make_shared<GHistogram1D>(100, 0., 1.);
+auto log = std::make_shared<GDataLog>("progress", 2, 1);
 ```
 
 Two long-standing rules carry over unchanged. **const-correctness** is taken seriously: anything that can be

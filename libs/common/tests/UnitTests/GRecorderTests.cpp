@@ -234,6 +234,16 @@ TEST_CASE(
     CHECK(keys == std::vector<std::string>{"i", "u", "d", "b", "s", "t"});
 }
 
+TEST_CASE("csvField() quotes a field only where RFC 4180 needs it", "[common][record]") {
+    CHECK(csvField("plain") == "plain");
+    CHECK(csvField("").empty());
+    CHECK(csvField("a,b") == R"("a,b")");
+    CHECK(csvField(R"(say "hi")") == R"("say ""hi""")");
+    CHECK(csvField("two\nlines") == "\"two\nlines\"");
+    CHECK(csvField(" padded") == R"(" padded")");
+}
+
+/******************************************************************************/
 TEST_CASE("a value that is not finite is null in JSON Lines", "[common][record]") {
     GRecordScratch const dir("gem_record_tests", "nan");
     {

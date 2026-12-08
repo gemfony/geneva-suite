@@ -69,7 +69,7 @@
 #
 # The XML reporter is used rather than the console listing because the latter wraps
 # long names over several lines, and because it escapes any markup character.
-FUNCTION(gpd_list_cases out_text out_count)
+FUNCTION(shard_list_cases out_text out_count)
 	SET(_cmd "${TEST_EXE}" ${ARGN} --list-tests --reporter xml)
 	EXECUTE_PROCESS(
 		COMMAND ${_cmd}
@@ -110,7 +110,7 @@ IF(NOT TEST_EXE OR NOT SPECS)
 	MESSAGE(FATAL_ERROR "CheckShardCompleteness.cmake needs -DTEST_EXE=<binary> and -DSPECS=<spec list>")
 ENDIF()
 
-gpd_list_cases(_all_names _n_all)
+shard_list_cases(_all_names _n_all)
 IF(_n_all EQUAL 0)
 	MESSAGE(FATAL_ERROR "${TEST_EXE} reports no test cases at all -- the listing mechanism is broken.")
 ENDIF()
@@ -120,7 +120,7 @@ SET(_claimed "\n")
 SET(_dupes "")
 SET(_n_claimed 0)
 FOREACH(_spec IN LISTS SPECS)
-	gpd_list_cases(_shard_names _n_shard "${_spec}")
+	shard_list_cases(_shard_names _n_shard "${_spec}")
 	IF(_n_shard EQUAL 0)
 		MESSAGE(FATAL_ERROR
 			"shard spec '${_spec}' selects no test case at all.\n"

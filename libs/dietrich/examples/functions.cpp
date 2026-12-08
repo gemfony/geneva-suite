@@ -29,21 +29,20 @@
 
 /**
  * @file functions.cpp
- * @brief Formula-driven function plotters via the lower-level plotter-object API.
+ * @brief Formula-driven function plots: a GDataLog whose series are functions.
  *
- * Unlike the data-oriented plotters fed through GDataLog, GFunctionPlotter1D/2D
- * carry no sampled data -- they emit a ROOT TF1 / TF2 from a formula string. This
- * demo also illustrates a deliberate backend-capability boundary: function plotters
- * are a ROOT-only feature; the gnuplot / matplotlib / Octave backends render sampled
- * DATA and reject a function plotter with a clear exception that points you to ROOT.
+ * A series of kind FUNCTION_1D or FUNCTION_2D carries no sampled data -- its spec holds a formula
+ * string and the range it is drawn over, and ROOT draws it as a TF1 / TF2. This demo also
+ * illustrates a deliberate backend-capability boundary: functions are a ROOT-only feature; the
+ * gnuplot / matplotlib / Octave backends render sampled data and reject a function with a clear
+ * exception that points you to ROOT.
  */
 
 #include <iostream>
-#include <memory>
 #include <numbers>
 #include <tuple>
 
-#include "dietrich/GPlotDesigner.hpp"
+#include "dietrich/plotting/GDataLog.hpp"
 
 using namespace Gem::Dietrich;
 
@@ -53,26 +52,32 @@ int main() {
     const std::tuple<double, double> ry(-std::numbers::pi, std::numbers::pi);
 
     // A 1-d function (drawn as a ROOT TF1) ...
-    auto const sinc = std::make_shared<GFunctionPlotter1D>("sin(x)/x", rx);
-    sinc->setPlotLabel("sinc");
-    sinc->setXAxisLabel("x");
-    sinc->setYAxisLabel("sin(x)/x");
+    GPlotSpec sinc(PlotKind::FUNCTION_1D);
+    sinc.function = "sin(x)/x";
+    sinc.range_x = rx;
+    sinc.name = "sinc";
+    sinc.x_label = "x";
+    sinc.y_label = "sin(x)/x";
 
     // ... and a 2-d surface (a ROOT TF2, drawn with the "surf1" style).
-    auto const surface = std::make_shared<GFunctionPlotter2D>("cos(x)*sin(y)", rx, ry);
-    surface->setPlotLabel("cos(x) sin(y)");
-    surface->setXAxisLabel("x");
-    surface->setYAxisLabel("y");
-    surface->setDrawingArguments("surf1");
+    GPlotSpec surface(PlotKind::FUNCTION_2D);
+    surface.function = "cos(x)*sin(y)";
+    surface.range_x = rx;
+    surface.range_y = ry;
+    surface.name = "cos(x) sin(y)";
+    surface.x_label = "x";
+    surface.y_label = "y";
+    surface.z_label = "z";
+    surface.drawing_args = "surf1";
 
-    // The lower-level API: build a designer, register plotters, write the ROOT macro.
-    GPlotDesigner gpd("Analytic functions", 1, 2);
-    gpd.registerPlotter(sinc);
-    gpd.registerPlotter(surface);
-    gpd.writeToFile("functions.C"); // the default (ROOT) backend
+    // One pad per function; a function has no rows to append.
+    GDataLog log("Analytic functions", 1, 2);
+    log.declareSeries(sinc);
+    log.declareSeries(surface);
+    log.writeToFile("functions.C"); // the default (ROOT) backend
     //! [dietrich-functions]
 
-    std::cout << "functions: wrote functions.C (function plotters are a ROOT-only capability;\n"
+    std::cout << "functions: wrote functions.C (functions are a ROOT-only capability;\n"
               << "           the gnuplot / matplotlib / Octave backends would reject them)\n";
     return 0;
 }

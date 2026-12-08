@@ -1,7 +1,7 @@
 ################################################################################
 #
-# Driver for the GPlotDesignerRootValidity ctest. It confirms that the ROOT macro
-# GPlotDesigner generates is VALID ROOT input by feeding it to the real ROOT
+# Driver for the GDataLogRootValidity ctest. It confirms that the ROOT macro
+# dietrich writes is VALID ROOT input by feeding it to the real ROOT
 # interpreter (headless, via xvfb-run) and checking the rendered artifact.
 #
 # ROOT must touch a display even in batch mode on this host, hence xvfb-run; and its
@@ -12,19 +12,21 @@
 #
 ################################################################################
 
-include("${CMAKE_CURRENT_LIST_DIR}/GpdValidityCommon.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/FigureValidityCommon.cmake")
 
 # 1. Run the generator -> WORKDIR/result.C
-gpd_run_generator(result.C)
+figure_run_generator(result.C)
 
 # 2. Build a probe macro: the generated macro with a SaveAs + sentinel inserted before
 #    its final closing brace (so a successful render leaves a verifiable artifact). The probe also
 #    reports, for every sub-pad of the graph pad in order, the legend ROOT drew: the number of its
-#    entries ("GPD-PAD-LEGEND n", or "none"), and an entry with a blank text, without an object or
-#    with the object of an earlier entry ("GPD-LEGEND-BAD ..."). Step 5 compares the numbers with
-#    the description the macro states per pad ("// legend entries: N", written from
-#    GBasePlotter::legendEntries()). For a legend placed in a corner (a fixed text size) it reports
-#    whether each label fits into the box.
+#    entries ("FIG-PAD-LEGEND n", or "none"), and an entry with a blank text, without an object or
+#    with the object of an earlier entry ("FIG-LEGEND-BAD ..."). Step 5 compares the numbers with
+#    the entries the macro adds per pad (legend->AddEntry(...)). For a legend placed in a corner (a fixed text size) it reports
+#    whether each label fits into the box. It also counts the markers ROOT drew in the sub-pads:
+#    the filled stars of 2-d pads (TMarker, style 29), the open stars of 3-d pads (TPolyMarker3D,
+#    style 30) and their labels ("FIG-MARKERS n2d n3d nlabels"); the generator marks one point of
+#    each and labels both.
 file(READ "${WORKDIR}/result.C" _macro)
 string(FIND "${_macro}" "}" _last_brace REVERSE)
 if(_last_brace LESS 0)
@@ -44,21 +46,21 @@ set(_legend_probe [=[
             while(TObject *o3 = l3()) {
                if(TLegend *candidate = dynamic_cast<TLegend *>(o3)) l = candidate;
             }
-            if(!l) { printf("GPD-PAD-LEGEND none\n"); continue; }
-            printf("GPD-PAD-LEGEND %d\n", l->GetListOfPrimitives()->GetSize());
+            if(!l) { printf("FIG-PAD-LEGEND none\n"); continue; }
+            printf("FIG-PAD-LEGEND %d\n", l->GetListOfPrimitives()->GetSize());
             TList seen;
             TIter l4(l->GetListOfPrimitives());
             while(TObject *o4 = l4()) {
                TLegendEntry *e = static_cast<TLegendEntry *>(o4);
-               if(TString(e->GetLabel()).Strip(TString::kBoth).IsNull()) printf("GPD-LEGEND-BAD blank text\n");
-               if(!e->GetObject() && TString(e->GetOption()).Length() > 0) printf("GPD-LEGEND-BAD no object for %s\n", e->GetLabel());
+               if(TString(e->GetLabel()).Strip(TString::kBoth).IsNull()) printf("FIG-LEGEND-BAD blank text\n");
+               if(!e->GetObject() && TString(e->GetOption()).Length() > 0) printf("FIG-LEGEND-BAD no object for %s\n", e->GetLabel());
                else if(!e->GetObject()) {} // a note without a sample (a crowded band's last row)
-               else if(seen.FindObject(e->GetObject())) printf("GPD-LEGEND-BAD %s repeats an object\n", e->GetLabel());
+               else if(seen.FindObject(e->GetObject())) printf("FIG-LEGEND-BAD %s repeats an object\n", e->GetLabel());
                else seen.Add(e->GetObject());
-               if(e->GetObject()) printf("GPD-ENTRY %s %s\n", e->GetOption(), e->GetObject()->GetName());
+               if(e->GetObject()) printf("FIG-ENTRY %s %s\n", e->GetOption(), e->GetObject()->GetName());
             }
             // A legend that grew for a long label stays within the frame's width, left of a palette.
-            if(l->GetX2NDC() > 1. - p2->GetRightMargin() + 1e-9) printf("GPD-LEGEND-OUTSIDE %g\n", l->GetX2NDC());
+            if(l->GetX2NDC() > 1. - p2->GetRightMargin() + 1e-9) printf("FIG-LEGEND-OUTSIDE %g\n", l->GetX2NDC());
             { // the points of the pad's graphs under the legend's box (and along their lines)
                p2->cd();
                const double ux1 = p2->GetX1() + l->GetX1NDC() * (p2->GetX2() - p2->GetX1());
@@ -79,14 +81,14 @@ set(_legend_probe [=[
                      }
                   }
                }
-               printf("GPD-PAD-COVERED %d\n", covered);
+               printf("FIG-PAD-COVERED %d\n", covered);
             }
             if(l->GetTextSize() <= 0.) continue; // ROOT sizes the text to the box itself
             // The floor of a placed legend's text: 0.035, and 0.025 in the crowded band of a 3-d pad
             // (six or seven rows; the band alone starts at the pad's left edge).
             const double floor_size = (p2->GetView() && l->GetX1NDC() < 0.05 && l->GetListOfPrimitives()->GetSize() > 5) ? 0.025 : 0.035;
-            if(l->GetTextSize() < floor_size - 1e-9) printf("GPD-PLACED-SMALL %g\n", l->GetTextSize());
-            if(p2->GetView() && l->GetListOfPrimitives()->GetSize() > 5) printf("GPD-CROWDED-BAND %d\n", l->GetListOfPrimitives()->GetSize());
+            if(l->GetTextSize() < floor_size - 1e-9) printf("FIG-PLACED-SMALL %g\n", l->GetTextSize());
+            if(p2->GetView() && l->GetListOfPrimitives()->GetSize() > 5) printf("FIG-CROWDED-BAND %d\n", l->GetListOfPrimitives()->GetSize());
             p2->cd();
             const double room = (l->GetX2NDC() - l->GetX1NDC()) * (1. - l->GetMargin());
             TIter l5(l->GetListOfPrimitives());
@@ -95,19 +97,42 @@ set(_legend_probe [=[
                label.SetTextFont(l->GetTextFont());
                label.SetTextSize(l->GetTextSize());
                const double width = label.GetXsize() / (p2->GetX2() - p2->GetX1());
-               printf("GPD-PLACED-LABEL %s\n", width > room ? "overflows" : "fits");
+               printf("FIG-PLACED-LABEL %s\n", width > room ? "overflows" : "fits");
             }
          }
       }
    }
 ]=])
-file(WRITE "${WORKDIR}/gpd_validate.C"
-	"${_head}   cc->SaveAs(\"gpd_validated.pdf\");\n${_legend_probe}   printf(\"GPD-ROOT-VALID\\n\");\n}\n")
-file(REMOVE "${WORKDIR}/gpd_validated.pdf")
+set(_marker_probe [=[
+   {
+      int stars_2d = 0, stars_3d = 0, labels = 0;
+      TIter l1(cc->GetListOfPrimitives());
+      while(TObject *o1 = l1()) {
+         TPad *p1 = dynamic_cast<TPad *>(o1); if(!p1) continue;
+         TIter l2(p1->GetListOfPrimitives());
+         while(TObject *o2 = l2()) {
+            TPad *p2 = dynamic_cast<TPad *>(o2); if(!p2) continue;
+            TIter l3(p2->GetListOfPrimitives());
+            while(TObject *o3 = l3()) {
+               if(TMarker *m = dynamic_cast<TMarker *>(o3); m && m->GetMarkerStyle() == 29) ++stars_2d;
+               if(TPolyMarker3D *m = dynamic_cast<TPolyMarker3D *>(o3); m && m->GetMarkerStyle() == 30) ++stars_3d;
+               if(TLatex *t = dynamic_cast<TLatex *>(o3)) {
+                  const TString text = TString(t->GetTitle()).Strip(TString::kBoth);
+                  if(text == "maximum" || text == "start") ++labels;
+               }
+            }
+         }
+      }
+      printf("FIG-MARKERS %d %d %d\n", stars_2d, stars_3d, labels);
+   }
+]=])
+file(WRITE "${WORKDIR}/figure_validate.C"
+	"${_head}   cc->SaveAs(\"figure_validated.pdf\");\n${_legend_probe}${_marker_probe}   printf(\"FIG-ROOT-VALID\\n\");\n}\n")
+file(REMOVE "${WORKDIR}/figure_validated.pdf")
 
 # 3. Run it through ROOT headless.
 execute_process(
-	COMMAND "${XVFB_RUN}" -a "${ROOT_EXE}" -l -b -q gpd_validate.C
+	COMMAND "${XVFB_RUN}" -a "${ROOT_EXE}" -l -b -q figure_validate.C
 	WORKING_DIRECTORY "${WORKDIR}"
 	OUTPUT_VARIABLE _out
 	ERROR_VARIABLE _err
@@ -115,12 +140,12 @@ execute_process(
 )
 
 # 4. Validate via the rendered artifact (NOT ROOT's exit code -- see header note).
-if(NOT EXISTS "${WORKDIR}/gpd_validated.pdf")
+if(NOT EXISTS "${WORKDIR}/figure_validated.pdf")
 	message(FATAL_ERROR
 		"ROOT did not render the generated macro -- it is not valid ROOT input.\n"
 		"stdout:\n${_out}\nstderr:\n${_err}")
 endif()
-file(SIZE "${WORKDIR}/gpd_validated.pdf" _sz)
+file(SIZE "${WORKDIR}/figure_validated.pdf" _sz)
 if(_sz LESS 1000)
 	message(FATAL_ERROR "ROOT produced a suspiciously small PDF (${_sz} bytes); the macro likely did not render.")
 endif()
@@ -132,8 +157,8 @@ endif()
 if(_out MATCHES "(Error|Warning) in <" OR _err MATCHES "(Error|Warning) in <")
 	message(FATAL_ERROR "ROOT complained about the generated macro.\nstdout:\n${_out}\nstderr:\n${_err}")
 endif()
-if(NOT _out MATCHES "GPD-ROOT-VALID")
-	message(FATAL_ERROR "ROOT did not run the generated macro to its last line (no GPD-ROOT-VALID).\nstdout:\n${_out}\nstderr:\n${_err}")
+if(NOT _out MATCHES "FIG-ROOT-VALID")
+	message(FATAL_ERROR "ROOT did not run the generated macro to its last line (no FIG-ROOT-VALID).\nstdout:\n${_out}\nstderr:\n${_err}")
 endif()
 
 # 4b. Each surface function names its z axis and keeps the title "y" on its y axis; a z title
@@ -147,11 +172,30 @@ foreach(_surface "Schwefel function" "Noisy parabola")
 	endif()
 endforeach()
 
-# 5. Every pad shows the legend its description states: as many entries as the macro says
-#    ("// legend entries: N", one line per pad in the order of the pads), none where it says 0,
-#    and no entry with a blank text, without an object or repeating one.
-string(REGEX MATCHALL "// legend entries: [0-9]+" _expected "${_macro}")
-string(REGEX MATCHALL "GPD-PAD-LEGEND [a-z0-9]+" _drawn "${_out}")
+# 5. Every pad shows the legend its code adds: as many entries as the pad's legend->AddEntry(...)
+#    calls (a note without an object included), none where it has none, and no entry with a blank
+#    text, without an object or repeating one. The pads are the macro's stretches that start with
+#    graphPad->cd(N), in their order; the macro's semicolons and brackets are masked first, so that
+#    the stretches form a CMake list. A pad whose frame leaves its legend a band of its own is the
+#    one whose code moves its lowest datum to the band's top (new_lo).
+string(REPLACE ";" "<semicolon>" _code "${_macro}")
+string(REPLACE "[" "<open>" _code "${_code}")
+string(REPLACE "]" "<close>" _code "${_code}")
+string(REGEX REPLACE "graphPad->cd\\([0-9]+\\)" ";" _pads "${_code}")
+list(POP_FRONT _pads)
+set(_expected)
+set(_rooms)
+foreach(_pad IN LISTS _pads)
+	string(REGEX MATCHALL "legend->AddEntry\\(" _adds "${_pad}")
+	list(LENGTH _adds _n_adds)
+	list(APPEND _expected ${_n_adds})
+	if(_pad MATCHES "const double new_lo")
+		list(APPEND _rooms 1)
+	else()
+		list(APPEND _rooms 0)
+	endif()
+endforeach()
+string(REGEX MATCHALL "FIG-PAD-LEGEND [a-z0-9]+" _drawn "${_out}")
 list(LENGTH _expected _n_expected)
 list(LENGTH _drawn _n_drawn)
 if(_n_expected EQUAL 0 OR _n_drawn LESS _n_expected)
@@ -163,11 +207,10 @@ foreach(_i RANGE 0 ${_n_drawn})
 		break()
 	endif()
 	list(GET _drawn ${_i} _got)
-	string(REGEX REPLACE "GPD-PAD-LEGEND " "" _got "${_got}")
+	string(REGEX REPLACE "FIG-PAD-LEGEND " "" _got "${_got}")
 	set(_want "none")
 	if(_i LESS _n_expected)
 		list(GET _expected ${_i} _want)
-		string(REGEX REPLACE "// legend entries: " "" _want "${_want}")
 		if(_want EQUAL 0)
 			set(_want "none")
 		endif()
@@ -182,34 +225,33 @@ endforeach()
 if(_n_legends EQUAL 0)
 	message(FATAL_ERROR "No pad of the generator has a legend; the check proves nothing.\nstdout:\n${_out}")
 endif()
-# Every entry has the option that draws the sample the description gives it (a line "l", markers
-# "p", both "lp", a fill or a colour map "f"), and the object it names, in order.
-string(REGEX MATCHALL "// legend entry: [A-Z_]+ [A-Za-z0-9_]+" _entries_wanted "${_macro}")
-string(REGEX REPLACE "// legend entry: " "" _entries_wanted "${_entries_wanted}")
-string(REGEX REPLACE "(^|;)LINE_AND_MARKER " "\\1lp " _entries_wanted "${_entries_wanted}")
-string(REGEX REPLACE "(^|;)LINE " "\\1l " _entries_wanted "${_entries_wanted}")
-string(REGEX REPLACE "(^|;)MARKER " "\\1p " _entries_wanted "${_entries_wanted}")
-string(REGEX REPLACE "(^|;)(FILL|COLOUR_MAP) " "\\1f " _entries_wanted "${_entries_wanted}")
-string(REGEX MATCHALL "GPD-ENTRY [a-z]+ [A-Za-z0-9_]+" _entries_drawn "${_out}")
-string(REGEX REPLACE "GPD-ENTRY " "" _entries_drawn "${_entries_drawn}")
+# Every entry ROOT drew has the option the macro adds it with (a line "l", markers "p", both "lp",
+# a fill or a colour map "f") and the object it names, in order (the note has no object).
+string(REGEX MATCHALL "legend->AddEntry\\([A-Za-z0-9_]+, [^\n]*, \"[a-z]+\"\\)" _adds "${_code}")
+set(_entries_wanted)
+foreach(_add IN LISTS _adds)
+	string(REGEX REPLACE "legend->AddEntry\\(([A-Za-z0-9_]+), .*, \"([a-z]+)\"\\)" "\\2 \\1" _add
+		"${_add}")
+	list(APPEND _entries_wanted "${_add}")
+endforeach()
+string(REGEX MATCHALL "FIG-ENTRY [a-z]+ [A-Za-z0-9_]+" _entries_drawn "${_out}")
+string(REGEX REPLACE "FIG-ENTRY " "" _entries_drawn "${_entries_drawn}")
 if(NOT _entries_wanted)
-	message(FATAL_ERROR "The macro states no legend entry; the check proves nothing.")
+	message(FATAL_ERROR "The macro adds no legend entry; the check proves nothing.")
 endif()
 if(NOT _entries_wanted STREQUAL _entries_drawn)
-	message(FATAL_ERROR "The legend entries ROOT drew are not the described ones.\ndescribed: ${_entries_wanted}\ndrawn:     ${_entries_drawn}")
+	message(FATAL_ERROR "The legend entries ROOT drew are not the ones the macro adds.\nadded: ${_entries_wanted}\ndrawn: ${_entries_drawn}")
 endif()
-if(_out MATCHES "GPD-LEGEND-OUTSIDE")
+if(_out MATCHES "FIG-LEGEND-OUTSIDE")
 	message(FATAL_ERROR "A legend reaches beyond the pad's frame (over a palette).\nstdout:\n${_out}")
 endif()
-if(_out MATCHES "GPD-LEGEND-BAD")
+if(_out MATCHES "FIG-LEGEND-BAD")
 	message(FATAL_ERROR "A legend has a bad entry.\nstdout:\n${_out}")
 endif()
-# A pad whose frame leaves its legend a band of its own ("// legend room: 1") has no data under the
-# legend: no point and no stretch of a line (the probe reports one count per legend, in the order
-# of the pads; the room comment stands in every pad).
-string(REGEX MATCHALL "// legend room: [01]" _rooms "${_macro}")
-string(REGEX MATCHALL "// legend entries: [0-9]+" _entry_counts "${_macro}")
-string(REGEX MATCHALL "GPD-PAD-COVERED [0-9]+" _covered "${_out}")
+# A pad whose frame leaves its legend a band of its own has no data under the legend: no point and
+# no stretch of a line (the probe reports one count per legend, in the order of the pads).
+set(_entry_counts ${_expected})
+string(REGEX MATCHALL "FIG-PAD-COVERED [0-9]+" _covered "${_out}")
 set(_legend_index 0)
 set(_checked_rooms 0)
 list(LENGTH _rooms _n_rooms)
@@ -217,16 +259,15 @@ if(_n_rooms GREATER 0)
 	math(EXPR _last_room "${_n_rooms} - 1")
 	foreach(_i RANGE 0 ${_last_room})
 		list(GET _entry_counts ${_i} _count)
-		string(REGEX REPLACE "// legend entries: " "" _count "${_count}")
 		if(_count EQUAL 0)
 			continue()
 		endif()
 		list(GET _rooms ${_i} _room)
 		list(GET _covered ${_legend_index} _cov)
 		math(EXPR _legend_index "${_legend_index} + 1")
-		if(_room STREQUAL "// legend room: 1")
+		if(_room STREQUAL "1")
 			math(EXPR _checked_rooms "${_checked_rooms} + 1")
-			if(NOT _cov STREQUAL "GPD-PAD-COVERED 0")
+			if(NOT _cov STREQUAL "FIG-PAD-COVERED 0")
 				message(FATAL_ERROR "Pad ${_i} leaves its legend a band of its own, yet ${_cov} samples of its data lie under the legend.\nstdout:\n${_out}")
 			endif()
 		endif()
@@ -237,23 +278,29 @@ if(_checked_rooms EQUAL 0)
 endif()
 # A placed legend has a fixed text size; a label too long for its box at that size must be drawn
 # smaller rather than run out of the box over the pad.
-string(REGEX MATCHALL "GPD-PLACED-LABEL [a-z]+" _placed "${_out}")
+string(REGEX MATCHALL "FIG-PLACED-LABEL [a-z]+" _placed "${_out}")
 if(NOT _placed)
 	message(FATAL_ERROR "ROOT reported no label of a placed legend, but the generated macro has one.\nstdout:\n${_out}")
 endif()
-if("GPD-PLACED-LABEL overflows" IN_LIST _placed)
+if("FIG-PLACED-LABEL overflows" IN_LIST _placed)
 	message(FATAL_ERROR "A label of a placed legend runs out of its box.\nstdout:\n${_out}")
 endif()
 # ... but no smaller than ROOT's default size of axis labels (LEGEND_MIN_TEXT_SIZE): a label that
 # does not fit at that size widens the box.
-if(NOT _out MATCHES "GPD-CROWDED-BAND 7")
+if(NOT _out MATCHES "FIG-CROWDED-BAND 7")
 	message(FATAL_ERROR "The generator's crowded 3-d band was not drawn with six series and a summing row.\nstdout:\n${_out}")
 endif()
 if(NOT _macro MATCHES "and 3 more series")
 	message(FATAL_ERROR "The macro has no summing row for the crowded band.\nstdout:\n${_out}")
 endif()
-if(_out MATCHES "GPD-PLACED-SMALL")
+# The markers: one filled star with its label on a 2-d pad, one open star with its label on a 3-d pad
+if(NOT _out MATCHES "FIG-MARKERS 1 1 2")
+	string(REGEX MATCH "FIG-MARKERS [0-9]+ [0-9]+ [0-9]+" _markers "${_out}")
+	message(FATAL_ERROR "ROOT drew other markers than the generator marked (want \"FIG-MARKERS 1 1 2\": "
+		"2-d stars, 3-d stars, labels), got \"${_markers}\".\nstdout:\n${_out}")
+endif()
+if(_out MATCHES "FIG-PLACED-SMALL")
 	message(FATAL_ERROR "A placed legend's text is smaller than the readable floor.\nstdout:\n${_out}")
 endif()
-message(STATUS "GPlotDesignerRootValidity: ROOT rendered a ${_sz}-byte PDF from the generated macro; "
+message(STATUS "GDataLogRootValidity: ROOT rendered a ${_sz}-byte PDF from the generated macro; "
 	"${_n_legends} legends, each as its description states.")

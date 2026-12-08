@@ -270,7 +270,8 @@ TEST_CASE("trainingSet: compare refuses sets of different sizes", "[individuals]
 }
 
 // The generator reports the range of all its inputs (+-3 radius), not that of one point: the figure
-// of writeVisualizationFile() shows the whole input space of the data.
+// of the network's output (GNeuralNetworkIndividual::outputPlot()) shows the whole input space of
+// the data.
 TEST_CASE("Hyper-sphere data report the range of their inputs", "[individuals][nn]") {
     const double radius = 0.5;
     const std::size_t n_sets = 200;
@@ -304,9 +305,9 @@ TEST_CASE("The figure of the training data holds every training set", "[individu
 
     // makeSampleData(): set 1 has the desired output 0.01, sets 0 and 2 have 0.99
     REQUIRE(series.size() == 2);
-    CHECK(series[0].header.contains("plotkind=GRAPH_2D"));
-    CHECK(series[0].header.contains("desired output < 0.5"));
-    CHECK(series[1].header.contains("desired output >= 0.5"));
+    CHECK(series[0].kind == "GRAPH_2D");
+    CHECK(series[0].name.contains("desired output < 0.5"));
+    CHECK(series[1].name.contains("desired output >= 0.5"));
     REQUIRE(series[0].rows.size() == 1);
     CHECK(series[0].rows[0] == std::vector<double>{1.25, 1.50});
     REQUIRE(series[1].rows.size() == 2);
@@ -431,6 +432,23 @@ TEST_CASE("Training data are written from an architecture string", "[individuals
         CHECK(read_back.nOutputNodes() == 1);
         // The figure shows the plane of two inputs only
         CHECK(std::filesystem::exists(figure) == (architecture == "2-4-1"));
+        std::filesystem::remove(file);
+        std::filesystem::remove(figure);
+    }
+
+    // The figure goes through the backend the caller names, beside the data
+    {
+        auto const file = Gem::Common::Testing::scratchPath("axis_centric_py.dat");
+        auto const figure = std::filesystem::path(file.string() + ".py");
+        GNeuralNetworkIndividual::createNetworkData(
+            TrainingDataType::AXIS_CENTRIC,
+            file.string(),
+            "2-4-1",
+            6,
+            Gem::Dietrich::PlotBackend::MATPLOTLIB
+        );
+        CHECK(std::filesystem::exists(figure));
+        CHECK_FALSE(std::filesystem::exists(file.string() + ".C"));
         std::filesystem::remove(file);
         std::filesystem::remove(figure);
     }

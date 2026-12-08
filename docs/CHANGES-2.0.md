@@ -478,7 +478,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   either is replaced by `null` (or the file is written anew).
   `GParserBuilder::registerCLParameter()` for a `std::optional` takes a value for the option given
   without one. Where a function took the word `"empty"` for "none" (the caller of the range
-  checks of `common`, the plot name of `GPlotDesigner::plot()`, a comment), the empty string says it.
+  checks of `common`, the plot name of `GDataLog::plot()`, a comment), the empty string says it.
 - **The chain of a run can be kept in `GOptimizer.json`** under the key `algorithms`, written as the
   value of `-a` (`"algorithms": {"value": "ea(settings=./ea1.json),nm,cgd"}`), so that an installed program
   such as `geneva-optimize` is configured by its files alone. `null` (the default) names no chain.
@@ -1442,7 +1442,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   - its modification for the generic tests becomes an optional, public, non-virtual
     `bool modifyForTest()`, always compiled. The roots carry one (`GGenome`,
     `GOptimizationAlgorithmBase`, `GPositionPersonalityTraits`, `GMonitorBase`,
-    `GConstraint`, `Gem::Dietrich::GBasePlotter`); a class that adds members
+    `GConstraint`); a class that adds members
     declares its own, calls its base's and changes its own members;
   - its `specificTests*` bodies become ordinary Catch2 test cases in its own test program;
   - the standard tests come from the installed header `common/testing/GStandardTests.hpp`
@@ -1476,9 +1476,6 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   name twice does not compile. The table is the enum's value range: the separate value list
   `Gem::Common::SERIALIZATIONMODES` is gone. A test pins the names with
   `Gem::Common::Testing::checkEnumNames<E>()` (`common/testing/GStandardTests.hpp`).
-- **dietrich: `project<I>()`/`projectX..W()` on a non-all-double collector is now a
-  compile-time error** (it used to compile and throw at run time), and the projections
-  are available for every axis of every all-double collector arity.
 - **The optimization algorithms' population-sweep hook `runFitnessCalculation_()` was
   renamed to `evaluatePopulation_()`** (a protected virtual on
   `GOptimizationAlgorithmBase`; source-breaking for an out-of-tree algorithm that
@@ -1527,31 +1524,6 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   own API uses are still imported per-name; a consumer that relied on the blanket
   re-export for its *own* unqualified use of common names must now qualify or import
   them itself.
-- **dietrich: one description of how a series is drawn and what its legend shows.**
-  `GBasePlotter` has `drawStyle()` (virtual; by default resolved from `plotSpec()`) and
-  `legendEntries()` (the legend of a pad, in every backend). A plotter of one's own overrides
-  `drawStyle()` where it draws otherwise. The matplotlib, Octave and
-  gnuplot writers and the external renderer now draw a series as that description says, as
-  ROOT does: a 2-d scatter plot as markers alone, an error-bar curve with its line, a 3-d
-  curve as a line through markers.
-- **dietrich: ROOT draws from the plot spec, as every other backend.** `GRootEmitter` writes
-  the macro from what a plotter reports -- `plotSpec()`, `dataColumns()`, `drawStyle()` -- so a
-  plot is described once for ROOT, gnuplot, matplotlib, Octave and the data export. A plotter of
-  one's own reports a `PlotKind` and its columns and is drawn as that kind. `GPlotSpec` gained
-  `function` (a function's formula; its range and sampling are `range_x`/`range_y` and
-  `n_bins_x`/`n_bins_y`) and, for a 4-d graph, `marker_size`, `small_w_large_marker` and
-  `n_best`; `makePlotter()` now rebuilds functions and 4-d graphs. **Removed** (the plotters'
-  own ROOT text): `GBasePlotter::headerData(const std::string &indent) const`,
-  `bodyData(...)` and `footerData(...)` of the same signature; the protected virtuals
-  `headerData_(bool is_secondary, std::size_t parent_id, std::size_t own_id,
-  const std::string &indent) const`, `bodyData_(...)` and `footerData_(...)` of the same
-  signature, `drawingArguments(bool is_secondary) const` and
-  `rootLegendObject_(bool is_secondary, std::size_t parent_id, std::size_t own_id) const`,
-  and `suffix(bool is_secondary, std::size_t p_id, std::size_t own_id) const` -- with their
-  overrides in `GGraph2D`, `GGraph2ED`, `GGraph3D`, `GGraph4D`, `GFunctionPlotter1D/2D` and
-  `GHistogram1D/1I/2D`; and `GPlotDesigner::staticHeader(const std::string &indent) const`
-  (protected). A `GHistogram1I` without a range (minimum equal to maximum) now takes its range
-  from its data, as `GHistogram1D` does.
 - **dietrich: the JSON of a plot spec and of the NPZ manifest is written through Boost.JSON.**
   Numbers keep their full precision (a range of `1e-7` was written as `0.000000`), every
   control character in a label is escaped, and the decimal sign no longer follows the locale.
@@ -1617,9 +1589,6 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `GENEVA_ALGO_NM` and `GENEVA_ALGO_PS` were removed.** Every algorithm is always built; an
   algorithm of one's own is added as a loadable module.
 - **geneva: `GEndOfPar` was removed** from `GParameterScan.hpp`; nothing threw or caught it.
-- **dietrich: `dietrich/plotting/GPlots.hpp` was removed.** `dietrich/GPlotDesigner.hpp` is the
-  one umbrella header; a file that needs only some plot types includes `GDataCollectors.hpp`,
-  `GGraphPlots.hpp` or `GHistogramPlots.hpp` from `dietrich/plotting/`.
 - **common: one way to raise an error, reported where it is handled** (source-breaking). An
   error is raised with `throw gem_exception(g_error_streamer() << ...)`; the message names the
   time, file, line and function of the throw. `raiseException`, the `GEXCEPTION` manipulator,
@@ -1730,8 +1699,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   empty the file.
 - **common: `narrow<>()` throws `Gem::Common::GNarrowingError`**, a `gem_exception`, where it
   threw `std::overflow_error`; a caller that catches `gem_exception` catches it. Code that caught
-  `std::overflow_error` catches `GNarrowingError` (or `gem_exception`) instead. The data
-  collectors of dietrich pass it on as it is; they wrapped it in a `gem_exception` of their own.
+  `std::overflow_error` catches `GNarrowingError` (or `gem_exception`) instead.
 - **common: the limit passed to `compare()` is applied.** `compare(cp, FP_SIMILARITY, limit)` and
   the free `compare()` used 1e-5 for every floating-point member, whatever `limit` said; the limit
   now reaches every member, the parent slices, the elements of container members and
@@ -1834,10 +1802,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   |---|---|
   | `glogger(std::string{"name"})` | `GEM_LOGGER.withSource("name")` |
   | `glogger(std::filesystem::path{"file"})` | `GEM_LOGGER.toFile("file")` |
-- **dietrich: `Dimensions` and `DEFAULT_N_BINS_GPD` moved from common to dietrich**
-  (source-breaking). Only plotting used them; they are now `Gem::Dietrich::Dimensions` and
-  `Gem::Dietrich::DEFAULT_N_BINS_GPD` in `dietrich/plotting/GPlotEnums.hpp` (were
-  `Gem::Common::...` in `common/GCommonEnums.hpp`); values and streaming are unchanged.
+- **common: `Dimensions` and `DEFAULT_N_BINS_GPD` were removed** from `common/GCommonEnums.hpp`
+  (source-breaking); only plotting used them. A histogram's default number of bins is
+  `Gem::Dietrich::DEFAULT_N_BINS` (`dietrich/plotting/GPlotSpec.hpp`).
 - **common: the command-line part of the parser builder has a header of its own,
   `common/GCommandLineParser.hpp`** (source-breaking for programs that register command-line
   options). It holds the command-line proxies (`GCLParsableI` and its two derived classes) and
@@ -1912,13 +1879,6 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   (`dietrich/plotting/GPlotSpec.hpp`), a view of a literal, valid for the whole run of the
   program. *Migration* (source-breaking where a `std::string` is initialized from it):
   `std::string{defaultRole(kind)}`; an assignment to a `std::string` compiles unchanged.
-- **dietrich: `GBasePlotter::isCompatible()` takes `std::shared_ptr<GBasePlotter> const &`**
-  (`dietrich/plotting/GBasePlotter.hpp`) instead of a copy of the pointer. *Migration*
-  (source-breaking for plotter authors): an override of `isCompatible()` changes its parameter
-  to `std::shared_ptr<GBasePlotter> const &`; callers compile unchanged. Also:
-  `GPlotDesigner::writeToFile()` is `const`, and the constructors of `GFunctionPlotter1D`,
-  `GFunctionPlotter2D` and `GPlotDesigner` take their string by value and move it (both
-  source-compatible).
 - **courtier: two constructors take their arguments as they use them.** `GMPIConsumerT` takes
   the MPI environment as `std::shared_ptr<GMPIEnvironment> const &` (it only reads it), and
   `GMqttPeer` takes its I/O executor by value and moves it. Both are source-compatible for
@@ -2188,6 +2148,56 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | side-effect-free queries without `[[nodiscard]]` (`GGenomeBuilder::build()`, `GFactoryT::get()`, an algorithm's `halted()`, ...) | `[[nodiscard]]`: a dropped result is a compiler warning |
   | `GFUNCTIONINDIVIDUALCONFIGFILE`, `GNEURALNETWORKINDIVIDUALCONFIGFILE`, `GEXTERNALEVALUATORINDIVIDUALCONFIGFILE` | gone: the factory's default constructor reads the file they named |
   | `enum_names_v<E>` / `numeric_enum_values_v<E>` specialised in `Gem::Common` | `constexpr auto gem_enum_names(E)` in the enum's namespace, found by ADL; the values follow from it |
+
+- **dietrich: `GDataLog` is the one way to a plot** (source-breaking). The plotter classes
+  `GBasePlotter`, `GGraph2D`, `GGraph2ED`, `GGraph3D`, `GGraph4D`, `GHistogram1D`, `GHistogram1I`,
+  `GHistogram2D`, `GFunctionPlotter1D/2D`, the collectors `GDataCollector*T`, the decorators
+  (`GDecoratorT`, `GMarkerT`, their containers, `Dimensions`), `GPlotDesigner`, `makePlotter()`,
+  `GDataLog::toDesigner()`, the emitter classes (`GPlotEmitterI`, `GRootEmitter`, ...,
+  `makeEmitter()`, `DataFormat`) and the headers `dietrich/GPlotDesigner.hpp`,
+  `GBasePlotter.hpp`, `GGraphPlots.hpp`, `GHistogramPlots.hpp`, `GDataCollectors.hpp`,
+  `GDecorators.hpp` and `GPlotEmitter.hpp` were removed; plots are no longer serialized, cloned
+  or compared. *Migration:* describe each plot as a `GPlotSpec` in a `GDataLog`
+  (`dietrich/plotting/GDataLog.hpp`: `declareSeries()`, `overlaySeries()` for a series sharing a
+  pad, `append()`) and write it with `writeToFile(path, backend)` or `plot(backend)`; the canvas
+  settings are the log's (`setCanvasDimensions()`, `setAddPrintCommand()`,
+  `setShowCanvasLabel()`). A setter of a plotter is a field of the spec:
+
+  | was | now |
+  |---|---|
+  | `setPlotLabel()`, `setXAxisLabel()` (Y, Z), `setXAxisLogarithmic()` (Y) | `name`, `x_label` (`y_label`, `z_label`), `x_log` (`y_log`) |
+  | `setPlotMode()`, `setLineWidth()`, `setLineStyle()`, `setDrawArrows()` | `plot_mode`, `line_width`, `line_style`, `arrows` |
+  | `setDrawingArguments()`, `GHistogram2D::setDrawOption()` with `DrawOption2D` | `drawing_args`, ROOT's draw option as its string (`"SURF1"`, `"COLZ"`, ...); `DrawOption2D` was removed |
+  | `setSurfaceProjection()`, `setDrawSurface()`, `setFloorShadow()`, `setSurfaceResolution()` | `projection`, `surface`, `floor_shadow`, `n_bins_x` / `n_bins_y` |
+  | `setLegendPosition()`, `setLegendRoom()`, `setPadTitle()` | `legend`, `legend_room`, `pad_title` |
+  | the histogram constructors' bins and range | `n_bins_x` / `n_bins_y`, `range_x` / `range_y` (default `DEFAULT_N_BINS`, 10 bins) |
+  | `GFunctionPlotter1D/2D` (formula, range, `setNSamplesX()` / `Y`) | kind `FUNCTION_1D` / `FUNCTION_2D`, `function`, `range_x` / `range_y`, `n_bins_x` / `n_bins_y` |
+  | `GGraph4D::setMinMarkerSize()` / `setMaxMarkerSize()`, `setSmallWLargeMarker()`, `setNBest()` | `marker_size`, `small_w_large_marker`, `n_best` |
+  | `sortX()` | `GDataLog::setSortByFirstColumn(id, true)`; `false` switches it off again |
+  | a projection of a 2-d histogram or a 3-d graph (`projectX()`, ...) | `GDataLog::declareProjection(source, column, n_bins)`: a 1-d histogram of one column, in its own pad |
+  | a `GMarkerT` decorator | a `PlotMarker` in `GPlotSpec::markers` (with a height on a 3-d pad), drawn and labelled by every backend |
+
+  What a spec cannot mean is refused when the log is written, naming the series: a setting its
+  kind does not use (`range_x` on a 2-d graph, `arrows` on a 3-d graph, ...), 0 bins or samples,
+  column names of a number its kind does not have, an integer histogram without a range, a
+  function without its formula or range, marker sizes outside 0 <= minimum <= maximum, a marker
+  without a height on a 3-d pad or with one on a 2-d pad. A 2-d histogram takes a fixed range
+  along one axis alone, the other from the data, in every backend. Every backend draws a series as its draw style says
+  (`drawStyleOf()`): a 2-d scatter plot as markers alone, an error-bar curve with its line, a 3-d
+  curve as a line through markers. An integer histogram holds whole numbers (a fraction cut off)
+  and refuses a value beyond 32 bits.
+- **dietrich: the data export is two backends, `PlotBackend::CSV` and `PlotBackend::NPZ`**, in
+  place of `PlotBackend::DATA` with `setDataFormat()`. The CSV carries the manifest of the `.npz`
+  as its first line (`# manifest.json: {...}`; the `# series` lines are gone) and quotes a column
+  name as RFC 4180 has it (`Gem::Common::Record::csvField()`). `gem_plot_render.py INPUT` writes
+  the matplotlib script the manifest carries beside the export, named after the whole input
+  (`markers.csv.py`), and runs nothing; `--run-script` runs it and writes the figure. `fileExtension(PlotBackend)`
+  (`dietrich/plotting/GPlotEnums.hpp`) gives a backend's extension.
+- **geneva: the neural network's figures are data logs.** `GNetworkData::trainingDataPlot()` and
+  `GNeuralNetworkIndividual::outputPlot()` return a `Gem::Dietrich::GDataLog`;
+  `GNetworkData::toROOT()` and `GNeuralNetworkIndividual::writeVisualizationFile()` were removed
+  (*migration:* `trainingDataPlot().writeToFile(path, backend)`). `createNetworkData()` takes the
+  backend of the figure it writes (default ROOT).
 
 ## 8. Checkpointing
 

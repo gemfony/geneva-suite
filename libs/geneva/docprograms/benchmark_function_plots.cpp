@@ -58,7 +58,7 @@
 #include <string>
 #include <vector>
 
-#include "dietrich/GPlotDesigner.hpp"
+#include "dietrich/plotting/GDataLog.hpp"
 #include "geneva/individuals/GBenchmarkFunctions.hpp"
 
 using namespace Gem::Geneva;

@@ -2,10 +2,9 @@
 
 Per-library documentation directory for the **Dietrich** library
 (plotting: the `GDataLog` API with its `GPlotSpec` plot descriptions, the
-plotter objects and `GPlotDesigner` they are realized on, the backends that
-write ROOT macros, gnuplot, matplotlib and Octave scripts and CSV / `.npz`
-data exports with a manifest for an external renderer, and `GPlotSink`, the
-sink of common's recorder).
+backends that write ROOT macros, gnuplot, matplotlib and Octave scripts and
+CSV / `.npz` data exports with a manifest for an external renderer, and
+`GPlotSink`, the sink of common's recorder).
 
 ## Building the docs
 

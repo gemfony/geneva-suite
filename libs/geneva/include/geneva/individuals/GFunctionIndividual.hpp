@@ -447,7 +447,8 @@ public:
 	  * @brief Returns the 2D version of a function as a ROOT TFormula-compatible string.
 	  *
 	  * The returned string is suitable for use with ROOT's TF2 class
-	  * (see https://root.cern.ch) and can be passed directly to GPlotDesigner.
+	  * (see https://root.cern.ch) and can be the formula of a dietrich function plot
+	  * (GPlotSpec::function).
 	  * All formulas use ROOT syntax: "pi" for π, "exp(1.)" for e, "^" for power,
 	  * and "sqrt"/"abs" for the respective standard functions.
 	  *

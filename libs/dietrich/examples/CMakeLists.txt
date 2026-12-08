@@ -35,11 +35,12 @@
 ################################################################################
 
 SET ( _DIETRICH_EXAMPLES
-	quickstart       # the modern GDataLog API: one series -> every backend
+	quickstart       # the GDataLog API: one series -> every backend
 	gallery          # one multi-pad canvas: graphs + histograms
-	overlays         # primary + secondary plotters; CURVE vs SCATTER plot modes
-	functions        # formula-driven function plotters (ROOT-only capability)
-	external_render  # the DATA backend (CSV + .npz) for the external renderer
+	overlays         # a primary and an overlay series; CURVE vs SCATTER plot modes
+	functions        # formula-driven functions (ROOT-only capability)
+	external_render  # the CSV and NPZ backends for the external renderer
+	markers          # a marker with a label: a curve with its minimum marked
 )
 
 FOREACH ( _ex ${_DIETRICH_EXAMPLES} )
@@ -73,3 +74,5 @@ DIETRICH_EXAMPLE_TEST ( gallery "gallery.C,gallery.py,gallery.m" "2-d Gaussian" 
 DIETRICH_EXAMPLE_TEST ( overlays "overlays.C,overlays.gp" "fit: 2 sin(x)" )
 DIETRICH_EXAMPLE_TEST ( functions "functions.C" "cos(x)*sin(y)" )
 DIETRICH_EXAMPLE_TEST ( external_render "exported.csv,exported.npz" "y = x^2" )
+DIETRICH_EXAMPLE_TEST ( markers "markers.C,markers.gp,markers.py,markers.m,markers.csv"
+	"f(x) = (x - 1)^2 + 0.5" )

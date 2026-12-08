@@ -29,8 +29,8 @@
 
 /**
  * @file overlays.cpp
- * @brief Two plotters sharing one pad, and the two plot modes. A primary series of
- * noisy "measured" points (drawn as a SCATTER) is overlaid with a secondary series
+ * @brief Two series sharing one pad, and the two plot modes. A primary series of
+ * noisy "measured" points (drawn as a SCATTER) is overlaid with a second series
  * holding the smooth "fit" (drawn as a CURVE) via overlaySeries(). Rendered through
  * the graph-capable backends (ROOT and gnuplot).
  */
@@ -39,7 +39,7 @@
 #include <iostream>
 #include <random>
 
-#include "dietrich/GPlotDesigner.hpp"
+#include "dietrich/plotting/GDataLog.hpp"
 
 using namespace Gem::Dietrich;
 

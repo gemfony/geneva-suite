@@ -27,7 +27,7 @@
 #
 ################################################################################
 
-# The bundled external renderer: it turns a DATA export (raw series data + the
-# self-describing manifest the DATA backend writes) into figures entirely outside
+# The bundled external renderer: it turns a data export (raw series data + the
+# self-describing manifest the CSV and NPZ backends write) into figures entirely outside
 # the C++ library. Installed next to the other Geneva scripts.
 INSTALL ( PROGRAMS gem_plot_render.py DESTINATION ${INSTALL_PREFIX_DATA}/scripts )

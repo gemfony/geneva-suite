@@ -353,7 +353,7 @@ std::size_t GNetworkData::nOutputNodes() const {
  *
  * @return The figure, to be written through any dietrich backend
  */
-Gem::Dietrich::GPlotDesigner GNetworkData::trainingDataPlot() const {
+Gem::Dietrich::GDataLog GNetworkData::trainingDataPlot() const {
     Gem::Common::checkThat(
         nInputNodes() == 2 and nOutputNodes() == 1,
         "The figure of the training data needs two input nodes and one output node; got ",
@@ -370,54 +370,31 @@ Gem::Dietrich::GPlotDesigner GNetworkData::trainingDataPlot() const {
     }
 
     const std::array<std::string, 2> labels{"desired output < 0.5", "desired output >= 0.5"};
-    std::shared_ptr<Gem::Dietrich::GGraph2D> primary;
+    Gem::Dietrich::GDataLog log("Original training data", 1, 1);
+    log.setCanvasDimensions(1024, 1024);
+    std::optional<Gem::Dietrich::GDataLog::SeriesId> primary;
     for(std::size_t i = 0; i < points.size(); ++i) {
         if(points.at(i).empty()) {
             continue;
         }
-        const auto series = std::make_shared<Gem::Dietrich::GGraph2D>();
-        series->setPlotMode(Gem::Dietrich::GraphPlotMode::SCATTER);
-        series->setPlotLabel(labels.at(i));
-        series->setXAxisLabel("input 1");
-        series->setYAxisLabel("input 2");
-        (*series) & points.at(i);
-        if(primary) {
-            primary->registerSecondaryPlotter(series);
+        Gem::Dietrich::GPlotSpec spec(Gem::Dietrich::PlotKind::GRAPH_2D);
+        spec.plot_mode = Gem::Dietrich::GraphPlotMode::SCATTER;
+        spec.name = labels.at(i);
+        spec.x_label = "input 1";
+        spec.y_label = "input 2";
+        if(not primary.has_value()) {
+            spec.pad_title = "Training data in the plane of the two inputs";
+            spec.legend = Gem::Dietrich::LegendPosition::FREEST;
         }
-        else {
-            primary = series;
+        const auto id =
+            primary.has_value() ? log.overlaySeries(*primary, spec) : log.declareSeries(spec);
+        primary = primary.value_or(id);
+        for(const auto &[x, y] : points.at(i)) {
+            log.append(id, x, y);
         }
     }
-    Gem::Common::checkThat(primary != nullptr, "The training data hold no training set");
-    primary->setPadTitle("Training data in the plane of the two inputs");
-    primary->setLegendPosition(Gem::Dietrich::LegendPosition::FREEST);
-
-    Gem::Dietrich::GPlotDesigner gpd("Original training data", 1, 1);
-    gpd.setCanvasDimensions(1024, 1024);
-    gpd.registerPlotter(primary);
-    return gpd;
-}
-
-/******************************************************************************/
-/**
- * @brief Writes the figure of the training data (trainingDataPlot()) as a ROOT macro, for visual
- * inspection. Training data without two input nodes and one output node have no such figure; the
- * function then warns and writes nothing.
- *
- * @param output_file The name of the file the ROOT macro is written to
- */
-void GNetworkData::toROOT(const std::string &output_file) const {
-    if(nInputNodes() != 2 || nOutputNodes() != 1) {
-        GEM_LOGGER << "Got inappropriate number of input and/or output nodes: " << nInputNodes()
-                   << "/" << nOutputNodes() << '\n'
-                   << "We need 2/1. The function will return without further action." << '\n'
-                   << GEM_WARNING;
-        return;
-    }
-
-    Gem::Dietrich::GPlotDesigner gpd = this->trainingDataPlot();
-    gpd.setPlotBackend(Gem::Dietrich::PlotBackend::ROOT);
-    gpd.writeToFile(output_file);
+    Gem::Common::checkThat(primary.has_value(), "The training data hold no training set");
+    return log;
 }
 
 /******************************************************************************/
@@ -563,7 +540,7 @@ TransferFunction GNeuralNetworkIndividual::transferFunction() const {
  *
  * @return The figure, to be written through any dietrich backend
  */
-Gem::Dietrich::GPlotDesigner GNeuralNetworkIndividual::outputPlot() const {
+Gem::Dietrich::GDataLog GNeuralNetworkIndividual::outputPlot() const {
     Gem::Common::checkThat(
         n_d_->nInputNodes() == 2,
         "The figure of the network's output needs two input nodes; the network has ",
@@ -583,57 +560,29 @@ Gem::Dietrich::GPlotDesigner GNeuralNetworkIndividual::outputPlot() const {
                       static_cast<double>(OUTPUT_PLOT_POINTS_PER_AXIS - 1));
     };
 
-    auto const layers = this->layerWeights();
-    const auto surface = std::make_shared<Gem::Dietrich::GGraph3D>();
-    for(std::size_t i = 0; i < OUTPUT_PLOT_POINTS_PER_AXIS; ++i) {
-        for(std::size_t j = 0; j < OUTPUT_PLOT_POINTS_PER_AXIS; ++j) {
-            const std::array<double, 2> input{grid_point(x_range, i), grid_point(y_range, j)};
-            const double output = this->networkOutput(layers, input).front();
-            (*surface) & std::tuple<double, double, double>(input[0], input[1], output);
-        }
-    }
-    surface->setSurfaceProjection(Gem::Dietrich::SurfaceProjection::FLOOR);
-    surface->setXAxisLabel("input 1");
-    surface->setYAxisLabel("input 2");
-    surface->setZAxisLabel("network output");
-    surface->setPlotLabel("Network output over the range of the training data");
-
-    Gem::Dietrich::GPlotDesigner gpd(
+    Gem::Dietrich::GDataLog log(
         "Output of the feed-forward network with geometry " + n_d_->getNetworkGeometryString(),
         1,
         1
     );
-    gpd.setCanvasDimensions(1024, 1024);
-    gpd.registerPlotter(surface);
-    return gpd;
-}
+    log.setCanvasDimensions(1024, 1024);
+    Gem::Dietrich::GPlotSpec spec(Gem::Dietrich::PlotKind::GRAPH_3D);
+    spec.projection = Gem::Dietrich::SurfaceProjection::FLOOR;
+    spec.x_label = "input 1";
+    spec.y_label = "input 2";
+    spec.z_label = "network output";
+    spec.name = "Network output over the range of the training data";
+    const auto surface = log.declareSeries(spec);
 
-/******************************************************************************/
-/**
- * @brief Writes the figure of the network's output over its two input dimensions (outputPlot())
- * to a file, through a dietrich backend: a ROOT macro by default, a gnuplot, matplotlib or Octave
- * script, or the plain data. A network without two input nodes has no such figure; the function
- * then warns and writes nothing.
- *
- * @param vis_file The name of the file the figure is written to
- * @param backend The dietrich backend the figure is written through
- */
-void GNeuralNetworkIndividual::writeVisualizationFile(
-    const std::string &vis_file,
-    Gem::Dietrich::PlotBackend backend
-) const {
-    Gem::Common::checkThat(not vis_file.empty(), "Received empty file name.");
-
-    if(n_d_->nInputNodes() != 2) {
-        GEM_LOGGER << "The figure of the network's output needs two input nodes; the network has "
-                   << n_d_->nInputNodes() << ". No file was written." << '\n'
-                   << GEM_WARNING;
-        return;
+    auto const layers = this->layerWeights();
+    for(std::size_t i = 0; i < OUTPUT_PLOT_POINTS_PER_AXIS; ++i) {
+        for(std::size_t j = 0; j < OUTPUT_PLOT_POINTS_PER_AXIS; ++j) {
+            const std::array<double, 2> input{grid_point(x_range, i), grid_point(y_range, j)};
+            const double output = this->networkOutput(layers, input).front();
+            log.append(surface, input[0], input[1], output);
+        }
     }
-
-    Gem::Dietrich::GPlotDesigner gpd = this->outputPlot();
-    gpd.setPlotBackend(backend);
-    gpd.writeToFile(vis_file);
+    return log;
 }
 
 /******************************************************************************/

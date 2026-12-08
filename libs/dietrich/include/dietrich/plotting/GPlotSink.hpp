@@ -38,7 +38,7 @@
 // Geneva header files go here
 #include "common/record/GSink.hpp"
 #include "dietrich/plotting/GDataLog.hpp"
-#include "dietrich/plotting/GPlotEmitter.hpp" // PlotBackend
+#include "dietrich/plotting/GPlotEnums.hpp" // PlotBackend
 
 namespace Gem::Dietrich {
 
@@ -67,8 +67,8 @@ namespace Gem::Dietrich {
  * and then adds the new rows. Without a GCsvSink on the stream there is nothing it may read: it
  * plots the rows after the resume only, and the earlier plot is backed up.
  *
- * The DATA backend is refused: it writes the data rather than a plot, which the stream's
- * GCsvSink or GJsonLinesSink do, and its file would be theirs.
+ * The CSV and NPZ backends are refused: they write the data rather than a plot, which the stream's
+ * GCsvSink or GJsonLinesSink do, and their file would be those sinks'.
  *
  * A program adds the sink to a stream by name (Gem::Common::Record::GRecorder::addSink()), also to
  * a stream that another library declares.

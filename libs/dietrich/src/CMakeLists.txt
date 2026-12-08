@@ -28,16 +28,14 @@
 ################################################################################
 
 SET ( DIETRICHSOURCES
-	GPlotDesigner.cpp
 	GDataLog.cpp
+	GPlotPad.cpp
 	GPlotSink.cpp
-	GGraphPlots.cpp
-	GHistogramPlots.cpp
-	GRootEmitter.cpp
-	GGnuplotEmitter.cpp
-	GMatplotlibEmitter.cpp
-	GOctaveEmitter.cpp
-	GDataEmitter.cpp
+	GRootBackend.cpp
+	GGnuplotBackend.cpp
+	GMatplotlibBackend.cpp
+	GOctaveBackend.cpp
+	GDataExport.cpp
 )
 
 set_source_files_properties(

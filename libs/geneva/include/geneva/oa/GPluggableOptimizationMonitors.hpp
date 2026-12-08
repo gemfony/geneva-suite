@@ -231,8 +231,7 @@ class GCollectiveMonitor // NOLINT(cppcoreguidelines-special-member-functions)
      * Single declaration of this class's only local data member,
      * pluggable_monitors_ (a container of cloneable monitor pointers). It drives
      * the GReflectiveInterfaceT-generated serialize()/load_()/compare_() from one place
-     * via makeCloneableContainerMember -- the same shape GBasePlotter uses for
-     * its secondary_plotter_.
+     * via makeCloneableContainerMember.
      */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
@@ -945,10 +944,8 @@ private:
 
     /************************************************************************/
 
-    std::size_t n_bins_x_ =
-        Gem::Dietrich::DEFAULT_N_BINS_GPD; ///< The number of bins in the histograms in x-direction
-    std::size_t n_bins_y_ =
-        Gem::Dietrich::DEFAULT_N_BINS_GPD; ///< The number of bins in the histograms in y-direction
+    std::size_t n_bins_x_ = 100; ///< The number of bins in the histograms in x-direction
+    std::size_t n_bins_y_ = 100; ///< The number of bins in the histograms in y-direction
 };
 
 /******************************************************************************/

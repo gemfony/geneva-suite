@@ -1,7 +1,7 @@
 ################################################################################
 #
-# Driver for the GPlotDesignerDataValidity ctest. It confirms that the raw series
-# data GPlotDesigner exports (via the DATA backend / GDataEmitter) is CORRECT in
+# Driver for the GDataLogDataValidity ctest. It confirms that the raw series
+# data dietrich exports (via the CSV and NPZ backends) is CORRECT in
 # BOTH formats:
 #   - result_data.npz : a binary numpy .npz archive, built by hand (an uncompressed
 #     ZIP of float64 .npy members + a manifest.json). The check loads it with
@@ -16,16 +16,16 @@
 #
 ################################################################################
 
-include("${CMAKE_CURRENT_LIST_DIR}/GpdValidityCommon.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/FigureValidityCommon.cmake")
 
 # 1. Run the generator -> WORKDIR/result_data.csv and WORKDIR/result_data.npz
 #    (it also writes result.C / result.gp / result.py).
-gpd_run_generator(result_data.npz result_data.csv)
+figure_run_generator(result_data.npz result_data.csv)
 
 # 2. Write the Python validation script. It loads the .npz and asserts the known
-#    series_0 (a GGraph2D with x=[0..4, 5, 6], y=[0,0.5,1,1.5,2, 1/3, 0.1+0.2]) round-trips exactly,
+#    series_0 (a 2-d graph with x=[0..4, 5, 6], y=[0,0.5,1,1.5,2, 1/3, 0.1+0.2]) round-trips exactly,
 #    that the manifest member is present, and that the CSV holds the same values.
-file(WRITE "${WORKDIR}/gpd_data_validate.py"
+file(WRITE "${WORKDIR}/figure_data_validate.py"
 "import numpy, zipfile, json, sys\n"
 "\n"
 "# --- NPZ: binary round-trip ---\n"
@@ -48,7 +48,7 @@ file(WRITE "${WORKDIR}/gpd_data_validate.py"
 "    names = z.namelist()\n"
 "    assert 'manifest.json' in names, 'manifest.json missing: ' + repr(names)\n"
 "    # the manifest is a self-describing object: a canvas (title + pad grid) and an\n"
-"    # ordered 'series' array of per-plotter GPlotSpec objects (each augmented with its\n"
+"    # ordered 'series' array of per-series GPlotSpec objects (each augmented with its\n"
 "    # pad / secondary placement).\n"
 "    man = json.loads(bytes(z.read('manifest.json')).decode())\n"
 "    assert isinstance(man, dict), 'manifest is not a JSON object: ' + repr(type(man))\n"
@@ -99,12 +99,22 @@ file(WRITE "${WORKDIR}/gpd_data_validate.py"
 "# the CSV keeps all 17 digits: the parsed values equal the doubles the generator wrote\n"
 "assert [5.0, 1.0 / 3.0] in rows, rows\n"
 "assert [6.0, 0.1 + 0.2] in rows, rows\n"
-"print('GPlotDesignerDataValidity: numpy round-trip exact; CSV values matched.')\n"
+"\n"
+"# --- the manifest: the same in the .csv (its first line) and the .npz, with the matplotlib script ---\n"
+"with open('result_data.csv') as f:\n"
+"    first = f.readline()\n"
+"assert first.startswith('# manifest.json: '), 'the CSV does not start with its manifest: ' + first[:40]\n"
+"cman = json.loads(first[len('# manifest.json: '):])\n"
+"assert [e['name'] for e in cman['series']] == ['data graph', 'data histogram'], cman['series']\n"
+"assert cman['canvas']['c_y_div'] == 2, cman['canvas']\n"
+"for m in (cman, man):\n"
+"    assert '_data[\"series_0\"][:, 0]' in m['matplotlib'], 'no export script: ' + repr(list(m.keys()))\n"
+"print('GDataLogDataValidity: numpy round-trip exact; CSV values matched; the manifests carry the script.')\n"
 )
 
 # 3. Run it through python3. A Traceback / AssertionError -> failure.
 execute_process(
-	COMMAND "${PYTHON_EXE}" gpd_data_validate.py
+	COMMAND "${PYTHON_EXE}" figure_data_validate.py
 	WORKING_DIRECTORY "${WORKDIR}"
 	RESULT_VARIABLE _py_rc
 	OUTPUT_VARIABLE _out
@@ -122,4 +132,4 @@ if(NOT _py_rc EQUAL 0)
 		"python3 exited non-zero (rc=${_py_rc}) -- the exported data did not validate.\n"
 		"stdout:\n${_out}\nstderr:\n${_err}")
 endif()
-message(STATUS "GPlotDesignerDataValidity: ${_out}")
+message(STATUS "GDataLogDataValidity: ${_out}")

@@ -42,10 +42,6 @@
 
 // Geneva headers go here
 #include "common/GCommonEnums.hpp"
-#include "common/GCommonInterfaceT.hpp"
-#include "common/GCommonMathHelperFunctionsT.hpp"
-#include "common/GContainerT.hpp"
-#include "common/GMemberReflectionT.hpp"
 
 namespace Gem::Dietrich {
 
@@ -55,39 +51,10 @@ namespace Gem::Dietrich {
 using Gem::Common::operator<<;
 using Gem::Common::operator>>;
 
-// dietrich's headers use a few of common's names (the enum base type, the interface and container
-// templates, member reflection). They are imported per name; the public headers do not re-export all
-// of Gem::Common with a using-directive (that would hand every common name to all users of
-// dietrich, where a name such as to_string can shadow their own).
+// The enums below use common's enum base type. It is imported by name; the public headers do not
+// re-export all of Gem::Common with a using-directive (that would hand every common name to all
+// users of dietrich, where a name such as to_string can shadow their own).
 using Gem::Common::ENUMBASETYPE;
-using Gem::Common::GCommonInterfaceT;
-using Gem::Common::getMinMax;
-using Gem::Common::GPtrContainerT;
-using Gem::Common::loadMembers;
-using Gem::Common::makeMember;
-
-/******************************************************************************/
-////////////////////////////////////////////////////////////////////////////////
-/******************************************************************************/
-/**
- * The number of dimensions of a plot; it selects the decorators of a 2-d or a 3-d plot (GDecoratorT)
- */
-enum class Dimensions : ENUMBASETYPE {
-    ONE = 1,
-    TWO = 2,
-    THREE = 3,
-    FOUR = 4
-};
-
-/** @brief The names of the dimensions */
-constexpr auto gem_enum_names(Dimensions) {
-    return std::to_array<std::pair<Dimensions, std::string_view>>(
-        {{Dimensions::ONE, "ONE"},
-         {Dimensions::TWO, "TWO"},
-         {Dimensions::THREE, "THREE"},
-         {Dimensions::FOUR, "FOUR"}}
-    );
-}
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
@@ -149,7 +116,7 @@ constexpr auto gem_enum_names(Marker) {
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
- * The style of the line a plotter draws (GBasePlotter::setLineStyle()). The values are ROOT's
+ * The style of the line a series is drawn with (GPlotSpec::line_style). The values are ROOT's
  * line styles (TAttLine::SetLineStyle()); the other backends draw the nearest pattern they have.
  */
 enum class LineStyle : ENUMBASETYPE {
@@ -228,8 +195,8 @@ constexpr auto gem_enum_names(SurfaceProjection) {
  * - FREEST chooses the corner the 2-d pad's data leave most free (freestLegendCorner()); on a 3-d
  *   pad it is AUTO.
  * - A corner, or the middle of the right side, puts it there; in ROOT with the same text size in
- *   every pad unless a label is too long for the box (see GBasePlotter::setLegendPosition()). With
- *   GBasePlotter::setLegendRoom() the frame leaves a corner legend a band of its own.
+ *   every pad unless a label is too long for the box. With GPlotSpec::legend_room the frame
+ *   leaves a corner legend a band of its own.
  */
 enum class LegendPosition : ENUMBASETYPE {
     AUTO = 0,
@@ -258,51 +225,54 @@ constexpr auto gem_enum_names(LegendPosition) {
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
- * An enum for 2D-drawing options
+ * What a data log is written as (GDataLog::plot(), GDataLog::writeToFile()): ROOT (the default)
+ * writes a ROOT macro and draws every plot kind; GNUPLOT a gnuplot script of the graphs;
+ * MATPLOTLIB a Python/matplotlib script and OCTAVE an Octave/MATLAB (.m) script, both of the graphs
+ * and the histograms; CSV and NPZ export the series data (as CSV text or as a numpy .npz archive)
+ * rather than a rendered plot.
  */
-enum class DrawOption2D : ENUMBASETYPE {
-    EMPTY = 0,
-    SURF1 = 1,
-    SURF2Z = 2,
-    SURF3 = 3,
-    SURF4 = 4,
-    CONTZ = 5,
-    CONT1 = 6,
-    CONT2 = 7,
-    CONT3 = 8,
-    TEXT = 9,
-    SCAT = 10,
-    BOX = 11,
-    ARR = 12,
-    COLZ = 13,
-    LEGO = 14,
-    LEGO1 = 15,
-    SURF1POL = 16,
-    SURF1CYL = 17
+enum class PlotBackend {
+    ROOT,       ///< A ROOT macro (the default; every plot kind)
+    GNUPLOT,    ///< A gnuplot script (the graphs)
+    MATPLOTLIB, ///< A Python/matplotlib script (the graphs and the histograms)
+    OCTAVE,     ///< An Octave / MATLAB script (.m; the graphs and the histograms)
+    CSV,        ///< The series data (NOT a rendered plot) as CSV text, its manifest first
+    NPZ         ///< The series data (NOT a rendered plot) as a numpy .npz archive
 };
 
-/** @brief The names of the 2-d drawing options: ROOT's draw options ("" for EMPTY) */
-constexpr auto gem_enum_names(DrawOption2D) {
-    return std::to_array<std::pair<DrawOption2D, std::string_view>>(
-        {{DrawOption2D::EMPTY, ""},
-         {DrawOption2D::SURF1, "SURF1"},
-         {DrawOption2D::SURF2Z, "SURF2Z"},
-         {DrawOption2D::SURF3, "SURF3"},
-         {DrawOption2D::SURF4, "SURF4"},
-         {DrawOption2D::CONTZ, "CONTZ"},
-         {DrawOption2D::CONT1, "CONT1"},
-         {DrawOption2D::CONT2, "CONT2"},
-         {DrawOption2D::CONT3, "CONT3"},
-         {DrawOption2D::TEXT, "TEXT"},
-         {DrawOption2D::SCAT, "SCAT"},
-         {DrawOption2D::BOX, "BOX"},
-         {DrawOption2D::ARR, "ARR"},
-         {DrawOption2D::COLZ, "COLZ"},
-         {DrawOption2D::LEGO, "LEGO"},
-         {DrawOption2D::LEGO1, "LEGO1"},
-         {DrawOption2D::SURF1POL, "SURF1POL"},
-         {DrawOption2D::SURF1CYL, "SURF1CYL"}}
+/** @brief The names of the backends */
+constexpr auto gem_enum_names(PlotBackend) {
+    return std::to_array<std::pair<PlotBackend, std::string_view>>(
+        {{PlotBackend::ROOT, "ROOT"},
+         {PlotBackend::GNUPLOT, "GNUPLOT"},
+         {PlotBackend::MATPLOTLIB, "MATPLOTLIB"},
+         {PlotBackend::OCTAVE, "OCTAVE"},
+         {PlotBackend::CSV, "CSV"},
+         {PlotBackend::NPZ, "NPZ"}}
     );
+}
+
+/**
+ * @brief The extension of the files a backend writes
+ * @param backend The backend
+ * @return ".C", ".gp", ".py", ".m", ".csv" or ".npz"
+ */
+[[nodiscard]] constexpr std::string_view fileExtension(PlotBackend backend) {
+    switch(backend) {
+    case PlotBackend::ROOT:
+        return ".C";
+    case PlotBackend::GNUPLOT:
+        return ".gp";
+    case PlotBackend::MATPLOTLIB:
+        return ".py";
+    case PlotBackend::OCTAVE:
+        return ".m";
+    case PlotBackend::CSV:
+        return ".csv";
+    case PlotBackend::NPZ:
+        break;
+    }
+    return ".npz";
 }
 
 /******************************************************************************/
@@ -313,16 +283,10 @@ constexpr auto gem_enum_names(DrawOption2D) {
 
 inline constexpr std::size_t DEFAULT_N_SAMPLES = 100;
 
-/** @brief The default number of bins of a histogram */
-inline constexpr std::size_t DEFAULT_N_BINS_GPD = 100;
-
 inline constexpr GraphPlotMode DEFAULT_PLOT_MODE = GraphPlotMode::CURVE;
 
 inline constexpr double DEFAULT_MIN_MARKER_SIZE = 0.001;
 inline constexpr double DEFAULT_MAX_MARKER_SIZE = 1.;
-
-// Forward declaration in order to allow a friend statement in GBasePlotter
-class GPlotDesigner;
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////

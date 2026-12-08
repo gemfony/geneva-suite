@@ -711,7 +711,7 @@ void GProgressPlotMonitor::declareStream_(OA::GOptimizationAlgorithmBase const &
         spec.x_label = names[0];
         spec.y_label = "Fitness";
         spec.columns = {names[0], "fitness"};
-        layout.sortByFirstColumn(layout.declareSeries(spec));
+        layout.setSortByFirstColumn(layout.declareSeries(spec), true);
         plot = std::make_shared<Gem::Dietrich::GPlotSink>(std::move(layout));
     } break;
 

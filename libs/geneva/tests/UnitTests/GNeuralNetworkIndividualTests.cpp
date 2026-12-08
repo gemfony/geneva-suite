@@ -34,7 +34,7 @@
 /**
  * @file
  * @brief Tests of GNeuralNetworkIndividual's output files: the C++ header of the trained network
- * (writeTrainedNetwork()) and the figure of the network's output (writeVisualizationFile()).
+ * (writeTrainedNetwork()) and the figure of the network's output (outputPlot()).
  */
 
 #include <catch2/catch_approx.hpp>
@@ -55,7 +55,7 @@
 #include "GNeuralNetworkTestData.hpp"
 #include "common/GExceptions.hpp"
 #include "common/testing/GStandardTests.hpp"
-#include "dietrich/plotting/GPlotDesigner.hpp"
+#include "dietrich/plotting/GDataLog.hpp"
 #include "geneva/individuals/GNeuralNetworkIndividual.hpp"
 
 using Gem::Geneva::Individuals::GNeuralNetworkIndividual;
@@ -138,13 +138,12 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// Both writers refuse an empty file name and accept one that can be written: no file name, no file.
+// The writer refuses an empty file name and accepts one that can be written: no file name, no file.
 TEST_CASE(
-    "The writers of GNeuralNetworkIndividual refuse an empty file name",
+    "The writer of GNeuralNetworkIndividual refuses an empty file name",
     "[individuals][nn]"
 ) {
     GNeuralNetworkIndividual ind = makeIndividual();
-    CHECK_THROWS_AS(ind.writeVisualizationFile(""), Gem::Common::GException);
     CHECK_THROWS_AS(ind.writeTrainedNetwork(""), Gem::Common::GException);
 
     // A file name that can be written is accepted.
@@ -167,8 +166,8 @@ TEST_CASE(
     const auto series = Individuals::Testing::seriesOf(ind.outputPlot());
 
     REQUIRE(series.size() == 1);
-    CHECK(series[0].header.contains("plotkind=GRAPH_3D"));
-    CHECK(series[0].header.contains("colour_map"));
+    CHECK(series[0].kind == "GRAPH_3D");
+    CHECK(series[0].draw_style.contains("colour_map"));
 
     constexpr std::size_t N = GNeuralNetworkIndividual::OUTPUT_PLOT_POINTS_PER_AXIS;
     const auto &rows = series[0].rows;
@@ -213,21 +212,18 @@ TEST_CASE(
         return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
     };
 
-    ind.writeVisualizationFile((dir / "visualization.C").string());
+    ind.outputPlot().writeToFile(dir / "visualization.C");
     CHECK(text_of(dir / "visualization.C").contains("TGraph2D"));
 
-    ind.writeVisualizationFile(
-        (dir / "visualization.py").string(),
-        Gem::Dietrich::PlotBackend::MATPLOTLIB
-    );
+    ind.outputPlot().writeToFile(dir / "visualization.py", Gem::Dietrich::PlotBackend::MATPLOTLIB);
     CHECK(text_of(dir / "visualization.py").contains("matplotlib"));
 
     // A missing directory is created; a file that cannot be written (a file where its directory
     // would be) is refused, not left unwritten in silence
-    ind.writeVisualizationFile((dir / "no-such-directory" / "visualization.C").string());
+    ind.outputPlot().writeToFile(dir / "no-such-directory" / "visualization.C");
     CHECK(text_of(dir / "no-such-directory" / "visualization.C").contains("TGraph2D"));
     CHECK_THROWS_AS(
-        ind.writeVisualizationFile((dir / "visualization.C" / "visualization.C").string()),
+        ind.outputPlot().writeToFile(dir / "visualization.C" / "visualization.C"),
         Gem::Common::GException
     );
     std::filesystem::remove_all(dir);

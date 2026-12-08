@@ -1,7 +1,7 @@
 ################################################################################
 #
-# Driver for the GPlotDesignerGnuplotValidity ctest. It confirms that the gnuplot
-# script GPlotDesigner generates (via the GNUPLOT backend) is VALID gnuplot input
+# Driver for the GDataLogGnuplotValidity ctest. It confirms that the gnuplot
+# script dietrich writes (via the GNUPLOT backend) is VALID gnuplot input
 # by feeding it to the real gnuplot interpreter and checking the rendered artifact.
 #
 # The generated script is terminal-agnostic; this driver prepends a pngcairo
@@ -13,21 +13,21 @@
 #
 ################################################################################
 
-include("${CMAKE_CURRENT_LIST_DIR}/GpdValidityCommon.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/FigureValidityCommon.cmake")
 
 # 1. Run the generator -> WORKDIR/result.gp (it also writes result.C).
-gpd_run_generator(result.gp)
+figure_run_generator(result.gp)
 
 # 2. Build a probe script: a pngcairo terminal + output prepended to the generated,
 #    terminal-agnostic body (the body already ends with `unset multiplot`).
 file(READ "${WORKDIR}/result.gp" _script)
-file(WRITE "${WORKDIR}/gpd_gnuplot_validate.gp"
-	"set terminal pngcairo size 800,600\nset output 'gpd_gnuplot.png'\n${_script}")
-file(REMOVE "${WORKDIR}/gpd_gnuplot.png")
+file(WRITE "${WORKDIR}/figure_gnuplot_validate.gp"
+	"set terminal pngcairo size 800,600\nset output 'figure_gnuplot.png'\n${_script}")
+file(REMOVE "${WORKDIR}/figure_gnuplot.png")
 
 # 3. Run it through gnuplot headless.
 execute_process(
-	COMMAND "${GNUPLOT_EXE}" gpd_gnuplot_validate.gp
+	COMMAND "${GNUPLOT_EXE}" figure_gnuplot_validate.gp
 	WORKING_DIRECTORY "${WORKDIR}"
 	RESULT_VARIABLE _gp_rc
 	OUTPUT_VARIABLE _out
@@ -38,7 +38,7 @@ execute_process(
 # 4. Reject the "data silently dropped" case: a script that reads inline `'-'` data from inside a
 #    `set multiplot` block makes gnuplot warn "Reading from '-' inside a multiplot not supported" and
 #    render EMPTY plots, yet it still exits 0 and produces a PNG. Treat that warning as a failure so the
-#    emitter is forced to use datablocks.
+#    backend is forced to use datablocks.
 if(_err MATCHES "not supported" OR _err MATCHES "inside a multiplot")
 	message(FATAL_ERROR
 		"gnuplot could not read the script's inline data -- the plots would be empty "
@@ -46,5 +46,5 @@ if(_err MATCHES "not supported" OR _err MATCHES "inside a multiplot")
 endif()
 
 # 5. Validate via both gnuplot's exit code and the rendered artifact.
-gpd_check_picture(gnuplot "${_gp_rc}" gpd_gnuplot.png "${_out}" "${_err}")
-message(STATUS "GPlotDesignerGnuplotValidity: gnuplot rendered a ${GPD_PICTURE_SIZE}-byte PNG from the generated script.")
+figure_check_picture(gnuplot "${_gp_rc}" figure_gnuplot.png "${_out}" "${_err}")
+message(STATUS "GDataLogGnuplotValidity: gnuplot rendered a ${FIGURE_PICTURE_SIZE}-byte PNG from the generated script.")
