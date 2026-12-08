@@ -30,7 +30,7 @@ function(render_and_check _input _png)
 	execute_process(
 		COMMAND "${CMAKE_COMMAND}" -E env
 			"MPLBACKEND=Agg" "MPLCONFIGDIR=${WORKDIR}/.mplconfig" "PYTHONDONTWRITEBYTECODE=1"
-			"${PYTHON_EXE}" "${RENDER_PY}" "${_input}" "-o" "${_png}"
+			"${PYTHON_EXE}" "${RENDER_PY}" "--run-script" "${_input}" "-o" "${_png}"
 		WORKING_DIRECTORY "${WORKDIR}"
 		RESULT_VARIABLE _py_rc
 		OUTPUT_VARIABLE _out
@@ -49,6 +49,28 @@ endfunction()
 # 2. Render the comprehensive .npz and the .csv.
 render_and_check("result_data_full.npz" "render_full.png")
 render_and_check("result_data.csv" "render_csv.png")
+
+# Without --run-script the renderer writes the export's script beside it and runs nothing.
+file(REMOVE "${WORKDIR}/result_data.py" "${WORKDIR}/result_data.png")
+execute_process(
+	COMMAND "${CMAKE_COMMAND}" -E env "MPLBACKEND=Agg" "MPLCONFIGDIR=${WORKDIR}/.mplconfig"
+		"PYTHONDONTWRITEBYTECODE=1" "${PYTHON_EXE}" "${RENDER_PY}" "result_data.csv"
+	WORKING_DIRECTORY "${WORKDIR}"
+	RESULT_VARIABLE _py_rc
+	OUTPUT_VARIABLE _out
+	ERROR_VARIABLE _err
+	TIMEOUT 300
+)
+if(NOT _py_rc EQUAL 0 OR NOT EXISTS "${WORKDIR}/result_data.py" OR EXISTS "${WORKDIR}/result_data.png")
+	message(FATAL_ERROR
+		"without --run-script gem_plot_render must write result_data.py and draw nothing (rc=${_py_rc}).\n"
+		"stdout:\n${_out}\nstderr:\n${_err}")
+endif()
+file(READ "${WORKDIR}/result_data.py" _script)
+if(NOT _script MATCHES "_data\\[\"series_0\"\\]")
+	message(FATAL_ERROR "result_data.py does not hold the export's script:\n${_script}")
+endif()
+message(STATUS "GPlotDesignerRenderValidity: without --run-script the script is written, not run.")
 
 # 3. The renderer follows what the manifest says about a pad. The generator's power law has
 #    logarithmic axes and two graphs laid over it: its pad must have logarithmic scales and a

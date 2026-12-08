@@ -29,13 +29,15 @@
 # ******************************************************************************
 """Render a dietrich data export (the DATA backend) to an image.
 
-dietrich's DATA backend writes the data of a plot and a manifest that describes it. The manifest
+dietrich's data export writes the data of a plot and a manifest that describes it. The manifest
 carries, under the key ``matplotlib``, the script dietrich's matplotlib backend writes for the same
-plot, which reads its columns from ``_data`` instead of holding them. This tool loads the export,
-binds ``_data`` to its arrays, runs that script and saves the figure, so a figure from the export is
-the figure of the matplotlib backend.
+plot, which reads its columns from ``_data`` instead of holding them.
 
-Rendering an export runs the Python code its manifest carries: render only exports you trust.
+By default this tool only writes that script beside the export (``INPUT.py``), so that it can be
+read before anything runs. With ``--run-script`` it loads the export, binds ``_data`` to its arrays,
+runs the script and saves the figure, so a figure from the export is the figure of the matplotlib
+backend. Running the script runs the Python code the export carries: use ``--run-script`` only for
+exports you trust.
 
 It reads either format the DATA backend writes:
 
@@ -46,9 +48,10 @@ It reads either format the DATA backend writes:
     separated by a blank line.
 
 Usage:
-    gem_plot_render.py INPUT[.npz|.csv] [-o OUTPUT.png]
+    gem_plot_render.py INPUT[.npz|.csv]                          writes INPUT.py, runs nothing
+    gem_plot_render.py --run-script INPUT[.npz|.csv] [-o OUT.png] runs the script, writes the figure
 
-With no ``-o`` the output is the input path with a ``.png`` suffix.
+With no ``-o`` the figure is the input path with a ``.png`` suffix.
 """
 
 import argparse
@@ -109,13 +112,19 @@ def load(path):
     raise ValueError("unrecognized input extension (expected .npz or .csv): " + path)
 
 
-def build_figure(manifest, data):
-    """Run the manifest's matplotlib script with ``_data`` bound to the data; return its figure."""
+def script_of(manifest):
+    """The manifest's matplotlib script; refused with the manifest's reason if it has none."""
     script = manifest.get("matplotlib")
     if script is None:
         raise ValueError(manifest.get("matplotlib_refused")
                          or "the export carries no matplotlib script: it was written by a version of "
                             "dietrich that does not write one")
+    return script
+
+
+def build_figure(manifest, data):
+    """Run the manifest's matplotlib script with ``_data`` bound to the data; return its figure."""
+    script = script_of(manifest)
     import matplotlib
     matplotlib.use("Agg")
     namespace = {"_data": data, "__name__": "gem_plot_render_script"}
@@ -129,31 +138,43 @@ def render(manifest, data, output):
     return output
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description="Render a dietrich data export to an image.")
-    parser.add_argument("input", help="the .npz or .csv data export to render")
-    parser.add_argument("-o", "--output", help="output image path (default: INPUT with .png)")
-    args = parser.parse_args(argv)
+def _strip_extension(path):
+    for ext in (".npz", ".csv"):
+        if path.endswith(ext):
+            return path[: -len(ext)]
+    return path
 
-    output = args.output
-    if output is None:
-        base = args.input
-        for ext in (".npz", ".csv"):
-            if base.endswith(ext):
-                base = base[: -len(ext)]
-                break
-        output = base + ".png"
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Write or run the matplotlib script of a dietrich data export.")
+    parser.add_argument("input", help="the .npz or .csv data export")
+    parser.add_argument("--run-script", action="store_true",
+                        help="run the export's script and write the figure (runs the Python the export carries)")
+    parser.add_argument("-o", "--output", help="with --run-script: the image path (default: INPUT with .png)")
+    args = parser.parse_args(argv)
+    base = _strip_extension(args.input)
 
     manifest, data = load(args.input)
     if not manifest["series"]:
         sys.stderr.write("gem_plot_render: no renderable series in %s\n" % args.input)
         return 1
+    if not args.run_script:
+        if args.output:
+            sys.stderr.write("gem_plot_render: -o needs --run-script\n")
+            return 2
+        script_path = base + ".py"
+        with open(script_path, "w") as f:
+            f.write("# The matplotlib script of " + args.input + ". It reads the export's arrays as _data:\n"
+                    "# run it with gem_plot_render.py --run-script " + args.input + "\n"
+                    + script_of(manifest))
+        print("gem_plot_render: wrote %s (not run)" % script_path)
+        return 0
+    output = args.output or base + ".png"
     render(manifest, data, output)
     canvas = manifest["canvas"]
     print("gem_plot_render: wrote %s (%d series, %dx%d pads)"
           % (output, len(manifest["series"]), canvas.get("c_x_div", 1), canvas.get("c_y_div", 1)))
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())
