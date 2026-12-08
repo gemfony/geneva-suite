@@ -259,17 +259,14 @@ struct GAccess {
         obj.serialize(ar, 0u);
     }
 
-    // Immediate-context detection of a reachable serialize MEMBER. Because these
-    // overloads are members of access -- the type serializable classes befriend --
-    // the decltype probe can see a PRIVATE serialize + friend access; a plain
-    // external requires-expression could not. A type without the member (or that
-    // does not grant access friendship) drops to the varargs overload.
+    /**
+     * @brief Whether @p T has a @c serialize member for @p archive_type that this shim reaches: a
+     * public one, or a private one of a class that befriends the shim. Checked here, in a member
+     * of the shim, because only here does the friendship count.
+     */
     template <typename archive_type, typename T>
-    static auto has_member_probe(
-        int
-    ) -> decltype(std::declval<T &>().serialize(std::declval<archive_type &>(), 0u), std::true_type{});
-    template <typename archive_type, typename T>
-    static std::false_type has_member_probe(...);
+    static constexpr bool HAS_SERIALIZE =
+        requires(T &obj, archive_type &ar) { obj.serialize(ar, 0u); };
 
     /**
      * @brief Default-constructs a @p T on the heap through this friend shim, which
@@ -464,7 +461,7 @@ concept ArchivableInline = not std::is_polymorphic_v<pointee_type> or std::is_fi
 // The class dispatch below prefers the member form and otherwise takes the free
 // form; a type offering neither trips the static_assert.
 template <typename archive_type, typename T>
-concept HasMemberSerialize = decltype(GAccess::has_member_probe<archive_type, T>(0))::value;
+concept HasMemberSerialize = GAccess::HAS_SERIALIZE<archive_type, T>;
 
 template <typename archive_type, typename T>
 concept HasFreeSerialize = requires(archive_type &ar, T &t) { gem_archive_serialize(ar, t); };
