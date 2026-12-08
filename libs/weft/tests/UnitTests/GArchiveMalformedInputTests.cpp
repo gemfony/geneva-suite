@@ -470,7 +470,10 @@ TEST_CASE(
 ) {
     // A bool that is a number, an object that is an array, a raw range that is no array, a hex
     // string of the wrong length or with a character that is no hex digit
-    CHECK_THROWS_WITH((load<JsonFormat, bool>("1")), ContainsSubstring("a bool was expected"));
+    CHECK_THROWS_WITH(
+        (load<JsonFormat, bool>("1")),
+        ContainsSubstring("at /: a bool was expected")
+    );
     CHECK_THROWS_WITH(
         (load<JsonFormat, std::pair<int, int>>("[1,2]")),
         ContainsSubstring("an object was expected, found array")

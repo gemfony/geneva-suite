@@ -32,11 +32,12 @@
 // Global checks, defines and includes needed for all of Geneva
 
 // Standard headers go here
+#include <algorithm>
 #include <array>
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
-#include <limits>
+#include <span>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -100,9 +101,9 @@ namespace Detail {
  * insertion, so container reallocation cannot dangle. Each stack frame captures
  * the member key in force when it was opened, so a nested node is attached under
  * the right key even though inner @c member() calls overwrite the pending key.
- * A frame is reused by the next node of its depth, so keeping the key allocates
- * nothing per node; a floating-point value is formatted on the stack and handed
- * over as a view. A second value under a key the object already has throws
+ * The key is kept as a view of the name the caller passed to @c member(), so
+ * keeping it allocates nothing; a floating-point value is formatted on the stack and
+ * handed over as a view. A second value under a key the object already has throws
  * @c GWeftException naming the key: two values written without a name, or an
  * inline base (@ref Gem::Weft::baseObject) with a member of the same name as one of
  * the derived class, cannot share one JSON object (the binary format has no keys
@@ -191,7 +192,11 @@ public:
     void end_object() {
         close();
     }
-    /** @brief Records the key the next attached value/node uses inside an object. @param name The member name. */
+    /**
+     * @brief Records the key the next attached value/node uses inside an object. The archive keeps
+     * a view of @p name, so the name outlives the write of its value.
+     * @param name The member name
+     */
     void member(const char *name) {
         pending_key_ = name;
     }
@@ -234,42 +239,37 @@ private:
 
     struct Frame {
         boost::json::value node;
-        std::string key; // the key this node occupies in its parent (if the parent is an object)
+        std::string_view
+            key; // the key this node occupies in its parent (if the parent is an object)
     };
 
     void place(boost::json::value v) {
-        if(depth_ == 0) {
+        if(stack_.empty()) {
             root_ = std::move(v);
         }
         else {
-            attach(stack_[depth_ - 1].node, std::move(v), pending_key_);
+            attach(stack_.back().node, std::move(v), pending_key_);
         }
     }
 
-    // The frame of a closed node stays in stack_ and is reused by the next node of its depth, so
-    // the key is copied into a string that already has room for it: no allocation per node
     void open(boost::json::value container) {
-        if(depth_ == stack_.size()) {
-            stack_.emplace_back();
-        }
-        Frame &f = stack_[depth_++];
-        f.node = std::move(container);
-        f.key = pending_key_;
+        stack_.push_back(Frame{.node = std::move(container), .key = pending_key_});
     }
 
     void close() {
-        Frame &f = stack_[--depth_];
-        if(depth_ == 0) {
+        Frame f = std::move(stack_.back());
+        stack_.pop_back();
+        if(stack_.empty()) {
             root_ = std::move(f.node);
         }
         else {
-            attach(stack_[depth_ - 1].node, std::move(f.node), f.key);
+            attach(stack_.back().node, std::move(f.node), f.key);
         }
     }
 
     // A second value under a key of the same object would replace the first, and the load would read
     // the second into both members, so it is refused
-    static void attach(boost::json::value &parent, boost::json::value v, const std::string &key) {
+    static void attach(boost::json::value &parent, boost::json::value v, std::string_view key) {
         if(parent.is_object()) {
             if(not parent.as_object().emplace(key, std::move(v)).second) {
                 throw GWeftException(
@@ -310,10 +310,9 @@ private:
     }
 
     boost::json::value root_;
-    std::string pending_key_;
-    // The open nodes are the first depth_ frames; the rest wait for reuse
-    std::vector<Frame> stack_;
-    std::size_t depth_ = 0; // the number of open nodes
+    std::string_view pending_key_;
+    std::vector<Frame>
+        stack_; // the open nodes; popping keeps the capacity, so no allocation per node
 };
 
 /******************************************************************************/
@@ -422,7 +421,11 @@ public:
     void end_seq() {
         leave_array();
     }
-    /** @brief Selects the object member the next read targets. @param name The member name. */
+    /**
+     * @brief Selects the object member the next read targets. The archive keeps a view of @p name,
+     * so the name outlives the read of its value.
+     * @param name The member name
+     */
     void member(const char *name) {
         pending_key_ = name;
     }
@@ -467,14 +470,15 @@ private:
         if(array ? not s.is_array() : not s.is_object()) {
             fail(expected(array ? "an array" : "an object", s));
         }
-        stack_.push_back(Cursor{.node = &s, .idx = 0, .where = where_});
+        stack_.push_back(Cursor{.node = &s});
         return s;
     }
 
     struct Cursor {
         const boost::json::value *node;
-        std::size_t idx;   // next array index to read (unused for objects)
-        std::string where; // the path of this object or array in the tree
+        std::size_t idx = 0;  // the next array index to read (unused for objects)
+        std::string_view key; // the key last taken from an object
+        bool taken = false;   // whether a value has been taken from this object or array
     };
 
     // Parses the document; text that is no JSON is a malformed archive
@@ -493,10 +497,18 @@ private:
     }
 
     // Throws the GWeftException of a malformed archive, naming the path of the value last taken
-    [[noreturn]] void fail(const std::string &reason) const {
+    // from the first @p depth levels (all of them by default): built here, as only a failure needs it
+    [[noreturn]] void fail(const std::string &reason, std::size_t depth = SIZE_MAX) const {
+        std::string where;
+        for(const Cursor &c : std::span(stack_).first(std::min(depth, stack_.size()))) {
+            if(c.taken) {
+                where += '/';
+                where += c.node->is_object() ? std::string(c.key) : std::to_string(c.idx - 1);
+            }
+        }
         throw GWeftException(
             GWeftErrorStreamer() << "In GJsonIArchive: the archive is malformed at "
-                                 << (where_.empty() ? std::string("/") : where_) << ": " << reason
+                                 << (where.empty() ? std::string("/") : where) << ": " << reason
                                  << '\n'
         );
     }
@@ -523,49 +535,45 @@ private:
         const Cursor &c = stack_.back();
         const std::size_t size = c.node->get_array().size();
         if(c.idx != size) {
-            where_ = c.where;
             fail(
                 "the array holds " + std::to_string(size) + " elements, " + std::to_string(c.idx) +
-                " were expected"
+                    " were expected",
+                stack_.size() - 1
             );
         }
         stack_.pop_back();
     }
 
     // The next value to read at the current level: an object member by key, an
-    // array element by advancing cursor, or the whole tree at top level. Records
-    // its path (where_) for the message of a malformed archive.
+    // array element by advancing cursor, or the whole tree at top level. The cursor
+    // remembers what was taken, the path of a failure message is built from it.
     const boost::json::value &slot() {
         if(stack_.empty()) {
-            where_.clear();
             return root_;
         }
         Cursor &c = stack_.back();
         if(c.node->is_object()) {
-            // where_ is rebuilt in place (its capacity reused), not from temporaries: this runs
-            // once per value read, and the path is needed only for a failure message
-            where_.assign(c.where).append(1, '/').append(pending_key_);
+            c.key = pending_key_;
+            c.taken = true;
             const boost::json::value *v = c.node->get_object().if_contains(pending_key_);
             if(v == nullptr) {
-                fail("the key \"" + pending_key_ + "\" is missing");
+                fail("the key \"" + std::string(pending_key_) + "\" is missing");
             }
             return *v;
         }
         const boost::json::array &a = c.node->get_array();
-        std::array<char, std::numeric_limits<std::size_t>::digits10 + 1> digits{};
-        char *const digits_end =
-            std::to_chars(digits.data(), digits.data() + digits.size(), c.idx).ptr;
-        where_.assign(c.where).append(1, '/').append(digits.data(), digits_end);
         if(c.idx >= a.size()) {
-            where_ = c.where;
-            fail("the array holds " + std::to_string(a.size()) + " elements, more were expected");
+            fail(
+                "the array holds " + std::to_string(a.size()) + " elements, more were expected",
+                stack_.size() - 1
+            );
         }
+        c.taken = true;
         return a[c.idx++];
     }
 
     boost::json::value root_;
-    std::string pending_key_;
-    std::string where_; // the path of the value last taken (slot())
+    std::string_view pending_key_;
     std::vector<Cursor> stack_;
 };
 
