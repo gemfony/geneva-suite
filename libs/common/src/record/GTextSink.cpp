@@ -53,19 +53,6 @@ std::string GTextSink::extension_() const {
 
 /******************************************************************************/
 /**
- * A text file begins with its first row; nothing is written.
- *
- * @param out The file
- * @param columns The columns
- */
-void GTextSink::writeStart_(
-    [[maybe_unused]] std::ostream &out,
-    [[maybe_unused]] std::vector<GColumn> const &columns
-) { /* nothing */
-}
-
-/******************************************************************************/
-/**
  * Writes one row as one line: the values of its columns, separated by a space (none before a
  * value that begins with a line break), an empty text left out; a time stamp to the second, in
  * UTC. A line break at the end of the last value is the line's own.
@@ -102,46 +89,6 @@ void GTextSink::writeRow_(std::ostream &out, GRow const &row) {
         line.pop_back();
     }
     out << line << '\n';
-}
-
-/******************************************************************************/
-/**
- * A text file has no header by which it could be recognized as a stream's own.
- *
- * @param existing The file
- * @param columns The columns
- * @return false
- */
-bool GTextSink::holdsColumns_(
-    [[maybe_unused]] std::filesystem::path const &existing,
-    [[maybe_unused]] std::vector<GColumn> const &columns
-) const {
-    return false;
-}
-
-/******************************************************************************/
-/**
- * A text file begins with its first row.
- *
- * @return 0
- */
-std::size_t GTextSink::startLines_() const {
-    return 0;
-}
-
-/******************************************************************************/
-/**
- * A text file holds no numbers by which it is cut back (holdsColumns_() never lets it resume).
- *
- * @param line The line of a row
- * @param column The position of a column
- * @return none
- */
-std::optional<double> GTextSink::numberIn_(
-    [[maybe_unused]] std::string const &line,
-    [[maybe_unused]] std::size_t column
-) const {
-    return std::nullopt;
 }
 
 /******************************************************************************/

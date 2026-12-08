@@ -64,20 +64,8 @@ class GTextSink final : public GFileSink {
 protected:
     /** @brief The extension */
     [[nodiscard]] std::string extension_() const override;
-    /** @brief A text file begins with its first row: writes nothing */
-    void writeStart_(std::ostream &out, std::vector<GColumn> const &columns) override;
     /** @brief Writes one row as one line of text */
     void writeRow_(std::ostream &out, GRow const &row) override;
-    /** @brief A text file cannot be recognized as a stream's own @return false */
-    [[nodiscard]] bool holdsColumns_(
-        std::filesystem::path const &existing,
-        std::vector<GColumn> const &columns
-    ) const override;
-    /** @brief A text file begins with its first row @return 0 */
-    [[nodiscard]] std::size_t startLines_() const override;
-    /** @brief A text file holds no numbers to cut it back by @return none */
-    [[nodiscard]] std::optional<double>
-    numberIn_(std::string const &line, std::size_t column) const override;
 };
 
 /******************************************************************************/

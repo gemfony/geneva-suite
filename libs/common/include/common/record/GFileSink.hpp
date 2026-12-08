@@ -83,33 +83,33 @@ protected:
     /** @brief The extension of the file, with its dot @return E.g. ".csv" */
     [[nodiscard]] virtual std::string extension_() const = 0;
     /**
-     * @brief Writes what begins a new file (a header line, or nothing) @param out The file
-     * @param columns The columns of the stream
+     * @brief Writes what begins a new file (a header line); unless overridden, nothing
+     * @param out The file @param columns The columns of the stream
      */
-    virtual void writeStart_(std::ostream &out, std::vector<GColumn> const &columns) = 0;
+    virtual void writeStart_(std::ostream &out, std::vector<GColumn> const &columns);
     /** @brief Writes one row as one line @param out The file @param row The row */
     virtual void writeRow_(std::ostream &out, GRow const &row) = 0;
     /**
      * @brief Whether an existing file of this kind holds the given columns, so that a resuming
-     * stream may append to it @param existing The file @param columns The columns of the stream
-     * @return Whether they are the file's
+     * stream may append to it; unless overridden, false (a file without a header cannot be
+     * recognized as a stream's own) @param existing The file @param columns The columns of the
+     * stream @return Whether they are the file's
      */
-    [[nodiscard]] virtual bool holdsColumns_(
-        std::filesystem::path const &existing,
-        std::vector<GColumn> const &columns
-    ) const = 0;
+    [[nodiscard]] virtual bool
+    holdsColumns_(std::filesystem::path const &existing, std::vector<GColumn> const &columns) const;
     /**
-     * @brief The number of lines a file of this kind begins with before its rows (a header)
-     * @return The number
+     * @brief The number of lines a file of this kind begins with before its rows (a header);
+     * unless overridden, 0 @return The number
      */
-    [[nodiscard]] virtual std::size_t startLines_() const = 0;
+    [[nodiscard]] virtual std::size_t startLines_() const;
     /**
-     * @brief The value of one column in a row of a file of this kind, as a number
+     * @brief The value of one column in a row of a file of this kind, as a number; unless
+     * overridden, none (a file that never resumes is never cut back)
      * @param line The row, as readRecord_() read it @param column The position of the column
      * @return The value; none if the line is no complete row or the value no number
      */
     [[nodiscard]] virtual std::optional<double>
-    numberIn_(std::string const &line, std::size_t column) const = 0;
+    numberIn_(std::string const &line, std::size_t column) const;
     /**
      * @brief Reads the next row of a file of this kind, or a line it begins with: one line,
      * unless the kind lets a row span several

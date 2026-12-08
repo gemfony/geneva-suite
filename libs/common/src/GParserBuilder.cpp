@@ -46,7 +46,6 @@
 #include <optional>
 #include <ostream>
 #include <ranges>
-#include <set>
 #include <sstream>
 #include <string>
 #include <system_error>
@@ -82,6 +81,9 @@ constexpr bool DEFAULT_UNKNOWN_KEY_IS_ERROR = true;
 constexpr bool DEFAULT_CHECK_UNKNOWN_KEYS = true;
 constexpr bool DEFAULT_UPDATE_IN_PLACE = false;
 constexpr bool DEFAULT_EMIT_TIMESTAMP = true;
+// The header of a configuration file the parser writes on its own (a missing file, an update)
+constexpr std::string_view DEFAULT_CONFIG_HEADER =
+    "This configuration file was automatically created by GParserBuilder";
 } // namespace
 
 std::mutex Gem::Common::GParserBuilder::configfile_parser_mutex_;
@@ -474,13 +476,7 @@ void GParserBuilder::checkUnknownKeys_(
     boost::json::object const &obj,
     std::filesystem::path const &config_path
 ) const {
-    // Each parameter reports the top-level JSON key it occupies; combined parameters nest
-    // their sub-options under a single group label, which is then the top-level key, and
-    // name the keys of the group (groupConfigKeys()).
-    std::map<std::string, std::vector<std::string>> known_keys;
-    for(auto const &proxy_ptr : file_parameter_proxies_) {
-        known_keys.emplace(proxy_ptr->topLevelConfigKey(), proxy_ptr->groupConfigKeys());
-    }
+    auto const known_keys = this->knownConfigKeys_();
     std::vector<std::string> known_list;
     known_list.reserve(known_keys.size());
     for(auto const &entry : known_keys) {
@@ -618,8 +614,8 @@ bool GParserBuilder::configFileExists(std::filesystem::path const &config_file) 
 
 /******************************************************************************/
 /**
- * @brief Resolves @p config_file against the configured base directory (creating the directory if absent),
- * creates the file from defaults if it does not yet exist, and validates an existing file (regular file,
+ * @brief Resolves @p config_file against the configured base directory, creates the file (and its
+ * directory) from defaults if it does not yet exist, and validates an existing file (regular file,
  * ".json" extension). Sets @p file_existed and returns the resolved path.
  */
 std::filesystem::path GParserBuilder::resolveConfigPathAndEnsureFile(
@@ -628,33 +624,6 @@ std::filesystem::path GParserBuilder::resolveConfigPathAndEnsureFile(
 ) {
     // Assemble a path object from the config file, possibly adding a base directory
     std::filesystem::path const config_path = this->belowBaseDir_(config_file);
-    if(not config_base_dir_.empty()) {
-        // Make sure the base directory exists, creating it if necessary. As a missing config
-        // file is auto-created below, a missing config directory must be created too, so the
-        // mechanism works in a fresh run directory regardless of which caller runs first.
-        if(not std::filesystem::exists(config_base_dir_)) {
-            std::error_code ec;
-            std::filesystem::create_directories(config_base_dir_, ec);
-            if(ec) {
-                throw GException(
-                    GErrorStreamer()
-                    << "Base-directory " << config_base_dir_.string()
-                    << " does not exist and could not be created: " << ec.message() << '\n'
-                );
-            }
-            GEM_LOGGER << "Note: In GParserBuilder::parseConfigFile():" << '\n'
-                       << "The configuration directory " << config_base_dir_.string()
-                       << " did not exist and was created for you." << '\n'
-                       << GEM_LOGGING;
-        }
-        else if(not std::filesystem::is_directory(config_base_dir_)) {
-            throw GException(
-                GErrorStreamer() << "Base-directory " << config_base_dir_.string()
-                                 << " is not a directory" << '\n'
-            );
-        }
-    }
-
     // Check that the configuration file exists.
     // If not, create a default version
     file_existed = std::filesystem::exists(config_path);
@@ -667,11 +636,9 @@ std::filesystem::path GParserBuilder::resolveConfigPathAndEnsureFile(
         // Not writeConfigFile(), which refuses an existing file: another process that starts in
         // the same directory may create the file in the meantime. Both write the same defaults, each
         // replaces the file as a whole, and the last one to rename wins harmlessly.
-        std::string const header =
-            "This configuration file was automatically created by GParserBuilder";
         this->createConfigFile_(
             config_path,
-            header,
+            std::string(DEFAULT_CONFIG_HEADER),
             true // write_all == true
         );
     }
@@ -685,8 +652,7 @@ std::filesystem::path GParserBuilder::resolveConfigPathAndEnsureFile(
         }
 
         // We require the file to have the json extension
-        if(not std::filesystem::path(config_path).has_extension() ||
-           std::filesystem::path(config_path).extension() != ".json") {
+        if(config_path.extension() != ".json") {
             throw GException(
                 GErrorStreamer() << config_path.string()
                                  << " does not have the required extension \".json\"" << '\n'
@@ -695,6 +661,22 @@ std::filesystem::path GParserBuilder::resolveConfigPathAndEnsureFile(
     }
 
     return config_path;
+}
+
+/******************************************************************************/
+/**
+ * The top-level keys of a configuration file that the registered parameters occupy. Each
+ * parameter reports the key it occupies; combined parameters nest their sub-options under a
+ * single group label, which is then the top-level key, and name the keys of the group.
+ *
+ * @return Each key with the keys of its group (groupConfigKeys(); empty for a single parameter)
+ */
+std::map<std::string, std::vector<std::string>> GParserBuilder::knownConfigKeys_() const {
+    std::map<std::string, std::vector<std::string>> known_keys;
+    for(auto const &proxy_ptr : file_parameter_proxies_) {
+        known_keys.emplace(proxy_ptr->topLevelConfigKey(), proxy_ptr->groupConfigKeys());
+    }
+    return known_keys;
 }
 
 /******************************************************************************/
@@ -709,17 +691,13 @@ void GParserBuilder::reportAndRewriteConfigFile(
     std::string const &rewrite_header
 ) {
     // Report which on-disk keys are being dropped because no registered parameter consumes them.
-    std::set<std::string> known_keys;
-    for(auto const &proxy_ptr : file_parameter_proxies_) {
-        known_keys.insert(proxy_ptr->topLevelConfigKey());
-    }
+    auto const known_keys = this->knownConfigKeys_();
+    // root is an object: loadFromDocument() refused anything else before this call
     std::vector<std::string> dropped;
-    if(root.is_object()) {
-        for(auto const &key_value : root.get_object()) {
-            const std::string key(key_value.key());
-            if(key != "header" and not known_keys.contains(key)) {
-                dropped.push_back(key);
-            }
+    for(auto const &key_value : root.get_object()) {
+        const std::string key(key_value.key());
+        if(key != "header" and not known_keys.contains(key)) {
+            dropped.push_back(key);
         }
     }
     if(not dropped.empty()) {
@@ -734,9 +712,7 @@ void GParserBuilder::reportAndRewriteConfigFile(
     }
 
     std::string const header =
-        rewrite_header.empty()
-            ? std::string("This configuration file was automatically created by GParserBuilder")
-            : rewrite_header;
+        rewrite_header.empty() ? std::string(DEFAULT_CONFIG_HEADER) : rewrite_header;
     this->atomicReplaceConfigFile_(
         config_path,
         this->buildConfigDocument_(header, true /* write_all */)
@@ -886,6 +862,12 @@ void GParserBuilder::createConfigFile_(
     std::string const &header,
     bool write_all
 ) const {
+    // Refused before a directory is created for it
+    checkThat(
+        config_file.extension() == ".json",
+        config_file.string(),
+        " does not have the required extension \".json\""
+    );
     {
         // Make sure the target directory exists, creating it if necessary. We auto-create a
         // missing config FILE here (this is the "does not exist" path of parseConfigFile), so we
@@ -919,13 +901,6 @@ void GParserBuilder::createConfigFile_(
                            << GEM_LOGGING;
             }
         }
-
-        // Check that the configuration file has the required extension
-        checkThat(
-            config_file.has_extension() && config_file.extension() == ".json",
-            config_file.string(),
-            " does not have the required extension \".json\""
-        );
     }
 
     // Assemble the canonical document (shared with the update-in-place rewrite) before the file is
@@ -987,8 +962,8 @@ GParserBuilder::buildConfigDocument_(std::string const &header, bool write_all) 
  * Atomically replaces @p config_file with the serialization of @p document
  * (Gem::Common::replaceFileAtomically()). It serves the creation of a missing file and the update of an
  * existing one (writeConfigFile() deliberately refuses an existing file), so an interrupted write can
- * never truncate a live config and a reader never sees a part of one; the .json extension is enforced
- * here too.
+ * never truncate a live config and a reader never sees a part of one. Its callers have checked the
+ * .json extension (createConfigFile_(), resolveConfigPathAndEnsureFile()).
  *
  * @param config_file The target configuration file (.json) to replace
  * @param document The JSON document to serialize
@@ -997,13 +972,6 @@ void GParserBuilder::atomicReplaceConfigFile_(
     std::filesystem::path const &config_file,
     boost::json::value const &document
 ) const {
-    // Enforce the .json extension (matches writeConfigFile()/parseConfigFile()).
-    checkThat(
-        config_file.has_extension() && config_file.extension() == ".json",
-        config_file.string(),
-        " does not have the required extension \".json\""
-    );
-
     Gem::Common::replaceFileAtomically(
         config_file,
         [&document](std::ostream &os) {

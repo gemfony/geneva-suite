@@ -44,6 +44,7 @@
 
 // Standard headers go here
 #include <array>
+#include <concepts>
 #include <cstdint>
 #include <istream>
 #include <optional>
@@ -52,6 +53,7 @@
 #include <string_view>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 // Boost headers go here
 
@@ -185,6 +187,40 @@ template <NamedEnum enum_type>
     }
     return std::nullopt;
 }
+
+namespace Detail {
+/**
+ * @brief The value of an enum with the given number, from its table (see gem_enum_names() above)
+ * @tparam enum_type The enum
+ * @tparam number_type The integer type of the number
+ * @param number A number
+ * @return The value, or nothing if no value of the table has this number
+ */
+template <NamedEnum enum_type, std::integral number_type>
+[[nodiscard]] constexpr std::optional<enum_type> enumFromNumber(number_type number) noexcept {
+    for(auto const &[value, name] : enum_names_v<enum_type>) {
+        if(std::cmp_equal(number, std::to_underlying(value))) {
+            return value;
+        }
+    }
+    return std::nullopt;
+}
+
+/**
+ * @brief The names of an enum, from its table, for a search of the nearest one
+ * @tparam enum_type The enum
+ * @return The names in the order of the table
+ */
+template <NamedEnum enum_type>
+[[nodiscard]] std::vector<std::string> enumNames() {
+    std::vector<std::string> names;
+    names.reserve(enum_names_v<enum_type>.size());
+    for(auto const &entry : enum_names_v<enum_type>) {
+        names.emplace_back(entry.second);
+    }
+    return names;
+}
+} /* namespace Detail */
 
 /**
  * @brief The names of an enum for a message, from its table (see gem_enum_names() above): "A, B

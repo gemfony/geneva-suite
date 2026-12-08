@@ -864,6 +864,37 @@ void compare(
 }
 
 /******************************************************************************/
+namespace Detail {
+/**
+ * @brief Runs one comparison of a token: counts it, records its success or its violation on the
+ * token, and re-throws any other exception as a GException
+ *
+ * @tparam comparison_type A callable without arguments that throws GExpectationViolation when the
+ *         expectation is not met
+ * @param token The token holding the expectation and the limit, accumulating test / success
+ *        counts and error messages
+ * @param comparison The comparison
+ */
+template <typename comparison_type>
+void runComparison(GToken &token, comparison_type const &comparison) {
+    try {
+        token.incrTestCounter();
+        comparison();
+        token.incrSuccessCounter();
+    }
+    catch(const GExpectationViolation &g) {
+        token.registerErrorMessage(g);
+    }
+    catch(...) {
+        throw GException(
+            GErrorStreamer() << "Caught an exception with message" << '\n'
+                             << describeException(std::current_exception()) << '\n'
+        );
+    }
+}
+} /* namespace Detail */
+
+/******************************************************************************/
 /**
  * @brief This function checks whether two types fulfill a given expectation.
  *
@@ -879,20 +910,9 @@ void compare(
  */
 template <typename T>
 void compareIdentity(Identity<T> const &data, GToken &token) {
-    try {
-        token.incrTestCounter();
+    Detail::runComparison(token, [&] {
         compare(data.x, data.y, data.x_name, data.y_name, token.expectation(), token.limit());
-        token.incrSuccessCounter();
-    }
-    catch(const GExpectationViolation &g) {
-        token.registerErrorMessage(g);
-    }
-    catch(...) {
-        throw GException(
-            GErrorStreamer() << "Caught an exception with message" << '\n'
-                             << describeException(std::current_exception()) << '\n'
-        );
-    }
+    });
 }
 
 /******************************************************************************/
@@ -911,24 +931,10 @@ void compareIdentity(Identity<T> const &data, GToken &token) {
  */
 template <typename base_type>
 void compareBase(base_type const &x, base_type const &y, GToken &token) {
-    try {
-        token.incrTestCounter();
-        x.base_type::compare_( // Force usage of the base-type compare_ function
-            y
-            , token.expectation()
-            , token.limit()
-        );
-        token.incrSuccessCounter();
-    }
-    catch(const GExpectationViolation &g) {
-        token.registerErrorMessage(g);
-    }
-    catch(...) {
-        throw GException(
-            GErrorStreamer() << "Caught an exception with message" << '\n'
-                             << describeException(std::current_exception()) << '\n'
-        );
-    }
+    Detail::runComparison(token, [&] {
+        // Force usage of the base-type compare_ function
+        x.base_type::compare_(y, token.expectation(), token.limit());
+    });
 }
 
 /******************************************************************************/

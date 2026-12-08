@@ -88,17 +88,6 @@ public:
         std::vector<std::string> const &comment_vec
     );
 
-    /** @brief The destructor */
-    ~GCLParsableI() override = default;
-
-    /***************************************************************************/
-    // Prevent copying, moving and default construction
-    GCLParsableI() = delete;
-    GCLParsableI(GCLParsableI const &) = delete;
-    GCLParsableI(GCLParsableI &&) = delete;
-    GCLParsableI &operator=(GCLParsableI const &) = delete;
-    GCLParsableI &operator=(GCLParsableI &&) = delete;
-
     /**
      * @brief Lists this option only under --show_all, not under --help (false: under both again);
      * it is read from the command line all the same
@@ -132,6 +121,51 @@ private:
 };
 
 /******************************************************************************/
+namespace Detail {
+/**
+ * @brief The text of a command-line value, for the help text and the parsed options
+ * @param value The value @return Its name (an enumeration), its count (a duration), the values
+ * separated by blanks (a vector or an array), else its to_string(). A path is a range of paths, and
+ * the one element of a path of one name is that path, so a path takes its to_string() and never the
+ * branch of a range.
+ */
+template <typename value_type>
+std::string clValueText(value_type const &value) {
+    if constexpr(NamedEnum<value_type>) {
+        return enumName(value);
+    }
+    else if constexpr(IntegralDuration<value_type>) {
+        return std::to_string(value.count());
+    }
+    else if constexpr(
+        requires { value.begin(); } && not std::is_same_v<value_type, std::string> &&
+        not std::is_same_v<value_type, std::filesystem::path>
+    ) {
+        std::string text;
+        for(auto const &element : value) {
+            text += (text.empty() ? "" : " ") + clValueText(element);
+        }
+        return text;
+    }
+    else {
+        return Gem::Common::to_string(value);
+    }
+}
+
+/**
+ * @brief The error for a command-line value that cannot be read, its %value% filled in
+ * @param message The message, with Boost.ProgramOptions' placeholders @param value The text given
+ * @return The error, to be thrown
+ */
+inline boost::program_options::error_with_option_name
+clValueError(std::string const &message, std::string const &value) {
+    boost::program_options::error_with_option_name error(message);
+    error.set_substitute("value", value);
+    return error;
+}
+} /* namespace Detail */
+
+/******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
@@ -140,8 +174,7 @@ private:
  * @tparam parameter_type The type of the referenced command-line parameter
  */
 template <typename parameter_type>
-class GCLReferenceParsableParameterT // NOLINT(cppcoreguidelines-special-member-functions)
-  : public GCLParsableI {
+class GCLReferenceParsableParameterT : public GCLParsableI {
     // We want GParserBuilder to be able to call our private functions
     friend class GParserBuilder;
 
@@ -177,16 +210,6 @@ public:
         );
     }
 
-    /***************************************************************************/
-    // Prevent copying, moving and default construction
-    GCLReferenceParsableParameterT() = delete;
-    GCLReferenceParsableParameterT(GCLReferenceParsableParameterT<parameter_type> const &) = delete;
-    GCLReferenceParsableParameterT(GCLReferenceParsableParameterT<parameter_type> &&) = delete;
-    GCLReferenceParsableParameterT<parameter_type> &
-    operator=(GCLReferenceParsableParameterT<parameter_type> const &) = delete;
-    GCLReferenceParsableParameterT<parameter_type> &
-    operator=(GCLReferenceParsableParameterT<parameter_type> &&) = delete;
-
 private:
     /***************************************************************************/
     /**
@@ -207,35 +230,6 @@ private:
 
     /***************************************************************************/
     /**
-     * @brief Whether the value is shown through valueText(): Boost.ProgramOptions would show an
-     * enumeration as its number, a duration not at all and an 8-bit integer as a character
-     */
-    static constexpr bool HAS_VALUE_TEXT =
-        NamedEnum<parameter_type> || IntegralDuration<parameter_type> ||
-        std::is_same_v<parameter_type, std::int8_t> || std::is_same_v<parameter_type, std::uint8_t>;
-
-    /***************************************************************************/
-    /**
-	  * The text of a value of an enumeration, a duration or an 8-bit integer, as the command line
-	  * takes it
-	  *
-	  * @param value The value
-	  * @return The name of an enumeration's value, the count of a duration, the number
-	  */
-    static std::string valueText(parameter_type const &value) {
-        if constexpr(NamedEnum<parameter_type>) {
-            return enumName(value);
-        }
-        else if constexpr(IntegralDuration<parameter_type>) {
-            return std::to_string(value.count());
-        }
-        else {
-            return std::to_string(+value);
-        }
-    }
-
-    /***************************************************************************/
-    /**
 	  * Registers this option with a Boost.ProgramOptions options description
 	  *
 	  * @param desc The options description to which this option is added
@@ -243,19 +237,12 @@ private:
     void save_to(boost::program_options::options_description &desc) const override {
         namespace ProgramOptions = boost::program_options;
         auto *value = ProgramOptions::value<parameter_type>(&stored_reference_);
-        if constexpr(HAS_VALUE_TEXT) {
-            // An enumeration is read by its name (or its number), a duration as its count and an
-            // 8-bit integer as a number (see validate() below); the help text shows the default so
-            value->default_value(def_val_, valueText(def_val_));
-            if(GCL_IMPLICIT_ALLOWED == implicit_allowed_) {
-                value->implicit_value(impl_val_, valueText(impl_val_));
-            }
-        }
-        else {
-            value->default_value(def_val_);
-            if(GCL_IMPLICIT_ALLOWED == implicit_allowed_) {
-                value->implicit_value(impl_val_);
-            }
+        // The help text shows the values as the command line takes them (Detail::clValueText()):
+        // Boost.ProgramOptions would show an enumeration as its number, a duration not at all and
+        // an 8-bit integer as a character
+        value->default_value(def_val_, Detail::clValueText(def_val_));
+        if(GCL_IMPLICIT_ALLOWED == implicit_allowed_) {
+            value->implicit_value(impl_val_, Detail::clValueText(impl_val_));
         }
         desc.add_options()(this->optionName().c_str(), value, this->comment().c_str());
     }
@@ -267,19 +254,9 @@ private:
 	  * @return A human-readable representation of this option's name and value
 	  */
     [[nodiscard]] std::string content() const override {
-        std::ostringstream result;
-        if constexpr(HAS_VALUE_TEXT) {
-            result << this->optionName() << " :\t" << valueText(stored_reference_) << "\t"
-                   << ((stored_reference_ != def_val_) ? "default: " + valueText(def_val_)
-                                                       : std::string());
-        }
-        else {
-            result << this->optionName() << " :\t" << stored_reference_ << "\t"
-                   << ((stored_reference_ != def_val_)
-                           ? "default: " + Gem::Common::to_string(def_val_)
-                           : std::string());
-        }
-        return result.str();
+        return this->optionName() + " :\t" + Detail::clValueText(stored_reference_) + "\t" +
+               (stored_reference_ != def_val_ ? "default: " + Detail::clValueText(def_val_)
+                                              : std::string());
     }
 
     /***************************************************************************/
@@ -335,51 +312,6 @@ private:
         make_semantic_; ///< Makes the value semantic the option is registered with
     std::function<std::string()> describe_value_; ///< Describes the current value
 };
-
-/******************************************************************************/
-namespace Detail {
-/**
- * @brief The text of a command-line value, for the help text and the parsed options
- * @param value The value @return Its name (an enumeration), its count (a duration), the values
- * separated by blanks (a vector or an array), else its to_string(). A path is a range of paths, and
- * the one element of a path of one name is that path, so a path takes its to_string() and never the
- * branch of a range.
- */
-template <typename value_type>
-std::string clValueText(value_type const &value) {
-    if constexpr(NamedEnum<value_type>) {
-        return enumName(value);
-    }
-    else if constexpr(IntegralDuration<value_type>) {
-        return std::to_string(value.count());
-    }
-    else if constexpr(
-        requires { value.begin(); } && not std::is_same_v<value_type, std::string> &&
-        not std::is_same_v<value_type, std::filesystem::path>
-    ) {
-        std::string text;
-        for(auto const &element : value) {
-            text += (text.empty() ? "" : " ") + clValueText(element);
-        }
-        return text;
-    }
-    else {
-        return Gem::Common::to_string(value);
-    }
-}
-
-/**
- * @brief The error for a command-line value that cannot be read, its %value% filled in
- * @param message The message, with Boost.ProgramOptions' placeholders @param value The text given
- * @return The error, to be thrown
- */
-inline boost::program_options::error_with_option_name
-clValueError(std::string const &message, std::string const &value) {
-    boost::program_options::error_with_option_name error(message);
-    error.set_substitute("value", value);
-    return error;
-}
-} /* namespace Detail */
 
 /******************************************************************************/
 /**
@@ -518,18 +450,7 @@ GCLParsableI &GParserBuilder::registerCLParameter(
                 return semantic;
             },
             [&parameter] {
-                if(not parameter) {
-                    return std::string("(not given)");
-                }
-                if constexpr(NamedEnum<parameter_type>) {
-                    return enumName(*parameter);
-                }
-                else if constexpr(IntegralDuration<parameter_type>) {
-                    return std::to_string(parameter->count());
-                }
-                else {
-                    return Gem::Common::to_string(*parameter);
-                }
+                return parameter ? Detail::clValueText(*parameter) : std::string("(not given)");
             }
         )
     );
@@ -570,19 +491,13 @@ void validate(
         return;
     }
     if(auto const number = Gem::Common::parseWhole<std::int64_t>(text)) {
-        for(auto const &entry : Gem::Common::Detail::enum_names_v<enum_type>) {
-            if(std::cmp_equal(*number, std::to_underlying(entry.first))) {
-                v = boost::any(entry.first);
-                return;
-            }
+        if(auto const value = Gem::Common::Detail::enumFromNumber<enum_type>(*number)) {
+            v = boost::any(*value);
+            return;
         }
     }
-    std::vector<std::string> names;
-    names.reserve(std::size(Gem::Common::Detail::enum_names_v<enum_type>));
-    for(auto const &entry : Gem::Common::Detail::enum_names_v<enum_type>) {
-        names.emplace_back(entry.second);
-    }
-    const std::optional<std::string> nearest = Gem::Common::nearestName(text, names);
+    const std::optional<std::string> nearest =
+        Gem::Common::nearestName(text, Gem::Common::Detail::enumNames<enum_type>());
     // NOLINTNEXTLINE(bugprone-exception-copy-constructor-throws): a Boost.ProgramOptions type
     throw Gem::Common::Detail::clValueError(
         "the argument ('%value%') for option '%canonical_option%' is not one of the names " +
