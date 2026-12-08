@@ -118,7 +118,8 @@ struct PlotDocument {
  * @param log The log
  * @return Its document
  * @throws GException for a row whose length is not the series' number of columns, a row of a
- *         function, a value an integer histogram cannot hold, or an overlay of another kind
+ *         function, a value an integer histogram cannot hold, an overlay of another kind, a
+ *         marker on a 3-d pad or a marker with a height on a 2-d pad
  */
 [[nodiscard]] PlotDocument documentOf(const GDataLog &log);
 

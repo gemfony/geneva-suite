@@ -75,6 +75,50 @@ constexpr ScriptBackend MATPLOTLIB_BACKEND{
 // skeleton is the shared script-backend driver in GPlotDetail.hpp; only the
 // matplotlib-specific plotting calls live here.
 
+/** @brief matplotlib's marker for a marker shape (open shapes get no face colour) */
+std::string_view mplMarker(Marker m) {
+    switch(m) {
+    case Marker::OPEN_CIRCLE:
+    case Marker::CLOSED_CIRCLE:
+        return "o";
+    case Marker::OPEN_TRIANGLE:
+    case Marker::CLOSED_TRIANGLE:
+        return "^";
+    case Marker::OPEN_STAR:
+    case Marker::CLOSED_STAR:
+        return "*";
+    case Marker::NONE:
+        break;
+    }
+    return "";
+}
+
+/**
+ * @brief The markers of a pad (padMarkers()), drawn after its data and outside its legend, each a
+ * one-point plot at zorder 5, and a label beside its point
+ */
+std::string mplMarkers(const PlotPad &pad) {
+    GClassicStream out;
+    for(const auto &m : padMarkers(pad)) {
+        const std::string_view colour = scriptColour(m.colour).hex;
+        if(m.shape != Marker::NONE) {
+            out << "ax.plot([" << m.x << "], [" << m.y << "], marker=\"" << mplMarker(m.shape)
+                << "\", markersize=" << 6. * m.size << ", color=\"" << colour
+                << "\", markerfacecolor=\""
+                << (isOpenMarker(m.shape) ? std::string_view{"none"} : colour)
+                << R"(", linestyle="none", zorder=5))" << '\n';
+        }
+        if(not m.label.empty()) {
+            // The text starts a little beyond the marker's half width (its size is 6 * size).
+            out << "ax.annotate(\"" << backslashEscape(m.label) << "\", (" << m.x << ", " << m.y
+                << "), xytext=(" << (3. * m.size) + 4.
+                << R"(, 0), textcoords="offset points", va="center", )"
+                << "color=\"" << colour << "\", zorder=5)" << '\n';
+        }
+    }
+    return out.str();
+}
+
 /** @brief The keyword argument for a line width that was set (", linewidth=N"), or nothing */
 std::string lineWidthArgument(const PadSeries &p) {
     const std::uint32_t width = p.spec.line_width.value_or(0);
@@ -422,6 +466,7 @@ std::string emitMatplotlib(const PlotDocument &document) {
             result << mplPlotCall(sp, scriptKindOf(sp, MATPLOTLIB_BACKEND), "ax", "fig")
                    << "_colours.append(_c)" << '\n';
         }
+        result << mplMarkers(plot_pad);
         // The legend the description lists (PlotPad::legend), with samples made from
         // it: no artist that is not listed can enter, and a series whose artist cannot carry a
         // legend entry (a filled contour map) is listed all the same.

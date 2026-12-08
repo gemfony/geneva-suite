@@ -34,7 +34,9 @@
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "dietrich/GPlotDesigner.hpp"
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -102,6 +104,51 @@ std::string octaveEscape(const std::string &in) {
         }
     }
     return out;
+}
+
+/** @brief Octave's marker for a marker shape (its pentagram stands for a star) */
+std::string_view octMarker(Marker m) {
+    switch(m) {
+    case Marker::OPEN_CIRCLE:
+    case Marker::CLOSED_CIRCLE:
+        return "o";
+    case Marker::OPEN_TRIANGLE:
+    case Marker::CLOSED_TRIANGLE:
+        return "^";
+    case Marker::OPEN_STAR:
+    case Marker::CLOSED_STAR:
+        return "p";
+    case Marker::NONE:
+        break;
+    }
+    return "none";
+}
+
+/**
+ * @brief The markers of a pad (padMarkers()), drawn after its data and outside its legend, each a
+ * one-point plot without a line, and a label beside its point
+ */
+std::string octMarkers(const PlotPad &pad) {
+    GClassicStream out;
+    for(const auto &m : padMarkers(pad)) {
+        const auto [r, g, b] = scriptColour(m.colour).rgb;
+        GClassicStream colour;
+        colour << "[" << r << " " << g << " " << b << "]";
+        if(m.shape != Marker::NONE) {
+            out << "plot(" << m.x << ", " << m.y << ", 'LineStyle', 'none', 'Marker', '"
+                << octMarker(m.shape) << "', 'MarkerSize', " << 6. * m.size << ", 'Color', "
+                << colour.str() << ", 'MarkerFaceColor', "
+                << (isOpenMarker(m.shape) ? std::string{"'none'"} : colour.str()) << ");" << '\n';
+        }
+        if(not m.label.empty()) {
+            // Octave has no offset for a text, so leading spaces keep it off the marker: two
+            // per unit of the marker's size.
+            const auto gap = static_cast<std::size_t>(2. * std::ceil(std::max(m.size, 1.)));
+            out << "text(" << m.x << ", " << m.y << ", '" << std::string(gap, ' ')
+                << octaveEscape(m.label) << "', 'Color', " << colour.str() << ");" << '\n';
+        }
+    }
+    return out.str();
 }
 
 /** @brief The property for a line width that was set (", 'LineWidth', N"), or nothing */
@@ -411,6 +458,7 @@ std::string emitOctave(const PlotDocument &document) {
             result << octPlotCall(sp, scriptKindOf(sp, OCTAVE_BACKEND)) << "cs_{end + 1} = c_;"
                    << '\n';
         }
+        result << octMarkers(plot_pad);
         // The legend the description lists (scriptLegendEntries()). Its samples are line objects
         // of their own, drawn at no point (NaN) in the series' colour as the description says --
         // a line, markers, both, or a filled square for a fill or a colour map -- and handed to

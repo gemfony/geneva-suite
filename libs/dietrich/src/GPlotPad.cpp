@@ -75,6 +75,7 @@ PadSeries seriesOf(const GPlotSpec &spec, std::vector<std::vector<double>> rows,
     PadSeries s;
     const auto plotter = makePlotter(spec);
     s.spec = plotter->plotSpec();
+    s.spec.markers = spec.markers; // a plotter does not hold markers
     s.plotter_name = plotter->plotterName();
     s.style = drawStyleOf(s.spec);
 
@@ -232,12 +233,44 @@ legendPlaceOf(const std::vector<PadSeries> &series, const std::vector<GLegendEnt
 
 /******************************************************************************/
 /**
+ * Refuses the markers a pad cannot draw: any marker on a 3-d pad (not drawn yet), and a marker with
+ * a height on a 2-d pad.
+ *
+ * @param series The series of the pad
+ */
+void checkMarkers(const std::vector<PadSeries> &series) {
+    const bool three_d = isThreeDimensional(series.front().spec);
+    for(const auto &s : series) {
+        for(const auto &[pos, marker] : Gem::Common::enumerate(s.spec.markers)) {
+            Gem::Common::checkThat(
+                not three_d,
+                "markers on a 3-d pad are not drawn yet (marker ",
+                pos,
+                " of series \"",
+                s.spec.name,
+                "\")"
+            );
+            Gem::Common::checkThat(
+                not marker.z.has_value(),
+                "marker ",
+                pos,
+                " of series \"",
+                s.spec.name,
+                "\" has a z value, but its pad is 2-d"
+            );
+        }
+    }
+}
+
+/******************************************************************************/
+/**
  * A pad of the given series, with its legend.
  *
  * @param series The primary, then its overlays
  * @return The pad
  */
 PlotPad padOf(std::vector<PadSeries> series) {
+    checkMarkers(series);
     PlotPad pad;
     pad.series = std::move(series);
     pad.legend = legendOf(pad.series);

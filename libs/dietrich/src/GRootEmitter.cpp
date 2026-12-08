@@ -1794,6 +1794,43 @@ std::string padFinish(const std::vector<RootSeries> &pad, const std::string &ind
 
 /******************************************************************************/
 /**
+ * The markers of a pad (padMarkers()), drawn after its data and before its legend: a TMarker each,
+ * and a TLatex for a label, left-aligned beside the point.
+ *
+ * @param pad The pad
+ * @param place The place of the pad (names the objects)
+ * @param indent The indentation of every line
+ * @return The statements; empty for a pad without markers
+ */
+std::string rootMarkers(const PlotPad &pad, std::size_t place, const std::string &indent) {
+    GClassicStream out;
+    for(const auto &[pos, m] : Gem::Common::enumerate(padMarkers(pad))) {
+        const std::string id = std::to_string(place) + "_" + std::to_string(pos);
+        if(m.shape != Marker::NONE) {
+            const std::string name = "marker_" + id;
+            out << indent << "TMarker *" << name << " = new TMarker(" << m.x << ", " << m.y << ", "
+                << std::to_underlying(m.shape) << ");" << '\n'
+                << indent << name << "->SetMarkerColor(" << std::to_underlying(m.colour) << ");"
+                << '\n'
+                << indent << name << "->SetMarkerSize(" << m.size << ");" << '\n'
+                << indent << name << "->Draw();" << '\n';
+        }
+        if(not m.label.empty()) {
+            const std::string name = "marker_label_" + id;
+            out << indent << "TLatex *" << name << " = new TLatex(" << m.x << ", " << m.y
+                << ", \"  " << rootEscape(m.label) << "\");" << '\n'
+                << indent << name << "->SetTextAlign(12);" << '\n'
+                << indent << name << "->SetTextSize(0.04);" << '\n'
+                << indent << name << "->SetTextColor(" << std::to_underlying(m.colour) << ");"
+                << '\n'
+                << indent << name << "->Draw();" << '\n';
+        }
+    }
+    return out.str();
+}
+
+/******************************************************************************/
+/**
  * The canvas of the macro: ROOT's style, the canvas, its label (the title of the figure, in a box
  * above the pads; without it the pads take the whole canvas) and the pad divided into the grid of
  * the plots. The label's text has one size (CANVAS_LABEL_TEXT_SIZE), whatever its letters, unless it is
@@ -1963,7 +2000,9 @@ std::string emitRoot(const PlotDocument &document, const std::filesystem::path &
         const auto footer = [&pad](const RootSeries &s, const std::string &in) {
             return footerOf(s, pad, in);
         };
-        result << padSection(pad, "Footer", footer, indent) << padFinish(pad, indent);
+        result << padSection(pad, "Footer", footer, indent)
+               << rootMarkers(*pad[0].plot_pad, static_cast<std::size_t>(idx), indent)
+               << padFinish(pad, indent);
         // The labels of such an axis can only be arranged once the pad knows its range.
         if(spec.x_log or spec.y_log) {
             emitRootLogAxisLabels(result, indent);

@@ -3314,3 +3314,208 @@ TEST_CASE("the CSV export carries a histogram's bin counts", "[plotting]") {
     (*g) & std::tuple<double, double>(1.0, 2.0);
     CHECK_FALSE(render(g, PlotBackend::DATA).contains("n_bins_"));
 }
+
+/******************************************************************************/
+namespace {
+
+/**
+ * A log of two pads: a 2-d curve with an overlay, and a 3-d graph -- what every backend draws.
+ */
+GDataLog twoPadLog() {
+    GDataLog log("two pads", 2, 1);
+    GPlotSpec curve(PlotKind::GRAPH_2D);
+    curve.name = "curve";
+    curve.plot_mode = GraphPlotMode::CURVE;
+    const auto c = log.declareSeries(curve);
+    for(int i = 0; i < 5; ++i) {
+        log.append(c, static_cast<double>(i), static_cast<double>(i * i));
+    }
+    GPlotSpec over(PlotKind::GRAPH_2D);
+    over.name = "overlay";
+    const auto o = log.overlaySeries(c, over);
+    log.append(o, 1., 2.);
+    log.append(o, 3., 4.);
+    GPlotSpec space(PlotKind::GRAPH_3D);
+    space.name = "space";
+    const auto s = log.declareSeries(space);
+    log.append(s, 0., 1., 2.);
+    log.append(s, 1., 2., 0.);
+    return log;
+}
+
+/**
+ * A log of one 2-d curve with two markers: a red star labelled "min" and an open blue circle
+ * without a label.
+ */
+GDataLog markedLog() {
+    GDataLog log("marked", 1, 1);
+    GPlotSpec spec(PlotKind::GRAPH_2D);
+    spec.name = "curve";
+    spec.markers.push_back(
+        PlotMarker{
+            .x = 1.,
+            .y = 0.5,
+            .shape = Marker::CLOSED_STAR,
+            .colour = Color::RED,
+            .size = 2.,
+            .label = "min"
+        }
+    );
+    spec.markers.push_back(
+        PlotMarker{.x = 2., .y = 3., .shape = Marker::OPEN_CIRCLE, .colour = Color::BLUE}
+    );
+    const auto id = log.declareSeries(spec);
+    log.append(id, 0., 1.);
+    log.append(id, 1., 0.5);
+    log.append(id, 2., 1.);
+    return log;
+}
+
+} // namespace
+
+/******************************************************************************/
+TEST_CASE("GDataLog plot() writes what its designer writes", "[plotting]") {
+    const GDataLog log = twoPadLog();
+    for(const PlotBackend backend :
+        {PlotBackend::ROOT,
+         PlotBackend::GNUPLOT,
+         PlotBackend::MATPLOTLIB,
+         PlotBackend::OCTAVE,
+         PlotBackend::DATA}) {
+        GPlotDesigner gpd = log.toDesigner();
+        gpd.setPlotBackend(backend);
+        CHECK(log.plot(backend) == gpd.plot());
+    }
+}
+
+/******************************************************************************/
+TEST_CASE("a marker and its label reach every backend", "[plotting]") {
+    const GDataLog log = markedLog();
+
+    SECTION("ROOT") {
+        const std::string macro = log.plot(PlotBackend::ROOT);
+        CHECK_THAT(macro, Catch::Matchers::ContainsSubstring("new TMarker(1, 0.5, 29);"));
+        CHECK_THAT(macro, Catch::Matchers::ContainsSubstring("marker_0_0->SetMarkerColor(2);"));
+        CHECK_THAT(macro, Catch::Matchers::ContainsSubstring("marker_0_0->SetMarkerSize(2);"));
+        CHECK_THAT(macro, Catch::Matchers::ContainsSubstring("new TLatex(1, 0.5, \"  min\");"));
+        CHECK_THAT(macro, Catch::Matchers::ContainsSubstring("new TMarker(2, 3, 4);"));
+        CHECK_THAT(macro, not Catch::Matchers::ContainsSubstring("marker_label_0_1"));
+    }
+
+    SECTION("gnuplot") {
+        const std::string script = log.plot(PlotBackend::GNUPLOT);
+        CHECK_THAT(script, Catch::Matchers::ContainsSubstring("$M0 << EOD\n1 0.5\n2 3\nEOD\n"));
+        CHECK_THAT(
+            script,
+            Catch::Matchers::ContainsSubstring(
+                "set label 1 \"min\" at 1,0.5 offset character 1,0 textcolor rgb \"#ff0000\" front"
+            )
+        );
+        CHECK_THAT(
+            script,
+            Catch::Matchers::ContainsSubstring(
+                ", $M0 every ::0::0 with points pointtype 3 pointsize 2 linecolor rgb \"#ff0000\" "
+                "notitle"
+            )
+        );
+        CHECK_THAT(
+            script,
+            Catch::Matchers::ContainsSubstring(
+                ", $M0 every ::1::1 with points pointtype 6 pointsize 1 linecolor rgb \"#0000ff\" "
+                "notitle"
+            )
+        );
+        CHECK_THAT(script, Catch::Matchers::ContainsSubstring("unset label"));
+    }
+
+    SECTION("matplotlib") {
+        const std::string script = log.plot(PlotBackend::MATPLOTLIB);
+        CHECK_THAT(
+            script,
+            Catch::Matchers::ContainsSubstring(
+                "ax.plot([1], [0.5], marker=\"*\", markersize=12, color=\"#ff0000\", "
+                "markerfacecolor=\"#ff0000\", linestyle=\"none\", zorder=5)"
+            )
+        );
+        CHECK_THAT(
+            script,
+            Catch::Matchers::ContainsSubstring(
+                "ax.annotate(\"min\", (1, 0.5), xytext=(10, 0), textcoords=\"offset points\", "
+                "va=\"center\", color=\"#ff0000\", zorder=5)"
+            )
+        );
+        CHECK_THAT(
+            script,
+            Catch::Matchers::ContainsSubstring(
+                "marker=\"o\", markersize=6, color=\"#0000ff\", markerfacecolor=\"none\""
+            )
+        );
+    }
+
+    SECTION("Octave") {
+        const std::string script = log.plot(PlotBackend::OCTAVE);
+        CHECK_THAT(
+            script,
+            Catch::Matchers::ContainsSubstring(
+                "plot(1, 0.5, 'LineStyle', 'none', 'Marker', 'p', 'MarkerSize', 12, 'Color', "
+                "[1 0 0], 'MarkerFaceColor', [1 0 0]);"
+            )
+        );
+        CHECK_THAT(
+            script,
+            Catch::Matchers::ContainsSubstring("text(1, 0.5, '    min', 'Color', [1 0 0]);")
+        );
+        CHECK_THAT(
+            script,
+            Catch::Matchers::ContainsSubstring(
+                "'Marker', 'o', 'MarkerSize', 6, 'Color', [0 0 1], 'MarkerFaceColor', 'none');"
+            )
+        );
+    }
+
+    SECTION("the JSON of the spec") {
+        const auto json = Gem::Common::parseJsonString(log.spec(0).toJson()).as_object();
+        const auto &markers = json.at("markers").as_array();
+        REQUIRE(markers.size() == 2);
+        CHECK(markers[0].as_object().at("shape").as_string() == "CLOSED_STAR");
+        CHECK(markers[0].as_object().at("colour").as_string() == "RED");
+        CHECK(markers[0].as_object().at("label").as_string() == "min");
+        CHECK(not markers[1].as_object().contains("label"));
+        CHECK(not markers[1].as_object().contains("z"));
+    }
+}
+
+/******************************************************************************/
+TEST_CASE("a marker a pad cannot draw is refused", "[plotting]") {
+    SECTION("a marker with a z value on a 2-d pad") {
+        GDataLog log("refused", 1, 1);
+        GPlotSpec spec(PlotKind::GRAPH_2D);
+        spec.name = "flat";
+        spec.markers.push_back(PlotMarker{.x = 1., .y = 1., .z = 2.});
+        log.append(log.declareSeries(spec), 0., 0.);
+        CHECK_THROWS_WITH(
+            log.plot(PlotBackend::ROOT),
+            Catch::Matchers::ContainsSubstring(
+                "marker 0 of series \"flat\" has a z value, but its pad is 2-d"
+            )
+        );
+    }
+
+    SECTION("a marker on a 3-d pad") {
+        GDataLog log("refused", 1, 1);
+        GPlotSpec spec(PlotKind::GRAPH_3D);
+        spec.name = "space";
+        spec.markers.push_back(PlotMarker{.x = 1., .y = 1., .z = 2.});
+        log.append(log.declareSeries(spec), 0., 0., 0.);
+        for(const PlotBackend backend :
+            {PlotBackend::ROOT,
+             PlotBackend::GNUPLOT,
+             PlotBackend::MATPLOTLIB,
+             PlotBackend::OCTAVE}) {
+            CHECK_THROWS_WITH(
+                log.plot(backend),
+                Catch::Matchers::ContainsSubstring("markers on a 3-d pad are not drawn yet")
+            );
+        }
+    }
+}

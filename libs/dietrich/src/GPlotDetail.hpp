@@ -282,6 +282,58 @@ inline bool drawsSurface(const PadSeries &p) {
 }
 
 /**
+ * @brief The markers of a pad: those of its series, the primary's first, each series' in its order
+ * @param pad The pad
+ * @return The markers
+ */
+inline std::vector<PlotMarker> padMarkers(const PlotPad &pad) {
+    std::vector<PlotMarker> markers;
+    for(const auto &s : pad.series) {
+        markers.insert(markers.end(), s.spec.markers.begin(), s.spec.markers.end());
+    }
+    return markers;
+}
+
+/** @brief A colour as the script backends write it: as "#rrggbb" and as red, green, blue in [0, 1] */
+struct ScriptColour {
+    std::string_view hex;      ///< "#rrggbb"
+    std::array<double, 3> rgb; ///< red, green, blue
+};
+
+/**
+ * @brief The colour of ROOT's palette that a Color names (TColor of its index), for the script
+ * backends
+ * @param c The colour
+ * @return Its values
+ */
+inline ScriptColour scriptColour(Color c) {
+    switch(c) {
+    case Color::WHITE:
+        return {.hex = "#ffffff", .rgb = {1., 1., 1.}};
+    case Color::BLACK:
+        return {.hex = "#000000", .rgb = {0., 0., 0.}};
+    case Color::RED:
+        return {.hex = "#ff0000", .rgb = {1., 0., 0.}};
+    case Color::GREEN:
+        return {.hex = "#00ff00", .rgb = {0., 1., 0.}};
+    case Color::BLUE:
+        return {.hex = "#0000ff", .rgb = {0., 0., 1.}};
+    case Color::GREY:
+        return {.hex = "#7f7f7f", .rgb = {.5, .5, .5}};
+    }
+    return {.hex = "#000000", .rgb = {0., 0., 0.}};
+}
+
+/**
+ * @brief Whether a marker shape is drawn open (its outline only)
+ * @param m The shape
+ * @return true for an open shape
+ */
+inline bool isOpenMarker(Marker m) {
+    return m == Marker::OPEN_CIRCLE or m == Marker::OPEN_TRIANGLE or m == Marker::OPEN_STAR;
+}
+
+/**
  * @brief The title a pad shows: its primary's pad title if one was set, otherwise its label
  * @param p The pad's primary series
  * @return The title

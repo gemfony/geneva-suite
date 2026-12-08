@@ -121,6 +121,43 @@ constexpr auto gem_enum_names(PlotKind) {
 
 /******************************************************************************/
 /**
+ * One marker that a pad shows at a point, beside its data, with an optional text beside it. It
+ * belongs to a series' spec (GPlotSpec::markers) and is drawn in that series' pad, after its data;
+ * it has no legend entry.
+ */
+struct PlotMarker {
+    double x = 0.;                        ///< where it lies, along x
+    double y = 0.;                        ///< where it lies, along y
+    std::optional<double> z;              ///< its height on a 3-d pad (a 2-d pad refuses it)
+    Marker shape = Marker::CLOSED_CIRCLE; ///< its shape (NONE: the label alone)
+    Color colour = Color::BLACK;          ///< its colour and that of its label
+    double size = 1.;                     ///< its size, relative to the backend's default marker
+    std::string label;                    ///< the text beside it (empty: none)
+
+    /**
+     * @brief Describes this marker as a JSON object: x, y, z (if set), shape, colour, size and
+     * label (if set), in this order.
+     * @return The JSON object
+     */
+    [[nodiscard]] boost::json::object toJsonObject() const {
+        boost::json::object out;
+        out["x"] = x;
+        out["y"] = y;
+        if(z.has_value()) {
+            out["z"] = *z;
+        }
+        out["shape"] = Gem::Common::enumName(shape);
+        out["colour"] = Gem::Common::enumName(colour);
+        out["size"] = size;
+        if(not label.empty()) {
+            out["label"] = label;
+        }
+        return out;
+    }
+};
+
+/******************************************************************************/
+/**
  * A first-class, serializable VALUE describing the CHOICE a plotter makes: what kind
  * of plot it is, its semantic role, its labels, its drawing arguments and its column
  * (axis) names. For histograms it also carries the per-axis bin counts and ranges, for a
@@ -204,6 +241,8 @@ struct GPlotSpec {
     std::optional<bool>
         legend_room; ///< true: the frame leaves the legend a band of its own (GBasePlotter::setLegendRoom())
 
+    std::vector<PlotMarker> markers; ///< drawn in this series' pad, after its data
+
     /***************************************************************************/
     /** @brief Default constructor (kind=GRAPH_2D, role defaulted from it) */
     GPlotSpec()
@@ -224,7 +263,8 @@ struct GPlotSpec {
      * @brief Describes this spec as a JSON object.
      *
      * The member order is stable (kind, role, name, labels, axis scales, drawing_args, columns,
-     * bins, ranges, then the settings of a function, a 4-d graph, a 3-d graph, a pad and a line),
+     * bins, ranges, then the settings of a function, a 4-d graph, a 3-d graph, a pad and a line, and
+ * the markers),
      * so the output is deterministic. A setting that is absent, or at its rule (a linear axis, no
      * arrows, no legend room), is left out, so the object of a plot that does not use a setting does
      * not mention it.
@@ -306,6 +346,13 @@ struct GPlotSpec {
         }
         if(legend_room.value_or(false)) {
             out["legend_room"] = true;
+        }
+        if(not markers.empty()) {
+            boost::json::array marker_objects;
+            for(const auto &marker : markers) {
+                marker_objects.emplace_back(marker.toJsonObject());
+            }
+            out["markers"] = std::move(marker_objects);
         }
         return out;
     }

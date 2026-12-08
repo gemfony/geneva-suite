@@ -18,6 +18,7 @@ below, each holding the name of one of its plots.
 | **overlays** | A primary + secondary plotter sharing one pad via `overlaySeries()`, and the two plot modes (`SCATTER` measurements vs. a `CURVE` fit). | `overlays.{C,gp}` |
 | **functions** | Formula-driven `GFunctionPlotter1D/2D` via the lower-level plotter-object API, and the backend-capability boundary (function plotters are ROOT-only). | `functions.C` |
 | **external_render** | The DATA backend: export raw series + a self-describing manifest as CSV and as a numpy `.npz`, then render *outside* C++ with `scripts/gem_plot_render.py`. | `exported.{csv,npz}` |
+| **markers** | A marker with a label: a curve with its minimum marked by a red star and the text "minimum"; a marker is part of a series' `GPlotSpec` and drawn by every backend. | `markers.{C,gp,py,m,csv}` |
 
 Backends covered across the set: **ROOT** (`.C`), **gnuplot** (`.gp`), **matplotlib**
 (`.py`), **Octave / MATLAB** (`.m`), and the **DATA** export (`.csv` / `.npz`) consumed

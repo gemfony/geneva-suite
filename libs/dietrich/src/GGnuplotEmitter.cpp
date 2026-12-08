@@ -211,6 +211,30 @@ std::string datasetRows(const PadSeries &p, PlotKind k, const std::string &inden
 
 /******************************************************************************/
 /**
+ * @brief gnuplot's point type for a marker shape: circle 6 / 7, triangle 8 / 9 (open / closed),
+ * and its star (3) for both stars
+ */
+int gnuplotPointType(Marker m) {
+    switch(m) {
+    case Marker::OPEN_CIRCLE:
+        return 6;
+    case Marker::CLOSED_CIRCLE:
+        return 7;
+    case Marker::OPEN_TRIANGLE:
+        return 8;
+    case Marker::CLOSED_TRIANGLE:
+        return 9;
+    case Marker::OPEN_STAR:
+    case Marker::CLOSED_STAR:
+        return 3;
+    case Marker::NONE:
+        break;
+    }
+    return 0;
+}
+
+/******************************************************************************/
+/**
  * @brief Emits the `$Dn` datablocks -- one per primary-or-secondary graph, in plot order -- up front.
  *
  * gnuplot cannot read an inline `'-'` dataset from inside a `set multiplot` block (it warns "Reading from
@@ -228,7 +252,15 @@ void emitDatablocks(
     std::size_t max_plots
 ) {
     std::size_t db_idx = 0;
-    for(const auto &pad : pads | std::views::take(max_plots)) {
+    for(const auto &[pad_idx, pad] : Gem::Common::enumerate(pads) | std::views::take(max_plots)) {
+        // The pad's markers, one row each, drawn point by point (emitMultiplot()).
+        if(const auto markers = padMarkers(pad); not markers.empty()) {
+            result << "$M" << pad_idx << " << EOD" << '\n';
+            for(const auto &m : markers) {
+                result << m.x << " " << m.y << '\n';
+            }
+            result << "EOD" << '\n';
+        }
         for(const auto &dp : pad.series) {
             result << "$D" << db_idx << " << EOD" << '\n'
                    << datasetRows(dp, scriptKindOf(dp, GNUPLOT_BACKEND), "") << "EOD" << '\n';
@@ -293,7 +325,8 @@ void emitMultiplot(
     // keeps track of it and switches it off again for a pad that wants a linear axis.
     bool log_x_in_force = false;
     bool log_y_in_force = false;
-    for(const auto &plot_pad : pads | std::views::take(max_plots)) {
+    for(const auto &[pad_idx, plot_pad] :
+        Gem::Common::enumerate(pads) | std::views::take(max_plots)) {
         const PadSeries &p = plot_pad.primary();
         const PlotKind k = scriptKindOf(p, GNUPLOT_BACKEND);
         const bool three_d = isThreeDimensionalScript(k);
@@ -367,6 +400,18 @@ void emitMultiplot(
                    << indent << "set xyplane at " << z_lo << '\n';
         }
 
+        // The labels of the pad's markers, beside their points; removed again after the plot.
+        const auto markers = padMarkers(plot_pad);
+        bool labelled = false;
+        for(const auto &[pos, m] : Gem::Common::enumerate(markers)) {
+            if(not m.label.empty()) {
+                result << indent << "set label " << pos + 1 << " \"" << backslashEscape(m.label)
+                       << "\" at " << m.x << "," << m.y << " offset character 1,0 textcolor rgb \""
+                       << scriptColour(m.colour).hex << "\" front" << '\n';
+                labelled = true;
+            }
+        }
+
         result << indent << (three_d ? "splot " : "plot ");
         for(std::size_t i = 0; i < pad.size(); ++i) {
             result << (i == 0 ? "" : ", ");
@@ -389,7 +434,19 @@ void emitMultiplot(
             }
             ++db_ref;
         }
+        // The markers, each a point of the pad's marker datablock.
+        for(const auto &[pos, m] : Gem::Common::enumerate(markers)) {
+            if(m.shape != Marker::NONE) {
+                result << ", $M" << pad_idx << " every ::" << pos << "::" << pos
+                       << " with points pointtype " << gnuplotPointType(m.shape) << " pointsize "
+                       << m.size << " linecolor rgb \"" << scriptColour(m.colour).hex
+                       << "\" notitle";
+            }
+        }
         result << '\n' << '\n';
+        if(labelled) {
+            result << indent << "unset label" << '\n';
+        }
         if(entries.empty() or not key_position.empty()) {
             result << indent << "set key default" << '\n';
         }
