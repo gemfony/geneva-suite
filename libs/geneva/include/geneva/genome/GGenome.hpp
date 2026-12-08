@@ -364,8 +364,10 @@ public:
      * @return The number of values written into dst
      * @throws GException if dst is shorter than the number of values (nothing is written)
      */
+    // Not [[nodiscard]]: the write into dst is its purpose; the count is for callers that need it
+    // NOLINTBEGIN(modernize-use-nodiscard)
     template <typename par_type>
-    [[nodiscard]] std::size_t
+    std::size_t
     copyParameterValuesTo(std::span<par_type> dst, ActivityMode am = ActivityMode::ALL) const {
         Gem::Common::checkThat(
             dst.size() >= countParameters<par_type>(am),
@@ -384,6 +386,7 @@ public:
             am
         );
     }
+    // NOLINTEND(modernize-use-nodiscard)
 
     /** @brief Adaption-time write-fold (§2.2): folds every bounded value back into range (FP + int32). */
     void foldConstrainedValuesInPlace() {
