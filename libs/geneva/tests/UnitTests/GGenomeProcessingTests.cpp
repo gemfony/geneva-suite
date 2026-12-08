@@ -1689,20 +1689,42 @@ TEST_CASE(
 }
 
 namespace {
-/** @brief A marshaller that packs the containers it is given */
+/**
+ * @brief A marshaller that packs the containers it is given; its problem constants are static
+ * unless it is told otherwise
+ */
 class GContainerMarshaller final : public GGenomeMarshallerT<double> {
 public:
-    explicit GContainerMarshaller(std::vector<std::string> paths)
-      : paths_(std::move(paths)) { /* nothing */
+    explicit GContainerMarshaller(std::vector<std::string> paths, bool static_constants = true)
+      : paths_(std::move(paths))
+      , static_constants_(static_constants) { /* nothing */
     }
 
     [[nodiscard]] std::vector<std::string> packedContainers() const override {
         return paths_;
     }
 
+    [[nodiscard]] bool problemConstantsStatic() const override {
+        return static_constants_;
+    }
+
 private:
     std::vector<std::string> paths_;
+    bool static_constants_;
 };
+
+/** @brief A batch of one item whose container "a" holds @p n_a values 1, "b" @p n_b values 2 */
+std::vector<std::unique_ptr<GGenome>> twoContainerBatch(std::size_t n_a, std::size_t n_b) {
+    auto item = std::make_unique<Gem::Tests::GCountingSphere>();
+    GGenomeBuilder b;
+    b.addContainer("a").add<double>(n_a, Genome::Bounds{-10., 10.}).init(1.);
+    b.addContainer("b").add<double>(n_b, Genome::Bounds{-10., 10.}).init(2.);
+    item->setGenome(b.build());
+    item->set_processing_status(Gem::Courtier::ProcessingStatus::DO_PROCESS);
+    std::vector<std::unique_ptr<GGenome>> batch;
+    batch.push_back(std::move(item));
+    return batch;
+}
 } // namespace
 
 TEST_CASE(
@@ -1755,6 +1777,29 @@ TEST_CASE(
         GContainerMarshaller({"b", "b/c"}).pack(batch_of(), params),
         ContainsSubstring("hold 5 values of the genome's 5")
     );
+}
+
+// A marshaller plans the rows anew when the layout of the batches changes (guards against a plan
+// kept from another layout, which would pack its containers at the wrong positions); under static
+// problem constants, which would keep the container table of the old layout, the change is refused.
+TEST_CASE("GGenomeMarshallerT: a batch of another layout is planned anew", "[candidate][batch]") {
+    std::vector<double> params;
+    const GContainerMarshaller changing({"b", "a"}, false);
+    changing.pack(twoContainerBatch(1, 2), params);
+    CHECK(params == std::vector<double>{2., 2., 1.});
+    CHECK(changing.containerTable() == std::vector<double>{2., 0., 2., 2., 1.});
+    changing.pack(twoContainerBatch(3, 1), params);
+    CHECK(params == std::vector<double>{2., 1., 1., 1.});
+    CHECK(changing.containerTable() == std::vector<double>{2., 0., 1., 1., 3.});
+
+    const GContainerMarshaller fixed({"b", "a"});
+    fixed.pack(twoContainerBatch(1, 2), params);
+    fixed.pack(twoContainerBatch(1, 2), params); // the same layout again
+    CHECK_THROWS_WITH(
+        fixed.pack(twoContainerBatch(3, 1), params),
+        Catch::Matchers::ContainsSubstring("another layout than the batch before")
+    );
+    CHECK(fixed.containerTable() == std::vector<double>{2., 0., 2., 2., 1.});
 }
 
 /******************************************************************************/

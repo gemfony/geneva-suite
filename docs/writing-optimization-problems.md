@@ -444,9 +444,10 @@ Two parts work together:
   from it: `problemConstants()` adds data the backend reads besides the rows (a target image, say),
   and `packedContainers()` names containers (section 2) that a row holds, each contiguous and in
   that order; `containerTable()` tells the backend where each lies, so that a kernel finds its parts
-  by container rather than by a length formula. The problem registers its marshaller with
-  `Gem::Courtier::Batch::registerMarshaller<m>()` before its launcher runs, or contributes it from a
-  module (`marshallerManifest<m>()`).
+  by container rather than by a length formula (constants that carry the table are static only if
+  the layout stays the same for the run; a change of layout under static constants is refused). The
+  problem registers its marshaller with `Gem::Courtier::Batch::registerMarshaller<m>()` before its
+  launcher runs, or contributes it from a module (`marshallerManifest<m>()`).
 - **A backend** evaluates the packed batch. It is chosen by its name in the key `backend` of
   `config/GBatchConsumer.json`. Geneva ships `cuda` (a kernel compiled at run time, with the CUDA
   toolkit; `config/GCUDABackend.json`) and `program` (an external program, one call per batch; the

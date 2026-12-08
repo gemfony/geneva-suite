@@ -96,6 +96,11 @@ namespace Gem::Geneva {
  *
  * A derived marshaller that overrides @c pack() or @c unpack() delegates to these.
  *
+ * A marshaller object is used by one thread at a time, as the batch consumer does (it packs, asks
+ * for the constants and unpacks on its one evaluation thread): pack() records the plan of the
+ * batch's layout, which the next pack() and containerTable() read. Two consumers use two
+ * marshallers.
+ *
  * This sits in @c geneva (not @c courtier) because the generic pack/unpack necessarily know the
  * geneva individual model (@c GGenome, @c GIndividualProcessingResult); it derives from courtier's
  * genome-agnostic @c GEvaluationMarshallerIT, which stays free of the geneva layer.
@@ -152,7 +157,8 @@ public:
     /**
      * @brief Where the packed containers lie in a row of the last batch packed: [n, offset_0,
      * length_0, ..., offset_n-1, length_n-1] in the order of packedContainers() (n = 0 without
-     * packed containers). Computed once per layout, with the pack plan.
+     * packed containers). Computed with the pack plan, once per change of the layout. Not to be
+     * called while a pack() of the same marshaller runs on another thread.
      * @return The table, in @c scalar_type
      * @throws GException if no batch with packed containers has been packed yet
      */
@@ -187,10 +193,11 @@ public:
      *        i at i*dim + j)
      * @throws GException before any item's processing begins, if an item has parameters of
      *         another type than @c scalar_type or the items do not share one layout
-     *         (checkPackable_()), or its packed containers do not hold each of these parameters
-     *         once (updatePlan_()); if an item is not a GGenome, or if its pre-processor changed its
-     *         dimension (its values would not fit its row of the buffer); in a parallel gather,
-     *         the exception of the first failing part is thrown after all parts have finished
+     *         (checkPackable_()), or its packed containers do not hold each of these
+     *         parameters once, or the layout changed under static problem constants
+     *         (updatePlan_()); if an item is not a GGenome, or if its pre-processor changed its
+     *         dimension (its values would not fit its row of the buffer); in a parallel gather, the
+     *         exception of the first failing part is thrown after all parts have finished
      */
     void
     pack(std::span<const item_ptr> items, std::vector<scalar_type> &parameters) const override {
@@ -204,7 +211,7 @@ public:
         parameters.resize(items.size() * dim);
 
         const std::size_t n_items = items.size();
-        // A part of a parallel gather has at least 2^15 scalars; a batch with fewer gathers serially
+        // A part of a parallel gather has at least 2^15 scalars; a smaller batch gathers serially
         const auto n_parts = std::min<std::size_t>(
             {gather_pool_.nThreads(), n_items, n_items * dim / (std::size_t{1} << 15)}
         );
@@ -409,7 +416,7 @@ private:
         std::size_t length = 0;
     };
 
-    /** @brief What pack() copies for the items of one layout, computed once per layout id */
+    /** @brief What pack() copies for the items of one layout, computed when the layout changes */
     struct PackPlan {
         bool packed = false;                       ///< whether a layout has been planned
         Gem::Geneva::Genome::LayoutId layout_id{}; ///< the layout planned for
@@ -424,12 +431,21 @@ private:
      * consumer's evaluation thread), before the gather.
      * @param layout The layout of the batch's items
      * @throws GException if a packed container does not exist, or the packed containers do not
-     *         hold every parameter of @c scalar_type exactly once
+     *         hold every parameter of @c scalar_type exactly once; if the layout changed since
+     *         the last batch while the problem constants are static, as the consumer would keep
+     *         constants that carry the container table of the old layout
      */
     void updatePlan_(const Gem::Geneva::Genome::GGenomeLayout &layout) const {
         if(plan_.packed and plan_.layout_id == layout.layoutId()) {
             return;
         }
+        Gem::Common::checkThat(
+            not plan_.packed or plan_.containers.empty() or not this->problemConstantsStatic(),
+            "GGenomeMarshallerT: a batch has another layout than the batch before. The container"
+            " table of the packed containers would change, but static problem constants (built"
+            " once) keep the table of the old layout; a marshaller whose layout changes returns"
+            " problemConstantsStatic() == false"
+        );
         const std::vector<std::string> paths = packedContainers();
         constexpr auto TAG = std::is_same_v<scalar_type, float> ? Genome::ChannelTag::FLOAT
                                                                 : Genome::ChannelTag::DOUBLE;
@@ -484,7 +500,7 @@ private:
         plan_ = std::move(plan);
     }
 
-    /// The plan of the layout packed last (pack() runs on one thread at a time)
+    /// The plan of the layout packed last (one thread at a time per marshaller object)
     mutable PackPlan plan_;
     /// Gathers the parts of a large batch in pack(); its workers wait idle between batches
     mutable Gem::Common::Concurrency::GThreadPool gather_pool_{8};
