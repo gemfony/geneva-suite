@@ -27,4 +27,4 @@ by the bundled external renderer.
 To turn the generated scripts into images, run the matching tool, e.g.
 `root -l -b -q gallery.C`, `gnuplot overlays.gp`, `python3 gallery.py`,
 `octave gallery.m`, or
-`python3 ../scripts/gem_plot_render.py --run-script exported.npz -o exported.png` (without `--run-script` it only writes the script the export carries, `exported.py`, beside it).
+`python3 ../scripts/gem_plot_render.py --run-script exported.npz -o exported.png` (without `--run-script` it only writes the script the export carries beside it, `exported.npz.py`).

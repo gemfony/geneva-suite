@@ -2172,8 +2172,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   place of `PlotBackend::DATA` with `setDataFormat()`. The CSV carries the manifest of the `.npz`
   as its first line (`# manifest.json: {...}`; the `# series` lines are gone) and quotes a column
   name as RFC 4180 has it (`Gem::Common::Record::csvField()`). `gem_plot_render.py INPUT` writes
-  the matplotlib script the manifest carries beside the export (`INPUT.py`) and runs nothing;
-  `--run-script` runs it and writes the figure. `fileExtension(PlotBackend)`
+  the matplotlib script the manifest carries beside the export, named after the whole input
+  (`markers.csv.py`), and runs nothing; `--run-script` runs it and writes the figure. `fileExtension(PlotBackend)`
   (`dietrich/plotting/GPlotEnums.hpp`) gives a backend's extension.
 - **geneva: the neural network's figures are data logs.** `GNetworkData::trainingDataPlot()` and
   `GNeuralNetworkIndividual::outputPlot()` return a `Gem::Dietrich::GDataLog`;

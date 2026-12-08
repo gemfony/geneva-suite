@@ -33,10 +33,12 @@ dietrich's data export writes the data of a plot and a manifest that describes i
 carries, under the key ``matplotlib``, the script dietrich's matplotlib backend writes for the same
 plot, which reads its columns from ``_data`` instead of holding them.
 
-By default this tool only writes that script beside the export (``INPUT.py``), so that it can be
-read before anything runs. With ``--run-script`` it loads the export, binds ``_data`` to its arrays,
-runs the script and saves the figure, so a figure from the export is the figure of the matplotlib
-backend. Running the script runs the Python code the export carries: use ``--run-script`` only for
+By default this tool only writes that script beside the export, so that it can be read before
+anything runs. The script is named after the whole input (``markers.csv.py`` for ``markers.csv``),
+never after the export's stem, which may be the name of the script the matplotlib backend wrote for
+the same plot. A script this tool wrote before is replaced, and it says so. With ``--run-script`` it
+loads the export, binds ``_data`` to its arrays, runs the script and saves the figure, so a figure
+from the export is the figure of the matplotlib backend. Running the script runs the Python code the export carries: use ``--run-script`` only for
 exports you trust.
 
 It reads either format the data export has:
@@ -48,8 +50,10 @@ It reads either format the data export has:
     separated by a blank line.
 
 Usage:
-    gem_plot_render.py INPUT[.npz|.csv]                          writes INPUT.py, runs nothing
-    gem_plot_render.py --run-script INPUT[.npz|.csv] [-o OUT.png] runs the script, writes the figure
+    gem_plot_render.py EXPORT                          writes EXPORT.py (markers.csv.py), runs nothing
+    gem_plot_render.py --run-script EXPORT [-o OUT.png] runs the script, writes the figure
+
+EXPORT is a .npz or .csv data export.
 
 With no ``-o`` the figure is the input path with a ``.png`` suffix.
 """
@@ -57,6 +61,7 @@ With no ``-o`` the figure is the input path with a ``.png`` suffix.
 import argparse
 import csv
 import json
+import os
 import sys
 import zipfile
 
@@ -164,12 +169,14 @@ def main(argv=None):
         if args.output:
             sys.stderr.write("gem_plot_render: -o needs --run-script\n")
             return 2
-        script_path = base + ".py"
+        script_path = args.input + ".py"
+        replaced = os.path.exists(script_path)
         with open(script_path, "w") as f:
             f.write("# The matplotlib script of " + args.input + ". It reads the export's arrays as _data:\n"
                     "# run it with gem_plot_render.py --run-script " + args.input + "\n"
                     + script_of(manifest))
-        print("gem_plot_render: wrote %s (not run)" % script_path)
+        print("gem_plot_render: wrote %s (not run%s)"
+              % (script_path, ", it replaces the one that was there" if replaced else ""))
         return 0
     output = args.output or base + ".png"
     render(manifest, data, output)

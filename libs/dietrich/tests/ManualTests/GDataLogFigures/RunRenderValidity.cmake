@@ -50,25 +50,39 @@ endfunction()
 render_and_check("result_data_full.npz" "render_full.png")
 render_and_check("result_data.csv" "render_csv.png")
 
-# Without --run-script the renderer writes the export's script beside it and runs nothing.
-file(REMOVE "${WORKDIR}/result_data.py" "${WORKDIR}/result_data.png")
-execute_process(
-	COMMAND "${CMAKE_COMMAND}" -E env "MPLBACKEND=Agg" "MPLCONFIGDIR=${WORKDIR}/.mplconfig"
-		"PYTHONDONTWRITEBYTECODE=1" "${PYTHON_EXE}" "${RENDER_PY}" "result_data.csv"
-	WORKING_DIRECTORY "${WORKDIR}"
-	RESULT_VARIABLE _py_rc
-	OUTPUT_VARIABLE _out
-	ERROR_VARIABLE _err
-	TIMEOUT 300
-)
-if(NOT _py_rc EQUAL 0 OR NOT EXISTS "${WORKDIR}/result_data.py" OR EXISTS "${WORKDIR}/result_data.png")
-	message(FATAL_ERROR
-		"without --run-script gem_plot_render must write result_data.py and draw nothing (rc=${_py_rc}).\n"
-		"stdout:\n${_out}\nstderr:\n${_err}")
+# Without --run-script the renderer writes the export's script beside it, named after the whole
+# input, and runs nothing. A file of the export's stem (result_data.py, which the matplotlib backend
+# may have written for the same plot) is left alone; a script the renderer wrote before is replaced
+# with a note.
+file(REMOVE "${WORKDIR}/result_data.csv.py" "${WORKDIR}/result_data.png")
+file(WRITE "${WORKDIR}/result_data.py" "# the matplotlib backend's script\n")
+foreach(_round first second)
+	execute_process(
+		COMMAND "${CMAKE_COMMAND}" -E env "MPLBACKEND=Agg" "MPLCONFIGDIR=${WORKDIR}/.mplconfig"
+			"PYTHONDONTWRITEBYTECODE=1" "${PYTHON_EXE}" "${RENDER_PY}" "result_data.csv"
+		WORKING_DIRECTORY "${WORKDIR}"
+		RESULT_VARIABLE _py_rc
+		OUTPUT_VARIABLE _out
+		ERROR_VARIABLE _err
+		TIMEOUT 300
+	)
+	if(NOT _py_rc EQUAL 0 OR NOT EXISTS "${WORKDIR}/result_data.csv.py"
+	   OR EXISTS "${WORKDIR}/result_data.png")
+		message(FATAL_ERROR
+			"without --run-script gem_plot_render must write result_data.csv.py and draw nothing "
+			"(${_round} run, rc=${_py_rc}).\nstdout:\n${_out}\nstderr:\n${_err}")
+	endif()
+endforeach()
+if(NOT _out MATCHES "replaces the one that was there")
+	message(FATAL_ERROR "a second run must say that it replaced its script:\n${_out}")
 endif()
-file(READ "${WORKDIR}/result_data.py" _script)
+file(READ "${WORKDIR}/result_data.py" _stem_file)
+if(NOT _stem_file STREQUAL "# the matplotlib backend's script\n")
+	message(FATAL_ERROR "gem_plot_render overwrote result_data.py:\n${_stem_file}")
+endif()
+file(READ "${WORKDIR}/result_data.csv.py" _script)
 if(NOT _script MATCHES "_data\\[\"series_0\"\\]")
-	message(FATAL_ERROR "result_data.py does not hold the export's script:\n${_script}")
+	message(FATAL_ERROR "result_data.csv.py does not hold the export's script:\n${_script}")
 endif()
 message(STATUS "GDataLogRenderValidity: without --run-script the script is written, not run.")
 
