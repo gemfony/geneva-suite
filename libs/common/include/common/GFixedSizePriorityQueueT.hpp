@@ -207,7 +207,7 @@ public:
 private:
     /***************************************************************************/
     /**
-     * @brief Single declaration of this class'es local data members
+     * @brief Single declaration of this class's local data members
      *
      * The data container is described by the kind its storage policy calls for: a
      * pointer container is deep-cloned element-wise on load, a value container is

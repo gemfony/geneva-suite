@@ -32,12 +32,12 @@
 This is the EXTERNAL renderer of the data / plot-choice / plot-generation separation:
 dietrich's DATA backend writes the raw series data plus a self-describing manifest, and
 this tool recombines them into a matplotlib figure. Rendering therefore lives entirely
-outside the C++ library -- format churn and new backends never touch libgemfony-common.
+outside the C++ library -- format churn and new backends never touch libgemfony-dietrich.
 
 It reads either format the DATA backend emits:
 
-  * a numpy ``.npz`` archive: ``series_0.npy`` ... ``series_N.npy`` (each a float64
-    array of shape ``(rows, ncols)``) plus a ``manifest.json`` member, OR
+  * a numpy ``.npz`` archive: ``series_0.npy`` ... ``series_N.npy`` (each an array of
+    shape ``(rows, ncols)``, float64, int32 for an integer histogram) plus a ``manifest.json`` member, OR
   * a ``.csv`` text file: a leading ``# canvas:`` comment, then one ``# series N:``
     section per series (header comment, column-name row, data rows). A comment line
     holds its title or name first, as a JSON string, then its ``key=value`` pairs.
@@ -170,8 +170,6 @@ def _load_csv(path):
                 vals = [float(v) for v in stripped.split(",")]
                 for c, v in enumerate(vals):
                     current["data"][c].append(v)
-    # The integer-histogram kind is mapped back via the kind string from the C++ name;
-    # for CSV the GGraph* etc kind strings are already the manifest kinds.
     return canvas, series
 
 

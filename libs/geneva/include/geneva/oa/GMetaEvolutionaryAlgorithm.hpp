@@ -154,7 +154,7 @@ class GMetaEvolutionaryAlgorithm // NOLINT(cppcoreguidelines-special-member-func
 protected:
     /***************************************************************************/
     /**
-     * @brief Single declaration of this class'es local data members (mutable access). The transient
+     * @brief Single declaration of this class's local data members (mutable access). The transient
      * orchestration_pool_ is deliberately NOT part of this tuple. Defined before its inline callers
      * (serialize(), the copy constructor) so the deduced return type is available to them.
      *

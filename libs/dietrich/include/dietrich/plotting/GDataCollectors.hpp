@@ -349,7 +349,7 @@ public:
 
     /***************************************************************************/
     /**
-	  * Projects the data onto axis I, returning a 1-d histogram of that axis'es
+	  * Projects the data onto axis I, returning a 1-d histogram of that axis's
 	  * values. Only available for all-double collectors (any other element type
 	  * is rejected at compile time). One implementation serves every arity and
 	  * axis.
@@ -570,7 +570,7 @@ public:
 protected:
     /***************************************************************************/
     /**
-	  * Single declaration of this class'es local data members, used by load_() and compare_()
+	  * Single declaration of this class's local data members, used by load_() and compare_()
 	  *
 	  * @return A tuple of named members (the data vector) of this object
 	  */

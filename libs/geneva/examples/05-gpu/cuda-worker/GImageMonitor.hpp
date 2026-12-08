@@ -214,7 +214,7 @@ class GImageMonitor final : public OA::GMonitorBase {
     ///////////////////////////////////////////////////////////////////////
 
     /**
-     * @brief Single declaration of this class'es local data members
+     * @brief Single declaration of this class's local data members
      * @return A tuple of named member references driving serialize(), load_() and compare_()
      */
     template <typename self_type>

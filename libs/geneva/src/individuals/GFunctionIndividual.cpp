@@ -93,7 +93,7 @@ GDoubleSumConstraint::GDoubleSumConstraint(const double &c)
  * @param gpb The GParserBuilder object to which configuration options should be added
  */
 void GDoubleSumConstraint::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    // Call our parent class'es function
+    // Call our parent class's function
     Genome::GConstraint::addConfigurationOptions_(gpb);
 }
 
@@ -142,7 +142,7 @@ GDoubleSumGapConstraint::GDoubleSumGapConstraint(const double &c, const double &
  * @param gpb The GParserBuilder object to which configuration options should be added
  */
 void GDoubleSumGapConstraint::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    // Call our parent class'es function
+    // Call our parent class's function
     Genome::GConstraint::addConfigurationOptions_(gpb);
 }
 
@@ -188,7 +188,7 @@ GSphereConstraint::GSphereConstraint(const double &diameter)
  * @param gpb The GParserBuilder object to which configuration options should be added
  */
 void GSphereConstraint::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    // Call our parent class'es function
+    // Call our parent class's function
     Genome::GConstraint::addConfigurationOptions_(gpb);
 }
 
@@ -238,7 +238,7 @@ GFunctionIndividual::GFunctionIndividual(const SolverFunction &d_f)
  * @param gpb The GParserBuilder object to which configuration options should be added
  */
 void GFunctionIndividual::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    // Call our parent class'es function. The demo_function option (and all other configurable values)
+    // Call our parent class's function. The demo_function option (and all other configurable values)
     // is registered by Config::keys() and applied via applyConfig(), so the generic
     // GIndividualFactoryT<GFunctionIndividual> handles all of this individual's configuration.
     Genome::GGenome::addConfigurationOptions_(gpb);

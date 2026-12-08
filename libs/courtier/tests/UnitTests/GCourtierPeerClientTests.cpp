@@ -2063,6 +2063,10 @@ TEST_CASE(
     const GHeldStateReset held_state;
     const auto permits = std::make_shared<std::counting_semaphore<4>>(0);
     auto started = std::make_shared<std::atomic<int>>(0);
+    // What the client logs goes here for the duration of this test.
+    const auto log = std::make_shared<GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    const Gem::Common::GScopeExitT reset_log([] { GEM_LOGGER.resetLogTargets(); });
     {
         GHeldWorld world(
             GPeerClientOptions{.name = "client", .mode = BIN, .prefetch_depth = 3},
@@ -2076,11 +2080,12 @@ TEST_CASE(
         auto items = heldItems(3);
         auto batch = world.batch(items);
         REQUIRE(eventually([&] { return started->load() == 1 && world.corrupted(); }));
-        // The bad frame has reached the client (after the HELLO and two WORKs), whose role decodes
-        // it as it is delivered: the client ends
+        // The client has read the bad frame (after the HELLO and two WORKs) and ends. Its delivery
+        // alone is not enough: the client decodes on its compute pool, so an evaluation released
+        // before the decoded frame reaches the io thread may end first and start the held item.
+        // The log line is written on the io thread just before the client begins to end.
         REQUIRE(eventually([&] {
-            const auto end = world.watch().last();
-            return end && end->nDelivered() >= 4;
+            return not log->messagesWith({"a frame of a kind a server does not send"}).empty();
         }));
         permits->release(3);
         REQUIRE(eventually([&] { return world.clientDone(); }));

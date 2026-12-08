@@ -74,7 +74,7 @@ int main() {
     log.writeToFile("quickstart.gp",  PlotBackend::GNUPLOT);    // a gnuplot script
     log.writeToFile("quickstart.py",  PlotBackend::MATPLOTLIB); // a matplotlib script
     log.writeToFile("quickstart.m",   PlotBackend::OCTAVE);     // an Octave / MATLAB script
-    log.writeToFile("quickstart.csv", PlotBackend::DATA);       // CSV data + manifest
+    log.writeToFile("quickstart.csv", PlotBackend::DATA);       // the data, as CSV
     //! [dietrich-quickstart#2]
     // clang-format on
 

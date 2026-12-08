@@ -143,7 +143,7 @@ private:
     // population (GPopulationToolsTests.cpp); no public function runs the selection alone.
     friend struct GSimulatedAnnealingTestAccess;
 
-    /** @brief Single declaration of this class'es local data members */
+    /** @brief Single declaration of this class's local data members */
     // The member list is written ONCE, in the static template helper below; the two localMembers_()
     // overloads are trivial forwarders. self_type is deduced as the (const) class type.
     template <typename self_type>

@@ -160,7 +160,7 @@ class GFitnessMonitor // NOLINT(cppcoreguidelines-special-member-functions)
 
     /***************************************************************************/
     /**
-     * Single declaration of this class'es local data members, driving the
+     * Single declaration of this class's local data members, driving the
      * GReflectiveInterfaceT-generated serialize(), load_() and compare_() from one place: the
      * configuration only; the stream is transient and not part of it.
      */
@@ -244,7 +244,7 @@ class GCollectiveMonitor // NOLINT(cppcoreguidelines-special-member-functions)
 
     /***************************************************************************/
     /**
-     * Single declaration of this class'es only local data member,
+     * Single declaration of this class's only local data member,
      * pluggable_monitors_ (a container of cloneable monitor pointers). It drives
      * the GReflectiveInterfaceT-generated serialize()/load_()/compare_() from one place
      * via makeCloneableContainerMember -- the same shape GBasePlotter uses for
@@ -397,7 +397,7 @@ class GProgressPlotMonitorT // NOLINT(cppcoreguidelines-special-member-functions
 
     /***************************************************************************/
     /**
-     * Single declaration of this class'es local data members, driving the
+     * Single declaration of this class's local data members, driving the
      * GReflectiveInterfaceT-generated serialize(), load_() and compare_() from one place. These are
      * all plain CONFIG members (makeMember) plus fp_prof_var_vec_ (a
      * std::vector<GParPropSpecT<fp_type>> of by-value Gemfony objects, handled uniformly
@@ -1082,7 +1082,7 @@ class GAllSolutionsMonitor // NOLINT(cppcoreguidelines-special-member-functions)
 
     /***************************************************************************/
     /**
-     * Single declaration of this class'es local data members, driving the
+     * Single declaration of this class's local data members, driving the
      * GReflectiveInterfaceT-generated serialize(), load_() and compare_() from one place: the
      * configuration only; the stream is transient and not part of it.
      */
@@ -1242,7 +1242,7 @@ class GNAdaptionsMonitor // NOLINT(cppcoreguidelines-special-member-functions)
 
     /***************************************************************************/
     /**
-     * Single declaration of this class'es local data members, driving
+     * Single declaration of this class's local data members, driving
      * serialize(), load_() and compare_() from one place: the configuration only; the stream is
      * transient and not part of it.
      */
@@ -1374,7 +1374,7 @@ class GAdaptorPropertyMonitorT // NOLINT(cppcoreguidelines-special-member-functi
 
     /***************************************************************************/
     /**
-     * Single declaration of this class'es local data members, driving
+     * Single declaration of this class's local data members, driving
      * serialize(), load_() and compare_() from one place: the configuration only; the stream is
      * transient and not part of it.
      */
@@ -1720,7 +1720,7 @@ class GProcessingTimesMonitor // NOLINT(cppcoreguidelines-special-member-functio
 
     /***************************************************************************/
     /**
-     * Single declaration of this class'es local data members, driving
+     * Single declaration of this class's local data members, driving
      * serialize(), load_() and compare_() from one place: the configuration only; the stream is
      * transient and not part of it.
      */

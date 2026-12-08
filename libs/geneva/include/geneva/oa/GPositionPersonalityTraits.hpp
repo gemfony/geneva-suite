@@ -102,7 +102,7 @@ public:
 
 protected:
     /***************************************************************************/
-    /** @brief Single declaration of this class'es local data members */
+    /** @brief Single declaration of this class's local data members */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(Gem::Common::makeMember("pop_pos_", self.pop_pos_));

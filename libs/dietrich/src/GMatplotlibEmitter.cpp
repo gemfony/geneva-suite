@@ -27,39 +27,20 @@
  *
  ********************************************************************************/
 
+#include "GPlotDetail.hpp"
 #include "common/GClassicStream.hpp"
 #include "common/GCommonEnums.hpp"
-#include "common/GCommonHelperFunctions.hpp"
-#include "common/GCommonHelperFunctionsT.hpp"
-#include "common/GCommonInterfaceT.hpp"
-#include "common/GCommonMathHelperFunctionsT.hpp"
 #include "common/GEnumerate.hpp"
-#include "common/GErrorStreamer.hpp"
-#include "common/GExceptions.hpp"
-#include "common/GExpectationChecksT.hpp"
-#include "common/GLogger.hpp"
 #include "dietrich/GPlotDesigner.hpp"
-#include "dietrich/plotting/detail/GPlotDetail.hpp"
-#include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstddef>
-#include <cstdint>
 #include <cstring>
-#include <filesystem>
-#include <fstream>
-#include <iomanip>
-#include <ios>
-#include <istream>
-#include <limits>
-#include <locale>
-#include <memory>
 #include <optional>
 #include <ostream>
 #include <ranges>
-#include <sstream>
+#include <string>
+#include <string_view>
 #include <tuple>
-#include <utility>
 #include <vector>
 
 namespace Gem::Dietrich {
@@ -81,9 +62,16 @@ std::string GMatplotlibEmitter::fileExtension() const {
 
 namespace {
 
+/** @brief The matplotlib backend, as the shared script driver (GPlotDetail.hpp) needs it */
+constexpr ScriptBackend MATPLOTLIB_BACKEND{
+    .with_histograms = true,
+    .where = "GMatplotlibEmitter::emitDocument()",
+    .name = "matplotlib"
+};
+
 /******************************************************************************/
 // Helpers backing the matplotlib backend. The classification / validation / column-literal
-// skeleton is the shared script-backend driver in detail/GPlotDetail.hpp; only the
+// skeleton is the shared script-backend driver in GPlotDetail.hpp; only the
 // matplotlib-specific plotting calls live here.
 
 /** @brief The keyword argument for a line width that was set (", linewidth=N"), or nothing */
@@ -191,7 +179,7 @@ std::string_view matplotlibLegendLocation(LegendPosition position) {
  */
 std::string
 // NOLINTNEXTLINE(readability-function-size) -- one switch over the plot kinds, each case the call that draws it
-mplPlotCall(const GBasePlotter &p, ScriptKind k, const std::string &ax, const std::string &fig) {
+mplPlotCall(const GBasePlotter &p, PlotKind k, const std::string &ax, const std::string &fig) {
     GClassicStream call;
     const std::string label = backslashEscape(p.plotLabel());
     // Columns in storage order (see plotSpec().columns); histogram bin counts come
@@ -202,7 +190,7 @@ mplPlotCall(const GBasePlotter &p, ScriptKind k, const std::string &ax, const st
     // How the series is drawn: the one description its legend sample comes from as well.
     const GDrawStyle style = scriptStyle(p);
     switch(k) {
-    case ScriptKind::G2D: {
+    case PlotKind::GRAPH_2D: {
         if(style.fill) {
             call << "_a = " << ax << ".fill_between(" << bracketedRowCol(cols[0]) << ", "
                  << bracketedRowCol(cols[1]) << ", label=\"" << label << "\")" << '\n'
@@ -215,7 +203,7 @@ mplPlotCall(const GBasePlotter &p, ScriptKind k, const std::string &ax, const st
                  << "_c = _a[0].get_color()" << '\n';
         }
     } break;
-    case ScriptKind::G2ED: {
+    case PlotKind::GRAPH_2D_ERR: {
         // A format string cannot say every line style, and a style given twice draws a warning:
         // a dashed line is given by the keywords alone.
         const std::string format = (style.line and style.line_style != LineStyle::STRAIGHT)
@@ -227,7 +215,7 @@ mplPlotCall(const GBasePlotter &p, ScriptKind k, const std::string &ax, const st
              << "\"" << lineWidthArgument(p) << ")" << '\n'
              << "_c = _a[0].get_color()" << '\n';
     } break;
-    case ScriptKind::G3D: {
+    case PlotKind::GRAPH_3D: {
         if(const SurfaceProjection proj = projectionOf(p); proj != SurfaceProjection::NONE) {
             // A surface over the scattered (x, y) points, and the same colour map as filled
             // contours on the floor or ceiling of the box; the z range is pinned to the data so
@@ -282,7 +270,7 @@ mplPlotCall(const GBasePlotter &p, ScriptKind k, const std::string &ax, const st
                  << "_c = _a[0].get_color()" << '\n';
         }
     } break;
-    case ScriptKind::G4D: {
+    case PlotKind::GRAPH_4D: {
         // 3-d scatter coloured by the w-component, with a colourbar.
         call << "_sc = " << ax << ".scatter(" << bracketedRowCol(cols[0]) << ", "
              << bracketedRowCol(cols[1]) << ", " << bracketedRowCol(cols[2])
@@ -291,8 +279,8 @@ mplPlotCall(const GBasePlotter &p, ScriptKind k, const std::string &ax, const st
              << fig << ".colorbar(_sc, ax=" << ax << ")" << '\n'
              << "_c = matplotlib.colormaps[\"viridis\"](0.5)" << '\n';
     } break;
-    case ScriptKind::HIST1D:
-    case ScriptKind::HIST1I: {
+    case PlotKind::HIST_1D:
+    case PlotKind::HIST_1I: {
         // A 1-d histogram of the raw samples (float64 or int32); same matplotlib call.
         // A histogram spec always carries its bin counts; the fallback is unreachable
         call << "_a = " << ax << ".hist(" << bracketedRowCol(cols[0])
@@ -300,7 +288,7 @@ mplPlotCall(const GBasePlotter &p, ScriptKind k, const std::string &ax, const st
              << rangeArgument(spec, false) << ", label=\"" << label << "\")" << '\n'
              << "_c = _a[2][0].get_facecolor()" << '\n';
     } break;
-    case ScriptKind::HIST2D: {
+    case PlotKind::HIST_2D: {
         // A histogram spec always carries its bin counts; the fallbacks are unreachable
         call << "_h = " << ax << ".hist2d(" << bracketedRowCol(cols[0]) << ", "
              << bracketedRowCol(cols[1]) << ", bins=[" << spec.n_bins_x.value_or(DEFAULT_N_BINS_GPD)
@@ -309,6 +297,9 @@ mplPlotCall(const GBasePlotter &p, ScriptKind k, const std::string &ax, const st
              << fig << ".colorbar(_h[3], ax=" << ax << ")" << '\n'
              << "_c = matplotlib.colormaps[\"viridis\"](0.5)" << '\n';
     } break;
+    case PlotKind::FUNCTION_1D:
+    case PlotKind::FUNCTION_2D:
+        break; // refused by scriptKindOf()
     }
     return call.str();
 }
@@ -340,9 +331,9 @@ std::string GMatplotlibEmitter::emitDocument(const GPlotDesigner &gpd) const {
     // Validate ALL plotters (and their secondaries) up front, so a partial script is
     // never produced for an unsupported plotter type; a 2-d and a 3-d plotter cannot
     // share one pad (one is a flat Axes, the other an mplot3d Axes).
-    validateScriptPads(gpd.plotters_cnt_, true, "GMatplotlibEmitter::emitDocument()", "matplotlib");
+    validateScriptPads(gpd.plotters_cnt_, MATPLOTLIB_BACKEND);
     warnPadOverflow(
-        "GMatplotlibEmitter::emitDocument()",
+        MATPLOTLIB_BACKEND.where,
         gpd.canvasLabel(),
         gpd.plotters_cnt_.size(),
         max_plots
@@ -388,8 +379,7 @@ std::string GMatplotlibEmitter::emitDocument(const GPlotDesigner &gpd) const {
         const std::size_t pad_idx =
             static_cast<std::size_t>(idx) + 1; // matplotlib subplot indices start at 1
 
-        const ScriptKind k =
-            classifyForScript(*p, true, "GMatplotlibEmitter::emitDocument()", "matplotlib");
+        const PlotKind k = scriptKindOf(*p, MATPLOTLIB_BACKEND);
         const bool three_d = isThreeDimensionalScript(k);
 
         result << "ax = fig.add_subplot(" << rows << ", " << cols << ", " << pad_idx
@@ -415,17 +405,7 @@ std::string GMatplotlibEmitter::emitDocument(const GPlotDesigner &gpd) const {
         result << "_colours = []" << '\n'
                << mplPlotCall(*p, k, "ax", "fig") << "_colours.append(_c)" << '\n';
         for(const auto &sp : p->secondaryPlotters()) {
-            result << mplPlotCall(
-                          *sp,
-                          classifyForScript(
-                              *sp,
-                              true,
-                              "GMatplotlibEmitter::emitDocument()",
-                              "matplotlib"
-                          ),
-                          "ax",
-                          "fig"
-                      )
+            result << mplPlotCall(*sp, scriptKindOf(*sp, MATPLOTLIB_BACKEND), "ax", "fig")
                    << "_colours.append(_c)" << '\n';
         }
         // The legend the description lists (GBasePlotter::legendEntries()), with samples made from

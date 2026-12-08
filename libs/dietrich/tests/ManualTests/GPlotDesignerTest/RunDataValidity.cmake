@@ -16,22 +16,11 @@
 #
 ################################################################################
 
+include("${CMAKE_CURRENT_LIST_DIR}/GpdValidityCommon.cmake")
+
 # 1. Run the generator -> WORKDIR/result_data.csv and WORKDIR/result_data.npz
 #    (it also writes result.C / result.gp / result.py).
-execute_process(
-	COMMAND "${GEN_EXE}"
-	WORKING_DIRECTORY "${WORKDIR}"
-	RESULT_VARIABLE gen_rc
-)
-if(NOT gen_rc EQUAL 0)
-	message(FATAL_ERROR "GPlotDesignerTest generator failed (rc=${gen_rc})")
-endif()
-if(NOT EXISTS "${WORKDIR}/result_data.npz")
-	message(FATAL_ERROR "generator did not produce result_data.npz in ${WORKDIR}")
-endif()
-if(NOT EXISTS "${WORKDIR}/result_data.csv")
-	message(FATAL_ERROR "generator did not produce result_data.csv in ${WORKDIR}")
-endif()
+gpd_run_generator(result_data.npz result_data.csv)
 
 # 2. Write the Python validation script. It loads the .npz and asserts the known
 #    series_0 (a GGraph2D with x=[0..4, 5, 6], y=[0,0.5,1,1.5,2, 1/3, 0.1+0.2]) round-trips exactly,

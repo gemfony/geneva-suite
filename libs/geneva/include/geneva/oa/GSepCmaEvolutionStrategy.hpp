@@ -235,7 +235,7 @@ private:
     // (GPopulationToolsTests.cpp); no public function ranks the offspring alone.
     friend struct GSepCmaEvolutionStrategyTestAccess;
 
-    /** @brief Single declaration of this class'es local data members (drives serialize/load/compare). */
+    /** @brief Single declaration of this class's local data members (drives serialize/load/compare). */
     // The member list is written ONCE, in the static template helper below; the two localMembers_()
     // overloads are trivial forwarders. self_type is deduced as the (const) class type.
     template <typename self_type>
