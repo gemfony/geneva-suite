@@ -37,6 +37,7 @@
 #include "common/GJsonIO.hpp"
 #include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
+#include "courtier/batch/GProgramBackendT.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include <algorithm>
@@ -75,12 +76,6 @@ static std::vector<std::string> customOptionArguments(const std::string &custom_
     }
     return words;
 }
-
-/******************************************************************************/
-/**
- * @brief The name of the result file of an evaluation in its run directory
- */
-static constexpr std::string_view RESULT_FILE = "result.json";
 
 /**
  * @brief The name of the setup file in the run directory of --setup
@@ -262,8 +257,10 @@ std::size_t GExternalEvaluatorIndividual::nExpectedResults() const {
 /**
  * @brief The actual fitness calculation takes place in an external program.
  *
- * The parameters are written into a run directory of this evaluation (Gem::Common::runWithFileExchange),
- * the program runs within the evaluation time limit, and the result file it writes there is parsed.
+ * The candidate is evaluated as a batch of one by the program backend of the batch consumer
+ * (Gem::Courtier::Batch::evaluateWithProgram()), which writes the parameter document, runs the
+ * program in a run directory of this evaluation within the evaluation time limit, and reads the
+ * result document: one way to evaluate an external program, whether one candidate or a whole batch.
  * A program that fails (exit status, signal, time limit), a missing or malformed result and an
  * individual the program marks as invalid throw: the processing records the failure on the
  * individual, which this function only reads.
@@ -271,123 +268,31 @@ std::size_t GExternalEvaluatorIndividual::nExpectedResults() const {
  * @return The full per-criterion raw result vector obtained from the external evaluation program
  */
 std::vector<double> GExternalEvaluatorIndividual::evaluate() const {
-    namespace Json = boost::json;
-
-    // Transform this object into a JSON batch document
-    Json::object batch_out;
-    batch_out["dataType"] = "run_parameters";
-    batch_out["run_id"] = this->runId();
-    batch_out["n_individuals"] = static_cast<std::size_t>(1);
-    batch_out["individuals"] = Json::array{this->toJSON()};
-
-    std::string const parameter_file = parameter_file_base_name_ + ".json";
-    Gem::Common::GFileExchangeSpec spec;
-    spec.program = program_name_;
-    spec.arguments = customOptionArguments(custom_options_);
-    spec.arguments.emplace_back("--evaluate");
-    spec.arguments.push_back(runFileArgument("--input=", parameter_file));
-    spec.arguments.push_back(runFileArgument("--output=", RESULT_FILE));
-    spec.inputs.emplace_back(parameter_file, Gem::Common::prettyPrintJson(batch_out));
-    spec.result = RESULT_FILE;
-    spec.limits.time_limit = evaluation_time_limit_;
-    spec.keep = not remove_exec_temporaries_;
-
-    auto const run = Gem::Common::runWithFileExchange(spec, ".");
-
-    if(not succeeded(run.program)) {
+    Gem::Courtier::Batch::GProgramBackendConfig const program{
+        .program_name = program_name_,
+        .custom_options = custom_options_,
+        .remove_exec_temporaries = remove_exec_temporaries_,
+        .evaluation_time_limit = Gem::Common::GHmsDuration{evaluation_time_limit_}
+    };
+    std::vector<double> const values = this->parameterValues<double>();
+    Gem::Courtier::Batch::ProgramBatchResults out = Gem::Courtier::Batch::evaluateWithProgram(
+        program,
+        values,
+        1,
+        values.size(),
+        {},
+        this->numberOfResults(),
+        run_id_,
+        parameter_file_base_name_ + ".json"
+    );
+    if(not out.failures.front().empty()) {
         // The processing records the failure on the individual (evaluate() reads it only)
         throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer() << failureOf(
-                "In GExternalEvaluatorIndividual::evaluate(): the external program " +
-                    Gem::Common::howItEnded(run.program, evaluation_time_limit_),
-                run
-            )
+            Gem::Common::GErrorStreamer()
+            << "In GExternalEvaluatorIndividual::evaluate(): " << out.failures.front()
         );
     }
-    if(not run.result) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer() << failureOf(
-                "In GExternalEvaluatorIndividual::evaluate(): the external program exited with 0 "
-                "but wrote no result file " +
-                    std::string(RESULT_FILE),
-                run
-            )
-        );
-    }
-    return this->parseExternalResults_(*run.result, run.program.command);
-}
-
-/******************************************************************************/
-/**
- * @brief Parses the external evaluation result document into the per-criterion result vector,
- * validating the individual count / result count and honouring the individual's isValid flag
- * (an invalid result throws). Extracted from evaluate() (the result-parse branch).
- *
- * @param result_text The JSON result document written by the external evaluation program
- * @param command The command that wrote it, for messages
- * @return The per-criterion result vector
- */
-std::vector<double> GExternalEvaluatorIndividual::parseExternalResults_(
-    const std::string &result_text,
-    const std::string &command
-) const {
-    namespace Json = boost::json;
-
-    // Parse the results (GJsonIO throws a GException naming the command on a malformed document)
-    Json::value const result_doc =
-        Gem::Common::parseJsonString(result_text, "the result file of " + command);
-
-    std::size_t const n_results = this->numberOfResults();
-    std::vector<double> results(n_results, 0.);
-    try {
-        Json::object const &root = result_doc.as_object();
-
-        // Check that only a single result individual was returned
-        const auto n_external_individuals = root.at("n_individuals").to_number<std::size_t>();
-        if(1 != n_external_individuals) {
-            throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer()
-                << "Number of result individuals != 1: " << n_external_individuals << '\n'
-            );
-        }
-
-        Json::object const &result_individual = root.at("individuals").as_array().at(0).as_object();
-
-        // Check that the number of results provided by the result file matches the number of expected results
-        const auto external_n_results = result_individual.at("n_results").to_number<std::size_t>();
-        if(external_n_results != n_results) {
-            throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer()
-                << "Result file provides n_results = " << external_n_results << '\n'
-                << "while we expected " << n_results << '\n'
-            );
-        }
-
-        // An individual the program marks as invalid fails its evaluation; the processing records
-        // the failure on it
-        if(not result_individual.at("isValid").as_bool()) {
-            throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer()
-                << "In GExternalEvaluatorIndividual::evaluate():" << '\n'
-                << "individuals[0].isValid is \"false\"" << '\n'
-            );
-        }
-
-        Json::array const &results_node = result_individual.at("results").as_array();
-        for(std::size_t res = 0; res < n_results; res++) {
-            results[res] = results_node.at(res).as_object().at("rawResult").to_number<double>();
-        }
-    }
-    catch(const Gem::Common::GException &) {
-        throw; // re-throw our own diagnostics untouched
-    }
-    catch(const std::exception &e) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer() << "Error reading the result file of " << command << '\n'
-                                          << "with message " << e.what() << '\n'
-        );
-    }
-    return results;
+    return std::move(out.results);
 }
 
 /******************************************************************************/

@@ -92,17 +92,14 @@ that starts further programs passes the signal on to them or replaces itself wit
   "run_id": "0",
   "n_individuals": 1,
   "individuals": [ {
-    "iteration": 3,
     "nVars": 2,
     "vars": [ { "value": 0.42, "type": "double" }, { "value": -1.7, "type": "double" } ],
-    "n_results": 1,
-    ...
+    "n_results": 1
   } ]
 }
 ```
 
-The values of `vars` are in the order of the setup's variables. The individual carries further fields
-(its state and its last results); a program needs only `vars`.
+The values of `vars` are in the order of the setup's variables.
 
 ## The result document (program -> Geneva, `--evaluate`)
 
@@ -119,14 +116,27 @@ The values of `vars` are in the order of the setup's variables. The individual c
 }
 ```
 
-- `n_individuals` is 1, `n_results` equals the setup's.
+- `n_individuals` and the entries of `individuals` are those of the parameter document, in its
+  order; `n_results` equals the setup's.
 - `rawResult` is the fitness of each criterion, one entry of `results` per criterion.
 - `isValid: false` marks a candidate the program could not evaluate: it gets the worst fitness, and no
   `results` are read.
 - A missing or malformed result file after an exit with 0 is an error naming the command.
 
-The archive document (`--archive`) has the shape of the parameter document with `"dataType":
-"archive_data"` and one entry in `individuals` per best candidate.
+The archive document (`--archive`) has `"dataType": "archive_data"` and one entry in `individuals`
+per best candidate, with its values in `vars` and its results in `results`.
+
+## A whole batch in one call
+
+The batch consumer's backend `program` (`--consumer batch`, `"backend": "program"` in
+`config/GBatchConsumer.json`) calls the same program with `--evaluate` once for a whole batch of
+candidates, and the individual above evaluates its one candidate through the same code: the parameter
+document then carries one entry in `individuals` per candidate (`n_individuals` the size of the batch),
+and the result document answers each in the same order. `isValid: false` fails its candidate alone; a
+failed call fails the whole batch. The backend's keys `program_name`, `custom_options`,
+`evaluation_time_limit` and `remove_exec_temporaries` are in `config/GProgramBackend.json` and mean
+what they mean above. When the problem has constants, they reach the program as one more file of raw
+bytes, `--constants=FILE`.
 
 ## A minimal program
 
