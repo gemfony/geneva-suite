@@ -326,7 +326,7 @@ protected:
                 OA::readAdaptionSigmas(
                     this->population().at(ci)->scratch(),
                     *this->adaptionConfig(),
-                    "GDoubleGaussAdaptor"
+                    Gem::Geneva::Genome::ChannelTag::DOUBLE
                 )
             );
         }

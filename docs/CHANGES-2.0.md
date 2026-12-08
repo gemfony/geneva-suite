@@ -2113,7 +2113,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | hook `informationFunction_(infoMode, const GOptimizationAlgorithmBase *)`, public `informationFunction()` | `observe_(InfoMode when, const GOptimizationAlgorithmBase &algorithm)`, public `observe()` |
   | `infoMode::INFOINIT` / `INFOPROCESSING` / `INFOEND` | `InfoMode::INIT` / `ITERATION` / `END` |
   | `GNAdpationsLogger`, `GAllSolutionFileLogger`, `GProcessingTimesLogger` | `GNAdaptionsMonitor`, `GAllSolutionsMonitor`, `GProcessingTimesMonitor` |
-  | `GProgressPlotterT` / `GProgressPlotter`, `GAdaptorPropertyLoggerT` / `GAdaptorPropertyLogger` | `GProgressPlotMonitorT` / `GProgressPlotMonitor`, `GAdaptorPropertyMonitorT` (the alias that added nothing is gone) |
+  | `GProgressPlotterT` / `GProgressPlotter`, `GAdaptorPropertyLoggerT` / `GAdaptorPropertyLogger` | `GProgressPlotMonitor`, `GAdaptorPropertyMonitor` (neither a template any more; see the monitors in section 9) |
   | `GAllSolutionsMonitor`: `setBoundaries(v)`, `getBoundaries()`, `boundariesActive()`, `setBoundariesInactive()` | `setFitnessThresholds(std::optional<std::vector<double>>)` (null: every solution), `fitnessThresholds()` |
   | `GAllSolutionsMonitor`: `setUseTrueFitness()` / `getUseTrueFitness()`, `setPrintInitial()` / `getPrintInitial()` | `setUseRawFitness()` / `usesRawFitness()`, `setRecordInitial()` / `recordsInitial()` |
   | `setCanvasDimensions(std::tuple)` of the plotting monitors | `setCanvasDimensions(x, y)` only |
@@ -2306,9 +2306,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   algorithm starts at 0. GOptimizer tells every algorithm how many iterations of the chain ran before
   it (`setChainOffset()`); a checkpoint carries that number, so a run resumed from a checkpoint
   of a later algorithm goes on counting where it stood. A copy of a monitor has no stream of its own. The default stream
-  names: `GFitnessMonitor` "best_fitness" (it now writes its data), `GProgressPlotMonitorT`
+  names: `GFitnessMonitor` "best_fitness" (it now writes its data), `GProgressPlotMonitor`
   "progress", `GAllSolutionsMonitor` "all_solutions", `GNAdaptionsMonitor` "n_adaptions",
-  `GAdaptorPropertyMonitorT` "adaptor_properties", `GProcessingTimesMonitor` "processing_times",
+  `GAdaptorPropertyMonitor` "adaptor_properties", `GProcessingTimesMonitor` "processing_times",
   `GMetaOptimizationMonitor` "meta_optimization"; `setStreamName()` changes it. `GStandardMonitor` writes
   its summary through the logger, as before, and is registered only when a program registers it.
 - **`record_best_fitness` in `GOptimizer.json`** (default `false`) registers a `GFitnessMonitor`
@@ -2324,18 +2324,30 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `setPrintWithCommas()`, `setShowIterationBoundaries()` -- a CSV file has a header line and
   commas); `GProcessingTimesMonitor`'s two canvases (one plot now:
   `setCanvasDimensions()`). Constructors: `GAllSolutionsMonitor(fitness_thresholds)`,
-  `GAdaptorPropertyMonitorT(adaptor_name, property)`, `GProcessingTimesMonitor(n_bins_x, n_bins_y)`. The constants `DEFAULTROOTRESULTFILEOM`, `DEFAULTXDIMOM` and
+  `GAdaptorPropertyMonitor(channel)`, `GProcessingTimesMonitor(n_bins_x, n_bins_y)`. The constants `DEFAULTROOTRESULTFILEOM`, `DEFAULTXDIMOM` and
   `DEFAULTYDIMOM` are gone. 1.99 keeps no archive compatibility: a checkpoint written before
   this change that holds such a monitor is not meant to load.
 - **Corrected on the way.** The progress plotter of a GOptimizer chain kept only the last algorithm's
-  data; `GNAdaptionsMonitor` and `GAdaptorPropertyMonitorT` shared the default file `NAdaptions.C`.
-  `GAdaptorPropertyMonitorT` with `setMonitorBestOnly()` records the sigma the best individual
+  data; `GNAdaptionsMonitor` and `GAdaptorPropertyMonitor` shared the default file `NAdaptions.C`.
+  `GAdaptorPropertyMonitor` with `setMonitorBestOnly()` records the sigma the best individual
   carries (from its archive entry), no longer the configured start sigma.
   A CSV row whose text holds a line break spans several lines of the file; it is now read as one
   row, so it survives the cut-back of a resumed file and reaches `GCsvSink::readRows()` and the
   plot of a resumed stream. A stream one of whose sinks fails to open takes no further row
   (before, the next rows went to sinks that were never opened), and the end of a handle and
   `closeAll()` report a failure of a sink of any type through the log.
+- **The monitors share what they had each.** `GRecordingMonitor` holds the stream and its name
+  (`setStreamName()`, `streamName()`) of every recording monitor, `GPlottingMonitor` the canvas
+  (`setCanvasDimensions()`, `canvasDimensions()`) and the print command (`setAddPrintCommand()`,
+  `addPrintCommand()`) of those that draw; `GProcessingTimesMonitor` gains the print command.
+  `GProgressPlotMonitorT<fp_type>` is `GProgressPlotMonitor`, for double variables (the only type
+  registered for a checkpoint); a profiled variable without a name is "var<index>" on its axis as in
+  its column, and `getLabel()` is gone. `GAdaptorPropertyMonitorT<num_type>`, whose parameter was not
+  used, is `GAdaptorPropertyMonitor`: it records the sigmas of one value channel
+  (`setChannel(Genome::ChannelTag)`, double by default; the bool channel is refused), in place of an
+  adaptor name and a property name of which only "GDoubleGaussAdaptor", "GFloatGaussAdaptor",
+  "GInt32GaussAdaptor" and "sigma" recorded anything -- every other value recorded nothing, without a
+  word. `readAdaptionSigmas()` takes the channel in place of the adaptor name.
 - **The log file is a stream.** `GRecordLogTarget` (columns time, severity, source, text; plain
   text with `GTextSink`) replaces `GFileLogger`; a target may override `log(message, LogType)`.
 - **courtier's end-of-run report.** When the launcher releases a consumer that counts something,

@@ -44,10 +44,13 @@
 
 // Geneva headers go here
 #include "common/GCommonMathHelperFunctionsT.hpp"
+#include "common/GErrorStreamer.hpp"
+#include "common/GExceptions.hpp"
 #include "geneva/genome/GAdaptionAuxKeys.hpp"
 #include "geneva/genome/GAdaptionKernels.hpp"
 #include "geneva/genome/GAuxiliaryStore.hpp"
 #include "geneva/genome/GGenome.hpp"
+#include "geneva/genome/GGenomeLayout.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "hap/GRandomBase.hpp"
 #include "hap/GRandomLeasePool.hpp"
@@ -330,52 +333,53 @@ void resetAdaptionState(Genome::GAuxiliaryStore &scratch, const GAdaptionConfig 
 
 /******************************************************************************/
 /**
- * @brief Reads the current per-group sigma of a named Gauss adaptor from an OA-owned adaption-state
- * store (the slot's scratch — one entry per Gauss group), for the pluggable monitors and the in-fitness
- * sigma logging. Recognised names: "GDoubleGaussAdaptor",
- * "GFloatGaussAdaptor", "GInt32GaussAdaptor". Sigmas are returned as double (the float sigma widened).
- * An individual detached from its slot (a transport copy or a standalone individual) carries no
- * adaption state, and nothing is read for it.
+ * @brief Reads the current sigma of every Gauss group of one value channel (double, float or int32)
+ * from an OA-owned adaption-state store (the slot's scratch), for the pluggable monitors. The sigmas
+ * are returned as double, in the order of the channel's Gauss groups. An individual detached from its
+ * slot (a transport copy or a standalone individual) carries no adaption state, and nothing is read
+ * for it. The bool channel has no Gauss adaption and is refused.
+ *
+ * @param scratch The auxiliary store of the individual
+ * @param cfg The configuration, for the channel's groups
+ * @param channel The value channel
+ * @return The sigmas of the channel's Gauss groups
  */
 inline std::vector<double> readAdaptionSigmas(
     const Genome::GAuxiliaryStore &scratch,
     const GAdaptionConfig &cfg,
-    const std::string &adaptor_name
+    Genome::ChannelTag channel
 ) {
     using namespace Gem::Geneva::Genome;
     std::vector<double> out;
-
-    if(adaptor_name == "GDoubleGaussAdaptor" && scratch.hasAux(AUX_KEY_GAUSS_DOUBLE)) {
-        std::span<const GaussState<double>> const states =
-            scratch.metaRecords<GaussState<double>>(AUX_KEY_GAUSS_DOUBLE);
-        const auto &groups = cfg.doubleGroups();
-        for(std::size_t gi = 0; gi < groups.size(); ++gi) {
-            if(groups[gi].has_gauss) {
-                out.push_back(states[gi].sigma);
-            }
+    const auto read = [&]<typename T>(const std::vector<GroupSpec<T>> &groups, AuxKey key) {
+        using state_type = GaussState<adaption_fp_t<T>>;
+        if(not scratch.hasAux(key)) {
+            return;
         }
-    }
-    else if(adaptor_name == "GFloatGaussAdaptor" && scratch.hasAux(AUX_KEY_GAUSS_FLOAT)) {
-        std::span<const GaussState<float>> const states =
-            scratch.metaRecords<GaussState<float>>(AUX_KEY_GAUSS_FLOAT);
-        const auto &groups = cfg.floatGroups();
+        std::span<const state_type> const states = scratch.metaRecords<state_type>(key);
         for(std::size_t gi = 0; gi < groups.size(); ++gi) {
             if(groups[gi].has_gauss) {
                 out.push_back(static_cast<double>(states[gi].sigma));
             }
         }
+    };
+    switch(channel) {
+    case ChannelTag::DOUBLE:
+        read(cfg.doubleGroups(), AUX_KEY_GAUSS_DOUBLE);
+        break;
+    case ChannelTag::FLOAT:
+        read(cfg.floatGroups(), AUX_KEY_GAUSS_FLOAT);
+        break;
+    case ChannelTag::INT32:
+        read(cfg.int32Groups(), AUX_KEY_GAUSS_INT);
+        break;
+    case ChannelTag::BOOL:
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
+            << "readAdaptionSigmas(): the bool channel has no Gauss adaption, and so no sigma"
+            << '\n'
+        );
     }
-    else if(adaptor_name == "GInt32GaussAdaptor" && scratch.hasAux(AUX_KEY_GAUSS_INT)) {
-        std::span<const GaussState<double>> const states =
-            scratch.metaRecords<GaussState<double>>(AUX_KEY_GAUSS_INT);
-        const auto &groups = cfg.int32Groups();
-        for(std::size_t gi = 0; gi < groups.size(); ++gi) {
-            if(groups[gi].has_gauss) {
-                out.push_back(states[gi].sigma);
-            }
-        }
-    }
-
     return out;
 }
 

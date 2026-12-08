@@ -37,6 +37,7 @@ SET ( OPTIMIZATIONSOURCES
     oa/GAdaption.cpp
     oa/GMonitorBase.cpp
     oa/GMonitorStream.cpp
+    oa/GRecordingMonitor.cpp
     oa/GPluggableOptimizationMonitors.cpp
     oa/GPostProcessorT.cpp
     oa/GOptimizationAlgorithmBase.cpp

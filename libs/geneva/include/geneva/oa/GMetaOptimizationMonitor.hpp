@@ -41,9 +41,8 @@
 
 // Geneva headers go here
 #include "common/GReflectiveInterfaceT.hpp"
-#include "geneva/oa/GMonitorBase.hpp"
-#include "geneva/oa/GMonitorStream.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
+#include "geneva/oa/GRecordingMonitor.hpp"
 
 namespace Gem::Geneva {
 
@@ -55,24 +54,22 @@ namespace Gem::Geneva {
  * and each knob over the iterations ("<stream>.C"; with more than one candidate per iteration as
  * points, else as curves). The columns of the knobs come from the first candidate it sees; it serves
  * every umbrella that implements OA::GMetaUmbrellaI (GMetaOptimizerIndividualT and
- * GMetaOptimizerProgramIndividual) and refuses another individual. Its stream (default
- * "meta_optimization") is declared at the first INIT, ends with the run, and a run resumed from a
- * checkpoint appends to it.
+ * GMetaOptimizerProgramIndividual) and refuses another individual. Its stream has the default name
+ * "meta_optimization" (GRecordingMonitor).
  */
+// clang-format off
 class GMetaOptimizationMonitor // NOLINT(cppcoreguidelines-special-member-functions)
   : public Gem::Common::GReflectiveInterfaceT<
         GMetaOptimizationMonitor,
-        Gem::Geneva::OptimizationAlgorithms::GMonitorBase> {
+        Gem::Geneva::GRecordingMonitor> {
+    // clang-format on
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
     /** @brief Single declaration of this class's local data members; the stream is transient */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        return std::make_tuple(
-            Gem::Common::makeMember("n_best_", self.n_best_),
-            Gem::Common::makeMember("stream_name_", self.stream_name_)
-        );
+        return std::make_tuple(Gem::Common::makeMember("n_best_", self.n_best_));
     }
     ///////////////////////////////////////////////////////////////////////
 
@@ -80,15 +77,12 @@ public:
     /** @brief The class name, consumed by the generated name_() and compare token */
     static constexpr std::string_view class_name = "GMetaOptimizationMonitor";
 
-    GMetaOptimizationMonitor() = default;
+    /** @brief A monitor with the default stream name "meta_optimization" */
+    GMetaOptimizationMonitor();
     /** @brief The copy constructor; the copy has no stream of its own (GMonitorStream) */
     GMetaOptimizationMonitor(const GMetaOptimizationMonitor &cp) = default;
     ~GMetaOptimizationMonitor() override = default;
 
-    /** @brief Sets the name of the stream, which also names its files */
-    void setStreamName(std::string stream_name);
-    /** @brief The name of the stream */
-    [[nodiscard]] std::string streamName() const;
     /** @brief Sets how many of the best candidates of an iteration are recorded (at least 1) */
     void setNBest(std::size_t n_best);
     /** @brief How many of the best candidates of an iteration are recorded */
@@ -98,9 +92,7 @@ private:
     /** @brief Declares the stream at the first INIT and records the best at ITERATION */
     void observe_(InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override;
 
-    std::size_t n_best_ = 3;                        ///< The candidates recorded per iteration
-    std::string stream_name_ = "meta_optimization"; ///< The name of the stream
-    OA::GMonitorStream stream_; ///< transient: the stream of the running job; a copy has none
+    std::size_t n_best_ = 3; ///< The candidates recorded per iteration
 };
 
 /******************************************************************************/
