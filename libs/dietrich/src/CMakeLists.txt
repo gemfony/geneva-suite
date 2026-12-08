@@ -31,11 +31,11 @@ SET ( DIETRICHSOURCES
 	GDataLog.cpp
 	GPlotPad.cpp
 	GPlotSink.cpp
-	GRootEmitter.cpp
-	GGnuplotEmitter.cpp
-	GMatplotlibEmitter.cpp
-	GOctaveEmitter.cpp
-	GDataEmitter.cpp
+	GRootBackend.cpp
+	GGnuplotBackend.cpp
+	GMatplotlibBackend.cpp
+	GOctaveBackend.cpp
+	GDataExport.cpp
 )
 
 set_source_files_properties(

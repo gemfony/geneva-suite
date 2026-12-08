@@ -1,6 +1,6 @@
 ################################################################################
 #
-# Driver for the GPlotDesignerDataValidity ctest. It confirms that the raw series
+# Driver for the GDataLogDataValidity ctest. It confirms that the raw series
 # data dietrich exports (via the CSV and NPZ backends) is CORRECT in
 # BOTH formats:
 #   - result_data.npz : a binary numpy .npz archive, built by hand (an uncompressed
@@ -16,16 +16,16 @@
 #
 ################################################################################
 
-include("${CMAKE_CURRENT_LIST_DIR}/GpdValidityCommon.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/FigureValidityCommon.cmake")
 
 # 1. Run the generator -> WORKDIR/result_data.csv and WORKDIR/result_data.npz
 #    (it also writes result.C / result.gp / result.py).
-gpd_run_generator(result_data.npz result_data.csv)
+figure_run_generator(result_data.npz result_data.csv)
 
 # 2. Write the Python validation script. It loads the .npz and asserts the known
 #    series_0 (a 2-d graph with x=[0..4, 5, 6], y=[0,0.5,1,1.5,2, 1/3, 0.1+0.2]) round-trips exactly,
 #    that the manifest member is present, and that the CSV holds the same values.
-file(WRITE "${WORKDIR}/gpd_data_validate.py"
+file(WRITE "${WORKDIR}/figure_data_validate.py"
 "import numpy, zipfile, json, sys\n"
 "\n"
 "# --- NPZ: binary round-trip ---\n"
@@ -109,12 +109,12 @@ file(WRITE "${WORKDIR}/gpd_data_validate.py"
 "assert cman['canvas']['c_y_div'] == 2, cman['canvas']\n"
 "for m in (cman, man):\n"
 "    assert '_data[\"series_0\"][:, 0]' in m['matplotlib'], 'no export script: ' + repr(list(m.keys()))\n"
-"print('GPlotDesignerDataValidity: numpy round-trip exact; CSV values matched; the manifests carry the script.')\n"
+"print('GDataLogDataValidity: numpy round-trip exact; CSV values matched; the manifests carry the script.')\n"
 )
 
 # 3. Run it through python3. A Traceback / AssertionError -> failure.
 execute_process(
-	COMMAND "${PYTHON_EXE}" gpd_data_validate.py
+	COMMAND "${PYTHON_EXE}" figure_data_validate.py
 	WORKING_DIRECTORY "${WORKDIR}"
 	RESULT_VARIABLE _py_rc
 	OUTPUT_VARIABLE _out
@@ -132,4 +132,4 @@ if(NOT _py_rc EQUAL 0)
 		"python3 exited non-zero (rc=${_py_rc}) -- the exported data did not validate.\n"
 		"stdout:\n${_out}\nstderr:\n${_err}")
 endif()
-message(STATUS "GPlotDesignerDataValidity: ${_out}")
+message(STATUS "GDataLogDataValidity: ${_out}")

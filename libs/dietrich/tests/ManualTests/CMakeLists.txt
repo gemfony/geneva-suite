@@ -27,6 +27,6 @@
 #
 ################################################################################
 
-ADD_SUBDIRECTORY ( GPlotDesignerTest )
+ADD_SUBDIRECTORY ( GDataLogFigures )
 
 GEM_AGGREGATE_TARGET( "tests-dietrich-manual" )

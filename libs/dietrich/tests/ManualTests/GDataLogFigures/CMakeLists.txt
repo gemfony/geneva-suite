@@ -27,10 +27,10 @@
 #
 ################################################################################
 
-SET ( EXECUTABLENAME GPlotDesignerTest )
+SET ( EXECUTABLENAME GDataLogFigures )
 
 SET ( ${EXECUTABLENAME}_SRCS
-	GPlotDesignerTest.cpp
+	GDataLogFigures.cpp
 )
 
 ADD_EXECUTABLE(${EXECUTABLENAME}
@@ -52,11 +52,11 @@ GEM_TEST_SIZE(${EXECUTABLENAME} S)
 # for and CTest can overlap them freely, without a RESOURCE_LOCK. Every driver re-runs the
 # generator for itself, so a directory of its own costs nothing but the directory.
 #
-# GPD_VALIDITY_TEST(<test-name> <size> <driver-script> [extra -D args...]) registers one such driver:
+# FIGURE_VALIDITY_TEST(<test-name> <size> <driver-script> [extra -D args...]) registers one such driver:
 # it creates the private directory at configure time (a -P script cannot be relied on to create its own
 # working directory before CTest chdir's into it) and passes it as WORKDIR. <size> is the measured
 # S/M/L/XL size -- see the "Running the test suite" section of INSTALL.
-FUNCTION(GPD_VALIDITY_TEST _name _size _driver)
+FUNCTION(FIGURE_VALIDITY_TEST _name _size _driver)
 	SET(_workdir ${CMAKE_CURRENT_BINARY_DIR}/validity/${_name})
 	FILE(MAKE_DIRECTORY ${_workdir})
 	ADD_TEST(
@@ -79,7 +79,7 @@ ENDFUNCTION()
 FIND_PROGRAM(GEM_ROOT_EXECUTABLE NAMES root HINTS ENV ROOTSYS PATHS /opt/root/bin PATH_SUFFIXES bin)
 FIND_PROGRAM(GEM_XVFB_RUN NAMES xvfb-run)
 IF(GEM_ROOT_EXECUTABLE AND GEM_XVFB_RUN)
-	GPD_VALIDITY_TEST(GPlotDesignerRootValidity S RunRootValidity.cmake
+	FIGURE_VALIDITY_TEST(GDataLogRootValidity S RunRootValidity.cmake
 		-DROOT_EXE=${GEM_ROOT_EXECUTABLE}
 		-DXVFB_RUN=${GEM_XVFB_RUN})
 	MESSAGE(STATUS "dietrich: ROOT validity test ENABLED (root=${GEM_ROOT_EXECUTABLE})")
@@ -93,7 +93,7 @@ ENDIF()
 # off BOTH a produced PNG and a zero exit code.
 FIND_PROGRAM(GEM_GNUPLOT_EXECUTABLE NAMES gnuplot)
 IF(GEM_GNUPLOT_EXECUTABLE)
-	GPD_VALIDITY_TEST(GPlotDesignerGnuplotValidity S RunGnuplotValidity.cmake
+	FIGURE_VALIDITY_TEST(GDataLogGnuplotValidity S RunGnuplotValidity.cmake
 		-DGNUPLOT_EXE=${GEM_GNUPLOT_EXECUTABLE})
 	MESSAGE(STATUS "dietrich: gnuplot validity test ENABLED (gnuplot=${GEM_GNUPLOT_EXECUTABLE})")
 ELSE()
@@ -116,7 +116,7 @@ ELSE()
 	SET(GEM_MATPLOTLIB_RC 1)
 ENDIF()
 IF(GEM_PYTHON3_EXECUTABLE AND GEM_MATPLOTLIB_RC EQUAL 0)
-	GPD_VALIDITY_TEST(GPlotDesignerMatplotlibValidity S RunMatplotlibValidity.cmake
+	FIGURE_VALIDITY_TEST(GDataLogMatplotlibValidity S RunMatplotlibValidity.cmake
 		-DPYTHON_EXE=${GEM_PYTHON3_EXECUTABLE})
 	MESSAGE(STATUS "dietrich: matplotlib validity test ENABLED (python3=${GEM_PYTHON3_EXECUTABLE})")
 ELSE()
@@ -130,7 +130,7 @@ ENDIF()
 # otherwise.
 FIND_PROGRAM(GEM_OCTAVE_EXECUTABLE NAMES octave octave-cli)
 IF(GEM_OCTAVE_EXECUTABLE)
-	GPD_VALIDITY_TEST(GPlotDesignerOctaveValidity S RunOctaveValidity.cmake
+	FIGURE_VALIDITY_TEST(GDataLogOctaveValidity S RunOctaveValidity.cmake
 		-DOCTAVE_EXE=${GEM_OCTAVE_EXECUTABLE})
 	MESSAGE(STATUS "dietrich: Octave validity test ENABLED (octave=${GEM_OCTAVE_EXECUTABLE})")
 ELSE()
@@ -153,7 +153,7 @@ ELSE()
 	SET(GEM_NUMPY_RC 1)
 ENDIF()
 IF(GEM_PYTHON3_EXECUTABLE AND GEM_NUMPY_RC EQUAL 0)
-	GPD_VALIDITY_TEST(GPlotDesignerDataValidity S RunDataValidity.cmake
+	FIGURE_VALIDITY_TEST(GDataLogDataValidity S RunDataValidity.cmake
 		-DPYTHON_EXE=${GEM_PYTHON3_EXECUTABLE})
 	MESSAGE(STATUS "dietrich: data validity test ENABLED (python3=${GEM_PYTHON3_EXECUTABLE})")
 ELSE()
@@ -166,7 +166,7 @@ ENDIF()
 # numpy + matplotlib are all present; skipped gracefully otherwise. Keys off a produced (non-trivial) PNG,
 # a zero exit code AND the absence of a Python traceback.
 IF(GEM_PYTHON3_EXECUTABLE AND GEM_NUMPY_RC EQUAL 0 AND GEM_MATPLOTLIB_RC EQUAL 0)
-	GPD_VALIDITY_TEST(GPlotDesignerRenderValidity M RunRenderValidity.cmake
+	FIGURE_VALIDITY_TEST(GDataLogRenderValidity M RunRenderValidity.cmake
 		-DRENDER_PY=${CMAKE_SOURCE_DIR}/libs/dietrich/scripts/gem_plot_render.py
 		-DPYTHON_EXE=${GEM_PYTHON3_EXECUTABLE})
 	MESSAGE(STATUS "dietrich: render validity test ENABLED (python3=${GEM_PYTHON3_EXECUTABLE})")

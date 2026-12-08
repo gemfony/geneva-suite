@@ -1,25 +1,25 @@
 ################################################################################
 #
-# Driver for the GPlotDesignerOctaveValidity ctest. It confirms that the Octave /
+# Driver for the GDataLogOctaveValidity ctest. It confirms that the Octave /
 # MATLAB script dietrich writes (via the OCTAVE backend) is VALID, RENDERING
 # input by running it through the real `octave` and checking the rendered artifact.
 #
 # The generated script is terminal-agnostic (it builds the figure but does NOT call
 # print / saveas); this driver prepends a headless setup (invisible figures + the
 # gnuplot graphics toolkit when available, so no X display is needed) and appends a
-# `print('-dpng', 'gpd_oct.png')`. Success is asserted via a zero exit code, a produced
+# `print('-dpng', 'figure_oct.png')`. Success is asserted via a zero exit code, a produced
 # (non-trivial) PNG AND the absence of an Octave error in stderr; a probe after the print
 # then checks every legend against the line objects of its axes, which is what catches an
-# emitter whose legend names nothing the figure draws.
+# backend whose legend names nothing the figure draws.
 #
 # Inputs (passed via -D): GEN_EXE, OCTAVE_EXE, WORKDIR.
 #
 ################################################################################
 
-include("${CMAKE_CURRENT_LIST_DIR}/GpdValidityCommon.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/FigureValidityCommon.cmake")
 
 # 1. Run the generator -> WORKDIR/result.m (it also writes result.C / result.gp / result.py).
-gpd_run_generator(result.m)
+figure_run_generator(result.m)
 
 # 2. Build a probe script: a headless preamble (invisible figures + the gnuplot toolkit
 #    when present, both no-ops when unsupported), the generated terminal-agnostic body,
@@ -39,7 +39,7 @@ for leg_ = findobj(gcf, 'Tag', 'legend')'
    for k_ = 1:numel(names_)
       if any(strcmp(shown_, names_{k_})), keyed_ = keyed_ + 1; end
    end
-   printf('GPD-OCT-LEGEND %d %d\n', numel(names_), keyed_);
+   printf('FIG-OCT-LEGEND %d %d\n', numel(names_), keyed_);
 end
 % The generator marks one point of a 2-d and one of a 3-d pad with a labelled star
 stars_ = numel(findobj(gcf, 'Type', 'line', 'Marker', 'p'));
@@ -47,15 +47,15 @@ labels_ = 0;
 for t_ = findobj(gcf, 'Type', 'text')'
    if any(strcmp(strtrim(get(t_, 'string')), {'maximum', 'start'})), labels_ = labels_ + 1; end
 end
-printf('GPD-OCT-MARKERS %d %d\n', stars_, labels_);
+printf('FIG-OCT-MARKERS %d %d\n', stars_, labels_);
 ]=])
-file(WRITE "${WORKDIR}/gpd_oct_validate.m"
-	"set(0, 'defaultfigurevisible', 'off');\ntry; graphics_toolkit('gnuplot'); catch; end;\n${_script}\nprint('-dpng', 'gpd_oct.png');\n${_legend_probe}")
-file(REMOVE "${WORKDIR}/gpd_oct.png")
+file(WRITE "${WORKDIR}/figure_oct_validate.m"
+	"set(0, 'defaultfigurevisible', 'off');\ntry; graphics_toolkit('gnuplot'); catch; end;\n${_script}\nprint('-dpng', 'figure_oct.png');\n${_legend_probe}")
+file(REMOVE "${WORKDIR}/figure_oct.png")
 
 # 3. Run it through octave headless (no window system needed).
 execute_process(
-	COMMAND "${OCTAVE_EXE}" --norc --no-window-system gpd_oct_validate.m
+	COMMAND "${OCTAVE_EXE}" --norc --no-window-system figure_oct_validate.m
 	WORKING_DIRECTORY "${WORKDIR}"
 	RESULT_VARIABLE _oct_rc
 	OUTPUT_VARIABLE _out
@@ -82,22 +82,22 @@ if(_err_check MATCHES "(^|\n)error:" OR _err_check MATCHES "(^|\n)parse error:")
 endif()
 
 # 5. Validate via both octave's exit code and the rendered artifact.
-gpd_check_picture(octave "${_oct_rc}" gpd_oct.png "${_out}" "${_err}")
+figure_check_picture(octave "${_oct_rc}" figure_oct.png "${_out}" "${_err}")
 # 6. Every text of every legend names a line object, which the gnuplot toolkit keys.
-string(REGEX MATCHALL "GPD-OCT-LEGEND [0-9]+ [0-9]+" _legends "${_out}")
+string(REGEX MATCHALL "FIG-OCT-LEGEND [0-9]+ [0-9]+" _legends "${_out}")
 if(NOT _legends)
 	message(FATAL_ERROR "octave reported no legend, but the generated script has pads with one.\nstdout:\n${_out}")
 endif()
 foreach(_legend IN LISTS _legends)
-	string(REGEX REPLACE "GPD-OCT-LEGEND ([0-9]+) ([0-9]+)" "\\1" _names "${_legend}")
-	string(REGEX REPLACE "GPD-OCT-LEGEND ([0-9]+) ([0-9]+)" "\\2" _keyed "${_legend}")
+	string(REGEX REPLACE "FIG-OCT-LEGEND ([0-9]+) ([0-9]+)" "\\1" _names "${_legend}")
+	string(REGEX REPLACE "FIG-OCT-LEGEND ([0-9]+) ([0-9]+)" "\\2" _keyed "${_legend}")
 	if(NOT _names EQUAL _keyed)
 		message(FATAL_ERROR "A legend names ${_names} series but only ${_keyed} line objects carry them; the others never reach the gnuplot toolkit's key.\nstdout:\n${_out}")
 	endif()
 endforeach()
-if(NOT _out MATCHES "GPD-OCT-MARKERS 2 2")
-	string(REGEX MATCH "GPD-OCT-MARKERS [0-9]+ [0-9]+" _markers "${_out}")
-	message(FATAL_ERROR "Octave drew other markers than the generator marked (want \"GPD-OCT-MARKERS 2 2\": "
+if(NOT _out MATCHES "FIG-OCT-MARKERS 2 2")
+	string(REGEX MATCH "FIG-OCT-MARKERS [0-9]+ [0-9]+" _markers "${_out}")
+	message(FATAL_ERROR "Octave drew other markers than the generator marked (want \"FIG-OCT-MARKERS 2 2\": "
 		"stars, labels), got \"${_markers}\".\nstdout:\n${_out}")
 endif()
-message(STATUS "GPlotDesignerOctaveValidity: octave rendered a ${GPD_PICTURE_SIZE}-byte PNG from the generated script.")
+message(STATUS "GDataLogOctaveValidity: octave rendered a ${FIGURE_PICTURE_SIZE}-byte PNG from the generated script.")

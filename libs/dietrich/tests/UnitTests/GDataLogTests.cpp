@@ -32,8 +32,8 @@
  * gnuplot, matplotlib and Octave scripts and the data export. They assert on the emitted text
  * directly, on purpose -- a code generator is correct when it writes the text its tool accepts --
  * and need none of the tools. A red case names a plot feature whose text changed or got lost.
- * Whether the real tools accept the text is checked by the validity tests of the GPlotDesignerTest
- * program (GPlotDesignerRootValidity and its siblings, registered only when the tool is found).
+ * Whether the real tools accept the text is checked by the validity tests of the GDataLogFigures
+ * program (GDataLogRootValidity and its siblings, registered only when the tool is found).
  ********************************************************************************/
 
 #include <catch2/catch_test_macros.hpp>
@@ -738,7 +738,7 @@ TEST_CASE("functions and 4-d graphs report their drawing in the GPlotSpec", "[pl
 }
 
 /******************************************************************************/
-// Every plot kind is drawn by the ROOT emitter from what its plot spec and its data say: the
+// Every plot kind is drawn by the ROOT backend from what its plot spec and its data say: the
 // objects of its kind, with the spec's labels, bins, ranges, formula and markers.
 TEST_CASE("ROOT draws every plot kind from its GPlotSpec", "[plotting]") {
     const std::vector<std::vector<double>> xy{{0., 1.}, {1., 3.}, {2., 2.}};
@@ -2358,10 +2358,10 @@ TEST_CASE("the script backends name every legend corner in their own words", "[p
 }
 
 /******************************************************************************/
-// The ROOT emitter refuses what it cannot draw, naming the cause, instead of writing a macro that
+// The ROOT backend refuses what it cannot draw, naming the cause, instead of writing a macro that
 // ROOT then rejects.
 TEST_CASE(
-    "the ROOT emitter refuses a surface of too few points and an empty function range",
+    "the ROOT backend refuses a surface of too few points and an empty function range",
     "[plotting]"
 ) {
     SECTION("a projected surface of two points") {

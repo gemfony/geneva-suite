@@ -64,7 +64,7 @@ ENDFUNCTION()
 ################################################################################
 # Test executables.
 
-gem_dietrich_test(GPlotDesignerTests           S  GPlotDesignerTests.cpp)
+gem_dietrich_test(GDataLogTests           S  GDataLogTests.cpp)
 gem_dietrich_test(GPlotSinkTests               S  GPlotSinkTests.cpp)
 
 ################################################################################

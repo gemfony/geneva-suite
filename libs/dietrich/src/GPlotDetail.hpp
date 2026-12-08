@@ -100,7 +100,7 @@ inline std::string backslashEscape(const std::string &in) {
 /******************************************************************************/
 // The shared driver of the script backends (gnuplot / matplotlib / Octave): what each supports, the
 // up-front pad validation and the pad-overflow warning; only the per-kind plotting calls are
-// backend-specific and stay in the emitters.
+// backend-specific and stay in the backends.
 
 /**
  * @brief A script backend as the shared driver needs it: what it draws, and how its error texts

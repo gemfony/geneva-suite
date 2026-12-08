@@ -57,7 +57,7 @@ dietrich/include/dietrich/plotting/*.hpp      public headers
 dietrich/src/                                 implementation (gemfony-dietrich), with
                                               its private headers
 dietrich/tests/UnitTests/                     Catch2 unit tests
-dietrich/tests/ManualTests/GPlotDesignerTest/ every backend's output + validity tests
+dietrich/tests/ManualTests/GDataLogFigures/ every backend's output + validity tests
 dietrich/examples/                            six demos, also run as tests
 dietrich/scripts/gem_plot_render.py           the bundled external renderer
 dietrich/doc/                                 the doc-dietrich (Doxygen) target

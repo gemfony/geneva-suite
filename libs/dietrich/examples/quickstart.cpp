@@ -69,7 +69,7 @@ int main() {
         log.append(id, x, std::sin(x));
     }
 
-    // One source -> many backends. The same log renders through each emitter.
+    // One source -> many backends. The same log renders through each backend.
     log.writeToFile("quickstart.C",   PlotBackend::ROOT);       // a ROOT macro
     log.writeToFile("quickstart.gp",  PlotBackend::GNUPLOT);    // a gnuplot script
     log.writeToFile("quickstart.py",  PlotBackend::MATPLOTLIB); // a matplotlib script

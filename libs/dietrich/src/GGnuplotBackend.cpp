@@ -304,7 +304,7 @@ void emitMultiplot(
     // Per pad: axis labels / title, then a plot/splot referencing the datablocks. The datablock counter
     // advances in the SAME order as emitDatablocks(), so $Dn lines up with its data.
     std::size_t db_ref = 0;
-    // A logarithmic scale stays in force from one pad of a multiplot to the next, so the emitter
+    // A logarithmic scale stays in force from one pad of a multiplot to the next, so the backend
     // keeps track of it and switches it off again for a pad that wants a linear axis.
     bool log_x_in_force = false;
     bool log_y_in_force = false;

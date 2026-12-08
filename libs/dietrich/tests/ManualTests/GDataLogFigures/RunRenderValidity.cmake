@@ -1,6 +1,6 @@
 ################################################################################
 #
-# Driver for the GPlotDesignerRenderValidity ctest. It confirms that the EXTERNAL
+# Driver for the GDataLogRenderValidity ctest. It confirms that the EXTERNAL
 # renderer (scripts/gem_plot_render.py) reproduces a figure from a Geneva data
 # export -- i.e. that rendering can live entirely OUTSIDE the C++ library, consuming
 # only the raw series data plus the self-describing manifest the CSV and NPZ backends write.
@@ -17,10 +17,10 @@
 #
 ################################################################################
 
-include("${CMAKE_CURRENT_LIST_DIR}/GpdValidityCommon.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/FigureValidityCommon.cmake")
 
 # 1. Run the generator -> WORKDIR/result_data_full.npz and result_data.csv (among others).
-gpd_run_generator(result_data_full.npz result_data.csv result_data_names.csv)
+figure_run_generator(result_data_full.npz result_data.csv result_data_names.csv)
 
 # Render one input through the external tool and assert it produced a non-trivial PNG
 # with no Python error. MPLCONFIGDIR keeps matplotlib from touching $HOME when run
@@ -42,8 +42,8 @@ function(render_and_check _input _png)
 			"gem_plot_render reported an error rendering ${_input}.\n"
 			"stdout:\n${_out}\nstderr:\n${_err}")
 	endif()
-	gpd_check_picture(gem_plot_render "${_py_rc}" "${_png}" "${_out}" "${_err}")
-	message(STATUS "GPlotDesignerRenderValidity: rendered ${_input} -> ${GPD_PICTURE_SIZE}-byte PNG.")
+	figure_check_picture(gem_plot_render "${_py_rc}" "${_png}" "${_out}" "${_err}")
+	message(STATUS "GDataLogRenderValidity: rendered ${_input} -> ${FIGURE_PICTURE_SIZE}-byte PNG.")
 endfunction()
 
 # 2. Render the comprehensive .npz and the .csv.
@@ -70,13 +70,13 @@ file(READ "${WORKDIR}/result_data.py" _script)
 if(NOT _script MATCHES "_data\\[\"series_0\"\\]")
 	message(FATAL_ERROR "result_data.py does not hold the export's script:\n${_script}")
 endif()
-message(STATUS "GPlotDesignerRenderValidity: without --run-script the script is written, not run.")
+message(STATUS "GDataLogRenderValidity: without --run-script the script is written, not run.")
 
 # 3. The renderer follows what the manifest says about a pad. The generator's power law has
 #    logarithmic axes and two graphs laid over it: its pad must have logarithmic scales and a
 #    legend of three entries, and a pad without the flags must stay linear.
 get_filename_component(_render_dir "${RENDER_PY}" DIRECTORY)
-file(WRITE "${WORKDIR}/gpd_render_validate.py"
+file(WRITE "${WORKDIR}/figure_render_validate.py"
 "import sys\n"
 "sys.path.insert(0, sys.argv[1])\n"
 "import gem_plot_render as r\n"
@@ -119,12 +119,12 @@ file(WRITE "${WORKDIR}/gpd_render_validate.py"
 "    raise AssertionError('an export without a script was rendered')\n"
 "except ValueError as e:\n"
 "    assert 'no function plots' in str(e), str(e)\n"
-"print('GPlotDesignerRenderValidity: logarithmic axes, the legend, the histogram ranges and bins and quoted names follow the export.')\n"
+"print('GDataLogRenderValidity: logarithmic axes, the legend, the histogram ranges and bins and quoted names follow the export.')\n"
 )
 execute_process(
 	COMMAND "${CMAKE_COMMAND}" -E env
 		"MPLBACKEND=Agg" "MPLCONFIGDIR=${WORKDIR}/.mplconfig" "PYTHONDONTWRITEBYTECODE=1"
-		"${PYTHON_EXE}" gpd_render_validate.py "${_render_dir}"
+		"${PYTHON_EXE}" figure_render_validate.py "${_render_dir}"
 	WORKING_DIRECTORY "${WORKDIR}"
 	RESULT_VARIABLE _py_rc
 	OUTPUT_VARIABLE _out

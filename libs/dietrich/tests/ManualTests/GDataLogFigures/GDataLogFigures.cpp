@@ -1,5 +1,5 @@
 /**
- * @file GPlotDesignerTest.cpp
+ * @file GDataLogFigures.cpp
  */
 
 /********************************************************************************
