@@ -213,14 +213,12 @@ public:
     static constexpr std::string_view class_name = "GParChild";
 
     /***************************************************************************/
-    /** @brief The default constructor */
     GParChild() = default;
     /**
      * @brief A standard copy constructor
      * @param cp Another GParChild object to be copied
      */
     GParChild(const GParChild &cp) = default;
-    /** @brief The standard destructor */
     ~GParChild() override = default;
 
     /**

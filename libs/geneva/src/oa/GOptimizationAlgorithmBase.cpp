@@ -889,15 +889,8 @@ bool GOptimizationAlgorithmBase::progress() const {
 void GOptimizationAlgorithmBase::registerMonitor(
     const std::shared_ptr<GMonitorBase> &pluggable_om
 ) {
-    if(pluggable_om) {
-        pluggable_monitors_cnt_.push_back(pluggable_om);
-    }
-    else {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "Tried to register empty pluggable optimization monitor" << '\n'
-        );
-    }
+    checkThat(pluggable_om != nullptr, "Tried to register empty pluggable optimization monitor");
+    pluggable_monitors_cnt_.push_back(pluggable_om);
 }
 
 /************************************************************************/
@@ -1074,9 +1067,8 @@ std::size_t GOptimizationAlgorithmBase::getNProcessableItems() const {
 
 /******************************************************************************/
 /**
- * Retrieve the number of processable items in the current iteration. This function should
- * be overloaded for derived classes. It is used to determine a suitable wait factor for
- * networked execution.
+ * Retrieve the number of processable items in the current iteration (the whole population;
+ * an algorithm that evaluates fewer may say so).
  *
  * @return The number of processable items in the current iteration
  */

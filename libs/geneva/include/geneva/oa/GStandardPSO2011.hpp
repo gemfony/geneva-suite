@@ -238,7 +238,6 @@ private:
             Gem::Common::makeMember("velocities_", self.velocities_),
             Gem::Common::makeMember("personal_bests_", self.personal_bests_),
             Gem::Common::makeMember("personal_best_fitness_", self.personal_best_fitness_),
-            Gem::Common::makeMember("global_best_", self.global_best_),
             Gem::Common::makeMember("global_best_fitness_", self.global_best_fitness_)
         );
     }
@@ -248,11 +247,8 @@ private:
     ///////////////////////////////////////////////////////////////////////
 
 public:
-    /** @brief The default constructor */
     GStandardPSO2011() = default;
-    /** @brief A standard copy constructor */
     GStandardPSO2011(const GStandardPSO2011 &) = default;
-    /** @brief The destructor */
     ~GStandardPSO2011() override = default;
 
     /** @brief The settings struct of this algorithm */
@@ -343,8 +339,6 @@ private:
     /// The per-particle personal-best (minimization) fitness
     std::vector<double> personal_best_fitness_;
 
-    /// The globally best position found so far
-    std::vector<double> global_best_;
     /// The globally best (minimization) fitness
     double global_best_fitness_ = 0.;
 

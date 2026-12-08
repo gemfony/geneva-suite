@@ -106,14 +106,12 @@ public:
 
     /***************************************************************************/
 
-    /** @brief The default constructor */
     GStandardMonitor() = default;
     /**
      * @brief The copy constructor
      * @param cp A constant reference to another GStandardMonitor object (deep-copied)
      */
     GStandardMonitor(const GStandardMonitor &cp) = default;
-    /** @brief The destructor */
     ~GStandardMonitor() override = default;
 
 protected:
@@ -180,11 +178,9 @@ public:
 
     /************************************************************************/
 
-    /** @brief The default constructor */
     GFitnessMonitor() = default;
     /** @brief The copy constructor; the copy has no stream of its own (GMonitorStream) */
     GFitnessMonitor(const GFitnessMonitor &cp) = default;
-    /** @brief The destructor */
     ~GFitnessMonitor() override = default;
 
     /**
@@ -199,7 +195,7 @@ public:
     /**
      * @brief Sets the number of individuals in the population that should be monitored
      */
-    void setNMonitorIndividuals(const std::size_t &n_monitor_inds);
+    void setNMonitorIndividuals(std::size_t n_monitor_inds);
     /**
      * @brief Retrieves the number of individuals that are being monitored
      */
@@ -266,15 +262,12 @@ public:
     static constexpr std::string_view class_name = "GCollectiveMonitor";
 
     /***************************************************************************/
-    /** @brief The default constructor */
     GCollectiveMonitor() = default;
     /**
      * @brief The copy constructor
      */
     GCollectiveMonitor(const GCollectiveMonitor &cp);
-    /** @brief The move constructor */
     GCollectiveMonitor(GCollectiveMonitor &&) noexcept = default;
-    /** @brief The destructor */
     ~GCollectiveMonitor() override = default;
 
     /**
@@ -1106,7 +1099,6 @@ public:
 
     /***************************************************************************/
 
-    /** @brief The default constructor */
     GAllSolutionsMonitor() = default;
     /**
      * @brief Initialization with fitness thresholds
@@ -1114,7 +1106,6 @@ public:
     explicit GAllSolutionsMonitor(std::vector<double> fitness_thresholds);
     /** @brief The copy constructor; the copy has no stream of its own (GMonitorStream) */
     GAllSolutionsMonitor(const GAllSolutionsMonitor &cp) = default;
-    /** @brief The destructor */
     ~GAllSolutionsMonitor() override = default;
 
     /**
@@ -1264,11 +1255,9 @@ public:
 
     /***************************************************************************/
 
-    /** @brief The default constructor */
     GNAdaptionsMonitor() = default;
     /** @brief The copy constructor; the copy has no stream of its own (GMonitorStream) */
     GNAdaptionsMonitor(const GNAdaptionsMonitor &cp) = default;
-    /** @brief The destructor */
     ~GNAdaptionsMonitor() override = default;
 
     /**
@@ -1742,7 +1731,6 @@ public:
 
     /***************************************************************************/
 
-    /** @brief The default constructor */
     GProcessingTimesMonitor() = default;
     /**
      * @brief Initialization with histogram bin counts

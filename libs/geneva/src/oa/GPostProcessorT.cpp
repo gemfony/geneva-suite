@@ -28,6 +28,8 @@
  ********************************************************************************/
 
 #include "geneva/oa/GPostProcessorT.hpp"
+
+#include "common/GChecks.hpp"
 #include "common/GCommonInterfaceT.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
@@ -100,11 +102,7 @@ std::string GEvolutionaryAlgorithmPostOptimizer::oaConfigFile() const {
  */
 bool GEvolutionaryAlgorithmPostOptimizer::raw_processing_(Genome::GGenome &p) {
     // Make sure p is processed
-    if(not p.is_processed()) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer() << "Provided base_type has dirty flag set." << '\n'
-        );
-    }
+    Gem::Common::checkThat(p.is_processed(), "Provided base_type has dirty flag set.");
 
     // Clone the individual for post-processing. The clone starts the inner algorithm's run without
     // the scratch of the algorithm that evaluated p (its adaption state and personality): a run takes

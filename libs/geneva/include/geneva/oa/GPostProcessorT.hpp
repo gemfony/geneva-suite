@@ -210,7 +210,6 @@ public:
      * @param cp A constant reference to another GEvolutionaryAlgorithmPostOptimizer object to be copied
      */
     GEvolutionaryAlgorithmPostOptimizer(const GEvolutionaryAlgorithmPostOptimizer &cp) = default;
-    /** @brief The destructor */
     ~GEvolutionaryAlgorithmPostOptimizer() override = default;
 
     /**

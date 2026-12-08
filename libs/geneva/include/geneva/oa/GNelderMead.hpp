@@ -249,14 +249,12 @@ private:
     ///////////////////////////////////////////////////////////////////////
 
 public:
-    /** @brief The default constructor */
     GNelderMead() = default;
     /**
      * @brief A standard copy constructor.
      * @param cp Another GNelderMead object whose state is copied
      */
     GNelderMead(const GNelderMead &cp) = default;
-    /** @brief The destructor */
     ~GNelderMead() override = default;
 
     /** @brief The settings struct of this algorithm */

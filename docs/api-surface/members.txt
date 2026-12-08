@@ -243,7 +243,7 @@ Gem::Geneva::GFitnessMonitor: public toFile (from Gem::Common::GCommonInterfaceT
 Gem::Geneva::GFitnessMonitor: public toStream (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GFitnessMonitor: public toString (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GFitnessMonitor: public useRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
-Gem::Geneva::GFitnessMonitor: public void setNMonitorIndividuals(const std::size_t&)
+Gem::Geneva::GFitnessMonitor: public void setNMonitorIndividuals(std::size_t)
 Gem::Geneva::GFitnessMonitor: public void setStreamName(std::string)
 Gem::Geneva::GFitnessMonitor: public writeConfigFile (from Gem::Common::GConfigurableI)
 Gem::Geneva::GFitnessMonitor: public ~GFitnessMonitor() override=default

@@ -765,15 +765,10 @@ public:
         initFrom(layout);
     }
 
-    /** @brief The copy constructor. */
     GAdaptionConfig(const GAdaptionConfig &) = default;
-    /** @brief The move constructor. */
     GAdaptionConfig(GAdaptionConfig &&) = default;
-    /** @brief The copy assignment operator. */
     GAdaptionConfig &operator=(const GAdaptionConfig &) = default;
-    /** @brief The move assignment operator. */
     GAdaptionConfig &operator=(GAdaptionConfig &&) = default;
-    /** @brief The virtual destructor. */
     virtual ~GAdaptionConfig() = default;
     /**
      * @brief Field-wise equality: the groups of every channel, the labels and the two numbers
@@ -1111,14 +1106,16 @@ private:
     template <typename T>
     static GGroupConfigHandleT<T>
     oneHandle(std::vector<GroupSpec<T>> &groups, std::size_t index, const char *channel) {
-        if(index >= groups.size()) {
-            throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer()
-                << "In GAdaptionConfig::group" << channel << "(): Error!" << '\n'
-                << "Group index " << index << " is out of range (" << groups.size() << " groups)."
-                << '\n'
-            );
-        }
+        Gem::Common::checkThat(
+            index < groups.size(),
+            "In GAdaptionConfig::group",
+            channel,
+            "():\nGroup index ",
+            index,
+            " is out of range (",
+            groups.size(),
+            " groups)."
+        );
         return GGroupConfigHandleT<T>(std::vector<GroupSpec<T> *>{&groups[index]});
     }
 

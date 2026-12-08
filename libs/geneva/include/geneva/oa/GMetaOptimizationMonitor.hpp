@@ -80,11 +80,9 @@ public:
     /** @brief The class name, consumed by the generated name_() and compare token */
     static constexpr std::string_view class_name = "GMetaOptimizationMonitor";
 
-    /** @brief The default constructor */
     GMetaOptimizationMonitor() = default;
     /** @brief The copy constructor; the copy has no stream of its own (GMonitorStream) */
     GMetaOptimizationMonitor(const GMetaOptimizationMonitor &cp) = default;
-    /** @brief The destructor */
     ~GMetaOptimizationMonitor() override = default;
 
     /** @brief Sets the name of the stream, which also names its files */

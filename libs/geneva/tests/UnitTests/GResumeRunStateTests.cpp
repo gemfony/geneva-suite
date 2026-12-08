@@ -418,11 +418,7 @@ TEST_CASE("A resumed Standard PSO 2011 goes on with its velocities and bests", "
 
     auto const resumed = resumedSetupOf<OA::GStandardPSO2011>(cp);
     for(auto const *key :
-        {"velocities_",
-         "personal_bests_",
-         "personal_best_fitness_",
-         "global_best_",
-         "global_best_fitness_"}) {
+        {"velocities_", "personal_bests_", "personal_best_fitness_", "global_best_fitness_"}) {
         INFO(key);
         CHECK(member(resumed, key) == member(run, key));
     }

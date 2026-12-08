@@ -68,14 +68,12 @@ public:
     /** @brief The class name, consumed by the GReflectiveInterfaceT-generated name_() / compare token. */
     static constexpr std::string_view class_name = "GPositionPersonalityTraits";
 
-    /** @brief The default constructor */
     GPositionPersonalityTraits() = default;
     /**
      * @brief The copy constructor
      * @param cp Another GPositionPersonalityTraits object whose state is copied
      */
     GPositionPersonalityTraits(const GPositionPersonalityTraits &cp) = default;
-    /** @brief The standard destructor */
     ~GPositionPersonalityTraits() override = default;
 
     /**

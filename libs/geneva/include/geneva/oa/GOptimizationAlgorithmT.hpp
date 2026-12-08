@@ -101,7 +101,6 @@ public:
     /** @brief Inherit the mixin's (and thereby the parent's) constructors. */
     using reflective_interface_t::reflective_interface_t;
 
-    /** @brief The default constructor */
     GOptimizationAlgorithmT() = default;
     /**
      * @brief The copy constructor
@@ -109,7 +108,6 @@ public:
      * The object is copied member-wise (default copy).
      */
     GOptimizationAlgorithmT(const GOptimizationAlgorithmT &) = default;
-    /** @brief The destructor */
     ~GOptimizationAlgorithmT() override = default;
 
 protected:

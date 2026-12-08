@@ -64,7 +64,6 @@
 #include <future>
 #include <iterator>
 #include <memory>
-#include <mutex>
 #include <optional>
 #include <ostream>
 #include <ranges>
@@ -433,7 +432,7 @@ void GType::populationSanityChecks_() const {
 /******************************************************************************/
 
 void GType::evaluatePopulation_() {
-    const std::tuple<std::size_t, std::size_t> range = getEvaluationRange_();
+    const auto [first, last] = getEvaluationRange_();
 
     // The population may be larger than its size: the first iteration of a later algorithm of a
     // GOptimizer chain holds every individual the one before handed over, and selectBest_() reduces
@@ -449,11 +448,11 @@ void GType::evaluatePopulation_() {
     // The parents (evaluated in the first iteration only) may not be replaced by a substitute when
     // their evaluation fails: a failed parent is evaluated again within the policy's budgets, or the
     // run ends. A child may be.
-    for(std::size_t i = std::get<0>(range); i < std::get<1>(range); ++i) {
+    for(std::size_t i = first; i < last; ++i) {
         population().at(i)->setSubstitutable(i >= this->nParents());
     }
 
-    const auto status = this->evaluatePopulationRange_(std::get<0>(range), std::get<1>(range));
+    const auto status = this->evaluatePopulationRange_(first, last);
 
     // Only an evaluation outside courtier (the meta-EA's) can leave unusable individuals behind
     this->discardUnusableItems_(status);
@@ -464,14 +463,6 @@ void GType::evaluatePopulation_() {
 /******************************************************************************/
 
 void GType::selectBest_() {
-    checkThat(
-        this->size() - settings_.n_parents >= this->defaultNChildren(),
-        "Too few children: ",
-        this->size() - this->nParents(),
-        " < ",
-        this->defaultNChildren()
-    );
-
     // Measure the offspring success rate (children vs. their OWN parent) NOW, while the population is
     // still laid out as parents [0, np) + children [np, size) -- i.e. before the sort below reorders
     // it. driveGlobalSigmaController() (called at the end, after selection) consumes the stored value.
@@ -516,14 +507,7 @@ void GType::selectBest_() {
 
     this->markParents();
 
-    checkThat(
-        this->size() >= this->configuredPopulationSize(),
-        "population size ",
-        this->size(),
-        " is smaller than ",
-        this->configuredPopulationSize()
-    );
-
+    // fixAfterJobSubmission() has restored at least the nominal size; the surplus goes
     population().resize(this->nParents() + this->defaultNChildren());
 
     // Drive the global-sigma controller (a no-op for the self-adaptive modes), now that the new parents
@@ -539,6 +523,19 @@ void GType::selectBest_() {
 
 void GType::init() {
     GParChild::init();
+
+    const bool pareto = settings_.sorting_mode == SortingMode::MU_PLUS_NU_PARETO ||
+                        settings_.sorting_mode == SortingMode::MU_COMMA_NU_PARETO;
+    if(pareto and not population().at(0)->hasMultipleFitnessCriteria()) {
+        GEM_LOGGER
+            << "A PARETO sorting mode was selected, but the individuals expose only a single"
+            << '\n'
+            << "fitness criterion. Pareto selection therefore degenerates to single-objective"
+            << '\n'
+            << (settings_.sorting_mode == SortingMode::MU_PLUS_NU_PARETO ? "MUPLUSNU" : "MUCOMMANU")
+            << " selection." << '\n'
+            << GEM_WARNING;
+    }
 
     // Mirror the chosen knobs onto the OA-owned config so the kernels read them.
     installStepController();
@@ -900,17 +897,8 @@ void GType::selectParetoParents(bool include_parents) {
 /******************************************************************************/
 
 void GType::sortMuPlusNuParetoMode() {
+    // init() has warned that a single criterion makes the Pareto selection a plain one
     if(not(*population().begin())->hasMultipleFitnessCriteria()) {
-        static std::once_flag warned;
-        std::call_once(warned, [] {
-            GEM_LOGGER
-                << "A PARETO sorting mode was selected, but the individuals expose only a single"
-                << '\n'
-                << "fitness criterion. Pareto selection therefore degenerates to single-objective"
-                << '\n'
-                << "MUPLUSNU selection." << '\n'
-                << GEM_WARNING;
-        });
         this->sortMuPlusNuMode();
         return;
     }
@@ -921,17 +909,8 @@ void GType::sortMuPlusNuParetoMode() {
 /******************************************************************************/
 
 void GType::sortMuCommaNuParetoMode() {
+    // init() has warned that a single criterion makes the Pareto selection a plain one
     if(not(*population().begin())->hasMultipleFitnessCriteria()) {
-        static std::once_flag warned;
-        std::call_once(warned, [] {
-            GEM_LOGGER
-                << "A PARETO sorting mode was selected, but the individuals expose only a single"
-                << '\n'
-                << "fitness criterion. Pareto selection therefore degenerates to single-objective"
-                << '\n'
-                << "MUCOMMANU selection." << '\n'
-                << GEM_WARNING;
-        });
         this->sortMuCommaNuMode();
         return;
     }

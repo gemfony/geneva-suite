@@ -257,9 +257,7 @@ private:
 public:
     /** @brief The default constructor */
     GSepCmaEvolutionStrategy();
-    /** @brief A standard copy constructor */
     GSepCmaEvolutionStrategy(const GSepCmaEvolutionStrategy &) = default;
-    /** @brief The standard destructor */
     ~GSepCmaEvolutionStrategy() override = default;
 
     /** @brief The settings struct of this algorithm */

@@ -101,7 +101,6 @@ void GStandardPSO2011::resetToOptimizationStart_() {
     velocities_.clear();
     personal_bests_.clear();
     personal_best_fitness_.clear();
-    global_best_.clear();
     global_best_fitness_ = 0.;
     informs_.clear();
     global_best_improved_ = true;
@@ -145,8 +144,7 @@ void GStandardPSO2011::init() {
     };
     Gem::Common::checkThat(
         fits(velocities_) && fits(personal_bests_) &&
-            personal_best_fitness_.size() == settings_.swarm_size &&
-            global_best_.size() == n_fp_parms_,
+            personal_best_fitness_.size() == settings_.swarm_size,
         "The swarm state does not fit the population: expected ",
         settings_.swarm_size,
         " particles with ",
@@ -154,7 +152,7 @@ void GStandardPSO2011::init() {
         " floating point parameters, found ",
         velocities_.size(),
         " particles with ",
-        global_best_.size(),
+        personal_bests_.empty() ? 0UZ : personal_bests_.front().size(),
         " parameters."
     );
 }
@@ -171,7 +169,6 @@ void GStandardPSO2011::initRunState_() {
     velocities_.assign(settings_.swarm_size, std::vector<double>(n_fp_parms_, 0.));
     personal_bests_.assign(settings_.swarm_size, std::vector<double>(n_fp_parms_, 0.));
     personal_best_fitness_.assign(settings_.swarm_size, std::numeric_limits<double>::max());
-    global_best_.assign(n_fp_parms_, 0.);
     global_best_fitness_ = std::numeric_limits<double>::max();
 
     for(std::size_t i = 0; i < settings_.swarm_size; ++i) {
@@ -381,7 +378,6 @@ Fitness GStandardPSO2011::updateBests() {
         // Update the global best.
         if(fit < global_best_fitness_) {
             global_best_fitness_ = fit;
-            global_best_ = ind.internalFpValues(ActivityMode::ADAPTED);
             global_best_improved_ = true;
         }
     }

@@ -159,7 +159,6 @@ std::vector<double> fillWithData<double>(std::size_t n_steps, double lower, doub
  */
 class GScanParInterface {
 public:
-    /** @brief The (defaulted) virtual destructor */
     virtual ~GScanParInterface() = default;
     /**
      * @brief Retrieves the position of the scanned variable
@@ -620,7 +619,6 @@ public:
     }
     /** @brief Copy constructor (deep-copies the base, including the pre-computed grid) */
     GScanParT(const GScanParT &) = default;
-    /** @brief The destructor */
     ~GScanParT() override = default;
 
 protected:
@@ -995,7 +993,6 @@ public:
     GParameterScan();
     /** @brief A standard copy constructor */
     GParameterScan(const GParameterScan &cp);
-    /** @brief The destructor */
     ~GParameterScan() override = default;
 
     /** @brief The settings struct of this algorithm */

@@ -139,7 +139,6 @@ public:
     }
     /** @brief The copy constructor. @param cp The archive to copy. */
     GACOSolutionArchive(const GACOSolutionArchive &cp) = default;
-    /** @brief The destructor. */
     ~GACOSolutionArchive() override = default;
 
 protected:
@@ -372,11 +371,8 @@ private:
     ///////////////////////////////////////////////////////////////////////
 
 public:
-    /** @brief The default constructor */
     GAntColonyOptimization() = default;
-    /** @brief A standard copy constructor */
     GAntColonyOptimization(const GAntColonyOptimization &) = default;
-    /** @brief The destructor */
     ~GAntColonyOptimization() override = default;
 
     /** @brief The settings struct of this algorithm */

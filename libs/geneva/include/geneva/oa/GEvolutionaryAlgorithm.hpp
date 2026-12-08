@@ -342,11 +342,9 @@ private:
 
 public:
     /***************************************************************************/
-    /** @brief The default constructor */
     GEvolutionaryAlgorithm() = default;
     /** @brief A standard copy constructor. */
     GEvolutionaryAlgorithm(const GEvolutionaryAlgorithm &) = default;
-    /** @brief The standard destructor */
     ~GEvolutionaryAlgorithm() override = default;
 
     /** @brief The settings struct of this algorithm */

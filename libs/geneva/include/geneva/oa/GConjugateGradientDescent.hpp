@@ -330,13 +330,11 @@ private:
     ///////////////////////////////////////////////////////////////////////
 
 public:
-    /** @brief The default constructor */
     GConjugateGradientDescent() = default;
     /**
      * @brief A standard copy constructor.
      */
     GConjugateGradientDescent(const GConjugateGradientDescent &) = default;
-    /** @brief The destructor */
     ~GConjugateGradientDescent() override = default;
 
     /** @brief The settings struct of this algorithm */

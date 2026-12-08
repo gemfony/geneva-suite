@@ -324,11 +324,8 @@ private:
     ///////////////////////////////////////////////////////////////////////
 
 public:
-    /** @brief The default constructor */
     GGeneralizedSimulatedAnnealing() = default;
-    /** @brief A standard copy constructor */
     GGeneralizedSimulatedAnnealing(const GGeneralizedSimulatedAnnealing &) = default;
-    /** @brief The destructor */
     ~GGeneralizedSimulatedAnnealing() override = default;
 
     /** @brief The settings struct of this algorithm */
