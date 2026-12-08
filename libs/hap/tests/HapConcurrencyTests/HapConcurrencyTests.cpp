@@ -29,11 +29,11 @@
 
 /*
  * Many proxies of hap draw at once, each on a thread of its own. Built normally, the cases check
- * what a defect of the shared machinery (the factory's producer threads and bounded buffers, the
- * shared pools of STAGED and QUARANTINE) changes in the numbers a thread gets: a word served twice,
- * a stuck or zeroed buffer, a distribution off its parameters. Built with -fsanitize=thread or
- * -fsanitize=address, the same runs are the race and memory check of that machinery. A red means
- * that some thread got numbers a sound source does not deliver; the message names the check.
+ * what a defect of the shared machinery (the factory's producer threads and bounded buffers)
+ * changes in the numbers a thread gets: a word served twice, a stuck or zeroed buffer, a
+ * distribution off its parameters. Built with -fsanitize=thread or -fsanitize=address, the same
+ * runs are the race and memory check of that machinery. A red means that some thread got numbers a
+ * sound source does not deliver; the message names the check.
  */
 
 #include <atomic>
@@ -41,7 +41,6 @@
 #include <cstdint>
 #include <random>
 #include <thread>
-#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -107,8 +106,8 @@ void requireSoundWordsPerThread(std::vector<std::vector<std::uint64_t>> const &w
 } // namespace
 
 TEST_CASE("Hap concurrency: 16 QUEUE proxies never get the same word", "[hap][concurrency]") {
-    // QUEUE hands every package to one proxy only (unlike STAGED and QUARANTINE), so among the
-    // 8 million words of all threads none repeats: a package served twice, or a stuck one, does.
+    // QUEUE hands every package to one proxy only, so among the 8 million words of all threads
+    // none repeats: a package served twice, or a stuck one, does.
     auto const words = drawRawWordsInThreads<GRandomT<RandomSource::QUEUE>>();
     requireSoundWordsPerThread(words);
     std::vector<std::uint64_t> all;
@@ -161,49 +160,4 @@ TEST_CASE(
         th.join();
     }
     REQUIRE(n_off.load() == 0);
-}
-
-TEST_CASE("Hap concurrency: 16 STAGED proxies draw raw values", "[hap][concurrency][staged]") {
-    // The STAGED source funnels every proxy through one shared, lock-free rotating pool
-    // (GRotatingPoolT); each proxy copies its chunk out and serves it from a private buffer. A chunk
-    // may reach two proxies (STAGED does not promise otherwise), so the words are checked per
-    // thread: a zeroed or stuck buffer fails the check, a race shows under -fsanitize=thread.
-    requireSoundWordsPerThread(drawRawWordsInThreads<GRandomT<RandomSource::STAGED>>());
-}
-
-TEST_CASE(
-    "Hap concurrency: a dormant STAGED proxy serves sound words after the pool was refilled",
-    "[hap][concurrency][staged]"
-) {
-    // A STAGED proxy serves from a private copy of its chunk, so it pins no pool memory. One proxy
-    // draws a little, then rests while many others churn the pool through countless refills, then
-    // draws again. Its words must still be sound (a zeroed or stuck buffer is seen here), and under
-    // -fsanitize=thread there must be no race between its resting buffer and the refills. That its
-    // words are unchanged by the refills is not seen by a value check: refilled words look as
-    // random as the old ones.
-    GRandomT<RandomSource::STAGED> dormant;
-    for(int i = 0; i < 10; ++i) {
-        std::ignore = dormant();
-    }
-
-    requireSoundWordsPerThread(drawRawWordsInThreads<GRandomT<RandomSource::STAGED>>());
-
-    std::vector<std::uint64_t> resumed(100'000);
-    for(auto &w : resumed) {
-        w = dormant();
-    }
-    REQUIRE(allDistinct({resumed.begin(), resumed.begin() + K_DISTINCT_PREFIX}));
-    REQUIRE(std::abs(bitFraction(resumed) - 0.5) < 0.005);
-}
-
-TEST_CASE(
-    "Hap concurrency: 16 QUARANTINE proxies draw raw values",
-    "[hap][concurrency][quarantine]"
-) {
-    // QUARANTINE proxies read spans in place from the shared rotating pools while a background
-    // producer refills them. Under -fsanitize=thread the producer's refill races a stale reader by
-    // design (benign, aligned 64-bit); the pool storage is marked with AnnotateBenignRaceSized in
-    // common's GSPMCStagingRingT.hpp, so a clean run confirms that no other race crept in. Built normally, the
-    // words of each thread are checked as for STAGED.
-    requireSoundWordsPerThread(drawRawWordsInThreads<GRandomT<RandomSource::QUARANTINE>>());
 }

@@ -103,28 +103,18 @@ inline constexpr std::uint16_t MAX_AUTO_PRODUCER_THREADS = 8;
 /**
  * The source strategy a Gem::Hap::GRandomT<source> proxy uses to obtain random numbers.
  *
- * The integer values are fixed (QUEUE=0, LOCAL=1, STAGED=2, QUARANTINE=3), so a streamed or
- * serialized value keeps its meaning.
- *
- * STAGED and QUARANTINE can hand a random number out twice: their readers never wait for the ring's
- * producer, so readers that claim faster than it fills receive chunks again, and a QUARANTINE reader
- * that holds its span while the producer refills it reads words a later claim hands out again. That
- * is accepted for optimization; QUEUE and LOCAL never do it.
+ * The integer values are fixed (QUEUE=0, LOCAL=1), so a streamed or serialized value keeps its
+ * meaning.
  */
 enum class RandomSource : Gem::Common::ENUMBASETYPE {
-    QUEUE = 0,     ///< packages of the central factory's producer threads -- the default
-    LOCAL = 1,     ///< an engine of each proxy's own, seeded by the factory
-    STAGED = 2,    ///< chunks copied out of a shared staging ring into each proxy
-    QUARANTINE = 3 ///< chunks of a shared staging ring, read in place
+    QUEUE = 0, ///< packages of the central factory's producer threads -- the default
+    LOCAL = 1  ///< an engine of each proxy's own, seeded by the factory
 };
 
 /** @brief The names of the random sources (see gem_enum_names() in GCommonEnums.hpp) */
 constexpr auto gem_enum_names(RandomSource) {
     return std::to_array<std::pair<RandomSource, std::string_view>>(
-        {{RandomSource::QUEUE, "QUEUE"},
-         {RandomSource::LOCAL, "LOCAL"},
-         {RandomSource::STAGED, "STAGED"},
-         {RandomSource::QUARANTINE, "QUARANTINE"}}
+        {{RandomSource::QUEUE, "QUEUE"}, {RandomSource::LOCAL, "LOCAL"}}
     );
 }
 

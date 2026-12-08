@@ -186,7 +186,7 @@ int main(int argc, char **argv) {
         ,
         source // the default
         ,
-        "The random source to benchmark: 'queue', 'local', 'staged' or 'quarantine'"
+        "The random source to benchmark: 'queue' or 'local'"
     );
 
     // Parse the command line and leave if the help flag was given
@@ -224,27 +224,9 @@ int main(int argc, char **argv) {
             upper_boundary
         );
     }
-    else if(source == "staged") {
-        throughput = runMeasurement<Gem::Hap::RandomSource::STAGED>(
-            n_threads,
-            package_size,
-            n_cycles,
-            lower_boundary,
-            upper_boundary
-        );
-    }
-    else if(source == "quarantine") {
-        throughput = runMeasurement<Gem::Hap::RandomSource::QUARANTINE>(
-            n_threads,
-            package_size,
-            n_cycles,
-            lower_boundary,
-            upper_boundary
-        );
-    }
     else {
-        std::cerr << "Error: unknown source '" << source
-                  << "' (expected 'queue', 'local', 'staged' or 'quarantine')" << '\n';
+        std::cerr << "Error: unknown source '" << source << "' (expected 'queue' or 'local')"
+                  << '\n';
         return 1;
     }
 

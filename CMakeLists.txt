@@ -144,14 +144,12 @@ CHECK_CXX_SOURCE_COMPILES("#include <version>\n#ifndef _LIBCPP_VERSION\n#error n
 # one backend exists in a given build):
 #   queue      -> the central factory package queue (the default; producers may bulk-fill via cuRAND/SIMD)
 #   local      -> a per-proxy engine seeded by the factory (CPU-only, contention-free fallback)
-#   staged     -> chunks from a shared, bulk-filled staging pool into a per-proxy double buffer
-#   quarantine -> read in place from N rotating, bulk-filled pools (benign-race, aligned-64-bit)
-# Every other source remains usable explicitly via GRandomT<RandomSource::...>; this only
+# The other source remains usable explicitly via GRandomT<RandomSource::...>; this only
 # picks what the GRandom alias maps to.
-set(HAP_RANDOM_SOURCE "queue" CACHE STRING "Source for the default Gem::Hap::GRandom proxy: queue|local|staged|quarantine")
-set_property(CACHE HAP_RANDOM_SOURCE PROPERTY STRINGS queue local staged quarantine)
-if(NOT HAP_RANDOM_SOURCE MATCHES "^(queue|local|staged|quarantine)$")
-	message(FATAL_ERROR "HAP_RANDOM_SOURCE must be one of queue|local|staged|quarantine (got '${HAP_RANDOM_SOURCE}').")
+set(HAP_RANDOM_SOURCE "queue" CACHE STRING "Source for the default Gem::Hap::GRandom proxy: queue|local")
+set_property(CACHE HAP_RANDOM_SOURCE PROPERTY STRINGS queue local)
+if(NOT HAP_RANDOM_SOURCE MATCHES "^(queue|local)$")
+	message(FATAL_ERROR "HAP_RANDOM_SOURCE must be one of queue|local (got '${HAP_RANDOM_SOURCE}').")
 endif()
 # The compile definition that makes <hap/GRandomT.hpp> pick the source; none for queue, the header's
 # default. Every consumer of hap must see the same one (else GRandom differs between the library

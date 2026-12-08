@@ -339,9 +339,7 @@ std::vector<std::uint64_t> wordsOf(GRandomBase &rng, std::size_t n) {
 /**
  * @brief Checks that two proxies draw their own streams: both deliver words, and the words differ.
  *
- * QUEUE and LOCAL never hand a word out twice, so none of the words of one appears in the other;
- * STAGED and QUARANTINE may (a chunk can reach two proxies), so for them the two sequences must
- * merely not be the same.
+ * Neither source hands a word out twice, so none of the words of one appears in the other.
  *
  * @tparam proxy_type The proxy type @param a One proxy @param b The other
  */
@@ -350,15 +348,10 @@ void requireOwnStreams(proxy_type &a, proxy_type &b) {
     auto const wa = wordsOf(a, 100);
     auto const wb = wordsOf(b, 100);
     CHECK(wa != wb);
-    if constexpr(
-        std::is_same_v<proxy_type, GRandomT<RandomSource::QUEUE>> ||
-        std::is_same_v<proxy_type, GRandomT<RandomSource::LOCAL>>
-    ) {
-        std::vector<std::uint64_t> both(wa);
-        both.insert(both.end(), wb.begin(), wb.end());
-        bool const distinct = Gem::Hap::Testing::allDistinct(std::move(both));
-        CHECK(distinct);
-    }
+    std::vector<std::uint64_t> both(wa);
+    both.insert(both.end(), wb.begin(), wb.end());
+    bool const distinct = Gem::Hap::Testing::allDistinct(std::move(both));
+    CHECK(distinct);
 }
 } // namespace
 
@@ -366,9 +359,7 @@ TEMPLATE_TEST_CASE(
     "GHap a copied or moved proxy and its source draw their own streams",
     "[hap][standard]",
     GRandomT<RandomSource::QUEUE>,
-    GRandomT<RandomSource::LOCAL>,
-    GRandomT<RandomSource::STAGED>,
-    GRandomT<RandomSource::QUARANTINE>
+    GRandomT<RandomSource::LOCAL>
 ) {
     // Copying or moving never makes two proxies share a stream (they would serve the same numbers
     // twice), and the object moved from keeps drawing. A QUEUE proxy hands its package to the object

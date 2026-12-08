@@ -66,8 +66,7 @@ void gpuRandomSourceStartStage(GpuSourceStartStage stage); ///< the start seam f
  *
  * GFillBackend concentrates the "where do the raw words come from" decision in one place. Its
  * @c generate(dst,n) fills the factory's packages (GRandomContainer) on the producer threads of the
- * QUEUE source and the staging ring of STAGED / QUARANTINE (GRotatingPoolT) -- the engine-selection
- * and fall-back policy lives here and nowhere else. The LOCAL source does not use it: each LOCAL proxy draws from a scalar engine of
+ * QUEUE source -- the engine-selection and fall-back policy lives here and nowhere else. The LOCAL source does not use it: each LOCAL proxy draws from a scalar engine of
  * its own.
  *
  * @par Algorithm

@@ -33,9 +33,6 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers go here
-#include <array>
-#include <cstddef>
-#include <cstdint>
 #include <memory>
 #include <thread>
 
@@ -43,10 +40,8 @@
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "hap/GHapEnums.hpp"
-#include "hap/GQuarantineSource.hpp"
 #include "hap/GRandomBase.hpp"
 #include "hap/GRandomFactory.hpp"
-#include "hap/GStagedSource.hpp"
 
 namespace Gem::Hap {
 
@@ -201,15 +196,11 @@ private:
  * @brief The default random-number proxy of hap.
  *
  * Its source is chosen at configure time by the CMake option HAP_RANDOM_SOURCE
- * (queue|local|staged|quarantine), which defines one of the macros below on the hap target's public
+ * (queue|local), which defines one of the macros below on the hap target's public
  * interface; without a macro it is QUEUE.
  */
 #ifdef HAP_DEFAULT_SOURCE_LOCAL
 using GRandom = GRandomT<Gem::Hap::RandomSource::LOCAL>;
-#elifdef HAP_DEFAULT_SOURCE_STAGED
-using GRandom = GRandomT<Gem::Hap::RandomSource::STAGED>;
-#elifdef HAP_DEFAULT_SOURCE_QUARANTINE
-using GRandom = GRandomT<Gem::Hap::RandomSource::QUARANTINE>;
 #else
 using GRandom = GRandomT<Gem::Hap::RandomSource::QUEUE>;
 #endif
@@ -274,151 +265,6 @@ private:
     /***************************************************************************/
     /** @brief The engine of this proxy */
     G_CPU_BASE_GENERATOR rng_;
-};
-
-/******************************************************************************/
-////////////////////////////////////////////////////////////////////////////////
-/******************************************************************************/
-/**
- * @brief STAGED proxy: two private chunks copied from the shared, bulk-filled staging ring.
- *
- * The proxy serves words from one chunk (STAGED_CHUNK_WORDS words) while the other waits full; when
- * the active one is spent, the two change roles and the spent one is refilled by a copy out of the
- * ring (Detail::stagedClaim()). After the copy nothing is shared, so a proxy may lie idle for any
- * time. A copy or a move builds a proxy that claims chunks of its own.
- */
-template <>
-class GRandomT<Gem::Hap::RandomSource::STAGED> : public Gem::Hap::GRandomBase {
-public:
-    /***************************************************************************/
-    /**
-     * @brief Fills both chunks from the staging ring.
-     */
-    GRandomT() {
-        Gem::Hap::Detail::stagedClaim(buf_[0].data());
-        Gem::Hap::Detail::stagedClaim(buf_[1].data());
-    }
-
-    /***************************************************************************/
-    /**
-     * @brief Builds a proxy that claims chunks of its own.
-     *
-     * @param cp The proxy to be "copied" (not read)
-     */
-    GRandomT([[maybe_unused]] GRandomT const &cp)
-      : GRandomT() { /* nothing */
-    }
-
-    /***************************************************************************/
-    /** @brief The destructor */
-    ~GRandomT() override = default;
-
-    /***************************************************************************/
-    /**
-     * @brief Does nothing: every proxy keeps its own chunks.
-     *
-     * @param cp The proxy to be "assigned" (not read)
-     * @return A reference to this object
-     */
-    // NOLINTNEXTLINE(bugprone-unhandled-self-assignment) -- intentionally trivial: each instance owns independent state
-    GRandomT &operator=([[maybe_unused]] GRandomT const &cp) noexcept {
-        return *this;
-    }
-
-private:
-    /***************************************************************************/
-    /**
-     * @brief Hands out the next word; a spent chunk changes roles with the full one and is refilled.
-     *
-     * @return The next raw random value
-     */
-    GRandomBase::result_type int_random() override {
-        if(pos_ >= Gem::Hap::STAGED_CHUNK_WORDS) {
-            active_ ^= 1;
-            pos_ = 0;
-            Gem::Hap::Detail::stagedClaim(buf_[active_ ^ 1].data());
-        }
-        return buf_[active_][pos_++];
-    }
-
-    /***************************************************************************/
-    /** @brief The two private chunks */
-    std::array<std::array<std::uint64_t, Gem::Hap::STAGED_CHUNK_WORDS>, 2> buf_{};
-    /** @brief Index (0/1) of the chunk being served */
-    std::size_t active_ = 0;
-    /** @brief Read position within the active chunk */
-    std::size_t pos_ = 0;
-};
-
-/******************************************************************************/
-////////////////////////////////////////////////////////////////////////////////
-/******************************************************************************/
-/**
- * @brief QUARANTINE proxy: reads chunks in place from the shared, bulk-filled staging ring.
- *
- * The proxy claims a span of QUARANTINE_CHUNK_WORDS words in the ring
- * (Detail::quarantineClaimSpan()) and serves its words where they lie, without a copy; a spent span
- * is replaced by the next claim. A read may meet the ring's producer refilling that span: aligned
- * 64-bit reads then yield the old or the new word, never a torn one. A copy or a move builds a proxy
- * that claims spans of its own.
- */
-template <>
-class GRandomT<Gem::Hap::RandomSource::QUARANTINE> : public Gem::Hap::GRandomBase {
-public:
-    /***************************************************************************/
-    /**
-     * @brief Claims a first span in the staging ring.
-     */
-    GRandomT()
-      : span_(Gem::Hap::Detail::quarantineClaimSpan()) { /* nothing */
-    }
-
-    /***************************************************************************/
-    /**
-     * @brief Builds a proxy that claims spans of its own.
-     *
-     * @param cp The proxy to be "copied" (not read)
-     */
-    GRandomT([[maybe_unused]] GRandomT const &cp)
-      : GRandomT() { /* nothing */
-    }
-
-    /***************************************************************************/
-    /** @brief The destructor */
-    ~GRandomT() override = default;
-
-    /***************************************************************************/
-    /**
-     * @brief Does nothing: every proxy keeps its own span.
-     *
-     * @param cp The proxy to be "assigned" (not read)
-     * @return A reference to this object
-     */
-    // NOLINTNEXTLINE(bugprone-unhandled-self-assignment) -- intentionally trivial: each instance owns independent state
-    GRandomT &operator=([[maybe_unused]] GRandomT const &cp) noexcept {
-        return *this;
-    }
-
-private:
-    /***************************************************************************/
-    /**
-     * @brief Hands out the next word of the span; a spent span is replaced by the next claim.
-     *
-     * @return The next raw random value
-     */
-    GRandomBase::result_type int_random() override {
-        if(pos_ >= Gem::Hap::QUARANTINE_CHUNK_WORDS) {
-            span_ = Gem::Hap::Detail::quarantineClaimSpan();
-            pos_ = 0;
-        }
-        return span_[pos_++];
-    }
-
-    /***************************************************************************/
-    /** @brief The claimed span inside the staging ring (read in place) */
-    const std::uint64_t *span_;
-    /** @brief Read position within the span */
-    std::size_t pos_ = 0;
 };
 
 /******************************************************************************/
