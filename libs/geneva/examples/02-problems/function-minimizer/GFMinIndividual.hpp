@@ -114,7 +114,7 @@ public:
     /** @brief Allows to set the demo function */
     void setTargetFunction(TargetFunction);
     /** @brief Allows to retrieve the current demo function */
-    TargetFunction targetFunction() const;
+    [[nodiscard]] TargetFunction targetFunction() const;
 
     //---------------------------------------------------------------------------
     // GIndividualFactoryT<GFMinIndividual> hooks. The individual supplies the static hooks the generic
@@ -169,7 +169,7 @@ public:
 protected:
     /***************************************************************************/
     /** @brief The evaluation hook: the selected target function on the genome (single criterion). */
-    std::vector<double> evaluate() const final;
+    [[nodiscard]] std::vector<double> evaluate() const final;
 
     /***************************************************************************/
 

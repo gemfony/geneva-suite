@@ -523,7 +523,7 @@ private:
 
     /************************************************************************/
 
-    std::vector<Genome::GParPropSpecT<double>> fp_prof_var_vec_; ///< The profiled variables
+    std::vector<Genome::ScanSpec<double>> fp_prof_var_vec_; ///< The profiled variables
 
     std::string canvas_label_ = std::string("Progress information"); ///< The title of the plot
 

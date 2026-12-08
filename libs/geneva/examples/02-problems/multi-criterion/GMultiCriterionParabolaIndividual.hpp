@@ -122,7 +122,7 @@ protected:
      * @brief The evaluation hook: one parabola per criterion, each around its own minimum (read from the
      * module's load-once store). @return The per-criterion raw results (size == the number of minima)
      */
-    std::vector<double> evaluate() const final;
+    [[nodiscard]] std::vector<double> evaluate() const final;
 };
 
 /******************************************************************************/

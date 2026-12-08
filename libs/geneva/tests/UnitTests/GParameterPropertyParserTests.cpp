@@ -29,7 +29,7 @@
 
 /**
  * @file
- * @brief The parser of parameter-scan specifications (GParameterPropertyParser), as a parameter scan
+ * @brief The reader of parameter-scan specifications (parseScanSpecs()), as a parameter scan
  * reads its string: every type of entry gives its index, its boundaries with their signs and its
  * number of steps, an entry without a number of steps gets the default, and a boolean entry without
  * boundaries scans false and true. A parser that swapped the boundaries, dropped a sign or gave the
@@ -40,7 +40,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <iterator>
 #include <string>
 #include <vector>
 
@@ -48,33 +47,20 @@
 
 namespace {
 
-using Gem::Geneva::Genome::GParameterPropertyParser;
-using Gem::Geneva::Genome::GParPropSpecT;
-
-/**
- * @brief The specifications of one type that @p parser holds, in the order of the string
- * @tparam par_type The type of the parameters
- * @param parser The parser
- * @return A copy of the specifications
- */
-template <typename par_type>
-std::vector<GParPropSpecT<par_type>> specsOf(const GParameterPropertyParser &parser) {
-    auto const [begin, end] = parser.iterators<par_type>();
-    return {begin, end};
-}
+using Gem::Geneva::Genome::parseScanSpecs;
+using Gem::Geneva::Genome::ScanSpecs;
 
 } // namespace
 
 /******************************************************************************/
 TEST_CASE("A parameter-scan string gives every entry its index boundaries and steps", "[parser]") {
-    GParameterPropertyParser const parser(
+    ScanSpecs const parser = parseScanSpecs(
         "d(0,-10.3,12.8,100), d(1,-10.3,12.8,100), i(0, 0,5, 20), b(0, false, true, 10), "
         "d(2, -5, 7, 20), f(0, -2, 10), b(1)"
     );
-    REQUIRE(parser.isParsed());
-    CHECK(parser.nSimpleScanItems() == 0);
+    CHECK_FALSE(parser.simple_scan_items.has_value());
 
-    auto const d = specsOf<double>(parser);
+    auto const &d = parser.d;
     REQUIRE(d.size() == 3);
     CHECK(d[0].index == 0);
     CHECK(d[0].lower_boundary == -10.3);
@@ -89,21 +75,21 @@ TEST_CASE("A parameter-scan string gives every entry its index boundaries and st
     CHECK(d[2].upper_boundary == 7.);
     CHECK(d[2].n_steps == 20);
 
-    auto const f = specsOf<float>(parser);
+    auto const &f = parser.f;
     REQUIRE(f.size() == 1);
     CHECK(f[0].index == 0);
     CHECK(f[0].lower_boundary == -2.f);
     CHECK(f[0].upper_boundary == 10.f);
     CHECK(f[0].n_steps == Gem::Geneva::Genome::GPP_DEFAULT_N_STEPS);
 
-    auto const i = specsOf<std::int32_t>(parser);
+    auto const &i = parser.i;
     REQUIRE(i.size() == 1);
     CHECK(i[0].index == 0);
     CHECK(i[0].lower_boundary == 0);
     CHECK(i[0].upper_boundary == 5);
     CHECK(i[0].n_steps == 20);
 
-    auto const b = specsOf<bool>(parser);
+    auto const &b = parser.b;
     REQUIRE(b.size() == 2);
     CHECK(b[0].index == 0);
     CHECK_FALSE(b[0].lower_boundary);

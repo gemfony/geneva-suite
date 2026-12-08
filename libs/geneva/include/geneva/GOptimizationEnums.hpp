@@ -66,7 +66,7 @@ constexpr auto gem_enum_names(MaxMode) {
 
 /******************************************************************************/
 /**
- * The default number of individuals to be monitored by GFitnessMonitorT<>
+ * The default number of individuals to be monitored by GFitnessMonitor
  */
 inline constexpr std::size_t DEFAULT_N_MONITOR_INDS = 1;
 

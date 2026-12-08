@@ -352,7 +352,7 @@ private:
      * @param last The position after the last item to pack
      * @param dim The dimension of every item of the batch
      * @param parameters The batch's buffer of @c items.size() * dim scalars
-     * @throws GException if an item is not a GGenome or its pre-processor changed its dimension
+     * @throws GException if the pre-processor of an item changed its dimension
      */
     void packItems_(
         std::span<const item_ptr> items,
@@ -362,14 +362,7 @@ private:
         scalar_type *const parameters
     ) const {
         for(std::size_t i = first; i < last; ++i) {
-            const auto *flat = dynamic_cast<const Gem::Geneva::Genome::GGenome *>(items[i].get());
-            if(flat == nullptr) {
-                throw Gem::Common::GException(
-                    Gem::Common::GErrorStreamer()
-                    << "A work item is not a GGenome; GGenomeMarshallerT requires flat-genome"
-                    << " individuals." << '\n'
-                );
-            }
+            const Gem::Geneva::Genome::GGenome &flat = *items[i];
             try {
                 // The pre-processor runs before the backend sees the values
                 items[i]->beginProcessing();
@@ -397,10 +390,10 @@ private:
             // plan.
             scalar_type *const row = parameters + (i * dim);
             if(plan_.copies.empty()) {
-                flat->copyParameterValuesTo(std::span<scalar_type>(row, dim));
+                flat.copyParameterValuesTo(std::span<scalar_type>(row, dim));
             }
             for(std::size_t pos = 0; const Range &copy : plan_.copies) {
-                flat->copyParameterRangeTo_(
+                flat.copyParameterRangeTo_(
                     std::span<scalar_type>(row + pos, copy.length),
                     copy.first
                 );

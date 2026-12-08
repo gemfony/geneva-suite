@@ -112,7 +112,6 @@ public:
     /** @brief The class name, consumed by the GReflectiveInterfaceT-generated name_() and compare token. */
     static constexpr std::string_view class_name = "GDelayIndividual";
 
-    /** @brief The default constructor */
     GDelayIndividual();
 
     /**
@@ -122,7 +121,7 @@ public:
     /**
      * @brief Retrieval of the current value of the fixed_sleep_time_ variable
      */
-    std::chrono::duration<double> fixedSleepTime() const;
+    [[nodiscard]] std::chrono::duration<double> fixedSleepTime() const;
 
     /**
      * @brief Indicate that the fitness function may crash at the end of the sleep time
@@ -131,11 +130,11 @@ public:
     /**
      * @brief Check whether the fitness function may crash at the end of the sleep time
      */
-    bool mayCrash() const;
+    [[nodiscard]] bool mayCrash() const;
     /**
      * @brief Check the likelihood for a crash at the end of the sleep time
      */
-    double crashLikelihood() const;
+    [[nodiscard]] double crashLikelihood() const;
 
     /**
      * @brief Indicates that the fitness function should sleep for a random time
@@ -144,11 +143,11 @@ public:
     /**
      * @brief Checks whether the fitness function has a random sleep schedule
      */
-    bool maySleepRandomly() const;
+    [[nodiscard]] bool maySleepRandomly() const;
     /**
      * @brief Retrieves the time window for random sleeps
      */
-    std::tuple<double, double> sleepWindow() const;
+    [[nodiscard]] std::tuple<double, double> sleepWindow() const;
 
     /***************************************************************************/
     /**
@@ -187,7 +186,7 @@ public:
                     "delays",
                     &Config::delays,
                     "A list of delays through which the benchmark should cycle. Format: "
-                    "seconds:milliseconds"
+                    "(seconds,milliseconds), ..."
                 ),
                 setting(
                     "sleep_randomly",
@@ -279,7 +278,7 @@ protected:
      * @brief The evaluation hook: sleeps as configured (this individual measures framework overhead, not a
      *  real objective) and returns a random value in [0,1) that is not used for optimization.
      */
-    std::vector<double> evaluate() const final;
+    [[nodiscard]] std::vector<double> evaluate() const final;
 
 private:
     double fixed_sleep_time_ =

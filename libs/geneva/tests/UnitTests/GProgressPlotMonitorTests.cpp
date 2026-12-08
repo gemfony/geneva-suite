@@ -91,7 +91,7 @@ public:
         this->setGenome(b.build());
     }
 
-    OA::GAdaptionConfig testAdaptionConfig() const {
+    [[nodiscard]] OA::GAdaptionConfig testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
         cfg.groupDouble(0).gauss(
             {.sigma = 0.05,
@@ -104,7 +104,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->template parameterValues<double>();
         double s = 0.;
         for(double const x : v) {

@@ -82,11 +82,8 @@ public:
     /** @brief The class name, consumed by the GReflectiveInterfaceBaseT-generated name_() / compare token. */
     static constexpr std::string_view class_name = "GConstraint";
 
-    /** @brief The default constructor */
     GConstraint() = default;
-    /** @brief The copy constructor */
     GConstraint(const GConstraint &cp) = default;
-    /** @brief The destructor */
     ~GConstraint() override = default;
 
     /**
@@ -148,13 +145,6 @@ protected:
     virtual double check_(const GGenome *) const = 0;
 
     /**
-     * @brief Adds local configuration options to a GParserBuilder object (a constraint has none)
-     *
-     * @param gpb The GParserBuilder object to which configuration options should be added
-     */
-    void addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) override;
-
-    /**
      * @brief The single declaration of this class's local data members, from which load_(),
      * compare_() and serialize() are derived
      * @return A tuple of named references to the local data members
@@ -207,7 +197,6 @@ public:
     /** @brief The class name, consumed by the GReflectiveInterfaceT-generated name_() / compare token. */
     static constexpr std::string_view class_name = "GConstraintCombiner";
 
-    /** @brief The default constructor */
     GConstraintCombiner() = default;
 
     /**
@@ -216,7 +205,6 @@ public:
      */
     GConstraintCombiner(const GConstraintCombiner &cp);
 
-    /** @brief The destructor */
     ~GConstraintCombiner() override = default;
 
     /**

@@ -95,7 +95,6 @@ SET(LIBRARIES_TO_LINK
 		GExternalEvaluatorIndividual-obj
 		GFunctionIndividual-obj
 		GParetoBenchmarkIndividual-obj
-		GMetaOptimizerIndividualT-obj
 		GMetaOptimizerProgramIndividual-obj
 		# The test individuals (libs/geneva/tests/individuals)
 		GTestIndividual1-obj

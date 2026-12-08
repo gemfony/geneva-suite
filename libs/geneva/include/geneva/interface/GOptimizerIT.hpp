@@ -135,20 +135,10 @@ public:
     template <typename individual_type>
         requires std::derived_from<individual_type, Genome::GGenome>
     [[nodiscard]] std::vector<std::unique_ptr<individual_type>> getBestGlobalIndividuals() const {
-        std::vector<std::unique_ptr<individual_type>> best_individuals;
-        std::vector<std::unique_ptr<Genome::GGenome>> best_base_individuals =
-            this->getBestGlobalIndividuals_();
-
-        Gem::Common::checkThat(not best_base_individuals.empty(), NO_BEST_RECORDED);
-
-        best_individuals.reserve(best_base_individuals.size());
-        for(auto &ind_ptr : best_base_individuals) {
-            best_individuals.push_back(
-                castBest_<individual_type>(std::move(ind_ptr), "getBestGlobalIndividuals")
-            );
-        }
-
-        return best_individuals;
+        return castAllBest_<individual_type>(
+            this->getBestGlobalIndividuals_(),
+            "getBestGlobalIndividuals"
+        );
     }
     //! [results-accessor-signatures#2]
 
@@ -189,20 +179,10 @@ public:
         requires std::derived_from<individual_type, Genome::GGenome>
     [[nodiscard]] std::vector<std::unique_ptr<individual_type>>
     getBestIterationIndividuals() const {
-        std::vector<std::unique_ptr<individual_type>> best_individuals;
-        std::vector<std::unique_ptr<Genome::GGenome>> best_base_individuals =
-            this->getBestIterationIndividuals_();
-
-        Gem::Common::checkThat(not best_base_individuals.empty(), NO_BEST_RECORDED);
-
-        best_individuals.reserve(best_base_individuals.size());
-        for(auto &ind_ptr : best_base_individuals) {
-            best_individuals.push_back(
-                castBest_<individual_type>(std::move(ind_ptr), "getBestIterationIndividuals")
-            );
-        }
-
-        return best_individuals;
+        return castAllBest_<individual_type>(
+            this->getBestIterationIndividuals_(),
+            "getBestIterationIndividuals"
+        );
     }
     //! [results-accessor-signatures#4]
 
@@ -230,9 +210,7 @@ protected:
     /***************************************************************************/
     // Defaulted or constructors / destructors / assignment operators
 
-    /** @brief The default constructor. */
     GOptimizerIT() = default;
-    /** @brief The copy constructor. */
     GOptimizerIT(GOptimizerIT<optimizer_type> const &) = default;
 
     /**
@@ -243,7 +221,6 @@ protected:
  	  */
     ~GOptimizerIT() = default;
 
-    /** @brief The copy assignment operator. */
     GOptimizerIT<optimizer_type> &operator=(GOptimizerIT<optimizer_type> const &) = default;
 
     /***************************************************************************/
@@ -304,6 +281,25 @@ private:
             << "In GOptimizerIT<>::" << accessor << "(): Error!" << '\n'
             << "The best individual is not of the requested individual_type." << '\n'
         );
+    }
+
+    /***************************************************************************/
+    /**
+     * @brief Casts a list of best individuals to @p individual_type; throws if it is empty or a
+     * cast fails
+     * @param bests The best individuals @param accessor The accessor's name, for the message
+     * @return The cast individuals, in the order of @p bests
+     */
+    template <typename individual_type>
+    static std::vector<std::unique_ptr<individual_type>>
+    castAllBest_(std::vector<std::unique_ptr<Genome::GGenome>> bests, std::string_view accessor) {
+        Gem::Common::checkThat(not bests.empty(), NO_BEST_RECORDED);
+        std::vector<std::unique_ptr<individual_type>> result;
+        result.reserve(bests.size());
+        for(auto &ind_ptr : bests) {
+            result.push_back(castBest_<individual_type>(std::move(ind_ptr), accessor));
+        }
+        return result;
     }
 
     /***************************************************************************/

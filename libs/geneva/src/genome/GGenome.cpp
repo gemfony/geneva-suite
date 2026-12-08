@@ -48,6 +48,7 @@
 #include "common/GExpectationChecksT.hpp"
 #include "common/GLogger.hpp"
 #include "geneva/GOptimizationEnums.hpp"
+#include "geneva/GenevaHelperFunctions.hpp"
 #include "hap/GRandomLeasePool.hpp"
 
 #include "common/GEnumerate.hpp"
@@ -74,13 +75,18 @@ void GGenome::setGenome(GGenomeData const &g) {
     // Reject inverted bounds up front with a clear message (lower == upper is a valid frozen parameter).
     const auto check_bounds = [](const auto &ch, const char *type_name) {
         for(std::size_t k = 0; k < ch.size(); ++k) {
-            if(ch.fold[k] && ch.lower[k] > ch.upper[k]) {
-                throw Gem::Common::GException(
-                    Gem::Common::GErrorStreamer() << "Bounded " << type_name << " parameter " << k
-                                                  << " has inverted bounds (lower " << ch.lower[k]
-                                                  << " > upper " << ch.upper[k] << ")." << '\n'
-                );
-            }
+            Gem::Common::checkThat(
+                not(ch.fold[k] && ch.lower[k] > ch.upper[k]),
+                "Bounded ",
+                type_name,
+                " parameter ",
+                k,
+                " has inverted bounds (lower ",
+                ch.lower[k],
+                " > upper ",
+                ch.upper[k],
+                ")."
+            );
         }
     };
     check_bounds(layout_->d, "double");
@@ -89,33 +95,33 @@ void GGenome::setGenome(GGenomeData const &g) {
     // The builder's floating-point start values are EXTERNAL; convert each to the normalized internal
     // store (range-validated). The int / bool channels are not normalized and are stored as-is; a
     // bounded int32 start value is refused outside [lower, upper], as a double one is.
-    dv_.resize(g.doubles_.size());
-    for(std::size_t k = 0; k < g.doubles_.size(); ++k) {
-        dv_[k] = externalToInternalChecked<double>(
-            layout_->d,
-            g.doubles_[k],
-            k,
-            /*allow_upper_bound=*/true
-        );
-    }
-    fv_.resize(g.floats_.size());
-    for(std::size_t k = 0; k < g.floats_.size(); ++k) {
-        fv_[k] = externalToInternalChecked<float>(
-            layout_->f,
-            g.floats_[k],
-            k,
-            /*allow_upper_bound=*/true
-        );
-    }
-    for(std::size_t k = 0; k < g.int32s_.size(); ++k) {
-        const auto &ch = layout_->i;
-        if(ch.fold[k] and (g.int32s_[k] < ch.lower[k] or g.int32s_[k] > ch.upper[k])) {
-            throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer()
-                << "External value " << g.int32s_[k] << " is outside the range [" << ch.lower[k]
-                << ", " << ch.upper[k] << "] of bounded parameter " << k << '\n'
+    const auto to_internal = [this]<typename T>(std::vector<T> const &external) {
+        std::vector<T> internal(external.size());
+        for(std::size_t k = 0; k < external.size(); ++k) {
+            internal[k] = externalToInternalChecked<T>(
+                channelLayout<T>(),
+                external[k],
+                k,
+                /*allow_upper_bound=*/true
             );
         }
+        return internal;
+    };
+    dv_ = to_internal(g.doubles_);
+    fv_ = to_internal(g.floats_);
+    for(std::size_t k = 0; k < g.int32s_.size(); ++k) {
+        const auto &ch = layout_->i;
+        Gem::Common::checkThat(
+            ch.fold[k] == 0 or (g.int32s_[k] >= ch.lower[k] and g.int32s_[k] <= ch.upper[k]),
+            "External value ",
+            g.int32s_[k],
+            " is outside the range [",
+            ch.lower[k],
+            ", ",
+            ch.upper[k],
+            "] of bounded parameter ",
+            k
+        );
     }
     iv_ = g.int32s_;
     bv_ = g.bools_;
@@ -155,19 +161,10 @@ bool GGenome::randomInit_(ActivityMode am) {
     const auto lease = Gem::Hap::randomLeasePool().acquire();
     Gem::Hap::GRandomBase &gr = *lease;
 
-    bool modified = false;
-    if(randomInitFP<double>(dv_, layout_->d, am, gr)) {
-        modified = true;
-    }
-    if(randomInitFP<float>(fv_, layout_->f, am, gr)) {
-        modified = true;
-    }
-    if(randomInitInt(am, gr)) {
-        modified = true;
-    }
-    if(randomInitBool(am, gr)) {
-        modified = true;
-    }
+    bool modified = randomInitFP<double>(dv_, layout_->d, am, gr);
+    modified |= randomInitFP<float>(fv_, layout_->f, am, gr);
+    modified |= randomInitInt(am, gr);
+    modified |= randomInitBool(am, gr);
     return modified;
 }
 
@@ -188,29 +185,25 @@ bool GGenome::randomInitFP(
     ActivityMode am,
     Gem::Hap::GRandomBase &gr
 ) {
-    bool modified = false;
     std::uniform_real_distribution<T> dist;
-    for(std::size_t k = 0; k < store.size(); ++k) {
-        if(not amMatch(ch.active[k], am)) {
-            continue;
-        }
-        T x = dist(
-            gr,
-            typename std::uniform_real_distribution<T>::param_type(
-                ch.init_lower[k],
-                ch.init_upper[k]
-            )
-        );
-        // The distribution may return its upper end, which the half-open range excludes:
-        // lower + (upper - lower) * u rounds up to upper for u close enough to 1 (LWG 2524). The
-        // nearest value below it takes its place.
-        if(not(x < ch.init_upper[k]) && ch.init_lower[k] < ch.init_upper[k]) [[unlikely]] {
-            x = std::nextafter(ch.init_upper[k], ch.init_lower[k]);
-        }
-        store[k] = externalToInternalChecked<T>(ch, x, k);
-        modified = true;
-    }
-    return modified;
+    const std::size_t n_initialized =
+        forSelected(store.size(), ch.active, am, [&](std::size_t k, std::size_t) {
+            T x = dist(
+                gr,
+                typename std::uniform_real_distribution<T>::param_type(
+                    ch.init_lower[k],
+                    ch.init_upper[k]
+                )
+            );
+            // The distribution may return its upper end, which the half-open range excludes:
+            // lower + (upper - lower) * u rounds up to upper for u close enough to 1
+            // (LWG 2524). The nearest value below it takes its place.
+            if(not(x < ch.init_upper[k]) && ch.init_lower[k] < ch.init_upper[k]) [[unlikely]] {
+                x = std::nextafter(ch.init_upper[k], ch.init_lower[k]);
+            }
+            store[k] = externalToInternalChecked<T>(ch, x, k);
+        });
+    return n_initialized > 0;
 }
 
 /******************************************************************************/
@@ -222,24 +215,21 @@ bool GGenome::randomInitFP(
  * @return true if at least one entry was modified, false otherwise
  */
 bool GGenome::randomInitInt(ActivityMode am, Gem::Hap::GRandomBase &gr) {
-    bool modified = false;
     std::uniform_int_distribution<std::int32_t> dist;
     const ChannelLayout<std::int32_t> &ch = layout_->i;
-    for(std::size_t k = 0; k < iv_.size(); ++k) {
-        if(not amMatch(ch.active[k], am)) {
-            continue;
-        }
-        // The region of the random start, as for the floating-point channels: the bounds of a bounded
-        // parameter unless initRange() narrowed it, the init range of one without bounds
-        std::int32_t lo = ch.init_lower[k];
-        std::int32_t hi = ch.init_upper[k];
-        if(hi < lo) {
-            std::swap(lo, hi);
-        }
-        iv_[k] = dist(gr, std::uniform_int_distribution<std::int32_t>::param_type(lo, hi));
-        modified = true;
-    }
-    return modified;
+    const std::size_t n_initialized =
+        forSelected(iv_.size(), ch.active, am, [&](std::size_t k, std::size_t) {
+            // The region of the random start, as for the floating-point channels: the bounds of
+            // a bounded parameter unless initRange() narrowed it, the init range of one without
+            // bounds
+            std::int32_t lo = ch.init_lower[k];
+            std::int32_t hi = ch.init_upper[k];
+            if(hi < lo) {
+                std::swap(lo, hi);
+            }
+            iv_[k] = dist(gr, std::uniform_int_distribution<std::int32_t>::param_type(lo, hi));
+        });
+    return n_initialized > 0;
 }
 
 /******************************************************************************/
@@ -250,17 +240,12 @@ bool GGenome::randomInitInt(ActivityMode am, Gem::Hap::GRandomBase &gr) {
  * @return true if at least one entry was modified, false otherwise
  */
 bool GGenome::randomInitBool(ActivityMode am, Gem::Hap::GRandomBase &gr) {
-    bool modified = false;
     std::bernoulli_distribution dist(0.5);
-    const ChannelLayout<bool> &ch = layout_->b;
-    for(std::size_t k = 0; k < bv_.size(); ++k) {
-        if(not amMatch(ch.active[k], am)) {
-            continue;
-        }
-        bv_[k] = dist(gr) ? static_cast<std::uint8_t>(1) : static_cast<std::uint8_t>(0);
-        modified = true;
-    }
-    return modified;
+    const std::size_t n_initialized =
+        forSelected(bv_.size(), layout_->b.active, am, [&](std::size_t k, std::size_t) {
+            bv_[k] = dist(gr) ? static_cast<std::uint8_t>(1) : static_cast<std::uint8_t>(0);
+        });
+    return n_initialized > 0;
 }
 
 /******************************************************************************/
@@ -271,17 +256,15 @@ bool GGenome::randomInitBool(ActivityMode am, Gem::Hap::GRandomBase &gr) {
  * @return A uniformly drawn position in the half-open range [lower, upper)
  */
 std::size_t GGenome::getCrossOverPos(const std::size_t lower, const std::size_t upper) {
-    if(lower == 0) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer() << "lower boundary is 0, but must be > 0" << '\n'
-        );
-    }
-    if(upper <= lower) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "Invalid range: upper (" << upper << ") must be > lower (" << lower << ")" << '\n'
-        );
-    }
+    Gem::Common::checkThat(lower != 0, "lower boundary is 0, but must be > 0");
+    Gem::Common::checkThat(
+        not(upper <= lower),
+        "Invalid range: upper (",
+        upper,
+        ") must be > lower (",
+        lower,
+        ")"
+    );
     const auto lease = Gem::Hap::randomLeasePool().acquire();
     std::uniform_int_distribution<std::size_t> dist;
     return dist(*lease, std::uniform_int_distribution<std::size_t>::param_type(lower, upper - 1));
@@ -353,16 +336,14 @@ void GGenome::crossOverInPlace(GGenome const &other) {
 /******************************************************************************/
 /**
  * @brief Retrieves parameters relevant for the evaluation from another GGenome.
- * @param cp_base The foreign genome (a GGenome) whose evaluation-relevant parameters are absorbed
+ * @param cp The foreign genome (a GGenome) whose evaluation-relevant parameters are absorbed
  *   into this one; it is moved-from and cleared
  */
-void GGenome::cannibalize(GGenome &cp_base) {
-    auto &cp = cp_base;
-    if(cp.is_due_for_processing() || cp.has_errors()) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer() << "cp isn't processed or has errors" << '\n'
-        );
-    }
+void GGenome::cannibalize(GGenome &cp) {
+    Gem::Common::checkThat(
+        not(cp.is_due_for_processing() || cp.has_errors()),
+        "cp isn't processed or has errors"
+    );
 
     dv_ = std::move(cp.dv_);
     fv_ = std::move(cp.fv_);
@@ -494,11 +475,7 @@ GGenome::GGenome(GGenome const &cp) {
  * @param policy The shared policy to reference (must not be empty)
  */
 void GGenome::setPolicy(std::shared_ptr<GProblemPolicy> policy) {
-    if(not policy) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer() << "Tried to install an empty problem policy" << '\n'
-        );
-    }
+    Gem::Common::checkThat(policy != nullptr, "Tried to install an empty problem policy");
     policy_ = std::move(policy);
 }
 
@@ -525,11 +502,7 @@ GGenome::process(const std::vector<GIndividualProcessingResult> &res_vec) {
  * @throws GException if @p evaluation is empty (the candidate is left untouched)
  */
 GIndividualProcessingResult GGenome::process(evaluation_function evaluation) {
-    if(not evaluation) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer() << "The evaluation is empty" << '\n'
-        );
-    }
+    Gem::Common::checkThat(evaluation != nullptr, "The evaluation is empty");
     return this->processWith_({}, &evaluation);
 }
 
@@ -663,85 +636,61 @@ void GGenome::processingCore_(
 /******************************************************************************/
 /**
  * @brief Adopts the raw results into the result store -- from a non-empty res_vec, from the
- * evaluation supplied to process(), or from a local evaluate() -- returning the main (index-0) raw
- * result and storing the secondary criteria. Worst-cases the whole surface and rethrows on any
- * failure. A result that is not a number (NaN) is such a failure: it cannot be ordered.
+ * evaluation supplied to process(), or from a local evaluate(). Worst-cases the whole surface and
+ * rethrows on any failure. A result that is not a number (NaN) is such a failure: it cannot be
+ * ordered.
  * @param res_vec Optional pre-computed raw results
  * @param evaluation The evaluation to call in place of evaluate(), or nullptr
- * @return The main raw result
  */
-double GGenome::adoptRawResults_(
+void GGenome::adoptRawResults_(
     const std::vector<GIndividualProcessingResult> &res_vec,
     evaluation_function *evaluation
 ) {
-    double main_raw_result = 0.;
-
-    // A result that is not a number cannot be ordered: every sort by fitness would be undefined, and
-    // no comparison would ever replace it. It is an evaluation error, like an exception of evaluate().
-    const auto require_number = [](double value, std::size_t pos) {
-        if(std::isnan(value)) {
-            throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer()
-                << "Result " << pos << " of the evaluation is not a number (NaN)." << '\n'
-            );
-        }
-    };
-
     try {
+        // Results handed in (by a GPU or network evaluation) or computed here, inside the
+        // lifecycle: the evaluation supplied to process(), if any, otherwise the virtual evaluate().
+        std::string_view source = "evaluate()";
+        std::vector<double> raw;
         if(not res_vec.empty()) {
-            if(res_vec.size() != this->numberOfResults()) {
-                throw Gem::Common::GException(
-                    Gem::Common::GErrorStreamer()
-                    << "res_vec has invalid size. Got " << res_vec.size() << '\n'
-                    << "Expected " << this->numberOfResults() << '\n'
-                );
-            }
-
-            main_raw_result = res_vec.begin()->rawFitness();
-
-            for(const auto &[i, res] : Gem::Common::enumerate(res_vec)) {
-                auto const pos = static_cast<std::size_t>(i);
-                require_number(res.rawFitness(), pos);
-                if(pos != 0) { // the main raw result is stored above
-                    this->setResult(pos, res.rawFitness());
-                }
-            }
+            source = "The results handed in";
+            raw = res_vec | std::views::transform(&GIndividualProcessingResult::rawFitness) |
+                  std::ranges::to<std::vector<double>>();
+        }
+        else if(evaluation != nullptr) {
+            source = "The evaluation given to process()";
+            raw = (*evaluation)(std::as_const(*this));
         }
         else {
-            // Evaluation here, inside the lifecycle: the evaluation supplied to process(), if
-            // any, otherwise the virtual evaluate(). Either RETURNS the raw result vector (main at
-            // index 0, secondary criteria after) rather than writing into the individual,
-            // mirroring the res_vec path above so the evaluation-policy transform below sees a
-            // fully-populated result store. (External GPU/network results took the res_vec
-            // branch; all converge into the one feasibility + policy + PROCESSED pass in
-            // runEvaluation_().)
-            const std::vector<double> raw =
-                evaluation != nullptr ? (*evaluation)(std::as_const(*this)) : this->evaluate();
-            if(raw.size() != this->numberOfResults()) {
-                throw Gem::Common::GException(
-                    Gem::Common::GErrorStreamer()
-                    << (evaluation != nullptr ? "The evaluation given to process()" : "evaluate()")
-                    << " returned " << raw.size() << " result(s), but " << this->numberOfResults()
-                    << " were expected." << '\n'
-                    << "A class that returns more than one result declares their number in its "
-                    << "constructor, with setNumberOfResults(<number>)." << '\n'
-                );
-            }
-            for(std::size_t pos = 0; pos < raw.size(); ++pos) {
-                require_number(raw[pos], pos);
-            }
-            main_raw_result = raw.front();
-            for(std::size_t pos = 1; pos < raw.size(); ++pos) {
-                this->setResult(pos, raw[pos]);
-            }
+            raw = this->evaluate();
+        }
+        checkThat(
+            raw.size() == this->numberOfResults(),
+            source,
+            " returned ",
+            raw.size(),
+            " result(s), but ",
+            this->numberOfResults(),
+            " were expected.\n",
+            "A class that returns more than one result declares their number in its ",
+            "constructor, with setNumberOfResults(<number>).\n"
+        );
+        for(std::size_t pos = 0; pos < raw.size(); ++pos) {
+            // A result that is not a number cannot be ordered: every sort by fitness would be
+            // undefined, and no comparison would ever replace it. It is an evaluation error, like an
+            // exception of evaluate().
+            checkThat(
+                not std::isnan(raw[pos]),
+                "Result ",
+                pos,
+                " of the evaluation is not a number (NaN)."
+            );
+            this->setResult(pos, raw[pos]);
         }
     }
     catch(...) {
         this->setAllFitnessTo(this->worstCase());
         throw;
     }
-
-    return main_raw_result;
 }
 
 /******************************************************************************/
@@ -779,21 +728,24 @@ void GGenome::finalizeFeasibleEvaluation_(
     const std::vector<GIndividualProcessingResult> &res_vec,
     evaluation_function *evaluation
 ) {
-    const double main_raw_result = this->adoptRawResults_(res_vec, evaluation);
-
-    this->setResult(0, main_raw_result);
-    this->modifyStoredResult(0).setTransformedFitnessToRaw();
-
+    this->adoptRawResults_(res_vec, evaluation);
     for(std::size_t i = 0; i < this->numberOfResults(); i++) {
-        if(EvaluationPolicy::SIGMOID == this->settings().eval_policy) {
-            this->modifyStoredResult(i).setTransformedFitnessWith([this](const double raw_value) {
-                return policy_->sigmoidTransform(raw_value);
-            });
-        }
-        else {
-            this->modifyStoredResult(i).setTransformedFitnessToRaw();
-        }
+        auto &result = this->modifyStoredResult(i);
+        result.setTransformedFitnessTo(this->transformed_(result.rawFitness()));
     }
+}
+
+/******************************************************************************/
+/**
+ * @brief The transformed fitness of a raw value under the evaluation policy: its sigmoid
+ * (SIGMOID), or the raw value itself
+ * @param raw The raw fitness
+ * @return The transformed fitness
+ */
+double GGenome::transformed_(double raw) const {
+    return EvaluationPolicy::SIGMOID == this->settings().eval_policy
+             ? policy_->sigmoidTransform(raw)
+             : raw;
 }
 
 /******************************************************************************/
@@ -820,15 +772,7 @@ void GGenome::setFitness_(std::vector<double> const &f_cnt) {
 
         for(auto &&[p, f] : std::views::zip(processing_results, f_cnt)) {
             p.reset(f);
-
-            if(EvaluationPolicy::SIGMOID == this->settings().eval_policy) {
-                p.setTransformedFitnessWith([this](const double raw_value) {
-                    return policy_->sigmoidTransform(raw_value);
-                });
-            }
-            else {
-                p.setTransformedFitnessToRaw();
-            }
+            p.setTransformedFitnessTo(this->transformed_(f));
         }
 
         this->markAsProcessedWith(processing_results);
@@ -849,18 +793,10 @@ void GGenome::applyInvalidityPolicy_() {
         this->setAllFitnessTo(this->worstCase());
     }
     else if(EvaluationPolicy::SIGMOID == this->settings().eval_policy) {
-        double uniform_fitness_value = 0.;
-        const double barrier = this->settings().barrier;
-        if(MaxMode::MAXIMIZE == this->settings().max_mode) {
-            uniform_fitness_value = (std::numeric_limits<double>::max() == validity_level_)
-                                      ? this->worstCase()
-                                      : -validity_level_ * barrier;
-        }
-        else {
-            uniform_fitness_value = (std::numeric_limits<double>::max() == validity_level_)
-                                      ? this->worstCase()
-                                      : validity_level_ * barrier;
-        }
+        const double sign = MaxMode::MAXIMIZE == this->settings().max_mode ? -1. : 1.;
+        const double uniform_fitness_value = std::numeric_limits<double>::max() == validity_level_
+                                               ? this->worstCase()
+                                               : sign * validity_level_ * this->settings().barrier;
         this->setAllFitnessTo(this->worstCase(), uniform_fitness_value);
     }
 }
@@ -893,21 +829,11 @@ bool GGenome::isGoodEnough(std::vector<double> const &boundaries) const {
         "Trying to compare fitness values of an unprocessed individual"
     );
 
-    if(MaxMode::MAXIMIZE == this->settings().max_mode) {
-        for(std::size_t i = 0; i < boundaries.size(); i++) {
-            if(this->rawFitness(i) < boundaries.at(i)) {
-                return false;
-            }
+    for(std::size_t i = 0; i < boundaries.size(); i++) {
+        if(isStrictlyWorse(this->rawFitness(i), boundaries.at(i), this->settings().max_mode)) {
+            return false;
         }
     }
-    else {
-        for(std::size_t i = 0; i < boundaries.size(); i++) {
-            if(this->rawFitness(i) > boundaries.at(i)) {
-                return false;
-            }
-        }
-    }
-
     return true;
 }
 

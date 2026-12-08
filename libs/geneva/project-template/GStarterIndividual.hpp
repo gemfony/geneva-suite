@@ -135,7 +135,7 @@ public:
     /** @brief Allows to set the demo function */
     void setTargetFunction(TargetFunction);
     /** @brief Allows to retrieve the current demo function */
-    TargetFunction targetFunction() const;
+    [[nodiscard]] TargetFunction targetFunction() const;
 
     /**
      * @brief Changes this individual for the standard tests: the genome's change and the target function.
@@ -254,7 +254,7 @@ protected:
 
     //! [quickstart-individual-decl#3]
     /** @brief The evaluation hook: the selected target function (single criterion). */
-    std::vector<double> evaluate() const final;
+    [[nodiscard]] std::vector<double> evaluate() const final;
     //! [quickstart-individual-decl#3]
 
 private:
@@ -265,9 +265,9 @@ private:
 
     /***************************************************************************/
     /** @brief A simple n-dimensional parabola */
-    double parabola(const std::vector<double> &par_vec) const;
+    [[nodiscard]] double parabola(const std::vector<double> &par_vec) const;
     /** @brief A "noisy" parabola */
-    double noisyParabola(const std::vector<double> &par_vec) const;
+    [[nodiscard]] double noisyParabola(const std::vector<double> &par_vec) const;
 
     /***************************************************************************/
 };

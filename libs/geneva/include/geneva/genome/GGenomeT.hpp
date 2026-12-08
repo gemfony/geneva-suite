@@ -90,7 +90,7 @@ namespace Gem::Geneva::Genome {
  *       static constexpr std::string_view class_name = "MyIndividual";
  *
  *   protected:
- *       std::vector<double> evaluate() const override {
+ *       [[nodiscard]] std::vector<double> evaluate() const override {
  *           return {this->parameterValues<double>().at(0)};
  *       }
  *   };

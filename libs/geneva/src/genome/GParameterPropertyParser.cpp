@@ -31,6 +31,7 @@
 #include "common/GChecks.hpp"
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GCommonHelperFunctionsT.hpp" // parseWhole()
+#include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
 
@@ -38,39 +39,21 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
-#include <ranges>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
 
 namespace Gem::Geneva::Genome {
 
-/******************************************************************************/
-// Small hand-written parsing helpers: the parameter-property syntax is strictly
-// positional, so a tiny tokenizer is sufficient.
-//
-// Grammar (whitespace is ignored):
-//   spec-list := spec ( ',' spec )*
-//   spec      := type '(' args ')'
-//   type      := 'd' | 'f' | 'i' | 'b' | 's'
-//   args (d/f/i) := index ',' lower ',' upper [ ',' nSteps ]
-//   args (b)     := index [ ',' lower ',' upper ] [ ',' nSteps ]
-//   args (s)     := nItems
-// Parameters are addressed by 'index' (their position in the flat parameter vector of
-// the corresponding type). A specification carries no name or label: a token where the
-// step count stands that is not a step count is refused with a message naming it (a
-// progress plot names its variables with setVariableNames()).
 namespace {
 
 /**
- * @brief Aborts parsing by throwing a GException that reports the offending fragment.
- *
- * Marked [[noreturn]]: it always throws and never returns to the caller.
- *
- * @param raw The raw (sub)string that could not be parsed, included verbatim in the error message
+ * @brief Aborts parsing with a message that reports the offending fragment
+ * @param raw The (sub)string that could not be parsed
  */
-[[noreturn]] void fail(const std::string &raw) {
+[[noreturn]] void fail(std::string_view raw) {
     throw Gem::Common::GException(
         Gem::Common::GErrorStreamer()
         << "Could not parse parameter-property fragment: " << raw << '\n'
@@ -84,7 +67,7 @@ namespace {
  *
  * @tparam par_type The type of the value
  * @param s The token to convert
- * @param raw The enclosing raw fragment, forwarded to fail() for error reporting on failure
+ * @param raw The enclosing fragment, for the message
  * @return The value
  */
 template <typename par_type>
@@ -103,7 +86,7 @@ par_type readToken(const std::string &s, const std::string &raw) {
  *
  * @param tok The comma-split argument tokens of the spec
  * @param first The position of the step count in @p tok
- * @param raw The raw fragment content, for the error messages
+ * @param raw The fragment, for the messages
  * @return The step count, or GPP_DEFAULT_N_STEPS if none is given
  */
 std::size_t
@@ -126,271 +109,143 @@ readNSteps(const std::vector<std::string> &tok, std::size_t first, const std::st
 }
 
 /**
- * @brief Builds a GParPropSpecT for a numeric (d/f/i) parameter from its argument tokens.
+ * @brief The specification of a numeric (d/f/i) parameter: index, lower and upper boundary, and
+ * an optional step count (readNSteps())
  *
- * Fills the index, lower/upper boundaries and step count of the spec. The first three tokens
- * are the mandatory index, lower boundary and upper boundary; an optional fourth is the step
- * count (GPP_DEFAULT_N_STEPS when none is given). See readNSteps() for what else is refused.
- *
- * @tparam par_type The parameter value type of the spec (double, float or std::int32_t)
- * @param tok The comma-split argument tokens of the spec (at least index, lower, upper)
- * @param raw The raw fragment content, forwarded to fail() for error reporting
- * @return A fully populated GParPropSpecT<par_type> describing the parameter scan
+ * @tparam par_type double, float or std::int32_t
+ * @param tok The comma-split argument tokens of the spec
+ * @param raw The fragment, for the messages
+ * @return The specification
  */
 template <typename par_type>
-GParPropSpecT<par_type>
-makeNumericSpec(const std::vector<std::string> &tok, const std::string &raw) {
+ScanSpec<par_type> numericSpec(const std::vector<std::string> &tok, const std::string &raw) {
     if(tok.size() < 3) {
         fail(raw);
     }
-    GParPropSpecT<par_type> spec;
-    spec.index = readToken<std::size_t>(tok[0], raw);
-    spec.lower_boundary = readToken<par_type>(tok[1], raw);
-    spec.upper_boundary = readToken<par_type>(tok[2], raw);
+    ScanSpec<par_type> spec{
+        .index = readToken<std::size_t>(tok[0], raw),
+        .lower_boundary = readToken<par_type>(tok[1], raw),
+        .upper_boundary = readToken<par_type>(tok[2], raw)
+    };
     if constexpr(std::is_floating_point_v<par_type>) {
         // The number reader takes "nan" and "inf" as numbers; no scan runs over such a range
-        if(not std::isfinite(spec.lower_boundary) or not std::isfinite(spec.upper_boundary)) {
-            throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer()
-                << "The boundaries in (" << raw << ") are not both finite numbers." << '\n'
-            );
-        }
+        Gem::Common::checkThat(
+            std::isfinite(spec.lower_boundary) and std::isfinite(spec.upper_boundary),
+            "The boundaries in (",
+            raw,
+            ") are not both finite numbers."
+        );
     }
     spec.n_steps = readNSteps(tok, 3, raw);
     return spec;
+}
+
+/**
+ * @brief The specification of a boolean parameter: index[,lower,upper][,nSteps]. The step count
+ * is the number of draws of a random scan; a grid visits the two values whatever it says.
+ *
+ * @param tok The comma-split argument tokens of the spec
+ * @param raw The fragment, for the messages
+ * @return The specification
+ */
+ScanSpec<bool> boolSpec(const std::vector<std::string> &tok, const std::string &raw) {
+    if(tok.empty() || tok[0].empty()) {
+        fail(raw);
+    }
+    ScanSpec<bool> spec{.index = readToken<std::size_t>(tok[0], raw), .upper_boundary = true};
+    std::size_t n_steps_at = 1; // b(index[, nSteps])
+    if(tok.size() >= 3) {       // b(index, lower, upper[, nSteps])
+        spec.lower_boundary = readToken<bool>(tok[1], raw);
+        spec.upper_boundary = readToken<bool>(tok[2], raw);
+        n_steps_at = 3;
+    }
+    spec.n_steps = readNSteps(tok, n_steps_at, raw);
+    return spec;
+}
+
+/**
+ * @brief Splits a description into its (type, content) fragments of the form type'('content')',
+ * separated by whitespace or commas
+ * @param s The description
+ * @return The fragments in the order of the description
+ * @throws GException for a type letter that is none or a missing parenthesis
+ */
+std::vector<std::pair<char, std::string>> fragments(std::string_view s) {
+    std::vector<std::pair<char, std::string>> result;
+    std::size_t i = 0;
+    const auto skip_sep = [&] {
+        while(i < s.size() && std::string_view(" \t\n\r,").contains(s[i])) {
+            ++i;
+        }
+    };
+    skip_sep();
+    while(i < s.size()) {
+        if(not std::string_view("dfibs").contains(s[i])) {
+            fail(s.substr(i));
+        }
+        const char type = s[i++];
+        if(i >= s.size() || s[i] != '(') {
+            fail(s.substr(i));
+        }
+        const std::size_t close = s.find(')', ++i);
+        if(close == std::string_view::npos) {
+            fail(s);
+        }
+        result.emplace_back(type, std::string(s.substr(i, close - i)));
+        i = close + 1;
+        skip_sep();
+    }
+    return result;
 }
 
 } /* anonymous namespace */
 
 /******************************************************************************/
 /**
- * @brief The standard constructor -- stores the raw parameter-property string and parses it immediately.
- *
- * @param rw The raw parameter-property description string (see the grammar at the top of this file)
+ * Reads the description of a parameter scan; the grammar is documented at the declaration.
  */
-GParameterPropertyParser::GParameterPropertyParser(std::string rw)
-  : raw_(std::move(rw))
-  , parsed_(false) {
-    this->parse();
-}
-
-/******************************************************************************/
-/**
- * @brief Retrieves the raw parameter description string that was supplied to the parser.
- *
- * @return The unparsed raw parameter-property string
- */
-std::string GParameterPropertyParser::rawParameterDescription() const {
-    return raw_;
-}
-
-/******************************************************************************/
-/**
- * @brief Allows to check whether parsing has already taken place.
- *
- * @return true if the raw string has been parsed, false otherwise
- */
-bool GParameterPropertyParser::isParsed() const {
-    return parsed_;
-}
-
-/******************************************************************************/
-/**
- * @brief Resets the internal spec vectors and parses a new parameter-property string.
- *
- * Clears all previously parsed s/d/f/i/b specifications, replaces the raw string, marks
- * the parser as not-yet-parsed and re-runs parse().
- *
- * @param raw The new raw parameter-property description string to store and parse
- */
-void GParameterPropertyParser::setNewParameterDescription(std::string raw) {
-    raw_ = std::move(raw);
-
-    s_spec_vec_.clear();
-    d_spec_vec_.clear();
-    f_spec_vec_.clear();
-    i_spec_vec_.clear();
-    b_spec_vec_.clear();
-
-    parsed_ = false;
-
-    // Update the information
-    this->parse();
-}
-
-/******************************************************************************/
-/**
- * @brief Initiates parsing of the raw_ string into the typed spec vectors.
- *
- * Tokenizes raw_ into type'('content')' fragments, dispatches each to the appropriate
- * numeric/bool/simple-scan handler and populates the corresponding spec vector. At most one
- * "simple scan" ('s') entry is allowed (more than one is a hard error); if a simple-scan entry
- * is present, any explicit d/f/i/b components are discarded with a warning. Does nothing if the
- * string has already been parsed. The grammar is documented at the top of this file.
- */
-void GParameterPropertyParser::parse() {
-    // Do nothing if the string has already been parsed
-    if(parsed_) {
-        return;
+ScanSpecs parseScanSpecs(std::string_view description) {
+    ScanSpecs specs;
+    std::size_t n_simple_scans = 0;
+    for(auto const &[type, content] : fragments(description)) {
+        // The fields by position, empty ones kept: "d(0,,1)" is refused, not read as "d(0,1)"
+        const std::vector<std::string> tok = Gem::Common::splitFields(content, ",");
+        switch(type) {
+        case 'd':
+            specs.d.push_back(numericSpec<double>(tok, content));
+            break;
+        case 'f':
+            specs.f.push_back(numericSpec<float>(tok, content));
+            break;
+        case 'i':
+            specs.i.push_back(numericSpec<std::int32_t>(tok, content));
+            break;
+        case 'b':
+            specs.b.push_back(boolSpec(tok, content));
+            break;
+        default: // 's', the only other letter fragments() lets through
+            if(tok.empty()) {
+                fail(content);
+            }
+            specs.simple_scan_items = readToken<std::size_t>(tok[0], content);
+            ++n_simple_scans;
+        }
     }
 
-    // Tokenize the raw string into (type, content) fragments, then apply each to its per-type spec vector.
-    for(auto const &[type, content] : this->tokenizeRaw()) {
-        this->applyFragment(type, content);
-    }
-
-    // We only accept a single "simple-scan" entry. Complain, if more than one was found.
-    if(s_spec_vec_.size() > 1) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "Found " << s_spec_vec_.size()
-            << " simple scan entries where a maximum of 1 is allowed" << '\n'
-        );
-    }
-    // If we did find a "simple scan" entry, we will discard the other entries.
-    if(s_spec_vec_.size() == 1 && (not d_spec_vec_.empty() || not f_spec_vec_.empty() ||
-                                   not i_spec_vec_.empty() || not b_spec_vec_.empty())) {
+    Gem::Common::checkThat(
+        n_simple_scans <= 1,
+        "Found ",
+        n_simple_scans,
+        " simple scan entries where a maximum of 1 is allowed"
+    );
+    if(specs.simple_scan_items &&
+       (not specs.d.empty() || not specs.f.empty() || not specs.i.empty() || not specs.b.empty())) {
         GEM_LOGGER << "You have specified both a simple-scan component and explicit" << '\n'
                    << "scan-components. The explicit components will be discarded." << '\n'
                    << GEM_WARNING;
-
-        d_spec_vec_.clear();
-        f_spec_vec_.clear();
-        i_spec_vec_.clear();
-        b_spec_vec_.clear();
+        specs = ScanSpecs{.simple_scan_items = specs.simple_scan_items};
     }
-
-    // Prevent further use of this function
-    parsed_ = true;
-}
-
-/******************************************************************************/
-/**
- * @brief Tokenizes raw_ into (type, content) fragments of the form type'('content')', separated by
- * whitespace/commas. Throws (via fail()) on an unknown type char or a missing '('/')'.
- *
- * @return The parsed fragments in source order
- */
-std::vector<std::pair<char, std::string>> GParameterPropertyParser::tokenizeRaw() const {
-    std::vector<std::pair<char, std::string>> fragments;
-
-    const std::string &s = raw_;
-    std::size_t i = 0;
-    const std::size_t n = s.size();
-    const auto skip_sep = [&] {
-        while(i < n &&
-              (s[i] == ' ' || s[i] == '\t' || s[i] == '\n' || s[i] == '\r' || s[i] == ',')) {
-            ++i;
-        }
-    };
-    skip_sep();
-    while(i < n) {
-        const char type = s[i];
-        if(type != 'd' && type != 'f' && type != 'i' && type != 'b' && type != 's') {
-            fail(s.substr(i));
-        }
-        ++i;
-        if(i >= n || s[i] != '(') {
-            fail(s.substr(i));
-        }
-        ++i; // consume '('
-        std::string content;
-        while(i < n && s[i] != ')') {
-            content.push_back(s[i]);
-            ++i;
-        }
-        if(i >= n) { // no closing ')'
-            fail(s);
-        }
-        ++i; // consume ')'
-        fragments.emplace_back(type, content);
-        skip_sep();
-    }
-
-    return fragments;
-}
-
-/******************************************************************************/
-/**
- * @brief Applies one parsed (type, content) fragment to the matching per-type spec vector.
- *
- * @param type The fragment's type character (one of d/f/i/b/s)
- * @param content The fragment's comma-separated content
- */
-void GParameterPropertyParser::applyFragment(char type, std::string const &content) {
-    // The fields by position, empty ones kept: "d(0,,1)" is refused, not read as "d(0,1)"
-    const std::vector<std::string> tok = Gem::Common::splitFields(content, ",");
-
-    if(type == 'd') {
-        d_spec_vec_.push_back(makeNumericSpec<double>(tok, content));
-    }
-    else if(type == 'f') {
-        f_spec_vec_.push_back(makeNumericSpec<float>(tok, content));
-    }
-    else if(type == 'i') {
-        i_spec_vec_.push_back(makeNumericSpec<std::int32_t>(tok, content));
-    }
-    else if(type == 'b') {
-        applyBoolFragment(tok, content);
-    }
-    else if(type == 's') {
-        if(tok.empty()) {
-            fail(content);
-        }
-        SimpleScanSpec spec{};
-        spec.n_items = readToken<std::size_t>(tok[0], content);
-        s_spec_vec_.push_back(spec);
-    }
-    else {
-        fail(content);
-    }
-}
-
-/******************************************************************************/
-/**
- * @brief applyFragment() 'b' branch: parse a boolean parameter-scan spec.
- *
- * Layout: index[,lowerBoundary,upperBoundary][,nSteps]. nSteps (default GPP_DEFAULT_N_STEPS) is the
- * number of draws of a random scan; a grid scan visits the two boolean values whatever it says.
- * See readNSteps() for what else is refused.
- *
- * @param tok The comma-split tokens of the fragment content
- * @param content The original fragment content (for error messages)
- */
-void GParameterPropertyParser::applyBoolFragment(
-    std::vector<std::string> const &tok,
-    std::string const &content
-) {
-    if(tok.empty() || tok[0].empty()) {
-        fail(content);
-    }
-    GParPropSpecT<bool> spec;
-    spec.index = readToken<std::size_t>(tok[0], content);
-    spec.lower_boundary = false;
-    spec.upper_boundary = true;
-    std::size_t n_steps_at = 1; // b(index[, nSteps])
-    if(tok.size() >= 3) {       // b(index, lower, upper[, nSteps])
-        spec.lower_boundary = readToken<bool>(tok[1], content);
-        spec.upper_boundary = readToken<bool>(tok[2], content);
-        n_steps_at = 3;
-    }
-    spec.n_steps = readNSteps(tok, n_steps_at, content);
-    b_spec_vec_.push_back(spec);
-}
-
-/******************************************************************************/
-/**
- * @brief Retrieve the number of "simple scan" items requested by the parsed string.
- *
- * parse() refuses a second simple-scan entry, so at most one exists.
- *
- * @return The nItems of the (single) simple-scan entry, or 0 if no simple-scan entry was specified
- */
-std::size_t GParameterPropertyParser::nSimpleScanItems() const {
-    if(s_spec_vec_.empty()) {
-        return static_cast<std::size_t>(0);
-    }
-    return s_spec_vec_.front().n_items;
+    return specs;
 }
 
 /******************************************************************************/

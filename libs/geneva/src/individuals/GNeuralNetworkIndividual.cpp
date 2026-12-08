@@ -48,7 +48,6 @@
 #include <format>
 #include <geneva/individuals/GNeuralNetworkIndividual.hpp>
 #include <memory>
-#include <mutex>
 #include <optional>
 #include <ostream>
 #include <random>
@@ -127,31 +126,8 @@ void TrainingSet::compare(
     using namespace Gem::Common;
 
     Gem::Common::GToken token("trainingSet", e, limit);
-
-    // Compare our local data
-    Gem::Common::compareIdentity(
-        Gem::Common::getIdentity(n_input_nodes, cp.n_input_nodes, "nInputNodes", "cp.nInputNodes"),
-        token
-    );
-    Gem::Common::compareIdentity(
-        Gem::Common::getIdentity(
-            n_output_nodes,
-            cp.n_output_nodes,
-            "nOutputNodes",
-            "cp.nOutputNodes"
-        ),
-        token
-    );
-
-    // As whole vectors, so that sets of different sizes differ instead of being read past their end
-    Gem::Common::compareIdentity(
-        Gem::Common::getIdentity(input, cp.input, "Input", "cp.Input"),
-        token
-    );
-    Gem::Common::compareIdentity(
-        Gem::Common::getIdentity(output, cp.output, "Output", "cp.Output"),
-        token
-    );
+    // The vectors are compared whole, so that sets of different sizes differ
+    Gem::Common::compareMembers(localMembers_(), cp.localMembers_(), token);
 
     // React on deviations from the expectation
     token.evaluate();
@@ -497,10 +473,7 @@ std::string GNetworkData::getNetworkGeometryString() const {
  * @return A std::shared_ptr to a newly allocated deep copy of this GNetworkData object
  */
 std::shared_ptr<GNetworkData> GNetworkData::clone() const {
-    // Lock access to this function
-    std::scoped_lock<std::mutex> const lock(m_);
-    auto result = std::make_shared<GNetworkData>(*this);
-    return result;
+    return std::make_shared<GNetworkData>(*this);
 }
 
 /******************************************************************************/
@@ -730,33 +703,16 @@ void GNeuralNetworkIndividual::writeTrainedNetwork(const std::string &header_fil
                std::views::join_with(std::string_view{",\n"}) | std::ranges::to<std::string>())
            << '\n';
 
-    std::size_t weight_offset = 0;
-
-    header << "      };" << '\n'
-           << "      const std::size_t weight_offset[n_layers] = {" << '\n'
-           << "        " << weight_offset << "," << '\n';
-
-    weight_offset += 2 * (*n_d_)[0];
-    header << "       " << weight_offset << "," << '\n';
-
-    for(std::size_t i = 1; i < n_d_->size() - 1; i++) {
-        weight_offset += (*n_d_)[i] * ((*n_d_)[i - 1] + 1);
-        header << "        " << weight_offset;
-
-        if(i == n_d_->size() - 1) {
-            header << '\n';
-        }
-        else {
-            header << "," << '\n';
-        }
+    // The weights of all layers stand one layer after the other; a layer's offset is the number of
+    // weights of the layers before it
+    const auto layer_sizes = *n_d_ | std::ranges::to<std::vector<std::size_t>>();
+    std::size_t n_weights = 0;
+    header << "      };" << '\n' << "      const std::size_t weight_offset[n_layers] = {" << '\n';
+    for(std::size_t layer = 0; layer < layer_sizes.size(); ++layer) {
+        header << "        " << n_weights << "," << '\n';
+        n_weights += layerWeightCount(layer_sizes, layer);
     }
-
     header << "      };" << '\n';
-
-    std::size_t n_weights = 2 * (*n_d_)[0]; // NOLINT(cppcoreguidelines-init-variables)
-    for(std::size_t i = 1; i < n_d_->size(); i++) {
-        n_weights += (*n_d_)[i] * ((*n_d_)[i - 1] + 1);
-    }
 
     header << "      const std::size_t n_weights = " << n_weights << ";" << '\n'
            << "      const double weights[n_weights] = {" << '\n';
@@ -906,7 +862,9 @@ std::vector<double> GNeuralNetworkIndividual::evaluate() const {
     std::size_t current_pos = 0;
     std::optional<std::shared_ptr<TrainingSet>> o;
     while((o = n_d_->trainingSet(current_pos++))) {
-        // Retrieve a constant reference to the training data set for faster access
+        if(not *o) { // a slot nobody filled
+            continue;
+        }
         const TrainingSet &t_s = **o;
 
         // Calculate the error made and add it to the result
@@ -993,23 +951,15 @@ std::vector<double> GNeuralNetworkIndividual::networkOutput(
  */
 double GNeuralNetworkIndividual::transfer(const double &value) const {
     switch(t_f_) {
-    case TransferFunction::SIGMOID: {
+    case TransferFunction::SIGMOID:
         return 1. / (1. + exp(-value));
-    } break;
-
-    case TransferFunction::RBF: {
+    case TransferFunction::RBF:
         return exp(-Gem::Common::gsquared(value));
-    } break;
-
-    default: {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer() << "Got invalid transfer function " << t_f_ << '\n'
-        );
-    } break;
     }
-
-    // Make the compiler happy
-    return 0.;
+    // A value cast from a number that is none of the functions
+    throw Gem::Common::GException(
+        Gem::Common::GErrorStreamer() << "Got invalid transfer function " << t_f_ << '\n'
+    );
 }
 
 /******************************************************************************/

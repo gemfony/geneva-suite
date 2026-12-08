@@ -88,7 +88,7 @@ public:
         build(n, lo, hi);
     }
 
-    OA::GAdaptionConfig getAdaptionConfig() const {
+    [[nodiscard]] OA::GAdaptionConfig getAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
         for(std::size_t i = 0; i < cfg.doubleGroups().size(); i++) {
             cfg.groupDouble(i).gauss(
@@ -103,7 +103,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         double s = 0.;
         for(double const x : v) {
@@ -135,7 +135,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         return {0.};
     }
 
@@ -164,7 +164,7 @@ public:
         build();
     }
 
-    OA::GAdaptionConfig getAdaptionConfig() const {
+    [[nodiscard]] OA::GAdaptionConfig getAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
         for(std::size_t i = 0; i < cfg.doubleGroups().size(); i++) {
             cfg.groupDouble(i).gauss(
@@ -179,7 +179,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         double s = 0.;
         for(double const x : v) {
@@ -216,7 +216,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         double s = 0.;
         for(double const x : v) {

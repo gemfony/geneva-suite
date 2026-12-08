@@ -86,8 +86,7 @@ concept HasMemberNamedApplyConfig = requires { &derived_type::applyConfig; };
  * processors -- is identical for every concrete flat individual. So instead of hand-writing a factory
  * class per individual, a config-driven flat individual supplies two hooks of its own (besides the
  * class_name and the member list or genome_only marker every class derived from GGenomeT has), and
- * uses this template directly. The template is final: an individual adapts it through these hooks,
- * and a meta-optimizer archives its factory through a pointer to this type by value.
+ * uses this template directly. The template is final: an individual adapts it through these hooks.
  *
  * The derived_type individual must provide:
  *  - a nested @c Config type (a plain, copyable struct holding the configurable values, e.g. par_dim,
@@ -135,7 +134,7 @@ concept HasMemberNamedApplyConfig = requires { &derived_type::applyConfig; };
  *       }
  *
  *   protected:
- *       std::vector<double> evaluate() const override {
+ *       [[nodiscard]] std::vector<double> evaluate() const override {
  *           return {this->parameterValues<double>().at(0)};
  *       }
  *   };
@@ -279,7 +278,7 @@ protected:
      * layout) exactly once, then installs it on the freshly produced individual (a cheap value-array
      * copy plus a bind to the shared layout handle).
      *
-     * @param p The freshly produced individual to install the shared genome on (must be a GGenome)
+     * @param p The freshly produced individual to install the shared genome on
      */
     void configureProduct_(std::unique_ptr<GGenome> &p) override {
         // The values just read must fit together: the Config's check(), if it has one, refuses
@@ -293,17 +292,10 @@ protected:
         const GGenomeData &genome =
             genome_cell_.getOrCompute([this] { return derived_type::buildGenome(config_); });
 
-        auto *fg = dynamic_cast<GGenome *>(p.get());
-        if(fg == nullptr) {
-            throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer()
-                << "The produced object is not a GGenome derivative" << '\n'
-            );
-        }
-        fg->setGenome(genome);
+        p->setGenome(genome);
 
         // The genome's settings just read (eval_policy, steepness, ...) are refused if they do not fit
-        fg->settings().check();
+        p->settings().check();
 
         // Optional per-object configuration hook: lets a derived_type individual apply its own non-genome
         // settings parsed into config_ (e.g. a transfer function) beyond building the genome. An
@@ -314,7 +306,7 @@ protected:
             "static void applyConfig(<problem> &, const Config &)"
         );
         if constexpr(HasApplyConfigHook<derived_type>) {
-            derived_type::applyConfig(*static_cast<derived_type *>(fg), config_);
+            derived_type::applyConfig(*static_cast<derived_type *>(p.get()), config_);
         }
     }
 

@@ -434,20 +434,23 @@ void GOptimizationDescription::configure(Gem::Courtier::ProcessRole role) {
 
 /******************************************************************************/
 std::vector<GAlgorithmEntry> GOptimizationDescription::algorithms() const {
-    if(cl_algorithms_) {
-        return parseAlgorithmList(*cl_algorithms_, "-a");
-    }
-    if(file_algorithms_) {
-        return parseAlgorithmList(*file_algorithms_, "the key optimization_algorithms");
-    }
-    return {};
+    auto const [text, source] = algorithmsGiven_();
+    return text ? parseAlgorithmList(*text, std::string(source)) : std::vector<GAlgorithmEntry>{};
 }
 
 std::string GOptimizationDescription::algorithmsSource() const {
+    return std::string(algorithmsGiven_().second);
+}
+
+std::pair<std::optional<std::string>, std::string_view>
+GOptimizationDescription::algorithmsGiven_() const {
     if(cl_algorithms_) {
-        return "-a";
+        return {cl_algorithms_, "-a"};
     }
-    return file_algorithms_ ? "the key optimization_algorithms" : std::string();
+    if(file_algorithms_) {
+        return {file_algorithms_, "the key optimization_algorithms"};
+    }
+    return {std::nullopt, ""};
 }
 
 const std::optional<std::filesystem::path> &GOptimizationDescription::checkpointFile() const {

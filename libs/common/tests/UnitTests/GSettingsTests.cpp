@@ -1111,3 +1111,36 @@ TEST_CASE("A path in a file and on the command line", "[common][settings]") {
         CHECK(bound.file == std::filesystem::path("c d.json"));
     }
 }
+
+/******************************************************************************/
+// A number of a described struct is set and read by its key, "group/entry" in a group, also a
+// member of a base struct; a key the struct does not have, a member that is no number and a value
+// that does not fit an integer member are refused
+TEST_CASE("A number of a described struct is set and read by its key", "[common][settings]") {
+    Lists lists;
+    setSettingValue(lists, "throw_behaviour/throw_probability", 0.75);
+    setSettingValue(lists, "level", 7.);
+    CHECK(lists.likelihood == 0.75);
+    CHECK(lists.level == 7);
+    CHECK(settingValue(lists, "throw_behaviour/throw_probability") == 0.75);
+    CHECK(settingValue(lists, "level") == 7.);
+
+    DerivedSettings derived;
+    setSettingValue(derived, "max_iterations", 12.);
+    setSettingValue(derived, "population", 40.);
+    CHECK(derived.max_iterations == 12);
+    CHECK(settingValue(derived, "population") == 40.);
+
+    CHECK_THROWS_WITH(
+        setSettingValue(lists, "throw_probability", 0.5),
+        ContainsSubstring("no setting")
+    );
+    CHECK_THROWS_WITH(
+        setSettingValue(lists, "throw_behaviour/may_throw", 1.),
+        ContainsSubstring("not a number")
+    );
+    CHECK_THROWS_WITH(settingValue(lists, "log_images"), ContainsSubstring("not a number"));
+    CHECK_THROWS_WITH(setSettingValue(lists, "level", 2.5), ContainsSubstring("whole number"));
+    CHECK_THROWS_WITH(setSettingValue(lists, "level", -1.), ContainsSubstring("whole number"));
+    CHECK(lists.level == 7);
+}
