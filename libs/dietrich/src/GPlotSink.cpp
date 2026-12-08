@@ -37,9 +37,8 @@
 #include <utility>
 
 // Geneva header files go here
+#include "common/GChecks.hpp"
 #include "common/GCommonHelperFunctions.hpp" // backupExistingFile()
-#include "common/GErrorStreamer.hpp"
-#include "common/GExceptions.hpp"
 #include "common/record/GCsvSink.hpp"
 #include "dietrich/plotting/GPlotDesigner.hpp"
 #include <cstddef>
@@ -85,14 +84,11 @@ std::size_t distinctValues(std::vector<std::vector<double>> const &rows, std::si
 GPlotSink::GPlotSink(GDataLog layout, PlotBackend backend)
   : log_(std::move(layout))
   , backend_(backend) {
-    if(backend_ == PlotBackend::DATA) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "The DATA backend writes the data, not a plot: the data of a stream are written by "
-               "its GCsvSink or GJsonLinesSink (whose file a DATA plot would also take)"
-            << '\n'
-        );
-    }
+    Gem::Common::checkThat(
+        backend_ != PlotBackend::DATA,
+        "The DATA backend writes the data, not a plot: the data of a stream are written by its "
+        "GCsvSink or GJsonLinesSink (whose file a DATA plot would also take)"
+    );
 }
 
 /******************************************************************************/
@@ -112,23 +108,28 @@ void GPlotSink::open(GStreamInfo const &info) {
             if(it == info.columns.end()) {
                 continue;
             }
-            if(it->type == ColumnType::TEXT) {
-                throw Gem::Common::GException(
-                    Gem::Common::GErrorStreamer()
-                    << "The column \"" << name << "\" of the stream \"" << info.name
-                    << "\" holds text, which cannot be plotted" << '\n'
-                );
-            }
+            Gem::Common::checkThat(
+                it->type != ColumnType::TEXT,
+                "The column \"",
+                name,
+                "\" of the stream \"",
+                info.name,
+                "\" holds text, which cannot be plotted"
+            );
             feeds_[id].push_back(static_cast<std::size_t>(it - info.columns.begin()));
         }
-        if(not feeds_[id].empty() && feeds_[id].size() != wanted.size()) {
-            throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer()
-                << "The series \"" << log_.spec(id).name << "\" of the plot of the stream \""
-                << info.name << "\" names " << wanted.size() << " columns, of which only "
-                << feeds_[id].size() << " are columns of the stream" << '\n'
-            );
-        }
+        Gem::Common::checkThat(
+            feeds_[id].empty() or feeds_[id].size() == wanted.size(),
+            "The series \"",
+            log_.spec(id).name,
+            "\" of the plot of the stream \"",
+            info.name,
+            "\" names ",
+            wanted.size(),
+            " columns, of which only ",
+            feeds_[id].size(),
+            " are columns of the stream"
+        );
     }
     if(info.resume && not info.csv_file.empty()) {
         this->plotEarlierRows_(info);
@@ -212,9 +213,7 @@ void GPlotSink::close() {
     this->completeLog_(log_);
 
     Gem::Common::backupExistingFile(path_.string(), "GPlotSink::close(): Warning!");
-    GPlotDesigner designer = log_.toDesigner();
-    designer.setEmitter(makeEmitter(backend_));
-    designer.writeToFile(path_);
+    log_.writeToFile(path_, backend_);
 }
 
 /******************************************************************************/

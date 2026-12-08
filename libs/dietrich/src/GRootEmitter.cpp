@@ -28,6 +28,7 @@
  ********************************************************************************/
 
 #include "GPlotDetail.hpp"
+#include "common/GChecks.hpp"
 #include "common/GClassicStream.hpp"
 #include "common/GCommonEnums.hpp"
 #include "common/GCommonHelperFunctions.hpp"
@@ -44,6 +45,7 @@
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
+#include <functional>
 #include <ios>
 #include <locale>
 #include <memory>
@@ -645,14 +647,16 @@ std::size_t pointsOf(const RootSeries &s) {
  * @return The column, which must hold doubles
  */
 const std::vector<double> &doublesOf(const RootSeries &s, std::size_t i) {
-    if(i >= s.columns.size() or
-       not std::holds_alternative<const std::vector<double> *>(s.columns[i])) {
-        throw GException(
-            GErrorStreamer() << "GRootEmitter: column " << i << " of " << s.plotter->plotterName()
-                             << " (kind \"" << Gem::Common::enumName(s.spec.kind)
-                             << "\") is missing or holds no doubles" << '\n'
-        );
-    }
+    Gem::Common::checkThat(
+        i < s.columns.size() and std::holds_alternative<const std::vector<double> *>(s.columns[i]),
+        "GRootEmitter: column ",
+        i,
+        " of ",
+        s.plotter->plotterName(),
+        " (kind \"",
+        Gem::Common::enumName(s.spec.kind),
+        "\") is missing or holds no doubles"
+    );
     return *std::get<const std::vector<double> *>(s.columns[i]);
 }
 
@@ -726,12 +730,12 @@ std::tuple<double, double> rangeHolding(const GPlotColumn &column, std::size_t n
  * @param s A histogram
  */
 void requireData(const RootSeries &s) {
-    if(pointsOf(s) == 0) {
-        throw GException(
-            GErrorStreamer() << "Cannot determine the data range of the empty histogram \""
-                             << s.spec.name << "\"; give it a range or data" << '\n'
-        );
-    }
+    Gem::Common::checkThat(
+        pointsOf(s) > 0,
+        "Cannot determine the data range of the empty histogram \"",
+        s.spec.name,
+        "\"; give it a range or data"
+    );
 }
 
 /******************************************************************************/
@@ -1031,26 +1035,23 @@ std::string projectedSurface(
     std::pair<double, double> z_range,
     const std::string &indent
 ) {
-    if(s.secondary) {
-        throw GException(
-            GErrorStreamer()
-            << "a surface projection was requested for an overlay -- only the primary plot of a "
-               "pad "
-            << "can be drawn as a projected surface" << '\n'
-        );
-    }
-    if(not s.spec.drawing_args.empty()) {
-        throw GException(
-            GErrorStreamer()
-            << "a surface projection decides the drawing itself and cannot be combined with the "
-            << "custom drawing arguments \"" << s.spec.drawing_args << "\"" << '\n'
-        );
-    }
-    if(pointsOf(s) < 3) {
-        throw GException(
-            GErrorStreamer() << "a surface needs at least three points, got " << pointsOf(s) << '\n'
-        );
-    }
+    Gem::Common::checkThat(
+        not s.secondary,
+        "a surface projection was requested for an overlay -- only the primary plot of a pad can ",
+        "be drawn as a projected surface"
+    );
+    Gem::Common::checkThat(
+        s.spec.drawing_args.empty(),
+        "a surface projection decides the drawing itself and cannot be combined with the custom ",
+        "drawing arguments \"",
+        s.spec.drawing_args,
+        "\""
+    );
+    Gem::Common::checkThat(
+        pointsOf(s) >= 3,
+        "a surface needs at least three points, got ",
+        pointsOf(s)
+    );
 
     const auto [z_min, z_max] = z_range;
     const SurfaceProjection projection = s.spec.projection.value_or(SurfaceProjection::NONE);
@@ -1315,23 +1316,13 @@ graph4DFooter(const RootSeries &s, const std::vector<RootSeries> &pad, const std
     const std::size_t n_best = s.spec.n_best.value_or(0);
     const std::string suffix = suffixOf(s);
 
+    Gem::Common::checkThat(data_size >= 2, "Got vector of invalid size ", data_size);
     // The w-ordered index permutation, so that the n best are the first
     std::vector<std::size_t> order =
         std::views::iota(0uz, data_size) | std::ranges::to<std::vector<std::size_t>>();
-    if(small_w_large_marker) {
-        std::ranges::sort(order, [&w_col](std::size_t a, std::size_t b) -> bool {
-            return (w_col[a] < w_col[b]);
-        });
-    }
-    else {
-        std::ranges::sort(order, [&w_col](std::size_t a, std::size_t b) -> bool {
-            return (w_col[a] > w_col[b]);
-        });
-    }
-
-    if(data_size < static_cast<std::size_t>(2)) {
-        throw GException(GErrorStreamer() << "Got vector of invalid size " << data_size << '\n');
-    }
+    std::ranges::sort(order, [&w_col, small_w_large_marker](std::size_t a, std::size_t b) {
+        return small_w_large_marker ? w_col[a] < w_col[b] : w_col[a] > w_col[b];
+    });
     const auto [w_min_it, w_max_it] = std::ranges::minmax_element(w_col);
     const double w_min = *w_min_it;
     const double w_max = *w_max_it;
@@ -1523,33 +1514,42 @@ std::string histogramFooter(const RootSeries &s, const std::string &indent) {
  */
 std::string functionHeader(const RootSeries &s, const std::string &indent) {
     const bool two_d = s.spec.kind == PlotKind::FUNCTION_2D;
-    if(s.spec.function.empty() or not s.spec.range_x.has_value() or
-       (two_d and not s.spec.range_y.has_value())) {
-        throw GException(
-            GErrorStreamer() << "GRootEmitter: the function \"" << s.spec.name
-                             << "\" reports no formula or no range to draw it over" << '\n'
-        );
-    }
+    Gem::Common::checkThat(
+        not s.spec.function.empty() and s.spec.range_x.has_value() and
+            (not two_d or s.spec.range_y.has_value()),
+        "GRootEmitter: the function \"",
+        s.spec.name,
+        "\" reports no formula or no range to draw it over"
+    );
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access) -- checked by the checkThat() above
     const auto [lo_x, hi_x] = *s.spec.range_x;
-    if(lo_x >= hi_x) {
-        throw GException(
-            GErrorStreamer() << "lower boundary" << (two_d ? "(x)" : "") << " >= upper boundary"
-                             << (two_d ? "(x)" : "") << ": " << lo_x << " / " << hi_x << '\n'
-        );
-    }
+    const std::string_view axis_x = two_d ? "(x)" : "";
+    Gem::Common::checkThat(
+        lo_x < hi_x,
+        "lower boundary",
+        axis_x,
+        " >= upper boundary",
+        axis_x,
+        ": ",
+        lo_x,
+        " / ",
+        hi_x
+    );
     GClassicStream out;
     const std::string function = legendObjectOf(s);
     out << indent << (two_d ? "TF2 *" : "TF1 *") << function << " = new " << (two_d ? "TF2" : "TF1")
         << "(\"" << function << "\", \"" << rootEscape(s.spec.function) << "\"," << lo_x << ", "
         << hi_x;
     if(two_d) {
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access) -- checked by the checkThat() above
         const auto [lo_y, hi_y] = *s.spec.range_y;
-        if(lo_y >= hi_y) {
-            throw GException(
-                GErrorStreamer() << "lower boundary(y) >= upper boundary(y): " << lo_y << " / "
-                                 << hi_y << '\n'
-            );
-        }
+        Gem::Common::checkThat(
+            lo_y < hi_y,
+            "lower boundary(y) >= upper boundary(y): ",
+            lo_y,
+            " / ",
+            hi_y
+        );
         out << ", " << lo_y << ", " << hi_y;
     }
     out << ");" << dsMarkerComment(s.plotter->dsMarker()) << '\n';
@@ -1593,15 +1593,10 @@ std::string functionFooter(const RootSeries &s, const std::string &indent) {
 
 /**
  * @param s The series
- * @param pad The series of its pad
  * @param indent The indentation of every line
  * @return The declarations of the series' data
  */
-std::string headerOf(
-    const RootSeries &s,
-    [[maybe_unused]] const std::vector<RootSeries> &pad,
-    const std::string &indent
-) {
+std::string headerOf(const RootSeries &s, const std::string &indent) {
     switch(s.spec.kind) {
     case PlotKind::GRAPH_2D:
     case PlotKind::GRAPH_2D_ERR:
@@ -1622,15 +1617,10 @@ std::string headerOf(
 
 /**
  * @param s The series
- * @param pad The series of its pad
  * @param indent The indentation of every line
  * @return The statements that fill the series' data
  */
-std::string bodyOf(
-    const RootSeries &s,
-    [[maybe_unused]] const std::vector<RootSeries> &pad,
-    const std::string &indent
-) {
+std::string bodyOf(const RootSeries &s, const std::string &indent) {
     switch(s.spec.kind) {
     case PlotKind::GRAPH_2D:
     case PlotKind::GRAPH_2D_ERR:
@@ -1707,14 +1697,17 @@ std::vector<RootSeries> padOf(const GBasePlotter &primary) {
         );
     }
     for(const auto &s : pad) {
-        if(s.columns.size() < columnsNeeded(s.spec.kind)) {
-            throw GException(
-                GErrorStreamer() << "GRootEmitter: " << s.plotter->plotterName() << " reports "
-                                 << s.columns.size() << " data columns; a plot of kind \""
-                                 << Gem::Common::enumName(s.spec.kind) << "\" needs "
-                                 << columnsNeeded(s.spec.kind) << '\n'
-            );
-        }
+        Gem::Common::checkThat(
+            s.columns.size() >= columnsNeeded(s.spec.kind),
+            "GRootEmitter: ",
+            s.plotter->plotterName(),
+            " reports ",
+            s.columns.size(),
+            " data columns; a plot of kind \"",
+            Gem::Common::enumName(s.spec.kind),
+            "\" needs ",
+            columnsNeeded(s.spec.kind)
+        );
     }
     return pad;
 }
@@ -1725,23 +1718,22 @@ std::vector<RootSeries> padOf(const GBasePlotter &primary) {
  *
  * @param pad The series of the pad
  * @param section What the section holds ("Header", "Body", "Footer")
- * @param of The section of one series
+ * @param of The section of one series, from the series and the indentation
  * @param indent The indentation of every line
  * @return The section
  */
 std::string padSection(
     const std::vector<RootSeries> &pad,
     const std::string &section,
-    std::string (*of)(const RootSeries &, const std::vector<RootSeries> &, const std::string &),
+    const std::function<std::string(const RootSeries &, const std::string &)> &of,
     const std::string &indent
 ) {
     GClassicStream out;
-    out << indent << "// " << section << " data for primary plotter" << '\n'
-        << of(pad[0], pad, indent);
+    out << indent << "// " << section << " data for primary plotter" << '\n' << of(pad[0], indent);
     for(const auto &s : pad | std::views::drop(1)) {
         out << indent << "// " << section << " data for secondary plotter " << s.own_id << " of "
             << pad[0].plotter->plotterName() << '\n'
-            << of(s, pad, indent) << '\n';
+            << of(s, indent) << '\n';
     }
     return out.str();
 }
@@ -1953,7 +1945,10 @@ std::string GRootEmitter::emitDocument(const GPlotDesigner &gpd) const {
         if(spec.y_log) {
             result << indent << "gPad->SetLogy(1);" << '\n';
         }
-        result << padSection(pad, "Footer", footerOf, indent) << padFinish(pad, indent);
+        const auto footer = [&pad](const RootSeries &s, const std::string &in) {
+            return footerOf(s, pad, in);
+        };
+        result << padSection(pad, "Footer", footer, indent) << padFinish(pad, indent);
         // The labels of such an axis can only be arranged once the pad knows its range.
         if(spec.x_log or spec.y_log) {
             emitRootLogAxisLabels(result, indent);

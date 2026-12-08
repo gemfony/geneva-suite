@@ -42,6 +42,7 @@
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
 
+#include "common/GChecks.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -179,23 +180,30 @@ inline void validateScriptPads(
         const PlotKind k = scriptKindOf(*p, backend);
         for(const auto &sp : p->secondaryPlotters()) {
             const PlotKind sk = scriptKindOf(*sp, backend);
-            if(sp->plotSpec().projection.value_or(SurfaceProjection::NONE) !=
-               SurfaceProjection::NONE) {
-                throw Gem::Common::GException(
-                    Gem::Common::GErrorStreamer()
-                    << "In " << backend.where << ": Error!" << '\n'
-                    << "an overlay (" << sp->plotterName() << ") requests a surface projection -- "
-                    << "only the primary plot of a pad can be drawn as a projected surface" << '\n'
-                );
-            }
-            if(isThreeDimensionalScript(k) != isThreeDimensionalScript(sk)) {
-                throw Gem::Common::GException(
-                    Gem::Common::GErrorStreamer()
-                    << "In " << backend.where << ": Error!" << '\n'
-                    << "a 2-d and a 3-d graph cannot share a single " << backend.name << " pad ("
-                    << p->plotterName() << " vs. " << sp->plotterName() << ")" << '\n'
-                );
-            }
+            Gem::Common::checkThat(
+                sp->plotSpec().projection.value_or(SurfaceProjection::NONE) ==
+                    SurfaceProjection::NONE,
+                "In ",
+                backend.where,
+                ": Error!\n",
+                "an overlay (",
+                sp->plotterName(),
+                ") requests a surface projection -- only the primary plot of a pad can be drawn ",
+                "as a projected surface"
+            );
+            Gem::Common::checkThat(
+                isThreeDimensionalScript(k) == isThreeDimensionalScript(sk),
+                "In ",
+                backend.where,
+                ": Error!\n",
+                "a 2-d and a 3-d graph cannot share a single ",
+                backend.name,
+                " pad (",
+                p->plotterName(),
+                " vs. ",
+                sp->plotterName(),
+                ")"
+            );
         }
     }
 }

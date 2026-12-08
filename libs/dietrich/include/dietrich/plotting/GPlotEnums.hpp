@@ -316,7 +316,7 @@ inline constexpr std::size_t DEFAULT_N_SAMPLES = 100;
 /** @brief The default number of bins of a histogram */
 inline constexpr std::size_t DEFAULT_N_BINS_GPD = 100;
 
-const GraphPlotMode DEFAULT_PLOT_MODE = GraphPlotMode::CURVE;
+inline constexpr GraphPlotMode DEFAULT_PLOT_MODE = GraphPlotMode::CURVE;
 
 inline constexpr double DEFAULT_MIN_MARKER_SIZE = 0.001;
 inline constexpr double DEFAULT_MAX_MARKER_SIZE = 1.;

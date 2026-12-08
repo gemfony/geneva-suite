@@ -27,11 +27,11 @@
  *
  ********************************************************************************/
 
-#include "common/GErrorStreamer.hpp"
-#include "common/GExceptions.hpp"
+#include "common/GChecks.hpp"
 #include "dietrich/GPlotDesigner.hpp"
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <ranges>
@@ -89,11 +89,12 @@ GDataLog::SeriesId GDataLog::declareSeries(GPlotSpec spec) {
  * @return The id of the new overlay series
  */
 GDataLog::SeriesId GDataLog::overlaySeries(SeriesId primary, GPlotSpec spec) {
-    if(primary >= series_.size() || series_[primary].primary.has_value()) {
-        throw GException(
-            GErrorStreamer() << "primary id " << primary << " is not a valid primary series" << '\n'
-        );
-    }
+    Gem::Common::checkThat(
+        primary < series_.size() and not series_[primary].primary.has_value(),
+        "primary id ",
+        primary,
+        " is not a valid primary series"
+    );
     series_.push_back(Series{.spec = std::move(spec), .rows = {}, .primary = primary});
     return series_.size() - 1;
 }
@@ -106,9 +107,7 @@ GDataLog::SeriesId GDataLog::overlaySeries(SeriesId primary, GPlotSpec spec) {
  * @param row One value per column (size must match the series' column count)
  */
 void GDataLog::append(SeriesId id, std::span<const double> row) {
-    if(id >= series_.size()) {
-        throw GException(GErrorStreamer() << "series id " << id << " is out of range" << '\n');
-    }
+    Gem::Common::checkThat(id < series_.size(), "series id ", id, " is out of range");
     series_[id].rows.emplace_back(row.begin(), row.end());
 }
 
@@ -163,9 +162,7 @@ void GDataLog::setCanvasDimensions(std::uint32_t x_dim, std::uint32_t y_dim) {
  * @param id The series to sort
  */
 void GDataLog::sortByFirstColumn(SeriesId id) {
-    if(id >= series_.size()) {
-        throw GException(GErrorStreamer() << "series id " << id << " is out of range" << '\n');
-    }
+    Gem::Common::checkThat(id < series_.size(), "series id ", id, " is out of range");
     series_[id].sort_first_column = true;
 }
 
@@ -237,6 +234,62 @@ GPlotDesigner GDataLog::toDesigner() const {
         }
     }
     return gpd;
+}
+
+/******************************************************************************/
+/**
+ * Realizes the log and writes it to a file through the given backend.
+ *
+ * @param path The output file path
+ * @param backend The rendering backend (defaults to ROOT)
+ */
+void GDataLog::writeToFile(const std::filesystem::path &path, PlotBackend backend) const {
+    GPlotDesigner gpd = this->toDesigner();
+    gpd.setPlotBackend(backend);
+    gpd.writeToFile(path);
+}
+
+/******************************************************************************/
+/**
+ * The number of declared series (primaries + overlays).
+ *
+ * @return The series count
+ */
+std::size_t GDataLog::nSeries() const {
+    return series_.size();
+}
+
+/******************************************************************************/
+/**
+ * The plot spec of a series.
+ *
+ * @param id The series
+ * @return Its spec
+ */
+GPlotSpec const &GDataLog::spec(SeriesId id) const {
+    return series_.at(id).spec;
+}
+
+/******************************************************************************/
+/**
+ * The plot spec of a series, to be changed before the log is realized.
+ *
+ * @param id The series
+ * @return Its spec; valid until the next series is declared
+ */
+GPlotSpec &GDataLog::spec(SeriesId id) {
+    return series_.at(id).spec;
+}
+
+/******************************************************************************/
+/**
+ * The rows appended to a series.
+ *
+ * @param id The series
+ * @return Its rows, one value per column each
+ */
+std::vector<std::vector<double>> const &GDataLog::rows(SeriesId id) const {
+    return series_.at(id).rows;
 }
 
 /******************************************************************************/
