@@ -65,6 +65,7 @@
 #include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
+#include "geneva/genome/GIndividualFactoryT.hpp"
 #include "geneva/individuals/GFunctionIndividual.hpp"
 #include "geneva/individuals/GMetaOptimizerIndividualT.hpp"
 #include "geneva/individuals/GMetaOptimizerProgramIndividual.hpp"
@@ -93,28 +94,50 @@ void writeFile(Fs::path const &path, std::string const &text) {
     out << text;
 }
 
+using meta_factory_type = Genome::GIndividualFactoryT<meta_type>;
+
 /**
- * @brief An in-process umbrella whose sub-EA has the configuration @p sub_ea_config: one sub-run, one
- * parent and five children, the target MIN_SOLVER_CALLS that no fitness ends early
- * (a fitness below -1 is never reached), so that its result counts the iterations of the sub-run
+ * @brief Writes the configuration of an in-process umbrella into @p dir: its sub-EA has the
+ * configuration @p sub_ea_config; one sub-run with one parent in a population of six (the knobs'
+ * start values), the target MIN_SOLVER_CALLS that no fitness ends early (a fitness below -1 is never
+ * reached), so that its result counts the iterations of the sub-run
+ * @param dir The directory @param sub_ea_config The sub-EA's configuration file
+ * @param knobs The tuning description's knobs beyond the two of the population
+ * @return The umbrella's configuration file
  */
-std::unique_ptr<meta_type>
-inProcessUmbrella(Fs::path const &dir, std::string const &sub_ea_config) {
+Fs::path inProcessConfig(
+    Fs::path const &dir,
+    std::string const &sub_ea_config,
+    std::string const &knobs = ""
+) {
     writeFile(dir / "GSubEvolutionaryAlgorithm.json", sub_ea_config);
+    writeFile(
+        dir / "GMetaOptimizerTuning.json",
+        R"({ "knobs": [
+            { "file": "GSubEvolutionaryAlgorithm.json", "key": "population/n_parents", "type": "int",
+              "lower": 1, "upper": 3, "init": 1 },
+            { "file": "GSubEvolutionaryAlgorithm.json", "key": "population/size", "type": "int",
+              "lower": 6, "upper": 20, "init": 6 })" +
+            knobs + " ] }"
+    );
     writeFile(
         dir / "GMetaOptimizerIndividual.json",
         R"({ "n_runs_per_optimization": { "value": 1 }, "fitness_target": { "value": -1.0 },
              "meta_optimization_target": { "value": "MIN_SOLVER_CALLS" },
+             "tuning_file": { "value": ")" +
+            (dir / "GMetaOptimizerTuning.json").string() + R"(" },
+             "sub_individual_config": { "value": ")" +
+            (dir / "GFunctionIndividual.json").string() + R"(" },
              "sub_ea_config": { "value": ")" +
-            (dir / "GSubEvolutionaryAlgorithm.json").string() + R"(" },
-             "init_n_parents": { "value": 1 }, "init_n_children": { "value": 5 } })"
+            (dir / "GSubEvolutionaryAlgorithm.json").string() + R"(" } })"
     );
-    auto const sub_factory =
-        std::make_shared<Individuals::GFunctionIndividualFactory>(dir / "GFunctionIndividual.json");
-    Individuals::GMetaOptimizerIndividualFactoryT<Individuals::GFunctionIndividual> factory(
-        dir / "GMetaOptimizerIndividual.json"
-    );
-    factory.registerIndividualFactory(sub_factory);
+    return dir / "GMetaOptimizerIndividual.json";
+}
+
+/** @brief An in-process umbrella of inProcessConfig() @return It */
+std::unique_ptr<meta_type>
+inProcessUmbrella(Fs::path const &dir, std::string const &sub_ea_config) {
+    meta_factory_type factory(inProcessConfig(dir, sub_ea_config));
     return factory.get_as<meta_type>();
 }
 
@@ -162,7 +185,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         if(this->assignedIteration() >= g_stop_from) {
             Gem::Common::checkThat(std::raise(SIGUSR1) == 0, "SIGUSR1 could not be raised");
             OA::throwSubRunInterrupted(class_name);
@@ -297,14 +320,7 @@ TEST_CASE(
         dir.path() / "GMetaOptimizerIndividual.json",
         R"({ "n_runs_per_optimization": { "value": 0 } })"
     );
-    Individuals::GMetaOptimizerIndividualFactoryT<Individuals::GFunctionIndividual> factory(
-        dir.path() / "GMetaOptimizerIndividual.json"
-    );
-    factory.registerIndividualFactory(
-        std::make_shared<Individuals::GFunctionIndividualFactory>(
-            dir.path() / "GFunctionIndividual.json"
-        )
-    );
+    meta_factory_type factory(dir.path() / "GMetaOptimizerIndividual.json");
     CHECK_THROWS_WITH(factory.get_as<meta_type>(), ContainsSubstring("sub-optimizations is 0"));
 
     // A target changed through metaSettings() alone is refused when the individual is evaluated,
@@ -879,12 +895,14 @@ TEST_CASE(
     }
     CHECK(Fs::exists(dir.path() / "records" / "meta_optimization.C"));
 
-    // The in-process umbrella states the knobs of the EA's tunable manifest
-    meta_type in_process;
-    meta_type::addContent(in_process, OA::GEvolutionaryAlgorithm::tunableManifest());
-    auto const knobs = in_process.knobs();
-    REQUIRE(knobs.size() == OA::GEvolutionaryAlgorithm::tunableManifest().size());
-    CHECK(knobs.front() == std::pair<std::string, double>{OA::EaTunable::N_PARENTS, 1.});
+    // The in-process umbrella states the knobs of its tuning description, as "FILE:KEY"
+    auto const in_process = inProcessUmbrella(dir.path(), "{}");
+    auto const knobs = in_process->knobs();
+    REQUIRE(knobs.size() == 2);
+    CHECK(
+        knobs.front() ==
+        std::pair<std::string, double>{"GSubEvolutionaryAlgorithm.json:population/n_parents", 1.}
+    );
 }
 
 /******************************************************************************/
@@ -952,61 +970,79 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// A re-keyed meta factory registers the knobs' defaults from the manifest, not the values of the
-// file it read before
-TEST_CASE(
-    "Meta-optimizer: a re-keyed factory takes the knobs' defaults from the manifest",
-    "[geneva][meta]"
-) {
-    Gem::Common::GRunDirectory const dir(Fs::temp_directory_path(), "geneva-meta-rekey");
-    auto umbrella = inProcessUmbrella(dir.path(), R"({ "max_iterations": { "value": 1 } })");
-    REQUIRE(umbrella);
-    // inProcessUmbrella() read init_n_children 5; a factory re-keyed to an absent file writes it
-    // with the manifest's start value
-    double manifest_children = -1.;
-    for(const auto &knob : OptimizationAlgorithms::GEvolutionaryAlgorithm::tunableManifest()) {
-        if(knob.configKey() == "n_children") {
-            manifest_children = knob.init;
-        }
+// The in-process umbrella reads the format of the program form: each knob is a key of the sub-EA's
+// configuration, which it sets, or of its adaption file; a knob the settings do not have, of
+// another file, or a part only the program form reads is refused; a missing description is
+// written with the default
+TEST_CASE("Meta-optimizer: the in-process knobs are keys of the sub-EA's files", "[geneva][meta]") {
+    Gem::Common::GRunDirectory const dir(Fs::temp_directory_path(), "geneva-meta-keys");
+    std::string const sub_ea =
+        R"({ "max_iterations": { "value": 2 }, "max_stall_iterations": { "value": 0 } })";
+
+    SECTION("a key of the adaption file is set in its content") {
+        writeFile(
+            dir.path() / "adaption.json",
+            R"({ "defaults": { "double": { "sigma": { "value": 0.1 } } } })"
+        );
+        auto const config = inProcessConfig(
+            dir.path(),
+            sub_ea,
+            R"(, { "file": "adaption.json", "key": "defaults/double/sigma", "type": "double",
+                   "lower": 0.001, "upper": 1, "init": 0.2, "scale": "log" })"
+        );
+        auto doc = Gem::Common::parseJsonFile(config);
+        doc.as_object()["sub_adaption_config"] =
+            boost::json::object{{"value", (dir.path() / "adaption.json").string()}};
+        Gem::Common::writeJsonFile(config, doc);
+        meta_factory_type factory(config);
+        auto umbrella = factory.get_as<meta_type>();
+        REQUIRE(umbrella->knobs().size() == 3);
+        CHECK(std::abs(umbrella->knobs().back().second - 0.2) < 1e-9);
+        umbrella->process();
+        CHECK(umbrella->rawFitness(0) == 16.); // (2 + 1) * 5 + 1 solver calls
     }
-    REQUIRE(manifest_children != 5.);
-    auto const sub_factory = std::make_shared<Individuals::GFunctionIndividualFactory>(
-        dir.path() / "GFunctionIndividual.json"
-    );
-    Individuals::GMetaOptimizerIndividualFactoryT<Individuals::GFunctionIndividual> factory(
-        dir.path() / "GMetaOptimizerIndividual.json"
-    );
-    factory.registerIndividualFactory(sub_factory);
-    (void)factory.get_as<meta_type>();
-    const auto fresh = dir.path() / "GMetaOptimizerIndividual-fresh.json";
-    factory.setConfigFile(fresh);
-    (void)factory.get_as<meta_type>();
-    const auto doc = Gem::Common::parseJsonFile(fresh);
-    CHECK(doc.at("init_n_children").at("default").to_number<double>() == manifest_children);
-}
 
-/******************************************************************************/
-// Every concrete factory supplies clone(); the meta factory's clone is another factory with the same
-// configuration file that produces meta-individuals. Whether the clone shares the factory of the
-// sub-individuals cannot be seen through the public interface: the meta factory never changes that
-// factory after registering it, and registerIndividualFactory() replaces the clone's own pointer.
-TEST_CASE(
-    "Meta-optimizer: a clone of the factory is another factory that produces with the same file",
-    "[geneva][meta]"
-) {
-    Gem::Common::GRunDirectory const dir(Fs::temp_directory_path(), "geneva-meta-clone");
-    REQUIRE(inProcessUmbrella(dir.path(), R"({ "max_iterations": { "value": 1 } })"));
-    auto const sub_factory = std::make_shared<Individuals::GFunctionIndividualFactory>(
-        dir.path() / "GFunctionIndividual.json"
-    );
-    Individuals::GMetaOptimizerIndividualFactoryT<Individuals::GFunctionIndividual> factory(
-        dir.path() / "GMetaOptimizerIndividual.json"
-    );
-    factory.registerIndividualFactory(sub_factory);
+    SECTION("a knob that does not fit is refused") {
+        auto const refused = [&dir, &sub_ea](std::string const &knob) {
+            meta_factory_type factory(inProcessConfig(dir.path(), sub_ea, knob));
+            return factory.get_as<meta_type>();
+        };
+        CHECK_THROWS_WITH(
+            refused(R"(, { "file": "GSubEvolutionaryAlgorithm.json", "key": "population/sizes",
+                           "type": "int", "lower": 1, "upper": 2, "init": 1 })"),
+            ContainsSubstring("There is no setting \"population/sizes\"")
+        );
+        CHECK_THROWS_WITH(
+            refused(R"(, { "file": "GSubEvolutionaryAlgorithm.json", "key": "sorting_mode",
+                           "type": "int", "lower": 0, "upper": 2, "init": 1 })"),
+            ContainsSubstring("is not a number")
+        );
+        CHECK_THROWS_WITH(
+            refused(R"(, { "file": "other.json", "key": "x", "type": "int", "lower": 1,
+                           "upper": 2, "init": 1 })"),
+            ContainsSubstring("neither the sub-EA's configuration")
+        );
+        writeFile(dir.path() / "GMetaOptimizerTuning.json", R"({ "program": "x", "knobs": [] })");
+        meta_factory_type factory(dir.path() / "GMetaOptimizerIndividual.json");
+        CHECK_THROWS_WITH(factory.get_as<meta_type>(), ContainsSubstring("\"knobs\" only"));
+    }
 
-    auto const copy = factory.clone();
-    REQUIRE(copy);
-    CHECK(copy.get() != &factory);
-    CHECK(copy->configFile() == factory.configFile());
-    CHECK(copy->get_as<meta_type>() != nullptr);
+    SECTION("a missing description is written with the default") {
+        auto const config = inProcessConfig(dir.path(), sub_ea);
+        Fs::remove(dir.path() / "GMetaOptimizerTuning.json");
+        meta_factory_type factory(config);
+        auto const umbrella = factory.get_as<meta_type>();
+        REQUIRE(Fs::exists(dir.path() / "GMetaOptimizerTuning.json"));
+        std::vector<std::string> labels;
+        for(auto const &[label, value] : umbrella->knobs()) {
+            labels.push_back(label);
+        }
+        CHECK(
+            labels == std::vector<std::string>{
+                          "GSubEvolutionaryAlgorithm.json:population/n_parents",
+                          "GSubEvolutionaryAlgorithm.json:population/size",
+                          "GSubEvolutionaryAlgorithm.json:amalgamation_probability"
+                      }
+        );
+    }
 }

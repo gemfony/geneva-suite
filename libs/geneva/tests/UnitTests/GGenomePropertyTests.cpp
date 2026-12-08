@@ -100,7 +100,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         return {0.};
     }
 };

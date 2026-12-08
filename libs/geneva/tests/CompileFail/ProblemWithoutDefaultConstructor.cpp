@@ -49,7 +49,7 @@ public:
         b.add<double>(Bounds{-bound, bound});
         this->setGenome(b.build());
     }
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         return {0.};
     }
 

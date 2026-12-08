@@ -208,7 +208,6 @@ public:
      */
     GProblemPolicy(GProblemPolicy const &cp);
 
-    /** @brief The move constructor */
     GProblemPolicy(GProblemPolicy &&) noexcept = default;
 
     /**
@@ -216,10 +215,8 @@ public:
      */
     GProblemPolicy &operator=(GProblemPolicy const &cp);
 
-    /** @brief The move assignment operator */
     GProblemPolicy &operator=(GProblemPolicy &&) noexcept = default;
 
-    /** @brief The destructor */
     ~GProblemPolicy() = default;
 
     /***************************************************************************/

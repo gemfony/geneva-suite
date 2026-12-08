@@ -88,13 +88,13 @@ public:
     /**
      * @brief Get all data members of this class as a plain array
      */
-    std::shared_ptr<float[]> getPlainData() const;
+    [[nodiscard]] std::shared_ptr<float[]> getPlainData() const;
 
 protected:
     /**
      * @brief The evaluation hook: computes this individual's fitness.
      */
-    std::vector<double> evaluate() const final;
+    [[nodiscard]] std::vector<double> evaluate() const final;
 };
 
 /******************************************************************************/

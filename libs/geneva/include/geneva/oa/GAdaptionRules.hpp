@@ -45,6 +45,7 @@
 
 // Boost header files go here
 #include <boost/json/object.hpp>
+#include <boost/json/value.hpp>
 
 // Geneva headers go here
 #include "geneva/genome/GGenome.hpp"
@@ -106,7 +107,16 @@ public:
      *         value type does not have, a key the adaptor of the defaults it stands under does not
      *         take
      */
-    explicit GAdaptionRules(std::filesystem::path file);
+    explicit GAdaptionRules(const std::filesystem::path &file);
+
+    /**
+     * @brief Reads the content of an adaption file that a program holds in memory (a
+     * meta-optimizer that sets keys of it)
+     * @param root The content, a JSON object
+     * @param origin The name the messages give it
+     * @throws GException naming @p origin, for the reasons of the constructor from a file
+     */
+    GAdaptionRules(const boost::json::value &root, std::filesystem::path origin);
 
     /**
      * @brief The adaption configuration of a genome: each group's adaptor from the rules

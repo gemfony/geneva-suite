@@ -38,6 +38,7 @@
 #include <cstdint>
 #include <limits>
 #include <span>
+#include <string_view>
 
 // Geneva headers go here
 #include "common/GCommonMathHelperFunctionsT.hpp"
@@ -94,6 +95,196 @@ struct GaussState {
 
 /******************************************************************************/
 /**
+ * The frame the kernels share: the adaption probability adapts itself once per group, the mode
+ * selects the values that adapt, widths adapt themselves on a trigger, and a step lost in a value's
+ * precision still moves the value by one ULP. Each kernel supplies only its value step.
+ */
+namespace Detail {
+
+/**
+ * @brief The value after a change, or one ULP away from the value before it when the change was
+ * lost in the value's precision, so that an adaption that fires always changes the value
+ *
+ * @param before The value before the change
+ * @param after The value after the change
+ * @param downwards Whether the change goes downwards
+ * @return The changed value
+ */
+template <typename T>
+T changedByAtLeastOneUlp(T before, T after, bool downwards) {
+    if(after != before) {
+        return after;
+    }
+    return std::nextafter(
+        before,
+        downwards ? std::numeric_limits<T>::lowest() : std::numeric_limits<T>::max()
+    );
+}
+
+/**
+ * @brief The adaption probability adapts itself log-normally once per group, within its bounds
+ * (nothing happens with a self-adaption rate of 0)
+ *
+ * @param cfg A configuration with the rate adapt_ad_prob and the bounds min_ad_prob / max_ad_prob
+ * @param ad_prob The adaption probability; updated in place
+ * @param gr The random engine the step draws from
+ * @param caller The kernel's name, for the message of a NaN
+ */
+template <typename config_type, typename T>
+void selfAdaptAdProb(
+    const config_type &cfg,
+    T &ad_prob,
+    Gem::Hap::GRandomBase &gr,
+    std::string_view caller
+) {
+    if(cfg.adapt_ad_prob > T(0.)) {
+        Gem::Hap::GNormalDistributionT<T> normal;
+        using n_param = Gem::Hap::GNormalDistributionT<T>::param_type;
+        ad_prob *= std::exp(normal(gr, n_param(T(0.), cfg.adapt_ad_prob)));
+        Gem::Common::enforceRangeConstraint<T>(ad_prob, cfg.min_ad_prob, cfg.max_ad_prob, caller);
+    }
+}
+
+/**
+ * @brief Multiplies a width by a log-normal factor and keeps it within its bounds
+ *
+ * @param width The width; updated in place
+ * @param rate The self-adaption rate (its magnitude is the standard deviation of the exponent)
+ * @param lower The lower bound of the width
+ * @param upper The upper bound of the width
+ * @param at_least_one_ulp Whether a factor lost in the width's precision still moves it by one ULP
+ * @param normal The normal distribution the factor draws from
+ * @param gr The random engine
+ * @param caller The kernel's name, for the message of a NaN
+ */
+template <typename T>
+void selfAdaptWidth(
+    T &width,
+    T rate,
+    T lower,
+    T upper,
+    bool at_least_one_ulp,
+    Gem::Hap::GNormalDistributionT<T> &normal,
+    Gem::Hap::GRandomBase &gr,
+    std::string_view caller
+) {
+    using n_param = Gem::Hap::GNormalDistributionT<T>::param_type;
+    const T factor = std::exp(normal(gr, n_param(T(0.), std::abs(rate))));
+    width = at_least_one_ulp ? changedByAtLeastOneUlp(width, width * factor, factor < T(1.))
+                             : width * factor;
+    Gem::Common::enforceRangeConstraint<T>(width, lower, upper, caller);
+}
+
+/**
+ * @brief Whether the widths are due to adapt themselves: every adaption_threshold-th call, or,
+ * with a threshold of 0, with the probability adapt_sigma_prob
+ *
+ * @param cfg A configuration with adaption_threshold and adapt_sigma_prob
+ * @param counter The adaptions since the widths last adapted; updated in place
+ * @param bernoulli The bernoulli distribution of the probability's draw
+ * @param gr The random engine
+ * @return Whether the widths adapt now
+ */
+template <typename config_type>
+bool widthsDue(
+    const config_type &cfg,
+    std::uint32_t &counter,
+    Gem::Hap::GBernoulliDistributionT &bernoulli,
+    Gem::Hap::GRandomBase &gr
+) {
+    using b_param = Gem::Hap::GBernoulliDistributionT::param_type;
+    if(cfg.adaption_threshold > 0) {
+        if(++counter < cfg.adaption_threshold) {
+            return false;
+        }
+        counter = 0;
+        return true;
+    }
+    return cfg.adapt_sigma_prob != 0. && bernoulli(gr, b_param(std::abs(cfg.adapt_sigma_prob)));
+}
+
+/**
+ * @brief Calls a step for each value the mode selects: every value (ALWAYS), each with the adaption
+ * probability (WITH_PROBABILITY), or none (NEVER)
+ *
+ * @param mode The adaption mode
+ * @param ad_prob The adaption probability (its magnitude is used)
+ * @param values The values
+ * @param bernoulli The bernoulli distribution of the per-value gate
+ * @param gr The random engine
+ * @param step The step, called as step(value)
+ * @return The number of values the step was called for
+ */
+template <typename value_type, typename step_type>
+std::size_t adaptSelected(
+    AdaptionMode mode,
+    double ad_prob,
+    std::span<value_type> values,
+    Gem::Hap::GBernoulliDistributionT &bernoulli,
+    Gem::Hap::GRandomBase &gr,
+    const step_type &step
+) {
+    if(AdaptionMode::NEVER == mode) {
+        return 0;
+    }
+    using b_param = Gem::Hap::GBernoulliDistributionT::param_type;
+    std::size_t n_adapted = 0;
+    for(value_type &v : values) {
+        if(AdaptionMode::ALWAYS == mode || bernoulli(gr, b_param(std::abs(ad_prob)))) {
+            step(v);
+            ++n_adapted;
+        }
+    }
+    return n_adapted;
+}
+
+/**
+ * @brief The frame of the two Gauss kernels: the adaption probability and sigma adapt themselves,
+ * and each selected value takes the kernel's step
+ *
+ * @param cfg The static, shared Gauss configuration of the group
+ * @param st The per-individual evolving Gauss state; updated in place
+ * @param values The group's values
+ * @param gr The random engine
+ * @param caller The kernel's name, for the message of a NaN
+ * @param step The value step, called as step(value, sigma, normal, bernoulli)
+ * @return The number of values that were adapted
+ */
+template <typename T, typename value_type, typename step_type>
+std::size_t adaptGauss(
+    const GaussConfig<T> &cfg,
+    GaussState<T> &st,
+    std::span<value_type> values,
+    Gem::Hap::GRandomBase &gr,
+    std::string_view caller,
+    const step_type &step
+) {
+    // Distribution objects are made once per group, not per value (a construction per value is
+    // measurably slower).
+    Gem::Hap::GNormalDistributionT<T> normal;
+    Gem::Hap::GBernoulliDistributionT bernoulli;
+    selfAdaptAdProb(cfg, st.ad_prob, gr, caller);
+    return adaptSelected(cfg.mode, st.ad_prob, values, bernoulli, gr, [&](value_type &v) {
+        if(widthsDue(cfg, st.counter, bernoulli, gr)) {
+            selfAdaptWidth(
+                st.sigma,
+                cfg.sigma_sigma,
+                cfg.min_sigma,
+                cfg.max_sigma,
+                true,
+                normal,
+                gr,
+                caller
+            );
+        }
+        step(v, st.sigma, normal, bernoulli);
+    });
+}
+
+} /* namespace Detail */
+
+/******************************************************************************/
+/**
  * @brief Adapts one group of values sharing a single GaussState.
  *
  * For each value the per-group adaption probability gates whether it mutates; a mutating value receives a
@@ -108,116 +299,6 @@ struct GaussState {
  * @param values The group's parameter values to adapt, in their normalized internal representation.
  * @param gr The per-individual random engine the mutation draws from.
  * @return The number of values that were actually adapted.
- *
- * @note Shared implementation behind the public adaptGaussGroup() function. @p vs_delta supplies
- *       the per-value gaussian step, drawn inline from the shared @c normal object; self-adaption
- *       and the gates also draw inline from @p gr.
- * @tparam value_delta_type A callable (GNormalDistributionT<T>&, GRandomBase&, T sigma) -> T.
- */
-template <typename T, typename value_delta_type>
-// NOLINTNEXTLINE(readability-function-size) -- one coherent numeric kernel: ad_prob self-adaption, sigma self-adaption + trigger, and the value step share the same GaussState via closures, mirroring GAdaptorT::adapt()'s stages; splitting would scatter tightly coupled mutation math
-std::size_t adaptGaussGroupImpl(
-    const GaussConfig<T> &cfg,
-    GaussState<T> &st,
-    std::span<T> values,
-    Gem::Hap::GRandomBase &gr,
-    value_delta_type vs_delta
-) {
-    // Distribution objects hoisted out of the per-value loop (creating them per value is measurably slower).
-    Gem::Hap::GNormalDistributionT<T> normal;
-    Gem::Hap::GBernoulliDistributionT bernoulli;
-    using n_param = Gem::Hap::GNormalDistributionT<T>::param_type;
-    using b_param = Gem::Hap::GBernoulliDistributionT::param_type;
-
-    // 1) Self-adapt the adaption probability once for the whole group (if requested).
-    if(cfg.adapt_ad_prob > T(0.)) {
-        st.ad_prob *= std::exp(normal(gr, n_param(T(0.), cfg.adapt_ad_prob)));
-        Gem::Common::enforceRangeConstraint<T>(
-            st.ad_prob,
-            cfg.min_ad_prob,
-            cfg.max_ad_prob,
-            "adaptGaussGroup() / ad_prob"
-        );
-    }
-
-    // Self-adapts sigma (log-normal step + one-ULP guarantee + range clamp).
-    auto self_adapt_sigma = [&] {
-        const T sigma_before = st.sigma;
-        const T sigma_mult = std::exp(normal(gr, n_param(T(0.), std::abs(cfg.sigma_sigma))));
-        st.sigma *= sigma_mult;
-        if(st.sigma == sigma_before) {
-            const T dir = (sigma_mult < T(1.)) ? std::numeric_limits<T>::lowest()
-                                               : std::numeric_limits<T>::max();
-            st.sigma = std::nextafter(sigma_before, dir);
-        }
-        Gem::Common::enforceRangeConstraint<T>(
-            st.sigma,
-            cfg.min_sigma,
-            cfg.max_sigma,
-            "adaptGaussGroup() / sigma",
-            false
-        );
-    };
-
-    // The sigma self-adaption trigger, mirroring GAdaptorT::adaptAdaption.
-    const auto adapt_adaption = [&] {
-        if(cfg.adaption_threshold > 0) {
-            if(++st.counter >= cfg.adaption_threshold) {
-                st.counter = 0;
-                self_adapt_sigma();
-            }
-        }
-        else if(
-            cfg.adapt_sigma_prob != T(0.) && bernoulli(gr, b_param(std::abs(cfg.adapt_sigma_prob)))
-        ) {
-            self_adapt_sigma();
-        }
-    };
-
-    // The value step (N(0, sigma) in the normalized internal coordinate + one-ULP guarantee).
-    const auto gauss_step = [&](T &v) {
-        const T before = v;
-        const T delta = vs_delta(normal, gr, st.sigma);
-        v = before + delta;
-        if(v == before) {
-            const T dir =
-                (delta < T(0.)) ? std::numeric_limits<T>::lowest() : std::numeric_limits<T>::max();
-            v = std::nextafter(before, dir);
-        }
-    };
-
-    std::size_t n_adapted = 0;
-    if(AdaptionMode::WITH_PROBABILITY == cfg.mode) {
-        for(T &v : values) {
-            if(bernoulli(gr, b_param(std::abs(st.ad_prob)))) {
-                adapt_adaption();
-                gauss_step(v);
-                ++n_adapted;
-            }
-        }
-    }
-    else if(AdaptionMode::ALWAYS == cfg.mode) {
-        for(T &v : values) {
-            adapt_adaption();
-            gauss_step(v);
-            ++n_adapted;
-        }
-    }
-    // AdaptionMode::NEVER: nothing to do.
-
-    return n_adapted;
-}
-
-/******************************************************************************/
-/**
- * @brief Adapts one Gauss group; the per-value N(0,sigma) step is drawn inline from @p gr.
- *
- * @tparam T The adaption floating-point type (double or float).
- * @param cfg The static, shared Gauss configuration for this group.
- * @param st The per-individual evolving Gauss state; updated in place.
- * @param values The group's parameter values to adapt, in their normalized internal representation.
- * @param gr The random engine for self-adaption, the gates, and the value step.
- * @return The number of values that were actually adapted.
  */
 template <typename T>
 std::size_t adaptGaussGroup(
@@ -227,13 +308,15 @@ std::size_t adaptGaussGroup(
     Gem::Hap::GRandomBase &gr
 ) {
     using n_param = Gem::Hap::GNormalDistributionT<T>::param_type;
-    return adaptGaussGroupImpl<T>(
+    return Detail::adaptGauss(
         cfg,
         st,
         values,
         gr,
-        [](Gem::Hap::GNormalDistributionT<T> &normal, Gem::Hap::GRandomBase &g, T sigma) {
-            return normal(g, n_param(T(0.), sigma));
+        "adaptGaussGroup()",
+        [&gr](T &v, T sigma, Gem::Hap::GNormalDistributionT<T> &normal, auto &) {
+            const T delta = normal(gr, n_param(T(0.), sigma));
+            v = Detail::changedByAtLeastOneUlp(v, v + delta, delta < T(0.));
         }
     );
 }
@@ -257,17 +340,12 @@ inline std::int32_t addStepSaturated(std::int32_t v, std::int64_t step) {
 
 /******************************************************************************/
 /**
- * The integer Gauss kernel: the mutation mathematics of GIntGaussAdaptorT (used e.g. by
- * GInt32GaussAdaptor), re-expressed in the same stateless (config, state, values) style as the FP
- * Gauss kernel. The self-adaption wrapper is IDENTICAL to the FP Gauss kernel -- the adaption
- * probability self-adapts log-normally, the per-value bernoulli gate is the same, and sigma
- * self-adapts log-normally on the threshold / probability trigger (sigma is a double, so it reuses the
- * GaussConfig<double> / GaussState<double> POD). Only the value step differs: instead of an FP delta it
- * adds a truncated gaussian integer step, with a guaranteed minimal change of +/-1 when the truncated step
- * is zero (mirroring GIntGaussAdaptorT::customAdaptions). There is NO fold in the kernel -- a
- * constrained integer folds into its range on read (GGenome / foldConstrainedInt), exactly as the
- * tree applies it via GConstrainedIntT. The step and the sum are computed in 64 bits (a range as wide
- * as int32 gives steps beyond int32); the sum saturates at the limits of int32 (addStepSaturated()).
+ * The integer Gauss kernel: the frame of the floating-point Gauss kernel (the adaption probability
+ * and sigma, a double, adapt themselves the same way), with an integer value step: the truncated
+ * gaussian step range * N(0, sigma), or +/-1 with equal probability when the truncated step is
+ * zero. The kernel does not fold: a constrained integer folds into its range when it is read
+ * (foldConstrainedInt()). The step and the sum are computed in 64 bits (a range as wide as int32
+ * gives steps beyond int32); the sum saturates at the limits of int32 (addStepSaturated()).
  *
  * @param cfg The static, shared Gauss configuration for this group (sigma is a double; bounds, rates, mode).
  * @param st The per-individual evolving Gauss state (current sigma / adaption probability / counter); updated in place.
@@ -276,7 +354,6 @@ inline std::int32_t addStepSaturated(std::int32_t v, std::int64_t step) {
  * @param gr The per-individual random engine the mutation draws from.
  * @return The number of values that were actually adapted.
  */
-// NOLINTNEXTLINE(readability-function-size) -- one coherent numeric kernel: the integer-Gauss mutation math (ad_prob self-adaption, sigma self-adaption + trigger, truncated-gaussian value step), mirroring GIntGaussAdaptorT::customAdaptions; splitting would scatter tightly coupled mutation math
 inline std::size_t adaptGaussIntGroup(
     const GaussConfig<double> &cfg,
     GaussState<double> &st,
@@ -284,104 +361,42 @@ inline std::size_t adaptGaussIntGroup(
     std::int64_t range,
     Gem::Hap::GRandomBase &gr
 ) {
-    Gem::Hap::GNormalDistributionT<double> normal;
-    Gem::Hap::GBernoulliDistributionT bernoulli;
     using n_param = Gem::Hap::GNormalDistributionT<double>::param_type;
     using b_param = Gem::Hap::GBernoulliDistributionT::param_type;
-
-    // 1) Self-adapt the adaption probability once for the whole group (if requested).
-    if(cfg.adapt_ad_prob > 0.) {
-        st.ad_prob *= std::exp(normal(gr, n_param(0., cfg.adapt_ad_prob)));
-        Gem::Common::enforceRangeConstraint<double>(
-            st.ad_prob,
-            cfg.min_ad_prob,
-            cfg.max_ad_prob,
-            "adaptGaussIntGroup() / ad_prob"
-        );
-    }
-
-    // Self-adapts sigma (log-normal step + one-ULP guarantee + range clamp), identical to the FP
-    // Gauss kernel's self_adapt_sigma (sigma is a double here too).
-    auto self_adapt_sigma = [&] {
-        const double sigma_before = st.sigma;
-        const double sigma_mult = std::exp(normal(gr, n_param(0., std::abs(cfg.sigma_sigma))));
-        st.sigma *= sigma_mult;
-        if(st.sigma == sigma_before) {
-            const double dir = (sigma_mult < 1.) ? std::numeric_limits<double>::lowest()
-                                                 : std::numeric_limits<double>::max();
-            st.sigma = std::nextafter(sigma_before, dir);
-        }
-        Gem::Common::enforceRangeConstraint<double>(
-            st.sigma,
-            cfg.min_sigma,
-            cfg.max_sigma,
-            "adaptGaussIntGroup() / sigma",
-            false
-        );
-    };
-
-    // The sigma self-adaption trigger, mirroring GAdaptorT::adaptAdaption.
-    const auto adapt_adaption = [&] {
-        if(cfg.adaption_threshold > 0) {
-            if(++st.counter >= cfg.adaption_threshold) {
-                st.counter = 0;
-                self_adapt_sigma();
-            }
-        }
-        else if(
-            cfg.adapt_sigma_prob != 0. && bernoulli(gr, b_param(std::abs(cfg.adapt_sigma_prob)))
+    return Detail::adaptGauss(
+        cfg,
+        st,
+        values,
+        gr,
+        "adaptGaussIntGroup()",
+        [range, &gr](
+            std::int32_t &v,
+            double sigma,
+            Gem::Hap::GNormalDistributionT<double> &normal,
+            Gem::Hap::GBernoulliDistributionT &bernoulli
         ) {
-            self_adapt_sigma();
-        }
-    };
-
-    // The value step (truncate(range * N(0, sigma)) with a guaranteed +/-1 minimal change), mirroring
-    // GIntGaussAdaptorT::customAdaptions.
-    // The step is bounded before its conversion (defined for any sigma); a larger one saturates anyway.
-    const auto gauss_int_step = [&](std::int32_t &v) {
-        constexpr double STEP_LIMIT = 4294967296.; // 2^32, the width of int32
-        auto addition = static_cast<std::int64_t>(std::clamp(
-            static_cast<double>(range) * normal(gr, n_param(0., st.sigma)),
-            -STEP_LIMIT,
-            STEP_LIMIT
-        ));
-        if(addition == 0) { // Enforce a minimal change of 1.
-            addition = bernoulli(gr, b_param(0.5)) ? 1 : -1;
-        }
-        v = addStepSaturated(v, addition);
-    };
-
-    std::size_t n_adapted = 0;
-    if(AdaptionMode::WITH_PROBABILITY == cfg.mode) {
-        for(std::int32_t &v : values) {
-            if(bernoulli(gr, b_param(std::abs(st.ad_prob)))) {
-                adapt_adaption();
-                gauss_int_step(v);
-                ++n_adapted;
+            // The step is bounded before its conversion (defined for any sigma); a larger one
+            // saturates anyway.
+            constexpr double STEP_LIMIT = 4294967296.; // 2^32, the width of int32
+            auto addition = static_cast<std::int64_t>(std::clamp(
+                static_cast<double>(range) * normal(gr, n_param(0., sigma)),
+                -STEP_LIMIT,
+                STEP_LIMIT
+            ));
+            if(addition == 0) { // Enforce a minimal change of 1.
+                addition = bernoulli(gr, b_param(0.5)) ? 1 : -1;
             }
+            v = addStepSaturated(v, addition);
         }
-    }
-    else if(AdaptionMode::ALWAYS == cfg.mode) {
-        for(std::int32_t &v : values) {
-            adapt_adaption();
-            gauss_int_step(v);
-            ++n_adapted;
-        }
-    }
-    // AdaptionMode::NEVER: nothing to do.
-
-    return n_adapted;
+    );
 }
 
 /******************************************************************************/
 /**
- * The flip kernels: the mutation mathematics of the integer / boolean flip adaptors
- * for integer and boolean parameters, expressed in the same stateless (config, state, values) style as
- * the Gauss kernel. A flip adaptor has NO sigma -- its only evolving state is the adaption probability
- * ad_prob (which self-adapts log-normally like the Gauss one). There is no sigma self-adaption, so no
- * adaption-counter draw is made for a flip adaptor and none is modelled here. The value step is a
- * deterministic ±1 (integers) or a toggle (booleans); the integer fold into a constrained range is
- * applied by the genome on read (GGenome / foldConstrainedInt).
+ * The flip kernels, for integer and boolean parameters. A flip adaption has no sigma: its only
+ * evolving state is the adaption probability, which adapts itself log-normally as in the Gauss
+ * kernel. The value step is +/-1 with equal probability (integers) or a toggle (booleans); a
+ * constrained integer folds into its range when it is read (foldConstrainedInt()).
  *
  * The adaption-fp type for the integer and boolean channels is double (their adaption_fp_type), so the
  * flip config / state are plain double POD.
@@ -404,31 +419,8 @@ struct FlipState {
 };
 
 /**
- * @brief Self-adapts the flip adaption probability once for a group (mirrors GAdaptorT::adapt()'s
- * ad-prob step), shared by the int and bool flip kernels.
- *
- * @param cfg The static, shared flip configuration (adaption-probability bounds and self-adaption rate).
- * @param st The per-individual evolving flip state (current adaption probability); updated in place.
- * @param gr The per-individual random engine the log-normal step draws from.
- */
-inline void selfAdaptFlipAdProb(const FlipConfig &cfg, FlipState &st, Gem::Hap::GRandomBase &gr) {
-    if(cfg.adapt_ad_prob > 0.) {
-        Gem::Hap::GNormalDistributionT<double> normal;
-        st.ad_prob *= std::exp(
-            normal(gr, Gem::Hap::GNormalDistributionT<double>::param_type(0., cfg.adapt_ad_prob))
-        );
-        Gem::Common::enforceRangeConstraint<double>(
-            st.ad_prob,
-            cfg.min_ad_prob,
-            cfg.max_ad_prob,
-            "selfAdaptFlipAdProb() / ad_prob"
-        );
-    }
-}
-
-/**
- * @brief Adapts one group of int32 values sharing a FlipState by flipping each ±1 (50/50), mirroring
- * GNumFlipAdaptorT::customAdaptions wrapped by GAdaptorT::adapt(vector).
+ * @brief Adapts one group of int32 values sharing a FlipState by moving each by +1 or -1 with equal
+ * probability.
  *
  * @param cfg The static, shared flip configuration (adaption-probability bounds, self-adaption rate, mode).
  * @param st The per-individual evolving flip state (current adaption probability); updated in place.
@@ -444,37 +436,14 @@ inline std::size_t adaptFlipIntGroup(
 ) {
     Gem::Hap::GBernoulliDistributionT bernoulli;
     using b_param = Gem::Hap::GBernoulliDistributionT::param_type;
-
-    selfAdaptFlipAdProb(cfg, st, gr);
-
-    // The value step: +1 / -1 chosen 50/50 (matches GNumFlipAdaptorT::customAdaptions).
-    const auto flip_step = [&](std::int32_t &v) {
+    Detail::selfAdaptAdProb(cfg, st.ad_prob, gr, "adaptFlipIntGroup()");
+    return Detail::adaptSelected(cfg.mode, st.ad_prob, values, bernoulli, gr, [&](std::int32_t &v) {
         v = addStepSaturated(v, bernoulli(gr, b_param(0.5)) ? 1 : -1);
-    };
-
-    std::size_t n_adapted = 0;
-    if(AdaptionMode::WITH_PROBABILITY == cfg.mode) {
-        for(std::int32_t &v : values) {
-            if(bernoulli(gr, b_param(std::abs(st.ad_prob)))) {
-                flip_step(v);
-                ++n_adapted;
-            }
-        }
-    }
-    else if(AdaptionMode::ALWAYS == cfg.mode) {
-        for(std::int32_t &v : values) {
-            flip_step(v);
-            ++n_adapted;
-        }
-    }
-    // AdaptionMode::NEVER: nothing to do.
-
-    return n_adapted;
+    });
 }
 
 /**
- * @brief Adapts one group of boolean values (stored as bytes) sharing a FlipState by toggling each,
- * mirroring GBooleanAdaptor::customAdaptions (value = !value) wrapped by GAdaptorT::adapt(vector).
+ * @brief Adapts one group of boolean values (stored as bytes) sharing a FlipState by toggling each.
  *
  * @param cfg The static, shared flip configuration (adaption-probability bounds, self-adaption rate, mode).
  * @param st The per-individual evolving flip state (current adaption probability); updated in place.
@@ -489,33 +458,10 @@ inline std::size_t adaptFlipBoolGroup(
     Gem::Hap::GRandomBase &gr
 ) {
     Gem::Hap::GBernoulliDistributionT bernoulli;
-    using b_param = Gem::Hap::GBernoulliDistributionT::param_type;
-
-    selfAdaptFlipAdProb(cfg, st, gr);
-
-    // The value step: a plain toggle (matches GBooleanAdaptor::customAdaptions); no RNG draw.
-    const auto toggle = [](std::uint8_t &v) {
+    Detail::selfAdaptAdProb(cfg, st.ad_prob, gr, "adaptFlipBoolGroup()");
+    return Detail::adaptSelected(cfg.mode, st.ad_prob, values, bernoulli, gr, [](std::uint8_t &v) {
         v = v ? static_cast<std::uint8_t>(0) : static_cast<std::uint8_t>(1);
-    };
-
-    std::size_t n_adapted = 0;
-    if(AdaptionMode::WITH_PROBABILITY == cfg.mode) {
-        for(std::uint8_t &v : values) {
-            if(bernoulli(gr, b_param(std::abs(st.ad_prob)))) {
-                toggle(v);
-                ++n_adapted;
-            }
-        }
-    }
-    else if(AdaptionMode::ALWAYS == cfg.mode) {
-        for(std::uint8_t &v : values) {
-            toggle(v);
-            ++n_adapted;
-        }
-    }
-    // AdaptionMode::NEVER: nothing to do.
-
-    return n_adapted;
+    });
 }
 
 /******************************************************************************/
@@ -568,8 +514,8 @@ struct BiGaussState {
  * @brief Adapts one group of values sharing a single BiGaussState.
  *
  * Like adaptGaussGroup(), but the value step samples from a bi-modal distribution of two gaussians
- * separated by @c delta; sigma1, sigma2 and delta each self-adapt log-normally on the trigger. @p st is
- * updated in place.
+ * separated by @c delta; sigma1, sigma2 and delta each self-adapt log-normally on the trigger
+ * (without the one-ULP guarantee of sigma in the Gauss kernel). @p st is updated in place.
  *
  * @tparam T The adaption floating-point type (double for double parameters, float for float).
  * @param cfg The static, shared bi-gaussian configuration (the three sigma/delta families, bounds, mode).
@@ -579,7 +525,6 @@ struct BiGaussState {
  * @return The number of values that were actually adapted.
  */
 template <typename T>
-// NOLINTNEXTLINE(readability-function-size) -- one coherent numeric kernel: the bi-gaussian mutation math (ad_prob self-adaption, sigma1/sigma2/delta self-adaption + trigger, bi-modal value step); splitting would scatter tightly coupled mutation math
 std::size_t adaptBiGaussGroup(
     const BiGaussConfig<T> &cfg,
     BiGaussState<T> &st,
@@ -589,96 +534,47 @@ std::size_t adaptBiGaussGroup(
     Gem::Hap::GNormalDistributionT<T> normal;
     Gem::Hap::GBernoulliDistributionT bernoulli;
     Gem::Hap::GBiNormalDistributionT<T> bi_normal;
-    using n_param = Gem::Hap::GNormalDistributionT<T>::param_type;
-    using b_param = Gem::Hap::GBernoulliDistributionT::param_type;
     using bn_param = Gem::Hap::GBiNormalDistributionT<T>::param_type;
+    constexpr std::string_view CALLER = "adaptBiGaussGroup()";
 
-    // 1) Self-adapt the adaption probability once for the whole group (if requested).
-    if(cfg.adapt_ad_prob > T(0.)) {
-        st.ad_prob *= std::exp(normal(gr, n_param(T(0.), cfg.adapt_ad_prob)));
-        Gem::Common::enforceRangeConstraint<T>(
-            st.ad_prob,
-            cfg.min_ad_prob,
-            cfg.max_ad_prob,
-            "adaptBiGaussGroup() / ad_prob"
-        );
-    }
-
-    // Self-adapts sigma1 / sigma2 / delta (log-normal step + range clamp), mirroring
-    // GNumBiGaussAdaptorT::customAdaptAdaption (no ULP nudge there, unlike the single gauss).
-    auto self_adapt = [&] {
-        st.sigma1 *= std::exp(normal(gr, n_param(T(0.), std::abs(cfg.sigma_sigma1))));
-        st.sigma2 *= std::exp(normal(gr, n_param(T(0.), std::abs(cfg.sigma_sigma2))));
-        st.delta *= std::exp(normal(gr, n_param(T(0.), std::abs(cfg.sigma_delta))));
-        Gem::Common::enforceRangeConstraint<T>(
-            st.sigma1,
-            cfg.min_sigma1,
-            cfg.max_sigma1,
-            "adaptBiGaussGroup() / sigma1"
-        );
-        Gem::Common::enforceRangeConstraint<T>(
-            st.sigma2,
-            cfg.min_sigma2,
-            cfg.max_sigma2,
-            "adaptBiGaussGroup() / sigma2"
-        );
-        Gem::Common::enforceRangeConstraint<T>(
-            st.delta,
-            cfg.min_delta,
-            cfg.max_delta,
-            "adaptBiGaussGroup() / delta"
-        );
-    };
-
-    // The sigma self-adaption trigger, mirroring GAdaptorT::adaptAdaption.
-    const auto adapt_adaption = [&] {
-        if(cfg.adaption_threshold > 0) {
-            if(++st.counter >= cfg.adaption_threshold) {
-                st.counter = 0;
-                self_adapt();
-            }
+    Detail::selfAdaptAdProb(cfg, st.ad_prob, gr, CALLER);
+    return Detail::adaptSelected(cfg.mode, st.ad_prob, values, bernoulli, gr, [&](T &v) {
+        if(Detail::widthsDue(cfg, st.counter, bernoulli, gr)) {
+            Detail::selfAdaptWidth(
+                st.sigma1,
+                cfg.sigma_sigma1,
+                cfg.min_sigma1,
+                cfg.max_sigma1,
+                false,
+                normal,
+                gr,
+                CALLER
+            );
+            Detail::selfAdaptWidth(
+                st.sigma2,
+                cfg.sigma_sigma2,
+                cfg.min_sigma2,
+                cfg.max_sigma2,
+                false,
+                normal,
+                gr,
+                CALLER
+            );
+            Detail::selfAdaptWidth(
+                st.delta,
+                cfg.sigma_delta,
+                cfg.min_delta,
+                cfg.max_delta,
+                false,
+                normal,
+                gr,
+                CALLER
+            );
         }
-        else if(
-            cfg.adapt_sigma_prob != T(0.) && bernoulli(gr, b_param(std::abs(cfg.adapt_sigma_prob)))
-        ) {
-            self_adapt();
-        }
-    };
-
-    // The value step (bi_normal(0, sigma1, sigma2|sigma1, delta) in the normalized internal coordinate
-    // + one-ULP guarantee), mirroring GFPBiGaussAdaptorT::customAdaptions.
-    const auto bigauss_step = [&](T &v) {
-        const T before = v;
         const T s2 = cfg.use_symmetric_sigmas ? st.sigma1 : st.sigma2;
         const T step = bi_normal(gr, bn_param(T(0.), st.sigma1, s2, st.delta));
-        v = before + step;
-        if(v == before) { // the step is lost in the value's precision: one ULP in its direction
-            const T dir =
-                (step < T(0.)) ? std::numeric_limits<T>::lowest() : std::numeric_limits<T>::max();
-            v = std::nextafter(before, dir);
-        }
-    };
-
-    std::size_t n_adapted = 0;
-    if(AdaptionMode::WITH_PROBABILITY == cfg.mode) {
-        for(T &v : values) {
-            if(bernoulli(gr, b_param(std::abs(st.ad_prob)))) {
-                adapt_adaption();
-                bigauss_step(v);
-                ++n_adapted;
-            }
-        }
-    }
-    else if(AdaptionMode::ALWAYS == cfg.mode) {
-        for(T &v : values) {
-            adapt_adaption();
-            bigauss_step(v);
-            ++n_adapted;
-        }
-    }
-    // AdaptionMode::NEVER: nothing to do.
-
-    return n_adapted;
+        v = Detail::changedByAtLeastOneUlp(v, v + step, step < T(0.));
+    });
 }
 
 /******************************************************************************/

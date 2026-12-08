@@ -48,31 +48,15 @@ namespace Gem::Geneva {
  *
  * Optimization algorithms should only use this function to retrieve the fitness of individuals.
  * For minimization the raw transformed fitness is returned unchanged; for maximization it is negated
- * (with the numeric extremes swapped so the largest/smallest representable doubles remain finite).
+ * (negation maps the largest and the smallest finite double onto each other).
  *
  * @param item The work item whose fitness should be retrieved
  * @param id The id of the fitness criterion (individuals may have more than one)
  * @return The fitness expressed as a quantity to be minimized
  */
-double minOnlyTransformedFitness(
-    const Genome::GGenome &item,
-    const std::size_t id // NOLINT(misc-unused-parameters)
-) {
-    const double f = item.transformedFitness(id); // NOLINT(cppcoreguidelines-init-variables)
-    const MaxMode m = item.settings().max_mode;   // NOLINT(cppcoreguidelines-init-variables)
-
-    if(MaxMode::MINIMIZE == m) {
-        return f;
-    }
-    // MAXIMIZE
-    // Negation will transform maximization problems into minimization problems
-    if(std::numeric_limits<double>::max() == f) {
-        return std::numeric_limits<double>::lowest();
-    }
-    if(std::numeric_limits<double>::lowest() == f) {
-        return std::numeric_limits<double>::max();
-    }
-    return -f;
+double minOnlyTransformedFitness(const Genome::GGenome &item, const std::size_t id) {
+    const double f = item.transformedFitness(id);
+    return MaxMode::MINIMIZE == item.settings().max_mode ? f : -f;
 }
 
 /******************************************************************************/

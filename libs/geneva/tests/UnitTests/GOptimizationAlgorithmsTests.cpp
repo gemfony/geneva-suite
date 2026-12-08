@@ -175,7 +175,7 @@ public:
     }
 
     /** @brief The OA-owned Gauss adaption config for this genome's single double group. */
-    OA::GAdaptionConfig testAdaptionConfig() const {
+    [[nodiscard]] OA::GAdaptionConfig testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
         cfg.groupDouble(0).gauss(
             {.sigma = 0.5,
@@ -188,7 +188,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         double s = 0.;
         for(double const x : v) {
@@ -238,7 +238,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         double s = 0.;
         for(double const x : v) {
@@ -268,7 +268,7 @@ public:
     }
 
     /** @brief The OA-owned bi-gaussian adaption config for this genome's single double group. */
-    OA::GAdaptionConfig testAdaptionConfig() const {
+    [[nodiscard]] OA::GAdaptionConfig testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
         // sigma1, sigmaSigma1, minSigma1, maxSigma1, sigma2, sigmaSigma2, minSigma2, maxSigma2,
         // delta, sigmaDelta, minDelta, maxDelta, adProb
@@ -291,7 +291,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         double s = 0.;
         for(double const x : v) {
@@ -316,14 +316,14 @@ public:
     }
 
     /** @brief The OA-owned flip adaption config for this genome's single int32 group. */
-    OA::GAdaptionConfig testAdaptionConfig() const {
+    [[nodiscard]] OA::GAdaptionConfig testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
         cfg.groupInt32(0).flip({.adaption_probability = 1.0});
         return cfg;
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<std::int32_t>();
         double s = 0.;
         for(std::int32_t const x : v) {
@@ -347,14 +347,14 @@ public:
     }
 
     /** @brief The OA-owned flip adaption config for this genome's single bool group. */
-    OA::GAdaptionConfig testAdaptionConfig() const {
+    [[nodiscard]] OA::GAdaptionConfig testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
         cfg.groupBool(0).flip({.adaption_probability = 0.25});
         return cfg;
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<bool>();
         double false_count = 0.;
         for(bool const x : v) {
@@ -385,7 +385,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         double s = 0.;
         for(double const x : v) {
@@ -427,7 +427,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<std::int32_t>();
         {
             std::scoped_lock const lock(g_scan_probe_mutex);
@@ -450,7 +450,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<bool>();
         {
             std::scoped_lock const lock(g_scan_probe_mutex);
@@ -474,7 +474,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const b = this->parameterValues<bool>();
         auto const x = this->parameterValues<double>();
         {
@@ -498,7 +498,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         {
             std::scoped_lock const lock(g_scan_probe_mutex);
@@ -530,7 +530,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         double const x = this->parameterValues<double>()[0];
         std::int32_t const i = this->parameterValues<std::int32_t>()[0];
         bool const flag = this->parameterValues<bool>()[0];
@@ -562,7 +562,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         {
             std::scoped_lock const lock(g_scan_probe_mutex);
@@ -588,7 +588,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         return {v[0] * v[0]};
     }
@@ -616,7 +616,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         double s = 0.;
         for(double const x : v) {
@@ -644,7 +644,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         auto const iv = this->parameterValues<std::int32_t>();
         double s = 0.;
@@ -678,7 +678,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         return {0.};
     }
 };
@@ -694,7 +694,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         return {0.};
     }
 };
@@ -3170,7 +3170,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         double s = 0.;
         for(std::size_t k = 0; k < v.size(); ++k) {
@@ -3384,7 +3384,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->internalFpValues(ActivityMode::ADAPTED);
         return {(v[0] * v[0]) + (4. * v[1] * v[1])};
     }
@@ -3490,7 +3490,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         return {std::copysign(
             std::numeric_limits<double>::infinity(),
             this->parameterValues<double>()[0]
@@ -3835,7 +3835,7 @@ TEST_CASE(
          "b(0, false, true, 5, x)"}) {
         CAPTURE(spec);
         CHECK_THROWS_WITH(
-            Genome::GParameterPropertyParser(spec),
+            Genome::parseScanSpecs(spec),
             Catch::Matchers::ContainsSubstring("\"x\"") &&
                 Catch::Matchers::ContainsSubstring("is not a step count")
         );
@@ -3847,7 +3847,7 @@ TEST_CASE(
     scan.settings() = OA::GParameterScanSettings{};
 
     // An empty field is refused, not skipped: read without it, "d(0,,-1.,1.)" would be a valid spec
-    CHECK_THROWS_AS(Genome::GParameterPropertyParser("d(0,,-1.,1.)"), Gem::Common::GException);
+    CHECK_THROWS_AS(Genome::parseScanSpecs("d(0,,-1.,1.)"), Gem::Common::GException);
 
     // The message of a specification that is malformed names the fragment: a type letter that is
     // none, a parenthesis that is missing, an empty field or empty parentheses, and a second
@@ -3855,12 +3855,12 @@ TEST_CASE(
     for(const char *spec : {"x(0, 1)", "d(0, -1., 1.", "d 0, -1., 1.)", "d(0,,-1.,1.)", "s()"}) {
         CAPTURE(spec);
         CHECK_THROWS_WITH(
-            Genome::GParameterPropertyParser(spec),
+            Genome::parseScanSpecs(spec),
             Catch::Matchers::ContainsSubstring("Could not parse parameter-property fragment: ")
         );
     }
     CHECK_THROWS_WITH(
-        Genome::GParameterPropertyParser("s(3), s(4)"),
+        Genome::parseScanSpecs("s(3), s(4)"),
         Catch::Matchers::ContainsSubstring(
             "Found 2 simple scan entries where a maximum of 1 is allowed"
         )
@@ -3886,26 +3886,24 @@ TEST_CASE(
          "b(0, false, yes)"}) {
         CAPTURE(spec);
         CHECK_THROWS_WITH(
-            Genome::GParameterPropertyParser(spec),
+            Genome::parseScanSpecs(spec),
             Catch::Matchers::ContainsSubstring("Could not parse parameter-property fragment")
         );
     }
 
     // The forms without a label are read
-    Genome::GParameterPropertyParser const ppp("d(3, -1., 1., 10), b(2), b(4, 7), i(1, 0, 5)");
-    auto [d_it, d_end] = ppp.iterators<double>();
-    REQUIRE(std::distance(d_it, d_end) == 1);
-    CHECK(d_it->index == 3);
-    CHECK(d_it->n_steps == 10);
-    auto [b_it, b_end] = ppp.iterators<bool>();
-    REQUIRE(std::distance(b_it, b_end) == 2);
-    CHECK(b_it->index == 2);
-    CHECK(std::next(b_it)->index == 4);
-    CHECK(std::next(b_it)->n_steps == 7);
-    auto [i_it, i_end] = ppp.iterators<std::int32_t>();
-    REQUIRE(std::distance(i_it, i_end) == 1);
-    CHECK(i_it->index == 1);
-    CHECK(i_it->n_steps == 100); // the default step count
+    Genome::ScanSpecs const specs =
+        Genome::parseScanSpecs("d(3, -1., 1., 10), b(2), b(4, 7), i(1, 0, 5)");
+    REQUIRE(specs.d.size() == 1);
+    CHECK(specs.d[0].index == 3);
+    CHECK(specs.d[0].n_steps == 10);
+    REQUIRE(specs.b.size() == 2);
+    CHECK(specs.b[0].index == 2);
+    CHECK(specs.b[1].index == 4);
+    CHECK(specs.b[1].n_steps == 7);
+    REQUIRE(specs.i.size() == 1);
+    CHECK(specs.i[0].index == 1);
+    CHECK(specs.i[0].n_steps == 100); // the default step count
 }
 
 /******************************************************************************/
@@ -3924,7 +3922,7 @@ TEST_CASE(
          "d(0,infinity,1)"}) {
         CAPTURE(spec);
         CHECK_THROWS_WITH(
-            Genome::GParameterPropertyParser(spec),
+            Genome::parseScanSpecs(spec),
             Catch::Matchers::ContainsSubstring("are not both finite numbers") &&
                 Catch::Matchers::ContainsSubstring(std::string(spec).substr(2, 4))
         );
@@ -4200,7 +4198,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         std::vector<double> point;
         auto const append = [this, &point]<typename T>(std::type_identity<T>) {
             if(this->countParameters<T>() > 0) {
@@ -5208,7 +5206,7 @@ public:
     }
 
     /** @brief A Gauss adaption config for the EA (sep-CMA needs none). */
-    OA::GAdaptionConfig testAdaptionConfig() const {
+    [[nodiscard]] OA::GAdaptionConfig testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
         cfg.groupDouble(0).gauss(
             {.sigma = 0.5,
@@ -5221,7 +5219,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         double f1 = 0.;
         double f2 = 0.;
@@ -5250,7 +5248,7 @@ public:
     }
 
 protected:
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const v = this->parameterValues<double>();
         double const f1 = (v[0] * v[0]) + (v[1] * v[1]);
         return {f1, -f1};
@@ -7882,49 +7880,35 @@ TEST_CASE(
     "[flat][oa][ps]"
 ) {
     // Each fragment gives the index, the lower and upper bound and the number of steps (100 when
-    // left out); a boolean gives the index and, optionally, the steps. A new description replaces
-    // the old one. A simple scan discards the explicit fragments beside it with a warning. A red
-    // means that a bound, a sign or a step count lands in the wrong field.
-    Genome::GParameterPropertyParser ppp(
-        "d(0, -10.3, 12.8, 100), i(1, 0, 5, 20), f(2, -2, 10), b(3)"
-    );
-    auto [d_it, d_end] = ppp.iterators<double>();
-    REQUIRE(std::distance(d_it, d_end) == 1);
-    CHECK(d_it->index == 0);
-    CHECK(d_it->lower_boundary == -10.3);
-    CHECK(d_it->upper_boundary == 12.8);
-    CHECK(d_it->n_steps == 100);
-    auto [i_it, i_end] = ppp.iterators<std::int32_t>();
-    REQUIRE(std::distance(i_it, i_end) == 1);
-    CHECK(i_it->index == 1);
-    CHECK(i_it->lower_boundary == 0);
-    CHECK(i_it->upper_boundary == 5);
-    CHECK(i_it->n_steps == 20);
-    auto [f_it, f_end] = ppp.iterators<float>();
-    REQUIRE(std::distance(f_it, f_end) == 1);
-    CHECK(f_it->index == 2);
-    CHECK(f_it->lower_boundary == -2.F);
-    CHECK(f_it->upper_boundary == 10.F);
-    CHECK(f_it->n_steps == 100);
-    auto [b_it, b_end] = ppp.iterators<bool>();
-    REQUIRE(std::distance(b_it, b_end) == 1);
-    CHECK(b_it->index == 3);
-
-    ppp.setNewParameterDescription("d(4, 1., 2., 3)");
-    CHECK(ppp.rawParameterDescription() == "d(4, 1., 2., 3)");
-    CHECK(ppp.isParsed());
-    auto [d2_it, d2_end] = ppp.iterators<double>();
-    REQUIRE(std::distance(d2_it, d2_end) == 1);
-    CHECK(d2_it->index == 4);
-    auto [i2_it, i2_end] = ppp.iterators<std::int32_t>();
-    CHECK(i2_it == i2_end);
+    // left out); a boolean gives the index and, optionally, the steps. A simple scan discards the
+    // explicit fragments beside it with a warning. A red means that a bound, a sign or a step count
+    // lands in the wrong field.
+    Genome::ScanSpecs const specs =
+        Genome::parseScanSpecs("d(0, -10.3, 12.8, 100), i(1, 0, 5, 20), f(2, -2, 10), b(3)");
+    REQUIRE(specs.d.size() == 1);
+    CHECK(specs.d[0].index == 0);
+    CHECK(specs.d[0].lower_boundary == -10.3);
+    CHECK(specs.d[0].upper_boundary == 12.8);
+    CHECK(specs.d[0].n_steps == 100);
+    REQUIRE(specs.i.size() == 1);
+    CHECK(specs.i[0].index == 1);
+    CHECK(specs.i[0].lower_boundary == 0);
+    CHECK(specs.i[0].upper_boundary == 5);
+    CHECK(specs.i[0].n_steps == 20);
+    REQUIRE(specs.f.size() == 1);
+    CHECK(specs.f[0].index == 2);
+    CHECK(specs.f[0].lower_boundary == -2.F);
+    CHECK(specs.f[0].upper_boundary == 10.F);
+    CHECK(specs.f[0].n_steps == 100);
+    REQUIRE(specs.b.size() == 1);
+    CHECK(specs.b[0].index == 3);
+    CHECK_FALSE(specs.simple_scan_items.has_value());
 
     auto const log = std::make_shared<GCapturedLog>();
     GEM_LOGGER.addLogTarget(log);
-    ppp.setNewParameterDescription("s(50), d(0, -1., 1., 10)");
+    Genome::ScanSpecs const simple = Genome::parseScanSpecs("s(50), d(0, -1., 1., 10)");
     GEM_LOGGER.resetLogTargets();
-    CHECK(ppp.nSimpleScanItems() == 50);
-    auto [d3_it, d3_end] = ppp.iterators<double>();
-    CHECK(d3_it == d3_end);
+    CHECK(simple.simple_scan_items == 50);
+    CHECK(simple.d.empty());
     CHECK(log->messagesWith({"The explicit components will be discarded"}).size() == 1);
 }

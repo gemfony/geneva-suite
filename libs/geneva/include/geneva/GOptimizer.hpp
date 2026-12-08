@@ -295,15 +295,11 @@ private:
     std::uint32_t prepareInitialPopulation();
     /** @brief Throws if a configured checkpoint file does not fit the first algorithm in the chain. */
     void validateCheckpointFitsFirstAlgorithm() const;
-    /** @brief Loads the configured checkpoint into the first algorithm. */
-    void loadFirstAlgorithmCheckpoint();
     /**
      * @brief Fills the population after the seeds (push_back()) from the content creator; throws
      * if neither seeds nor a content creator are available.
      */
     void fillPopulationFromContentCreator();
-    /** @brief fillPopulationFromContentCreator() loop: fills up to the population size from the creator. */
-    void createIndividualsFromContentCreator();
     /** @brief Throws if the class of the first individual is not registered for checkpoints and the network. */
     void checkIndividualRegistered() const;
     /** @brief Throws if the first individual has no parameters: there is nothing to optimize */
@@ -355,8 +351,6 @@ private:
     std::vector<std::shared_ptr<OA::GOptimizationAlgorithmBase>> algorithms_cnt_;
     // The default algorithm (if any)
     std::shared_ptr<OA::GOptimizationAlgorithmBase> default_algorithm_;
-    // A string representation of the default algorithm
-    const std::string default_algorithm_str_ = "ea"; ///< This is the last fall-back
     // Holds an object capable of producing objects of the desired type
     std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> content_creator_ptr_;
     // Where content_creator_ptr_ came from (enforces one-individual-per-process, see claimContentCreator_)

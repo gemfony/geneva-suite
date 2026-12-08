@@ -35,10 +35,10 @@
 
 // Standard header files go here
 #include <array>
-#include <cmath>
+#include <cstdint>
 #include <filesystem>
 #include <iostream>
-#include <map>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -47,24 +47,25 @@
 #include <vector>
 
 // Boost header files go here
+#include <boost/json.hpp>
 
 // Geneva header files go here
 #include "common/GChecks.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp"
-#include "common/GFactoryT.hpp"
-#include "common/GParserBuilder.hpp"
+#include "common/GJsonIO.hpp"
 #include "common/GSettings.hpp"
 #include "common/GStopRequest.hpp"
 #include "common/GTemplateClassName.hpp"
 #include "geneva/genome/GGenome.hpp"
-#include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
+#include "geneva/genome/GIndividualFactoryT.hpp"
 #include "geneva/individuals/GFunctionIndividual.hpp"
+#include "geneva/individuals/GMetaKnobs.hpp"
 #include "geneva/oa/GAdaption.hpp"
+#include "geneva/oa/GAdaptionRules.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GOptimizationAlgorithmFactoryT.hpp"
-#include "geneva/oa/GTunableManifest.hpp"
 
 namespace Gem::Geneva::Individuals {
 
@@ -97,7 +98,7 @@ using Gem::Common::operator<<;
 using Gem::Common::operator>>;
 
 /******************************************************************************/
-// Default settings of the individual (the knobs' defaults are those of the tunable manifest)
+// Default settings of the individual
 
 inline constexpr std::string_view GMETAOPT_DEFAULT_SUB_EA_CONFIG =
     "./config/GSubEvolutionaryAlgorithm.json"; ///< The default configuration file for the (sub-)evolutionary algorithms
@@ -110,11 +111,14 @@ inline constexpr std::string_view GMETAOPTIMIZERINDIVIDUAL_CONFIG_FILE =
 
 /******************************************************************************/
 /**
- * @brief The settings of a meta-optimizer individual (GMetaOptimizerIndividualT::metaSettings()):
- * how many sub-optimizations it runs per evaluation, what it optimizes for, and the configuration
- * file of the sub-EA. The settings of its genome (GGenome::settings()) are separate.
+ * @brief The settings of a meta-optimizer individual (GMetaOptimizerIndividualT::metaSettings()),
+ * the keys of its configuration file: the tuning description, how many sub-optimizations it runs
+ * per evaluation, what it optimizes for, and the files of the sub-EA and of the tuned individual.
+ * The settings of its genome (GGenome::settings()) are separate.
  */
 struct GMetaOptimizerSettings {
+    /// The tuning description (see GMetaOptimizerIndividualT)
+    std::filesystem::path tuning_file = "./config/GMetaOptimizerInProcessTuning.json";
     /// The number of sub-optimizations per evaluation (> 0)
     std::size_t n_runs_per_optimization = 10;
     /// The fitness below which a sub-optimization stops (the target MIN_SOLVER_CALLS)
@@ -123,6 +127,10 @@ struct GMetaOptimizerSettings {
     MetaOptimizationTarget mo_target = MetaOptimizationTarget::BEST_FITNESS;
     /// Path and name of the configuration file of the (sub-)evolutionary algorithm
     std::string sub_ea_config = std::string(GMETAOPT_DEFAULT_SUB_EA_CONFIG);
+    /// The adaption file of the sub-EA; empty: the configuration derived from the genome
+    std::string sub_adaption_config;
+    /// The configuration file of the tuned individual; empty: its default file
+    std::string sub_individual_config;
 
     /**
      * @brief The description of the settings (the keys of the configuration file)
@@ -132,6 +140,12 @@ struct GMetaOptimizerSettings {
         using S = GMetaOptimizerSettings;
         using Gem::Common::setting;
         return std::make_tuple(
+            setting(
+                "tuning_file",
+                &S::tuning_file,
+                "The tuning description: the keys of the sub-EA's configuration and adaption files "
+                "that are searched, with their ranges"
+            ),
             setting(
                 "n_runs_per_optimization",
                 &S::n_runs_per_optimization,
@@ -154,6 +168,17 @@ struct GMetaOptimizerSettings {
                 "sub_ea_config",
                 &S::sub_ea_config,
                 "Path and name of the configuration file used for the (sub-)evolutionary algorithm"
+            ),
+            setting(
+                "sub_adaption_config",
+                &S::sub_adaption_config,
+                "The adaption file of the (sub-)evolutionary algorithm (empty: the configuration "
+                "derived from the genome)"
+            ),
+            setting(
+                "sub_individual_config",
+                &S::sub_individual_config,
+                "The configuration file of the tuned individual (empty: its default file)"
             )
         );
     }
@@ -186,10 +211,14 @@ struct GMetaOptimizerSettings {
 
 /******************************************************************************/
 /**
- * This individual performs "meta optimization" in the sense that parameters of
- * an optimization algorithm are optimized alongside a given "sub-"individual.
- * The individual is meant for tuning the parameters of Evolutionary Algorithms,
- * but may be used to find better optima as well.
+ * This individual performs "meta optimization": it searches settings of an evolutionary algorithm
+ * by running that algorithm on a given "sub-"individual. Its genome holds the knobs of its tuning
+ * description, the format GMetaOptimizerProgramIndividual reads (geneva/individuals/GMetaKnobs.hpp):
+ * each knob is a key of the sub-EA's configuration file (sub_ea_config), set with
+ * Gem::Common::setSettingValue(), or of its adaption file (sub_adaption_config), set in the file's
+ * content before GAdaptionRules reads it; its "file" names one of the two by its file name. The
+ * description may hold the part "knobs" only. A tuning file that does not exist is written with
+ * the default: the sub-EA's number of parents, size of the population and cross-over likelihood.
  *
  * Its sub-optimizations run in this process. That is the mode for cheap problems: a sub-run of a
  * parabola with a few iterations takes milliseconds, while starting a Geneva program (its
@@ -198,6 +227,8 @@ struct GMetaOptimizerSettings {
  * sub-runs take seconds or more, GMetaOptimizerProgramIndividual runs the finished program with
  * generated configuration files instead, and reaches every setting of it. A sub-run that a stop
  * request cut short is not scored: the evaluation ends with an error (throwSubRunInterrupted()).
+ * Its factory is Genome::GIndividualFactoryT; the sub-individuals come from the factory of
+ * @p ind_type, which reads sub_individual_config.
  *
  * @tparam ind_type The type of sub-individual whose optimization is being tuned
  */
@@ -206,18 +237,15 @@ class GMetaOptimizerIndividualT // NOLINT(cppcoreguidelines-special-member-funct
   : public Genome::GGenomeT<GMetaOptimizerIndividualT<ind_type>>
   , public OA::GMetaUmbrellaI {
     ///////////////////////////////////////////////////////////////////////
-    // The archive still default-constructs the concrete type on load; GReflectiveInterfaceAccess lets the mixin reach
-    // the private localMembers_() below (load_/compare_/clone_/name_ are generated from it). serialize()
-    // emits that list and then ind_factory_, which localMembers_ deliberately omits (the factory is
-    // kept-not-copied on load and ignored by compare).
-    friend struct Gem::Weft::GAccess;
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
-    template <class archive_type>
-    void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::archiveNamedBase<Genome::GGenome>(ar, "GGenome", *this);
-        Gem::Common::serializeMembers(ar, this->localMembers_());
-        Gem::Common::archiveNamed(ar, "ind_factory_", ind_factory_);
+    /** @brief Single declaration of this class's local data members */
+    template <typename self_type>
+    auto localMembers_(this self_type &self) {
+        return std::make_tuple(
+            Gem::Common::makeMember("meta_settings_", self.meta_settings_),
+            Gem::Common::makeMember("tuning_", self.tuning_)
+        );
     }
 
     ///////////////////////////////////////////////////////////////////////
@@ -226,40 +254,35 @@ public:
     /** @brief The class name, one per instantiation: also the tag in checkpoints and on the network. */
     static constexpr std::string_view class_name =
         Gem::Common::templateClassName<"GMetaOptimizerIndividualT", &ind_type::class_name>();
-    /***************************************************************************/
-    /**
-     * The default constructor.
-     */
-    GMetaOptimizerIndividualT()
-      : Genome::GGenomeT<GMetaOptimizerIndividualT<ind_type>>()
-      , ind_factory_() { /* nothing */
-    }
 
-    /***************************************************************************/
-    /**
-     * A standard copy constructor
-     *
-     * @param cp A constant reference to another GMetaOptimizerIndividualT object
-     */
-    GMetaOptimizerIndividualT(const GMetaOptimizerIndividualT<ind_type> &cp)
-      : Genome::GGenomeT<GMetaOptimizerIndividualT<ind_type>>(cp)
-      , ind_factory_(
-            // Not in the member list (load_() keeps the object's own factory). A copy deep-clones it
-            // through GFactoryT's own clone(), which no member policy calls; a default-constructed
-            // meta-optimizer has no factory yet, so only a present one is cloned.
-            cp.ind_factory_ ? Gem::Common::ptrConversion<
-                                  Gem::Common::GFactoryT<Genome::GGenome>,
-                                  typename ind_type::FACTORYTYPE>(cp.ind_factory_->clone())
-                            : std::shared_ptr<typename ind_type::FACTORYTYPE>()
-        ) {
-        Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
-    }
+    /** @brief The values of the configuration file (Genome::GIndividualFactoryT) */
+    using Config = GMetaOptimizerSettings;
 
-    /***************************************************************************/
-    /**
-     * The standard destructor
-     */
+    /** @brief The default constructor; the factory installs the genome and the settings */
+    GMetaOptimizerIndividualT() = default;
+    /** @brief The copy constructor @param cp The individual to copy */
+    GMetaOptimizerIndividualT(const GMetaOptimizerIndividualT<ind_type> &cp) = default;
     ~GMetaOptimizerIndividualT() override = default;
+
+    /**
+     * @brief One labelled group per knob of the tuning description
+     * @param c The configuration, which names the tuning description
+     * @return The genome
+     * @throws GException if the tuning description is incomplete or wrong
+     */
+    static Genome::GGenomeData buildGenome(const Config &c) {
+        return metaKnobGenome(knobsOf(tuningText(c), c));
+    }
+
+    /**
+     * @brief Takes over the settings and the tuning description (its text: a resumed run keeps the
+     * one its checkpoint holds)
+     * @param ind The individual the factory produced @param c The configuration
+     */
+    static void applyConfig(GMetaOptimizerIndividualT &ind, const Config &c) {
+        ind.setMetaSettings(c);
+        ind.tuning_ = tuningText(c);
+    }
 
     /***************************************************************************/
     /**
@@ -299,7 +322,6 @@ public:
         return 0;
     }
 
-    /***************************************************************************/
     /**
      * The sub-runs have the same length in every meta-iteration (the sub-EA's max_iterations).
      *
@@ -311,211 +333,46 @@ public:
         return 1.;
     }
 
-    /***************************************************************************/
     /**
-     * The knobs of the evolutionary algorithm's tunable manifest and their values, in its order.
+     * The knobs and their values, for GMetaOptimizationMonitor.
      *
-     * @return Name and value of each knob
+     * @return "FILE:KEY" and the value of each knob, in the order of the tuning description; none
+     *         before the factory gave the individual its tuning description
      */
     [[nodiscard]] std::vector<std::pair<std::string, double>> knobs() const override {
-        auto const values = readTuned();
+        if(tuning_.empty()) {
+            return {};
+        }
+        auto const all = knobsOf(tuning_, meta_settings_);
+        auto const values = metaKnobValues(*this, all);
         std::vector<std::pair<std::string, double>> result;
-        for(const auto &tp : OA::GEvolutionaryAlgorithm::tunableManifest()) {
-            result.emplace_back(tp.name, values.at(tp.name));
+        result.reserve(all.size());
+        for(std::size_t k = 0; k < all.size(); ++k) {
+            result.emplace_back(all[k].label(), values[k]);
         }
         return result;
     }
 
-    /***************************************************************************/
-    /**
-     * Retrieves the current number of parents.
-     *
-     * @return The number of parents currently encoded in the genome
-     */
-    [[nodiscard]] std::size_t getNParents() const {
-        return static_cast<std::size_t>(readTuned().at(OA::EaTunable::N_PARENTS));
-    }
-
-    /***************************************************************************/
-    /**
-     * Retrieves the current number of children.
-     *
-     * @return The number of children currently encoded in the genome
-     */
-    [[nodiscard]] std::size_t getNChildren() const {
-        return static_cast<std::size_t>(readTuned().at(OA::EaTunable::N_CHILDREN));
-    }
-
-    /***************************************************************************/
-    /**
-     * Retrieves the adaption probability.
-     *
-     * @return The adaption probability derived from min_ad_prob and the ad_prob range/start percentage
-     */
-    [[nodiscard]] double getAdProb() const {
-        const auto v = readTuned();
-        return v.at(OA::EaTunable::MIN_AD_PROB) +
-               (v.at(OA::EaTunable::AD_PROB_START_PCT) * v.at(OA::EaTunable::AD_PROB_RANGE));
-    }
-
-    /***************************************************************************/
-    /**
-     * Retrieves the lower sigma boundary.
-     *
-     * @return The lower sigma boundary currently encoded in the genome
-     */
-    [[nodiscard]] double getMinSigma() const {
-        return readTuned().at(OA::EaTunable::MIN_SIGMA);
-    }
-
-    /***************************************************************************/
-    /**
-     * Retrieves the sigma range.
-     *
-     * @return The sigma range currently encoded in the genome
-     */
-    [[nodiscard]] double getSigmaRange() const {
-        return readTuned().at(OA::EaTunable::SIGMA_RANGE);
-    }
-
-    /***************************************************************************/
-    /**
-     * Retrieves the sigma-sigma parameter.
-     *
-     * @return The sigma-sigma (sigma self-adaption strength) currently encoded in the genome
-     */
-    [[nodiscard]] double getSigmaSigma() const {
-        return readTuned().at(OA::EaTunable::SIGMA_SIGMA);
-    }
-
-    /***************************************************************************/
-    /**
-     * Builds the flat meta genome for the passed individual from a tunable manifest: one labelled group
-     * per knob (the label IS the knob name), integer knobs in the int32 channel and the rest in the double
-     * channel, each in manifest order. Reading then happens by name (readTuned()), so the build and the
-     * readers stay in sync through the single manifest -- there is no positional index to keep aligned.
-     * The genome is structure-only; how it changes is the adapting algorithm's.
-     *
-     * @param p The individual whose genome is being built (modified in place)
-     * @param manifest The tunable parameters to encode (name, channel, init value and search bounds)
-     */
-    //! [meta.addcontent]
-    static void addContent(
-        GMetaOptimizerIndividualT<ind_type> &p,
-        const std::vector<OA::TunableParam> &manifest
-    ) {
-        Genome::GGenomeBuilder b;
-
-        // Integer knobs first (int32 channel), then the real knobs (double channel);
-        // within each channel the order is the manifest order, which readTuned() walks
-        // identically.
-        for(const auto &tp : manifest) {
-            if(tp.is_integer) {
-                b.add<std::int32_t>(Genome::Bounds{
-                                        .lower = static_cast<std::int32_t>(tp.lower),
-                                        .upper = static_cast<std::int32_t>(tp.upper)
-                                    })
-                    .init(static_cast<std::int32_t>(tp.init))
-                    .label(tp.name);
-            }
-        }
-        for(const auto &tp : manifest) {
-            if(not tp.is_integer) {
-                b.add<double>(Genome::Bounds{.lower = tp.lower, .upper = tp.upper})
-                    .init(tp.init)
-                    .label(tp.name);
-            }
-        }
-
-        p.setGenome(b.build());
-    }
-    //! [meta.addcontent]
-
-    /***************************************************************************/
     /**
      * Emit information about this individual
      *
      * @param with_fitness Whether the fitness line should be included in the output
-     * @return A human-readable, multi-line description of this individual's parameters
+     * @return The target and one "FILE:KEY = VALUE" line per knob
      */
     [[nodiscard]] std::string print(bool with_fitness = true) const {
         std::ostringstream result;
-        // Retrieve the parameters from the flat genome by name (see readTuned()).
-        namespace Knob = OA::EaTunable;
-        const auto v = readTuned();
-        const auto npar = static_cast<std::int32_t>(v.at(Knob::N_PARENTS));
-        const auto nch = static_cast<std::int32_t>(v.at(Knob::N_CHILDREN));
-        const double amalgamation = v.at(Knob::AMALGAMATION);
-        const double min_ad_prob = v.at(Knob::MIN_AD_PROB);
-        const double ad_prob_range = v.at(Knob::AD_PROB_RANGE);
-        const double ad_prob_start_percentage = v.at(Knob::AD_PROB_START_PCT);
-        const double adapt_adprob = v.at(Knob::ADAPT_AD_PROB);
-        const double minsigma = v.at(Knob::MIN_SIGMA);
-        const double sigmarange = v.at(Knob::SIGMA_RANGE);
-        const double sigma_range_percentage = v.at(Knob::SIGMA_RANGE_PCT);
-        const double sigmasigma = v.at(Knob::SIGMA_SIGMA);
-
-        // Stream the results
-
-        bool const unprocessed = (not this->is_processed() || this->has_errors());
-        double const transformed_primary_fitness =
-            unprocessed ? this->worstCase() : this->transformedFitness(0);
-
-        result << "================================================================================"
-                  "============"
-               << '\n';
-
         if(with_fitness) {
-            result << "Fitness = " << transformed_primary_fitness
+            bool const unprocessed = (not this->is_processed() || this->has_errors());
+            result << "Fitness = "
+                   << (unprocessed ? this->worstCase() : this->transformedFitness(0))
                    << (unprocessed ? " // unprocessed or error" : "") << '\n';
         }
-
         result << "Optimization target: \"" << Gem::Common::enumName(meta_settings_.mo_target)
-               << "\"" << '\n'
-               << '\n'
-               << "population::population size = " << npar + nch << '\n'
-               << "population::n_parents = " << npar << '\n'
-               << "population::n_children = " << nch << '\n'
-               << "population::amalgamation_probability = " << amalgamation << '\n'
-               << "individual::ad_prob_range = " << ad_prob_range << '\n'
-               << "individual::ad_prob_start_percentage_ptr = " << ad_prob_start_percentage << '\n'
-               << "individual::ad_prob = "
-               << min_ad_prob + (ad_prob_range * ad_prob_start_percentage) << '\n'
-               << "individual::min_ad_prob = " << min_ad_prob << '\n'
-               << "individual::max_ad_prob = " << min_ad_prob + ad_prob_range << '\n'
-               << "individual::adapt_ad_prob = " << adapt_adprob << '\n'
-               << "individual::sigmarange_ptr = " << sigmarange << '\n'
-               << "individual::sigma_range_percentage_ptr = " << sigma_range_percentage << '\n'
-               << "individual::sigma1 = " << minsigma + (sigmarange * sigma_range_percentage)
-               << '\n'
-               << "individual::min_sigma1 = " << minsigma << '\n'
-               << "individual::max_sigma1 = " << minsigma + sigmarange << '\n'
-               << "individual::sigma_sigma1 = " << sigmasigma << '\n'
-               << "================================================================================"
-                  "============"
-               << '\n'
-               << '\n';
-
-        return result.str();
-    }
-
-    /***************************************************************************/
-    /**
-     * Registers a factory class with this object. This function clones the factory,
-     * so the individual can be sure to have a unique factory.
-     *
-     * @param factory The sub-individual factory to clone and store (must not be empty)
-     */
-    void registerIndividualFactory(const std::shared_ptr<typename ind_type::FACTORYTYPE> &factory) {
-        if(not factory) {
-            throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer() << "Individual is empty" << '\n'
-            );
+               << "\"" << '\n';
+        for(auto const &[label, value] : knobs()) {
+            result << label << " = " << value << '\n';
         }
-
-        ind_factory_ = Gem::Common::ptrConversion<
-            Gem::Common::GFactoryT<Genome::GGenome>,
-            typename ind_type::FACTORYTYPE>(factory->clone());
+        return result.str();
     }
 
     /***************************************************************************/
@@ -544,40 +401,73 @@ public:
 protected:
     /***************************************************************************/
     /**
-     * Adds local configuration options to a GParserBuilder object
-     *
-     * @param gpb The GParserBuilder object to which configuration options should be added
-     */
-    void addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) override {
-        // Call our parent class's function
-        Genome::GGenome::addConfigurationOptions_(gpb);
-
-        // The settings of the meta-optimizer; the factory checks them after the parse
-        Gem::Common::registerFileSettings(gpb, meta_settings_);
-    }
-
-    /***************************************************************************/
-    /**
-     * The single declaration of this class's local data members. load_() and
-     * compare_() are derived from it, so the member list lives in one place.
-     * Note: ind_factory_ is deliberately NOT listed here -- load_() keeps the
-     * object's own factory (see the comment there) and compare_() ignores it, so
-     * it is not part of the load/compare semantics. serialize() and the copy constructor
-     * handle it after the list.
-     */
-    template <typename self_type>
-    auto localMembers_(this self_type &self) {
-        return std::make_tuple(Gem::Common::makeMember("meta_settings_", self.meta_settings_));
-    }
-
-    /***************************************************************************/
-    /**
-     * The evaluation hook: runs the nested optimization(s) and returns the meta-fitness. For the
-     * multi-criterion target (MC_MIN_SOLVER_BEST_FITNESS) it returns {best-fitness, average-solver-calls};
-     * otherwise a single-element vector.
+     * The evaluation hook: runs the sub-optimizations with the values of the knobs and returns the
+     * meta-fitness. For the multi-criterion target (MC_MIN_SOLVER_BEST_FITNESS) it returns
+     * {best-fitness, average-solver-calls}; otherwise a single-element vector.
      *
      * @return The raw result vector (size == numberOfResults())
      */
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        // A setting changed through metaSettings() is checked now; a target changed there has not
+        // set the number of results
+        meta_settings_.check();
+        Gem::Common::checkThat(
+            this->numberOfResults() == meta_settings_.nResults(),
+            "GMetaOptimizerIndividualT: the target was changed through metaSettings(); ",
+            "setMetaSettings() sets the number of results it needs"
+        );
+
+        auto const all = knobsOf(tuning_, meta_settings_);
+        auto const values = metaKnobValues(*this, all);
+        std::string const ea_file = fileNameOf(meta_settings_.sub_ea_config);
+        std::vector<std::pair<std::string, double>> ea_keys;
+        std::shared_ptr<const OA::GAdaptionRules> rules;
+        if(not meta_settings_.sub_adaption_config.empty()) {
+            boost::json::value adaption =
+                Gem::Common::parseJsonFile(meta_settings_.sub_adaption_config);
+            Gem::Common::checkThat(
+                adaption.is_object(),
+                "The adaption file ",
+                meta_settings_.sub_adaption_config,
+                " holds no JSON object"
+            );
+            // The knobs as overrides of the file, which refuse a key it does not hold
+            boost::json::object overrides;
+            for(std::size_t k = 0; k < all.size(); ++k) {
+                if(all[k].file != ea_file) {
+                    setJsonAt(overrides, all[k].key, knobValue(all[k], values[k]));
+                }
+            }
+            Gem::Common::applyConfigOverrides(adaption, overrides);
+            rules = std::make_shared<const OA::GAdaptionRules>(
+                adaption,
+                meta_settings_.sub_adaption_config
+            );
+        }
+        for(std::size_t k = 0; k < all.size(); ++k) {
+            if(all[k].file == ea_file) {
+                ea_keys.emplace_back(all[k].key, values[k]);
+            }
+        }
+
+        OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm> ea(
+            meta_settings_.sub_ea_config
+        );
+        auto individuals =
+            meta_settings_.sub_individual_config.empty()
+                ? Genome::GIndividualFactoryT<ind_type>()
+                : Genome::GIndividualFactoryT<ind_type>(meta_settings_.sub_individual_config);
+
+        SubRunMeasurements measurements;
+        for(std::size_t opt = 0; opt < meta_settings_.n_runs_per_optimization; opt++) {
+            std::cout << "Starting measurement " << opt + 1 << " / "
+                      << meta_settings_.n_runs_per_optimization << '\n';
+            runOneSubOptimization(ea, individuals, ea_keys, rules, measurements);
+        }
+        return assembleEvaluationResult(measurements);
+    }
+
+private:
     /***************************************************************************/
     /**
      * @brief The per-run measurements evaluate() accumulates across the sub-optimizations and then
@@ -589,197 +479,68 @@ protected:
         std::vector<double> best_evaluations;
     };
 
-    /***************************************************************************/
     /**
-     * @brief Runs one sub-optimization (build population, drive adaption, optimize) and appends this
-     * run's solver-calls / iterations / best-evaluation to @p measurements.
+     * @brief Runs one sub-optimization with the knobs' values and appends its solver calls,
+     * iterations and best evaluation to @p measurements
+     * @param ea The factory of the sub-EA
+     * @param individuals The factory of the sub-individuals
+     * @param ea_keys The keys of the sub-EA's settings and their values
+     * @param rules The rules of the adaption file with the knobs' values (none: derived)
+     * @param measurements The measurements so far
      */
     void runOneSubOptimization(
         OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm> &ea,
-        std::uint32_t pop_size,
-        std::uint32_t n_parents,
-        std::uint32_t n_children,
-        const OA::GAdaptionConfig &sub_adaption_config,
-        double amalgamation_probability,
+        Genome::GIndividualFactoryT<ind_type> &individuals,
+        const std::vector<std::pair<std::string, double>> &ea_keys,
+        const std::shared_ptr<const OA::GAdaptionRules> &rules,
         SubRunMeasurements &measurements
     ) const {
         // The inner optimization submits to the one process-wide work consumer (the default). This is
         // safe because this individual is evaluated by GMetaEvolutionaryAlgorithm on its own orchestration
         // pool -- distinct from that work consumer -- so the inner submission never starves the pool this
         // evaluation runs on.
-        std::unique_ptr<OA::GEvolutionaryAlgorithm> const ea_ptr =
+        std::unique_ptr<OA::GEvolutionaryAlgorithm> const sub_ea =
             ea.get<OA::GEvolutionaryAlgorithm>();
 
-        populateSubEA(*ea_ptr, pop_size, n_parents, sub_adaption_config, amalgamation_probability);
-        configureSubEAStopCriteria(*ea_ptr);
+        //! [meta.populatesubea]
+        for(auto const &[key, value] : ea_keys) {
+            Gem::Common::setSettingValue(sub_ea->settings(), key, value);
+        }
+        std::size_t const pop_size = sub_ea->settings().population_size;
+        std::size_t const n_parents = sub_ea->settings().n_parents;
+        for(std::size_t ind = 0; ind < pop_size; ind++) {
+            sub_ea->push_back(individuals.get());
+        }
+        if(rules) {
+            sub_ea->setAdaptionRules(rules);
+        }
+        //! [meta.populatesubea]
 
-        // Make sure the optimization is quiet, then run it.
-        ea_ptr->settings().report_interval = 0;
-        ea_ptr->optimize();
+        // The sub-EA stops as its configuration file says; MIN_SOLVER_CALLS also stops on the
+        // quality threshold. It is quiet.
+        sub_ea->settings().emit_termination_reason = false;
+        if(MetaOptimizationTarget::MIN_SOLVER_CALLS == meta_settings_.mo_target) {
+            sub_ea->settings().quality_threshold = meta_settings_.fitness_target;
+        }
+        sub_ea->settings().report_interval = 0;
+        sub_ea->optimize();
 
         // A stop request ends the sub-run after its current iteration: its result is not scored
         if(Gem::Common::stopRequested()) {
             OA::throwSubRunInterrupted("GMetaOptimizerIndividualT");
         }
 
-        // Book-keeping from the completed run.
-        auto const best_individual = ea_ptr->getBestGlobalIndividual<Genome::GGenome>();
-        const std::uint32_t iterations_consumed = ea_ptr->iteration();
+        auto const best_individual = sub_ea->getBestGlobalIndividual<Genome::GGenome>();
+        auto const iterations = static_cast<double>(sub_ea->iteration() + 1);
         measurements.solver_calls.push_back(
-            static_cast<double>(((iterations_consumed + 1) * n_children) + n_parents)
+            (iterations * static_cast<double>(pop_size - n_parents)) +
+            static_cast<double>(n_parents)
         );
-        measurements.iterations.push_back(static_cast<double>(iterations_consumed + 1));
-        measurements.best_evaluations.push_back(
-            best_individual->transformedFitness(0)
-        ); // We use the transformed fitness to avoid MAX_DOUBLE
+        measurements.iterations.push_back(iterations);
+        // The transformed fitness avoids MAX_DOUBLE
+        measurements.best_evaluations.push_back(best_individual->transformedFitness(0));
     }
 
-    /***************************************************************************/
-    /**
-     * @brief runOneSubOptimization() setup: size the sub-EA, fill it with fresh individuals from the
-     * factory, and hand it the OA-owned adaption config and the cross-over likelihood.
-     */
-    void populateSubEA(
-        OA::GEvolutionaryAlgorithm &ea,
-        std::uint32_t pop_size,
-        std::uint32_t n_parents,
-        const OA::GAdaptionConfig &sub_adaption_config,
-        double amalgamation_probability
-    ) const {
-        //! [meta.populatesubea]
-        ea.settings().population_size = pop_size;
-        ea.settings().n_parents = n_parents;
-        for(std::size_t ind = 0; ind < pop_size; ind++) {
-            std::unique_ptr<Genome::GGenome> const gi_ptr = ind_factory_->get();
-            ea.push_back(gi_ptr->clone());
-        }
-        // Drive the sub-individuals' adaption through the OA-owned config, and set the
-        // likelihood for work items to be produced through cross-over rather than
-        // mutation alone.
-        ea.setAdaptionConfig(sub_adaption_config);
-        ea.settings().amalgamation_probability = amalgamation_probability;
-        //! [meta.populatesubea]
-    }
-
-    /***************************************************************************/
-    /**
-     * @brief runOneSubOptimization() setup: the sub-EA stops as its configuration file says
-     * (max_iterations, max_stall_iterations, ...); MIN_SOLVER_CALLS also stops on the quality threshold.
-     * It emits no termination reason.
-     */
-    void configureSubEAStopCriteria(OA::GEvolutionaryAlgorithm &ea) const {
-        ea.settings().emit_termination_reason = false;
-        if(MetaOptimizationTarget::MIN_SOLVER_CALLS == meta_settings_.mo_target) {
-            ea.settings().quality_threshold = meta_settings_.fitness_target;
-        }
-    }
-
-    [[nodiscard]] std::vector<double> evaluate() const override {
-        // A setting changed through metaSettings() is checked now; a target changed there has not
-        // set the number of results
-        meta_settings_.check();
-        Gem::Common::checkThat(
-            this->numberOfResults() == meta_settings_.nResults(),
-            "GMetaOptimizerIndividualT: the target was changed through metaSettings(); ",
-            "setMetaSettings() sets the number of results it needs"
-        );
-
-        // Retrieve the parameters from the flat genome by name (see readTuned()).
-        namespace Knob = OA::EaTunable;
-        const auto v = readTuned();
-
-        // Check that we have been given a factory. This guard runs in release builds too: without it the
-        // ind_factory_->get() below would dereference a null factory pointer (undefined behaviour) rather
-        // than report the missing registration.
-        if(not ind_factory_) {
-            throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer()
-                << "No factory class for individuals has been registered" << '\n'
-            );
-        }
-
-        // Derive the sub-individuals' adaptor config from the meta-optimised knobs.
-        const auto sub_adaption_config = buildSubAdaptionConfig(v);
-
-        // Set up a population factory for serial execution
-        OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm> ea(
-            meta_settings_.sub_ea_config
-        );
-
-        // Run the required number of optimizations
-        auto n_children = static_cast<std::uint32_t>(v.at(Knob::N_CHILDREN));
-        auto n_parents = static_cast<std::uint32_t>(v.at(Knob::N_PARENTS));
-        std::uint32_t const pop_size = n_parents + n_children;
-        double const amalgamation_probability = v.at(Knob::AMALGAMATION);
-
-        SubRunMeasurements measurements;
-
-        for(std::size_t opt = 0; opt < meta_settings_.n_runs_per_optimization; opt++) {
-            std::cout << "Starting measurement " << opt + 1 << " / "
-                      << meta_settings_.n_runs_per_optimization << '\n';
-            runOneSubOptimization(
-                ea,
-                pop_size,
-                n_parents,
-                n_children,
-                sub_adaption_config,
-                amalgamation_probability,
-                measurements
-            );
-        }
-
-        return assembleEvaluationResult(measurements);
-    }
-
-    /***************************************************************************/
-    /**
-     * @brief evaluate() phase: derive the sub-individuals' Gauss adaptor config from the meta-optimised
-     * knobs. The genome carries RAW knobs (min + range + start percentage) so it always holds valid values;
-     * the gauss bounds are derived here (max = min + range; start = min + percentage * range).
-     *
-     * The config is built from a sample genome rather than via the factory because GIndividualFactoryT
-     * re-applies its config file on every get_(), so programmatic setters on the factory would not stick.
-     *
-     * @param v The meta-optimised tunable parameters (by name; see readTuned())
-     * @return An OA-owned single-Gauss adaption config for the sub-individuals
-     */
-    auto buildSubAdaptionConfig(const std::map<std::string, double> &v) const {
-        namespace Knob = OA::EaTunable;
-        double const min_sigma = v.at(Knob::MIN_SIGMA);
-        double const sigma_range = v.at(Knob::SIGMA_RANGE);
-        double const max_sigma = min_sigma + sigma_range;
-        double const sigma_range_percentage = v.at(Knob::SIGMA_RANGE_PCT);
-        double const start_sigma = min_sigma + (sigma_range_percentage * sigma_range);
-        double const sigma_sigma = v.at(Knob::SIGMA_SIGMA);
-
-        double const min_ad_prob = v.at(Knob::MIN_AD_PROB);
-        double const ad_prob_range = v.at(Knob::AD_PROB_RANGE);
-        double const max_ad_prob = min_ad_prob + ad_prob_range;
-        double const ad_prob_start_percentage = v.at(Knob::AD_PROB_START_PCT);
-        double const start_ad_prob = min_ad_prob + (ad_prob_start_percentage * ad_prob_range);
-
-        double const adapt_ad_prob = v.at(Knob::ADAPT_AD_PROB);
-
-        auto sub_adaption_config =
-            OA::makeAdaptionConfig(dynamic_cast<const Genome::GGenome &>(*ind_factory_->get()));
-        for(std::size_t i = 0; i < sub_adaption_config.doubleGroups().size(); i++) {
-            sub_adaption_config.groupDouble(i).gauss(
-                {.sigma = start_sigma,
-                 .sigma_sigma = sigma_sigma,
-                 .min_sigma = min_sigma,
-                 .max_sigma = max_sigma,
-                 .adaption_probability = start_ad_prob,
-                 .adapt_adaption_probability = adapt_ad_prob,
-                 .adaption_threshold = 1,
-                 .mode = Gem::Geneva::AdaptionMode::WITH_PROBABILITY,
-                 .min_adaption_probability = min_ad_prob,
-                 .max_adaption_probability = max_ad_prob}
-            );
-        }
-        return sub_adaption_config;
-    }
-
-    /***************************************************************************/
     /**
      * @brief evaluate() phase: reduce the per-run measurements to the raw result vector, reporting the
      * summary statistics. The secondary (average solver calls) is present only for the multi-criterion
@@ -788,25 +549,19 @@ protected:
      * @param measurements The per-run solver-call / iteration / best-evaluation accumulators
      * @return The raw result vector for this meta-individual
      */
-    std::vector<double> assembleEvaluationResult(const SubRunMeasurements &measurements) const {
+    [[nodiscard]] std::vector<double>
+    assembleEvaluationResult(const SubRunMeasurements &measurements) const {
         std::tuple<double, double> sd = Gem::Common::standardDeviation(measurements.solver_calls);
         std::tuple<double, double> itmean = Gem::Common::standardDeviation(measurements.iterations);
         std::tuple<double, double> best_mean =
             Gem::Common::standardDeviation(measurements.best_evaluations);
 
-        double evaluation = 0.;
-        if(MetaOptimizationTarget::MIN_SOLVER_CALLS == meta_settings_.mo_target) {
-            evaluation = std::get<0>(sd);
-        }
-        else if(
-            MetaOptimizationTarget::BEST_FITNESS == meta_settings_.mo_target ||
-            MetaOptimizationTarget::MC_MIN_SOLVER_BEST_FITNESS == meta_settings_.mo_target
-        ) {
-            // MC_MIN_SOLVER_BEST_FITNESS adds the solver calls as its second criterion below
-            evaluation = std::get<0>(best_mean);
-        }
+        // MC_MIN_SOLVER_BEST_FITNESS adds the solver calls as its second criterion below
+        double const evaluation =
+            MetaOptimizationTarget::MIN_SOLVER_CALLS == meta_settings_.mo_target
+                ? std::get<0>(sd)
+                : std::get<0>(best_mean);
 
-        // Emit some information
         std::cout << '\n'
                   << std::get<0>(sd) << " +/- " << std::get<1>(sd) << " solver calls with " << '\n'
                   << std::get<0>(itmean) << " +/- " << std::get<1>(itmean) << " average iterations "
@@ -816,8 +571,7 @@ protected:
                   << "out of " << meta_settings_.n_runs_per_optimization << " consecutive runs"
                   << '\n'
                   << "evaluate() will return the value " << evaluation << '\n'
-                  << this->print(false)
-                  << '\n' // print without fitness -- not defined at this stage
+                  << this->print(false) // without the fitness, which is not known yet
                   << '\n';
 
         if(MetaOptimizationTarget::MC_MIN_SOLVER_BEST_FITNESS == meta_settings_.mo_target) {
@@ -826,42 +580,105 @@ protected:
         return {evaluation};
     }
 
-    /***************************************************************************/
+    /** @brief The file name of a path @param path The path @return Its last part */
+    static std::string fileNameOf(const std::string &path) {
+        return std::filesystem::path(path).filename().string();
+    }
 
-private:
-    /***************************************************************************/
+    /** @brief A knob's value as JSON @param knob The knob @param value Its value @return It */
+    static boost::json::value knobValue(const GMetaKnob &knob, double value) {
+        return knob.is_integer ? boost::json::value(static_cast<std::int64_t>(value))
+                               : boost::json::value(value);
+    }
+
     /**
-     * @brief Reads the meta-optimised parameters from the flat genome into a name -> value map, keyed by
-     * the tunable-manifest names. The genome is built from OA::GEvolutionaryAlgorithm::tunableManifest()
-     * (one labelled group per knob, integer knobs first), so walking that manifest in the same order
-     * recovers each value by name -- no positional index that could drift if a knob is added or reordered.
-     *
-     * @return A map from each manifest knob name to its current value in the genome
+     * @brief The tuning description of a configuration: the content of its file; a file that does
+     * not exist is written with the default (the sub-EA's parents, population size and cross-over
+     * likelihood)
+     * @param c The configuration
+     * @return The JSON text
      */
-    [[nodiscard]] std::map<std::string, double> readTuned() const {
-        auto const iv = this->template parameterValues<std::int32_t>();
-        auto const dv = this->template parameterValues<double>();
+    static std::string tuningText(const Config &c) {
+        if(not std::filesystem::exists(c.tuning_file)) {
+            std::string const file = fileNameOf(c.sub_ea_config);
+            boost::json::array knobs;
+            const auto add = [&knobs, &file](
+                                 std::string_view key,
+                                 std::string_view type,
+                                 double lower,
+                                 double upper,
+                                 double init
+                             ) {
+                knobs.push_back(
+                    boost::json::object{
+                        {"file", file},
+                        {"key", key},
+                        {"type", type},
+                        {"lower", lower},
+                        {"upper", upper},
+                        {"init", init}
+                    }
+                );
+            };
+            add("population/n_parents", "int", 1., 5., 1.);
+            add("population/size", "int", 10., 255., 101.);
+            add("amalgamation_probability", "double", 0., 1., 0.);
+            if(c.tuning_file.has_parent_path()) {
+                std::filesystem::create_directories(c.tuning_file.parent_path());
+            }
+            Gem::Common::writeJsonFile(c.tuning_file, boost::json::object{{"knobs", knobs}});
+        }
+        return Gem::Common::loadTextDataFromFile(c.tuning_file);
+    }
 
-        std::map<std::string, double> out;
-        std::size_t ii = 0;
-        std::size_t di = 0;
-        for(const auto &tp : OA::GEvolutionaryAlgorithm::tunableManifest()) {
-            if(tp.is_integer) {
-                out[tp.name] = static_cast<double>(iv.at(ii++));
+    /**
+     * @brief The knobs of a tuning description, checked against the settings: each names the file
+     * of the sub-EA's configuration or of its adaption file, and a key of the sub-EA's
+     * configuration is one of its numbers
+     * @param text The tuning description @param c The settings
+     * @return The knobs
+     * @throws GException if the description is wrong, or a knob does not fit the settings
+     */
+    static std::vector<GMetaKnob> knobsOf(const std::string &text, const Config &c) {
+        using Gem::Common::checkThat;
+        boost::json::value const v = Gem::Common::parseJsonString(text, "the tuning description");
+        checkThat(v.is_object(), "The tuning description must be a JSON object");
+        for(auto const &part : v.as_object()) {
+            checkThat(
+                part.key() == "knobs",
+                R"(The tuning description of the in-process meta-optimizer has the part ")",
+                std::string(part.key()),
+                R"("; it reads "knobs" only)"
+            );
+        }
+        auto knobs = metaKnobsOf(v.as_object());
+        std::string const ea_file = fileNameOf(c.sub_ea_config);
+        std::string const adaption_file = fileNameOf(c.sub_adaption_config);
+        OA::GEvolutionaryAlgorithmSettings probe;
+        for(auto const &knob : knobs) {
+            if(knob.file == ea_file) {
+                Gem::Common::setSettingValue(probe, knob.key, knob.init);
             }
             else {
-                out[tp.name] = dv.at(di++);
+                checkThat(
+                    not adaption_file.empty() and knob.file == adaption_file,
+                    "The knob ",
+                    knob.label(),
+                    " names a file that is neither the sub-EA's configuration (",
+                    ea_file,
+                    ") nor its adaption file (",
+                    adaption_file.empty() ? std::string("none") : adaption_file,
+                    ")"
+                );
             }
         }
-        return out;
+        return knobs;
     }
 
     /***************************************************************************/
 
     GMetaOptimizerSettings meta_settings_; ///< The settings of this meta-optimizer
-
-    std::shared_ptr<typename ind_type::FACTORYTYPE>
-        ind_factory_; ///< Holds a factory for our individuals
+    std::string tuning_;                   ///< The tuning description, as JSON text
 };
 
 /******************************************************************************/
@@ -881,217 +698,6 @@ std::ostream &operator<<(std::ostream &stream, const GMetaOptimizerIndividualT<i
     return stream;
 }
 
-/******************************************************************************/
-////////////////////////////////////////////////////////////////////////////////
-/******************************************************************************/
-/**
- * The description of a tunable manifest's configuration keys, as the meta-optimizer's factory reads
- * them: per knob "init_KEY" for its start value and, unless its range is fixed, "KEY_lb" and
- * "KEY_ub" for its search range, where KEY is OA::TunableParam::configKey(). The keys are known
- * only at run time (from the manifest), so the description is a run-time one; it reads into a
- * vector of knobs of the manifest's size and order, whose values at the registration are the
- * defaults. The comments come from the knobs' descriptions, and integer knobs are read as
- * integers (a value like 2.5 is refused).
- *
- * @param manifest The knobs
- * @return The description, for Gem::Common::registerFileSettings(gpb, knobs, description)
- */
-inline Gem::Common::GSettingsListT<std::vector<OA::TunableParam>>
-tunableSettings(std::vector<OA::TunableParam> const &manifest) {
-    using knobs_type = std::vector<OA::TunableParam>;
-    Gem::Common::GSettingsListT<knobs_type> description;
-    for(std::size_t i = 0; i < manifest.size(); ++i) {
-        OA::TunableParam const &knob = manifest[i];
-        const auto add =
-            [&description,
-             &knob,
-             i](std::string key, double OA::TunableParam::*member, std::string comment) {
-                if(knob.is_integer) {
-                    description.add<std::int32_t>(
-                        std::move(key),
-                        std::move(comment),
-                        [i, member](const knobs_type &knobs) {
-                            return static_cast<std::int32_t>(knobs.at(i).*member);
-                        },
-                        [i, member](knobs_type &knobs, std::int32_t v) {
-                            knobs.at(i).*member = static_cast<double>(v);
-                        }
-                    );
-                }
-                else {
-                    description.add<double>(
-                        std::move(key),
-                        std::move(comment),
-                        [i, member](const knobs_type &knobs) { return knobs.at(i).*member; },
-                        [i, member](knobs_type &knobs, double v) { knobs.at(i).*member = v; }
-                    );
-                }
-            };
-
-        std::string const &key = knob.configKey();
-        add("init_" + key, &OA::TunableParam::init, "The initial value of the " + knob.description);
-        if(not knob.fixed_range) {
-            add(key + "_lb",
-                &OA::TunableParam::lower,
-                "The lower boundary for the variation of the " + knob.description);
-            add(key + "_ub",
-                &OA::TunableParam::upper,
-                "The upper boundary for the variation of the " + knob.description);
-        }
-    }
-    return description;
-}
-
-/******************************************************************************/
-////////////////////////////////////////////////////////////////////////////////
-/******************************************************************************/
-/**
- * A factory for GMetaOptimizerIndividualT<ind_type> objects.
- *
- * This is intentionally a hand-written factory rather than the generic
- * Gem::Geneva::Genome::GIndividualFactoryT used by every other individual: a meta-optimizer
- * COMPOSES a sub-individual's own factory (registerIndividualFactory() clones and stores an
- * ind_type::FACTORYTYPE, which is then injected into each produced meta-individual so it can spawn the
- * inner population it optimises). That is per-factory-instance state handed to each product -- a capability
- * the generic factory, whose hooks are static and whose only per-instance state is a plain Config, does
- * not (and is not meant to) provide. It therefore has a factory class of its own.
- *
- * @tparam ind_type The type of sub-individual whose optimization is being tuned
- */
-template <typename ind_type>
-class GMetaOptimizerIndividualFactoryT : public Gem::Common::GFactoryT<Genome::GGenome> {
-public:
-    /***************************************************************************/
-    /**
-     * A constructor with the ability to switch the parallelization mode. It initializes a
-     * target item as needed.
-     *
-     * @param config_file The name of the configuration file
-     */
-    explicit GMetaOptimizerIndividualFactoryT(std::filesystem::path const &config_file)
-      : Gem::Common::GFactoryT<Genome::GGenome>(config_file) { /* nothing */
-    }
-
-    /***************************************************************************/
-    /**
-     * The destructor
-     */
-    ~GMetaOptimizerIndividualFactoryT() override = default;
-
-    /***************************************************************************/
-    /**
-     * Registers a factory class with this object. This function clones the factory,
-     * so the individual can be sure to have a unique factory.
-     *
-     * @param factory The sub-individual factory to clone and store (must not be empty)
-     */
-    void registerIndividualFactory(const std::shared_ptr<typename ind_type::FACTORYTYPE> &factory) {
-        if(not factory) {
-            throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer() << "Individual is empty" << '\n'
-            );
-        }
-
-        ind_factory_ = Gem::Common::ptrConversion<
-            Gem::Common::GFactoryT<Genome::GGenome>,
-            typename ind_type::FACTORYTYPE>(factory->clone());
-    }
-
-    /***************************************************************************/
-    /**
-     * Creates a deep clone of this factory: its knobs, and a clone of the factory of the
-     * sub-individuals
-     *
-     * @return A shared pointer to the clone
-     */
-    [[nodiscard]] std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> clone() const override {
-        auto copy = std::make_shared<GMetaOptimizerIndividualFactoryT<ind_type>>(*this);
-        if(ind_factory_) {
-            copy->registerIndividualFactory(ind_factory_);
-        }
-        return copy;
-    }
-
-protected:
-    /***************************************************************************/
-    /**
-     * Allows to describe local configuration options for the meta-optimizer factory
-     *
-     * @param gpb The GParserBuilder object to which configuration options should be added
-     */
-    void describeLocalOptions_(Gem::Common::GParserBuilder &gpb) override {
-        // The start value and the search range of every knob the evolutionary algorithm publishes;
-        // the defaults are the manifest's, never the values of a file read before
-        const auto manifest = OA::GEvolutionaryAlgorithm::tunableManifest();
-        Gem::Common::registerFileSettings(gpb, knobs_, tunableSettings(manifest), manifest);
-
-        // Allow our parent class to describe its options
-        Gem::Common::GFactoryT<Genome::GGenome>::describeLocalOptions_(gpb);
-    }
-
-    /***************************************************************************/
-    /**
-     * Allows to act on the configuration options received from the configuration file. Here
-     * we can add the options described in describeLocalOptions to the object. In practice,
-     * we will usually add the parameter objects here. Note that a very similar constructor
-     * exists for GMetaOptimizerIndividualT<ind_type>, so it may be used independently of the factory.
-     *
-     * @param p_base A smart-pointer to be acted on during post-processing
-     */
-    void configureProduct_(std::unique_ptr<Genome::GGenome> &p_base) override {
-        // Convert the base pointer to our local type
-        GMetaOptimizerIndividualT<ind_type> *const p =
-            Gem::Common::ptrConversion<Genome::GGenome, GMetaOptimizerIndividualT<ind_type>>(
-                p_base.get()
-            );
-
-        // The settings just read are refused if they do not fit; the target sets the number of
-        // results
-        p->settings().check();
-        p->setMetaSettings(p->metaSettings());
-
-        // Build the search genome from the EA's tunable manifest, with the start values and search
-        // ranges read from the configuration file (see describeLocalOptions_())
-        GMetaOptimizerIndividualT<ind_type>::addContent(*p, knobs_);
-
-        // Finally add the individual factory to p
-        p->registerIndividualFactory(ind_factory_);
-    }
-
-private:
-    /***************************************************************************/
-    /** @brief The default constructor. Only needed for (de-)serialization */
-    GMetaOptimizerIndividualFactoryT() = default;
-
-    /***************************************************************************/
-    /**
-     * Creates items of this type
-     *
-     * @param gpb The GParserBuilder to which the new object's configuration options are added
-     * @return Items of the desired type
-     */
-    std::unique_ptr<Genome::GGenome> getObject_(Gem::Common::GParserBuilder &gpb) override {
-        // Will hold the result
-        auto target = std::make_unique<GMetaOptimizerIndividualT<ind_type>>();
-
-        // Make the object's local configuration options known
-        target->addConfigurationOptions(gpb);
-
-        return target;
-    }
-
-    /***************************************************************************/
-    // Data
-
-    /** @brief The evolutionary algorithm's knobs, with the configured start values and ranges */
-    std::vector<OA::TunableParam> knobs_ = OA::GEvolutionaryAlgorithm::tunableManifest();
-
-    std::shared_ptr<typename ind_type::FACTORYTYPE>
-        ind_factory_; ///< Holds a factory for our individuals. It will be added to the individuals when needed
-};
-
-/******************************************************************************/
-////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 
 } /* namespace Gem::Geneva::Individuals */

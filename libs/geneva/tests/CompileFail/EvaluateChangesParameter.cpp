@@ -49,7 +49,7 @@ public:
         this->setGenome(builder.build());
     }
 #ifdef GEM_COMPILE_FAIL_CONTROL
-    std::vector<double> evaluate() const override {
+    [[nodiscard]] std::vector<double> evaluate() const override {
         auto const values = this->parameterValues<double>();
         return {values[0] * values[0] + values[1] * values[1]};
     }

@@ -1,8 +1,6 @@
 {
     "GMetaOptimizerIndividual.json": {
-        "n_runs_per_optimization": 1,
-        "init_n_children": 5,
-        "n_children_ub": 20
+        "n_runs_per_optimization": 1
     },
     "GSubEvolutionaryAlgorithm.json": {
         "max_iterations": 5,

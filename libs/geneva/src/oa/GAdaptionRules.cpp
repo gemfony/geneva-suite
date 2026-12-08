@@ -313,25 +313,38 @@ void refuseUnknownNames(
     }
 }
 
+/**
+ * @brief The content of an adaption file
+ * @param file The file @return Its JSON value
+ * @throws GException naming the file: one that does not exist or is no valid JSON
+ */
+boost::json::value readRoot(const std::filesystem::path &file) {
+    if(not std::filesystem::is_regular_file(file)) {
+        refuse(file, "does not exist or is not a file");
+    }
+    try {
+        return Gem::Common::parseJsonFile(file);
+    }
+    catch(const std::exception &e) {
+        refuse(file, std::string("is not valid JSON: ") + e.what());
+    }
+}
+
 } // namespace
 
 /******************************************************************************/
+/** The file is read once (see the constructor from its content). */
+GAdaptionRules::GAdaptionRules(const std::filesystem::path &file)
+  : GAdaptionRules(readRoot(file), file) { /* nothing */
+}
+
+/******************************************************************************/
 /**
- * The file is read once and the entries of "defaults" are checked against their adaptors; those
- * of "labels" meet their value types only in a genome (resolve()).
+ * The entries of "defaults" are checked against their adaptors; those of "labels" meet their value
+ * types only in a genome (resolve()).
  */
-GAdaptionRules::GAdaptionRules(std::filesystem::path file)
-  : file_(std::move(file)) {
-    if(not std::filesystem::is_regular_file(file_)) {
-        refuse(file_, "does not exist or is not a file");
-    }
-    boost::json::value root;
-    try {
-        root = Gem::Common::parseJsonFile(file_);
-    }
-    catch(const std::exception &e) {
-        refuse(file_, std::string("is not valid JSON: ") + e.what());
-    }
+GAdaptionRules::GAdaptionRules(const boost::json::value &root, std::filesystem::path origin)
+  : file_(std::move(origin)) {
     if(not root.is_object()) {
         refuse(file_, "holds no JSON object at its root");
     }

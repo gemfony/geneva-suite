@@ -463,10 +463,8 @@ GProgressPlotMonitor &GProgressPlotMonitor::operator=(const GProgressPlotMonitor
  */
 void GProgressPlotMonitor::setProfileSpec(std::string const &par_str) {
     Gem::Common::checkThat(not par_str.empty(), "The profile specification is empty");
-    fp_prof_var_vec_.clear();
-    Genome::GParameterPropertyParser const ppp(par_str);
-    auto [fp_cit, d_end] = ppp.iterators<double>();
-    fp_prof_var_vec_.append_range(std::ranges::subrange(fp_cit, d_end));
+    const Genome::ScanSpecs specs = Genome::parseScanSpecs(par_str);
+    fp_prof_var_vec_ = specs.of<double>();
 }
 
 /******************************************************************************/

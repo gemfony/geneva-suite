@@ -92,7 +92,6 @@ public:
     /** @brief The class name, consumed by the GReflectiveInterfaceT-generated name_() / compare token. */
     static constexpr std::string_view class_name = "GGenomeFixedSizePriorityQueue";
 
-    /** @brief The default constructor */
     GGenomeFixedSizePriorityQueue() = default;
 
     /**
@@ -105,7 +104,6 @@ public:
      * @param cp A constant reference to another GGenomeFixedSizePriorityQueue object to be copied
      */
     GGenomeFixedSizePriorityQueue(const GGenomeFixedSizePriorityQueue &cp) = default;
-    /** @brief The destructor */
     ~GGenomeFixedSizePriorityQueue() override = default;
 
     /**

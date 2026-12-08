@@ -34,11 +34,14 @@
 
 // Standard header files go here
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <filesystem>
 #include <functional>
+#include <limits>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -154,6 +157,11 @@ struct GSettingAccess {
     template <typename entry_type, typename... args_type>
     static void serialize(const entry_type &entry, args_type &&...args) {
         entry.serialize(std::forward<args_type>(args)...);
+    }
+    /** @brief Calls @p f with every entry of a group @param group The group @param f The function */
+    template <typename group_type, typename function_type>
+    static void each(const group_type &group, const function_type &f) {
+        group.each(f);
     }
 };
 
@@ -736,6 +744,25 @@ void forEachSetting(const description_type &description, const function_type &f)
     }
 }
 
+/**
+ * @brief Calls @p f with the key and the member of every entry of the struct's keys(); the key of
+ * an entry of a group is "group/entry", as in the configuration file
+ * @param settings The struct (const or not) @param f The function, called as f(key, member)
+ */
+template <typename settings_type, typename function_type>
+void forEachKeyedMember(settings_type &settings, const function_type &f) {
+    forEachSetting(std::remove_const_t<settings_type>::keys(), [&settings, &f](const auto &entry) {
+        if constexpr(requires { entry.member(); }) {
+            f(entry.key(), settings.*entry.member());
+        }
+        else {
+            GSettingAccess::each(entry, [&settings, &f, &entry](const auto &inner) {
+                f(entry.key() + "/" + inner.key(), settings.*inner.member());
+            });
+        }
+    });
+}
+
 /** @brief Calls the struct's check(), if it has one @param settings The values read */
 template <typename settings_type>
 void checkSettings(const settings_type &settings) {
@@ -999,6 +1026,80 @@ void serializeSettings(archive_type &ar, settings_type &settings) {
     Detail::forEachSetting(DESCRIPTION, [&ar, &settings](const auto &entry) {
         Detail::GSettingAccess::serialize(entry, ar, settings);
     });
+}
+
+/******************************************************************************/
+
+/**
+ * @brief Sets the number that the key @p key of a settings struct holds, as a configuration file
+ * would; the struct's check() is not run. With settingValue() it lets a program change a setting it
+ * knows only by its key (a meta-optimizer that tunes the settings of an algorithm).
+ *
+ * @param settings The struct
+ * @param key The key, "group/entry" for an entry of a settingGroup()
+ * @param value The value; a member of an integer type takes only a whole number of its range
+ * @throws GException if the struct has no such key, the member is not a number (a bool, an enum,
+ *         a text or an optional is not), or the value does not fit an integer member
+ */
+template <DescribedSettings settings_type>
+void setSettingValue(settings_type &settings, std::string_view key, double value) {
+    bool found = false;
+    Detail::forEachKeyedMember(settings, [key, value, &found](const std::string &k, auto &member) {
+        using member_type = std::remove_cvref_t<decltype(member)>;
+        if(k != key) {
+            return;
+        }
+        found = true;
+        if constexpr(std::is_arithmetic_v<member_type> and not std::is_same_v<member_type, bool>) {
+            if constexpr(std::is_integral_v<member_type>) {
+                checkThat(
+                    std::trunc(value) == value and
+                        value >= static_cast<double>(std::numeric_limits<member_type>::lowest()) and
+                        value <= static_cast<double>(std::numeric_limits<member_type>::max()),
+                    "The setting ",
+                    k,
+                    " takes a whole number of its range, not ",
+                    value
+                );
+            }
+            member = static_cast<member_type>(value);
+        }
+        else {
+            checkThat(false, "The setting ", k, " is not a number");
+        }
+    });
+    checkThat(found, "There is no setting \"", std::string(key), "\"");
+}
+
+/**
+ * @brief The number that the key @p key of a settings struct holds (see setSettingValue())
+ * @param settings The struct
+ * @param key The key, "group/entry" for an entry of a settingGroup()
+ * @return The value
+ * @throws GException if the struct has no such key or the member is not a number
+ */
+template <DescribedSettings settings_type>
+[[nodiscard]] double settingValue(const settings_type &settings, std::string_view key) {
+    std::optional<double> result;
+    bool found = false;
+    Detail::forEachKeyedMember(
+        settings,
+        [key, &result, &found](const std::string &k, const auto &member) {
+            using member_type = std::remove_cvref_t<decltype(member)>;
+            if(k != key) {
+                return;
+            }
+            found = true;
+            if constexpr(
+                std::is_arithmetic_v<member_type> and not std::is_same_v<member_type, bool>
+            ) {
+                result = static_cast<double>(member);
+            }
+        }
+    );
+    checkThat(found, "There is no setting \"", std::string(key), "\"");
+    checkThat(result.has_value(), "The setting ", std::string(key), " is not a number");
+    return result.value();
 }
 
 /******************************************************************************/

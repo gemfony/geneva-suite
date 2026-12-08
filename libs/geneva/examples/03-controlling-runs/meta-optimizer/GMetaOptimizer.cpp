@@ -57,9 +57,8 @@
 using namespace Gem::Geneva;
 
 /**
- * How the meta-EA changes the knobs of a meta genome (umbrella or program individual): a flip adaptor
- * on the number of parents, an integer Gauss adaptor on every other integer knob, a Gauss adaptor on
- * every real knob. It is the meta-EA's, not the individual's. The numbers are those of the adaption
+ * How the meta-EA changes the knobs of a meta genome (umbrella or program individual): an integer
+ * Gauss adaptor on every integer knob, a Gauss adaptor on every real knob. It is the meta-EA's, not the individual's. The numbers are those of the adaption
  * file shipped for GMetaOptimizerProgramIndividual; they are written here rather than read from it
  * because this program runs in working directories of its own (a meta-run, its checkpoint
  * restarts, the runs of the process mode), where no file placed beside the program is found.
@@ -69,14 +68,8 @@ using namespace Gem::Geneva;
  */
 OA::GAdaptionConfig metaAdaptionConfig(const Genome::GGenome &sample) {
     auto cfg = OA::makeAdaptionConfig(sample);
-    const std::int32_t n_parents = cfg.labelId(OA::EaTunable::N_PARENTS);
     for(std::size_t i = 0; i < cfg.int32Groups().size(); ++i) {
-        if(n_parents >= 0 and cfg.int32Groups()[i].label_id == n_parents) {
-            cfg.groupInt32(i).flip({.adaption_probability = 1.});
-        }
-        else {
-            cfg.groupInt32(i).int32Gauss({.sigma_sigma = 0.2, .max_sigma = 0.5});
-        }
+        cfg.groupInt32(i).int32Gauss({.sigma_sigma = 0.2, .max_sigma = 0.5});
     }
     for(std::size_t i = 0; i < cfg.doubleGroups().size(); ++i) {
         cfg.groupDouble(i).gauss({.max_sigma = 0.5});
@@ -132,27 +125,17 @@ int optimizeProgram(GOptimizer &go) {
  * @return The exit code
  */
 int optimize(GOptimizer &go) {
-    //---------------------------------------------------------------------------
-    // Create a factory for GFunctionIndividual objects and perform
-    // any necessary initial work.
-    auto const gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>();
-
-    // Create a factory for GMetaOptimizerIndividual objects and perform
-    // any necessary initial work.
-    auto const gmoi_ptr = std::make_shared<
-        Individuals::GMetaOptimizerIndividualFactoryT<Individuals::GFunctionIndividual>>(
-        Individuals::GMETAOPTIMIZERINDIVIDUAL_CONFIG_FILE
-    );
-
     // Record the knobs and the result of the best candidates of every meta-iteration
     go.registerMonitor(std::make_shared<GMetaOptimizationMonitor>());
 
     //! [meta.example-main#1]
-    // Register the GFunctionIndividualFactory with the meta-optimizer,
-    // so it can be handed to the meta-optimization individuals later
-    gmoi_ptr->registerIndividualFactory(gfi_ptr);
-
-    // Add a content creator so GOptimizer can generate its own individuals, if necessary
+    // The factory of the umbrella individuals reads their configuration file, which names the
+    // tuning description (the keys of the sub-EA that are searched); each umbrella makes its
+    // GFunctionIndividual objects itself. GOptimizer generates its individuals with it.
+    using meta_type = Individuals::GMetaOptimizerIndividualT<Individuals::GFunctionIndividual>;
+    auto const gmoi_ptr = std::make_shared<Genome::GIndividualFactoryT<meta_type>>(
+        Individuals::GMETAOPTIMIZERINDIVIDUAL_CONFIG_FILE
+    );
     go.registerContentCreator(gmoi_ptr);
     //! [meta.example-main#1]
 
@@ -160,7 +143,7 @@ int optimize(GOptimizer &go) {
     // actually runs (not during a config refresh), so materialize them directly here -- the sub-problem
     // individual config and the (sub-)evolutionary-algorithm config the umbrella individuals run.
     if(Gem::Common::GParserBuilder::updateInPlace()) {
-        (void)gfi_ptr->get();
+        (void)Individuals::GFunctionIndividualFactory().get();
         OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm>(
             Individuals::GMETAOPT_DEFAULT_SUB_EA_CONFIG
         )
@@ -169,8 +152,8 @@ int optimize(GOptimizer &go) {
 
     // clang-format off
     //! [meta.example-main#2]
-    // The meta genome carries only structure; its adaptors (n_parents flip, n_children
-    // integer-Gauss, doubles Gauss) are the meta-EA's (metaAdaptionConfig()).
+    // The meta genome carries only structure; its adaptors (integer knobs integer-Gauss, real
+    // knobs Gauss) are the meta-EA's (metaAdaptionConfig()).
     auto const meta_ea = configuredMetaEA();
     meta_ea->setAdaptionConfig(metaAdaptionConfig(*gmoi_ptr->get()));
     //! [meta.example-main#2]
@@ -190,8 +173,7 @@ int optimize(GOptimizer &go) {
         return 0;
     }
     auto const best_individual_ptr =
-        go.getBestGlobalIndividual<
-            Individuals::GMetaOptimizerIndividualT<Individuals::GFunctionIndividual>>();
+        go.getBestGlobalIndividual<meta_type>();
     //! [meta.example-main#3]
     // clang-format on
 

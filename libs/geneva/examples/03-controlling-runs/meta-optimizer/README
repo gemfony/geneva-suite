@@ -7,11 +7,15 @@ run, which needs to be minimized, until a given target fitness is surpassed
 - A combination of both --> multi-criterion optimization
 Thus, with this application, you can tune the parameters of optimization algorithms themselves.
 
-The example uses the GMetaOptimizerIndividualT, which by default will optimize 
-the parameters of evolutionary algorithms together with those of the GFunctionIndividual
-class. GMetaOptimizerIndividualT may however be combined with other individual types,
-as long as their factory supports the required functions to set certain optimization
-paramters.
+The example uses the GMetaOptimizerIndividualT, which optimizes settings of an evolutionary
+algorithm that optimizes GFunctionIndividual objects. Its tuning description
+(config/GMetaOptimizerInProcessTuning.json, named by the key tuning_file of
+config/GMetaOptimizerIndividual.json) has the format of the process mode below; its knobs are keys
+of the sub-EA's configuration file (config/GSubEvolutionaryAlgorithm.json, e.g. population/size) or
+of an adaption file named by sub_adaption_config (e.g. defaults/double/sigma). A missing description
+is written with the default: the number of parents, the population size and the cross-over
+likelihood. GMetaOptimizerIndividualT may be combined with other individual types that
+Genome::GIndividualFactoryT produces.
 
 NOTE that the GMetaOptimizerIndividualT currently assumes by default that the 
 target individual needs to be minimized. It will not currently set its mode automatically.

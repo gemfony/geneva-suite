@@ -48,7 +48,6 @@
 #include "geneva/oa/GBaseParChildPersonalityTraits.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
 #include "geneva/oa/GParChild.hpp"
-#include "geneva/oa/GTunableManifest.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 
@@ -379,9 +378,6 @@ public:
      */
     void
     extractCurrentParetoIndividuals(std::vector<std::unique_ptr<Genome::GGenome>> &pareto_inds);
-
-    /** @brief The knobs a meta-optimizer may tune. @return The ordered list of tunable parameters. */
-    static std::vector<TunableParam> tunableManifest();
 
     /** @brief Requests INLINE evaluation (see GEvolutionaryAlgorithm). @param inln true to evaluate inline */
     void setInlineEvaluation(bool inln) {

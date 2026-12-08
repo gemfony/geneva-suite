@@ -174,7 +174,7 @@ public:
 
 protected:
     /** @brief Sleeps the evaluation time and computes the fitness, in this process alone */
-    std::vector<double> evaluate() const final;
+    [[nodiscard]] std::vector<double> evaluate() const final;
 
 private:
     double evaluation_time_ = 0.; ///< The nominal duration of an evaluation [s]

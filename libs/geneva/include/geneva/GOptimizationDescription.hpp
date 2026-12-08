@@ -195,6 +195,12 @@ public:
     [[nodiscard]] GIndividualFactoryPtr loadedIndividual() const;
 
 private:
+    /**
+     * @brief The chain of algorithms as given, the command line before the file
+     * @return Its text (none if neither gives one) and where it was given
+     */
+    [[nodiscard]] std::pair<std::optional<std::string>, std::string_view> algorithmsGiven_() const;
+
     std::uint16_t n_random_number_threads_ = 0;  ///< The key n_random_number_threads
     bool copy_best_individuals_only_ = true;     ///< The key copy_best_individuals_only
     bool record_best_fitness_ = false;           ///< The key record_best_fitness

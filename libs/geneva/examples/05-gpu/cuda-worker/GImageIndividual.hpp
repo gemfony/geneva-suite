@@ -250,13 +250,13 @@ public:
     static void applyConfig(GImageIndividual &ind, const Config &c);
 
     /** @brief Retrieves the number of triangles */
-    std::size_t nTriangles() const;
+    [[nodiscard]] std::size_t nTriangles() const;
     /** @brief Retrieves an array with the triangle data, using the circular triangle definition */
-    std::vector<CircleTriangle> getTriangleData() const;
+    [[nodiscard]] std::vector<CircleTriangle> getTriangleData() const;
     /** @brief Checks whether background colors shall be changed */
-    bool changeBGColor() const;
+    [[nodiscard]] bool changeBGColor() const;
     /** @brief Checks whether the alpha channel of triangles shall be mutated */
-    bool mutateAlphaChannel() const;
+    [[nodiscard]] bool mutateAlphaChannel() const;
 
     /*******************************************************************************************/
     /**
@@ -293,7 +293,7 @@ protected:
      * so it doubles as the device cross-check reference. Reads only the genome and the shared target store.
      * @return The raw fitness (deviation from the target image) as a one-element vector
      */
-    std::vector<double> evaluate() const override;
+    [[nodiscard]] std::vector<double> evaluate() const override;
 
 private:
     /******************************************************************************/
