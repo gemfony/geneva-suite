@@ -1,6 +1,6 @@
 This directory contains programs whose results are meant for the eye.
-GRandomUsage and DependentDistributionTests write files from which the ROOT
-analysis toolkit (http://root.cern.ch) draws random number distributions.
+GRandomUsage writes a file from which the ROOT analysis toolkit
+(http://root.cern.ch) draws random number distributions.
 
 GRandomThroughput measures the throughput of one random-number source
 (--source) with one or more threads that draw at the same time (--threads),
