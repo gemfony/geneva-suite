@@ -837,7 +837,8 @@ public:
         }
         GGroupSelectionHandle
             h(labelHandle(d_, id), labelHandle(f_, id), labelHandle(i_, id), labelHandle(b_, id));
-        if(d_labelEmpty(id) && f_labelEmpty(id) && i_labelEmpty(id) && b_labelEmpty(id)) {
+        if(noneWithLabel(d_, id) && noneWithLabel(f_, id) && noneWithLabel(i_, id) &&
+           noneWithLabel(b_, id)) {
             // Defensive: a registered label string with no group carrying its id (should not happen).
             throw Gem::Common::GException(
                 Gem::Common::GErrorStreamer()
@@ -1214,23 +1215,6 @@ private:
                 );
             }
         }
-    }
-
-    /** @brief True if no double group carries the given label id. @param id The label id to check. @return true if absent from the double channel. */
-    [[nodiscard]] bool d_labelEmpty(std::int32_t id) const {
-        return noneWithLabel(d_, id);
-    }
-    /** @brief True if no float group carries the given label id. @param id The label id to check. @return true if absent from the float channel. */
-    [[nodiscard]] bool f_labelEmpty(std::int32_t id) const {
-        return noneWithLabel(f_, id);
-    }
-    /** @brief True if no int32 group carries the given label id. @param id The label id to check. @return true if absent from the int32 channel. */
-    [[nodiscard]] bool i_labelEmpty(std::int32_t id) const {
-        return noneWithLabel(i_, id);
-    }
-    /** @brief True if no bool group carries the given label id. @param id The label id to check. @return true if absent from the bool channel. */
-    [[nodiscard]] bool b_labelEmpty(std::int32_t id) const {
-        return noneWithLabel(b_, id);
     }
 
     /**

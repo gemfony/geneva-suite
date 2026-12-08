@@ -35,6 +35,7 @@
 // Standard headers go here
 #include <cstddef>
 #include <ostream>
+#include <random>
 #include <string_view>
 #include <tuple>
 #include <vector>
@@ -447,7 +448,7 @@ private:
 
     /***************************************************************************/
     // Algorithm-internal helpers
-    /** @brief Computes the ranked selection probabilities p_l from the weights w_l */
+    /** @brief Builds the roulette wheel over the archive ranks from the weights w_l */
     void computeSelectionProbabilities();
     /** @brief Seeds (and randomizes) the initial candidates into the first k population slots */
     void seedInitialArchive();
@@ -456,8 +457,6 @@ private:
      * @param pos The population slot to read. @return The slot's parameters and min-only fitness.
      */
     ACOSolution solutionFromSlot(std::size_t pos);
-    /** @brief Picks an archive rank by roulette wheel over the selection probabilities */
-    std::size_t rouletteSelect();
 
     /***************************************************************************/
     // The archive: built by initRunState_() for a new run, held by a resumed run's checkpoint
@@ -471,8 +470,8 @@ private:
      */
     GACOSolutionArchive archive_;
 
-    /// transient: the cached roulette-wheel probabilities p_l, computed from k and q in init()
-    std::vector<double> selection_probabilities_;
+    /// transient: the roulette wheel over the archive ranks (probabilities p_l), built from k and q in init()
+    std::discrete_distribution<std::size_t> archive_choice_;
 
     settings_type settings_; ///< The settings of this algorithm
 };

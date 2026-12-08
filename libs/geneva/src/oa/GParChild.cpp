@@ -153,237 +153,92 @@ std::size_t GParChild::getNProcessableItems_() const {
 /******************************************************************************/
 /**
  * @brief This function assigns a new value to each child individual according to the chosen
- * recombination scheme.
+ * recombination scheme: the origins of all children are drawn first, then the children are filled
+ * from them in the thread pool.
  */
 void GParChild::doRecombine() {
-    std::vector<double> const threshold = buildRecombinationThresholds();
-
-    // Parallel fast path: when no cross-over can occur (amalgamation disabled) and a derived algorithm
-    // supplies a thread pool, run only the heavy load() deep-copies in parallel (see recombineParallel()).
-    const Gem::Common::Concurrency::GThreadPool *tp = this->tp_ptr_.get();
-    const std::size_t n_children = population().size() - this->settings().n_parents;
-    if(tp != nullptr && this->settings().amalgamation_probability <= 0. && n_children > 1) {
-        recombineParallel(threshold);
-        return;
-    }
-
-    // Serial path (original behaviour; also covers the cross-over / amalgamation case).
-    recombineSerial(threshold);
+    fillChildren_(drawOrigins_(this->settings().amalgamation_probability));
 }
 
 /******************************************************************************/
 /**
- * @brief doRecombine() helper: builds the value-duplication weight (threshold) vector.
+ * @brief Draws the origin of every child, on the calling thread, so all random numbers of the
+ * recombination come from the algorithm's generator in one place. With the probability
+ * @p amalgamation_probability (and more than one parent) a child is a cross-over of the best parent
+ * with another parent drawn uniformly; otherwise it is a copy of one parent. Under BY_FITNESS that
+ * parent is drawn with the weight 1/(i+2) of its position i in the parent block (the best most
+ * likely); in the first iteration the parents carry no comparable fitness yet, so the choice is
+ * uniform there, as it always is under RANDOM.
  *
- * The weights depend only on n_parents (a fixed population-structure parameter), so the vector is
- * identical on every call; recomputing it once per generation is correct and the O(n_parents) cost is
- * negligible against an evaluation cycle, so it is not cached.
- *
- * @return The normalized cumulative threshold vector (empty of meaning unless the value-duplication scheme is active)
+ * @param amalgamation_probability The probability of a cross-over
+ * @return The origin of each child, in the order of the child slots
  */
-std::vector<double> GParChild::buildRecombinationThresholds() const {
-    std::vector<double> threshold(this->settings().n_parents);
-    double threshold_sum = 0.;
-    if(DuplicationScheme::BY_FITNESS == this->settings().recombination_method &&
-       this->settings().n_parents > 1) {
-        for(std::size_t i = 0; i < this->settings().n_parents; i++) {
-            threshold_sum += 1. / (static_cast<double>(i) + 2.);
+std::vector<GParChild::Origin> GParChild::drawOrigins_(double amalgamation_probability) {
+    const std::size_t n_parents = this->settings().n_parents;
+    const bool by_fitness =
+        DuplicationScheme::BY_FITNESS == this->settings().recombination_method &&
+        not GOptimizationAlgorithmBase::inFirstIteration();
+    std::vector<double> weights(n_parents, 1.);
+    if(by_fitness) {
+        for(auto &&[i, w] : std::views::enumerate(weights)) {
+            w = 1. / (static_cast<double>(i) + 2.);
         }
-        for(std::size_t i = 0; i < this->settings().n_parents - 1; i++) {
-            // Normalizing the sum to 1
-            threshold[i] = (1. / (static_cast<double>(i) + 2.)) / threshold_sum;
-
-            // Make sure the subsequent range is in the right position
-            if(i > 0) {
-                threshold[i] += threshold[i - 1];
-            }
-        }
-        threshold[this->settings().n_parents - 1] = 1.; // Necessary due to rounding errors
     }
-    return threshold;
-}
-
-/******************************************************************************/
-/**
- * @brief doRecombine() fast path: select the parent for every child sequentially first (the draws happen
- * on the orchestration thread, so there is no concurrent use of the algorithm's RNG) and then run only the
- * heavy load() deep-copies in parallel. Parents are read only and each child slot is written by exactly one
- * task, so there are no data races. Only used when amalgamation is disabled and a thread pool is present.
- *
- * @param threshold The value-duplication weight vector (see buildRecombinationThresholds())
- */
-void GParChild::recombineParallel(const std::vector<double> &threshold) {
-    const std::size_t n_children = population().size() - this->settings().n_parents;
-
-    // (1) sequential parent selection on the orchestration thread, then (2) the heavy load() deep-copies
-    // in parallel (parents are read-only and each child slot is written by exactly one task -> no races).
-    const std::vector<std::size_t> parent_pos = selectParentsForChildren(n_children, threshold);
-    copyParentsIntoChildrenParallel(parent_pos);
-}
-
-/******************************************************************************/
-/**
- * @brief recombineParallel() phase 1: pick each child's parent slot sequentially.
- *
- * The draws happen on the orchestration thread, so there is no concurrent use of the algorithm's RNG.
- * Each draw is the one of the serial path (selectParentForChild()).
- *
- * @param n_children The number of child slots to select a parent for
- * @param threshold The value-duplication weight vector (see buildRecombinationThresholds())
- * @return For each child, the index of its selected parent slot
- */
-std::vector<std::size_t>
-GParChild::selectParentsForChildren(std::size_t n_children, const std::vector<double> &threshold) {
-    std::vector<std::size_t> parent_pos(n_children);
-    for(std::size_t c = 0; c < n_children; ++c) {
-        parent_pos[c] = selectParentForChild(threshold);
-    }
-    return parent_pos;
-}
-
-/******************************************************************************/
-/**
- * @brief The choice of the parent slot to copy into one child, the same for the parallel and the
- * serial path.
- *
- * With one parent it is that parent. Under BY_FITNESS the parents are drawn by the weights of
- * their positions in the parent block (best first, the best most likely); in the first iteration the
- * parents carry no comparable fitness yet, so the choice is uniform there, as it always is under
- * RANDOM.
- *
- * @param threshold The value-duplication weight vector (see buildRecombinationThresholds())
- * @return The chosen parent slot index (0 with a single parent)
- */
-std::size_t GParChild::selectParentForChild(const std::vector<double> &threshold) {
-    if(this->settings().n_parents <= 1) {
-        return 0;
-    }
-    if(DuplicationScheme::BY_FITNESS == this->settings().recombination_method &&
-       not GOptimizationAlgorithmBase::inFirstIteration()) {
-        const double rand_test = GOptimizationAlgorithmBase::uniform_real_distribution_(this->gr_);
-        for(std::size_t par = 0; par < this->settings().n_parents; ++par) {
-            if(rand_test < threshold[par]) {
-                return par;
-            }
-        }
-        return this->settings().n_parents -
-               1; // threshold[n_parents-1] == 1, so a match is guaranteed
-    }
-    return this->uniform_int_distribution_(
-        this->gr_,
-        std::uniform_int_distribution<std::size_t>::param_type(0, this->settings().n_parents - 1)
+    std::discrete_distribution<std::size_t> parent_choice(weights.begin(), weights.end());
+    std::uniform_int_distribution<std::size_t> other_parent(
+        1,
+        std::max<std::size_t>(n_parents, 2) - 1
     );
+    std::bernoulli_distribution amalgamation_wanted(amalgamation_probability);
+
+    std::vector<Origin> origins(population().size() - n_parents);
+    for(Origin &origin : origins) {
+        if(n_parents > 1 && amalgamation_wanted(this->gr_)) {
+            origin = {.parent = 0, .combiner = other_parent(this->gr_)};
+        }
+        else {
+            origin = {.parent = parent_choice(this->gr_), .combiner = std::nullopt};
+        }
+    }
+    return origins;
 }
 
 /******************************************************************************/
 /**
- * @brief recombineParallel() phase 2: deep-copy each selected parent into its child slot in parallel.
+ * @brief Fills the child slots from their origins in the thread pool: each child becomes a copy of
+ * the whole slot of its parent -- the individual plus the algorithm's adaption scratch, so it
+ * inherits its parent's adapted state -- and records that parent's id. A cross-over child then
+ * takes the other parent's tails in place; it has no single parent whose fitness its success could
+ * be measured against, so it carries no parent id and the step controllers leave it out. Parents
+ * are read only and each child slot is written by exactly one task, so there are no data races.
  *
- * @param parent_pos For each child (in order), the index of its selected parent slot
+ * @param origins The origin of each child, in the order of the child slots
  */
-void GParChild::copyParentsIntoChildrenParallel(const std::vector<std::size_t> &parent_pos) {
-    Gem::Common::Concurrency::GThreadPool *tp = this->tp_ptr_.get();
-    const std::size_t n_children = parent_pos.size();
-
-    std::vector<std::future<void>> futures_cnt;
-    futures_cnt.reserve(n_children);
-    for(std::size_t c = 0; c < n_children; ++c) {
-        const std::size_t child_idx = this->settings().n_parents + c;
-        const std::size_t pp = parent_pos[c];
-        futures_cnt.push_back(tp->async_schedule([this, child_idx, pp] {
+void GParChild::fillChildren_(const std::vector<Origin> &origins) {
+    std::vector<std::future<void>> futures;
+    futures.reserve(origins.size());
+    for(const auto &[c, origin] : std::views::enumerate(origins)) {
+        const auto child_idx = this->settings().n_parents + static_cast<std::size_t>(c);
+        futures.push_back(tp_ptr_->async_schedule([this, child_idx, origin] {
             std::unique_ptr<Genome::GGenome> &child = population()[child_idx];
-            child->load(population()[pp]);
-            child->template personalityTraits<GBaseParChildPersonalityTraits>().setParentId(pp);
+            child->load(population()[origin.parent]);
+            auto &traits = child->template personalityTraits<GBaseParChildPersonalityTraits>();
+            if(origin.combiner) {
+                child->crossOverInPlace(*population()[*origin.combiner]);
+                traits.unsetParentId();
+            }
+            else {
+                traits.setParentId(origin.parent);
+            }
         }));
     }
-    tp->wait();
+    tp_ptr_->wait();
 
     // Consume futures so worker-thread exceptions are surfaced rather than dropped. get() rethrows
     // the original exception, so the caller receives it with its type.
-    for(auto &f : futures_cnt) {
+    for(auto &f : futures) {
         f.get();
     }
-}
-
-/******************************************************************************/
-/**
- * @brief doRecombine() serial path: for each child, either cross over the best parent with another random
- * parent (amalgamation) or duplicate a chosen parent per the recombination scheme. Original behaviour.
- *
- * @param threshold The value-duplication weight vector (see buildRecombinationThresholds())
- */
-void GParChild::recombineSerial(const std::vector<double> &threshold) {
-    std::bernoulli_distribution amalgamation_wanted(
-        this->settings().amalgamation_probability
-    ); // true with a likelihood of amalgamation_probability
-
-    std::vector<std::unique_ptr<Genome::GGenome>>::iterator it;
-    for(it = population().begin() + this->settings().n_parents; it != population().end(); ++it) {
-        recombineOneSerial(*it, threshold, amalgamation_wanted);
-    }
-}
-
-/******************************************************************************/
-/**
- * @brief recombineSerial() body for a single child slot: either cross over the best parent with another
- * random parent (amalgamation) or duplicate a chosen parent per the recombination scheme.
- *
- * @param child The child slot to (re)fill
- * @param threshold The value-duplication weight vector (see buildRecombinationThresholds())
- * @param amalgamation_wanted The per-child cross-over decision distribution (drawn once per call)
- */
-void GParChild::recombineOneSerial(
-    const std::unique_ptr<Genome::GGenome> &child,
-    const std::vector<double> &threshold,
-    std::bernoulli_distribution &amalgamation_wanted
-) {
-    // Retrieve a random number so we can decide whether to perform cross-over or duplication
-    // If we do perform cross-over, we always cross the best individual with another random parent
-    if(this->settings().n_parents > 1 &&
-       amalgamation_wanted(this->gr_)) { // Create individuals using a cross-over scheme
-        const Genome::GGenome &best_parent = (*population().front());
-        const Genome::GGenome &combiner =
-            (this->settings().n_parents > 2)
-                ? (
-                      *(*(population().begin() +
-                          this->uniform_int_distribution_(
-                              this->gr_,
-                              std::uniform_int_distribution<std::size_t>::param_type(
-                                  1,
-                                  this->settings().n_parents - 1
-                              )
-                          )))
-                  )
-                : (*(*(population().begin() + 1)));
-
-        // The child slot becomes the best parent, then takes the other's tails in place. It has no
-        // single parent whose fitness its success could be measured against, so it carries none (the
-        // best parent's own id came with the load) and the step controllers leave it out.
-        child->load(best_parent);
-        child->crossOverInPlace(combiner);
-        child->template personalityTraits<GBaseParChildPersonalityTraits>().unsetParentId();
-        return;
-    }
-
-    duplicateForChild(child, threshold); // Just perform duplication
-}
-
-/******************************************************************************/
-/**
- * @brief recombineOneSerial() duplication path: the child slot becomes a copy of the whole slot of the
- * parent selectParentForChild() chooses -- the individual plus the algorithm's adaption scratch, so the
- * child inherits its parent's adapted state -- and records that parent's id.
- *
- * @param child The child slot to (re)fill
- * @param threshold The value-duplication weight vector (see buildRecombinationThresholds())
- */
-void GParChild::duplicateForChild(
-    const std::unique_ptr<Genome::GGenome> &child,
-    const std::vector<double> &threshold
-) {
-    const std::size_t parent_pos = selectParentForChild(threshold);
-    child->load(*(population().begin() + parent_pos));
-    child->template personalityTraits<GBaseParChildPersonalityTraits>().setParentId(parent_pos);
 }
 
 /******************************************************************************/
@@ -431,8 +286,7 @@ void GParChild::adaptChildren_() {
             // adaption probability may have reached 0) is a copy of its parent and keeps the
             // parent's result.
             [it, cfg = adaption_config_.get()] {
-                auto &flat = dynamic_cast<Genome::GGenome &>((*(*it)));
-                return adaptIndividual(flat, (*it)->scratch(), *cfg);
+                return adaptIndividual(**it, (*it)->scratch(), *cfg);
             } // Returns the number of adaptions
         ));
     }
