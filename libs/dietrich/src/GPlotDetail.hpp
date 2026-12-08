@@ -56,7 +56,6 @@
 #include <string>
 #include <string_view>
 #include <utility>
-#include <variant>
 #include <vector>
 
 namespace Gem::Dietrich {
@@ -99,15 +98,6 @@ inline std::string backslashEscape(const std::string &in) {
 }
 
 /******************************************************************************/
-/**
- * @brief The number of elements in a column (visits whichever value vector it holds). Shared by the
- * gnuplot and data backends, so it lives here rather than in one backend's translation unit.
- */
-inline std::size_t columnSize(const GPlotColumn &c) {
-    return std::visit([](const auto *v) { return v->size(); }, c);
-}
-
-/******************************************************************************/
 // The shared driver of the script backends (gnuplot / matplotlib / Octave): what each supports, the
 // up-front pad validation and the pad-overflow warning; only the per-kind plotting calls are
 // backend-specific and stay in the emitters.
@@ -118,19 +108,19 @@ inline std::size_t columnSize(const GPlotColumn &c) {
  */
 struct ScriptBackend {
     bool with_histograms = false; ///< whether it draws the histogram kinds (gnuplot does not)
-    std::string_view where;       ///< the function its error texts report
+    std::string_view where;       ///< what its error texts report as the place of the error
     std::string_view name;        ///< its name in error texts
 };
 
 /**
- * @brief The kind of a plotter, as a script backend draws it: its reported plotSpec().kind
+ * @brief The kind of a series, as a script backend draws it
  *
- * Throws for a plotter kind outside the backend's support set, directing the caller to the ROOT
- * backend (which supports every plotter type).
+ * Throws for a kind outside the backend's support set, directing the caller to the ROOT backend
+ * (which draws every kind).
  *
  * @param p The series
  * @param backend The backend the script is written for
- * @return The plotter's kind: a graph, or a histogram where the backend draws histograms
+ * @return The series' kind: a graph, or a histogram where the backend draws histograms
  */
 inline PlotKind scriptKindOf(const PadSeries &p, const ScriptBackend &backend) {
     const PlotKind kind = p.spec.kind;
@@ -159,17 +149,17 @@ inline PlotKind scriptKindOf(const PadSeries &p, const ScriptBackend &backend) {
     );
 }
 
-/** @brief Whether a plotter of the given kind is drawn into a 3-d pad. */
+/** @brief Whether a series of the given kind is drawn into a 3-d pad. */
 inline bool isThreeDimensionalScript(PlotKind k) {
     return k == PlotKind::GRAPH_3D || k == PlotKind::GRAPH_4D;
 }
 
 /**
- * @brief Up-front validation of every registered plotter (and its secondaries) for a script backend
+ * @brief Up-front validation of every series (and its overlays) for a script backend
  *
- * Ensures every plotter is drawn by the backend (so a partial script is never produced for an
- * unsupported plotter type) and that a 2-d and a 3-d plotter do not share one pad (one is a flat
- * pad, the other a 3-d pad).
+ * Ensures every series is drawn by the backend (so a partial script is never produced for an
+ * unsupported kind) and that a 2-d and a 3-d series do not share one pad (one is a flat pad, the
+ * other a 3-d pad).
  *
  * @param pads The pads of the document
  * @param backend The backend the script is written for
@@ -211,19 +201,19 @@ inline void validateScriptPads(const std::vector<PlotPad> &pads, const ScriptBac
  * @brief Warns (once per emission) when more plots are registered than the canvas has pads
  *
  * @param where The backend function reported in the warning text
- * @param canvas_label The designer's canvas label
- * @param n_plotters The number of registered plotters
+ * @param canvas_label The canvas label
+ * @param n_pads The number of pads the document has
  * @param max_plots The number of pads (columns x rows)
  */
 inline void warnPadOverflow(
     std::string_view where,
     const std::string &canvas_label,
-    std::size_t n_plotters,
+    std::size_t n_pads,
     std::size_t max_plots
 ) {
-    if(n_plotters > max_plots) {
+    if(n_pads > max_plots) {
         GEM_LOGGER << "In " << where << " (Canvas label = \"" << canvas_label << "\":" << '\n'
-                   << "Warning! Found more plots than pads (" << n_plotters << " vs. " << max_plots
+                   << "Warning! Found more plots than pads (" << n_pads << " vs. " << max_plots
                    << ")" << '\n'
                    << "Some of the plots will be ignored" << '\n'
                    << GEM_WARNING;
@@ -234,17 +224,10 @@ inline void warnPadOverflow(
  * @brief Emit one numeric column as a bracketed, comma-separated list literal `[v0, v1, ...]` --
  * the shared shape of a Python list and an Octave row vector. It is how std::format writes a range:
  * a floating-point value as the shortest text that reads back as the same value, independent of
- * the locale. Works for both float64 and int32 element types (an int column emits integer
- * literals).
+ * the locale; a whole number (the values of an integer histogram) without a decimal point.
  */
-template <typename T>
-std::string bracketedRow(const std::vector<T> &col) {
+inline std::string bracketedRow(const std::vector<double> &col) {
     return std::format("{}", col);
-}
-
-/** @brief Emit a type-tagged column (float64 or int32) as a bracketed list literal. */
-inline std::string bracketedRowCol(const GPlotColumn &c) {
-    return std::visit([](const auto *v) { return bracketedRow(*v); }, c);
 }
 
 /**
@@ -252,23 +235,18 @@ inline std::string bracketedRowCol(const GPlotColumn &c) {
  * @param c The column
  * @return (minimum, maximum); (0, 0) for an empty column
  */
-inline std::pair<double, double> columnRange(const GPlotColumn &c) {
-    return std::visit(
-        [](const auto *v) -> std::pair<double, double> {
-            if(v->empty()) {
-                return {0., 0.};
-            }
-            const auto [lo, hi] = std::ranges::minmax_element(*v);
-            return {static_cast<double>(*lo), static_cast<double>(*hi)};
-        },
-        c
-    );
+inline std::pair<double, double> columnRange(const std::vector<double> &c) {
+    if(c.empty()) {
+        return {0., 0.};
+    }
+    const auto [lo, hi] = std::ranges::minmax_element(c);
+    return {*lo, *hi};
 }
 
 /**
- * @brief Where a plotter's surface shows its colour map (NONE for anything that is not projected)
+ * @brief Where a series' surface shows its colour map (NONE for anything that is not projected)
  * @param p The series
- * @return The plotter's surface projection
+ * @return The series' surface projection
  */
 inline SurfaceProjection projectionOf(const PadSeries &p) {
     return p.spec.projection.value_or(SurfaceProjection::NONE);

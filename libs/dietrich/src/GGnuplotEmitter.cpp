@@ -30,7 +30,6 @@
 #include "GPlotDetail.hpp"
 #include "common/GClassicStream.hpp"
 #include "common/GEnumerate.hpp"
-#include "dietrich/GPlotDesigner.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -52,22 +51,12 @@ namespace Gem::Dietrich {
 // per-name qualification. This affects lookup only within Gem::Dietrich.
 using namespace Gem::Common;
 
-/******************************************************************************/
-/**
- * The gnuplot-script file extension.
- *
- * @return The string ".gp"
- */
-std::string GGnuplotEmitter::fileExtension() const {
-    return {".gp"};
-}
-
 namespace {
 
 /** @brief The gnuplot backend, as the shared script driver (GPlotDetail.hpp) needs it */
 constexpr ScriptBackend GNUPLOT_BACKEND{
     .with_histograms = false,
-    .where = "GGnuplotEmitter::emitDocument()",
+    .where = "the gnuplot backend",
     .name = "gnuplot"
 };
 
@@ -84,19 +73,7 @@ constexpr int GNUPLOT_SURFACE_GRID = 50;
 constexpr std::string_view GNUPLOT_SURFACE_WEIGHTING = "qnorm 8";
 
 /******************************************************************************/
-// Reading a GPlotColumn (the type-tagged float64 / int32 view a plotter exposes via
-// dataColumns()); gnuplot draws the graph plotters, whose columns are float64.
-
-/**
- * @brief The double-typed value vector behind a column. Only valid for a column known
- * to be float64 (the graph plotters, whose axes are always double); throws otherwise.
- */
-const std::vector<double> &asDoubleColumn(const GPlotColumn &c) {
-    return *std::get<const std::vector<double> *>(c);
-}
-
-/******************************************************************************/
-// Helpers backing the gnuplot backend. A "dataset" is one plotter's data, written as a `$Dn`
+// Helpers backing the gnuplot backend. A "dataset" is one series' data, written as a `$Dn`
 // datablock; a "spec" is the `with <style> title "..."` fragment that draws that dataset inside a
 // (s)plot command.
 
@@ -111,7 +88,7 @@ std::string_view gnuplotDashType(LineStyle line_style) {
 }
 
 /**
- * @brief The `with <style> ...` spec for a plotter's dataset (the dataset source -- a named
+ * @brief The `with <style> ...` spec for a series' dataset (the dataset source -- a named
  * datablock -- is prepended by the caller). gnuplot cannot read inline `'-'` data inside a
  * `set multiplot` block, so each dataset is emitted as a `$Dn` datablock and referenced here.
  * @p title is the dataset's key clause: `title "..."` for a series the pad's legend lists,
@@ -190,11 +167,10 @@ std::string_view gnuplotKeyPosition(LegendPosition position) {
 }
 
 /**
- * @brief A plotter's data rows (one point per line). Used as the body of a gnuplot `$Dn << EOD`
+ * @brief A series' data rows (one point per line). Used as the body of a gnuplot `$Dn << EOD`
  * datablock, so it carries no `e`/`EOD` terminator -- the caller adds it. The columns are written
  * in storage order (see the spec's columns), except for a graph with errors, whose stored
- * (x, ex, y, ey) becomes the `x y xdelta ydelta` that gnuplot's xyerrorbars style expects. The
- * graph plotters store doubles only.
+ * (x, ex, y, ey) becomes the `x y xdelta ydelta` that gnuplot's xyerrorbars style expects.
  */
 std::string datasetRows(const PadSeries &p, PlotKind k, const std::string &indent) {
     GClassicStream rows;
@@ -204,11 +180,11 @@ std::string datasetRows(const PadSeries &p, PlotKind k, const std::string &inden
     if(k == PlotKind::GRAPH_2D_ERR) {
         order = {0, 2, 1, 3};
     }
-    const std::size_t n = cols.empty() ? 0 : asDoubleColumn(cols[0]).size();
+    const std::size_t n = cols.empty() ? 0 : cols[0].size();
     for(std::size_t i = 0; i < n; ++i) {
         rows << indent;
         for(const auto &[pos, c] : Gem::Common::enumerate(order)) {
-            rows << (pos == 0 ? "" : " ") << asDoubleColumn(cols[c])[i];
+            rows << (pos == 0 ? "" : " ") << cols[c][i];
         }
         rows << '\n';
     }
@@ -369,7 +345,7 @@ void emitMultiplot(
             result << indent << (log_y_in_force ? "set" : "unset") << " logscale y" << '\n';
         }
 
-        // GGraph4D maps its w-component to a colour palette.
+        // A 4-d graph maps its w-component to a colour palette.
         if(k == PlotKind::GRAPH_4D) {
             result << indent << "set palette" << '\n';
         }
@@ -474,31 +450,8 @@ void emitMultiplot(
 
 /******************************************************************************/
 /**
- * Emits a gnuplot script for the graph plotters (GGraph2D / GGraph2ED / GGraph3D /
- * GGraph4D). Any other plotter type triggers a clear GException. The script
- * is terminal-agnostic (the caller / validity harness prepends `set terminal` and
- * `set output`): it lays the pads out as a `set multiplot` grid and, per pad, sets
- * the axis labels and title and emits a `plot`/`splot` that draws the datablock of each
- * primary-or-secondary plotter sharing that pad.
- *
- * The key follows the pad's legend description (PlotPad::legend): the datasets of
- * the series it lists carry their label as title, every other dataset `notitle`, and a pad whose
- * legend is empty -- a single series, or none labelled -- has no key. Its limitation is stated
- * with the class (GPlotEmitter.hpp).
- *
- * @param gpd The designer holding the graph plotters and canvas configuration
- * @return The complete gnuplot script as a string
- */
-std::string GGnuplotEmitter::emitDocument(const GPlotDesigner &gpd) const {
-    return emitGnuplot(documentOf(gpd, gpd.plotters_cnt_, gpd.c_x_div_, gpd.c_y_div_));
-}
-
-/******************************************************************************/
-/**
- * The gnuplot script of a document (see GGnuplotEmitter::emitDocument()).
- *
- * @param document The document
- * @return The script
+ * The gnuplot script of a document (see the declaration): per pad, the axis labels and title and
+ * a `plot`/`splot` that draws the datablock of each of its series.
  */
 std::string emitGnuplot(const PlotDocument &document) {
     const std::size_t cols = document.canvas.x_div;

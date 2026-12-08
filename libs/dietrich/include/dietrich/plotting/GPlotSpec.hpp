@@ -53,21 +53,19 @@ namespace Gem::Dietrich {
 
 /******************************************************************************/
 /**
- * The kind of plot a plotter represents. Each plotter REPORTS its kind as a value,
- * so that the data-only backend's manifest (CSV/.npz) can fully describe each plot
- * for an external renderer without deriving it from the plotter's class (GGraph2D
- * vs. GHistogram2D ...).
+ * The kind of a plot. A data export's manifest (CSV/.npz) carries it, so that an external renderer
+ * can draw each plot from its spec and its columns.
  */
 enum class PlotKind {
-    GRAPH_2D,     ///< a 2-d (x, y) graph (GGraph2D)
-    GRAPH_2D_ERR, ///< a 2-d graph with x/y error bars (GGraph2ED)
-    GRAPH_3D,     ///< a 3-d (x, y, z) graph (GGraph3D)
-    GRAPH_4D,     ///< a 4-d (x, y, z, w) graph (GGraph4D)
-    HIST_1D,      ///< a 1-d histogram of double samples (GHistogram1D)
-    HIST_1I,      ///< a 1-d histogram of integer samples (GHistogram1I)
-    HIST_2D,      ///< a 2-d histogram (GHistogram2D)
-    FUNCTION_1D,  ///< a sampled 1-d function plot (GFunctionPlotter1D)
-    FUNCTION_2D   ///< a sampled 2-d function plot (GFunctionPlotter2D)
+    GRAPH_2D,     ///< a 2-d (x, y) graph
+    GRAPH_2D_ERR, ///< a 2-d graph with x/y error bars
+    GRAPH_3D,     ///< a 3-d (x, y, z) graph
+    GRAPH_4D,     ///< a 4-d (x, y, z, w) graph
+    HIST_1D,      ///< a 1-d histogram of double samples
+    HIST_1I,      ///< a 1-d histogram of integer samples (each must fit an int32)
+    HIST_2D,      ///< a 2-d histogram
+    FUNCTION_1D,  ///< a sampled 1-d function plot
+    FUNCTION_2D   ///< a sampled 2-d function plot
 };
 
 /**
@@ -162,13 +160,11 @@ struct PlotMarker {
 
 /******************************************************************************/
 /**
- * A first-class, serializable VALUE describing the CHOICE a plotter makes: what kind
- * of plot it is, its semantic role, its labels, its drawing arguments and its column
- * (axis) names. For histograms it also carries the per-axis bin counts and ranges, for a
- * function its formula, range and sampling, and for a 4-d graph its markers: what a backend
- * needs to draw the plot from the spec and the plotter's data columns. It is a pure
- * report derived from a plotter's existing state -- it carries no plotter and adds no
- * stored member to the plotters; see GBasePlotter::plotSpec().
+ * A first-class, serializable VALUE describing a plot: what kind of plot it is, its semantic role,
+ * its labels, its drawing arguments and its column (axis) names. For histograms it also carries
+ * the per-axis bin counts and ranges, for a function its formula, range and sampling, and for a
+ * 4-d graph its marker sizes, and the markers drawn in its pad: what a backend needs to draw the
+ * plot from the spec and the series' data columns. A data log holds one per series (GDataLog::declareSeries()).
  */
 struct GPlotSpec {
     PlotKind kind = PlotKind::GRAPH_2D; ///< what kind of plot this is
@@ -184,7 +180,7 @@ struct GPlotSpec {
     bool x_log = false; ///< whether the x-axis is logarithmic
     bool y_log = false; ///< whether the y-axis is logarithmic
 
-    std::string drawing_args; ///< the plotter's drawing arguments
+    std::string drawing_args; ///< ROOT's draw options of its own (empty: from the draw style)
 
     std::vector<std::string> columns; ///< axis/column names, e.g. {"x","y"} or {"x","ex","y","ey"}
 
@@ -242,8 +238,7 @@ struct GPlotSpec {
     std::optional<bool>
         arrows; ///< 2-d graphs: true joins consecutive points by arrows (ROOT alone draws them)
 
-    std::optional<bool>
-        legend_room; ///< true: the frame leaves the legend a band of its own (GBasePlotter::setLegendRoom())
+    std::optional<bool> legend_room; ///< true: the frame leaves the legend a band of its own
 
     std::vector<PlotMarker> markers; ///< drawn in this series' pad, after its data
 
@@ -401,12 +396,11 @@ constexpr auto gem_enum_names(LegendSample) {
 }
 
 /**
- * One entry of a pad's legend, as every backend draws it (GBasePlotter::legendEntries()).
+ * One entry of a pad's legend, as every backend draws it.
  */
 struct GLegendEntry {
-    std::size_t series =
-        0; ///< the series it names: 0 the pad's primary plotter, k its k-th secondary plotter
-    std::string label;                        ///< the text: the series' plot label
+    std::size_t series = 0; ///< the series it names: 0 the pad's primary series, k its k-th overlay
+    std::string label;      ///< the text: the series' plot label
     LegendSample sample = LegendSample::LINE; ///< what the sample shows (legendSampleOf())
     std::uint32_t line_width =
         0; ///< the width of the series' line, which a line sample takes (0: the backend's default)
@@ -440,10 +434,10 @@ struct GDrawStyle {
 };
 
 /**
- * The one decision of how a series is drawn, for every plotter type, from its kind, its plot mode
+ * The one decision of how a series is drawn, for every plot kind, from its kind, its plot mode
  * (scatter or curve), its arrows, its projection, its line width and style, and its drawing
- * arguments where it has its own -- ROOT's draw options, which the plotters report in their spec
- * also where they choose them themselves (a 2-d histogram's setDrawOption()): "L"/"C" draw a line,
+ * arguments where it has its own -- ROOT's draw options (for a 2-d histogram those of
+ * DrawOption2D): "L"/"C" draw a line,
  * "P"/"*" markers, "B"/"F" a fill, "E" error bars, "SURF", "COL", "CONT", "LEGO", "TRI" a colour
  * map, "BOX" boxes, "SCAT" points, "LINE" a 3-d line.
  *
@@ -461,7 +455,7 @@ struct GDrawStyle {
  * The line of a 2-d graph and of a 1-d function takes the spec's line style; every other line
  * is solid.
  *
- * @param spec The series' plot spec (GBasePlotter::plotSpec())
+ * @param spec The series' plot spec
  * @return How the series is drawn
  */
 // NOLINTNEXTLINE(readability-function-size) -- one decision per kind of plot, read top to bottom; each case is a few lines
@@ -811,7 +805,7 @@ inline constexpr std::size_t LEGEND_3D_MAX_ROWS = 7;
 }
 
 /**
- * @param spec The plot spec of a pad's primary plotter
+ * @param spec The plot spec of a pad's primary series
  * @return true if the pad is drawn as a 3-d box: a 3-d or 4-d graph, or a 2-d histogram or
  *         function drawn as a surface or lego plot
  */

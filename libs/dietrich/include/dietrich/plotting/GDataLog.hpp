@@ -37,26 +37,20 @@
 #include <tuple>
 #include <vector>
 
-#include "dietrich/plotting/GPlotEmitter.hpp" // PlotBackend
+#include "dietrich/plotting/GPlotEnums.hpp" // PlotBackend
 #include "dietrich/plotting/GPlotSpec.hpp"
 
 namespace Gem::Dietrich {
 
-class GPlotDesigner; // forward declaration
-
 /******************************************************************************/
 /**
- * The modern, plotter-object-free way to produce a plot: DECLARE what to draw (a
- * GPlotSpec per series) and PUSH the data, instead of building concrete plotter
- * objects (GGraph2D / GHistogram ...) and mutating them. It expresses INTENT (the
- * separated plot-choice value) decoupled from the rendering object model.
+ * The way to produce a plot: DECLARE what to draw (a GPlotSpec per series) and APPEND the data.
  *
  * A GDataLog carries the canvas (title + pad grid + optional pixel dimensions) and an
  * ordered list of series. A primary series occupies its own pad; an overlay series
  * shares a primary's pad. Data is appended row by row (one value per column). At the
- * end the log is realized into a GPlotDesigner (each series' plotter is built from its
- * spec via makePlotter() and filled via the generic appendRow()), which then renders
- * through any backend -- so the backend choice is orthogonal to the data collection.
+ * end any backend writes the log (plot(), writeToFile()) -- so the backend choice is orthogonal
+ * to the data collection.
  */
 class GDataLog {
 public:
@@ -104,7 +98,6 @@ public:
 
     /**
      * @brief Marks a series so its data is sorted by the first column before rendering
-     * (the GDataLog equivalent of GGraph2D::sortX()).
      */
     void sortByFirstColumn(SeriesId id);
 
@@ -133,15 +126,8 @@ public:
 
     /***************************************************************************/
     /**
-     * @brief Realizes the log into a GPlotDesigner: builds each series' plotter from its
-     * spec (makePlotter) and fills it (appendRow), attaching overlays as secondary
-     * plotters of their primary. The result renders through any backend.
-     */
-    [[nodiscard]] GPlotDesigner toDesigner() const;
-
-    /**
      * @brief The document of the plot as the given backend writes it
-     * @param backend The backend (DATA: the data as CSV)
+     * @param backend The backend (CSV or NPZ: the data, not a picture)
      * @param plot_name The name of the file the document goes to; a ROOT macro that prints
      *        itself names its picture after it
      * @return The document (the text of a script, or the bytes of an export)

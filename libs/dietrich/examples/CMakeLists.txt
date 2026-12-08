@@ -37,7 +37,7 @@
 SET ( _DIETRICH_EXAMPLES
 	quickstart       # the modern GDataLog API: one series -> every backend
 	gallery          # one multi-pad canvas: graphs + histograms
-	overlays         # primary + secondary plotters; CURVE vs SCATTER plot modes
+	overlays         # a primary and an overlay series; CURVE vs SCATTER plot modes
 	functions        # formula-driven functions (ROOT-only capability)
 	external_render  # the CSV and NPZ backends for the external renderer
 	markers          # a marker with a label: a curve with its minimum marked

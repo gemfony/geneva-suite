@@ -29,7 +29,7 @@
 
 /**
  * @file quickstart.cpp
- * @brief Dietrich in five lines: the modern, plotter-object-free GDataLog API.
+ * @brief Dietrich in five lines: the GDataLog API.
  *
  * Declare ONE series as a GPlotSpec, push (x, y) rows, and write the SAME log to
  * every backend. This is the "one painter, many idioms" idea in code: a single
@@ -53,7 +53,7 @@ int main() {
     // A 1x1 canvas (one pad) titled for the figure.
     GDataLog log("Dietrich quickstart: y = sin(x)", 1, 1);
 
-    // Declare what the plot IS (a 2-d curve), not how to build a plotter.
+    // Declare what the plot IS (a 2-d curve).
     GPlotSpec spec(PlotKind::GRAPH_2D);
     spec.plot_mode = GraphPlotMode::CURVE;
     spec.name = "sin(x)";

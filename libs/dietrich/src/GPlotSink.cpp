@@ -40,7 +40,6 @@
 #include "common/GChecks.hpp"
 #include "common/GCommonHelperFunctions.hpp" // backupExistingFile()
 #include "common/record/GCsvSink.hpp"
-#include "dietrich/plotting/GPlotDesigner.hpp"
 #include <cstddef>
 #include <span>
 #include <vector>
@@ -98,7 +97,7 @@ GPlotSink::GPlotSink(GDataLog layout, PlotBackend backend)
  * @param info The stream
  */
 void GPlotSink::open(GStreamInfo const &info) {
-    path_ = info.directory / (info.name + makeEmitter(backend_)->fileExtension());
+    path_ = info.directory / (info.name + std::string(fileExtension(backend_)));
     feeds_.assign(log_.nSeries(), {});
     for(std::size_t id = 0; id < log_.nSeries(); ++id) {
         auto const &wanted = log_.spec(id).columns;

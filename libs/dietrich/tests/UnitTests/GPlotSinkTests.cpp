@@ -50,7 +50,6 @@
 #include "common/record/GRecorder.hpp"
 #include "common/testing/GRecordScratch.hpp"
 #include "common/testing/GStandardTests.hpp"
-#include "dietrich/plotting/GPlotEmitter.hpp"
 #include "dietrich/plotting/GPlotEnums.hpp"
 #include "dietrich/plotting/GPlotSink.hpp"
 #include "dietrich/plotting/GPlotSpec.hpp"

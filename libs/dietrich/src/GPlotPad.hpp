@@ -36,45 +36,27 @@
  * installed.
  */
 
-#include "dietrich/plotting/GBasePlotter.hpp" // GPlotColumn
-#include "dietrich/plotting/GPlotEmitter.hpp" // DataFormat
 #include "dietrich/plotting/GPlotEnums.hpp"
 #include "dietrich/plotting/GPlotSpec.hpp"
 
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
-#include <memory>
 #include <string>
-#include <variant>
 #include <vector>
 
 namespace Gem::Dietrich {
 
 class GDataLog;
-class GPlotDesigner;
 
 /******************************************************************************/
 /**
  * One series of a pad as every backend draws it: its plot spec, its columns and how it is drawn.
- * The series owns its columns; `columns` views them in the order of `spec.columns`. A series is
- * moved, never copied, so that the views stay valid.
  */
 struct PadSeries {
-    GPlotSpec spec;                   ///< what to draw (see resolvedSpec())
-    std::string ds_marker;            ///< a comment for the ROOT macro (plotter objects only)
-    GDrawStyle style;                 ///< how it is drawn (drawStyleOf(spec))
-    std::vector<GPlotColumn> columns; ///< its data, one view per column
-
-    /// What the views of `columns` point into
-    std::vector<std::variant<std::vector<double>, std::vector<std::int32_t>>> storage;
-
-    PadSeries() = default;
-    PadSeries(const PadSeries &) = delete;
-    PadSeries &operator=(const PadSeries &) = delete;
-    PadSeries(PadSeries &&) noexcept = default;
-    PadSeries &operator=(PadSeries &&) noexcept = default;
-    ~PadSeries() = default;
+    GPlotSpec spec;                           ///< what to draw (see resolvedSpec())
+    GDrawStyle style;                         ///< how it is drawn (drawStyleOf(spec))
+    std::vector<std::vector<double>> columns; ///< its data, in the order of `spec.columns`
 };
 
 /******************************************************************************/
@@ -129,43 +111,93 @@ struct PlotDocument {
  */
 [[nodiscard]] std::vector<std::string> columnsOf(PlotKind kind);
 
-/**
- * The document of a plot designer: one pad per registered plotter, in their order, with its
- * secondary plotters.
- *
- * @param gpd The designer (its canvas settings)
- * @param plotters Its plotters
- * @param x_div Its pad columns
- * @param y_div Its pad rows
- * @return Its document
- */
-[[nodiscard]] PlotDocument documentOf(
-    const GPlotDesigner &gpd,
-    const std::vector<std::shared_ptr<GBasePlotter>> &plotters,
-    std::size_t x_div,
-    std::size_t y_div
-);
-
 /******************************************************************************/
-// The backends: each writes the whole document.
+// The backends: each writes the whole document, every series as its draw style says.
 
-/** @return The ROOT macro of @p document; @p plot_name names the picture it prints, if it does */
+/**
+ * The ROOT macro of a document: a TCanvas, a TPaveLabel title, a Divide()'d TPad and, for every pad,
+ * the declarations of its series' data, the data and the drawing. It draws every plot kind.
+ *
+ * @param document The document
+ * @param plot_name The name of the macro's file; a macro that prints itself names its picture after it
+ * @return The macro
+ */
 [[nodiscard]] std::string
 emitRoot(const PlotDocument &document, const std::filesystem::path &plot_name);
-/** @return The gnuplot script of @p document */
+
+/**
+ * The gnuplot script of a document. It draws the graphs only (GRAPH_2D, GRAPH_2D_ERR, GRAPH_3D,
+ * GRAPH_4D); any other kind is refused, naming the ROOT backend. The script is terminal-agnostic (a
+ * caller prepends its own `set terminal` / `set output`), laid out as a `set multiplot` grid.
+ *
+ * The key names the series the pad's legend lists; a pad without a legend has no key. Limitation:
+ * gnuplot draws a key sample from its dataset's own style, not from a sample of its own -- so it
+ * shows the draw style as far as gnuplot draws it: a 3-d graph with ROOT's colour-map arguments is
+ * drawn as points (gnuplot's pm3d needs gridded data, which a projection gives), and a projected
+ * surface or map shows gnuplot's own pm3d sample.
+ *
+ * @param document The document
+ * @return The script
+ */
 [[nodiscard]] std::string emitGnuplot(const PlotDocument &document);
 /** How a matplotlib script holds its data: as literals, or read from a data export's arrays */
 enum class ScriptData {
     LITERALS, ///< every column written into the script
     EXPORT    ///< column c of the k-th exported series read as `_data["series_<k>"][:, c]`
 };
-/** @return The matplotlib script of @p document, its data held as @p data says */
+/**
+ * The matplotlib script of a document. It draws the graphs and the histograms; a function is
+ * refused, naming the ROOT backend. The script is a self-contained Python program that selects the
+ * headless Agg backend and builds a `fig` with one Axes per pad, and ends without
+ * `fig.savefig(...)`: a caller appends its own.
+ *
+ * Each series is drawn, and its legend sample made, from its draw style as far as matplotlib draws
+ * it (scriptStyle()): a 1-d histogram always as bars and a 2-d histogram always as a colour map,
+ * whatever ROOT draw option it carries.
+ *
+ * @param document The document
+ * @param data Whether the script holds its data as literals or reads it from a data export
+ * @return The script
+ */
 [[nodiscard]] std::string
 emitMatplotlib(const PlotDocument &document, ScriptData data = ScriptData::LITERALS);
-/** @return The Octave script of @p document */
+
+/**
+ * The Octave / MATLAB script of a document. It draws the graphs and the histograms; a function is
+ * refused, naming the ROOT backend. The script is a self-contained `.m` program that uses only what
+ * Octave and MATLAB have in common (base functions, no toolboxes or packages): a `figure()` with
+ * one `subplot` per pad. It ends without a `print` / `saveas`: a caller appends its own.
+ *
+ * Each series is drawn, and its legend sample made, from its draw style as far as Octave draws it
+ * (scriptStyle()): a 1-d histogram always as bars and a 2-d histogram always as a colour map. The
+ * legend's samples are line objects without data, which the gnuplot toolkit keys (a patch without
+ * data it does not; other toolkits were not tried); the plotted objects carry no name.
+ *
+ * @param document The document
+ * @return The script
+ */
 [[nodiscard]] std::string emitOctave(const PlotDocument &document);
-/** @return The data of @p document as CSV text or as the bytes of an .npz archive */
-[[nodiscard]] std::string emitData(const PlotDocument &document, DataFormat format);
+
+/**
+ * The data of a document -- not a rendered plot. The graphs and histograms export their columns; a
+ * function has no rows and exports none.
+ *   - CSV: one text file: the manifest as its first line, `# manifest.json: {...}`, then one
+ *     section per series, separated by a blank line, each a column-name row and the data rows
+ *     (independent of the locale, at full precision).
+ *   - NPZ: one numpy `.npz` archive (an uncompressed ZIP of `.npy` members `series_0`,
+ *     `series_1`, ... -- float64, an integer histogram int32 -- and the manifest as
+ *     `manifest.json`), as numpy.load() reads it; the bytes are returned as a string and written in
+ *     binary.
+ *
+ * The manifest is the same in both: the canvas, each series' plot spec and place, and the script
+ * the matplotlib backend writes for the figure, reading its columns from the export
+ * (`scripts/gem_plot_render.py` runs it).
+ *
+ * @param document The document
+ * @param backend CSV or NPZ
+ * @return The export
+ */
+[[nodiscard]] std::string emitData(const PlotDocument &document, PlotBackend backend);
 
 /******************************************************************************/
 } /* namespace Gem::Dietrich */

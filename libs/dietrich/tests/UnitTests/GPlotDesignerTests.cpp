@@ -57,6 +57,7 @@
 
 #include "dietrich/plotting/GDataLog.hpp"
 
+#include "common/GExceptions.hpp"
 #include "common/GJsonIO.hpp" // parseJsonString(): the JSON a spec and a manifest write must parse
 #include "common/testing/GTestSupport.hpp" // processScratchPath()
 
@@ -1270,10 +1271,7 @@ TEST_CASE("Logarithmic axes reach every backend", "[plotting][logaxis]") {
     }
 }
 
-TEST_CASE(
-    "The logarithmic axes are part of a plotter's state and of its spec",
-    "[plotting][logaxis]"
-) {
+TEST_CASE("The logarithmic axes are part of a series' spec", "[plotting][logaxis]") {
     // The spec writes them into its JSON only when set.
     const GPlotSpec spec = decadesGraph(true, false).spec;
     CHECK(spec.toJson().contains("\"x_log\": true"));
@@ -2388,7 +2386,7 @@ TEST_CASE(
 
 /******************************************************************************/
 // A pad grid has room for a fixed number of plots; the script backends leave out the rest.
-TEST_CASE("plotters beyond the pad grid are left out of a gnuplot script", "[plotting]") {
+TEST_CASE("series beyond the pad grid are left out of a gnuplot script", "[plotting]") {
     const std::string s = logOf(
                               "one pad only",
                               1,

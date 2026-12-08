@@ -31,8 +31,6 @@
 #include "common/GCommonHelperFunctionsT.hpp" // narrow()
 #include "common/GEnumerate.hpp"
 #include "dietrich/plotting/GDataLog.hpp"
-#include "dietrich/plotting/GGraphPlots.hpp" // makePlotter()
-#include "dietrich/plotting/GPlotDesigner.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -46,19 +44,6 @@
 namespace Gem::Dietrich {
 
 namespace {
-
-/******************************************************************************/
-/**
- * Points the column views of a series at its storage; called once the storage is complete.
- *
- * @param s The series
- */
-void viewColumns(PadSeries &s) {
-    s.columns.clear();
-    for(const auto &column : s.storage) {
-        std::visit([&s](const auto &values) { s.columns.emplace_back(&values); }, column);
-    }
-}
 
 /******************************************************************************/
 /**
@@ -229,8 +214,8 @@ GPlotSpec resolvedSpec(const GPlotSpec &in) {
 /******************************************************************************/
 /**
  * A series of a data log as the backends draw it: its resolved spec (resolvedSpec()), and its rows
- * as columns, sorted by the first column where the log asks for it. An integer histogram holds its
- * values as int32.
+ * as columns, sorted by the first column where the log asks for it. An integer histogram holds
+ * whole numbers, a fraction cut off, and refuses a value an int32 cannot hold.
  *
  * @param spec The series' spec
  * @param rows Its rows
@@ -266,43 +251,19 @@ PadSeries seriesOf(const GPlotSpec &spec, std::vector<std::vector<double>> rows,
         });
     }
     for(std::size_t c = 0; c < n_columns; ++c) {
-        if(s.spec.kind == PlotKind::HIST_1I) {
-            std::vector<std::int32_t> values;
-            values.reserve(rows.size());
-            for(const auto &row : rows) {
-                values.push_back(Gem::Common::narrow<std::int32_t>(row[c]));
-            }
-            s.storage.emplace_back(std::move(values));
+        std::vector<double> values;
+        values.reserve(rows.size());
+        for(const auto &row : rows) {
+            // An integer histogram holds what an int32 holds, a fraction cut off (the .npz stores
+            // it as int32)
+            values.push_back(
+                s.spec.kind == PlotKind::HIST_1I
+                    ? static_cast<double>(Gem::Common::narrow<std::int32_t>(row[c]))
+                    : row[c]
+            );
         }
-        else {
-            std::vector<double> values;
-            values.reserve(rows.size());
-            for(const auto &row : rows) {
-                values.push_back(row[c]);
-            }
-            s.storage.emplace_back(std::move(values));
-        }
+        s.columns.push_back(std::move(values));
     }
-    viewColumns(s);
-    return s;
-}
-
-/******************************************************************************/
-/**
- * A plotter's series as the backends draw it: what the plotter reports, its columns copied.
- *
- * @param p The plotter
- * @return The series
- */
-PadSeries seriesOf(const GBasePlotter &p) {
-    PadSeries s;
-    s.spec = p.plotSpec();
-    s.ds_marker = p.dsMarker();
-    s.style = drawStyleOf(s.spec);
-    for(const auto &column : p.dataColumns()) {
-        std::visit([&s](const auto *values) { s.storage.emplace_back(*values); }, column);
-    }
-    viewColumns(s);
     return s;
 }
 
@@ -359,20 +320,17 @@ legendPlaceOf(const std::vector<PadSeries> &series, const std::vector<GLegendEnt
     }
     std::vector<std::vector<std::pair<double, double>>> curves;
     std::vector<std::vector<std::pair<double, double>>> points;
-    const auto value = [](const GPlotColumn &c, std::size_t i) {
-        return std::visit([i](const auto *v) { return static_cast<double>((*v)[i]); }, c);
-    };
     for(const auto &s : series) {
         if(s.columns.size() < 2) {
             continue; // nothing to place (a 1-d histogram, a function)
         }
         // x and y: a graph with errors stores (x, ex, y, ey)
         const std::size_t y_col = s.spec.kind == PlotKind::GRAPH_2D_ERR ? 2 : 1;
-        const std::size_t n = std::visit([](const auto *v) { return v->size(); }, s.columns[0]);
+        const std::size_t n = s.columns[0].size();
         std::vector<std::pair<double, double>> xy;
         xy.reserve(n);
         for(std::size_t i = 0; i < n; ++i) {
-            xy.emplace_back(value(s.columns[0], i), value(s.columns[y_col], i));
+            xy.emplace_back(s.columns[0][i], s.columns[y_col][i]);
         }
         (s.style.line ? curves : points).push_back(std::move(xy));
     }
@@ -504,35 +462,6 @@ PlotDocument documentOf(const GDataLog &log) {
         }
     }
     for(auto &series : pads) {
-        document.pads.push_back(padOf(std::move(series)));
-    }
-    return document;
-}
-
-/******************************************************************************/
-/*
- * The document of a plot designer (see the declaration).
- */
-PlotDocument documentOf(
-    const GPlotDesigner &gpd,
-    const std::vector<std::shared_ptr<GBasePlotter>> &plotters,
-    std::size_t x_div,
-    std::size_t y_div
-) {
-    PlotDocument document;
-    document.canvas.label = gpd.canvasLabel();
-    document.canvas.x_div = x_div;
-    document.canvas.y_div = y_div;
-    std::tie(document.canvas.x_dim, document.canvas.y_dim) = gpd.canvasDimensions();
-    document.canvas.add_print_command = gpd.addPrintCommand();
-    document.canvas.show_canvas_label = gpd.showCanvasLabel();
-    document.canvas.indent = gpd.indent();
-    for(const auto &p : plotters) {
-        std::vector<PadSeries> series;
-        series.push_back(seriesOf(*p));
-        for(const auto &overlay : p->secondaryPlotters()) {
-            series.push_back(seriesOf(*overlay));
-        }
         document.pads.push_back(padOf(std::move(series)));
     }
     return document;

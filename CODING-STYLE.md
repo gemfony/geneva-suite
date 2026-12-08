@@ -646,9 +646,9 @@ families.
 inline constexpr std::size_t DEFAULT_POPULATION_SIZE = 100;
 
 // Not this:
-//   std::shared_ptr<GHistogram1D> histogram(new GHistogram1D(100, 0., 1.));
+//   std::shared_ptr<GDataLog> log(new GDataLog("progress", 2, 1));
 // but this:
-auto histogram = std::make_shared<GHistogram1D>(100, 0., 1.);
+auto log = std::make_shared<GDataLog>("progress", 2, 1);
 ```
 
 Two long-standing rules carry over unchanged. **const-correctness** is taken seriously: anything that can be

@@ -27,14 +27,13 @@
  *
  ********************************************************************************/
 
+#include "dietrich/plotting/GDataLog.hpp"
 #include "GPlotPad.hpp"
 #include "common/GChecks.hpp"
 #include "common/GCommonHelperFunctions.hpp" // replaceFileAtomically()
-#include "dietrich/GPlotDesigner.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
-#include <memory>
 #include <optional>
 #include <ranges>
 #include <span>
@@ -53,8 +52,8 @@ using namespace Gem::Common;
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
-// GDataLog: the modern, plotter-object-free plot API (declare a GPlotSpec per series +
-// push data; realize into a GPlotDesigner via makePlotter() + appendRow()).
+// GDataLog: the plot API (declare a GPlotSpec per series and append its rows; a backend writes the
+// log's document, documentOf()).
 
 /******************************************************************************/
 /**
@@ -252,50 +251,6 @@ void GDataLog::setShowCanvasLabel(bool show_canvas_label) {
 }
 
 /******************************************************************************/
-/**
- * Realizes the log into a populated GPlotDesigner: each series' plotter is built from
- * its spec (makePlotter) and filled (appendRow); an overlay is attached as a secondary
- * plotter of its primary. Primaries are registered in declaration order, so the emitted
- * output matches an equivalent hand-built designer.
- *
- * @return The populated GPlotDesigner
- */
-GPlotDesigner GDataLog::toDesigner() const {
-    GPlotDesigner gpd(canvas_label_, c_x_div_, c_y_div_);
-    gpd.setCanvasDimensions(dims_);
-    gpd.setAddPrintCommand(add_print_command_);
-    gpd.setShowCanvasLabel(show_canvas_label_);
-
-    // Build every series' plotter (primary or overlay) from its spec + rows, sorting
-    // by the first column where requested.
-    std::vector<std::shared_ptr<GBasePlotter>> built(series_.size());
-    for(auto &&[s, p] : std::views::zip(series_, built)) {
-        p = makePlotter(s.spec);
-        for(const auto &row : s.rows) {
-            p->appendRow(row);
-        }
-        if(s.sort_first_column) {
-            p->sortByFirstColumn();
-        }
-    }
-
-    // Attach overlays to their primary.
-    for(std::size_t i = 0; i < series_.size(); ++i) {
-        if(const auto &primary = series_[i].primary; primary.has_value()) {
-            built[*primary]->registerSecondaryPlotter(built[i]);
-        }
-    }
-
-    // Register the primaries in declaration order.
-    for(std::size_t i = 0; i < series_.size(); ++i) {
-        if(not series_[i].primary.has_value()) {
-            gpd.registerPlotter(built[i]);
-        }
-    }
-    return gpd;
-}
-
-/******************************************************************************/
 /*
  * The document of the plot as the given backend writes it, from the log's document (documentOf()).
  */
@@ -311,9 +266,8 @@ std::string GDataLog::plot(PlotBackend backend, const std::filesystem::path &plo
     case PlotBackend::OCTAVE:
         return emitOctave(document);
     case PlotBackend::CSV:
-        return emitData(document, DataFormat::CSV);
     case PlotBackend::NPZ:
-        return emitData(document, DataFormat::NPZ);
+        return emitData(document, backend);
     }
     return emitRoot(document, plot_name);
 }

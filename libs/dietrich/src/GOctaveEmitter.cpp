@@ -33,7 +33,6 @@
 #include "common/GEnumerate.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
-#include "dietrich/GPlotDesigner.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -55,22 +54,12 @@ namespace Gem::Dietrich {
 // per-name qualification. This affects lookup only within Gem::Dietrich.
 using namespace Gem::Common;
 
-/******************************************************************************/
-/**
- * The Octave / MATLAB script file extension.
- *
- * @return The string ".m"
- */
-std::string GOctaveEmitter::fileExtension() const {
-    return {".m"};
-}
-
 namespace {
 
 /** @brief The Octave backend, as the shared script driver (GPlotDetail.hpp) needs it */
 constexpr ScriptBackend OCTAVE_BACKEND{
     .with_histograms = true,
-    .where = "GOctaveEmitter::emitDocument()",
+    .where = "the Octave backend",
     .name = "Octave"
 };
 
@@ -188,7 +177,7 @@ std::string_view octaveLineStyle(LineStyle line_style) {
         return style;
     }
     throw GException(
-        GErrorStreamer() << "GOctaveEmitter: Octave has no line style \""
+        GErrorStreamer() << "the Octave backend: Octave has no line style \""
                          << Gem::Common::enumName(line_style)
                          << "\" (its styles are STRAIGHT, SHORT_DASHED, DOTTED and SHORT_DASH_DOT)"
                          << '\n'
@@ -197,7 +186,7 @@ std::string_view octaveLineStyle(LineStyle line_style) {
 
 /**
  * @brief Octave's line specification of a style: its line in its style ("-", "--", ...) with "o"
- * for markers, or "o" alone (also for a style of neither, which no plotter reports)
+ * for markers, or "o" alone (also for a style of neither, which drawStyleOf() never gives)
  */
 std::string octaveFormat(const GDrawStyle &style) {
     if(style.line) {
@@ -224,8 +213,8 @@ octaveEdges(const std::optional<std::tuple<double, double>> &range, const std::s
 }
 
 /**
- * @brief Emit the Octave plotting call(s) for ONE plotter into the current subplot (a
- * `hold on` is already in effect, so secondaries overlay). Data are written as inline
+ * @brief Emit the Octave plotting call(s) for ONE series into the current subplot (a
+ * `hold on` is already in effect, so overlays lie over the primary). Data are written as inline
  * row-vector literals; bin counts come from the plot spec. The calls end with `c_`, the colour
  * the series is drawn in, for its legend sample. The plotted objects carry no name: the legend
  * is built from samples of its own (with the gnuplot toolkit a named object would enter the
@@ -234,8 +223,7 @@ octaveEdges(const std::optional<std::tuple<double, double>> &range, const std::s
 // NOLINTNEXTLINE(readability-function-size) -- one switch over the plot kinds, each case the call that draws it
 std::string octPlotCall(const PadSeries &p, PlotKind k) {
     GClassicStream call;
-    // Columns in storage order (see plotSpec().columns). GGraph2ED's stored order is
-    // (x, ex, y, ey).
+    // Columns in the order of the spec's columns; a graph with errors stores (x, ex, y, ey).
     const auto &cols = p.columns;
     const GPlotSpec &spec = p.spec;
     // How the series is drawn: the one description its legend sample comes from as well.
@@ -243,23 +231,23 @@ std::string octPlotCall(const PadSeries &p, PlotKind k) {
     switch(k) {
     case PlotKind::GRAPH_2D: {
         if(style.fill) {
-            call << "h_ = area(" << bracketedRowCol(cols[0]) << ", " << bracketedRowCol(cols[1])
-                 << ");" << '\n'
+            call << "h_ = area(" << bracketedRow(cols[0]) << ", " << bracketedRow(cols[1]) << ");"
+                 << '\n'
                  << "c_ = get(h_, 'FaceColor');" << '\n'
                  << "if ischar(c_), co_ = get(gca, 'ColorOrder'); c_ = co_(1, :); end" << '\n';
         }
         else {
-            call << "h_ = plot(" << bracketedRowCol(cols[0]) << ", " << bracketedRowCol(cols[1])
-                 << ", '" << octaveFormat(style) << "'" << lineWidthArgument(p) << ");" << '\n'
+            call << "h_ = plot(" << bracketedRow(cols[0]) << ", " << bracketedRow(cols[1]) << ", '"
+                 << octaveFormat(style) << "'" << lineWidthArgument(p) << ");" << '\n'
                  << "c_ = get(h_, 'Color');" << '\n';
         }
     } break;
     case PlotKind::GRAPH_2D_ERR: {
         // Y-error bars only: a single errorbar() carrying BOTH x- and y-error is not
         // portable across base Octave and MATLAB, so the x-error column is omitted here.
-        call << "h_ = errorbar(" << bracketedRowCol(cols[0]) << ", " << bracketedRowCol(cols[2])
-             << ", " << bracketedRowCol(cols[3]) << ", '" << octaveFormat(style) << "'"
-             << lineWidthArgument(p) << ");" << '\n'
+        call << "h_ = errorbar(" << bracketedRow(cols[0]) << ", " << bracketedRow(cols[2]) << ", "
+             << bracketedRow(cols[3]) << ", '" << octaveFormat(style) << "'" << lineWidthArgument(p)
+             << ");" << '\n'
              << "c_ = get(h_, 'Color');" << '\n';
     } break;
     case PlotKind::GRAPH_3D: {
@@ -272,9 +260,9 @@ std::string octPlotCall(const PadSeries &p, PlotKind k) {
                 z_hi = z_lo + 1.; // a flat surface still needs a z range to be drawn in
             }
             const double plane = (proj == SurfaceProjection::FLOOR) ? z_lo : z_hi;
-            call << "x_ = " << bracketedRowCol(cols[0]) << ";" << '\n'
-                 << "y_ = " << bracketedRowCol(cols[1]) << ";" << '\n'
-                 << "z_ = " << bracketedRowCol(cols[2]) << ";" << '\n'
+            call << "x_ = " << bracketedRow(cols[0]) << ";" << '\n'
+                 << "y_ = " << bracketedRow(cols[1]) << ";" << '\n'
+                 << "z_ = " << bracketedRow(cols[2]) << ";" << '\n'
                  << "t_ = delaunay(x_, y_);" << '\n';
             if(drawsSurface(p)) {
                 call << "trisurf(t_, x_, y_, z_, 'EdgeColor', 'none');" << '\n';
@@ -289,9 +277,9 @@ std::string octPlotCall(const PadSeries &p, PlotKind k) {
         }
         else if(style.colour_map) {
             // A colour-mapped surface of its own drawing arguments (ROOT's SURF, COL, ...).
-            call << "x_ = " << bracketedRowCol(cols[0]) << ";" << '\n'
-                 << "y_ = " << bracketedRowCol(cols[1]) << ";" << '\n'
-                 << "z_ = " << bracketedRowCol(cols[2]) << ";" << '\n'
+            call << "x_ = " << bracketedRow(cols[0]) << ";" << '\n'
+                 << "y_ = " << bracketedRow(cols[1]) << ";" << '\n'
+                 << "z_ = " << bracketedRow(cols[2]) << ";" << '\n'
                  << "trisurf(delaunay(x_, y_), x_, y_, z_, 'EdgeColor', 'none');" << '\n'
                  << "colorbar;" << '\n'
                  << "view(3);" << '\n'
@@ -300,16 +288,16 @@ std::string octPlotCall(const PadSeries &p, PlotKind k) {
         else {
             if(castsFloorShadow(p)) {
                 // The points' shadows on the floor, small and grey, drawn before the points.
-                call << "xs_ = " << bracketedRowCol(cols[0]) << ";" << '\n'
-                     << "ys_ = " << bracketedRowCol(cols[1]) << ";" << '\n'
+                call << "xs_ = " << bracketedRow(cols[0]) << ";" << '\n'
+                     << "ys_ = " << bracketedRow(cols[1]) << ";" << '\n'
                      << "zl_ = zlim();" << '\n'
                      << "plot3(xs_, ys_, zl_(1) * ones(size(xs_)), '.', 'Color', [0.6 0.6 0.6], "
                         "'MarkerSize', 4);"
                      << '\n';
             }
             // Points (red, as ROOT draws them), a line through them, or a line alone.
-            call << "h_ = plot3(" << bracketedRowCol(cols[0]) << ", " << bracketedRowCol(cols[1])
-                 << ", " << bracketedRowCol(cols[2]) << ", '" << octaveFormat(style) << "'"
+            call << "h_ = plot3(" << bracketedRow(cols[0]) << ", " << bracketedRow(cols[1]) << ", "
+                 << bracketedRow(cols[2]) << ", '" << octaveFormat(style) << "'"
                  << (style.line ? "" : ", 'Color', 'r'")
                  << (style.markers ? ", 'MarkerSize', 3" : "") << lineWidthArgument(p) << ");"
                  << '\n'
@@ -322,27 +310,26 @@ std::string octPlotCall(const PadSeries &p, PlotKind k) {
     } break;
     case PlotKind::GRAPH_4D: {
         // 3-d scatter coloured by the w-component, with a colourbar.
-        call << "scatter3(" << bracketedRowCol(cols[0]) << ", " << bracketedRowCol(cols[1]) << ", "
-             << bracketedRowCol(cols[2]) << ", 36, " << bracketedRowCol(cols[3]) << ", 'filled');"
-             << '\n'
+        call << "scatter3(" << bracketedRow(cols[0]) << ", " << bracketedRow(cols[1]) << ", "
+             << bracketedRow(cols[2]) << ", 36, " << bracketedRow(cols[3]) << ", 'filled');" << '\n'
              << "colorbar;" << '\n'
              << "cm_ = colormap(); c_ = cm_(round(end / 2), :);" << '\n';
     } break;
     case PlotKind::HIST_1D:
     case PlotKind::HIST_1I: {
-        // A 1-d histogram of the raw samples (float64 or int32); same base call.
+        // A 1-d histogram of the raw samples (whole numbers for HIST_1I); same base call.
         // A histogram spec always carries its bin counts; the fallback is unreachable
         if(spec.range_x.has_value()) {
             // Binned over the fixed range: hist() takes the bin centres, and the samples outside
             // the range are left out (hist() would count them into the outermost bins).
             call << "e_ = " << octaveEdges(spec.range_x, "")
                  << spec.n_bins_x.value_or(DEFAULT_N_BINS) + 1 << ");" << '\n'
-                 << "d_ = " << bracketedRowCol(cols[0]) << "; d_ = d_(d_ >= e_(1) & d_ <= e_(end));"
+                 << "d_ = " << bracketedRow(cols[0]) << "; d_ = d_(d_ >= e_(1) & d_ <= e_(end));"
                  << '\n'
                  << "hist(d_, (e_(1:end - 1) + e_(2:end)) / 2);" << '\n';
         }
         else {
-            call << "hist(" << bracketedRowCol(cols[0]) << ", "
+            call << "hist(" << bracketedRow(cols[0]) << ", "
                  << spec.n_bins_x.value_or(DEFAULT_N_BINS) << ");" << '\n';
         }
         call << "b_ = findobj(gca, 'Type', 'patch'); c_ = get(b_(1), 'FaceColor');"
@@ -354,8 +341,8 @@ std::string octPlotCall(const PadSeries &p, PlotKind k) {
         // A base-only 2-d histogram: bin x and y with histc over linspace edges, sum
         // the counts with accumarray, and draw the grid with imagesc (hist3 is avoided
         // -- it needs the statistics toolbox / package).
-        call << "hx_ = " << bracketedRowCol(cols[0]) << "; hy_ = " << bracketedRowCol(cols[1])
-             << ";" << '\n'
+        call << "hx_ = " << bracketedRow(cols[0]) << "; hy_ = " << bracketedRow(cols[1]) << ";"
+             << '\n'
              << "nbx_ = " << spec.n_bins_x.value_or(DEFAULT_N_BINS)
              << "; nby_ = " << spec.n_bins_y.value_or(DEFAULT_N_BINS) << ";" << '\n'
              << "ex_ = " << octaveEdges(spec.range_x, "hx_") << "nbx_ + 1); "
@@ -381,28 +368,8 @@ std::string octPlotCall(const PadSeries &p, PlotKind k) {
 
 /******************************************************************************/
 /**
- * Emits a self-contained Octave / MATLAB (.m) script for the graph plotters (GGraph2D /
- * GGraph2ED / GGraph3D / GGraph4D) and the histogram plotters (GHistogram1D /
- * GHistogram1I / GHistogram2D). Any other plotter type (e.g. a function plotter) triggers a clear
- * GException. The script creates a figure and one `subplot` per pad, sets each
- * pad's axis labels and title and plots the pad's primary-and-secondary plotters into it
- * (with `hold on`). Only base Octave-and-MATLAB functions are used. It deliberately ends
- * WITHOUT a `print` / `saveas`, so it is terminal-agnostic: a validity harness (or the
- * caller) appends its own `print('-dpng', 'out.png')`.
- *
- * @param gpd The designer holding the plotters and canvas configuration
- * @return The complete Octave / MATLAB script as a string
- */
-std::string GOctaveEmitter::emitDocument(const GPlotDesigner &gpd) const {
-    return emitOctave(documentOf(gpd, gpd.plotters_cnt_, gpd.c_x_div_, gpd.c_y_div_));
-}
-
-/******************************************************************************/
-/**
- * The script of a document (see GOctaveEmitter::emitDocument()).
- *
- * @param document The document
- * @return The script
+ * The script of a document (see the declaration): per pad a `subplot`, its axis labels and title,
+ * and its series drawn into it (with `hold on`).
  */
 // NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity) -- one script, emitted line by line in the order Octave runs it
 std::string emitOctave(const PlotDocument &document) {
@@ -412,9 +379,8 @@ std::string emitOctave(const PlotDocument &document) {
 
     GClassicStream result;
 
-    // Validate ALL plotters (and their secondaries) up front, so a partial script is
-    // never produced for an unsupported plotter type; a 2-d and a 3-d plotter cannot
-    // share one pad.
+    // Validate ALL series (and their overlays) up front, so a partial script is never produced for
+    // an unsupported kind; a 2-d and a 3-d series cannot share one pad.
     validateScriptPads(document.pads, OCTAVE_BACKEND);
     warnPadOverflow(OCTAVE_BACKEND.where, document.canvas.label, document.pads.size(), max_plots);
 
@@ -425,8 +391,8 @@ std::string emitOctave(const PlotDocument &document) {
            << "figure();" << '\n'
            << '\n';
 
-    // Per pad: select the subplot, set labels/title, then plot the pad's primary-and-
-    // secondary plotters into it (secondaries overlay via the active `hold on`).
+    // Per pad: select the subplot, set labels/title, then plot the pad's series into it (the
+    // overlays lie over the primary via the active `hold on`).
     for(const auto &[idx, plot_pad] :
         Gem::Common::enumerate(document.pads) | std::views::take(max_plots)) {
         const PadSeries &p = plot_pad.primary();
@@ -451,7 +417,7 @@ std::string emitOctave(const PlotDocument &document) {
         }
         result << "title('" << octaveEscape(padTitleOf(p)) << "');" << '\n';
 
-        // The primary plotter, then any secondary plotters overlaid in the same pad; the colour
+        // The primary series, then its overlays in the same pad; the colour
         // each series is drawn in is kept for its legend sample.
         result << "cs_ = {};" << '\n' << octPlotCall(p, k) << "cs_{end + 1} = c_;" << '\n';
         for(const auto &sp : plot_pad.series | std::views::drop(1)) {

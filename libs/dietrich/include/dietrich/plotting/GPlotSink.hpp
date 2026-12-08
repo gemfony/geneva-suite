@@ -38,7 +38,7 @@
 // Geneva header files go here
 #include "common/record/GSink.hpp"
 #include "dietrich/plotting/GDataLog.hpp"
-#include "dietrich/plotting/GPlotEmitter.hpp" // PlotBackend
+#include "dietrich/plotting/GPlotEnums.hpp" // PlotBackend
 
 namespace Gem::Dietrich {
 

@@ -34,7 +34,7 @@
  * projections (GDataLog::declareProjection()). The
  * histogram data is drawn from the standard library's RNG. Rendered through the
  * three histogram-capable backends (ROOT, matplotlib, Octave). (Formula-driven
- * function plotters are shown separately in functions.cpp.)
+ * functions are shown separately in functions.cpp.)
  */
 
 #include <cmath>
