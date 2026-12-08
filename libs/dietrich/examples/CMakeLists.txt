@@ -35,7 +35,7 @@
 ################################################################################
 
 SET ( _DIETRICH_EXAMPLES
-	quickstart       # the modern GDataLog API: one series -> every backend
+	quickstart       # the GDataLog API: one series -> every backend
 	gallery          # one multi-pad canvas: graphs + histograms
 	overlays         # a primary and an overlay series; CURVE vs SCATTER plot modes
 	functions        # formula-driven functions (ROOT-only capability)

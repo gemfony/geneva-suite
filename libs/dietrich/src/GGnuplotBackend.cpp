@@ -46,9 +46,9 @@
 
 namespace Gem::Dietrich {
 
-// The plotting library builds on common's facilities (logging, serialization helpers,
-// exception types, makeMember, GClassicStream, ...); make them visible here without
-// per-name qualification. This affects lookup only within Gem::Dietrich.
+// The plotting library builds on common's facilities (logging, exception types, GClassicStream,
+// ...); make them visible here without per-name qualification. This affects lookup only within
+// Gem::Dietrich.
 using namespace Gem::Common;
 
 namespace {
@@ -479,7 +479,7 @@ std::string emitGnuplot(const PlotDocument &document) {
         cols,
         document.canvas.label,
         document.canvas.show_canvas_label,
-        document.canvas.indent
+        std::string{SCRIPT_INDENT}
     );
 
     return result.str();

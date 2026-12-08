@@ -160,7 +160,7 @@ struct PlotMarker {
 
 /******************************************************************************/
 /**
- * A first-class, serializable VALUE describing a plot: what kind of plot it is, its semantic role,
+ * A value describing a plot, describable as JSON (toJsonObject()): what kind of plot it is, its semantic role,
  * its labels, its drawing arguments and its column (axis) names. For histograms it also carries
  * the per-axis bin counts and ranges, for a function its formula, range and sampling, and for a
  * 4-d graph its marker sizes, and the markers drawn in its pad: what a backend needs to draw the
@@ -263,8 +263,7 @@ struct GPlotSpec {
      *
      * The member order is stable (kind, role, name, labels, axis scales, drawing_args, columns,
      * bins, ranges, then the settings of a function, a 4-d graph, a 3-d graph, a pad and a line, and
- * the markers),
-     * so the output is deterministic. A setting that is absent, or at its rule (a linear axis, no
+     * the markers), so the output is deterministic. A setting that is absent, or at its rule (a linear axis, no
      * arrows, no legend room), is left out, so the object of a plot that does not use a setting does
      * not mention it.
      *

@@ -54,9 +54,9 @@
 
 namespace Gem::Dietrich {
 
-// The plotting library builds on common's facilities (logging, serialization helpers,
-// exception types, makeMember, GClassicStream, ...); make them visible here without
-// per-name qualification. This affects lookup only within Gem::Dietrich.
+// The plotting library builds on common's facilities (logging, exception types, GClassicStream,
+// ...); make them visible here without per-name qualification. This affects lookup only within
+// Gem::Dietrich.
 using namespace Gem::Common;
 
 /******************************************************************************/

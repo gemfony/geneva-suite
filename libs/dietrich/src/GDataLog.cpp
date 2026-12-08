@@ -44,9 +44,9 @@
 
 namespace Gem::Dietrich {
 
-// The plotting library builds on common's facilities (logging, serialization helpers,
-// exception types, makeMember, GClassicStream, ...); make them visible here without
-// per-name qualification. This affects lookup only within Gem::Dietrich.
+// The plotting library builds on common's facilities (logging, exception types, GClassicStream,
+// ...); make them visible here without per-name qualification. This affects lookup only within
+// Gem::Dietrich.
 using namespace Gem::Common;
 
 /******************************************************************************/
@@ -221,13 +221,14 @@ void GDataLog::setCanvasDimensions(std::uint32_t x_dim, std::uint32_t y_dim) {
 
 /******************************************************************************/
 /**
- * Marks a series so its rows are sorted by the first column before rendering.
+ * Sets whether the rows of a series are sorted by their first value before rendering.
  *
- * @param id The series to sort
+ * @param id The series
+ * @param sort Whether its rows are sorted
  */
-void GDataLog::sortByFirstColumn(SeriesId id) {
+void GDataLog::setSortByFirstColumn(SeriesId id, bool sort) {
     Gem::Common::checkThat(id < series_.size(), "series id ", id, " is out of range");
-    series_[id].sort_first_column = true;
+    series_[id].sort_first_column = sort;
 }
 
 /******************************************************************************/
@@ -363,7 +364,7 @@ GPlotSpec const &GDataLog::spec(SeriesId id) const {
 
 /******************************************************************************/
 /**
- * The plot spec of a series, to be changed before the log is realized.
+ * The plot spec of a series, to be changed before the log is written.
  *
  * @param id The series
  * @return Its spec; valid until the next series is declared

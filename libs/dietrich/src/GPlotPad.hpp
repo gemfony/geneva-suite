@@ -43,6 +43,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace Gem::Dietrich {
@@ -73,6 +74,9 @@ struct PlotPad {
 };
 
 /******************************************************************************/
+/** @brief The indentation of a ROOT macro's or gnuplot script's lines */
+inline constexpr std::string_view SCRIPT_INDENT = "   ";
+
 /** The canvas a document draws its pads on. */
 struct PlotCanvas {
     std::string label;              ///< the canvas title
@@ -82,7 +86,6 @@ struct PlotCanvas {
     std::uint32_t y_dim = 768;      ///< height in pixels
     bool add_print_command = false; ///< whether a ROOT macro prints itself to a png
     bool show_canvas_label = true;  ///< whether the canvas label is the figure's title
-    std::string indent = "   ";     ///< the indentation of a ROOT macro's or gnuplot script's lines
 };
 
 /******************************************************************************/
@@ -191,7 +194,7 @@ emitMatplotlib(const PlotDocument &document, ScriptData data = ScriptData::LITER
  *
  * The manifest is the same in both: the canvas, each series' plot spec and place, and the script
  * the matplotlib backend writes for the figure, reading its columns from the export
- * (`scripts/gem_plot_render.py` runs it).
+ * (`scripts/gem_plot_render.py` writes it beside the export, and runs it with `--run-script`).
  *
  * @param document The document
  * @param backend CSV or NPZ

@@ -61,9 +61,9 @@
 
 namespace Gem::Dietrich {
 
-// The plotting library builds on common's facilities (logging, serialization helpers,
-// exception types, makeMember, GClassicStream, ...); make them visible here without
-// per-name qualification. This affects lookup only within Gem::Dietrich.
+// The plotting library builds on common's facilities (logging, exception types, GClassicStream,
+// ...); make them visible here without per-name qualification. This affects lookup only within
+// Gem::Dietrich.
 using namespace Gem::Common;
 
 namespace {
@@ -1872,7 +1872,7 @@ std::string canvasOf(
  */
 std::string emitRoot(const PlotDocument &document, const std::filesystem::path &plot_name) {
     const PlotCanvas &canvas = document.canvas;
-    const std::string &indent = canvas.indent;
+    const std::string indent{SCRIPT_INDENT};
 
     GClassicStream result;
     std::size_t const max_plots = canvas.x_div * canvas.y_div;

@@ -1426,7 +1426,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   - its modification for the generic tests becomes an optional, public, non-virtual
     `bool modifyForTest()`, always compiled. The roots carry one (`GGenome`,
     `GOptimizationAlgorithmBase`, `GPositionPersonalityTraits`, `GMonitorBase`,
-    `GConstraint`, `Gem::Dietrich::GBasePlotter`); a class that adds members
+    `GConstraint`); a class that adds members
     declares its own, calls its base's and changes its own members;
   - its `specificTests*` bodies become ordinary Catch2 test cases in its own test program;
   - the standard tests come from the installed header `common/testing/GStandardTests.hpp`
@@ -2157,7 +2157,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | the histogram constructors' bins and range | `n_bins_x` / `n_bins_y`, `range_x` / `range_y` (default `DEFAULT_N_BINS`, 10 bins) |
   | `GFunctionPlotter1D/2D` (formula, range, `setNSamplesX()` / `Y`) | kind `FUNCTION_1D` / `FUNCTION_2D`, `function`, `range_x` / `range_y`, `n_bins_x` / `n_bins_y` |
   | `GGraph4D::setMinMarkerSize()` / `setMaxMarkerSize()`, `setSmallWLargeMarker()`, `setNBest()` | `marker_size`, `small_w_large_marker`, `n_best` |
-  | `sortX()` | `GDataLog::sortByFirstColumn()` |
+  | `sortX()` | `GDataLog::setSortByFirstColumn(id, true)`; `false` switches it off again |
   | a projection of a 2-d histogram or a 3-d graph (`projectX()`, ...) | `GDataLog::declareProjection(source, column, n_bins)`: a 1-d histogram of one column, in its own pad |
   | a `GMarkerT` decorator | a `PlotMarker` in `GPlotSpec::markers` (with a height on a 3-d pad), drawn and labelled by every backend |
 

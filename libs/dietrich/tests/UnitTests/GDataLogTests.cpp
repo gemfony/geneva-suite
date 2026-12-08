@@ -906,8 +906,8 @@ TEST_CASE("ROOT and gnuplot draw the same content from one GPlotSpec", "[plottin
 }
 
 /******************************************************************************/
-// A log sorts a series by its first column before it is drawn, and its canvas settings -- the
-// pixel size and the print command of a ROOT macro -- reach the macro.
+// A log sorts a series by its first column before it is drawn when asked, and stops when told; its
+// canvas settings -- the pixel size and the print command of a ROOT macro -- reach the macro.
 TEST_CASE(
     "a data log sorts a series by its first column and prints itself when asked",
     "[plotting]"
@@ -919,7 +919,9 @@ TEST_CASE(
     log.append(id, 2., 1.);
     log.append(id, 0., 5.);
     log.append(id, 1., 3.); // deliberately out of x order
-    log.sortByFirstColumn(id);
+    CHECK_FALSE(log.sortsByFirstColumn(id));
+    log.setSortByFirstColumn(id, true);
+    CHECK(log.sortsByFirstColumn(id));
 
     const std::string m = log.plot(PlotBackend::ROOT, "progress.C");
     CHECK(m.contains("x_array__0[0] = 0;"));
@@ -930,6 +932,13 @@ TEST_CASE(
     CHECK(m.contains("cc->Print(\"progress.C.png\");"));
     // Without a file name there is no picture to name
     CHECK_FALSE(log.plot(PlotBackend::ROOT).contains("cc->Print("));
+
+    // Switched off again, the rows are drawn in the order they were appended
+    log.setSortByFirstColumn(id, false);
+    CHECK_FALSE(log.sortsByFirstColumn(id));
+    const std::string unsorted = log.plot(PlotBackend::ROOT);
+    CHECK(unsorted.contains("x_array__0[0] = 2;"));
+    CHECK(unsorted.contains("x_array__0[2] = 1;"));
 }
 
 /******************************************************************************/
@@ -2463,7 +2472,10 @@ TEST_CASE("a data log refuses unknown series and takes rows in every shape", "[p
         Catch::Matchers::ContainsSubstring("not a valid primary")
     );
     CHECK_THROWS_WITH(log.append(7, 1., 2.), Catch::Matchers::ContainsSubstring("out of range"));
-    CHECK_THROWS_WITH(log.sortByFirstColumn(7), Catch::Matchers::ContainsSubstring("out of range"));
+    CHECK_THROWS_WITH(
+        log.setSortByFirstColumn(7, true),
+        Catch::Matchers::ContainsSubstring("out of range")
+    );
 
     log.append(id, 1., 2., 3.);
     log.append(id, std::tuple<double, double, double>(4., 5., 6.));
@@ -2572,7 +2584,7 @@ TEST_CASE("every backend bins a histogram over its fixed range", "[plotting]") {
 /******************************************************************************/
 // The CSV manifest holds the canvas title and a series' name as JSON strings, so that a reader gets
 // back a name holding a quote, a backslash or text that looks like a key=value pair.
-TEST_CASE("the CSV export quotes names so that a reader gets them back", "[plotting]") {
+TEST_CASE("the manifest holds names as JSON strings that a reader gets back", "[plotting]") {
     const std::string s =
         padLog(
             {Series{specOf(PlotKind::GRAPH_2D, R"(fit "A" pad=3 of \5)"), {{1.0, 2.0}}}},

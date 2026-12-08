@@ -224,7 +224,6 @@ constexpr auto gem_enum_names(LegendPosition) {
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
-/******************************************************************************/
 /**
  * What a data log is written as (GDataLog::plot(), GDataLog::writeToFile()): ROOT (the default)
  * writes a ROOT macro and draws every plot kind; GNUPLOT a gnuplot script of the graphs;

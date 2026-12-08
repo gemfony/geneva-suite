@@ -332,7 +332,7 @@ TEST_CASE(
 
 // ---------------------------------------------------------------------------
 // Re-entry: a target whose own path logs again through GEM_LOGGER on the same thread (a record
-// sink's backup warning, a plot emitter's warning). The inner call must not lock the logger's
+// sink's backup warning, a plot sink's warning). The inner call must not lock the logger's
 // mutex a second time -- a deadlock -- and must not reach the targets; it goes to std::cerr.
 
 namespace {

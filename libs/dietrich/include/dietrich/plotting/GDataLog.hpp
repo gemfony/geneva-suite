@@ -50,7 +50,8 @@ namespace Gem::Dietrich {
  * ordered list of series. A primary series occupies its own pad; an overlay series
  * shares a primary's pad. Data is appended row by row (one value per column). At the
  * end any backend writes the log (plot(), writeToFile()) -- so the backend choice is orthogonal
- * to the data collection.
+ * to the data collection. A series is not removed: its id is its place, which overlays and
+ * projections name.
  */
 class GDataLog {
 public:
@@ -97,9 +98,10 @@ public:
     void append(SeriesId id, const std::tuple<double, double, double, double> &row);
 
     /**
-     * @brief Marks a series so its data is sorted by the first column before rendering
+     * @brief Sets whether the rows of a series are sorted by their first value before rendering
+     * (unsorted by default)
      */
-    void sortByFirstColumn(SeriesId id);
+    void setSortByFirstColumn(SeriesId id, bool sort);
 
     /***************************************************************************/
     /** @brief Sets the canvas pixel dimensions (1024 x 768 unless set) */
@@ -149,7 +151,7 @@ public:
     /** @brief The plot spec of a series */
     [[nodiscard]] GPlotSpec const &spec(SeriesId id) const;
     /**
-     * @brief The plot spec of a series, to be changed before the log is realized (e.g. the bins
+     * @brief The plot spec of a series, to be changed before the log is written (e.g. the bins
      * of a histogram fitted to its data); valid until the next series is declared
      */
     [[nodiscard]] GPlotSpec &spec(SeriesId id);
@@ -157,7 +159,7 @@ public:
     [[nodiscard]] std::vector<std::vector<double>> const &rows(SeriesId id) const;
     /** @return The primary whose pad a series overlays; none for a primary */
     [[nodiscard]] std::optional<SeriesId> primaryOf(SeriesId id) const;
-    /** @return Whether the rows of a series are sorted by their first value (sortByFirstColumn()) */
+    /** @return Whether the rows of a series are sorted by their first value (setSortByFirstColumn()) */
     [[nodiscard]] bool sortsByFirstColumn(SeriesId id) const;
 
 private:
