@@ -106,109 +106,84 @@ inline std::size_t columnSize(const GPlotColumn &c) {
 }
 
 /******************************************************************************/
-// The shared driver of the script backends (gnuplot / matplotlib / Octave). The three emitters used
-// to carry a private copy of this whole skeleton each (kind enum, classification, the up-front pad
-// validation, the pad-overflow warning, the column literal); only the per-kind plotting calls are
-// genuinely backend-specific and stay in the emitters.
+// The shared driver of the script backends (gnuplot / matplotlib / Octave): what each supports, the
+// up-front pad validation and the pad-overflow warning; only the per-kind plotting calls are
+// backend-specific and stay in the emitters.
 
 /**
- * @brief The plotter kinds the script backends understand. gnuplot supports only the graph kinds;
- * matplotlib and Octave additionally support the histograms.
+ * @brief A script backend as the shared driver needs it: what it draws, and how its error texts
+ * name it
  */
-enum class ScriptKind : std::uint8_t {
-    G2D,
-    G2ED,
-    G3D,
-    G4D,
-    HIST1D,
-    HIST1I,
-    HIST2D
+struct ScriptBackend {
+    bool with_histograms = false; ///< whether it draws the histogram kinds (gnuplot does not)
+    std::string_view where;       ///< the function its error texts report
+    std::string_view name;        ///< its name in error texts
 };
 
 /**
- * @brief Classify a plotter for a script backend by its reported plotSpec().kind
+ * @brief The kind of a plotter, as a script backend draws it: its reported plotSpec().kind
  *
  * Throws for a plotter kind outside the backend's support set, directing the caller to the ROOT
  * backend (which supports every plotter type).
  *
- * @param p The plotter to classify
- * @param with_histograms Whether the backend supports the histogram kinds (false for gnuplot)
- * @param where The backend function reported in the error text (e.g. "GMatplotlibEmitter::emitDocument()")
- * @param backend_name The backend noun reported in the error text (e.g. "matplotlib")
- * @return The backend-level kind of the plotter
+ * @param p The plotter
+ * @param backend The backend the script is written for
+ * @return The plotter's kind: a graph, or a histogram where the backend draws histograms
  */
-inline ScriptKind classifyForScript(
-    const GBasePlotter &p,
-    bool with_histograms,
-    std::string_view where,
-    std::string_view backend_name
-) {
-    switch(p.plotSpec().kind) {
+inline PlotKind scriptKindOf(const GBasePlotter &p, const ScriptBackend &backend) {
+    const PlotKind kind = p.plotSpec().kind;
+    switch(kind) {
     case PlotKind::GRAPH_2D:
-        return ScriptKind::G2D;
     case PlotKind::GRAPH_2D_ERR:
-        return ScriptKind::G2ED;
     case PlotKind::GRAPH_3D:
-        return ScriptKind::G3D;
     case PlotKind::GRAPH_4D:
-        return ScriptKind::G4D;
-    case PlotKind::HIST_2D:
-        if(with_histograms) {
-            return ScriptKind::HIST2D;
-        }
-        break;
+        return kind;
     case PlotKind::HIST_1D:
-        if(with_histograms) {
-            return ScriptKind::HIST1D;
-        }
-        break;
     case PlotKind::HIST_1I:
-        if(with_histograms) {
-            return ScriptKind::HIST1I;
+    case PlotKind::HIST_2D:
+        if(backend.with_histograms) {
+            return kind;
         }
         break;
-    default:
+    case PlotKind::FUNCTION_1D:
+    case PlotKind::FUNCTION_2D:
         break;
     }
     throw Gem::Common::GException(
-        Gem::Common::GErrorStreamer() << "In " << where << ": Error!" << '\n'
-                                      << "the " << backend_name << " backend does not support "
+        Gem::Common::GErrorStreamer() << "In " << backend.where << ": Error!" << '\n'
+                                      << "the " << backend.name << " backend does not support "
                                       << p.plotterName() << "; use the ROOT backend for it" << '\n'
     );
 }
 
 /** @brief Whether a plotter of the given kind is drawn into a 3-d pad. */
-inline bool isThreeDimensionalScript(ScriptKind k) {
-    return k == ScriptKind::G3D || k == ScriptKind::G4D;
+inline bool isThreeDimensionalScript(PlotKind k) {
+    return k == PlotKind::GRAPH_3D || k == PlotKind::GRAPH_4D;
 }
 
 /**
  * @brief Up-front validation of every registered plotter (and its secondaries) for a script backend
  *
- * Ensures every plotter is classifiable (so a partial script is never produced for an unsupported
- * plotter type) and that a 2-d and a 3-d plotter do not share one pad (one is a flat pad, the other
- * a 3-d pad).
+ * Ensures every plotter is drawn by the backend (so a partial script is never produced for an
+ * unsupported plotter type) and that a 2-d and a 3-d plotter do not share one pad (one is a flat
+ * pad, the other a 3-d pad).
  *
  * @param plotters The designer's registered plotters
- * @param with_histograms Whether the backend supports the histogram kinds (false for gnuplot)
- * @param where The backend function reported in error texts
- * @param backend_name The backend noun reported in error texts
+ * @param backend The backend the script is written for
  */
 inline void validateScriptPads(
     const std::vector<std::shared_ptr<GBasePlotter>> &plotters,
-    bool with_histograms,
-    std::string_view where,
-    std::string_view backend_name
+    const ScriptBackend &backend
 ) {
     for(const auto &p : plotters) {
-        const ScriptKind k = classifyForScript(*p, with_histograms, where, backend_name);
+        const PlotKind k = scriptKindOf(*p, backend);
         for(const auto &sp : p->secondaryPlotters()) {
-            const ScriptKind sk = classifyForScript(*sp, with_histograms, where, backend_name);
+            const PlotKind sk = scriptKindOf(*sp, backend);
             if(sp->plotSpec().projection.value_or(SurfaceProjection::NONE) !=
                SurfaceProjection::NONE) {
                 throw Gem::Common::GException(
                     Gem::Common::GErrorStreamer()
-                    << "In " << where << ": Error!" << '\n'
+                    << "In " << backend.where << ": Error!" << '\n'
                     << "an overlay (" << sp->plotterName() << ") requests a surface projection -- "
                     << "only the primary plot of a pad can be drawn as a projected surface" << '\n'
                 );
@@ -216,8 +191,8 @@ inline void validateScriptPads(
             if(isThreeDimensionalScript(k) != isThreeDimensionalScript(sk)) {
                 throw Gem::Common::GException(
                     Gem::Common::GErrorStreamer()
-                    << "In " << where << ": Error!" << '\n'
-                    << "a 2-d and a 3-d graph cannot share a single " << backend_name << " pad ("
+                    << "In " << backend.where << ": Error!" << '\n'
+                    << "a 2-d and a 3-d graph cannot share a single " << backend.name << " pad ("
                     << p->plotterName() << " vs. " << sp->plotterName() << ")" << '\n'
                 );
             }

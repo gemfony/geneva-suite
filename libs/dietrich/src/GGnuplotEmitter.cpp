@@ -34,6 +34,7 @@
 #include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GCommonInterfaceT.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp"
+#include "common/GEnumerate.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
@@ -53,6 +54,7 @@
 #include <limits>
 #include <locale>
 #include <memory>
+#include <numeric>
 #include <optional>
 #include <ostream>
 #include <ranges>
@@ -79,6 +81,13 @@ std::string GGnuplotEmitter::fileExtension() const {
 }
 
 namespace {
+
+/** @brief The gnuplot backend, as the shared script driver (GPlotDetail.hpp) needs it */
+constexpr ScriptBackend GNUPLOT_BACKEND{
+    .with_histograms = false,
+    .where = "GGnuplotEmitter::emitDocument()",
+    .name = "gnuplot"
+};
 
 /**
  * Grid nodes per axis onto which a projected surface's scattered points are interpolated, unless
@@ -125,7 +134,7 @@ std::string_view gnuplotDashType(LineStyle line_style) {
  * @p title is the dataset's key clause: `title "..."` for a series the pad's legend lists,
  * `notitle` for any other (see keyClause()).
  */
-std::string datasetSpec(const GBasePlotter &p, ScriptKind k, const std::string &title) {
+std::string datasetSpec(const GBasePlotter &p, PlotKind k, const std::string &title) {
     GClassicStream spec;
     // How the series is drawn (GBasePlotter::drawStyle()); gnuplot's key draws its sample from it.
     const GDrawStyle style = p.drawStyle();
@@ -136,24 +145,24 @@ std::string datasetSpec(const GBasePlotter &p, ScriptKind k, const std::string &
         return style.markers ? "linespoints" : "lines";
     }();
     switch(k) {
-    case ScriptKind::G2D:
+    case PlotKind::GRAPH_2D:
         spec << "with " << (style.fill ? "filledcurves y1=0" : lines_points) << " " << title;
         break;
-    case ScriptKind::G2ED:
+    case PlotKind::GRAPH_2D_ERR:
         spec << "with " << (style.line ? "xyerrorlines" : "xyerrorbars") << " " << title;
         break;
-    case ScriptKind::G3D:
+    case PlotKind::GRAPH_3D:
         // A colour map of the graph's own drawing arguments is drawn as its points: gnuplot's
         // pm3d needs gridded data (a projection gives it).
         spec << "with " << (style.colour_map ? "points pointtype 7" : lines_points) << " " << title;
         break;
-    case ScriptKind::G4D:
+    case PlotKind::GRAPH_4D:
         spec << "using 1:2:3:4 with points palette pointtype 7 " << title;
         break;
     default: // unreachable: validateScriptPads rejected the histogram kinds up front
         break;
     }
-    if(p.lineWidth() > 0 && (k == ScriptKind::G2D || k == ScriptKind::G2ED)) {
+    if(p.lineWidth() > 0 && (k == PlotKind::GRAPH_2D || k == PlotKind::GRAPH_2D_ERR)) {
         spec << " linewidth " << p.lineWidth();
     }
     if(const auto dashes = gnuplotDashType(style.line_style); not dashes.empty()) {
@@ -198,51 +207,26 @@ std::string_view gnuplotKeyPosition(LegendPosition position) {
 
 /**
  * @brief A plotter's data rows (one point per line). Used as the body of a gnuplot `$Dn << EOD`
- * datablock, so it carries no `e`/`EOD` terminator -- the caller adds it.
+ * datablock, so it carries no `e`/`EOD` terminator -- the caller adds it. The columns are written
+ * in storage order (see plotSpec().columns), except for a graph with errors, whose stored
+ * (x, ex, y, ey) becomes the `x y xdelta ydelta` that gnuplot's xyerrorbars style expects. The
+ * graph plotters store doubles only.
  */
-std::string datasetRows(const GBasePlotter &p, ScriptKind k, const std::string &indent) {
+std::string datasetRows(const GBasePlotter &p, PlotKind k, const std::string &indent) {
     GClassicStream rows;
-    // Columns come back in storage order (see plotSpec().columns); the gnuplot row
-    // layout is the same EXCEPT GGraph2ED, whose stored (x, ex, y, ey) is re-ordered
-    // to the `x y xdelta ydelta` that the xyerrorbars style expects.
-    // Graph plotters are always float64, so each column is read as a double vector.
     const auto cols = p.dataColumns();
-    switch(k) {
-    case ScriptKind::G2D: {
-        const auto &x = asDoubleColumn(cols[0]);
-        const auto &y = asDoubleColumn(cols[1]);
-        for(std::size_t i = 0; i < x.size(); ++i) {
-            rows << indent << x[i] << ' ' << y[i] << '\n';
+    std::vector<std::size_t> order(cols.size());
+    std::ranges::iota(order, std::size_t{0});
+    if(k == PlotKind::GRAPH_2D_ERR) {
+        order = {0, 2, 1, 3};
+    }
+    const std::size_t n = cols.empty() ? 0 : asDoubleColumn(cols[0]).size();
+    for(std::size_t i = 0; i < n; ++i) {
+        rows << indent;
+        for(const auto &[pos, c] : Gem::Common::enumerate(order)) {
+            rows << (pos == 0 ? "" : " ") << asDoubleColumn(cols[c])[i];
         }
-    } break;
-    case ScriptKind::G2ED: {
-        const auto &x = asDoubleColumn(cols[0]);
-        const auto &ex = asDoubleColumn(cols[1]);
-        const auto &y = asDoubleColumn(cols[2]);
-        const auto &ey = asDoubleColumn(cols[3]);
-        for(std::size_t i = 0; i < x.size(); ++i) {
-            rows << indent << x[i] << ' ' << y[i] << ' ' << ex[i] << ' ' << ey[i] << '\n';
-        }
-    } break;
-    case ScriptKind::G3D: {
-        const auto &x = asDoubleColumn(cols[0]);
-        const auto &y = asDoubleColumn(cols[1]);
-        const auto &z = asDoubleColumn(cols[2]);
-        for(std::size_t i = 0; i < x.size(); ++i) {
-            rows << indent << x[i] << ' ' << y[i] << ' ' << z[i] << '\n';
-        }
-    } break;
-    case ScriptKind::G4D: {
-        const auto &x = asDoubleColumn(cols[0]);
-        const auto &y = asDoubleColumn(cols[1]);
-        const auto &z = asDoubleColumn(cols[2]);
-        const auto &w = asDoubleColumn(cols[3]);
-        for(std::size_t i = 0; i < x.size(); ++i) {
-            rows << indent << x[i] << ' ' << y[i] << ' ' << z[i] << ' ' << w[i] << '\n';
-        }
-    } break;
-    default: // unreachable: validateScriptPads rejected the histogram kinds up front
-        break;
+        rows << '\n';
     }
     return rows.str();
 }
@@ -277,14 +261,8 @@ void emitDatablocks(
             pad.push_back(sp.get());
         }
         for(const auto *dp : pad) {
-            result
-                << "$D" << db_idx << " << EOD" << '\n'
-                << datasetRows(
-                       *dp,
-                       classifyForScript(*dp, false, "GGnuplotEmitter::emitDocument()", "gnuplot"),
-                       ""
-                   )
-                << "EOD" << '\n';
+            result << "$D" << db_idx << " << EOD" << '\n'
+                   << datasetRows(*dp, scriptKindOf(*dp, GNUPLOT_BACKEND), "") << "EOD" << '\n';
             // A projected surface is drawn with pm3d, which needs gridded data: the scattered points
             // are interpolated onto a regular grid ONCE, into $Gn, and the gridding is switched off
             // again so that the pad's overlays keep their own points.
@@ -352,8 +330,7 @@ void emitMultiplot(
             break;
         }
 
-        const ScriptKind k =
-            classifyForScript(*p, false, "GGnuplotEmitter::emitDocument()", "gnuplot");
+        const PlotKind k = scriptKindOf(*p, GNUPLOT_BACKEND);
         const bool three_d = isThreeDimensionalScript(k);
 
         // Per-pad axis labels and title.
@@ -388,7 +365,7 @@ void emitMultiplot(
         }
 
         // GGraph4D maps its w-component to a colour palette.
-        if(k == ScriptKind::G4D) {
+        if(k == PlotKind::GRAPH_4D) {
             result << indent << "set palette" << '\n';
         }
 
@@ -445,12 +422,7 @@ void emitMultiplot(
                 result << "$D" << db_ref << ' '
                        << datasetSpec(
                               *pad[i],
-                              classifyForScript(
-                                  *pad[i],
-                                  false,
-                                  "GGnuplotEmitter::emitDocument()",
-                                  "gnuplot"
-                              ),
+                              scriptKindOf(*pad[i], GNUPLOT_BACKEND),
                               keyClause(entries, i)
                           );
             }
@@ -501,13 +473,8 @@ std::string GGnuplotEmitter::emitDocument(const GPlotDesigner &gpd) const {
     // Validate ALL plotters (and their secondaries) up front, so a partial script is
     // never produced for an unsupported plotter type (the gnuplot backend supports only
     // the graph plotters); a 2-d and a 3-d graph cannot share one pad.
-    validateScriptPads(gpd.plotters_cnt_, false, "GGnuplotEmitter::emitDocument()", "gnuplot");
-    warnPadOverflow(
-        "GGnuplotEmitter::emitDocument()",
-        gpd.canvasLabel(),
-        gpd.plotters_cnt_.size(),
-        max_plots
-    );
+    validateScriptPads(gpd.plotters_cnt_, GNUPLOT_BACKEND);
+    warnPadOverflow(GNUPLOT_BACKEND.where, gpd.canvasLabel(), gpd.plotters_cnt_.size(), max_plots);
 
     // gnuplot cannot read an inline `'-'` dataset from inside a `set multiplot` block, so every dataset
     // is emitted up front as a named `$Dn` datablock (pass 1) and referenced from the plot commands in

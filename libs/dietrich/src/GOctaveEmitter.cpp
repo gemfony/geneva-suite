@@ -81,6 +81,13 @@ std::string GOctaveEmitter::fileExtension() const {
 
 namespace {
 
+/** @brief The Octave backend, as the shared script driver (GPlotDetail.hpp) needs it */
+constexpr ScriptBackend OCTAVE_BACKEND{
+    .with_histograms = true,
+    .where = "GOctaveEmitter::emitDocument()",
+    .name = "Octave"
+};
+
 /******************************************************************************/
 // Helpers backing the Octave / MATLAB backend. The classification / validation /
 // column-literal skeleton is the shared script-backend driver in GPlotDetail.hpp;
@@ -193,7 +200,7 @@ octaveEdges(const std::optional<std::tuple<double, double>> &range, const std::s
  * key a second time).
  */
 // NOLINTNEXTLINE(readability-function-size) -- one switch over the plot kinds, each case the call that draws it
-std::string octPlotCall(const GBasePlotter &p, ScriptKind k) {
+std::string octPlotCall(const GBasePlotter &p, PlotKind k) {
     GClassicStream call;
     // Columns in storage order (see plotSpec().columns). GGraph2ED's stored order is
     // (x, ex, y, ey).
@@ -202,7 +209,7 @@ std::string octPlotCall(const GBasePlotter &p, ScriptKind k) {
     // How the series is drawn: the one description its legend sample comes from as well.
     const GDrawStyle style = scriptStyle(p);
     switch(k) {
-    case ScriptKind::G2D: {
+    case PlotKind::GRAPH_2D: {
         if(style.fill) {
             call << "h_ = area(" << bracketedRowCol(cols[0]) << ", " << bracketedRowCol(cols[1])
                  << ");" << '\n'
@@ -215,7 +222,7 @@ std::string octPlotCall(const GBasePlotter &p, ScriptKind k) {
                  << "c_ = get(h_, 'Color');" << '\n';
         }
     } break;
-    case ScriptKind::G2ED: {
+    case PlotKind::GRAPH_2D_ERR: {
         // Y-error bars only: a single errorbar() carrying BOTH x- and y-error is not
         // portable across base Octave and MATLAB, so the x-error column is omitted here.
         call << "h_ = errorbar(" << bracketedRowCol(cols[0]) << ", " << bracketedRowCol(cols[2])
@@ -223,7 +230,7 @@ std::string octPlotCall(const GBasePlotter &p, ScriptKind k) {
              << lineWidthArgument(p) << ");" << '\n'
              << "c_ = get(h_, 'Color');" << '\n';
     } break;
-    case ScriptKind::G3D: {
+    case PlotKind::GRAPH_3D: {
         if(const SurfaceProjection proj = projectionOf(p); proj != SurfaceProjection::NONE) {
             // A triangulated surface over the scattered (x, y) points, and the same colour map
             // as a flat triangulation at the floor or ceiling of the box (coloured by z); the z
@@ -281,7 +288,7 @@ std::string octPlotCall(const GBasePlotter &p, ScriptKind k) {
                  << "view(3);" << '\n';
         }
     } break;
-    case ScriptKind::G4D: {
+    case PlotKind::GRAPH_4D: {
         // 3-d scatter coloured by the w-component, with a colourbar.
         call << "scatter3(" << bracketedRowCol(cols[0]) << ", " << bracketedRowCol(cols[1]) << ", "
              << bracketedRowCol(cols[2]) << ", 36, " << bracketedRowCol(cols[3]) << ", 'filled');"
@@ -289,8 +296,8 @@ std::string octPlotCall(const GBasePlotter &p, ScriptKind k) {
              << "colorbar;" << '\n'
              << "cm_ = colormap(); c_ = cm_(round(end / 2), :);" << '\n';
     } break;
-    case ScriptKind::HIST1D:
-    case ScriptKind::HIST1I: {
+    case PlotKind::HIST_1D:
+    case PlotKind::HIST_1I: {
         // A 1-d histogram of the raw samples (float64 or int32); same base call.
         // A histogram spec always carries its bin counts; the fallback is unreachable
         if(spec.range_x.has_value()) {
@@ -311,7 +318,7 @@ std::string octPlotCall(const GBasePlotter &p, ScriptKind k) {
              // bars coloured from the colour map name no colour of their own
              << "if ischar(c_), cm_ = colormap(); c_ = cm_(round(end / 2), :); end" << '\n';
     } break;
-    case ScriptKind::HIST2D: {
+    case PlotKind::HIST_2D: {
         // A base-only 2-d histogram: bin x and y with histc over linspace edges, sum
         // the counts with accumarray, and draw the grid with imagesc (hist3 is avoided
         // -- it needs the statistics toolbox / package).
@@ -331,6 +338,9 @@ std::string octPlotCall(const GBasePlotter &p, ScriptKind k) {
              << "imagesc([ex_(1) ex_(end)], [ey_(1) ey_(end)], cnt_'); axis xy; colorbar;" << '\n'
              << "cm_ = colormap(); c_ = cm_(round(end / 2), :);" << '\n';
     } break;
+    case PlotKind::FUNCTION_1D:
+    case PlotKind::FUNCTION_2D:
+        break; // refused by scriptKindOf()
     }
     return call.str();
 }
@@ -362,13 +372,8 @@ std::string GOctaveEmitter::emitDocument(const GPlotDesigner &gpd) const {
     // Validate ALL plotters (and their secondaries) up front, so a partial script is
     // never produced for an unsupported plotter type; a 2-d and a 3-d plotter cannot
     // share one pad.
-    validateScriptPads(gpd.plotters_cnt_, true, "GOctaveEmitter::emitDocument()", "Octave");
-    warnPadOverflow(
-        "GOctaveEmitter::emitDocument()",
-        gpd.canvasLabel(),
-        gpd.plotters_cnt_.size(),
-        max_plots
-    );
+    validateScriptPads(gpd.plotters_cnt_, OCTAVE_BACKEND);
+    warnPadOverflow(OCTAVE_BACKEND.where, gpd.canvasLabel(), gpd.plotters_cnt_.size(), max_plots);
 
     // Preamble: the canvas title as a leading comment (sgtitle is version-fragile, so it is
     // not emitted as a call; a figure that leaves the title out therefore looks the same), then
@@ -383,8 +388,7 @@ std::string GOctaveEmitter::emitDocument(const GPlotDesigner &gpd) const {
         Gem::Common::enumerate(gpd.plotters_cnt_) | std::views::take(max_plots)) {
         const std::size_t pad_idx = static_cast<std::size_t>(idx) + 1; // subplot indices start at 1
 
-        const ScriptKind k =
-            classifyForScript(*p, true, "GOctaveEmitter::emitDocument()", "Octave");
+        const PlotKind k = scriptKindOf(*p, OCTAVE_BACKEND);
         const bool three_d = isThreeDimensionalScript(k);
 
         result << "subplot(" << rows << ", " << cols << ", " << pad_idx << "); hold on;" << '\n';
@@ -407,11 +411,8 @@ std::string GOctaveEmitter::emitDocument(const GPlotDesigner &gpd) const {
         // each series is drawn in is kept for its legend sample.
         result << "cs_ = {};" << '\n' << octPlotCall(*p, k) << "cs_{end + 1} = c_;" << '\n';
         for(const auto &sp : p->secondaryPlotters()) {
-            result << octPlotCall(
-                          *sp,
-                          classifyForScript(*sp, true, "GOctaveEmitter::emitDocument()", "Octave")
-                      )
-                   << "cs_{end + 1} = c_;" << '\n';
+            result << octPlotCall(*sp, scriptKindOf(*sp, OCTAVE_BACKEND)) << "cs_{end + 1} = c_;"
+                   << '\n';
         }
         // The legend the description lists (scriptLegendEntries()). Its samples are line objects
         // of their own, drawn at no point (NaN) in the series' colour as the description says --
