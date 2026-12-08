@@ -589,6 +589,30 @@ void emitRootTitle(
     }
 }
 
+/**
+ * @brief ROOT's draw options of a 2-d histogram that the ROOT backend lays over the pad's primary
+ * with "same" when an overlay names one of them as its drawing arguments
+ */
+constexpr std::array<std::string_view, 17> ROOT_2D_OPTIONS{
+    "SURF1",
+    "SURF2Z",
+    "SURF3",
+    "SURF4",
+    "CONTZ",
+    "CONT1",
+    "CONT2",
+    "CONT3",
+    "TEXT",
+    "SCAT",
+    "BOX",
+    "ARR",
+    "COLZ",
+    "LEGO",
+    "LEGO1",
+    "SURF1POL",
+    "SURF1CYL"
+};
+
 /** @brief The offset of an axis title of a 3-d graph seen from above (a colour map or contours) */
 constexpr double GRAPH_3D_FLAT_TITLE_OFFSET = 1.25;
 
@@ -757,9 +781,9 @@ std::string drawOptionOf(const RootSeries &s) {
         }
         return s.secondary ? "same" : "";
     case PlotKind::HIST_2D:
-        // Drawing arguments that name one of ROOT's 2-d options (DrawOption2D) are laid over the pad's
-        // primary with "same"; any others are taken as they are.
-        if(own.empty() or Gem::Common::enumFromName<DrawOption2D>(own).has_value()) {
+        // Drawing arguments that are one of ROOT's 2-d options are laid over the pad's primary with
+        // "same"; any others are taken as they are.
+        if(own.empty() or std::ranges::contains(ROOT_2D_OPTIONS, std::string_view{own})) {
             return s.secondary ? own + ",same" : own;
         }
         return own;

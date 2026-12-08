@@ -2151,7 +2151,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   |---|---|
   | `setPlotLabel()`, `setXAxisLabel()` (Y, Z), `setXAxisLogarithmic()` (Y) | `name`, `x_label` (`y_label`, `z_label`), `x_log` (`y_log`) |
   | `setPlotMode()`, `setLineWidth()`, `setLineStyle()`, `setDrawArrows()` | `plot_mode`, `line_width`, `line_style`, `arrows` |
-  | `setDrawingArguments()`, `GHistogram2D::setDrawOption()` | `drawing_args` (a 2-d option by its `DrawOption2D` name) |
+  | `setDrawingArguments()`, `GHistogram2D::setDrawOption()` with `DrawOption2D` | `drawing_args`, ROOT's draw option as its string (`"SURF1"`, `"COLZ"`, ...); `DrawOption2D` was removed |
   | `setSurfaceProjection()`, `setDrawSurface()`, `setFloorShadow()`, `setSurfaceResolution()` | `projection`, `surface`, `floor_shadow`, `n_bins_x` / `n_bins_y` |
   | `setLegendPosition()`, `setLegendRoom()`, `setPadTitle()` | `legend`, `legend_room`, `pad_title` |
   | the histogram constructors' bins and range | `n_bins_x` / `n_bins_y`, `range_x` / `range_y` (default `DEFAULT_N_BINS`, 10 bins) |

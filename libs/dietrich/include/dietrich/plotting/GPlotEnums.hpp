@@ -224,54 +224,6 @@ constexpr auto gem_enum_names(LegendPosition) {
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
-/**
- * An enum for 2D-drawing options
- */
-enum class DrawOption2D : ENUMBASETYPE {
-    EMPTY = 0,
-    SURF1 = 1,
-    SURF2Z = 2,
-    SURF3 = 3,
-    SURF4 = 4,
-    CONTZ = 5,
-    CONT1 = 6,
-    CONT2 = 7,
-    CONT3 = 8,
-    TEXT = 9,
-    SCAT = 10,
-    BOX = 11,
-    ARR = 12,
-    COLZ = 13,
-    LEGO = 14,
-    LEGO1 = 15,
-    SURF1POL = 16,
-    SURF1CYL = 17
-};
-
-/** @brief The names of the 2-d drawing options: ROOT's draw options ("" for EMPTY) */
-constexpr auto gem_enum_names(DrawOption2D) {
-    return std::to_array<std::pair<DrawOption2D, std::string_view>>(
-        {{DrawOption2D::EMPTY, ""},
-         {DrawOption2D::SURF1, "SURF1"},
-         {DrawOption2D::SURF2Z, "SURF2Z"},
-         {DrawOption2D::SURF3, "SURF3"},
-         {DrawOption2D::SURF4, "SURF4"},
-         {DrawOption2D::CONTZ, "CONTZ"},
-         {DrawOption2D::CONT1, "CONT1"},
-         {DrawOption2D::CONT2, "CONT2"},
-         {DrawOption2D::CONT3, "CONT3"},
-         {DrawOption2D::TEXT, "TEXT"},
-         {DrawOption2D::SCAT, "SCAT"},
-         {DrawOption2D::BOX, "BOX"},
-         {DrawOption2D::ARR, "ARR"},
-         {DrawOption2D::COLZ, "COLZ"},
-         {DrawOption2D::LEGO, "LEGO"},
-         {DrawOption2D::LEGO1, "LEGO1"},
-         {DrawOption2D::SURF1POL, "SURF1POL"},
-         {DrawOption2D::SURF1CYL, "SURF1CYL"}}
-    );
-}
-
 /******************************************************************************/
 /**
  * What a data log is written as (GDataLog::plot(), GDataLog::writeToFile()): ROOT (the default)

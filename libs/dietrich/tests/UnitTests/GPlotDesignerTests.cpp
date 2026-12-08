@@ -2049,6 +2049,15 @@ TEST_CASE(
     REQUIRE(series.size() == 2);
     CHECK(textOf(series[1].at("drawing_args")) == "BOX");
     CHECK(render(pad, PlotBackend::ROOT).contains("->Draw(\"BOX,same\");"));
+
+    // Arguments that are not one of ROOT's 2-d options are taken as they are
+    GPlotSpec own = boxes;
+    own.drawing_args = "LEGO2 same";
+    const std::vector<Series> own_pad{
+        Series{boxes, {{0., 0.}, {1., 1.}}},
+        Series{own, {{0.5, 0.5}, {0.2, 0.8}}}
+    };
+    CHECK(render(own_pad, PlotBackend::ROOT).contains("->Draw(\"LEGO2 same\");"));
 }
 
 /******************************************************************************/

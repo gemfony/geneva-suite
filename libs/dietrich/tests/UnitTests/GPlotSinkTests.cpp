@@ -364,26 +364,6 @@ TEST_CASE("dietrich's enums: every value has its name", "[dietrich][names]") {
          {LegendPosition::CENTER_RIGHT, "CENTER_RIGHT"},
          {LegendPosition::FREEST, "FREEST"}}
     );
-    checkEnumNames<DrawOption2D>(
-        {{DrawOption2D::EMPTY, ""},
-         {DrawOption2D::SURF1, "SURF1"},
-         {DrawOption2D::SURF2Z, "SURF2Z"},
-         {DrawOption2D::SURF3, "SURF3"},
-         {DrawOption2D::SURF4, "SURF4"},
-         {DrawOption2D::CONTZ, "CONTZ"},
-         {DrawOption2D::CONT1, "CONT1"},
-         {DrawOption2D::CONT2, "CONT2"},
-         {DrawOption2D::CONT3, "CONT3"},
-         {DrawOption2D::TEXT, "TEXT"},
-         {DrawOption2D::SCAT, "SCAT"},
-         {DrawOption2D::BOX, "BOX"},
-         {DrawOption2D::ARR, "ARR"},
-         {DrawOption2D::COLZ, "COLZ"},
-         {DrawOption2D::LEGO, "LEGO"},
-         {DrawOption2D::LEGO1, "LEGO1"},
-         {DrawOption2D::SURF1POL, "SURF1POL"},
-         {DrawOption2D::SURF1CYL, "SURF1CYL"}}
-    );
     checkEnumNames<PlotBackend>(
         {{PlotBackend::ROOT, "ROOT"},
          {PlotBackend::GNUPLOT, "GNUPLOT"},
