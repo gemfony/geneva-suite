@@ -115,6 +115,13 @@ documentation, the manual, and text the maintainer wrote -- is corrected in plac
 question and mentioned in the report. A change of wording or meaning is not such a correction
 and follows the other rules.
 
+## AI-12. Work outside the tree ends with its package
+
+Build, measurement and scratch directories of a package are removed by the supervisor as soon as the package is
+merged or dropped, on every machine the work used. Results needed later are written into the package's ledger or
+design paper before that. What is to stay is listed, each entry with its reason, in a keep list under `prompts/`, and
+that list is checked before anything is removed. A merge is not finished while the package's directories remain.
+
 ---
 
 *New AI invariants are added below as the maintainer establishes them. Each rule is short, mandatory and
