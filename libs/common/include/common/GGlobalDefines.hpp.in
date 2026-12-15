@@ -82,7 +82,7 @@
 /* The pre-release tag, INCLUDING its leading dash (e.g. "-beta1"); an empty string literal for a
  * final release. Appended to the human-facing GEM_VERSION_STRING (GModuleManifest.hpp); the
  * numeric GEM_VERSION below is unaffected. */
-#define GEM_VERSION_PRERELEASE "-beta1"
+#define GEM_VERSION_PRERELEASE "-beta2"
 #define GEM_VERSION (GEM_VERSION_MAJOR * 10000 + GEM_VERSION_MINOR * 100 + GEM_VERSION_PATCH)
 
 /**
