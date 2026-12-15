@@ -59,6 +59,21 @@ TARGET_LINK_LIBRARIES(${EXECUTABLENAME}
 
 GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME}
 	${INSTALL_PREFIX_DATA}/benchmarks/geneva/PerformanceTests/${EXECUTABLENAME}/config )
+# The fixed budget of the measurement and the evaluation times of the serial reference are held once,
+# in GParallelisationOverhead's config-overrides.json (its CMakeLists.txt says why), so that a
+# reference of either program serves the other; overlaid here after this program's materialization.
+# Its entries for GParallelisationOverhead's individual are skipped here.
+IF (TARGET GConfigOverlay)
+	ADD_CUSTOM_COMMAND(TARGET ${EXECUTABLENAME} POST_BUILD
+		COMMAND ${CMAKE_COMMAND}
+			"-DRQ_CMD=$<TARGET_FILE:GConfigOverlay>|${CMAKE_CURRENT_BINARY_DIR}/config|${CMAKE_CURRENT_SOURCE_DIR}/../GParallelisationOverhead/config/config-overrides.json"
+			"-DRQ_WD=${CMAKE_CURRENT_BINARY_DIR}"
+			"-DRQ_LOG=${CMAKE_CURRENT_BINARY_DIR}/config-overlay.log"
+			"-DRQ_DESC=Config-override overlay for ${EXECUTABLENAME}"
+			-P ${GEM_RUN_QUIET_SCRIPT}
+		COMMENT "Overlaying the speed-up measurement's configuration onto ${EXECUTABLENAME}'s"
+		VERBATIM)
+ENDIF ()
 
 # Both modes with two clients of two sub-clients each and a few iterations: every evaluation must
 # be done once, in a group of three, every process must end by itself, and both clients must use

@@ -2,7 +2,7 @@
 
 Geneva 2.0 "Puente de Santiago" is a ground-up redesign, so it is a single large
 breaking change relative to the 1.x series (last stable: 1.11 "Hendaye"). It is being
-stabilized through the 1.99.x development betas. This file collects the **behavioral,
+stabilized through the 2.0.0 betas. This file collects the **behavioral,
 source- and serialization-breaking** changes you need in order to port existing code,
 configuration files or checkpoints. The high-level rationale and build prerequisites
 are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
@@ -788,7 +788,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   (MPI_Abort, exit code 1) where MPI would be finalized; a program that initialized MPI itself is
   told so in the log. A client whose submitter ends without starting its consumer and without
   telling it (a program that exits before it builds its consumer) waits until the job is ended.
-  Before 1.99, a worker ended after 120 s without word from its master. A message is limited to INT_MAX bytes (about 2 GiB): an item that
+  Before 2.0, a worker ended after 120 s without word from its master. A message is limited to INT_MAX bytes (about 2 GiB): an item that
   would be longer fails where it is handed out, a result that would be longer comes back flagged;
   the connection, and the run, go on. Options: `--mpi_asyncReq` is removed --
   `true` is now `--prefetch_depth 2` (the default), `false` is `--prefetch_depth 1`;
@@ -1003,7 +1003,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **Binary packages:** `cpack -G DEB` and `cpack -G RPM` in a build directory make a package of the
   installation that depends on the distribution's Boost (and, with the MPI consumer, Open MPI)
   development packages; the package name is `geneva-opt`, a pre-release tag follows a tilde in its
-  version (`1.99.0~beta1`). The generator is no longer chosen from `lsb_release` (INSTALL,
+  version (`2.0.0~beta1`). The generator is no longer chosen from `lsb_release` (INSTALL,
   "c) Binary packages").
 - **The Geneva library ships almost no concrete optimization individual.** The reusable sample
   problems live in `Gem::Geneva::Individuals` and are packaged next to the library (object
@@ -2275,19 +2275,19 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   hierarchy** at compile time; serialized inline, it lost the derived part of the object.
   `Individuals::TrainingSet` and `Genome::GIndividualFactoryT` are `final`; a courtier work item
   derived from `GProcessingContainerT` is declared `final`.
-- **The personality-traits archive layout changed within the 1.99 development series**:
+- **The personality-traits archive layout changed within the development series before the first beta**:
   the position-only traits of CGD / Nelder-Mead / parameter scan / GSA / ACO / PSO2011 and
   the parent-child traits now serialize their population position through the shared
   `GPositionPersonalityTraits` base (one added nesting level; the GSA/ACO
   `population_position_` and PSO `particle_` tags became `pop_pos_`). Checkpoints written
-  by earlier 1.99 development builds do not load; 1.11 checkpoints never loaded in 2.0
+  by earlier development builds do not load; 1.11 checkpoints never loaded in 2.0
   anyway (see the top of this document).
 - **A resumed run goes on with the run state of its algorithm**: Standard PSO 2011 (velocities,
   personal and global bests), the generalized simulated annealing (per-chain cooling clocks, best
   energies and stall counters), the ant colony optimization (its solution archive) and the EA's
   global step-size controllers ONE_FIFTH / CSA (global sigma, CSA evolution path) hold it in their
   member lists, so the checkpoint carries it, and only a new run builds it afresh; a state that
-  does not fit the population (another swarm size, number of chains or archive size) is refused. Checkpoints of these algorithms written by earlier 1.99
+  does not fit the population (another swarm size, number of chains or archive size) is refused. Checkpoints of these algorithms written by earlier
   builds do not load. Nelder-Mead keeps the simplices of its checkpoint, the conjugate gradient
   descent its difference-quotient children and the parameter scan the count of its random scans.
   The first iteration of a resumed run is not the first of the run (`inFirstIteration()`,
@@ -2371,7 +2371,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   commas); `GProcessingTimesMonitor`'s two canvases (one plot now:
   `setCanvasDimensions()`). Constructors: `GAllSolutionsMonitor(fitness_thresholds)`,
   `GAdaptorPropertyMonitor(channel)`, `GProcessingTimesMonitor(n_bins_x, n_bins_y)`. The constants `DEFAULTROOTRESULTFILEOM`, `DEFAULTXDIMOM` and
-  `DEFAULTYDIMOM` are gone. 1.99 keeps no archive compatibility: a checkpoint written before
+  `DEFAULTYDIMOM` are gone. 2.0 keeps no archive compatibility: a checkpoint written before
   this change that holds such a monitor is not meant to load.
 - **Corrected on the way.** The progress plotter of a GOptimizer chain kept only the last algorithm's
   data; `GNAdaptionsMonitor` and `GAdaptorPropertyMonitor` shared the default file `NAdaptions.C`.

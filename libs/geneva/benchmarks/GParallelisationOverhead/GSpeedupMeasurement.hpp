@@ -51,6 +51,7 @@
 #include <limits>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -133,6 +134,33 @@ struct Schedule {
 
 /******************************************************************************/
 /**
+ * Refuses a run that made another number of iterations than the first run of its measurement.
+ * Run times are comparable, between the runs of one evaluation time and between evaluation times,
+ * only for runs of one fixed number of iterations. A run that a criterion ends by chance (no
+ * improvement for a while, a time limit, a quality reached) makes as many iterations as it happens
+ * to, and the line through the run times then measures that criterion, not the evaluation time.
+ *
+ * @param budget The iterations of the first run; empty before it, set by the first call
+ * @param iterations The iterations of the run that has just ended
+ */
+inline void requireFixedBudget(std::optional<std::uint32_t> &budget, std::uint32_t iterations) {
+    if(not budget) {
+        budget = iterations;
+    }
+    if(iterations != *budget) {
+        throw std::runtime_error(
+            "a run of the measurement made " + std::to_string(iterations) +
+            " iterations, the first one " + std::to_string(*budget) +
+            "; run times are comparable only at a fixed number of iterations. Give the "
+            "algorithm a fixed budget (max_iterations) and switch off every criterion that ends "
+            "a run by chance (max_stall_iterations 0, no max_duration, max_evaluations or "
+            "quality_threshold)."
+        );
+    }
+}
+
+/******************************************************************************/
+/**
  * Stores the line of the serial reference in a file for the run that measures the parallel times.
  *
  * @param file_name The file to write
@@ -174,8 +202,9 @@ inline Line readReferenceLine(const std::string &file_name) {
  * Measures the line of the serial reference through the consumer of the process. Before it
  * measures, it refuses a schedule that cannot give a line with errors: fewer measurements than that
  * needs, or fewer than two different evaluation times (measurements at one evaluation time give the
- * line no slope). At the end it refuses a measurement whose evaluations did not all run on one
- * thread: only evaluations on one worker are sure to have run one after another.
+ * line no slope). It refuses a run of another number of iterations than the first one
+ * (requireFixedBudget()). At the end it refuses a measurement whose evaluations did not all run on
+ * one thread: only evaluations on one worker are sure to have run one after another.
  *
  * @param schedule The evaluation times and measurements
  * @param make_individual Builds the individual for one evaluation time
@@ -208,6 +237,7 @@ inline Line measureSerialLine(const Schedule &schedule, const IndividualFactory 
     OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm> ea_serial_factory;
     auto ea_alg_master = ea_serial_factory.get<OA::GEvolutionaryAlgorithm>();
     const auto evaluating_threads = std::make_shared<GEvaluatingThreads>();
+    std::optional<std::uint32_t> budget;
 
     std::size_t iter = 0;
     for(const auto &delay : schedule.delays) {
@@ -223,6 +253,7 @@ inline Line measureSerialLine(const Schedule &schedule, const IndividualFactory 
             const std::chrono::duration<double> duration = std::chrono::system_clock::now() - start;
             reference_times.emplace_back(delay.count(), duration.count());
             std::cout << "The run took " << duration.count() << " s" << '\n';
+            requireFixedBudget(budget, ea_alg->iteration());
         }
         // Wait for late arrivals
         std::this_thread::sleep_for(schedule.inter_measurement_delay);
@@ -267,7 +298,8 @@ inline Line measureReference(const Schedule &schedule, const IndividualFactory &
 /**
  * Measures the (usually parallel) run times through the consumer of the process. The clients of
  * the launcher's --wait_for_clients are connected before the program's producing function is
- * called (the launcher's client gate), so the measurement does not wait for them.
+ * called (the launcher's client gate), so the measurement does not wait for them. A measured run
+ * of another number of iterations than the first one is refused (requireFixedBudget()).
  *
  * @param go The optimization wrapper whose consumer is measured
  * @param schedule The evaluation times and measurements
@@ -282,6 +314,7 @@ inline Timings measureParallel(
     std::cout << "Starting parallel measurement" << '\n';
 
     Timings parallel_times;
+    std::optional<std::uint32_t> budget;
     std::size_t iter = 0;
     for(const auto &delay : schedule.delays) {
         const auto individual = make_individual(delay);
@@ -307,6 +340,7 @@ inline Timings measureParallel(
             go.optimize();
             const std::chrono::duration<double> duration = std::chrono::system_clock::now() - start;
             durations.push_back(duration.count());
+            requireFixedBudget(budget, go.iteration());
             go.clear();
         }
 

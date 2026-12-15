@@ -37,9 +37,16 @@ config/GEvolutionaryAlgorithm.json. The two halves run in separate processes:
 an algorithm submits through the one consumer of its process, so a reference
 in the same process would run on the same workers as the measurement.
 
-***
-ATTENTION: This test can run for a VERY long time
-***
+Every run is the same fixed number of iterations: the shipped configuration
+gives the algorithm a budget (max_iterations in config/GEvolutionaryAlgorithm.json)
+and switches the stall criterion off (max_stall_iterations 0). A run that a
+criterion ends by chance -- no improvement for a while, a time limit, a quality
+reached -- makes as many iterations as it happens to, and the line through the
+run times would measure that criterion instead of the evaluation time; the
+measurement therefore refuses a run of another number of iterations than its
+first run. The shipped values (config/config-overrides.json in the source tree,
+which GSubClientOverhead shares) keep both runs to a few minutes; longer runs,
+more delays or more measurements make it run for a long time.
 
 The result is a ROOT script (fullResults.C unless the configuration names
 another file) that shows the speed-up over the evaluation time twice, with
