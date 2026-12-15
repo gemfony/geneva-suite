@@ -45,24 +45,35 @@ SET(LIBRARIES_TO_LINK
 TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 		${LIBRARIES_TO_LINK})
 
+# config-overrides.json makes the run times comparable: every run gets the same fixed budget of 10
+# iterations, with the stall criterion off (the library default halts after 20 iterations without
+# improvement, so each run would end by chance, after 20 to 80 iterations, and the line through the
+# run times would measure the stall criterion). The measurement refuses a run of another number of
+# iterations than the first (GSpeedupMeasurement.hpp). The file also holds the short evaluation
+# times of the serial reference, whose line is extrapolated to the longer ones. GSubClientOverhead
+# overlays the same file, so that a reference of either program serves the other.
 GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/benchmarks/geneva/PerformanceTests/${EXECUTABLENAME}/config )
 
-# A throughput-scale run: it sweeps the number of parallel workers against a deliberately delayed
-# evaluation, so it takes minutes, not seconds -- 1144 s measured on the development host. Registered
-# like every other test; what keeps it out of the development loop is its measured size (XL), not a
-# flag.
+# A throughput-scale run that measures the overhead of parallel execution against a deliberately
+# delayed evaluation, so it takes minutes, not seconds. A run is 10 iterations of the population of
+# 42 (2 parents), 402 evaluations. The serial reference: 402 x (0.01 + 0.05 + 0.1) s x 3 measurements
+# = 193 s. The measurement, on the hardware threads of the host (32 on the development host, so two
+# rounds of evaluations per iteration; a host with fewer threads takes more rounds): 10 x 2 x
+# (0.001 + 0.01 + 0.1 + 0.5 + 1) s x 5 measurements = 161 s, plus a warm-up run and the pauses.
+# Measured on the development host: 197 s and 166 s. Registered like every other test; what keeps it
+# out of the development loop is its measured size (XL), not a flag.
 #
-# The TIMEOUT is ~3x that measurement: a wall-clock measurement of PARALLEL throughput needs that
+# The TIMEOUT is ~3x the longer of the two: a wall-clock measurement of PARALLEL throughput needs that
 # margin, or a slower or busier machine trips the clock and reports a defect that is not there.
 # Two runs: the serial reference first (it stores its line in the working directory), then the
 # measurement, which reads it.
 ADD_TEST(NAME ${EXECUTABLENAME}Reference COMMAND ${EXECUTABLENAME} --reference)
 SET_TESTS_PROPERTIES(${EXECUTABLENAME}Reference PROPERTIES
-		LABELS "geneva;benchmark" TIMEOUT 3600 FIXTURES_SETUP ${EXECUTABLENAME}ReferenceLine)
+		LABELS "geneva;benchmark" TIMEOUT 600 FIXTURES_SETUP ${EXECUTABLENAME}ReferenceLine)
 GEM_TEST_SIZE(${EXECUTABLENAME}Reference XL)
 ADD_TEST(${EXECUTABLENAME} ${EXECUTABLENAME})
 SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES
-		LABELS "geneva;benchmark" TIMEOUT 3600 FIXTURES_REQUIRED ${EXECUTABLENAME}ReferenceLine)
+		LABELS "geneva;benchmark" TIMEOUT 600 FIXTURES_REQUIRED ${EXECUTABLENAME}ReferenceLine)
 GEM_TEST_SIZE(${EXECUTABLENAME} XL)
 
 INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/benchmarks/geneva/PerformanceTests/${EXECUTABLENAME} )

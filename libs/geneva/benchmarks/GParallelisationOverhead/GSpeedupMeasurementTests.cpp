@@ -31,16 +31,19 @@
  *
  ********************************************************************************/
 
-// The check of the serial reference of the speed-up benchmarks: a reference measured on one worker
-// is accepted, one whose evaluations ran on two workers is refused.
+// The checks of the speed-up benchmarks' measurement: a reference measured on one worker is
+// accepted, one whose evaluations ran on two workers is refused, and so is a run of another number
+// of iterations than the first run of its measurement.
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 // Standard header files go here
 #include <chrono>
+#include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <tuple>
 
 // Geneva header files go here
@@ -109,5 +112,21 @@ TEST_CASE(
     CHECK_THROWS_WITH(
         Gem::Geneva::SpeedupMeasurement::measureSerialLine(shortSchedule(), delayIndividual),
         Catch::Matchers::ContainsSubstring("ran on 2 threads")
+    );
+}
+
+// Guards against run times of runs that a criterion ended by chance after different numbers of
+// iterations being fitted as if they were comparable.
+TEST_CASE(
+    "GSpeedupMeasurement: a run of another number of iterations than the first is refused",
+    "[speedup]"
+) {
+    std::optional<std::uint32_t> budget;
+    Gem::Geneva::SpeedupMeasurement::requireFixedBudget(budget, 20);
+    CHECK(budget == 20U);
+    CHECK_NOTHROW(Gem::Geneva::SpeedupMeasurement::requireFixedBudget(budget, 20));
+    CHECK_THROWS_WITH(
+        Gem::Geneva::SpeedupMeasurement::requireFixedBudget(budget, 76),
+        Catch::Matchers::ContainsSubstring("made 76 iterations, the first one 20")
     );
 }
