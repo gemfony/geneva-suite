@@ -34,7 +34,7 @@ would arise if each run used its own `GOptimizer` instance.
 
 | Requirement | Version |
 |-------------|---------|
-| Geneva library (built) | ≥ 1.99 |
+| Geneva library (built) | ≥ 2.0.0-beta1 |
 | CMake | ≥ 4.0 |
 | GCC or Clang | GCC ≥ 15 or Clang ≥ 22 (C++23) |
 | Boost | ≥ 1.90 (program_options, json) |

@@ -207,7 +207,7 @@ void validateAbiStampOrThrow(const GemModuleManifest &manifest, const std::strin
  * manifest. Only called once both gates have passed, so the two strings can be trusted.
  * @param manifest The module's (fully gated) manifest
  * @param path_str The module path
- * @return A one-line human description, e.g. `'./libFoo.so' (module "Foo" 1.99.0-beta1)`
+ * @return A one-line human description, e.g. `'./libFoo.so' (module "Foo" 2.0.0-beta1)`
  */
 std::string describeModule(const GemModuleManifest &manifest, const std::string &path_str) {
     std::ostringstream os;

@@ -63,10 +63,10 @@
  * The three component macros below are the single source of truth; GEM_VERSION
  * composes them into one monotonically comparable integer
  *   major * 10000 + minor * 100 + patch
- * so that e.g. 1.99.0 → 19900 and ordinary version tests such as
- *   \#if GEM_VERSION >= 19900
+ * so that e.g. 2.0.0 → 20000 and ordinary version tests such as
+ *   \#if GEM_VERSION >= 20000
  * work. Each component is a plain decimal literal (no leading zero), so no value is
- * ever silently read as octal: a packed literal such as "019900" would be an octal
+ * ever silently read as octal: a packed literal such as "020000" would be an octal
  * literal, and an invalid one as soon as a minor/patch digit is 8 or 9.
  *
  * This is the only place where the version is written: the top-level CMakeLists.txt reads it
@@ -75,8 +75,8 @@
  */
 // Macros, not enumerators: CMake reads them from this file, and GEM_VERSION_STRING stringizes them.
 // NOLINTBEGIN(modernize-macro-to-enum)
-#define GEM_VERSION_MAJOR 1
-#define GEM_VERSION_MINOR 99
+#define GEM_VERSION_MAJOR 2
+#define GEM_VERSION_MINOR 0
 #define GEM_VERSION_PATCH 0
 // NOLINTEND(modernize-macro-to-enum)
 /* The pre-release tag, INCLUDING its leading dash (e.g. "-beta1"); an empty string literal for a
