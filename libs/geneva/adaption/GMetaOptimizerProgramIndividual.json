@@ -1,0 +1,22 @@
+// The adaption file of GMetaOptimizerProgramIndividual: every knob of the tuning description gets a
+// Gauss adaptor, an integer one for an "int" knob. Given with the algorithm, e.g.
+//   -a "ea(adaption=<geneva data directory>/adaption/GMetaOptimizerProgramIndividual.json)"
+{
+  "defaults": {
+    "double": {
+      "sigma": { "value": 0.025 },
+      "sigma_sigma": { "value": "auto" },
+      "min_sigma": { "value": 0.001 },
+      "max_sigma": { "value": 0.5 },
+      "adaption_probability": { "value": 1.0 }
+    },
+    "int32": {
+      "adaptor": { "value": "gauss" },
+      "sigma": { "value": 0.025 },
+      "sigma_sigma": { "value": 0.2 },
+      "min_sigma": { "value": 0.001 },
+      "max_sigma": { "value": 0.5 },
+      "adaption_probability": { "value": 1.0 }
+    }
+  }
+}

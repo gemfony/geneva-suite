@@ -1,0 +1,9 @@
+# The tests of this library are checked with the top-level configuration, less one check.
+#
+# - modernize-use-designated-initializers is off: a test table lists one row per case,
+#   and naming every field in every row repeats the field names on each line without
+#   making a row clearer than the table's header comment does.
+---
+InheritParentConfig: true
+Checks: >-
+  -modernize-use-designated-initializers

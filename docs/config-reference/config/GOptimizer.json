@@ -1,0 +1,84 @@
+{
+    "header": {
+        "comment": [
+            "This configuration file was automatically created by GParserBuilder"
+        ]
+    },
+    "consumer": {
+        "comment": [
+            "The consumer used when none is given on the command line (--consumer)."
+        ],
+        "default": "threads",
+        "value": "threads"
+    },
+    "modules": {
+        "comment": [
+            "Modules (.so) loaded at the start, e.g. consumer or evaluation-backend modules. Repeated --module options add to this list."
+        ],
+        "default": [],
+        "value": []
+    },
+    "n_random_number_threads": {
+        "comment": [
+            "The number of threads simultaneously producing random numbers"
+        ],
+        "default": 0,
+        "value": 0
+    },
+    "copy_best_individuals_only": {
+        "comment": [
+            "Indicates whether only the best individuals should be copied when",
+            "switching from one optimization algorithm to the next"
+        ],
+        "default": true,
+        "value": true
+    },
+    "individual": {
+        "comment": [
+            "Filesystem path to a runtime individual (optimization-problem) module (.so) to load at startup,",
+            "or the plain name of one shipped with Geneva (e.g. GExternalEvaluatorIndividual).",
+            "null (the default) means the individual is compiled into this binary. The --individual",
+            "command-line option overrides this setting."
+        ],
+        "default": null,
+        "value": null
+    },
+    "optimization_algorithms": {
+        "comment": [
+            "The chain of algorithms of a run, written as the value of -a, e.g.",
+            "\"ea(adaption=./mut.json, settings=./ea1.json),nm,cgd\": a mnemonic per entry, optionally",
+            "with named files in parentheses. null (the default) names none here. -a on the command",
+            "line wins over it.",
+            "Given, it replaces the algorithms the program sets in code."
+        ],
+        "default": null,
+        "value": null
+    },
+    "checkpoint": {
+        "comment": [
+            "null: none. A checkpoint file (with its path) of the first algorithm of the chain.",
+            "The run continues from the state it holds. --checkpoint wins over it"
+        ],
+        "default": null,
+        "value": null
+    },
+    "record_best_fitness": {
+        "comment": [
+            "Whether the run records the best fitness of every iteration in the stream best_fitness",
+            "(records/best_fitness.csv, the monitor GFitnessMonitor), as the meta-optimizer's",
+            "process mode reads it"
+        ],
+        "default": false,
+        "value": false
+    },
+    "gpu_random_numbers": {
+        "comment": [
+            "Whether the random numbers of the submitter come from the GPU (in a build with the",
+            "CUDA random-number backend, where a device is present). It pays when the run draws many",
+            "random numbers and the GPU is not busy with the evaluations. Clients always use the CPU.",
+            "The --gpu_random_numbers command-line option overrides this setting."
+        ],
+        "default": false,
+        "value": false
+    }
+}

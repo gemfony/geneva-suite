@@ -1,0 +1,118 @@
+################################################################################
+#
+# This file is part of the Geneva library collection. The following license
+# applies to this file:
+#
+# ------------------------------------------------------------------------------
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#    http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ------------------------------------------------------------------------------
+#
+# Note that other files in the Geneva library collection may use a different
+# license. Please see the licensing information in each file.
+#
+################################################################################
+#
+# See the NOTICE file in the top-level directory of the Geneva library
+# collection for a list of contributors and copyright information.
+#
+################################################################################
+#
+# CMake package configuration file for an installed Geneva library collection.
+#
+# This file is consumed via find_package(Geneva CONFIG REQUIRED). It re-finds
+# the Boost dependency that Geneva exposes through its public interface and then
+# pulls in the exported imported targets:
+#
+#   Geneva::common      - utilities (logging, threads, serialization helpers)
+#   Geneva::dietrich    - plotting library (ROOT / gnuplot / matplotlib / data)
+#   Geneva::hap         - random number generation
+#   Geneva::courtier    - consumer-based parallelization framework
+#   Geneva::geneva      - core optimization library (links the others above)
+#
+# Linking Geneva::geneva transitively brings in the other four targets, the
+# Geneva include directory, the required Boost components and the C++23
+# requirement. An installation built with the MPI consumer also has
+#
+#   Geneva::courtier-mpi - courtier's MPI library: the process's one MPI
+#                          environment (courtier/mpi/) and the MPI cascade;
+#                          carries MPI::MPI_CXX
+#
+# and Geneva's MPI module, libgemfony-geneva-mpi, which libgemfony-geneva loads
+# at run time; it is not a target, as no program links it.
+#
+# None of the five targets above needs MPI.
+#
+################################################################################
+
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+
+# Geneva exposes Boost through its public headers, so consumers need a
+# compatible Boost. The component list is GEM_BOOST_LIBS from
+# CommonGemBuild.cmake, filled in when the package is configured, so it
+# cannot drift from what the build itself requires.
+# CONFIG: Boost's own BoostConfig.cmake, as the build itself uses (CMP0167); CMake's FindBoost
+# module is gone from CMake 4, and asking for it warns in every project that has not set CMP0167.
+find_dependency(Boost @GEM_MIN_BOOST_VERSION@ CONFIG COMPONENTS @GEM_BOOST_LIBS@)
+
+# An installation built with the MPI consumer exports Geneva::courtier-mpi, whose
+# interface names MPI::MPI_CXX (its headers include mpi.h).
+set(GENEVA_MPI @GEM_INSTALLED_WITH_MPI@)
+if(GENEVA_MPI)
+    find_dependency(MPI COMPONENTS CXX)
+endif()
+
+# An installation built with the CUDA backend of the batch consumer has it compiled
+# into Geneva::courtier. Its header is installed in any case, so a program that
+# uses it gates on this variable: without the backend it does not link. The
+# CUDA driver is loaded at run time, so there is no dependency to find here.
+set(GENEVA_CUDA_BACKEND @GEM_INSTALLED_WITH_CUDA_BACKEND@)
+
+# Pull in the exported Geneva::* imported targets.
+include("${CMAKE_CURRENT_LIST_DIR}/GenevaTargets.cmake")
+
+# Module-packaging helpers (GENEVA_DECLARE_MODULE) for a downstream
+# project that packages its own optimization individuals as a compiled-in object library and/or a
+# runtime-loadable module (like the GLoadableIndividual example / the project template). The targets they make
+# compile with the compile requirements of Geneva::geneva (its include directories, its C++ standard,
+# hap's definition of the default random source, Boost's include directories) and link none of its
+# libraries. This is the same GenevaIndividualModule.cmake the in-tree build uses.
+set(_GENEVA_INDIVIDUAL_TARGET Geneva::geneva)
+# The ABI-affecting compile options Geneva was built with (e.g. -DNDEBUG, which controls _GLIBCXX_ASSERTIONS).
+# A loadable module inherits none of Geneva's flags, so applying these makes its module-compat fingerprint
+# (abi_flags) match this Geneva regardless of the consumer's own build type / toolchain defaults.
+set(_GENEVA_INDIVIDUAL_ABI_OPTIONS @_GENEVA_INDIVIDUAL_ABI_OPTIONS@)
+include("${CMAKE_CURRENT_LIST_DIR}/GenevaIndividualModule.cmake")
+
+# Build-time config materialization (GEM_MATERIALIZE_CONFIGS): a downstream project materializes a
+# config-owning binary's configuration directory from the code's registered defaults, exactly like the
+# in-tree Geneva examples (the required GemRunQuiet.cmake helper is installed next to this file).
+include("${CMAKE_CURRENT_LIST_DIR}/GemConfigMaterialization.cmake")
+
+# The stamp of a program (GEM_STAMP_PROGRAM): its identity, by default the commit of the project's
+# own sources, which a server names in its HELLO and a client compares (GemCommit.cmake, which
+# takes the commit, is installed next to it).
+include("${CMAKE_CURRENT_LIST_DIR}/GemProgramStamp.cmake")
+
+# GENEVA_LIBRARIES: all imported targets, for a project that links by
+# variable.
+set(GENEVA_LIBRARIES
+    Geneva::geneva
+    Geneva::courtier
+    Geneva::hap
+    Geneva::dietrich
+    Geneva::common
+)
+
+check_required_components(Geneva)

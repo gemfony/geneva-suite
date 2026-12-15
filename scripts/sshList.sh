@@ -24,13 +24,6 @@
 #
 ################################################################################
 #
-# Geneva was started by Dr. Rüdiger Berlich and was later maintained together
-# with Dr. Ariel Garcia under the auspices of Gemfony scientific. For further
-# information on Gemfony scientific, see http://www.gemfomy.eu .
-#
-# The majority of files in Geneva was released under the Apache license v2.0
-# in February 2020.
-#
 # See the NOTICE file in the top-level directory of the Geneva library
 # collection for a list of contributors and copyright information.
 #
@@ -51,7 +44,7 @@
 # (the name of the hosts file and the command to be executed remotely).
 if [ $# -lt 2 ]; then
 	echo "Usage: ./sshList.sh <optional ssh options> <hostFile.hcfg> <command>"
-	exit
+	exit 1
 fi
 
 # Locate the host file in the command line arguments
@@ -73,13 +66,13 @@ done
 if [ ${hostFileFound} -eq 0 ]; then
     echo "Error: You need to specify the name of a file with host names"
     echo "ending in .hcfg . Leaving now ..."
-    exit
+    exit 1
 fi
 
 # Check that the hosts file exists
 if [ ! -e ${hostFileName} ]; then
 	echo "Error: File ${hostFileName} does not exist. Leaving now"
-	exit
+	exit 1
 fi
 
 # Read the host names into a list
@@ -109,6 +102,6 @@ for host in "${HOSTS[@]}"; do
 	ssh ${COMMANDSTRING}
 	if [ $? -ne 0 ]; then
 		echo "Error: Got bad return code from ssh call. Leaving ..."
-		exit
+		exit 1
 	fi
 done

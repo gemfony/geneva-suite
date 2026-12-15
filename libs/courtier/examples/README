@@ -1,0 +1,12 @@
+This directory holds no examples at the moment. Its CMakeLists.txt only
+provides the examples-courtier target, so that courtier is laid out like the
+other libraries.
+
+Programs that show how courtier is used:
+
+  * ../docprograms/minimal_consumer.cpp -- a small, complete consumer, quoted
+    by the Geneva manual and run as a test;
+  * ../tests/ -- the library's tests.
+
+A user such as Geneva shows more: its examples mpi-consumer and
+mpi-subclients in libs/geneva/examples/04-mpi/ use the consumers directly.

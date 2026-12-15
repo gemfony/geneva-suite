@@ -1,0 +1,100 @@
+This folder contains an application that, instead of performing
+calculations in the evaluation function, waits for a predefined
+amount of time. As this makes the run time independent of the underlying
+calculation and e.g. the load on client- and server-systems, this
+allows us to measure the theoretically possible speedup for a given
+amount of data exchange and length of the evaluation procedure, dependant
+on the local environment. Furthermore, we can measure the overhead that
+is jointly introduced by the consumer/submission infrastructure, serialization
+and network transfers.
+
+The speed-up is taken against a serial reference, which is a run of its own:
+
+  ./GParallelisationOverhead --reference
+
+It measures the delays of config/GDelayIndividual-reference.json on one local
+worker, whatever consumer is named, fits a line through the run times and
+stores it in referenceLine.txt (--reference_file names another file). It also
+checks that the evaluations did run one after another. The reference needs
+only a few short delays; the line is extrapolated to the longer ones.
+
+The measurement itself is a second run with the consumer of your choice, for
+example a server and its clients:
+
+  ./GParallelisationOverhead -c websocket
+  ./GParallelisationOverhead -c websocket --client      (once per worker)
+
+It reads the stored reference, runs the delays of config/GDelayIndividual.json
+and writes the plot. With --wait_for_clients N (an option of courtier's
+launcher, which every program on it has) the server waits, before its first
+(unmeasured) run, until its consumer reports N connected clients, so that the
+measurement starts when all clients run, not when the server starts; it prints
+how long it waited, and ends with an error if fewer than N have come within
+--client_wait_limit (hh:mm:ss, mm:ss or seconds; 600 s by default). A consumer that cannot tell how
+many clients it has is not waited for; the log says so. A consumer without
+clients (threads, the default) refuses the option. The reference and the measurement must use the same
+config/GEvolutionaryAlgorithm.json. The two halves run in separate processes:
+an algorithm submits through the one consumer of its process, so a reference
+in the same process would run on the same workers as the measurement.
+
+Every run is the same fixed number of iterations: the shipped configuration
+gives the algorithm a budget (max_iterations in config/GEvolutionaryAlgorithm.json)
+and switches the stall criterion off (max_stall_iterations 0). A run that a
+criterion ends by chance -- no improvement for a while, a time limit, a quality
+reached -- makes as many iterations as it happens to, and the line through the
+run times would measure that criterion instead of the evaluation time; the
+measurement therefore refuses a run of another number of iterations than its
+first run. The shipped values (config/config-overrides.json in the source tree,
+which GSubClientOverhead shares) keep both runs to a few minutes; longer runs,
+more delays or more measurements make it run for a long time.
+
+The result is a ROOT script (fullResults.C unless the configuration names
+another file) that shows the speed-up over the evaluation time twice, with
+a linear and with a logarithmic speed-up axis. You can look at it with a command similar to
+
+root -l fullResults.C
+
+The numbers behind the plot -- the fitted serial run time, the measured
+parallel run time and the speed-up, each with its error -- are written to
+shortDelayResults.txt (short_result_file in the configuration).
+
+provided you have installed ROOT on your system (see http://root.cern.ch
+for further information).
+
+runWithClients.sh does the two runs for a server and N clients on one host and
+leaves the results in a work directory outside the source tree; the server
+waits for the N clients (--wait_for_clients N). With the
+consumer mpi it starts one mpirun with N + 1 ranks instead (rank 0 is the
+server); everything else -- the work directory, the options (they reach the
+server and every client), the reference -- is the same for every consumer.
+Several runs can share one serial reference: copy its referenceLine.txt into
+their work directories, so that the speed-ups of two consumers are measured
+against the same serial time.
+compareSpeedups.py averages the result tables of several runs and tells whether
+a second group of runs is slower than the first by more than their errors
+allow. Both describe their arguments in their header.
+
+The serial reference fits a line with errors through its measurements, so it
+needs at least three of them (delays times n_measurements in
+config/GDelayIndividual-reference.json), at no fewer than two different delays
+(measurements at one delay give the line no slope); anything less is refused
+before the reference measures. A reference whose evaluations ran on more than
+one thread is refused when it ends: they may have overlapped.
+
+The measurement itself (GSpeedupMeasurement.hpp) is shared with
+GSubClientOverhead, whose clients share their evaluations with MPI
+sub-clients; runWithClients.sh starts that program too (see its header).
+
+GSpeedupFigure draws the tables of several runs into one figure with linear
+axes, one series per label, with error bars and the ideal speed-up as a line:
+
+  ./GSpeedupFigure --ideal 400 --figure comparison.C \
+      --table websocket=run-1/shortDelayResults.txt \
+      --table MPI=run-2/shortDelayResults.txt ...
+
+Tables with the same label are averaged as compareSpeedups.py does. Further
+pads show the short evaluation times alone, which a linear axis crowds at the
+left (--zoom, once per pad). Each pad's legend goes where it covers the least of
+the curves, the lower right where that is free (--legend sets a place), and --no_title
+leaves out the figure's title. It writes a ROOT script unless --backend names another one;
+GSpeedupFigure --help lists the options.

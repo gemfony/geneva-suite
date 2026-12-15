@@ -1,0 +1,109 @@
+/********************************************************************************
+ *
+ * This file is part of the Geneva library collection. The following license
+ * applies to this file:
+ *
+ * ------------------------------------------------------------------------------
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ------------------------------------------------------------------------------
+ *
+ * Note that other files in the Geneva library collection may use a different
+ * license. Please see the licensing information in each file.
+ *
+ ********************************************************************************
+ *
+ * See the NOTICE file in the top-level directory of the Geneva library
+ * collection for a list of contributors and copyright information.
+ *
+ ********************************************************************************/
+
+#include "GRandomSearch.hpp"
+
+// Standard headers go here
+#include <cstddef>
+#include <memory>
+#include <tuple>
+
+// Geneva headers go here
+#include "common/GExpectationChecksT.hpp"
+#include "common/GLogger.hpp"
+#include "common/GParserBuilder.hpp"
+#include "courtier/GCourtierEnums.hpp"
+#include "geneva/GOptimizationEnums.hpp"
+#include "geneva/genome/GGenome.hpp"
+#include "geneva/oa/GPopulationTools.hpp"
+#include "geneva/oa/GPositionPersonalityTraits.hpp"
+
+namespace Gem::Geneva::OptimizationAlgorithms {
+
+/******************************************************************************/
+/**
+ * @brief Random search cannot tolerate a missing/failed evaluation: submit under full-success-or-fatal.
+ *
+ * @return The full-success-or-fatal submission policy
+ */
+Gem::Courtier::GSubmissionPolicy GRandomSearch::getSubmissionPolicy_() const {
+    return Gem::Courtier::GSubmissionPolicy::full_success_or_fatal();
+}
+
+/******************************************************************************/
+/**
+ * @brief The per-iteration business logic: re-randomize the whole population, evaluate it, report the best.
+ *
+ * @return A tuple holding the raw and transformed fitness of the best individual found this iteration
+ */
+Fitness GRandomSearch::cycleLogic_() {
+    // Draw a fresh random point for every individual; the change marks it due for evaluation.
+    for(auto &it : this->population()) {
+        it->randomInit(ActivityMode::ALL);
+    }
+
+    // Evaluate the whole population through the process consumer.
+    this->evaluatePopulation_();
+
+    // Report this iteration's best; the base class tracks the best-ever across iterations.
+    return bestFitness(*this);
+}
+
+/******************************************************************************/
+/**
+ * @brief Triggers fitness calculation of the whole population through the process consumer. The
+ * consumer reconciles the batch by the submission policy (getSubmissionPolicy_()): under
+ * full-success-or-fatal every individual comes back evaluated, or the run ends.
+ */
+void GRandomSearch::evaluatePopulation_() {
+    this->workOnPopulation(0, this->size());
+}
+
+/******************************************************************************/
+/**
+ * @brief Retrieves the number of processable items for the current iteration (the whole population).
+ *
+ * @return The population size (every individual is (re-)evaluated each iteration)
+ */
+std::size_t GRandomSearch::getNProcessableItems_() const {
+    return this->size();
+}
+
+/******************************************************************************/
+/**
+ * @brief Brings the population to the configured size: keeps the first individuals, or adds clones
+ * of the first one (each iteration draws every individual anew).
+ */
+void GRandomSearch::adjustPopulation_() {
+    this->resizePopulation_(this->configuredPopulationSize(), SlotFill::CLONE);
+}
+
+/******************************************************************************/
+
+} /* namespace Gem::Geneva::OptimizationAlgorithms */

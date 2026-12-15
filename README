@@ -5,17 +5,18 @@ in parallel on devices ranging from multi-processor machines over
 clusters all the way to Grid- and Cloud-installations.
 
 Meanwhile, further optimization algorithms have been added beyond "mere"
-evolutionary algorithms, such as swarm algorithms, simulated annealing 
-and a simple form of gradient descents. Further algorithms will be added 
-over time, and the existing algorithms will be further improved.
+evolutionary algorithms, such as particle swarm optimization, simulated
+annealing, a simple form of gradient descents and an exhaustive parameter scan.
+Further algorithms will be added over time, and the existing algorithms will be
+further improved.
 
-All algorithms act on the same problem definitions, and different 
-optimization algorithms can interact and may be "chained", making it 
+All algorithms act on the same problem definitions, and different
+optimization algorithms can interact and may be "chained", making it
 easy to tackle even complicated problems. Parallelization (on the level
-of optimization algorithms) happens mostly transparently for the user. 
+of optimization algorithms) happens mostly transparently for the user.
 
 Geneva does not want to be the fastest library of optimization
-algorithms on single-processor machines, but is instead targeted at
+algorithms on small machines, but is instead targeted at
 large scale problems, where the evaluation of a single individual will
 typically take longer than a few seconds.
 
@@ -26,10 +27,43 @@ will not only be useful, but will also encourage users to let us know
 about bugs or suggest or even implement features they would want to
 see in Geneva.
 
-To users and programmers wishing to contribute to this software, the
-terms of the Apache License guarantee the continued availability of
-the code under this license.
 
-Geneva is maintained by Gemfony scientific. To find out more about
-Gemfony and/or Geneva, visit http://www.gemfony.eu or contact us
-through contact (AT) gemfony (DOT) eu .
+Building and installing
+=======================
+
+Geneva requires an out-of-source build with a C++23-capable compiler and
+Boost >= 1.90. The recommended system is Ubuntu 26.10, whose package archive
+carries that Boost and a CUDA toolkit and NVIDIA driver recent enough for the
+optional GPU features. See the INSTALL file for the prerequisites (compilers, Boost,
+CMake, optional CUDA / MPI / ROOT), the supported processors, and step-by-step
+build instructions using either the build.sh convenience script or a
+direct cmake call.
+
+Note: version 2.0 is a ground-up redesign relative to the 1.x series. If you are
+upgrading existing problem definitions, configuration files or checkpoints,
+read docs/CHANGES-2.0.md first -- it collects the source- and
+serialization-breaking changes and how to adapt to them.
+
+
+Documentation
+=============
+
+A reference manual can be generated from the Geneva sources with the command
+"make doc", once CMake has been set up. As with the normal compilation, run it
+from the chosen (out-of-source) build directory. Generating the reference
+documentation requires a full Doxygen installation (including its tools) and,
+for the typeset output, a LaTeX system.
+
+The project template in libs/geneva/project-template is the best practical starting
+point for writing your own problems: a self-contained project that consumes an
+installed Geneva via find_package(Geneva) and can be copied out of this tree.
+See also docs/writing-optimization-problems.md and the examples shipped under
+each library's examples/ directory.
+
+
+Contributing
+============
+
+External contributions are very welcome. Please contact the authors on how to
+contribute to the Geneva library collection, and report bugs or issues through
+the Geneva GitHub project at https://github.com/gemfony/geneva-suite/issues .

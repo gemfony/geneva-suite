@@ -1,0 +1,57 @@
+# Geneva release-test harness configuration.
+#
+# Every key here has a built-in default in releaseharness/config.py, so this
+# file is optional. Edit it to change the matrix or paths without touching code.
+
+# Absolute path to the Geneva source tree (the repo root). If omitted, the
+# harness infers it as the parent of the ReleaseTests/ directory.
+# source_dir: /path/to/geneva-suite
+
+# Writable scratch area: per-job build dirs, generated Containerfiles, logs, reports.
+# If omitted, the harness uses $HOME/Testplan.
+# workdir: /path/to/Testplan
+
+# Container backend. Only Podman is supported (rootless: no daemon, no 'docker'
+# group needed). 'auto' resolves to podman.
+backend: podman
+
+# Parallel jobs (matrix cells run concurrently). 1 = sequential.
+jobs: 2
+
+# Cores each cell compiles and tests with (make -j, ctest -j); 0 = every core of the host.
+# On a shared host, jobs x cores_per_cell bounds the load of a run.
+cores_per_cell: 0
+
+# Guest operating systems to test against: the recommended Ubuntu 26.10. Its
+# GCC 15 and Clang 22 are Geneva's compiler floor; the 26.04 LTS ships Clang 21
+# and 24.04 GCC 13, both too old.
+guests:
+  - slug: ubuntu-26.10
+    image: docker.io/library/ubuntu:26.10
+
+# Compilers.
+compilers:
+  - gcc
+  - clang
+
+# Build types for the SHORT tier (the fast release smoke check).
+short_build_types:
+  - Debug
+  - Release
+
+# Additional build types exercised only in the LONG (--full) tier. Sanitize is built
+# with clang only (README.md, "The OS x compiler matrix", says why).
+long_build_types:
+  - RelWithDebInfo
+  - Sanitize
+
+# Feature combinations to add on top of the base matrix.
+#   "minimal" => all optional components OFF (tests/examples/benchmarks/MPI/CUDA).
+#   "full"    => tests+examples+benchmarks ON, MPI ON.
+#   "cuda"    => tests+examples ON, CUDA ON (CUDA backend and CUDA random numbers); the cell is
+#                refused, with the reason in the report, when no GPU is visible to its container.
+feature_sets:
+  base:        { tests: true,  examples: true,  benchmarks: false, mpi: false, cuda: false }
+  minimal:     { tests: false, examples: false, benchmarks: false, mpi: false, cuda: false }
+  full:        { tests: true,  examples: true,  benchmarks: true,  mpi: true,  cuda: false }
+  cuda:        { tests: true,  examples: true,  benchmarks: false, mpi: false, cuda: true  }

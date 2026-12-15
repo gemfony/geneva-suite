@@ -1,0 +1,292 @@
+{
+    "header": {
+        "comment": [
+            "This configuration file was automatically created by GParserBuilder"
+        ]
+    },
+    "n_adaption_threads": {
+        "comment": [
+            "0: one per hardware thread assigned to the process. The number of threads",
+            "used to simultaneously adapt and recombine individuals. A small problem",
+            "may run slightly faster with a small fixed number; lower it when clients",
+            "or MPI ranks share the host"
+        ],
+        "default": 0,
+        "value": 0
+    },
+    "max_iterations": {
+        "comment": [
+            "0: none. The maximum allowed number of iterations"
+        ],
+        "default": 1000,
+        "value": 1000
+    },
+    "min_iterations": {
+        "comment": [
+            "0: none. The minimum number of iterations. It comes first: until it is",
+            "reached, only a stop request and the termination file end the run; the",
+            "maxima of iterations, evaluations and duration, the stall limit and the",
+            "quality threshold wait for it"
+        ],
+        "default": 0,
+        "value": 0
+    },
+    "max_stall_iterations": {
+        "comment": [
+            "0: none. The maximum number of iterations without improvement, after",
+            "which the run stops"
+        ],
+        "default": 20,
+        "value": 20
+    },
+    "max_evaluations": {
+        "comment": [
+            "0: none. The maximum number of evaluations of the run. It ends",
+            "after the last iteration that keeps within it; an iteration is never cut.",
+            "min_iterations and min_duration come first: until both are reached the",
+            "run goes on, beyond this limit if need be"
+        ],
+        "default": 0,
+        "value": 0
+    },
+    "termination_file": {
+        "comment": [
+            "null: no such file. The name of a file which, when modified after the",
+            "start of an optimization run, ends the run after the current iteration",
+            "(\"touch\" the file to end the run)"
+        ],
+        "default": null,
+        "value": null
+    },
+    "report_interval": {
+        "comment": [
+            "0: none. The number of iterations after which a report should be issued"
+        ],
+        "default": 1,
+        "value": 1
+    },
+    "n_record_best_individuals": {
+        "comment": [
+            "0: no limit. How many \"best\" individuals are recorded in each iteration.",
+            "Without a limit the global archive keeps every distinct individual",
+            "offered to it, in the Pareto modes of the evolutionary algorithm the",
+            "non-dominated individuals of the whole run."
+        ],
+        "default": 10,
+        "value": 10
+    },
+    "checkpoint": {
+        "interval": {
+            "comment": [
+                "-1: at every improvement, 0: never. The number of iterations after which",
+                "a checkpoint is written"
+            ],
+            "default": 0,
+            "value": 0
+        },
+        "directory": {
+            "comment": [
+                "The directory of the checkpoint files, created when the first one",
+                "is written"
+            ],
+            "default": "./checkpoints/",
+            "value": "./checkpoints/"
+        },
+        "base_name": {
+            "comment": [
+                "The significant part of a checkpoint's file name"
+            ],
+            "default": "geneva.cp",
+            "value": "geneva.cp"
+        },
+        "overwrite": {
+            "comment": [
+                "Whether a new checkpoint file replaces the last one"
+            ],
+            "default": true,
+            "value": true
+        },
+        "format": {
+            "comment": [
+                "The format of the checkpoint files: BINARY or JSON"
+            ],
+            "names": [
+                "BINARY",
+                "JSON"
+            ],
+            "default": "JSON",
+            "value": "JSON"
+        }
+    },
+    "quality_threshold": {
+        "comment": [
+            "null: no threshold. A raw fitness; the run stops once the best fitness",
+            "equals it or is better"
+        ],
+        "default": null,
+        "value": null
+    },
+    "max_duration": {
+        "comment": [
+            "0: none. The maximum duration of the run, in the format",
+            "hours:minutes:seconds. min_iterations and min_duration come first: until",
+            "both are reached the run goes on, beyond this duration if need be"
+        ],
+        "default": "00:00:00",
+        "value": "00:00:00"
+    },
+    "min_duration": {
+        "comment": [
+            "0: none. The minimum duration of the run, in the format",
+            "hours:minutes:seconds. It comes first: until it has passed, only a stop",
+            "request and the termination file end the run; the maxima of iterations,",
+            "evaluations and duration, the stall limit and the quality threshold wait",
+            "for it"
+        ],
+        "default": "00:00:00",
+        "value": "00:00:00"
+    },
+    "emit_termination_reason": {
+        "comment": [
+            "Whether the reason for the termination is emitted (true / false)"
+        ],
+        "default": true,
+        "value": true
+    },
+    "amalgamation_probability": {
+        "comment": [
+            "The probability for parent individuals to be \"fused\" together",
+            "rather than \"just\" being created through duplication schemes"
+        ],
+        "default": 0E0,
+        "value": 0E0
+    },
+    "population": {
+        "size": {
+            "comment": [
+                "The total size of the population"
+            ],
+            "default": 42,
+            "value": 42
+        },
+        "n_parents": {
+            "comment": [
+                "The number of parents in the population"
+            ],
+            "default": 2,
+            "value": 2
+        }
+    },
+    "recombination_method": {
+        "comment": [
+            "The recombination method. Options",
+            "RANDOM: random selection from available parents (the default)",
+            "BY_FITNESS: selection according to the parent's value"
+        ],
+        "names": [
+            "RANDOM",
+            "BY_FITNESS"
+        ],
+        "default": "RANDOM",
+        "value": "RANDOM"
+    },
+    "population_growth": {
+        "growth_rate": {
+            "comment": [
+                "Specifies the number of individuals added per iteration"
+            ],
+            "default": 0,
+            "value": 0
+        },
+        "max_population_size": {
+            "comment": [
+                "Specifies the maximum amount of individuals in the population",
+                "if growth is enabled"
+            ],
+            "default": 0,
+            "value": 0
+        }
+    },
+    "stall_counter_threshold": {
+        "comment": [
+            "0: never. The number of iterations without improvement after which",
+            "the adaption state of the parents, all but the best, is reset"
+        ],
+        "default": 0,
+        "value": 0
+    },
+    "sorting_mode": {
+        "comment": [
+            "The sorting scheme. Options",
+            "MU_PLUS_NU_SINGLE: MUPLUSNU mode with a single evaluation criterion",
+            "MU_COMMA_NU_SINGLE: MUCOMMANU mode with a single evaluation criterion",
+            "MU_COMMA_NU_KEEP_BEST_SINGLE: MUCOMMANU mode with single evaluation criterion,",
+            "the best parent of the last iteration is retained",
+            "unless a child at least as good has been found",
+            "MU_PLUS_NU_PARETO: MUPLUSNU mode for multiple evaluation criteria, pareto selection",
+            "MU_COMMA_NU_PARETO: MUCOMMANU mode for multiple evaluation criteria, pareto selection",
+            "METROPOLIS_SINGLE: each parent is paired with a child of the same rank,",
+            "which replaces it if it is at least as good, otherwise with the",
+            "Metropolis probability exp(-delta / T) (single evaluation criterion)"
+        ],
+        "names": [
+            "MU_PLUS_NU_SINGLE",
+            "MU_COMMA_NU_SINGLE",
+            "MU_COMMA_NU_KEEP_BEST_SINGLE",
+            "MU_PLUS_NU_PARETO",
+            "MU_COMMA_NU_PARETO",
+            "METROPOLIS_SINGLE"
+        ],
+        "default": "MU_COMMA_NU_SINGLE",
+        "value": "MU_COMMA_NU_SINGLE"
+    },
+    "step_control": {
+        "comment": [
+            "The step-size control strategy. Options",
+            "SELF_ADAPT: per-group sigma self-adaption, an automatic sigma_sigma is 0.2",
+            "SELF_ADAPT_SCALED: as SELF_ADAPT, an automatic sigma_sigma is the",
+            "dimension-scaled tau = c/sqrt(2n) [default]",
+            "ONE_FIFTH: Rechenberg 1/5 success rule on a single global sigma",
+            "CSA: cumulative step-size adaptation on a single global sigma",
+            "A sigma_sigma given as a number is used as written by the two",
+            "SELF_ADAPT modes, ONE_FIFTH and CSA do not use it and refuse bi-Gauss groups"
+        ],
+        "names": [
+            "SELF_ADAPT",
+            "SELF_ADAPT_SCALED",
+            "ONE_FIFTH",
+            "CSA"
+        ],
+        "default": "SELF_ADAPT_SCALED",
+        "value": "SELF_ADAPT_SCALED"
+    },
+    "learning_rate_c": {
+        "comment": [
+            "The constant c of an automatic sigma_sigma under SELF_ADAPT_SCALED",
+            "(tau = c/sqrt(2n)), a given sigma_sigma does not use it"
+        ],
+        "default": 1E0,
+        "value": 1E0
+    },
+    "recombine_sigma": {
+        "comment": [
+            "Whether to average the parents' sigmas into the children's, per Gauss group"
+        ],
+        "default": true,
+        "value": true
+    },
+    "metropolis_temperature": {
+        "comment": [
+            "The start temperature T of METROPOLIS_SINGLE, in fitness units"
+        ],
+        "default": 1E3,
+        "value": 1E3
+    },
+    "metropolis_cooling": {
+        "comment": [
+            "The factor by which METROPOLIS_SINGLE lowers T per iteration, in ]0,1["
+        ],
+        "default": 9.5E-1,
+        "value": 9.5E-1
+    }
+}

@@ -1,5 +1,0 @@
-This directory contains tests for all optimization-related Geneva classes.
-
-The current test setup is modeled after the documentation of 
-Boost.Test, with additional information taken from 
-http://www.hpfsc.de/boosttest/

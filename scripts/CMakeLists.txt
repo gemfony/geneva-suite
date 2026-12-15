@@ -22,32 +22,25 @@
 #
 ################################################################################
 #
-# Geneva was started by Dr. Rüdiger Berlich and was later maintained together
-# with Dr. Ariel Garcia under the auspices of Gemfony scientific. For further
-# information on Gemfony scientific, see http://www.gemfomy.eu .
-#
-# The majority of files in Geneva was released under the Apache license v2.0
-# in February 2020.
-#
 # See the NOTICE file in the top-level directory of the Geneva library
 # collection for a list of contributors and copyright information.
 #
 ################################################################################
 
-SET ( GENEVACONFFILES
+# Only the run-time helpers and the README are installed. build.sh, gate.sh, verify.sh and
+# genevaConfig.gcfg build and check Geneva from its sources and cannot work in an installed tree.
+SET ( GEMCONFFILES
 	README
-	genevaConfig.gcfg
 	sampleHostFile.hcfg
 )
 
-SET ( GENEVASCRIPTS
-	prepareBuild.sh
+SET ( GEMSCRIPTS
 	rsyncList.sh
 	sshList.sh
-    startClients.sh
+	startClients.sh
 	startLocalJobs.sh
 )
 
-INSTALL ( FILES ${GENEVACONFFILES} DESTINATION ${INSTALL_PREFIX_DATA}/scripts )
+INSTALL ( FILES ${GEMCONFFILES} DESTINATION ${INSTALL_PREFIX_DATA}/scripts )
 
-INSTALL ( PROGRAMS ${GENEVASCRIPTS} DESTINATION ${INSTALL_PREFIX_DATA}/scripts )
+INSTALL ( PROGRAMS ${GEMSCRIPTS} DESTINATION ${INSTALL_PREFIX_DATA}/scripts )

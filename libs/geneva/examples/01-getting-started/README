@@ -1,0 +1,19 @@
+01-getting-started
+==================
+
+The first programs to read: a complete small run, the two forms of a Geneva
+program's main() and Geneva's parameter objects.
+
+Read them in this order:
+
+  1. quickstart        -- one problem with two parameters and a known minimum,
+                          handed to GOptimizer, searched, plotted and read out
+                          (the manual's Quick Start chapter)
+  2. simple-optimizer  -- standard test functions and algorithms chosen on the
+                          command line; main() in the short form
+  3. paraboloid-2d     -- how a problem is specified; main() in the long form,
+                          and the same problem as a loadable module
+  4. parameter-usage   -- the parameters of a problem in the flat genome
+
+An optimization algorithm driven directly, without GOptimizer, is the topic
+07-without-goptimizer.

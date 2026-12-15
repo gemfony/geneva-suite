@@ -1,0 +1,890 @@
+/********************************************************************************
+ *
+ * This file is part of the Geneva library collection. The following license
+ * applies to this file:
+ *
+ * ------------------------------------------------------------------------------
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ------------------------------------------------------------------------------
+ *
+ * Note that other files in the Geneva library collection may use a different
+ * license. Please see the licensing information in each file.
+ *
+ ********************************************************************************
+ *
+ * See the NOTICE file in the top-level directory of the Geneva library
+ * collection for a list of contributors and copyright information.
+ *
+ ********************************************************************************/
+
+#include "geneva/GOptimizer.hpp"
+#include "common/GChecks.hpp"
+#include "common/GCommonHelperFunctions.hpp"
+#include "common/GConfigEmission.hpp"
+#include "common/GEnumerate.hpp"
+#include "common/GExceptions.hpp"
+#include "common/GFactoryT.hpp"
+#include "common/GLogger.hpp"
+#include "common/GParserBuilder.hpp"
+#include "common/GProviderT.hpp"
+#include "common/GStopRequest.hpp"
+#include "common/GTypeToStringT.hpp"
+#include "geneva/GOptimizationEnums.hpp"
+#include "geneva/GenevaHelperFunctions.hpp"
+#include "geneva/genome/GGenome.hpp"
+#include "geneva/genome/GGenomeFixedSizePriorityQueue.hpp"
+#include "geneva/oa/GFactoryStore.hpp"
+#include "geneva/oa/GOAFactoryT.hpp"
+#include "geneva/oa/GOptimizationAlgorithmBase.hpp"
+#include "geneva/oa/GPluggableOptimizationMonitors.hpp"
+#include "weft/GPolymorphicRegistryT.hpp"
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <memory>
+#include <ranges>
+#include <string>
+#include <typeindex>
+#include <typeinfo>
+#include <utility>
+#include <vector>
+
+namespace Gem::Geneva {
+
+/******************************************************************************/
+/**
+ * A driver that only chains algorithms.
+ */
+GOptimizer::GOptimizer() = default;
+
+/******************************************************************************/
+/**
+ * The driver of a program on the launcher, built from Geneva's description after the parse.
+ */
+GOptimizer::GOptimizer(const GOptimizationDescription &description)
+  : copy_best_individuals_only_(description.copyBestIndividualsOnly())
+  , cp_file_(description.checkpointFile())
+  , cl_algorithms_(description.algorithms())
+  , cl_algorithms_source_(description.algorithmsSource()) {
+    if(const auto individual = description.loadedIndividual()) {
+        this->claimContentCreator_(individual, IndividualSource::LOADED);
+    }
+    if(description.recordBestFitness()) {
+        this->registerMonitor(std::make_shared<GFitnessMonitor>());
+    }
+}
+
+/******************************************************************************/
+/**
+ * Allows to register a default algorithm to be used when no other algorithms
+ * have been specified. When others have been specified, this algorithm will
+ * not be used. This function takes the algorithm from a
+ * global algorithm factory store. The algorithm needs to be specified using a
+ * small mnemonic, such as "ea" for "Evolutionary Algorithms". See the available
+ * algorithms in the Geneva distribution for further information.
+ *
+ * @param mn A small mnemonic for the optimization algorithm
+ */
+void GOptimizer::registerDefaultAlgorithm(std::string const &mn) {
+    this->registerDefaultAlgorithm(provider_(mn)->provide());
+}
+
+/******************************************************************************/
+/**
+ * @brief Allows to register a default algorithm to be used when no other algorithms have been specified.
+ *
+ * When others have been specified, this algorithm will not be used. An algorithm object that
+ * carries individuals is refused (refuseIndividualsIn_()).
+ *
+ * @param default_algorithm A smart pointer to the optimization algorithm to use as the default
+ */
+void GOptimizer::registerDefaultAlgorithm(
+    const std::shared_ptr<OA::GOptimizationAlgorithmBase> &default_algorithm
+) {
+    Gem::Common::checkThat(default_algorithm != nullptr, "Got empty algorithm.");
+    refuseIndividualsIn_(*default_algorithm);
+
+    // Register the algorithm
+    default_algorithm_ = default_algorithm;
+}
+
+/******************************************************************************/
+/**
+ * @brief Refuses an algorithm object that carries individuals: the problem is given to GOptimizer
+ * (push_back() for seeds, a content creator for the rest), never to an algorithm of its chain.
+ *
+ * @param alg The algorithm object a program hands to GOptimizer
+ */
+void GOptimizer::refuseIndividualsIn_(OA::GOptimizationAlgorithmBase const &alg) {
+    Gem::Common::checkThat(
+        alg.empty(),
+        "The algorithm object \"",
+        alg.algorithmMnemonic(),
+        "\" given to GOptimizer carries ",
+        alg.size(),
+        " individual(s). The problem is given to GOptimizer, not to an algorithm: add start "
+        "individuals (seeds) with go.push_back(...) and register a content creator for the rest."
+    );
+}
+
+/******************************************************************************/
+/**
+ * @brief Allows to register a pluggable optimization monitor.
+ *
+ * @param pluggable_om A smart pointer to the pluggable optimization monitor to register (must not be empty)
+ */
+void GOptimizer::registerMonitor(const std::shared_ptr<OA::GMonitorBase> &pluggable_om) {
+    if(pluggable_om) {
+        pluggable_monitors_cnt_.push_back(pluggable_om);
+    }
+    else {
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
+            << "Tried to register empty pluggable optimization monitor\n"
+        );
+    }
+}
+
+/******************************************************************************/
+/**
+ * @brief Allows resetting the local pluggable optimization monitors.
+ */
+void GOptimizer::resetMonitors() {
+    pluggable_monitors_cnt_.clear();
+}
+
+/******************************************************************************/
+/**
+ * @brief Allows to check whether pluggable optimization monitors were registered.
+ *
+ * @return true if at least one pluggable optimization monitor has been registered, false otherwise
+ */
+bool GOptimizer::hasMonitors() const {
+    return not pluggable_monitors_cnt_.empty();
+}
+
+/******************************************************************************/
+/**
+ * @brief Specifies whether only the best individuals of an algorithm go on to the next algorithm of
+ * the chain, or its whole last population. The results do not depend on it:
+ * getBestGlobalIndividual(s)() return the bests of the whole run either way.
+ *
+ * @param copy_best_individuals_only If true, only the best individuals are carried over between algorithms
+ */
+void GOptimizer::setCopyBestIndividualsOnly(bool copy_best_individuals_only) {
+    copy_best_individuals_only_ = copy_best_individuals_only;
+}
+
+/******************************************************************************/
+/**
+ * @brief Checks whether only the best individuals are copied.
+ *
+ * @return true if only the best individuals are carried over between algorithms, false otherwise
+ */
+bool GOptimizer::copyBestIndividualsOnly() const {
+    return copy_best_individuals_only_;
+}
+
+/******************************************************************************/
+/**
+ * @brief Adds a seed of the run; a null pointer is refused (see the declaration).
+ */
+void GOptimizer::push_back(std::shared_ptr<Genome::GGenome> seed) {
+    Gem::Common::checkThat(
+        seed != nullptr,
+        "GOptimizer::push_back() was given an empty pointer instead of an individual"
+    );
+    seeds_.push_back(std::move(seed));
+}
+
+/******************************************************************************/
+/**
+ * @brief The number of individuals GOptimizer holds (see the declaration).
+ *
+ * @return The number of individuals
+ */
+std::size_t GOptimizer::size() const noexcept {
+    return seeds_.size();
+}
+
+/******************************************************************************/
+/**
+ * @brief Whether GOptimizer holds no individual.
+ *
+ * @return true if it holds none
+ */
+bool GOptimizer::empty() const noexcept {
+    return seeds_.empty();
+}
+
+/******************************************************************************/
+/**
+ * @brief Drops the individuals GOptimizer holds.
+ */
+void GOptimizer::clear() noexcept {
+    seeds_.clear();
+}
+
+/******************************************************************************/
+/**
+ * @brief Retrieves the currently registered number of algorithms.
+ *
+ * @return The number of optimization algorithms currently registered with this object
+ */
+std::size_t GOptimizer::nAlgorithms() const {
+    return algorithms_cnt_.size();
+}
+
+/******************************************************************************/
+/**
+ * Allows to add an optimization algorithm to the chain. An algorithm object that carries
+ * individuals is refused (refuseIndividualsIn_()).
+ *
+ * @param alg A base pointer to another optimization algorithm
+ */
+void GOptimizer::addAlgorithm(const std::shared_ptr<OA::GOptimizationAlgorithmBase> &alg) {
+    Gem::Common::checkThat(alg != nullptr, "Tried to register an empty pointer");
+
+    refuseIndividualsIn_(*alg);
+    algorithms_cnt_.push_back(alg);
+}
+
+/******************************************************************************/
+/**
+ * Retrieves the algorithms that were registered with this class. Note that
+ * this function gives you access to the actual objects used for the
+ * optimization, so altering their configuration will alter the course of the
+ * optimization.
+ *
+ * @return The algorithms that were registered with this class
+ */
+std::vector<std::shared_ptr<OA::GOptimizationAlgorithmBase>> GOptimizer::getRegisteredAlgorithms() {
+    return algorithms_cnt_;
+}
+
+/***************************************************************************/
+/**
+ * @brief Allows to add an optimization algorithm through its mnemonic.
+ *
+ * @param mn A small mnemonic identifying the optimization algorithm in the global factory store (e.g. "ea")
+ */
+void GOptimizer::addAlgorithm(std::string const &mn) {
+    this->addAlgorithm(provider_(mn)->provide()); // The provider's factory might add a monitor
+}
+
+/***************************************************************************/
+/**
+ * @brief Adds an algorithm through its mnemonic, with files given by name; its factory takes them
+ * (GOAFactoryT::provideWith()) and refuses a name it does not know.
+ *
+ * @param mnemonic The mnemonic of the algorithm in the global factory store (e.g. "ea")
+ * @param files The files, by name, e.g. {{"adaption", "./mut.json"}}
+ */
+void GOptimizer::addAlgorithm(std::string const &mnemonic, OA::GAlgorithmFiles const &files) {
+    auto const provider = provider_(mnemonic);
+    auto const factory =
+        std::dynamic_pointer_cast<OA::GOAFactoryT<OA::GOptimizationAlgorithmBase>>(provider);
+    Gem::Common::checkThat(
+        factory != nullptr or files.empty(),
+        "the provider of algorithm \"",
+        mnemonic,
+        "\" takes no files"
+    );
+    this->addAlgorithm(factory ? factory->provideWith(files) : provider->provide());
+}
+
+/***************************************************************************/
+/**
+ * @brief Allows to register a content creator.
+ *
+ * A content creator creates individuals to be added to the population.
+ *
+ * @param cc_ptr A smart pointer to a factory that produces optimizable entities (must not be empty)
+ */
+void GOptimizer::registerContentCreator(
+    const std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> &cc_ptr
+) {
+    // A user-compiled-in individual: claim the single slot, so a later module load (or a second
+    // registration) is refused by the one-individual-per-process guard.
+    this->claimContentCreator_(cc_ptr, IndividualSource::COMPILED_IN);
+}
+
+/******************************************************************************/
+/**
+ * Claims the single content-creator slot, enforcing that exactly one optimization problem (individual)
+ * exists per process: whichever source registers first wins, and any second claim -- a compiled-in
+ * registration when a module was already loaded, or a second module -- throws, naming both sources.
+ *
+ * @param cc_ptr The content-creator factory to install (must not be empty)
+ * @param source Where this content creator came from (for the diagnostic on a double claim)
+ */
+void GOptimizer::claimContentCreator_(
+    const std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> &cc_ptr,
+    IndividualSource source
+) {
+    const auto source_str = [](IndividualSource s) -> const char * {
+        switch(s) {
+        case IndividualSource::COMPILED_IN:
+            return "compiled in (registerContentCreator)";
+        case IndividualSource::LOADED:
+            return "loaded from a module (--individual)";
+        default:
+            return "none";
+        }
+    };
+
+    Gem::Common::checkThat(
+        cc_ptr != nullptr,
+        "Tried to register an empty content creator (source: ",
+        source_str(source),
+        ")"
+    );
+
+    if(content_creator_source_ != IndividualSource::NONE) {
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
+            << "An optimization problem (individual) is already provided ("
+            << source_str(content_creator_source_) << ");" << '\n'
+            << "refusing to add another (" << source_str(source) << ")." << '\n'
+            << "Exactly one individual may exist per process -- compile one in OR load one, not "
+               "both, and"
+            << '\n'
+            << "never two. (If you compiled an individual in, do not also pass --individual.)"
+            << '\n'
+        );
+    }
+
+    content_creator_ptr_ = cc_ptr;
+    content_creator_source_ = source;
+}
+
+/******************************************************************************/
+/**
+ * Perform the actual optimization cycle. Note that we assume that individuals
+ * have either been registered with the GOptimizer object or with the first algorithm
+ * which has been added to the object. When no algorithm was added to the GOptimizer
+ * object (either on the command line or by passing a mnemonic or smart pointer),
+ * a default algorithm will be used: the evolutionary algorithm ("ea"). The default
+ * algorithm may also be altered by the user. A chain given with -a or the key optimization_algorithms replaces every algorithm set
+ * in code, the default algorithm included (takeCommandLineChain_()).
+ *
+ * The first algorithm starts at iteration 0, or, when it resumes from a checkpoint, right after
+ * the checkpoint's iteration; the later algorithms of the chain start at 0.
+ *
+ * @return This object (after the optimization has run), as GOptimizerIT requires
+ */
+GOptimizer &GOptimizer::optimize_() {
+    // The chain of -a (else of the key optimization_algorithms) replaces the one set in code, once
+    if(not chain_resolved_) {
+        chain_resolved_ = true;
+        if(not cl_algorithms_.empty()) {
+            this->takeCommandLineChain_();
+        }
+    }
+
+    // --update_configs: refresh every config this binary owns and end the process without optimizing.
+    // GOptimizer is the one place that ends the process on --update_configs: no population exists
+    // afterwards, so the caller's code after optimize() (getBestGlobalIndividual() and its use)
+    // could not work, and a GOptimizer program needs no special case for this mode. std::exit runs
+    // the registered atexit / static teardown (flushing stdio and the logger, releasing the
+    // library's RNG factory guard); nothing produced by this pass needs a GOptimizer destructor.
+    if(Gem::Common::GParserBuilder::updateInPlace()) {
+        this->refreshAllConfigs_();
+        Gem::Common::finishConfigEmission();
+        // NOLINTNEXTLINE(concurrency-mt-unsafe) -- deliberate: a GOptimizer run under --update_configs ends here
+        std::exit(0);
+    }
+    this->ensureAlgorithmPresent();
+    std::uint32_t const first_algorithm_offset = this->prepareInitialPopulation();
+    this->runAlgorithmChain(first_algorithm_offset);
+    return *this;
+}
+
+/******************************************************************************/
+/**
+ * @brief --update_configs pass: refresh every configuration file this binary owns.
+ *
+ * With GParserBuilder in update-in-place mode (begun by the launcher), GOptimizer.json and the
+ * consumers' files were already rewritten by the launcher. Here we additionally produce one object
+ * from each registered algorithm factory -- which parses (and thus rewrites) that algorithm's
+ * config file -- and one individual from the content creator, refreshing the individual's config.
+ * No optimization is run. Per-config failures are warned about rather than aborting, so one
+ * missing/odd config does not stop the rest from being refreshed.
+ */
+void GOptimizer::refreshAllConfigs_() {
+    // Every registered optimization-algorithm factory: producing one algorithm parses its config file.
+    for(auto const &provider : oaFactoryStore()->values()) {
+        try {
+            (void)provider->provide();
+        }
+        catch(std::exception const &e) {
+            GEM_LOGGER << "could not refresh the \"" << provider->mnemonic()
+                       << "\" algorithm config: " << e.what() << '\n'
+                       << GEM_WARNING;
+        }
+    }
+
+    // The individual (content-creator) config, if an individual is available.
+    if(content_creator_ptr_) {
+        try {
+            (void)content_creator_ptr_->get();
+        }
+        catch(std::exception const &e) {
+            GEM_LOGGER << "could not refresh the individual config: " << e.what() << '\n'
+                       << GEM_WARNING;
+        }
+    }
+}
+
+/******************************************************************************/
+/**
+ * @brief Adds the Geneva default algorithm if the user has registered none.
+ */
+void GOptimizer::ensureAlgorithmPresent() {
+    if(algorithms_cnt_.empty()) {
+        if(not default_algorithm_) {
+            // No algorithms given, no default algorithm specified by the user:
+            // Simply add the Geneva-side default algorithm
+            this->registerDefaultAlgorithm(std::string("ea"));
+
+            GEM_LOGGER << "In GOptimizer::optimize(): INFORMATION:" << '\n'
+                       << "No user-defined optimization algorithm available." << '\n'
+                       << "Using default algorithm \"ea\" instead." << '\n'
+                       << GEM_LOGGING;
+        }
+
+        algorithms_cnt_.push_back(default_algorithm_->clone<OA::GOptimizationAlgorithmBase>());
+    }
+}
+
+/******************************************************************************/
+/**
+ * @brief Loads a checkpoint into the first algorithm, or fills the population from the content creator.
+ *
+ * A checkpoint brings the whole population: the individuals registered with this object are then
+ * dropped, as they belong to the start of a new run.
+ *
+ * Returns the iteration offset for the FIRST algorithm only (0, or the one a checkpoint resume
+ * gives); every subsequent algorithm in the chain starts at iteration 0 so it gets its
+ * full iteration budget -- otherwise a chained algorithm would inherit the previous one's end
+ * iteration and, with an absolute max-iteration halt criterion, stop immediately.
+ *
+ * @return The iteration offset the first algorithm should start at (0, or one past the
+ *         checkpoint's last iteration when resuming from a checkpoint)
+ */
+std::uint32_t GOptimizer::prepareInitialPopulation() {
+    this->validateCheckpointFitsFirstAlgorithm();
+
+    // Load the checkpoint file or create individuals from the content creator
+    if(cp_file_) {
+        algorithms_cnt_[0]->loadCheckpoint(cp_file_.value());
+        // The checkpoint holds the whole population of the run: the individuals registered with this
+        // object (push_back) start a new run only, as the content creator does. Kept, they would be
+        // added to the restored population (runAlgorithmChain()), beyond its size.
+        seeds_.clear();
+        // The first algorithm starts right after the iteration where the checkpoint file ended
+        return algorithms_cnt_[0]->iteration() + 1;
+    }
+
+    this->fillPopulationFromContentCreator();
+    this->checkIndividualRegistered();
+    this->checkIndividualHasParameters();
+    return 0;
+}
+
+/******************************************************************************/
+/**
+ * @brief Throws if the first individual has no parameters: a run would evaluate the same genome
+ * over and over (all individuals share the structure of the first).
+ */
+void GOptimizer::checkIndividualHasParameters() const {
+    const Genome::GGenome &first = *seeds_.front();
+    const auto all = ActivityMode::ALL;
+    Gem::Common::checkThat(
+        first.countParameters<double>(all) + first.countParameters<float>(all) +
+                first.countParameters<std::int32_t>(all) + first.countParameters<bool>(all) >
+            0,
+        "The individual of class ",
+        Gem::Common::typeName(typeid(first)),
+        " has no parameters: there is nothing to optimize.",
+        '\n',
+        "Add its parameters with a Genome::GGenomeBuilder and install the result with "
+        "setGenome() (or return it from the hook buildGenome())."
+    );
+}
+
+/******************************************************************************/
+/**
+ * @brief Throws if the class of the first individual is not registered for checkpoints and the
+ * network.
+ *
+ * Without the registration a run on threads works, and the first checkpoint or the first
+ * individual sent to another process fails. The check makes that visible at the start of every
+ * run, with the line that is missing.
+ */
+void GOptimizer::checkIndividualRegistered() const {
+    std::type_index const type{typeid(*seeds_.front())};
+    if(not Gem::Weft::GPolymorphicRegistryT<Genome::GGenome>::registered(type)) {
+        std::string const name = Gem::Common::typeName(typeid(*seeds_.front()));
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
+            << "The individual's class " << name
+            << " is not registered for checkpoints and the network." << '\n'
+            << "Derive it from Genome::GGenomeT<" << name << "> with a class_name of its own,"
+            << '\n'
+            << "or write GEM_REGISTER_ARCHIVABLE(" << name
+            << ") at namespace scope in one of its source files." << '\n'
+        );
+    }
+}
+
+/******************************************************************************/
+/**
+ * @brief Throws if a configured checkpoint file does not fit the first algorithm in the chain.
+ */
+void GOptimizer::validateCheckpointFitsFirstAlgorithm() const {
+    if(cp_file_ && not algorithms_cnt_[0]->checkpointFits(*cp_file_)) {
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
+            << "The checkpoint file " << cp_file_->string()
+            << " was not written by the first algorithm of the chain ("
+            << algorithms_cnt_[0]->algorithmMnemonic()
+            << "); resume it with the algorithm that wrote it." << '\n'
+        );
+    }
+}
+
+/******************************************************************************/
+/**
+ * @brief Completes the start population: the individuals given with push_back() are seeds and
+ * stay first and unchanged; a content creator fills the rest up to the first algorithm's
+ * population size. Without a content creator the algorithm fills up from the seeds; without
+ * either there is no problem, which throws.
+ */
+void GOptimizer::fillPopulationFromContentCreator() {
+    if(not content_creator_ptr_) {
+        if(not seeds_.empty()) {
+            return; // seeds only: the algorithm fills up from them
+        }
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
+            << "No optimization problem (individual) is available: no content creator and no"
+            << '\n'
+            << "individuals have been registered. Provide one or both of:" << '\n'
+            << "  (1) a content creator: compile an individual in and call" << '\n'
+            << "      registerContentCreator(), or load one at runtime with" << '\n'
+            << "      --individual <path>.so (or the individual config-file" << '\n'
+            << "      setting);" << '\n'
+            << "  (2) start individuals (seeds) via push_back(); a content creator fills" << '\n'
+            << "      the rest of the start population." << '\n'
+        );
+    }
+    // Fill up to the first algorithm's population size, after the seeds; stop early if the content
+    // creator runs empty, but throw if there is not a single individual
+    for(std::size_t ind = seeds_.size(); ind < algorithms_cnt_.at(0)->configuredPopulationSize();
+        ind++) {
+        std::shared_ptr<Genome::GGenome> const p_ind = content_creator_ptr_->get();
+        if(p_ind) {
+            seeds_.push_back(p_ind);
+        }
+        else {                   // No valid item received, the factory has run empty
+            if(seeds_.empty()) { // Still empty?
+                throw Gem::Common::GException(
+                    Gem::Common::GErrorStreamer()
+                    << "The content creator did not deliver any individuals" << '\n'
+                    << "and none have been registered so far." << '\n'
+                    << "No way to continue." << '\n'
+                );
+            }
+            break;
+        }
+    }
+}
+
+/******************************************************************************/
+/**
+ * @brief Runs the registered algorithms in sequence, threading the individuals from one algorithm to the next.
+ *
+ * Only the first algorithm honours the offset (checkpoint resume / user offset); subsequent algorithms
+ * start at 0 (full iteration budget). Each algorithm is told how many iterations of the chain ran
+ * before it (GOptimizationAlgorithmBase::setChainOffset()), so that it can count its iterations
+ * through the chain.
+ *
+ * An algorithm that a stop request ended before it evaluated anything ends the chain without a
+ * result: no individual is copied back, and the run ends regularly with an empty GOptimizer.
+ *
+ * @param first_algorithm_offset The iteration offset at which the first algorithm in the chain should start
+ */
+void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
+    total_iterations_ = 0;
+    for(auto const &[alg_index, alg_ptr] : Gem::Common::enumerate(algorithms_cnt_)) {
+        // Every algorithm submits through the one process consumer (registered in GConsumerRegistry
+        // by the launcher). A standalone algorithm with none set builds the default consumer on
+        // first use.
+
+        // Add the pluggable optimization monitors to the algorithm
+        for(auto const &pm_ptr : pluggable_monitors_cnt_) {
+            alg_ptr->registerMonitor(pm_ptr);
+        }
+
+        // Add the individuals to the algorithm
+        for(const auto &ind_ptr : seeds_) {
+            alg_ptr->push_back(ind_ptr->clone());
+        }
+
+        // Remove our local copies
+        seeds_.clear();
+
+        // The iterations of the chain before this algorithm. The first algorithm of a run resumed
+        // from a checkpoint keeps the offset its checkpoint holds: that says where in the earlier
+        // chain it stood. GOptimizer knows that case by resumedFromCheckpoint(), which
+        // loadCheckpoint() set and which only the algorithm's optimize() clears.
+        if(alg_index == 0 and alg_ptr->resumedFromCheckpoint()) {
+            total_iterations_ = alg_ptr->chainOffset();
+        }
+        else {
+            alg_ptr->setChainOffset(total_iterations_);
+        }
+
+        // Do the actual optimization (see first_algorithm_offset above)
+        if(alg_index == 0) {
+            alg_ptr->optimize(first_algorithm_offset);
+        }
+        else {
+            alg_ptr->optimize();
+        }
+
+        // Count on through the chain: the next algorithm's chain offset, and getIteration_(). An
+        // algorithm ends one past its last iteration, so this is the number of chain iterations
+        // so far. It is not the next algorithm's start iteration, which is 0.
+        total_iterations_ += alg_ptr->iteration();
+
+        // A stop request that ended the algorithm before it evaluated anything leaves no result: the
+        // chain ends here, a regular end without one (GOptimizer then holds no individual)
+        if(Gem::Common::stopRequested() and
+           std::ranges::none_of(alg_ptr->population(), [](auto const &ind_ptr) {
+               return ind_ptr->is_processed();
+           })) {
+            GEM_LOGGER << "The run was stopped before anything was evaluated, so it has no result"
+                       << '\n'
+                       << GEM_LOGGING;
+            alg_ptr->clear();
+            alg_ptr->resetMonitors();
+            break;
+        }
+
+        // Unload the individuals from the last algorithm and store them again in this object
+        if(copy_best_individuals_only_) {
+            for(auto &best_ind_ptr : alg_ptr->getBestGlobalIndividuals<Genome::GGenome>()) {
+                seeds_.push_back(std::move(best_ind_ptr));
+            }
+        }
+        else { // copy all individuals
+            for(const auto &ind_ptr : alg_ptr->population()) {
+                seeds_.push_back(ind_ptr->clone());
+            }
+        }
+
+        alg_ptr->clear();         // Get rid of local individuals in the algorithm
+        alg_ptr->resetMonitors(); // Get rid of the algorithm's pluggable optimization monitors
+    }
+}
+
+/******************************************************************************/
+/**
+ * @brief The provider of a mnemonic from the global algorithm store.
+ *
+ * @param mnemonic The mnemonic of the algorithm (e.g. "ea")
+ * @return The provider; an unknown mnemonic throws
+ */
+std::shared_ptr<Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>>
+GOptimizer::provider_(std::string const &mnemonic) {
+    std::shared_ptr<Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>> p;
+    if(not oaFactoryStore()->get(mnemonic, p)) {
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
+            << "Got invalid algorithm mnemonic \"" << mnemonic << "\"." << '\n'
+            << availableAlgorithms()
+        );
+    }
+    return p;
+}
+
+/******************************************************************************/
+/**
+ * @brief The bests of the whole run, best first, as the algorithms of the chain recorded them in
+ * their global archives.
+ *
+ * With copy_best_individuals_only the bests of each algorithm went on into the next one and, before
+ * its first iteration, into its archive (GOptimizationAlgorithmBase::addCleanStoredBests()): the last
+ * algorithm's archive holds the bests of the whole chain. Otherwise each archive holds what its own
+ * algorithm found, and they are merged. Either way as many are returned as the last archive holds;
+ * getBestGlobalIndividuals() refuses an empty archive, so the result is never empty and the merge
+ * is bounded (a bound of 0 would mean unlimited).
+ *
+ * @return Copies of the best individuals of the run, best first
+ */
+std::vector<std::unique_ptr<Genome::GGenome>> GOptimizer::bestsOfRun_() const {
+    auto last_bests = this->lastAlgorithm_().getBestGlobalIndividuals<Genome::GGenome>();
+    if(not copy_best_individuals_only_) {
+        Genome::GGenomeFixedSizePriorityQueue bests(last_bests.size());
+        bests.add(std::move(last_bests), false);
+        for(auto const &alg_ptr : algorithms_cnt_ | std::views::take(algorithms_cnt_.size() - 1)) {
+            bests.add(alg_ptr->getBestGlobalIndividuals<Genome::GGenome>(), false);
+        }
+        last_bests = bests.cloneToVector();
+    }
+
+    for(auto const &[pos, ind_ptr] : Gem::Common::enumerate(last_bests)) {
+        Gem::Common::checkThat(
+            ind_ptr->is_processed(),
+            "Found individual in position ",
+            pos,
+            " which is unprocessed or which has errors"
+        );
+    }
+    return last_bests;
+}
+
+/******************************************************************************/
+/**
+ * @brief The last algorithm of the chain, once the chain has run.
+ *
+ * @return The algorithm that ran last
+ */
+OA::GOptimizationAlgorithmBase const &GOptimizer::lastAlgorithm_() const {
+    Gem::Common::checkThat(
+        total_iterations_ > 0,
+        "No optimization has run yet: optimize() comes first"
+    );
+    return *algorithms_cnt_.back();
+}
+
+/******************************************************************************/
+/**
+ * @brief Retrieves the best individual found in the whole run (see bestsOfRun_()).
+ *
+ * @return A copy of the best individual found
+ */
+std::unique_ptr<Genome::GGenome> GOptimizer::getBestGlobalIndividual_() const {
+    return std::move(this->bestsOfRun_().front());
+}
+
+/******************************************************************************/
+/**
+ * @brief Retrieves the best individuals found in the whole run (see bestsOfRun_()).
+ *
+ * @return Copies of the best individuals found, best first
+ */
+std::vector<std::unique_ptr<Genome::GGenome>> GOptimizer::getBestGlobalIndividuals_() const {
+    return this->bestsOfRun_();
+}
+
+/******************************************************************************/
+/**
+ * @brief Retrieves the best individual of the last iteration of the chain's last algorithm.
+ *
+ * @return A copy of the best individual of the last iteration
+ */
+std::unique_ptr<Genome::GGenome> GOptimizer::getBestIterationIndividual_() const {
+    return this->lastAlgorithm_().getBestIterationIndividual<Genome::GGenome>();
+}
+
+/******************************************************************************/
+/**
+ * @brief Retrieves the best individuals of the last iteration of the chain's last algorithm.
+ *
+ * @return Copies of the best individuals of the last iteration, best first
+ */
+std::vector<std::unique_ptr<Genome::GGenome>> GOptimizer::getBestIterationIndividuals_() const {
+    return this->lastAlgorithm_().getBestIterationIndividuals<Genome::GGenome>();
+}
+
+/******************************************************************************/
+/**
+ * @brief Satisfies a requirement of GOptimizerIT (no-op for the chain).
+ */
+void GOptimizer::evaluatePopulation_() { /* nothing */
+}
+
+/******************************************************************************/
+/**
+ * @brief Retrieval of the current iteration.
+ *
+ * @return The iterations of the chain so far (in a resumed run including those before its checkpoint)
+ */
+uint32_t GOptimizer::getIteration_() const {
+    return total_iterations_;
+}
+
+/******************************************************************************/
+/**
+ * Returns the name of this optimization algorithm
+ *
+ * @return The name assigned to this optimization algorithm
+ */
+std::string GOptimizer::getAlgorithmName_() const {
+    return {"Chain of optimization algorithms"};
+}
+
+/******************************************************************************/
+/**
+ * @brief Makes the chain of -a (or the key optimization_algorithms) the chain of the run.
+ *
+ * It names the whole chain: an algorithm added in code (by mnemonic or as an object) and the
+ * default algorithm are dropped, and a log line names them.
+ */
+void GOptimizer::takeCommandLineChain_() {
+    const auto as_text = [](GAlgorithmEntry const &e) {
+        if(e.files.empty()) {
+            return e.mnemonic;
+        }
+        return e.mnemonic + "(" +
+               (e.files | std::views::transform([](auto const &named) {
+                    return named.first + "=" + named.second.string();
+                }) |
+                std::views::join_with(std::string(", ")) | std::ranges::to<std::string>()) +
+               ")";
+    };
+    std::vector<std::string> replaced;
+    replaced.reserve(algorithms_cnt_.size() + 1);
+    for(auto const &alg : algorithms_cnt_) {
+        replaced.push_back(alg->algorithmMnemonic());
+    }
+    if(default_algorithm_) {
+        replaced.push_back("the default algorithm " + default_algorithm_->algorithmMnemonic());
+    }
+    if(not replaced.empty()) {
+        GEM_LOGGER << cl_algorithms_source_ << " names the chain of this run ("
+                   << (cl_algorithms_ | std::views::transform(as_text) |
+                       std::views::join_with(std::string(", ")) | std::ranges::to<std::string>())
+                   << "); it replaces the algorithms set in code: "
+                   << (replaced | std::views::join_with(std::string(", ")) |
+                       std::ranges::to<std::string>())
+                   << '\n'
+                   << GEM_LOGGING;
+    }
+
+    algorithms_cnt_.clear();
+    for(auto const &entry : cl_algorithms_) {
+        this->addAlgorithm(entry.mnemonic, entry.files);
+    }
+}
+
+/******************************************************************************/
+////////////////////////////////////////////////////////////////////////////////
+/******************************************************************************/
+
+} /* namespace Gem::Geneva */

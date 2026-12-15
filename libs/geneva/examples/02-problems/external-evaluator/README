@@ -1,0 +1,20 @@
+This directory contains a Geneva application that uses an external 
+program for the setup of individuals and evaluation of candidate
+solutions. A sample evaluation program written in Python is available
+in the 'evaluator' subdirectory.
+
+The exchange with the program
+-----------------------------
+The calls, the JSON documents, the run directories and the time limit
+are described in docs/external-program.md. This example compiles the
+individual into a program of its own, which also hands the best
+individuals to the program's --archive step at the end.
+
+Without a program of your own
+-----------------------------
+The same individual is installed with Geneva as a module, and Geneva's
+generic optimizer runs it without any C++:
+
+  geneva-optimize --individual GExternalEvaluatorIndividual
+
+(docs/external-program.md, "Running it").

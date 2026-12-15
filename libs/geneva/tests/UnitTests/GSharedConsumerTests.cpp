@@ -1,0 +1,279 @@
+/********************************************************************************
+ *
+ * This file is part of the Geneva library collection. The following license
+ * applies to this file:
+ *
+ * ------------------------------------------------------------------------------
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ------------------------------------------------------------------------------
+ *
+ * Note that other files in the Geneva library collection may use a different
+ * license. Please see the licensing information in each file.
+ *
+ ********************************************************************************
+ *
+ * See the NOTICE file in the top-level directory of the Geneva library
+ * collection for a list of contributors and copyright information.
+ *
+ ********************************************************************************/
+
+/**
+ * The single-consumer model: a process has at most ONE work consumer (GConsumerRegistry), shared by
+ * every algorithm. This file pins three things: (1) the registry holds exactly one consumer and
+ * ensureConsumer builds it only once; (2) the meta-EA evaluates its umbrella-individuals on its OWN
+ * orchestration pool while their inner sub-EAs all share the one work consumer (the deadlock-free way
+ * to nest optimizations); (3) several independent algorithms submitting at once fan in to that one
+ * consumer. (A naive nested EA-in-EA that ran BOTH tiers on the single work pool would re-enter the pool
+ * and deadlock -- which is exactly why nesting goes through the meta-EA's separate pool.)
+ */
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cstddef>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <thread>
+#include <vector>
+
+#include "courtier/GConsumerRegistry.hpp"
+#include "courtier/consumers/GStdThreadConsumerT.hpp"
+#include "geneva/genome/GGenome.hpp"
+#include "geneva/genome/GGenomeBuilder.hpp"
+#include "geneva/genome/GGenomeT.hpp"
+#include "geneva/oa/GAdaption.hpp"
+#include "geneva/oa/GAdaptionConfig.hpp"
+#include "geneva/oa/GEvolutionaryAlgorithm.hpp"
+#include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
+#include "hap/GRandomFactory.hpp"
+
+namespace Genome = Gem::Geneva::Genome;
+namespace OA = Gem::Geneva::OptimizationAlgorithms;
+
+namespace {
+
+/** @brief A tiny flat sphere: 3 constrained doubles in [-5, 5), started at 3.0. The inner problem. */
+class GInnerSphere : public Genome::GGenomeT<GInnerSphere> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "InnerSphere";
+
+    GInnerSphere() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(3, Genome::Bounds{-5., 5.}).init(3.0);
+        this->setGenome(b.build());
+    }
+
+    [[nodiscard]] OA::GAdaptionConfig testAdaptionConfig() const {
+        auto cfg = OA::makeAdaptionConfig(*this);
+        cfg.groupDouble(0).gauss(
+            {.sigma = 0.5,
+             .sigma_sigma = 0.8,
+             .min_sigma = 1e-3,
+             .max_sigma = 2.,
+             .adaption_probability = 1.}
+        );
+        return cfg;
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        auto const v = this->parameterValues<double>();
+        double s = 0.;
+        for(double const x : v) {
+            s += x * x;
+        }
+        return {s};
+    }
+};
+
+/**
+ * @brief A meta individual whose evaluation RUNS an inner EA over GInnerSphere through the default
+ * (un-injected) submission path -- i.e. exactly the nesting the invariant targets. Its own genome is
+ * one constrained double (so the outer EA has something to adapt); the value is unused.
+ */
+class GMetaSphere : public Genome::GGenomeT<GMetaSphere> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "MetaSphere";
+
+    GMetaSphere() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(1, Genome::Bounds{-5., 5.}).init(3.0);
+        this->setGenome(b.build());
+    }
+
+    [[nodiscard]] OA::GAdaptionConfig testAdaptionConfig() const {
+        auto cfg = OA::makeAdaptionConfig(*this);
+        cfg.groupDouble(0).gauss(
+            {.sigma = 0.5,
+             .sigma_sigma = 0.8,
+             .min_sigma = 1e-3,
+             .max_sigma = 2.,
+             .adaption_probability = 1.}
+        );
+        return cfg;
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        auto const inner = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        inner->settings().population_size = 4;
+        inner->settings().n_parents = 2;
+        inner->settings().max_iterations = 2;
+        inner->settings().report_interval = 100000;
+        GInnerSphere const src;
+        inner->push_back(src.clone());
+        inner->setAdaptionConfig(src.testAdaptionConfig());
+        // Deliberately NO setLocalConsumer(): init() defaults to the thread-pool consumer, which is the
+        // un-injected path the registry must funnel into the single shared consumer.
+        inner->optimize();
+
+        auto best = inner->getBestGlobalIndividual<GInnerSphere>();
+        auto const v = best->parameterValues<double>();
+        double s = 0.;
+        for(double const x : v) {
+            s += x * x;
+        }
+        return {s};
+    }
+};
+
+} /* anonymous namespace */
+
+/******************************************************************************/
+
+TEST_CASE("Consumer registry holds one consumer", "[consumer][sharing][registry]") {
+    using Registry = Gem::Courtier::GConsumerRegistryT<Genome::GGenome>;
+    using consumer_t = Gem::Courtier::GStdThreadConsumerT<Genome::GGenome>;
+
+    auto &reg = Registry::instance();
+    reg.clear();
+
+    CHECK(reg.consumer() == nullptr);
+
+    // ensureConsumer builds exactly once; later (and concurrent-shaped) calls share the same consumer.
+    std::size_t factory_calls = 0;
+    auto const factory = [&factory_calls] -> Registry::consumer_ptr {
+        ++factory_calls;
+        return std::make_shared<consumer_t>();
+    };
+    auto first = reg.ensureConsumer(factory);
+    auto second = reg.ensureConsumer(factory);
+    CHECK(factory_calls == 1); // the second call did NOT build a new consumer
+    CHECK(first == second);    // it returned the same consumer
+    CHECK(reg.consumer() == first);
+
+    // setConsumer replaces it (e.g. GOptimizer registering the consumer it built); clear empties.
+    auto replacement = std::make_shared<consumer_t>();
+    reg.setConsumer(replacement);
+    CHECK(reg.consumer() == replacement);
+    reg.clear();
+    CHECK(reg.consumer() == nullptr);
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Concurrent algorithms fan in to one shared thread-pool consumer",
+    "[consumer][sharing][stress]"
+) {
+    using StcConsumer = Gem::Courtier::GStdThreadConsumerT<Genome::GGenome>;
+
+    // The shared thread-pool consumer is meant to serve several algorithms at once (the fan-in case):
+    // each submitter waits on its OWN per-batch counter in dispatch_, not a global pool drain. Here K
+    // independent EAs run on K separate threads, all un-injected so all converge on the ONE registered
+    // thread-pool consumer. This exercises concurrent dispatch_ calls on the shared pool and asserts
+    // (a) every algorithm still converges and (b) only ONE pool was built (bounded threads, no
+    // per-algorithm oversubscription). The submitting threads are NOT pool workers, so they block on
+    // their batches while the pool drains them -- no pool-reentrancy (a nested EA-in-EA on the SAME pool
+    // would instead be split across kinds; see the two-tier meta-optimization model).
+    Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance().clear();
+    StcConsumer::instances_constructed().store(0);
+
+    constexpr int K = 4;
+    std::vector<double> results(K, 1.0e9); // each thread writes only its own slot -> no data race
+
+    std::vector<std::thread> threads;
+    threads.reserve(K);
+    for(int t = 0; t < K; ++t) {
+        threads.emplace_back([t, &results] {
+            auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+            ea->settings().population_size = 12;
+            ea->settings().n_parents = 4;
+            ea->settings().max_iterations = 40;
+            ea->settings().report_interval = 100000;
+            GInnerSphere const src;
+            ea->push_back(src.clone());
+            ea->setAdaptionConfig(src.testAdaptionConfig());
+            // No setLocalConsumer(): the default thread-pool consumer is resolved (and shared) via the registry.
+            ea->optimize();
+
+            auto best = ea->getBestGlobalIndividual<GInnerSphere>();
+            auto const v = best->parameterValues<double>();
+            double s = 0.;
+            for(double const x : v) {
+                s += x * x;
+            }
+            results[t] = s;
+        });
+    }
+    for(auto &th : threads) {
+        th.join();
+    }
+
+    // Assertions on the main thread only (Catch2 macros are not thread-safe).
+    for(double const s : results) {
+        CHECK(s < 20.0); // every concurrent algorithm converged (well below the f=27 start)
+    }
+    CHECK(StcConsumer::instances_constructed().load() == 1); // one shared pool for all K algorithms
+
+    Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance().clear();
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Meta-EA evaluates umbrella-individuals on its own pool; sub-EAs share the one work consumer",
+    "[consumer][sharing][metaea]"
+) {
+    using StcConsumer = Gem::Courtier::GStdThreadConsumerT<Genome::GGenome>;
+
+    // The meta-EA evaluates its umbrella-individuals (GMetaSphere -- each runs an inner EA) on its OWN
+    // orchestration pool, NOT the work consumer. The inner EAs, un-injected, all converge on the one
+    // shared work consumer. Because the orchestration pool and the work consumer are distinct pools, an
+    // umbrella-individual blocking on its inner EA never starves the pool it runs on -- no deadlock. (A
+    // plain EA here would instead evaluate the umbrellas on the work consumer, whose workers would then
+    // block on inner work posted back to the same pool -- the deadlock the meta-EA exists to avoid.)
+    Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance().clear();
+    StcConsumer::instances_constructed().store(0);
+
+    auto const meta = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
+    meta->settings().population_size = 4;
+    meta->settings().n_parents = 2;
+    meta->settings().max_iterations = 1;
+    meta->settings().report_interval = 100000;
+    meta->setNOrchestrationThreads(2);
+    GMetaSphere const src;
+    meta->push_back(src.clone());
+    meta->setAdaptionConfig(src.testAdaptionConfig());
+    meta->optimize();
+
+    auto best = meta->getBestGlobalIndividual<GMetaSphere>();
+    REQUIRE(best); // completed without deadlock
+    // Exactly one work consumer was built and shared by every inner EA; the meta-EA's own orchestration
+    // pool is not a consumer, so it does not add to this count.
+    CHECK(StcConsumer::instances_constructed().load() == 1);
+
+    Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance().clear();
+}

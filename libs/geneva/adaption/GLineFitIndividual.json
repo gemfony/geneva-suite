@@ -1,0 +1,14 @@
+// The adaption file of GLineFitIndividual: the line's offset and slope each get a Gauss adaptor
+// with the numbers tuned for the line fit. Given with the algorithm, e.g.
+//   -a "ea(adaption=<geneva data directory>/adaption/GLineFitIndividual.json)"
+{
+  "defaults": {
+    "double": {
+      "sigma": { "value": 0.025 },
+      "sigma_sigma": { "value": "auto" },
+      "min_sigma": { "value": 0.0001 },
+      "max_sigma": { "value": 0.4 },
+      "adaption_probability": { "value": 1.0 }
+    }
+  }
+}

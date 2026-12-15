@@ -1,0 +1,77 @@
+// The tuning description of the Mona Lisa meta-optimization (README, "Meta-optimization"): the
+// meta-optimizer's process mode runs GCUDAWorker once per sub-run, with the configuration files
+// below generated for the candidate. The build writes this file twice from its template
+// (CMakeLists.txt): for the build tree and for the installation, each with the absolute paths of
+// the program, the module, the kernel and the target image.
+//
+// The sub-runs search for the settings that improve the picture fastest, not for the final picture:
+// they write no images and no checkpoints and do not stop on a stall. The population size is fixed,
+// not searched: 768, one GPU wave at 300 triangles on an RTX 4090 (README). The budget (GCUDAWorker's
+// iterations per sub-run) and the time limits are PROVISIONAL: the calibration run sets them.
+{
+    "program": "@GCUDAWORKER_DIR@/GCUDAWorker",
+    "arguments": [ "--module", "@GCUDAWORKER_DIR@/@GIMAGE_MODULE_FILE@" ],
+    "base_config_directory": "@GCUDAWORKER_DIR@/config",
+    "fixed": {
+        "GOptimizer.json": { "consumer": "batch" },
+        "GCUDABackend.json": { "kernel_path": "@GCUDAWORKER_DIR@/kernels/monalisa_eval.cu" },
+        "GImageGeneral.json": {
+            "target_image": "@GCUDAWORKER_DIR@/pictures/ml-small.png",
+            "log_images": false
+        },
+        "GImageIndividual.json": {
+            "n_triangles": 300,
+            "mutate_alpha_channel": false,
+            "start_size": -1
+        },
+        "GEvolutionaryAlgorithm.json": {
+            "checkpoint": { "interval": 0 },
+            "population": { "size": 768 },
+            // The threads that vary the candidates while the GPU waits: 24 was the fastest on a host
+            // with 32 hardware threads (8: 122.7 ms per iteration, 24: 112.8 ms); it depends on the host
+            "n_adaption_threads": 24,
+            "max_stall_iterations": 0,
+            "report_interval": 500,
+            "step_control": "SELF_ADAPT"
+        }
+    },
+    // The knobs of the adaption file name its keys, labels/<label>/<field>. The floors
+    // (min_adaption_probability, min_sigma) lie below the starts they bound, so that no start lies
+    // below its floor. The adaption rates of the step widths (sigma_sigma of "main" and of "loc")
+    // are searched as given numbers, which both self-adaptive step
+    // controls use as written; step_control is fixed above so that no sub-run depends on the EA's
+    // default or on a stale GEvolutionaryAlgorithm.json (ONE_FIFTH or CSA would not use the rates).
+    "knobs": [
+        { "file": "GImageAdaption.json", "key": "labels/main/adaption_probability", "type": "double", "scale": "log",
+          "lower": 0.0005, "upper": 0.025, "init": 0.003 },
+        { "file": "GImageAdaption.json", "key": "labels/main/min_adaption_probability", "type": "double", "scale": "log",
+          "lower": 0.00002, "upper": 0.0005, "init": 0.0005 },
+        { "file": "GImageAdaption.json", "key": "labels/main/adapt_adaption_probability", "type": "double",
+          "lower": 0.0, "upper": 0.5, "init": 0.1 },
+        { "file": "GImageAdaption.json", "key": "labels/loc/adaption_probability", "type": "double", "scale": "log",
+          "lower": 0.0005, "upper": 0.033, "init": 0.003 },
+        { "file": "GImageAdaption.json", "key": "labels/loc/min_adaption_probability", "type": "double", "scale": "log",
+          "lower": 0.00002, "upper": 0.0005, "init": 0.0005 },
+        { "file": "GImageAdaption.json", "key": "labels/main/sigma", "type": "double", "scale": "log",
+          "lower": 0.005, "upper": 0.2, "init": 0.05 },
+        { "file": "GImageAdaption.json", "key": "labels/main/min_sigma", "type": "double", "scale": "log",
+          "lower": 0.0005, "upper": 0.005, "init": 0.002 },
+        { "file": "GImageAdaption.json", "key": "labels/loc/sigma", "type": "double", "scale": "log",
+          "lower": 0.005, "upper": 0.3, "init": 0.05 },
+        { "file": "GImageAdaption.json", "key": "labels/loc/min_sigma", "type": "double", "scale": "log",
+          "lower": 0.0005, "upper": 0.005, "init": 0.002 },
+        { "file": "GImageAdaption.json", "key": "labels/main/sigma_sigma", "type": "double", "scale": "log",
+          "lower": 0.02, "upper": 1.0, "init": 0.1 },
+        { "file": "GImageAdaption.json", "key": "labels/loc/sigma_sigma", "type": "double", "scale": "log",
+          "lower": 0.02, "upper": 1.0, "init": 0.1 },
+        { "file": "GEvolutionaryAlgorithm.json", "key": "population/n_parents", "type": "int",
+          "lower": 1, "upper": 8, "init": 2 },
+        { "file": "GEvolutionaryAlgorithm.json", "key": "amalgamation_probability", "type": "double",
+          "lower": 0.0, "upper": 0.5, "init": 0.0 }
+    ],
+    // GCUDAWorker's iterations per sub-run: 330 in the first meta-iteration, 1.4 times more in each
+    // further one, at most 3300 (PROVISIONAL, until a calibration at population 768). The population
+    // is fixed, so equal iterations are equal evaluations.
+    "budget": { "file": "GEvolutionaryAlgorithm.json", "key": "max_iterations",
+                "start": 330, "factor": 1.4, "cap": 3300 }
+}

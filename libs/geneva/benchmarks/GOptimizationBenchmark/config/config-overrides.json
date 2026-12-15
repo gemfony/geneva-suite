@@ -1,0 +1,6 @@
+{
+    "GEvolutionaryAlgorithm.json": {
+        "max_iterations": 1000,
+        "max_stall_iterations": 0
+    }
+}

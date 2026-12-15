@@ -1,0 +1,126 @@
+{
+    "header": {
+        "comment": [
+            "This configuration file was automatically created by GParserBuilder"
+        ]
+    },
+    "par_dim": {
+        "comment": [
+            "The number of dimensions used for the demo function"
+        ],
+        "default": 2,
+        "value": 2
+    },
+    "min_var": {
+        "comment": [
+            "The lower boundary of the initialization range for parameters"
+        ],
+        "default": -1E1,
+        "value": -1E1
+    },
+    "max_var": {
+        "comment": [
+            "The upper boundary of the initialization range for parameters"
+        ],
+        "default": 1E1,
+        "value": 1E1
+    },
+    "parameter_type": {
+        "comment": [
+            "Selects the flat-genome structure, along two axes -- bounded-vs-unbounded and shared-vs-per-parameter adaptor group:",
+            "UNBOUNDED_SHARED: unbounded, one shared group",
+            "BOUNDED_SHARED: bounded, one shared group",
+            "UNBOUNDED_PER_PARAMETER: unbounded, one group per parameter",
+            "BOUNDED_PER_PARAMETER: bounded, one group per parameter"
+        ],
+        "names": [
+            "UNBOUNDED_SHARED",
+            "BOUNDED_SHARED",
+            "UNBOUNDED_PER_PARAMETER",
+            "BOUNDED_PER_PARAMETER"
+        ],
+        "default": "BOUNDED_PER_PARAMETER",
+        "value": "BOUNDED_PER_PARAMETER"
+    },
+    "demo_function": {
+        "comment": [
+            "Specifies which benchmark function to minimise (maximise for NEG_PARABOLA), by its name"
+        ],
+        "names": [
+            "PARABOLA",
+            "NOISY_PARABOLA",
+            "ROSENBROCK",
+            "ACKLEY",
+            "RASTRIGIN",
+            "SCHWEFEL",
+            "SALOMON",
+            "NEG_PARABOLA",
+            "ACKLEY_CANONICAL",
+            "GRIEWANK",
+            "LEVY",
+            "STYBLINSKI_TANG",
+            "ELLIPSOID",
+            "MICHALEWICZ",
+            "ZAKHAROV"
+        ],
+        "default": "PARABOLA",
+        "value": "PARABOLA"
+    },
+    "eval_policy": {
+        "comment": [
+            "Specifies which strategy should be used to calculate the evaluation:",
+            "SIMPLE: Always call the evaluation function, even for invalid solutions",
+            "WORST_CASE_FOR_INVALID: Assign the worst possible value to our fitness and evaluate only valid solutions",
+            "SIGMOID: Assign a multiple of validity_level_ and sigmoid barrier to invalid solutions, apply a sigmoid function to valid evaluations"
+        ],
+        "names": [
+            "SIMPLE",
+            "WORST_CASE_FOR_INVALID",
+            "SIGMOID"
+        ],
+        "default": "SIMPLE",
+        "value": "SIMPLE"
+    },
+    "steepness": {
+        "comment": [
+            "When using a sigmoid function to transform the individual's fitness,",
+            "this parameter influences the steepness of the function at the center of the sigmoid.",
+            "The parameter must have a value > 0."
+        ],
+        "default": 1E3,
+        "value": 1E3
+    },
+    "barrier": {
+        "comment": [
+            "When using a sigmoid function to transform the individual's fitness,",
+            "this parameter sets the upper/lower boundary of the sigmoid.",
+            "The parameter must have a value > 0."
+        ],
+        "default": 1E4,
+        "value": 1E4
+    },
+    "max_mode": {
+        "comment": [
+            "Specifies whether the individual should be maximized (MAXIMIZE) or minimized (MINIMIZE)",
+            "Note that minimization is the by far most common option."
+        ],
+        "names": [
+            "MINIMIZE",
+            "MAXIMIZE"
+        ],
+        "default": "MINIMIZE",
+        "value": "MINIMIZE"
+    },
+    "constraint_combiner_policy": {
+        "comment": [
+            "How the validity levels of several violated constraints are combined:",
+            "MULTIPLY_INVALID: their product; ADD_INVALID: their sum"
+        ],
+        "names": [
+            "MULTIPLY_INVALID",
+            "ADD_INVALID"
+        ],
+        "default": "MULTIPLY_INVALID",
+        "value": "MULTIPLY_INVALID"
+    }
+}

@@ -24,13 +24,6 @@
 #
 ################################################################################
 #
-# Geneva was started by Dr. Rüdiger Berlich and was later maintained together
-# with Dr. Ariel Garcia under the auspices of Gemfony scientific. For further
-# information on Gemfony scientific, see http://www.gemfomy.eu .
-#
-# The majority of files in Geneva was released under the Apache license v2.0
-# in February 2020.
-#
 # See the NOTICE file in the top-level directory of the Geneva library
 # collection for a list of contributors and copyright information.
 #
@@ -51,7 +44,7 @@
 # Check that the number of command line options is at least two 
 if [ $# -lt 2 ]; then
 	echo "Usage: ./rsyncList.sh <options> </local/dir> <hostFile.hcfg:/remote/dir> <options>"
-	exit
+	exit 1
 fi
 
 # Locate the host file in the command line arguments
@@ -73,7 +66,7 @@ done
 if [ ${hostFileFound} -eq 0 ]; then
     echo "Error: You need to speficy the name of a file with host names"
     echo "ending in .hcfg . Leaving now ..."
-    exit
+    exit 1
 fi
 
 # Extract the name of the host file
@@ -82,7 +75,7 @@ hostFileName=`echo ${hostFileNameWithTargetDir} | awk -F: '{print $1}'`
 # Check that the hosts file exists
 if [ ! -e ${hostFileName} ]; then
 	echo "Error: File ${hostFileName} does not exist. Leaving now"
-	exit
+	exit 1
 fi
 
 # Read the host names into a list
@@ -116,6 +109,6 @@ for host in "${HOSTS[@]}"; do
 	RETCODE=$?
 	if [ ${RETCODE} -ne 0 ]; then
 		echo "Error: Got bad return code ${RETCODE} from ssh call. Leaving ..."
-		exit
+		exit 1
 	fi
 done

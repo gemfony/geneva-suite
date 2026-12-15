@@ -1,0 +1,167 @@
+/********************************************************************************
+ *
+ * This file is part of the Geneva library collection. The following license
+ * applies to this file:
+ *
+ * ------------------------------------------------------------------------------
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ------------------------------------------------------------------------------
+ *
+ * Note that other files in the Geneva library collection may use a different
+ * license. Please see the licensing information in each file.
+ *
+ ********************************************************************************
+ *
+ * See the NOTICE file in the top-level directory of the Geneva library
+ * collection for a list of contributors and copyright information.
+ *
+ ********************************************************************************/
+
+#include "geneva/individuals/GLineFitIndividual.hpp"
+#include "common/GCommonHelperFunctions.hpp"
+#include "common/GCommonHelperFunctionsT.hpp"
+#include "common/GCommonInterfaceT.hpp"
+#include "common/GCommonMathHelperFunctionsT.hpp"
+#include "common/GExpectationChecksT.hpp"
+#include "common/GParserBuilder.hpp"
+#include "geneva/genome/GGenome.hpp"
+#include "geneva/genome/GGenomeBuilder.hpp"
+#include <cmath>
+#include <cstddef>
+#include <filesystem>
+#include <memory>
+#include <sstream>
+#include <string>
+#include <tuple>
+#include <vector>
+
+namespace Gem::Geneva::Individuals {
+
+/******************************************************************************/
+/**
+ * @brief The default constructor. Produces a genome-less shell -- the generic factory (loadable / config
+ * path) installs the genome via buildGenome() afterwards, and (de-)serialization restores it. Public so the
+ * factory can default-construct the individual before installing its genome.
+ */
+GLineFitIndividual::GLineFitIndividual() = default;
+
+/******************************************************************************/
+/**
+ * @brief The standard constructor (the compile-in / test path); builds the two-parameter (offset/slope)
+ * genome structure and stores the data points to be fitted, in memory.
+ *
+ * @param data_points The set of (x, y) data points a line should be fitted through; stored for the
+ *        fitness calculation
+ */
+GLineFitIndividual::GLineFitIndividual(const std::vector<std::tuple<double, double>> &data_points)
+  : data_points_(data_points) {
+    // The genome structure is data-independent, so it is single-sourced in buildGenome() (Inv 14) and
+    // shared with the config-driven factory path.
+    this->setGenome(buildGenome(Config{}));
+}
+
+/******************************************************************************/
+/**
+ * @brief Builds the flat genome structure: two unbounded double parameters (the line's offset a and slope
+ * b), each its own adaption group, with a default unbounded init range of [0, 1]. How they change is
+ * the adapting algorithm's (the adaption file GLineFitIndividual.json). Data-independent.
+ *
+ * @param c The configuration (unused for the genome structure; the data path drives applyConfig instead)
+ * @return The structure-only genome data
+ */
+Genome::GGenomeData GLineFitIndividual::buildGenome([[maybe_unused]] const Config &c) {
+    Genome::GGenomeBuilder b;
+    for(std::size_t i = 0; i < 2; i++) {
+        b.add<double>(Genome::Unbounded{.init_range = {0., 1.}}).init(0.);
+    }
+    return b.build();
+}
+
+/******************************************************************************/
+/**
+ * @brief Per-object post-config hook: opens the config-named data file at runtime and loads its (x,y)
+ * points into the produced individual. This is where a loaded module reads its data from disk -- the
+ * location comes from the config, the file is opened here. A streaming individual would instead retain a
+ * file handle and read lazily in evaluate(); the line fit's point sets are small, so they are
+ * loaded into memory. An empty path leaves the point set empty (e.g. a materialize-config dry run).
+ *
+ * @param ind The freshly produced individual to load the data points into
+ * @param c The configuration providing the data-file path
+ */
+void GLineFitIndividual::applyConfig(GLineFitIndividual &ind, const Config &c) {
+    ind.data_points_.clear();
+    if(c.data_file.empty()) {
+        return;
+    }
+
+    for(std::string const &line : Gem::Common::loadTextLinesFromFile(c.data_file)) {
+        // Skip blank lines and '#' comments.
+        const std::string trimmed = Gem::Common::trimWhitespace(line);
+        if(trimmed.empty() or trimmed.front() == '#') {
+            continue;
+        }
+        std::istringstream iss(line);
+        double x = 0.;
+        double y = 0.;
+        if(not(iss >> x >> y)) {
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
+                << R"(Malformed data-point line (expected "x y"): ")" << line << "\"" << '\n'
+            );
+        }
+        ind.data_points_.emplace_back(x, y);
+    }
+}
+
+/******************************************************************************/
+/**
+ * @brief Retrieves the tuple (a, b) of the line represented by this object.
+ *
+ * @return A tuple holding the line's offset a (first parameter) and slope b (second parameter)
+ */
+std::tuple<double, double> GLineFitIndividual::getLine() const {
+    auto const par_vec = this->parameterValues<double>();
+    return {par_vec.at(0), par_vec.at(1)};
+}
+
+/******************************************************************************/
+/**
+ * @brief The actual fitness calculation takes place here; computes the root of the summed squared
+ * deviation between the fitted line (a + b*x) and the stored data points.
+ *
+ * @return The fitness as a one-element vector (single criterion)
+ */
+std::vector<double> GLineFitIndividual::evaluate() const {
+    double result = 0.;
+
+    // Compute the root of the summed squared deviations between the line (a + b*x) and the data points
+    auto const par_vec = this->parameterValues<double>();
+
+    double const a = par_vec.at(0);
+    double const b = par_vec.at(1);
+
+    // Sum up the square deviation of line and data points
+    double deviation = 0.;
+    for(const auto &data_point : data_points_) {
+        deviation = (a + b * std::get<0>(data_point)) - std::get<1>(data_point);
+        result += Gem::Common::gsquared(deviation);
+    }
+
+    return {sqrt(result)};
+}
+
+/******************************************************************************/
+////////////////////////////////////////////////////////////////////////////////
+/******************************************************************************/
+
+} /* namespace Gem::Geneva::Individuals */

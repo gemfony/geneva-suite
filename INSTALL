@@ -1,198 +1,647 @@
+Getting the source
+==================
+
+Clone the repository:
+
+git clone https://github.com/gemfony/geneva-suite.git
+
+The branch "develop" holds the current development. Releases are tagged by their
+version, and GitHub offers every tagged release as an archive; an unpacked archive
+serves as the checkout like a clone does. Below, GENEVAHOME names the checkout.
+
+
 Target systems
 ==============
 
 The main development work of the Geneva library collection is currently done
-on Ubuntu. It is likely that Geneva compiles on most other Linux and Unix
-systems using recent versions of the GNU Compiler Collection or CLang.
+on Ubuntu Linux. Geneva is expected to compile on most reasonably recent Linux
+distributions, provided a new enough compiler is available (see "Prerequisites"
+below). Linux is the only regularly tested platform at this time.
 
-We have also managed to compile Geneva on MacOS 10.15.3 using the Clang
-compiler, which comes with the development suite. Note that support for MacOS
-is experimental.
+The recommended system is Ubuntu 26.10. Its own package archive carries a CUDA
+toolkit and an NVIDIA driver recent enough for Geneva's optional GPU features
+(see "GPU support on Ubuntu 26.10" below), so no vendor repository is needed.
+Without a GPU, any Linux distribution that meets the prerequisites will do.
 
-Earlier versions of Geneva are also known to compile and work under Windows
-using the MS Visual C++ 14.0 ("Visual Studio Community 2015") compiler. While we
-try to maintain Windows compatibility particularly be sticking to the C++ standard,
-there are no regular tests that ascertain that compatibility. So your mileage
-may vary.
+All of the setup described in this file can also be left to a container: the
+image definition in containers/geneva/ builds Boost and Geneva inside Ubuntu
+26.10 with Podman or Docker, so the host needs nothing but a container engine.
+containers/geneva/README.md explains how to build and use it.
 
-The authors would very much appreciate your feedback through the Geneva
-GitHub Project. In case you encounter any bugs or issues please let us know through
-the Geneva bugtracker: https://github.com/gemfony/geneva/issues .
+Linux is the supported and tested system. For macOS a port is prepared: the
+code builds and its tests pass against libc++, the C++ standard library of
+macOS, on Linux (STDLIB="libc++", see "Building against libc++ on Linux"
+below). It has not been built or tested on macOS, and parts specific to macOS
+are known to be missing (the file names of modules, the tools some tests
+call); so macOS is not supported yet. A configure on macOS warns, one on any
+other system that is not Linux stops.
 
-For further information, please also have a look at our user-manual, available
+The authors would very much appreciate your feedback through the Geneva GitHub
+project. In case you encounter any bugs or issues please let us know through the
+Geneva bugtracker: https://github.com/gemfony/geneva-suite/issues .
+
+For further information, please also have a look at our user manual, available
 from the Downloads section of our web page http://www.gemfony.eu .
+
+
+Hardware
+========
+
+Geneva is a 64-bit code base and requires a 64-bit processor of one of the two
+mainstream families:
+
+ - x86-64 (any modern Intel- or AMD-compatible 64-bit CPU), or
+ - AArch64 (64-bit ARM).
+
+Both are first-class, regularly tested targets. Two hardware features are used
+when present but are never required:
+
+ - SIMD: the random-number engine has a vectorised bulk-refill path (AVX2 on
+   x86-64, NEON on AArch64), switched on at configure time when the compiler
+   can generate it, with a scalar fallback otherwise. The CPU is not checked at
+   run time: a hap built with AVX2 needs a CPU with AVX2 (Intel and AMD since
+   2013 and 2015).
+ - A CUDA-capable NVIDIA GPU: enables the optional CUDA backend of the batch
+   consumer and an optional CUDA random-number backend. Without a usable CUDA
+   toolkit the random numbers come from the CPU (SIMD where available) and the
+   CUDA backend is not built, so evaluations run on the CPU. Even with the
+   backend, random numbers come from the CPU unless a program chooses the GPU
+   (hap's setUseGpuRandomNumbers(); in a Geneva program the option
+   gpu_random_numbers).
 
 
 Prerequisites
 =============
 
-The build system uses CMake in version 3.27 or later.
+ - CMake, version 4.0 or later (the build system). Ubuntu 26.10 ships 4.3.
+   Where the system's CMake is older, take a current one from PyPI
+   ("python3 -m pip install cmake", e.g. in a virtual environment) or from
+   Kitware (binaries on https://cmake.org/download/, Debian/Ubuntu packages
+   from https://apt.kitware.com/).
 
-You will also need the Boost libraries (see http://www.boost.org) in version
-1.90 or newer. Relying on the libraries provided by your system (if available)
-is the recommended way to install Boost. Alternatively, you may want to
-compile and install a custom Boost from source, see the section "Compiling
-Boost" below for more details. We currently recommend Boost version 1.70 or higher.
+ - A C++23 compiler: the GNU Compiler Collection (g++) version 15 or later, or
+   Clang version 22 or later -- the versions Ubuntu 26.10 ships.
 
-Please do make sure that Boost has been compiled with the same C++ standard
-mode that you wish to use for Geneva. Geneva currently requires support
-for C++14.
+ - The Boost libraries (see http://www.boost.org), version 1.90 or newer, with
+   the compiled components JSON, ProgramOptions and Process. The distribution's
+   packages suffice where they are new enough (Ubuntu 26.10 ships 1.90); else,
+   or for a newer release, compile Boost yourself (see "Compiling Boost on
+   Linux" below).
 
-If you wish to build from the source code available from our version control
-tree you will also need the Git version control tool. This is not needed if
-you only intend to build the official releases from the provided "tar balls".
+ - Catch2, version 3, but only when building the test code.
+
+ - The Git version control tool, only if you build from the version-control
+   tree rather than from a released tarball.
+
+ - A Geneva build must know the commit of its sources: a server of the
+   networked consumers and its clients must be built from the same one. It is
+   taken from git when the sources are a git checkout (with "-dirty" appended
+   when a tracked file has changed), else from the file GEM_COMMIT at the top
+   of the sources, which "git archive" fills in. Sources copied without .git
+   need the id written into that file (the container build takes it as the
+   build argument GEM_COMMIT); without it the configure stops and says so.
+
+Optional:
+
+ - A CUDA toolkit, for the CUDA backend of the batch consumer and/or the CUDA
+   random-number backend.
+ - An MPI implementation, for the MPI consumer.
+ - An MQTT broker, for the MQTT consumer (built by default; it needs
+   Boost.MQTT5, part of Boost since 1.88 and so of every Boost Geneva accepts;
+   BUILDMQTTCONSUMER in genevaConfig.gcfg). Its tests start a mosquitto of their own (Debian/Ubuntu:
+   the package mosquitto) and are registered when configure finds it.
+ - A plotting viewer -- ROOT (http://root.cern), gnuplot, matplotlib or octave --
+   to render the plot scripts that some examples emit. None of these is required to
+   run Geneva or to produce the scripts, only to view them.
 
 
 Installation prerequisites on Debian/Ubuntu
 -------------------------------------------
 
-The following commands should be enough to install the required prerequisites
-in any reasonably modern Ubuntu release (Ubuntu 18.04 or later):
+The compiler, the tools and Boost come from the distribution:
 
-sudo apt-get install --no-install-recommends cmake git g++
+sudo apt-get install --no-install-recommends cmake git g++ clang catch2 \
+    libboost-dev libboost-json-dev libboost-program-options-dev \
+    libboost-process-dev
 
-The required Boost version (1.70 or later) is currently not available as
-official OS packages in any of the above distributions. When it happens to
-be available in the future, or if you happen to find alternative repositories
-for these libraries, the following command should be enough to get the
-Boost dependencies set up:
+A Boost of your own, compiled as described in "Compiling Boost on Linux" below,
+can take the place of the distribution's.
 
-sudo apt-get install --no-install-recommends libboost-dev libboost-atomic-dev \
-        libboost-filesystem-dev libboost-program-options-dev libboost-regex-dev \
-        libboost-serialization-dev libboost-system-dev libboost-test-dev
+The optional components, as far as the distribution provides them -- an MPI
+implementation for the MPI consumer (built when it and its launcher are found;
+BUILDMPICONSUMER="on" requires them, "off" leaves the consumer out), and plot
+viewers for the scripts the examples emit:
+
+sudo apt-get install --no-install-recommends libopenmpi-dev openmpi-bin
+sudo apt-get install --no-install-recommends gnuplot octave python3-matplotlib
+
+All of this -- the packages, the optional components, and Boost compiled as
+described in "Compiling Boost on Linux" below -- can also be installed with the
+Ansible playbook scripts/ansible/geneva-host.yml, on this machine or on others:
+
+ansible-playbook -K -i localhost, -c local scripts/ansible/geneva-host.yml
+
+Its header lists the choices it takes (the Boost version and compiler, MPI, the
+plot viewers, the MQTT broker, CUDA, and a host prepared as the server of a
+distributed measurement).
+
+
+GPU support on Ubuntu 26.10
+---------------------------
+
+The CUDA backend and the CUDA random-number backend need CUDA 13.3 or newer, and
+the build checks this twice: the CUDA toolkit must be at least 13.3, and so must
+the CUDA version the installed NVIDIA driver supports. If either is older, the
+configure output says which. With the GPU switches at their default ("auto")
+CUDA is then switched off and the build continues without it; with a switch set
+to "on", configuring stops with an error.
+
+Ubuntu 26.10 provides both parts from its own archive. Two packages look like
+the obvious choice and are not: the driver that "ubuntu-drivers" marks as
+recommended (nvidia-driver-580-open) supports only CUDA 13.0, and the package
+nvidia-cuda-toolkit contains CUDA 12.4. Install these instead:
+
+sudo apt-get install nvidia-driver-615-open cuda-toolkit-13-3
+
+Reboot after the driver change, then check what the driver supports:
+
+nvidia-smi -q | grep CUDA
+
+The toolkit lands in /usr/local/cuda-13.3, reachable as /usr/local/cuda, where
+the build finds it without further settings.
+
+
+The broker of the MQTT consumer
+-------------------------------
+
+The MQTT consumer (--consumer mqtt) needs an MQTT 5 broker that its server and
+its clients reach: mosquitto 2 or any other broker that speaks MQTT 5. Geneva
+starts none; --mqtt_ip and --mqtt_port name it (default 127.0.0.1:1883).
+
+ - The broker must send small packets at once. In mosquitto that is
+   "set_tcp_nodelay true" (its default is false). Without it every second small
+   message waits about 40 ms for the receiver's delayed acknowledgement: with 8
+   clients and evaluations of 10 ms the speed-up was 1.6 instead of websocket's
+   6.0. With it, 402 clients reached 203 (websocket 286) at 10 ms and the same as
+   websocket from about 1 s on.
+ - Server and clients connect anonymously and without encryption: run the
+   broker on a trusted network only (see "Distributed runs need a trusted
+   network" below).
+ - A run with N clients takes 2N+1 broker connections: one of each client, one
+   of the server for each client, and the server's own for the joins. The 1024
+   open files a broker started by systemd may have suffice for about 500 clients;
+   raise its limit for more.
+ - Runs that share a broker use different topic prefixes (--mqtt_topic): a
+   server takes every client that joins under its prefix.
+ - A work item or a result travels as one MQTT packet of at most 2,000,000 bytes
+   (mosquitto 2.1's default limit, and the fixed limit of every end); a larger
+   one fails. Use the websocket or the MPI consumer for larger items.
+
+A mosquitto configuration for one machine (where an AppArmor profile confines
+mosquitto, as on Ubuntu, it reads one only from /etc/mosquitto):
+
+listener 18830 127.0.0.1
+allow_anonymous true
+set_tcp_nodelay true
+max_connections -1
+persistence false
+
+Start it with "mosquitto -c <that file>" and pass --mqtt_port 18830 to the server
+and its clients.
+
 
 Building and installing Geneva
 ==============================
 
-To build the Geneva library on Linux-based systems use one of the two
-procedures listed below.
+Geneva REQUIRES an out-of-source build: configure and compile in a directory
+that is separate from the source checkout. The convenience script enforces this
+and refuses to run inside the source tree. Use one of the two procedures below.
 
 
-a) The easy (but more restricted) way
--------------------------------------
+a) Using build.sh and a configuration file
+------------------------------------------
 
-Geneva comes with a build script that facilitates the somewhat complicated
-call to cmake. Assuming you are in $HOME/build and Geneva is in $HOME/Geneva,
-copy the config file over:
+Geneva comes with a script that wraps the somewhat involved cmake call behind a
+configuration file, so the chosen options can be recorded once and reused.
+With GENEVAHOME naming the Geneva checkout (export GENEVAHOME=$HOME/geneva, for
+instance), create a build directory, copy the template config over and adapt it:
 
-cp ../Geneva/scripts/genevaConfig.gcfg ./myGenevaConfig.gcfg
+mkdir -p $HOME/build && cd $HOME/build
+cp $GENEVAHOME/scripts/genevaConfig.gcfg .
+# ... edit genevaConfig.gcfg (compiler, BOOSTROOT, build mode, install dir,
+#     and the optional MPI/GPU/CUDA features) ...
 
-Note: It is recommended not to build inside of the Geneva source tree.
+Then configure (and optionally build) by handing the file to the script:
 
-Adapt the variables in the file appropriately. Then call
+$GENEVAHOME/scripts/build.sh ./genevaConfig.gcfg --clean --build
+sudo make install   # if installing into a system directory
 
-../Geneva/scripts/prepareBuild.sh ./myGenevaConfig.gcfg
+Useful script options:
 
-Finally build and install in the usual way:
+  --clean             return the build directory to a pristine state before
+                      configuring
+  --build             compile immediately after configuring, using all cores
+                      (make -j$(nproc))
+  --dryrun            print the exact cmake command that would be run, without
+                      running it (handy for inspection or for an IDE)
+  --generate-preset   write a CMakeUserPresets.json encoding the .gcfg settings,
+                      for CLion or VS Code to pick up
+  --print-default-preset
+                      print the tracked CMakePresets.json as it is generated
+                      from scripts/genevaConfig.gcfg (the one place of the
+                      default settings)
+  -y, --yes           assume "yes" for the interactive prompts
+  --help, -h          show full usage
 
-make               # Use the -j4 switch if you have a quad core CPU
-sudo make install  # Assuming you want to install to a system directory
-
-You can clean up the build folder by running "make clean" inside of $HOME/build .
-
-Running the prepareBuild.sh command again will put the build directory into
-pristine condition.
 
 b) Direct call to cmake
 -----------------------
 
-In order to compile this project and the examples:
+Everything the script does reduces to a cmake invocation, which can be issued by
+hand. From the build directory, point cmake at the source tree:
 
-Create a build directory anywhere in the file system (but not inside of the Geneva
-source tree) and change into it. Then call
+cd $HOME/build
+cmake $GENEVAHOME -DCMAKE_BUILD_TYPE="Release"
+make -j$(nproc)
+sudo make install
 
-cmake /path/to/geneva-top-dir
+Without settings, a direct call builds what build.sh builds without a .gcfg:
+the defaults of scripts/genevaConfig.gcfg -- a Debug build with tests,
+examples and benchmarks, the MPI consumer when MPI and its launcher are found,
+installed below /opt/geneva (the test DirectConfigureAsDefaultConfig keeps the
+two equal). Every switch is declared with its help text, so "cmake -L" or an
+IDE lists them.
 
-followed by a simple "make" and "make install".
+To choose a custom installation directory (the default is /opt/geneva):
 
-In order to choose a custom installation directory (instead of the default
-/opt/geneva), call
+cmake $GENEVAHOME -DCMAKE_INSTALL_PREFIX="/where/the/library/goes"
 
-cmake /path/to/geneva-top-dir -DCMAKE_INSTALL_PREFIX="/where/the/library/goes"
+The configuration variables map onto the .gcfg settings: INSTALLDIR becomes
+CMAKE_INSTALL_PREFIX, BUILDMODE becomes CMAKE_BUILD_TYPE (Release, Debug,
+RelWithDebInfo or MinSizeRel), SANITIZER becomes GEM_SANITIZER, BUILDTESTCODE
+becomes GEM_BUILD_TESTS, and so on; the compiler is selected with CMAKE_C_COMPILER /
+CMAKE_CXX_COMPILER. The simplest way to see the full command for a given
+configuration is to run "build.sh ./my.gcfg --dryrun".
 
-Somewhat older distributions won't provide a new enough version of Boost
-(i.e., at least 1.70). You might thus have compiled your own version of
-Boost, and have installed it in a non-standard location. In order for
-CMake to find this directory, you can either edit the top-level
-CMakeLists.txt file and hard-code the paths (uncomment the appropriate
-entries there), or provide the necessary variables at the command line
-when calling cmake. This can be done in the following way (assuming that
-Boost is installed in /opt/boost170):
+If Boost was installed in a non-standard location (for instance /opt/boost),
+make it known to cmake by its prefix:
 
-cmake /path/to/geneva-top-dir -DBOOST_ROOT="/opt/boost170"
+cmake $GENEVAHOME -DBOOST_ROOT="/opt/boost"
 
-Alternatively, if you installed Boost in some non-standard directories,
-you may try defining both the include and library locations:
+The prefix decides for headers and libraries alike, also when the
+distribution's Boost is installed as well.
 
-cmake /path/to/geneva-top-dir -DBOOST_INCLUDEDIR="/opt/boost170/include" \
-                              -DBOOST_LIBRARYDIR="/opt/boost170/lib"
-
-Adding another define -DGENEVA_BUILD_TYPE="Release" or -DGENEVA_BUILD_TYPE="Debug"
-switches between Release and Debug (default) builds.
-
-Adding a -DCMAKE_VERBOSE_MAKEFILE="1" will allow you to see the command
-line that was used to call the compiler.
-
-This command needs to be called on a single line.
-
-Have a look at the configuration script prepareBuild.sh for some of the options
-available for a direct call to cmake.
+Adding -DCMAKE_VERBOSE_MAKEFILE="1" shows the compiler command lines.
 
 
-Making the libraries known to the system on Linux
-=================================================
+c) Binary packages
+------------------
 
-Note that under Linux, you will have to make the installation directory
-known to the linker, so henceforth you can link to the library automatically.
-Under most Linux systems this can be done by creating a file
-/etc/ld.so.conf.d/geneva.conf with the content
+After a build, cpack makes a .deb or .rpm package of what "make install"
+installs, below the installation prefix (/opt/geneva by default). From the
+build directory:
 
-/where/the/library/is/stored
+cpack -G DEB      # needs dpkg-dev
+cpack -G RPM      # needs rpm-build
 
-You then need to execute "ldconfig -v".
+Build such a package against the distribution's Boost (BOOSTROOT="") and
+without the test code (BUILDTESTCODE="0", which would install the tests too).
+The package depends on the distribution's Boost development packages, version
+1.90 or newer, and, with the MPI consumer, on its Open MPI development
+package; dpkg-shlibdeps and rpmbuild add the run-time libraries. Installed with
+"apt install ./<package>.deb" or "dnf install ./<package>.rpm", Geneva is found
+by find_package(Geneva) without further settings (tried on Ubuntu 26.10 and
+Fedora 45).
 
-Another possibility is to export the library location prior to running
-programs based on Geneva:
 
-export LD_LIBRARY_PATH="/where/the/library/is/stored:$LD_LIBRARY_PATH"
+Running the test suite
+======================
 
-You should follow a similar procedure for the Boost libraries, if you
-have compiled your own version of it.
+A build with the test code enabled (BUILDTESTCODE in the .gcfg,
+GEM_BUILD_TESTS in cmake -- both default to on) registers the entire suite
+with CTest. Run it from the build directory:
+
+cd $HOME/build
+ctest
+
+The suite runs in parallel; give CTest as many jobs as you have cores:
+
+ctest -j$(nproc)
+
+Every test is always registered; none is hidden behind a switch, except the
+short runs of the libFuzzer programs, which need a clang build with
+WITHFUZZTESTS (scripts/README). What decides whether a given run includes a
+test is its SIZE -- one label per test, chosen from its measured runtime (with
+the one exception named below), so the choice is made when the tests are run
+rather than when the tree is configured:
+
+  S    under 1 second
+  M    1 to 10 seconds
+  L    10 to 60 seconds
+  XL   over a minute
+
+Every registered test carries exactly one of these. The three commands worth
+remembering:
+
+ctest -j$(nproc) -LE "L|XL"     while changing code -- seconds
+ctest -j$(nproc) -LE XL         before a commit, and before a push
+ctest -j$(nproc) -L XL          once per larger piece of work, and not before
+                                a push -- it is a rot check, not a gate
+
+Tests also carry descriptive labels, which are informational only and never
+decide whether a test runs: the owner -- the library a test belongs to (common,
+hap, weft, dietrich, courtier, geneva), or "conventions", "install" or
+"harness" for a test of the tree as a whole; every test carries one, and the
+test TestsCarryOwner checks it --, "example" for the end-to-end runs of libs/*/examples/,
+"benchmark" for the runs of the programs whose whole purpose is a
+convergence- or throughput-scale measurement and for the checks of their tools,
+and "fuzz" for the short runs of the libFuzzer programs.
+The longest of them (GParallelisationOverhead with its reference run and, in a
+CUDA-backend build, GCUDAOptBenchmark) are XL, but it
+is their size that keeps them out of a commit gate, not their name -- a
+benchmark turned down to ten seconds would be an L and would gate like any
+other L. The exception are the three convergence shards of GenevaStandardTests
+(ea-highdim10k, ea-highdim, gsa): they are XL because they are convergence-scale
+runs (Invariant 22 in DEVELOPMENT-INVARIANTS.md), not because of their time,
+and run before a release rather than in the commit gate. A measuring program
+whose full run is started by hand (GOptimizationBenchmark, the benchmarks of
+common and hap) is registered with a short run that checks it starts and ends.
+
+Adding a test? Measure it and give it a size. Run it once on an otherwise idle
+machine with "ctest -j1 -R <name>" -- serial, because under -j a test's reported
+time includes whatever it was competing with -- and pass the letter to the
+registration:
+
+  GEM_TEST_SIZE(<test-name> <S|M|L|XL>)          for a plain ADD_TEST
+  gem_<library>_test(<name> <size> <sources>)       for the per-library helpers
+
+A test within about 20 % of a boundary is rounded UP, so a borderline case
+lands in the more expensive class rather than sneaking into a fast loop. A size
+that turns out to be wrong is an ordinary review fix: correct the letter, do not
+work around it. Sizes are re-measured when a test's cost genuinely changes.
+
+A handful of tests are registered only when what they need was actually found at
+configure time -- example external-evaluator needs a Python 3 interpreter, and the GPU examples and the GPU benchmark exist only in a
+build with the CUDA backend enabled. Configure says so for each one it leaves
+out, so a missing test always has a stated reason. The MPI consumer's tests
+need the MPI launcher (openmpi-bin): built with tests and without a launcher,
+the configure stops and says so.
 
 
-Recommended Software
+Building during development
+===========================
+
+Whoever changes Geneva builds and checks it in three steps, with the scripts
+in scripts/ (scripts/README describes each one in full):
+
+1. Configure and build a build directory with build.sh and a .gcfg, as in
+   "a) Using build.sh and a configuration file" above -- one build directory
+   per compiler. Configure it again from scratch (--clean) only when its .gcfg
+   changed or the directory is suspect; otherwise every build is incremental.
+
+2. Before each commit, run the gate with one compiler in Debug mode:
+
+   $GENEVAHOME/scripts/gate.sh $HOME/build/geneva-clang
+
+   It builds incrementally, builds a second time (which must find nothing to
+   do), counts warnings and errors, and runs "ctest -LE XL". Commit only when
+   it ends with "gate: GREEN"; a single warning makes it red.
+
+3. Before a merge, check the state to be merged with every supported compiler,
+   and optionally run the tests repeatedly in a sanitizer build (a build
+   directory whose .gcfg sets SANITIZER):
+
+   $GENEVAHOME/scripts/verify.sh $HOME/build/geneva-clang $HOME/build/geneva-gcc
+   $GENEVAHOME/scripts/verify.sh --repeat 20 $HOME/build/geneva-asan \
+       $HOME/build/geneva-clang $HOME/build/geneva-gcc
+
+   The commits of a series are not rebuilt one by one.
+
+Geneva has no continuous integration yet. A CI, when there is one, calls these
+same scripts, so that a developer's check and the CI's check are the same.
+
+
+Finding the libraries at run time on Linux
+==========================================
+
+Geneva's installed libraries, modules and programs (examples, benchmarks,
+tests) carry run paths: they find Geneva's libraries relative to their own
+location, also after an installation of the default layout (no INSTALL_PREFIX_*
+set, see below) has been moved, and they find a Boost outside the system's
+library directories -- one compiled by yourself, for example -- in the
+directory it was linked from when Geneva was built. After "make install"
+nothing needs to be set for them. If that Boost is moved or removed later, they
+no longer find it.
+
+A program of your own that is built with CMake and find_package(Geneva) gets a
+run path to Geneva's and Boost's library directories in its build tree and runs
+there as it is. "make install" of your project removes that run path (CMake's
+default). To keep it, configure your project with
+
+  cmake -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON ...
+
+A program linked by hand with -L and -l has no run path unless you give it
+one, for example
+
+  g++ ... -L/opt/geneva/lib -lgemfony-geneva -Wl,-rpath,/opt/geneva/lib
+
+Geneva's libraries then find what they need themselves; add Boost's library
+directory in the same way if your program links Boost libraries itself.
+
+Instead of a run path, the library directories (Geneva's, and Boost's if you
+compiled it yourself) can be made known to the dynamic linker, system-wide
+with a file /etc/ld.so.conf.d/geneva.conf that names them, one per line,
+followed by "sudo ldconfig", or per session:
+
+export LD_LIBRARY_PATH="/opt/geneva/lib:$LD_LIBRARY_PATH"
+
+
+The installed generic optimizer
+===============================
+
+"make install" puts one program into <prefix>/bin (CMAKE_INSTALL_BINDIR, also
+when the INSTALL_PREFIX_* locations are set): geneva-optimize, Geneva's generic
+optimizer. It has no problem compiled in and runs the one a module brings:
+
+  geneva-optimize --individual ./libMyProblem.so -a ea
+
+A plain name instead of a path names a module installed with Geneva, beside its
+libraries: GExternalEvaluatorIndividual (the problem is an external program of
+your own, docs/external-program.md), GFunctionIndividual, GLineFitIndividual
+and GNeuralNetworkIndividual. So
+
+  geneva-optimize --individual GExternalEvaluatorIndividual
+
+optimizes an external program without a compiler. The program writes its
+configuration files to ./config of the directory it is started in.
+
+
+Distributed runs need a trusted network
+=======================================
+
+Geneva assumes, as MPI does, that the processes of a distributed run talk to
+each other over a trusted network: a cluster's internal network, or a
+connection protected by a VPN or an ssh tunnel. Its websocket and MQTT
+consumers, like MPI itself, neither authenticate their peers nor encrypt their
+traffic.
+
+ - The ports of a websocket server and of an MQTT broker are never open to the
+   internet.
+ - Whoever can send on the network can hand the server arbitrary work items or
+   results, which the server deserializes.
+ - Modules (--module, --individual) are code; checkpoints and configuration
+   files are inputs. Load them only from trusted sources.
+ - Whoever needs protection runs clients and server through a VPN or an ssh
+   tunnel. The websocket server listens on every IPv4 interface by default;
+   --websocket_listen_address 127.0.0.1 restricts it to the server's own
+   host, which is all a tunnel needs, and the address of one interface (a
+   cluster's internal network, say) restricts it to that interface.
+
+
+Consuming Geneva from your own project
+======================================
+
+An installed Geneva is best consumed through its CMake package:
+
+  find_package(Geneva CONFIG REQUIRED)
+  target_link_libraries(myTarget PRIVATE Geneva::geneva)
+
+The imported targets are Geneva::common, Geneva::hap, Geneva::weft,
+Geneva::dietrich, Geneva::courtier and Geneva::geneva; linking Geneva::geneva
+pulls in the layers beneath it, the C++23
+requirement and the Boost dependency transitively.
+
+An installation made without the separate INSTALL_PREFIX_* locations (the
+default) is relocatable: everything in it refers to the installation's own
+location, so it may be moved, installed with "cmake --install --prefix", or
+staged with DESTDIR and used from there. With the four INSTALL_PREFIX_*
+variables set, the exported targets name those absolute directories.
+
+libs/geneva/project-template/ is a working project of exactly this shape and the
+recommended starting point: it is not built by the in-tree build, it locates
+Geneva only through the installed package, and it can be copied out of the tree
+as-is. Its README has the step-by-step standalone build.
+
+The package also brings GEM_STAMP_PROGRAM(<target> [IDENTITY <text>]), which
+stamps a program with the commit of your project's sources (taken from git at
+every build when the project is inside a git work tree, at its top or in a
+subdirectory; "-dirty" when a tracked file of that repository has changed) or
+with the text you give. A server
+of the networked consumers names it to its clients, and a client built from
+other sources ends; docs/writing-optimization-problems.md says more.
+
+
+Recommended software
 ====================
 
-By default a Geneva optimization emits information suitable for ROOT
-(see http://root.cern.ch). ROOT is a C++ analysis framework widely used
-in particle physics. It is built around the C++ interpreter cint. It is
-recommended to install ROOT in your system, as also some of the examples
-emit information in the ROOT format (they are essentially writing ROOT
-programs). Note, though, that ROOT is not required to perform
-optimization with the Geneva library collection.
+A Geneva optimization can emit ready-to-run plotting scripts for several backends
+-- ROOT (see http://root.cern, a C++ analysis framework widely used in particle
+physics), gnuplot, matplotlib or octave. Installing the viewer for whichever
+backend you prefer lets you render the figures the examples emit. None of these is
+required to run Geneva or to produce the scripts, only to view the results.
 
 
 Compiling Boost on Linux
 ========================
 
-Download Boost from http://www.boost.org and extract the compressed file.
-This will create a folder "boost_1_90_0", for instance. Change to that
-folder and, assuming that Boost should be installed in /opt/boost (which
-should be writable), execute
+Download a Boost release, unpack it, and configure the build with bootstrap.sh,
+naming the installation prefix (here /opt/boost):
 
+wget https://archives.boost.io/release/1.92.0/source/boost_1_92_0.tar.gz
+tar xzf boost_1_92_0.tar.gz
+cd boost_1_92_0
 ./bootstrap.sh --prefix=/opt/boost
 
-./b2 -j$(nproc) \
-   toolset=gcc \
-   cxxflags="-std=c++20" \
+Then compile and install with b2. cxxflags="-std=c++23" builds Boost in the
+same language mode as Geneva. It is not required: the distribution's Boost,
+built in the compiler's default mode, passes Geneva's test suite. Installing
+into /opt requires root:
+
+sudo ./b2 -j$(nproc) \
+   cxxflags="-std=c++23" \
+   dll-path=/opt/boost/lib \
    variant=release \
    link=shared \
    threading=multi \
+   boost.process.fs=std \
    install
 
-This will compile Boost using the C++20 standard, which is the recommended
-version for Geneva.
+dll-path gives Boost's libraries a run path to their own directory, so that a
+Boost library finds the Boost libraries it needs itself (Boost.Process those of
+Boost.Container, Boost.Context and Boost.DateTime). Geneva's run paths reach
+only the libraries Geneva links directly; without dll-path, or an entry for
+the directory in /etc/ld.so.conf.d/, Geneva's programs do not start.
 
-Make sure to point genevaConfig.gcfg to the correct location.
+boost.process.fs=std lets Boost.Process, through which Geneva starts external
+programs, use std::filesystem instead of Boost.Filesystem, which Geneva does not
+use otherwise; Boost.Filesystem then need not be built. A Boost.Process built
+with Boost.Filesystem, as the distributions' packages are, serves as well:
+Geneva compiles the Boost.Process headers with std::filesystem in either case,
+and none of the Boost.Process functions it calls in the library has a path in
+its signature (the test CommonProcessImportsCarryNoPath checks this).
 
-Do not forget to add an entry for Boost to ldconfig, as discussed above.
+To build only the components Geneva uses, add:
+   --with-json --with-program_options --with-process
+To match Geneva's compiler too, pass "--with-toolset=clang" to bootstrap.sh and
+"toolset=clang" to b2.
+
+Afterwards, point genevaConfig.gcfg (BOOSTROOT="/opt/boost") or the cmake call
+(-DBOOST_ROOT="/opt/boost") at this location. Geneva's libraries and programs
+find this Boost through their run paths; for programs of your own see "Finding
+the libraries at run time on Linux" above.
+
+
+Building against libc++ on Linux
+================================
+
+On Linux the recommended choice is the compiler's own C++ standard library,
+GCC's libstdc++, with gcc and with clang alike. It is the default, and a
+genevaConfig.gcfg without the setting below keeps it. LLVM's libc++ is an
+option for checking portability, for example toward macOS; it is used only
+when genevaConfig.gcfg asks for it:
+
+STDLIB="libc++"
+
+It needs COMPILER="clang" (the configure stops with another compiler). Every
+library, program and module of the build is then compiled and linked against
+libc++, a program of your own against the installed Geneva as well (Geneva's
+CMake targets carry the flags), and no CUDA code is built (nvcc compiles host
+code against libstdc++). Where libc++ lacks a facility of the standard that
+Geneva uses, Geneva switches to an implementation of its own by the standard's
+feature-test macro. In a build against libc++, programs export their symbols
+(-Wl,--export-dynamic), so that a module loaded at run time and the program
+agree on the identity of the types they share; a program of your own linked
+with Geneva's CMake targets does so as well.
+
+Every C++ library linked into a libc++ build must be compiled against the same
+libc++: a library compiled against libstdc++ cannot be linked into it. This
+concerns Boost and, for the tests, Catch2. With the distribution's libc++
+(Debian/Ubuntu: libc++-dev libc++abi-dev), compile Boost as described in
+"Compiling Boost on Linux" above, with clang and libc++, into a prefix of its
+own:
+
+./bootstrap.sh --with-toolset=clang --prefix=$HOME/boost-libcxx
+./b2 -j$(nproc) toolset=clang \
+   cxxflags="-std=c++23 -stdlib=libc++" linkflags="-stdlib=libc++" \
+   dll-path=$HOME/boost-libcxx/lib \
+   variant=release link=shared threading=multi boost.process.fs=std \
+   --with-json --with-program_options --with-process install
+
+and Catch2 3 from its sources (https://github.com/catchorg/Catch2):
+
+cmake -S Catch2 -B catch2-build -DCMAKE_CXX_COMPILER=clang++ \
+   -DCMAKE_CXX_FLAGS="-stdlib=libc++" -DCMAKE_CXX_STANDARD=23 \
+   -DCMAKE_INSTALL_PREFIX=$HOME/catch2-libcxx
+cmake --build catch2-build -j$(nproc) && cmake --install catch2-build
+
+Then set in genevaConfig.gcfg:
+
+COMPILER="clang"
+STDLIB="libc++"
+BOOSTROOT="$HOME/boost-libcxx"
+CMAKEEXTRAFLAGS="-DCatch2_ROOT=$HOME/catch2-libcxx"
+
+With CMake 4.5 and Ninja, a C++23 project of your own may fail to configure
+against Ubuntu's libc++: CMake prepares the module of the standard library from
+libc++.modules.json, which names sources that do not exist there. A project
+that imports no modules avoids it with -DCMAKE_CXX_SCAN_FOR_MODULES=OFF.

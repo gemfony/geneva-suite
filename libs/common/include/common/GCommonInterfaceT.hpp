@@ -1,0 +1,468 @@
+/********************************************************************************
+ *
+ * This file is part of the Geneva library collection. The following license
+ * applies to this file:
+ *
+ * ------------------------------------------------------------------------------
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ------------------------------------------------------------------------------
+ *
+ * Note that other files in the Geneva library collection may use a different
+ * license. Please see the licensing information in each file.
+ *
+ ********************************************************************************
+ *
+ * See the NOTICE file in the top-level directory of the Geneva library
+ * collection for a list of contributors and copyright information.
+ *
+ ********************************************************************************/
+
+#pragma once
+
+// Global checks, defines and includes needed for all of Geneva
+#include "common/GGlobalDefines.hpp"
+
+// Standard header files go here
+#include <concepts>
+#include <filesystem>
+#include <memory>
+#include <sstream>
+#include <string>
+#include <type_traits>
+
+// Boost header files go here
+
+// Geneva header files go here
+#include "common/GChecks.hpp"
+#include "common/GCommonEnums.hpp" // For the serialization mode
+#include "common/GCommonHelperFunctionsT.hpp"
+#include "common/GConfigurableI.hpp" // the configuration facet
+#include "common/GErrorStreamer.hpp"
+#include "common/GExceptions.hpp"
+#include "common/GExpectationChecksT.hpp"
+#include "common/GSerializationHelperFunctionsT.hpp" // the codecs behind toStream/fromStream
+#include "common/GTypeToStringT.hpp"                 // typeName()
+
+namespace Gem::Common {
+/******************************************************************************/
+/**
+ * This is an interface class that specifies common operations that must be
+ * available for the majority of classes in the Gemfony scientific library.
+ * As one example, (de-)serialization is simplified by some of the functions
+ * in this class, as is the task of conversion to the derived types.
+ *
+ * @tparam g_class_type The most-derived public root of the hierarchy that uses this interface (CRTP self type)
+ */
+template <typename g_class_type>
+class GCommonInterfaceT
+  // Simplifies detection of classes that implement the Gemfony interface -- see GTypeTraitsT.hpp
+  // The problem here is that GCommonInterfaceT<g_class_type> is usually the base class of g_class_type and thus an incomplete
+  // type at the time type traits are applied. Hence we use another (trivial) base class that simplifies
+  // detection.
+  : private CommonInterfaceTag
+  // The configuration facet: addConfigurationOptions(), writeConfigFile(), readConfigFile() and the
+  // hook addConfigurationOptions_()
+  , public GConfigurableI {
+public:
+    /***************************************************************************/
+    /**
+     * @brief The most-derived public root of this interface hierarchy.
+     *
+     * This is the type through which (de-)serialization, load_() and clone_()
+     * travel (the g_class_type template argument). It is exposed as a typedef so
+     * that generic machinery further down the hierarchy -- notably the
+     * GReflectiveInterfaceT / GReflectiveInterfaceBaseT mixins in GReflectiveInterfaceT.hpp -- can recover
+     * the load_() parameter type and the default clone_() return type from any
+     * derivative without re-templating on it.
+     */
+    using gemfony_common_root_t = g_class_type;
+
+    /***************************************************************************/
+    /**
+     * Converts the class(-hierarchy) to a serial representation that is
+     * then written to a stream. The text is the one Gem::Common::sharedPtrToString() writes for the
+     * same object, so Gem::Common::sharedPtrFromString() reads it as well as fromStream().
+     *
+     * @tparam self_type The deduced most-derived type of *this (an accessible g_class_type derivative)
+     * @param self The (deduced) object being serialized
+     * @param oarchive_stream The output stream the object should be written to
+     * @param ser_mod The desired serialization mode
+     */
+    template <typename self_type>
+    void toStream(
+        this const self_type &self,
+        std::ostream &oarchive_stream,
+        Gem::Common::SerializationMode ser_mod
+    ) {
+        // With deducing this, `self` already IS the most-derived caller object, so taking its address
+        // yields a g_class_type pointer by an implicit, compile-time-checked upcast. The object is
+        // serialized through a NON-owning shared_ptr, so the archive's smart-pointer arm writes its
+        // dynamic type and members: the deleter does nothing, as `self` is borrowed; the const_cast is
+        // safe because saving never mutates.
+        const g_class_type *local = &self;
+        std::shared_ptr<g_class_type> const sp(
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): saving never mutates, see above
+            const_cast<g_class_type *>(local),
+            [](g_class_type *) {
+                /* borrowed: nothing to delete */
+            }
+        );
+        oarchive_stream << Gem::Common::sharedPtrToString(sp, ser_mod);
+    }
+
+    /***************************************************************************/
+    /**
+     * Loads the object from a stream. Reads what toStream() and Gem::Common::sharedPtrToString()
+     * write.
+     *
+     * @param istr The stream from which the object should be loaded
+     * @param ser_mod The desired serialization mode
+     * @throws GException if the stream holds an empty pointer instead of an object
+     */
+    void fromStream(std::istream &istr, Gem::Common::SerializationMode ser_mod) {
+        std::ostringstream ss;
+        ss << istr.rdbuf();
+        auto const loaded = Gem::Common::sharedPtrFromString<g_class_type>(ss.str(), ser_mod);
+        checkThat(
+            loaded != nullptr,
+            "fromStream(): the stream holds no object, only an empty pointer"
+        );
+        this->load_(loaded.get());
+    }
+
+    /***************************************************************************/
+    /**
+     * Converts the class to a text representation, using the currently set serialization mode for this
+     * class. Note that you will have to take care yourself that serialization and de-serialization
+     * happens in the same mode.
+     *
+     * @tparam self_type The deduced most-derived type of *this (forwarded to toStream)
+     * @param self The (deduced) object being serialized
+     * @param ser_mod The desired serialization mode
+     * @return A text-representation of this class (or its derivative)
+     */
+    template <typename self_type>
+    std::string toString(this const self_type &self, Gem::Common::SerializationMode ser_mod) {
+        std::ostringstream oarchive_stream;
+        self.toStream(oarchive_stream, ser_mod);
+        return oarchive_stream.str();
+    }
+
+    /***************************************************************************/
+    /**
+     * Initializes the object from its string representation, using the currently set serialization mode.
+     * Note that the string will likely describe a derivative of g_class_type, as g_class_type cannot usually be instantiated.
+     * Note also that you will have to take care yourself that serialization and de-serialization happens
+     * in the same mode.
+     *
+     * @param descr The string representation from which the object should be initialized
+     * @param ser_mod The desired serialization mode
+     */
+    void fromString(const std::string &descr, Gem::Common::SerializationMode ser_mod) {
+        std::istringstream istr(descr);
+        fromStream(istr, ser_mod);
+    }
+
+    /***************************************************************************/
+    /**
+     * Writes a serial representation of this object to a file. Can be used for check-pointing. An
+     * existing file is replaced as a whole (Gem::Common::replaceFileAtomically()): a process that is
+     * ended while it writes leaves the old file or the new one, never a part of the new one.
+     *
+     * @tparam self_type The deduced most-derived type of *this (forwarded to toStream)
+     * @param self The (deduced) object being serialized
+     * @param p The name of the file the object should be saved to.
+     * @param ser_mod The desired serialization mode
+     */
+    template <typename self_type>
+    void toFile(
+        this const self_type &self,
+        const std::filesystem::path &p,
+        Gem::Common::SerializationMode ser_mod
+    ) {
+        Gem::Common::replaceFileAtomically(
+            p,
+            [&self, ser_mod](std::ostream &os) { self.toStream(os, ser_mod); },
+            "GCommonInterfaceT::toFile()"
+        );
+    }
+
+    /***************************************************************************/
+    /**
+     * Loads a serial representation of this object from file. Can be used for check-pointing.
+     *
+     * @param p The name of the file the object should be loaded from
+     * @param ser_mod The desired serialization mode
+     */
+    void fromFile(const std::filesystem::path &p, Gem::Common::SerializationMode ser_mod) {
+        fromString(Gem::Common::loadTextDataFromFile(p), ser_mod);
+    }
+
+    /***************************************************************************/
+    /**
+     * Returns a JSON description of the derivative it is called for
+     *
+     * @tparam self_type The deduced most-derived type of *this (forwarded to toString)
+     * @param self The (deduced) object being described
+     * @return A JSON description of the GCommonInterfaceT-derivative the function is called for
+     */
+    template <typename self_type>
+    std::string report(this const self_type &self) {
+        return self.toString(Gem::Common::SerializationMode::JSON);
+    }
+
+    /***************************************************************************/
+    /**
+     * Emits a name for this class / object. Wrapper to avoid public virtual.
+     *
+     * @return The name of this class / object, as provided by the virtual name_()
+     */
+    [[nodiscard]] std::string name() const {
+        return this->name_();
+    }
+
+    /***************************************************************************/
+    /**
+     * Checks for compliance with expectations with respect to another object
+     * of type g_class_type. This purely virtual function ensures the well-formedness of the
+     * compare hierarchy in derived classes.
+     *
+     * @param cp A constant reference to another object of the same type, camouflaged as a base object
+     * @param e The expected outcome of the comparison
+     * @param limit The maximum deviation for floating point values (important for similarity checks)
+     */
+    void compare(
+        const g_class_type &cp // the other object
+        ,
+        Gem::Common::Expectation e // the expectation for this object, e.g. equality
+        ,
+        double limit // the limit for allowed deviations of floating point types
+    ) const {
+        this->compare_(cp, e, limit);
+    }
+
+    /***************************************************************************/
+    /**
+     * Creates a deep clone of this object, wrapped into a std::unique_ptr (sole ownership).
+     *
+     * A clone is a freshly constructed object, so it has exactly one owner by construction: sole
+     * ownership is the honest return type, and it is what the unique-pointer container storage policy
+     * (UniquePtrStorage) needs in order to deep-copy without shared_ptr's atomic reference counting. A
+     * caller that genuinely wants shared ownership converts at its own site -- unique_ptr converts to
+     * shared_ptr implicitly, so opting in costs nothing and is visible where it happens.
+     *
+     * @return A deep clone of this object, as a std::unique_ptr<g_class_type>
+     */
+    [[nodiscard]] std::unique_ptr<g_class_type> clone() const {
+        // A false positive of gcc's -Wuninitialized (optimized builds) is suppressed here: when all
+        // classes of a hierarchy lie in an anonymous namespace and none of them overrides clone_(),
+        // gcc proves that only the pure virtual can be called, replaces the call by
+        // __cxa_pure_virtual() and then reports the call's result, which no longer has a
+        // definition, as "'<anonymous>' is used uninitialized". Such a call cannot happen at run
+        // time (no object exists to make it on); it arises e.g. for the pre-/post-processor
+        // pointers of a test's work item that registers no processor. This is the only call of
+        // clone_(), so the suppression covers exactly this construct.
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wuninitialized"
+        return std::unique_ptr<g_class_type>(this->clone_());
+#pragma GCC diagnostic pop
+    }
+
+    /***************************************************************************/
+    /**
+     * The function creates a clone of the g_class_type pointer, converts it to a pointer to a derived
+     * class and emits it as a std::unique_ptr<> (sole ownership). Note that this template will only be
+     * accessible to the compiler if g_class_type is a base type of clone_type.
+     *
+     * @tparam clone_type The derived type the clone should be converted to (must derive from g_class_type)
+     * @return A converted deep clone of this object, wrapped into a std::unique_ptr<clone_type>
+     */
+    template <typename clone_type>
+        requires std::derived_from<clone_type, g_class_type>
+    [[nodiscard]] std::unique_ptr<clone_type> clone() const {
+        // Owned at once, so the clone is released on every exit path (Inv 21)
+        std::unique_ptr<g_class_type> raw = this->clone();
+        auto *converted = dynamic_cast<clone_type *>(raw.get());
+        if(converted == nullptr) [[unlikely]] { // the type name is built only for the message
+            checkThat(false, "Invalid conversion to type ", typeName<clone_type>());
+        }
+        raw.release(); // ownership passes to the converted pointer
+        return std::unique_ptr<clone_type>(converted);
+    }
+
+    /***************************************************************************/
+    /**
+     * Loads the data of another g_class_type(-derivative), wrapped in a shared pointer. Note that this
+     * function is only accessible to the compiler if load_type is a derivative of g_class_type.
+     *
+     * @tparam load_type The (derived) type of the object to load from (must derive from g_class_type)
+     * @param cp A copy of another g_class_type-derivative, wrapped into a std::shared_ptr<>
+     */
+    template <typename load_type>
+        requires std::derived_from<load_type, g_class_type>
+    void load(const std::shared_ptr<load_type> &cp) {
+        load_(cp.get());
+    }
+
+    /***************************************************************************/
+    /**
+     * Loads the data of another g_class_type(-derivative), wrapped in a unique pointer. Symmetric with
+     * the shared_ptr overload above; lets owning unique_ptr containers load element-from-element without
+     * an explicit dereference. Note that this function is only accessible to the compiler if load_type
+     * is a derivative of g_class_type.
+     *
+     * @tparam load_type The (derived) type of the object to load from (must derive from g_class_type)
+     * @param cp A copy of another g_class_type-derivative, wrapped into a std::unique_ptr<>
+     */
+    template <typename load_type>
+        requires std::derived_from<load_type, g_class_type>
+    void load(const std::unique_ptr<load_type> &cp) {
+        load_(cp.get());
+    }
+
+    /***************************************************************************/
+    /**
+     * Loads the data of another g_class_type(-derivative), presented as a constant reference. Note that this
+     * function is only accessible to the compiler if load_type is a derivative of g_class_type.
+     *
+     * @tparam load_type The (derived) type of the object to load from (must derive from g_class_type)
+     * @param cp A constant reference to another g_class_type-derivative whose data should be loaded
+     */
+    template <typename load_type>
+        requires std::derived_from<load_type, g_class_type>
+    void load(const load_type &cp) {
+        load_(&cp);
+    }
+
+protected:
+    /***************************************************************************/
+    // Defaulted constructors -- rule of five
+
+    GCommonInterfaceT() = default;
+    GCommonInterfaceT(const GCommonInterfaceT<g_class_type> &cp) = default;
+    GCommonInterfaceT(GCommonInterfaceT<g_class_type> &&cp) = default;
+    // virtual destructor: the class is a polymorphic base (has virtual
+    // load_/compare_/name_/clone_). `protected` already prevents
+    // `delete pBase;` from outside, but any friend or sibling that
+    // obtained a base pointer would still hit UB on delete-through-base
+    // without virtual dispatch. Costs nothing and makes the contract
+    // explicit.
+    virtual ~GCommonInterfaceT() = default;
+
+    GCommonInterfaceT<g_class_type> &operator=(GCommonInterfaceT<g_class_type> const &) = default;
+    GCommonInterfaceT<g_class_type> &operator=(GCommonInterfaceT<g_class_type> &&) = default;
+
+    /***************************************************************************/
+    /**
+     * @brief Loads the data of another g_class_type
+     *
+     * The argument points to another g_class_type-derivative whose data should be loaded into
+     * this object.
+     */
+    virtual void load_(const g_class_type *) = 0;
+
+    /***************************************************************************/
+    /** @brief Allow access to this classes compare_ function */
+    friend void compareBase<GCommonInterfaceT<g_class_type>>(
+        GCommonInterfaceT<g_class_type> const &,
+        GCommonInterfaceT<g_class_type> const &,
+        GToken &
+    );
+
+    /***************************************************************************/
+    /**
+     * Checks for compliance with expectations with respect to another object
+     * of type g_class_type. This purely virtual function ensures the well-formedness of the
+     * compare hierarchy in derived classes.
+     *
+     * @param cp A constant reference to another object of the same type, camouflaged as a base object
+     * @param e The expected outcome of the comparison
+     * @param limit The maximum deviation for floating point values (important for similarity checks)
+     */
+    virtual void compare_(
+        const g_class_type &cp // the other object
+        ,
+        const Gem::Common::Expectation &e // the expectation for this object, e.g. equality
+        ,
+        const double &limit // the limit for allowed deviations of floating point types
+    ) const = 0;
+
+    /***************************************************************************/
+    /**
+     * Checks for compliance with expectations with respect to another object
+     * of the same type. This function does the real check. Without it we would get
+     * an error about "no known conversion from GCommonInterfaceT<g_class_type> to g_class_type.
+     *
+     * @param cp A constant reference to another object of the same type, camouflaged as a base object
+     * @param e The expected outcome of the comparison
+     */
+    void compare_(
+        const GCommonInterfaceT<g_class_type> &cp // the other object
+        ,
+        const Gem::Common::Expectation &e // the expectation for this object, e.g. equality
+        ,
+        const double & /*limit*/ // the limit for allowed deviations of floating point types
+    ) const {
+        using namespace Gem::Common;
+
+        // Check that cp isn't the same object as this one
+        ptrDifferenceCheck(&cp, this);
+
+        // No parent classes to check...
+
+        // ... and no local data
+
+        // We consider two instances of this class to be always equal, as they
+        // do not have any local data and this is the base class. Hence
+        // we throw an expectation violation for the expectation INEQUALITY.
+        if(Expectation::INEQUALITY == e) {
+            throw GExpectationViolation(
+                "In GCommonInterfaceT<g_class_type>: instance is empty and a base class, hence the "
+                "expectation of inequality is always violated."
+            );
+        }
+    }
+
+private:
+    /***************************************************************************/
+    /**
+     * Emits a name for this class / object
+     *
+     * @return The name of this class / object
+     */
+    [[nodiscard]] virtual std::string name_() const {
+        return {"GCommonInterfaceT<g_class_type>"};
+    }
+
+    /***************************************************************************/
+    /**
+     * @brief Creates a deep clone of this object
+     *
+     * It returns an owning raw pointer, which Invariant 21 otherwise forbids, because the pointer
+     * never leaves this class: clone_() is private, and its only caller, the public clone() (which
+     * clone<clone_type>() uses), wraps the result into a std::unique_ptr at once.
+     *
+     * @return A raw, owning pointer to a deep clone of this object (caller takes ownership)
+     */
+    [[nodiscard]] virtual g_class_type *clone_() const = 0;
+};
+
+/******************************************************************************/
+////////////////////////////////////////////////////////////////////////////////
+/******************************************************************************/
+
+} /* namespace Gem::Common */
+
+/******************************************************************************/
+////////////////////////////////////////////////////////////////////////////////
+/******************************************************************************/

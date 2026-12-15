@@ -1,0 +1,24 @@
+{
+    "GOptimizer.json": {
+        "consumer": "batch",
+        // The EA with the adaption file of this example (GImageAdaption.json, placed in config/)
+        "optimization_algorithms": "ea(adaption=config/GImageAdaption.json)"
+    },
+    "GEvolutionaryAlgorithm.json": {
+        // The threads that vary the candidates while the GPU waits for them. Measured on a host with
+        // 32 hardware threads (RTX 4090, population 768, 300 triangles): 8 threads 122.7 ms per
+        // iteration, 16 116.2, 24 112.8, 32 113.9. The best number depends on the host: measure it
+        // there.
+        "n_adaption_threads": 24,
+        // One GPU wave of candidates at 300 triangles on an RTX 4090 (README, "What is new"), the
+        // population the meta-optimization searched with; it kept the default of 2 parents
+        "population": {
+            "size": 768
+        },
+        // As the meta-optimization found it best (README, "Meta-optimization"), rounded
+        "amalgamation_probability": 0.01
+    },
+    "GCUDABackend.json": {
+        "kernel_path": "./kernels/monalisa_eval.cu"
+    }
+}

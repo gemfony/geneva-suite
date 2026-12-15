@@ -1,0 +1,9 @@
+acor: Ant Colony Optimization (continuous)
+cgd: Conjugate Gradient Descent
+ea: Evolutionary Algorithm
+gsa: Generalized Simulated Annealing
+nm: Nelder-Mead Simplex
+ps: Parameter Scan
+sepcma: Separable CMA / CSA Evolution Strategy
+spso2011: Standard PSO 2011
+swarm: Swarm Algorithm

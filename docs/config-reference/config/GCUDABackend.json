@@ -1,0 +1,35 @@
+{
+    "header": {
+        "comment": [
+            "This configuration file was automatically created by GParserBuilder"
+        ]
+    },
+    "kernel_path": {
+        "comment": [
+            "Path to the kernel source (.cu, runtime-compiled) or prebuilt module (.ptx/.cubin)"
+        ],
+        "default": "",
+        "value": ""
+    },
+    "kernel_entry": {
+        "comment": [
+            "Kernel entry-point name (must be un-mangled, e.g. extern \"C\")"
+        ],
+        "default": "evaluate",
+        "value": "evaluate"
+    },
+    "device_id": {
+        "comment": [
+            "Which GPU/device to use"
+        ],
+        "default": 0,
+        "value": 0
+    },
+    "block_x": {
+        "comment": [
+            "Block size, one thread per item"
+        ],
+        "default": 256,
+        "value": 256
+    }
+}

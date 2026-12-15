@@ -1,0 +1,14 @@
+{
+    "header": {
+        "comment": [
+            "This configuration file was automatically created by GParserBuilder"
+        ]
+    },
+    "n_threads": {
+        "comment": [
+            "The number of worker threads (0: the hardware threads of the process)"
+        ],
+        "default": 0,
+        "value": 0
+    }
+}

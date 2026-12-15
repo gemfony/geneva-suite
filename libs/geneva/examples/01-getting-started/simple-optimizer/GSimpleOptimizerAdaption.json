@@ -1,0 +1,8 @@
+// The adaption file of GSimpleOptimizer: a Gauss adaptor on every parameter of the function, with
+// a start sigma of 10% of its range; the other numbers are the library defaults.
+//   ./GSimpleOptimizer -a "ea(adaption=config/GSimpleOptimizerAdaption.json)"
+{
+  "defaults": {
+    "double": { "sigma": { "value": 0.1 } }
+  }
+}

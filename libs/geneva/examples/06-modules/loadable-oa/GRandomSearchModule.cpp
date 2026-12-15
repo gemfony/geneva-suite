@@ -1,0 +1,83 @@
+/********************************************************************************
+ *
+ * This file is part of the Geneva library collection. The following license
+ * applies to this file:
+ *
+ * ------------------------------------------------------------------------------
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ------------------------------------------------------------------------------
+ *
+ * Note that other files in the Geneva library collection may use a different
+ * license. Please see the licensing information in each file.
+ *
+ ********************************************************************************
+ *
+ * See the NOTICE file in the top-level directory of the Geneva library
+ * collection for a list of contributors and copyright information.
+ *
+ ********************************************************************************/
+
+/**
+ * @file
+ * The glue that turns GRandomSearch into a runtime-loadable Geneva module. It carries the two irreducible
+ * pieces an OA module must provide:
+ *   1. the GEM_REGISTER_ARCHIVABLE registration for the algorithm (the same serialization registration a
+ *      compiled-in OA needs -- so a checkpoint written with this module loaded resumes with it loaded; a
+ *      traits class of its own, if an algorithm has one, is registered the same way);
+ *   2. the fixed, unmangled `gem_module_manifest` entry point the loader resolves via dlsym, which
+ *      delegates to the typed helper Gem::Geneva::oaManifest<>() to describe the single OA contribution.
+ * The module links NO Geneva or Boost libraries; its symbols resolve at dlopen against the host process.
+ */
+
+// Boost headers go here
+#include <boost/config.hpp> // BOOST_SYMBOL_EXPORT
+
+// Geneva headers go here
+#include "common/GModuleManifest.hpp"
+#include "geneva/oa/GOAModule.hpp"                      // Gem::Geneva::oaManifest
+#include "geneva/oa/GOptimizationAlgorithmFactoryT.hpp" // the whole factory this module needs
+#include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
+
+// The algorithm shipped by this module
+#include "GRandomSearch.hpp"
+
+// Serialization registration for the algorithm (checkpoint payload). Its individuals carry the
+// library's GPositionPersonalityTraits, which the library registers itself.
+// clang-format off
+//! [modules-oa-glue#1]
+GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GRandomSearch) // NOLINT
+//! [modules-oa-glue#1]
+// clang-format on
+
+/**
+ * @brief The module manifest entry point. Resolved by the loader (Gem::Geneva::loadModule(), built
+ * on the loader in common/GModuleLoader.hpp) via a dlsym-style lookup of the fixed, unmangled
+ * symbol; delegates to the typed oaManifest<> helper.
+ *
+ * @return This module's process-lifetime manifest (a single OA contribution)
+ */
+//! [modules-oa-glue#2]
+extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest();
+extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
+    // The factory is the GOptimizationAlgorithmFactoryT scaffold instantiated for this
+    // algorithm, spelled right here -- it generates the config path, mnemonic(),
+    // algorithmName(), getObject_() and the constructors, and a factory IS the
+    // provider the algorithm store holds, so nothing wraps it. An algorithm that needs
+    // more from its factory -- a configureProduct_() step, say -- derives a class from this
+    // instantiation instead.
+    return Gem::Geneva::oaManifest<
+        Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmFactoryT<
+            Gem::Geneva::OptimizationAlgorithms::GRandomSearch>,
+        "rsearch">();
+}
+//! [modules-oa-glue#2]

@@ -1,0 +1,1031 @@
+/********************************************************************************
+ *
+ * This file is part of the Geneva library collection. The following license
+ * applies to this file:
+ *
+ * ------------------------------------------------------------------------------
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ------------------------------------------------------------------------------
+ *
+ * Note that other files in the Geneva library collection may use a different
+ * license. Please see the licensing information in each file.
+ *
+ ********************************************************************************
+ *
+ * See the NOTICE file in the top-level directory of the Geneva library
+ * collection for a list of contributors and copyright information.
+ *
+ ********************************************************************************/
+
+#pragma once
+
+// Global checks, defines and includes needed for all of Geneva
+#include "common/GGlobalDefines.hpp"
+#include "geneva/GNamespaceAliases.hpp"
+
+// Standard header files go here
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <iostream>
+#include <limits>
+#include <numbers>
+#include <optional>
+#include <span>
+#include <sstream>
+#include <string>
+#include <string_view>
+#include <tuple>
+#include <vector>
+
+// Boost header files go here
+
+// Geneva header files go here
+#include "common/GChecks.hpp"
+#include "common/GCommonEnums.hpp"
+#include "common/GCommonHelperFunctions.hpp"
+#include "common/GCommonHelperFunctionsT.hpp"
+#include "common/GContainerT.hpp"
+#include "common/GExceptions.hpp"
+#include "common/GGlobalOptionsT.hpp"
+#include "common/GLogger.hpp"
+#include "common/GMemberReflectionT.hpp"
+#include "common/GNumberOrAuto.hpp"
+#include "common/GSettings.hpp"
+#include "common/GSingletonT.hpp"
+#include "dietrich/plotting/GDataLog.hpp"
+#include "geneva/genome/GGenome.hpp"
+#include "geneva/genome/GGenomeBuilder.hpp"
+#include "geneva/genome/GGenomeT.hpp"
+#include "geneva/genome/GIndividualFactoryT.hpp"
+#include "hap/GRandomT.hpp"
+
+namespace Gem::Geneva::Individuals {
+
+/******************************************************************************/
+////////////////////////////////////////////////////////////////////////////////
+/******************************************************************************/
+/**
+ * A single data set holding the training data of a single training iteration. It is final: it is
+ * archived through a smart pointer inline by value, which keeps no derived part.
+ */
+struct TrainingSet final {
+    /////////////////////////////////////////////////////////////////////////////
+    friend struct Gem::Weft::GAccess;
+
+    /**
+     * @brief The members serialize() writes and compare() checks, in archive order. The vectors carry
+     * their own element count, so a load resizes them.
+     *
+     * @param self This object (deduced as const or non-const)
+     * @return The tuple of member descriptors
+     */
+    template <typename self_type>
+    auto localMembers_(this self_type &self) {
+        return std::make_tuple(
+            Gem::Common::makeMember("nInputNodes", self.n_input_nodes),
+            Gem::Common::makeMember("nOutputNodes", self.n_output_nodes),
+            Gem::Common::makeMember("Input", self.input),
+            Gem::Common::makeMember("Output", self.output)
+        );
+    }
+
+    template <typename archive_type>
+    void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
+        Gem::Common::serializeMembers(ar, localMembers_());
+    }
+
+    /////////////////////////////////////////////////////////////////////////////
+
+    /**
+     * @brief The constructor.
+     */
+    TrainingSet(const std::size_t &n_input, const std::size_t &n_output);
+
+    // Rule of zero: with std::vector data members the compiler-generated
+    // copy/move/assignment operations are deep, self-assignment-safe and
+    // exception-safe.
+    TrainingSet(const TrainingSet &) = default;
+    TrainingSet(TrainingSet &&) = default;
+    TrainingSet &operator=(const TrainingSet &) = default;
+    TrainingSet &operator=(TrainingSet &&) = default;
+
+    ~TrainingSet() = default;
+
+    /**
+     * @brief Searches for compliance with expectations with respect to another object of the same type.
+     */
+    void
+    compare(const TrainingSet &cp, const Gem::Common::Expectation &e, const double &limit) const;
+
+    /***************************************************************************/
+    // Local data
+
+    std::size_t n_input_nodes = 0;  ///< The number of input nodes (== input.size())
+    std::size_t n_output_nodes = 0; ///< The number of output nodes (== output.size())
+
+    std::vector<double> input;  ///< Holds the input data
+    std::vector<double> output; ///< Holds the output data
+
+private:
+    /** @brief The default constructor -- intentionally private, needed only for (de-)serialization */
+    TrainingSet() = default;
+};
+
+/******************************************************************************/
+////////////////////////////////////////////////////////////////////////////////
+/******************************************************************************/
+/**
+ * This class holds all necessary information for the training of the neural network individual,
+ * including the network's geometry. For intermediate storage on disk, we can serialize the
+ * entire object using the GArchive serialization. GNetworkData objects can themselves be
+ * treated as std::vector. The idea is that the architecture is appended to the object, with
+ * the first attached number being the input layer and the last one the output layer. In-between
+ * numbers are hidden layers.
+ */
+class GNetworkData : public Gem::Common::GValueContainerT<std::size_t> {
+    /////////////////////////////////////////////////////////////////////////////
+    friend struct Gem::Weft::GAccess;
+
+    /**
+     * @brief The members serialize() writes and compare() checks, in archive order.
+     *
+     * The training sets are compared by their contents, each through trainingSet::compare(). One
+     * entry is not compared through the list, and compare() checks it itself: the geometry (the
+     * GValueContainerT base, compared by its entries).
+     *
+     * @param self This object (deduced as const or non-const)
+     * @return The tuple of member descriptors
+     */
+    template <typename self_type>
+    auto localMembers_(this self_type &self) {
+        return std::make_tuple(
+            Gem::Common::makeBaseObjectMember<Gem::Common::GValueContainerT<std::size_t>>(
+                "GStdSimpleVectorInterfaceT_size_t",
+                self
+            ),
+            Gem::Common::makeMember("init_range_", self.init_range_),
+            Gem::Common::makeMember("data_", self.data_)
+        );
+    }
+
+    // serialize() and compare() take their members from one list, localMembers_(). The data_
+    // vector of trainingSet pointers carries its own element count, and each pointer is
+    // (de)serialized element-wise (a local, trusted training-data file that never crosses the wire).
+    template <typename archive_type>
+    void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
+        Gem::Common::serializeMembers(ar, localMembers_());
+    }
+
+    /////////////////////////////////////////////////////////////////////////////
+
+public:
+    /***************************************************************************/
+    /**
+     * @brief Initialization with the amount of entries.
+     */
+    explicit GNetworkData(const std::size_t &array_size);
+
+    /**
+     * @brief Initialization with data from file.
+     */
+    explicit GNetworkData(const std::string &network_data_file);
+    /**
+     * @brief The copy constructor.
+     */
+    GNetworkData(const GNetworkData &cp);
+
+    ~GNetworkData() override;
+
+    /**
+     * @brief Copies the data of another GNetworkData object.
+     */
+    GNetworkData &operator=(const GNetworkData &cp);
+
+    /**
+     * @brief Searches for compliance with expectations with respect to another object of the same type.
+     */
+    virtual void
+    compare(const GNetworkData &cp, const Gem::Common::Expectation &e, const double &limit) const;
+
+    /**
+     * @brief Saves the data of this struct to disc.
+     */
+    void saveToDisk(const std::string &network_data_file) const;
+    /**
+     * @brief Loads training data from the disc.
+     */
+    void loadFromDisk(const std::string &network_data_file);
+
+    /**
+     * @brief Adds a new training set to the collection. Requires the network architecture to be defined already.
+     */
+    void addTrainingSet(std::shared_ptr<TrainingSet> t_s, const std::size_t &pos);
+    /**
+     * @brief Retrieves the training set at a given position.
+     */
+    [[nodiscard]] std::optional<std::shared_ptr<TrainingSet>>
+    trainingSet(const std::size_t &pos) const;
+
+    /**
+     * @brief Retrieves the number of input nodes of this network.
+     */
+    [[nodiscard]] std::size_t nInputNodes() const;
+    /**
+     * @brief Retrieves the number of output nodes of this network.
+     */
+    [[nodiscard]] std::size_t nOutputNodes() const;
+
+    /**
+     * @brief The figure of the training data (two inputs, one output), as a dietrich plot
+     */
+    [[nodiscard]] Gem::Dietrich::GDataLog trainingDataPlot() const;
+
+    /**
+     * @brief Allows to check whether an initialization range has been set.
+     */
+    [[nodiscard]] bool initRangeSet() const;
+    /**
+     * @brief Allows to set the initialization range.
+     */
+    void setInitRange(const std::vector<std::tuple<double, double>> &init_range);
+    /**
+     * @brief Allows to retrieve the initialization range.
+     */
+    [[nodiscard]] std::vector<std::tuple<double, double>> getInitRange() const;
+
+    /**
+     * @brief Allows to retrieve a string that describes the network geometry.
+     */
+    [[nodiscard]] std::string getNetworkGeometryString() const;
+
+    /**
+     * @brief Creates a deep clone of this object.
+     */
+    [[nodiscard]] std::shared_ptr<GNetworkData> clone() const;
+
+private:
+    /***************************************************************************/
+    /** @brief Default constructor, intentionally private */
+    GNetworkData();
+
+    /**
+     * @brief Deep-copies the training sets of another GNetworkData object (empty slots stay empty).
+     */
+    static std::vector<std::shared_ptr<TrainingSet>> deepCopyOfTrainingSets(const GNetworkData &cp);
+
+    /***************************************************************************/
+    /** @brief Holds the individual data items */
+    std::vector<std::shared_ptr<TrainingSet>> data_;
+
+    /** @brief Holds the initialization range in each direction */
+    std::vector<std::tuple<double, double>> init_range_;
+};
+
+/******************************************************************************/
+////////////////////////////////////////////////////////////////////////////////
+/******************************************************************************/
+/** @brief This enum is used to specify the type of training data that should be generated */
+enum class TrainingDataType : Gem::Common::ENUMBASETYPE {
+    NONE = 0,
+    HYPERCUBE = 1,
+    HYPERSPHERE = 2,
+    AXIS_CENTRIC = 3,
+    SINUS = 4
+};
+
+/** @brief The names of the kinds of training data, as the command line takes them */
+constexpr auto gem_enum_names(TrainingDataType) {
+    return std::to_array<std::pair<TrainingDataType, std::string_view>>(
+        {{TrainingDataType::NONE, "NONE"},
+         {TrainingDataType::HYPERCUBE, "HYPERCUBE"},
+         {TrainingDataType::HYPERSPHERE, "HYPERSPHERE"},
+         {TrainingDataType::AXIS_CENTRIC, "AXIS_CENTRIC"},
+         {TrainingDataType::SINUS, "SINUS"}}
+    );
+}
+/** @brief Allows to specify whether we want to use a sigmoidal transfer function or a radial basis function */
+enum class TransferFunction : Gem::Common::ENUMBASETYPE {
+    SIGMOID = 0,
+    RBF = 1
+};
+
+/** @brief The names of the transfer functions, as a configuration file holds them */
+constexpr auto gem_enum_names(TransferFunction) {
+    return std::to_array<std::pair<TransferFunction, std::string_view>>(
+        {{TransferFunction::SIGMOID, "SIGMOID"}, {TransferFunction::RBF, "RBF"}}
+    );
+}
+
+/******************************************************************************/
+// TrainingDataType and TransferFunction stream as their underlying numeric
+// values through the shared machinery in GCommonEnums.hpp. The marker
+// specializations must precede the first in-header streaming use, hence the
+// namespace round-trip right here; the using-declarations re-export the
+// operators so ADL finds them in this namespace.
+
+using Gem::Common::operator<<;
+using Gem::Common::operator>>;
+
+/******************************************************************************/
+////////////////////////////////////////////////////////////////////////////////
+/******************************************************************************/
+// The training data, one copy per process. It is process-wide because the individual serializes
+// only its parameters (the weights in its genome) and its transfer function t_f_: the data never
+// travel with it. Every process -- the one that optimizes and every remote worker that evaluates --
+// loads them once, on first use, from the file named by "training_data_file" in
+// neuralNetworkOptions() (see singletonFactory<GNetworkData> below). Handing the data to each
+// individual instead would break distributed runs or send the whole data set with every individual.
+using GDatStore = Gem::Common::GSingletonT<Gem::Geneva::Individuals::GNetworkData>;
+/**
+ * @brief Accessor for the global training-data singleton.
+ * @return A shared pointer to the global training-data singleton
+ */
+[[nodiscard]] inline std::shared_ptr<GDatStore::STYPE> nnTrainingDataStore() {
+    return GDatStore::instance();
+}
+
+/******************************************************************************/
+////////////////////////////////////////////////////////////////////////////////
+/******************************************************************************/
+// A number of default settings for the factory. The training-data file is the one read when no
+// "training_data_file" is set in neuralNetworkOptions() -- as when the generic optimizer loads the
+// individual as a module; example neural-network writes it into ./DataSets of its build directory.
+inline constexpr TransferFunction GNN_DEF_TRANSFER = TransferFunction::SIGMOID;
+
+/******************************************************************************/
+////////////////////////////////////////////////////////////////////////////////
+/******************************************************************************/
+namespace Detail {
+/******************************************************************************/
+/**
+ * The shared driver of the four public dataset generators (hyper-cube, hyper-sphere,
+ * axis-centric, sin): validates the architecture, builds the GNetworkData skeleton, then
+ * fills each training set through the shape-specific @p fill_set callback. Only the
+ * per-set data generation (and any extra input-dimension requirement) differs between
+ * the generators.
+ *
+ * @param architecture The desired architecture of the network
+ * @param n_data_sets The number of training sets to create
+ * @param where The generator name used in error messages (e.g. "createSinNetworkData")
+ * @param required_input_nodes If non-zero, the exact number of input nodes required
+ * @param fill_set Fills one training set
+ * @param init_range The range of the input data, one (lower, upper) tuple per input dimension, as
+ * the data object reports it (getInitRange()); empty if the generator names none
+ * @return The created GNetworkData object, wrapped in a shared_ptr
+ */
+inline std::shared_ptr<GNetworkData> createNetworkData(
+    const std::vector<std::size_t> &architecture,
+    std::size_t n_data_sets,
+    std::string_view where,
+    std::size_t required_input_nodes,
+    const std::function<void(Gem::Hap::GRandom &, TrainingSet &)> &fill_set,
+    const std::vector<std::tuple<double, double>> &init_range
+) {
+    // Check the number of supplied layers
+    if(architecture.size() < 2) { // We need at least an input- and an output-layer
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
+            << "In GNeuralNetworkIndividual::" << where << "(): Error!" << '\n'
+            << "Got invalid number of layers: " << architecture.size() << '\n'
+        );
+    }
+
+    // Check that the output layer has exactly one node
+    Gem::Common::checkThat(
+        architecture.back() == 1,
+        "In GNeuralNetworkIndividual::",
+        where,
+        "(): Error!",
+        '\n',
+        "The output layer must have exactly one node for this training data.",
+        '\n',
+        "Got ",
+        architecture.back(),
+        " instead."
+    );
+
+    // Some generators require a fixed input dimension (e.g. the sin data needs 2)
+    Gem::Common::checkThat(
+        required_input_nodes == 0 || architecture.front() == required_input_nodes,
+        "In GNeuralNetworkIndividual::",
+        where,
+        "(): Error!",
+        '\n',
+        "The input layer must have exactly ",
+        required_input_nodes,
+        " node(s) for this example.",
+        '\n',
+        "Got ",
+        architecture.front(),
+        " instead."
+    );
+
+    // Create a local random number generator.
+    Gem::Hap::GRandom gr_l;
+
+    // Create the actual GNetworkData object and attach the architecture,
+    // checking the layer sizes on the way
+    auto n_d = std::make_shared<GNetworkData>(n_data_sets);
+    std::size_t layer_counter = 0;
+    for(const auto layer_size : architecture) {
+        Gem::Common::checkThat(
+            layer_size != 0,
+            "In GNeuralNetworkIndividual::",
+            where,
+            "(): Error!",
+            '\n',
+            "Layer ",
+            layer_counter,
+            " has invalid size ",
+            layer_size
+        );
+        n_d->push_back(layer_size);
+        ++layer_counter;
+    }
+
+    // Create the required data through the shape-specific fill.
+    const std::size_t n_input_nodes = architecture.front();
+    const std::size_t n_output_nodes = architecture.back();
+    for(std::size_t dat_counter = 0; dat_counter < n_data_sets; dat_counter++) {
+        auto const t_s = std::make_shared<TrainingSet>(n_input_nodes, n_output_nodes);
+        fill_set(gr_l, *t_s);
+        n_d->addTrainingSet(t_s, dat_counter);
+    }
+
+    // Make the range of the input data known to the data object
+    if(not init_range.empty()) {
+        n_d->setInitRange(init_range);
+    }
+
+    return n_d;
+}
+
+/**
+ * @brief The genome of a feed-forward network of a given geometry: one container per layer, "layer0"
+ * (the input layer) to "layer<n-1>" (the output layer), in the order of the layers, each holding one
+ * unbounded double per weight of its layer, started at a random value of its init range [min_var,
+ * max_var). The input layer has two weights per node (a multiplier and a bias), every further layer,
+ * per node, one weight per node of the previous layer and a bias.
+ *
+ * @param layer_sizes The number of nodes in each layer, from the input layer to the output layer
+ * @param min_var The lower boundary of the init range of the weights
+ * @param max_var The upper boundary of the init range of the weights
+ * @return The genome
+ * @throws GException if the network has fewer than two layers, or a layer has no node
+ */
+[[nodiscard]] Genome::GGenomeData
+networkGenome(std::span<const std::size_t> layer_sizes, double min_var, double max_var);
+
+/******************************************************************************/
+} /* namespace Detail */
+
+/******************************************************************************/
+////////////////////////////////////////////////////////////////////////////////
+/******************************************************************************/
+/**
+ * With this individual you can use Geneva's optimization algorithms instead of the
+ * standard back-propagation algorithm to train feed-forward neural networks.
+ *
+ * The genome keeps the network's structure in its layout: the weights of each layer lie in a container
+ * of their own, "layer0" (the input layer) to "layer<n-1>" (the output layer), in the order of the
+ * layers (Detail::networkGenome()). evaluate() reads each layer by its container, and an adaption file
+ * can address a layer by it (its key "containers").
+ */
+class GNeuralNetworkIndividual : public Genome::GGenomeT<GNeuralNetworkIndividual> {
+    /////////////////////////////////////////////////////////////////////////////
+
+    // The archive still default-constructs the concrete type on load; GReflectiveInterfaceAccess lets the mixin reach
+    // the private localMembers_() below (serialize/load_/compare_/clone_/name_ are all generated).
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    /**
+     * @brief The single declaration of this class's serialised local data members. n_d_ (the training
+     * data) is intentionally NOT listed: every constructor -- including the one used before an
+     * archive is loaded into the object -- sets it from the global nnTrainingDataStore() singleton,
+     * so it never needs to travel in the archive; a single generated serialize() suffices.
+     */
+    template <typename self_type>
+    auto localMembers_(this self_type &self) {
+        return std::make_tuple(Gem::Common::makeMember("t_f_", self.t_f_));
+    }
+
+    /////////////////////////////////////////////////////////////////////////////
+
+public:
+    /** @brief The class name, consumed by the GReflectiveInterfaceT-generated name_() and compare token. */
+    static constexpr std::string_view class_name = "GNeuralNetworkIndividual";
+    /***************************************************************************/
+    GNeuralNetworkIndividual();
+    /**
+     * @brief A constructor which initializes the individual with a suitable set of network layers.
+     */
+    GNeuralNetworkIndividual(const double &min, const double &max);
+
+    /**
+     * @brief Initialization according to user-specifications.
+     */
+    void init(const double &min, const double &max);
+
+    /**
+     * @brief Sets the type of the transfer function.
+     */
+    void setTransferFunction(TransferFunction t_f);
+    /**
+     * @brief Retrieves the type of the transfer function.
+     */
+    [[nodiscard]] TransferFunction transferFunction() const;
+
+    /***************************************************************************/
+    /**
+	  * This static function can be called in main() in order to create a suitable set of training
+	  * data for this class. It is added here as a means of testing the neural network individual.
+	  * We use a simple hyper-cube, ranging from [-edgelength/2,edgelength/2[ in each dimension.
+	  * Areas outside of the cube get an output value of 0.99, areas inside of the cube get an output
+	  * value of 0.01. The training data is initialized in the range [-edgelength:edgelength[.
+	  *
+	  * @param architecture The desired architecture of the network
+	  * @param n_data_sets The number of training sets to create
+	  * @param edgelength The desired edge length of the cube
+	  * @return A copy of the GNetworkData struct that has been created, wrapped in a shared_ptr
+	  */
+    static std::shared_ptr<GNetworkData> createHyperCubeNetworkData(
+        const std::vector<std::size_t> &architecture,
+        const std::size_t &n_data_sets,
+        const double &edgelength
+    ) {
+        std::uniform_real_distribution<double> uniform_real_distribution;
+        return Detail::createNetworkData(
+            architecture,
+            n_data_sets,
+            "createHyperCubeNetworkData",
+            0,
+            [&](Gem::Hap::GRandom &gr_l, TrainingSet &t_s) {
+                bool outside = false;
+                for(double &input : t_s.input) {
+                    double const one_dim_rnd = uniform_real_distribution(
+                        gr_l,
+                        std::uniform_real_distribution<double>::param_type(-edgelength, edgelength)
+                    );
+
+                    // Need to find at least one dimension outside of the perimeter
+                    // in order to set the outside flag to true.
+                    if(one_dim_rnd < -edgelength / 2. || one_dim_rnd > edgelength / 2.) {
+                        outside = true;
+                    }
+
+                    input = one_dim_rnd;
+                }
+
+                t_s.output[0] = outside ? 0.99 : 0.01;
+            },
+            {{-edgelength, edgelength}, {-edgelength, edgelength}} // x, y
+        );
+    }
+
+    /***************************************************************************/
+    /**
+	  * This static function can be called in main() in order to create a suitable input file for
+	  * this class. It is added here as a means of testing this neural network individual. We create
+	  * a sphere of radius "radius". See http://en.wikipedia.org/wiki/Hypersphere for a description of
+	  * the formulae used.  Areas outside of the sphere get an output value of 0.99, areas inside of the
+	  * sphere get an output value of 0.01. The training data lie within a radius of 3*radius.
+	  *
+	  * @param architecture The desired architecture of the network
+	  * @param n_data_sets The number of training sets to create
+	  * @param radius The desired radius of the sphere
+	  * @return A copy of the GNetworkData struct that has been created, wrapped in a shared_ptr
+	  */
+    // NOLINTNEXTLINE(readability-function-size) -- one coherent numeric kernel: the hypersphere-to-Cartesian coordinate transform (Wikipedia's n-sphere formula), whose dimension-dispatch switch (1D/2D/general nD) is one mathematical derivation; splitting would scatter tightly coupled coordinate math
+    static std::shared_ptr<GNetworkData> createHyperSphereNetworkData(
+        const std::vector<std::size_t> &architecture,
+        const std::size_t &n_data_sets,
+        const double &radius
+    ) {
+        std::uniform_real_distribution<double> uniform_real_distribution;
+        return Detail::createNetworkData(
+            architecture,
+            n_data_sets,
+            "createHyperSphereNetworkData",
+            0,
+            [&](Gem::Hap::GRandom &gr_l, TrainingSet &t_s) {
+                const std::size_t n_dim = t_s.input.size();
+
+                double const local_radius = uniform_real_distribution(
+                    gr_l,
+                    std::uniform_real_distribution<double>::param_type(0., 3 * radius)
+                );
+                t_s.output[0] = (local_radius > radius) ? 0.99 : 0.01;
+
+                //////////////////////////////////////////////////////////////////
+                // Calculate random Cartesian coordinates for hyper sphere
+
+                // Special cases
+                switch(n_dim) {
+                case 1:
+                    t_s.input[0] = local_radius;
+                    break;
+
+                case 2: {
+                    double const phi = uniform_real_distribution(
+                        gr_l,
+                        std::uniform_real_distribution<double>::param_type(0., 2 * std::numbers::pi)
+                    );
+                    t_s.input[0] = local_radius * sin(phi); // x
+                    t_s.input[1] = local_radius * cos(phi); // y
+                } break;
+
+                default: // dimensions 3 ... inf
+                {
+                    //////////////////////////////////////////////////////////////////
+                    // Create the required random numbers in spherical coordinates.
+                    // n_dim will be at least 3 here.
+                    std::size_t const n_angles = n_dim - 1;
+                    std::vector<double> angle_collection(n_angles);
+                    for(std::size_t i = 0; i < (n_angles - 1); i++) { // Angles in range [0,Pi[
+                        angle_collection[i] = uniform_real_distribution(
+                            gr_l,
+                            std::uniform_real_distribution<double>::param_type(0., std::numbers::pi)
+                        );
+                    }
+                    angle_collection[n_angles - 1] = uniform_real_distribution(
+                        gr_l,
+                        std::uniform_real_distribution<double>::param_type(0., 2 * std::numbers::pi)
+                    ); // Range of last angle is [0, 2.*Pi[
+
+                    //////////////////////////////////////////////////////////////////
+                    // Now we can fill the source-vector itself
+                    std::vector<double> cart_coord(n_dim);
+
+                    for(std::size_t i = 0; i < n_dim; i++) {
+                        cart_coord[i] = local_radius; // They all have that
+                    }
+
+                    cart_coord[0] *= cos(angle_collection[0]); // x_1 / cart_coord[0]
+
+                    for(std::size_t i = 1; i < n_dim - 1;
+                        i++) { // x_2 ... x_(n-1) / cart_coord[1] .... cart_coord[n-2]
+                        for(std::size_t j = 0; j < i; j++) {
+                            cart_coord[i] *= sin(angle_collection[j]);
+                        }
+                        cart_coord[i] *= cos(angle_collection[i]);
+                    }
+
+                    for(std::size_t j = 0; j < n_angles; j++) { // x_n / cart_coord[n-1]
+                        cart_coord[n_dim - 1] *= sin(angle_collection[j]);
+                    }
+
+                    // Transfer the results
+                    for(std::size_t i = 0; i < n_dim; i++) {
+                        t_s.input[i] = cart_coord[i];
+                    }
+
+                } break;
+                }
+            },
+            // x, y: the data lie within 3 * radius of the centre
+            {{-3. * radius, 3. * radius}, {-3. * radius, 3. * radius}}
+        );
+    }
+
+    /***************************************************************************/
+    /**
+	  * Creates training data where one data set is evenly distributed in the range of [0,1.] in
+	  * each dimension, the other centers along the different coordinate axes. It is added here as
+	  * a means of testing this neural network individual. The even distribution gets an output
+	  * value of 0.01, the "axis-centric" data distribution gets an output value of 0.99. Note that
+	  * the creation of training data might take a long time for large dimensions values
+	  *
+	  * @param architecture The desired architecture of the network
+	  * @param n_data_sets The number of training sets to create
+	  * @return A copy of the GNetworkData struct that has been created, wrapped in a shared_ptr
+	  */
+    static std::shared_ptr<GNetworkData> createAxisCentricNetworkData(
+        const std::vector<std::size_t> &architecture,
+        const std::size_t &n_data_sets
+    ) {
+        std::uniform_real_distribution<double> uniform_real_distribution;
+        std::size_t data_counter = 0;
+        return Detail::createNetworkData(
+            architecture,
+            n_data_sets,
+            "createAxisCentricNetworkData",
+            0,
+            [&](Gem::Hap::GRandom &gr_l, TrainingSet &t_s) {
+                const std::size_t n_dim = t_s.input.size();
+
+                // Create even distribution across all dimensions
+                if(data_counter % 2 == 0) {
+                    for(std::size_t dim_counter = 0; dim_counter < n_dim; dim_counter++) {
+                        t_s.input[dim_counter] = uniform_real_distribution(gr_l);
+                    }
+                    t_s.output[0] = 0.01;
+                }
+                // Create entries in a half-cylindrical "cloud" around one axis. The density of
+                // this cloud is decreasing with increasing distance from the axis.
+                else {
+                    // Create a test value
+                    double probe_value = 0.;
+                    for(std::size_t dim_counter = 0; dim_counter < n_dim; dim_counter++) {
+                        probe_value += exp(-5. * uniform_real_distribution(gr_l));
+                    }
+
+                    double function_value = 0.;
+                    std::vector<double> input_vector(n_dim);
+                    do {
+                        function_value = 0.;
+
+                        // Create the input vector
+                        for(std::size_t dim_counter = 0; dim_counter < n_dim; dim_counter++) {
+                            input_vector[dim_counter] = uniform_real_distribution(gr_l);
+                            function_value += exp(-5 * input_vector[dim_counter]);
+                        }
+                        function_value = pow(function_value, 4.);
+                    }
+                    while(function_value < probe_value);
+
+                    for(std::size_t i = 0; i < n_dim; i++) {
+                        t_s.input[i] = input_vector[i];
+                    }
+                    t_s.output[0] = 0.99;
+                }
+
+                ++data_counter;
+            },
+            {{0, 1}, {0, 1}} // x, y
+        );
+    }
+
+    /***************************************************************************/
+    /**
+	  * Creates training data where one data set is evenly distributed above a sin(x) curve, the
+	  * other evenly below it. This example only accepts two input nodes.
+	  *
+	  * @param architecture The desired architecture of the network
+	  * @param n_data_sets The number of training sets to create
+	  * @return A copy of the GNetworkData struct that has been created, wrapped in a shared_ptr
+	  */
+    static std::shared_ptr<GNetworkData> createSinNetworkData(
+        const std::vector<std::size_t> &architecture,
+        const std::size_t &n_data_sets
+    ) {
+        std::uniform_real_distribution<double> uniform_real_distribution;
+        return Detail::createNetworkData(
+            architecture,
+            n_data_sets,
+            "createSinNetworkData",
+            2, // this example only accepts two input nodes
+            [&](Gem::Hap::GRandom &gr_l, TrainingSet &t_s) {
+                // create the two test values
+                t_s.input[0] = uniform_real_distribution(
+                    gr_l,
+                    std::uniform_real_distribution<double>::param_type(-6., 6.)
+                ); // x
+                t_s.input[1] = uniform_real_distribution(
+                    gr_l,
+                    std::uniform_real_distribution<double>::param_type(-6., 6.)
+                ); // y
+
+                // Check whether we are below or above the sin function and assign the output value accordingly
+                t_s.output[0] = (t_s.input[1] > 4. * sin(t_s.input[0])) ? 0.99 : 0.01;
+            },
+            {{-6, 6}, {-6, 6}} // x, y
+        );
+    }
+
+    /***************************************************************************/
+    /**
+	  * Creates a data set of the desired type or throws, if that type is not available. Data with
+	  * two input nodes and one output node also get their figure (GNetworkData::trainingDataPlot()),
+	  * in a file beside the data whose name adds the backend's extension.
+	  *
+	  * @param t The type of network data to be created
+	  * @param output_file The name of the output training data file
+	  * @param architecture_string The desired architecture of the network in std::string format
+	  * @param n_data_sets The number of data sets to be produced
+	  * @param figure_backend The dietrich backend the figure is written through
+	  */
+    static void createNetworkData(
+        const Gem::Geneva::Individuals::TrainingDataType &t,
+        const std::string &output_file,
+        const std::string &architecture_string,
+        const std::size_t &n_data_sets,
+        Gem::Dietrich::PlotBackend figure_backend = Gem::Dietrich::PlotBackend::ROOT
+    ) {
+        // Split the architecture_string as needed. I
+        std::vector<std::size_t> const architecture =
+            Gem::Common::splitStringT<std::size_t>(architecture_string, "-");
+        std::shared_ptr<GNetworkData> n_d_ptr;
+
+        switch(t) {
+        case Gem::Geneva::Individuals::TrainingDataType::HYPERCUBE:
+            n_d_ptr = GNeuralNetworkIndividual::createHyperCubeNetworkData(
+                architecture,
+                n_data_sets,
+                0.5 // edge-length
+            );
+            break;
+
+        case Gem::Geneva::Individuals::TrainingDataType::HYPERSPHERE:
+            n_d_ptr = GNeuralNetworkIndividual::createHyperSphereNetworkData(
+                architecture,
+                n_data_sets,
+                0.5 // radius
+            );
+            break;
+
+        case Gem::Geneva::Individuals::TrainingDataType::AXIS_CENTRIC:
+            n_d_ptr =
+                GNeuralNetworkIndividual::createAxisCentricNetworkData(architecture, n_data_sets);
+            break;
+
+        case Gem::Geneva::Individuals::TrainingDataType::SINUS:
+            n_d_ptr = GNeuralNetworkIndividual::createSinNetworkData(architecture, n_data_sets);
+            break;
+
+        default: { // Error
+            std::ostringstream error;
+            error << "In createDataset(): Error!" << '\n'
+                  << "Received invalid data type " << t << '\n';
+            throw(Gem::Common::GException(error.str()));
+        } // no break: the default case always throws (the trailing break was unreachable)
+        }
+
+        // Write the data to file, and their figure where they have one
+        n_d_ptr->saveToDisk(output_file);
+        if(n_d_ptr->nInputNodes() == 2 and n_d_ptr->nOutputNodes() == 1) {
+            n_d_ptr->trainingDataPlot().writeToFile(
+                output_file + std::string(Gem::Dietrich::fileExtension(figure_backend)),
+                figure_backend
+            );
+        }
+    }
+
+    /***************************************************************************/
+    /** @brief The number of points per input dimension at which outputPlot() samples the network */
+    static constexpr std::size_t OUTPUT_PLOT_POINTS_PER_AXIS = 41;
+
+    /**
+     * @brief The figure of the network's output over its two input dimensions, as a dietrich plot
+     */
+    [[nodiscard]] Gem::Dietrich::GDataLog outputPlot() const;
+    /**
+     * @brief Creates a C++ output file for the trained network.
+     */
+    void writeTrainedNetwork(const std::string &header_file);
+
+    /***************************************************************************/
+    /**
+     * The configuration read from the config file by GIndividualFactoryT<GNeuralNetworkIndividual>.
+     * The genome geometry itself comes from the global training-data store (see buildGenome); these are
+     * the per-weight Gauss-adaptor settings plus the parameter init range and transfer function.
+     */
+    struct Config {
+        double min_var = -10.;
+        double max_var = 10.;
+        TransferFunction t_f = GNN_DEF_TRANSFER;
+
+        /**
+         * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
+         * @return The description
+         */
+        static auto keys() {
+            using Gem::Common::setting;
+            return std::make_tuple(
+                setting(
+                    "min_var",
+                    &Config::min_var,
+                    "The lower boundary of the initialization range for parameters"
+                ),
+                setting(
+                    "max_var",
+                    &Config::max_var,
+                    "The upper boundary of the initialization range for parameters"
+                ),
+                setting(
+                    "transfer_function",
+                    &Config::t_f,
+                    "The transfer function: SIGMOID or RBF (radial basis function)"
+                )
+            );
+        }
+    };
+
+    /**
+     * @brief Builds the flat weight genome (structure only) for the geometry in the global data store.
+     */
+    static Genome::GGenomeData buildGenome(const Config &c);
+    /**
+     * @brief Per-object post-config hook: applies the (non-genome) transfer function to a produced individual.
+     */
+    static void applyConfig(GNeuralNetworkIndividual &ind, const Config &c);
+
+protected:
+    /***************************************************************************/
+    /**
+     * @brief The evaluation hook: the training error of the network encoded by this individual's weights.
+     */
+    [[nodiscard]] std::vector<double> evaluate() const final;
+
+    /***************************************************************************/
+
+public:
+    /**
+     * @brief Changes this individual for the standard tests: the genome's change and the transfer
+     * function, the one member this class serializes.
+     *
+     * @return Whether the individual was changed (always true)
+     */
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): it calls the base's
+    bool modifyForTest() {
+        Genome::GGenome::modifyForTest();
+        t_f_ =
+            (t_f_ == TransferFunction::SIGMOID) ? TransferFunction::RBF : TransferFunction::SIGMOID;
+        return true;
+    }
+
+private:
+    /***************************************************************************/
+    /**
+     * @brief The transfer function.
+     */
+    [[nodiscard]] double transfer(const double &value) const;
+
+    /**
+     * @brief The weights of the network, one vector per layer, read from the layers' containers
+     */
+    [[nodiscard]] std::vector<std::vector<double>> layerWeights() const;
+
+    /**
+     * @brief The forward pass: the values of the output nodes for one input pattern
+     */
+    [[nodiscard]] std::vector<double> networkOutput(
+        const std::vector<std::vector<double>> &layers,
+        std::span<const double> input
+    ) const;
+
+    /***************************************************************************/
+    // Local variables
+    TransferFunction t_f_; ///< The transfer function to be used for the training
+    /// transient: the training data, shared from the process-wide store (nnTrainingDataStore())
+    std::shared_ptr<GNetworkData> n_d_;
+};
+
+/******************************************************************************/
+////////////////////////////////////////////////////////////////////////////////
+/******************************************************************************/
+/**
+ * A factory for GNeuralNetworkIndividual objects: an alias for the generic, config-driven
+ * GIndividualFactoryT, for which GNeuralNetworkIndividual supplies Config::keys() and the static
+ * buildGenome / applyConfig hooks. Call sites use ctor(path), get_as<>() and
+ * registerContentCreator().
+ */
+using GNeuralNetworkIndividualFactory =
+    Gem::Geneva::Genome::GIndividualFactoryT<GNeuralNetworkIndividual>;
+
+/******************************************************************************/
+
+} /* namespace Gem::Geneva::Individuals */
+
+/******************************************************************************/
+////////////////////////////////////////////////////////////////////////////////
+/******************************************************************************/
+
+namespace Gem::Common {
+
+// A global store for network configuration data: process-wide, because it tells the training-data
+// singleton above which file to load
+using GNNOptStore = GSingletonT<GGlobalOptionsT<std::string>>;
+/**
+ * @brief Accessor for the global neural-network options singleton.
+ * @return A shared pointer to the global neural-network options singleton
+ */
+[[nodiscard]] inline std::shared_ptr<GNNOptStore::STYPE> neuralNetworkOptions() {
+    return GNNOptStore::instance();
+}
+
+/**
+ * @brief A factory function for GNetworkData objects, used by GSingletonT.
+ * @return A default-initialized GNetworkData object, wrapped in a shared_ptr
+ */
+template <>
+std::shared_ptr<Gem::Geneva::Individuals::GNetworkData> singletonFactory();
+
+} /* namespace Gem::Common */
+
+/******************************************************************************/
+////////////////////////////////////////////////////////////////////////////////
+/******************************************************************************/
+////////////////////////////////////////////////////////////////////////////////
+/******************************************************************************/

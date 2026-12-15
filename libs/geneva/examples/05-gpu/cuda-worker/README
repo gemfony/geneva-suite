@@ -1,0 +1,194 @@
+cuda-worker -- the Mona-Lisa problem (GPU-accelerated)
+======================================================
+
+Goal
+----
+Evolve a set of alpha-blended circle-triangles whose superimposition resembles a target image. Each
+candidate is a GImageIndividual: N triangles (10 parameters each: centre, radius, three angles, RGB,
+alpha) plus a background colour. The fitness measures how far the rendered candidate is from the
+target image -- the smaller, the closer the resemblance. What it measures is chosen with the key
+fitness_measure (see below): by default the per-pixel, per-channel deviation, passed through a
+rational saturation function; in addition that of the 2x2 and 4x4 block means; the structural
+dissimilarity (1 - SSIM) of the 11 x 11 windows; or that at the image and four halvings of it
+(1 - MS-SSIM). The CPU and the GPU compute the same measure.
+
+What is new
+-----------
+This example is evaluated through courtier's batch consumer (Gem::Courtier::Batch::GBatchConsumerT)
+and its CUDA backend (folded into gemfony-courtier when GEM_BUILD_WITH_CUDA_BACKEND is ON): run with
+`--consumer batch` to evaluate on the device, or with any other consumer (e.g. the default
+`--consumer threads`) to evaluate on the CPU through the individual's own evaluate(). A whole
+generation is packed and scored in ONE bulk kernel launch.
+The kernel (kernels/monalisa_eval.cu) is compiled at RUN TIME (NVRTC), so:
+
+  * the example builds with an ordinary C++ toolchain -- no CUDA language is enabled at build time;
+  * the kernel is chosen in config/GCUDABackend.json, so you can switch it without recompiling.
+
+A candidate's genome holds two containers, "triangles" (10 values per triangle) and "background"
+(3 values). The marshaller packs them (packedContainers()) and puts their offsets and lengths in
+front of the problem constants (containerTable()), so the kernel finds them by container.
+
+The kernel is pixel-parallel: one block of 256 threads per candidate, one pixel each of a tile of
+16 x 16 pixels, so even a modest population fills the GPU. Per tile it first lists the triangles that
+can touch the tile, so a pixel tests only those. Each candidate's triangles are cached in shared
+memory sized for the triangles it has (GMonaLisaGPUMarshaller::sharedMemoryPerBlock()): the fewer
+triangles, the more candidates are evaluated at once. With the fitness measures pixel and
+multi_resolution, at 300 triangles the kernel evaluates six candidates at once on each
+multiprocessor (768 on an RTX 4090, the size of one "wave"), at 500 triangles (the most an
+individual may have) five. ssim also keeps the 26 x 26 pixels around a tile and their row sums in
+shared memory: four candidates at 300 triangles (512 on an RTX 4090), three at 500. ms_ssim takes
+the shared memory of ssim, and each candidate also gets device memory of its own for its image at the
+four coarser scales (1.45 MB for the 633 x 577 target: 1.1 GB for 768 candidates). The CUDA backend launches one block of 256 threads
+per candidate whatever block size (block_x) its configuration sets, and refuses triangles whose
+shared memory a block cannot get.
+
+The CPU (GImageIndividual::evaluate() and the host renderer in GMonaLisaProblem.hpp) takes the same
+steps as the kernel, and both sum the pixels in the same fixed order, so the same candidate always
+gets the same fitness, and a CPU run cross-checks the GPU result (see the parity-check mode below):
+they differ only where the GPU rounds single operations differently.
+
+Because there is no network involved, this example doubles as a convenient stress-test harness for the
+courtier consumer framework and Hap.
+
+Structure: a loadable module + a thin program
+----------------------------------------------
+The optimization individual (GImageIndividual) AND its evaluation marshaller
+(GMonaLisaGPUMarshaller) are packaged into ONE runtime-loadable shared object,
+libGImageIndividual.so (built by
+GImageIndividualModule.cpp, a two-contribution manifest -- the same GPU-problem-as-a-module shape as
+example loadable-gpu). GCUDAWorker is a thin program: it loads that module with `--module`, names
+only the flat-genome base and the loaded factory, and adds the two pieces a generic optimizer cannot
+-- it loads the target image (the fitness reference + canvas) and registers GImageMonitor (the
+per-iteration PNG output).
+
+Building
+--------
+The example is built automatically when libpng is available (it is skipped otherwise) and the CUDA
+backend is enabled. The whole example computes in float: a consumer GPU runs FP64 at a fraction of
+its FP32 rate, and an 8-bit image needs no more.
+
+Running
+-------
+  ./GCUDAWorker --module ./libGImageIndividual.so --consumer batch   # evaluate on the device
+  ./GCUDAWorker --module ./libGImageIndividual.so --consumer threads   # CPU cross-check (individual's evaluate())
+
+A CPU run uses a CPU consumer (e.g. --consumer threads), evaluating through the individual's own
+evaluate() rather than the device kernel. (The key "backend" of config/GBatchConsumer.json names the
+backend of the batch consumer, "cuda" here.)
+
+Example-specific settings are config-file keys in config/GImageGeneral.json (edit + re-run, no rebuild):
+  target_image     The target image PNG (default ./pictures/ml-small.png); also sets the canvas size
+  log_images       Write the best candidate image per iteration (default true)
+  emit_best_only   Only emit an image when the best result improved (default true)
+  parity_check_n   If > 0: run a GPU/CPU parity check over this many random individuals and exit
+  fitness_measure  PIXEL (default), MULTI_RESOLUTION, SSIM (an image of at least 11 x 11 pixels) or
+                   MS_SSIM (at least 176 x 176 pixels: the five scales of Wang, Simoncelli and
+                   Bovik 2003, each further scale the 2x2 means of the one before; per channel
+                   1 - MS-SSIM, summed, so 0 to 3)
+  start_population A file of start individuals, one per line; if it exists the run starts from
+                   them, if not the run writes its own start population there (with log_images and
+                   a report_interval other than 0), so further runs start alike
+
+The size of the triangles is set in config/GImageIndividual.json:
+  min_size, max_size  the range of a triangle's radius, as a fraction of the shorter canvas side
+  start_size          the radius every triangle starts with, in [min_size, max_size[; the default
+                      -1 (any value < 0) draws each radius at random in that range instead
+
+Output
+------
+The best candidate of each iteration is rasterised and written to ./results/ as
+<iteration>_<fitness>_bestIndividual.png, so the picture can be watched converging towards the target.
+
+Meta-optimization
+-----------------
+meta-optimization/ holds a meta-optimization of this example's settings: which mutation rates, step
+widths and numbers of parents improve the picture fastest. It searches for fast improvement, not for
+the final picture. The example's defaults are the best settings one such meta-run found (see below).
+It uses the process mode of the meta-optimizer (example meta-optimizer, `GMetaOptimizer
+--tune_program`): every candidate setting is scored by runs of GCUDAWorker on the GPU with
+configuration files generated for it, the mean of the best fitness of its runs.
+
+The build writes the meta program's configuration directory, meta-optimization/config, into this
+example's build directory, and an installation into the installed example's directory
+(examples/GCUDAWorker below the installation prefix). Its files:
+  GMetaOptimizerTuning.json  what is searched: GCUDAWorker, its module, its configuration, the kernel
+                             and the target image by absolute path (written for the build tree and for
+                             the installation from GMetaOptimizerTuning.json.in); the settings fixed for
+                             every run; the knobs (mutation probabilities and their floors, the step
+                             widths and their floors, the adaption rates of the step widths
+                             (sigma_sigma of "main" and "loc" in GImageAdaption.json, given
+                             numbers; step_control is fixed to
+                             SELF_ADAPT, so that no sub-run depends on a stale file), n_parents, the amalgamation likelihood;
+                             probabilities, step widths and rates searched in decades); the budget
+  GEvolutionaryAlgorithm.json  the meta level: 3 parents, 12 children, comma selection, 12
+                             meta-iterations, at most 20 hours, a checkpoint after every meta-iteration
+  GMetaOptimizerProgramIndividual.json  2 runs per candidate, one run at a time, the time limit of a run
+
+Every run writes no images and no checkpoints and does not end on a stall: storing the best picture
+of every iteration would produce a great deal of data and makes sense only for a real, long run. The
+triangles (300), the alpha channel (not mutated) and the start radii (random) are fixed, and so is
+the population size: 768, the candidates evaluated at once (see "What is new"), so that every
+generation takes one wave of the GPU. A run's budget is GCUDAWorker's number of iterations
+(max_iterations of GEvolutionaryAlgorithm.json): 330 in the first meta-iteration, 1.4 times more in
+each further one, at most 3300; every candidate of a meta-iteration gets the same budget. The
+population is fixed, so equal iterations are equal evaluations.
+
+Start it in a directory of its own (the runs take place in its meta-runs/ and are removed after):
+
+  mkdir monalisa-meta && cd monalisa-meta
+  cp -r <the example's directory>/meta-optimization/config .
+  <GMetaOptimizer> --tune_program
+
+where <GMetaOptimizer> is libs/geneva/examples/03-controlling-runs/meta-optimizer/GMetaOptimizer in the
+build tree, examples/GMetaOptimizer/GMetaOptimizer in an installation. Nothing else should use the GPU
+meanwhile.
+
+How long it takes comes from a calibration on an RTX 4090 (Release build): one evaluation costs
+about 0.15 ms whatever the population size, once the variation runs on 8 threads (the GPU kernel is
+then the limit; with 2 threads it was 0.2 ms). A run of the start settings stops
+improving after about 2.5 million evaluations, about 3300 iterations of 768 candidates, which is the
+budget's cap. The 12 meta-iterations with 24 runs each come to about 4.5e8 evaluations, about
+19 hours (the first meta-iteration about 15 minutes, the last ones about 2.5 hours each). The meta
+level ends before a meta-iteration that would no longer fit into its 20 hours. Random numbers stay on
+the CPU: drawing them on the GPU made no difference.
+
+The example's defaults (the adaption settings in GImageAdaption.json, the population and the
+amalgamation likelihood in config/config-overrides.json) are the best candidate of a meta-run of
+this kind, rounded to two significant digits, as candidates within the spread of the runs differ in
+the second digit already. In a control run of 20000 iterations (five runs each, population 768) it
+ended 21 % below the settings the search started from. The rates of the step widths are given as
+numbers, so the EA's two self-adaptive step controls (SELF_ADAPT, SELF_ADAPT_SCALED) behave alike.
+The settings were found for the pixel measure at 300 triangles on one GPU; another measure, triangle
+count or population may do better with others.
+
+The records: records/meta_optimization.csv holds, for every meta-iteration, the fitness and the knobs
+of the best candidates (GMetaOptimizationMonitor); records/meta_optimization.C draws them. To resume
+a meta-run that ended (by its time limit, or by a stop request such as SIGUSR1, which drops the
+meta-iteration it interrupted), start it again in the same directory with the newest checkpoint:
+
+  <GMetaOptimizer> --tune_program --checkpoint checkpoints/<the newest file>
+
+Configuration files (config/)
+-----------------------------
+  GOptimizer.json            top-level GOptimizer settings
+  GEvolutionaryAlgorithm.json the evolutionary algorithm (population size, iterations, ...)
+  GImageIndividual.json      the image individual (number of triangles, sizes, colours, ...)
+  GImageAdaption.json        how the EA changes the triangles: the Gauss adaptors of the centres
+                             ("loc") and of everything else ("main"); GOptimizer.json names it for
+                             the EA with its key optimization_algorithms, ea(adaption=config/GImageAdaption.json)
+  GBatchConsumer.json        batch consumer: its backend (cuda)
+  GCUDABackend.json          CUDA backend: kernel path/entry, device, launch block size
+
+Files
+-----
+  GCUDAWorker.cpp              the thin program: loads the module, the target image and GImageMonitor
+  GImageIndividual.{hpp,cpp}   the individual (triangles, background, CPU evaluate())
+  GImageIndividualModule.cpp   the module's entry point (individual + marshaller)
+  GMonaLisaGPUMarshaller.hpp   packs a generation for the device kernel
+  GMonaLisaProblem.hpp         the host renderer and score, shared by CPU and the parity check
+  GImageMonitor.hpp                the monitor that writes the best image of each iteration
+  GImageHelperFunctions.{hpp,cpp}  reading and writing RGB images (PNG)
+  GImageScalar.hpp             the scalar of the whole example (float)
+  kernels/                     the CUDA kernel, compiled at run time (NVRTC)
+  meta-optimization/           the meta-optimization of the example's settings (see above)
+

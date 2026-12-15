@@ -1,0 +1,461 @@
+/********************************************************************************
+ *
+ * This file is part of the Geneva library collection. The following license
+ * applies to this file:
+ *
+ * ------------------------------------------------------------------------------
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ------------------------------------------------------------------------------
+ *
+ * Note that other files in the Geneva library collection may use a different
+ * license. Please see the licensing information in each file.
+ *
+ ********************************************************************************
+ *
+ * See the NOTICE file in the top-level directory of the Geneva library
+ * collection for a list of contributors and copyright information.
+ *
+ ********************************************************************************/
+
+#include "GPlotDetail.hpp"
+#include "common/GChecks.hpp"
+#include "common/GClassicStream.hpp"
+#include "common/GCommonEnums.hpp"
+#include "common/GEnumerate.hpp"
+#include "common/GExceptions.hpp"
+#include "common/GJsonIO.hpp"
+#include "common/record/GCsvSink.hpp" // csvField()
+#include "weft/GByteOrder.hpp"
+#include <boost/json/object.hpp>
+#include <boost/json/serialize.hpp>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <ostream>
+#include <ranges>
+#include <span>
+#include <string>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+namespace Gem::Dietrich {
+
+// The plotting library builds on common's facilities (logging, exception types, GClassicStream,
+// ...); make them visible here without per-name qualification. This affects lookup only within
+// Gem::Dietrich.
+using namespace Gem::Common;
+
+/******************************************************************************/
+////////////////////////////////////////////////////////////////////////////////
+/******************************************************************************/
+// The data export: the raw columnar series data (NOT a rendered plot) as either human-inspectable
+// CSV text or a binary numpy .npz archive.
+
+namespace {
+
+/******************************************************************************/
+/**
+ * A single exportable series: a series of a pad with its place. `columns` views the per-axis value
+ * vectors (all equal length), named by the spec's `columns`.
+ */
+struct DataSeries {
+    std::span<const std::vector<double>> columns; ///< per-axis value vectors (parallel)
+    GPlotSpec spec;                               ///< the series' plot spec
+    std::size_t pad = 0;                          ///< the canvas pad this series draws into
+    bool secondary = false;                       ///< true if it overlays a primary in the same pad
+    std::optional<LegendSample> legend; ///< its sample, if the pad's legend lists it (by its name)
+    GDrawStyle style; ///< how it is drawn (scriptStyle(), as the external renderer draws it)
+};
+
+/**
+ * @brief A draw style as its parts joined by '+' (line+markers, ...), "none" for none, as the
+ * export carries it for the external renderer
+ */
+std::string styleTokens(const GDrawStyle &style) {
+    std::string out;
+    const auto add = [&out](bool on, const char *name) {
+        if(on) {
+            out += (out.empty() ? "" : "+") + std::string(name);
+        }
+    };
+    add(style.line, "line");
+    add(style.markers, "markers");
+    add(style.error_bars, "error_bars");
+    add(style.fill, "fill");
+    add(style.colour_map, "colour_map");
+    return out.empty() ? "none" : out;
+}
+
+/**
+ * @brief The canvas-level layout the data export records so an external renderer can
+ * reproduce the multi-pad figure: the canvas title and the pad grid (columns x rows).
+ */
+struct CanvasInfo {
+    std::string label;       ///< the canvas title
+    std::size_t c_x_div = 1; ///< number of pad columns
+    std::size_t c_y_div = 1; ///< number of pad rows
+};
+
+/**
+ * @brief Capture a series of a pad as a DataSeries; a function has no columns. The columns are
+ * viewed, not copied.
+ */
+DataSeries captureSeries(const PadSeries &p) {
+    return DataSeries{.columns = p.columns, .spec = p.spec, .style = scriptStyle(p)};
+}
+
+/** @brief The number of data rows in a captured series (the common column length). */
+std::size_t seriesRows(const DataSeries &s) {
+    return s.columns.empty() ? 0 : s.columns.front().size();
+}
+
+/******************************************************************************/
+// CSV mode.
+
+/**
+ * @brief Render all captured series as the CSV document: the manifest (manifestOf()) as its first
+ * line, `# manifest.json: {...}`, then one section per series that has columns (a function has
+ * none), in the manifest's order, separated by a blank line: its column-name row, then its rows. Values are full-precision and
+ * locale-independent (GClassicStream).
+ */
+std::string emitCsv(const std::vector<DataSeries> &series, const boost::json::object &manifest) {
+    GClassicStream out;
+    out << "# manifest.json: " << boost::json::serialize(manifest) << '\n';
+
+    bool first = true;
+    for(const auto &s :
+        series | std::views::filter([](const DataSeries &d) { return not d.columns.empty(); })) {
+        if(not first) {
+            out << '\n'; // blank line between sections
+        }
+        first = false;
+
+        // Column-name header row, each name quoted where RFC 4180 needs it.
+        out << (s.spec.columns | std::views::transform(Gem::Common::Record::csvField) |
+                std::views::join_with(',') | std::ranges::to<std::string>())
+            << '\n';
+
+        // Data rows, at full precision; a whole number (an integer histogram's) without a point.
+        const std::size_t rows = seriesRows(s);
+        for(std::size_t r = 0; r < rows; ++r) {
+            for(std::size_t c = 0; c < s.columns.size(); ++c) {
+                out << (c == 0 ? "" : ",");
+                out << s.columns[c][r];
+            }
+            out << '\n';
+        }
+    }
+    return out.str();
+}
+
+/******************************************************************************/
+// NPZ mode: build a numpy .npz (an uncompressed ZIP of float64 .npy members) by hand,
+// with no new C++ dependency. Every number is written little-endian on every host, as the
+// ZIP format and the `<f8` / `<i4` of the .npy header say.
+
+/** @brief Append a uint16 little-endian to a byte buffer. */
+void putU16(std::string &buf, std::uint16_t v) {
+    Gem::Weft::appendLittleEndian(buf, v);
+}
+
+/** @brief Append a uint32 little-endian to a byte buffer. */
+void putU32(std::string &buf, std::uint32_t v) {
+    Gem::Weft::appendLittleEndian(buf, v);
+}
+
+/** @brief A table-based CRC-32 (the ISO-HDLC / ZIP polynomial 0xEDB88320), built once. */
+const std::array<std::uint32_t, 256> &crc32Table() {
+    static const std::array<std::uint32_t, 256> TABLE = [] {
+        std::array<std::uint32_t, 256> t{};
+        for(std::uint32_t n = 0; n < 256; ++n) {
+            std::uint32_t c = n;
+            for(int k = 0; k < 8; ++k) {
+                c = (c & 1u) ? (0xEDB88320u ^ (c >> 1)) : (c >> 1);
+            }
+            t[n] = c;
+        }
+        return t;
+    }();
+    return TABLE;
+}
+
+/** @brief CRC-32 of a byte range (ZIP local/central-directory checksum). */
+std::uint32_t crc32(const std::string &data) {
+    const auto &table = crc32Table();
+    std::uint32_t crc = 0xFFFFFFFFu;
+    for(unsigned char const byte : data) {
+        crc = table[(crc ^ byte) & 0xFFu] ^ (crc >> 8);
+    }
+    return crc ^ 0xFFFFFFFFu;
+}
+
+/**
+ * @brief Build the bytes of a numpy `.npy` (format v1.0) for a 2-D C-order little-endian
+ * array of shape (rows, cols): `<i4` (a real numpy int32 array) for an integer histogram, whose
+ * values the data log checked to fit, otherwise `<f8` float64. The column-major `columns` are
+ * interleaved into the row-major payload; a 1-column series is still written as shape (rows, 1).
+ */
+std::string buildNpy(std::span<const std::vector<double>> columns, std::size_t rows, bool is_int) {
+    const std::size_t cols = columns.size();
+
+    const char *descr = is_int ? "<i4" : "<f8";
+    const std::size_t elem_size = is_int ? sizeof(std::int32_t) : sizeof(double);
+
+    // The ASCII dict header describing the array.
+    std::string dict = std::string("{'descr': '") + descr + "', 'fortran_order': False, 'shape': (";
+    dict += std::to_string(rows);
+    dict += ", ";
+    dict += std::to_string(cols);
+    dict += "), }";
+
+    // The header must be padded with spaces so that magic(6)+version(2)+len(2)+header is a
+    // multiple of 64, with the final header byte a newline.
+    const std::size_t prefix = 6 + 2 + 2;               // magic + version + uint16 length field
+    std::size_t const total = prefix + dict.size() + 1; // +1 for the trailing '\n'
+    const std::size_t pad = (64 - (total % 64)) % 64;
+    dict.append(pad, ' ');
+    dict.push_back('\n');
+
+    std::string npy;
+    npy.append("\x93NUMPY", 6);                           // magic
+    npy.push_back('\x01');                                // version major
+    npy.push_back('\x00');                                // version minor
+    putU16(npy, static_cast<std::uint16_t>(dict.size())); // header length (LE)
+    npy += dict;
+
+    // The raw payload in C order: row-major, i.e. all columns of row 0, then row 1...
+    // Each value is written little-endian at the width `descr` names, whatever the host.
+    npy.reserve(npy.size() + rows * cols * elem_size);
+    for(std::size_t r = 0; r < rows; ++r) {
+        for(std::size_t c = 0; c < cols; ++c) {
+            if(is_int) {
+                Gem::Weft::appendLittleEndian(npy, static_cast<std::int32_t>(columns[c][r]));
+            }
+            else {
+                Gem::Weft::appendLittleEndian(npy, columns[c][r]);
+            }
+        }
+    }
+    return npy;
+}
+
+/** @brief One member to be stored in the .npz ZIP: its archive name and raw bytes. */
+struct ZipMember {
+    std::string name;
+    std::string data;
+};
+
+/**
+ * @brief Pack the members into a single uncompressed ("store", method 0) ZIP -- which IS a
+ * .npz. Each member gets a local file header + its bytes; a central directory and an
+ * end-of-central-directory record close the archive. DOS date/time are left zero (numpy
+ * ignores them) so the bytes are deterministic.
+ */
+// NOLINTNEXTLINE(readability-function-size) -- one coherent ZIP binary-format kernel (local file headers, central directory, end-of-central-directory record); splitting would scatter the tightly-coupled offset/size bookkeeping across functions
+std::string buildZip(const std::vector<ZipMember> &members) {
+    std::string out;
+    struct CdEntry {
+        std::string name;
+        std::uint32_t crc;
+        std::uint32_t size;
+        std::uint32_t offset;
+    };
+    std::vector<CdEntry> directory;
+
+    for(const auto &m : members) {
+        const auto offset = static_cast<std::uint32_t>(out.size());
+        const std::uint32_t crc = crc32(m.data);
+        const auto size = static_cast<std::uint32_t>(m.data.size());
+
+        // Local file header.
+        putU32(out, 0x04034b50u);                               // local file header signature
+        putU16(out, 20);                                        // version needed to extract (2.0)
+        putU16(out, 0);                                         // general purpose bit flag
+        putU16(out, 0);                                         // compression method 0 (store)
+        putU16(out, 0);                                         // last mod file time
+        putU16(out, 0);                                         // last mod file date
+        putU32(out, crc);                                       // CRC-32
+        putU32(out, size);                                      // compressed size (== uncompressed)
+        putU32(out, size);                                      // uncompressed size
+        putU16(out, static_cast<std::uint16_t>(m.name.size())); // file name length
+        putU16(out, 0);                                         // extra field length
+        out += m.name;                                          // file name
+        out += m.data;                                          // the member bytes
+
+        directory.push_back({.name = m.name, .crc = crc, .size = size, .offset = offset});
+    }
+
+    // Central directory.
+    const auto cd_offset = static_cast<std::uint32_t>(out.size());
+    for(const auto &e : directory) {
+        putU32(out, 0x02014b50u);                               // central file header signature
+        putU16(out, 20);                                        // version made by
+        putU16(out, 20);                                        // version needed to extract
+        putU16(out, 0);                                         // general purpose bit flag
+        putU16(out, 0);                                         // compression method 0 (store)
+        putU16(out, 0);                                         // last mod file time
+        putU16(out, 0);                                         // last mod file date
+        putU32(out, e.crc);                                     // CRC-32
+        putU32(out, e.size);                                    // compressed size
+        putU32(out, e.size);                                    // uncompressed size
+        putU16(out, static_cast<std::uint16_t>(e.name.size())); // file name length
+        putU16(out, 0);                                         // extra field length
+        putU16(out, 0);                                         // file comment length
+        putU16(out, 0);                                         // disk number start
+        putU16(out, 0);                                         // internal file attributes
+        putU32(out, 0);                                         // external file attributes
+        putU32(out, e.offset);                                  // relative offset of local header
+        out += e.name;                                          // file name
+    }
+    const std::uint32_t cd_size = static_cast<std::uint32_t>(out.size()) - cd_offset;
+
+    // End of central directory record.
+    putU32(out, 0x06054b50u);                                  // EOCD signature
+    putU16(out, 0);                                            // number of this disk
+    putU16(out, 0);                                            // disk where CD starts
+    putU16(out, static_cast<std::uint16_t>(directory.size())); // CD records on this disk
+    putU16(out, static_cast<std::uint16_t>(directory.size())); // total CD records
+    putU32(out, cd_size);                                      // size of central directory
+    putU32(out, cd_offset);                                    // offset of central directory
+    putU16(out, 0);                                            // comment length
+    return out;
+}
+
+/**
+ * @brief The manifest of an export, one object for the .npz and the .csv: the canvas (title and
+ * pad grid) and an ordered `series` array, so that data and manifest describe the whole figure.
+ * Each series entry is its GPlotSpec augmented with the `pad` it draws into, a `secondary` flag
+ * (true if it overlays a primary in that pad), its `draw_style` (scriptStyle()) and, if the pad's
+ * legend lists the series (scriptLegendEntries()), its `legend_sample`. The key `matplotlib`
+ * holds the script the matplotlib backend writes for the figure, reading its columns from the
+ * export (ScriptData::EXPORT); a figure that backend does not draw has `matplotlib_refused`, the
+ * reason, in its place.
+ *
+ * @param series The exported series
+ * @param canvas The canvas
+ * @param document The document, for the script
+ * @return The manifest
+ */
+boost::json::object manifestOf(
+    const std::vector<DataSeries> &series,
+    const CanvasInfo &canvas,
+    const PlotDocument &document
+) {
+    boost::json::object manifest;
+    manifest["canvas"] = boost::json::object{
+        {"label", canvas.label},
+        {"c_x_div", canvas.c_x_div},
+        {"c_y_div", canvas.c_y_div}
+    };
+    boost::json::array entries;
+    for(const auto &s : series) {
+        boost::json::object entry = s.spec.toJsonObject();
+        entry["pad"] = s.pad;
+        entry["secondary"] = s.secondary;
+        entry["draw_style"] = styleTokens(s.style);
+        if(s.legend.has_value()) {
+            entry["legend_sample"] = Gem::Common::enumName(*s.legend);
+        }
+        entries.emplace_back(std::move(entry));
+    }
+    manifest["series"] = std::move(entries);
+    // The backend refuses a figure it does not draw (a function, say) with an exception; the
+    // export stays valid without the script and says why.
+    try {
+        manifest["matplotlib"] = emitMatplotlib(document, ScriptData::EXPORT);
+    }
+    catch(const Gem::Common::GException &e) {
+        manifest["matplotlib_refused"] = e.what();
+    }
+    return manifest;
+}
+
+/**
+ * @brief Render all captured series as a numpy .npz: one .npy member per series of the manifest
+ * (`series_0`, `series_1`, ...; a function's of shape (0, 0)) and the manifest (manifestOf()) as
+ * the member `manifest.json`.
+ */
+std::string emitNpz(const std::vector<DataSeries> &series, const boost::json::object &manifest) {
+    std::vector<ZipMember> members;
+    for(const auto &[si, s] : Gem::Common::enumerate(series)) {
+        members.push_back(
+            {.name = "series_" + std::to_string(si) + ".npy",
+             .data = buildNpy(s.columns, seriesRows(s), s.spec.kind == PlotKind::HIST_1I)}
+        );
+    }
+    members.push_back(
+        {.name = "manifest.json", .data = Gem::Common::prettyPrintJson(manifest) + '\n'}
+    );
+    return buildZip(members);
+}
+
+/**
+ * @brief Collect the series of the pads, each pad's primary and then its overlays. Shared by both
+ * the CSV and NPZ paths.
+ */
+std::vector<DataSeries> collectSeries(const std::vector<PlotPad> &pads) {
+    std::vector<DataSeries> series;
+    // The pad index is the pad's place in the document (the render backends draw pad i into pad
+    // i of the canvas); its overlays share it.
+    for(const auto &[idx, p] : Gem::Common::enumerate(pads)) {
+        const auto pad = static_cast<std::size_t>(idx);
+        const auto entries = scriptLegendEntries(p);
+        const auto sample_of =
+            [&entries](std::size_t series_in_pad) -> std::optional<LegendSample> {
+            for(const auto &e : entries) {
+                if(e.series == series_in_pad) {
+                    return e.sample;
+                }
+            }
+            return std::nullopt;
+        };
+        // The primary, then the overlays, datasets of their own sharing its pad
+        for(const auto &[pos, sp] : Gem::Common::enumerate(p.series)) {
+            DataSeries s = captureSeries(sp);
+            s.pad = pad;
+            s.secondary = pos != 0;
+            s.legend = sample_of(static_cast<std::size_t>(pos));
+            series.push_back(std::move(s));
+        }
+    }
+    return series;
+}
+
+} // anonymous namespace
+
+/******************************************************************************/
+/**
+ * The data of a document (see the declaration).
+ */
+std::string emitData(const PlotDocument &document, PlotBackend backend) {
+    Gem::Common::checkThat(
+        backend == PlotBackend::CSV or backend == PlotBackend::NPZ,
+        "the data export writes CSV or NPZ, not ",
+        Gem::Common::enumName(backend)
+    );
+    const std::vector<DataSeries> series = collectSeries(document.pads);
+    const CanvasInfo canvas{
+        .label = document.canvas.label,
+        .c_x_div = document.canvas.x_div,
+        .c_y_div = document.canvas.y_div
+    };
+    const boost::json::object manifest = manifestOf(series, canvas, document);
+    return backend == PlotBackend::NPZ ? emitNpz(series, manifest) : emitCsv(series, manifest);
+}
+
+/******************************************************************************/
+} /* namespace Gem::Dietrich */

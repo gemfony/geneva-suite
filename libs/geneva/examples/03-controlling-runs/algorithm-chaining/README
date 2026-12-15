@@ -1,0 +1,41 @@
+GAlgorithmChaining
+==================
+
+This example demonstrates how to *chain* several optimization algorithms in a
+single optimization run.
+
+Algorithms are appended to the GOptimizer object with addAlgorithm(), in the order
+in which they run:
+
+    go.addAlgorithm("ea");
+    go.addAlgorithm("cgd");
+
+GOptimizer then executes them in sequence, handing the best individual(s) found by one
+algorithm to the next. Each algorithm runs its own full iteration budget (as
+configured in its JSON file under ./config/), starting its iteration counter at
+zero -- a chained algorithm does NOT inherit the previous algorithm's final
+iteration number.
+
+The chosen chain is a common pattern: an evolutionary algorithm ("ea") performs
+the global exploration first, then conjugate gradient descent ("cgd") locally refines its
+best result.
+
+The optimized problem (a GFunctionIndividual) and its factory are reused from
+the Geneva library, so no problem-specific individual or factory has to be
+written for this example. Edit ./config/GFunctionIndividual.json to choose the
+target function and its dimensionality, and the per-algorithm JSON files to
+tune each stage of the chain.
+
+Run it with, e.g.:
+
+    ./GAlgorithmChaining
+
+Other algorithm mnemonics (gsa, swarm, nm, cgd, ps) can be chained in the same
+way in code. On the command line, -a names the whole chain of a run and replaces
+the one set in code (a log line says so); each entry may name files of its own in
+parentheses, each as name=path (settings= its settings file, adaption= the adaption
+file of an adapting algorithm), so one algorithm can run twice with different settings:
+
+    ./GAlgorithmChaining -a "ea(settings=./ea-wide.json),ea(settings=./ea-narrow.json),cgd"
+
+The files must exist (a copy of ./config/GEvolutionaryAlgorithm.json is a start).

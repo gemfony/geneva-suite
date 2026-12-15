@@ -1,0 +1,684 @@
+/********************************************************************************
+ *
+ * This file is part of the Geneva library collection. The following license
+ * applies to this file:
+ *
+ * ------------------------------------------------------------------------------
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ------------------------------------------------------------------------------
+ *
+ * Note that other files in the Geneva library collection may use a different
+ * license. Please see the licensing information in each file.
+ *
+ ********************************************************************************
+ *
+ * See the NOTICE file in the top-level directory of the Geneva library
+ * collection for a list of contributors and copyright information.
+ *
+ ********************************************************************************/
+
+#pragma once
+
+#include "common/GGlobalDefines.hpp"
+
+// Standard headers go here
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <functional>
+#include <iterator>
+#include <limits>
+#include <numeric>
+#include <ranges>
+#include <utility>
+#include <vector>
+
+// Geneva headers go here
+#include "common/GChecks.hpp"
+#include "common/GCommonMathHelperFunctionsT.hpp" // ASCENDING_NAN_LAST
+#include "common/GEnumerate.hpp"
+#include "geneva/GOptimizationEnums.hpp"
+#include "geneva/GenevaHelperFunctions.hpp" // isStrictlyBetter(double, double, MaxMode)
+#include "geneva/genome/GGenome.hpp"
+
+namespace Gem::Geneva::OptimizationAlgorithms {
+
+/******************************************************************************/
+/**
+ * @brief Shared multi-objective (Pareto) ranking utilities, used by every optimization algorithm that
+ * offers a Pareto / multi-objective selection mode (the evolutionary algorithm and the sep-CMA evolution
+ * strategy today, and any future NSGA-II-style algorithm). Factored here so the dominance test and the
+ * NSGA-II ranking exist exactly once.
+ */
+
+/******************************************************************************/
+/**
+ * @brief Strict Pareto dominance: `a` dominates `b` iff `a` is no worse than `b` on @e every fitness
+ * criterion and strictly better on @e at least one. Uses each criterion's transformed fitness and the
+ * individual's MaxMode (so it is correct for both minimisation and maximisation). Equal values on a
+ * criterion count as neither worse nor better, so equal fitness vectors dominate neither way. A NaN
+ * criterion is worse than every number and equal to another NaN (isStrictlyBetter()): an individual with a
+ * NaN where the other has a number cannot dominate it.
+ *
+ * @param a The candidate dominator
+ * @param b The candidate dominated individual
+ * @return true iff `a` strictly Pareto-dominates `b`
+ */
+inline bool
+paretoDominates(const Gem::Geneva::Genome::GGenome &a, const Gem::Geneva::Genome::GGenome &b) {
+    const std::size_t n_crit = a.numberOfResults();
+    const MaxMode m = a.settings().max_mode;
+
+    bool strictly_better_somewhere = false;
+    for(std::size_t c = 0; c < n_crit; ++c) {
+        const double va = a.transformedFitness(c);
+        const double vb = b.transformedFitness(c);
+        // A tie leaves a criterion neutral: neither strictly worse nor strictly better
+        if(isStrictlyWorse(va, vb, m)) {
+            return false; // a is worse on some criterion -> cannot dominate
+        }
+        if(isStrictlyBetter(va, vb, m)) {
+            strictly_better_somewhere = true; // a is strictly better here
+        }
+    }
+    return strictly_better_somewhere;
+}
+
+/******************************************************************************/
+/**
+ * @brief The NSGA-II crowding distance of each member of a set of individuals: per criterion, the
+ * distance between the member's two neighbours in that criterion, divided by the set's span in it,
+ * summed over the criteria. The members at either end of a criterion get an infinite distance. A small
+ * distance marks a member whose neighbours lie close, so that it adds little to the spread of the set.
+ * (Deb, Pratap, Agarwal, Meyarivan, "NSGA-II", IEEE Trans. Evol. Comput. 6(2), 2002.)
+ *
+ * @param members The set (non-owning pointers; all with the same number of results)
+ * @return The distance of each member, in the order of @p members
+ */
+inline std::vector<double>
+crowdingDistances(const std::vector<const Gem::Geneva::Genome::GGenome *> &members) {
+    const std::size_t n = members.size();
+    std::vector<double> crowd(n, 0.);
+    if(n == 0) {
+        return crowd;
+    }
+    const std::size_t n_crit = members.front()->numberOfResults();
+    for(std::size_t c = 0; c < n_crit; ++c) {
+        // The members sorted by criterion c; equal values keep their order
+        std::vector<std::size_t> by_c(n);
+        std::ranges::iota(by_c, 0);
+        const auto val = [&](std::size_t i) { return members[i]->transformedFitness(c); };
+        std::ranges::stable_sort(by_c, Gem::Common::ASCENDING_NAN_LAST, val);
+        crowd[by_c.front()] = std::numeric_limits<double>::infinity();
+        crowd[by_c.back()] = std::numeric_limits<double>::infinity();
+        // An infinite (or NaN) value leaves no finite span: its criterion adds nothing in between
+        const double span = val(by_c.back()) - val(by_c.front());
+        if(not std::isfinite(span) || span <= 0.) {
+            continue;
+        }
+        for(std::size_t j = 1; j + 1 < n; ++j) {
+            crowd[by_c[j]] += (val(by_c[j + 1]) - val(by_c[j - 1])) / span;
+        }
+    }
+    return crowd;
+}
+
+/******************************************************************************/
+/**
+ * @brief NSGA-II ranking (best-first): a fast non-dominated sort partitions the population into
+ * non-domination fronts, and within each front the individuals are ordered by @e decreasing crowding
+ * distance (boundary points get infinite crowding so they are always retained). Concatenating the fronts
+ * yields a best-first order suitable as a selection / recombination key. (Deb, Pratap, Agarwal,
+ * Meyarivan, "NSGA-II", IEEE Trans. Evol. Comput. 6(2), 2002.)
+ *
+ * @param pop The individuals to rank (non-owning pointers; must all have the same number of results)
+ * @return Indices into @p pop, ordered best-first
+ */
+namespace Detail {
+
+/** @brief nonDominatedRank() step 1: fast non-dominated sort into best-first non-domination fronts. */
+inline std::vector<std::vector<std::size_t>>
+paretoFronts(const std::vector<const Gem::Geneva::Genome::GGenome *> &pop) {
+    const std::size_t sz = pop.size();
+    std::vector<std::vector<std::size_t>> dominated(sz); // who each individual dominates
+    std::vector<std::size_t> dom_count(sz, 0);           // how many dominate each individual
+    std::vector<std::vector<std::size_t>> fronts(1);
+
+    for(std::size_t p = 0; p < sz; ++p) {
+        for(std::size_t q = 0; q < sz; ++q) {
+            if(p == q) {
+                continue;
+            }
+            if(paretoDominates(*pop[p], *pop[q])) {
+                dominated[p].push_back(q);
+            }
+            else if(paretoDominates(*pop[q], *pop[p])) {
+                ++dom_count[p];
+            }
+        }
+        if(dom_count[p] == 0) {
+            fronts[0].push_back(p);
+        }
+    }
+
+    std::size_t fi = 0;
+    while(fi < fronts.size() && not fronts[fi].empty()) {
+        std::vector<std::size_t> next_front;
+        for(std::size_t const p : fronts[fi]) {
+            for(std::size_t const q : dominated[p]) {
+                if(--dom_count[q] == 0) {
+                    next_front.push_back(q);
+                }
+            }
+        }
+        if(next_front.empty()) {
+            break;
+        }
+        fronts.push_back(std::move(next_front));
+        ++fi;
+    }
+
+    return fronts;
+}
+
+/**
+ * @brief nonDominatedRank() step 2: append one front's indices to @p order, by decreasing crowding
+ * distance (crowdingDistances(); its boundary points come first); members of equal distance keep
+ * their order in the front.
+ */
+inline void appendFrontByCrowding(
+    const std::vector<const Gem::Geneva::Genome::GGenome *> &pop,
+    const std::vector<std::size_t> &front,
+    std::vector<std::size_t> &order
+) {
+    std::vector<const Gem::Geneva::Genome::GGenome *> members;
+    members.reserve(front.size());
+    for(std::size_t const i : front) {
+        members.push_back(pop[i]);
+    }
+    const std::vector<double> crowd = crowdingDistances(members);
+    std::vector<std::size_t> local_order(front.size());
+    std::ranges::iota(local_order, 0);
+    std::ranges::stable_sort(local_order, std::ranges::greater{}, [&](std::size_t i) {
+        return crowd[i];
+    });
+    for(std::size_t const local : local_order) {
+        order.push_back(front[local]);
+    }
+}
+
+} /* namespace Detail */
+
+inline std::vector<std::size_t>
+nonDominatedRank(const std::vector<const Gem::Geneva::Genome::GGenome *> &pop) {
+    const std::size_t sz = pop.size();
+    const std::vector<std::vector<std::size_t>> fronts = Detail::paretoFronts(pop);
+
+    std::vector<std::size_t> order;
+    order.reserve(sz);
+    for(const auto &front : fronts) {
+        Detail::appendFrontByCrowding(pop, front, order);
+    }
+    return order;
+}
+
+/******************************************************************************/
+namespace Detail {
+/**
+ * @brief The area that a set of points dominates in the plane of the first two criteria, bounded by the
+ * reference values, both criteria minimized. Every point must lie below both reference values.
+ *
+ * @param points The points; only their first two values are read
+ * @param ref_0 The reference value of the first criterion
+ * @param ref_1 The reference value of the second criterion
+ * @return The dominated area
+ */
+inline double dominatedArea(std::vector<std::vector<double>> points, double ref_0, double ref_1) {
+    // Swept by ascending first criterion: a point lower in the second criterion than every point before
+    // it adds the rectangle between it, the reference and the lowest second criterion so far
+    std::ranges::sort(points, [](auto const &a, auto const &b) {
+        return a[0] < b[0] || (a[0] == b[0] && a[1] < b[1]);
+    });
+    double area = 0.;
+    double lowest_1 = ref_1;
+    for(auto const &p : points) {
+        if(p[1] < lowest_1) {
+            area += (ref_0 - p[0]) * (lowest_1 - p[1]);
+            lowest_1 = p[1];
+        }
+    }
+    return area;
+}
+} /* namespace Detail */
+
+/******************************************************************************/
+namespace Detail {
+/**
+ * @brief The points that no other point weakly dominates, all criteria minimized: of repeated points
+ * the first stays.
+ *
+ * @param points The points
+ * @return The indices of the points that stay, in the order of ascending sums of their criteria
+ */
+inline std::vector<std::size_t> weaklyNonDominated(std::vector<std::vector<double>> const &points) {
+    // A point is weakly dominated only by points whose criteria add up to no more than its own
+    std::vector<std::size_t> by_sum(points.size());
+    std::ranges::iota(by_sum, 0);
+    std::ranges::stable_sort(by_sum, std::ranges::less{}, [&points](std::size_t i) {
+        return std::ranges::fold_left(points[i], 0., std::plus{});
+    });
+    std::vector<std::size_t> kept;
+    for(std::size_t const i : by_sum) {
+        if(std::ranges::none_of(kept, [&](std::size_t k) {
+               return std::ranges::equal(points[k], points[i], std::ranges::less_equal{});
+           })) {
+            kept.push_back(i);
+        }
+    }
+    return kept;
+}
+
+/**
+ * @brief The hypervolume of points by the WFG algorithm of While, Bradstreet and Barone ("A fast way of
+ * calculating exact hypervolumes", IEEE Transactions on Evolutionary Computation 16(1), 2012), for any
+ * number m >= 2 of criteria. The points are sorted by descending last criterion; the hypervolume is the
+ * sum of each point's share over the points after it, which is its box minus the hypervolume of its
+ * limit set (the points after it, each criterion raised to at least the point's). In the limit set the
+ * last criterion is the point's own, so that hypervolume is a slab whose base, the hypervolume of the
+ * limit set's non-dominated points in the first m - 1 criteria, @p lower computes.
+ *
+ * @param points The points, all minimized and below the reference on every criterion
+ * @param reference The reference point
+ * @param lower Computes the hypervolume of points below a reference in m - 1 criteria
+ * @return The hypervolume
+ */
+template <typename lower_type>
+double wfgHypervolume(
+    std::vector<std::vector<double>> points,
+    std::vector<double> const &reference,
+    lower_type const &lower
+) {
+    std::size_t const last = reference.size() - 1;
+    std::ranges::sort(points, std::ranges::greater{}, [last](auto const &p) { return p[last]; });
+    std::vector<double> const lower_reference(reference.begin(), reference.end() - 1);
+    double volume = 0.;
+    for(std::size_t k = 0; k < points.size(); ++k) {
+        auto const &p = points[k];
+        std::vector<std::vector<double>> limit;
+        for(std::size_t i = k + 1; i < points.size(); ++i) {
+            std::vector<double> q(last);
+            for(std::size_t c = 0; c < last; ++c) {
+                q[c] = std::max(points[i][c], p[c]);
+            }
+            limit.push_back(std::move(q));
+        }
+        std::vector<std::vector<double>> base;
+        for(std::size_t const i : weaklyNonDominated(limit)) {
+            base.push_back(std::move(limit[i]));
+        }
+        double box = 1.;
+        for(std::size_t c = 0; c < last; ++c) {
+            box *= reference[c] - p[c];
+        }
+        volume += (reference[last] - p[last]) * (box - lower(std::move(base), lower_reference));
+    }
+    return volume;
+}
+
+/**
+ * @brief hypervolume() of points that all lie below the reference: one criterion is the distance of the
+ * lowest point to the reference, two the area of the dominated staircase, three the sum of the slabs
+ * between successive values of the third criterion (each the area the points below it dominate in the
+ * first two), and more criteria wfgHypervolume() down to three.
+ *
+ * @param points The points, all minimized and below the reference on every criterion
+ * @param reference The reference point
+ * @return The hypervolume
+ */
+inline double
+hypervolumeBelow(std::vector<std::vector<double>> points, std::vector<double> const &reference) {
+    if(points.empty()) {
+        return 0.;
+    }
+    switch(reference.size()) {
+    case 1:
+        return reference[0] -
+               std::ranges::min(points | std::views::transform([](auto const &p) { return p[0]; }));
+    case 2:
+        return dominatedArea(std::move(points), reference[0], reference[1]);
+    case 3: {
+        std::ranges::sort(points, std::ranges::less{}, [](auto const &p) { return p[2]; });
+        double volume = 0.;
+        std::vector<std::vector<double>> below;
+        for(std::size_t i = 0; i < points.size(); ++i) {
+            below.push_back(points[i]);
+            double const next_2 = i + 1 < points.size() ? points[i + 1][2] : reference[2];
+            if(next_2 > points[i][2]) {
+                volume +=
+                    dominatedArea(below, reference[0], reference[1]) * (next_2 - points[i][2]);
+            }
+        }
+        return volume;
+    }
+    default:
+        return wfgHypervolume(std::move(points), reference, hypervolumeBelow);
+    }
+}
+} /* namespace Detail */
+
+/******************************************************************************/
+/**
+ * @brief The hypervolume of a set of points in criterion space: the volume of the region that at least
+ * one point dominates and that the reference point bounds, all criteria minimized (an algorithm reads a
+ * maximized criterion through minOnlyTransformedFitness(), which turns it into a minimized one).
+ * Exact for every number of criteria: one, two and three by sweeps, more by the WFG algorithm
+ * (Detail::hypervolumeBelow()). A point that does not lie below the reference on every criterion adds
+ * nothing, and neither does a dominated or a repeated point.
+ *
+ * @param points The points, each with as many values as the reference point
+ * @param reference The reference point (at least one criterion)
+ * @return The hypervolume
+ */
+inline double
+hypervolume(std::vector<std::vector<double>> points, std::vector<double> const &reference) {
+    std::size_t const n_crit = reference.size();
+    Gem::Common::checkThat(n_crit > 0, "the hypervolume needs a reference point with criteria");
+    for(auto const &p : points) {
+        Gem::Common::checkThat(
+            p.size() == n_crit,
+            "a point has ",
+            p.size(),
+            " values, the reference point ",
+            n_crit
+        );
+    }
+    std::erase_if(points, [&reference](auto const &p) {
+        for(std::size_t c = 0; c < p.size(); ++c) {
+            if(not(p[c] < reference[c])) {
+                return true;
+            }
+        }
+        return false;
+    });
+    return Detail::hypervolumeBelow(std::move(points), reference);
+}
+
+/******************************************************************************/
+namespace Detail {
+/**
+ * @brief The criteria of each member, all minimized (minOnlyTransformedFitness()).
+ *
+ * @param members The set (non-owning pointers; all with the same number of results)
+ * @return One vector of criteria per member, in the order of @p members
+ */
+inline std::vector<std::vector<double>>
+minimizedCriteria(std::vector<const Gem::Geneva::Genome::GGenome *> const &members) {
+    std::vector<std::vector<double>> points;
+    points.reserve(members.size());
+    for(auto const *member : members) {
+        std::vector<double> p(member->numberOfResults());
+        for(std::size_t c = 0; c < p.size(); ++c) {
+            p[c] = minOnlyTransformedFitness(*member, c);
+        }
+        points.push_back(std::move(p));
+    }
+    return points;
+}
+
+/**
+ * @brief The reference point of a trim by hypervolume contribution: per criterion the worst value of
+ * the points plus their extent divided by H, where H is the largest number of divisions whose simplex
+ * lattice, C(H + m - 1, m - 1) points in m criteria, does not exceed the number of points kept. A
+ * uniform set of that many points then keeps its ends, as the reference point of Ishibuchi, Imada,
+ * Setoguchi and Nojima intends ("How to specify a reference point in hypervolume calculation for fair
+ * performance comparison", Evolutionary Computation 26(3), 2018). A criterion without extent counts as
+ * one of extent 1.
+ *
+ * @param points The points, all minimized and with the same number of criteria (at least one point)
+ * @param n_keep The number of points that are to stay
+ * @return The reference point
+ */
+inline std::vector<double>
+trimReference(std::vector<std::vector<double>> const &points, std::size_t n_keep) {
+    std::size_t const m = points.front().size();
+    auto const lattice = [m](std::size_t h) {
+        double n = 1.;
+        for(std::size_t k = 1; k < m; ++k) {
+            n = n * static_cast<double>(h + k) / static_cast<double>(k);
+        }
+        return n;
+    };
+    std::size_t h = 1;
+    while(lattice(h + 1) <= static_cast<double>(n_keep)) {
+        ++h;
+    }
+    std::vector<double> reference(m);
+    for(std::size_t c = 0; c < m; ++c) {
+        auto const [lo, hi] = std::ranges::minmax(
+            points | std::views::transform([c](auto const &p) { return p[c]; })
+        );
+        reference[c] = hi + (hi > lo ? hi - lo : 1.) / static_cast<double>(h);
+    }
+    return reference;
+}
+
+/**
+ * @brief The hypervolume that @p points[i] alone dominates (its exclusive hypervolume, as in the WFG
+ * algorithm): the volume of the box between the point and the reference minus the hypervolume of the
+ * other points moved into that box (each criterion raised to at least the point's). A moved point that
+ * another moved point weakly dominates adds nothing to that hypervolume and is left out. Removing
+ * another point never makes the share smaller, and neither does a reference point that moves outward.
+ *
+ * @param points The points, all minimized and below the reference
+ * @param i The point whose share is computed
+ * @param reference The reference point
+ * @return The share of @p points[i]
+ */
+inline double exclusiveHypervolume(
+    std::vector<std::vector<double>> const &points,
+    std::size_t i,
+    std::vector<double> const &reference
+) {
+    auto const &p = points[i];
+    std::vector<std::vector<double>> moved;
+    for(std::size_t j = 0; j < points.size(); ++j) {
+        if(j != i) {
+            std::vector<double> q(p.size());
+            for(std::size_t c = 0; c < p.size(); ++c) {
+                q[c] = std::max(points[j][c], p[c]);
+            }
+            moved.push_back(std::move(q));
+        }
+    }
+    std::vector<std::vector<double>> kept;
+    for(std::size_t const k : weaklyNonDominated(moved)) {
+        kept.push_back(std::move(moved[k]));
+    }
+    double box = 1.;
+    for(std::size_t c = 0; c < p.size(); ++c) {
+        box *= reference[c] - p[c];
+    }
+    return box - hypervolume(std::move(kept), reference);
+}
+
+/**
+ * @brief The order in which points are removed one at a time until @p n_keep stay, each time the one
+ * with the smallest exclusiveHypervolume() among those left, of equal ones the first. Before each
+ * removal @p reference_of gives the reference point for the points left.
+ *
+ * Only shares that can decide a removal are computed anew. A share computed earlier is a lower bound of
+ * the share now, as long as the reference point has moved outward or not at all (a reference that
+ * moves inward on a criterion voids all bounds). Before each removal the smallest bound is computed
+ * anew, together with every bound within a rounding tolerance of it, until the smallest bound is a
+ * share computed against the points left: then no other share can be smaller or equal and come before
+ * it, and the removal is the one that computing every share anew would make.
+ *
+ * @param points The points, all minimized and with finite criteria
+ * @param n_keep The number of points that stay
+ * @param reference_of Gives the reference point for the points left (all below it)
+ * @return Positions in @p points, in the order of their removal
+ */
+template <typename reference_of_type>
+std::vector<std::size_t> hypervolumeRemovalOrder(
+    std::vector<std::vector<double>> points,
+    std::size_t n_keep,
+    reference_of_type const &reference_of
+) {
+    std::vector<std::size_t> left(points.size());
+    std::ranges::iota(left, 0);
+    std::vector<double> bound(points.size(), -std::numeric_limits<double>::infinity());
+    std::vector<double> reference;
+    std::vector<std::size_t> order;
+    while(points.size() > n_keep) {
+        std::vector<double> now = reference_of(points);
+        if(not std::ranges::equal(now, reference, std::ranges::greater_equal{})) {
+            std::ranges::fill(bound, -std::numeric_limits<double>::infinity());
+        }
+        reference = std::move(now);
+        // Far above the rounding of a share: a millionth of a millionth of the box all shares lie in
+        double tolerance = 1e-12;
+        for(std::size_t c = 0; c < reference.size(); ++c) {
+            tolerance *=
+                reference[c] - std::ranges::min(points | std::views::transform([c](auto const &p) {
+                                                    return p[c];
+                                                }));
+        }
+        std::vector<bool> fresh(points.size(), false);
+        std::size_t gone = 0;
+        for(bool computed = true; computed;) {
+            gone = static_cast<std::size_t>(std::ranges::min_element(bound) - bound.begin());
+            computed = false;
+            for(std::size_t j = 0; j < points.size(); ++j) {
+                if(not fresh[j] && bound[j] <= bound[gone] + tolerance) {
+                    bound[j] = exclusiveHypervolume(points, j, reference);
+                    fresh[j] = computed = true;
+                }
+            }
+        }
+        order.push_back(left[gone]);
+        auto const at = static_cast<std::ptrdiff_t>(gone);
+        left.erase(left.begin() + at);
+        points.erase(points.begin() + at);
+        bound.erase(bound.begin() + at);
+    }
+    return order;
+}
+
+/**
+ * @brief The order in which a trim by hypervolume contribution removes the members of a set; the last
+ * @p n_keep members of it are those that stay. A criterion that is not a finite number gives no defined
+ * share: the members with a criterion of +infinity (or NaN) go first, then the finite members in
+ * hypervolumeRemovalOrder(), which sees only them, then the members with -infinity (and neither of
+ * those); within each of the two non-finite groups the first goes first.
+ *
+ * @param members The set (non-owning pointers; all with the same number of results)
+ * @param n_keep The number of members that are to stay
+ * @param reference_per_removal false: the reference point is trimReference() of the finite members for
+ *   the room the members with -infinity leave them, fixed before the first removal (a trim to
+ *   @p n_keep); true: before each removal, trimReference() of the finite members left for one fewer,
+ *   as a trim by one member would choose it (the order of a whole set, @p n_keep is not read)
+ * @return Positions in @p members, every one of them
+ */
+inline std::vector<std::size_t> hypervolumeRemovalOrder(
+    std::vector<const Gem::Geneva::Genome::GGenome *> const &members,
+    std::size_t n_keep,
+    bool reference_per_removal
+) {
+    std::vector<std::size_t> worst;
+    std::vector<std::size_t> finite;
+    std::vector<std::size_t> best;
+    std::vector<std::vector<double>> finite_points;
+    for(auto const &[i, p] : Gem::Common::enumerate(minimizedCriteria(members))) {
+        auto const pos = static_cast<std::size_t>(i);
+        if(std::ranges::any_of(p, [](double f) {
+               return not(f <= std::numeric_limits<double>::max());
+           })) {
+            worst.push_back(pos);
+        }
+        else if(std::ranges::contains(p, -std::numeric_limits<double>::infinity())) {
+            best.push_back(pos);
+        }
+        else {
+            finite.push_back(pos);
+            finite_points.push_back(p);
+        }
+    }
+    std::vector<std::size_t> finite_order;
+    if(reference_per_removal) {
+        finite_order = hypervolumeRemovalOrder(finite_points, 0, [](auto const &left) {
+            return trimReference(left, left.size() - 1);
+        });
+    }
+    else if(std::size_t const room = n_keep - std::min(n_keep, best.size()); room < finite.size()) {
+        finite_order = hypervolumeRemovalOrder(
+            finite_points,
+            room,
+            [reference = trimReference(finite_points, room)](auto const &) { return reference; }
+        );
+    }
+    // The finite members that stay follow in their order
+    for(std::size_t i = 0; i < finite.size(); ++i) {
+        if(not std::ranges::contains(finite_order, i)) {
+            finite_order.push_back(i);
+        }
+    }
+    std::vector<std::size_t> order = std::move(worst);
+    std::ranges::transform(finite_order, std::back_inserter(order), [&finite](std::size_t i) {
+        return finite[i];
+    });
+    std::ranges::copy(best, std::back_inserter(order));
+    return order;
+}
+} /* namespace Detail */
+
+/******************************************************************************/
+/**
+ * @brief Reduces a set of mutually non-dominated individuals to at most @p n_keep members by removing
+ * the member whose exclusive share of the hypervolume is smallest, one at a time, and computing the
+ * shares anew after each removal, as the selection of SMS-EMOA does (Beume, Naujoks, Emmerich,
+ * "SMS-EMOA: Multiobjective selection based on dominated hypervolume", European Journal of Operational
+ * Research 181(3), 2007). The reference point is fixed before the first removal (Detail::trimReference():
+ * the worst value per criterion plus a margin that lets the ends of the front stay). Of members with
+ * equal shares the first goes. Exact for every number of criteria (hypervolume()); only the shares that
+ * can decide a removal are computed anew (Detail::hypervolumeRemovalOrder()).
+ *
+ * A criterion that is not a finite number gives no defined share; the shares and the reference point
+ * are computed from the finite members only, and the others are placed as
+ * Detail::hypervolumeRemovalOrder() says.
+ *
+ * @param members The set (non-owning pointers; all with the same number of results)
+ * @param n_keep The number of members that stay
+ * @return The members that stay, in their order in @p members
+ */
+inline std::vector<const Gem::Geneva::Genome::GGenome *>
+trimByHypervolume(std::vector<const Gem::Geneva::Genome::GGenome *> members, std::size_t n_keep) {
+    if(members.size() <= n_keep) {
+        return members;
+    }
+    std::vector<bool> stays(members.size(), false);
+    for(std::size_t const i : Detail::hypervolumeRemovalOrder(members, n_keep, false) |
+                                  std::views::drop(members.size() - n_keep)) {
+        stays[i] = true;
+    }
+    std::vector<const Gem::Geneva::Genome::GGenome *> kept;
+    for(std::size_t i = 0; i < members.size(); ++i) {
+        if(stays[i]) {
+            kept.push_back(members[i]);
+        }
+    }
+    return kept;
+}
+
+/******************************************************************************/
+
+} // namespace Gem::Geneva::OptimizationAlgorithms

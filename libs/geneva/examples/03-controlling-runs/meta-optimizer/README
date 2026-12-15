@@ -1,0 +1,53 @@
+This directory contains a performance tuning application that
+allows to find optimal configuration parameters for a given individual 
+type. The target function may be
+- the average amount of calls to the individual's objective function over the course of an optimization
+run, which needs to be minimized, until a given target fitness is surpassed
+- the mean "best fitness" found in a number of consecutive runs
+- A combination of both --> multi-criterion optimization
+Thus, with this application, you can tune the parameters of optimization algorithms themselves.
+
+The example uses the GMetaOptimizerIndividualT, which optimizes settings of an evolutionary
+algorithm that optimizes GFunctionIndividual objects. Its tuning description
+(config/GMetaOptimizerInProcessTuning.json, named by the key tuning_file of
+config/GMetaOptimizerIndividual.json) has the format of the process mode below; its knobs are keys
+of the sub-EA's configuration file (config/GSubEvolutionaryAlgorithm.json, e.g. population/size) or
+of an adaption file named by sub_adaption_config (e.g. defaults/double/sigma). A missing description
+is written with the default: the number of parents, the population size and the cross-over
+likelihood. GMetaOptimizerIndividualT may be combined with other individual types that
+Genome::GIndividualFactoryT produces.
+
+NOTE that the GMetaOptimizerIndividualT currently assumes by default that the 
+target individual needs to be minimized. It will not currently set its mode automatically.
+
+NOTE that GMetaOptimizerIndividualT currently only covers the optimization of
+the parameters of evolutionary algorithms, but that it can easily
+be extended to other algorithm types. Also, this example only takes
+into account the primary fitness value and is not suitable for multi-criterion 
+optimization yet.
+
+NOTE that this example can be computationally *very* expensive. 
+Finding good configuration options may well take a day or more.
+
+The meta level is the meta-EA built from the configured EA: config/GEvolutionaryAlgorithm.json
+(max_iterations and the other limits among its keys) applies to it, and with the checkpoint interval set a meta-run
+writes checkpoints and is resumed with --checkpoint (without -a, which would replace the meta-EA by a
+plain EA). A stop request (SIGUSR1, SIGHUP) ends a meta-run after dropping the meta-iteration it
+interrupted; the final checkpoint holds the state before it.
+
+PROCESS MODE. With --tune_program every sub-optimization is a run of a finished program -- for
+example another Geneva program -- with configuration files generated for the candidate
+(GMetaOptimizerProgramIndividual). config/GMetaOptimizerProgramIndividual.json names the tuning
+description (tuning_file, by default config/GMetaOptimizerTuning.json) and sets the runs per
+candidate, the candidates evaluated at once (1 by default), the time a run may take (a start time
+plus a time per iteration of its budget) and the directory of the runs. The tuning description names the program, its complete configuration files
+(base_config_directory), fixed overrides, the knobs searched and the budget, an iteration key that
+grows with the meta-iteration; the class comment of GMetaOptimizerProgramIndividual describes it.
+A knob of the scale "log" is searched in decades (a mutation rate from 0.0005 to 0.05).
+The program's GOptimizer.json gets record_best_fitness = true, and the best fitness its run records
+is the candidate's result. The tests of this example generate a tuning description for example
+simple-optimizer in the build tree (program-mode/config/GMetaOptimizerTuning.json).
+
+In both modes the monitor GMetaOptimizationMonitor records, for every meta-iteration, the fitness
+and the knobs of the best candidates in records/meta_optimization.csv and draws them over the
+iterations (records/meta_optimization.C).

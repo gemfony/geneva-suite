@@ -1,0 +1,102 @@
+/********************************************************************************
+ *
+ * This file is part of the Geneva library collection. The following license
+ * applies to this file:
+ *
+ * ------------------------------------------------------------------------------
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ------------------------------------------------------------------------------
+ *
+ * Note that other files in the Geneva library collection may use a different
+ * license. Please see the licensing information in each file.
+ *
+ ********************************************************************************
+ *
+ * See the NOTICE file in the top-level directory of the Geneva library
+ * collection for a list of contributors and copyright information.
+ *
+ ********************************************************************************/
+
+/**
+ * @file
+ * Example loadable-gpu -- a generic optimizer that runs a RUNTIME-LOADED GPU problem. The
+ * optimization individual AND its device marshaller are contributed by ONE shared object loaded
+ * with --module; nothing problem-specific is compiled into this program. Selecting the batch
+ * consumer (with its default backend, cuda) then evaluates the whole thing on the device:
+ *
+ *   ./GGPUParaboloidOptimizer --module ./libGGPUParaboloid.so --consumer batch
+ *
+ * courtier's launcher loads the module before it parses: the individual claims the single content-creator
+ * slot and the marshaller joins the marshaller store of GGenome, so `--consumer batch` builds the batch
+ * consumer around the loaded marshaller (whose kernel, kernels/paraboloid.cu, is NVRTC-compiled at run time). The
+ * same binary also runs on the CPU with `--consumer threads`, using the individual's own evaluate().
+ * This is the GPU North Star of the loadable-module scheme (the OA analogue is the example
+ * loadable-oa, the individual analogue function-gpu).
+ */
+
+// Standard headers
+#include <iostream>
+#include <ranges>
+#include <vector>
+
+// Geneva headers
+#include "common/GEnumerate.hpp"
+#include "geneva/GOptimizer.hpp"
+#include "geneva/genome/GGenome.hpp"
+#include "geneva/genome/GGenomeFactory.hpp"
+
+using namespace Gem::Geneva;
+
+int main(int argc, char **argv) {
+    // GOptimizer parses config + command line and loads the --module here, in its constructor: the
+    // module contributes BOTH the individual (claimed as the optimization problem) AND its
+    // marshaller (registered in the marshaller store of GGenome), so `--consumer batch` can build the
+    // batch consumer around it.
+    return runOptimization(
+        argc,
+        argv,
+        {.optimize = [&](GOptimizer &go) -> int {
+            // --update_configs: the files of the batch consumer and its backends are written by
+            // its provider; go.optimize() refreshes GOptimizer's own and the loaded individual's
+            // configs, and exits. No device is touched.
+            if(Gem::Common::GParserBuilder::updateInPlace()) {
+                go.optimize();
+            }
+
+            // The adapting algorithms (the EA) take the loaded problem's adaption configuration from its
+            // factory by themselves; the program never needs the concrete type.
+            if(not go.contentCreator()) {
+                std::cerr
+                    << "No optimization problem is available. Load one with --module <path>.so"
+                    << " (contributing an individual)." << '\n';
+                return 1;
+            }
+
+            // "ea" is the default anyway; state it explicitly for clarity.
+            go.registerDefaultAlgorithm("ea");
+
+            // Optimize and report. The best individual is read back through the flat-genome base, so this program
+            // stays problem-agnostic.
+            auto best = go.optimize().getBestGlobalIndividual<Genome::GGenome>();
+            const auto [raw, transformed] = best->fitness();
+
+            auto const v = best->parameterValues<double>();
+
+            std::cout << "Best result found (raw fitness = " << raw << "):" << '\n';
+            for(auto const &[i, x] : Gem::Common::enumerate(v)) {
+                std::cout << "  x[" << i << "] = " << x << '\n';
+            }
+            return 0;
+        }}
+    );
+}

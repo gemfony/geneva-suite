@@ -1,0 +1,13 @@
+// The adaption file of GLoadableParaboloid: a Gauss adaptor on every parameter, with a start sigma of half
+// its range. Given with the algorithm, -a "ea(adaption=GLoadableParaboloidAdaption.json)"
+{
+  "defaults": {
+    "double": {
+      "sigma": { "value": 0.5 },
+      "sigma_sigma": { "value": "auto" },
+      "min_sigma": { "value": 0.001 },
+      "max_sigma": { "value": 2.0 },
+      "adaption_probability": { "value": 1.0 }
+    }
+  }
+}

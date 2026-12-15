@@ -1,0 +1,265 @@
+/********************************************************************************
+ *
+ * This file is part of the Geneva library collection. The following license
+ * applies to this file:
+ *
+ * ------------------------------------------------------------------------------
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ------------------------------------------------------------------------------
+ *
+ * Note that other files in the Geneva library collection may use a different
+ * license. Please see the licensing information in each file.
+ *
+ ********************************************************************************
+ *
+ * See the NOTICE file in the top-level directory of the Geneva library
+ * collection for a list of contributors and copyright information.
+ *
+ ********************************************************************************/
+
+#include "common/GExpectationChecksT.hpp"
+#include "common/GChecks.hpp"
+#include "common/GCommonEnums.hpp"
+#include "common/GCommonHelperFunctions.hpp"
+#include "common/GErrorStreamer.hpp"
+#include "common/GExceptions.hpp"
+#include <cstddef>
+#include <ostream>
+#include <string>
+#include <utility>
+
+namespace Gem::Common {
+
+/******************************************************************************/
+////////////////////////////////////////////////////////////////////////////////
+/******************************************************************************/
+/**
+ * @brief The standard constructor -- initialization with class name, expectation and limit
+ *
+ * @param caller The name of the class / function performing the comparison (used in messages)
+ * @param e The expectation (equality, similarity or inequality) the comparisons should fulfil
+ * @param limit The maximum deviation of two floating point values that are similar: the limit a
+ * caller passed to compare(), handed on to every comparison made under this token
+ */
+GToken::GToken(std::string caller, Gem::Common::Expectation e, double limit)
+  : caller_(std::move(caller))
+  , e_(e)
+  , limit_(limit) { /* nothing */
+}
+
+/******************************************************************************/
+/**
+ * @brief Increments the counter of performed tests
+ */
+void GToken::incrTestCounter() {
+    ++test_counter_;
+}
+
+/******************************************************************************/
+/**
+ * @brief Increments the counter of tests that met the expectation
+ */
+void GToken::incrSuccessCounter() {
+    ++success_counter_;
+}
+
+/******************************************************************************/
+/**
+ * @brief Allows to retrieve the current state of the success counter
+ *
+ * @return The number of tests that have met the expectation so far
+ */
+std::size_t GToken::successCounter() const {
+    return success_counter_;
+}
+
+/******************************************************************************/
+/**
+ * @brief Allows to retrieve the current state of the test counter
+ *
+ * @return The number of tests that have been performed so far
+ */
+std::size_t GToken::testCounter() const {
+    return test_counter_;
+}
+
+/******************************************************************************/
+/**
+ * @brief Allows to check whether the expectation was met
+ *
+ * @return true if the registered expectation has been satisfied, false otherwise
+ */
+bool GToken::expectationMet() const {
+    switch(e_) {
+    case Gem::Common::Expectation::FP_SIMILARITY:
+    case Gem::Common::Expectation::EQUALITY:
+        if(test_counter_ == success_counter_) {
+            return true;
+        }
+        break;
+
+    case Gem::Common::Expectation::INEQUALITY:
+        if(success_counter_ > 0) {
+            return true;
+        }
+        break;
+    }
+
+    return false;
+}
+
+/******************************************************************************/
+/**
+ * @brief Conversion to a boolean indicating whether the expectation was met
+ *
+ * @return true if the registered expectation has been satisfied, false otherwise
+ */
+GToken::operator bool() const {
+    return this->expectationMet();
+}
+
+/******************************************************************************/
+/**
+ * @brief Allows to retrieve the expectation token
+ *
+ * @return The expectation (equality, similarity or inequality) this token enforces
+ */
+Gem::Common::Expectation GToken::expectation() const {
+    return e_;
+}
+
+/******************************************************************************/
+/**
+ * @brief Allows to retrieve the maximum deviation of two similar floating point values
+ *
+ * @return The limit this token was created with
+ */
+double GToken::limit() const {
+    return limit_;
+}
+
+/******************************************************************************/
+/**
+ * @brief Allows to retrieve the expectation token as a string
+ *
+ * @return The name of the expectation ("FP_SIMILARITY", "EQUALITY" or "INEQUALITY")
+ */
+std::string GToken::expectationStr() const {
+    return enumName(e_);
+}
+
+/******************************************************************************/
+/**
+ * @brief Allows to retrieve the name of the caller
+ *
+ * @return The name of the class / function that created this token
+ */
+std::string GToken::callerName() const {
+    return caller_;
+}
+
+/******************************************************************************/
+/**
+ * @brief Allows to register an error message e.g. obtained from a failed check
+ *
+ * @param m The (non-empty) error message to store; an empty message triggers an exception
+ */
+void GToken::registerErrorMessage(std::string const &m) {
+    checkThat(not m.empty(), "Tried to register empty error message");
+    error_messages_.push_back(m);
+}
+
+/******************************************************************************/
+/**
+ * @brief Allows to register an exception obtained from a failed check
+ *
+ * @param g The expectation-violation exception whose description should be stored
+ */
+void GToken::registerErrorMessage(GExpectationViolation const &g) {
+    error_messages_.emplace_back(g.what());
+}
+
+/******************************************************************************/
+/**
+ * @brief Allows to retrieve the currently registered error messages
+ *
+ * @return The concatenation of all registered error messages, prefixed with a header line
+ */
+std::string GToken::getErrorMessages() const {
+    std::string result;
+    result = "Registered errors:\n";
+    for(auto const &error : error_messages_) {
+        result += error;
+    }
+    return result;
+}
+
+/******************************************************************************/
+/**
+ * @brief Conversion to a string indicating success or failure
+ *
+ * @return A human-readable description of whether the expectation was met, plus any failure details
+ */
+std::string GToken::toString() const {
+    std::string result = "Expectation of " + this->expectationStr() + " was ";
+
+    if(this->expectationMet()) {
+        result += std::string("met in ") + caller_ + std::string("\n");
+    }
+    else {
+        result += std::string("not met in ") + caller_ + std::string("\n");
+        // We only add specific information about failed checks for the expectation
+        // "inequality", so we do not swamp the user with useless information.
+        // For the inequality information, just one out of many checks for data-
+        // inequality must be met, so the "equal" comparisons are of no concern.
+        // Only the information "everything is equal while inequality was expected"
+        // is important. If equality or similarity were expected, every single
+        // deviation from equality is of interest.
+        if(Gem::Common::Expectation::INEQUALITY != e_) {
+            for(auto const &error : error_messages_) {
+                result += error;
+            }
+        }
+    }
+
+    return result;
+}
+
+/******************************************************************************/
+/**
+ * @brief Evaluates the information in this object, throwing if the expectation was not met
+ */
+void GToken::evaluate() const {
+    if(not this->expectationMet()) {
+        throw(GExpectationViolation(this->toString()));
+    }
+}
+
+/******************************************************************************/
+/**
+ * @brief Easy output of GToken objects
+ *
+ * @param s The output stream to write to
+ * @param g The token whose state should be streamed
+ * @return A reference to the output stream, to allow chaining
+ */
+std::ostream &operator<<(std::ostream &s, GToken const &g) {
+    s << "GToken for caller " << g.callerName() << " with expectation  " << g.expectationStr()
+      << ":" << '\n'
+      << "Test counter:     " << g.testCounter() << '\n'
+      << "Success counter:  " << g.successCounter() << '\n'
+      << g.getErrorMessages() << '\n';
+    return s;
+}
+
+} /* namespace Gem::Common */

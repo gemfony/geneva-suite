@@ -1,3 +1,0 @@
-This folder containes checks for the sane operation of the broker, particularly
-in networked mode and with respect to the waitFactors and the behavior in case of
-crashes of clients or widely varying calculation times.

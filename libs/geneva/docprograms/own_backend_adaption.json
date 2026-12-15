@@ -1,0 +1,7 @@
+// The adaption file of the parabola of own_backend: a Gauss adaptor on every parameter, with a
+// start sigma of 10% of its range.
+{
+  "defaults": {
+    "double": { "sigma": { "value": 0.1 } }
+  }
+}

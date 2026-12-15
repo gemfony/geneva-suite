@@ -1,0 +1,21 @@
+// The adaption file of GExternalEvaluatorIndividual: every variable of the external program gets a
+// Gauss adaptor with these numbers. Given with the algorithm, e.g.
+//   -a "ea(adaption=<geneva data directory>/adaption/GExternalEvaluatorIndividual.json)"
+// For the bi-Gauss adaptor, write "adaptor": { "value": "bigauss" } with sigma1 and sigma2
+// (0.025), delta (0.2, between 0.001 and 1) instead of sigma.
+{
+  "defaults": {
+    "double": {
+      "adaptor": { "value": "gauss" },
+      "sigma": { "value": 0.025 },
+      "sigma_sigma": { "value": "auto" },
+      "min_sigma": { "value": 0.001 },
+      "max_sigma": { "value": 1.0 },
+      "adaption_probability": { "value": 1.0 },
+      "adapt_adaption_probability": { "value": 0.1 },
+      "min_adaption_probability": { "value": 0.05 },
+      "max_adaption_probability": { "value": 1.0 },
+      "adaption_threshold": { "value": 1 }
+    }
+  }
+}

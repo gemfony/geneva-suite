@@ -1,0 +1,231 @@
+{
+    "header": {
+        "comment": [
+            "This configuration file was automatically created by GParserBuilder"
+        ]
+    },
+    "n_adaption_threads": {
+        "comment": [
+            "0: one per hardware thread assigned to the process. The number of threads",
+            "used to simultaneously adapt and recombine individuals. A small problem",
+            "may run slightly faster with a small fixed number; lower it when clients",
+            "or MPI ranks share the host"
+        ],
+        "default": 0,
+        "value": 0
+    },
+    "max_iterations": {
+        "comment": [
+            "0: none. The maximum allowed number of iterations"
+        ],
+        "default": 1000,
+        "value": 1000
+    },
+    "min_iterations": {
+        "comment": [
+            "0: none. The minimum number of iterations. It comes first: until it is",
+            "reached, only a stop request and the termination file end the run; the",
+            "maxima of iterations, evaluations and duration, the stall limit and the",
+            "quality threshold wait for it"
+        ],
+        "default": 0,
+        "value": 0
+    },
+    "max_stall_iterations": {
+        "comment": [
+            "0: none. The maximum number of iterations without improvement, after",
+            "which the run stops"
+        ],
+        "default": 0,
+        "value": 0
+    },
+    "max_evaluations": {
+        "comment": [
+            "0: none. The maximum number of evaluations of the run. It ends",
+            "after the last iteration that keeps within it; an iteration is never cut.",
+            "min_iterations and min_duration come first: until both are reached the",
+            "run goes on, beyond this limit if need be"
+        ],
+        "default": 0,
+        "value": 0
+    },
+    "termination_file": {
+        "comment": [
+            "null: no such file. The name of a file which, when modified after the",
+            "start of an optimization run, ends the run after the current iteration",
+            "(\"touch\" the file to end the run)"
+        ],
+        "default": null,
+        "value": null
+    },
+    "report_interval": {
+        "comment": [
+            "0: none. The number of iterations after which a report should be issued"
+        ],
+        "default": 1,
+        "value": 1
+    },
+    "n_record_best_individuals": {
+        "comment": [
+            "0: no limit. How many \"best\" individuals are recorded in each iteration.",
+            "Without a limit the global archive keeps every distinct individual",
+            "offered to it, in the Pareto modes of the evolutionary algorithm the",
+            "non-dominated individuals of the whole run."
+        ],
+        "default": 10,
+        "value": 10
+    },
+    "checkpoint": {
+        "interval": {
+            "comment": [
+                "-1: at every improvement, 0: never. The number of iterations after which",
+                "a checkpoint is written"
+            ],
+            "default": 0,
+            "value": 0
+        },
+        "directory": {
+            "comment": [
+                "The directory of the checkpoint files, created when the first one",
+                "is written"
+            ],
+            "default": "./checkpoints/",
+            "value": "./checkpoints/"
+        },
+        "base_name": {
+            "comment": [
+                "The significant part of a checkpoint's file name"
+            ],
+            "default": "geneva.cp",
+            "value": "geneva.cp"
+        },
+        "overwrite": {
+            "comment": [
+                "Whether a new checkpoint file replaces the last one"
+            ],
+            "default": true,
+            "value": true
+        },
+        "format": {
+            "comment": [
+                "The format of the checkpoint files: BINARY or JSON"
+            ],
+            "names": [
+                "BINARY",
+                "JSON"
+            ],
+            "default": "JSON",
+            "value": "JSON"
+        }
+    },
+    "quality_threshold": {
+        "comment": [
+            "null: no threshold. A raw fitness; the run stops once the best fitness",
+            "equals it or is better"
+        ],
+        "default": null,
+        "value": null
+    },
+    "max_duration": {
+        "comment": [
+            "0: none. The maximum duration of the run, in the format",
+            "hours:minutes:seconds. min_iterations and min_duration come first: until",
+            "both are reached the run goes on, beyond this duration if need be"
+        ],
+        "default": "00:00:00",
+        "value": "00:00:00"
+    },
+    "min_duration": {
+        "comment": [
+            "0: none. The minimum duration of the run, in the format",
+            "hours:minutes:seconds. It comes first: until it has passed, only a stop",
+            "request and the termination file end the run; the maxima of iterations,",
+            "evaluations and duration, the stall limit and the quality threshold wait",
+            "for it"
+        ],
+        "default": "00:00:00",
+        "value": "00:00:00"
+    },
+    "emit_termination_reason": {
+        "comment": [
+            "Whether the reason for the termination is emitted (true / false)"
+        ],
+        "default": true,
+        "value": true
+    },
+    "population": {
+        "size": {
+            "comment": [
+                "The total size of the population"
+            ],
+            "default": 100,
+            "value": 100
+        }
+    },
+    "parameter_options": {
+        "comment": [
+            "The parameters to be scanned, a comma-separated list of entries such as",
+            "\"d(0, -10., 10., 100)\" (the double at position 0, from -10 to 10 in 100",
+            "steps). The single entry \"s(1000)\" scans all parameters randomly, with",
+            "up to 1000 individuals. Empty: every active parameter within its bounds",
+            "(without bounds: its initialization range), 10000 points if scan_mode",
+            "draws them, otherwise the full grid: 100 points per floating-point",
+            "parameter, every value of an integer one and both of a boolean one,",
+            "whatever its size"
+        ],
+        "default": "",
+        "value": ""
+    },
+    "scan_mode": {
+        "comment": [
+            "How the points are chosen. Options",
+            "RANDOM: each point draws every scanned parameter uniformly in its range",
+            "GRID: the points of the full grid, each once",
+            "AROUND_START: each point scatters every scanned parameter around the",
+            "start individual: a numeric one normally distributed (scan_sigma),",
+            "reflected at the ends of its range, a boolean one flipped with",
+            "scan_flip_probability"
+        ],
+        "names": [
+            "RANDOM",
+            "GRID",
+            "AROUND_START"
+        ],
+        "default": "RANDOM",
+        "value": "RANDOM"
+    },
+    "scan_sigma": {
+        "comment": [
+            "AROUND_START: the standard deviation of each numeric parameter, a",
+            "fraction of its range (or, with scan_sigma_absolute, in its own",
+            "units); integers at least 0.5"
+        ],
+        "default": 5E-2,
+        "value": 5E-2
+    },
+    "scan_sigma_absolute": {
+        "comment": [
+            "AROUND_START: whether scan_sigma is in the parameters' own units (true)",
+            "or a fraction of each parameter's range (false). Use true when the bounds",
+            "are only nominal (e.g. +/-1e100)"
+        ],
+        "default": false,
+        "value": false
+    },
+    "scan_flip_probability": {
+        "comment": [
+            "AROUND_START: the probability with which each boolean parameter is",
+            "flipped"
+        ],
+        "default": 1E-1,
+        "value": 1E-1
+    },
+    "max_failed_retries": {
+        "comment": [
+            "0: the first failure ends the run. How often a failed evaluation is",
+            "evaluated again before the run ends"
+        ],
+        "default": 0,
+        "value": 0
+    }
+}

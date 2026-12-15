@@ -1,0 +1,14 @@
+{
+    "header": {
+        "comment": [
+            "This configuration file was automatically created by GParserBuilder"
+        ]
+    },
+    "backend": {
+        "comment": [
+            "The evaluation backend of each batch, by its registered name: cuda (in a build with CUDA), program (an external program evaluates the batch), or a backend the program registers"
+        ],
+        "default": "cuda",
+        "value": "cuda"
+    }
+}

@@ -1,0 +1,13 @@
+GLoggingExample: the logger of the collection (common/GLogger.hpp), outside of any optimization.
+
+- A message is streamed into GEM_LOGGER and ends with the kind of message: GEM_LOGGING, GEM_WARNING,
+  GEM_ERROR. GEM_LOGGER.withSource("solver") names the source of a message -- a part of a program, a
+  module, a thread -- so that the messages of one source can be told from the others.
+- A log target implements one function, log(message, severity, source); the source is empty for a
+  message without one. GSourceCounter, the target of this example, writes each message to std::cout
+  and counts the messages of each source and kind. A target added with addLogTarget() replaces the
+  console, which is used only while no target is added.
+- GRecordLogTarget writes the same messages as a record stream, here as plain text to
+  ./records/log.log; its columns are the time, the kind, the source and the text.
+
+Run the program from a working directory of your own.

@@ -1,0 +1,92 @@
+Documentation programs
+======================
+
+The .cpp files in this directory exist to be QUOTED BY THE GENEVA MANUAL, and to
+PRODUCE THE FIGURES it prints: where the real library code is too heavyweight to
+excerpt honestly, the manual shows a small, complete program instead (suite
+Invariant 27; rule D2 in the manual repository's DOCUMENTATION-INVARIANTS.md).
+Every program here
+
+  * compiles and links against this library's own dependency closure only,
+  * runs as an S-size ctest case, so it cannot rot without turning a gate red,
+  * carries //! [anchor] snippet markers that the manual's extraction layer
+    reads (see source/snippets.map in the manual repository),
+  * writes its output to the WORKING DIRECTORY -- never into the source tree --
+    so it can be run from a build tree by the manual's `make figures` target.
+
+They are deliberately separate from examples/: an example teaches a user how to
+use the library, a documentation program backs a specific listing or figure in
+the manual. Where the manual walks through an example as such -- the Quick Start
+and examples/01-getting-started/quickstart -- it quotes the example itself, so that the code
+has one home. Treat marker pairs like code -- moving or deleting one breaks the
+manual build, which names the affected chapter.
+
+Figure producers
+----------------
+
+noisy_parabola_scan   Scans the two-dimensional Berlich noisy parabola on a
+                      regular grid and searches it with a small evolutionary
+                      algorithm, writing two ROOT macros:
+                        noisy-parabola-scan.C      the landscape as a surface,
+                                                   with every individual the
+                                                   algorithm evaluated drawn on
+                                                   top of it in red
+                        noisy-parabola-progress.C  the same run seen from the
+                                                   optimizer's side (best
+                                                   fitness per iteration, and
+                                                   the distribution of every
+                                                   evaluated fitness)
+                      The scan is deterministic; the search is not (Geneva's
+                      random numbers are not reproducible from a seed --
+                      DEVELOPMENT-INVARIANTS.md, Invariant 18), so a rerun draws
+                      a different but equivalent path.
+
+benchmark_function_plots
+                      Draws the benchmark functions of the manual's appendix
+                      from GBenchmarkFunctions.hpp, the code the optimizers
+                      evaluate. The radially symmetric ones (parabola, noisy
+                      parabola, Salomon) as a cut along one axis, with their
+                      envelopes and the global minimum marked:
+                        benchmark-{parabola,noisy-parabola,salomon}.C
+                      the others over two parameters, as a colour map and a
+                      surface side by side:
+                        benchmark-{rosenbrock,ackley,rastrigin,schwefel,
+                        negative-parabola,ackley-canonical,griewank,levy,
+                        styblinski-tang,ellipsoid,michalewicz,zakharov}.C
+                      (Styblinski-Tang with its global minimum marked)
+                      and the parabola once more that way, for the chapter
+                      that defines a problem:
+                        benchmark-parabola-2d.C
+                      Nothing is random; a rerun writes the same figures.
+
+Listings
+--------
+
+own_backend           An evaluation backend of one's own for the batch consumer:
+                      the parabola's fitness of a whole packed batch on the
+                      CPU, four partial sums per row that the compiler
+                      vectorizes. It checks that the backend gives each
+                      individual the fitness of its evaluate() (within the
+                      rounding of the reordered sum), registers the backend by
+                      name, names it in config/GBatchConsumer.json and runs a
+                      short evolutionary algorithm through it. Writes no figure.
+
+The guide's code
+----------------
+
+guide/                The code blocks of docs/writing-optimization-problems.md,
+                      each the marked region of a program here, which the test
+                      ApiSurfaceUnchanged compares with the guide (a block
+                      names its region in the comment line
+                      <!-- compiled: <file> [<anchor>] --> before it):
+                        guide_sections.cpp   sections 1 to 5
+                        class_comments.cpp   the @code examples of the class comments of
+                                             GGenomeT, GIndividualFactoryT and GSettings
+                                             (marked by <!-- compiled: ... --> in the header)
+                        MyOptimizer.cpp      the program of section 4
+                        MyProblem*.{hpp,cpp} the problem and module glue of
+                                             section 6
+                        CMakeLists.txt       the guide's CMake calls, run at
+                                             configure time
+                      geneva_guide_sections, MyOptimizer and the module
+                      loaded by geneva-optimize (MyProblemModule) run as tests.

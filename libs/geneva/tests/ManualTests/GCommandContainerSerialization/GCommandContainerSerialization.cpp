@@ -1,0 +1,219 @@
+/**
+ * @file GCommandContainerSerialization.cpp
+ */
+
+/********************************************************************************
+ *
+ * This file is part of the Geneva library collection. The following license
+ * applies to this file:
+ *
+ * ------------------------------------------------------------------------------
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ------------------------------------------------------------------------------
+ *
+ * Note that other files in the Geneva library collection may use a different
+ * license. Please see the licensing information in each file.
+ *
+ ********************************************************************************
+ *
+ * See the NOTICE file in the top-level directory of the Geneva library
+ * collection for a list of contributors and copyright information.
+ *
+ ********************************************************************************/
+
+/**
+ * This test creates GFunctionIndividual objects, wraps them in GCommandContainerT
+ * (with a GGenome payload), and verifies round-trip serialization fidelity:
+ * a) It serializes and de-serializes a command container and checks that the payload
+ *    contents are identical after the round-trip.
+ * b) It processes the payload (evaluates the individual) and performs another
+ *    serialize/de-serialize round-trip, checking that the results match.
+ *
+ * Additional tests of the GCommandContainerT and GGenome classes have been
+ * implemented as part of the unit tests.
+ */
+
+// Standard header files go here
+#include <fstream>
+#include <iostream>
+#include <string>
+#include <vector>
+
+// Boost header files go here
+
+// Geneva header files go here
+#include "common/GCommandLineParser.hpp"
+#include "common/GConfigEmission.hpp"
+#include "common/GFatalReport.hpp"
+#include "courtier/GCommandContainerT.hpp"
+#include "geneva/individuals/GFunctionIndividual.hpp"
+#include "hap/GRandomT.hpp"
+
+using namespace Gem::Geneva;
+using namespace Gem::Common;
+using namespace boost;
+
+const std::uint32_t DEFAULT_EXAMPLE_N_TESTS = 5000;
+const Gem::Common::SerializationMode DEFAULT_EXAMPLE_SER_MODE =
+    Gem::Common::SerializationMode::BINARY;
+const Gem::Common::SerializationMode PRINTOUT_SER_MODE = Gem::Common::SerializationMode::JSON;
+
+// NOLINTNEXTLINE(readability-function-size) -- main() of a manual serialization round-trip test: CL parsing, then one coherent per-iteration round-trip/process/round-trip check sequence with inline error reporting; splitting would scatter one linear test script
+int main(int argc, char **argv) {
+    Gem::Common::installFatalReport(); // an error nobody handles: its message and the exit code 1
+    // --update_configs: materialize the one config this test owns (the GFunctionIndividual factory's)
+    // from code defaults, then exit without running the serialization test.
+    if(Gem::Common::configEmissionRequested(argc, argv)) {
+        Gem::Common::beginConfigEmission();
+        (void)Individuals::GFunctionIndividualFactory().get();
+        Gem::Common::finishConfigEmission();
+        return 0;
+    }
+
+    //-----------------------------------------------------------------------------
+    // Declare some local parameters
+    std::uint32_t n_tests = DEFAULT_EXAMPLE_N_TESTS;
+    Gem::Common::SerializationMode ser_mod = DEFAULT_EXAMPLE_SER_MODE;
+    bool print_last_work_item = false;
+
+    //-----------------------------------------------------------------------------
+    // Read in command line parameters
+
+    // Create the parser builder
+    Gem::Common::GParserBuilder gpb;
+
+    // Add an option for the number of tests
+    gpb.registerCLParameter<std::uint32_t>(
+        "n_tests,n",
+        n_tests,
+        DEFAULT_EXAMPLE_N_TESTS,
+        "The number of tests to run"
+    );
+
+    // Add an option for the desired serialization mode
+    gpb.registerCLParameter<Gem::Common::SerializationMode>(
+        "serialization_mode,s",
+        ser_mod,
+        DEFAULT_EXAMPLE_SER_MODE,
+        "The serialization mode"
+    );
+
+    // Add an option to print the last (raw and de-de-serialized) work item as JSON
+    gpb.registerCLParameter<bool>(
+        "print_last_work_item,p",
+        print_last_work_item,
+        false,
+        "Whether the last work item should be printed (as JSON, before and after submission / "
+        "return)"
+    );
+
+    // Parse the command line and leave if the help flag was given. The parser
+    // will emit an appropriate help message by itself
+    if(Gem::Common::GCL_HELP_REQUESTED == gpb.parseCommandLine(argc, argv, true /*verbose*/)) {
+        return 0; // Do not continue. This is expected.
+    }
+
+    //-----------------------------------------------------------------------------
+    // Create a factory for GFunctionIndividual objects and perform
+    // any necessary initial work.
+    Individuals::GFunctionIndividualFactory gfi;
+
+    // Loop the specified number of times
+    for(std::size_t i = 0; i < n_tests; i++) {
+        if(i % 100 == 0) {
+            std::cout << "In iteration " << i << '\n';
+        }
+
+        // Retrieve a new work item from the factory
+        auto fi_ptr = gfi.get_as<Individuals::GFunctionIndividual>();
+
+        // Randomly initialize the object
+        fi_ptr->randomInit(ActivityMode::ALL);
+
+        // Add the object to a new WORK frame
+        Gem::Courtier::GCommandContainerT<Genome::GGenome> gcc1(
+            Gem::Courtier::GFrameKind::WORK,
+            fi_ptr->clone()
+        );
+
+        // Prepare a frame for de-serialization
+        Gem::Courtier::GCommandContainerT<Genome::GGenome> gcc2(Gem::Courtier::GFrameKind::NONE);
+
+        // Serialize and de-serialize the object
+        Gem::Courtier::containerFromString(
+            Gem::Courtier::containerToString(gcc1, ser_mod),
+            gcc2,
+            ser_mod
+        );
+
+        // Check that the round trip delivered a payload
+        if(not gcc2.item()) {
+            std::cout << "Error: payload 2 was lost in the round trip" << '\n';
+            return 1; // Indicate an error to the calling process
+        }
+
+        // Check that the payloads of gcc1 and gcc2 are identical
+        if(*gcc1.item() != *gcc2.item()) {
+            std::cout << "Error: Content of payload 1+2 differs" << '\n';
+            return 1; // Indicate an error to the calling process
+        }
+
+        // Process payloads 1+2 and compare -- they must still be identical
+        gcc1.process();
+        gcc2.process();
+        if(*gcc1.item() != *gcc2.item()) {
+            std::cout << "Error: Content of payload 1+2 differs after processing" << '\n';
+            return 1; // Indicate an error to the calling process
+        }
+
+        // Prepare a frame for de-serialization
+        Gem::Courtier::GCommandContainerT<Genome::GGenome> gcc3(Gem::Courtier::GFrameKind::NONE);
+
+        // Serialize and de-serialize the object
+        Gem::Courtier::containerFromString(
+            Gem::Courtier::containerToString(gcc2, ser_mod),
+            gcc3,
+            ser_mod
+        );
+
+        // Check that the round trip delivered a payload
+        if(not gcc3.item()) {
+            std::cout << "Error: payload 3 was lost in the round trip" << '\n';
+            return 1; // Indicate an error to the calling process
+        }
+
+        // Check that the payloads of gcc2 and gcc3 are identical
+        if(*gcc2.item() != *gcc3.item()) {
+            std::cout << "Error: Content of payload 2+3 differs" << '\n';
+            return 1; // Indicate an error to the calling process
+        }
+
+        // Check that the payloads of gcc1 and gcc3 are identical
+        if(*gcc1.item() != *gcc3.item()) {
+            std::cout << "Error: Content of payload 1+3 differs" << '\n';
+            return 1; // Indicate an error to the calling process
+        }
+
+        if(print_last_work_item && i == (n_tests - 1)) {
+            std::cout << "==========================================================" << '\n'
+                      << Gem::Courtier::containerToString(gcc1, PRINTOUT_SER_MODE) << '\n'
+                      << "==========================================================" << '\n'
+                      << Gem::Courtier::containerToString(gcc3, PRINTOUT_SER_MODE) << '\n'
+                      << "==========================================================" << '\n';
+        }
+    }
+
+    //-----------------------------------------------------------------------------
+    // Done
+    return 0;
+}

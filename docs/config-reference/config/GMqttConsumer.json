@@ -1,0 +1,109 @@
+{
+    "header": {
+        "comment": [
+            "This configuration file was automatically created by GParserBuilder"
+        ]
+    },
+    "mqtt_ip": {
+        "comment": [
+            "The name or ip of the MQTT broker"
+        ],
+        "default": "127.0.0.1",
+        "value": "127.0.0.1"
+    },
+    "mqtt_port": {
+        "comment": [
+            "The port of the MQTT broker"
+        ],
+        "default": 1883,
+        "value": 1883
+    },
+    "mqtt_topic": {
+        "comment": [
+            "The prefix of the topics: a server and its clients use the same one, servers on one broker different ones"
+        ],
+        "default": "gem",
+        "value": "gem"
+    },
+    "serialization_mode": {
+        "comment": [
+            "The serialization of the items"
+        ],
+        "names": [
+            "BINARY",
+            "JSON"
+        ],
+        "default": "BINARY",
+        "value": "BINARY"
+    },
+    "n_threads": {
+        "comment": [
+            "The number of threads the server's sessions run on (0: as many as the hardware threads assigned to the process)"
+        ],
+        "default": 4,
+        "value": 4
+    },
+    "ping_interval": {
+        "comment": [
+            "0: off. The MQTT keep-alive, for server and client, whole seconds (a fraction is rounded up): the broker publishes the will of a process it has not heard from within one and a half intervals, which ends the other end of its connections. A client keeps its own value: set it alike on both sides. A client that waits for its server joins again after two intervals and a pause that grows to 30 s: it finds a server that has started within at most both, about a minute at the defaults"
+        ],
+        "default": "00:00:15",
+        "value": "00:00:15"
+    },
+    "prefetch_depth": {
+        "comment": [
+            "n: how many work items a client holds at once -- the one(s) being evaluated and those fetched ahead (how many it evaluates at once: --parallel_evaluations)"
+        ],
+        "default": 1,
+        "value": 1
+    },
+    "parallel_evaluations": {
+        "comment": [
+            "m: how many of the items a client holds it evaluates at the same time; from 1 to the prefetch depth"
+        ],
+        "default": 1,
+        "value": 1
+    },
+    "first_contact_limit": {
+        "comment": [
+            "0: for as long as it runs. How long a client tries to reach its server before it gives up"
+        ],
+        "default": "00:00:00",
+        "value": "00:00:00"
+    },
+    "reconnect_limit": {
+        "comment": [
+            "0: for as long as it runs. How long a client that has lost its connection tries to reach its server again"
+        ],
+        "default": "00:10:00",
+        "value": "00:10:00"
+    },
+    "reclaim_lease": {
+        "comment": [
+            "0: never (the default). An item in flight longer than this is handed out to another client (hh:mm:ss, mm:ss or seconds, to the millisecond: 0.3). The one bound on a client that hangs while its process answers"
+        ],
+        "default": "00:00:00",
+        "value": "00:00:00"
+    },
+    "give_up_window": {
+        "comment": [
+            "0: never (the default). A batch without any result for longer than this (hh:mm:ss, mm:ss or seconds, to the millisecond), counted from its start or its last result, is given up and its open items go to the submission policy"
+        ],
+        "default": "00:00:00",
+        "value": "00:00:00"
+    },
+    "late_return_max_age": {
+        "comment": [
+            "In dispatch rounds: how long a result that came back after its batch was done is kept for the algorithm before it is dropped"
+        ],
+        "default": 2,
+        "value": 2
+    },
+    "late_return_capacity_factor": {
+        "comment": [
+            "0: no late return is kept. How many late returns are kept at most, as a multiple of the population of the algorithm that takes them"
+        ],
+        "default": 2E0,
+        "value": 2E0
+    }
+}

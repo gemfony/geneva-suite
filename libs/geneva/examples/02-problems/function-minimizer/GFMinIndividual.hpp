@@ -1,0 +1,202 @@
+/**
+ * @file GFMinIndividual.hpp
+ */
+
+/********************************************************************************
+ *
+ * This file is part of the Geneva library collection. The following license
+ * applies to this file:
+ *
+ * ------------------------------------------------------------------------------
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ------------------------------------------------------------------------------
+ *
+ * Note that other files in the Geneva library collection may use a different
+ * license. Please see the licensing information in each file.
+ *
+ ********************************************************************************
+ *
+ * See the NOTICE file in the top-level directory of the Geneva library
+ * collection for a list of contributors and copyright information.
+ *
+ ********************************************************************************/
+
+#pragma once
+
+// Global checks, defines and includes needed for all of Geneva
+#include "common/GGlobalDefines.hpp"
+
+// Standard header files go here
+#include <cmath>
+#include <tuple>
+#include <vector>
+
+// Boost header files go here
+
+// Geneva header files go here
+#include "common/GSerializationHelperFunctionsT.hpp"
+#include "common/GSettings.hpp"
+#include "geneva/genome/GGenome.hpp"
+#include "geneva/genome/GGenomeBuilder.hpp"
+#include "geneva/genome/GGenomeT.hpp"
+#include "geneva/genome/GIndividualFactoryT.hpp"
+#include <filesystem>
+#include <memory>
+
+namespace Gem::Geneva {
+
+/******************************************************************************/
+/**
+ * This enum denotes the possible demo function types
+ */
+enum class TargetFunction : Gem::Common::ENUMBASETYPE {
+    GFM_PARABOLA = 0,
+    GFM_NOISYPARABOLA = 1
+};
+
+/** @brief The names of the target functions, as the configuration file holds them */
+constexpr auto gem_enum_names(TargetFunction) {
+    return std::to_array<std::pair<TargetFunction, std::string_view>>(
+        {{TargetFunction::GFM_PARABOLA, "GFM_PARABOLA"},
+         {TargetFunction::GFM_NOISYPARABOLA, "GFM_NOISYPARABOLA"}}
+    );
+}
+
+// TargetFunction streams as its underlying numeric value through the shared
+// machinery in GCommonEnums.hpp (its values are those of its name table); the
+// operators are already re-exported into Gem::Geneva by GOptimizationEnums.hpp.
+
+/******************************************************************************/
+const std::size_t GFI_DEF_PARDIM = 2;
+const double GFI_DEF_MINVAR = -10.;
+const double GFI_DEF_MAXVAR = 10.;
+const TargetFunction GO_DEFAULT_TARGET_FUNCTION = TargetFunction::GFM_PARABOLA;
+
+/******************************************************************************/
+/**
+ * This individual searches for a minimum of a number of predefined functions, each capable
+ * of processing their input in multiple dimensions.
+ */
+class GFMinIndividual : public Genome::GGenomeT<GFMinIndividual> {
+    /////////////////////////////////////////////////////////////////////////////
+    // The archive still default-constructs the concrete type on load; GReflectiveInterfaceAccess lets the mixin reach
+    // the private localMembers_() below (serialize/load_/compare_/clone_/name_ are all generated from it).
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    /**
+     * @brief The single declaration of this class's local data members, driving the generated
+     * serialize()/load_()/compare_().
+     */
+    template <typename self_type>
+    auto localMembers_(this self_type &self) {
+        return std::make_tuple(Gem::Common::makeMember("target_function_", self.target_function_));
+    }
+
+    /////////////////////////////////////////////////////////////////////////////
+
+public:
+    /** @brief The class name, consumed by the GReflectiveInterfaceT-generated name_() and compare token. */
+    static constexpr std::string_view class_name = "GFMinIndividual";
+
+    /** @brief The default constructor */
+    GFMinIndividual() = default;
+
+    /** @brief Allows to set the demo function */
+    void setTargetFunction(TargetFunction);
+    /** @brief Allows to retrieve the current demo function */
+    [[nodiscard]] TargetFunction targetFunction() const;
+
+    //---------------------------------------------------------------------------
+    // GIndividualFactoryT<GFMinIndividual> hooks. The individual supplies the static hooks the generic
+    // factory needs: Config::keys() (the configurable values, including the
+    // target function), buildGenome (one shared constrained-double group) and applyConfig (the target
+    // function, a per-object, non-genome setting). How the group changes is the adapting algorithm's.
+
+    /** @brief The configurable values parsed from the config file. */
+    struct Config {
+        std::size_t par_dim = GFI_DEF_PARDIM;
+        double min_var = GFI_DEF_MINVAR;
+        double max_var = GFI_DEF_MAXVAR;
+        TargetFunction target_function = GO_DEFAULT_TARGET_FUNCTION;
+
+        /**
+         * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
+         * @return The description
+         */
+        static auto keys() {
+            using Gem::Common::setting;
+            return std::make_tuple(
+                setting(
+                    "par_dim",
+                    &Config::par_dim,
+                    "The number of dimensions used for the demo function"
+                ),
+                setting(
+                    "min_var",
+                    &Config::min_var,
+                    "The lower boundary of the initialization range for parameters"
+                ),
+                setting(
+                    "max_var",
+                    &Config::max_var,
+                    "The upper boundary of the initialization range for parameters"
+                ),
+                setting(
+                    "target_function",
+                    &Config::target_function,
+                    "Specifies which target function should be used:\nGFM_PARABOLA: a parabola\n"
+                    "GFM_NOISYPARABOLA: a parabola with superimposed noise"
+                )
+            );
+        }
+    };
+
+    /** @brief Builds the flat genome's structure: one shared constrained-double group of par_dim values */
+    static Genome::GGenomeData buildGenome(const Config &c);
+    /** @brief Per-object post-config hook: the target function */
+    static void applyConfig(GFMinIndividual &ind, const Config &c);
+
+protected:
+    /***************************************************************************/
+    /** @brief The evaluation hook: the selected target function on the genome (single criterion). */
+    [[nodiscard]] std::vector<double> evaluate() const final;
+
+    /***************************************************************************/
+
+private:
+    /***************************************************************************/
+    TargetFunction target_function_ =
+        GO_DEFAULT_TARGET_FUNCTION; ///< Specifies which demo function should be used
+
+    /***************************************************************************/
+    /** @brief A simple n-dimensional parabola */
+    static double parabola(const std::vector<double> &par_vec);
+    /** @brief A "noisy" parabola */
+    static double noisyParabola(const std::vector<double> &par_vec);
+
+    /***************************************************************************/
+};
+
+/******************************************************************************/
+////////////////////////////////////////////////////////////////////////////////
+/******************************************************************************/
+/**
+ * A factory for GFMinIndividual objects: an alias for the generic, config-driven GIndividualFactoryT,
+ * for which GFMinIndividual supplies Config::keys() and the static buildGenome / applyConfig hooks.
+ * Call sites use ctor(path), operator() and get_as<>().
+ */
+using GFMinIndividualFactory = Gem::Geneva::Genome::GIndividualFactoryT<GFMinIndividual>;
+
+/******************************************************************************/
+
+} // namespace Gem::Geneva

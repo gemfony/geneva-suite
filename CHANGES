@@ -1,4 +1,55 @@
 //------------------------------------------------------------------------------------------------------
+* Version 2.0.0-beta1 "Puente de Santiago" - December 15, 2026
+
+Version 2.0.0-beta1 is not an incremental release: it is a ground-up REDESIGN of Geneva and the
+start of a revived, actively developed code base. Relative to 1.11 "Hendaye" it is a single, large
+breaking change. The 2.0.0 betas stabilize this redesign toward its first production release, 2.0.0.
+
+Why the redesign:
+- A foundation to build on rather than to work around. The tangled tree of parameter objects gave
+  way to a flat, data-only genome whose mutation the algorithm owns; the debt around it -- a
+  per-algorithm broker layer, Boost.PropertyTree configuration, scattered per-individual state --
+  is gone; and courtier now carries frames and opaque payloads, knowing nothing of optimization.
+- Capabilities the old code base could not offer: loadable problem, algorithm and GPU modules, a
+  batch consumer with GPU and program backends, strict-JSON configuration with a generated reference,
+  one evaluation path for local, remote and GPU work, a clean stop on a batch system's signal, and
+  one recorder (common/record) for the monitors and the log file (docs/CHANGES-2.0.md, section 9).
+- Test coverage and build hygiene: Catch2 v3 suites across all libraries, every test registered
+  and sized by CTest label, a self-contained installed header set, and C++23 throughout.
+
+Because this is one big breaking change, read docs/CHANGES-2.0.md before upgrading: it is the
+practical porting guide and the one place the behavioral, source- and serialization-breaking
+changes are itemized. In short -- checkpoints and binary archives from 1.11 do not load, problem
+definitions must move to the flat-genome / evaluate() model, configuration files are strict JSON.
+
+A program's main() hands Geneva to courtier's launcher (runOptimization()), which owns the
+command line, the consumer and the role of each process; GOptimizer (was Go2) is the optimization
+driver only. Every consumer is a module (libgemfony-geneva-<consumer>), loaded when chosen, so no
+program needs a library a machine may lack (MPI, the CUDA driver). Random numbers come from the
+CPU unless the server chooses the GPU (gpu_random_numbers); a failing CUDA call moves them back.
+
+Websocket and MPI clients without work wait at the server instead of asking again after a pause:
+an iteration with 400 clients takes a few milliseconds longer than its evaluations (it was 70 to
+200 ms). A websocket client may start before its server and survives a lost connection; what a
+client cannot deliver is saved; MPI clients honour their time and item limits. The asio consumer
+is removed; the websocket consumer ("websocket") takes its place. Failures in the networked consumers
+stay with the item they belong to; docs/CHANGES-2.0.md, section 5, has more.
+
+The GStarter starting point is now the self-contained project template in
+libs/geneva/project-template/, built against an installed Geneva; the examples start with 01-getting-started/quickstart. The
+installed geneva-optimize (bin/) runs a problem module, or an external program, without a compiler.
+A genome with structure puts its parameters into named containers (docs/CHANGES-2.0.md, section 2).
+
+Preconditions (INSTALL has the full details and the build instructions):
+- A 64-bit x86-64 or AArch64 CPU; SIMD (AVX2 / NEON) and a CUDA GPU are used when present.
+- A C++23 compiler -- GCC >= 15 or Clang >= 22 -- rejected at configure time otherwise; consumers
+  of the Geneva:: CMake targets are compiled as C++23 too. Boost >= 1.90 (Ubuntu 26.10's
+  packages suffice), CMake >= 4.0, and Catch2 v3 when building the test code.
+- Optional: a CUDA toolkit >= 13.3 with a matching driver, for the CUDA backend and the CUDA
+  random-number backend; an MPI implementation, for the MPI consumer; a plotting viewer, to render
+  the scripts some examples emit.
+
+//------------------------------------------------------------------------------------------------------
 * Version 1.11, "Hendaye" - March 16, 2026
 
 We have restarted development of the Geneva library!
@@ -28,10 +79,7 @@ Recommended versions:
   directory and are no longer considered to be tests
 - An extensive CUDA example has been implemented
 
-********************************************************************************
-
-Current issues with this development release:
-- The C++ standard is not set centrally, but individually for each library
+ç
 
 //------------------------------------------------------------------------------------------------------
 * Version 1.10, "Genova" - March 10, 2020

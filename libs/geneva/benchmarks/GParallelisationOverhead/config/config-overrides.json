@@ -1,0 +1,17 @@
+{
+    "GEvolutionaryAlgorithm.json": {
+        "max_iterations": 10,
+        "max_stall_iterations": 0
+    },
+    "GDelayIndividual.json": {
+        "n_measurements": 5
+    },
+    "GDelayIndividual-reference.json": {
+        "delays": "(0,10), (0,50), (0,100)",
+        "n_measurements": 3
+    },
+    "GSleepGroupIndividual-reference.json": {
+        "delays": "(0,10), (0,50), (0,100)",
+        "n_measurements": 3
+    }
+}

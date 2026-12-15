@@ -6,7 +6,7 @@ with kind support by the Helmholtz Society and by Steinbuch Centre
 for Computing at the Karlsruhe Institute of Technology (as well as
 other departments). It was later maintained together with Dr. Ariel Garcia under
 the auspices of Gemfony scientific. For further information on Gemfony scientific,
-see http://www.gemfomy.eu .
+see http://www.gemfony.eu .
 
 Predecessors of Geneva were developed as of 1994 in the context of a diploma
 thesis by Ruediger Berlich at the Institute for Experimental Physics I at
@@ -33,34 +33,44 @@ along with the Geneva library (see the file licenses/BoostSoftwareLicense-1.0).
 
 
 
+Third-party software and algorithms
+-----------------------------------
+
+The Hap random-number library uses the following third-party algorithms and
+software. Except where noted, Geneva ships no third-party source code; the
+relevant files (under Apache v2) are independent re-implementations or merely call
+an external library's public interface.
+
+* xoshiro256++ (and the splitmix64 seeding routine), by David Blackman and
+  Sebastiano Vigna. Geneva's scalar and SIMD (AVX2 / NEON) CPU pseudo-random
+  generators implement this algorithm. The reference implementations are released
+  into the public domain under the Creative Commons CC0 1.0 dedication
+  (http://prng.di.unimi.it/). Geneva's versions (hap/include/hap/GXoshiro256pp.hpp
+  and hap/src/GXoshiro256ppSIMD.hpp) are independent C++ re-implementations
+  with no vendored code; the Geneva wrappers themselves are licensed under Apache v2.
+
+* NVIDIA cuRAND, part of the NVIDIA CUDA Toolkit. When Geneva is built with the
+  optional CUDA random-number backend, the Hap library calls the cuRAND host API
+  (using the Philox4x32-10 generator) to produce random numbers on the GPU. cuRAND
+  is proprietary NVIDIA software, supplied by the CUDA Toolkit under NVIDIA's
+  license terms; it is dynamically linked and is not distributed with Geneva. The
+  backend is optional -- builds without CUDA do not use or require it.
+
+
+
 Credits
 -------
 
-We'd like to sincerely thank Dr. Sven Gabriel for his kind
-support and for discovering numerous problems.
+The current release is a substantial redesign of Geneva. Over the library's
+long history, many people contributed to earlier versions -- through their
+support, suggestions, bug reports, ports and joint projects -- and we would like
+to warmly thank them:
 
-Alexander Müller of the Friedrich-Alexander-Universität Erlangen-
-Nürnberg has made many suggestions, discovered bugs and has given
-important advice for porting Geneva to Windows.
+  Dr. Ariel Garcia, Dr. Sven Gabriel; Alexander Müller (Friedrich-Alexander-Universität Erlangen-
+  Nürnberg); Lisa Schätzle; Mathias Michel (Mainz University); Dominik Rödel and
+  Felix Zürker (then Tenneco Clean Air Europe); Prof. Dr. Matthias Lutz and Dr. Kilian
+  Schwarz (GSI Darmstadt); and Jonas Wessner.
 
-Lisa Schätzle has helped with the improvement of the Gradient Descent
-implementation.
-
-Mathias Michel of Mainz University has kindly shared his experiences
-during the deployment of Geneva in a package used for Dalitz plot
-analysis and thus helped to mature Geneva.
-
-Dominik Rödel and Felix Zürker of Tenneco Clean Air Europe made
-many valuable suggestions during a joint project dealing with the
-optimization of the acoustics of exhaust systems.
-
-The work with Prof. Dr. Matthias Lutz and Dr. Kilian Schwarz of
-GSI Darmstadt on scalability issues and optimization efficiency
-of a particular use case from particle physics has helped to make
-Geneva a more mature and versatile solution.
-
-Jonas Wessner has contributed a new MPI consumer that greatly improves
-efficiency in a cluster environment, and has analysed many aspects
-of Geneva for his Bachelor thesis. His work significantly contributes
-to the further development of Geneva.
+Our thanks also go to everyone whose feedback and use of Geneva have helped it
+mature over the years.
 

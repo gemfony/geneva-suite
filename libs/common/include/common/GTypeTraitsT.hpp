@@ -1,0 +1,80 @@
+/********************************************************************************
+ *
+ * This file is part of the Geneva library collection. The following license
+ * applies to this file:
+ *
+ * ------------------------------------------------------------------------------
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ------------------------------------------------------------------------------
+ *
+ * Note that other files in the Geneva library collection may use a different
+ * license. Please see the licensing information in each file.
+ *
+ ********************************************************************************
+ *
+ * See the NOTICE file in the top-level directory of the Geneva library
+ * collection for a list of contributors and copyright information.
+ *
+ ********************************************************************************/
+
+#pragma once
+
+// Global checks, defines and includes needed for all of Geneva
+#include "common/GGlobalDefines.hpp"
+
+// Standard headers go here
+#include <concepts>
+#include <type_traits>
+
+// Boost headers go here
+
+// Geneva headers go here
+
+namespace Gem::Common {
+
+/******************************************************************************/
+/**
+ * A concept for arithmetic types (integral or floating-point), for constraining a
+ * template parameter (alongside the standard std::floating_point /
+ * std::signed_integral concepts) instead of an in-body std::is_arithmetic_v
+ * static_assert.
+ *
+ * @tparam T The type checked for being integral or floating-point
+ */
+template <typename T>
+concept Arithmetic = std::integral<T> || std::floating_point<T>;
+
+/******************************************************************************/
+////////////////////////////////////////////////////////////////////////////////
+/******************************************************************************/
+// This simple class is used to simplify detection of classes that have the common
+// interface of Gemfony libraries.
+struct CommonInterfaceTag {};
+
+/**
+ * A concept checking whether a class has the common interface of the Gemfony libraries. The simple
+ * convention is that the base class of a hierarchy (we recommend) inherits from
+ * CommonInterfaceTag; T satisfies the concept iff it (indirectly) derives from it.
+ * (is_base_of, not std::derived_from, since the indicator is inherited privately and is therefore not
+ * an accessible base.)
+ *
+ * @tparam T The type checked for carrying the Gemfony common interface
+ */
+template <typename T>
+concept CommonInterface = std::is_base_of_v<CommonInterfaceTag, T>;
+
+/******************************************************************************/
+////////////////////////////////////////////////////////////////////////////////
+/******************************************************************************/
+
+} /* namespace Gem::Common */

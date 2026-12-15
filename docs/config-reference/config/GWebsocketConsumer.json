@@ -1,0 +1,116 @@
+{
+    "header": {
+        "comment": [
+            "This configuration file was automatically created by GParserBuilder"
+        ]
+    },
+    "websocket_ip": {
+        "comment": [
+            "The name or ip of the server"
+        ],
+        "default": "localhost",
+        "value": "localhost"
+    },
+    "websocket_port": {
+        "comment": [
+            "The port of the server"
+        ],
+        "default": 10000,
+        "value": 10000
+    },
+    "websocket_listen_address": {
+        "comment": [
+            "The IP address the server listens on, IPv4 or IPv6, not a host name (0.0.0.0: every IPv4 interface; \"::\": every IPv6 interface; 127.0.0.1: this host only, for clients that come through an ssh tunnel)"
+        ],
+        "default": "0.0.0.0",
+        "value": "0.0.0.0"
+    },
+    "serialization_mode": {
+        "comment": [
+            "The serialization of the items"
+        ],
+        "names": [
+            "BINARY",
+            "JSON"
+        ],
+        "default": "BINARY",
+        "value": "BINARY"
+    },
+    "n_threads": {
+        "comment": [
+            "The number of io threads of the server, and of the threads its sessions run on (0: as many as the hardware threads assigned to the process)"
+        ],
+        "default": 4,
+        "value": 4
+    },
+    "ping_interval": {
+        "comment": [
+            "0: off. Keep-alive, for server and client: the silence after which a ping is sent; the connection is closed after twice that time without any inbound data. The server names its value to its clients; on a client the value holds until its server has named its own in the HELLO"
+        ],
+        "default": "00:00:15",
+        "value": "00:00:15"
+    },
+    "websocket_verbose_control_frames": {
+        "comment": [
+            "Announce ping/pong/close frames"
+        ],
+        "default": false,
+        "value": false
+    },
+    "prefetch_depth": {
+        "comment": [
+            "n: how many work items a client holds at once -- the one(s) being evaluated and those fetched ahead, so that the transfer of the next item overlaps the evaluation of the current one (how many it evaluates at once: --parallel_evaluations)"
+        ],
+        "default": 1,
+        "value": 1
+    },
+    "parallel_evaluations": {
+        "comment": [
+            "m: how many of the items a client holds (--prefetch_depth) it evaluates at the same time; from 1 to the prefetch depth"
+        ],
+        "default": 1,
+        "value": 1
+    },
+    "first_contact_limit": {
+        "comment": [
+            "0: for as long as it runs. How long a client tries to reach its server before it gives up"
+        ],
+        "default": "00:00:00",
+        "value": "00:00:00"
+    },
+    "reconnect_limit": {
+        "comment": [
+            "0: for as long as it runs. How long a client that has lost its connection tries to reach its server again"
+        ],
+        "default": "00:10:00",
+        "value": "00:10:00"
+    },
+    "reclaim_lease": {
+        "comment": [
+            "0: never (the default). An item in flight longer than this is handed out to another client (hh:mm:ss, mm:ss or seconds, to the millisecond: 0.3). The one bound on a client that hangs while its process answers"
+        ],
+        "default": "00:00:00",
+        "value": "00:00:00"
+    },
+    "give_up_window": {
+        "comment": [
+            "0: never (the default). A batch without any result for longer than this (hh:mm:ss, mm:ss or seconds, to the millisecond), counted from its start or its last result, is given up and its open items go to the submission policy"
+        ],
+        "default": "00:00:00",
+        "value": "00:00:00"
+    },
+    "late_return_max_age": {
+        "comment": [
+            "In dispatch rounds: how long a result that came back after its batch was done is kept for the algorithm before it is dropped"
+        ],
+        "default": 2,
+        "value": 2
+    },
+    "late_return_capacity_factor": {
+        "comment": [
+            "0: no late return is kept. How many late returns are kept at most, as a multiple of the population of the algorithm that takes them"
+        ],
+        "default": 2E0,
+        "value": 2E0
+    }
+}

@@ -1,0 +1,227 @@
+/**
+ * @file GOptimizationBenchmark.cpp
+ */
+
+/********************************************************************************
+ *
+ * This file is part of the Geneva library collection. The following license
+ * applies to this file:
+ *
+ * ------------------------------------------------------------------------------
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ------------------------------------------------------------------------------
+ *
+ * Note that other files in the Geneva library collection may use a different
+ * license. Please see the licensing information in each file.
+ *
+ ********************************************************************************
+ *
+ * See the NOTICE file in the top-level directory of the Geneva library
+ * collection for a list of contributors and copyright information.
+ *
+ ********************************************************************************/
+
+// Standard header files go here
+#include <algorithm>
+#include <chrono>
+#include <iostream>
+
+// Boost header files go here
+
+// Geneva header files go here
+#include "common/GChecks.hpp"
+#include "common/GCommonHelperFunctionsT.hpp"
+#include "dietrich/plotting/GDataLog.hpp"
+#include "geneva/GOptimizer.hpp"
+
+#include "GOptimizationBenchmarkConfig.hpp"
+
+// The individual that should be optimized
+#include "geneva/individuals/GFunctionIndividual.hpp"
+
+using namespace Gem::Geneva;
+using namespace Gem::Common;
+using namespace Gem::Dietrich;
+using namespace Gem::Geneva::Benchmarks;
+
+using xyWE = std::tuple<double, double, double, double>; // xy-values with errors
+
+// NOLINTNEXTLINE(readability-function-size) -- single benchmark main: GOptimizer setup, the benchmark sweep and the resulting plotting all belong to one run
+int main(int argc, char **argv) {
+    // Geneva on courtier's launcher; every test below builds a GOptimizer of its own
+    return runOptimization(
+        argc,
+        argv,
+        {.optimize = [&](GOptimizer & /*go*/, const GOptimizationDescription &geneva) -> int {
+            // Load benchmark configuration options
+            GOptimizationBenchmarkConfig const gbc("./config/GOptimizationBenchmark.json");
+
+            // Loop over all dimensions and the number of tests in each dimension
+            std::size_t const n_tests = gbc.nTests();
+            std::vector<xyWE> result_vec; // Will hold the results for each dimension
+            std::vector<xyWE> timing_vec; // Will hold the results for each dimension
+            std::vector<std::uint32_t> dim_vec =
+                gbc.parDim(); // Will hold the dimensions for each test row
+            std::vector<std::uint32_t>::iterator it;
+            std::string function_name;
+            std::string function_code;
+            std::tuple<double, double> var_boundaries;
+
+            // Read the GFunctionIndividual configuration once. GFunctionIndividual is a flat individual driven by
+            // the generic GIndividualFactoryT; this benchmark needs a different genome DIMENSION per row, so it
+            // builds individuals directly through the static hooks (buildGenome / applyConfig)
+            // rather than through the factory (whose par_dim comes fixed from the config file).
+            // The file also holds the base GGenome options, which buildConfigured() reads; they are
+            // bound here as well, so that they are not unknown keys of this read.
+            Individuals::GFunctionIndividual::Config gfi_cfg;
+            {
+                Gem::Common::GParserBuilder gpb;
+                Gem::Common::registerFileSettings(gpb, gfi_cfg);
+                Individuals::GFunctionIndividual base_options;
+                base_options.addConfigurationOptions(gpb);
+                gpb.parseConfigFile(Individuals::GFunctionIndividualFactory().configFile());
+            }
+
+            for(it = dim_vec.begin(); it != dim_vec.end(); ++it) {
+                // Individual test results go here
+                std::vector<double> best_result;
+                // The time consumed until the optimization was terminated
+                std::vector<double> time_consumed;
+                // Holds timing measurements
+                std::chrono::system_clock::time_point start_time;
+                std::chrono::system_clock::time_point end_time;
+
+                std::cout << "Starting new measurement with dimension " << *it << '\n';
+
+                // Set the appropriate dimension of the function individuals
+                gfi_cfg.par_dim = *it;
+
+                // Run the desired number of tests
+                for(std::size_t test = 0; test < n_tests; test++) {
+                    // Create a GOptimizer-object for the loop
+                    GOptimizer go_loop(geneva);
+
+                    // Build a fresh individual for this dimension, fully configured the way the factory's get_as<>()
+                    // would be (base options + demo function from the config file), but with the swept par_dim.
+                    std::shared_ptr<Individuals::GFunctionIndividual> const g =
+                        Individuals::GFunctionIndividual::buildConfigured(
+                            gfi_cfg,
+                            Individuals::GFunctionIndividualFactory().configFile()
+                        );
+
+                    Gem::Common::checkThat(
+                        g->getParameterSize() == *it,
+                        "parameter size of individual != requested size: ",
+                        g->getParameterSize(),
+                        " / ",
+                        *it
+                    );
+                    Gem::Common::checkThat(
+                        go_loop.empty(),
+                        "go contains ",
+                        go_loop.size(),
+                        " items when it should be empty."
+                    );
+
+                    // Make an individual known to the optimizer
+                    go_loop.push_back(g);
+
+                    // Start recording of time
+                    start_time = std::chrono::system_clock::now();
+
+                    // Perform the actual optimization and extract the best individual
+                    auto const p = go_loop.optimize()
+                                       .getBestGlobalIndividual<Individuals::GFunctionIndividual>();
+
+                    end_time = std::chrono::system_clock::now();
+
+                    // Extract the function name in the first test row
+                    if(it == dim_vec.begin() && test == 0) {
+                        function_name = Individuals::GFunctionIndividual::getStringRepresentation(
+                            p->demoFunction()
+                        );
+                        function_code =
+                            Individuals::GFunctionIndividual::get2DROOTFunction(p->demoFunction());
+                        var_boundaries =
+                            std::tuple<double, double>{gfi_cfg.min_var, gfi_cfg.max_var};
+                    }
+
+                    // Add the fitness to the result vector
+                    best_result.push_back(p->rawFitness(0));
+
+                    // Add timing information to the result vector
+                    time_consumed.push_back(
+                        std::chrono::duration<double>(end_time - start_time).count()
+                    );
+                }
+
+                // Post process the vector, extracting mean and sigma
+                std::tuple<double, double> result_y = standardDeviation<double>(best_result);
+                std::tuple<double, double> timing2 = standardDeviation<double>(time_consumed);
+
+                std::cout << '\n'
+                          << "best result = " << std::get<0>(result_y) << " +/- "
+                          << std::get<1>(result_y) << '\n'
+                          << "timing      = " << std::get<0>(timing2) << " +/- "
+                          << std::get<1>(timing2) << " s" << '\n'
+                          << '\n';
+
+                xyWE const result_e(
+                    static_cast<double>(*it),
+                    0.,
+                    std::get<0>(result_y),
+                    std::get<1>(result_y)
+                );
+                xyWE const timing_e(
+                    static_cast<double>(*it),
+                    0.,
+                    std::get<0>(timing2),
+                    std::get<1>(timing2)
+                );
+
+                result_vec.push_back(result_e);
+                timing_vec.push_back(timing_e);
+            }
+
+            //-------------------------------------------------------------------------
+            // Create plots from the result vector
+
+            std::string const canvas_label =
+                "Optimization benchmarks for function " + function_name;
+            GDataLog log(canvas_label, 1, 2);
+            log.setCanvasDimensions(800, 1200);
+
+            GPlotSpec timing(PlotKind::GRAPH_2D_ERR);
+            timing.plot_mode = GraphPlotMode::CURVE;
+            timing.name = "Timings of optimization runs [s]";
+            timing.x_label = "Function Dimension";
+            timing.y_label = "Seconds consumed";
+            GPlotSpec best = timing;
+            best.name = "Best measurements and errors";
+            best.y_label = "Best Result";
+
+            // One pad each, with its data
+            for(const auto &[spec, rows] :
+                {std::pair{timing, &timing_vec}, std::pair{best, &result_vec}}) {
+                const auto id = log.declareSeries(spec);
+                for(const auto &row : *rows) {
+                    log.append(id, row);
+                }
+            }
+
+            // Emit the result file
+            log.writeToFile(gbc.resultFileName());
+            return 0;
+        }}
+    );
+}

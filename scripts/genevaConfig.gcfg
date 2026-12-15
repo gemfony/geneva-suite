@@ -22,13 +22,6 @@
 #
 ################################################################################
 #
-# Geneva was started by Dr. Rüdiger Berlich and was later maintained together
-# with Dr. Ariel Garcia under the auspices of Gemfony scientific. For further
-# information on Gemfony scientific, see http://www.gemfomy.eu .
-#
-# The majority of files in Geneva was released under the Apache license v2.0
-# in February 2020.
-#
 # See the NOTICE file in the top-level directory of the Geneva library
 # collection for a list of contributors and copyright information.
 #
@@ -37,42 +30,46 @@
 # This file holds some configuration options used for the compilation
 # of the Geneva library. Copy to your compilation directory and adapt
 # as needed. Then configure Geneva with a command line similar to
-# "/where/geneva/resides/scripts/prepareBuild.sh ./myGenevaConfig.gcfg"
+# "/where/geneva/resides/scripts/build.sh ./myGenevaConfig.gcfg"
 # Follow the instructions given by the script.
+#
+# This file is the one place of Geneva's default build settings: build.sh
+# always reads it first and then your own .gcfg, which overrides what it sets
+# (a setting your file leaves out keeps the value given here), and the tracked
+# CMakePresets.json at the top of the sources is generated from it. After a
+# change of a default here, generate it again at the top of the sources with
+# "scripts/build.sh --print-default-preset > CMakePresets.json" (the test
+# PresetsFromDefaultConfig fails while the two differ).
 
 
 # Where the cmake executable is located
 CMAKE="/usr/bin/cmake"
 
+# Compiler selection: 'clang', 'gcc', or '' (leave empty to let CMake choose).
+# Default is 'clang'. Geneva is C++23 and requires GCC >= 15 or Clang >= 22.
+COMPILER="clang"
+
+# The C++ standard library: '' (the default: the compiler's own) or 'libc++' (LLVM's, clang only).
+# On Linux the recommended choice is the default, libstdc++, with gcc and with clang. libc++ is an
+# option for checking portability, for example toward macOS, and needs Boost and Catch2 compiled
+# against it: see INSTALL, "Building against libc++ on Linux".
+STDLIB=""
+
 #
-# The Boost location parameters.
+# The Boost location: the installation prefix of the Boost to build with (the
+# directory with include/boost and lib). Empty lets CMake search the system,
+# where it finds the distribution's Boost packages. A Boost compiled yourself
+# is selected by its prefix, also when the distribution's Boost is installed
+# beside it.
 #
-# NOTE: you need to either leave all three parameters empty, or set
-# the parameter BOOSTROOT, or set both of BOOSTLIBS and BOOSTINCL.
-#
-# If you installed a binary Boost distribution you should first try
-# leaving all three parameters undefined (commented out).
-# If you installed Boost from source using a default installation tree,
-# then it should be enough to set BOOSTROOT to the Boost installation prefix.
-# If CMake is not able to find the Boost headers/libraries correctly,
-# or these are installed at non-standard locations, then you should try
-# to set BOOSTLIBS and BOOSTINCL. The folder BOOSTLIBS should be the
-# location of the libboost_* libraries, and the folder BOOSTINCL should
-# be the location of Boost's 'boost/' headers folder where the file
-# 'version.hpp' is found.
-#
-#BOOSTROOT="/opt/boost"
-#BOOSTLIBS="/usr/lib"
-#BOOSTINCL="/usr/include"
+BOOSTROOT="/opt/boost"
 
 # Specify the root path of your MPI installation i.e. that among others contains the directories lib/ and bin/
 # If empty, CMake searches for a default MPI installation that might not be the desired one if multiple installations exist
 MPIROOT=""
 
-# Build mode must be either 'Release', 'Debug', 'RelWithDebInfo',
-# 'MinSizeRel' or 'Sanitize'. NOTE: the 'Sanitize' setting is experimental!
-# It will default to 'Debug' on unsupported platforms; see
-# http://googletesting.blogspot.ru/2014/06/threadsanitizer-slaughtering-data-races.html
+# Build mode must be either 'Release', 'Debug', 'RelWithDebInfo' or
+# 'MinSizeRel'. A sanitizer build is chosen with SANITIZER below.
 BUILDMODE="Debug"
 
 # Whether to build Geneva with testing code
@@ -84,26 +81,136 @@ BUILDEXAMPLES="1"
 # Whether to build Geneva with benchmarks
 BUILDBENCHMARKS="1"
 
-# Whether to build static code / libraries (experimental!)
-BUILDSTATIC="0"
-
 # Whether compilation information should be emitted
 VERBOSEMAKEFILE="0"
 
 # Where the Geneva library shall go
 INSTALLDIR="/opt/geneva"
 
-# Further linker parameters you might want to provide
+# Further linker parameters you might want to provide; they are passed to the linking of programs,
+# shared libraries and loadable modules alike
 LINKEREXTRAFLAGS=""
 
-# Whether to build MPI consumer
-BUILDMPICONSUMER="1"
+# Whether to build the MPI consumer. It is built as a module of its own, libgemfony-geneva-mpi,
+# next to libgemfony-geneva, and loaded at run time: the "mpi" consumer mnemonic exists when the
+# module and an MPI library are present, and no other Geneva library or program links MPI, so
+# Geneva programs also start on machines without MPI. The module links courtier's MPI library,
+# libgemfony-courtier-mpi, which holds the process's MPI environment.
+# Tri-state: "auto" (build it when MPI for C++ and, with tests, its launcher mpiexec are found;
+# otherwise the configure says why not) | "on" (require them; the configure stops without) | "off".
+BUILDMPICONSUMER="auto"
 
-# Whether to build CUDA examples. Note that this is an experimental feature
-BUILDCUDAEXAMPLES="0"
+# Whether to build the CUDA backend of the batch consumer ("--consumer batch", always built) into
+# the courtier library, registered as the backend "cuda". It is an opt-in add-on: when enabled,
+# courtier carries the CUDA backend (NVRTC linked; the CUDA driver loaded at run time, so a CUDA
+# build starts on machines without a driver); when disabled, no CUDA code is compiled into courtier
+# and "cuda" is not a registered backend. The GPU examples (05-gpu) and the GPU optimisation
+# benchmark are built only when this is enabled. Independent of USECUDARNG (a separate Hap
+# feature). SKIPALLCUDA still forces the backend off.
+# Tri-state: "auto" (use a found CUDA toolkit, else off) | "on" (require CUDA, fail if absent)
+# | "off" (never build it). "0"/"1" are accepted as well.
+BUILDCUDABACKEND="auto"
 
-# Whether to add CUDA-generated random numbers to Hap
-USECUDARNG="1"
+# Whether to build the MQTT transport into the courtier library and expose the "mqtt" consumer
+# mnemonic: server and clients talk through an MQTT broker. It needs Boost.MQTT5, part of Boost since 1.88
+# and so of every Boost Geneva accepts; a Boost without it stops the configure.
+BUILDMQTTCONSUMER="1"
+
+# Whether to instrument all libraries, tests and programs with clang's
+# source-based coverage (needs COMPILER="clang" and the LLVM tools llvm-profdata
+# and llvm-cov; switches CUDA off). After building, "make coverage" runs the
+# tests without the XL ones (in parallel with CTEST_PARALLEL_LEVEL=<n> in the
+# environment), reports the line coverage of each library below
+# <build>/coverage/ and fails when it fell below docs/coverage-baseline.txt.
+# Costs noticeable runtime; leave OFF for production builds.
+WITHCOVERAGE="0"
+
+# Whether to build the fuzz tests (needs COMPILER="clang", whose libFuzzer they
+# use): a libFuzzer program for each of the readers of weft's archives, of the
+# messages of courtier's networked transports, of configuration files and of
+# parameter-scan specifications, each built with AddressSanitizer
+# and UndefinedBehaviorSanitizer, and a short run of each registered as a test
+# with the label "fuzz". Not with SANITIZER="thread". Off for normal builds.
+WITHFUZZTESTS="0"
+
+# Build with a code sanitizer (developer diagnostics). One of:
+#   none       (default) — no sanitizer, normal/production build
+#   thread     — ThreadSanitizer: detects data races
+#   address    — AddressSanitizer: detects memory errors (OOB, use-after-free)
+#   undefined  — UndefinedBehaviorSanitizer
+# When set to anything other than "none", CUDA and the MPI consumer are forced
+# OFF automatically (nvcc cannot compile with -fsanitize; MPI floods TSan), and
+# the whole C++ build is instrumented (much slower, for diagnostics only).
+SANITIZER="none"
+
+# Set to 1 to skip all CUDA compilation entirely — no CUDA examples, no CUDA
+# benchmark, and no CUDA RNG in Hap — even if nvcc is present on the system.
+# All other CUDA settings (CUDA_NVCC, CUDA_ROOT, USECUDARNG) are ignored when
+# this is 1.  Useful when the system CUDA is broken or incompatible.
+SKIPALLCUDA="0"
+
+# By default, CUDA-dependent code (CUDA examples/benchmark, the CUDA RNG backend and the CUDA
+# backend of the batch consumer) is only enabled when BOTH the CUDA toolkit AND the build host's GPU
+# driver support the required CUDA version (>= 13.3). A new toolkit paired with an older driver
+# compiles but fails at runtime in the NVRTC/PTX JIT, so that combination is auto-disabled (the rest
+# of Geneva still builds, with a clear warning). Set FORCECUDA="1" to bypass the DRIVER check and
+# build CUDA code whenever a new-enough toolkit is present, regardless of the build host's driver --
+# intended for build farms / CI where the machine that builds Geneva is not the machine that runs
+# it. The toolkit-version requirement is NOT bypassed.
+FORCECUDA="0"
+
+# CUDA toolkit selection.
+#
+# MINIMUM SUPPORTED CUDA: 13.3.  Geneva is C++23, and 13.3 is the first toolkit
+# whose host front end consumes the C++23 code base; CMake rejects an older
+# toolkit (build without CUDA via SKIPALLCUDA=1 if you only have an older one).
+#
+# Leave both variables empty (the default) to let CMake auto-detect any
+# installed CUDA (it must be >= 13.3).  Set CUDA_NVCC when you have multiple
+# toolkits installed and want to pin a specific one.  CUDAToolkit_ROOT is
+# derived automatically from CUDA_NVCC if left empty, so you usually only
+# need to set the one path.
+#
+# Example — pin a specific >= 13.3 toolkit:
+#   CUDA_NVCC="/usr/local/cuda-13.3/bin/nvcc"
+#   CUDA_ROOT="/usr/local/cuda-13.3"   # optional; derived from CUDA_NVCC if omitted
+#
+# It configures and compiles the whole tree cleanly, including the Boost.Asio-using
+# CUDA examples/benchmark (GCUDAWorker, GCUDAOptBenchmark).
+CUDA_NVCC=""
+CUDA_ROOT=""
+
+# The clang-format for the convention test FormatClean, which checks that the sources follow
+# .clang-format. The tree is formatted with clang-format 23; the test is registered only if this
+# binary (empty: clang-format from the PATH) has that major version, and configure says so if not.
+CLANG_FORMAT=""
+
+# The clang-tidy for the convention test TidyClean and the tidy step of scripts/gate.sh, which
+# check that clang-tidy reports nothing for the sources. The tree is clean with clang-tidy 23; the
+# test is registered only if this binary (empty: clang-tidy from the PATH) has that major version,
+# run-clang-tidy is beside it and the compiler is clang, and configure says so if not.
+CLANG_TIDY=""
+
+# A second cmake, for example the newest release, with which the convention test
+# ConfigureWithSecondCMake configures the sources once more; the test is registered only if one is
+# named here.
+SECOND_CMAKE=""
+
+# Whether to add CUDA-generated random numbers to Hap.
+# Note: enabling this makes the Hap library depend on the CUDA runtime, so
+# programs linked with Geneva become less portable (CUDA toolkit required).
+# CUDA examples and benchmarks are built automatically when nvcc is found,
+# independently of this setting.
+# Tri-state: "auto" (use a found CUDA toolkit, else the SIMD/CPU RNG engine) | "on"
+# (require CUDA, fail if absent) | "off" (never use CUDA). "0"/"1" are accepted as well.
+USECUDARNG="auto"
+
+# Selects the source the default Gem::Hap::GRandom proxy draws from (compile-time -- exactly one
+# backend exists in a given build):
+#   "queue"      -> the central factory package queue (the default; producers may bulk-fill via cuRAND/SIMD)
+#   "local"      -> a per-proxy engine seeded by the factory (CPU-only, contention-free fallback)
+# The other source stays usable explicitly via GRandomT<RandomSource::...>; this only sets the alias.
+RANDOMSOURCE="queue"
 
 # Further CMake parameters you might want to provide; these
 # will be passed 'verbatim' to CMake's command line
@@ -111,26 +218,4 @@ CMAKEEXTRAFLAGS=""
 
 # Further compiler parameters you might want to provide, for instance
 # for turning on/off compiler warnings use "-Wextra -Wno-parentheses"
-# See below for a number of "specialist flags" triggering different
-# behaviour of the compiled Geneva library collection.
 CXXEXTRAFLAGS=""
-
-# "Specialist flags" available to fine-tune the behaviour of the Geneva library collection.
-# Add to CXXEXTRAFLAGS in order to activate.
-#
-# -DGENEVA_COMMON_BOUNDED_BUFFER_USE_NOTIFY_ALL :
-# Use notify_all instead of "notify_one" for condition variable in GBoundedBufferT
-# -DGENEVA_HAP_RANDOM_FACTORY_DEFAULT_ARRAY_SIZE <unsigned integer>:
-# The size of a single buffer produced by the random factory
-# -DGENEVA_HAP_RANDOM_FACTORY_DEFAULT_BUFFER_SIZE <unsigned integer>:
-# The default size of the thread-safe buffer used to store random number packages
-# -DGENEVA_COMMON_DEFAULT_BUFFER_SIZE <unsigned integer>:
-# The default size of a general thread-safe buffer
-# -DGENEVA_HAP_RANDOM_FACTORY_DEFAULT_PUT_WAIT <unsigned integer>:
-# The maximum timed wait for put operations in the GRandom-Fractory random queue in milliseconds
-# -DGENEVA_HAP_RANDOM_FACTORY_DEFAULT_GET_WAIT <unsigned integer>:
-# The maximum timed wait for get operations in the GRandom-Fractory random queue in milliseconds
-# -DGENEVA_HAP_RANDOM_FACTORY_SEEDQUEUE_PUT_WAIT <unsigned integer>:
-# The maximum timed wait for put operations in the GRandom-Fractory seed queue in milliseconds
-# -DGENEVA_HAP_RANDOM_FACTORY_SEED_VECTOR_SIZE <unsigned integer>
-# The size of the vector with seeds

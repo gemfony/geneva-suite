@@ -1,0 +1,150 @@
+/********************************************************************************
+ *
+ * This file is part of the Geneva library collection. The following license
+ * applies to this file:
+ *
+ * ------------------------------------------------------------------------------
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ------------------------------------------------------------------------------
+ *
+ * Note that other files in the Geneva library collection may use a different
+ * license. Please see the licensing information in each file.
+ *
+ ********************************************************************************
+ *
+ * See the NOTICE file in the top-level directory of the Geneva library
+ * collection for a list of contributors and copyright information.
+ *
+ ********************************************************************************/
+
+#include "GTestIndividual3.hpp"
+#include "common/GChecks.hpp"
+#include "common/GCommonMathHelperFunctionsT.hpp"
+#include "common/GExceptions.hpp"
+#include "common/GExpectationChecksT.hpp"
+#include "common/GLogger.hpp"
+#include "geneva/genome/GGenome.hpp"
+#include "geneva/genome/GGenomeBuilder.hpp"
+#include <algorithm>
+#include <cstddef>
+#include <functional>
+#include <memory>
+#include <ranges>
+#include <vector>
+
+namespace Gem::Geneva::Individuals {
+
+constexpr std::size_t GTI_DEFAULT_N_ITEMS = 300;
+
+/******************************************************************************/
+/**
+ * @brief The default constructor
+ *
+ * Builds a flat genome of GTI_DEFAULT_N_ITEMS records of ten
+ * constrained doubles each and random-initialises all parameters within their bounds.
+ */
+GTestIndividual3::GTestIndividual3() {
+    using namespace Gem::Geneva;
+
+    // Build a flat genome of GTI_DEFAULT_N_ITEMS records, each holding 10 constrained doubles in the order
+    // a[2], b, c[3], d[3], e. A multi-value field becomes one shared-sigma group; a standalone field
+    // its own group. This parameter order is a positional contract, so getPlainData() reads it
+    // positionally.
+    // Structure only -- this individual is never adapted (it is a genome / slot-scratch test fixture), so
+    // no adaptor is attached and no OA adaption config is authored for it.
+    Genome::GGenomeBuilder bld;
+
+    for(std::size_t i_cnt = 0; i_cnt < GTI_DEFAULT_N_ITEMS; i_cnt++) {
+        bld.add<double>(2, Genome::Bounds{0., 1.});          // a: middle of the circle
+        bld.add<double>(Genome::Bounds{0., 0.3}).init(0.);   // b
+        bld.add<double>(3, Genome::Bounds{0., 1.});          // c: three angles
+        bld.add<double>(3, Genome::Bounds{0., 1.});          // d: three colors
+        bld.add<double>(Genome::Bounds{0.3, 0.6}).init(0.3); // e: alpha channel
+    }
+
+    this->setGenome(bld.build());
+
+    // Per-parameter random initialization within bounds.
+    this->randomInit(ActivityMode::ALL);
+}
+
+/******************************************************************************/
+/**
+ * @brief The copy constructor
+ */
+GTestIndividual3::GTestIndividual3(const GTestIndividual3 &) = default;
+
+/******************************************************************************/
+/**
+ * @brief The standard destructor
+ */
+GTestIndividual3::~GTestIndividual3() = default;
+
+/******************************************************************************/
+/**
+ * @brief The actual fitness calculation takes place here.
+ *
+ * Computes the sum of the squares of all double parameters (a parabola).
+ *
+ * @return The fitness as a one-element vector (single criterion)
+ */
+std::vector<double> GTestIndividual3::evaluate() const {
+    // We just calculate the square of all double values
+    auto const par_vec = this->parameterValues<double>();
+
+    // Calculate the value of the parabola
+    return {std::ranges::fold_left(
+        par_vec | std::views::transform([](double x) { return Gem::Common::gsquared(x); }),
+        0.,
+        std::plus{}
+    )};
+}
+
+/******************************************************************************/
+/**
+ * @brief Get all data members of this class as a plain array
+ *
+ * Streamlines the genome's doubles and copies them, narrowed to float, into a freshly allocated array
+ * (with an array deleter), record by record.
+ *
+ * @return A shared pointer to a float array of size 10 * GTI_DEFAULT_N_ITEMS holding all parameter values
+ */
+std::shared_ptr<float[]> GTestIndividual3::getPlainData() const {
+    using namespace Gem::Geneva;
+
+    // The flat genome stores the 10 doubles of each record contiguously, in the order
+    // a[0], a[1], b, c[0..2], d[0..2], e. So record i's field k sits at flat position i*10 + k --
+    // a straight positional copy, no per-field decoding.
+    auto const par_vec = this->parameterValues<double>();
+
+    Gem::Common::checkThat(
+        par_vec.size() == 10 * GTI_DEFAULT_N_ITEMS,
+        "Invalid number of double parameters ",
+        par_vec.size(),
+        " / ",
+        10 * GTI_DEFAULT_N_ITEMS
+    );
+
+    // make_shared for an array builds a shared_ptr<float[]> that releases it with delete[]
+    auto result = std::make_shared<float[]>(10 * GTI_DEFAULT_N_ITEMS);
+    for(std::size_t m = 0; m < 10 * GTI_DEFAULT_N_ITEMS; m++) {
+        result[m] = Gem::Common::narrow<float>(par_vec[m]);
+    }
+
+    // Let the audience know
+    return result;
+}
+
+/******************************************************************************/
+
+} /* namespace Gem::Geneva::Individuals */

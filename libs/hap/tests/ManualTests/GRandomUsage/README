@@ -1,0 +1,12 @@
+GRandomUsage draws numbers from a range of distributions through one random
+number proxy (QUEUE or LOCAL) and writes a ROOT macro (see http://root.cern.ch)
+that plots them: the shapes of the distributions, the bounds of uniform reals and
+integers, the share of true values of weighted coins, and the correlation of
+successive draws. The numbers of a QUEUE proxy are produced by the producer
+threads of the global random factory; the proxy only hands them out.
+
+Look at the plots with
+
+root -l randomResult.C
+
+(randomResult.C is the default of --result_file.)

@@ -1,0 +1,248 @@
+{
+    "header": {
+        "comment": [
+            "This configuration file was automatically created by GParserBuilder"
+        ]
+    },
+    "n_adaption_threads": {
+        "comment": [
+            "0: one per hardware thread assigned to the process. The number of threads",
+            "used to simultaneously adapt and recombine individuals. A small problem",
+            "may run slightly faster with a small fixed number; lower it when clients",
+            "or MPI ranks share the host"
+        ],
+        "default": 0,
+        "value": 0
+    },
+    "max_iterations": {
+        "comment": [
+            "0: none. The maximum allowed number of iterations"
+        ],
+        "default": 1000,
+        "value": 1000
+    },
+    "min_iterations": {
+        "comment": [
+            "0: none. The minimum number of iterations. It comes first: until it is",
+            "reached, only a stop request and the termination file end the run; the",
+            "maxima of iterations, evaluations and duration, the stall limit and the",
+            "quality threshold wait for it"
+        ],
+        "default": 0,
+        "value": 0
+    },
+    "max_stall_iterations": {
+        "comment": [
+            "0: none. The maximum number of iterations without improvement, after",
+            "which the run stops"
+        ],
+        "default": 20,
+        "value": 20
+    },
+    "max_evaluations": {
+        "comment": [
+            "0: none. The maximum number of evaluations of the run. It ends",
+            "after the last iteration that keeps within it; an iteration is never cut.",
+            "min_iterations and min_duration come first: until both are reached the",
+            "run goes on, beyond this limit if need be"
+        ],
+        "default": 0,
+        "value": 0
+    },
+    "termination_file": {
+        "comment": [
+            "null: no such file. The name of a file which, when modified after the",
+            "start of an optimization run, ends the run after the current iteration",
+            "(\"touch\" the file to end the run)"
+        ],
+        "default": null,
+        "value": null
+    },
+    "report_interval": {
+        "comment": [
+            "0: none. The number of iterations after which a report should be issued"
+        ],
+        "default": 1,
+        "value": 1
+    },
+    "n_record_best_individuals": {
+        "comment": [
+            "0: no limit. How many \"best\" individuals are recorded in each iteration.",
+            "Without a limit the global archive keeps every distinct individual",
+            "offered to it, in the Pareto modes of the evolutionary algorithm the",
+            "non-dominated individuals of the whole run."
+        ],
+        "default": 10,
+        "value": 10
+    },
+    "checkpoint": {
+        "interval": {
+            "comment": [
+                "-1: at every improvement, 0: never. The number of iterations after which",
+                "a checkpoint is written"
+            ],
+            "default": 0,
+            "value": 0
+        },
+        "directory": {
+            "comment": [
+                "The directory of the checkpoint files, created when the first one",
+                "is written"
+            ],
+            "default": "./checkpoints/",
+            "value": "./checkpoints/"
+        },
+        "base_name": {
+            "comment": [
+                "The significant part of a checkpoint's file name"
+            ],
+            "default": "geneva.cp",
+            "value": "geneva.cp"
+        },
+        "overwrite": {
+            "comment": [
+                "Whether a new checkpoint file replaces the last one"
+            ],
+            "default": true,
+            "value": true
+        },
+        "format": {
+            "comment": [
+                "The format of the checkpoint files: BINARY or JSON"
+            ],
+            "names": [
+                "BINARY",
+                "JSON"
+            ],
+            "default": "JSON",
+            "value": "JSON"
+        }
+    },
+    "quality_threshold": {
+        "comment": [
+            "null: no threshold. A raw fitness; the run stops once the best fitness",
+            "equals it or is better"
+        ],
+        "default": null,
+        "value": null
+    },
+    "max_duration": {
+        "comment": [
+            "0: none. The maximum duration of the run, in the format",
+            "hours:minutes:seconds. min_iterations and min_duration come first: until",
+            "both are reached the run goes on, beyond this duration if need be"
+        ],
+        "default": "00:00:00",
+        "value": "00:00:00"
+    },
+    "min_duration": {
+        "comment": [
+            "0: none. The minimum duration of the run, in the format",
+            "hours:minutes:seconds. It comes first: until it has passed, only a stop",
+            "request and the termination file end the run; the maxima of iterations,",
+            "evaluations and duration, the stall limit and the quality threshold wait",
+            "for it"
+        ],
+        "default": "00:00:00",
+        "value": "00:00:00"
+    },
+    "emit_termination_reason": {
+        "comment": [
+            "Whether the reason for the termination is emitted (true / false)"
+        ],
+        "default": true,
+        "value": true
+    },
+    "n_starting_points": {
+        "comment": [
+            "The number of simultaneous conjugate gradient descents"
+        ],
+        "default": 1,
+        "value": 1
+    },
+    "finite_step": {
+        "comment": [
+            "The size of the adjustment in the difference quotient,",
+            "specified in per mill of the allowed or expected value",
+            "range of a parameter"
+        ],
+        "default": 1E-3,
+        "value": 1E-3
+    },
+    "step_size": {
+        "comment": [
+            "The size of the INITIAL trial step along the search direction",
+            "(in per mill of the value range); the line search then refines it"
+        ],
+        "default": 1E-1,
+        "value": 1E-1
+    },
+    "gradient_method": {
+        "comment": [
+            "The search-direction rule: CONJUGATE_PR_PLUS = Polak-Ribiere+ conjugate gradient",
+            "(the default), STEEPEST_DESCENT = plain steepest descent (the former \"gd\"),",
+            "CONJUGATE_FR = Fletcher-Reeves, CONJUGATE_HS = Hestenes-Stiefel+,",
+            "CONJUGATE_DY = Dai-Yuan, LBFGS = L-BFGS (limited-memory quasi-Newton)"
+        ],
+        "names": [
+            "CONJUGATE_PR_PLUS",
+            "STEEPEST_DESCENT",
+            "CONJUGATE_FR",
+            "CONJUGATE_HS",
+            "CONJUGATE_DY",
+            "LBFGS"
+        ],
+        "default": "CONJUGATE_PR_PLUS",
+        "value": "CONJUGATE_PR_PLUS"
+    },
+    "lbfgs_memory": {
+        "comment": [
+            "The L-BFGS history size m (number of (s, y) curvature pairs kept per starting",
+            "point); only used when gradient_method = LBFGS. Larger m approximates the inverse",
+            "Hessian better at the cost of m*n storage and O(m*n) work per iteration"
+        ],
+        "default": 10,
+        "value": 10
+    },
+    "central_differences": {
+        "comment": [
+            "Use the O(h^2) central-difference gradient (two probe evaluations per direction)",
+            "instead of the default O(h) forward difference (one probe). More accurate,",
+            "but doubles the per-iteration evaluation cost"
+        ],
+        "default": false,
+        "value": false
+    },
+    "error_estimation": {
+        "comment": [
+            "MINUIT-style parameter-error estimate at convergence:",
+            "NONE (default), DIAGONAL = diagonal (parabolic) errors,",
+            "FULL = full Hessian -> covariance (small dimension only),",
+            "MINOS = asymmetric (profiled) errors (small dimension only)"
+        ],
+        "names": [
+            "NONE",
+            "DIAGONAL",
+            "FULL",
+            "MINOS"
+        ],
+        "default": "NONE",
+        "value": "NONE"
+    },
+    "error_definition": {
+        "comment": [
+            "The MINUIT error definition UP: the objective increase",
+            "defining one standard deviation (1 = chi^2, 0.5 = -logL)"
+        ],
+        "default": 1E0,
+        "value": 1E0
+    },
+    "max_failed_retries": {
+        "comment": [
+            "0: the first failure ends the run. How often a failed evaluation is",
+            "evaluated again before the run ends"
+        ],
+        "default": 0,
+        "value": 0
+    }
+}

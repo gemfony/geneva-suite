@@ -1,0 +1,103 @@
+The Geneva project template
+===========================
+
+This directory is a complete, self-contained project that may be
+directly used as the basis for your own optimization problems. In
+order to adapt it to your needs, it is recommended to start from the
+GStarterIndividual-code in this directory.
+
+Note that the project template is not the shortest possible introduction to
+Geneva. If you are entirely new to it, work through the examples in
+../examples/ first (ordered by topic, starting with
+01-getting-started/quickstart) and read the manual.
+
+The project template is in contrast targeted at situations, where already
+serious optimization problems should be tackled. It therefore contains
+already some advanced code, such as an optimization monitor (optional,
+it is needed if you want to find out more about the inner workings of
+your individuals and/or Geneva).
+
+--------------------------------------------------------------------
+Standalone build (the canonical downstream template)
+--------------------------------------------------------------------
+
+Unlike the examples, the project template is NOT built by the
+in-tree Geneva build. It ships with the sources as the canonical
+template that demonstrates how an external project consumes an
+*installed* Geneva via find_package(Geneva) and links the
+Geneva::geneva imported target. You can copy this entire directory out
+of the Geneva tree and use it as the starting point for your own
+project.
+
+1. Build and install Geneva first (the install step is required --
+   the standalone build needs an installed Geneva, not just a build
+   tree):
+
+       cd /your/geneva/build
+       make -j$(nproc)
+       make install            # installs to CMAKE_INSTALL_PREFIX
+
+2. Configure and build the project template out-of-tree, pointing CMake at
+   the Geneva install prefix:
+
+       cd /path/to/libs/geneva/project-template
+       mkdir build && cd build
+       cmake -DCMAKE_PREFIX_PATH=<geneva-install-prefix> ..
+       make
+
+   GENEVA_ROOT may be used as an alternative to CMAKE_PREFIX_PATH:
+
+       cmake -DGENEVA_ROOT=<geneva-install-prefix> ..
+
+   The build finds the installed CMake config package
+   (find_package(Geneva CONFIG)). If Boost is in a non-standard location,
+   also pass -DBOOST_ROOT=<boost-prefix>.
+
+3. GStarter runs from the build directory as it is: CMake gives it a run
+   path to the libraries of the Geneva installation (and of Boost) it was
+   built against.
+
+       ./GStarter --help
+       ./GStarter -a "ea(adaption=../GStarterAdaption.json)"
+
+   GStarterAdaption.json, the adaption file of this project, says how
+   the evolutionary algorithm changes the parameters (a Gauss adaptor on
+   every one, with its numbers). It belongs to the algorithm, not to the
+   individual, and is named with it; without it the algorithm derives a
+   default from the genome and says so in its log.
+
+   The same individual is also built as a module, libGStarterIndividual.so,
+   which Geneva's installed generic optimizer runs without a program of
+   your own:
+
+       <geneva-install-prefix>/bin/geneva-optimize --individual ./libGStarterIndividual.so \
+           -a "ea(adaption=../GStarterAdaption.json)"
+
+   "make install" of this project removes that run path; to keep it,
+   configure with -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON (the INSTALL file
+   of Geneva, "Finding the libraries at run time on Linux", has the
+   alternatives).
+
+   The project template expects its configuration files under ./config; they are
+   materialized into the build tree from the code's registered defaults
+   right after the build (GEM_MATERIALIZE_CONFIGS, exported by the
+   installed Geneva CMake package), so no hand-maintained config files
+   are shipped.
+
+--------------------------------------------------------------------
+Optional unit test
+--------------------------------------------------------------------
+
+The unit test under Tests/UnitTests runs the standard tests of the
+installed collection (the header common/testing/GStandardTests.hpp)
+on GStarterIndividual -- construction, copying, cloning, loading and
+(de-)serialization -- and the individual's own test cases. The
+standard tests change the individual with its modifyForTest()
+function first, so that a copy or round-trip that loses a member
+shows. It also runs checkIndividual<GStarterIndividual>() (the header
+geneva/testing/GIndividualTests.hpp), the tests of what only a problem
+class can get wrong: evaluate() gives the same results twice and as
+many as the class declares, a clone and a copy through either archive
+evaluate alike, a random start stays inside the bounds, and the class
+is registered. The test target is built when Catch2 v3 is found;
+otherwise it is skipped with a STATUS message.

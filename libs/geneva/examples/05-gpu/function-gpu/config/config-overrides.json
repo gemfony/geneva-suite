@@ -1,0 +1,8 @@
+{
+    "GOptimizer.json": {
+        "consumer": "batch"
+    },
+    "GCUDABackend.json": {
+        "kernel_path": "./kernels/function_eval.cu"
+    }
+}
