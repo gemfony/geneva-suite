@@ -989,13 +989,13 @@ Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public s
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable ErrorEstimationMode error_estimation = ErrorEstimationMode::NONE
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::allValues()
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable GradientMethod gradient_method = GradientMethod::CONJUGATE_PR_PLUS
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable bool central_differences = false
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable double error_definition = 1.
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable double finite_step = 0.001
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable double step_size = 0.1
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable std::size_t lbfgs_memory = 10
-Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable std::size_t max_failed_retries = 0
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable std::size_t n_starting_points = 1
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public void check() const
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithm: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmT<GEvolutionaryAlgorithm, GParentChildAlgorithm>
@@ -1033,6 +1033,7 @@ Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public stal
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public variable Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::population()
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public variable SortingMode sorting_mode = SortingMode::MU_COMMA_NU_SINGLE
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public variable StepControl step_control = StepControl::SELF_ADAPT_SCALED
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public variable bool recombine_sigma = true

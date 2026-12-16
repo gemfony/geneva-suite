@@ -112,6 +112,7 @@ constexpr Gem::Geneva::Genome::AuxKey AUX_KEY_CGD_LBFGS_COUNT =
  */
 void GConjugateGradientDescentSettings::check() const {
     GOptimizationAlgorithmSettings::check();
+    submission.check();
     checkThat(
         n_starting_points > 0,
         "n_starting_points is ",

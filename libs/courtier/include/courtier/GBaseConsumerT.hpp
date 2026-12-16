@@ -204,7 +204,7 @@ public:
     GBatchOutcome processBatch(std::span<item_ptr> items, const GSubmissionPolicy &policy) {
         using Gem::Courtier::ProcessingStatus;
 
-        checkPolicy(policy);
+        policy.check();
 
         GBatchOutcome outcome;
         const std::size_t n = items.size();
@@ -330,39 +330,6 @@ public:
             }
         }
         return outcome;
-    }
-
-    /***************************************************************************/
-    /**
-     * @brief Refuses a policy whose values do not fit, or that asks for what is not handled yet:
-     * giving an item up after its copies (OnCopiesUsedUp::GIVE_UP) and a time the user states
-     * (overdue_after)
-     * @param policy The policy
-     * @throws Gem::Common::GException naming the case
-     */
-    static void checkPolicy(const GSubmissionPolicy &policy) {
-        Gem::Common::checkThat(
-            policy.min_returned_share > 0. && policy.min_returned_share <= 1.,
-            "The submission policy's min_returned_share ",
-            policy.min_returned_share,
-            " is not in ]0, 1]"
-        );
-        Gem::Common::checkThat(
-            policy.overdue_factor > 0.,
-            "The submission policy's overdue_factor ",
-            policy.overdue_factor,
-            " is not positive"
-        );
-        Gem::Common::checkThat(
-            policy.on_copies_used_up == OnCopiesUsedUp::WAIT,
-            "The submission policy asks to give an item up after its copies "
-            "(on_copies_used_up GIVE_UP); this version only waits (WAIT)"
-        );
-        Gem::Common::checkThat(
-            not policy.overdue_after.has_value(),
-            "The submission policy states a time after which an item is overdue (overdue_after); "
-            "this version only takes the estimate from the measured return times (leave it not set)"
-        );
     }
 
 protected:

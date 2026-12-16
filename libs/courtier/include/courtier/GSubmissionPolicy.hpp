@@ -39,7 +39,9 @@
 #include <string_view>
 #include <utility>
 
+#include "common/GChecks.hpp"
 #include "common/GCommonEnums.hpp"
+#include "common/GSettings.hpp"
 #include "courtier/GCourtierEnums.hpp" // SUBMISSION_UUID_TYPE
 
 namespace Gem::Courtier {
@@ -97,7 +99,9 @@ constexpr auto gem_enum_names(OnCopiesUsedUp) {
  *
  * Two presets cover the producers of an optimization: allValues() for one that needs every value
  * (a gradient descent) and population() for one that goes on with most of a population (an
- * evolutionary algorithm). Their numbers are first choices, to be measured.
+ * evolutionary algorithm). Their numbers are first choices, to be measured. An algorithm holds its
+ * policy as a block "submission" of its settings (keys()), so that a user may change its fields in
+ * the configuration file or set the whole struct in code.
  */
 //! [courtier-submission-policy#2]
 struct GSubmissionPolicy {
@@ -167,6 +171,104 @@ struct GSubmissionPolicy {
             .keep_late_returns = true,
             .submitter = {0, 0}
         };
+    }
+
+    /**
+     * @brief The keys of the block "submission" of an algorithm's configuration file
+     * (Gem::Common::GSettings.hpp; the submitter is no setting)
+     * @return The description
+     */
+    static auto keys() {
+        using Gem::Common::setting;
+        using S = GSubmissionPolicy;
+        return std::make_tuple(
+            setting(
+                "min_returned_share",
+                &S::min_returned_share,
+                "The share of a batch that must be back before it may close (1: all), in ]0, 1].\n"
+                "Below 1 a batch also closes when its time limit has passed AND this share is "
+                "back"
+            ),
+            setting(
+                "overdue_basis",
+                &S::overdue_basis,
+                "The figure of the recent return times an item is compared with: LONGEST,\n"
+                "MEDIAN or MEAN"
+            ),
+            setting(
+                "overdue_factor",
+                &S::overdue_factor,
+                "An item is overdue after this times the basis (> 0)"
+            ),
+            setting(
+                "overdue_after",
+                &S::overdue_after,
+                "null: the estimate from the return times (the only form handled yet). A time in\n"
+                "milliseconds after which an item is overdue"
+            ),
+            setting(
+                "max_copies",
+                &S::max_copies,
+                "0: none. The copies of an overdue item that go to a free client, one after\n"
+                "another; the first result counts"
+            ),
+            setting(
+                "on_copies_used_up",
+                &S::on_copies_used_up,
+                "What happens when the copies are used up: WAIT (the only form handled yet), with\n"
+                "a log line at intervals, or GIVE_UP"
+            ),
+            setting(
+                "max_failed_retries",
+                &S::max_failed_retries,
+                "0: none. How often an item whose evaluation reported an error is evaluated again"
+            ),
+            setting(
+                "keep_late_returns",
+                &S::keep_late_returns,
+                "Whether a result that comes back after its batch closed is kept for the\n"
+                "algorithm"
+            )
+        );
+    }
+
+    /**
+     * @brief Refuses values that do not fit, and what is not handled yet: giving an item up after
+     * its copies (OnCopiesUsedUp::GIVE_UP) and a stated time (overdue_after)
+     * @throws Gem::Common::GException naming the case
+     */
+    void check() const {
+        Gem::Common::checkThat(
+            min_returned_share > 0. && min_returned_share <= 1.,
+            "The submission policy's min_returned_share ",
+            min_returned_share,
+            " is not in ]0, 1]"
+        );
+        Gem::Common::checkThat(
+            overdue_factor > 0.,
+            "The submission policy's overdue_factor ",
+            overdue_factor,
+            " is not positive"
+        );
+        Gem::Common::checkThat(
+            on_copies_used_up == OnCopiesUsedUp::WAIT,
+            "The submission policy asks to give an item up after its copies "
+            "(on_copies_used_up GIVE_UP); this version only waits (WAIT)"
+        );
+        Gem::Common::checkThat(
+            not overdue_after.has_value(),
+            "The submission policy states a time after which an item is overdue (overdue_after); "
+            "this version only takes the estimate from the measured return times (leave it null)"
+        );
+    }
+
+    /**
+     * @brief Serializes the policy, each setting under its key (not the submitter)
+     * @param ar The archive
+     */
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned int /* version */) {
+        Gem::Common::serializeSettings(ar, *this);
     }
 
     /** @brief Compares two policies @return Whether they are equal */

@@ -139,6 +139,7 @@ static void checkPopulationFits(GEvolutionaryAlgorithmSettings const &s, std::si
  */
 void GEvolutionaryAlgorithmSettings::check() const {
     GParentChildSettings::check();
+    submission.check();
     checkPopulationFits(*this, population_size);
     checkThat(
         metropolis_temperature > 0.,

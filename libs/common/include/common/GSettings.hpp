@@ -98,8 +98,9 @@
  * std::array of one, or a std::optional of one: a value that may be "not set", JSON null in the
  * file (an empty string is refused there), the option left out on the command line, where the
  * help shows no default. Members of scalar kinds may share a group key in the file
- * (settingGroup()); nested groups and nested structs are not supported: the parser has no such
- * entry, and nothing needs one.
+ * (settingGroup()). A member that is a settings struct itself, of plain setting() entries, stands
+ * under a key of its own as such a group (settingBlock()); deeper nesting is not supported: the
+ * parser has no such entry, and nothing needs one.
  *
  * Where the keys are known only at run time, a GSettingsListT holds the description as data; the
  * same functions take it in place of keys().
@@ -550,6 +551,150 @@ template <typename... entry_type>
 
 /******************************************************************************/
 /**
+ * @brief A member of a settings struct that is a settings struct itself (it has a keys() of plain
+ * setting() entries): the configuration file holds its entries under one key
+ * (`"label": { "first": {...}, ... }`), as a group (settingGroup()); on the command line each is an
+ * option named label_key; a key of setSettingValue() is "label/key". The member is (de)serialized
+ * as a whole, under the label, through its own serialize(). Made by settingBlock().
+ *
+ * @tparam struct_type The settings struct (a derived struct may use its base's entries)
+ * @tparam block_type The type of the member, a settings struct with keys()
+ */
+template <typename struct_type, typename block_type>
+class GSettingBlockT {
+public:
+    /** @brief The settings struct */
+    using owner_type = struct_type;
+    /** @brief The type of the member */
+    using member_type = block_type;
+
+    /**
+     * @brief Binds a key to a member that is a settings struct
+     * @param label The key of the block in the file
+     * @param member The member
+     */
+    GSettingBlockT(std::string label, block_type struct_type::*member)
+      : label_(std::move(label))
+      , member_(member) { /* nothing */
+    }
+
+    /** @brief The key of the block @return It */
+    [[nodiscard]] const std::string &key() const {
+        return label_;
+    }
+    /** @brief The member that is the block @return The pointer to the member */
+    [[nodiscard]] block_type struct_type::*block() const {
+        return member_;
+    }
+
+private:
+    friend struct Detail::GSettingAccess;
+
+    /** @brief Calls @p f with every entry of the block @param f The function, called as f(entry) */
+    template <typename function_type>
+    void each(const function_type &f) const {
+        std::apply([&f](const auto &...entry) { (f(entry), ...); }, block_type::keys());
+    }
+
+    /**
+     * @brief Registers the block's members as one group of the file
+     * @param gpb The parser @param settings The struct @param defaults The struct whose members
+     * are the defaults
+     */
+    template <typename target_type>
+    void
+    registerFile(GParserBuilder &gpb, target_type &settings, const target_type &defaults) const {
+        std::apply(
+            [&](const auto &...entry) {
+                const std::vector<std::string> names{entry.key()...};
+                const std::vector<std::string> comments{entry.comment()...};
+                block_type &block = settings.*member_;
+                const block_type &default_block = defaults.*member_;
+                gpb.registerFileGroup<
+                    typename std::remove_cvref_t<decltype(entry)>::member_type...>(
+                    label_,
+                    names,
+                    std::make_tuple(default_block.*entry.member()...),
+                    [&block, members = std::make_tuple(entry.member()...)](
+                        std::remove_cvref_t<decltype(entry)>::member_type... values
+                    ) {
+                        std::apply(
+                            [&](auto... member) { ((block.*member = std::move(values)), ...); },
+                            members
+                        );
+                    },
+                    Gem::Common::VAR_IS_ESSENTIAL,
+                    comments
+                );
+            },
+            block_type::keys()
+        );
+    }
+    /**
+     * @brief Registers the block's members as command-line options named label_key
+     * @param gpb The parser @param settings The struct @param prefix Put before the names
+     */
+    template <typename target_type>
+    void registerCL(GParserBuilder &gpb, target_type &settings, const std::string &prefix) const {
+        each([&](const auto &entry) {
+            Detail::GSettingAccess::registerCL(
+                entry,
+                gpb,
+                settings.*member_,
+                prefix + label_ + "_"
+            );
+        });
+    }
+    /**
+     * @brief Merges the block's members (see GSettingT::merge()) @param gpb The parser after its
+     * parse @param parsed The parsed struct @param target The target @param prefix Put before the
+     * names
+     */
+    template <typename target_type>
+    void merge(
+        const GParserBuilder &gpb,
+        const target_type &parsed,
+        target_type &target,
+        const std::string &prefix
+    ) const {
+        each([&](const auto &entry) {
+            Detail::GSettingAccess::merge(
+                entry,
+                gpb,
+                parsed.*member_,
+                target.*member_,
+                prefix + label_ + "_"
+            );
+        });
+    }
+    /**
+     * @brief Serializes the block as a whole, under its label
+     * @param ar The archive @param settings The struct
+     */
+    template <typename archive_type, typename target_type>
+    void serialize(archive_type &ar, target_type &settings) const {
+        ar &Gem::Weft::makeNvp(label_.c_str(), settings.*member_);
+    }
+
+    std::string label_;               ///< The key of the block
+    block_type struct_type::*member_; ///< The member
+};
+
+/******************************************************************************/
+/**
+ * @brief An entry for a member that is a settings struct itself (see GSettingBlockT)
+ * @param label The key of the block
+ * @param member The member
+ * @return The entry
+ */
+template <typename struct_type, typename block_type>
+[[nodiscard]] GSettingBlockT<struct_type, block_type>
+settingBlock(std::string label, block_type struct_type::*member) {
+    return GSettingBlockT<struct_type, block_type>(std::move(label), member);
+}
+
+/******************************************************************************/
+/**
  * @brief A description built at run time: a list of entries whose keys are known only when the
  * program runs (keys generated from data, say). Each entry is a setting() of a member, or a key
  * bound to a getter and a setter of the struct (add()). The functions of this header take it in
@@ -754,6 +899,11 @@ void forEachKeyedMember(settings_type &settings, const function_type &f) {
     forEachSetting(std::remove_const_t<settings_type>::keys(), [&settings, &f](const auto &entry) {
         if constexpr(requires { entry.member(); }) {
             f(entry.key(), settings.*entry.member());
+        }
+        else if constexpr(requires { entry.block(); }) {
+            GSettingAccess::each(entry, [&settings, &f, &entry](const auto &inner) {
+                f(entry.key() + "/" + inner.key(), (settings.*entry.block()).*inner.member());
+            });
         }
         else {
             GSettingAccess::each(entry, [&settings, &f, &entry](const auto &inner) {

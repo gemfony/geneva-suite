@@ -38,7 +38,6 @@ GConjugateGradientDescent.json: gradient_method enum CONJUGATE_PR_PLUS|STEEPEST_
 GConjugateGradientDescent.json: lbfgs_memory integer
 GConjugateGradientDescent.json: max_duration string
 GConjugateGradientDescent.json: max_evaluations integer
-GConjugateGradientDescent.json: max_failed_retries integer
 GConjugateGradientDescent.json: max_iterations integer
 GConjugateGradientDescent.json: max_stall_iterations integer
 GConjugateGradientDescent.json: min_duration string
@@ -49,6 +48,14 @@ GConjugateGradientDescent.json: n_starting_points integer
 GConjugateGradientDescent.json: quality_threshold null
 GConjugateGradientDescent.json: report_interval integer
 GConjugateGradientDescent.json: step_size number
+GConjugateGradientDescent.json: submission.keep_late_returns bool
+GConjugateGradientDescent.json: submission.max_copies integer
+GConjugateGradientDescent.json: submission.max_failed_retries integer
+GConjugateGradientDescent.json: submission.min_returned_share number
+GConjugateGradientDescent.json: submission.on_copies_used_up enum WAIT|GIVE_UP
+GConjugateGradientDescent.json: submission.overdue_after null
+GConjugateGradientDescent.json: submission.overdue_basis enum LONGEST|MEDIAN|MEAN
+GConjugateGradientDescent.json: submission.overdue_factor number
 GConjugateGradientDescent.json: termination_file null
 GEvolutionaryAlgorithm.json: amalgamation_probability number
 GEvolutionaryAlgorithm.json: checkpoint.base_name string
@@ -79,6 +86,14 @@ GEvolutionaryAlgorithm.json: report_interval integer
 GEvolutionaryAlgorithm.json: sorting_mode enum MU_PLUS_NU_SINGLE|MU_COMMA_NU_SINGLE|MU_COMMA_NU_KEEP_BEST_SINGLE|MU_PLUS_NU_PARETO|MU_COMMA_NU_PARETO|METROPOLIS_SINGLE
 GEvolutionaryAlgorithm.json: stall_counter_threshold integer
 GEvolutionaryAlgorithm.json: step_control enum SELF_ADAPT|SELF_ADAPT_SCALED|ONE_FIFTH|CSA
+GEvolutionaryAlgorithm.json: submission.keep_late_returns bool
+GEvolutionaryAlgorithm.json: submission.max_copies integer
+GEvolutionaryAlgorithm.json: submission.max_failed_retries integer
+GEvolutionaryAlgorithm.json: submission.min_returned_share number
+GEvolutionaryAlgorithm.json: submission.on_copies_used_up enum WAIT|GIVE_UP
+GEvolutionaryAlgorithm.json: submission.overdue_after null
+GEvolutionaryAlgorithm.json: submission.overdue_basis enum LONGEST|MEDIAN|MEAN
+GEvolutionaryAlgorithm.json: submission.overdue_factor number
 GEvolutionaryAlgorithm.json: termination_file null
 GFunctionIndividual.json: barrier number
 GFunctionIndividual.json: constraint_combiner_policy enum MULTIPLY_INVALID|ADD_INVALID

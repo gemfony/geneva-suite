@@ -155,7 +155,7 @@ makeAlgorithm(const std::string &algorithm, std::size_t retries) {
     if(algorithm == "cgd") {
         auto cgd = std::make_shared<OA::GConjugateGradientDescent>();
         cgd->settings().n_starting_points = 1;
-        cgd->settings().max_failed_retries = retries;
+        cgd->settings().submission.max_failed_retries = retries;
         return cgd;
     }
     if(algorithm == "ps") {
