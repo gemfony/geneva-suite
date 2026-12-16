@@ -50,7 +50,7 @@
 #include <boost/asio.hpp>
 
 #include "GDemoProcessingContainers.hpp"
-#include "courtier/GSubmissionPolicy.hpp"
+#include "courtier/GSubmissionPolicy.hpp" // the policy of waitForAll()
 #include "courtier/consumers/GWebsocketConsumerT.hpp"
 #include "courtier/transport/GWebsocketTransportT.hpp"
 
@@ -58,7 +58,6 @@ using Gem::Courtier::FaultMode;
 using Gem::Courtier::GBaseClientT;
 using Gem::Courtier::GBatchOutcome;
 using Gem::Courtier::GFaultyContainer;
-using Gem::Courtier::GSubmissionPolicy;
 using Gem::Courtier::SlotState;
 using Gem::Courtier::Consumers::GWebsocketClientT;
 using namespace std::chrono_literals;
@@ -204,7 +203,7 @@ TEST_CASE(
     }
     consumer->processBatch(
         std::span<item_ptr>(items.data(), items.size()),
-        GSubmissionPolicy::allValues()
+        Gem::Courtier::waitForAll()
     );
 
     consumer.reset(); // the server goes away without a word to its clients
@@ -283,7 +282,7 @@ TEST_CASE(
     auto first = batch(false);
     consumer->processBatch(
         std::span<item_ptr>(first.data(), first.size()),
-        GSubmissionPolicy::allValues()
+        Gem::Courtier::waitForAll()
     );
     CHECK(all_marked(first));
     CHECK(calls.load() == N_ITEMS);
@@ -292,7 +291,7 @@ TEST_CASE(
     auto second = batch(true);
     const GBatchOutcome outcome = consumer->processBatch(
         std::span<item_ptr>(second.data(), second.size()),
-        GSubmissionPolicy::population()
+        Gem::Courtier::waitForAll()
     );
     for(std::size_t i = 0; i < N_ITEMS; ++i) {
         INFO("slot " << i);
@@ -306,7 +305,7 @@ TEST_CASE(
     auto third = batch(false);
     consumer->processBatch(
         std::span<item_ptr>(third.data(), third.size()),
-        GSubmissionPolicy::allValues()
+        Gem::Courtier::waitForAll()
     );
     CHECK(all_marked(third));
     CHECK(calls.load() == 3 * N_ITEMS);

@@ -139,7 +139,7 @@ std::size_t submitEight() {
     }
     consumer->processBatch(
         std::span<std::unique_ptr<GSimpleContainer>>(batch.data(), batch.size()),
-        Gem::Courtier::GSubmissionPolicy::allValues()
+        Gem::Courtier::waitForAll()
     );
     std::size_t processed = 0;
     for(const auto &item : batch) {
@@ -825,7 +825,7 @@ TEST_CASE(
             ++n_keys;
         }
     }
-    CHECK(n_keys == 15);
+    CHECK(n_keys == 13);
 
     std::filesystem::remove(file);
     Gem::Common::writeSettings(
@@ -869,8 +869,6 @@ TEST_CASE(
     }
     for(const std::string hidden :
         {"--websocket_verbose_control_frames [=arg(=1)] (=0)",
-         "--reclaim_lease arg (=00:00:00)",
-         "--give_up_window arg (=00:00:00)",
          "--late_return_max_age arg (=2)",
          "--late_return_capacity_factor arg (=2)"}) {
         INFO(hidden);

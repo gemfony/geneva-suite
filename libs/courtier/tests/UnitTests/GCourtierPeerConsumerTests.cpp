@@ -432,10 +432,7 @@ TEST_CASE(
 
     auto items = makeBatch(4);
     auto batch = std::async(std::launch::async, [&] {
-        shell.processBatch(
-            std::span(items.data(), items.size()),
-            Gem::Courtier::GSubmissionPolicy::population()
-        );
+        shell.processBatch(std::span(items.data(), items.size()), Gem::Courtier::waitForAll());
     });
 
     // The first client takes two items and holds them, then is lost.
@@ -754,38 +751,44 @@ TEST_CASE(
 
 /******************************************************************************/
 /**
- * With the user's reclaim lease (a listener without a keep-alive), a session's lease gives back
- * only its own checkout: client A holds item X until the lease puts it back, client B takes it, then
- * A is lost. A's lease must not take X from B: a third client C gets nothing, and X has been handed
- * out twice, not three times.
+ * A copy of an overdue item goes to another session, and a session's lease gives back only its own
+ * checkout (a listener without a keep-alive): client A holds item X until it is overdue, a copy goes
+ * to client B, then A is lost. A's lease must not take X from B: a third client C gets nothing, and X
+ * has been handed out twice, not three times. A first batch gives the submitter its return times.
  */
 TEST_CASE(
     "GPeerConsumerT: a lost client's lease gives back only its own checkout",
     "[courtier][peer][shell]"
 ) {
-    constexpr std::int64_t LEASE_MS = 2000;
     const auto listener = std::make_shared<GInProcessListener>(GInProcessListener::Options{});
     GInProcessConnector connector{std::make_shared<GInProcessRoute>(listener)};
     GIoThreads clients;
     GShell shell{listener, 2};
-    Gem::Courtier::GNetworkedConsumerConfig config;
-    config.reclaim_lease = {std::chrono::milliseconds(LEASE_MS)};
-    shell.applyNetworkedConfig(config);
     shell.startServer();
+    auto policy = Gem::Courtier::waitForAll();
+    policy.max_copies = 1;
+
+    {
+        auto seed = makeBatch(1);
+        const auto worker = std::make_shared<GScriptedClient>(1, true);
+        worker->connect(connector, clients.executor());
+        const auto seeded = std::async(std::launch::async, [&] {
+            shell.processBatch(std::span(seed.data(), seed.size()), policy);
+        });
+        REQUIRE(seeded.wait_for(PATIENCE) == std::future_status::ready);
+        worker->abort();
+        REQUIRE(eventually([&] { return shell.nActiveSessions() == 0; }));
+    }
 
     auto items = makeBatch(1);
     auto batch = std::async(std::launch::async, [&] {
-        const auto policy = Gem::Courtier::GSubmissionPolicy::population();
         shell.processBatch(std::span(items.data(), items.size()), policy);
     });
 
     auto a = std::make_shared<GScriptedClient>(1, false);
     a->connect(connector, clients.executor());
     const bool a_has_it = eventually([&] { return a->nWork() == 1; });
-    const bool put_back = eventually(
-        [&] { return shell.requeuedCount() == 1; },
-        std::chrono::milliseconds(3 * LEASE_MS)
-    );
+    const bool copied = eventually([&] { return shell.copyCount() == 1; });
     auto b = std::make_shared<GScriptedClient>(1, false);
     b->connect(connector, clients.executor());
     const bool b_has_it = eventually([&] { return b->nWork() == 1; });
@@ -801,12 +804,13 @@ TEST_CASE(
     shell.stopServer();
     batch.get();
     REQUIRE(a_has_it);
-    REQUIRE(put_back);
+    REQUIRE(copied);
     REQUIRE(b_has_it);
     REQUIRE(a_gone);
     REQUIRE(c_there);
     CHECK(c_work == 0);
-    CHECK(n_requeued == 1);
+    CHECK(n_requeued == 0);
+    CHECK(shell.copyCount() == 1);
 }
 
 /******************************************************************************/
@@ -828,7 +832,7 @@ TEST_CASE(
     auto items = makeBatch(1);
     auto batch = std::async(std::launch::async, [&] {
         // A batch that the stop ends returns with its slot outstanding
-        const auto policy = Gem::Courtier::GSubmissionPolicy::population();
+        const auto policy = Gem::Courtier::waitForAll();
         shell.processBatch(std::span(items.data(), items.size()), policy);
     });
     const auto stranger = std::make_shared<GScriptedClient>(1, true, true);

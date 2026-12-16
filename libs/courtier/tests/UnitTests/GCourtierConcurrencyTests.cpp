@@ -98,14 +98,18 @@ void evaluateAndReturn(GSimNetConsumer &consumer, item_ptr item) {
     consumer.checkin(std::move(item));
 }
 
-/** @brief Runs @p batch through @p consumer on a thread of its own and says when it is done. */
-std::jthread
-submit(GSimNetConsumer &consumer, std::vector<item_ptr> &batch, std::atomic<bool> &done) {
-    return std::jthread([&] {
-        consumer.processBatch(
-            std::span<item_ptr>(batch.data(), batch.size()),
-            Courtier::GSubmissionPolicy::allValues()
-        );
+/**
+ * @brief Runs @p batch through @p consumer on a thread of its own, by @p policy, and says when it
+ * is done.
+ */
+std::jthread submit(
+    GSimNetConsumer &consumer,
+    std::vector<item_ptr> &batch,
+    std::atomic<bool> &done,
+    const Courtier::GSubmissionPolicy &policy = Courtier::waitForAll()
+) {
+    return std::jthread([&consumer, &batch, &done, policy] {
+        consumer.processBatch(std::span<item_ptr>(batch.data(), batch.size()), policy);
         done.store(true);
     });
 }
@@ -185,7 +189,7 @@ TEST_CASE(
         submitters.emplace_back([&, b] {
             consumer.processBatch(
                 std::span<item_ptr>(batches[b].data(), batches[b].size()),
-                Courtier::GSubmissionPolicy::allValues()
+                Courtier::waitForAll()
             );
             --active;
         });
@@ -236,7 +240,7 @@ TEST_CASE(
         submitters.emplace_back([&, b] {
             outcomes[b] = consumer.processBatch(
                 std::span<item_ptr>(batches[b].data(), batches[b].size()),
-                Courtier::GSubmissionPolicy::population()
+                Courtier::waitForAll()
             );
             --active;
         });
@@ -287,7 +291,7 @@ TEST_CASE(
         submitters.emplace_back([&, b] {
             consumer->processBatch(
                 std::span<item_ptr>(batches[b].data(), batches[b].size()),
-                Courtier::GSubmissionPolicy::allValues()
+                Courtier::waitForAll()
             );
         });
     }
@@ -483,30 +487,28 @@ TEST_CASE("courtier(park): an item that is put back wakes one parked caller", "[
 }
 
 /******************************************************************************/
-// The lease sweep puts an abandoned item back while a batch waits, and announces it without the
-// consumer's lock. If the batch's last result is checked in during that announcement, nobody waits
-// for the notification; the batch must notice all the same. Nothing else would wake it: with
-// nothing in flight and no give-up window the wait has no time-out, so a batch that sleeps does
+// The sweep of overdue items makes a copy of an abandoned item pending while a batch waits, and
+// announces it without the consumer's lock. If the batch's last result is checked in during that
+// announcement, nobody waits for the notification; the batch must notice all the same. Nothing
+// else would wake it: with nothing in flight the wait has no time-out, so a batch that sleeps does
 // not return.
 //
 // The arrangement: batch X has one item, which a client takes and abandons. A parked caller serves
 // whatever it is woken for, right inside the wake function (a real caller must not do that; here it
 // places the check-in exactly in the unlocked window). A second batch, Y, wakes the caller, which
-// completes Y and parks again. When the abandoned item's lease is due, the wait of X puts it back
-// and announces it -- and the caller completes X from inside that announcement.
+// completes Y and parks again. Y's result is the submitter's first return time, so X's item is
+// overdue at once: the wait of X makes a copy of it pending and announces it -- and the caller
+// completes X from inside that announcement.
 TEST_CASE(
-    "courtier(park): a batch completed during the lease sweep's announcement ends at once",
+    "courtier(park): a batch completed during the announcement of a copy ends at once",
     "[courtier][park]"
 ) {
+    // X waits without a limit until the submitter has return times: Y gives it the first one
     GSimNetConsumer consumer;
-    // Long enough for the caller to park and to complete Y before the item of X is due
-    Courtier::GNetworkedConsumerConfig limits;
-    limits.reclaim_lease = {500ms};
-    consumer.applyNetworkedConfig(limits);
 
     auto batch_x = makeBatch(1, tag(0, 0));
     std::atomic<bool> x_done{false};
-    auto submitter_x = submit(consumer, batch_x, x_done);
+    auto submitter_x = submit(consumer, batch_x, x_done, Courtier::GSubmissionPolicy::allValues());
 
     // (With checkout(), so that waiting for the batch leaves no entries in the list of parked
     // callers.)
@@ -545,7 +547,7 @@ TEST_CASE(
     CHECK(both_done);
     CHECK(countProcessed(batch_x) == 1);
     CHECK(countProcessed(batch_y) == 1);
-    CHECK(consumer.requeuedCount() == 1);
+    CHECK(consumer.copyCount() == 1);
 }
 
 /******************************************************************************/
@@ -554,21 +556,17 @@ TEST_CASE(
 TEST_CASE("courtier(park): a late return is kept when its caller parks next", "[courtier][park]") {
     GSimNetConsumer consumer;
     consumer.setLateReturnBuffer(/*cap*/ 8, /*ttl_rounds*/ 8);
-    Courtier::GNetworkedConsumerConfig limits;
-    limits.reclaim_lease = {20ms};
-    limits.give_up_window = {200ms};
-    consumer.applyNetworkedConfig(limits);
 
     // Only the return of a slot that had not returned when its batch ended is kept, so a batch of
-    // two retires with the slot a slow worker holds still missing: the other slot returns, and the
-    // give-up window ends the batch.
+    // two retires with the slot a slow worker holds still out: the other slot returns, gives the
+    // submitter its return times, and the batch, which may close with half of it back, closes
+    // once its limit has passed.
     auto batch = makeBatch(2, tag(0, 0));
     std::atomic<bool> done{false};
     std::jthread submitter([&] {
-        consumer.processBatch(
-            std::span<item_ptr>(batch.data(), batch.size()),
-            Courtier::GSubmissionPolicy::population()
-        );
+        auto policy = Courtier::waitForAll();
+        policy.min_returned_share = 0.5;
+        consumer.processBatch(std::span<item_ptr>(batch.data(), batch.size()), policy);
         done.store(true);
     });
     item_ptr late;
@@ -578,7 +576,7 @@ TEST_CASE("courtier(park): a late return is kept when its caller parks next", "[
             return;
         }
         if(p->correlationId() == late->correlationId()) {
-            return; // the same slot handed out again after its lease: never returned either
+            return; // the same slot handed out again: never returned either
         }
         evaluateAndReturn(consumer, std::move(p));
     });
@@ -652,7 +650,7 @@ TEST_CASE(
                     auto batch = makeBatch(ITEMS, tag(m, 0));
                     consumer.processBatch(
                         std::span<item_ptr>(batch.data(), batch.size()),
-                        Courtier::GSubmissionPolicy::allValues()
+                        Courtier::waitForAll()
                     );
                     if(countProcessed(batch) == ITEMS) {
                         ++n_complete;

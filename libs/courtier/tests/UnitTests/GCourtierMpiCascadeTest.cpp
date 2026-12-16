@@ -1648,7 +1648,7 @@ WebsocketRun runOverWebsocket(
         });
         consumer->processBatch(
             std::span<std::unique_ptr<Courtier::GFaultyContainer>>(items.data(), items.size()),
-            Courtier::GSubmissionPolicy::allValues()
+            Courtier::waitForAll()
         );
         client->flagCloseRequested();
         threads.join_all();
@@ -1799,7 +1799,7 @@ void submitOverMpi(std::size_t n_items, GReport &report) {
         consumer->startServer();
         consumer->processBatch(
             std::span<std::unique_ptr<Courtier::GFaultyContainer>>(items.data(), items.size()),
-            Courtier::GSubmissionPolicy::allValues()
+            Courtier::waitForAll()
         );
         consumer->stopServer();
     }

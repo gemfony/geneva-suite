@@ -72,7 +72,7 @@ int main(int argc, char **argv) {
     std::vector<std::unique_ptr<Gem::Courtier::GFaultyContainer>> items;
     items.push_back(std::make_unique<Gem::Courtier::GFaultyContainer>(stored));
     const std::jthread batch([&consumer, &items] {
-        const auto policy = Gem::Courtier::GSubmissionPolicy::population();
+        const auto policy = Gem::Courtier::waitForAll();
         consumer->processBatch(std::span(items.data(), items.size()), policy);
     });
 

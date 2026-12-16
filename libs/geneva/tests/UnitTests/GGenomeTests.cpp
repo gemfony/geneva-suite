@@ -2417,11 +2417,7 @@ TEST_CASE(
     consumer.setLateReturnBuffer(
         /*cap*/ 8,
         /*ttl_rounds*/ 100
-    );                                         // buffering on -> originals are retained
-    Courtier::GNetworkedConsumerConfig limits; // the batch must end with the victim's slot open
-    limits.reclaim_lease = {20ms};
-    limits.give_up_window = {200ms};
-    consumer.applyNetworkedConfig(limits);
+    ); // buffering on -> originals are retained
 
     constexpr std::size_t N = 3;
     constexpr std::size_t VICTIM =
@@ -2434,13 +2430,16 @@ TEST_CASE(
     }
     auto const victim_vals = batch[VICTIM]->parameterValues<double>();
 
-    // Drive the batch, abandoning the victim slot forever: it retires MISSING, so its original is
-    // retained under its correlation id.
+    // Drive the batch, abandoning the victim slot forever: the other two return and give the
+    // submitter its return times, the batch (which may close with half of it back) closes once its
+    // limit has passed, and the victim's original is retained under its correlation id.
     std::atomic<bool> finished{false};
     std::jthread driver([&] {
+        auto policy = Courtier::GSubmissionPolicy::population();
+        policy.min_returned_share = 0.5;
         consumer.processBatch(
             std::span<std::unique_ptr<GGenome>>(batch.data(), batch.size()),
-            Courtier::GSubmissionPolicy::population()
+            policy
         );
         finished.store(true);
     });
@@ -2452,8 +2451,8 @@ TEST_CASE(
             continue;
         }
         if(p->correlationId() == VICTIM) {
-            // The slow worker keeps computing and never checks in -- neither on the first hand-out nor
-            // on any re-dispatch -- so the slot is still unreturned when the batch retires.
+            // The slow worker keeps computing and never checks in, so the slot is still unreturned
+            // when the batch retires.
             if(not slow_worker_copy) {
                 slow_worker_copy = std::move(p);
             }

@@ -213,7 +213,7 @@ std::vector<std::unique_ptr<GFaultyContainer>> makeItems(
 std::size_t runBatch(
     consumer_type &consumer,
     std::vector<std::unique_ptr<GFaultyContainer>> &items,
-    const Courtier::GSubmissionPolicy &policy = Courtier::GSubmissionPolicy::allValues()
+    const Courtier::GSubmissionPolicy &policy = Courtier::waitForAll()
 ) {
     consumer.processBatch(
         std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
@@ -316,8 +316,7 @@ int stopCase(consumer_type &consumer, const std::string &scenario, std::size_t w
                     )
                 );
             }
-            const auto processed =
-                runBatch(consumer, items, Courtier::GSubmissionPolicy::population());
+            const auto processed = runBatch(consumer, items, Courtier::waitForAll());
             std::println("stop-evaluating: the batch came back with {} items processed", processed);
         });
         ok = eventually(
@@ -631,15 +630,8 @@ int batchScenario(
         items = makeItems(n_items, ms);
     }
 
-    // A throwing item is flagged by the worker and returned failed. The others need every
-    // evaluation.
-    const std::size_t processed = runBatch(
-        consumer,
-        items,
-        scenario == "throwing" || scenario == "undecodable"
-            ? Courtier::GSubmissionPolicy::population()
-            : Courtier::GSubmissionPolicy::allValues()
-    );
+    // A throwing item is flagged by the worker and returned failed; the batch waits for every item
+    const std::size_t processed = runBatch(consumer, items, Courtier::waitForAll());
     batch_done.store(true);
     if(sampler.joinable()) {
         sampler.join();

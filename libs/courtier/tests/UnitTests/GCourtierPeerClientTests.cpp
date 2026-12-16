@@ -499,7 +499,7 @@ public:
         auto batch = std::async(std::launch::async, [&] {
             outcome_ = shell_.processBatch(
                 std::span(items.data(), items.size()),
-                Gem::Courtier::GSubmissionPolicy::population()
+                Gem::Courtier::waitForAll()
             );
         });
         const bool done = batch.wait_for(PATIENCE) == std::future_status::ready;
@@ -587,7 +587,7 @@ TEST_CASE(
         );
         // The batch ends with the run, before a result can come back: its slots are then
         // outstanding.
-        const auto policy = Gem::Courtier::GSubmissionPolicy::population();
+        const auto policy = Gem::Courtier::waitForAll();
         auto batch = std::async(std::launch::async, [&] {
             world.shell().processBatch(std::span(items.data(), items.size()), policy);
         });
@@ -772,7 +772,7 @@ public:
             items_.push_back(std::make_unique<item_type>());
         }
         return std::async(std::launch::async, [this] {
-            const auto policy = Gem::Courtier::GSubmissionPolicy::population();
+            const auto policy = Gem::Courtier::waitForAll();
             shell_.processBatch(std::span(items_.data(), items_.size()), policy);
         });
     }
@@ -1665,10 +1665,7 @@ TEST_CASE(
             GPeerClientOptions{.name = "held client", .mode = BIN, .reconnect_limit = 2s}
         );
         const std::jthread runner([client] { client->run(); });
-        shell.processBatch(
-            std::span(first.data(), first.size()),
-            Gem::Courtier::GSubmissionPolicy::allValues()
-        );
+        shell.processBatch(std::span(first.data(), first.size()), Gem::Courtier::waitForAll());
         watch->last()->sever(); // the first loss, of a connection with contact
         REQUIRE(eventually([&] { return listener->nConnections() == 2; }));
         std::this_thread::sleep_for(2500ms); // longer than the limit since the first loss
@@ -1676,7 +1673,7 @@ TEST_CASE(
         auto batch = std::async(std::launch::async, [&] {
             shell.processBatch(
                 std::span(second.data(), second.size()),
-                Gem::Courtier::GSubmissionPolicy::allValues()
+                Gem::Courtier::waitForAll()
             );
         });
         REQUIRE(eventually([] { return decode_waits.load(); }));
@@ -1977,7 +1974,7 @@ public:
             std::async(
                 std::launch::async,
                 [this, &items] {
-                    const auto policy = Gem::Courtier::GSubmissionPolicy::population();
+                    const auto policy = Gem::Courtier::waitForAll();
                     shell_.processBatch(std::span(items.data(), items.size()), policy);
                 }
             ),
@@ -2094,7 +2091,7 @@ GBatchRun openBatch(GWorld &world, std::vector<std::unique_ptr<GFaultyContainer>
         std::async(
             std::launch::async,
             [&world, &items] {
-                const auto policy = Gem::Courtier::GSubmissionPolicy::population();
+                const auto policy = Gem::Courtier::waitForAll();
                 world.shell().processBatch(std::span(items.data(), items.size()), policy);
             }
         ),

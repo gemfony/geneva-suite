@@ -50,20 +50,6 @@
         "default": "00:00:00",
         "value": "00:00:00"
     },
-    "reclaim_lease": {
-        "comment": [
-            "0: never (the default). An item in flight longer than this is handed out to another client (hh:mm:ss, mm:ss or seconds, to the millisecond: 0.3). The one bound on a client that hangs while its process answers"
-        ],
-        "default": "00:00:00",
-        "value": "00:00:00"
-    },
-    "give_up_window": {
-        "comment": [
-            "0: never (the default). A batch without any result for longer than this (hh:mm:ss, mm:ss or seconds, to the millisecond), counted from its start or its last result, is given up and its open items go to the submission policy"
-        ],
-        "default": "00:00:00",
-        "value": "00:00:00"
-    },
     "late_return_max_age": {
         "comment": [
             "In dispatch rounds: how long a result that came back after its batch was done is kept for the algorithm before it is dropped"

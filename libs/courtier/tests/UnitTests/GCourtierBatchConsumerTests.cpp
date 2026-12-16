@@ -60,14 +60,13 @@
 #include "common/GSettings.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
 #include "common/testing/GTestSupport.hpp"
-#include "courtier/GSubmissionPolicy.hpp"
+#include "courtier/GSubmissionPolicy.hpp" // the policy of waitForAll()
 #include "courtier/batch/GBatchConsumerProviderT.hpp"
 #include "courtier/batch/GBatchConsumerT.hpp"
 #include "courtier/batch/GCUDABackendT.hpp" // the launch decisions, which need no device
 
 using Gem::Courtier::FaultMode;
 using Gem::Courtier::GFaultyContainer;
-using Gem::Courtier::GSubmissionPolicy;
 using Gem::Courtier::makeBatch;
 using Gem::Courtier::ProcessingStatus;
 using Gem::Courtier::Batch::BatchView;
@@ -498,7 +497,7 @@ std::filesystem::path batchConfig(const std::string &name, const std::string &ba
  */
 template <typename consumer_type>
 void submit(consumer_type &consumer, std::vector<item_ptr> &batch) {
-    auto policy = GSubmissionPolicy::allValues();
+    auto policy = Gem::Courtier::waitForAll();
     policy.max_failed_retries = 1;
     consumer.processBatch(std::span<item_ptr>(batch.data(), batch.size()), policy);
 }
@@ -655,7 +654,7 @@ TEST_CASE(
     const GFaultyContainer *const failing = batch[1].get();
     const Gem::Courtier::GBatchOutcome outcome = consumer.processBatch(
         std::span<item_ptr>(batch.data(), batch.size()),
-        GSubmissionPolicy::population()
+        Gem::Courtier::waitForAll()
     );
 
     // Each item's row holds its results in order

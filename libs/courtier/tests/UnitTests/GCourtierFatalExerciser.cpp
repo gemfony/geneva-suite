@@ -88,7 +88,7 @@ int runScenario(const std::string &scenario) {
 
     if(scenario == "ok") {
         auto batch = makeBatch(8);
-        work_on(batch, GSubmissionPolicy::allValues());
+        work_on(batch, Gem::Courtier::waitForAll());
         std::cout << "ok: returned normally\n";
         return 0;
     }
@@ -101,7 +101,7 @@ int runScenario(const std::string &scenario) {
         std::vector<GSlotReport> reports(batch.size());
         probe.dispatch_(
             std::span<item_ptr>(batch.data(), batch.size()),
-            GSubmissionPolicy::allValues(),
+            Gem::Courtier::waitForAll(),
             reports
         );
         std::cout << "fatal-oversized-batch: ERROR -- returned without terminating\n";

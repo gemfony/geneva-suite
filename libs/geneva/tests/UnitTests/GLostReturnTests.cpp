@@ -30,19 +30,18 @@
 /**
  * @file
  * An evolutionary algorithm over a networked consumer (the server's shell GPeerConsumerT on the
- * in-process transport of courtier's tests) whose returns are lost: a return the reclaim lease
- * repairs, one given up and replaced by a substitute, one given up for a parent (the algorithm ends
- * early), one
- * that arrives after its iteration, and an individual taken out of processing. After each, every
- * checkpoint holds evaluated individuals only, and a run resumed from it evaluates none of them
- * again.
+ * in-process transport of courtier's tests) whose returns are lost: a return a copy repairs, one
+ * left outstanding and replaced by a substitute, one outstanding for a parent (the algorithm ends
+ * early), one that arrives after its iteration, and an individual taken out of processing. After
+ * each, every checkpoint holds evaluated individuals only, and a run resumed from it evaluates none
+ * of them again.
  *
  * The client is a real GPeerClientT that evaluates one item at a time, so its returns arrive in the
  * order the items were handed out: within the first iteration the n-th return is the one of slot n.
- * Which return is lost is decided by its number (GLossScript), never by a time. The give-up window
- * of one second only ends the batch of a lost return: it lies far above the time an in-process
- * return takes, also on a loaded host, so that no return the script lets through is given up (one of
- * a parent would end the algorithm).
+ * Which return is lost is decided by its number (GLossScript), never by a time. The algorithm's
+ * time limit (checkpointingEA()) only ends the batch of a lost return: it lies far above the time
+ * an in-process return takes, also on a loaded host, so that no return the script lets through is
+ * missed (one of a parent would end the algorithm).
  */
 
 #include <catch2/catch_test_macros.hpp>
@@ -77,6 +76,7 @@
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
+#include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 
 #include "GOptimizationAlgorithmBaseTestAccess.hpp"
@@ -352,11 +352,8 @@ private:
  */
 class GLossyNetwork {
 public:
-    /** @brief @param script What happens to the returns @param limits The user's time limits */
-    GLossyNetwork(
-        std::shared_ptr<GLossScript> script,
-        Gem::Courtier::GNetworkedConsumerConfig const &limits
-    )
+    /** @brief @param script What happens to the returns */
+    explicit GLossyNetwork(std::shared_ptr<GLossScript> script)
       : listener_(std::make_shared<GInProcessListener>(GInProcessListener::Options{}))
       , shell_(
             std::make_shared<Gem::Courtier::GPeerConsumerT<Genome::GGenome>>(
@@ -366,7 +363,6 @@ public:
                 BIN
             )
         ) {
-        shell_->applyNetworkedConfig(limits);
         shell_->startServer();
         Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance().setConsumer(shell_);
         client_ = std::make_shared<Gem::Courtier::Consumers::GPeerClientT<Genome::GGenome>>(
@@ -431,6 +427,11 @@ checkpointingEA(std::uint32_t iterations, Fs::path const &cp_dir) {
     ea->settings().checkpoint_overwrite = false;
     ea->settings().checkpoint_directory = cp_dir.string();
     ea->settings().checkpoint_base_name = "lost.cp";
+    // A batch may close with half of it back once its limit has passed. The limit is far above
+    // the time an in-process return takes, also on a loaded host, so that only a return the script
+    // keeps back makes a batch close early
+    ea->settings().submission.min_returned_share = 0.5;
+    ea->settings().submission.overdue_factor = 50.;
     ea->push_back(GLostReturnSphere().clone());
     return ea;
 }
@@ -485,31 +486,34 @@ void checkCheckpoint(Fs::path const &cp) {
 
 /******************************************************************************/
 
-TEST_CASE("an EA whose lost return the reclaim lease repairs", "[oa][lostreturn]") {
-    // The return of slot 3 (a child) of the first iteration is lost; the reclaim lease hands the
-    // item out again and its second return arrives
+TEST_CASE("an EA whose lost return a copy repairs", "[oa][lostreturn]") {
+    // The return of slot 3 (a child) of the first iteration is lost; the batch waits for all, the
+    // item is overdue and goes out as a copy, and the copy's return arrives
     auto const script = std::make_shared<GLossScript>();
     script->lose(3);
-    Fs::path const cp_dir = checkpointDirectory("lease");
+    Fs::path const cp_dir = checkpointDirectory("copy");
     {
-        GLossyNetwork const network(script, {.reclaim_lease = {300ms}});
-        checkpointingEA(2, cp_dir)->optimize();
+        GLossyNetwork const network(script);
+        auto const ea = checkpointingEA(2, cp_dir);
+        ea->settings().submission.min_returned_share = 1.;
+        ea->settings().submission.max_copies = 1;
+        ea->optimize();
         CHECK(script->nLost() == 1);
-        CHECK(network.figure("requeued") >= 1);
+        CHECK(network.figure("copies") >= 1);
     }
     checkCheckpoint(checkpointOf(cp_dir, 0));
     checkCheckpoint(checkpointOf(cp_dir, 1));
     Fs::remove_all(cp_dir);
 }
 
-TEST_CASE("an EA whose child's return is given up takes a substitute", "[oa][lostreturn]") {
-    // The return of slot 3 (a child) of the first iteration is lost; the give-up window ends the
-    // batch, and the EA's tolerant policy (no resubmission) fills the slot with a substitute
+TEST_CASE("an EA whose child's return is outstanding takes a substitute", "[oa][lostreturn]") {
+    // The return of slot 3 (a child) of the first iteration is lost; the batch closes past its
+    // limit with its share back, and the EA fills the slot with a substitute
     auto const script = std::make_shared<GLossScript>();
     script->lose(3);
     Fs::path const cp_dir = checkpointDirectory("substitute");
     {
-        GLossyNetwork const network(script, {.give_up_window = {1s}});
+        GLossyNetwork const network(script);
         checkpointingEA(2, cp_dir)->optimize();
         CHECK(script->nLost() == 1);
     }
@@ -519,15 +523,15 @@ TEST_CASE("an EA whose child's return is given up takes a substitute", "[oa][los
 }
 
 TEST_CASE("an EA takes a return that arrives after its iteration", "[oa][lostreturn]") {
-    // The return of slot 3 (a child) of the first iteration is kept back: the give-up window ends
-    // the batch with a substitute. It arrives before the first return of the second iteration
+    // The return of slot 3 (a child) of the first iteration is kept back: the batch closes past its
+    // limit with a substitute. It arrives before the first return of the second iteration
     // (number POPULATION: the first iteration has POPULATION returns, the kept one among them),
     // the consumer parks it, and the EA takes it at the end of that iteration.
     auto const script = std::make_shared<GLossScript>();
     script->hold(3, POPULATION);
     Fs::path const cp_dir = checkpointDirectory("late");
     {
-        GLossyNetwork const network(script, {.give_up_window = {1s}});
+        GLossyNetwork const network(script);
         checkpointingEA(3, cp_dir)->optimize();
         CHECK(script->nReleased() == 1);
         CHECK(network.figure("late_returns_dropped") == 0); // parked and taken, not dropped
@@ -544,7 +548,7 @@ TEST_CASE("an EA refuses an individual taken out of processing", "[oa][lostretur
     auto const script = std::make_shared<GLossScript>();
     Fs::path const cp_dir = checkpointDirectory("ignorable");
     {
-        GLossyNetwork const network(script, {});
+        GLossyNetwork const network(script);
         auto const ea = checkpointingEA(2, cp_dir);
         populationOf(*ea).at(0)->mark_as_ignorable();
         CHECK_THROWS_WITH(
@@ -562,13 +566,13 @@ TEST_CASE(
     "[oa][lostreturn]"
 ) {
     // The return of slot 0 (a parent, which may not be substituted) of the first iteration is
-    // lost and given up: the algorithm ends early, in its first iteration, and has written no
-    // checkpoint; it hands on the individuals that were evaluated
+    // lost and its batch closes without it: the algorithm ends early, in its first iteration, and
+    // has written no checkpoint; it hands on the individuals that were evaluated
     auto const script = std::make_shared<GLossScript>();
     script->lose(0);
     Fs::path const cp_dir = checkpointDirectory("parent");
     {
-        GLossyNetwork const network(script, {.give_up_window = {1s}});
+        GLossyNetwork const network(script);
         auto const ea = checkpointingEA(2, cp_dir);
         ea->optimize();
         CHECK(ea->iteration() == 0);
@@ -579,4 +583,27 @@ TEST_CASE(
     }
     CHECK((not Fs::exists(cp_dir) || Fs::is_empty(cp_dir)));
     Fs::remove_all(cp_dir);
+}
+
+/******************************************************************************/
+TEST_CASE("a CGD whose lost return a copy repairs goes on", "[oa][lostreturn]") {
+    // A gradient descent needs every value: the return of a probe of its first gradient is lost,
+    // the probe is overdue once the others have come back, a copy goes out, and its result counts.
+    // Return 0 is the starting point, which gives the submitter its first return time.
+    auto const script = std::make_shared<GLossScript>();
+    script->lose(2);
+    {
+        GLossyNetwork const network(script);
+        auto const cgd = std::make_shared<OA::GConjugateGradientDescent>();
+        cgd->settings().n_starting_points = 1;
+        cgd->settings().max_iterations = 2;
+        cgd->settings().max_stall_iterations = 0;
+        cgd->settings().report_interval = 0;
+        cgd->settings().submission.overdue_factor = 50.;
+        cgd->push_back(GLostReturnSphere().clone());
+        cgd->optimize();
+        CHECK(script->nLost() == 1);
+        CHECK(network.figure("copies") >= 1);
+        CHECK(cgd->iteration() == 2); // it went on: nothing was missing
+    }
 }

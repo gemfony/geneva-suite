@@ -53,14 +53,13 @@
 #include "GMqttTestSupport.hpp"
 #include "GTcpRelay.hpp"
 #include "common/testing/GTestSupport.hpp"
-#include "courtier/GSubmissionPolicy.hpp"
+#include "courtier/GSubmissionPolicy.hpp" // the policy of waitForAll()
 #include "courtier/consumers/GMqttConsumerT.hpp"
 
 using Gem::Courtier::FaultMode;
 using Gem::Courtier::GFaultyContainer;
 using Gem::Courtier::GMqttConsumerConfig;
 using Gem::Courtier::GMqttConsumerT;
-using Gem::Courtier::GSubmissionPolicy;
 using Gem::Courtier::Consumers::GMqttClientT;
 using Gem::Courtier::Tests::GOwnBroker;
 using Gem::Courtier::Tests::GTcpRelay;
@@ -160,7 +159,7 @@ public:
       , done_(std::async(std::launch::async, [&consumer, &items] {
           consumer.processBatch(
               std::span<item_ptr>(items.data(), items.size()),
-              GSubmissionPolicy::population()
+              Gem::Courtier::waitForAll()
           );
       })) { /* nothing */
     }

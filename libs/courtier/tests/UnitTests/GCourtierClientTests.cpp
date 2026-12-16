@@ -53,7 +53,7 @@
 #include "common/testing/GStandardTests.hpp"
 #include "courtier/GCommandContainerT.hpp"
 #include "courtier/GProcessingContainerT.hpp"
-#include "courtier/GSubmissionPolicy.hpp"
+#include "courtier/GSubmissionPolicy.hpp" // the policy of waitForAll()
 #include "courtier/consumers/GStdThreadConsumerT.hpp"
 
 using Gem::Common::Testing::GScratchDirectory;
@@ -280,7 +280,6 @@ TEST_CASE(
     using Gem::Courtier::FaultMode;
     using Gem::Courtier::GStdThreadConsumerConfig;
     using Gem::Courtier::GStdThreadConsumerT;
-    using Gem::Courtier::GSubmissionPolicy;
 
     const GScratchDirectory directory("gem_courtier_error_report_consumer");
     const auto log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
@@ -301,7 +300,7 @@ TEST_CASE(
     // One failed attempt, then the slot is refilled with a clone of a survivor
     consumer.processBatch(
         std::span<std::unique_ptr<GFaultyContainer>>(batch.data(), batch.size()),
-        GSubmissionPolicy::population()
+        Gem::Courtier::waitForAll()
     );
 
     CHECK(log->messagesWith({"injected GProcessingException", "ERROR"}).size() == 1);

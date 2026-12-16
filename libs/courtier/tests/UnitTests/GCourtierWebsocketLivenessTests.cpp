@@ -65,7 +65,7 @@
 #include "courtier/GCommandContainerT.hpp"
 #include "courtier/GProcessable.hpp" // Detail::lineageSalt (a foreign result)
 #include "courtier/GProcessingContainerT.hpp"
-#include "courtier/GSubmissionPolicy.hpp"
+#include "courtier/GSubmissionPolicy.hpp" // the policy of waitForAll()
 #include "courtier/consumers/GWebsocketConsumerT.hpp"
 #include "courtier/transport/GWebsocketTransportT.hpp"
 
@@ -200,7 +200,6 @@ using Gem::Courtier::GFaultyContainer;
 using Gem::Courtier::GFrameKind;
 using Gem::Courtier::GRandomNumberContainer;
 using Gem::Courtier::GSimpleContainer;
-using Gem::Courtier::GSubmissionPolicy;
 using Gem::Courtier::GWebsocketConsumerT;
 using Gem::Courtier::Consumers::GWebsocketClientT;
 using namespace std::chrono_literals;
@@ -308,7 +307,7 @@ TEST_CASE(
     const auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
-            GSubmissionPolicy::allValues()
+            Gem::Courtier::waitForAll()
         );
     });
     const bool served = batch.wait_for(PATIENCE) == std::future_status::ready;
@@ -411,7 +410,7 @@ TEST_CASE(
     items.push_back(std::make_unique<GFaultyContainer>(0, FaultMode::SLEEP, /*sleep_ms=*/5000));
     consumer->processBatch(
         std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
-        GSubmissionPolicy::allValues()
+        Gem::Courtier::waitForAll()
     );
 
     CHECK(items.front()->is_processed());
@@ -436,7 +435,7 @@ TEST_CASE(
     const auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<std::unique_ptr<GRandomNumberContainer>>(items.data(), items.size()),
-            GSubmissionPolicy::allValues()
+            Gem::Courtier::waitForAll()
         );
     });
 
@@ -478,7 +477,7 @@ std::future<Gem::Courtier::GBatchOutcome> tolerantBatch(
     return std::async(std::launch::async, [consumer, &items] {
         return consumer->processBatch(
             std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
-            GSubmissionPolicy::population()
+            Gem::Courtier::waitForAll()
         );
     });
 }
@@ -559,7 +558,7 @@ TEST_CASE(
     const auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
-            GSubmissionPolicy::allValues()
+            Gem::Courtier::waitForAll()
         );
     });
 
@@ -646,7 +645,7 @@ TEST_CASE(
     const auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
-            GSubmissionPolicy::allValues()
+            Gem::Courtier::waitForAll()
         );
     });
 
@@ -716,7 +715,7 @@ TEST_CASE(
     const auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
-            GSubmissionPolicy::allValues()
+            Gem::Courtier::waitForAll()
         );
     });
 
@@ -755,7 +754,7 @@ TEST_CASE(
     const auto batch = std::async(std::launch::async, [&] {
         outcome = consumer->processBatch(
             std::span<std::unique_ptr<GSimpleContainer>>(items.data(), items.size()),
-            GSubmissionPolicy::population()
+            Gem::Courtier::waitForAll()
         );
     });
 
@@ -826,7 +825,7 @@ void runSlowCodecCase(const SlowCodecCase &c) {
     const auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<std::unique_ptr<GSlowCodecItem>>(items.data(), items.size()),
-            GSubmissionPolicy::allValues()
+            Gem::Courtier::waitForAll()
         );
     });
 
@@ -925,7 +924,7 @@ TEST_CASE(
     const auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<std::unique_ptr<GRandomNumberContainer>>(items.data(), items.size()),
-            GSubmissionPolicy::allValues()
+            Gem::Courtier::waitForAll()
         );
     });
     REQUIRE(eventually([&] { return n_evaluated.load() == 1; }));
@@ -967,7 +966,7 @@ TEST_CASE(
     const auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
-            GSubmissionPolicy::allValues()
+            Gem::Courtier::waitForAll()
         );
     });
     const bool done = batch.wait_for(PATIENCE) == std::future_status::ready;

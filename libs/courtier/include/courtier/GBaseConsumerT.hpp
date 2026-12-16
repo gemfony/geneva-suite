@@ -57,6 +57,7 @@
 #include "common/record/GRecorder.hpp" // the end-of-run report (recordEndOfRun())
 #include "courtier/GCourtierEnums.hpp" // ProcessingStatus
 #include "courtier/GProcessable.hpp"   // the non-generic work-item lifecycle base
+#include "courtier/GReturnTimes.hpp"   // GReturnTimeFigures
 #include "courtier/GSlotOutcome.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
 
@@ -122,6 +123,20 @@ public:
      */
     [[nodiscard]] virtual std::optional<std::size_t> connectedClients() const {
         return 0;
+    }
+
+    /***************************************************************************/
+    /**
+     * @brief The figures of a submitter's recent return times, as the consumer measures them (from
+     * the hand-out of an item to its result), for the submitter's log and monitors. The default
+     * measures none: a local consumer has no limit to derive from them. A networked consumer
+     * answers (GNetworkedConsumerT). From any thread.
+     * @param submitter The submitter (GSubmissionPolicy::submitter)
+     * @return The figures, or nothing
+     */
+    [[nodiscard]] virtual std::optional<GReturnTimeFigures>
+    returnTimes([[maybe_unused]] const SUBMISSION_UUID_TYPE &submitter) const {
+        return std::nullopt;
     }
 
     /***************************************************************************/

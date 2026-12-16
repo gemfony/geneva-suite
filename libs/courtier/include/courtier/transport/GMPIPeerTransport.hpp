@@ -308,8 +308,9 @@ private:
  * Loss of a client: with a keep-alive interval (GMPIPollTiming::keepAlive of the options; keepAlive()
  * names it, and the sessions name it to their clients) a client rank that falls silent ends its
  * end as GPeerEnd::SILENT, and the shell's lease puts back what it held. Without one a client
- * that hangs is not noticed; its items come back only by a reclaim lease the user has set
- * (GNetworkedConsumerConfig). A rank that dies ends the whole job.
+ * that hangs is not noticed by its connection; its items go out again as copies once they are
+ * overdue by the submitter's time limit (GNetworkedConsumerT). A rank that dies ends the whole
+ * job.
  *
  * A submitter whose consumer is stopped without having been started has never greeted its clients,
  * which wait for that without a limit by default: announceEndWithoutStart() closes every client

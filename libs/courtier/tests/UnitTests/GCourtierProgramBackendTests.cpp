@@ -245,7 +245,7 @@ TEST_CASE(
     auto batch = Gem::Courtier::makeBatch(3, 1); // stored numbers 1, 2, 3: first values -1, 0, 1
     const Gem::Courtier::GBatchOutcome outcome = consumer.processBatch(
         std::span<std::unique_ptr<Gem::Courtier::GFaultyContainer>>(batch.data(), batch.size()),
-        Gem::Courtier::GSubmissionPolicy::population()
+        Gem::Courtier::waitForAll()
     );
     CHECK(consumer.activeBackendName() == "program");
     REQUIRE(marshaller->received.size() == 3);

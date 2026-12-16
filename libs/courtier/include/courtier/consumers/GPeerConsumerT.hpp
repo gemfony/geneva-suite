@@ -108,12 +108,11 @@ namespace Gem::Courtier {
  *
  * Lost clients. A lost client is noticed by its connection: the transport's signs of life end
  * the peer of a client that has died or fallen silent. A session's CheckoutLease then puts back
- * what its client held, at once -- only what it holds still: an item that the user's reclaim
- * lease has put back and another session has taken stays with that session. There is no time
- * limit by default: a client that hangs inside an evaluation while its process still answers is
- * not noticed unless the user sets a reclaim lease (GNetworkedConsumerConfig). Then its item is
- * handed out again; if the client still returns it, the item has been evaluated twice and the
- * late duplicate is dropped and counted (GNetworkedConsumerT).
+ * what its client held, at once -- only what it holds still: an item of which a copy went to
+ * another session stays with that session. A client that hangs inside an evaluation while its
+ * process still answers is noticed by the submitter's time limit (GNetworkedConsumerT): its item
+ * becomes overdue and a copy goes to a free client; if the client still returns it, the item has
+ * been evaluated twice and the later duplicate is dropped and counted.
  *
  * Lifetime. The sessions refer to this object through a plain `this`. That is safe because their
  * handlers run on the session threads only, which are joined in stopServer(), and the calls of
@@ -159,6 +158,8 @@ public:
                                               << "The listener must not be empty" << '\n'
             );
         }
+        // No time limit is below twice the keep-alive: a lost client is found by its connection
+        this->setKeepAlive(keep_alive_);
     }
 
     /** @brief The destructor stops the server if that has not been done already. */

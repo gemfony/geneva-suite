@@ -164,7 +164,7 @@ private:
 std::future<void>
 submit(consumer_type &consumer, std::vector<std::unique_ptr<GFaultyContainer>> &items) {
     return std::async(std::launch::async, [&consumer, &items] {
-        const auto policy = Gem::Courtier::GSubmissionPolicy::population();
+        const auto policy = Gem::Courtier::waitForAll();
         consumer.processBatch(std::span(items.data(), items.size()), policy);
     });
 }

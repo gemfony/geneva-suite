@@ -131,17 +131,14 @@ GGeneralizedSimulatedAnnealing.json: report_interval integer
 GGeneralizedSimulatedAnnealing.json: t0 number
 GGeneralizedSimulatedAnnealing.json: termination_file null
 GMPIConsumer.json: first_contact_limit string
-GMPIConsumer.json: give_up_window string
 GMPIConsumer.json: late_return_capacity_factor number
 GMPIConsumer.json: late_return_max_age integer
 GMPIConsumer.json: n_threads integer
 GMPIConsumer.json: parallel_evaluations integer
 GMPIConsumer.json: ping_interval string
 GMPIConsumer.json: prefetch_depth integer
-GMPIConsumer.json: reclaim_lease string
 GMPIConsumer.json: serialization_mode enum BINARY|JSON
 GMqttConsumer.json: first_contact_limit string
-GMqttConsumer.json: give_up_window string
 GMqttConsumer.json: late_return_capacity_factor number
 GMqttConsumer.json: late_return_max_age integer
 GMqttConsumer.json: mqtt_ip string
@@ -151,7 +148,6 @@ GMqttConsumer.json: n_threads integer
 GMqttConsumer.json: parallel_evaluations integer
 GMqttConsumer.json: ping_interval string
 GMqttConsumer.json: prefetch_depth integer
-GMqttConsumer.json: reclaim_lease string
 GMqttConsumer.json: reconnect_limit string
 GMqttConsumer.json: serialization_mode enum BINARY|JSON
 GNelderMead.json: alpha number
@@ -286,14 +282,12 @@ GSwarmAlgorithm.json: termination_file null
 GSwarmAlgorithm.json: update_rule enum LINEAR|CLASSIC
 GSwarmAlgorithm.json: velocity_range_percentage number
 GWebsocketConsumer.json: first_contact_limit string
-GWebsocketConsumer.json: give_up_window string
 GWebsocketConsumer.json: late_return_capacity_factor number
 GWebsocketConsumer.json: late_return_max_age integer
 GWebsocketConsumer.json: n_threads integer
 GWebsocketConsumer.json: parallel_evaluations integer
 GWebsocketConsumer.json: ping_interval string
 GWebsocketConsumer.json: prefetch_depth integer
-GWebsocketConsumer.json: reclaim_lease string
 GWebsocketConsumer.json: reconnect_limit string
 GWebsocketConsumer.json: serialization_mode enum BINARY|JSON
 GWebsocketConsumer.json: websocket_ip string

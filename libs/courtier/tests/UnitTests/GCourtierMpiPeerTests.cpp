@@ -778,10 +778,7 @@ TEST_CASE(
     for(int i = 0; i < 20; ++i) {
         items.push_back(std::make_unique<item_type>(1000));
     }
-    shell.processBatch(
-        std::span(items.data(), items.size()),
-        Gem::Courtier::GSubmissionPolicy::population()
-    );
+    shell.processBatch(std::span(items.data(), items.size()), Gem::Courtier::waitForAll());
     shell.stopServer();
     run_limited.join();
     run_unlimited.join();

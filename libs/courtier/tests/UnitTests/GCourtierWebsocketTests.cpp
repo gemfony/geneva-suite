@@ -176,14 +176,14 @@ TEST_CASE(
     "[courtier][websocket][net]"
 ) {
     auto items = makeBatch(120);
-    runOverSockets(items, Courtier::GSubmissionPolicy::allValues());
+    runOverSockets(items, Courtier::waitForAll());
     CHECK(items.size() == 120);
     CHECK(countProcessed(items) == 120);
 }
 
 TEST_CASE("courtier(websocket): several clients share the batch", "[courtier][websocket][net]") {
     auto items = makeBatch(200);
-    runOverSockets(items, Courtier::GSubmissionPolicy::allValues(), /*n_clients=*/4);
+    runOverSockets(items, Courtier::waitForAll(), /*n_clients=*/4);
     CHECK(countProcessed(items) == 200);
 }
 
@@ -192,8 +192,7 @@ TEST_CASE(
     "[courtier][websocket][net]"
 ) {
     auto items = makeBatch(60, 0, {3, 11, 27, 48}, FaultMode::THROW_PROCESSING);
-    const auto outcome =
-        runOverSockets(items, Courtier::GSubmissionPolicy::population(), /*n_clients=*/2);
+    const auto outcome = runOverSockets(items, Courtier::waitForAll(), /*n_clients=*/2);
     CHECK(items.size() == 60);
     CHECK(countProcessed(items) == 56);
     CHECK(outcome.count(Courtier::SlotState::ERROR_REPORTED) == 4);
@@ -213,7 +212,7 @@ TEST_CASE(
     std::vector<std::atomic<int>> evaluations(N);
     runOverSockets(
         items,
-        Courtier::GSubmissionPolicy::allValues(),
+        Courtier::waitForAll(),
         /*n_clients=*/2,
         /*prefetch_depth=*/8,
         &evaluations
@@ -235,7 +234,7 @@ TEST_CASE(
     auto items = makeBatch(120, 0, {5, 17, 39, 64, 88, 103}, FaultMode::THROW_PROCESSING);
     const auto outcome = runOverSockets(
         items,
-        Courtier::GSubmissionPolicy::population(),
+        Courtier::waitForAll(),
         /*n_clients=*/3,
         /*prefetch_depth=*/4
     );
@@ -284,7 +283,7 @@ std::size_t mostAtOnce(Courtier::GWebsocketConsumerConfig config) {
     });
     std::jthread runner([client] { client->run(); });
     auto items = makeBatch(ITEMS);
-    CHECK(submitBounded(*consumer, items, Courtier::GSubmissionPolicy::allValues()));
+    CHECK(submitBounded(*consumer, items, Courtier::waitForAll()));
     client->flagCloseRequested();
     runner.join();
     consumer->stopServer();
@@ -349,7 +348,7 @@ TEST_CASE(
     const auto submit = [&consumer, &items] {
         consumer->processBatch(
             std::span<item_ptr>(items.data(), items.size()),
-            Courtier::GSubmissionPolicy::allValues()
+            Courtier::waitForAll()
         );
     };
     submit();
@@ -549,7 +548,7 @@ TEST_CASE(
         const auto batch = std::async(std::launch::async, [&] {
             consumer->processBatch(
                 std::span<item_ptr>(items.data(), items.size()),
-                Courtier::GSubmissionPolicy::allValues()
+                Courtier::waitForAll()
             );
         });
         if(batch.wait_for(std::chrono::seconds(15)) != std::future_status::ready) {
@@ -595,7 +594,7 @@ TEST_CASE(
         const auto one_batch = std::async(std::launch::async, [&] {
             consumer->processBatch(
                 std::span<item_ptr>(one_item.data(), one_item.size()),
-                Courtier::GSubmissionPolicy::allValues()
+                Courtier::waitForAll()
             );
         });
         if(one_batch.wait_for(std::chrono::seconds(15)) != std::future_status::ready) {
@@ -683,7 +682,7 @@ TEST_CASE(
     auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<item_ptr>(items.data(), items.size()),
-            Courtier::GSubmissionPolicy::allValues()
+            Courtier::waitForAll()
         );
     });
     const bool done = batch.wait_for(std::chrono::seconds(20)) == std::future_status::ready;
