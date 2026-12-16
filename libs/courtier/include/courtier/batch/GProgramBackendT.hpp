@@ -45,6 +45,7 @@
 #include <vector>
 
 // Geneva headers
+#include "common/GCommonHelperFunctions.hpp" // GProgramResult (a call that failed)
 #include "common/GHmsDuration.hpp"
 #include "common/GSettings.hpp"
 #include "courtier/GCourtierEnums.hpp" // PROGRAM_BACKEND_CONFIG_FILE, PROGRAM_BACKEND_NAME
@@ -65,6 +66,8 @@ struct GProgramBackendConfig {
     bool remove_exec_temporaries = true;                   ///< Whether run directories are removed
     /// The time after which a call is ended and its batch fails (0: none)
     Gem::Common::GHmsDuration evaluation_time_limit{};
+    /// The time without new output after which a call is ended and its batch fails (0: none)
+    Gem::Common::GHmsDuration output_silence_limit{};
 
     /**
      * @brief The keys of the configuration file
@@ -95,6 +98,13 @@ struct GProgramBackendConfig {
                 &GProgramBackendConfig::evaluation_time_limit,
                 "0: none. The time after which a call is ended and its whole batch counts as "
                 "failed, as hh:mm:ss, mm:ss or seconds (whole seconds; a fraction is rounded up)"
+            ),
+            setting(
+                "output_silence_limit",
+                &GProgramBackendConfig::output_silence_limit,
+                "0: none. The time without a new line of output (standard output or error) after "
+                "which a call is ended and its whole batch counts as failed (whole seconds; a "
+                "fraction is rounded up)"
             )
         );
     }
@@ -108,6 +118,9 @@ struct GProgramBackendConfig {
 struct ProgramBatchResults {
     std::vector<double> results;       ///< n_items * n_results values, row-major
     std::vector<std::string> failures; ///< n_items reasons; empty: the item was evaluated
+    /// How the call ended, if it failed as a whole (not set: it ended with exit status 0)
+    std::optional<Gem::Common::GProgramResult> failed_call;
+    std::string output_tail; ///< The last lines of the call's output, if it failed as a whole
 };
 
 /**

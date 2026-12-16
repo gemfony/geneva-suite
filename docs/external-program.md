@@ -30,6 +30,7 @@ The keys of `./config/GExternalEvaluatorIndividual.json` that concern the progra
 | `init_values` | `random`, `min` or `max`: passed to `--setup` as `--initvalues`; the start when the setup does not say |
 | `parameter_file` | the name (without `.json`) of the parameter file of an evaluation |
 | `evaluation_time_limit` | seconds after which an evaluation is ended and counts as failed; 0: none |
+| `output_silence_limit` | seconds without a new line of output (standard output or error) after which an evaluation is ended and counts as failed; 0: none |
 | `remove_exec_temporaries` | `false` keeps each run directory, with the program's output, for debugging |
 
 ## The calls
@@ -134,7 +135,8 @@ candidates, and the individual above evaluates its one candidate through the sam
 document then carries one entry in `individuals` per candidate (`n_individuals` the size of the batch),
 and the result document answers each in the same order. `isValid: false` fails its candidate alone; a
 failed call fails the whole batch. The backend's keys `program_name`, `custom_options`,
-`evaluation_time_limit` and `remove_exec_temporaries` are in `config/GProgramBackend.json` and mean
+`evaluation_time_limit`, `output_silence_limit` and `remove_exec_temporaries` are in
+`config/GProgramBackend.json` and mean
 what they mean above. When the problem has constants, they reach the program as one more file of raw
 bytes, `--constants=FILE`.
 

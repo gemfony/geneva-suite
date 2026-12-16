@@ -291,8 +291,15 @@ public:
                     else {
                         failures.emplace_back(message, 1);
                     }
+                    GProcessingOutcome observed = items[k]->processingOutcome();
                     slot.attempts.push_back(
-                        GAttempt{.message = std::move(message), .duration = reports[k].duration}
+                        GAttempt{
+                            .message = std::move(message),
+                            .exit_code = observed.program_exit_code,
+                            .signal = observed.program_signal,
+                            .output_tail = std::move(observed.program_output_tail),
+                            .duration = reports[k].duration
+                        }
                     );
                     // A retry rides out a transient fault; a deterministic one keeps failing
                     if(slot.attempts.size() <= policy.max_failed_retries) {

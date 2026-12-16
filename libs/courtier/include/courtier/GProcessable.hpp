@@ -36,8 +36,10 @@
 #include <atomic>
 #include <concepts>
 #include <cstdint>
+#include <exception>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -47,8 +49,9 @@
 // Boost headers
 
 // Geneva headers
-#include "common/GArchiveNamed.hpp"  // archiveNamed (named-member emitter)
-#include "common/GErrorStreamer.hpp" // GErrorStreamer
+#include "common/GArchiveNamed.hpp"          // archiveNamed (named-member emitter)
+#include "common/GCommonHelperFunctions.hpp" // GProgramFailure (a failed external program)
+#include "common/GErrorStreamer.hpp"         // GErrorStreamer
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
 #include "common/GMoveOnlyFunctionT.hpp"
@@ -230,6 +233,9 @@ class GProcessable {
         archiveNamed(ar, "processing_time_", processing_time_);
         archiveNamed(ar, "post_processing_time_", post_processing_time_);
         archiveNamed(ar, "stored_error_descriptions_", stored_error_descriptions_);
+        archiveNamed(ar, "program_exit_code_", program_exit_code_);
+        archiveNamed(ar, "program_signal_", program_signal_);
+        archiveNamed(ar, "program_output_tail_", program_output_tail_);
         archiveNamed(ar, "processing_status_", processing_status_);
     }
     ///////////////////////////////////////////////////////////////////////
@@ -539,6 +545,9 @@ public:
             .pre_processing_time = pre_processing_time_,
             .processing_time = processing_time_,
             .post_processing_time = post_processing_time_,
+            .program_exit_code = program_exit_code_,
+            .program_signal = program_signal_,
+            .program_output_tail = program_output_tail_,
             .correlation_id = correlation_id_,
             .submission_uuid = submission_uuid_.value
         };
@@ -562,6 +571,9 @@ public:
         pre_processing_time_ = outcome.pre_processing_time;
         processing_time_ = outcome.processing_time;
         post_processing_time_ = outcome.post_processing_time;
+        program_exit_code_ = outcome.program_exit_code;
+        program_signal_ = outcome.program_signal;
+        program_output_tail_ = outcome.program_output_tail;
         correlation_id_ = outcome.correlation_id;
     }
 
@@ -690,6 +702,7 @@ protected:
 
         // Clear the error descriptions and nullify the result list
         stored_error_descriptions_.clear();
+        this->clearProgramFailure_();
         this->clearStoredResults_();
         processing_begun_.begun = false;
 
@@ -797,8 +810,9 @@ protected:
             std::forward<step_fn_type>(step)();
         }
         catch(...) {
-            // Let the audience know we had an error
+            // Let the audience know we had an error, and what is known of a failed program
             processing_status_ = ProcessingStatus::EXCEPTION_CAUGHT;
+            this->recordProgramFailure_(std::current_exception());
             std::ostringstream error_description_stream;
             error_description_stream << "In " << context << ":" << '\n'
                                      << "Processing has thrown an exception: "
@@ -944,6 +958,43 @@ protected:
         ProcessingStatus::DO_PROCESS; ///< A new item is due: it has no result for its content yet
 
 private:
+    /***************************************************************************/
+    /**
+     * @brief Records what is known of a failed external program, if @p failure is one
+     * (Gem::Common::GProgramFailure): its exit status or signal and the end of its output
+     * @param failure The exception that ended the processing
+     */
+    void recordProgramFailure_(const std::exception_ptr &failure) noexcept {
+        try {
+            std::rethrow_exception(failure);
+        }
+        catch(const Gem::Common::GProgramFailure &program) {
+            using Gem::Common::ProgramEnd;
+            if(program.run().end == ProgramEnd::EXITED) {
+                program_exit_code_ = program.run().code;
+            }
+            else if(program.run().end == ProgramEnd::SIGNALLED) {
+                program_signal_ = program.run().code;
+            }
+            program_output_tail_ = program.outputTail();
+        }
+        // NOLINTNEXTLINE(bugprone-empty-catch): any other failure has no program to record
+        catch(...) {
+        }
+    }
+
+    /** @brief Forgets what was recorded of a failed external program */
+    void clearProgramFailure_() noexcept {
+        program_exit_code_.reset();
+        program_signal_.reset();
+        program_output_tail_.clear();
+    }
+
+    /// A failed external program: its exit status, if it exited (not set: not known)
+    std::optional<int> program_exit_code_;
+    std::optional<int> program_signal_; ///< A failed external program: the signal that ended it
+    std::string program_output_tail_;   ///< A failed external program: the end of its output
+
     /**
      * transient: the marks of a failed evaluation belong to the slot of one submission; never
      * copied to a clone (see Detail::SubmissionMarks).

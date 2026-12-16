@@ -831,6 +831,50 @@ TEST_CASE(
 }
 
 TEST_CASE(
+    "runExternalCommand: the output silence limit ends a silent program and spares a talking one",
+    "[common][helper-nonT][external-command]"
+) {
+    using Catch::Matchers::ContainsSubstring;
+    auto const out = scratchPath("external-command-silence.txt");
+    SECTION("a program that writes nothing is ended") {
+        auto const run = runExternalCommand(
+            "sh",
+            {"-c", "echo started; exec sleep 30"},
+            out,
+            GProgramLimits{.output_silence_limit = std::chrono::seconds(1)}
+        );
+        CHECK(run.end == ProgramEnd::OUTPUT_SILENCE);
+        CHECK(run.duration >= std::chrono::seconds(1));
+        CHECK(run.duration < std::chrono::seconds(20));
+        CHECK_THAT(howItEnded(run, {}), ContainsSubstring("output silence limit"));
+    }
+    SECTION("a program that writes more often than the limit runs to its end") {
+        // Writes for three seconds, a line every 300 ms, under a limit of one second
+        auto const run = runExternalCommand(
+            "sh",
+            {"-c", "i=0; while [ $i -lt 10 ]; do echo $i; sleep 0.3; i=$((i+1)); done; exit 0"},
+            out,
+            GProgramLimits{.output_silence_limit = std::chrono::seconds(1)}
+        );
+        CHECK(run.end == ProgramEnd::EXITED);
+        CHECK(run.code == 0);
+        CHECK(run.duration >= std::chrono::seconds(2));
+    }
+    SECTION("a limit without an output file to watch is refused before the program runs") {
+        CHECK_THROWS_WITH(
+            runExternalCommand(
+                "sh",
+                {"-c", "exit 0"},
+                {},
+                GProgramLimits{.output_silence_limit = std::chrono::seconds(1)}
+            ),
+            ContainsSubstring("needs an output file")
+        );
+    }
+    std::filesystem::remove(out);
+}
+
+TEST_CASE(
     "runExternalCommand: a program that ignores SIGTERM is killed after the grace",
     "[common][helper-nonT][external-command]"
 ) {

@@ -197,7 +197,8 @@ std::size_t GExternalEvaluatorIndividual::nExpectedResults() const {
  * (Gem::Courtier::Batch::evaluateWithProgram()), which writes the parameter document, runs the
  * program in a run directory of this evaluation within the evaluation time limit, and reads the
  * result document: one way to evaluate an external program, whether one candidate or a whole batch.
- * A program that fails (exit status, signal, time limit), a missing or malformed result and an
+ * A program that fails (exit status, signal, time limit, output silence limit), a missing or
+ * malformed result and an
  * individual the program marks as invalid throw: the processing records the failure on the
  * individual, which this function only reads.
  *
@@ -208,7 +209,8 @@ std::vector<double> GExternalEvaluatorIndividual::evaluate() const {
         .program_name = program_name_,
         .custom_options = custom_options_,
         .remove_exec_temporaries = remove_exec_temporaries_,
-        .evaluation_time_limit = Gem::Common::GHmsDuration{evaluation_time_limit_}
+        .evaluation_time_limit = Gem::Common::GHmsDuration{evaluation_time_limit_},
+        .output_silence_limit = Gem::Common::GHmsDuration{output_silence_limit_}
     };
     std::vector<double> const values = this->parameterValues<double>();
     Gem::Courtier::Batch::ProgramBatchResults out = Gem::Courtier::Batch::evaluateWithProgram(
@@ -222,13 +224,38 @@ std::vector<double> GExternalEvaluatorIndividual::evaluate() const {
         parameter_file_base_name_ + ".json"
     );
     if(not out.failures.front().empty()) {
-        // The processing records the failure on the individual (evaluate() reads it only)
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "In GExternalEvaluatorIndividual::evaluate(): " << out.failures.front()
-        );
+        // The processing records the failure on the individual (evaluate() reads it only), with
+        // the exit status or signal and the end of the output of a program that failed
+        const std::string what =
+            "In GExternalEvaluatorIndividual::evaluate(): " + out.failures.front();
+        if(out.failed_call) {
+            throw Gem::Common::GProgramFailure(what, *out.failed_call, out.output_tail);
+        }
+        throw Gem::Common::GException(what);
     }
     return std::move(out.results);
+}
+
+/******************************************************************************/
+/**
+ * @brief Sets the time without new output after which an evaluation is ended as failed
+ *
+ * @param output_silence_limit The time without a new line of output; 0: none
+ */
+void GExternalEvaluatorIndividual::setOutputSilenceLimit(
+    std::chrono::seconds output_silence_limit
+) {
+    output_silence_limit_ = output_silence_limit;
+}
+
+/******************************************************************************/
+/**
+ * @brief Retrieves the time without new output after which an evaluation is ended as failed
+ *
+ * @return The time; 0: none
+ */
+std::chrono::seconds GExternalEvaluatorIndividual::outputSilenceLimit() const {
+    return output_silence_limit_;
 }
 
 /******************************************************************************/
@@ -530,6 +557,9 @@ void GExternalEvaluatorIndividual::applyConfig(GExternalEvaluatorIndividual &ind
     ind.setRemoveExecTemporaries(c.remove_exec_temporaries);
     ind.setEvaluationTimeLimit(
         std::chrono::ceil<std::chrono::seconds>(c.evaluation_time_limit.value)
+    );
+    ind.setOutputSilenceLimit(
+        std::chrono::ceil<std::chrono::seconds>(c.output_silence_limit.value)
     );
     ind.setRunId(c.run_id);
     if(c.random_start) {

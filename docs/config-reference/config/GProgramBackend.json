@@ -33,5 +33,12 @@
         ],
         "default": "00:00:00",
         "value": "00:00:00"
+    },
+    "output_silence_limit": {
+        "comment": [
+            "0: none. The time without a new line of output (standard output or error) after which a call is ended and its whole batch counts as failed (whole seconds; a fraction is rounded up)"
+        ],
+        "default": "00:00:00",
+        "value": "00:00:00"
     }
 }
