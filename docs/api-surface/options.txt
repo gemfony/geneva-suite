@@ -1,3 +1,4 @@
+Consumer options [mpi]: --client_end_grace value
 Consumer options [mpi]: --first_contact_limit value
 Consumer options [mpi]: --late_return_capacity_factor value
 Consumer options [mpi]: --late_return_max_age value
@@ -5,6 +6,7 @@ Consumer options [mpi]: --parallel_evaluations value
 Consumer options [mpi]: --ping_interval value
 Consumer options [mpi]: --prefetch_depth value
 Consumer options [mpi]: --serialization_mode value
+Consumer options [mqtt]: --client_end_grace value
 Consumer options [mqtt]: --first_contact_limit value
 Consumer options [mqtt]: --late_return_capacity_factor value
 Consumer options [mqtt]: --late_return_max_age value
@@ -16,6 +18,7 @@ Consumer options [mqtt]: --ping_interval value
 Consumer options [mqtt]: --prefetch_depth value
 Consumer options [mqtt]: --reconnect_limit value
 Consumer options [mqtt]: --serialization_mode value
+Consumer options [websocket]: --client_end_grace value
 Consumer options [websocket]: --first_contact_limit value
 Consumer options [websocket]: --late_return_capacity_factor value
 Consumer options [websocket]: --late_return_max_age value

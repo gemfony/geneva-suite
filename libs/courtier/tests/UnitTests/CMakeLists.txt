@@ -326,6 +326,34 @@ FOREACH(scenario fatal-oversized-batch)
 	GEM_TEST_SIZE(GCourtierFatal_${scenario} S)
 ENDFOREACH()
 
+# The end grace of a networked client: once the run is over, a client waits a second for its
+# running evaluation, then asks its external programs to stop -- the program ends and run() returns
+# -- and ends its process if a function in it still runs (exit code 1, after the grace and the
+# time an external program is given to end).
+ADD_EXECUTABLE(GCourtierClientEndGraceExerciser GCourtierClientEndGraceExerciser.cpp)
+TARGET_LINK_LIBRARIES(GCourtierClientEndGraceExerciser ${LIBRARIES_TO_LINK})
+INSTALL(TARGETS GCourtierClientEndGraceExerciser
+		DESTINATION ${INSTALL_PREFIX_DATA}/tests/courtier/UnitTests)
+ADD_TEST(NAME GCourtierClientEndGrace_program
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=program"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=their external programs are asked to stop;the program was ended by a stop request;the client returned"
+			-DLIMIT=50
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GCourtierClientEndGrace_program PROPERTIES LABELS "courtier")
+GEM_TEST_SIZE(GCourtierClientEndGrace_program S)
+ADD_TEST(NAME GCourtierClientEndGrace_function
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=function"
+			-DEXPECT_EXIT=1
+			"-DEXPECT=their external programs are asked to stop;which cannot be stopped: the client ends its process"
+			"-DREFUSE=the client returned"
+			-DLIMIT=60
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GCourtierClientEndGrace_function PROPERTIES LABELS "courtier")
+GEM_TEST_SIZE(GCourtierClientEndGrace_function M)
+
 # The MPI consumer fixes its rank layout at launch, so it is exercised as a multi-process program
 # under mpirun (1 master + 2 workers, unless an entry says otherwise) rather than as an in-process
 # Catch2 test. Every entry runs the items without a time limit (the default): an item that is lost

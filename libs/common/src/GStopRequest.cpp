@@ -81,6 +81,14 @@ void installStopHandlers() {
 
 /******************************************************************************/
 /**
+ * Requests a stop from within the program (see the header).
+ */
+void requestStop() noexcept {
+    stop_flag.store(true);
+}
+
+/******************************************************************************/
+/**
  * @brief Whether a stop was requested since installStopHandlers()
  *
  * @return true once one of its signals has arrived

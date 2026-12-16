@@ -244,6 +244,13 @@ inline constexpr std::chrono::seconds CLIENT_FIRST_CONTACT_LIMIT{0};
  */
 inline constexpr std::chrono::seconds CLIENT_RECONNECT_LIMIT{600};
 /**
+ * How long a networked client waits for the evaluations it still runs once it knows that the run is
+ * over (the server announced it, or stayed unreachable for the reconnect limit); then it asks its
+ * external programs to stop, and ends its process if an evaluation still runs. 0: it waits without
+ * end.
+ */
+inline constexpr std::chrono::seconds CLIENT_END_GRACE{60};
+/**
  * The pause of a networked client before it tries to connect again starts at the first value
  * and doubles with every failed attempt up to the second; the wait is drawn at random from its
  * second half. Contact with a server sets it back to the first value.

@@ -50,6 +50,13 @@
         "default": "00:00:00",
         "value": "00:00:00"
     },
+    "client_end_grace": {
+        "comment": [
+            "0: without end. How long a client waits for its running evaluations once the run is over; then it asks its external programs to stop and ends if an evaluation still runs"
+        ],
+        "default": "00:01:00",
+        "value": "00:01:00"
+    },
     "late_return_max_age": {
         "comment": [
             "In batches of its submitter: how long a result that came back after its batch had closed is kept for the algorithm before it is dropped"

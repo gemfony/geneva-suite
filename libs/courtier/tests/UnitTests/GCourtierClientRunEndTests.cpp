@@ -80,7 +80,8 @@ public:
             ),
             Gem::Courtier::Consumers::GPeerClientOptions{
                 .name = "halting client",
-                .mode = config.serialization_mode
+                .mode = config.serialization_mode,
+                .end_grace = std::chrono::milliseconds(200)
             }
         ) { /* nothing */
     }
@@ -162,7 +163,9 @@ TEST_CASE(
         client->haltNow();
         // The client has seen the halt and wound up as far as it may while the evaluation runs.
         // run() must not return now: a wrong client would within a few io turns, so the bad
-        // event is given a second to happen (a negative cannot be waited for otherwise)
+        // event is given a second to happen (a negative cannot be waited for otherwise). Its end
+        // grace (200 ms) does not apply at its own halt: the result is still wanted, so the
+        // client neither asks the evaluation to stop nor ends its process.
         CHECK(eventually([&] { return client->haltsSeen() >= 1; }, PATIENCE));
         CHECK_FALSE(eventually([&] { return returned.load(); }, 1s));
 

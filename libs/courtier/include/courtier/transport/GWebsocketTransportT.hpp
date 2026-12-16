@@ -97,7 +97,8 @@ public:
                 .prefetch_depth = config.client_prefetch_depth,
                 .parallel_evaluations = config.client_parallel_evaluations,
                 .first_contact_limit = config.client_first_contact_limit.value,
-                .reconnect_limit = config.client_reconnect_limit.value
+                .reconnect_limit = config.client_reconnect_limit.value,
+                .end_grace = config.client_end_grace.value
             }
         ) { /* nothing */
     }

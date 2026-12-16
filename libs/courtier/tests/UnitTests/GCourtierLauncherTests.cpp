@@ -825,7 +825,7 @@ TEST_CASE(
             ++n_keys;
         }
     }
-    CHECK(n_keys == 13);
+    CHECK(n_keys == 14);
 
     std::filesystem::remove(file);
     Gem::Common::writeSettings(
@@ -862,7 +862,8 @@ TEST_CASE(
          "--prefetch_depth arg (=1)",
          "--parallel_evaluations arg (=1)",
          "--first_contact_limit arg (=00:00:00)",
-         "--reconnect_limit arg (=00:10:00)"}) {
+         "--reconnect_limit arg (=00:10:00)",
+         "--client_end_grace arg (=00:01:00)"}) {
         INFO(listed);
         CHECK(help.contains(listed));
         CHECK(all.contains(listed));
