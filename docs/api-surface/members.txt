@@ -1207,7 +1207,6 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected varia
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected variable std::unique_ptr<Gem::Common::Concurrency::GThreadPool> tp_ptr_
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual bool needsEveryValue_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual bool reapsLateReturns() const
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual std::uint32_t lateReturnMaxAge() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual void finalize()
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual void init()
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual void initRunState_()

@@ -138,7 +138,7 @@ public:
     /***************************************************************************/
     /**
      * @brief Takes the settings every networked consumer has (typically read from the family's
-     * configuration file): how many late returns are kept for how long (enableLateReturns()). The
+     * configuration file): how many late returns are kept for how long (getLateReturns()). The
      * time limits are the submitter's (GSubmissionPolicy), see the class comment.
      *
      * @param cfg The settings to apply
@@ -168,61 +168,36 @@ public:
 
     /***************************************************************************/
     /**
-     * @brief Configures the bounded late-return buffer.
-     *
-     * A result that arrives after its batch already finished/timed out is normally dropped (its
-     * batch_id is no longer active). With this buffer enabled, such a late arrival -- a genuinely
-     * distinct evaluation that simply came back too late to be used this round -- is parked instead
-     * of discarded, so the submitter can reap it via getLateReturns(). The buffer is bounded two
-     * ways: @p cap (max items held; 0 DISABLES buffering, the default) and @p ttl_rounds (a held
-     * item is evicted after this many dispatch rounds). Each entry carries the dispatch-round
-     * "epoch" at which it was buffered, used only for TTL eviction; the batch id is a 40-bit,
-     * process-wide, non-wrapping counter, so a retired batch id is never re-minted and a buffered
-     * late return can never be confused with a fresh batch. Evictions (cap or TTL) are counted
-     * (lateReturnDroppedCount()) and warned once -- never silently lost.
-     *
-     * Enabling this buffer ALSO makes dispatch_ retain a clone of every un-returned original
-     * (keyed by correlation id, bounded by the same cap + ttl_rounds). A late return is parked only
-     * when such a retained original exists for its correlation id; the retained clone is consumed
-     * by it:
-     * @li A late return that CARRIES its work item is parked as it came, with the retained state
-     *     the wire strips grafted back from the retained original.
-     * @li A PAYLOAD-ONLY late return (a RESULT frame with only a library payload, no work item) is
-     *     applied TO the retained clone, which is then parked like a full return.
-     *
-     * A late return with NO matching retained original is DROPPED and counted in
-     * lateReturnDroppedCount(), whether or not it carries its item: either its slot was completed
-     * in time, so the frame duplicates a result the batch already used, or its original has
-     * outlived the ttl. Parking it would hand the submitter a result it already has, or one that
-     * no longer belongs to a live round.
-     *
-     * @param cap Maximum number of late items held; 0 disables buffering (the default)
-     * @param ttl_rounds A held item is evicted after this many dispatch rounds
-     */
-    void setLateReturnBuffer(std::size_t cap, std::uint64_t ttl_rounds) {
-        late_store_.configure(cap, ttl_rounds);
-    }
-    /**
-     * @brief Number of late returns currently held in the buffer (reaped by the submitter via
+     * @brief Number of late returns held now for all submitters (a submitter takes its own with
      * getLateReturns()).
-     * @return The count of late items currently buffered
+     * @return The count of late items held
      */
     [[nodiscard]] std::size_t lateReturnBufferSize() const {
-        return late_store_.parkedSize();
+        std::scoped_lock const lk(mtx_);
+        std::size_t n = 0;
+        for(const auto &[submitter, late] : late_stores_) {
+            n += late.store.parkedSize();
+        }
+        return n;
     }
     /**
-     * @brief Number of un-returned originals currently retained so a later payload-only return can be
-     * applied to it (see setLateReturnBuffer()). Mostly for tests/diagnostics.
-     * @return The count of retained originals currently held
+     * @brief Number of un-returned originals retained now for all submitters, so that a later
+     * payload-only return can be applied to one. Mostly for tests and diagnostics.
+     * @return The count of retained originals
      */
     [[nodiscard]] std::size_t retainedOriginalCount() const {
-        return late_store_.retainedSize();
+        std::scoped_lock const lk(mtx_);
+        std::size_t n = 0;
+        for(const auto &[submitter, late] : late_stores_) {
+            n += late.store.retainedSize();
+        }
+        return n;
     }
     /**
      * @brief Total late returns dropped since construction -- an observable, non-silent drop count.
-     * Counts cap/TTL evictions, arrivals while buffering is disabled, late returns (carrying
-     * their item or payload-only) with no matching retained original (see setLateReturnBuffer()),
-     * and late returns that could not be applied to their retained original.
+     * Counts cap/TTL evictions, late returns (carrying their item or payload-only) with no matching
+     * retained original -- among them every late return of a submitter that keeps none -- and late
+     * returns that could not be applied to their retained original.
      * @return The running total of dropped late returns
      */
     [[nodiscard]] std::uint64_t lateReturnDroppedCount() const {
@@ -231,35 +206,18 @@ public:
     }
 
     /**
-     * @brief GBaseConsumerT hook: sizes the late-return buffer for the population of the algorithm
-     * that reaps the late returns: late_return_capacity_factor times @p population_size items, kept
-     * for late_return_max_age dispatch rounds (applyNetworkedConfig()); see setLateReturnBuffer(),
-     * and note that late returns with nothing retained are never buffered.
-     * @param population_size The population of the reaping algorithm; 0 disables buffering
+     * @brief GBaseConsumerT hook: hands the late returns kept for @p submitter to it, in the order
+     * they arrived, and forgets them. Every one is a complete work item: a full late return with
+     * the retained state of its retained original grafted back, or a payload-only late return
+     * applied to the retained original it named. Nobody takes another submitter's late returns.
+     * @param submitter The submitter (GSubmissionPolicy::submitter)
+     * @return Its late returns (ownership transferred)
      */
-    void enableLateReturns(std::size_t population_size) override {
-        std::size_t cap = 0;
-        std::uint64_t max_age = 0;
-        {
-            std::scoped_lock const lk(mtx_);
-            cap = static_cast<std::size_t>(
-                late_return_capacity_factor_ * static_cast<double>(population_size)
-            );
-            max_age = late_return_max_age_;
-        }
-        setLateReturnBuffer(cap, max_age);
-    }
-
-    /**
-     * @brief GBaseConsumerT hook: drain the late-return buffer, transferring the held items to the
-     * caller (the submitter, e.g. after each submission). FIFO / arrival
-     * order. Every parked item is a complete work item: a full late return with the retained state
-     * of its retained original grafted back, or a payload-only late return applied to the retained
-     * original it named on arrival (see setLateReturnBuffer()).
-     * @return The buffered late items in arrival order (ownership transferred; the buffer is emptied)
-     */
-    std::vector<item_ptr> getLateReturns() override {
-        return late_store_.drainParked();
+    std::vector<item_ptr>
+    getLateReturns(const Gem::Courtier::SUBMISSION_UUID_TYPE &submitter) override {
+        std::scoped_lock const lk(mtx_);
+        const auto it = late_stores_.find(submitter);
+        return it == late_stores_.end() ? std::vector<item_ptr>{} : it->second.store.drainParked();
     }
 
     /**
@@ -523,11 +481,11 @@ protected:
         const Gem::Courtier::CORRELATION_ID_TYPE id = frame.outcome().correlation_id;
         const auto it = batches_.find(decodeBatch(id));
         if(it == batches_.end()) {
-            // Batch no longer active: a late arrival from a timed-out/finished batch. Instead of
-            // dropping it silently, park it in the bounded late-return buffer for a later
-            // getLateReturns() to reap. With buffering disabled (the default), or when it cannot
-            // be applied to its retained original, this still counts the drop rather than losing
-            // it without trace.
+            // Batch no longer active: a late arrival from a closed batch. Instead of dropping it
+            // silently, park it in its submitter's store for that submitter's getLateReturns().
+            // When nothing was retained for it (the submitter keeps no late returns, or it is a
+            // duplicate) or it cannot be applied to its retained original, this still counts the
+            // drop rather than losing it without trace.
             bufferLateReturn_locked(frame, std::move(returned));
             return;
         }
@@ -836,11 +794,24 @@ protected:
             // from the global count and deregister the batch (its borrowed vector is about to leave
             // dispatch_'s scope), so any very late checkin() for it becomes a no-op.
             //
-            // Before deregistering, retain a CLONE of each un-returned (outstanding) original, keyed by its
-            // correlation id, so a slow-but-alive worker's later payload-only return still has something
-            // to be applied to, and can be reaped via getLateReturns() instead of dropped.
-            // Only when buffering is enabled; bounded by the same TTL + cap as the late-return buffer.
-            if(late_store_.buffering()) {
+            // Before deregistering, retain a CLONE of each un-returned (outstanding) original, keyed by
+            // its correlation id, in the store of the batch's submitter, so a slow-but-alive worker's
+            // later return still has something to be applied to, and can be taken by that submitter
+            // via getLateReturns() instead of dropped. Only when the submitter's policy keeps late
+            // returns; bounded by the store's cap (late_return_capacity_factor times the largest
+            // batch of the submitter) and age (late_return_max_age of its own batches).
+            LateStore *late = nullptr;
+            if(b.policy.keep_late_returns) {
+                late = &late_stores_[b.policy.submitter];
+                late->cap = std::max(
+                    late->cap,
+                    static_cast<std::size_t>(
+                        std::ceil(late_return_capacity_factor_ * static_cast<double>(b.target))
+                    )
+                );
+                late->store.configure(late->cap, late_return_max_age_);
+            }
+            if(late != nullptr && late->store.buffering()) {
                 for(std::size_t k = 0; k < b.items.size(); ++k) {
                     // Retain only THIS batch's still-unreturned slots (PENDING/IN_FLIGHT: outstanding):
                     // a DONE slot already returned, and a NONE slot never participated in this batch.
@@ -848,7 +819,7 @@ protected:
                                                : Gem::Courtier::DispatchState::NONE;
                     if(b.items[k] && (ds == Gem::Courtier::DispatchState::PENDING ||
                                       ds == Gem::Courtier::DispatchState::IN_FLIGHT)) {
-                        late_store_.retain(
+                        late->store.retain(
                             b.items[k]->correlationId(),
                             this->clone_item_(b.items[k])
                         );
@@ -876,10 +847,12 @@ protected:
             }
             total_pending_ -= b.pending;
             batches_.erase(my_it);
-            // A dispatch round completed: advance the late-buffer epoch and age out any TTL-expired
-            // entries (so stale late returns / retained originals are evicted even when none arrives).
-            // Parked entries evicted here are genuine drops -> record them.
-            recordLateDrop_locked(late_store_.advanceEpochAndEvict());
+            // A batch of the submitter completed: advance the epoch of its store and age out any
+            // TTL-expired entries (so stale late returns / retained originals are evicted even when
+            // none arrives). Parked entries evicted here are genuine drops -> record them.
+            if(late != nullptr) {
+                recordLateDrop_locked(late->store.advanceEpochAndEvict());
+            }
         }
     }
 
@@ -931,13 +904,13 @@ private:
     /**
      * @brief Parks a late arrival (a return for a batch that already finished/timed out) instead of
      * dropping it silently -- but only when an original was retained for its correlation id, i.e.
-     * its slot had not returned when its batch ended. Without one (a duplicate of a slot completed
-     * in time, an original past its ttl, or buffering disabled: cap == 0, the default) the drop is
-     * merely COUNTED. A late return that cannot be applied to its retained original
+     * its slot had not returned when its batch ended and its submitter keeps late returns. Without
+     * one (a duplicate of a slot completed in time, an original past its ttl, or a submitter that
+     * keeps none) the drop is merely COUNTED. A late return that cannot be applied to its retained original
      * (applyProcessingOutcome(), GWireProtocolT::applyReturn() or graftRetainedStateFrom() throws:
      * a payload that does not fit, a user type's own code) is dropped and counted as well, with a
      * warning that names its id and what was thrown; like a return arriving in time that cannot be
-     * applied, it must not end the caller. A parked item is later reaped by the submitter via
+     * applied, it must not end the caller. A parked item is later taken by its submitter via
      * getLateReturns(). Caller holds mtx_.
      * @param frame The late-arriving RESULT frame (its outcome routes it; its payload is applied)
      * @param p The work item the frame carried, or null for a payload-only return
@@ -948,8 +921,17 @@ private:
         // return names a work item it does not carry, and a return that carries its item belongs
         // to a slot that was completed in time (or whose original has outlived the buffer) -- the
         // frame is a duplicate, and parking it would hand the submitter a result it already has.
-        auto orig = late_store_.takeRetained(id);
-        if(not orig) {
+        // The original is in the store of the submitter whose batch it belonged to
+        LateStore *late = nullptr;
+        std::optional<item_ptr> orig;
+        for(auto &[submitter, store] : late_stores_) {
+            orig = store.store.takeRetained(id);
+            if(orig) {
+                late = &store;
+                break;
+            }
+        }
+        if(not orig || late == nullptr) {
             recordLateDrop_locked(1);
             return;
         }
@@ -981,12 +963,8 @@ private:
             recordLateDrop_locked(1);
             return;
         }
-        if(not late_store_.buffering()) {
-            recordLateDrop_locked(1); // buffering off: count the drop, do not hold the item
-            return;
-        }
-        // Park it; any TTL/cap eviction the park triggers is a genuine drop -> record it.
-        recordLateDrop_locked(late_store_.park(std::move(p)));
+        // Park it for its submitter; any TTL/cap eviction the park triggers is a genuine drop
+        recordLateDrop_locked(late->store.park(std::move(p)));
     }
 
     /**
@@ -1007,10 +985,11 @@ private:
                        << '\n'
                        << "too late to be used this round, or it duplicated a result that was"
                        << '\n'
-                       << "used. Enable/enlarge the late-return buffer (setLateReturnBuffer)"
+                       << "used. A submitter keeps late returns by its policy (keep_late_returns)"
                        << '\n'
-                       << "to retain the late ones for the submitter to reap; the" << '\n'
-                       << "running drop total is available via lateReturnDroppedCount()." << '\n'
+                       << "and the consumer's settings (late_return_capacity_factor," << '\n'
+                       << "late_return_max_age); the running drop total is available via" << '\n'
+                       << "lateReturnDroppedCount()." << '\n'
                        << GEM_WARNING;
         }
     }
@@ -1443,16 +1422,22 @@ private:
      */
     Gem::Common::Concurrency::GMPMCQueueT<Gem::Courtier::GWakeFn, 0> parked_;
 
-    // --- late-return facility: a result that arrives after its batch finished/timed out is PARKED
-    //     for a later getLateReturns() to reap instead of dropped, and a clone of each un-returned
-    //     original is RETAINED (keyed by correlation id) so a late payload-only return can still be
-    //     applied. Both live in one shared aging store (FIFO + keyed faces, one epoch + cap + TTL);
-    //     the epoch advances once per retired batch. Disabled by default (cap == 0); when enabled,
-    //     the submitter's reaper (via enableLateReturns() / getLateReturns()) drains the FIFO. The
-    //     apply-or-drop policy and the drop accounting below are the consumer's; the store is
-    //     invoked under mtx_, so its operations stay consistent with the batch bookkeeping. ---
-    Gem::Common::Concurrency::GAgingStoreT<Gem::Courtier::CORRELATION_ID_TYPE, item_ptr>
-        late_store_;
+    // --- late-return facility: a result that arrives after its batch closed is PARKED for its
+    //     submitter's getLateReturns() instead of dropped, and a clone of each un-returned original
+    //     is RETAINED (keyed by correlation id) so a late payload-only return can still be applied.
+    //     Each submitter whose policy keeps late returns has an aging store of its own (FIFO +
+    //     keyed faces, one epoch + cap + TTL); its epoch advances once per retired batch of that
+    //     submitter, and only that submitter drains it. The apply-or-drop policy and the drop
+    //     accounting below are the consumer's; the stores are used under mtx_, so their
+    //     operations stay consistent with the batch bookkeeping. ---
+    /** @brief The late returns of one submitter */
+    struct LateStore {
+        Gem::Common::Concurrency::GAgingStoreT<Gem::Courtier::CORRELATION_ID_TYPE, item_ptr>
+            store;           ///< Its retained originals and parked late returns
+        std::size_t cap = 0; ///< The capacity of the store, from the largest batch so far
+    };
+    /// The late returns of each submitter that keeps them
+    std::map<Gem::Courtier::SUBMISSION_UUID_TYPE, LateStore> late_stores_;
     std::uint64_t late_dropped_count_ =
         0; ///< Total late items dropped (disabled/cap/TTL) -- observable
 

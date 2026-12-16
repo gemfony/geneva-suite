@@ -1413,28 +1413,17 @@ Gem::Courtier::GBatchOutcome GOptimizationAlgorithmBase::workOnViaConsumer_(
 
 /******************************************************************************/
 /**
- * @brief Returns the one process-wide consumer and enables its late-return buffer (sized to roughly one
- * generation).
+ * @brief Returns the one process-wide consumer.
  *
  * The algorithm is transport-agnostic: it neither builds nor selects a consumer. It asks for the process
  * consumer, which the launcher established; an algorithm run without one (a standalone algorithm, a
- * test) gets the default consumer from Geneva's module (Gem::Courtier::ensureProcessConsumer()). Then it
- * tells it the population for which it keeps late returns.
+ * test) gets the default consumer from Geneva's module (Gem::Courtier::ensureProcessConsumer()).
  *
  * @return The shared consumer this algorithm submits through
  */
 std::shared_ptr<Gem::Courtier::GBaseConsumerT<Genome::GGenome>>
 GOptimizationAlgorithmBase::consumerForSubmission_() {
-    auto consumer =
-        Gem::Courtier::ensureProcessConsumer<Genome::GGenome>(Gem::Geneva::consumerModules());
-    // Enable the late-return buffer -- but ONLY for algorithms that actually reap late returns
-    // (reapsLateReturns()); a non-reaping algorithm (gradient descent, parameter scan, ...) passes 0
-    // so nothing is retained on its behalf. For a reaper the consumer scales the buffer with the live
-    // population, so it is independent of how a generation is chunked into submission batches; how
-    // far is the consumer's setting (late_return_capacity_factor, late_return_max_age).
-    // Idempotent: sizing it again each submission is harmless.
-    consumer->enableLateReturns(this->reapsLateReturns() ? this->size() : 0);
-    return consumer;
+    return Gem::Courtier::ensureProcessConsumer<Genome::GGenome>(Gem::Geneva::consumerModules());
 }
 
 /******************************************************************************/
@@ -1447,35 +1436,22 @@ GOptimizationAlgorithmBase::consumerForSubmission_() {
  * @return A vector of integrable (clean, de-duplicated) late-returned individuals the consumer buffered
  */
 std::vector<std::unique_ptr<Genome::GGenome>> GOptimizationAlgorithmBase::getOldWorkItems() const {
-    // Reap any LATE returns the consumer buffered -- results that came back after their batch had
-    // already been reconciled in place (empty for a local consumer; a networked consumer hands back its
-    // bounded late-return buffer). The OA folds the integrable individuals into the next selection.
+    // Take the LATE returns the consumer kept for this run -- results that came back after their
+    // batch had closed (none for a local consumer). Only this run's own: the consumer keeps them per
+    // submitter. The OA folds the integrable individuals into the next selection.
     const auto consumer = Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance().consumer();
     if(not consumer) {
         return {};
     }
-    auto items = consumer->getLateReturns();
+    auto items = consumer->getLateReturns(submitter_);
 
     // Pre-load the de-dup set with the UUIDs already represented in the LIVE population, so a late
-    // return whose lineage is still present (a re-dispatched individual whose fresh copy already
+    // return whose lineage is still present (a copy of an individual whose other hand-out already
     // returned) is rejected. retainIntegrableLateReturns() then drops invalid and duplicate returns.
     auto seen = population_ |
                 std::views::transform([](const auto &p) { return p->submissionUuid(); }) |
                 std::ranges::to<std::set<Gem::Courtier::SUBMISSION_UUID_TYPE>>();
     retainIntegrableLateReturns(items, seen);
-
-    // OPTIONAL per-algorithm age window (on top of the consumer-side TTL): drop late returns older than
-    // lateReturnMaxAge() iterations. The default (max()) means "no window" -- the common case, skipped
-    // entirely. GParentChildAlgorithm (the EA) returns 1 here: a child evaluated in iteration N typically returns
-    // during N+1, so a one-generation window admits exactly those and discards staler returns. iteration
-    // >= assignedIteration() always holds (no item from the future), so the subtraction cannot underflow.
-    const std::uint32_t max_age = this->lateReturnMaxAge();
-    if(max_age != std::numeric_limits<std::uint32_t>::max()) {
-        const std::uint32_t iteration = this->iteration();
-        std::erase_if(items, [iteration, max_age](const auto &x) -> bool {
-            return (iteration - x->assignedIteration()) > max_age;
-        });
-    }
     return items;
 }
 

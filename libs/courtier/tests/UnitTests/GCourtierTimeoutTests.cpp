@@ -92,17 +92,16 @@ enum class Misbehave {
 
 /**
  * @brief Runs a fresh n-item batch fully to completion on @p consumer (every slot processed and
- * checked in), which advances the consumer's dispatch-round epoch by one. Used to age late-buffer
- * entries past their TTL.
+ * checked in), which advances the epoch of the anonymous submitter's late-return store by one.
+ * Used to age late-buffer entries past their TTL.
  */
 void runFullBatch(GSimNetConsumer &consumer, std::size_t n) {
     auto batch = makeBatch(n);
     std::atomic<bool> finished{false};
     std::jthread worker([&] {
-        consumer.processBatch(
-            std::span<item_ptr>(batch.data(), batch.size()),
-            Courtier::GSubmissionPolicy::allValues()
-        );
+        auto policy = Courtier::waitForAll();
+        policy.keep_late_returns = true; // a batch of a submitter that keeps late returns
+        consumer.processBatch(std::span<item_ptr>(batch.data(), batch.size()), policy);
         finished.store(true);
     });
     const bool returned = driveUntil(consumer, finished, [&](item_ptr p) {
@@ -153,6 +152,23 @@ runWithMisbehaviour(std::vector<item_ptr> &batch, Misbehave mode, victim_pred_ty
     worker.join();
     CHECK(returned);
     return consumer.copyCount();
+}
+
+/// The submitter of a policy that names none
+constexpr Courtier::SUBMISSION_UUID_TYPE ANONYMOUS{0, 0};
+
+/**
+ * @brief Has @p consumer keep the late returns of a submitter whose policy keeps them:
+ * @p capacity_factor times its largest batch, for @p max_age of its batches
+ */
+template <typename consumer_type>
+void keepLateReturns(consumer_type &consumer, double capacity_factor, std::uint64_t max_age) {
+    consumer.applyNetworkedConfig(
+        Courtier::GNetworkedConsumerConfig{
+            .late_return_max_age = max_age,
+            .late_return_capacity_factor = capacity_factor
+        }
+    );
 }
 
 /**
@@ -206,7 +222,8 @@ template <typename consumer_type>
 std::vector<std::unique_ptr<typename consumer_type::item_type>> runAbandoningForever(
     consumer_type &consumer,
     std::vector<std::unique_ptr<typename consumer_type::item_type>> &batch,
-    const std::vector<std::size_t> &victims
+    const std::vector<std::size_t> &victims,
+    const Courtier::SUBMISSION_UUID_TYPE &submitter = {0, 0}
 ) {
     using batch_item_ptr = std::unique_ptr<typename consumer_type::item_type>;
     std::vector<batch_item_ptr> slow(victims.size());
@@ -216,6 +233,7 @@ std::vector<std::unique_ptr<typename consumer_type::item_type>> runAbandoningFor
         auto policy = Courtier::GSubmissionPolicy::population();
         policy.min_returned_share =
             static_cast<double>(batch.size() - victims.size()) / static_cast<double>(batch.size());
+        policy.submitter = submitter;
         consumer.processBatch(std::span<batch_item_ptr>(batch.data(), batch.size()), policy);
         finished.store(true);
     });
@@ -655,7 +673,7 @@ TEST_CASE(
     "[courtier][latereturn]"
 ) {
     GSimNetConsumer consumer;
-    consumer.setLateReturnBuffer(/*cap*/ 8, /*ttl_rounds*/ 8);
+    keepLateReturns(consumer, /*capacity_factor*/ 2, /*max_age*/ 8);
 
     auto batch = makeBatch(3);
     auto slow = runAbandoningForever(consumer, batch, /*victims*/ {2});
@@ -672,7 +690,7 @@ TEST_CASE(
     "[courtier][latereturn]"
 ) {
     GSimNetConsumer consumer;
-    consumer.setLateReturnBuffer(/*cap*/ 8, /*ttl_rounds*/ 8);
+    keepLateReturns(consumer, /*capacity_factor*/ 2, /*max_age*/ 8);
 
     auto batch = makeBatch(4);
     auto slow = runAbandoningForever(consumer, batch, /*victims*/ {2, 1});
@@ -684,19 +702,19 @@ TEST_CASE(
     }
     REQUIRE(consumer.lateReturnBufferSize() == 2);
 
-    auto reaped = consumer.getLateReturns(); // a submitter's reaper drains via this hook
+    auto reaped = consumer.getLateReturns(ANONYMOUS); // a submitter's reaper drains via this hook
     REQUIRE(reaped.size() == 2);
     CHECK(consumer.lateReturnBufferSize() == 0); // buffer emptied
     CHECK(reaped[0]->get_stored_number() == 2);  // FIFO / arrival order preserved
     CHECK(reaped[1]->get_stored_number() == 1);
-    CHECK(consumer.getLateReturns().empty()); // a second drain yields nothing
+    CHECK(consumer.getLateReturns(ANONYMOUS).empty()); // a second drain yields nothing
 }
 
 TEST_CASE(
-    "courtier(late): buffering disabled (default) counts the drop but holds nothing",
+    "courtier(late): a late return nothing was kept for counts as dropped and is not held",
     "[courtier][latereturn]"
 ) {
-    GSimNetConsumer consumer; // default cap == 0 -> buffering disabled
+    GSimNetConsumer consumer; // no batch ever ran: nothing was retained for any submitter
 
     deliverLate(consumer, 1, 0);
     deliverLate(consumer, 2, 1);
@@ -705,14 +723,76 @@ TEST_CASE(
     CHECK(consumer.lateReturnDroppedCount() == 2); // but the drops are observable, not silent
 }
 
+// Guards against the late returns of one submitter reaching another: two runs that submit to the
+// same consumer (two algorithms at once, a meta-optimization beside its inner runs) each take only
+// their own, and one that keeps none gets none.
+TEST_CASE(
+    "courtier(late): each submitter takes only its own late returns",
+    "[courtier][latereturn][submitter]"
+) {
+    constexpr Courtier::SUBMISSION_UUID_TYPE FIRST{1, 1};
+    constexpr Courtier::SUBMISSION_UUID_TYPE SECOND{2, 2};
+    constexpr Courtier::SUBMISSION_UUID_TYPE THIRD{3, 3};
+    GSimNetConsumer consumer;
+    keepLateReturns(consumer, /*capacity_factor*/ 4, /*max_age*/ 8);
+
+    auto first = makeBatch(3, 100);
+    auto first_slow = runAbandoningForever(consumer, first, /*victims*/ {102}, FIRST);
+    auto second = makeBatch(3, 200);
+    auto second_slow = runAbandoningForever(consumer, second, /*victims*/ {201}, SECOND);
+    for(auto *slow : {&first_slow, &second_slow}) {
+        REQUIRE((*slow)[0]);
+        (*slow)[0]->process();
+        consumer.checkin(std::move((*slow)[0]));
+    }
+    REQUIRE(consumer.lateReturnBufferSize() == 2);
+
+    CHECK(consumer.getLateReturns(THIRD).empty()); // a submitter that kept none gets none
+    const auto firsts = consumer.getLateReturns(FIRST);
+    REQUIRE(firsts.size() == 1);
+    CHECK(firsts[0]->get_stored_number() == 102);
+    const auto seconds = consumer.getLateReturns(SECOND);
+    REQUIRE(seconds.size() == 1);
+    CHECK(seconds[0]->get_stored_number() == 201);
+    CHECK(consumer.lateReturnBufferSize() == 0);
+}
+
+TEST_CASE(
+    "courtier(late): a submitter whose policy keeps no late returns keeps none",
+    "[courtier][latereturn][submitter]"
+) {
+    GSimNetConsumer consumer;
+    keepLateReturns(consumer, /*capacity_factor*/ 4, /*max_age*/ 8);
+    auto batch = makeBatch(3);
+    std::atomic<bool> done{false};
+    Courtier::GBatchOutcome outcome;
+    auto policy = Courtier::GSubmissionPolicy::population();
+    policy.min_returned_share = 2. / 3.;
+    policy.keep_late_returns = false;
+    const auto submitter = submitBatch(consumer, batch, policy, done, outcome);
+    std::vector<item_ptr> out;
+    for(std::size_t i = 0; i < 3; ++i) {
+        out.push_back(checkoutWithin(consumer));
+        REQUIRE(out.back());
+    }
+    evaluateAndCheckIn(consumer, std::move(out[0]));
+    evaluateAndCheckIn(consumer, std::move(out[1]));
+    REQUIRE(eventually([&] { return done.load(); }, 5s));
+    CHECK(consumer.retainedOriginalCount() == 0);
+    evaluateAndCheckIn(consumer, std::move(out[2])); // late, and nothing to keep it for
+    CHECK(consumer.lateReturnBufferSize() == 0);
+    CHECK(consumer.lateReturnDroppedCount() == 1);
+}
+
 TEST_CASE(
     "courtier(late): the buffer is capacity-bounded and evicts and counts the oldest",
     "[courtier][latereturn]"
 ) {
     GSimNetConsumer consumer;
-    consumer.setLateReturnBuffer(
-        /*cap*/ 2,
-        /*ttl_rounds*/ 1000
+    keepLateReturns(
+        consumer,
+        /*capacity_factor*/ 0.5,
+        /*max_age*/ 1000
     ); // large TTL: only capacity evicts here
 
     // Two rounds, because the retained originals are bounded by the same cap of 2.
@@ -732,7 +812,7 @@ TEST_CASE(
 
     CHECK(consumer.lateReturnBufferSize() == 2);
     CHECK(consumer.lateReturnDroppedCount() == 1);
-    auto reaped = consumer.getLateReturns();
+    auto reaped = consumer.getLateReturns(ANONYMOUS);
     REQUIRE(reaped.size() == 2);
     CHECK(reaped[0]->get_stored_number() == 2); // the first round's slot 1 was the oldest
     CHECK(reaped[1]->get_stored_number() == 1);
@@ -743,7 +823,7 @@ TEST_CASE(
     "[courtier][latereturn]"
 ) {
     GSimNetConsumer consumer;
-    consumer.setLateReturnBuffer(/*cap*/ 100, /*ttl_rounds*/ 2); // TTL of 2 dispatch rounds
+    keepLateReturns(consumer, /*capacity_factor*/ 25, /*max_age*/ 2); // TTL of 2 dispatch rounds
 
     auto batch = makeBatch(3);
     auto slow = runAbandoningForever(consumer, batch, /*victims*/ {2}); // epoch -> 1
@@ -773,9 +853,10 @@ TEST_CASE(
     "[courtier][latereturn]"
 ) {
     GSimNetConsumer consumer;
-    consumer.setLateReturnBuffer(
-        /*cap*/ 8,
-        /*ttl_rounds*/ 100
+    keepLateReturns(
+        consumer,
+        /*capacity_factor*/ 2,
+        /*max_age*/ 100
     ); // buffering on -> originals are retained
 
     // Abandon slot 2 forever: the batch retires with it MISSING, so its original (stored id 2) is retained
@@ -791,7 +872,7 @@ TEST_CASE(
     CHECK(consumer.lateReturnDroppedCount() == 0);
     CHECK(consumer.retainedOriginalCount() == 0); // the retained original became the parked return
 
-    auto reaped = consumer.getLateReturns();
+    auto reaped = consumer.getLateReturns(ANONYMOUS);
     REQUIRE(reaped.size() == 1);
     CHECK(reaped[0]->get_stored_number() == 2); // the item came from the retained original
     CHECK(reaped[0]->is_processed());           // ... carrying the returned outcome
@@ -802,7 +883,7 @@ TEST_CASE(
     "[courtier][latereturn]"
 ) {
     GSimNetConsumer consumer;
-    consumer.setLateReturnBuffer(/*cap*/ 8, /*ttl_rounds*/ 100);
+    keepLateReturns(consumer, /*capacity_factor*/ 2, /*max_age*/ 100);
 
     // No batch ever ran, so nothing is retained: a payload-only late return has nothing to be applied
     // to and must be dropped (counted), never parked (there would be no item for the algorithm to reap).
@@ -822,9 +903,10 @@ TEST_CASE(
     "[courtier][latereturn]"
 ) {
     GSimNetConsumer consumer;
-    consumer.setLateReturnBuffer(
-        /*cap*/ 8,
-        /*ttl_rounds*/ 2
+    keepLateReturns(
+        consumer,
+        /*capacity_factor*/ 2,
+        /*max_age*/ 2
     ); // small TTL: the retained clone must age out
 
     // Abandon slot 2 forever so the batch retires with it MISSING -> its original is retained (as in the
@@ -854,7 +936,7 @@ TEST_CASE(
     "[courtier][latereturn]"
 ) {
     GSimNetConsumer consumer;
-    consumer.setLateReturnBuffer(/*cap*/ 8, /*ttl_rounds*/ 100); // buffering on
+    keepLateReturns(consumer, /*capacity_factor*/ 2, /*max_age*/ 100); // buffering on
 
     SECTION("a second copy of a completed slot's result is dropped and counted") {
         auto batch = makeBatch(2);
@@ -925,9 +1007,10 @@ TEST_CASE(
     const bool carries_item = GENERATE(true, false);
     INFO((carries_item ? "the late result carries its item" : "the late result is payload-only"));
     GLateFaultConsumer consumer;
-    consumer.setLateReturnBuffer(
-        /*cap*/ 8,
-        /*ttl_rounds*/ 100
+    keepLateReturns(
+        consumer,
+        /*capacity_factor*/ 2,
+        /*max_age*/ 100
     ); // buffering on -> originals are retained
 
     auto batch = makeLateFaultBatch(3);
@@ -1249,7 +1332,11 @@ TEST_CASE(
 
     auto batch = makeBatch(1);
     GSimNetConsumer consumer; // no return times, so no limit ends the batch behind our back
-    consumer.setLateReturnBuffer(/*cap*/ 8, /*ttl_rounds*/ 8); // a misrouted return could be parked
+    keepLateReturns(
+        consumer,
+        /*capacity_factor*/ 2,
+        /*max_age*/ 8
+    ); // a misrouted return could be parked
 
     auto submitter = std::async(std::launch::async, [&] {
         consumer.processBatch(

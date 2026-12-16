@@ -555,7 +555,12 @@ TEST_CASE(
 // buffer also when the caller is parked right afterwards.
 TEST_CASE("courtier(park): a late return is kept when its caller parks next", "[courtier][park]") {
     GSimNetConsumer consumer;
-    consumer.setLateReturnBuffer(/*cap*/ 8, /*ttl_rounds*/ 8);
+    consumer.applyNetworkedConfig(
+        Courtier::GNetworkedConsumerConfig{
+            .late_return_max_age = 8,
+            .late_return_capacity_factor = 4.
+        }
+    );
 
     // Only the return of a slot that had not returned when its batch ended is kept, so a batch of
     // two retires with the slot a slow worker holds still out: the other slot returns, gives the
@@ -566,6 +571,7 @@ TEST_CASE("courtier(park): a late return is kept when its caller parks next", "[
     std::jthread submitter([&] {
         auto policy = Courtier::waitForAll();
         policy.min_returned_share = 0.5;
+        policy.keep_late_returns = true;
         consumer.processBatch(std::span<item_ptr>(batch.data(), batch.size()), policy);
         done.store(true);
     });

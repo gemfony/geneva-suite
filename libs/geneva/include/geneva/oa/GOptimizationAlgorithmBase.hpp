@@ -890,48 +890,35 @@ protected:
     }
 
     /**
-     * @brief Drains the consumer's late-return buffer and returns only the late returns that are SAFE
-     * TO INTEGRATE -- this is the single, algorithm-agnostic gate every optimization algorithm reaps
-     * late returns through. Two universal correctness filters are applied here (NOT per algorithm), so
-     * no algorithm can integrate a meaningless or duplicated late return:
+     * @brief Takes the late returns the consumer kept for this run (results that came back after
+     * their batch had closed) and returns only those that are SAFE TO INTEGRATE -- the single,
+     * algorithm-agnostic gate every optimization algorithm reaps late returns through. Only this
+     * run's own late returns are taken: the consumer keeps them per submitter, so a run never gets
+     * another run's individuals. Two universal correctness filters are applied here:
      *  - VALIDITY: only clean successes survive (is_processed() and not has_errors()); an errored,
      *    exception-flagged or still-unprocessed return is dropped (its results are meaningless and
      *    selection would otherwise treat them as a real solution).
      *  - LINEAGE de-duplication: a return whose stable per-individual submission UUID is already
-     *    represented in the live population (a re-dispatched individual whose fresh copy already
-     *    returned) or duplicated within this drained batch (a reclaimed lease re-dispatched one
-     *    individual to two clients, both returning late) is dropped, so a lineage is never counted twice.
-     * On top of those two universal filters, an OPTIONAL per-algorithm age window is applied here via
-     * the virtual lateReturnMaxAge() (default: no window). The remaining reaping policy (personality
-     * re-stamping, neighborhood handling) stays in the calling algorithm.
+     *    represented in the live population or duplicated within this batch (two hand-outs of one
+     *    individual, both returning late) is dropped, so a lineage is never counted twice.
+     * How old a late return may be is the consumer's (late_return_max_age, counted in this run's own
+     * batches). The remaining reaping policy (personality re-stamping, neighborhood handling) stays
+     * in the calling algorithm.
      */
     [[nodiscard]] std::vector<std::unique_ptr<Genome::GGenome>> getOldWorkItems() const;
 
     /**
      * @brief Whether this algorithm reuses late returns -- results that arrived after their submission
-     *  batch had already been reconciled in place. Default: FALSE, in which case the networked consumer's
-     *  late-return buffer is left DISABLED (nothing is retained on this algorithm's behalf, see
-     *  consumerForSubmission_). Population-based algorithms whose selection can absorb an extra candidate
-     *  (the EA via GParentChildAlgorithm, and the swarm algorithm) override this to true. Algorithms whose population
-     *  is bound to the current iteration -- gradient descent's finite-difference stencil -- or walked as
-     *  an ordered grid (parameter scan) leave it false, so they neither buffer nor reap.
-     * @return true if the algorithm reaps and integrates late returns; false to disable late-return buffering
+     *  batch had closed. Default: FALSE; the default submission policy (getSubmissionPolicy_()) then
+     *  keeps no late returns on this algorithm's behalf. Population-based algorithms whose selection
+     *  can absorb an extra candidate (the EA via GParentChildAlgorithm, and the swarm algorithm)
+     *  override this to true. Algorithms whose population is bound to the current iteration --
+     *  gradient descent's finite-difference stencil -- or walked as an ordered grid (parameter scan)
+     *  leave it false.
+     * @return true if the algorithm reaps and integrates late returns
      */
     [[nodiscard]] virtual bool reapsLateReturns() const {
         return false;
-    }
-
-    /**
-     * @brief The maximum age (in optimization iterations since submission) of a late return this
-     *  algorithm will integrate, applied by getOldWorkItems() ON TOP of the consumer-side TTL. Default:
-     *  std::numeric_limits<std::uint32_t>::max(), i.e. NO age window -- integrate any clean, de-duplicated
-     *  late return the consumer still holds. GParentChildAlgorithm (the EA) overrides this to 1: a child evaluated in
-     *  iteration N typically returns during N+1, so a one-generation window admits exactly those late
-     *  returns and drops staler ones. Only consulted for reaping algorithms (reapsLateReturns() == true).
-     * @return The maximum admissible late-return age in iterations (max() disables the age window)
-     */
-    [[nodiscard]] virtual std::uint32_t lateReturnMaxAge() const {
-        return std::numeric_limits<std::uint32_t>::max();
     }
 
     /**
@@ -1103,12 +1090,15 @@ private:
 
     /**
      * @brief The submission policy this algorithm uses when routed through courtier. Default: the
-     *  population preset (Gem::Courtier::GSubmissionPolicy::population()). The algorithms that need
-     *  every value (needsEveryValue_()) choose the all-values preset.
+     *  population preset (Gem::Courtier::GSubmissionPolicy::population()), keeping late returns
+     *  only for an algorithm that reaps them (reapsLateReturns()). The algorithms that need every
+     *  value (needsEveryValue_()) choose the all-values preset.
      * @return The submission policy used for courtier submissions
      */
     virtual Gem::Courtier::GSubmissionPolicy getSubmissionPolicy_() const {
-        return Gem::Courtier::GSubmissionPolicy::population();
+        auto policy = Gem::Courtier::GSubmissionPolicy::population();
+        policy.keep_late_returns = this->reapsLateReturns();
+        return policy;
     }
 
     /**
@@ -1334,7 +1324,7 @@ private:
 
     /**
      * @brief Returns the one process-wide consumer (the default one, from Geneva's module, if the
-     * process was never given one) with this algorithm's late-return budget applied.
+     * process was never given one).
      */
     std::shared_ptr<Gem::Courtier::GBaseConsumerT<Genome::GGenome>> consumerForSubmission_();
 

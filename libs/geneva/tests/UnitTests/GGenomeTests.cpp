@@ -2396,7 +2396,6 @@ class GLateReturnConsumer : public Gem::Courtier::GNetworkedConsumerT<GGenome> {
 public:
     using Gem::Courtier::GNetworkedConsumerT<GGenome>::checkout;
     using Gem::Courtier::GNetworkedConsumerT<GGenome>::checkin;
-    using Gem::Courtier::GNetworkedConsumerT<GGenome>::setLateReturnBuffer;
     using Gem::Courtier::GNetworkedConsumerT<GGenome>::retainedOriginalCount;
 };
 
@@ -2414,10 +2413,13 @@ TEST_CASE(
     using namespace std::chrono_literals;
 
     Gem::Tests::GLateReturnConsumer consumer;
-    consumer.setLateReturnBuffer(
-        /*cap*/ 8,
-        /*ttl_rounds*/ 100
-    ); // buffering on -> originals are retained
+    // The submitter's late returns are kept, so un-returned originals are retained
+    consumer.applyNetworkedConfig(
+        Courtier::GNetworkedConsumerConfig{
+            .late_return_max_age = 100,
+            .late_return_capacity_factor = 4.
+        }
+    );
 
     constexpr std::size_t N = 3;
     constexpr std::size_t VICTIM =
@@ -2478,7 +2480,7 @@ TEST_CASE(
 
     // It was applied to the retained clone and parked, not dropped.
     CHECK(consumer.lateReturnDroppedCount() == 0);
-    auto reaped = consumer.getLateReturns();
+    auto reaped = consumer.getLateReturns({0, 0});
     REQUIRE(reaped.size() == 1);
     CHECK(reaped[0]->is_processed());
     auto *reaped_genome = dynamic_cast<GGenome *>(reaped[0].get());

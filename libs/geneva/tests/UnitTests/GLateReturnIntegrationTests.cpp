@@ -46,6 +46,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <ranges>
 #include <set>
@@ -60,7 +61,9 @@
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
+#include "geneva/oa/GAdaption.hpp" // makeAdaptionConfig
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
+#include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GNelderMead.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 
@@ -145,13 +148,14 @@ constexpr SUBMISSION_UUID_TYPE uuid(std::uint64_t a, std::uint64_t b) {
     return SUBMISSION_UUID_TYPE{{a, b}};
 }
 
-/** @brief A consumer that evaluates nothing and hands back the late returns it was given */
+/** @brief A consumer that evaluates nothing and hands each submitter the late returns given for it */
 class GLateReturnsConsumer : public Gem::Courtier::GBaseConsumerT<Genome::GGenome> {
 public:
-    std::vector<item_ptr> late; ///< What the next getLateReturns() hands back
+    /// What the next getLateReturns() of each submitter hands back
+    std::map<SUBMISSION_UUID_TYPE, std::vector<item_ptr>> late;
 
-    std::vector<item_ptr> getLateReturns() override {
-        return std::exchange(late, {});
+    std::vector<item_ptr> getLateReturns(const SUBMISSION_UUID_TYPE &submitter) override {
+        return std::exchange(late[submitter], {});
     }
 
 protected:
@@ -163,31 +167,43 @@ protected:
     }
 };
 
+/// The submitter of the algorithm of reapedLineages(), and one beside it
+constexpr SUBMISSION_UUID_TYPE OWN{{40, 40}};
+constexpr SUBMISSION_UUID_TYPE OTHER{{41, 41}};
+
 /**
  * @brief Reaps, through getOldWorkItems() of @p alg in iteration 5, a late return of the live
  * lineage (20, 20), one of the iteration before (21, 21), one of iteration 3 (22, 22) and an errored
- * one (23, 23), with the individual of lineage (20, 20) in the population
+ * one (23, 23), with the individual of lineage (20, 20) in the population, all kept for the
+ * submitter OWN; and a clean late return (30, 30) kept for another submitter
  * @param alg The algorithm
+ * @param submitter The identity of @p alg as a submitter
  * @return The lineages of what the algorithm would integrate
  */
-std::vector<SUBMISSION_UUID_TYPE>
-reapedLineages(Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase &alg) {
+std::vector<SUBMISSION_UUID_TYPE> reapedLineages(
+    Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase &alg,
+    const SUBMISSION_UUID_TYPE &submitter = OWN
+) {
     auto const consumer = std::make_shared<GLateReturnsConsumer>();
     auto &registry = Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance();
     registry.setConsumer(consumer);
     const Gem::Common::GScopeExitT clear([&registry] { registry.clear(); });
 
+    GOptimizationAlgorithmBaseTestAccess::setSubmitter(alg, submitter);
     GOptimizationAlgorithmBaseTestAccess::population(alg).push_back(makeProcessed(uuid(20, 20)));
     GOptimizationAlgorithmBaseTestAccess::setIteration(alg, 5);
     for(auto const &[lineage, iteration] :
         {std::pair{uuid(20, 20), 5U}, std::pair{uuid(21, 21), 4U}, std::pair{uuid(22, 22), 3U}}) {
         auto item = makeProcessed(lineage);
         item->setAssignedIteration(iteration);
-        consumer->late.push_back(std::move(item));
+        consumer->late[OWN].push_back(std::move(item));
     }
     auto errored = makeErrored(uuid(23, 23));
     errored->setAssignedIteration(5);
-    consumer->late.push_back(std::move(errored));
+    consumer->late[OWN].push_back(std::move(errored));
+    auto foreign = makeProcessed(uuid(30, 30));
+    foreign->setAssignedIteration(5);
+    consumer->late[OTHER].push_back(std::move(foreign));
 
     std::vector<SUBMISSION_UUID_TYPE> lineages;
     for(auto const &item : GOptimizationAlgorithmBaseTestAccess::oldWorkItems(alg)) {
@@ -306,20 +322,60 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// The reaping of a run: getOldWorkItems() fills the filter's seen set from the live population (the
-// late return of a lineage still there is dropped) and applies the algorithm's age window on top.
-// Guards against a reaping that passes an empty seen set, or forgets the age window.
+// The reaping of a run: getOldWorkItems() takes the late returns kept for the run's own submitter
+// only, and fills the filter's seen set from the live population (the late return of a lineage
+// still there is dropped). Guards against a reaping that takes another submitter's late returns
+// (two runs at once on one consumer, a meta-EA beside its inner runs), or passes an empty seen set.
 TEST_CASE(
-    "late-return gate: an algorithm reaps neither a live lineage nor a return beyond its age "
-    "window",
+    "late-return gate: an algorithm reaps only its own late returns and no live lineage",
     "[lateret][reap]"
 ) {
-    SECTION("the evolutionary algorithm takes returns of the iteration before at the oldest") {
+    SECTION("the evolutionary algorithm takes its own clean returns of any age") {
         OA::GEvolutionaryAlgorithm ea;
-        CHECK(reapedLineages(ea) == std::vector<SUBMISSION_UUID_TYPE>{uuid(21, 21)});
+        CHECK(reapedLineages(ea) == std::vector<SUBMISSION_UUID_TYPE>{uuid(21, 21), uuid(22, 22)});
     }
-    SECTION("an algorithm without an age window takes the older ones too") {
-        OA::GNelderMead nm;
-        CHECK(reapedLineages(nm) == std::vector<SUBMISSION_UUID_TYPE>{uuid(21, 21), uuid(22, 22)});
+    SECTION("an algorithm of another submitter takes none of them") {
+        OA::GEvolutionaryAlgorithm ea;
+        CHECK(reapedLineages(ea, uuid(42, 42)).empty());
     }
+    SECTION("a meta-EA beside an inner run takes no individual of the inner run") {
+        // The meta-EA evaluates its candidates on a pool of its own and submits nothing: whatever
+        // the consumer keeps belongs to other submitters
+        OA::GMetaEvolutionaryAlgorithm meta;
+        CHECK(reapedLineages(meta, uuid(43, 43)).empty());
+    }
+}
+
+/******************************************************************************/
+// Every run is a submitter of its own, so that the consumer keeps late returns apart: two runs, and
+// two runs of one algorithm, never share an identity. Guards against runs that submit as one.
+TEST_CASE("late-return gate: every run is a submitter of its own", "[lateret][reap]") {
+    const auto run = [](OA::GEvolutionaryAlgorithm &ea) {
+        ea.settings().population_size = 4;
+        ea.settings().n_parents = 1;
+        ea.settings().max_iterations = 1;
+        ea.settings().report_interval = 0;
+        auto cfg = OA::makeAdaptionConfig(GLRSphere());
+        cfg.groupDouble(0).gauss(
+            {.sigma = 0.5,
+             .sigma_sigma = 0.8,
+             .min_sigma = 1e-3,
+             .max_sigma = 2.,
+             .adaption_probability = 1.}
+        );
+        ea.setAdaptionConfig(cfg);
+        GOptimizationAlgorithmBaseTestAccess::population(ea).clear();
+        GOptimizationAlgorithmBaseTestAccess::population(ea).push_back(
+            std::make_unique<GLRSphere>()
+        );
+        ea.optimize();
+        return GOptimizationAlgorithmBaseTestAccess::submitter(ea);
+    };
+    OA::GEvolutionaryAlgorithm first;
+    OA::GEvolutionaryAlgorithm second;
+    const auto a = run(first);
+    const auto b = run(second);
+    CHECK(a != SUBMISSION_UUID_TYPE{{0, 0}});
+    CHECK(a != b);
+    CHECK(run(first) != a); // a new run of the same algorithm
 }

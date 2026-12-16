@@ -106,6 +106,17 @@ struct GOptimizationAlgorithmBaseTestAccess {
     ) {
         GOptimizationAlgorithmBase::retainIntegrableLateReturns(items, seen);
     }
+    /** @return The identity of @p alg as a submitter */
+    static Gem::Courtier::SUBMISSION_UUID_TYPE submitter(const GOptimizationAlgorithmBase &alg) {
+        return alg.submitter_;
+    }
+    /** @brief Sets the identity of @p alg as a submitter, as a run does when it starts */
+    static void setSubmitter(
+        GOptimizationAlgorithmBase &alg,
+        const Gem::Courtier::SUBMISSION_UUID_TYPE &submitter
+    ) {
+        alg.submitter_ = submitter;
+    }
     /** @return The late returns of the registered consumer that @p alg would integrate now */
     static std::vector<std::unique_ptr<Genome::GGenome>>
     oldWorkItems(const GOptimizationAlgorithmBase &alg) {

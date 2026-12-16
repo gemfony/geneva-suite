@@ -93,22 +93,16 @@ public:
 
     /***************************************************************************/
     /**
-     * @brief Enables and sizes the consumer's late-return buffer for the population of the
-     * algorithm that reaps it: results that come back AFTER their batch was already reconciled are
-     * retained (instead of dropped) for the submitter to reap. @p population_size == 0 disables it.
-     * Default: a no-op -- local (thread-pool) consumers never produce late returns. A networked
-     * consumer sizes the buffer from its own settings (late_return_capacity_factor times the
-     * population, kept for late_return_max_age dispatch rounds).
+     * @brief Hands back (transfers ownership of) the late returns the consumer kept for
+     * @p submitter -- results that came back after their batch had closed, kept when the
+     * submitter's policy says so (GSubmissionPolicy::keep_late_returns) -- and forgets them.
+     * Nobody takes another submitter's late returns. Default: none; local consumers never close a
+     * batch early. Networked consumers override this (GNetworkedConsumerT).
+     * @param submitter The submitter (GSubmissionPolicy::submitter)
+     * @return Its late returns (ownership transferred); empty if the consumer keeps none
      */
-    virtual void enableLateReturns(std::size_t /*population_size*/) {
-    }
-
-    /**
-     * @brief Hands back (transfers ownership of) the work items the consumer buffered as late returns,
-     * emptying the buffer. Default: none. Networked consumers override this to drain their buffer.
-     * @return The buffered late-return items (ownership transferred); empty if the consumer buffers none
-     */
-    virtual std::vector<item_ptr> getLateReturns() {
+    virtual std::vector<item_ptr>
+    getLateReturns([[maybe_unused]] const SUBMISSION_UUID_TYPE &submitter) {
         return {};
     }
 
