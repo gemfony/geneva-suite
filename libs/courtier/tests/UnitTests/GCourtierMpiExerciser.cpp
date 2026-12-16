@@ -40,15 +40,14 @@
  *   clean          -- (the default) every item evaluates normally. The master starts its batch
  *                     when every client has asked for work (connectedClients()).
  *   throwing       -- every fifth item throws from its evaluation. The workers must survive, and
- *                     the clone-on-partial-return policy must leave every slot processed.
+ *                     every other slot must come back processed.
  *   never-started  -- the master builds its consumer and destroys it without starting the server.
  *                     Its clients, which wait for its greeting, are told that the run has ended
  *                     and end at once; so does the master.
  *   low-thread-level -- the program initializes MPI itself, below MPI_THREAD_MULTIPLE (single
  *                     rank). The consumer must refuse to be built.
  *   undecodable    -- each worker fails to load the first such item it is sent. The workers must
- *                     survive: each returns the item as failed (the tolerant policy refills its
- *                     slot), and no item is put back.
+ *                     survive: each returns the item as failed, and no item is put back.
  *   refusal        -- (two ranks) the client tries to build the consumer and the submitter tries
  *                     to build the client; each must be refused.
  *   client-limits  -- (three ranks) rank 1 has an item limit of 5 and a depth of 1: it processes
@@ -214,7 +213,7 @@ std::vector<std::unique_ptr<GFaultyContainer>> makeItems(
 std::size_t runBatch(
     consumer_type &consumer,
     std::vector<std::unique_ptr<GFaultyContainer>> &items,
-    const Courtier::GSubmissionPolicy &policy = Courtier::GSubmissionPolicy::full_success_or_fatal()
+    const Courtier::GSubmissionPolicy &policy = Courtier::GSubmissionPolicy::allValues()
 ) {
     consumer.processBatch(
         std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
@@ -318,7 +317,7 @@ int stopCase(consumer_type &consumer, const std::string &scenario, std::size_t w
                 );
             }
             const auto processed =
-                runBatch(consumer, items, Courtier::GSubmissionPolicy::clone_on_partial_return());
+                runBatch(consumer, items, Courtier::GSubmissionPolicy::population());
             std::println("stop-evaluating: the batch came back with {} items processed", processed);
         });
         ok = eventually(
@@ -544,12 +543,19 @@ int judgeBatch(
             );
         }
     }
+    // A throwing or undecodable item comes back failed and is reported so; every other item
+    // comes back processed
+    const auto failed = static_cast<std::size_t>(std::ranges::count_if(items, [](const auto &it) {
+        return it && it->has_errors();
+    }));
+    const bool fails_some = scenario == "throwing" || scenario == "undecodable";
     return verdict(
-        outcome.processed == outcome.n_items,
+        outcome.processed + failed == outcome.n_items && (failed > 0) == fails_some,
         std::format(
-            "{}/{} items processed over MPI ({} ranks)",
+            "{}/{} items processed, {} failed, over MPI ({} ranks)",
             outcome.processed,
             outcome.n_items,
+            failed,
             outcome.ranks
         )
     );
@@ -625,14 +631,14 @@ int batchScenario(
         items = makeItems(n_items, ms);
     }
 
-    // A throwing item is flagged by the worker and returned; the tolerant policy then refills
-    // its slot with a clone of a processed sibling. The others need every evaluation.
+    // A throwing item is flagged by the worker and returned failed. The others need every
+    // evaluation.
     const std::size_t processed = runBatch(
         consumer,
         items,
         scenario == "throwing" || scenario == "undecodable"
-            ? Courtier::GSubmissionPolicy::clone_on_partial_return()
-            : Courtier::GSubmissionPolicy::full_success_or_fatal()
+            ? Courtier::GSubmissionPolicy::population()
+            : Courtier::GSubmissionPolicy::allValues()
     );
     batch_done.store(true);
     if(sampler.joinable()) {

@@ -516,6 +516,7 @@ protected:
             --total_pending_;
         }
         b.last_progress = clock::now(); // the give-up window counts from here
+        b.took[slot] = b.last_progress - b.checked_out_at[slot];
 
         // Reconcile the return INTO the live slot object in place, keeping its heap address (the
         // slot aliases the submitter's own item). Rather than swapping the returned object in --
@@ -670,9 +671,15 @@ protected:
      * threads: each call owns a distinct batch_id; the shared client pool is served round-robin.
      *
      * @param items The round's work items, BORROWED (not owned) for the duration of the call; results are written back into their slots in place
+     * @param reports Receives, per slot, the time from hand-out to result, or for a slot left
+     *        outstanding the time since its first hand-out and its copies
      */
     // NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity) -- one coherent batch dispatch lifecycle (register under lock, wait with the user's limits, then deregister + retain late-return originals) sharing the same locked BatchState across phases; splitting would fragment the locking discipline the comments document
-    void dispatch_(std::span<item_ptr> items) override {
+    void dispatch_(
+        std::span<item_ptr> items,
+        const Gem::Courtier::GSubmissionPolicy & /* policy */,
+        std::span<Gem::Courtier::GSlotReport> reports
+    ) override {
         const std::size_t n = items.size();
         if(n == 0) {
             return;
@@ -698,6 +705,8 @@ protected:
             b.items = items;
             b.cursor = 0;
             b.checked_out_at.assign(n, start); // indexed by slot (the span index)
+            b.first_out_at.assign(n, std::nullopt);
+            b.took.assign(n, clock::duration::zero());
             b.checkouts.assign(n, 0);
             b.last_progress = start;
             // Select exactly the DO_PROCESS slots of the span for this batch: tag each with its
@@ -793,6 +802,25 @@ protected:
                             this->clone_item_(b.items[k])
                         );
                     }
+                }
+            }
+            const auto end = clock::now();
+            for(std::size_t k = 0; k < b.items.size(); ++k) {
+                if(not b.items[k]) {
+                    continue;
+                }
+                const auto ds = b.items[k]->dispatchState();
+                if(ds == Gem::Courtier::DispatchState::DONE) {
+                    reports[k].duration = b.took[k];
+                }
+                else if(
+                    ds == Gem::Courtier::DispatchState::PENDING ||
+                    ds == Gem::Courtier::DispatchState::IN_FLIGHT
+                ) {
+                    if(b.first_out_at[k].has_value()) {
+                        reports[k].outstanding_for = end - b.first_out_at[k].value();
+                    }
+                    reports[k].copies = b.checkouts[k] > 1 ? b.checkouts[k] - 1 : 0;
                 }
             }
             total_pending_ -= b.pending;
@@ -965,6 +993,8 @@ private:
         std::size_t pending = 0;   ///< Slots currently PENDING (awaiting a client)
         std::size_t cursor = 0;    ///< Next slot index to consider in checkout
         std::vector<clock::time_point> checked_out_at; ///< Per-slot checkout time (reclaim lease)
+        std::vector<std::optional<clock::time_point>> first_out_at; ///< Per-slot first hand-out
+        std::vector<clock::duration> took; ///< Per-slot time from its last hand-out to its result
         std::vector<std::uint64_t> checkouts; ///< Per-slot: the number of its current checkout
         clock::time_point last_progress; ///< Start, or the most recent checkin (give-up window)
     };
@@ -1030,6 +1060,9 @@ private:
                 }
                 b.items[k]->setDispatchState(Gem::Courtier::DispatchState::IN_FLIGHT);
                 b.checked_out_at[k] = clock::now();
+                if(not b.first_out_at[k]) {
+                    b.first_out_at[k] = b.checked_out_at[k];
+                }
                 ++b.checkouts[k];
                 if(checkout != nullptr) {
                     *checkout = b.checkouts[k];

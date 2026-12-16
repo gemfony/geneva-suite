@@ -153,7 +153,7 @@ TEST_CASE(
         threads.create_thread([&consumer, &items, &batch_done] {
             consumer->processBatch(
                 std::span(items.data(), items.size()),
-                Gem::Courtier::GSubmissionPolicy::full_success_or_fatal()
+                Gem::Courtier::GSubmissionPolicy::allValues()
             );
             batch_done = true;
         });

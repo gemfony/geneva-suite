@@ -77,8 +77,9 @@
 #include "common/testing/GTestSupport.hpp"            // eventually()
 #include "geneva/individuals/GFunctionIndividual.hpp" // GSphereConstraint
 
-#include "common/GLogger.hpp"          // the error reports of the batch path
-#include "courtier/GCourtierEnums.hpp" // the files of the batch consumer and the program backend
+#include "common/GLogger.hpp"             // the error reports of the batch path
+#include "courtier/GConsumerRegistry.hpp" // the process consumer of an algorithm
+#include "courtier/GCourtierEnums.hpp"    // the files of the batch consumer and the program backend
 #include "courtier/GLauncherT.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/batch/GBatchConsumerT.hpp" // the batch path, on a host stand-in backend
@@ -87,9 +88,12 @@
 #include "geneva/GOptimizationDescription.hpp"
 #include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenomeMarshallerT.hpp"
+#include "geneva/oa/GAdaption.hpp" // makeAdaptionConfig
 #include "geneva/oa/GAdaptionRules.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/testing/GBatchParityTests.hpp"
+
+#include "GOptimizationAlgorithmBaseTestAccess.hpp" // populationOf()
 
 using namespace Gem::Geneva; // ActivityMode, serializationMode helpers
 using namespace Gem::Geneva::Genome;
@@ -1036,7 +1040,7 @@ TEST_CASE(
             );
             item->registerPostProcessor(std::make_shared<Gem::Tests::GLoggingPostProcessor>());
         }
-        consumer.processBatch(batch, GSubmissionPolicy::full_success_or_fatal());
+        consumer.processBatch(batch, GSubmissionPolicy::allValues());
 
         CHECK(
             supplied_evaluation_log.order ==
@@ -1056,7 +1060,7 @@ TEST_CASE(
         for(auto &item : batch) {
             item->registerPostProcessor(std::make_shared<Gem::Tests::GSlowPostProcessor>());
         }
-        consumer.processBatch(batch, GSubmissionPolicy::full_success_or_fatal());
+        consumer.processBatch(batch, GSubmissionPolicy::allValues());
         for(const auto &item : batch) {
             CHECK(item->processingStatus() == ProcessingStatus::PROCESSED);
             CHECK(std::get<1>(item->processingTimes()) >= 0.02);
@@ -1110,7 +1114,7 @@ TEST_CASE(
             );
         }
         CHECK_THROWS_WITH(
-            failing.processBatch(batch, GSubmissionPolicy::full_success_or_fatal()),
+            failing.processBatch(batch, GSubmissionPolicy::allValues()),
             Catch::Matchers::ContainsSubstring("device failed")
         );
         for(const auto &item : batch) {
@@ -1127,7 +1131,7 @@ TEST_CASE(
 
         // A working backend processes the resubmitted batch: each item is begun anew
         supplied_evaluation_log = {};
-        consumer.processBatch(batch, GSubmissionPolicy::full_success_or_fatal());
+        consumer.processBatch(batch, GSubmissionPolicy::allValues());
         CHECK(
             supplied_evaluation_log.order == std::vector<std::string>{"pre", "pre", "pre", "device"}
         );
@@ -1894,4 +1898,84 @@ TEST_CASE(
     );
     CHECK(largest == 0.);
     Fs::remove_all(base);
+}
+
+/******************************************************************************/
+// A call of a batch backend that fails costs its batch one more round, not the run: the call fails
+// every item of the batch, nothing of it is evaluated, and the consumer evaluates the batch once
+// more before the algorithm sees it.
+
+namespace Gem::Tests {
+
+/** @brief A backend whose first call fails every item; later calls compute the sum of squares. */
+class GFailsFirstCallBackend final : public Gem::Courtier::Batch::GEvaluationBackendIT<double> {
+public:
+    void initialize(const Gem::Courtier::Batch::GMarshallerBase & /*marshaller*/) override {
+        /* nothing to prepare */
+    }
+
+    void evaluate(const Gem::Courtier::Batch::BatchView<double> &batch) override {
+        const bool fail = calls_++ == 0;
+        for(std::size_t i = 0; i < batch.n_items; ++i) {
+            if(fail) {
+                batch.failures[i] = "the call of the backend failed";
+                continue;
+            }
+            double sum = 0.;
+            for(const double x : batch.parameters.subspan(i * batch.dim, batch.dim)) {
+                sum += x * x;
+            }
+            batch.results[i] = sum;
+        }
+    }
+
+    [[nodiscard]] std::string name() const override {
+        return "fails-first-call";
+    }
+
+private:
+    std::size_t calls_ = 0; ///< The calls so far (on the consumer's one evaluation thread)
+};
+
+} // namespace Gem::Tests
+
+TEST_CASE(
+    "GGenome: an EA on the batch consumer goes on after a backend call that failed once",
+    "[batch][oa]"
+) {
+    // Guards against one failed call of a batch backend ending a tolerant run: before the batch was
+    // evaluated once more, nothing of it came back and the run ended at the floor.
+    namespace OA = Gem::Geneva::OptimizationAlgorithms;
+    using Gem::Courtier::Batch::GBatchConsumerT;
+    const auto consumer = std::make_shared<GBatchConsumerT<GGenome, double>>(
+        std::make_shared<GGenomeMarshallerT<double>>(),
+        std::make_unique<Gem::Tests::GFailsFirstCallBackend>()
+    );
+    Gem::Courtier::GConsumerRegistryT<GGenome>::instance().setConsumer(consumer);
+
+    const auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    ea->settings().population_size = 8;
+    ea->settings().n_parents = 2;
+    ea->settings().max_iterations = 2;
+    ea->settings().max_stall_iterations = 0;
+    ea->settings().report_interval = 0;
+    auto cfg = OA::makeAdaptionConfig(Gem::Tests::GCountingSphere());
+    cfg.groupDouble(0).gauss(
+        {.sigma = 0.5,
+         .sigma_sigma = 0.8,
+         .min_sigma = 1e-3,
+         .max_sigma = 2.,
+         .adaption_probability = 1.}
+    );
+    ea->setAdaptionConfig(cfg);
+    ea->push_back(Gem::Tests::GCountingSphere().clone());
+
+    ea->optimize();
+    Gem::Courtier::GConsumerRegistryT<GGenome>::instance().clear();
+
+    CHECK(ea->iteration() == 2); // both iterations ran
+    for(const auto &ind : Gem::Tests::populationOf(*ea)) {
+        CHECK(ind->is_processed());
+        CHECK_FALSE(ind->isSubstitute());
+    }
 }

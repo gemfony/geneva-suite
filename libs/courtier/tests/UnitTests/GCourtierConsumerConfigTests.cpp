@@ -186,7 +186,7 @@ std::size_t runBatch(
     }
     consumer.processBatch(
         std::span<probe_ptr>(batch.data(), batch.size()),
-        Gem::Courtier::GSubmissionPolicy::full_success_or_fatal()
+        Gem::Courtier::GSubmissionPolicy::allValues()
     );
     std::size_t n_processed = 0;
     for(const auto &item : batch) {

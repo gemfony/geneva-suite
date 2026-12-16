@@ -434,7 +434,7 @@ TEST_CASE(
     auto batch = std::async(std::launch::async, [&] {
         shell.processBatch(
             std::span(items.data(), items.size()),
-            Gem::Courtier::GSubmissionPolicy::clone_on_partial_return()
+            Gem::Courtier::GSubmissionPolicy::population()
         );
     });
 
@@ -775,12 +775,8 @@ TEST_CASE(
 
     auto items = makeBatch(1);
     auto batch = std::async(std::launch::async, [&] {
-        auto policy = Gem::Courtier::GSubmissionPolicy::clone_on_partial_return();
-        policy.fatal_on_none_returned = false;
-        auto clone_template = std::make_unique<GFaultyContainer>(99);
-        clone_template->markAsProcessedWith({true});
-        shell
-            .processBatch(std::span(items.data(), items.size()), policy, std::move(clone_template));
+        const auto policy = Gem::Courtier::GSubmissionPolicy::population();
+        shell.processBatch(std::span(items.data(), items.size()), policy);
     });
 
     auto a = std::make_shared<GScriptedClient>(1, false);
@@ -831,13 +827,9 @@ TEST_CASE(
 
     auto items = makeBatch(1);
     auto batch = std::async(std::launch::async, [&] {
-        // A batch that the stop ends is filled with clones of a template, so that this is not fatal
-        auto policy = Gem::Courtier::GSubmissionPolicy::clone_on_partial_return();
-        policy.fatal_on_none_returned = false;
-        auto clone_template = std::make_unique<GFaultyContainer>(99);
-        clone_template->markAsProcessedWith({true});
-        shell
-            .processBatch(std::span(items.data(), items.size()), policy, std::move(clone_template));
+        // A batch that the stop ends returns with its slot outstanding
+        const auto policy = Gem::Courtier::GSubmissionPolicy::population();
+        shell.processBatch(std::span(items.data(), items.size()), policy);
     });
     const auto stranger = std::make_shared<GScriptedClient>(1, true, true);
     stranger->connect(connector, clients.executor());

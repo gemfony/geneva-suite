@@ -63,8 +63,8 @@
 #include "common/GSettings.hpp"
 #include "common/GStopwatch.hpp" // GTimeLimit, the run's time limit
 #include "common/concurrency/GThreadPool.hpp"
-#include "courtier/GCourtierEnums.hpp"    // SUBMISSION_UUID_TYPE (late-return lineage de-dup)
-#include "courtier/GSubmissionStatus.hpp" // SubmissionStatus (workOn's return type)
+#include "courtier/GCourtierEnums.hpp" // SUBMISSION_UUID_TYPE (late-return lineage de-dup)
+#include "courtier/GSlotOutcome.hpp"   // GBatchOutcome (workOn's return type)
 // --- Submission goes through the one process-wide consumer (GConsumerRegistry): the algorithm is
 //     transport-agnostic, it just reads that consumer and calls processBatch(), see workOn ---
 #include "courtier/GBaseConsumerT.hpp"
@@ -831,10 +831,13 @@ protected:
     /**
      * @brief Submits the contiguous sub-range [start, end) of @p work_items for evaluation through
      *  courtier. The consumer evaluates the individuals of the range that are due for processing --
-     *  every change of an individual marks it due -- and reconciles the span in place; an unchanged
-     *  individual keeps its result and is not counted as an evaluation.
+     *  every change of an individual marks it due -- by the algorithm's submission policy; an
+     *  unchanged individual keeps its result and is not counted as an evaluation. A slot that holds
+     *  no evaluated individual afterwards is settled (settleOutcome_()): filled, or the algorithm
+     *  ends early.
+     * @return The outcome of every slot of the range
      */
-    Gem::Courtier::SubmissionStatus workOn(
+    Gem::Courtier::GBatchOutcome workOn(
         std::vector<std::unique_ptr<Genome::GGenome>> &work_items,
         std::size_t start,
         std::size_t end
@@ -845,18 +848,46 @@ protected:
      * work item (carrying its own OA scratch), so the population vector is the submission vector:
      * workOn() submits a span over the live sub-range and reconciles it in place -- no move-out /
      * move-back, the scratch rides along on each individual untouched.
+     * @return The outcome of every slot of the range
      */
-    Gem::Courtier::SubmissionStatus workOnPopulation(std::size_t start, std::size_t end);
+    Gem::Courtier::GBatchOutcome workOnPopulation(std::size_t start, std::size_t end);
 
     /**
-     * @brief Erases the individuals an evaluation outside courtier left unusable (still due for
-     * processing, or error-flagged), so the population continues with evaluated individuals only. A
-     * submission through workOn() needs none of this: the consumer reconciles the batch by the
-     * algorithm's submission policy (getSubmissionPolicy_()) and returns only evaluated items, a
-     * substitute marked as such. An algorithm that evaluates on its own (the meta-EA runs its
-     * individuals on a pool of its own) reports what it got in @p status.
+     * @brief Settles the slots of a submission that hold no evaluated individual (see
+     * Gem::Courtier::GBatchOutcome). If nothing that was due could be evaluated, the run ends with
+     * the observations. An algorithm that needs every value (needsEveryValue_()) ends early
+     * otherwise, with a message built from the outcome, and hands its best on. Any other algorithm
+     * fills each such slot with a copy of an evaluated individual of the same submission, marked as
+     * a substitute (GProcessable::isSubstitute()); a slot whose individual may not be substituted
+     * (GProcessable::setSubstitutable()) ends the algorithm early as well. workOn() settles its own
+     * submissions; an algorithm that evaluates outside courtier (the meta-EA runs its individuals on
+     * a pool of its own) calls it with the outcome it built.
+     * @param work_items The work items the outcome belongs to
+     * @param start The position of the first slot of the outcome in @p work_items
+     * @param outcome The outcome of the submission
      */
-    void discardUnusableItems_(const Gem::Courtier::SubmissionStatus &status);
+    void settleOutcome_(
+        std::vector<std::unique_ptr<Genome::GGenome>> &work_items,
+        std::size_t start,
+        const Gem::Courtier::GBatchOutcome &outcome
+    );
+
+    /**
+     * @brief Keeps only the evaluated individuals of the population, for an algorithm that ends
+     * early; if none is left, the best found so far take their place
+     */
+    void keepEvaluatedIndividuals_();
+
+    /**
+     * @brief Whether this algorithm needs every value of a submission to go on (a gradient descent,
+     * the simplex of Nelder-Mead, a scan): a slot without an evaluated individual then ends it early
+     * (settleOutcome_()). Default: false -- a population-based algorithm goes on with copies of
+     * evaluated siblings in such slots.
+     * @return true if the algorithm needs every value
+     */
+    [[nodiscard]] virtual bool needsEveryValue_() const {
+        return false;
+    }
 
     /**
      * @brief Drains the consumer's late-return buffer and returns only the late returns that are SAFE
@@ -1014,6 +1045,11 @@ private:
      * the job from resumed_from_checkpoint_ and kept for the whole job (inFirstIteration())
      */
     bool continues_run_ = false;
+    /**
+     * transient: this run's identity as a submitter to courtier, minted when a run starts; the
+     * consumer keeps return times and late returns per submitter
+     */
+    Gem::Courtier::SUBMISSION_UUID_TYPE submitter_{0, 0};
 
     /***************************************************************************/
     // Overloaded or virtual base functions
@@ -1066,14 +1102,13 @@ private:
     virtual std::size_t getNProcessableItems_() const;
 
     /**
-     * @brief The submission policy this algorithm uses when routed through courtier.
-     *  Default: clone-on-partial-return (population-based, tolerant -- EA/Swarm). The "need-all"
-     *  algorithms (GD/CGD/Nelder-Mead/ParameterScan), which cannot proceed with a missing or failed
-     *  evaluation, override this to full-success-or-fatal.
-     * @return The submission policy used for courtier submissions (clone-on-partial-return by default)
+     * @brief The submission policy this algorithm uses when routed through courtier. Default: the
+     *  population preset (Gem::Courtier::GSubmissionPolicy::population()). The algorithms that need
+     *  every value (needsEveryValue_()) choose the all-values preset.
+     * @return The submission policy used for courtier submissions
      */
     virtual Gem::Courtier::GSubmissionPolicy getSubmissionPolicy_() const {
-        return Gem::Courtier::GSubmissionPolicy::clone_on_partial_return();
+        return Gem::Courtier::GSubmissionPolicy::population();
     }
 
     /**
@@ -1291,7 +1326,7 @@ private:
      * consumer (GConsumerRegistry); the default one is built from Geneva's module if the process was
      * never given one.
      */
-    Gem::Courtier::SubmissionStatus workOnViaConsumer_(
+    Gem::Courtier::GBatchOutcome workOnViaConsumer_(
         std::vector<std::unique_ptr<Genome::GGenome>> &work_items,
         std::size_t start,
         std::size_t end

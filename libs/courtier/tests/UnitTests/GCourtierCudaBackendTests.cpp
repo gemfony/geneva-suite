@@ -424,7 +424,7 @@ extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
     std::vector<item_ptr> batch = makeBatch(4, 1);
     consumer.processBatch(
         std::span<item_ptr>(batch.data(), batch.size()),
-        GSubmissionPolicy::full_success_or_fatal()
+        GSubmissionPolicy::allValues()
     );
     CHECK(consumer.activeBackendName() == "cuda");
     REQUIRE(marshaller->received.size() == batch.size());

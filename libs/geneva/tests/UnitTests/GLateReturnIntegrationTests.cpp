@@ -155,7 +155,11 @@ public:
     }
 
 protected:
-    void dispatch_(std::span<item_ptr> /*items*/) override {
+    void dispatch_(
+        std::span<item_ptr> /*items*/,
+        const Gem::Courtier::GSubmissionPolicy & /*policy*/,
+        std::span<Gem::Courtier::GSlotReport> /*reports*/
+    ) override {
     }
 };
 

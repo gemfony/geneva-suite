@@ -139,7 +139,7 @@ std::size_t submitEight() {
     }
     consumer->processBatch(
         std::span<std::unique_ptr<GSimpleContainer>>(batch.data(), batch.size()),
-        Gem::Courtier::GSubmissionPolicy::full_success_or_fatal()
+        Gem::Courtier::GSubmissionPolicy::allValues()
     );
     std::size_t processed = 0;
     for(const auto &item : batch) {
@@ -428,7 +428,11 @@ public:
     }
 
 private:
-    void dispatch_(std::span<item_ptr> items) override {
+    void dispatch_(
+        std::span<item_ptr> items,
+        const Gem::Courtier::GSubmissionPolicy & /* policy */,
+        std::span<Gem::Courtier::GSlotReport> /* reports */
+    ) override {
         for(auto &item : items) {
             if(item && item->processingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS) {
                 item->process();
@@ -935,7 +939,11 @@ public:
     }
 
 private:
-    void dispatch_(std::span<item_ptr> items) override {
+    void dispatch_(
+        std::span<item_ptr> items,
+        const Gem::Courtier::GSubmissionPolicy & /* policy */,
+        std::span<Gem::Courtier::GSlotReport> /* reports */
+    ) override {
         for(auto &item : items) {
             if(item && item->processingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS) {
                 item->process();

@@ -262,15 +262,6 @@ FOREACH(_stop_case IN ITEMS meta-stop-in-process meta-stop-meta-ea meta-stop-pro
 	GENEVA_UNIT_TEST_SIZE(${EXECUTABLENAME}-${_stop_case} S)
 ENDFOREACH()
 
-# A lost return of an EA's parent ends the process through the consumer's fatal exit, so the case
-# runs in a process of its own and its output decides (not its exit status): the fatal end, then the
-# number of checkpoints written before it (none).
-ADD_TEST(NAME ${EXECUTABLENAME}-lost-return-parent
-	COMMAND ${EXECUTABLENAME} "[.lost-return-parent]")
-SET_TESTS_PROPERTIES(${EXECUTABLENAME}-lost-return-parent PROPERTIES LABELS "geneva"
-	PASS_REGULAR_EXPRESSION "FATAL: processBatch\\(\\): a work item that may not be substituted.*checkpoints written before the end: 0")
-GENEVA_UNIT_TEST_SIZE(${EXECUTABLENAME}-lost-return-parent M)
-
 # Two processes of the suite run the cases that write and read configuration files below the
 # temporary directory at the same time, ten rounds in a row, and both pass: every file a test writes
 # there lies in a path of its own process (processScratchPath()), so neither process removes,
@@ -298,11 +289,11 @@ INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/tests/gen
 
 
 #
-# Failed evaluations under the strict algorithms (max_failed_retries) and for the EA's parents. A run
-# that cannot go on ends the process through the consumer's fatal exit, so each scenario runs as a
-# subprocess. A run that ends that way is decided by its output (an expression, as the exit status
-# of a fatal end is not the point); a run that goes on after a retried evaluation must also end
-# with 0, which the job driver checks with its text.
+# Failed evaluations under the algorithms that need every value (max_failed_retries) and for the
+# EA's parents. An algorithm that cannot go on ends early and hands its best on; a run of which
+# nothing could be evaluated ends the process (std::exit), so each scenario runs as a subprocess and
+# is decided by its output. A run that goes on must end with 0, which the job driver checks with
+# its text.
 #
 ADD_EXECUTABLE(GFailedEvaluationExerciser GFailedEvaluationExerciser.cpp)
 # The default consumer comes from Geneva's module "threads" (see above)
@@ -321,24 +312,31 @@ FOREACH(_algorithm nm cgd ps)
 	GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_${_algorithm}_retried S)
 
 	ADD_TEST(NAME GFailedEvaluation_${_algorithm}_ends
-			COMMAND GFailedEvaluationExerciser --algorithm=${_algorithm} --retries=0)
-	SET_TESTS_PROPERTIES(GFailedEvaluation_${_algorithm}_ends PROPERTIES LABELS "geneva"
-			PASS_REGULAR_EXPRESSION "FATAL: processBatch\\(\\): a work item could not be evaluated")
+			COMMAND ${CMAKE_COMMAND}
+				"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=${_algorithm};--retries=0"
+				-DEXPECT_EXIT=zero "-DEXPECT=ends early in iteration 0;The run completed after one failed evaluation"
+				-DLIMIT=60
+				-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
+	SET_TESTS_PROPERTIES(GFailedEvaluation_${_algorithm}_ends PROPERTIES LABELS "geneva")
 	GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_${_algorithm}_ends S)
 ENDFOREACH()
 
 ADD_TEST(NAME GFailedEvaluation_ea-parent_ends
-		COMMAND GFailedEvaluationExerciser --algorithm=ea-parent)
-SET_TESTS_PROPERTIES(GFailedEvaluation_ea-parent_ends PROPERTIES LABELS "geneva"
-		PASS_REGULAR_EXPRESSION "FATAL: processBatch\\(\\): a work item that may not be substituted")
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=ea-parent"
+			-DEXPECT_EXIT=zero "-DEXPECT=may not be replaced by a copy;The run completed after one failed evaluation"
+			-DLIMIT=60
+			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GFailedEvaluation_ea-parent_ends PROPERTIES LABELS "geneva")
 GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_ea-parent_ends S)
 
 # Every evaluation fails the same way: the message is reported once with the number of items (not
-# once per item, each in a block of its own), and the fatal end names it
+# once per item, each in a block of its own), the batch is evaluated once more, and the fatal end
+# names the message
 ADD_TEST(NAME GFailedEvaluation_ea-all_reported-once
 		COMMAND GFailedEvaluationExerciser --algorithm=ea-all)
 SET_TESTS_PROPERTIES(GFailedEvaluation_ea-all_reported-once PROPERTIES LABELS "geneva"
-		PASS_REGULAR_EXPRESSION "[1-9][0-9]* work item\\(s\\) of a batch failed with:.*Fault injected.*FATAL: processBatch\\(\\)[^\n]*\nThe first error was:.*Fault injected"
+		PASS_REGULAR_EXPRESSION "[1-9][0-9]* work item\\(s\\) of a batch failed with:.*Fault injected.*evaluated once more.*FATAL: no individual of a submission could be evaluated at all:.*Fault injected"
 		FAIL_REGULAR_EXPRESSION "A task of a bulk fork/join ended with an error")
 GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_ea-all_reported-once S)
 

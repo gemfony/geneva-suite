@@ -780,7 +780,7 @@ TEST_CASE(
     }
     shell.processBatch(
         std::span(items.data(), items.size()),
-        Gem::Courtier::GSubmissionPolicy::clone_on_partial_return()
+        Gem::Courtier::GSubmissionPolicy::population()
     );
     shell.stopServer();
     run_limited.join();

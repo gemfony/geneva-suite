@@ -475,8 +475,8 @@ private:
     /** @brief We submit individuals to the process consumer and wait for processed items */
     void evaluatePopulation_() override;
 
-    /** @brief Evaluates the population's [start, end) range and returns the executor status. */
-    virtual Gem::Courtier::SubmissionStatus
+    /** @brief Evaluates the population's [start, end) range and returns the outcome of every slot. */
+    virtual Gem::Courtier::GBatchOutcome
     evaluatePopulationRange_(std::size_t start, std::size_t end);
 
     /** @brief Choose new parents, based on the selection scheme set by the user (then drive the controller). */

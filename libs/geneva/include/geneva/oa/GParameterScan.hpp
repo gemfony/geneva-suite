@@ -483,15 +483,22 @@ protected:
 
 private:
     /**
-     * @brief Need-all algorithm: a missing or failed evaluation cannot be tolerated, so it submits
-     * through courtier under full-success-or-fatal, a failed evaluation evaluated again up to
-     * max_failed_retries times (a setting).
-     * @return The full-success-or-fatal submission policy
+     * @brief Needs every value: it submits by the all-values preset, a failed evaluation evaluated
+     * again up to max_failed_retries times (a setting).
+     * @return The all-values submission policy
      */
     Gem::Courtier::GSubmissionPolicy getSubmissionPolicy_() const override {
-        auto policy = Gem::Courtier::GSubmissionPolicy::full_success_or_fatal();
+        auto policy = Gem::Courtier::GSubmissionPolicy::allValues();
         policy.max_failed_retries = settings_.max_failed_retries;
         return policy;
+    }
+
+    /**
+     * @brief A slot without an evaluated individual ends this algorithm early
+     * @return true
+     */
+    [[nodiscard]] bool needsEveryValue_() const override {
+        return true;
     }
 
 protected:

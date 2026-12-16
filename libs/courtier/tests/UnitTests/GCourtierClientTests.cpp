@@ -301,7 +301,7 @@ TEST_CASE(
     // One failed attempt, then the slot is refilled with a clone of a survivor
     consumer.processBatch(
         std::span<std::unique_ptr<GFaultyContainer>>(batch.data(), batch.size()),
-        GSubmissionPolicy::clone_on_partial_return()
+        GSubmissionPolicy::population()
     );
 
     CHECK(log->messagesWith({"injected GProcessingException", "ERROR"}).size() == 1);

@@ -104,7 +104,7 @@ submit(GSimNetConsumer &consumer, std::vector<item_ptr> &batch, std::atomic<bool
     return std::jthread([&] {
         consumer.processBatch(
             std::span<item_ptr>(batch.data(), batch.size()),
-            Courtier::GSubmissionPolicy::full_success_or_fatal()
+            Courtier::GSubmissionPolicy::allValues()
         );
         done.store(true);
     });
@@ -185,7 +185,7 @@ TEST_CASE(
         submitters.emplace_back([&, b] {
             consumer.processBatch(
                 std::span<item_ptr>(batches[b].data(), batches[b].size()),
-                Courtier::GSubmissionPolicy::full_success_or_fatal()
+                Courtier::GSubmissionPolicy::allValues()
             );
             --active;
         });
@@ -209,12 +209,12 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE(
-    "courtier(fanin): concurrent submitters with failures get their batches back whole and their "
-    "own",
+    "courtier(fanin): concurrent submitters with failures get their own batches and outcomes back",
     "[courtier][concurrency][fanin]"
 ) {
-    // Concurrent batches, each with a couple of throwing items, under clone-on-partial-return: each
-    // batch must come back full, its failed slots refilled from a successful sibling of its own.
+    // Concurrent batches, each with a couple of throwing items: each submitter gets the outcome of
+    // its own batch, with exactly its failed slots reported, and every slot holds an item of its
+    // own batch.
     constexpr std::size_t M = 5;
     constexpr std::size_t N = 20;
 
@@ -225,6 +225,7 @@ TEST_CASE(
     for(std::size_t b = 0; b < M; ++b) {
         batches.push_back(makeBatch(N, tag(b, 0), {3, 11})); // two throwing slots per batch
     }
+    std::vector<Courtier::GBatchOutcome> outcomes(M);
 
     std::atomic<std::size_t> active{M};
     auto clients = startClientPool(consumer, active, 4);
@@ -233,9 +234,9 @@ TEST_CASE(
     submitters.reserve(M);
     for(std::size_t b = 0; b < M; ++b) {
         submitters.emplace_back([&, b] {
-            consumer.processBatch(
+            outcomes[b] = consumer.processBatch(
                 std::span<item_ptr>(batches[b].data(), batches[b].size()),
-                Courtier::GSubmissionPolicy::clone_on_partial_return()
+                Courtier::GSubmissionPolicy::population()
             );
             --active;
         });
@@ -244,15 +245,17 @@ TEST_CASE(
     submitters.clear(); // joins
     clients.clear();
 
-    // Every slot ends up evaluated (clones refill the failures), and every slot holds an item of
-    // its own batch: a refill cloned from a successful item of another, concurrent batch would keep
-    // both counts but carry that batch's number.
     for(auto const &[b, batch] : Gem::Common::enumerate(batches)) {
-        CHECK(countProcessed(batch) == N);
+        CHECK(countProcessed(batch) == N - 2);
         for(auto const &[i, item] : Gem::Common::enumerate(batch)) {
             INFO("batch " << b << ", slot " << i);
             REQUIRE(item);
             CHECK(std::cmp_equal(item->get_stored_number() / BATCH_STRIDE, b));
+            const bool fails = i == 3 || i == 11;
+            CHECK(
+                outcomes[static_cast<std::size_t>(b)].slots[static_cast<std::size_t>(i)].state ==
+                (fails ? Courtier::SlotState::ERROR_REPORTED : Courtier::SlotState::EVALUATED)
+            );
         }
     }
 }
@@ -284,7 +287,7 @@ TEST_CASE(
         submitters.emplace_back([&, b] {
             consumer->processBatch(
                 std::span<item_ptr>(batches[b].data(), batches[b].size()),
-                Courtier::GSubmissionPolicy::full_success_or_fatal()
+                Courtier::GSubmissionPolicy::allValues()
             );
         });
     }
@@ -564,7 +567,7 @@ TEST_CASE("courtier(park): a late return is kept when its caller parks next", "[
     std::jthread submitter([&] {
         consumer.processBatch(
             std::span<item_ptr>(batch.data(), batch.size()),
-            Courtier::GSubmissionPolicy::clone_on_partial_return()
+            Courtier::GSubmissionPolicy::population()
         );
         done.store(true);
     });
@@ -649,7 +652,7 @@ TEST_CASE(
                     auto batch = makeBatch(ITEMS, tag(m, 0));
                     consumer.processBatch(
                         std::span<item_ptr>(batch.data(), batch.size()),
-                        Courtier::GSubmissionPolicy::full_success_or_fatal()
+                        Courtier::GSubmissionPolicy::allValues()
                     );
                     if(countProcessed(batch) == ITEMS) {
                         ++n_complete;

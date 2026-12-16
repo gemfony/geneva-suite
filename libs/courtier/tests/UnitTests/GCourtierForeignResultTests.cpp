@@ -216,7 +216,7 @@ TEST_CASE(
     auto batch = std::async(std::launch::async, [&] {
         second->processBatch(
             std::span(items.data(), items.size()),
-            Gem::Courtier::GSubmissionPolicy::full_success_or_fatal()
+            Gem::Courtier::GSubmissionPolicy::allValues()
         );
     });
     relay.setUpstream(second->port());

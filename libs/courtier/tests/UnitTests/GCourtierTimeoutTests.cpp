@@ -104,7 +104,7 @@ void runWithMisbehaviour(std::vector<item_ptr> &batch, Misbehave mode, victim_pr
     std::jthread worker([&] {
         consumer.processBatch(
             std::span<item_ptr>(batch.data(), batch.size()),
-            Courtier::GSubmissionPolicy::full_success_or_fatal()
+            Courtier::GSubmissionPolicy::allValues()
         );
         finished.store(true);
     });
@@ -138,7 +138,7 @@ void runFullBatch(GSimNetConsumer &consumer, std::size_t n) {
     std::jthread worker([&] {
         consumer.processBatch(
             std::span<item_ptr>(batch.data(), batch.size()),
-            Courtier::GSubmissionPolicy::full_success_or_fatal()
+            Courtier::GSubmissionPolicy::allValues()
         );
         finished.store(true);
     });
@@ -211,7 +211,7 @@ std::vector<std::unique_ptr<typename consumer_type::item_type>> runAbandoningFor
     std::jthread worker([&] {
         consumer.processBatch(
             std::span<batch_item_ptr>(batch.data(), batch.size()),
-            Courtier::GSubmissionPolicy::clone_on_partial_return()
+            Courtier::GSubmissionPolicy::population()
         );
         finished.store(true);
     });
@@ -383,41 +383,6 @@ TEST_CASE(
     auto batch = makeBatch(24);
     runWithMisbehaviour(batch, Misbehave::ABANDON, [](std::size_t) { return true; });
     CHECK(countProcessed(batch) == 24);
-}
-
-/******************************************************************************/
-
-TEST_CASE(
-    "courtier(clone): unresolved slots are refilled from the supplied template",
-    "[courtier][clone]"
-) {
-    // A representative, already-evaluated template the algorithm hands down.
-    constexpr std::size_t TEMPLATE_ID = 9999;
-    auto tmpl = std::make_unique<GFaultyContainer>(TEMPLATE_ID, FaultMode::NONE);
-    tmpl->set_processing_status(Gem::Courtier::ProcessingStatus::DO_PROCESS);
-    tmpl->process(); // a valid, evaluated template
-
-    const auto consumer = std::make_shared<Courtier::GStdThreadConsumerT<GFaultyContainer>>(
-        Courtier::GStdThreadConsumerConfig{.n_threads = 4}
-    );
-
-    const std::vector<std::size_t> faulty{2, 5, 9};
-    auto batch = makeBatch(12, 0, faulty, FaultMode::THROW_PROCESSING);
-
-    consumer->processBatch(
-        std::span<std::unique_ptr<GFaultyContainer>>(batch.data(), batch.size()),
-        Courtier::GSubmissionPolicy::clone_on_partial_return(),
-        std::move(tmpl)
-    );
-
-    CHECK(countProcessed(batch) == 12); // no slot left unevaluated
-    // The throwing slots must hold clones of the TEMPLATE (not of a surviving sibling).
-    for(std::size_t const i : faulty) {
-        CHECK(batch[i]->get_stored_number() == TEMPLATE_ID);
-        CHECK(batch[i]->is_processed());
-    }
-    // A non-faulty slot keeps its own identity.
-    CHECK(batch[0]->get_stored_number() == 0);
 }
 
 /******************************************************************************/
@@ -641,7 +606,7 @@ TEST_CASE(
         std::jthread worker([&] {
             consumer.processBatch(
                 std::span<item_ptr>(batch.data(), batch.size()),
-                Courtier::GSubmissionPolicy::full_success_or_fatal()
+                Courtier::GSubmissionPolicy::allValues()
             );
             finished.store(true);
         });
@@ -849,7 +814,7 @@ TEST_CASE(
     std::jthread worker([&] {
         consumer.processBatch(
             std::span<item_ptr>(batch.data(), batch.size()),
-            Courtier::GSubmissionPolicy::full_success_or_fatal()
+            Courtier::GSubmissionPolicy::allValues()
         );
     });
     const GStopAtEndT stop_at_end(consumer);
@@ -885,7 +850,7 @@ TEST_CASE("courtier(routing): a return for a put-back slot is accepted", "[court
     std::jthread worker([&] {
         consumer.processBatch(
             std::span<item_ptr>(batch.data(), batch.size()),
-            Courtier::GSubmissionPolicy::full_success_or_fatal()
+            Courtier::GSubmissionPolicy::allValues()
         );
     });
     const GStopAtEndT stop_at_end(consumer);
@@ -923,7 +888,12 @@ TEST_CASE(
 
     GSimNetConsumer consumer;
     std::jthread worker([&] {
-        consumer.dispatch_(std::span<item_ptr>(batch.data(), batch.size()));
+        std::vector<Courtier::GSlotReport> reports(batch.size());
+        consumer.dispatch_(
+            std::span<item_ptr>(batch.data(), batch.size()),
+            Courtier::GSubmissionPolicy::allValues(),
+            reports
+        );
     });
     const GStopAtEndT stop_at_end(consumer);
 
@@ -947,7 +917,7 @@ TEST_CASE("courtier(routing): duplicates and empty checkouts are counted", "[cou
     std::jthread worker([&] {
         consumer.processBatch(
             std::span<item_ptr>(batch.data(), batch.size()),
-            Courtier::GSubmissionPolicy::full_success_or_fatal()
+            Courtier::GSubmissionPolicy::allValues()
         );
     });
     const GStopAtEndT stop_at_end(consumer);
@@ -1000,7 +970,12 @@ TEST_CASE(
 
     std::atomic<bool> finished{false};
     std::jthread worker([&] {
-        consumer.dispatch_(std::span<item_ptr>(batch.data(), batch.size()));
+        std::vector<Courtier::GSlotReport> reports(batch.size());
+        consumer.dispatch_(
+            std::span<item_ptr>(batch.data(), batch.size()),
+            Courtier::GSubmissionPolicy::allValues(),
+            reports
+        );
         finished.store(true);
     });
 
@@ -1064,7 +1039,7 @@ TEST_CASE(
     auto submitter = std::async(std::launch::async, [&] {
         consumer.processBatch(
             std::span<item_ptr>(batch.data(), batch.size()),
-            Courtier::GSubmissionPolicy::full_success_or_fatal()
+            Courtier::GSubmissionPolicy::allValues()
         );
     });
     // Declared after the submitter, so it is destroyed first: a test that fails half-way releases

@@ -98,7 +98,7 @@ GMetaEvolutionaryAlgorithm::GMetaEvolutionaryAlgorithm(const GEvolutionaryAlgori
 
 /******************************************************************************/
 
-Gem::Courtier::SubmissionStatus
+Gem::Courtier::GBatchOutcome
 GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::size_t end) {
     // Build the orchestration pool on first use (transient run state; 0 threads means the hardware
     // threads assigned to the process). It is this meta-EA's OWN pool -- separate from the process-wide work consumer the
@@ -141,11 +141,18 @@ GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::siz
     orchestration_pool_->wait();
     //! [meta.orchestrationpool]
 
-    // A local evaluation never goes MISSING: every slot is PROCESSED or carries a caught error. Report
-    // "complete", flagging errors so the base evaluatePopulation_ removes any failed umbrella-individual.
+    // A local evaluation never stays outstanding: every slot is PROCESSED or carries a caught error
+    Gem::Courtier::GBatchOutcome outcome;
+    outcome.slots.resize(end > start ? end - start : 0);
     std::size_t n_failed = 0;
     for(std::size_t i = start; i < end; ++i) {
-        n_failed += population().at(i)->has_errors() ? 1 : 0;
+        if(population().at(i)->has_errors()) {
+            ++n_failed;
+            outcome.slots[i - start] = Gem::Courtier::GSlotOutcome{
+                .state = Gem::Courtier::SlotState::ERROR_REPORTED,
+                .attempts = {Gem::Courtier::GAttempt{.message = failures[i - start]}}
+            };
+        }
     }
 
     // After a stop request an umbrella without a result was interrupted: the iteration is dropped,
@@ -165,7 +172,9 @@ GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::siz
                        << failure << GEM_WARNING;
         }
     }
-    return Gem::Courtier::SubmissionStatus{.is_complete = true, .has_errors = n_failed > 0};
+    // The meta-iteration goes on with the candidates that have a result
+    std::erase_if(population(), [](const auto &p) { return p->has_errors(); });
+    return outcome;
 }
 
 /******************************************************************************/

@@ -297,9 +297,9 @@ IF(GEM_CUDA_BACKEND_ENABLED)
 	ENDIF()
 ENDIF()
 
-# The fatal reconciliation paths end the process with the fatal report (the message and the exit
-# code 1, no core dump), so they are exercised as subprocesses: the "ok" control must succeed (exit
-# 0); each fatal scenario must end with 1 and say why it ended (../CheckJobEnds.cmake), so that an
+# A consumer that cannot route a batch ends the process with the fatal report (the message and the
+# exit code 1, no core dump), so it is exercised as a subprocess: the "ok" control must succeed (exit
+# 0); the fatal scenario must end with 1 and say why it ended (../CheckJobEnds.cmake), so that an
 # unrelated failure -- an unknown scenario, a malformed command line, another exception -- is red,
 # and so is a regression that prints the message but returns ("returned without terminating").
 ADD_EXECUTABLE(GCourtierFatalExerciser GCourtierFatalExerciser.cpp)
@@ -311,18 +311,9 @@ ADD_TEST(NAME GCourtierFatal_ok COMMAND GCourtierFatalExerciser --scenario=ok)
 SET_TESTS_PROPERTIES(GCourtierFatal_ok PROPERTIES LABELS "courtier")
 GEM_TEST_SIZE(GCourtierFatal_ok S)
 
-SET(_fatal_unfixable "a work item could not be evaluated (failed or missing) and the submission policy forbids substitution")
-SET(_fatal_none "no work item could be evaluated at all")
-SET(_fatal_message_fatal-unfixable "FATAL: processBatch(): ${_fatal_unfixable}")
-SET(_fatal_message_fatal-none-fatal "FATAL: processBatch(): ${_fatal_none}")
-SET(_fatal_message_fatal-none-clone "FATAL: processBatch(): ${_fatal_none}")
-# An item that may not be substituted ends the run under the tolerant policy as well
-SET(_fatal_message_fatal-not-substitutable
-	"FATAL: processBatch(): a work item that may not be substituted could not be evaluated")
 SET(_fatal_message_fatal-oversized-batch
 	"FATAL: GNetworkedConsumerT::dispatch_(): a batch of 16777217 items exceeds the maximum")
-FOREACH(scenario fatal-unfixable fatal-none-fatal fatal-none-clone fatal-not-substitutable
-		fatal-oversized-batch)
+FOREACH(scenario fatal-oversized-batch)
 	ADD_TEST(NAME GCourtierFatal_${scenario}
 			COMMAND ${CMAKE_COMMAND}
 				"-DCOMMAND=$<TARGET_FILE:GCourtierFatalExerciser>;--scenario=${scenario}"

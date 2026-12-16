@@ -215,14 +215,18 @@ int runParityCheck(const std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>
     }
 
     // GPU: build the marshaller + batch consumer directly (the same GBatchConsumerT the "batch" mnemonic
-    // builds) and evaluate the whole batch in a single bulk launch. full_success_or_fatal: every item must be evaluated.
+    // builds) and evaluate the whole batch in a single bulk launch. Every item must be evaluated.
     auto const marshaller = std::make_shared<MonaLisa::GMonaLisaGPUMarshaller>();
     auto const consumer =
         std::make_shared<Batch::GBatchConsumerT<GGenome, gimage_fp_t>>(marshaller);
-    consumer->processBatch(
+    const Gem::Courtier::GBatchOutcome outcome = consumer->processBatch(
         std::span<std::unique_ptr<GGenome>>(gpu_batch.data(), gpu_batch.size()),
-        Gem::Courtier::GSubmissionPolicy::full_success_or_fatal()
+        Gem::Courtier::GSubmissionPolicy::allValues()
     );
+    if(outcome.anyUnresolved()) {
+        std::cerr << "The GPU batch could not be evaluated in full:\n" << outcome.describe();
+        return EXIT_FAILURE;
+    }
 
     std::vector<double> fitness_gpu(static_cast<std::size_t>(n));
     for(int i = 0; i < n; ++i) {

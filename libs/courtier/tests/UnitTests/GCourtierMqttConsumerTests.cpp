@@ -149,22 +149,18 @@ itemsOf(std::size_t n, FaultMode mode = FaultMode::NONE, unsigned int sleep_ms =
 /**
  * One batch, handed to a server on a thread of its own, whose wait is bounded: a batch that is not
  * done within PATIENCE (a case that fails) has its server stopped when this goes, which ends it,
- * so that the case fails with its own message instead of waiting for ctest's limit. Its policy
- * cannot end the process: an item that has not come back by then is neither resubmitted nor
- * fatal, its slot is refilled from an unprocessed template (and the case's check of the items
- * fails). In a case that passes no item goes missing, so the policy decides nothing.
+ * so that the case fails with its own message instead of waiting for ctest's limit. An item that
+ * has not come back by then is reported outstanding (and the case's check of the items fails). In
+ * a case that passes no item goes missing, so the policy decides nothing.
  */
 class GBoundedBatch {
 public:
     GBoundedBatch(GMqttConsumerT<GFaultyContainer> &consumer, std::vector<item_ptr> &items)
       : consumer_(consumer)
       , done_(std::async(std::launch::async, [&consumer, &items] {
-          Gem::Courtier::GSubmissionPolicy policy = GSubmissionPolicy::clone_on_partial_return();
-          policy.fatal_on_none_returned = false;
           consumer.processBatch(
               std::span<item_ptr>(items.data(), items.size()),
-              policy,
-              std::make_unique<GFaultyContainer>(items.size())
+              GSubmissionPolicy::population()
           );
       })) { /* nothing */
     }

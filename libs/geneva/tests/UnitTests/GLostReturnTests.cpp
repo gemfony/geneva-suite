@@ -31,7 +31,8 @@
  * @file
  * An evolutionary algorithm over a networked consumer (the server's shell GPeerConsumerT on the
  * in-process transport of courtier's tests) whose returns are lost: a return the reclaim lease
- * repairs, one given up and replaced by a substitute, one given up for a parent (the run ends), one
+ * repairs, one given up and replaced by a substitute, one given up for a parent (the algorithm ends
+ * early), one
  * that arrives after its iteration, and an individual taken out of processing. After each, every
  * checkpoint holds evaluated individuals only, and a run resumed from it evaluates none of them
  * again.
@@ -41,7 +42,7 @@
  * Which return is lost is decided by its number (GLossScript), never by a time. The give-up window
  * of one second only ends the batch of a lost return: it lies far above the time an in-process
  * return takes, also on a loaded host, so that no return the script lets through is given up (one of
- * a parent would end the process).
+ * a parent would end the algorithm).
  */
 
 #include <catch2/catch_test_macros.hpp>
@@ -480,21 +481,6 @@ void checkCheckpoint(Fs::path const &cp) {
     }
 }
 
-/// The checkpoint directory of the case that ends the process (see the atexit handler below)
-Fs::path ending_case_directory; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
-
-/** @brief Says how many checkpoints the case that ends the process has written */
-void reportCheckpointsAtExit() {
-    std::size_t n = 0;
-    if(Fs::exists(ending_case_directory)) {
-        for([[maybe_unused]] auto const &entry : Fs::directory_iterator(ending_case_directory)) {
-            ++n;
-        }
-        Fs::remove_all(ending_case_directory);
-    }
-    std::cout << "checkpoints written before the end: " << n << '\n';
-}
-
 } // anonymous namespace
 
 /******************************************************************************/
@@ -571,19 +557,26 @@ TEST_CASE("an EA refuses an individual taken out of processing", "[oa][lostretur
 }
 
 /******************************************************************************/
-// The process ends in this case; it runs in an entry of its own (see the CMakeLists), whose output
-// decides
 TEST_CASE(
-    "an EA whose parent's return is given up ends before any checkpoint",
-    "[.lost-return-parent]"
+    "an EA whose parent's return is given up ends early before any checkpoint",
+    "[oa][lostreturn]"
 ) {
     // The return of slot 0 (a parent, which may not be substituted) of the first iteration is
-    // lost and given up: the run ends, and no checkpoint has been written
+    // lost and given up: the algorithm ends early, in its first iteration, and has written no
+    // checkpoint; it hands on the individuals that were evaluated
     auto const script = std::make_shared<GLossScript>();
     script->lose(0);
-    ending_case_directory = checkpointDirectory("parent");
-    REQUIRE(std::atexit(reportCheckpointsAtExit) == 0);
-    GLossyNetwork const network(script, {.give_up_window = {1s}});
-    checkpointingEA(2, ending_case_directory)->optimize();
-    FAIL("the run went on after the return of a parent was given up");
+    Fs::path const cp_dir = checkpointDirectory("parent");
+    {
+        GLossyNetwork const network(script, {.give_up_window = {1s}});
+        auto const ea = checkpointingEA(2, cp_dir);
+        ea->optimize();
+        CHECK(ea->iteration() == 0);
+        CHECK(populationOf(*ea).size() == POPULATION - 1);
+        for(auto const &ind : populationOf(*ea)) {
+            CHECK(ind->is_processed());
+        }
+    }
+    CHECK((not Fs::exists(cp_dir) || Fs::is_empty(cp_dir)));
+    Fs::remove_all(cp_dir);
 }

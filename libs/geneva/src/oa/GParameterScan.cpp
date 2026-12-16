@@ -315,8 +315,8 @@ void GParameterScan::evaluatePopulation_() {
     //--------------------------------------------------------------------------------
     // Submit all work items and wait for their return
 
-    // An incomplete or errored return cannot be accepted in a parameter scan: the strict submission
-    // policy (getSubmissionPolicy_()) ends the run then.
+    // An incomplete or errored return cannot be accepted in a parameter scan: a point without a
+    // result ends the scan early (needsEveryValue_()).
     this->workOnPopulation(0, population().size());
 }
 

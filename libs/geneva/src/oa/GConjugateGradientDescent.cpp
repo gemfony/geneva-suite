@@ -695,8 +695,8 @@ std::vector<double> GConjugateGradientDescent::evaluateProbes(
  * @brief Triggers fitness calculation of all individuals through the process consumer.
  */
 void GConjugateGradientDescent::evaluatePopulation_() {
-    // A conjugate-gradient method needs a complete set of evaluated solutions: the strict submission
-    // policy (getSubmissionPolicy_()) ends the run otherwise.
+    // A conjugate-gradient method needs a complete set of evaluated solutions: a solution without a
+    // result ends the algorithm early otherwise (needsEveryValue_()).
     this->workOnPopulation(0, population().size());
 }
 

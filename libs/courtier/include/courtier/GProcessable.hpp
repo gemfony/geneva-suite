@@ -136,9 +136,9 @@ struct ProcessingBegunMark {
 };
 
 /**
- * @brief The two marks a work item carries for a failed evaluation (GSubmissionPolicy): that a consumer
- * put the item into its slot in place of one whose evaluation failed or went missing (a substitute),
- * and that the submitter forbids such a substitution for it. They belong to the object they were set
+ * @brief The two marks a work item carries for a failed evaluation (GBatchOutcome): that the
+ * submitter put the item into its slot in place of one whose evaluation failed or went missing (a
+ * substitute), and that the submitter forbids such a substitution for it. They belong to the object they were set
  * on -- to the slot of a batch, not to its content -- and their value-semantics say so in ONE place,
  * so the enclosing GProcessable can keep its special members defaulted:
  *  - COPY construction -> the target carries neither mark (a clone is a new item);
@@ -208,13 +208,6 @@ class GProcessingException : public Gem::Common::GException {
 class GProcessable {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Weft::GAccess;
-    /**
-     * The consumer's reconciliation (GBaseConsumerT::processBatch()) sets and clears the mark of a
-     * substitute; nothing else may.
-     */
-    template <typename processable_type>
-    friend class GBaseConsumerT;
-
     /**
      * @brief Serialises the non-generic lifecycle state (status, errors, routing ids, timing).
      * The transient dispatch-scheduling state (dispatch_state_), the transient mark of a begun
@@ -441,13 +434,14 @@ public:
     }
 
     /***************************************************************************/
-    // Substitutes for failed evaluations (see GSubmissionPolicy)
+    // Substitutes for failed evaluations (see GBatchOutcome)
 
     /**
-     * @brief Whether a consumer put this item into its slot in place of one whose evaluation failed or
-     * went missing: a copy of a successfully evaluated item of the same submission (OnUnresolved::CLONE).
-     * The consumer sets it; it is cleared when the item is submitted again. A copy of the item does not
-     * carry it, and it is not serialized.
+     * @brief Whether the submitter put this item into its slot in place of one whose evaluation
+     * failed or went missing: a copy of a successfully evaluated item of the same submission. The
+     * submitter sets it (markAsSubstitute()); the consumer clears it when the item is submitted
+     * again.
+     * A copy of the item does not carry it, and it is not serialized.
      * @return true if this item is a substitute from its last submission
      */
     [[nodiscard]] bool isSubstitute() const noexcept {
@@ -455,19 +449,27 @@ public:
     }
 
     /**
-     * @brief Says whether a consumer may replace this item by a substitute when its evaluation fails or
-     * goes missing. An item that may not be replaced follows the strict rule whatever the policy: it is
-     * evaluated again within the policy's budgets (max_failed_retries, max_resubmissions), and the
-     * program ends if it still has no result. Set by the submitter before the submission (a user
-     * such as Geneva's evolutionary algorithm forbids it for its parents); kept until it is set
-     * again. A copy of the item does not carry it, and it is not serialized.
+     * @brief Marks or unmarks @p item as a substitute (see isSubstitute()). A function beside the
+     * class rather than a member, so that it is not offered on this-> in a user's work item.
+     * @param item The item
+     * @param substitute Whether the item stands in for one whose evaluation failed or went missing
+     */
+    friend void markAsSubstitute(GProcessable &item, bool substitute) noexcept {
+        item.submission_marks_.substitute = substitute;
+    }
+
+    /**
+     * @brief Says whether the submitter may replace this item by a substitute when its evaluation
+     * fails or goes missing. Set by the submitter before the submission (a user such as Geneva's
+     * evolutionary algorithm forbids it for its parents, whose slot then is no slot it may fill);
+     * kept until it is set again. A copy of the item does not carry it, and it is not serialized.
      * @param substitutable false if a failed evaluation of this item may not be replaced by a substitute
      */
     void setSubstitutable(bool substitutable) noexcept {
         submission_marks_.not_substitutable = not substitutable;
     }
 
-    /** @brief @return Whether a consumer may replace this item by a substitute (see setSubstitutable()) */
+    /** @brief @return Whether the submitter may replace this item by a substitute (see setSubstitutable()) */
     [[nodiscard]] bool isSubstitutable() const noexcept {
         return not submission_marks_.not_substitutable;
     }
@@ -591,11 +593,10 @@ public:
      * @brief Replaces this work item's content in place with a deep copy of @p src, keeping this item's
      * heap address (a fresh lineage id is the caller's responsibility -- a refill is a new item).
      *
-     * Used by the clone-on-partial-return refill to substitute a viable sibling into a failed slot without
-     * relocating it (so a concurrent address snapshot stays valid). The base has no content and returns
-     * false ("not supported"); a result-bearing derived class overrides it to perform the in-place copy
-     * and returns true. A consumer that gets false falls back to clone-and-replace (correct for the
-     * item types of courtier's tests, which need no address stability).
+     * Used by a submitter that fills a failed or outstanding slot with a copy of an evaluated sibling
+     * without relocating it (so a concurrent address snapshot stays valid). The base has no content
+     * and returns false ("not supported"); a result-bearing derived class overrides it to perform the
+     * in-place copy and returns true. A caller that gets false falls back to clone-and-replace.
      *
      * @param src The source item to deep-copy into this one
      * @return true if the in-place content copy was performed; false if unsupported (caller should replace)
@@ -944,20 +945,17 @@ protected:
 
 private:
     /**
-     * @brief Marks or unmarks this item as a substitute (see isSubstitute()); the consumer's
-     * reconciliation is the only caller.
-     * @param substitute Whether the item stands in for one whose evaluation failed or went missing
-     */
-    void setSubstitute_(bool substitute) noexcept {
-        submission_marks_.substitute = substitute;
-    }
-
-    /**
      * transient: the marks of a failed evaluation belong to the slot of one submission; never
      * copied to a clone (see Detail::SubmissionMarks).
      */
     Detail::SubmissionMarks submission_marks_;
 };
+
+/**
+ * @brief Marks or unmarks an item as a substitute (see GProcessable::isSubstitute()); declared here
+ * so that a qualified call finds it
+ */
+void markAsSubstitute(GProcessable &item, bool substitute) noexcept;
 
 /******************************************************************************/
 /**

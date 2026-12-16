@@ -2440,7 +2440,7 @@ TEST_CASE(
     std::jthread driver([&] {
         consumer.processBatch(
             std::span<std::unique_ptr<GGenome>>(batch.data(), batch.size()),
-            Courtier::GSubmissionPolicy::clone_on_partial_return()
+            Courtier::GSubmissionPolicy::population()
         );
         finished.store(true);
     });
@@ -2651,7 +2651,7 @@ TEST_CASE(
 
     consumer->processBatch(
         std::span<std::unique_ptr<GGenome>>(items.data(), items.size()),
-        Courtier::GSubmissionPolicy::full_success_or_fatal()
+        Courtier::GSubmissionPolicy::allValues()
     );
 
     for(auto const &client : clients) {
@@ -2741,7 +2741,7 @@ TEST_CASE(
 
     consumer->processBatch(
         std::span<std::unique_ptr<GGenome>>(items.data(), items.size()),
-        Courtier::GSubmissionPolicy::full_success_or_fatal()
+        Courtier::GSubmissionPolicy::allValues()
     );
 
     for(auto const &client : clients) {
@@ -2830,7 +2830,7 @@ TEST_CASE(
 
     consumer->processBatch(
         std::span<std::unique_ptr<GGenome>>(items.data(), items.size()),
-        Courtier::GSubmissionPolicy::full_success_or_fatal()
+        Courtier::GSubmissionPolicy::allValues()
     );
 
     for(auto const &client : clients) {
@@ -3077,7 +3077,7 @@ TEST_CASE(
 
     consumer->processBatch(
         std::span<std::unique_ptr<GGenome>>(items.data(), items.size()),
-        Courtier::GSubmissionPolicy::full_success_or_fatal()
+        Courtier::GSubmissionPolicy::allValues()
     );
 
     for(auto const &client : clients) {
@@ -3160,7 +3160,7 @@ TEST_CASE(
 
     consumer->processBatch(
         std::span<std::unique_ptr<GGenome>>(items.data(), items.size()),
-        Courtier::GSubmissionPolicy::full_success_or_fatal()
+        Courtier::GSubmissionPolicy::allValues()
     );
 
     client->flagCloseRequested();

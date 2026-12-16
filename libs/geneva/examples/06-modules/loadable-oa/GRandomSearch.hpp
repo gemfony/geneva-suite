@@ -171,10 +171,18 @@ public:
 
 private:
     /**
-     * @brief Random search cannot tolerate a missing/failed evaluation: submit under full-success-or-fatal.
-     * @return The full-success-or-fatal submission policy
+     * @brief This random search wants every value of its population: the all-values preset.
+     * @return The all-values submission policy
      */
     Gem::Courtier::GSubmissionPolicy getSubmissionPolicy_() const override;
+
+    /**
+     * @brief An individual without a result ends this random search early
+     * @return true
+     */
+    [[nodiscard]] bool needsEveryValue_() const override {
+        return true;
+    }
 
     /**
      * @brief The per-iteration business logic: re-randomize the whole population, evaluate it, report the

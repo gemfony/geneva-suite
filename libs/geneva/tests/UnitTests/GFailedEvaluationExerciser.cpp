@@ -28,18 +28,20 @@
  ********************************************************************************/
 
 /**
- * Standalone exerciser for failed evaluations under the algorithms whose submission policy is
- * strict, and for the parents of the evolutionary algorithm. A run that cannot go on ends the
- * process through the consumer's fatal exit (std::exit), which Catch2 cannot observe in-process, so
- * each scenario runs as a subprocess and CTest matches its output (see the CMakeLists). Usage:
+ * Standalone exerciser for failed evaluations under the algorithms that need every value, and for
+ * the parents of the evolutionary algorithm. An algorithm that cannot go on ends early and hands its
+ * best on; a run of which nothing could be evaluated ends the process (std::exit), which Catch2
+ * cannot observe in-process, so each scenario runs as a subprocess and CTest matches its output
+ * (see the CMakeLists). Usage:
  *
  *   GFailedEvaluationExerciser --algorithm=<nm | cgd | ps | ea-parent | ea-all> --retries=<n>
  *
  * The first evaluation fails once (for ea-parent: the first evaluation of a parent). With
- * max_failed_retries >= 1 it is evaluated again and the run completes; with 0 the run ends. The
- * evolutionary algorithm has no such setting: its parent may not be substituted, so the run ends.
- * For ea-all every evaluation fails the same way (one mistake in evaluate()): the consumer reports
- * the message once with the number of items, and the fatal end names it.
+ * max_failed_retries >= 1 it is evaluated again and the run completes; with 0 the algorithm ends
+ * early. The evolutionary algorithm has no such setting: its parent may not be substituted, so the
+ * algorithm ends early. For ea-all every evaluation fails the same way (one mistake in evaluate()):
+ * the consumer reports the message once with the number of items, evaluates the batch once more,
+ * and the fatal end names the message.
  */
 
 #include <atomic>
@@ -214,7 +216,7 @@ int main(int argc, char **argv) {
 
     if(algorithm == "ea-all") {
         GFaultInjectorRegistry::set(std::make_unique<GFailAlways>());
-        algo->optimize(); // ends the process through the consumer's fatal exit
+        algo->optimize(); // ends the process: nothing could be evaluated
         return 1;
     }
     auto injector = std::make_unique<GFailOnce>(algorithm == "ea-parent");

@@ -251,7 +251,9 @@ public:
             }
             const std::size_t visits = ++unpack_visits[item->get_stored_number()];
             if(item->get_stored_number() == missing_ && visits == 1) {
-                continue; // stays DO_PROCESS: missing, resubmitted by the consumer
+                // fails once: evaluated again by the consumer, within the policy's retries
+                Gem::Courtier::Batch::failProcessing(*item, "fails once", 0.);
+                continue;
             }
             const bool first_result = marked_.insert(item->get_stored_number()).second;
             item->markAsProcessedWith({first_result});
@@ -490,16 +492,15 @@ std::filesystem::path batchConfig(const std::string &name, const std::string &ba
 }
 
 /**
- * @brief Submits @p batch to @p consumer
+ * @brief Submits @p batch to @p consumer, a failed item evaluated again once
  * @param consumer The consumer
  * @param batch The batch
  */
 template <typename consumer_type>
 void submit(consumer_type &consumer, std::vector<item_ptr> &batch) {
-    consumer.processBatch(
-        std::span<item_ptr>(batch.data(), batch.size()),
-        GSubmissionPolicy::full_success_or_fatal()
-    );
+    auto policy = GSubmissionPolicy::allValues();
+    policy.max_failed_retries = 1;
+    consumer.processBatch(std::span<item_ptr>(batch.data(), batch.size()), policy);
 }
 
 } /* anonymous namespace */
@@ -565,8 +566,8 @@ TEST_CASE(
         std::make_unique<GCountingBackend>(n_evaluated)
     );
 
-    // A null slot first, then three items. Item MISSING does not come back in the first round, so
-    // the second round has a null slot, two processed slots and one due slot.
+    // A null slot first, then three items. Item MISSING fails in the first round, so the second
+    // round has a null slot, two processed slots and one due slot.
     std::vector<item_ptr> batch;
     batch.push_back(nullptr);
     batch.push_back(std::make_unique<GFaultyContainer>(1, FaultMode::NONE));
@@ -576,7 +577,7 @@ TEST_CASE(
 
     submit(consumer, batch);
 
-    CHECK(*n_evaluated == 4); // three items in the first round, the missing one in the second
+    CHECK(*n_evaluated == 4); // three items in the first round, the failed one in the second
     CHECK(marshaller->null_items_seen == 0);
     CHECK(batch[0] == nullptr);
     CHECK(batch[1].get() == first_address); // the items stay in their slots
@@ -652,9 +653,9 @@ TEST_CASE(
     );
     std::vector<item_ptr> batch = makeBatch(3, 1); // stored numbers 1, 2, 3
     const GFaultyContainer *const failing = batch[1].get();
-    consumer.processBatch(
+    const Gem::Courtier::GBatchOutcome outcome = consumer.processBatch(
         std::span<item_ptr>(batch.data(), batch.size()),
-        GSubmissionPolicy::clone_on_partial_return()
+        GSubmissionPolicy::population()
     );
 
     // Each item's row holds its results in order
@@ -662,13 +663,14 @@ TEST_CASE(
         marshaller->received ==
         std::vector<std::vector<double>>{{1., 2., 3.}, {2., 3., 4.}, {3., 4., 5.}}
     );
-    // The failed item alone is replaced by a substitute; the others are processed
+    // The failed item alone is reported, in its own slot; the others are processed
     CHECK(batch[0]->processingStatus() == ProcessingStatus::PROCESSED);
     CHECK(batch[2]->processingStatus() == ProcessingStatus::PROCESSED);
-    CHECK_FALSE(batch[0]->isSubstitute());
-    CHECK_FALSE(batch[2]->isSubstitute());
-    CHECK(batch[1]->isSubstitute());
-    CHECK(batch[1].get() != failing);
+    CHECK(batch[1]->has_errors());
+    CHECK(batch[1].get() == failing);
+    CHECK(outcome.slots[0].state == Gem::Courtier::SlotState::EVALUATED);
+    CHECK(outcome.slots[1].state == Gem::Courtier::SlotState::ERROR_REPORTED);
+    CHECK(outcome.slots[2].state == Gem::Courtier::SlotState::EVALUATED);
 
     // The failure is recorded on the item as an exception out of its evaluation would be
     GFaultyContainer item(7, FaultMode::NONE);

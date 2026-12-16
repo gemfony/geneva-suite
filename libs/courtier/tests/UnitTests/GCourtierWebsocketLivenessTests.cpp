@@ -308,7 +308,7 @@ TEST_CASE(
     const auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
-            GSubmissionPolicy::full_success_or_fatal()
+            GSubmissionPolicy::allValues()
         );
     });
     const bool served = batch.wait_for(PATIENCE) == std::future_status::ready;
@@ -411,7 +411,7 @@ TEST_CASE(
     items.push_back(std::make_unique<GFaultyContainer>(0, FaultMode::SLEEP, /*sleep_ms=*/5000));
     consumer->processBatch(
         std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
-        GSubmissionPolicy::full_success_or_fatal()
+        GSubmissionPolicy::allValues()
     );
 
     CHECK(items.front()->is_processed());
@@ -436,7 +436,7 @@ TEST_CASE(
     const auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<std::unique_ptr<GRandomNumberContainer>>(items.data(), items.size()),
-            GSubmissionPolicy::full_success_or_fatal()
+            GSubmissionPolicy::allValues()
         );
     });
 
@@ -467,23 +467,18 @@ GCommandContainerT<GFaultyContainer> readFrame(HandDrivenPeer &peer) {
 }
 
 /**
- * @brief A batch of one item that may end without a usable result: its slot is then filled with
- * a clone of a template, so that the test, not the policy, judges it
- * @param consumer The server @param items The batch @return It, running
+ * @brief A batch of one item that may end without a usable result: its slot is then reported
+ * as such, and the test judges it
+ * @param consumer The server @param items The batch @return It, running, with its outcome
  */
-std::future<void> tolerantBatch(
+std::future<Gem::Courtier::GBatchOutcome> tolerantBatch(
     const std::shared_ptr<GWebsocketConsumerT<GFaultyContainer>> &consumer,
     std::vector<std::unique_ptr<GFaultyContainer>> &items
 ) {
     return std::async(std::launch::async, [consumer, &items] {
-        auto policy = GSubmissionPolicy::clone_on_partial_return();
-        policy.fatal_on_none_returned = false;
-        auto clone_template = std::make_unique<GFaultyContainer>(99, FaultMode::NONE);
-        clone_template->markAsProcessedWith({true});
-        consumer->processBatch(
+        return consumer->processBatch(
             std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
-            policy,
-            std::move(clone_template)
+            GSubmissionPolicy::population()
         );
     });
 }
@@ -521,17 +516,36 @@ TEST_CASE(
     const std::string result = Gem::Courtier::containerToString(work, BIN);
     peer.ws.write(boost::asio::buffer(result.substr(0, result.size() - 8))); // the payload is cut
 
+    // The item failed, and nothing else of the batch was evaluated: the batch is evaluated once
+    // more, on the same connection, and this time the result arrives whole.
+    peer.ws.write(
+        boost::asio::buffer(
+            Gem::Courtier::containerToString(
+                GCommandContainerT<GFaultyContainer>{GFrameKind::PULL},
+                BIN
+            )
+        )
+    );
+    auto again = readFrame(peer);
+    REQUIRE(again.kind() == GFrameKind::WORK);
+    Gem::Courtier::processWorkFrame(again, "hand-driven client");
+    Gem::Courtier::makeReturnFrame(again);
+    peer.ws.write(boost::asio::buffer(Gem::Courtier::containerToString(again, BIN)));
+
     const bool done = batch.wait_for(PATIENCE) == std::future_status::ready;
     CHECK(done);
     if(not done) {
         consumer->stopServer(); // releases the waiting batch, so the test ends
     }
-    batch.get();
-    // The item failed: the tolerant policy refilled its slot from the clone template (99). Taken
-    // for a successful return, the slot would keep its own item.
+    const Gem::Courtier::GBatchOutcome outcome = batch.get();
+    // The first result was taken for a failure, not for a successful return: its attempt is on
+    // record, and the item came back evaluated from the further round
     REQUIRE(items.front());
-    CHECK(items.front()->get_stored_number() == 99);
-    CHECK(consumer->requeuedCount() == 0);   // failed, not handed out again
+    CHECK(items.front()->is_processed());
+    REQUIRE(outcome.slots.size() == 1);
+    CHECK(outcome.slots[0].state == Gem::Courtier::SlotState::EVALUATED);
+    CHECK(outcome.slots[0].attempts.size() == 1);
+    CHECK(consumer->requeuedCount() == 0);   // failed, not put back
     CHECK(consumer->nActiveSessions() == 1); // and the connection goes on
 }
 
@@ -545,7 +559,7 @@ TEST_CASE(
     const auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
-            GSubmissionPolicy::full_success_or_fatal()
+            GSubmissionPolicy::allValues()
         );
     });
 
@@ -632,7 +646,7 @@ TEST_CASE(
     const auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
-            GSubmissionPolicy::full_success_or_fatal()
+            GSubmissionPolicy::allValues()
         );
     });
 
@@ -702,7 +716,7 @@ TEST_CASE(
     const auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
-            GSubmissionPolicy::full_success_or_fatal()
+            GSubmissionPolicy::allValues()
         );
     });
 
@@ -737,10 +751,11 @@ TEST_CASE(
     std::vector<std::unique_ptr<GSimpleContainer>> items;
     items.push_back(std::make_unique<GSimpleContainer>(0));
     items.push_back(std::make_unique<GSimpleContainer>(1));
+    Gem::Courtier::GBatchOutcome outcome;
     const auto batch = std::async(std::launch::async, [&] {
-        consumer->processBatch(
+        outcome = consumer->processBatch(
             std::span<std::unique_ptr<GSimpleContainer>>(items.data(), items.size()),
-            GSubmissionPolicy::clone_on_partial_return()
+            GSubmissionPolicy::population()
         );
     });
 
@@ -750,10 +765,11 @@ TEST_CASE(
         consumer->stopServer(); // releases the waiting batch, so the test ends
         batch.wait();
     }
-    CHECK(check_ins_to_fail.load() == 0);    // the failure did happen
-    CHECK(consumer->requeuedCount() == 0);   // the failed slot was not handed out again
-    CHECK(items.front()->is_processed());    // both slots are filled, the failed one from the
-    CHECK(items.back()->is_processed());     // one that succeeded
+    CHECK(check_ins_to_fail.load() == 0);  // the failure did happen
+    CHECK(consumer->requeuedCount() == 0); // the failed slot was not handed out again
+    // One slot ended as failed, the other was evaluated
+    CHECK(outcome.count(Gem::Courtier::SlotState::ERROR_REPORTED) == 1);
+    CHECK(outcome.count(Gem::Courtier::SlotState::EVALUATED) == 1);
     CHECK(consumer->nActiveSessions() == 1); // and the client is still there
 }
 
@@ -810,7 +826,7 @@ void runSlowCodecCase(const SlowCodecCase &c) {
     const auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<std::unique_ptr<GSlowCodecItem>>(items.data(), items.size()),
-            GSubmissionPolicy::full_success_or_fatal()
+            GSubmissionPolicy::allValues()
         );
     });
 
@@ -909,7 +925,7 @@ TEST_CASE(
     const auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<std::unique_ptr<GRandomNumberContainer>>(items.data(), items.size()),
-            GSubmissionPolicy::full_success_or_fatal()
+            GSubmissionPolicy::allValues()
         );
     });
     REQUIRE(eventually([&] { return n_evaluated.load() == 1; }));
@@ -951,7 +967,7 @@ TEST_CASE(
     const auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
-            GSubmissionPolicy::full_success_or_fatal()
+            GSubmissionPolicy::allValues()
         );
     });
     const bool done = batch.wait_for(PATIENCE) == std::future_status::ready;
