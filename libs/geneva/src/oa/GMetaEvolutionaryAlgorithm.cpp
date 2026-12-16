@@ -168,12 +168,13 @@ GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::siz
     for(auto const &failure : failures) {
         if(not failure.empty()) {
             GEM_LOGGER << "A candidate of meta-iteration " << this->iteration()
-                       << " failed and is discarded:" << '\n'
+                       << " failed; its slot holds a copy of an evaluated candidate:" << '\n'
                        << failure << GEM_WARNING;
         }
     }
-    // The meta-iteration goes on with the candidates that have a result
-    std::erase_if(population(), [](const auto &p) { return p->has_errors(); });
+    // The slots without a result are settled as every population algorithm's: filled with copies of
+    // an evaluated candidate (an EA's selection decides about them), or the algorithm ends early
+    this->settleOutcome_(population(), start, outcome);
     return outcome;
 }
 

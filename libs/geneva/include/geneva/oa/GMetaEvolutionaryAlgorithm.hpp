@@ -223,11 +223,12 @@ protected:
      * pool instead of the process-wide work consumer. Each item's process() runs an umbrella-individual
      * (which spawns a sub-optimization that uses the work consumer). A local evaluation never stays
      * outstanding -- process() either succeeds (PROCESSED) or records a caught exception. A failed
-     * umbrella-individual is discarded: the meta-iteration goes on with a smaller generation.
+     * umbrella-individual is settled as in every population algorithm (settleOutcome_()): its slot
+     * is filled with a copy of an evaluated candidate.
      *
      * @param start First population index to evaluate (inclusive)
      * @param end One past the last population index to evaluate
-     * @return The outcome of every slot of the range, as it was before the failed ones were discarded
+     * @return The outcome of every slot of the range
      */
     Gem::Courtier::GBatchOutcome
     evaluatePopulationRange_(std::size_t start, std::size_t end) override;

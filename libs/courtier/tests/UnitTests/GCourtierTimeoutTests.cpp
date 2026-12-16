@@ -529,17 +529,24 @@ TEST_CASE(
             evaluateAndCheckIn(consumer, std::move(p));
         }
     }
-    // The copies go out one after another: the second only when the first is overdue as well
+    // The copies go out one after another: the second only when the first is overdue as well,
+    // that is, a limit after the first copy went out
+    const auto figures = consumer.returnTimes(policy.submitter);
+    REQUIRE(figures.has_value());
+    const auto limit = policy.overdue_factor * figures.value().longest;
     auto copy = checkoutWithin(consumer, 5s);
+    const auto first_copy_at = std::chrono::steady_clock::now();
     REQUIRE(copy);
     CHECK(copy->get_stored_number() == 2);
     CHECK(consumer.copyCount() == 1);
-    CHECK_FALSE(static_cast<bool>(consumer.checkout())); // no second copy at once
     hanging.push_back(std::move(copy));
     copy = checkoutWithin(consumer, 5s);
+    const auto second_copy_at = std::chrono::steady_clock::now();
     REQUIRE(copy);
     hanging.push_back(std::move(copy));
     CHECK(consumer.copyCount() == 2);
+    // 90 %: the limit read here may differ from the consumer's by the returns of this batch
+    CHECK(second_copy_at - first_copy_at >= 0.9 * limit);
 
     // The copies are used up: the consumer waits, and says so at intervals
     CHECK(eventually([&] { return consumer.waitLogCount() >= 2; }, 6s));
@@ -641,6 +648,150 @@ TEST_CASE(
         REQUIRE(eventually([&] { return done.load(); }, 5s));
         submitter.join();
         CHECK_FALSE(outcome.anyUnresolved());
+    }
+}
+
+namespace {
+
+/**
+ * @brief Plays @p n_clients clients that each take an item, hold it for @p took and return it,
+ * until @p done; at most @p bound
+ * @return Whether done came within the bound
+ */
+bool playClients(
+    GSimNetConsumer &consumer,
+    const std::atomic<bool> &done,
+    std::size_t n_clients,
+    std::chrono::milliseconds took,
+    std::chrono::seconds bound = 30s
+) {
+    const auto give_up_at = std::chrono::steady_clock::now() + bound;
+    while(not done.load() && std::chrono::steady_clock::now() < give_up_at) {
+        std::vector<item_ptr> held;
+        for(std::size_t c = 0; c < n_clients; ++c) {
+            if(auto p = consumer.checkout()) {
+                held.push_back(std::move(p));
+            }
+        }
+        if(held.empty()) {
+            std::this_thread::sleep_for(1ms);
+            continue;
+        }
+        std::this_thread::sleep_for(took);
+        for(auto &p : held) {
+            evaluateAndCheckIn(consumer, std::move(p));
+        }
+    }
+    return done.load();
+}
+
+} // namespace
+
+// Guards against a population batch larger than the client pool closing before its last items
+// have even been handed out: a limit counted from the batch's first hand-out closed such a batch
+// every generation, and its last items were filled with copies.
+TEST_CASE(
+    "courtier(timeout): a population batch larger than the client pool comes back complete",
+    "[courtier][timeout][close]"
+) {
+    GSimNetConsumer consumer;
+    auto policy = Courtier::GSubmissionPolicy::population();
+    policy.min_returned_share = 0.5;
+    policy.overdue_factor = 2.;
+    seedReturnTimes(consumer, policy, 2, 100ms); // the limit is about 200 ms
+    for(int generation = 0; generation < 3; ++generation) {
+        INFO("generation " << generation);
+        auto batch = makeBatch(8);
+        std::atomic<bool> done{false};
+        Courtier::GBatchOutcome outcome;
+        auto submitter = submitBatch(consumer, batch, policy, done, outcome);
+        // Two clients, 100 ms each: four rounds, twice the limit
+        const bool returned = playClients(consumer, done, 2, 100ms);
+        if(not returned) {
+            consumer.requestStop(); // releases the batch, so that the case ends
+        }
+        submitter.join();
+        REQUIRE(returned);
+        CHECK_FALSE(outcome.anyUnresolved());
+    }
+}
+
+// Guards against a window that never learns slower evaluations: with copies, the return time of a
+// copied item was not recorded, so the limit stayed at the old times and every item was copied for
+// ever.
+// NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity): one scenario of four batches; the count comes from the clients' loop and the assertion macros
+TEST_CASE(
+    "courtier(timeout): evaluations that get slower are learned and copying stops",
+    "[courtier][timeout][copies]"
+) {
+    GSimNetConsumer consumer;
+    auto policy = Courtier::GSubmissionPolicy::allValues();
+    policy.max_copies = 100;
+    seedReturnTimes(consumer, policy, 2, 20ms); // the limit is about 60 ms
+    std::vector<std::uint64_t> copies_per_batch;
+    for(int batch_no = 0; batch_no < 4; ++batch_no) {
+        auto batch = makeBatch(2);
+        std::atomic<bool> done{false};
+        Courtier::GBatchOutcome outcome;
+        const auto before = consumer.copyCount();
+        auto submitter = submitBatch(consumer, batch, policy, done, outcome);
+        {
+            // Four clients at once, so that a copy goes out while its original is still held;
+            // the evaluations now take 300 ms
+            std::vector<std::jthread> clients;
+            clients.reserve(4);
+            for(int c = 0; c < 4; ++c) {
+                clients.emplace_back([&consumer, &done] {
+                    while(not done.load()) {
+                        if(auto p = consumer.checkout()) {
+                            std::this_thread::sleep_for(300ms);
+                            evaluateAndCheckIn(consumer, std::move(p));
+                        }
+                        else {
+                            std::this_thread::sleep_for(1ms);
+                        }
+                    }
+                });
+            }
+            if(not eventually([&] { return done.load(); }, 30s)) {
+                consumer.requestStop(); // releases the batch, so that the case ends
+            }
+        }
+        submitter.join();
+        REQUIRE(done.load());
+        copies_per_batch.push_back(consumer.copyCount() - before);
+    }
+    INFO(
+        "copies per batch: " << copies_per_batch[0] << ", " << copies_per_batch[1] << ", "
+                             << copies_per_batch[2] << ", " << copies_per_batch[3]
+    );
+    CHECK(copies_per_batch[0] > 0);  // the old limit made copies
+    CHECK(copies_per_batch[2] == 0); // the window has learned the slower times
+    CHECK(copies_per_batch[3] == 0);
+}
+
+// A submitter whose run has ended is forgotten: its return times and late returns go, a late return
+// for it is dropped and counted, and the consumer does not grow with every run.
+TEST_CASE(
+    "courtier(late): a finished submitter is forgotten and its late returns are dropped",
+    "[courtier][latereturn][submitter]"
+) {
+    GSimNetConsumer consumer;
+    keepLateReturns(consumer, /*capacity_factor*/ 4, /*max_age*/ 8);
+    for(std::uint64_t run = 1; run <= 5; ++run) {
+        const Courtier::SUBMISSION_UUID_TYPE submitter{run, run};
+        auto batch = makeBatch(3, 100 * run);
+        auto slow = runAbandoningForever(consumer, batch, /*victims*/ {100 * run + 2}, submitter);
+        REQUIRE(slow[0]);
+        CHECK(consumer.submitterCount() == 1);
+        const auto dropped = consumer.lateReturnDroppedCount();
+        consumer.forgetSubmitter(submitter);
+        CHECK(consumer.submitterCount() == 0);
+        CHECK_FALSE(consumer.returnTimes(submitter).has_value());
+        slow[0]->process();
+        consumer.checkin(std::move(slow[0])); // late, for a finished run
+        CHECK(consumer.lateReturnBufferSize() == 0);
+        CHECK(consumer.lateReturnDroppedCount() == dropped + 1);
     }
 }
 

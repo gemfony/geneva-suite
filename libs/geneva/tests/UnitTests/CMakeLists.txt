@@ -290,10 +290,9 @@ INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/tests/gen
 
 #
 # Failed evaluations under the algorithms that need every value (max_failed_retries) and for the
-# EA's parents. An algorithm that cannot go on ends early and hands its best on; a run of which
-# nothing could be evaluated ends the process (std::exit), so each scenario runs as a subprocess and
-# is decided by its output. A run that goes on must end with 0, which the job driver checks with
-# its text.
+# EA's parents. An algorithm that cannot go on -- also one of which nothing could be evaluated --
+# ends early and hands its best on, never the process; each scenario runs as a subprocess, so that a
+# process that ended all the same is seen, and is decided by its output and its exit status.
 #
 ADD_EXECUTABLE(GFailedEvaluationExerciser GFailedEvaluationExerciser.cpp)
 # The default consumer comes from Geneva's module "threads" (see above)
@@ -331,14 +330,39 @@ SET_TESTS_PROPERTIES(GFailedEvaluation_ea-parent_ends PROPERTIES LABELS "geneva"
 GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_ea-parent_ends S)
 
 # Every evaluation fails the same way: the message is reported once with the number of items (not
-# once per item, each in a block of its own), the batch is evaluated once more, and the fatal end
-# names the message
+# once per item, each in a block of its own), the batch is evaluated once more, and the algorithm
+# ends early -- never the process
 ADD_TEST(NAME GFailedEvaluation_ea-all_reported-once
-		COMMAND GFailedEvaluationExerciser --algorithm=ea-all)
-SET_TESTS_PROPERTIES(GFailedEvaluation_ea-all_reported-once PROPERTIES LABELS "geneva"
-		PASS_REGULAR_EXPRESSION "[1-9][0-9]* work item\\(s\\) of a batch failed with:.*Fault injected.*evaluated once more.*FATAL: no individual of a submission could be evaluated at all:.*Fault injected"
-		FAIL_REGULAR_EXPRESSION "A task of a bulk fork/join ended with an error")
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=ea-all"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=work item(s) of a batch failed with:;evaluated once more;No individual of the submission could be evaluated at all;ends early in iteration 0;The run returned without a result"
+			"-DREFUSE=A task of a bulk fork/join ended with an error"
+			-DLIMIT=60
+			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GFailedEvaluation_ea-all_reported-once PROPERTIES LABELS "geneva")
 GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_ea-all_reported-once S)
+
+# A CGD whose error estimate (its final work) cannot be evaluated in full ends that work and the run
+# completes; a CGD that ends early skips its error estimate
+ADD_TEST(NAME GFailedEvaluation_cgd-estimate-fails
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=cgd-estimate-fails"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=The final work of the algorithm;The run completed after one failed evaluation"
+			-DLIMIT=60
+			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GFailedEvaluation_cgd-estimate-fails PROPERTIES LABELS "geneva")
+GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_cgd-estimate-fails S)
+ADD_TEST(NAME GFailedEvaluation_cgd-ends-then-finalize
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=cgd-ends-then-finalize"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=ends early in iteration 0;parameter-error estimate is skipped;The run completed after one failed evaluation"
+			-DLIMIT=60
+			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GFailedEvaluation_cgd-ends-then-finalize PROPERTIES LABELS "geneva")
+GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_cgd-ends-then-finalize S)
 
 #
 # Where the random numbers come from (the key gpu_random_numbers and --gpu_random_numbers), by the role

@@ -803,9 +803,19 @@ std::optional<std::uint64_t> GConjugateGradientDescent::nextIterationEvaluations
 void GConjugateGradientDescent::finalize() {
     // Optional MINUIT-style parameter-error estimate at the converged minimum (opt-in). The curvature
     // probes are evaluated through the same consumer the algorithm uses, exactly like the line search.
-    if(settings_.error_estimation != ErrorEstimationMode::NONE) {
+    if(settings_.error_estimation != ErrorEstimationMode::NONE && this->endedEarly()) {
+        // The population is no longer the starting points of the descent: no estimate is made
+        GEM_LOGGER
+            << "GConjugateGradientDescent: the algorithm ended early, so its parameter-error "
+               "estimate is skipped"
+            << '\n'
+            << GEM_WARNING;
+    }
+    else if(settings_.error_estimation != ErrorEstimationMode::NONE) {
         // Pick the best starting point (the lowest min-only fitness).
-        const auto starting_points = std::span(population()).first(settings_.n_starting_points);
+        const auto starting_points =
+            std::span(population())
+                .first(std::min<std::size_t>(settings_.n_starting_points, population().size()));
         const auto best_it = std::ranges::min_element(starting_points, {}, [](const auto &p) {
             return minOnlyTransformedFitness(*p);
         });

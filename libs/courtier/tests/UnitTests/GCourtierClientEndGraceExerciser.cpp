@@ -41,6 +41,10 @@
  *               after the grace and the time an external program is given to end.
  *   program  -- the evaluation runs an external program that would run a minute, ended by a stop
  *               request: the program ends after the grace, and the client returns from run().
+ *   halt-then-lost -- as program, but the client halts at its own time limit first (it keeps
+ *               waiting for the result), and then its server vanishes without the end of the run
+ *               (a relay between them cuts the connection and refuses new ones): after the
+ *               reconnect limit (1 s) the run counts as over, and the grace begins.
  */
 
 #include <chrono>
@@ -53,6 +57,7 @@
 #include <vector>
 
 #include "GDemoProcessingContainers.hpp"
+#include "GTcpRelay.hpp"
 #include "common/GCommandLineParser.hpp"
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GFatalReport.hpp"
@@ -83,6 +88,7 @@ makeClient(const Gem::Courtier::GWebsocketConsumerConfig &config) {
         Gem::Courtier::Consumers::GPeerClientOptions{
             .name = "end grace client",
             .mode = config.serialization_mode,
+            .reconnect_limit = std::chrono::seconds(1),
             .end_grace = std::chrono::seconds(1)
         }
     );
@@ -90,6 +96,7 @@ makeClient(const Gem::Courtier::GWebsocketConsumerConfig &config) {
 
 } // namespace
 
+// NOLINTNEXTLINE(readability-function-size): one scenario, step by step: server, client, end, wait
 int main(int argc, char **argv) {
     Gem::Common::installFatalReport(); // an error nobody handles: its message and the exit code 1
     std::string scenario;
@@ -98,7 +105,7 @@ int main(int argc, char **argv) {
     if(gpb.parseCommandLine(argc, argv) == Gem::Common::GCL_HELP_REQUESTED) {
         return 0;
     }
-    if(scenario != "function" && scenario != "program") {
+    if(scenario != "function" && scenario != "program" && scenario != "halt-then-lost") {
         std::cerr << "Unknown scenario: " << scenario << '\n';
         return 2;
     }
@@ -110,9 +117,14 @@ int main(int argc, char **argv) {
     };
     auto consumer = std::make_shared<Gem::Courtier::GWebsocketConsumerT<GFaultyContainer>>(config);
     consumer->startServer();
-    config.port = consumer->port();
+    // The client reaches the server through a relay that can cut the connection
+    Gem::Courtier::Tests::GTcpRelay relay(consumer->port());
+    config.port = relay.port();
 
     const auto client = makeClient(config);
+    if(scenario == "halt-then-lost") {
+        client->setMaxTime(std::chrono::milliseconds(500)); // halts while it evaluates
+    }
     const auto arrived = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
     client->setItemProcessor([arrived, scenario](GFaultyContainer &item) {
         arrived->count_down();
@@ -142,10 +154,20 @@ int main(int argc, char **argv) {
         std::cerr << "FAIL: the evaluation did not begin\n";
         return 1;
     }
+    if(scenario == "halt-then-lost") {
+        std::this_thread::sleep_for(3s); // the client has halted and keeps waiting
+        relay.setAccepting(false);
+        relay.cutAll(); // the server is gone, without the end of the run
+    }
     const auto ended_at = std::chrono::steady_clock::now();
+    if(scenario == "halt-then-lost") {
+        client_thread.join(); // after the reconnect limit and the grace: run() returns
+    }
     consumer->stopServer(); // the end of the run: the batch returns, the clients are told
     batch.join();
-    client_thread.join(); // the program scenario: run() returns after the grace
+    if(client_thread.joinable()) {
+        client_thread.join(); // the program scenario: run() returns after the grace
+    }
     const auto took = std::chrono::duration<double>(std::chrono::steady_clock::now() - ended_at);
     std::cout << "the client returned after " << took.count() << " s\n";
     return took < 10s ? 0 : 1; // the grace and the end of the program, not the second stage

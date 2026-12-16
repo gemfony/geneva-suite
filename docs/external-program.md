@@ -30,7 +30,7 @@ The keys of `./config/GExternalEvaluatorIndividual.json` that concern the progra
 | `init_values` | `random`, `min` or `max`: passed to `--setup` as `--initvalues`; the start when the setup does not say |
 | `parameter_file` | the name (without `.json`) of the parameter file of an evaluation |
 | `evaluation_time_limit` | seconds after which an evaluation is ended and counts as failed; 0: none |
-| `output_silence_limit` | seconds without a new line of output (standard output or error) after which an evaluation is ended and counts as failed; 0: none |
+| `output_silence_limit` | seconds without a new line of output (standard output or error) after which an evaluation is ended and counts as failed; 0: none. The program must flush each line it writes (output to a file is block-buffered) |
 | `remove_exec_temporaries` | `false` keeps each run directory, with the program's output, for debugging |
 
 ## The calls

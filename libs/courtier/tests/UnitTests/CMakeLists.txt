@@ -343,6 +343,15 @@ ADD_TEST(NAME GCourtierClientEndGrace_program
 			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
 SET_TESTS_PROPERTIES(GCourtierClientEndGrace_program PROPERTIES LABELS "courtier")
 GEM_TEST_SIZE(GCourtierClientEndGrace_program S)
+ADD_TEST(NAME GCourtierClientEndGrace_halt-then-lost
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=halt-then-lost"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=the run is taken for over;their external programs are asked to stop;the program was ended by a stop request;the client returned"
+			-DLIMIT=50
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GCourtierClientEndGrace_halt-then-lost PROPERTIES LABELS "courtier")
+GEM_TEST_SIZE(GCourtierClientEndGrace_halt-then-lost M)
 ADD_TEST(NAME GCourtierClientEndGrace_function
 		COMMAND ${CMAKE_COMMAND}
 			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=function"

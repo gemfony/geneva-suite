@@ -29,19 +29,22 @@
 
 /**
  * Standalone exerciser for failed evaluations under the algorithms that need every value, and for
- * the parents of the evolutionary algorithm. An algorithm that cannot go on ends early and hands its
- * best on; a run of which nothing could be evaluated ends the process (std::exit), which Catch2
- * cannot observe in-process, so each scenario runs as a subprocess and CTest matches its output
- * (see the CMakeLists). Usage:
+ * the parents of the evolutionary algorithm. An algorithm that cannot go on -- also one of which
+ * nothing could be evaluated -- ends early and hands its best on, never the process. Each scenario
+ * runs as a subprocess, so that a process that ended all the same is seen, and CTest matches its
+ * output and exit status (see the CMakeLists). Usage:
  *
- *   GFailedEvaluationExerciser --algorithm=<nm | cgd | ps | ea-parent | ea-all> --retries=<n>
+ *   GFailedEvaluationExerciser --algorithm=<nm | cgd | ps | ea-parent | ea-all |
+ *                              cgd-estimate-fails | cgd-ends-then-finalize> --retries=<n>
  *
  * The first evaluation fails once (for ea-parent: the first evaluation of a parent). With
  * max_failed_retries >= 1 it is evaluated again and the run completes; with 0 the algorithm ends
  * early. The evolutionary algorithm has no such setting: its parent may not be substituted, so the
  * algorithm ends early. For ea-all every evaluation fails the same way (one mistake in evaluate()):
  * the consumer reports the message once with the number of items, evaluates the batch once more,
- * and the fatal end names the message.
+ * and the algorithm ends early, naming the message (never the process). cgd-estimate-fails fails
+ * the first probe of CGD's error estimate in its final work; cgd-ends-then-finalize ends a CGD early
+ * whose error estimate is then skipped.
  */
 
 #include <atomic>
@@ -124,6 +127,27 @@ private:
 };
 
 /******************************************************************************/
+/** Counts the evaluations, and fails the one with the number it was given (1: the first). */
+class GFailNth : public GFaultInjector {
+public:
+    /** @param n The number of the evaluation to fail; 0: none */
+    explicit GFailNth(std::size_t n)
+      : n_(n) {
+    }
+    Fault evaluate(const GGenome & /*item*/, Gem::Hap::GRandomBase & /*gr*/) override {
+        return ++count_ == n_ ? Fault::FLAG_ERROR : Fault::NONE;
+    }
+    /** @return How many evaluations it has seen */
+    [[nodiscard]] std::size_t count() const {
+        return count_.load();
+    }
+
+private:
+    std::size_t n_;
+    std::atomic<std::size_t> count_{0};
+};
+
+/******************************************************************************/
 /** Fails every evaluation the same way, as one mistake in evaluate() does. */
 class GFailAlways : public GFaultInjector {
 public:
@@ -136,6 +160,7 @@ public:
 
 using Gem::Tests::GFailAlways;
 using Gem::Tests::GFailedEvaluationSphere;
+using Gem::Tests::GFailNth;
 using Gem::Tests::GFailOnce;
 
 /******************************************************************************/
@@ -182,6 +207,40 @@ makeAlgorithm(const std::string &algorithm, std::size_t retries) {
     return {};
 }
 
+/******************************************************************************/
+/**
+ * A CGD with an error estimate at the minimum. With @p fail_estimate the first probe of the estimate
+ * (in finalize()) fails; else the first probe of the first gradient fails, so that the algorithm
+ * ends early and its estimate is skipped.
+ * @param fail_estimate Which of the two
+ * @return The exit code
+ */
+int runCgdEstimate(bool fail_estimate) {
+    const auto run = [](std::size_t fail_at, bool estimate) {
+        const auto cgd = std::make_shared<OA::GConjugateGradientDescent>();
+        cgd->settings().n_starting_points = 1;
+        cgd->settings().max_iterations = 2;
+        cgd->settings().max_stall_iterations = 0;
+        cgd->settings().report_interval = 100000;
+        cgd->settings().emit_termination_reason = false;
+        cgd->settings().error_estimation =
+            estimate ? OA::ErrorEstimationMode::DIAGONAL : OA::ErrorEstimationMode::NONE;
+        cgd->push_back(GFailedEvaluationSphere().clone());
+        auto injector = std::make_unique<GFailNth>(fail_at);
+        const GFailNth *const watch = injector.get();
+        GFaultInjectorRegistry::set(std::move(injector));
+        cgd->optimize();
+        const std::size_t count = watch->count();
+        GFaultInjectorRegistry::clear();
+        return count;
+    };
+    // The evaluations of a run without the estimate tell the number of the estimate's first probe
+    const std::size_t fail_at = fail_estimate ? run(0, false) + 1 : std::size_t{2};
+    static_cast<void>(run(fail_at, true));
+    std::cout << "The run completed after one failed evaluation.\n";
+    return 0;
+}
+
 int main(int argc, char **argv) {
     Gem::Common::installFatalReport(); // an error nobody handles: its message and the exit code 1
     std::string algorithm;
@@ -203,6 +262,10 @@ int main(int argc, char **argv) {
         return 0;
     }
 
+    if(algorithm == "cgd-estimate-fails" || algorithm == "cgd-ends-then-finalize") {
+        return runCgdEstimate(algorithm == "cgd-estimate-fails");
+    }
+
     auto const algo = makeAlgorithm(algorithm, retries);
     if(not algo) {
         std::cerr << "Unknown or missing --algorithm (nm | cgd | ps | ea-parent | ea-all)\n";
@@ -216,8 +279,10 @@ int main(int argc, char **argv) {
 
     if(algorithm == "ea-all") {
         GFaultInjectorRegistry::set(std::make_unique<GFailAlways>());
-        algo->optimize(); // ends the process: nothing could be evaluated
-        return 1;
+        algo->optimize(); // nothing could be evaluated: the algorithm ends early, not the process
+        GFaultInjectorRegistry::clear();
+        std::cout << "The run returned without a result.\n";
+        return 0;
     }
     auto injector = std::make_unique<GFailOnce>(algorithm == "ea-parent");
     const GFailOnce *const watch = injector.get();

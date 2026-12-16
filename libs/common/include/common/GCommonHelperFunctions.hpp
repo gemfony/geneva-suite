@@ -123,7 +123,10 @@ struct GProgramLimits {
     std::chrono::seconds time_limit{0};
     /**
      * @brief Time without new output (standard output or standard error) after which the program
-     * is ended; 0: none. Needs an output file, which is watched.
+     * is ended; 0: none. Needs an output file, whose size is watched: output written to a file is
+     * block-buffered by most programs, so a program under this limit must flush each line it
+     * writes (or write enough), else its output reaches the file late and it may be ended though
+     * it works.
      */
     std::chrono::seconds output_silence_limit{0};
     /** @brief Whether a stop request (stopRequested()) ends the program */

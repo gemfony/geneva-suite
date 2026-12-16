@@ -379,3 +379,31 @@ TEST_CASE("late-return gate: every run is a submitter of its own", "[lateret][re
     CHECK(a != b);
     CHECK(run(first) != a); // a new run of the same algorithm
 }
+
+/******************************************************************************/
+// An algorithm that ends early hands on its evaluated individuals together with the best found so
+// far, so that the best is never lost; with neither, its individuals go on unevaluated, due again.
+// Guards against handing on the archive's best only when nothing of the iteration was evaluated.
+TEST_CASE("an algorithm that ends early hands its best known on", "[oa][earlyend]") {
+    SECTION("the evaluated individuals and the best found so far") {
+        OA::GEvolutionaryAlgorithm ea;
+        const auto best = makeProcessed(uuid(50, 50));
+        GOptimizationAlgorithmBaseTestAccess::addToArchive(ea, *best);
+        auto &population = GOptimizationAlgorithmBaseTestAccess::population(ea);
+        population.push_back(makeProcessed(uuid(51, 51)));
+        population.push_back(makeErrored(uuid(52, 52)));
+        GOptimizationAlgorithmBaseTestAccess::keepEvaluatedIndividuals(ea);
+        REQUIRE(population.size() == 2);
+        CHECK(std::ranges::all_of(population, [](const auto &ind) {
+            return ind->is_processed() && not ind->has_errors();
+        }));
+    }
+    SECTION("nothing evaluated and nothing found: the individuals go on, due again") {
+        OA::GEvolutionaryAlgorithm ea;
+        auto &population = GOptimizationAlgorithmBaseTestAccess::population(ea);
+        population.push_back(makeErrored(uuid(53, 53)));
+        GOptimizationAlgorithmBaseTestAccess::keepEvaluatedIndividuals(ea);
+        REQUIRE(population.size() == 1);
+        CHECK(population.front()->is_due_for_processing());
+    }
+}

@@ -313,8 +313,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   external evaluator's `evaluation_time_limit` and the `inter_measurement_delay` of GDelayIndividual
   and the sub-client benchmark. A plain number of seconds is read as before; `--help` shows the
   defaults as hh:mm:ss. The seconds take a fraction to the millisecond ("0.3", "10:00.5",
-  "00:00:00.300"; `GHmsDuration::value` is `std::chrono::milliseconds`), so the networked consumers'
-  `reclaim_lease_ms` and `give_up_window_ms` are the times `reclaim_lease` and `give_up_window`.
+  "00:00:00.300"; `GHmsDuration::value` is `std::chrono::milliseconds`). (The networked consumers'
+  `reclaim_lease_ms` and `give_up_window_ms` are gone, see section 5: the time limits are the
+  algorithm's submission policy.)
 - **A probability is called one** (a breaking change for configuration files): `amalgamation_likelihood`
   (EA) is `amalgamation_probability`, GDelayIndividual's `throw_likelihood` is `throw_probability`
   (the members follow).
@@ -738,18 +739,25 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `--n_worker_threads`, `--beast_n_listener_threads`, `--mpi_n_handler_threads` | `--n_threads` |
   | `--beast_`, `--mqtt_`, `--mpi_` + `ping_interval`, `prefetch_depth`, `parallel_evaluations`, `first_contact_limit`, `reconnect_limit`, `serialization_mode` | the same without prefix: `--ping_interval`, ... |
   | `--beast_ip`, `--beast_port`, `--beast_listen_address`, `--beast_verbose_control_frames` | `--websocket_ip`, `--websocket_port`, `--websocket_listen_address`, `--websocket_verbose_control_frames` |
-  | `GNetworkedConsumer.json`: `reclaim_lease_ms`, `give_up_window_ms` | the consumer's file (and option): `reclaim_lease`, `give_up_window` |
+  | `GNetworkedConsumer.json`: `reclaim_lease_ms`, `give_up_window_ms` | gone; the algorithm's `submission` block (see "Failing clients" below) |
   | an algorithm's `late_return_ttl`, `late_return_cap_factor` | the networked consumer's `late_return_max_age`, `late_return_capacity_factor` |
   | `GNetworkedTimeoutConfig`, `applyTimeoutConfig()`, `NETWORKED_CONSUMER_CONFIG_FILE` | `GNetworkedConsumerConfig` (the base of the networked consumers' structs), `applyNetworkedConfig()`, each struct's `CONFIG_FILE` |
-  | `GBaseConsumerT::enableLateReturns(cap, ttl_rounds)` | `enableLateReturns(population_size)`; the consumer sizes the buffer from its settings |
-- **Networked consumers set no time limit by default.** A lost client is noticed by its
-  connection (both transports keep signs of life), and what it held is handed out again at once.
-  The file of each networked consumer holds two limits, both 0 (none) by default: `reclaim_lease`
-  (an item in flight longer than this is handed out again -- the only bound on a client that hangs
-  inside an evaluation while its process answers) and `give_up_window` (a batch without any
-  result for that long is given up; the submission policy decides the rest). A negative value is
-  refused. The estimate from measured return times (the treatments `adaptive` / `fixed` /
-  `wait_indefinitely` and their ten keys) is gone.
+  | `GBaseConsumerT::enableLateReturns(cap, ttl_rounds)`, `getLateReturns()` | gone; late returns are kept per submitter by its policy, `getLateReturns(submitter)` |
+- **Failing clients: the time limits are the algorithm's.** A lost client is noticed by its
+  connection (every transport keeps signs of life), and what it held is handed out again at once.
+  For a client that hangs inside an evaluation while its process answers, a networked consumer
+  measures the return times of each submitter (a sliding window, from the first hand-out of an
+  item to its result) and calls an item overdue after a factor times their longest, median or
+  mean, never below two keep-alive intervals; before the first results there is no limit. What
+  happens then is the submitter's policy, `GSubmissionPolicy`, a block `submission` of the settings
+  of CGD and the EA (the other algorithms keep their preset for now): an overdue item goes out as
+  a copy, one at a time, up to `max_copies`, the first result counts, and then the consumer waits
+  and says so at intervals (the all-values preset); a population batch closes when at least
+  `min_returned_share` is back and every open item has been handed out and is overdue (the
+  population preset). The old keys `reclaim_lease` and `give_up_window` are gone (a file that holds
+  them is refused), and so are the treatments `adaptive` / `fixed` / `wait_indefinitely` of 1.x.
+  A client ends `client_end_grace` (60 s) after it knows the run is over, if an evaluation still
+  runs; an external program can be ended by an `output_silence_limit`.
 - **A websocket client that finds no work waits at the server instead of polling.**
   The server keeps the request and answers it when an item becomes available; one waiting client
   is woken per item, the one that has waited longest first. A client thus gets its next item as
@@ -811,8 +819,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   time. A connection is accepted, opened and kept alive while every session thread of the server
   is busy: the server takes a new client on, and answers its handshake and its pings, on the
   threads that move the bytes. There is no limit on the size of a message. Without the keep-alive
-  (an interval of 0) a lost client is not noticed by the transport; only a `reclaim_lease` the
-  user sets brings its items back.
+  (an interval of 0) a lost client is not noticed by the transport; its items go out again as
+  copies once they are overdue by the submitter's time limit.
 - **The number of threads of the websocket server** is set with `--n_threads`
   (default 4; 0 means one per hardware thread), as in 1.11; the server runs its sessions on as
   many threads again.
@@ -878,21 +886,22 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   anew. A server that cannot read a result fails its item. A result that cannot be
   applied to its item marks the item as failed, and so does an item that the server cannot encode
   for a client, or whose result the client cannot encode or return (the client then sends the
-  outcome alone, marked as failed, and stays). In each case the submission policy decides what
-  happens to the item, as it does for any failed evaluation.
-- **A failed evaluation is handled once, by the consumer, and the item says so.** The consumer
-  reconciles every batch by the algorithm's submission policy and returns only evaluated items: a
-  slot it refills with a copy of an evaluated item is marked (`GProcessable::isSubstitute()`, until
-  the item is submitted again). A submitter forbids a substitute with `setSubstitutable(false)`; such
-  an item is evaluated again within the policy's budgets, or the run ends. The evolutionary
-  algorithm forbids it for its parents, so a parent whose evaluation fails in the first iteration
-  ends the run. The algorithms' own code for failed items, which could no longer run, is gone:
-  `GOptimizationAlgorithmBase::requireCompleteEvaluation_()` and its calls, the calls of
-  `discardUnusableItems_()` in sep-CMA-ES and the swarm (it stays for the
-  meta-EA, which evaluates on a pool of its own), and the failed-vertex case of Nelder-Mead.
-  Nelder-Mead, CGD and the parameter scan, whose policy ends the run at a failed evaluation, have a
-  setting `max_failed_retries` (`settings().max_failed_retries`, default 0 as before): a failed evaluation
-  is evaluated again up to that many times before the run ends.
+  outcome alone, marked as failed, and stays). In each case the algorithm decides what happens to
+  the item, as it does for any failed evaluation.
+- **The consumer executes, the algorithm decides.** `processBatch()` returns a `GBatchOutcome`: per
+  slot evaluated, error reported (each attempt with its message, exit status or signal, the end of
+  the program's output and its duration) or outstanding. A batch of which nothing could be
+  evaluated is evaluated once more. `SubmissionStatus`, `OnUnresolved`, the clone template,
+  `max_resubmissions` and the old presets of `GSubmissionPolicy` are gone. The algorithm base
+  settles the outcome: an algorithm that needs every value (CGD, Nelder-Mead, the scan) ends early
+  at a slot without a result and hands its evaluated individuals and its best on; a population
+  algorithm (the meta-EA included) fills such a slot -- outstanding or error reported -- with a
+  copy of an evaluated sibling, marked as a substitute (`GProcessable::isSubstitute()`); a slot
+  whose item may not be substituted (`setSubstitutable(false)`, the EA's parents) and a submission
+  of which nothing could be evaluated end the algorithm early, never the process. The algorithms'
+  own code for failed items is gone (`requireCompleteEvaluation_()`, `discardUnusableItems_()`, the
+  failed-vertex case of Nelder-Mead). Nelder-Mead and the parameter scan have a setting
+  `max_failed_retries`; for CGD and the EA it is `submission.max_failed_retries`.
 - **Several submitters may use the batch consumer at once**; their batches are queued to one
   evaluation thread.
 - **The batch path keeps the processing contract of a CPU consumer.** A marshaller begins each
@@ -1485,9 +1494,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   *Migration:* rename.
 - **`OA::GLabelConfigHandle` is `OA::GGroupSelectionHandle`**: the handle that `forLabel()` and
   `forContainer()` return configures the groups a label or a container selects. *Migration:* rename.
-- **courtier: `executor_status_t` was renamed to `submission_status_t`** (and its header
-  `GExecutorStatusT.hpp` to `GSubmissionStatusT.hpp`) — the type is the return of the
-  submission entry point `workOn` and was named for the removed `GExecutorT` wrapper.
+- **courtier: `executor_status_t` is gone**: the submission entry point `workOn` returns the
+  outcome of every slot (`GBatchOutcome`, see section 5).
 - **Two benchmark directories were renamed** for the same reason: `GBrokerOverhead` →
   `GConsumerOverhead` and `GBrokerSanityChecks` → `GConsumerSanityChecks` (the
   executable names change accordingly). Both, and `GSerializationOverhead`, are short tests

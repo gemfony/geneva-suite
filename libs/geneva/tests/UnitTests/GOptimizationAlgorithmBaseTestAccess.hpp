@@ -106,6 +106,14 @@ struct GOptimizationAlgorithmBaseTestAccess {
     ) {
         GOptimizationAlgorithmBase::retainIntegrableLateReturns(items, seen);
     }
+    /** @brief Adds a copy of @p ind to the archive of the best individuals of @p alg */
+    static void addToArchive(GOptimizationAlgorithmBase &alg, const Genome::GGenome &ind) {
+        alg.best_global_individuals_pq_.addClone(ind.clone<Genome::GGenome>());
+    }
+    /** @brief The population @p alg hands on when it ends early (keepEvaluatedIndividuals_()) */
+    static void keepEvaluatedIndividuals(GOptimizationAlgorithmBase &alg) {
+        alg.keepEvaluatedIndividuals_();
+    }
     /** @return The identity of @p alg as a submitter */
     static Gem::Courtier::SUBMISSION_UUID_TYPE submitter(const GOptimizationAlgorithmBase &alg) {
         return alg.submitter_;

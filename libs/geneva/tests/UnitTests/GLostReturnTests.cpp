@@ -383,6 +383,11 @@ public:
     GLossyNetwork &operator=(GLossyNetwork const &) = delete;
     GLossyNetwork &operator=(GLossyNetwork &&) = delete;
 
+    /** @brief @return The number of submitters the shell keeps anything for */
+    [[nodiscard]] std::size_t submitterCount() const {
+        return shell_->submitterCount();
+    }
+
     /** @brief @return The figure @p name of the shell's end-of-run figures @param name Its name */
     [[nodiscard]] std::uint64_t figure(std::string_view name) const {
         for(auto const &[key, value] : shell_->endOfRunFigures()) {
@@ -605,5 +610,19 @@ TEST_CASE("a CGD whose lost return a copy repairs goes on", "[oa][lostreturn]") 
         CHECK(script->nLost() == 1);
         CHECK(network.figure("copies") >= 1);
         CHECK(cgd->iteration() == 2); // it went on: nothing was missing
+    }
+}
+
+/******************************************************************************/
+// Guards against a consumer that grows with every run: each run is a submitter of its own, and the
+// consumer keeps its return times and late returns only while the run lasts.
+TEST_CASE("sequential runs on one consumer leave nothing behind", "[oa][lostreturn]") {
+    auto const script = std::make_shared<GLossScript>();
+    GLossyNetwork const network(script);
+    for(int run = 0; run < 3; ++run) {
+        Fs::path const cp_dir = checkpointDirectory("forget");
+        checkpointingEA(2, cp_dir)->optimize();
+        CHECK(network.submitterCount() == 0);
+        Fs::remove_all(cp_dir);
     }
 }

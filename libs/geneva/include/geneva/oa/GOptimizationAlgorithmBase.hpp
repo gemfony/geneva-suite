@@ -854,11 +854,13 @@ protected:
 
     /**
      * @brief Settles the slots of a submission that hold no evaluated individual (see
-     * Gem::Courtier::GBatchOutcome). If nothing that was due could be evaluated, the run ends with
-     * the observations. An algorithm that needs every value (needsEveryValue_()) ends early
-     * otherwise, with a message built from the outcome, and hands its best on. Any other algorithm
-     * fills each such slot with a copy of an evaluated individual of the same submission, marked as
-     * a substitute (GProcessable::isSubstitute()); a slot whose individual may not be substituted
+     * Gem::Courtier::GBatchOutcome). If no individual of the submission is evaluated, the algorithm
+     * ends early (never the process). An algorithm that needs every value (needsEveryValue_())
+     * ends early otherwise, too. Ending early: with a message built from the outcome, handing on its
+     * evaluated individuals and the best found so far (keepEvaluatedIndividuals_()). Any other
+     * algorithm fills each slot without a result -- outstanding or error reported -- with a copy of
+     * an evaluated individual of the same submission, marked as a substitute
+     * (GProcessable::isSubstitute()); a slot whose individual may not be substituted
      * (GProcessable::setSubstitutable()) ends the algorithm early as well. workOn() settles its own
      * submissions; an algorithm that evaluates outside courtier (the meta-EA runs its individuals on
      * a pool of its own) calls it with the outcome it built.
@@ -873,10 +875,19 @@ protected:
     );
 
     /**
-     * @brief Keeps only the evaluated individuals of the population, for an algorithm that ends
-     * early; if none is left, the best found so far take their place
+     * @brief The population an algorithm that ends early hands on: its evaluated individuals and
+     * the best found so far; unevaluated individuals, due again, if there is neither
      */
     void keepEvaluatedIndividuals_();
+
+    /**
+     * @brief Whether this run ended early, since a submission could not be evaluated in full
+     * (settleOutcome_()); a derived class's finalize() skips work that needs the full population
+     * @return true if it ended early
+     */
+    [[nodiscard]] bool endedEarly() const noexcept {
+        return ended_early_;
+    }
 
     /**
      * @brief Whether this algorithm needs every value of a submission to go on (a gradient descent,
@@ -1037,6 +1048,8 @@ private:
      * consumer keeps return times and late returns per submitter
      */
     Gem::Courtier::SUBMISSION_UUID_TYPE submitter_{0, 0};
+    /// transient: whether this run ended early (endedEarly())
+    bool ended_early_ = false;
 
     /***************************************************************************/
     // Overloaded or virtual base functions

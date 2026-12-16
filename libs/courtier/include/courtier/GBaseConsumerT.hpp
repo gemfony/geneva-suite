@@ -133,6 +133,15 @@ public:
         return std::nullopt;
     }
 
+    /**
+     * @brief Forgets what the consumer keeps for @p submitter (its return times, its late returns),
+     * when the submitter's run has ended. The default keeps nothing. From any thread.
+     * @param submitter The submitter (GSubmissionPolicy::submitter)
+     */
+    virtual void
+    forgetSubmitter([[maybe_unused]] const SUBMISSION_UUID_TYPE &submitter) noexcept { /* nothing */
+    }
+
     /***************************************************************************/
     /** @brief The figures of a consumer at the end of a run, as (name, value) pairs */
     using figures_type = std::vector<std::pair<std::string, std::uint64_t>>;

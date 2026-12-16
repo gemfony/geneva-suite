@@ -101,6 +101,12 @@ struct GPeerClientOptions {
      * (see GPeerClientT, "End"); 0: without end
      */
     std::chrono::milliseconds end_grace = CLIENT_END_GRACE;
+    /**
+     * How long the external programs of the evaluations are given to end after a stop request
+     * before the end grace ends the process: the grace between SIGTERM and SIGKILL of the
+     * programs the evaluations run (GProgramLimits::grace), which the client cannot see itself
+     */
+    std::chrono::seconds program_grace = Gem::Common::GProgramLimits{}.grace;
     // NOLINTEND(readability-identifier-naming)
 };
 
@@ -145,8 +151,10 @@ struct GPeerClientOptions {
  * slow evaluation are the same: the client waits GPeerClientOptions::end_grace for the evaluations
  * that still run, then asks its external programs to stop (Gem::Common::requestStop(); a program
  * started with GProgramLimits::end_on_stop_request ends), and if an evaluation still runs after the
- * time such a program is given to end (GProgramLimits::grace and a second), the process ends with a
- * message: a function in the process cannot be stopped. At its own halt (its time or item limit, a
+ * time such a program is given to end (GPeerClientOptions::program_grace and a second), the process
+ * ends with a message: a function in the process cannot be stopped. A client that ends at its own
+ * halt and then loses its server without the end of the run takes the run for over once the
+ * reconnect limit has passed without a server. At its own halt (its time or item limit, a
  * close request) the client waits for its evaluations without end, since their results are still
  * wanted. One timer on the io thread (the halt poll's, which an ending client no longer needs).
  *
@@ -376,6 +384,7 @@ private:
             return;
         }
         if(state_ == LinkState::ENDING) {
+            this->watchServerGone_();
             this->finishIfIdle_();
             return;
         }
@@ -860,6 +869,33 @@ private:
 
     //-------------------------------------------------------------------------
     /**
+     * @brief A client that ends at its own halt and still evaluates has lost its connection without
+     * the end of the run: if no server is reached again within the reconnect limit -- an ending
+     * client does not try -- the run counts as over, and the end grace begins. On the halt poll's
+     * timer, which an ending client no longer needs.
+     */
+    void watchServerGone_() {
+        if(run_over_ || computing_ == 0 || options_.end_grace.count() == 0 ||
+           options_.reconnect_limit.count() == 0) {
+            return;
+        }
+        halt_timer_.expires_after(options_.reconnect_limit);
+        const auto self = this->shared_from_this();
+        halt_timer_.async_wait([self](boost::system::error_code ec) {
+            if(ec || self->computing_ == 0 || self->run_over_) {
+                return;
+            }
+            GEM_LOGGER << self->options_.name << ": no server for "
+                       << std::chrono::duration<double>(self->options_.reconnect_limit).count()
+                       << " s while the client ends: the run is taken for over" << '\n'
+                       << GEM_LOGGING;
+            self->run_over_ = true;
+            self->armEndGrace_(self->options_.end_grace, false);
+        });
+    }
+
+    //-------------------------------------------------------------------------
+    /**
      * @brief Waits @p wait for the evaluations of a client whose run is over (see the class
      * comment, "End"), on the halt poll's timer, which an ending client no longer needs.
      * @param wait How long @param asked Whether the external programs were asked to stop already
@@ -880,7 +916,7 @@ private:
                 Gem::Common::requestStop();
                 self->armEndGrace_(
                     std::chrono::duration_cast<std::chrono::milliseconds>(
-                        Gem::Common::GProgramLimits{}.grace + std::chrono::seconds(1)
+                        self->options_.program_grace + std::chrono::seconds(1)
                     ),
                     true
                 );

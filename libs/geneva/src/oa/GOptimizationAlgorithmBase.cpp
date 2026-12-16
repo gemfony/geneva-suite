@@ -41,8 +41,10 @@
 #include "common/GLogger.hpp"
 #include "common/GModuleManifest.hpp" // GEM_VERSION_STRING
 #include "common/GParserBuilder.hpp"
+#include "common/GScopeExitT.hpp"
 #include "common/GSerializationHelperFunctionsT.hpp"
 #include "common/GStopRequest.hpp" // stopRequested()
+#include "courtier/GConsumerRegistry.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/GProcessable.hpp" // Detail::mintSubmissionUuid() (a submitter's identity)
 #include "courtier/GSlotOutcome.hpp"
@@ -700,6 +702,14 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
 
     // A run is a submitter of its own: the consumer keeps return times and late returns per run
     submitter_ = Gem::Courtier::Detail::mintSubmissionUuid();
+    ended_early_ = false;
+    // When the run ends -- also by an exception -- the consumer forgets what it kept for it
+    const Gem::Common::GScopeExitT forget_submitter([this] {
+        if(const auto consumer =
+               Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance().consumer()) {
+            consumer->forgetSubmitter(submitter_);
+        }
+    });
 
     // Give derived classes the opportunity to perform any other necessary preparatory work.
     init();
@@ -731,9 +741,6 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
     // further iteration
     halted_ = continues_run_ && halt();
 
-    // Whether a submission that could not be evaluated in full ended the algorithm
-    bool ended_early = false;
-
     //! [geneva.oa.cycle]
     while(not halted_) {
         // The evaluations this iteration may request, if a limit on evaluations is set
@@ -758,7 +765,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
                        << ends.reason << "It hands its best on." << '\n'
                        << GEM_WARNING;
             keepEvaluatedIndividuals_();
-            ended_early = true;
+            ended_early_ = true;
             break;
         }
         updateStallCounter((best_current_primary_fitness_ = *iteration_best));
@@ -820,7 +827,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
     // skipping one.
     // An algorithm that ended early has no iteration to add: the one that broke off is not
     // checkpointed, and iteration_ already stands one past the last iteration that ran.
-    if(not ended_early) {
+    if(not ended_early_) {
         --iteration_;
         checkpoint(progress());
         ++iteration_;
@@ -828,8 +835,19 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
     halted_ = true;
     //! [geneva.oa.cycle]
 
-    // Give derived classes the opportunity to perform any remaining clean-up work
-    finalize();
+    // Give derived classes the opportunity to perform any remaining clean-up work. A submission
+    // there (an error estimate at the minimum) that cannot be evaluated in full ends that work only:
+    // the population is the one of the last iteration, and the base's clean-up still runs.
+    try {
+        finalize();
+    }
+    catch(GAlgorithmEndsEarly const &ends) {
+        GEM_LOGGER << "The final work of the algorithm " << this->algorithmMnemonic()
+                   << " ends early, since its submission could not be evaluated in full:" << '\n'
+                   << ends.reason << GEM_WARNING;
+        ended_early_ = true;
+        this->GOptimizationAlgorithmBase::finalize();
+    }
 
     // Finalize the info output
     //! [monitors:info-cycle#3]
@@ -1292,10 +1310,11 @@ void GOptimizationAlgorithmBase::settleOutcome_(
         [](const auto &ind) { return ind && ind->is_processed() && not ind->has_errors(); }
     );
     if(source == work_items.begin() + static_cast<std::ptrdiff_t>(end)) {
-        GEM_LOGGER << "In the algorithm " << this->algorithmMnemonic() << ":" << '\n'
-                   << "FATAL: no individual of a submission could be evaluated at all:" << '\n'
-                   << outcome.describe() << GEM_LOGEXIT(EXIT_FAILURE);
-        return;
+        // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal to optimize(), see the type
+        throw GAlgorithmEndsEarly{
+            .reason =
+                "No individual of the submission could be evaluated at all.\n" + outcome.describe()
+        };
     }
 
     if(this->needsEveryValue_()) {
@@ -1337,22 +1356,33 @@ void GOptimizationAlgorithmBase::settleOutcome_(
 
 /******************************************************************************/
 /**
- * @brief Keeps only the evaluated individuals of the population, for an algorithm that ends early:
- * the individuals of the iteration that broke off are dropped. If none is left, the best
- * individuals found so far take their place; if there are none either, the run ends.
+ * @brief The population an algorithm that ends early hands on: its evaluated individuals and the
+ * best individual found so far, so that the best is never lost. If there is neither, nothing has
+ * been evaluated in this run: the individuals are handed on unevaluated, due for processing, for
+ * whoever comes next.
  */
 void GOptimizationAlgorithmBase::keepEvaluatedIndividuals_() {
-    std::erase_if(population_, [](const std::unique_ptr<Genome::GGenome> &p) {
-        return not p->is_processed() || p->has_errors();
-    });
-    if(population_.empty()) {
-        population_ = copiesOf(best_global_individuals_pq_);
+    std::unique_ptr<Genome::GGenome> best = bestCopyOf(best_global_individuals_pq_);
+    std::vector<std::unique_ptr<Genome::GGenome>> kept;
+    for(auto &ind : population_) {
+        if(ind->is_processed() && not ind->has_errors()) {
+            kept.push_back(std::move(ind));
+        }
     }
-    if(population_.empty()) {
-        GEM_LOGGER << "In the algorithm " << this->algorithmMnemonic() << ":" << '\n'
-                   << "FATAL: it ends early without any evaluated individual to hand on" << '\n'
-                   << GEM_LOGEXIT(EXIT_FAILURE);
+    if(kept.empty() && not best) {
+        for(auto const &ind : population_) {
+            ind->mark_as_due_for_processing();
+        }
+        GEM_LOGGER << "The algorithm " << this->algorithmMnemonic()
+                   << " has not evaluated anything in this run; it hands its individuals on "
+                   << "unevaluated" << '\n'
+                   << GEM_WARNING;
+        return;
     }
+    if(best) {
+        kept.push_back(std::move(best));
+    }
+    population_ = std::move(kept);
 }
 
 /******************************************************************************/

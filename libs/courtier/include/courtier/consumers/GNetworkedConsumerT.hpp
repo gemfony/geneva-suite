@@ -107,8 +107,10 @@ namespace Gem::Courtier {
  * see GBaseConsumerT::processBatch().)
  *
  * Time limits come from the submitter's policy (GSubmissionPolicy) and from the return times the
- * consumer measures, per submitter (returnTimes()): from the hand-out of an item to its result, a
- * sliding window across all the submitter's batches. Before the first results there is no estimate
+ * consumer measures, per submitter (returnTimes()): from the first hand-out of an item to its result
+ * (for an item that went out more than once an upper bound), a sliding window across all the
+ * submitter's batches, forgotten when the submitter's run ends (forgetSubmitter()). Before the first
+ * results there is no estimate
  * and no limit: a batch then waits for all its items. A lost client is noticed by its connection
  * (every transport gives signs of life), and the session puts back what it held at once
  * (CheckoutLease); the limit is never below two keep-alive intervals, so that this comes first. A
@@ -118,9 +120,10 @@ namespace Gem::Courtier {
  *    that one is overdue as well, at most max_copies; the first result counts, a later duplicate is
  *    dropped and counted. When the copies are used up the consumer waits and logs at intervals what
  *    it waits for and since when.
- *  - a batch whose policy allows a min_returned_share below 1 closes when its time limit, counted
- *    from its first hand-out, has passed AND that share is back; never on the share alone. Its open
- *    slots are left DO_PROCESS (outstanding) for the submitter.
+ *  - a batch whose policy allows a min_returned_share below 1 closes when that share is back AND
+ *    every item still open has been handed out and is overdue, each counted from its own hand-out;
+ *    never on the share alone, and never while an item waits for its first client. Its open slots
+ *    are left DO_PROCESS (outstanding) for the submitter.
  * The wait itself has no period: it sleeps until the batch is done, a stop, a result of a batch that
  * may close, or the next time a limit or a log line is due.
  *
@@ -164,6 +167,41 @@ public:
         std::scoped_lock const lk(mtx_);
         const auto it = return_times_.find(submitter);
         return it == return_times_.end() ? std::nullopt : it->second.figures();
+    }
+
+    /**
+     * @brief GBaseConsumerT hook: forgets the return times and the late returns of a submitter
+     * whose run has ended. The late returns it still held, and any that arrives for it later, are
+     * dropped and counted (lateReturnDroppedCount()). From any thread.
+     * @param submitter The submitter (GSubmissionPolicy::submitter)
+     */
+    void forgetSubmitter(const Gem::Courtier::SUBMISSION_UUID_TYPE &submitter) noexcept override {
+        std::scoped_lock const lk(mtx_);
+        return_times_.erase(submitter);
+        if(const auto it = late_stores_.find(submitter); it != late_stores_.end()) {
+            const std::size_t dropped = it->second.store.parkedSize();
+            late_stores_.erase(it);
+            try {
+                recordLateDrop_locked(dropped);
+            }
+            // NOLINTNEXTLINE(bugprone-empty-catch): a warning that cannot be written is no reason to stop
+            catch(...) {
+            }
+        }
+    }
+
+    /**
+     * @brief The number of submitters the consumer keeps return times or late returns for now.
+     * Mostly for tests and diagnostics.
+     * @return The count
+     */
+    [[nodiscard]] std::size_t submitterCount() const {
+        std::scoped_lock const lk(mtx_);
+        std::size_t n = return_times_.size();
+        for(const auto &[submitter, late] : late_stores_) {
+            n += return_times_.contains(submitter) ? 0 : 1;
+        }
+        return n;
     }
 
     /***************************************************************************/
@@ -538,12 +576,13 @@ protected:
             );
             return;
         }
-        // A return time is known only for an item that went out once: with copies or a put-back it
-        // is not known which hand-out returned
-        if(b.items[slot]->is_processed() && b.checkouts[slot] == 1) {
+        // The return time of an item counts from its first hand-out: for one that went out more
+        // than once (a copy, a put-back) it is not known which hand-out returned, and the first one
+        // gives an upper bound -- so that evaluations that get slower are learned and copying stops
+        if(b.items[slot]->is_processed()) {
             auto &window = return_times_[b.policy.submitter];
             const bool first = window.empty();
-            window.add(b.took[slot]);
+            window.add(clock::now() - b.first_out_at[slot].value_or(b.checked_out_at[slot]));
             if(first) {
                 // The submitter's batches waited without a limit until now
                 cv_done_.notify_all();
@@ -1031,8 +1070,7 @@ private:
         std::vector<bool> overdue_logged;     ///< Per-slot: whether its overdue line was written
         /// Per-slot: when the next line about the wait for it is due, once its copies are used up
         std::vector<std::optional<clock::time_point>> next_wait_log;
-        std::optional<clock::time_point> first_out; ///< The first hand-out of the batch
-        clock::time_point next_share_log;           ///< When the next line about the share is due
+        clock::time_point next_share_log; ///< When the next line about the share is due
     };
 
     /***************************************************************************/
@@ -1098,9 +1136,6 @@ private:
                 b.checked_out_at[k] = clock::now();
                 if(not b.first_out_at[k]) {
                     b.first_out_at[k] = b.checked_out_at[k];
-                }
-                if(not b.first_out) {
-                    b.first_out = b.checked_out_at[k];
                 }
                 ++b.checkouts[k];
                 if(checkout != nullptr) {
@@ -1247,15 +1282,50 @@ private:
     }
 
     /**
-     * @brief Whether batch @p b closes now: its policy allows a share below 1, its time limit has
-     * passed since its first hand-out AND that share is back. Caller holds mtx_.
+     * @brief When every item of batch @p b that is still open is overdue, each counted from its own
+     * latest hand-out; nothing while an open item has not been handed out yet (a batch larger than
+     * the client pool keeps its last items waiting for a client, which is no sign of trouble).
+     * Caller holds mtx_.
+     * @param b The batch @param limit The batch's time limit
+     * @return The time from which every open item is overdue, or nothing
+     */
+    [[nodiscard]] static std::optional<clock::time_point>
+    allOpenOverdueAt_locked(const BatchState &b, clock::duration limit) {
+        std::optional<clock::time_point> at;
+        for(std::size_t k = 0; k < b.items.size(); ++k) {
+            if(not b.items[k]) {
+                continue;
+            }
+            const auto ds = b.items[k]->dispatchState();
+            if(ds != Gem::Courtier::DispatchState::PENDING &&
+               ds != Gem::Courtier::DispatchState::IN_FLIGHT) {
+                continue;
+            }
+            if(not b.first_out_at[k].has_value()) {
+                return std::nullopt; // still waiting for its first hand-out
+            }
+            const auto due = b.checked_out_at[k] + limit;
+            if(not at || due > *at) {
+                at = due;
+            }
+        }
+        return at;
+    }
+
+    /**
+     * @brief Whether batch @p b closes now: its policy allows a share below 1, that share is back
+     * AND every item still open has been handed out and is overdue, counted from its own hand-out.
+     * Caller holds mtx_.
      * @param b The batch @param now The current time @param limit The batch's time limit
      * @return true if it closes
      */
     [[nodiscard]] static bool
     closes_locked(const BatchState &b, clock::time_point now, clock::duration limit) {
-        return b.policy.min_returned_share < 1. && b.first_out.has_value() &&
-               now - b.first_out.value() >= limit && b.done >= neededReturns(b);
+        if(b.policy.min_returned_share >= 1. || b.done < neededReturns(b)) {
+            return false;
+        }
+        const auto overdue_at = allOpenOverdueAt_locked(b, limit);
+        return overdue_at.has_value() && now >= *overdue_at;
     }
 
     /**
@@ -1300,27 +1370,30 @@ private:
     }
 
     /**
-     * @brief For a batch that may close: when its time limit passes, or, past it without its
-     * share back, a log line at intervals. Caller holds mtx_.
+     * @brief For a batch that may close: when every open item will be overdue, or, once they all
+     * are without the share back, a log line at intervals. Caller holds mtx_.
      * @param b The batch @param now The current time @param limit The batch's time limit
-     * @return When the limit passes or the next line is due; nothing for a batch that may not
-     *         close or has not been handed out yet
+     * @return When the open items are overdue or the next line is due; nothing for a batch that may
+     *         not close or has an item not handed out yet
      */
     [[nodiscard]] std::optional<clock::time_point>
     shareWait_locked(BatchState &b, clock::time_point now, clock::duration limit) {
-        if(b.policy.min_returned_share >= 1. || not b.first_out.has_value()) {
+        if(b.policy.min_returned_share >= 1.) {
             return std::nullopt;
         }
-        const auto closes_at = b.first_out.value() + limit;
-        if(closes_at > now) {
-            return closes_at;
+        const auto overdue_at = allOpenOverdueAt_locked(b, limit);
+        if(not overdue_at) {
+            return std::nullopt;
+        }
+        if(*overdue_at > now) {
+            return overdue_at;
         }
         if(now >= b.next_share_log) {
-            // Past the limit with less than the share back: the batch waits for the share
+            // Every open item is overdue, and less than the share is back: the batch waits for it
             GEM_LOGGER << "A batch waits for its share: " << b.done << " of " << b.target
-                       << " items are back, " << neededReturns(b) << " are needed; its time "
-                       << "limit of " << std::chrono::duration<double>(limit).count()
-                       << " s has passed" << '\n'
+                       << " items are back, " << neededReturns(b) << " are needed; every open "
+                       << "item is out longer than its limit of "
+                       << std::chrono::duration<double>(limit).count() << " s" << '\n'
                        << GEM_LOGGING;
             ++n_wait_logs_;
             b.next_share_log = now + logInterval(limit);

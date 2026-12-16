@@ -279,7 +279,8 @@ public:
                     &Config::output_silence_limit,
                     "0: none. The time without a new line of output (standard output or error) "
                     "after which an evaluation is ended and counts as failed (whole seconds; a "
-                    "fraction is rounded up)"
+                    "fraction is rounded up). The program must flush each line it writes: output "
+                    "to a file is block-buffered"
                 )
             );
         }
