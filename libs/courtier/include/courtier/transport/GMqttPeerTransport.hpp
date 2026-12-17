@@ -365,8 +365,9 @@ private:
     on_peer_type on_peer_;         ///< Set by start(), called on strand_, dropped by endWork()
     GWirePeerId next_peer_id_ = 1; ///< strand_ only
     /**
-     * The connections that have joined, by id, with their server's ends, held weakly (strand_
-     * only; endWork() stops those that have not ended)
+     * The connections that have joined and whose server's ends live, by id, with their ends,
+     * held weakly (strand_ only; an ended end is forgotten at the next join; endWork() stops those
+     * that have not ended)
      */
     std::unordered_map<std::string, std::weak_ptr<GMqttPeer>> ends_;
 

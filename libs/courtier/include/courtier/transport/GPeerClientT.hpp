@@ -173,7 +173,7 @@ struct GPeerClientOptions {
  * the run directories that still exist, calls GPeerClientOptions::before_leaving_process (the MPI
  * client finalizes MPI) and leaves the process with exit code 0 on its own thread
  * (std::quick_exit: no destructors, which would wait for the evaluation). After a
- * server that was lost the process ends with a failure. A client that ends at its own
+ * server that was lost it leaves the same way, with a failure. A client that ends at its own
  * halt and then loses its server without the end of the run takes the run for over once the
  * reconnect limit has passed without a server. At its own halt (its time or item limit, a
  * close request) the client waits for its evaluations without end, since their results are still
@@ -338,7 +338,7 @@ private:
         std::cout.flush();
         std::cerr.flush();
         // NOLINTNEXTLINE(concurrency-mt-unsafe): the process ends here on purpose
-        std::quick_exit(EXIT_SUCCESS);
+        std::quick_exit(leave_code_);
     }
 
     //-------------------------------------------------------------------------
@@ -1008,10 +1008,14 @@ private:
                 self->io_context_.stop();
                 return;
             }
+            // As after the announced end, but a failure: the server was lost
             GEM_LOGGER << self->options_.name << ": the server was lost and " << self->computing_
                        << " evaluation(s) still run, which cannot be stopped: the client ends "
-                       << "its process" << '\n'
-                       << GEM_LOGEXIT(EXIT_FAILURE);
+                       << "its process with a failure" << '\n'
+                       << GEM_WARNING;
+            self->leave_process_ = true;
+            self->leave_code_ = EXIT_FAILURE;
+            self->io_context_.stop();
         });
     }
 
@@ -1087,6 +1091,8 @@ private:
     bool run_announced_ = false; ///< The server announced the end of the run (RUN_ENDED)
     /// The run has ended and an evaluation cannot be stopped: run() leaves the process
     bool leave_process_ = false;
+    /// The exit code it leaves with (a failure: the server was lost)
+    int leave_code_ = EXIT_SUCCESS;
     clock::time_point run_started_at_;   ///< When run_() began
     clock::time_point last_contact_end_; ///< The end of the last connection with contact
     Gem::Common::Concurrency::GBackoff pauses_{

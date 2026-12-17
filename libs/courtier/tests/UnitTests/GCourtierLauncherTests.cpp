@@ -31,7 +31,7 @@
  * @file
  * The launcher (courtier/GLauncherT.hpp) on the item type GSimpleContainer, with the consumer
  * modules of launcher/: the default consumer from its module, --help and --show_all, a malformed
- * command line, the refusals (an unknown consumer, a module that cannot be loaded, a module for
+ * command line, the refusals (a shortened switch that is read before the parse, an unknown consumer, a module that cannot be loaded, a module for
  * another item type, --client for a consumer without clients, a consumer that misses a
  * prerequisite, a second item type, a second run()), a choice in main() against options given
  * explicitly, prepare() and the release of the consumer, the client gate (--wait_for_clients,
@@ -66,6 +66,7 @@
 // Catch2 header files go here
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 // Geneva header files go here
 #include "GDemoProcessingContainers.hpp"
@@ -682,6 +683,30 @@ TEST_CASE("Launcher: --update_configs runs the program on the default consumer",
          GNeedyConsumerConfig::CONFIG_FILE}) {
         INFO(file);
         CHECK(std::filesystem::exists(file));
+    }
+}
+
+// The switches that are read before the parse, by their full names, are refused when the parser
+// takes a shortened form of them: guards against a program that runs in full where the user asked
+// it only to write its configuration files.
+TEST_CASE("Launcher: a shortened --update_configs is refused", "[refresh]") {
+    for(const char *shortened : {"--update_config", "--ignore_unknown"}) {
+        INFO(shortened);
+        GCommandLine cl({shortened});
+        launcher_type launcher(cl.argc(), cl.argv());
+        launcher.setConsumerModules(testModules());
+        int produced = 0;
+        CHECK_THROWS_WITH(
+            launcher.run(
+                {.produce =
+                     [&] {
+                         ++produced;
+                         return 0;
+                     }}
+            ),
+            Catch::Matchers::ContainsSubstring("must be written in full")
+        );
+        CHECK(produced == 0);
     }
 }
 

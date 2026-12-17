@@ -343,10 +343,12 @@ public:
         }
 
         // Every accepted transition performs the same reset: adopt the state (which forgets a
-        // begun processing), forget past errors and drop any stored results (via the
-        // clearStoredResults_() hook of the result-bearing class).
+        // begun processing), forget past errors with what was observed of a failed external
+        // program, and drop any stored results (via the clearStoredResults_() hook of the
+        // result-bearing class).
         this->assignStatus_(target_ps);
         stored_error_descriptions_.clear();
+        this->clearProgramFailure_();
         this->clearStoredResults_();
     }
 

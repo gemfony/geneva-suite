@@ -1255,6 +1255,9 @@ void GMqttListener::joined_(std::string id) {
                    << GEM_WARNING;
         return;
     }
+    // An end that has ended is forgotten, so that the map holds the connections that live, not
+    // every one there was
+    std::erase_if(ends_, [](const auto &known) { return known.second.expired(); });
     auto [known, inserted] = ends_.try_emplace(id);
     if(not inserted) {
         return; // this connection has joined before

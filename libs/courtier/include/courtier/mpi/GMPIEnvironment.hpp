@@ -222,8 +222,10 @@ public:
             return;
         }
         if(lost_rank_.load() && i_initialized_mpi_) {
+            // On the environment's own communicator: the base belongs to its creator, which may
+            // have freed it already (a cascade frees its communicators before it lets go of this)
             endMpiJob(
-                base_,
+                communicator_,
                 "ranks were lost during the run; MPI_Finalize would wait for them: the job is "
                 "ended",
                 EXIT_FAILURE

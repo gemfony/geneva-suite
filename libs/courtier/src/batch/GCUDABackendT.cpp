@@ -297,6 +297,7 @@ struct GCUDABackendT<scalar_type>::Impl {
         if(buf) {
             cuCheck(drv.memFree(buf), "cuMemFree(grow)");
             buf = 0;
+            cap = 0; // a failed allocation below must not leave the old capacity on no buffer
         }
         cuCheck(drv.memAlloc(&buf, need), "cuMemAlloc");
         cap = need;
