@@ -205,6 +205,9 @@ public:
             MPI_Comm_set_errhandler(communicator_, MPI_ERRORS_ARE_FATAL);
             MPI_Comm_rank(communicator_, &rank_);
             MPI_Comm_size(communicator_, &size_);
+            int world_size = 0;
+            MPI_Comm_size(MPI_COMM_WORLD, &world_size);
+            others_outside_ = size_ < world_size;
         }
     }
 
@@ -273,6 +276,16 @@ public:
     GMPIEnvironment &operator=(GMPIEnvironment &&) = delete;
 
     /***************************************************************************/
+    /**
+     * @brief Whether processes of the job take no part in courtier's protocol: the members of an
+     * MPI cascade (GMPICascade), which a lead's evaluations use. A client on such a job does not
+     * leave its process while an evaluation runs: the members would wait for ever in it.
+     * @return true if courtier's communicator is smaller than MPI_COMM_WORLD
+     */
+    [[nodiscard]] bool othersOutsideProtocol() const noexcept {
+        return others_outside_;
+    }
+
     /**
      * @brief The communicator courtier works on.
      * @return A duplicate of the base communicator, or MPI_COMM_NULL on a bystander
@@ -367,7 +380,9 @@ private:
     MPI_Comm communicator_ = MPI_COMM_NULL; ///< Courtier's duplicate of it
     int rank_ = -1;                         ///< The rank in communicator_; -1 on a bystander
     int size_ = 0;                          ///< The size of communicator_; 0 on a bystander
-    bool i_initialized_mpi_ = false;        ///< Whether the constructor initialized MPI
+    bool others_outside_ =
+        false; ///< Processes of the job outside communicator_ (a cascade's members)
+    bool i_initialized_mpi_ = false; ///< Whether the constructor initialized MPI
     /// A consumer was built in this process (noteConsumer())
     std::atomic<bool> consumer_built_{false};
     /// A rank was lost during the run (noteLostRank())

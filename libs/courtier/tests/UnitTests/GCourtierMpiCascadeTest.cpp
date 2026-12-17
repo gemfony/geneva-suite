@@ -1753,6 +1753,12 @@ MpiClientRun runAsMpiClient(
             config.client_parallel_evaluations
         )
     );
+    // A lead's members take no part in courtier's protocol: the lead's client does not leave its
+    // process while a round runs, which would leave them waiting
+    report.check(
+        Courtier::mpiEnvironment()->othersOutsideProtocol(),
+        "a lead sees no processes outside courtier's protocol"
+    );
     std::atomic<bool> client_threw{false};
     {
         // Declared after the cascade: it goes before the cascade frees its communicators

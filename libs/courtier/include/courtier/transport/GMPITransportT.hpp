@@ -86,7 +86,9 @@ public:
      *
      * @param environment The process's MPI environment; must not be null
      * @param config Reads serializationMode, client_prefetch_depth (n), client_parallel_evaluations
-     *        (m; between 1 and n, else the client is refused) and client_first_contact_limit.
+     *        (m; between 1 and n, else the client is refused), client_first_contact_limit and
+     *        client_end_grace (not on a cascade's lead, which waits for its evaluations without
+     *        end: GMPIEnvironment::othersOutsideProtocol()).
      *        n_threads is the server's.
      * @throws GException if @p environment is null or the role of this process is not
      *         CLIENT
@@ -106,7 +108,12 @@ public:
                 .prefetch_depth = config.client_prefetch_depth,
                 .parallel_evaluations = config.client_parallel_evaluations,
                 .first_contact_limit = config.client_first_contact_limit.value,
-                .end_grace = config.client_end_grace.value,
+                // A cascade's lead waits for its evaluation, a round of its members, without end:
+                // leaving would leave the members waiting in the round, and ending the job would
+                // end the submitter, which may still write its results
+                .end_grace = environment->othersOutsideProtocol()
+                               ? std::chrono::milliseconds::zero()
+                               : config.client_end_grace.value,
                 // A rank that leaves with an evaluation still running finalizes MPI first, so
                 // that the job ends with 0
                 .before_leaving_process = [environment] { environment->finalizeBeforeLeaving(); }
