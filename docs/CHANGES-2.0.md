@@ -2229,6 +2229,15 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   handlers in every process (`common/GStopRequest.hpp`); a program no longer registers one itself.
   A run that a stop request ends before anything was evaluated ends regularly without a result:
   GOptimizer copies no bests back and holds no individual (`empty()`), and says so once.
+  An external evaluation program (the program backend, `GExternalEvaluatorIndividual`) is ended by
+  a stop request by default (`end_on_stop_request`, a key of both): on a server a batch system's
+  warning ends running local evaluations, which count as failed, so that the run stops and writes
+  its checkpoint in time; on a client the end grace (`client_end_grace`) stops the program this way.
+  With the key false a running program is waited for. Evaluations a stop request ended are no
+  failures: an algorithm drops the iteration they belong to and ends with the state before it,
+  which its final checkpoint holds (when it writes checkpoints), so that a resumed run goes on from
+  there; a client that gets a stop request halts, sends no result for such an evaluation and ends,
+  and the server hands the item to another client.
 - **A meta-run is checkpointed and resumed like any run**: `GMetaEvolutionaryAlgorithm(const
   GEvolutionaryAlgorithm &)` takes over the settings of a configured EA, and example meta-optimizer
   builds its meta level from `config/GEvolutionaryAlgorithm.json` and the `--ea...` options. A

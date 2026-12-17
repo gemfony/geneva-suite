@@ -354,6 +354,17 @@ ADD_TEST(NAME GFailedEvaluation_cgd-estimate-fails
 			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
 SET_TESTS_PROPERTIES(GFailedEvaluation_cgd-estimate-fails PROPERTIES LABELS "geneva")
 GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_cgd-estimate-fails S)
+# A stop request that ends evaluations of an iteration is a halt: the iteration is dropped, the
+# final checkpoint holds the state before it, and a run resumed from it goes on
+ADD_TEST(NAME GFailedEvaluation_cgd-stop
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=cgd-stop"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=the iteration is dropped;the final checkpoint was written;the resumed run continued"
+			-DLIMIT=60
+			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GFailedEvaluation_cgd-stop PROPERTIES LABELS "geneva")
+GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_cgd-stop S)
 ADD_TEST(NAME GFailedEvaluation_cgd-ends-then-finalize
 		COMMAND ${CMAKE_COMMAND}
 			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=cgd-ends-then-finalize"

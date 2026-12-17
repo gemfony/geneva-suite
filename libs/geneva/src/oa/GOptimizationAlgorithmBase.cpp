@@ -90,7 +90,8 @@ namespace {
  */
 // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal to optimize(), no error handler may take it
 struct GAlgorithmEndsEarly {
-    std::string reason; ///< What could not be evaluated, as the outcome says
+    std::string reason;   ///< What could not be evaluated, as the outcome says
+    bool stopped = false; ///< The slots were ended by a stop request: a halt, not an early end
 };
 
 /**
@@ -754,11 +755,39 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
 
         // Update fitness values and the stall counter. An iteration whose submission left slots
         // the algorithm cannot go on without ends the algorithm here: it hands on what it has.
+        // A run that writes checkpoints keeps its state before the iteration: a stop request that
+        // ends evaluations of the iteration drops it, and the final checkpoint holds that state
+        std::unique_ptr<GOptimizationAlgorithmBase> before_iteration;
+        if(this->settings().checkpoint_interval != 0 && this->afterFirstIteration()) {
+            before_iteration = this->clone<GOptimizationAlgorithmBase>();
+        }
         std::optional<Fitness> iteration_best;
         try {
             iteration_best = cycleLogic_();
         }
         catch(GAlgorithmEndsEarly const &ends) {
+            if(ends.stopped && before_iteration) {
+                GEM_LOGGER << "A stop was requested while iteration " << iteration_
+                           << " of the algorithm " << this->algorithmMnemonic()
+                           << " was evaluated; the iteration is dropped, and the run ends with "
+                           << "the state before it" << '\n'
+                           << GEM_LOGGING;
+                const std::uint32_t interrupted = iteration_;
+                this->load(before_iteration);
+                iteration_ = interrupted; // one past the last iteration that ran
+                halted_ = true;           // the final checkpoint below is written as such
+                break;
+            }
+            if(ends.stopped) {
+                // No state before the iteration to go back to (no checkpoints, or the first one)
+                GEM_LOGGER << "A stop was requested while iteration " << iteration_
+                           << " of the algorithm " << this->algorithmMnemonic()
+                           << " was evaluated; it ends with what was evaluated" << '\n'
+                           << GEM_LOGGING;
+                keepEvaluatedIndividuals_();
+                ended_early_ = true;
+                break;
+            }
             GEM_LOGGER << "The algorithm " << this->algorithmMnemonic()
                        << " ends early in iteration " << iteration_
                        << ", since its submission could not be evaluated in full:" << '\n'
@@ -1296,6 +1325,12 @@ void GOptimizationAlgorithmBase::settleOutcome_(
 ) {
     if(not outcome.anyUnresolved()) {
         return;
+    }
+    if(Gem::Common::stopRequested()) {
+        // The slots were ended by the stop request (an external program ends at one): the run
+        // halts with the state before the iteration (optimize()), it does not end early
+        // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal to optimize(), see the type
+        throw GAlgorithmEndsEarly{.reason = outcome.describe(), .stopped = true};
     }
     const std::size_t end = start + outcome.slots.size();
     checkThat(

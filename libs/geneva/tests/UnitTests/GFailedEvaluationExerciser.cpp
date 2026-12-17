@@ -49,6 +49,8 @@
 
 #include <atomic>
 #include <cstddef>
+#include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <iostream>
 #include <memory>
@@ -58,8 +60,11 @@
 #include <vector>
 
 #include "common/GCommandLineParser.hpp"
+#include "common/GCommonHelperFunctions.hpp" // runExternalCommand (the resumed run)
 #include "common/GFatalReport.hpp"
+#include "common/GFileExchangeRun.hpp" // exitedWithSuccess()
 #include "common/GParserBuilder.hpp"
+#include "common/GStopRequest.hpp" // requestStop()
 #include "geneva/GFaultInjector.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
@@ -148,6 +153,30 @@ private:
 };
 
 /******************************************************************************/
+/**
+ * Requests a stop at the evaluation with the number it was given and fails that one, as an
+ * external program that a batch system's warning ends
+ */
+class GStopAtNth : public GFaultInjector {
+public:
+    /** @param n The number of the evaluation (1: the first) */
+    explicit GStopAtNth(std::size_t n)
+      : n_(n) {
+    }
+    Fault evaluate(const GGenome & /*item*/, Gem::Hap::GRandomBase & /*gr*/) override {
+        if(++count_ != n_) {
+            return Fault::NONE;
+        }
+        Gem::Common::requestStop();
+        return Fault::FLAG_ERROR;
+    }
+
+private:
+    std::size_t n_;
+    std::atomic<std::size_t> count_{0};
+};
+
+/******************************************************************************/
 /** Fails every evaluation the same way, as one mistake in evaluate() does. */
 class GFailAlways : public GFaultInjector {
 public:
@@ -162,6 +191,7 @@ using Gem::Tests::GFailAlways;
 using Gem::Tests::GFailedEvaluationSphere;
 using Gem::Tests::GFailNth;
 using Gem::Tests::GFailOnce;
+using Gem::Tests::GStopAtNth;
 
 /******************************************************************************/
 /**
@@ -241,11 +271,99 @@ int runCgdEstimate(bool fail_estimate) {
     return 0;
 }
 
+/******************************************************************************/
+/**
+ * A CGD that writes a checkpoint every third iteration; a stop request ends an evaluation of its
+ * third iteration (2). The iteration is dropped, the final checkpoint holds the state after
+ * iteration 1, and a run resumed from it in a process of its own (@p self, the stop request is
+ * this process's for good) goes on from there.
+ * @param self This program
+ * @return The exit code
+ */
+int runCgdStop(const std::filesystem::path &self) {
+    const auto make = [] {
+        auto cgd = std::make_shared<OA::GConjugateGradientDescent>();
+        cgd->settings().n_starting_points = 1;
+        cgd->settings().max_stall_iterations = 0;
+        cgd->settings().report_interval = 100000;
+        cgd->settings().emit_termination_reason = false;
+        cgd->push_back(GFailedEvaluationSphere().clone());
+        return cgd;
+    };
+    // The evaluations of the first two iterations: the next one is the first of the third
+    auto counter = std::make_unique<GFailNth>(0);
+    const GFailNth *const watch = counter.get();
+    GFaultInjectorRegistry::set(std::move(counter));
+    const auto dry = make();
+    dry->settings().max_iterations = 2;
+    dry->optimize();
+    const std::size_t stop_at = watch->count() + 1;
+    GFaultInjectorRegistry::clear();
+
+    const std::filesystem::path directory = std::filesystem::absolute("cgd-stop-checkpoints");
+    std::filesystem::remove_all(directory);
+    const auto cgd = make();
+    cgd->settings().max_iterations = 8;
+    cgd->settings().checkpoint_interval = 3;
+    cgd->settings().checkpoint_directory = directory;
+    GFaultInjectorRegistry::set(std::make_unique<GStopAtNth>(stop_at));
+    cgd->optimize();
+    GFaultInjectorRegistry::clear();
+    std::filesystem::path final_checkpoint;
+    for(const auto &entry : std::filesystem::directory_iterator(directory)) {
+        if(entry.path().filename().string().contains("-final-")) {
+            final_checkpoint = entry.path();
+        }
+    }
+    if(final_checkpoint.empty()) {
+        std::cout << "FAIL: no final checkpoint after the stop\n";
+        return 1;
+    }
+    std::cout << "the final checkpoint was written\n";
+    const auto resumed = Gem::Common::runExternalCommand(
+        self,
+        {"--algorithm=cgd-resume", "--checkpoint=" + final_checkpoint.string()},
+        {}
+    );
+    std::filesystem::remove_all(directory);
+    return Gem::Common::exitedWithSuccess(resumed) ? 0 : 1;
+}
+
+/******************************************************************************/
+/**
+ * Resumes a CGD from @p checkpoint and runs it on to its eighth iteration
+ * @param checkpoint The checkpoint
+ * @return The exit code
+ */
+int runCgdResume(const std::filesystem::path &checkpoint) {
+    OA::GConjugateGradientDescent cgd;
+    cgd.loadCheckpoint(checkpoint);
+    const std::uint32_t from = cgd.iteration();
+    cgd.settings().checkpoint_interval = 0;
+    cgd.settings().max_iterations = 8;
+    cgd.optimize(from + 1);
+    std::cout << "the resumed run went on from iteration " << from << " to " << cgd.iteration()
+              << '\n';
+    if(from != 1 || cgd.iteration() <= from + 1) {
+        std::cout << "FAIL: the run was not resumed after iteration 1\n";
+        return 1;
+    }
+    std::cout << "the resumed run continued\n";
+    return 0;
+}
+
 int main(int argc, char **argv) {
     Gem::Common::installFatalReport(); // an error nobody handles: its message and the exit code 1
     std::string algorithm;
     std::size_t retries = 0;
+    std::string checkpoint;
     Gem::Common::GParserBuilder gpb;
+    gpb.registerCLParameter(
+        "checkpoint",
+        checkpoint,
+        std::string(""),
+        "cgd-resume: the checkpoint"
+    );
     gpb.registerCLParameter(
         "algorithm",
         algorithm,
@@ -262,6 +380,12 @@ int main(int argc, char **argv) {
         return 0;
     }
 
+    if(algorithm == "cgd-stop") {
+        return runCgdStop(std::filesystem::absolute(argv[0]));
+    }
+    if(algorithm == "cgd-resume") {
+        return runCgdResume(checkpoint);
+    }
     if(algorithm == "cgd-estimate-fails" || algorithm == "cgd-ends-then-finalize") {
         return runCgdEstimate(algorithm == "cgd-estimate-fails");
     }

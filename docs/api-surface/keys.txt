@@ -211,6 +211,7 @@ GParameterScan.json: scan_sigma number
 GParameterScan.json: scan_sigma_absolute bool
 GParameterScan.json: termination_file null
 GProgramBackend.json: custom_options null
+GProgramBackend.json: end_on_stop_request bool
 GProgramBackend.json: evaluation_time_limit string
 GProgramBackend.json: output_silence_limit string
 GProgramBackend.json: program_name string

@@ -146,11 +146,17 @@ struct GPeerClientOptions {
  * connects again and sends the RESULTs on the list once more after the HELLO. A result that
  * arrives twice is dropped by the server. When the client ends, what is on the list is dropped.
  *
+ * Stop request. A stop request (a batch system's warning, Gem::Common::stopRequested()) is the
+ * client's own halt (GBaseClientT::halt()): it takes no new work. An evaluation that fails while a
+ * stop is requested was ended for it -- its program ends at a stop request -- and is no result: the
+ * client sends nothing for it and closes, and the server puts the item back for another client.
+ *
  * End. Once the client knows that the run is over -- the server announced it (RUN_ENDED), or it
  * has stayed unreachable for the reconnect limit -- no result is wanted any more, so a hanging and a
  * slow evaluation are the same: the client waits GPeerClientOptions::end_grace for the evaluations
  * that still run, then asks its external programs to stop (Gem::Common::requestStop(); a program
- * started with GProgramLimits::end_on_stop_request ends), and if an evaluation still runs after the
+ * started with GProgramLimits::end_on_stop_request ends, as the program backend's and the external
+ * evaluator individual's do by default), and if an evaluation still runs after the
  * time such a program is given to end (GPeerClientOptions::program_grace and a second), the process
  * ends with a message: a function in the process cannot be stopped. A client that ends at its own
  * halt and then loses its server without the end of the run takes the run for over once the
@@ -697,6 +703,7 @@ private:
              limit = max_message_bytes_,
              guard = std::move(guard)] mutable {
                 std::string bytes;
+                bool stopped = false;
                 try {
                     // A failing evaluation leaves the item flagged; it is returned like any result
                     Gem::Courtier::processWorkFrame(
@@ -705,7 +712,16 @@ private:
                         self->itemProcessor()
                     );
                     std::ignore = Gem::Courtier::makeReturnFrame(frame);
-                    bytes = self->encodeResult_(frame, limit);
+                    // An evaluation that failed while a stop was requested was ended for it (its
+                    // program ends at a stop request): it is no result, and nothing is returned.
+                    // The client halts; the server puts the item back when the connection ends.
+                    const auto status = frame.outcome().status;
+                    stopped = Gem::Common::stopRequested() &&
+                              (status == Gem::Courtier::ProcessingStatus::EXCEPTION_CAUGHT ||
+                               status == Gem::Courtier::ProcessingStatus::ERROR_FLAGGED);
+                    if(not stopped) {
+                        bytes = self->encodeResult_(frame, limit);
+                    }
                 }
                 catch(...) {
                     bytes = self->failedResult_(
@@ -719,8 +735,14 @@ private:
                     io,
                     [self = std::move(self),
                      bytes = std::move(bytes),
+                     stopped,
                      guard = std::move(guard)] mutable {
-                        self->evaluated_(makeMessage(std::move(bytes)));
+                        if(stopped) {
+                            self->stoppedEvaluation_();
+                        }
+                        else {
+                            self->evaluated_(makeMessage(std::move(bytes)));
+                        }
                     }
                 );
             }
@@ -794,6 +816,19 @@ private:
             this->evaluate_(std::move(next));
         }
         this->refill_();
+    }
+
+    //-------------------------------------------------------------------------
+    /**
+     * @brief An evaluation that a stop request ended (io thread): no result is sent, the client
+     * halts, and the server puts the item back when the connection ends
+     */
+    void stoppedEvaluation_() {
+        --computing_;
+        if(state_ != LinkState::ENDING) {
+            this->beginEnding_(GPeerClose::NORMAL);
+        }
+        this->finishIfIdle_();
     }
 
     //-------------------------------------------------------------------------

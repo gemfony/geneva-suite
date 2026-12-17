@@ -260,6 +260,28 @@ TEST_CASE(
 }
 
 /******************************************************************************/
+// A stop request ends a running evaluation program by default (a batch system's warning stops the
+// run in time); the key end_on_stop_request switches that off. The program backend's own run of the
+// setting is tested with a stop request in courtier (GCourtierProgramStop_*).
+TEST_CASE(
+    "GExternalEvaluatorIndividual ends its program at a stop request unless told not to",
+    "[geneva][individuals][external]"
+) {
+    GScratchDirectory const scratch("gem-external-stop");
+    auto const program = writeEvaluator(scratch.path(), GEvaluatorScript{});
+    Individuals::GExternalEvaluatorIndividualFactory by_default(
+        writeConfig(scratch.path(), program)
+    );
+    CHECK(by_default.get_as<Individuals::GExternalEvaluatorIndividual>()->endOnStopRequest());
+    Individuals::GExternalEvaluatorIndividualFactory switched_off(
+        writeConfig(scratch.path(), program, R"("end_on_stop_request": { "value": false })")
+    );
+    CHECK_FALSE(
+        switched_off.get_as<Individuals::GExternalEvaluatorIndividual>()->endOnStopRequest()
+    );
+}
+
+/******************************************************************************/
 // A program that fails passes what is known of its end -- the exit status or the signal, and the
 // last lines of its output -- to the outcome of its slot, beside the message.
 TEST_CASE(

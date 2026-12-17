@@ -316,7 +316,9 @@ public:
  *
  * run() first installs the handlers of a stop request (Gem::Common::installStopHandlers()), in
  * every process: a producer that asks for it ends its work cleanly (a user such as Geneva's
- * algorithms after the current iteration); a client or MPI worker goes on serving. Then it goes
+ * algorithms after the current iteration); a client or MPI worker halts: it takes no new work,
+ * and an evaluation whose program the request ended returns no result -- the server hands the
+ * item to another client (GPeerClientT). Then it goes
  * through these steps, in every process:
  *  1. --update_configs: configuration emission is begun, the consumer is the default one, the
  *     process is the submitter (no role is asked for), and in step 8 the configuration file of

@@ -197,7 +197,8 @@ std::size_t GExternalEvaluatorIndividual::nExpectedResults() const {
  * (Gem::Courtier::Batch::evaluateWithProgram()), which writes the parameter document, runs the
  * program in a run directory of this evaluation within the evaluation time limit, and reads the
  * result document: one way to evaluate an external program, whether one candidate or a whole batch.
- * A program that fails (exit status, signal, time limit, output silence limit), a missing or
+ * A program that fails (exit status, signal, time limit, output silence limit, a stop request
+ * while end_on_stop_request is on), a missing or
  * malformed result and an
  * individual the program marks as invalid throw: the processing records the failure on the
  * individual, which this function only reads.
@@ -210,7 +211,8 @@ std::vector<double> GExternalEvaluatorIndividual::evaluate() const {
         .custom_options = custom_options_,
         .remove_exec_temporaries = remove_exec_temporaries_,
         .evaluation_time_limit = Gem::Common::GHmsDuration{evaluation_time_limit_},
-        .output_silence_limit = Gem::Common::GHmsDuration{output_silence_limit_}
+        .output_silence_limit = Gem::Common::GHmsDuration{output_silence_limit_},
+        .end_on_stop_request = end_on_stop_request_
     };
     std::vector<double> const values = this->parameterValues<double>();
     Gem::Courtier::Batch::ProgramBatchResults out = Gem::Courtier::Batch::evaluateWithProgram(
@@ -246,6 +248,26 @@ void GExternalEvaluatorIndividual::setOutputSilenceLimit(
     std::chrono::seconds output_silence_limit
 ) {
     output_silence_limit_ = output_silence_limit;
+}
+
+/******************************************************************************/
+/**
+ * @brief Sets whether a stop request ends a running evaluation program
+ *
+ * @param end_on_stop_request true: a stop request ends it (it then counts as failed)
+ */
+void GExternalEvaluatorIndividual::setEndOnStopRequest(bool end_on_stop_request) {
+    end_on_stop_request_ = end_on_stop_request;
+}
+
+/******************************************************************************/
+/**
+ * @brief Retrieves whether a stop request ends a running evaluation program
+ *
+ * @return true if it does
+ */
+bool GExternalEvaluatorIndividual::endOnStopRequest() const {
+    return end_on_stop_request_;
 }
 
 /******************************************************************************/
@@ -561,6 +583,7 @@ void GExternalEvaluatorIndividual::applyConfig(GExternalEvaluatorIndividual &ind
     ind.setOutputSilenceLimit(
         std::chrono::ceil<std::chrono::seconds>(c.output_silence_limit.value)
     );
+    ind.setEndOnStopRequest(c.end_on_stop_request);
     ind.setRunId(c.run_id);
     if(c.random_start) {
         ind.randomInit(ActivityMode::ADAPTED);

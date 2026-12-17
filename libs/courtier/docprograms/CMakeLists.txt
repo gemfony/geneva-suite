@@ -127,13 +127,13 @@ FOREACH ( _test ${_GRID_MINIMUM_TESTS} )
 	GEM_TEST_SIZE ( ${_test} S )
 ENDFOREACH ()
 
-# A client that gets SIGUSR1 during the run, the warning of a batch system, goes on serving: the
-# launcher installs the stop handlers in every process, and only the submitter acts on them. One
-# client, so that the run ends only if it does; enough work that the signal arrives during the run.
+# A client that gets SIGUSR1 during the run, the warning of a batch system, halts: it takes no new
+# work and ends, and the other client finishes the run, which ends as without the signal. Enough
+# work that the signal arrives during the run.
 SET ( _test courtier_grid_minimum_websocket_client_signal )
 ADD_TEST ( NAME ${_test}
 	COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/runServerAndClients.sh $<TARGET_FILE:courtier_grid_minimum>
-	websocket 1 - --slices 400 --points 2000000 )
+	websocket 2 - --slices 400 --points 2000000 )
 FILE ( MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${_test} )
 SET_TESTS_PROPERTIES ( ${_test} PROPERTIES ENVIRONMENT CLIENT_SIGNAL=USR1 TIMEOUT 300 PROCESSORS 2
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${_test} LABELS "courtier;docprogram" )

@@ -121,7 +121,8 @@ class GExternalEvaluatorIndividual : public Genome::GGenomeT<GExternalEvaluatorI
             Gem::Common::makeMember("run_id_", self.run_id_),
             Gem::Common::makeMember("remove_exec_temporaries_", self.remove_exec_temporaries_),
             Gem::Common::makeMember("evaluation_time_limit_", self.evaluation_time_limit_),
-            Gem::Common::makeMember("output_silence_limit_", self.output_silence_limit_)
+            Gem::Common::makeMember("output_silence_limit_", self.output_silence_limit_),
+            Gem::Common::makeMember("end_on_stop_request_", self.end_on_stop_request_)
         );
     }
 
@@ -208,6 +209,15 @@ public:
      */
     [[nodiscard]] std::chrono::seconds outputSilenceLimit() const;
 
+    /**
+     * @brief Sets whether a stop request (Gem::Common::stopRequested()) ends a running evaluation
+     * program, which then counts as failed: a batch system's warning ends running evaluations, and
+     * a client at the end of a run stops its program. On by default.
+     */
+    void setEndOnStopRequest(bool end_on_stop_request);
+    /** @brief @return Whether a stop request ends a running evaluation program */
+    [[nodiscard]] bool endOnStopRequest() const;
+
     /***************************************************************************/
     /**
      * The configuration read from the config file by GIndividualFactoryT<GExternalEvaluatorIndividual>.
@@ -224,6 +234,7 @@ public:
         bool remove_exec_temporaries = GEEI_DEFAULT_REMOVE_TEMPORARIES;
         Gem::Common::GHmsDuration evaluation_time_limit{GEEI_DEFAULT_EVALUATION_TIME_LIMIT};
         Gem::Common::GHmsDuration output_silence_limit{}; ///< 0: none
+        bool end_on_stop_request = true; ///< Whether a stop request ends a running evaluation
         // Discovered by buildGenome() from the external evaluator's setup output (not parsed from file):
         std::string run_id;
         std::size_t n_results_expected = 1;
@@ -281,6 +292,17 @@ public:
                     "after which an evaluation is ended and counts as failed (whole seconds; a "
                     "fraction is rounded up). The program must flush each line it writes: output "
                     "to a file is block-buffered"
+                ),
+                setting(
+                    "end_on_stop_request",
+                    &Config::end_on_stop_request,
+                    "true (the default): a stop request ends a running evaluation program -- a "
+                    "batch "
+                    "system's warning signal (SIGUSR1, SIGHUP) on this process ends running "
+                    "evaluations, which count as failed, so that the run can stop and write its "
+                    "checkpoint in time, and a client at the end of a run stops its program; "
+                    "false: "
+                    "a running program is waited for"
                 )
             );
         }
@@ -323,7 +345,8 @@ private:
     bool remove_exec_temporaries_ =
         GEEI_DEFAULT_REMOVE_TEMPORARIES; ///< Indicates whether the run directories should be removed
     std::chrono::seconds evaluation_time_limit_{GEEI_DEFAULT_EVALUATION_TIME_LIMIT}; ///< 0: none
-    std::chrono::seconds output_silence_limit_{0};                                   ///< 0: none
+    bool end_on_stop_request_ = true; ///< Whether a stop request ends a running evaluation
+    std::chrono::seconds output_silence_limit_{0}; ///< 0: none
 };
 
 /******************************************************************************/

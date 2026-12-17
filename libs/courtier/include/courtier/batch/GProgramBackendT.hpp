@@ -68,6 +68,11 @@ struct GProgramBackendConfig {
     Gem::Common::GHmsDuration evaluation_time_limit{};
     /// The time without new output after which a call is ended and its batch fails (0: none)
     Gem::Common::GHmsDuration output_silence_limit{};
+    /**
+     * Whether a stop request (Gem::Common::stopRequested()) ends a running call: a batch system's
+     * warning ends running evaluations (they fail), and a client at the end of a run stops it
+     */
+    bool end_on_stop_request = true;
 
     /**
      * @brief The keys of the configuration file
@@ -106,6 +111,15 @@ struct GProgramBackendConfig {
                 "which a call is ended and its whole batch counts as failed (whole seconds; a "
                 "fraction is rounded up). The program must flush each line it writes: output to a "
                 "file is block-buffered"
+            ),
+            setting(
+                "end_on_stop_request",
+                &GProgramBackendConfig::end_on_stop_request,
+                "true (the default): a stop request ends a running evaluation program -- a batch "
+                "system's warning signal (SIGUSR1, SIGHUP) on this process ends running "
+                "evaluations, which count as failed, so that the run can stop and write its "
+                "checkpoint in time, and a client at the end of a run stops its program; false: "
+                "a running program is waited for"
             )
         );
     }

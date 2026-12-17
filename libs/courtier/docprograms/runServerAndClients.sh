@@ -46,8 +46,8 @@
 # LAST_CLIENT_DELAY  (environment) seconds the last client is started after the others (default 0)
 # CLIENT_SIGNAL      (environment) a signal (USR1 or HUP) sent to the first client once the
 #                    server has all its clients, as a batch system warns a job before it ends it.
-#                    The client must go on serving: the run must still be going when the signal
-#                    arrives, and must end as without it.
+#                    The client halts and ends; the run must still be going when the signal
+#                    arrives, and must end as without it (another client finishes it).
 # WEBSOCKET_PORT     (environment) the port of the first websocket server instead of a drawn one
 # SERVER_SIGNAL      (environment) a signal sent to the server while it waits for its clients,
 #                    none of which is started then: the server must end with 0 within 10 s, and

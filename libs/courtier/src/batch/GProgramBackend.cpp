@@ -185,6 +185,7 @@ ProgramBatchResults evaluateWithProgram(
     spec.limits.time_limit = time_limit;
     spec.limits.output_silence_limit =
         std::chrono::ceil<std::chrono::seconds>(config.output_silence_limit.value);
+    spec.limits.end_on_stop_request = config.end_on_stop_request;
     spec.keep = not config.remove_exec_temporaries;
 
     const auto run = Gem::Common::runWithFileExchange(spec, ".");

@@ -39,21 +39,34 @@
  * Scenarios:
  *   function -- the evaluation is a function that never returns: the process ends with a message,
  *               after the grace and the time an external program is given to end.
- *   program  -- the evaluation runs an external program that would run a minute, ended by a stop
- *               request: the program ends after the grace, and the client returns from run().
+ *   program  -- the evaluation runs an external program through the program backend, with its
+ *               default settings, that would run a minute: the end grace's stop request ends it,
+ *               and the client returns from run() (its process is not ended).
  *   halt-then-lost -- as program, but the client halts at its own time limit first (it keeps
  *               waiting for the result), and then its server vanishes without the end of the run
  *               (a relay between them cuts the connection and refuses new ones): after the
  *               reconnect limit (1 s) the run counts as over, and the grace begins.
+ *   stop-default -- without a server: a program backend's evaluation with its default settings,
+ *               a stop requested half a second after its start ends the program.
+ *   stop-off -- the same with end_on_stop_request false: the program runs to its end (3 s).
+ *   client-stop -- a client in a process of its own (stopped-client) gets a stop request (SIGUSR1)
+ *               while its external program runs: the program ends, the client returns no error
+ *               for it and ends, and another client evaluates the item.
  */
 
 #include <chrono>
+#include <csignal>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <memory>
 #include <span>
+#include <stdexcept>
 #include <string>
+#include <sys/types.h>
 #include <thread>
+#include <unistd.h>
 #include <vector>
 
 #include "GDemoProcessingContainers.hpp"
@@ -61,9 +74,12 @@
 #include "common/GCommandLineParser.hpp"
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GFatalReport.hpp"
+#include "common/GFileExchangeRun.hpp" // exitedWithSuccess()
 #include "common/GParserBuilder.hpp"
+#include "common/GStopRequest.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
+#include "courtier/batch/GProgramBackendT.hpp"
 #include "courtier/consumers/GWebsocketConsumerT.hpp"
 #include "courtier/transport/GPeerClientT.hpp"
 #include "courtier/transport/GWebsocketPeerTransport.hpp"
@@ -94,6 +110,159 @@ makeClient(const Gem::Courtier::GWebsocketConsumerConfig &config) {
     );
 }
 
+/**
+ * @brief Evaluates one item with the program backend, its program a script that sleeps
+ * @p seconds and writes no result
+ * @param seconds How long the program sleeps
+ * @param config The backend's settings (the program name is set here)
+ * @return Why the evaluation failed (it always does: the program writes no result)
+ */
+std::string evaluateWithSleeper(int seconds, Gem::Courtier::Batch::GProgramBackendConfig config) {
+    const std::filesystem::path script =
+        std::filesystem::absolute("end-grace-sleeper-" + std::to_string(seconds) + ".sh");
+    {
+        std::ofstream out(script);
+        out << "#!/bin/sh\nexec sleep " << seconds << "\n";
+    }
+    std::filesystem::permissions(
+        script,
+        std::filesystem::perms::owner_all,
+        std::filesystem::perm_options::add
+    );
+    config.program_name = script.string();
+    const std::vector<double> values{1.};
+    const auto out =
+        Gem::Courtier::Batch::evaluateWithProgram(config, values, 1, 1, {}, 1, "0", "input.json");
+    return out.failures.front();
+}
+
+/**
+ * @brief The program backend's evaluation runs while a stop is requested half a second after its
+ * start; with end_on_stop_request (the default) the program is ended, without it it runs to its end
+ * @param end_on_stop_request The setting of the backend
+ * @return The exit code
+ */
+int stopScenario(bool end_on_stop_request) {
+    Gem::Courtier::Batch::GProgramBackendConfig config;
+    if(not end_on_stop_request) {
+        config.end_on_stop_request = false;
+    }
+    const auto start = std::chrono::steady_clock::now();
+    const std::jthread stopper([] {
+        std::this_thread::sleep_for(500ms);
+        Gem::Common::requestStop();
+    });
+    const std::string failure = evaluateWithSleeper(3, config);
+    const auto took = std::chrono::duration<double>(std::chrono::steady_clock::now() - start);
+    std::cout << "the evaluation took " << took.count() << " s: " << failure << '\n';
+    const bool ended = failure.contains("was ended by a stop request");
+    if(end_on_stop_request) {
+        return ended && took < 2.5s ? 0 : 1;
+    }
+    return not ended && took >= 3s ? 0 : 1;
+}
+
+/**
+ * @brief The client of client-stop, in a process of its own (a stop request is a process's for
+ * good): it evaluates with the program backend and its default settings; the parent sends it a
+ * stop request (SIGUSR1) while its program runs
+ * @param port The server's port
+ * @return The exit code
+ */
+int stoppedClient(unsigned short port) {
+    Gem::Common::installStopHandlers();
+    {
+        std::ofstream("stopped-client.pid") << ::getpid() << '\n';
+    }
+    const Gem::Courtier::GWebsocketConsumerConfig config{
+        .ip = "127.0.0.1",
+        .port = port,
+        .serialization_mode = Gem::Common::SerializationMode::BINARY,
+    };
+    const auto client = makeClient(config);
+    client->setItemProcessor([](GFaultyContainer &item) {
+        std::ofstream("stopped-client.began") << "began\n";
+        const std::string failure = evaluateWithSleeper(60, {});
+        if(not failure.empty()) {
+            throw std::runtime_error(failure); // the item is flagged as failed
+        }
+        item.markAsProcessedWith({true});
+    });
+    client->run();
+    std::cout << "the stopped client returned\n";
+    return 0;
+}
+
+/**
+ * @brief A server whose client gets a stop request while it evaluates: the client returns no
+ * error for the evaluation its program ended, it ends, and another client evaluates the item
+ * @param self This program
+ * @return The exit code
+ */
+int clientStop(const std::filesystem::path &self) {
+    for(const char *file : {"stopped-client.pid", "stopped-client.began"}) {
+        std::filesystem::remove(file);
+    }
+    Gem::Courtier::GWebsocketConsumerConfig config{
+        .ip = "127.0.0.1",
+        .serialization_mode = Gem::Common::SerializationMode::BINARY,
+        .n_threads = 2,
+    };
+    auto consumer = std::make_shared<Gem::Courtier::GWebsocketConsumerT<GFaultyContainer>>(config);
+    consumer->startServer();
+    config.port = consumer->port();
+
+    std::vector<std::unique_ptr<GFaultyContainer>> items;
+    items.push_back(std::make_unique<GFaultyContainer>(0));
+    Gem::Courtier::GBatchOutcome outcome;
+    std::jthread batch([&consumer, &items, &outcome] {
+        outcome = consumer->processBatch(
+            std::span(items.data(), items.size()),
+            Gem::Courtier::waitForAll()
+        );
+    });
+    Gem::Common::GProgramResult child_end;
+    std::jthread child([&self, &config, &child_end] {
+        child_end = Gem::Common::runExternalCommand(
+            self,
+            {"--scenario=stopped-client", "--port=" + std::to_string(config.port)},
+            {},
+            Gem::Common::GProgramLimits{.time_limit = std::chrono::seconds(40)}
+        );
+    });
+    const auto give_up_at = std::chrono::steady_clock::now() + 30s;
+    while(not std::filesystem::exists("stopped-client.began") &&
+          std::chrono::steady_clock::now() < give_up_at) {
+        std::this_thread::sleep_for(50ms);
+    }
+    pid_t pid = 0;
+    std::ifstream("stopped-client.pid") >> pid;
+    if(pid <= 0 || not std::filesystem::exists("stopped-client.began")) {
+        std::cout << "FAIL: the client did not begin its evaluation\n";
+        consumer->stopServer();
+        return 1;
+    }
+    ::kill(pid, SIGUSR1); // a batch system's warning
+    child.join();
+    const bool child_ended = Gem::Common::exitedWithSuccess(child_end);
+    std::cout << "the stopped client " << (child_ended ? "ended" : "did not end by itself") << '\n';
+
+    // Another client evaluates the item the stopped one left
+    const auto other = makeClient(config);
+    other->setItemProcessor([](GFaultyContainer &item) { item.markAsProcessedWith({true}); });
+    std::jthread other_thread([other] { other->run(); });
+    batch.join();
+    consumer->stopServer();
+    other_thread.join();
+    const bool no_error = outcome.slots.size() == 1 &&
+                          outcome.slots[0].state == Gem::Courtier::SlotState::EVALUATED &&
+                          outcome.slots[0].attempts.empty();
+    std::cout << (no_error ? "no error reached the server; another client evaluated the item"
+                           : "FAIL: an error of the stopped evaluation reached the server")
+              << '\n';
+    return child_ended && no_error ? 0 : 1;
+}
+
 } // namespace
 
 // NOLINTNEXTLINE(readability-function-size): one scenario, step by step: server, client, end, wait
@@ -101,9 +270,20 @@ int main(int argc, char **argv) {
     Gem::Common::installFatalReport(); // an error nobody handles: its message and the exit code 1
     std::string scenario;
     Gem::Common::GParserBuilder gpb;
-    gpb.registerCLParameter("scenario", scenario, std::string(""), "function | program");
+    gpb.registerCLParameter("scenario", scenario, std::string(""), "function | program | ...");
+    unsigned short port = 0;
+    gpb.registerCLParameter("port", port, static_cast<unsigned short>(0), "stopped-client: port");
     if(gpb.parseCommandLine(argc, argv) == Gem::Common::GCL_HELP_REQUESTED) {
         return 0;
+    }
+    if(scenario == "client-stop") {
+        return clientStop(std::filesystem::absolute(argv[0]));
+    }
+    if(scenario == "stopped-client") {
+        return stoppedClient(port);
+    }
+    if(scenario == "stop-default" || scenario == "stop-off") {
+        return stopScenario(scenario == "stop-default");
     }
     if(scenario != "function" && scenario != "program" && scenario != "halt-then-lost") {
         std::cerr << "Unknown scenario: " << scenario << '\n';
@@ -133,14 +313,8 @@ int main(int argc, char **argv) {
                 std::this_thread::sleep_for(1s);
             }
         }
-        const auto run = Gem::Common::runExternalCommand(
-            "sh",
-            {"-c", "exec sleep 60"},
-            {},
-            Gem::Common::GProgramLimits{.end_on_stop_request = true}
-        );
-        std::cout << "the program " << Gem::Common::howItEnded(run, std::chrono::seconds(0))
-                  << '\n';
+        // The program backend's evaluation, with its default settings: a stop request ends it
+        std::cout << "the evaluation: " << evaluateWithSleeper(60, {}) << '\n';
         item.markAsProcessedWith({true});
     });
     std::jthread client_thread([client] { client->run(); });

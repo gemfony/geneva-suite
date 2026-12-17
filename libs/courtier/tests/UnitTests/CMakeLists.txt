@@ -338,7 +338,7 @@ ADD_TEST(NAME GCourtierClientEndGrace_program
 		COMMAND ${CMAKE_COMMAND}
 			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=program"
 			-DEXPECT_EXIT=zero
-			"-DEXPECT=their external programs are asked to stop;the program was ended by a stop request;the client returned"
+			"-DEXPECT=their external programs are asked to stop;was ended by a stop request;the client returned"
 			-DLIMIT=50
 			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
 SET_TESTS_PROPERTIES(GCourtierClientEndGrace_program PROPERTIES LABELS "courtier")
@@ -347,11 +347,33 @@ ADD_TEST(NAME GCourtierClientEndGrace_halt-then-lost
 		COMMAND ${CMAKE_COMMAND}
 			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=halt-then-lost"
 			-DEXPECT_EXIT=zero
-			"-DEXPECT=the run is taken for over;their external programs are asked to stop;the program was ended by a stop request;the client returned"
+			"-DEXPECT=the run is taken for over;their external programs are asked to stop;was ended by a stop request;the client returned"
 			-DLIMIT=50
 			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
 SET_TESTS_PROPERTIES(GCourtierClientEndGrace_halt-then-lost PROPERTIES LABELS "courtier")
 GEM_TEST_SIZE(GCourtierClientEndGrace_halt-then-lost M)
+# The program backend's evaluation program and a stop request: ended by default, run to its end
+# when end_on_stop_request is off
+FOREACH(_stop IN ITEMS stop-default stop-off)
+	ADD_TEST(NAME GCourtierProgramStop_${_stop}
+			COMMAND ${CMAKE_COMMAND}
+				"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=${_stop}"
+				-DEXPECT_EXIT=zero "-DEXPECT=the evaluation took" -DLIMIT=30
+				-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
+	SET_TESTS_PROPERTIES(GCourtierProgramStop_${_stop} PROPERTIES LABELS "courtier")
+	GEM_TEST_SIZE(GCourtierProgramStop_${_stop} S)
+ENDFOREACH()
+# A stop request on a client is its own halt: an evaluation whose program it ended returns no error,
+# the client ends, and another client evaluates the item
+ADD_TEST(NAME GCourtierClientStop
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=client-stop"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=the stopped client returned;the stopped client ended;no error reached the server"
+			-DLIMIT=60
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GCourtierClientStop PROPERTIES LABELS "courtier")
+GEM_TEST_SIZE(GCourtierClientStop M)
 ADD_TEST(NAME GCourtierClientEndGrace_function
 		COMMAND ${CMAKE_COMMAND}
 			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=function"
