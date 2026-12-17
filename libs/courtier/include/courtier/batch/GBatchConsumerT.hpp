@@ -40,6 +40,7 @@
 #include <filesystem>
 #include <future>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <type_traits>
@@ -343,6 +344,7 @@ private:
         }
         results_.assign(items.size() * n_results, scalar_type(0));
         failures_.assign(items.size(), std::string{});
+        failed_call_.reset();
         const BatchView<scalar_type> batch{
             .parameters = params_,
             .n_items = items.size(),
@@ -350,7 +352,8 @@ private:
             .constants = pconst_,
             .results = results_,
             .n_results = n_results,
-            .failures = failures_
+            .failures = failures_,
+            .failed_call = &failed_call_
         };
 
         // The batch is evaluated at once, so its time is one window that every item of the batch
@@ -369,6 +372,7 @@ private:
                        << GEM_WARNING;
             std::ranges::fill(results_, scalar_type(0));
             std::ranges::fill(failures_, std::string{});
+            failed_call_.reset();
             backend_->evaluate(batch);
         }
         const double evaluation_time = evaluation.elapsedSeconds();
@@ -409,11 +413,12 @@ private:
     /// The initialized backend (null before the first batch); destroyed before the marshaller
     std::shared_ptr<backend_type> backend_;
 
-    std::vector<scalar_type> params_;    ///< Reused parameter buffer (no per-round reallocation)
-    std::vector<scalar_type> results_;   ///< Reused result buffer
-    std::vector<std::string> failures_;  ///< Reused failure buffer, one reason per item
-    std::vector<std::size_t> due_slots_; ///< Reused: the batch positions of the due slots
-    std::vector<item_ptr> due_items_;    ///< Reused: the due items of a partial batch
+    std::vector<scalar_type> params_;   ///< Reused parameter buffer (no per-round reallocation)
+    std::vector<scalar_type> results_;  ///< Reused result buffer
+    std::vector<std::string> failures_; ///< Reused failure buffer, one reason per item
+    std::optional<GFailedCall> failed_call_; ///< How a call of a program that failed ended
+    std::vector<std::size_t> due_slots_;     ///< Reused: the batch positions of the due slots
+    std::vector<item_ptr> due_items_;        ///< Reused: the due items of a partial batch
     // A value plus a "has it been built" flag, kept as two members rather than folded into a
     // std::optional or a load-once cell. Neither fits: the constants are REBUILT every round when
     // the marshaller reports them as non-static, so this is not a load-once constant, and the flag

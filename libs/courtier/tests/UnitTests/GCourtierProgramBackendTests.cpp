@@ -145,7 +145,12 @@ public:
         received.assign(batch.results.begin(), batch.results.end());
         for(std::size_t i = 0; i < items.size(); ++i) {
             if(not batch.failures[i].empty()) {
-                Gem::Courtier::Batch::failProcessing(*items[i], batch.failures[i], evaluation_time);
+                Gem::Courtier::Batch::failProcessing(
+                    *items[i],
+                    batch.failures[i],
+                    evaluation_time,
+                    batch.failedCall()
+                );
                 continue;
             }
             items[i]->completeProcessing({true}, evaluation_time);
@@ -256,4 +261,34 @@ TEST_CASE(
     // The program marked it invalid
     CHECK(outcome.slots[0].state == Gem::Courtier::SlotState::ERROR_REPORTED);
     CHECK(batch[0]->has_errors());
+}
+
+/******************************************************************************/
+// A call of the program that fails as a whole fails every item of the batch, and each slot's
+// outcome carries how the program ended and the end of its output, as an external evaluator's
+// does. Guards against a failed batch whose outcome says only that it failed.
+TEST_CASE(
+    "courtier(program): a failed call's exit status and output reach every slot's outcome",
+    "[courtier][program]"
+) {
+    using Catch::Matchers::ContainsSubstring;
+    const auto marshaller = std::make_shared<GTwoValuesMarshaller>();
+    Gem::Courtier::Batch::GBatchConsumerT<Gem::Courtier::GFaultyContainer, double> consumer(
+        marshaller,
+        std::make_unique<GProgramBackendT<double>>(
+            programConfig("GProgramBackendCrash.json", "--crash")
+        )
+    );
+    auto batch = Gem::Courtier::makeBatch(2, 1);
+    const Gem::Courtier::GBatchOutcome outcome = consumer.processBatch(
+        std::span<std::unique_ptr<Gem::Courtier::GFaultyContainer>>(batch.data(), batch.size()),
+        Gem::Courtier::waitForAll()
+    );
+    REQUIRE(outcome.count(Gem::Courtier::SlotState::ERROR_REPORTED) == 2);
+    for(const auto &slot : outcome.slots) {
+        REQUIRE(slot.attempts.size() == 1);
+        CHECK(slot.attempts[0].exit_code == std::optional<int>(3));
+        CHECK_THAT(slot.attempts[0].output_tail, ContainsSubstring("gives up on this batch"));
+    }
+    CHECK_THAT(outcome.describe(), ContainsSubstring("exit status 3"));
 }

@@ -276,7 +276,12 @@ public:
                 GEM_LOGGER << "The backend could not evaluate work item " << i << ":" << '\n'
                            << batch.failures[i] << '\n'
                            << GEM_ERROR;
-                Gem::Courtier::Batch::failProcessing(*item, batch.failures[i], evaluation_time);
+                Gem::Courtier::Batch::failProcessing(
+                    *item,
+                    batch.failures[i],
+                    evaluation_time,
+                    batch.failedCall()
+                );
                 continue;
             }
             results.clear();
