@@ -853,10 +853,9 @@ TEST_CASE(
     CHECK(n_keys == 13);
 
     std::filesystem::remove(file);
-    Gem::Common::writeSettings(
-        file,
-        GWebsocketConfig{.ip = "filehost", .client_prefetch_depth = 3}
-    );
+    GWebsocketConfig in_file{.ip = "filehost"};
+    in_file.client_prefetch_depth = 3;
+    Gem::Common::writeSettings(file, in_file);
     const auto websocket = parsedConfig<GWebsocketConfig>(provider, {"--prefetch_depth", "5"});
     CHECK(websocket.ip == "filehost");
     CHECK(websocket.client_prefetch_depth == 5);

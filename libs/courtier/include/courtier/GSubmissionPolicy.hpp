@@ -97,7 +97,7 @@ constexpr auto gem_enum_names(OnCopiesUsedUp) {
  * recent ones (overdue_basis); before the first results there is no estimate and no limit. An
  * overdue item goes to a free client as a copy, one copy after another, at most max_copies; the
  * first result counts. A batch closes when all its items are back, or, below a
- * min_returned_share of 1, when its time limit has passed AND that share is evaluated; the results
+ * min_returned_share of 1, when its time limit has passed and that share is evaluated; the results
  * that come later are then kept for the submitter (keep_late_returns, required for such a batch).
  *
  * Three presets cover the producers of an optimization (grid() for one that walks a grid and goes
@@ -182,7 +182,7 @@ struct GSubmissionPolicy {
     /**
      * @brief For a producer that goes on with most of a population (an evolutionary algorithm,
      * simulated annealing, a swarm): the batch closes when everything is back, or when its time
-     * limit (overdue_factor times the median recent return time) has passed AND
+     * limit (overdue_factor times the median recent return time) has passed and
      * min_returned_share of it is back. No copies are made; results that come later are kept for
      * the submitter, whose selection decides about them.
      * @return The preset

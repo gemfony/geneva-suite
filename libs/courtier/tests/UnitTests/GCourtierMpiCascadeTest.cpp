@@ -1608,9 +1608,9 @@ WebsocketRun runOverWebsocket(
         .ip = "127.0.0.1",
         .serialization_mode = Gem::Common::SerializationMode::BINARY,
         .n_threads = 2,
-        .client_prefetch_depth = 2,
-        .client_parallel_evaluations = 2,
     };
+    config.client_prefetch_depth = 2;
+    config.client_parallel_evaluations = 2;
     const auto consumer =
         std::make_shared<Courtier::GWebsocketConsumerT<Courtier::GFaultyContainer>>(config);
     consumer->startServer();

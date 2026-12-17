@@ -346,15 +346,14 @@ TEST_CASE(
     GEM_LOGGER.addLogTarget(log);
     const Gem::Common::GScopeExitT reset_log([] { GEM_LOGGER.resetLogTargets(); });
 
-    const auto client = std::make_shared<GWebsocketClientT<GFaultyContainer>>(
-        Gem::Courtier::GWebsocketConsumerConfig{
-            .ip = "127.0.0.1",
-            .port = port,
-            .serialization_mode = BIN,
-            .ping_interval = {PING_INTERVAL_S},
-            .client_first_contact_limit = {3s},
-        }
-    );
+    Gem::Courtier::GWebsocketConsumerConfig config{
+        .ip = "127.0.0.1",
+        .port = port,
+        .serialization_mode = BIN,
+        .ping_interval = {PING_INTERVAL_S},
+    };
+    config.client_first_contact_limit = {3s};
+    const auto client = std::make_shared<GWebsocketClientT<GFaultyContainer>>(config);
     std::atomic<bool> returned{false};
     const std::jthread client_thread([client, &returned] {
         client->run();

@@ -57,6 +57,7 @@
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/GWireSerializationContext.hpp" // GWirePeerId
 #include "courtier/transport/GIoThreads.hpp"
+#include "courtier/transport/GPeerEndBase.hpp"
 #include "courtier/transport/GPeerI.hpp" // the interfaces
 
 /******************************************************************************/
@@ -92,17 +93,17 @@
  * join ends SILENT (nobody took the join), and its client connects again.
  *
  * **What travels.** Every payload on P/I/up and P/I/down begins with one byte: DATA (a message of
- * the role follows), CLOSE (followed by one byte, the GPeerClose), or GONE (the will). A close goes
+ * the role follows), CLOSE (followed by one byte, the GPeerClose), or gone (the will). A close goes
  * on the same topic as the data, so it arrives after it (GPeerI.hpp, rule 6). After its close an
  * end unsubscribes from what it reads, and only when the broker has acknowledged that -- it has then
  * read everything the end published before and forwards nothing more to it -- does the end
  * disconnect in the regular way, which discards its will. A close that is not acknowledged within
  * the handshake limit ends the end FAILED.
  *
- * **Ends.** Every end leaves a will on the topic its other end reads (payload GONE, no delay): the
+ * **Ends.** Every end leaves a will on the topic its other end reads (payload gone, no delay): the
  * broker publishes it when it loses that end's connection without a regular DISCONNECT -- at once
  * for a process that dies, after one and a half keep-alive intervals for one that hangs. Reading
- * GONE ends an end SILENT, reading CLOSE ends it CLOSED_THERE with what the close said, its own
+ * gone ends an end SILENT, reading CLOSE ends it CLOSED_THERE with what the close said, its own
  * close CLOSED_HERE. An end that fails for another reason (a message longer than the broker
  * accepts, a broken broker connection) stops its client without a DISCONNECT, so that its will
  * tells the other end. The MQTT keep-alive watches the link to the broker and is the transport's
@@ -162,7 +163,7 @@ struct GMqttOptions {
  * keeps the handler executor's context busy until then.
  */
 class GMqttPeer final
-  : public GPeerI
+  : public GPeerEndBase
   , public std::enable_shared_from_this<GMqttPeer> {
     friend class GMqttListener;
     friend class GMqttConnector;
@@ -194,8 +195,6 @@ public:
     void start(GPeerHandlers) override;
     /** @brief Queues a message; published after those handed over before */
     void send(GMessage) override;
-    /** @brief Closes after what was handed to send() before. Any thread; idempotent. */
-    void close(GPeerClose) override;
     /** @brief Ends at once, for teardown; tells the other end with a close if it still can */
     void abort() override;
     /** @brief The strand all handlers of this end run on. Any thread. */
@@ -255,7 +254,7 @@ private:
     void sendClose_();
     void finish_(GPeerEnd, GPeerClose, std::string, GLetGo, bool report_inline = false);
     void letGo_(GLetGo);
-    void report_(GPeerEnd, GPeerClose, const std::string &);
+    void postClose_(GPeerClose) override;
 
     GMqttOptions options_;            ///< Broker, prefix, keep-alive
     GSide side_;                      ///< Which end this is
@@ -266,16 +265,13 @@ private:
 
     boost::asio::any_io_executor io_;             ///< Where the MQTT client runs (serialized)
     boost::asio::any_io_executor handler_strand_; ///< Where the role's handlers run
-    boost::asio::any_io_executor owner_work_;     ///< Keeps the handler context busy until the end
     std::unique_ptr<GLink> link_;                 ///< The MQTT client (I/O executor)
     boost::asio::steady_timer
         limit_timer_; ///< The handshake limit, the wait for the server, the close
 
-    GPeerHandlers handlers_; ///< Set by start(); used on the handler strand; dropped at the end
-    ready_type on_ready_;    ///< Who waits for the end to be ready (until it is, or is not)
+    ready_type on_ready_; ///< Who waits for the end to be ready (until it is, or is not)
     std::size_t max_message_bytes_ = 0; ///< See maxMessageBytes(); set before the end is handed out
     std::deque<std::string> waiting_;   ///< Arrived before start()'s work ran (I/O executor)
-    std::deque<GMessage> send_queue_;   ///< Waiting to be published (I/O executor)
 
     // The state below is read and written on the I/O executor only
     bool is_ready_ = false;     ///< Subscribed (and joined): the end may be handed out
@@ -291,9 +287,8 @@ private:
     GPeerClose end_how_ = GPeerClose::NORMAL;   ///< What the other end's close said
     std::string end_detail_;                    ///< Words about the end
 
-    std::atomic<bool> close_requested_{false}; ///< close() was called (any thread)
-    std::atomic<bool> ended_{false};           ///< See ended()
-    std::atomic<std::uint64_t> received_{0};   ///< See received()
+    std::atomic<bool> ended_{false};         ///< See ended()
+    std::atomic<std::uint64_t> received_{0}; ///< See received()
 };
 
 /******************************************************************************/

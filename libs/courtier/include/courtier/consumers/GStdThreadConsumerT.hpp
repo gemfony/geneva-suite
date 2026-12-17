@@ -51,7 +51,7 @@ namespace Gem::Courtier {
 /******************************************************************************/
 /**
  * A local, multi-threaded consumer. Each round's items are evaluated concurrently on a
- * Gem::Common::Concurrency::GThreadPool. A local evaluation never goes MISSING -- it either succeeds
+ * Gem::Common::Concurrency::GThreadPool. A local evaluation never goes missing -- it either succeeds
  * (PROCESSED) or, when the item's processing throws, is funnelled by
  * GProcessingContainerT::process() into the item's EXCEPTION_CAUGHT status (the throw is caught
  * here so it never escapes the worker thread). Reconciliation against the policy is inherited
@@ -85,8 +85,8 @@ public:
     /**
      * @brief Process-wide count of how many thread-pool consumers (of this work-item type) have ever
      * been constructed. Each instance owns its own GThreadPool, so this also counts the worker pools
-     * built. The single-shared-consumer goal is that every submitter needing this KIND and given no
-     * consumer converges on ONE shared instance, so a whole process (even with nested submitters,
+     * built. The single-shared-consumer goal is that every submitter needing this kind and given no
+     * consumer converges on one shared instance, so a whole process (even with nested submitters,
      * as in a user such as Geneva's EA-in-EA) builds exactly one; the count is the observable for
      * that invariant. Lightweight (one relaxed atomic add per ctor).
      * @return A reference to the process-wide construction counter.
@@ -104,10 +104,10 @@ protected:
      * An item that has not begun when the producer's wait end is reached (policy.wait_end) is not
      * evaluated: it stays DO_PROCESS, outstanding.
      *
-     * Delegates the fork/join to GThreadPool::blocking_for_each, which waits on a PER-BATCH latch rather
+     * Delegates the fork/join to GThreadPool::blocking_for_each, which waits on a per-BATCH latch rather
      * than GThreadPool::wait() (a global drain barrier): the pool is shared, so several submitters can
      * submit concurrently (the fan-in case -- e.g. a user such as Geneva's meta-optimization over a
-     * population of inner algorithms), and each must wait for ONLY its own items, not the whole
+     * population of inner algorithms), and each must wait for only its own items, not the whole
      * pool.
      *
      * @param items The work items of one round; each is evaluated on the shared pool and the call blocks until all have finished

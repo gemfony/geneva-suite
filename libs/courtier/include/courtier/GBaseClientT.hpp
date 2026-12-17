@@ -272,7 +272,7 @@ protected:
 	  */
     bool halt() {
         // The transports poll this once per second (halt timer), so the reason is logged only
-        // ONCE -- otherwise every poll after the condition triggers would repeat the line.
+        // once -- otherwise every poll after the condition triggers would repeat the line.
         const auto halt_once = [this](const char *reason) {
             if(not halt_logged_) {
                 halt_logged_ = true;

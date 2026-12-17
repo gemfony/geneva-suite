@@ -64,11 +64,11 @@ constexpr auto gem_enum_names(RunState) {
 
 /******************************************************************************/
 /**
- * @brief The CLOSED frame vocabulary of the networked consumer/worker session protocol -- the part of a
+ * @brief The closed frame vocabulary of the networked consumer/worker session protocol -- the part of a
  * message courtier itself acts on.
  *
  * A frame says what the message does to the *transport*: greet, pull for work, hand work out, check
- * a result back in. What the message MEANS to the using library (evaluate this, here
+ * a result back in. What the message means to the using library (evaluate this, here
  * are the results, ...) is not expressed here: it rides the frame as an opaque library tag plus a
  * library-defined payload that courtier relays without interpreting (see GCommandContainerT).
  *
@@ -343,8 +343,8 @@ constexpr auto gem_enum_names(ProcessingStatus) {
 
 /******************************************************************************/
 /**
- * The per-batch SCHEDULING state of a work item, used by the courtier networked consumers. It is
- * distinct from ProcessingStatus (the item's domain/processing truth) and is NOT serialized: it is
+ * The per-batch scheduling state of a work item, used by the courtier networked consumers. It is
+ * distinct from ProcessingStatus (the item's domain/processing truth) and is not serialized: it is
  * transient, server-side-only bookkeeping that lets the consumer track, within one dispatch round,
  * which slots are awaiting a client, in flight, or done -- directly on the item, so no side queues
  * are needed.
@@ -361,17 +361,17 @@ enum class DispatchState : Gem::Common::ENUMBASETYPE {
  * These typedefs steer the types of the routing / lineage ids carried by submitted work items
  */
 // 64-bit so the networked consumer can pack a 40-bit, process-unique, never-wrapping batch id with a
-// 24-bit slot index (GNetworkedConsumerT). This is the per-DISPATCH ROUTING token: it is minted fresh each
+// 24-bit slot index (GNetworkedConsumerT). This is the per-DISPATCH routing token: it is minted fresh each
 // dispatch and is unique per in-flight slot, so a return is matched back to exactly the slot it was served
 // from -- correct even when an item is submitted more than once within one round of its submitter (large
-// batches chunked into several spans, in-round re-dispatch). It deliberately does NOT identify the
-// item across re-dispatch; that LINEAGE identity is SUBMISSION_UUID_TYPE below.
+// batches chunked into several spans, in-round re-dispatch). It deliberately does not identify the
+// item across re-dispatch; that lineage identity is SUBMISSION_UUID_TYPE below.
 using CORRELATION_ID_TYPE = std::uint64_t;
 
-// The stable, per-item LINEAGE identity of a work item. Minted ONCE, at construction, and
-// carried IMMUTABLY across every (re-)dispatch and serialized round-trip (fresh only on clone() = a new
+// The stable, per-item lineage identity of a work item. Minted once, at construction, and
+// carried immutably across every (re-)dispatch and serialized round-trip (fresh only on clone() = a new
 // item). Distinct from the per-dispatch CORRELATION_ID_TYPE above: the correlation id routes a single
-// return to its slot, while the uuid lets a LATE return be reunited with -- and de-duplicated against -- the
+// return to its slot, while the uuid lets a late return be reunited with -- and de-duplicated against -- the
 // live item it belongs to, even after that item has been resubmitted under a new correlation id.
 // 128-bit (process salt + monotonic counter) so ids never collide within or across runs / checkpoint resumes.
 // The salt half has a second use: it names the process that handed an item out, so a networked

@@ -284,10 +284,9 @@ GMqttPeer::GMqttPeer(
         handler_executor ? boost::asio::any_io_executor(boost::asio::make_strand(handler_executor))
                          : io_
     )
-  , owner_work_(
-        boost::asio::prefer(handler_strand_, boost::asio::execution::outstanding_work_t::tracked)
-    )
-  , limit_timer_(io_) { /* nothing */
+  , limit_timer_(io_) {
+    owner_work_ =
+        boost::asio::prefer(handler_strand_, boost::asio::execution::outstanding_work_t::tracked);
 }
 
 /******************************************************************************/
@@ -749,10 +748,7 @@ void GMqttPeer::published_(const std::string &error) {
  *
  * @param how What the other end is told
  */
-void GMqttPeer::close(GPeerClose how) {
-    if(close_requested_.exchange(true)) {
-        return;
-    }
+void GMqttPeer::postClose_(GPeerClose how) {
     boost::asio::post(io_, [self = this->shared_from_this(), how] { self->beginClose_(how); });
 }
 
@@ -977,23 +973,6 @@ void GMqttPeer::letGo_(GLetGo let_go) {
         client.cancel();
         break;
     }
-}
-
-/******************************************************************************/
-/**
- * On the handler strand (or, from abort(), where no handler runs): tells the role that the
- * connection is over, once, drops the handlers and with them the end's hold on the role, and lets
- * go of the handler context.
- *
- * @param end Why it ended @param how What the other end's close said @param detail Words about it
- */
-void GMqttPeer::report_(GPeerEnd end, GPeerClose how, const std::string &detail) {
-    GPeerHandlers handlers = std::move(handlers_);
-    handlers_ = GPeerHandlers{};
-    if(handlers.on_closed) {
-        handlers.on_closed(end, how, detail);
-    }
-    owner_work_ = {};
 }
 
 /******************************************************************************/

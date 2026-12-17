@@ -49,7 +49,7 @@
 // Geneva headers go here
 #include "common/GCommonEnums.hpp" // Gem::Common::serializationMode
 #include "courtier/GCourtierEnums.hpp"
-#include "courtier/transport/GPeerI.hpp" // the interface it implements
+#include "courtier/transport/GPeerEndBase.hpp" // what the ends of a transport share
 
 namespace Gem::Courtier::Consumers {
 
@@ -115,7 +115,7 @@ namespace Gem::Courtier::Consumers {
  * contexts destroys the I/O context's pending handlers before the handler context (see GIoContext).
  */
 class GWebsocketPeer final
-  : public GPeerI
+  : public GPeerEndBase
   , public std::enable_shared_from_this<GWebsocketPeer> {
 public:
     /**
@@ -167,8 +167,6 @@ public:
     void start(GPeerHandlers) override;
     /** @brief Queues a message; written after those handed over before. */
     void send(GMessage) override;
-    /** @brief Closes in the regular way after what was handed to send() before. Any thread. */
-    void close(GPeerClose) override;
     /**
      * @brief Ends the connection at once, without a close handshake. For teardown (GPeerI::abort()):
      * when neither the socket's executor nor the handler strand runs anything of this peer, e.g. on
@@ -190,7 +188,7 @@ private:
     void readDone_(const boost::system::error_code &ec);
     void deliver_(std::string &);
     void resumeReading_();
-    void report_(GPeerEnd, GPeerClose, const std::string &);
+    void postClose_(GPeerClose) override;
     void pump_();
     void writeDone_(const boost::system::error_code &ec);
     void beginClose_(GPeerClose);
@@ -200,11 +198,9 @@ private:
     stream_type ws_; ///< The connection
     GOptions options_;
     std::string host_; ///< The server's name for the client's handshake; empty on the server's end
-    GPeerHandlers handlers_; ///< Set by start(); on the handler strand; dropped once it is over
 
     boost::asio::any_io_executor io_executor_;    ///< The socket's executor (where the bytes move)
     boost::asio::any_io_executor handler_strand_; ///< Where the role's handlers run
-    boost::asio::any_io_executor owner_work_;     ///< Keeps the handler context busy until the end
     /**
      * Received messages not yet handled by the role (incremented on the socket's executor,
      * decremented on the handler strand)
@@ -213,7 +209,6 @@ private:
     bool read_paused_ = false; ///< Reading waits for the role to catch up (socket's executor)
 
     boost::beast::multi_buffer incoming_; ///< Receives the message being read
-    std::deque<GMessage> write_queue_;    ///< Messages waiting to be written
     GMessage outgoing_;                   ///< The message being written (held until it is)
     bool writing_ = false;                ///< Whether a write is outstanding
 
@@ -225,13 +220,12 @@ private:
     bool closing_ = false;     ///< A close has begun, or the connection is over: nothing is queued
     bool close_sent_ = false;  ///< async_close has been issued
     bool local_close_ = false; ///< This end began the close
-    bool close_received_ = false;              ///< The other end's close frame has arrived
-    boost::system::error_code close_error_;    ///< How the close handshake ended, for the log
-    GPeerEnd end_ = GPeerEnd::FAILED;          ///< The end decided by finish_() (once finished_)
-    GPeerClose end_how_ = GPeerClose::NORMAL;  ///< What the other end's close said (once finished_)
-    std::string end_detail_;                   ///< Words about the end (once finished_)
-    std::atomic<bool> close_requested_{false}; ///< close() was called (from any thread)
-    bool finished_ = false;                    ///< The end has been decided
+    bool close_received_ = false;             ///< The other end's close frame has arrived
+    boost::system::error_code close_error_;   ///< How the close handshake ended, for the log
+    GPeerEnd end_ = GPeerEnd::FAILED;         ///< The end decided by finish_() (once finished_)
+    GPeerClose end_how_ = GPeerClose::NORMAL; ///< What the other end's close said (once finished_)
+    std::string end_detail_;                  ///< Words about the end (once finished_)
+    bool finished_ = false;                   ///< The end has been decided
 
     /**
      * When the last complete message or control frame of the other end arrived (or the handshake

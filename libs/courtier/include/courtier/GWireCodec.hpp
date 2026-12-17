@@ -55,7 +55,7 @@ namespace Gem::Courtier {
  * differs between them; the (de)serialization itself -- and in particular the wire-scope
  * discipline around it -- is identical, so it lives here once, for every transport.
  *
- * The rule this codec encapsulates so no transport has to remember it: a WORK ITEM is
+ * The rule this codec encapsulates so no transport has to remember it: a WORK item is
  * (de)serialized inside a GWireSerializationScope bound to the transport's
  * GWireSerializationContext, so the blob send-once machinery engages (wireEncode / wireDecode /
  * wireDecodePayload).

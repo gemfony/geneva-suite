@@ -34,6 +34,7 @@
 // Standard headers
 #include <chrono>
 #include <memory>
+#include <string_view>
 
 // Geneva headers
 #include "courtier/GCourtierEnums.hpp"
@@ -67,6 +68,8 @@ namespace Gem::Courtier {
 template <typename processable_type>
 class GMqttConsumerT final : public GPeerConsumerT<processable_type> {
 public:
+    /// The name of the class, for listings (GPeerConsumerProviderT::name())
+    static constexpr std::string_view CLASS_NAME = "GMqttConsumerT";
     /// The configuration this consumer (and its client) is built from
     using config_type = GMqttConsumerConfig;
 

@@ -120,10 +120,10 @@ public:
  * The processing of an item on this path is the item's processing lifecycle split in two around
  * the evaluation of the batch, so it keeps the contract of a consumer that processes items one by
  * one:
- *  - pack() BEGINS each item's processing (item->beginProcessing(): the DO_PROCESS check and the
+ *  - pack() begins each item's processing (item->beginProcessing(): the DO_PROCESS check and the
  *    item's pre-processor) before it reads the item's values, so the backend evaluates the
  *    pre-processed values. A pre-processor must not change the item's dimension.
- *  - unpack() COMPLETES each item still due: with its failure, if the backend wrote one
+ *  - unpack() completes each item still due: with its failure, if the backend wrote one
  *    (failProcessing()), otherwise with its results (item->completeProcessing(results,
  *    evaluation_time): adoption of the results, PROCESSED, the post-processor). It does not write
  *    results back through process(results): that would run the pre-processor a second time, and
@@ -202,7 +202,7 @@ public:
 
     /**
      * @brief Whether problemConstants() is the same on every call (e.g. a fixed target image).
-     * When true (the default) the consumer builds the constants ONCE, instead of for every batch,
+     * When true (the default) the consumer builds the constants once, instead of for every batch,
      * and a backend may keep them where it evaluates. Override to false only if the constants
      * change between batches.
      * @return true if the problem constants are the same for every batch

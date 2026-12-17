@@ -389,7 +389,7 @@ protected:
 
     /***************************************************************************/
     /**
-     * @brief Replaces the whole result store WITHOUT touching the processing status (unlike
+     * @brief Replaces the whole result store without touching the processing status (unlike
      * markAsProcessedWith(), which sets PROCESSED). Used to carry results across a return
      * reconciliation, where the status is set separately from the returned lifecycle.
      *

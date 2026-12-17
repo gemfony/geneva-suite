@@ -68,7 +68,7 @@ struct GNoLibraryPayload {
 
 /******************************************************************************/
 /**
- * The seam through which a USING LIBRARY states what its messages MEAN, without courtier learning any
+ * The seam through which a using library states what its messages MEAN, without courtier learning any
  * of it.
  *
  * Courtier owns the frame vocabulary (GFrameKind) and the lifecycle (GProcessingOutcome) -- the things it
@@ -76,7 +76,7 @@ struct GNoLibraryPayload {
  * does not ship the work item itself, a library-defined payload type. This template is where a library
  * supplies those three answers; courtier only calls them.
  *
- * The seam is keyed on the WORK-ITEM TYPE, because that is the type whose semantics are at stake, and
+ * The seam is keyed on the WORK-ITEM type, because that is the type whose semantics are at stake, and
  * because courtier's transports, sessions and consumers are all templated on it and nothing else. A
  * library specializes this template right next to its work-item class, so no instantiation of the
  * transports can pick up the primary template by accident.
@@ -129,7 +129,7 @@ struct GWireProtocolT {
      *
      * The frame's GProcessingOutcome has already been applied by the
      * consumer; this call adds whatever the library considers the RESULT of
-     * an evaluation. The slot is reconciled IN PLACE (its heap address is
+     * an evaluation. The slot is reconciled IN place (its heap address is
      * load-bearing), so an implementation copies into @p slot rather than
      * replacing it.
      *

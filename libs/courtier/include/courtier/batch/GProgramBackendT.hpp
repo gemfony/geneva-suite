@@ -139,7 +139,7 @@ struct ProgramBatchResults {
 };
 
 /**
- * @brief Evaluates a batch with ONE call of the external program of @p config:
+ * @brief Evaluates a batch with one call of the external program of @p config:
  * `program [custom_options] --evaluate --input=FILE --output=FILE [--constants=FILE]`, in a run
  * directory of its own. This is the one writer of the parameter document and the one reader of the
  * result document of docs/external-program.md, with n_individuals the size of the batch: the

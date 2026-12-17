@@ -72,7 +72,7 @@ namespace Gem::Courtier::Batch {
  * problem's marshaller (GEvaluationMarshallerIT: pack, unpack) and the backend
  * (GEvaluationBackendIT: evaluate), and owns neither the problem nor the evaluation.
  *
- * It is an ordinary courtier LOCAL consumer (it derives from GBaseConsumerT like every other
+ * It is an ordinary courtier local consumer (it derives from GBaseConsumerT like every other
  * consumer), so it plugs into the span+policy submission path unchanged, and it is selected like
  * every other consumer (`--consumer batch`): a program contributes its marshaller into the
  * marshaller store of its item type (registerMarshaller(), or a module) and courtier's launcher
@@ -82,7 +82,7 @@ namespace Gem::Courtier::Batch {
  * (backendProviderStore()); each backend reads its own configuration file.
  *
  * Several submitters may submit to the one process consumer at the same time (the fan-in case, a
- * user such as Geneva's meta-optimization). Every submitter may call in; ONE thread evaluates. A
+ * user such as Geneva's meta-optimization). Every submitter may call in; one thread evaluates. A
  * batch is queued to that evaluation thread and its submitter waits for it, so batches reach the
  * backend one after another, in the order they were submitted, and always from the same thread --
  * whatever a backend's rules about threads are (a CUDA context, for one). The buffers and the
@@ -362,7 +362,7 @@ private:
             dim
         );
 
-        // The problem constants are built ONCE when they are static (e.g. a fixed target image)
+        // The problem constants are built once when they are static (e.g. a fixed target image)
         if(not pconst_built_ || not marshaller_->problemConstantsStatic()) {
             pconst_ = marshaller_->problemConstants();
             pconst_built_ = true;
@@ -445,7 +445,7 @@ private:
     std::vector<std::size_t> due_slots_;     ///< Reused: the batch positions of the due slots
     std::vector<item_ptr> due_items_;        ///< Reused: the due items of a partial batch
     // A value plus a "has it been built" flag, kept as two members rather than folded into a
-    // std::optional or a load-once cell. Neither fits: the constants are REBUILT every round when
+    // std::optional or a load-once cell. Neither fits: the constants are rebuilt every round when
     // the marshaller reports them as non-static, so this is not a load-once constant, and the flag
     // is read together with problemConstantsStatic() rather than on its own. The pair also lets
     // the vector keep its capacity across rounds, which an optional's reset would throw away.

@@ -1170,6 +1170,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `GHmsDuration`. New: `GSubmissionPolicy::checkWaitsForAll()`, `Gem::Common::moduleFile()`,
   `courtier/transport/GIoThreads.hpp`, `startPolled()` of the MPI polled calls, `closeByte()` /
   `closeFromByte()` (an unknown close byte says `ERROR` on every transport).
+  The client settings of the networked consumers' structs (`client_prefetch_depth`,
+  `client_parallel_evaluations`, `client_first_contact_limit`, `client_end_grace`) stand in their
+  common base `PeerClientConfig`: a designated initializer cannot name them, a program sets them
+  after the struct is made (`config.client_prefetch_depth = 2;`). The MPI consumer's `n_threads` is a
+  `std::size_t` as the others'. `GWebsocketConsumerProviderT` and `GMqttConsumerProviderT` are
+  aliases of `GPeerConsumerProviderT`.
 - **Simulated annealing (`GSimulatedAnnealing`, mnemonic `sa`) is gone** (source- and
   configuration-breaking): its class, settings, `GSimulatedAnnealing.json` and the example `direct-sa`
   are removed. Classical simulated annealing is a configuration of the generalized simulated

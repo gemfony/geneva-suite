@@ -54,17 +54,17 @@ namespace Gem::Courtier {
 
 /******************************************************************************/
 /**
- * The transport-side BLOB SEND-ONCE machinery. When a using library ships work items that each carry a
+ * The transport-side blob send-ONCE machinery. When a using library ships work items that each carry a
  * copy of the same large, immutable payload, re-sending that payload with every item dominates the wire
- * size. This header provides the TRANSPORT-AGNOSTIC plumbing that lets a serializer send each distinct
+ * size. This header provides the transport-AGNOSTIC plumbing that lets a serializer send each distinct
  * payload once and reference it by a content id thereafter. Delivery on a connection is ordered, so a
  * client always has the blob before it meets its id; a client that cannot read an item (a blob it
  * lacks) returns it as failed (a RESULT without a result), and the server forgets what that peer
  * holds and sends its blobs in full again.
  *
  * It lives in the courtier (consumer/session) layer so all transports -- websocket, MPI --
- * inherit it once, and it knows NOTHING about what a blob contains: a blob is an OPAQUE serialized string
- * keyed by an opaque 128-bit content id. The USING LIBRARY computes the id, (de)serializes its own payload
+ * inherit it once, and it knows nothing about what a blob contains: a blob is an opaque serialized string
+ * keyed by an opaque 128-bit content id. The using library computes the id, (de)serializes its own payload
  * to/from the blob, and consults the thread-local context set around a (de)serialization; courtier owns
  * the registry and the session-scoped bookkeeping (which peer already holds which blob, eviction),
  * because session lifetime is a courtier concern. Courtier therefore carries this payload without
@@ -73,7 +73,7 @@ namespace Gem::Courtier {
  * (A user such as Geneva interns a flat genome's shared, immutable structural layout, which is
  * identical across an entire population. That is one application of the mechanism, not its definition.)
  *
- * Checkpoint / file serialization does NOT use this machinery (a checkpoint must stay self-contained):
+ * Checkpoint / file serialization does not use this machinery (a checkpoint must stay self-contained):
  * it is engaged only when a transport establishes a GWireSerializationScope around the wire encoding.
  */
 
@@ -95,9 +95,9 @@ using GWirePeerId = std::uint64_t;
  * The thread-safe, content-addressed registry of interned blobs, shared by a consumer's sessions
  * (server) or held by a client (worker). It serves two roles with one store:
  *
- *  - BLOB STORE (both sides): id -> serialized blob. A worker caches every blob it has received
+ *  - blob store (both sides): id -> serialized blob. A worker caches every blob it has received
  *    so a later id-only reference resolves locally; a server caches every blob it has sent.
- *  - PER-PEER ACK TRACKING (server side): for each connected peer, the set of blob ids that peer is
+ *  - per-PEER ack tracking (server side): for each connected peer, the set of blob ids that peer is
  *    known to already hold, so the server sends a given blob to a given peer exactly once and references
  *    it by id afterwards. A peer's set is dropped when its session ends (forgetPeer) -- on reconnect the
  *    peer starts empty and is sent every blob in full again; so is a peer that reports an item it
@@ -139,7 +139,7 @@ struct GWireSerializationContext {
     /**
      * Whether this endpoint may reference a blob BY ID instead of inlining it.
      *
-     * Interning is a SOURCE-side optimization: only the endpoint that owns the registry the receiver
+     * Interning is a source-side optimization: only the endpoint that owns the registry the receiver
      * resolves against -- and that observes its own evictions -- may send an id in place of the
      * content. A peer that merely echoes content back to that source must always inline it: its ack
      * bookkeeping is its own, so it cannot see the source evict the id, and referencing an evicted
@@ -196,15 +196,15 @@ private:
 /**
  * @brief Serialize policy for a "server-side, wire-omitted" optional owned pointer -- an owned
  * aggregate (e.g. the algorithm state a user such as Geneva keeps per individual) that rides a
- * checkpoint / file but must NOT travel on the wire, so a remote worker neither receives nor can
+ * checkpoint / file but must not travel on the wire, so a remote worker neither receives nor can
  * mutate it.
  *
  * Presence is the archive's own smart-pointer null marker (a single NVP), so no separate has-flag
  * is needed: off the wire the pointer is saved as-is (null-or-object); ON the wire it is saved
- * EMPTY (its null marker travels, so the member is omitted while the stream stays self-describing
+ * empty (its null marker travels, so the member is omitted while the stream stays self-describing
  * and symmetric).
  *
- * On LOAD an omitted (null) member must leave the target's existing pointer UNTOUCHED -- a freshly
+ * On load an omitted (null) member must leave the target's existing pointer untouched -- a freshly
  * constructed target already holds a default owned object, and overwriting it with null would break
  * a non-null invariant the owner may rely on (e.g. the individuals of a user such as Geneva
  * dereference theirs unguarded). So the load reads into a temporary and adopts it only when

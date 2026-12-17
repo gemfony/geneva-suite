@@ -82,22 +82,22 @@ namespace Gem::Courtier {
 /**
  * Base class for networked courtier consumers (websocket, MPI). It owns the work machinery
  * that turns the synchronous reconcile-the-span contract of GBaseConsumerT into the asynchronous,
- * checkout/return world of remote clients -- and it does so for MANY concurrent submitters at once
- * (the fan-in design), so several submitters can each submit to the SAME shared client pool
+ * checkout/return world of remote clients -- and it does so for many concurrent submitters at once
+ * (the fan-in design), so several submitters can each submit to the same shared client pool
  * simultaneously (e.g. a user such as Geneva's meta-optimization over a population of inner
  * algorithms).
  *
- *  - dispatch_(items) registers the round's items as a new BATCH (the scheduling state lives ON each
- *    item -- its DispatchState -- so there are no per-item side queues; each call BORROWS the caller's
- *    round vector, it never owns/copies the items). It then blocks until every slot of ITS batch
+ *  - dispatch_(items) registers the round's items as a new batch (the scheduling state lives ON each
+ *    item -- its DispatchState -- so there are no per-item side queues; each call borrows the caller's
+ *    round vector, it never owns/copies the items). It then blocks until every slot of its batch
  *    reaches DONE, or until a batch whose policy allows it closes early (see below); items left
  *    DO_PROCESS are outstanding, reported to the submitter by the inherited round loop.
  *  - checkout()/checkin() are the queue endpoints a transport's session calls. checkout() serves the
- *    next pending slot, round-robin INTERLEAVED across all currently-active batches (so concurrent
+ *    next pending slot, round-robin interleaved across all currently-active batches (so concurrent
  *    submitters make progress together, not one whole batch after another). checkin() matches a
  *    returned (deserialized) result to its slot by id and writes it back.
  *
- * The wire correlation token is `(batch_id, slot)`: batch_id selects WHICH submitter's batch a
+ * The wire correlation token is `(batch_id, slot)`: batch_id selects which submitter's batch a
  * result belongs to (so two concurrent batches' slot 0s never collide), slot the index within that
  * batch. A result whose batch_id is no
  * longer active (a late arrival from a batch that already timed out / finished) never reaches a
@@ -105,7 +105,7 @@ namespace Gem::Courtier {
  * maxBatchSize() items (the range of the slot index).
  *
  * Borrow contract: the
- * batch's vector is BORROWED for the duration of dispatch_; the consumer reads/serializes/schedules
+ * batch's vector is borrowed for the duration of dispatch_; the consumer reads/serializes/schedules
  * through it but never takes ownership. It writes into the items in place -- a returned result in
  * checkin() (applyProcessingOutcome(), then GWireProtocolT::applyReturn()), a failure, and each
  * item's dispatch state -- but never replaces, frees or moves one during dispatch_: the submitter
@@ -133,7 +133,7 @@ namespace Gem::Courtier {
  *    stated, overdue_after, which also replaces the estimate), gives the item up: the batch
  *    returns without it, its slot "given up".
  *  - a batch whose policy allows a min_returned_share below 1 closes when that share is evaluated
- *    (an item that reported an error does not count) AND every item still open has been handed
+ *    (an item that reported an error does not count) and every item still open has been handed
  *    out and is overdue, each counted from its own hand-out;
  *    never on the share alone, and never while an item waits for its first client. Its open slots
  *    are left DO_PROCESS (outstanding) for the submitter.
@@ -386,7 +386,7 @@ public:
         return n_wait_logs_;
     }
     /**
-     * @brief Number of returns for an ACTIVE batch that were not applied since construction: a
+     * @brief Number of returns for an active batch that were not applied since construction: a
      * duplicate of a slot that is already done, or a slot that does not take part in its batch.
      * (A return for a batch that is no longer active is a late return -- see
      * lateReturnDroppedCount().)
@@ -450,9 +450,9 @@ public:
 protected:
     /***************************************************************************/
     /**
-     * A RAII checkout lease for transports with PERSISTENT, per-client sessions (e.g. the websocket
+     * A RAII checkout lease for transports with persistent, per-client sessions (e.g. the websocket
      * consumer, whose client keeps an open connection while it evaluates). A session holds one of these
-     * and records EVERY item it currently has in flight (a prefetching client may hold several at once);
+     * and records every item it currently has in flight (a prefetching client may hold several at once);
      * if the session is destroyed while still holding unreturned items -- the client disconnected
      * mid-evaluation -- the lease requeues all of them for other clients immediately, a liveness-driven
      * put-back that needs no time limit.
@@ -630,9 +630,9 @@ protected:
         }
         b.took[slot] = clock::now() - b.checked_out_at[slot];
 
-        // Reconcile the return INTO the live slot object in place, keeping its heap address (the
+        // Reconcile the return into the live slot object in place, keeping its heap address (the
         // slot aliases the submitter's own item). Rather than swapping the returned object in --
-        // which would free the original and RELOCATE the submitter's item -- we keep the original
+        // which would free the original and relocate the submitter's item -- we keep the original
         // and write only what came back into it. The original already holds the submitted data
         // and the retained state (omitted on the wire), and address stability is what lets a
         // concurrent per-item prefetch of the submitter hold a snapshot of the batch's addresses
@@ -808,12 +808,12 @@ protected:
     /***************************************************************************/
     /**
      * Registers @p items as a fresh batch (state lives on the items themselves, the vector is merely
-     * BORROWED), waits for them to return (or time out), and -- because checkin() writes results
+     * borrowed), waits for them to return (or time out), and -- because checkin() writes results
      * straight into their slots -- simply deregisters and returns. Items that never reached DONE are
      * left DO_PROCESS (outstanding) for the round loop. Safe to call concurrently from many
      * threads: each call owns a distinct batch_id; the shared client pool is served round-robin.
      *
-     * @param items The round's work items, BORROWED (not owned) for the duration of the call; results are written back into their slots in place
+     * @param items The round's work items, borrowed (not owned) for the duration of the call; results are written back into their slots in place
      * @param reports Receives, per slot, the time from hand-out to result, or for a slot left
      *        outstanding the time since its first hand-out and its copies
      */
@@ -891,7 +891,7 @@ protected:
         }
         announceWork_(n_announced);
 
-        // Wait until every slot of THIS batch is DONE, the consumer stops, the producer's wait end is
+        // Wait until every slot of this batch is DONE, the consumer stops, the producer's wait end is
         // reached, or a batch that may close early closes (see the class comment). Without an
         // estimate of the return times there is no limit; with one it sleeps until the next limit or
         // log line is due, and at most WaitEnd::POLL_INTERVAL.
@@ -981,7 +981,7 @@ protected:
             }
             if(late != nullptr && late->store.buffering()) {
                 for(std::size_t k = 0; k < b.items.size(); ++k) {
-                    // Retain only THIS batch's still-unreturned slots (PENDING/IN_FLIGHT: outstanding):
+                    // Retain only this batch's still-unreturned slots (PENDING/IN_FLIGHT: outstanding):
                     // a DONE slot already returned, and a NONE slot never participated in this batch.
                     const auto ds = b.items[k] ? b.items[k]->dispatchState()
                                                : Gem::Courtier::DispatchState::NONE;
@@ -1089,7 +1089,7 @@ private:
      * dropping it silently -- but only when an original was retained for its correlation id, i.e.
      * its slot had not returned when its batch ended and its submitter keeps late returns. Without
      * one (a duplicate of a slot completed in time, an original evicted from a full store, or a
-     * submitter that keeps none) the drop is merely COUNTED. A late return that cannot be applied to its retained original
+     * submitter that keeps none) the drop is merely counted. A late return that cannot be applied to its retained original
      * (applyProcessingOutcome(), GWireProtocolT::applyReturn() or graftRetainedStateFrom() throws:
      * a payload that does not fit, a user type's own code) is dropped and counted as well, with a
      * warning that names its id and what was thrown; like a return arriving in time that cannot be
@@ -1127,7 +1127,7 @@ private:
         }
         try {
             if(not p) {
-                // A PAYLOAD-ONLY return: its batch was deregistered, so checkin()'s usual slot is
+                // A payload-ONLY return: its batch was deregistered, so checkin()'s usual slot is
                 // gone, but dispatch_ retained a CLONE of the un-returned original (keyed by
                 // correlation id) for exactly this case. Apply the return to that clone and park it.
                 p = std::move(*orig);
@@ -1179,7 +1179,7 @@ private:
     /**
      * @brief Records that @p n late returns were dropped (a submitter that keeps none, no retained
      * original, a return that could not be applied to it, or an eviction from a full store) and
-     * warns ONCE so the loss is observable without log spam.
+     * warns once so the loss is observable without log spam.
      * Caller holds mtx_.
      * @param n The number of late returns just dropped, added to the running total
      */
@@ -1205,7 +1205,7 @@ private:
 
     /**
      * @brief Records that a return was dropped because its work item was handed out by another
-     * server process, and warns ONCE. Caller holds mtx_.
+     * server process, and warns once. Caller holds mtx_.
      */
     void recordForeignReturn_locked() {
         ++n_foreign_returns_;
@@ -1222,7 +1222,7 @@ private:
 
     /***************************************************************************/
     /**
-     * @brief Per-batch scheduling state. `items` is a BORROWED pointer to the caller's round vector
+     * @brief Per-batch scheduling state. `items` is a borrowed pointer to the caller's round vector
      * (valid only while that call's dispatch_ blocks); everything else is this batch's bookkeeping.
      */
     struct BatchState {
@@ -1767,7 +1767,7 @@ private:
 
     /**
      * @brief Whether batch @p b closes now: its policy allows a share below 1, that share is
-     * evaluated (or out of reach, shareOutOfReach()) AND every item still open has been handed out
+     * evaluated (or out of reach, shareOutOfReach()) and every item still open has been handed out
      * and is overdue, counted from its own hand-out. Caller holds mtx_.
      * @param b The batch @param now The current time
      * @param all_overdue_at When every open item is overdue (allOpenOverdueAt_locked()), or nothing
@@ -1928,7 +1928,7 @@ private:
     /***************************************************************************/
     /**
      * @brief Tells those who wait for work that @p n_items have become available: up to
-     * @p n_items parked callers. Called WITHOUT mtx_, by
+     * @p n_items parked callers. Called without mtx_, by
      * every place that made work pending (or set the stop flag) under it.
      *
      * One caller is woken per item, not everyone: with many small batches and many idle
@@ -1962,7 +1962,7 @@ private:
     std::map<batch_key_t, BatchState> batches_; ///< All currently-active batches, keyed by batch_id
     batch_key_t next_batch_id_ = 0;             ///< Monotonic batch_id source (masked to 40 bits)
     batch_key_t last_served_batch_ = 0;    ///< Round-robin cursor across batches (for fairness)
-    std::size_t total_pending_ = 0;        ///< Slots PENDING across ALL batches (cv predicate)
+    std::size_t total_pending_ = 0;        ///< Slots PENDING across all batches (cv predicate)
     std::size_t total_pending_copies_ = 0; ///< Of those, the slots pending as copies
     /**
      * The callers parked by checkoutOrPark(), each as its wake function. Pushed under mtx_,
@@ -1970,9 +1970,9 @@ private:
      */
     Gem::Common::Concurrency::GMPMCQueueT<Gem::Courtier::GWakeFn, 0> parked_;
 
-    // --- late-return facility: a result that arrives after its batch closed is PARKED for its
+    // --- late-return facility: a result that arrives after its batch closed is parked for its
     //     submitter's getLateReturns() instead of dropped, and a clone of each un-returned original
-    //     is RETAINED (keyed by correlation id) so a late payload-only return can still be applied.
+    //     is retained (keyed by correlation id) so a late payload-only return can still be applied.
     //     Each submitter whose policy keeps late returns has a store of its own (FIFO + keyed
     //     faces, bounded by a cap that evicts the oldest entry; no age limit), and only that
     //     submitter drains it. The apply-or-drop policy and the drop
