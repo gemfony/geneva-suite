@@ -335,8 +335,9 @@
         },
         "overdue_after": {
             "comment": [
-                "null: the estimate from the return times. A time in milliseconds after which an",
-                "item is overdue; an item still open after its copies at that time is given up"
+                "null: the estimate from the return times. A time, as hh:mm:ss, mm:ss or seconds,",
+                "after which an item is overdue; an item still open after its copies at that time is",
+                "given up"
             ],
             "default": null,
             "value": null

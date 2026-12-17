@@ -116,27 +116,9 @@ public:
 
     GWireBlobRegistry() = default;
 
-    // The generic store supplies the blob store (contains / get / set), capacity (setCapacity), per-peer
-    // tracking (internFor / peerHas / markPeerHas / forgetPeer) and introspection (size / empty / trackedPeers /
-    // clear). Only
-    // the two domain-named per-peer aliases are added here, matching this header's "blob" vocabulary and
-    // the existing call sites; everything else is inherited unchanged.
-
-    /**
-     * @brief Whether a peer is known to already hold a given blob (domain alias for base peerHas).
-     * @param peer The peer (session) to query. @param id The blob id. @return true iff recorded.
-     */
-    bool peerHasBlob(GWirePeerId peer, const GWireBlobId &id) const {
-        return peerHas(peer, id);
-    }
-
-    /**
-     * @brief Records that a peer now holds a given blob (domain alias for base markPeerHas).
-     * @param peer The peer (session). @param id The blob id the peer now holds.
-     */
-    void markPeerHasBlob(GWirePeerId peer, const GWireBlobId &id) {
-        markPeerHas(peer, id);
-    }
+    // The generic store supplies the blob store (contains / get / set), its capacity
+    // (setCapacity), the blobs each peer holds (internFor / peerHas / markPeerHas / forgetPeer) and
+    // its figures (size / empty / trackedPeers / clear).
 };
 
 /******************************************************************************/

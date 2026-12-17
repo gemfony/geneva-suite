@@ -271,10 +271,10 @@ private:
     bool agree_(packed_config_type &, bool) noexcept;
     /** @brief Takes part in agree_() with a refusal, on a rank that has no environment */
     void refuseWithOthers_() noexcept;
-    /** @brief Waits for a started collective; an MPI error ends the job */
-    void waitStarted_(
-        int,
-        MPI_Request &,
+    /** @brief Starts a collective and waits for it, polled; an MPI error ends the job */
+    template <typename start_type>
+    void collective_(
+        const start_type &,
         std::chrono::microseconds,
         std::chrono::microseconds,
         std::string_view

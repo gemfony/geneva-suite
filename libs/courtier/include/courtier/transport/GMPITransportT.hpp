@@ -137,18 +137,13 @@ private:
      */
     static std::shared_ptr<GMPIEnvironment>
     requireClient_(std::shared_ptr<GMPIEnvironment> environment) {
-        if(not environment) {
-            throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer() << "The MPI environment must not be empty" << '\n'
-            );
-        }
-        if(environment->role() != Gem::Courtier::ProcessRole::CLIENT) {
-            throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer()
-                << "The MPI client is built on a process whose role is CLIENT only; this process "
-                << "has the role " << Gem::Common::enumName(environment->role()) << '\n'
-            );
-        }
+        Gem::Common::checkThat(environment != nullptr, "The MPI environment must not be empty");
+        Gem::Common::checkThat(
+            environment->role() == Gem::Courtier::ProcessRole::CLIENT,
+            "The MPI client is built on a process whose role is CLIENT only; this process ",
+            "has the role ",
+            Gem::Common::enumName(environment->role())
+        );
         return environment;
     }
 };

@@ -41,6 +41,7 @@
 
 #include "common/GChecks.hpp"
 #include "common/GCommonEnums.hpp"
+#include "common/GHmsDuration.hpp"
 #include "common/GSettings.hpp"
 #include "common/GWaitEnd.hpp"
 #include "courtier/GCourtierEnums.hpp" // SUBMISSION_UUID_TYPE
@@ -130,7 +131,7 @@ struct GSubmissionPolicy {
      * copies at that time is given up whatever on_copies_used_up says (not set: the estimate). It
      * may lie below two keep-alive intervals: the user stated it.
      */
-    std::optional<std::chrono::milliseconds> overdue_after;
+    std::optional<Gem::Common::GHmsDuration> overdue_after;
     /// The copies of an overdue item, one after another (0: none)
     std::size_t max_copies = 1;
     /// What happens when the copies are used up
@@ -246,8 +247,10 @@ struct GSubmissionPolicy {
             setting(
                 "overdue_after",
                 &S::overdue_after,
-                "null: the estimate from the return times. A time in milliseconds after which an\n"
-                "item is overdue; an item still open after its copies at that time is given up"
+                "null: the estimate from the return times. A time, as hh:mm:ss, mm:ss or seconds,\n"
+                "after which an item is overdue; an item still open after its copies at that time "
+                "is\n"
+                "given up"
             ),
             setting(
                 "max_copies",
@@ -303,8 +306,26 @@ struct GSubmissionPolicy {
             "than the others would be lost. Keep late returns, or wait for all (1)"
         );
         Gem::Common::checkThat(
-            not overdue_after.has_value() || overdue_after->count() > 0,
+            not overdue_after.has_value() || overdue_after->value.count() > 0,
             "The submission policy's overdue_after is not positive"
+        );
+    }
+
+    /**
+     * @brief As check(), for a producer that takes no late results: it refuses as well a
+     * min_returned_share below 1, since a batch that closed early would lose the producer's slowest
+     * evaluations
+     * @param producer The producer, for the message (a user such as Geneva names the algorithm)
+     * @throws Gem::Common::GException naming the case
+     */
+    void checkWaitsForAll(std::string_view producer) const {
+        this->check();
+        Gem::Common::checkThat(
+            min_returned_share >= 1.,
+            producer,
+            " takes no late results: its submission policy's min_returned_share ",
+            min_returned_share,
+            " must be 1 (it waits for every evaluation)"
         );
     }
 

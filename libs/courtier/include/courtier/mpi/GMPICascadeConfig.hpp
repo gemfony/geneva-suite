@@ -139,13 +139,11 @@ struct GMPICascadeConfig {
      * @throws GException naming what is wrong
      */
     void check() const {
-        if(group_size == 0) {
-            throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer()
-                << "The group size of the MPI cascade (sub_client_group_size) is 0; a group has "
-                << "at least one process, its lead" << '\n'
-            );
-        }
+        Gem::Common::checkThat(
+            group_size != 0,
+            "The group size of the MPI cascade (sub_client_group_size) is 0; a group has ",
+            "at least one process, its lead"
+        );
         if(layout != GMPICascadeLayout::SUBMITTER_AND_GROUPS &&
            layout != GMPICascadeLayout::GROUPS_ONLY) {
             throw Gem::Common::GException(

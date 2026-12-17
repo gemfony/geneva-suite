@@ -48,8 +48,6 @@
 #include <utility>
 
 // Boost headers go here
-#include <boost/asio/executor_work_guard.hpp>
-#include <boost/asio/io_context.hpp>
 
 // Geneva headers go here
 #include "common/GCommonEnums.hpp"
@@ -57,10 +55,10 @@
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
-#include "common/concurrency/GThreadGroup.hpp"
 #include "common/concurrency/GThreadSafeKeyedStoreT.hpp"
 #include "courtier/GWireSerializationContext.hpp" // blob send-once: shared registry
 #include "courtier/consumers/GNetworkedConsumerT.hpp"
+#include "courtier/transport/GIoThreads.hpp"    // the session threads
 #include "courtier/transport/GPeerI.hpp"        // the listener and its peers
 #include "courtier/transport/GPeerSessionT.hpp" // one session per peer
 
@@ -260,16 +258,13 @@ public:
         // its peer from start() on. If start() throws, nothing has been started.
         lifecycle_ = GLifecycle::START_FAILED; // until the listener's start() has returned
         listener_->start(
-            io_context_.get_executor(),
+            sessions_.context().get_executor(),
             [this](const std::shared_ptr<Consumers::GPeerI> &peer, GWirePeerId peer_id) {
                 this->startSession_(peer, peer_id);
             }
         );
         lifecycle_ = GLifecycle::STARTED;
-
-        for(std::size_t t = 0; t < n_threads_; ++t) {
-            threads_.create_thread([this] { io_context_.run(); });
-        }
+        sessions_.start(n_threads_);
     }
 
     /***************************************************************************/
@@ -316,9 +311,7 @@ public:
             failure = std::current_exception();
         }
 
-        work_guard_.reset();
-        io_context_.stop();
-        threads_.join_all();
+        std::ignore = sessions_.join();
 
         // No session runs any more: the transport's own work can end.
         try {
@@ -488,11 +481,8 @@ private:
 
     std::unique_ptr<Consumers::GListenerI> listener_; ///< The transport; lives as long as this
 
-    boost::asio::io_context io_context_; ///< The session pool's context
-    std::optional<boost::asio::executor_work_guard<boost::asio::io_context::executor_type>>
-        work_guard_{boost::asio::make_work_guard(io_context_)}; ///< Keeps the threads in run()
-
-    Gem::Common::Concurrency::GThreadGroup threads_; ///< The session threads
+    /// The session pool: its context and the session threads that run it
+    Consumers::GIoThreads sessions_;
 
     /** @brief Where the consumer is in its life (startServer(), stopServer()) */
     enum class GLifecycle : std::uint8_t {

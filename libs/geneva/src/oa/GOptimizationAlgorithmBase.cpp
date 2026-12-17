@@ -1312,23 +1312,17 @@ bool GOptimizationAlgorithmBase::checkpointFits(const std::filesystem::path &p) 
 
 /******************************************************************************/
 /**
- * Submits the sub-range [start, end) of @p work_items to the one process-wide consumer for
- * evaluation, and settles the slots that hold no evaluated individual afterwards
- * (settleOutcome_()).
+ * The outcome of a range evaluated in this process (see the header).
  *
- * @param work_items The work-item vector whose sub-range is submitted (evaluated in place)
- * @param start The (inclusive) start index of the range to evaluate
- * @param end The (exclusive) end index of the range to evaluate
- * @return The outcome of every slot of the range
+ * @param start The first position of the range
+ * @param end One past its last position
+ * @return One evaluated slot for each position of the range
  */
-Gem::Courtier::GBatchOutcome GOptimizationAlgorithmBase::workOn(
-    std::vector<std::unique_ptr<Genome::GGenome>> &work_items,
-    std::size_t start,
-    std::size_t end
-) {
-    // All submission goes through courtier's span+policy path. init() guarantees the process
-    // consumer is established (registered explicitly, or the lazily-built local default).
-    return this->workOnViaConsumer_(work_items, start, end);
+Gem::Courtier::GBatchOutcome
+GOptimizationAlgorithmBase::evaluatedOutcome_(std::size_t start, std::size_t end) {
+    Gem::Courtier::GBatchOutcome outcome;
+    outcome.slots.resize(end > start ? end - start : 0);
+    return outcome;
 }
 
 /******************************************************************************/
@@ -1531,19 +1525,19 @@ GOptimizationAlgorithmBase::workOnPopulation(std::size_t start, std::size_t end)
 
 /******************************************************************************/
 /**
- * Submit through courtier's span+policy executor. The algorithm passes the contiguous sub-range
- * [start, end) it wants evaluated; we submit a std::span over exactly that range. The span aliases the
- * live population sub-range, so results land directly in the population: no subset copy and no
- * write-back. Only the individuals of the range that are due for processing (changed since their
- * last evaluation) are evaluated; the others keep their results. The policy is the algorithm's
- * (submissionPolicy_()), with this run as the submitter.
+ * Submits the sub-range [start, end) of @p work_items to the one process-wide consumer as a
+ * std::span over exactly that range, so the results land in the items themselves. Only the
+ * individuals of the range that are due for processing (changed since their last evaluation) are
+ * evaluated; the others keep their results. The policy is the algorithm's (submissionPolicy_()),
+ * with this run as the submitter; the slots that hold no evaluated individual afterwards are
+ * settled (settleOutcome_()).
  *
  * @param work_items The work-item vector whose sub-range is submitted (evaluated in place)
  * @param start The index of the first work item in the contiguous sub-range to submit
  * @param end One past the index of the last work item to submit (range is [start, end), clamped to the vector size)
  * @return The outcome of every slot of the range
  */
-Gem::Courtier::GBatchOutcome GOptimizationAlgorithmBase::workOnViaConsumer_(
+Gem::Courtier::GBatchOutcome GOptimizationAlgorithmBase::workOn(
     std::vector<std::unique_ptr<Genome::GGenome>> &work_items,
     std::size_t start,
     std::size_t end

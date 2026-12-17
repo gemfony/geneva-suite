@@ -90,7 +90,7 @@ constexpr auto gem_enum_names(RunState) {
  *
  * NONE is the cleared/default state of a frame container, never a transmitted frame. The values are
  * part of the wire format; the numbers in the gaps name no kind. A message of any other kind is
- * not a frame: its head cannot be read (see isFrameKind()). The end of a run is not a frame: the
+ * not a frame: its head cannot be read (Gem::Common::enumFromNumber() finds no kind). The end of a run is not a frame: the
  * transport's close says it (GPeerClose::RUN_ENDED).
  */
 //! [courtier-frame-kind]
@@ -115,22 +115,6 @@ constexpr auto gem_enum_names(GFrameKind) {
          {GFrameKind::RESULT, "RESULT"},
          {GFrameKind::HELLO, "HELLO"}}
     );
-}
-
-/**
- * @brief Whether @p kind is one of the values of GFrameKind (a message from the network may carry
- * any number) @param kind A frame kind, as read @return Whether GFrameKind has it
- */
-[[nodiscard]] constexpr bool isFrameKind(GFrameKind kind) noexcept {
-    switch(kind) {
-    case GFrameKind::NONE:
-    case GFrameKind::PULL:
-    case GFrameKind::WORK:
-    case GFrameKind::RESULT:
-    case GFrameKind::HELLO:
-        return true;
-    }
-    return false;
 }
 
 /******************************************************************************/

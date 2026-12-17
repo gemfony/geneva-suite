@@ -1638,7 +1638,7 @@ TEST_CASE(
     }
     SECTION("a stated time, with WAIT and no return times yet") {
         policy.on_copies_used_up = Courtier::OnCopiesUsedUp::WAIT;
-        policy.overdue_after = 200ms;
+        policy.overdue_after = Gem::Common::GHmsDuration{200ms};
         policy.submitter = {7, 7};
         // The stated time replaces the estimate that the quick returns of the other items give:
         // the item is overdue after 200 ms, its copy 200 ms later

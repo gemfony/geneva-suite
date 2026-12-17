@@ -31,6 +31,7 @@
 
 #include "common/GGlobalDefines.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -105,11 +106,7 @@ struct GBatchOutcome {
      * @return How many slots ended in it
      */
     [[nodiscard]] std::size_t count(SlotState state) const noexcept {
-        std::size_t n = 0;
-        for(const auto &slot : slots) {
-            n += slot.state == state ? 1 : 0;
-        }
-        return n;
+        return static_cast<std::size_t>(std::ranges::count(slots, state, &GSlotOutcome::state));
     }
 
     /** @brief @return Whether some slot holds no evaluated item */

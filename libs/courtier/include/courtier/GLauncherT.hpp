@@ -111,7 +111,7 @@ struct GConsumerModules {
 
     /** @brief The module of a consumer @param mnemonic The consumer @return Its path */
     [[nodiscard]] std::filesystem::path moduleOf(const std::string &mnemonic) const {
-        return directory / (prefix + mnemonic + suffix);
+        return Gem::Common::moduleFile(directory, mnemonic, prefix, suffix);
     }
     /** @brief The consumers whose modules lie in the directory @return Their mnemonics */
     [[nodiscard]] std::vector<std::string> available() const;

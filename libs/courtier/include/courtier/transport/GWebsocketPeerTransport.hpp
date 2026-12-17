@@ -52,7 +52,7 @@
 #include "common/concurrency/GThreadGroup.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/GWireSerializationContext.hpp" // GWirePeerId
-#include "courtier/transport/GIoContext.hpp"
+#include "courtier/transport/GIoThreads.hpp"
 #include "courtier/transport/GPeerI.hpp"         // the interfaces
 #include "courtier/transport/GWebsocketPeer.hpp" // the connection itself
 
@@ -146,8 +146,7 @@ private:
     std::size_t n_threads_;                ///< The number of I/O threads
     std::chrono::milliseconds stop_grace_; ///< What stopGrace() answers
 
-    GIoContext io_context_; ///< Where the bytes move: the accept loop and every connection
-    std::optional<boost::asio::executor_work_guard<GIoContext::executor_type>> work_guard_;
+    GIoThreads io_; ///< Where the bytes move: the accept loop and every connection
     /// Serializes the acceptor: the next accept, the close, the retry timer
     boost::asio::strand<GIoContext::executor_type> accept_strand_;
     boost::asio::ip::tcp::acceptor acceptor_;
@@ -158,9 +157,7 @@ private:
     on_peer_type on_peer_; ///< Set by start(), called on the accept strand, dropped by endWork()
     GWirePeerId next_peer_id_ = 1; ///< Accept strand only
 
-    Gem::Common::Concurrency::GThreadGroup threads_; ///< The I/O threads
-    std::atomic<bool> running_{false};               ///< The I/O threads run
-    std::atomic<bool> stopped_{false};               ///< stop() was called
+    std::atomic<bool> stopped_{false}; ///< stop() was called
 };
 
 /******************************************************************************/

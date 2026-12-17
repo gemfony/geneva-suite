@@ -2023,7 +2023,7 @@ TEST_CASE(
     }
     // The layout was interned once and peer 1 is recorded as holding it.
     CHECK(server_reg.size() == 1);
-    CHECK(server_reg.peerHasBlob(1, widOf(a)));
+    CHECK(server_reg.peerHas(1, widOf(a)));
     // The id-only item is materially smaller (the whole O(groups) layout dropped to a 16-byte id).
     CHECK(s_second.size() < s_first.size());
 

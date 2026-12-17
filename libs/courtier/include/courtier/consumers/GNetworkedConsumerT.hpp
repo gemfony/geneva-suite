@@ -1549,7 +1549,7 @@ private:
     [[nodiscard]] std::optional<clock::duration>
     overdueLimit_locked(const Gem::Courtier::GSubmissionPolicy &policy) const {
         if(policy.overdue_after) {
-            return std::chrono::duration_cast<clock::duration>(*policy.overdue_after);
+            return std::chrono::duration_cast<clock::duration>(policy.overdue_after->value);
         }
         const auto it = return_times_.find(policy.submitter);
         if(it == return_times_.end()) {

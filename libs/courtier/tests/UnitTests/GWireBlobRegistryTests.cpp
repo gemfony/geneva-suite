@@ -92,22 +92,22 @@ TEST_CASE("GWireBlobRegistry: per-peer ack tracking", "[wire][blob]") {
     const GWirePeerId p1 = 100;
     const GWirePeerId p2 = 200;
 
-    CHECK_FALSE(reg.peerHasBlob(p1, x));
+    CHECK_FALSE(reg.peerHas(p1, x));
 
-    reg.markPeerHasBlob(p1, x);
-    CHECK(reg.peerHasBlob(p1, x));
-    CHECK_FALSE(reg.peerHasBlob(p1, y)); // a different blob for the same peer
-    CHECK_FALSE(reg.peerHasBlob(p2, x)); // the same blob for a different peer
+    reg.markPeerHas(p1, x);
+    CHECK(reg.peerHas(p1, x));
+    CHECK_FALSE(reg.peerHas(p1, y)); // a different blob for the same peer
+    CHECK_FALSE(reg.peerHas(p2, x)); // the same blob for a different peer
     CHECK(reg.trackedPeers() == 1);
 
-    reg.markPeerHasBlob(p2, x);
-    CHECK(reg.peerHasBlob(p2, x));
+    reg.markPeerHas(p2, x);
+    CHECK(reg.peerHas(p2, x));
     CHECK(reg.trackedPeers() == 2);
 
     // Forgetting a peer (session end / reconnect) clears only that peer's acks; others are untouched.
     reg.forgetPeer(p1);
-    CHECK_FALSE(reg.peerHasBlob(p1, x));
-    CHECK(reg.peerHasBlob(p2, x));
+    CHECK_FALSE(reg.peerHas(p1, x));
+    CHECK(reg.peerHas(p2, x));
     CHECK(reg.trackedPeers() == 1);
 }
 
@@ -145,17 +145,17 @@ TEST_CASE("GWireBlobRegistry: evicting a blob also clears its per-peer acks", "[
     const GWirePeerId p = 7;
 
     reg.set(id(1, 0), "L1");
-    reg.markPeerHasBlob(p, id(1, 0));
+    reg.markPeerHas(p, id(1, 0));
     reg.set(id(2, 0), "L2");
-    reg.markPeerHasBlob(p, id(2, 0));
-    REQUIRE(reg.peerHasBlob(p, id(1, 0)));
-    REQUIRE(reg.peerHasBlob(p, id(2, 0)));
+    reg.markPeerHas(p, id(2, 0));
+    REQUIRE(reg.peerHas(p, id(1, 0)));
+    REQUIRE(reg.peerHas(p, id(2, 0)));
 
     // Inserting a third blob evicts the least-recently-used (id 1) -- and with it, peer p's ack for id 1.
     reg.set(id(3, 0), "L3");
     CHECK_FALSE(reg.contains(id(1, 0)));
-    CHECK_FALSE(reg.peerHasBlob(p, id(1, 0))); // ack cleared -> the server will re-inline id 1
-    CHECK(reg.peerHasBlob(p, id(2, 0)));       // id 2 still present -> ack retained
+    CHECK_FALSE(reg.peerHas(p, id(1, 0))); // ack cleared -> the server will re-inline id 1
+    CHECK(reg.peerHas(p, id(2, 0)));       // id 2 still present -> ack retained
 }
 
 /******************************************************************************/

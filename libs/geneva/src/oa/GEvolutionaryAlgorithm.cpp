@@ -192,9 +192,7 @@ Gem::Courtier::GBatchOutcome GType::evaluatePopulationRange_(std::size_t start, 
                 population().at(i)->process();
             }
         }
-        Gem::Courtier::GBatchOutcome outcome;
-        outcome.slots.resize(end > start ? end - start : 0);
-        return outcome;
+        return evaluatedOutcome_(start, end);
     }
     return this->workOnPopulation(start, end);
 }

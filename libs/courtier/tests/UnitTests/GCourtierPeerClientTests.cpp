@@ -852,9 +852,9 @@ class GLayoutItem final : public Gem::Courtier::GProcessingContainerT<GLayoutIte
                 if(not ctx->registry->contains(id)) {
                     ctx->registry->set(id, layout_);
                 }
-                present = not ctx->registry->peerHasBlob(ctx->peer, id);
+                present = not ctx->registry->peerHas(ctx->peer, id);
                 if(present) {
-                    ctx->registry->markPeerHasBlob(ctx->peer, id);
+                    ctx->registry->markPeerHas(ctx->peer, id);
                 }
             }
         }

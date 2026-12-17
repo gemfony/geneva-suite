@@ -773,7 +773,8 @@ TEST_CASE(
         scan.settings().max_stall_iterations = 0;
         scan.settings().report_interval = 0;
         scan.settings().submission.max_copies = 0;
-        scan.settings().submission.overdue_after = std::chrono::milliseconds(600);
+        scan.settings().submission.overdue_after =
+            Gem::Common::GHmsDuration{std::chrono::milliseconds(600)};
         scan.push_back(GSlowCentreSphere().clone());
         scan.optimize();
         CHECK(network.figure("given_up") == 1);

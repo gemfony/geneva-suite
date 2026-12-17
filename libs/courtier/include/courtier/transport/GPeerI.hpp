@@ -177,6 +177,24 @@ constexpr auto gem_enum_names(GPeerClose) {
     );
 }
 
+/**
+ * @brief What a close says, as the one byte a transport that has no close of its own sends (MPI,
+ * MQTT) @param how What the close says @return The byte
+ */
+[[nodiscard]] constexpr char closeByte(GPeerClose how) noexcept {
+    return static_cast<char>(std::to_underlying(how));
+}
+
+/**
+ * @brief What a close byte (closeByte()) says. A byte this end does not know says ERROR: the other
+ * end gave up, for a reason this end cannot name.
+ * @param byte The byte, as read @return What the close says
+ */
+[[nodiscard]] constexpr GPeerClose closeFromByte(char byte) noexcept {
+    return Gem::Common::enumFromNumber<GPeerClose>(static_cast<unsigned char>(byte))
+        .value_or(GPeerClose::ERROR);
+}
+
 /******************************************************************************/
 /**
  * What a role (the server's session, or the client) wants to be told by its peer. All three are

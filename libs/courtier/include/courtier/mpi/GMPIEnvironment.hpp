@@ -157,12 +157,10 @@ public:
     GMPIEnvironment(int *argc, char ***argv, const std::function<MPI_Comm()> &make_base) {
         int finalized = 0;
         MPI_Finalized(&finalized);
-        if(finalized != 0) {
-            throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer()
-                << "MPI has been finalized in this process and cannot be used again." << '\n'
-            );
-        }
+        Gem::Common::checkThat(
+            finalized == 0,
+            "MPI has been finalized in this process and cannot be used again."
+        );
 
         int initialized = 0;
         MPI_Initialized(&initialized);
@@ -355,14 +353,15 @@ private:
      * @param what The function that was asked
      */
     void requireCommunicator_(const char *what) const {
-        if(communicator_ == MPI_COMM_NULL) {
-            throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer()
-                << "In GMPIEnvironment::" << what << ": Error!" << '\n'
-                << "This process takes no part in courtier's MPI protocol and has no "
-                << "communicator." << '\n'
-            );
-        }
+        Gem::Common::checkThat(
+            communicator_ != MPI_COMM_NULL,
+            "In GMPIEnvironment::",
+            what,
+            ": Error!",
+            '\n',
+            "This process takes no part in courtier's MPI protocol and has no ",
+            "communicator."
+        );
     }
 
     MPI_Comm base_ = MPI_COMM_NULL;         ///< The communicator the constructor was given

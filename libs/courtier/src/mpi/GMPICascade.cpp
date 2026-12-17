@@ -324,25 +324,19 @@ void GMPICascade::lead(GMPIGroupLifecycleI &lifecycle) {
     this->requireCascadeRole_(ProcessRole::CLIENT, "lead()");
     this->refuseInside_("lead()");
     const std::scoped_lock lock(round_mutex_);
-    if(released_) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "The group was released (release()); lead() comes before the first round" << '\n'
-        );
-    }
-    if(announced_) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "A round was announced already; lead() comes before the first round, so that "
-            << "its setUp() pairs with the members' setUp()" << '\n'
-        );
-    }
-    if(lifecycle_ != nullptr) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "lead() was called before; a group is set up once" << '\n'
-        );
-    }
+    Gem::Common::checkThat(
+        not released_,
+        "The group was released (release()); lead() comes before the first round"
+    );
+    Gem::Common::checkThat(
+        not announced_,
+        "A round was announced already; lead() comes before the first round, so that ",
+        "its setUp() pairs with the members' setUp()"
+    );
+    Gem::Common::checkThat(
+        lifecycle_ == nullptr,
+        "lead() was called before; a group is set up once"
+    );
     lifecycle_ = &lifecycle;
     this->guarded_("setUp()", [this] { lifecycle_->setUp(group_); });
     this->requireConfirmedRole_("lead()");
@@ -385,24 +379,48 @@ void GMPICascade::releaseLocked_() noexcept {
 
 /******************************************************************************/
 /**
+ * @brief Starts a collective and waits for it, polled (startPolled()). An error of the start or of
+ * the wait ends the job (see broadcast_()).
+ *
+ * @tparam start_type Called as start(&request): starts the collective and returns its error code
+ * @param start Starts the collective
+ * @param pause_min The first pause of the wait
+ * @param pause_max The longest pause of the wait
+ * @param what The collective, for the message
+ */
+template <typename start_type>
+void GMPICascade::collective_(
+    const start_type &start,
+    std::chrono::microseconds pause_min,
+    std::chrono::microseconds pause_max,
+    std::string_view what
+) noexcept {
+    int completed = MPI_ERR_OTHER;
+    try {
+        completed = startPolled(start, pause_min, pause_max);
+    }
+    catch(...) {
+        // only GBackoff::check() throws, and the pauses were checked at construction
+        this->endJob_(what, std::current_exception());
+    }
+    this->mpiChecked_(completed, what);
+}
+
+/******************************************************************************/
+/**
  * @brief The last step of a release, on the lead and on every member after its tearDown(): a
  * barrier on the status communicator. So a release is complete only once every member has left
  * its rounds and torn down -- also when the lead ends the job right after it (a lead whose role was
  * not confirmed), no member is still serving when the job ends. An MPI error ends the job.
  */
 void GMPICascade::leaveTogether_() noexcept {
-    // NOLINTBEGIN(clang-analyzer-optin.mpi.MPI-Checker): waitStarted_() completes the request; the
-    // checker does not know it
-    MPI_Request request = MPI_REQUEST_NULL;
-    this->waitStarted_(
-        MPI_Ibarrier(status_, &request),
-        request,
+    this->collective_(
+        [this](MPI_Request *request) { return MPI_Ibarrier(status_, request); },
         config_.pause_min,
         config_.pause_max,
         "the end of the group's rounds"
     );
 }
-// NOLINTEND(clang-analyzer-optin.mpi.MPI-Checker)
 
 /******************************************************************************/
 /**
@@ -439,13 +457,13 @@ void GMPICascade::requireConfirmedRole_(std::string_view where) {
  *         role(); the text names the base rank, the layout, both roles and the remedy
  */
 void GMPICascade::requireRole(ProcessRole consumer_role) {
-    if(role_ == ProcessRole::BYSTANDER) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "This process (base rank " << base_rank_ << ") is a member of the cascade; a member "
-            << "has no consumer, it calls serve()" << '\n'
-        );
-    }
+    Gem::Common::checkThat(
+        role_ != ProcessRole::BYSTANDER,
+        "This process (base rank ",
+        base_rank_,
+        ") is a member of the cascade; a member ",
+        "has no consumer, it calls serve()"
+    );
     if(consumer_role == role_) {
         role_confirmed_ = true;
         return;
@@ -655,12 +673,18 @@ bool GMPICascade::agree_(packed_config_type &packed, bool refuse) noexcept {
     );
     int refused_here = refuse ? 1 : 0;
     int refused_anywhere = 0;
-    // NOLINTBEGIN(clang-analyzer-optin.mpi.MPI-Checker): waitStarted_() completes the request; the
-    // checker does not know it
-    MPI_Request request = MPI_REQUEST_NULL;
-    this->waitStarted_(
-        MPI_Iallreduce(&refused_here, &refused_anywhere, 1, MPI_INT, MPI_MAX, base_, &request),
-        request,
+    this->collective_(
+        [&](MPI_Request *request) {
+            return MPI_Iallreduce(
+                &refused_here,
+                &refused_anywhere,
+                1,
+                MPI_INT,
+                MPI_MAX,
+                base_,
+                request
+            );
+        },
         MPI_PEER_POLL_PAUSE_MIN,
         MPI_PEER_POLL_PAUSE_MAX,
         "GMPICascade(), the agreement of the ranks"
@@ -668,7 +692,6 @@ bool GMPICascade::agree_(packed_config_type &packed, bool refuse) noexcept {
     agreed_ = true;
     return refused_anywhere != 0;
 }
-// NOLINTEND(clang-analyzer-optin.mpi.MPI-Checker)
 
 /******************************************************************************/
 /**
@@ -694,12 +717,10 @@ void GMPICascade::announceRound_() {
     this->requireMpi_("round()");
     this->requireCascadeRole_(ProcessRole::CLIENT, "round()");
     this->requireConfirmedRole_("round()");
-    if(released_) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "The group was released (release()); no round follows the stop" << '\n'
-        );
-    }
+    Gem::Common::checkThat(
+        not released_,
+        "The group was released (release()); no round follows the stop"
+    );
     announced_ = true;
     this->announce_(ROUND_GO);
 }
@@ -748,47 +769,12 @@ void GMPICascade::broadcast_(
     std::chrono::microseconds pause_max,
     std::string_view what
 ) noexcept {
-    // NOLINTBEGIN(clang-analyzer-optin.mpi.MPI-Checker): waitStarted_() completes the request; the
-    // checker does not know it
-    MPI_Request request = MPI_REQUEST_NULL;
-    this->waitStarted_(
-        MPI_Ibcast(buffer, count, type, 0, comm, &request),
-        request,
+    this->collective_(
+        [&](MPI_Request *request) { return MPI_Ibcast(buffer, count, type, 0, comm, request); },
         pause_min,
         pause_max,
         what
     );
-}
-// NOLINTEND(clang-analyzer-optin.mpi.MPI-Checker)
-
-/******************************************************************************/
-/**
- * @brief Waits, polled, for a collective whose start returned @p started. An error of the start or
- * of the wait ends the job (see broadcast_()).
- *
- * @param started What the start of the collective returned
- * @param request Its request
- * @param pause_min The first pause of the wait
- * @param pause_max The longest pause of the wait
- * @param what The collective, for the message
- */
-void GMPICascade::waitStarted_(
-    int started,
-    MPI_Request &request,
-    std::chrono::microseconds pause_min,
-    std::chrono::microseconds pause_max,
-    std::string_view what
-) noexcept {
-    this->mpiChecked_(started, what);
-    int completed = MPI_ERR_OTHER;
-    try {
-        completed = waitPolled(std::span<MPI_Request>(&request, 1), pause_min, pause_max);
-    }
-    catch(...) {
-        // only GBackoff::check() throws, and the pauses were checked at construction
-        this->endJob_(what, std::current_exception());
-    }
-    this->mpiChecked_(completed, what);
 }
 
 /******************************************************************************/
@@ -871,14 +857,17 @@ bool GMPICascade::waitForRound_() {
  * @throws GException without MPI
  */
 void GMPICascade::requireMpi_(std::string_view where) const {
-    if(not environment_) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "In GMPICascade::" << where << ": Error!" << '\n'
-            << "The cascade makes no MPI call while the configuration files are emitted "
-            << "(--update_configs), so " << where << " cannot be used" << '\n'
-        );
-    }
+    Gem::Common::checkThat(
+        environment_ != nullptr,
+        "In GMPICascade::",
+        where,
+        ": Error!",
+        '\n',
+        "The cascade makes no MPI call while the configuration files are emitted ",
+        "(--update_configs), so ",
+        where,
+        " cannot be used"
+    );
 }
 
 /******************************************************************************/
@@ -889,15 +878,23 @@ void GMPICascade::requireMpi_(std::string_view where) const {
  * @throws GException unless this process has the role @p needed
  */
 void GMPICascade::requireCascadeRole_(ProcessRole needed, std::string_view where) const {
-    if(role_ != needed) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "In GMPICascade::" << where << ": Error!" << '\n'
-            << where << " is called on " << roleName(needed) << " of the cascade, but this "
-            << "process (base rank " << base_rank_ << ") is " << roleName(role_) << "; "
-            << callsOf(role_) << '\n'
-        );
-    }
+    Gem::Common::checkThat(
+        role_ == needed,
+        "In GMPICascade::",
+        where,
+        ": Error!",
+        '\n',
+        where,
+        " is called on ",
+        roleName(needed),
+        " of the cascade, but this ",
+        "process (base rank ",
+        base_rank_,
+        ") is ",
+        roleName(role_),
+        "; ",
+        callsOf(role_)
+    );
 }
 
 /******************************************************************************/

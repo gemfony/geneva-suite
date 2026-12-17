@@ -94,7 +94,7 @@ struct GFrameHead {
         using Gem::Common::archiveNamed;
         archiveNamed(ar, "kind", kind);
         if constexpr(std::remove_cvref_t<archive_type>::is_loading) {
-            if(not isFrameKind(kind)) {
+            if(not Gem::Common::enumFromNumber<GFrameKind>(std::to_underlying(kind))) {
                 throw Gem::Common::GException(
                     Gem::Common::GErrorStreamer()
                     << "The message is not a frame: its kind " << std::to_underlying(kind)

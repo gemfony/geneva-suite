@@ -599,12 +599,12 @@ TEST_CASE(
         const auto connection =
             connect(consumer, server.executor(), client.executor(), &registry, PEER);
         REQUIRE(eventually([&] { return consumer.nSessions() == 1; }));
-        registry.markPeerHasBlob(PEER, blob);
-        REQUIRE(registry.peerHasBlob(PEER, blob));
+        registry.markPeerHas(PEER, blob);
+        REQUIRE(registry.peerHas(PEER, blob));
 
         connection.client->close(GPeerClose::NORMAL);
         REQUIRE(eventually([&] { return consumer.nSessions() == 0; }));
-        CHECK_FALSE(registry.peerHasBlob(PEER, blob));
+        CHECK_FALSE(registry.peerHas(PEER, blob));
     }
 }
 
@@ -653,13 +653,13 @@ TEST_CASE(
         consumer.offer({1, 2});
         connection.client->send(GFrameKind::PULL);
         REQUIRE(eventually([&] { return connection.client->count(GFrameKind::WORK) == 1; }));
-        registry.markPeerHasBlob(PEER, blob);
+        registry.markPeerHas(PEER, blob);
 
         const std::string result = connection.client->encode(GFrameKind::RESULT, 1);
         connection.client->sendBytes(result.substr(0, result.size() - 8)); // the payload is cut
         REQUIRE(eventually([&] { return consumer.nFailed() == 1; }));
         CHECK(consumer.nCheckedIn() == 0);
-        CHECK_FALSE(registry.peerHasBlob(PEER, blob));
+        CHECK_FALSE(registry.peerHas(PEER, blob));
 
         connection.client->send(GFrameKind::PULL); // the connection goes on
         REQUIRE(eventually([&] { return connection.client->count(GFrameKind::WORK) == 2; }));
@@ -692,7 +692,7 @@ TEST_CASE(
         consumer.offer({1});
         connection.client->send(GFrameKind::PULL);
         REQUIRE(eventually([&] { return connection.client->count(GFrameKind::WORK) == 1; }));
-        registry.markPeerHasBlob(PEER, blob);
+        registry.markPeerHas(PEER, blob);
 
         GCommandContainerT<GFaultyContainer> failed{GFrameKind::WORK};
         Gem::Courtier::GProcessingOutcome outcome;
@@ -701,7 +701,7 @@ TEST_CASE(
         Gem::Courtier::makeFailedResult(failed, failed.outcome(), "it could not be read");
         connection.client->sendBytes(Gem::Courtier::wireEncode(failed, nullptr, BIN));
         REQUIRE(eventually([&] { return consumer.nCheckedIn() == 1; }));
-        CHECK_FALSE(registry.peerHasBlob(PEER, blob));
+        CHECK_FALSE(registry.peerHas(PEER, blob));
         CHECK(consumer.nFailed() == 0);
 
         connection.client->close(GPeerClose::NORMAL);

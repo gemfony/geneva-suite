@@ -1209,6 +1209,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected opera
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected operator= (from Gem::Common::GConfigurableI)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected operator= (from Gem::Common::GReflectiveInterfaceBaseT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected postLoad_ (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected static Gem::Courtier::GBatchOutcome evaluatedOutcome_(std::size_t, std::size_t)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::shared_ptr<GPersonalityTraits> makePersonalityTraits() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::size_t requireFloatingPointGenome_(const std::string&) const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::vector<std::unique_ptr<Genome::GGenome>> awaitOldWorkItems_(std::size_t) const

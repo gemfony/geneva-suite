@@ -142,8 +142,7 @@ GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::siz
     //! [meta.orchestrationpool]
 
     // A local evaluation never stays outstanding: every slot is PROCESSED or carries a caught error
-    Gem::Courtier::GBatchOutcome outcome;
-    outcome.slots.resize(end > start ? end - start : 0);
+    Gem::Courtier::GBatchOutcome outcome = evaluatedOutcome_(start, end);
     std::size_t n_failed = 0;
     for(std::size_t i = start; i < end; ++i) {
         if(population().at(i)->has_errors()) {

@@ -897,6 +897,13 @@ protected:
     Gem::Courtier::GBatchOutcome workOnPopulation(std::size_t start, std::size_t end);
 
     /**
+     * @brief The outcome of a range [start, end) that was evaluated in this process: a slot for each
+     * of its items, every one evaluated (a local evaluation never stays outstanding)
+     */
+    [[nodiscard]] static Gem::Courtier::GBatchOutcome
+    evaluatedOutcome_(std::size_t start, std::size_t end);
+
+    /**
      * @brief Settles the slots of a submission that hold no evaluated individual (see
      * Gem::Courtier::GBatchOutcome). When the wait was ended by a halt criterion (a stop request,
      * the termination file, max_duration: GBatchOutcome::wait_ended), the run halts instead: an
@@ -1401,12 +1408,6 @@ private:
      * @return The wait end, for the policy of a submission
      */
     [[nodiscard]] Gem::Common::WaitEnd waitEnd_() const;
-
-    Gem::Courtier::GBatchOutcome workOnViaConsumer_(
-        std::vector<std::unique_ptr<Genome::GGenome>> &work_items,
-        std::size_t start,
-        std::size_t end
-    );
 
     /**
      * @brief Returns the one process-wide consumer (the default one, from Geneva's module, if the

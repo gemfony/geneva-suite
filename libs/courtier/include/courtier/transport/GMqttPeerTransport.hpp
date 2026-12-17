@@ -56,7 +56,7 @@
 #include "common/concurrency/GThreadGroup.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/GWireSerializationContext.hpp" // GWirePeerId
-#include "courtier/transport/GIoContext.hpp"
+#include "courtier/transport/GIoThreads.hpp"
 #include "courtier/transport/GPeerI.hpp" // the interfaces
 
 /******************************************************************************/
@@ -356,8 +356,7 @@ private:
     GMqttOptions options_;                 ///< Broker, prefix, keep-alive
     std::chrono::milliseconds stop_grace_; ///< What stopGrace() answers
 
-    GIoContext io_context_; ///< Where the MQTT clients run
-    std::optional<boost::asio::executor_work_guard<GIoContext::executor_type>> work_guard_;
+    GIoThreads io_;                                         ///< Where the MQTT clients run
     boost::asio::strand<GIoContext::executor_type> strand_; ///< The joins and the calls of on_peer
     std::unique_ptr<GJoins> joins_;                         ///< The listener's MQTT client
 
@@ -371,9 +370,7 @@ private:
      */
     std::unordered_map<std::string, std::weak_ptr<GMqttPeer>> ends_;
 
-    Gem::Common::Concurrency::GThreadGroup threads_; ///< The I/O thread
-    std::atomic<bool> running_{false};               ///< The I/O thread runs
-    std::atomic<bool> stopped_{false};               ///< stop() was called
+    std::atomic<bool> stopped_{false}; ///< stop() was called
 };
 
 /******************************************************************************/

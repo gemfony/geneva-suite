@@ -47,7 +47,7 @@
 #include "common/GExceptions.hpp"
 #include "common/GFatalReport.hpp"
 #include "common/GLogger.hpp"
-#include "common/GModuleLoader.hpp" // directoryOf()
+#include "common/GModuleLoader.hpp" // directoryOf(), moduleFile()
 #include "geneva/GOptimizer.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
 #include "hap/GRandomFactory.hpp"
@@ -77,8 +77,7 @@ std::filesystem::path individualModule(const std::string &named) {
         return given;
     }
     const std::filesystem::path shipped =
-        (Gem::Common::directoryOf(&THIS_LIBRARY) / std::format("lib{}.so", named))
-            .lexically_normal();
+        Gem::Common::moduleFile(Gem::Common::directoryOf(&THIS_LIBRARY), named).lexically_normal();
     Gem::Common::checkThat(
         std::filesystem::exists(shipped),
         "'",
