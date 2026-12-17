@@ -202,10 +202,7 @@ public:
      * An item whose evaluation reports an error is evaluated again up to
      * policy.max_failed_retries times; then its slot is "error reported", with what each attempt
      * reported. A slot that the consumer leaves outstanding (a networked consumer closes a batch
-     * by the policy, see GNetworkedConsumerT) is "outstanding". If nothing of the batch could be
-     * evaluated and only errors came back, the batch is evaluated once more before the call
-     * returns: a fault of a whole batch (a backend call that failed) costs one more round, not the
-     * submitter's run. A slot that holds no evaluated item when the call returns keeps its item,
+     * by the policy, see GNetworkedConsumerT) is "outstanding". A slot that holds no evaluated item when the call returns keeps its item,
      * left with the error it reported or, if outstanding, out of processing (UNPROCESSED); the
      * submitter decides what happens to it. The consumer never ends the program.
      *
@@ -218,7 +215,7 @@ public:
      *         processing, or left failed by an earlier submission), or if the policy asks for what
      *         is not handled yet or does not fit; no slot is changed then
      */
-    // NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity) -- one coherent round loop (dispatch, per-slot classification against the policy, the one further round of a batch that only failed) sharing the per-slot state throughout
+    // NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity) -- one coherent round loop (dispatch, per-slot classification against the policy, the retries) sharing the per-slot state throughout
     GBatchOutcome processBatch(std::span<item_ptr> items, const GSubmissionPolicy &policy) {
         using Gem::Courtier::ProcessingStatus;
 
@@ -261,8 +258,6 @@ public:
             return outcome; // nothing is due: no round
         }
 
-        bool any_evaluated = false;
-        bool further_round_taken = false;
         std::vector<GSlotReport> reports(n);
         while(std::ranges::any_of(pending, std::identity{})) {
             // Consumer-specific evaluation of this round, directly over the batch span: only the
@@ -282,7 +277,6 @@ public:
                 if(st == ProcessingStatus::PROCESSED) {
                     slot.state = SlotState::EVALUATED;
                     pending[k] = false;
-                    any_evaluated = true;
                 }
                 else if(
                     st == ProcessingStatus::EXCEPTION_CAUGHT ||
@@ -334,24 +328,6 @@ public:
             for(const auto &[message, count] : failures) {
                 GEM_LOGGER << count << " work item(s) of a batch failed with:" << '\n'
                            << message << GEM_ERROR;
-            }
-
-            // Nothing of the batch could be evaluated, and only errors came back: a fault of the
-            // whole batch (a failed backend call) is given one more round
-            if(std::ranges::none_of(pending, std::identity{}) && not any_evaluated &&
-               not further_round_taken && outcome.count(SlotState::ERROR_REPORTED) > 0 &&
-               outcome.count(SlotState::OUTSTANDING) == 0) {
-                further_round_taken = true;
-                GEM_LOGGER << "No work item of a batch could be evaluated; the batch is evaluated "
-                           << "once more" << '\n'
-                           << GEM_WARNING;
-                for(std::size_t k = 0; k < n; ++k) {
-                    if(outcome.slots[k].state == SlotState::ERROR_REPORTED) {
-                        outcome.slots[k].state = SlotState::EVALUATED;
-                        items[k]->set_processing_status(ProcessingStatus::DO_PROCESS);
-                        pending[k] = true;
-                    }
-                }
             }
         }
         return outcome;

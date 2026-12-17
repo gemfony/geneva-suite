@@ -77,6 +77,8 @@
 #include "common/testing/GTestSupport.hpp"            // eventually()
 #include "geneva/individuals/GFunctionIndividual.hpp" // GSphereConstraint
 
+#include "common/GErrorStreamer.hpp"
+#include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"             // the error reports of the batch path
 #include "courtier/GConsumerRegistry.hpp" // the process consumer of an algorithm
 #include "courtier/GCourtierEnums.hpp"    // the files of the batch consumer and the program backend
@@ -1901,13 +1903,12 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// A call of a batch backend that fails costs its batch one more round, not the run: the call fails
-// every item of the batch, nothing of it is evaluated, and the consumer evaluates the batch once
-// more before the algorithm sees it.
+// A call of a batch backend that fails as a whole costs its batch one more call, not the run: the
+// batch consumer calls the backend once more before the algorithm sees the batch.
 
 namespace Gem::Tests {
 
-/** @brief A backend whose first call fails every item; later calls compute the sum of squares. */
+/** @brief A backend whose first call fails as a whole (it throws); later calls compute the sum of squares. */
 class GFailsFirstCallBackend final : public Gem::Courtier::Batch::GEvaluationBackendIT<double> {
 public:
     void initialize(const Gem::Courtier::Batch::GMarshallerBase & /*marshaller*/) override {
@@ -1915,12 +1916,12 @@ public:
     }
 
     void evaluate(const Gem::Courtier::Batch::BatchView<double> &batch) override {
-        const bool fail = calls_++ == 0;
+        if(calls_++ == 0) {
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer() << "the call of the backend failed" << '\n'
+            );
+        }
         for(std::size_t i = 0; i < batch.n_items; ++i) {
-            if(fail) {
-                batch.failures[i] = "the call of the backend failed";
-                continue;
-            }
             double sum = 0.;
             for(const double x : batch.parameters.subspan(i * batch.dim, batch.dim)) {
                 sum += x * x;
@@ -1943,8 +1944,8 @@ TEST_CASE(
     "GGenome: an EA on the batch consumer goes on after a backend call that failed once",
     "[batch][oa]"
 ) {
-    // Guards against one failed call of a batch backend ending a tolerant run: before the batch was
-    // evaluated once more, nothing of it came back and the run ended at the floor.
+    // Guards against one failed call of a batch backend ending the run: the call's exception would
+    // reach the algorithm.
     namespace OA = Gem::Geneva::OptimizationAlgorithms;
     using Gem::Courtier::Batch::GBatchConsumerT;
     const auto consumer = std::make_shared<GBatchConsumerT<GGenome, double>>(

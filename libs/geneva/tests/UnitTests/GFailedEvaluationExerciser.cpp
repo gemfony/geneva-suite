@@ -41,8 +41,7 @@
  * max_failed_retries >= 1 it is evaluated again and the run completes; with 0 the algorithm ends
  * early. The evolutionary algorithm has no such setting: its parent may not be substituted, so the
  * algorithm ends early. For ea-all every evaluation fails the same way (one mistake in evaluate()):
- * the consumer reports the message once with the number of items, evaluates the batch once more,
- * and the algorithm ends early, naming the message (never the process). cgd-estimate-fails fails
+ * the consumer reports the message once with the number of items, and the algorithm ends early, naming the message (never the process). cgd-estimate-fails fails
  * the first probe of CGD's error estimate in its final work; cgd-ends-then-finalize ends a CGD early
  * whose error estimate is then skipped.
  */

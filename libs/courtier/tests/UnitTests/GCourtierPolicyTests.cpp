@@ -30,8 +30,7 @@
 /**
  * Tests of processBatch() on the thread-pool consumer, with the GFaultyContainer test double to
  * exhibit success, a clean error flag and throwing evaluations: a red means a slot is reported
- * otherwise than it ended, an error is retried more or less often than the policy says, or a batch
- * of which nothing could be evaluated is not given its one further round.
+ * otherwise than it ended, or an error is retried more or less often than the policy says.
  *
  * Filling a slot without a result is the submitter's business (Geneva's algorithm base, see its
  * tests); the consumer only reports.
@@ -472,43 +471,26 @@ TEST_CASE(
     CHECK(outcome.slots[3].state == SlotState::EVALUATED);
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity)
 TEST_CASE(
-    "courtier: a batch of which nothing could be evaluated is evaluated once more",
+    "courtier: a batch of which only errors came back is evaluated no more than its policy says",
     "[courtier][policy][retry]"
 ) {
-    // Guards against a fault of a whole batch (a backend call that failed once) ending the
-    // submitter's run although a second round would have succeeded.
+    // Guards against every failed single-item batch (a line search's probe, an error that is the
+    // evaluation's own) being evaluated again: an item is retried by its policy only. A call of a
+    // batch backend that failed as a whole is the batch consumer's to repeat.
     const auto consumer = std::make_shared<GStdThreadConsumerT<GFlakyItem>>();
-
-    SECTION("a batch that failed once is evaluated in its second round") {
-        std::vector<flaky_ptr> batch;
-        batch.reserve(4);
-        for(std::size_t i = 0; i < 4; ++i) {
-            batch.push_back(std::make_unique<GFlakyItem>(i, 1));
-        }
-        const GBatchOutcome outcome = consumer->processBatch(
-            std::span<flaky_ptr>(batch.data(), batch.size()),
-            GSubmissionPolicy::population()
-        );
-        CHECK_FALSE(outcome.anyUnresolved());
-        CHECK(std::ranges::all_of(batch, [](const flaky_ptr &p) { return p->is_processed(); }));
+    std::vector<flaky_ptr> batch;
+    batch.reserve(3);
+    for(std::size_t i = 0; i < 3; ++i) {
+        batch.push_back(std::make_unique<GFlakyItem>(i, 1)); // it would succeed a second time
     }
-
-    SECTION("a batch that keeps failing is reported after the one further round") {
-        std::vector<flaky_ptr> batch;
-        batch.reserve(3);
-        for(std::size_t i = 0; i < 3; ++i) {
-            batch.push_back(std::make_unique<GFlakyItem>(i, 100));
-        }
-        const GBatchOutcome outcome = consumer->processBatch(
-            std::span<flaky_ptr>(batch.data(), batch.size()),
-            GSubmissionPolicy::population()
-        );
-        REQUIRE(outcome.count(SlotState::ERROR_REPORTED) == 3);
-        for(const auto &slot : outcome.slots) {
-            CHECK(slot.attempts.size() == 2);
-        }
+    const GBatchOutcome outcome = consumer->processBatch(
+        std::span<flaky_ptr>(batch.data(), batch.size()),
+        GSubmissionPolicy::allValues()
+    );
+    REQUIRE(outcome.count(SlotState::ERROR_REPORTED) == 3);
+    for(const auto &slot : outcome.slots) {
+        CHECK(slot.attempts.size() == 1);
     }
 }
 

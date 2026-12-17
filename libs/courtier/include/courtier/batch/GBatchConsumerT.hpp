@@ -33,8 +33,10 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
+#include <exception>
 #include <filesystem>
 #include <memory>
 #include <span>
@@ -86,7 +88,8 @@ namespace Gem::Courtier::Batch {
  * A batch is evaluated as: the due slots are selected; every item must have the same dimension
  * and number of results (a batch that mixes them is refused); pack(); the problem constants (once
  * if they are static); the backend's evaluate(), timed as one window that every item reports as
- * its processing time; unpack(), where an item the backend wrote a failure for fails alone.
+ * its processing time, and called once more if it throws; unpack(), where an item the backend
+ * wrote a failure for fails alone.
  *
  * @tparam processable_type The work-item type
  * @tparam scalar_type The element of the parameters and the results (float or double)
@@ -335,9 +338,23 @@ private:
         };
 
         // The batch is evaluated at once, so its time is one window that every item of the batch
-        // reports as its processing time.
+        // reports as its processing time. A call that fails as a whole (it throws: a device that
+        // was busy, a program that could not start) is made once more with fresh buffers; a second
+        // failure reaches the submitter.
         const Gem::Common::GStopwatch evaluation;
-        backend_->evaluate(batch);
+        try {
+            backend_->evaluate(batch);
+        }
+        catch(...) {
+            GEM_LOGGER << "The call of the backend '" << backend_->name()
+                       << "' failed: " << Gem::Common::describeException(std::current_exception())
+                       << '\n'
+                       << "The batch is evaluated once more." << '\n'
+                       << GEM_WARNING;
+            std::ranges::fill(results_, scalar_type(0));
+            std::ranges::fill(failures_, std::string{});
+            backend_->evaluate(batch);
+        }
         const double evaluation_time = evaluation.elapsedSeconds();
 
         marshaller_->unpack(items, batch, evaluation_time);
