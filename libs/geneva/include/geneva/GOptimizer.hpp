@@ -157,6 +157,7 @@ public:
      */
     //! [coding-naming-example#1]
     [[nodiscard]] bool copyBestIndividualsOnly() const;
+    //! [coding-naming-example#1]
 
     /**
      * @brief The algorithms of the last run's chain that ended early, in the order of the chain:
@@ -167,7 +168,6 @@ public:
     [[nodiscard]] const std::vector<GEarlyEnd> &earlyEnds() const noexcept {
         return early_ends_;
     }
-    //! [coding-naming-example#1]
 
     /**
      * @brief Allows to add an optimization algorithm to the chain. An algorithm object that carries
