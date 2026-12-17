@@ -945,9 +945,9 @@ protected:
 
     /**
      * @brief Whether this algorithm needs every value of a submission to go on (a gradient descent,
-     * the simplex of Nelder-Mead, a scan): a slot without an evaluated individual then ends it early
+     * the simplex of Nelder-Mead): a slot without an evaluated individual then ends it early
      * (settleOutcome_()). Default: false -- a population-based algorithm goes on with copies of
-     * evaluated siblings in such slots.
+     * evaluated siblings in such slots, a parameter scan with gaps (leavesGaps_()).
      * @return true if the algorithm needs every value
      */
     [[nodiscard]] virtual bool needsEveryValue_() const {

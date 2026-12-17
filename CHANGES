@@ -1,11 +1,17 @@
 //------------------------------------------------------------------------------------------------------
 * Version 2.0.0-beta2 (in development)
 
-- Failing clients and time limits are the algorithm's submission policy (a block "submission" of
-  the settings of CGD and the EA): measured return times, copies of overdue items, a population
-  that goes on past its time limit with a share of its results; the consumer keys reclaim_lease
-  and give_up_window are gone. A client ends client_end_grace after the end of the run; an external
-  program can be ended by an output_silence_limit. Details: docs/CHANGES-2.0.md, section 5.
+- Failing clients and time limits are the algorithm's submission policy, a block "submission" of
+  every algorithm's settings (a setting of the job): measured return times per run, one copy of an
+  overdue item to another client, a population that goes on with 90 % of its results past its time
+  limit and takes the others as late returns, a scan that goes on with a gap; an item may be given
+  up (GIVE_UP) or overdue after a stated time (overdue_after); on_unresolved ends the algorithm or
+  the run. The numbers were measured with up to 400 websocket clients. No limit is below two
+  keep-alive intervals (30 s with the default ping). A waiting batch ends at a stop request, the
+  termination file and max_duration, and the run halts with its final checkpoint. The consumer
+  keys reclaim_lease, give_up_window and late_return_max_age are gone. A client ends
+  client_end_grace after the end of the run (exit code 0, also under MPI); an external program can
+  be ended by an output_silence_limit. Details: docs/CHANGES-2.0.md, section 5.
 
 //------------------------------------------------------------------------------------------------------
 * Version 2.0.0-beta1 "Puente de Santiago" - December 15, 2026
