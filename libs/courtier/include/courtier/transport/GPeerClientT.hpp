@@ -86,7 +86,7 @@ struct GPeerClientOptions {
     std::size_t prefetch_depth = 1;
     /**
      * m: how many of the items it holds the client evaluates at the same time; between 1 and
-     * prefetchDepth, else the client is refused when it is built
+     * prefetch_depth, else the client is refused when it is built
      */
     std::size_t parallel_evaluations = 1;
     /**
@@ -117,7 +117,6 @@ struct GPeerClientOptions {
      * so that the job ends with 0. Empty: nothing.
      */
     std::function<void()> before_leaving_process;
-    // NOLINTEND(readability-identifier-naming)
 };
 
 /******************************************************************************/
@@ -154,7 +153,9 @@ struct GPeerClientOptions {
  * removes the oldest PULL and every RESULT before it. When a connection is lost (a peer that was
  * opened and ends without RUN_ENDED and without a halt), the PULLs leave the list, the client
  * connects again and sends the RESULTs on the list once more after the HELLO. A result that
- * arrives twice is dropped by the server. When the client ends, what is on the list is dropped.
+ * arrives twice is dropped by the server, and one sent once more carries a mark in its head
+ * (resentMessage()), so that the server counts it as a duplicate where its batch has closed. When
+ * the client ends, what is on the list is dropped.
  *
  * Stop request. A stop request (a batch system's warning, Gem::Common::stopRequested()) is the
  * client's own halt (GBaseClientT::halt()): it takes no new work. An evaluation that fails while a
@@ -173,14 +174,14 @@ struct GPeerClientOptions {
  * the run directories that still exist, calls GPeerClientOptions::before_leaving_process (the MPI
  * client finalizes MPI) and leaves the process with exit code 0 on its own thread
  * (std::quick_exit: no destructors, which would wait for the evaluation). After a
- * server that was lost the process ends with a failure. A client that ends at its own
+ * server that was lost it leaves the same way, with a failure. A client that ends at its own
  * halt and then loses its server without the end of the run takes the run for over once the
  * reconnect limit has passed without a server. At its own halt (its time or item limit, a
  * close request) the client waits for its evaluations without end, since their results are still
  * wanted. One timer on the io thread (the halt poll's, which an ending client no longer needs).
  *
- * Limits. A client that has had no contact within GPeerClientOptions::firstContactLimit, or none
- * again within GPeerClientOptions::reconnectLimit of the end of the last connection with contact,
+ * Limits. A client that has had no contact within GPeerClientOptions::first_contact_limit, or none
+ * again within GPeerClientOptions::reconnect_limit of the end of the last connection with contact,
  * gives up (a terminal error); an open connection is not held against them. A connector that cannot
  * connect again (GConnectorI::reconnectable()) gets one attempt and one connection.
  *
@@ -191,9 +192,9 @@ struct GPeerClientOptions {
  * is longer than the transport carries, is returned as failed in the same way.
  *
  * Threads. The io thread runs the connection's handlers and keeps every book; it neither decodes
- * nor encodes an item. A message is decoded on a strand of the compute pool (one at a time, in
- * order), an item is evaluated on the pool -- at most m (parallelEvaluations) at a time, the rest
- * held, up to the depth n (prefetchDepth) -- and its RESULT is encoded there and handed back to the
+ * nor encodes an item (it rewrites only the head of a RESULT it sends once more). A message is decoded on a strand of the compute pool (one at a time, in
+ * order), an item is evaluated on the pool -- at most m (parallel_evaluations) at a time, the rest
+ * held, up to the depth n (prefetch_depth) -- and its RESULT is encoded there and handed back to the
  * io thread. With m below n the pool has one thread more than m, so that an item held ahead is
  * decoded while m are evaluated. Shared between threads: the halt flags of the base and the two
  * counters losses() and resultsResent().
@@ -283,9 +284,10 @@ private:
 
     /** @brief A message sent and not seen answered (see the class comment) */
     struct Entry {
-        GMessage bytes;    ///< The message, shared with the transport
-        bool pull = false; ///< A PULL; otherwise a RESULT
-        bool sent = false; ///< It has been handed to a connection
+        GMessage bytes;      ///< The message, shared with the transport
+        bool pull = false;   ///< A PULL; otherwise a RESULT
+        bool sent = false;   ///< It has been handed to a connection
+        bool marked = false; ///< A RESULT whose head says that it is sent once more
     };
 
     /** @brief A message as the decode strand hands it to the io thread */
@@ -338,7 +340,7 @@ private:
         std::cout.flush();
         std::cerr.flush();
         // NOLINTNEXTLINE(concurrency-mt-unsafe): the process ends here on purpose
-        std::quick_exit(EXIT_SUCCESS);
+        std::quick_exit(leave_code_);
     }
 
     //-------------------------------------------------------------------------
@@ -533,7 +535,7 @@ private:
                    << "No server within the limit ("
                    << std::chrono::duration_cast<std::chrono::duration<double>>(limit).count()
                    << " s, " << (contact_ever_ ? "after a loss" : "first contact")
-                   << "). This will terminate the client." << '\n'
+                   << "): the client ends" << '\n'
                    << GEM_LOGGING;
         run_over_ = contact_ever_; // after a loss the run is taken for over
         this->flagTerminalError();
@@ -652,7 +654,7 @@ private:
         if(const std::string mismatch = helloMismatch(hello); not mismatch.empty()) {
             GEM_LOGGER << "In " << options_.name << ":" << '\n'
                        << mismatch << '\n'
-                       << "This will terminate the client." << '\n'
+                       << "The client tells the server and ends." << '\n'
                        << GEM_LOGGING;
             // The server learns why: this client's HELLO goes before the close (GPeerI.hpp, rule 6)
             if(const auto peer = peer_.lock()) {
@@ -683,6 +685,14 @@ private:
         for(auto &entry : unanswered_) { // only RESULTs: the PULLs left at the loss
             if(entry.sent) {
                 n_results_resent_.fetch_add(1);
+                if(not entry.marked) {
+                    // The server may have read it on the lost connection: its head says so, and
+                    // the server counts it as a duplicate where it finds nothing to apply it to
+                    entry.bytes = makeMessage(
+                        Gem::Courtier::resentMessage<processable_type>(*entry.bytes, options_.mode)
+                    );
+                    entry.marked = true;
+                }
             }
             this->send_(entry);
         }
@@ -1008,10 +1018,14 @@ private:
                 self->io_context_.stop();
                 return;
             }
+            // As after the announced end, but a failure: the server was lost
             GEM_LOGGER << self->options_.name << ": the server was lost and " << self->computing_
                        << " evaluation(s) still run, which cannot be stopped: the client ends "
-                       << "its process" << '\n'
-                       << GEM_LOGEXIT(EXIT_FAILURE);
+                       << "its process with a failure" << '\n'
+                       << GEM_WARNING;
+            self->leave_process_ = true;
+            self->leave_code_ = EXIT_FAILURE;
+            self->io_context_.stop();
         });
     }
 
@@ -1045,7 +1059,7 @@ private:
            options.parallel_evaluations > options.prefetch_depth) {
             throw Gem::Common::GException(
                 Gem::Common::GErrorStreamer()
-                << "In " << options.name << ": Error!" << '\n'
+                << "In " << options.name << ": "
                 << "The client is to evaluate " << options.parallel_evaluations
                 << " items at the same time (parallel evaluations), but it holds at most "
                 << options.prefetch_depth << " (the prefetch depth). The parallel evaluations must "
@@ -1087,6 +1101,8 @@ private:
     bool run_announced_ = false; ///< The server announced the end of the run (RUN_ENDED)
     /// The run has ended and an evaluation cannot be stopped: run() leaves the process
     bool leave_process_ = false;
+    /// The exit code it leaves with (a failure: the server was lost)
+    int leave_code_ = EXIT_SUCCESS;
     clock::time_point run_started_at_;   ///< When run_() began
     clock::time_point last_contact_end_; ///< The end of the last connection with contact
     Gem::Common::Concurrency::GBackoff pauses_{

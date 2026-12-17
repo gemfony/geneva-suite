@@ -599,12 +599,12 @@ TEST_CASE(
         const auto connection =
             connect(consumer, server.executor(), client.executor(), &registry, PEER);
         REQUIRE(eventually([&] { return consumer.nSessions() == 1; }));
-        registry.markPeerHasBlob(PEER, blob);
-        REQUIRE(registry.peerHasBlob(PEER, blob));
+        registry.markPeerHas(PEER, blob);
+        REQUIRE(registry.peerHas(PEER, blob));
 
         connection.client->close(GPeerClose::NORMAL);
         REQUIRE(eventually([&] { return consumer.nSessions() == 0; }));
-        CHECK_FALSE(registry.peerHasBlob(PEER, blob));
+        CHECK_FALSE(registry.peerHas(PEER, blob));
     }
 }
 
@@ -653,13 +653,13 @@ TEST_CASE(
         consumer.offer({1, 2});
         connection.client->send(GFrameKind::PULL);
         REQUIRE(eventually([&] { return connection.client->count(GFrameKind::WORK) == 1; }));
-        registry.markPeerHasBlob(PEER, blob);
+        registry.markPeerHas(PEER, blob);
 
         const std::string result = connection.client->encode(GFrameKind::RESULT, 1);
         connection.client->sendBytes(result.substr(0, result.size() - 8)); // the payload is cut
         REQUIRE(eventually([&] { return consumer.nFailed() == 1; }));
         CHECK(consumer.nCheckedIn() == 0);
-        CHECK_FALSE(registry.peerHasBlob(PEER, blob));
+        CHECK_FALSE(registry.peerHas(PEER, blob));
 
         connection.client->send(GFrameKind::PULL); // the connection goes on
         REQUIRE(eventually([&] { return connection.client->count(GFrameKind::WORK) == 2; }));
@@ -692,7 +692,7 @@ TEST_CASE(
         consumer.offer({1});
         connection.client->send(GFrameKind::PULL);
         REQUIRE(eventually([&] { return connection.client->count(GFrameKind::WORK) == 1; }));
-        registry.markPeerHasBlob(PEER, blob);
+        registry.markPeerHas(PEER, blob);
 
         GCommandContainerT<GFaultyContainer> failed{GFrameKind::WORK};
         Gem::Courtier::GProcessingOutcome outcome;
@@ -701,7 +701,7 @@ TEST_CASE(
         Gem::Courtier::makeFailedResult(failed, failed.outcome(), "it could not be read");
         connection.client->sendBytes(Gem::Courtier::wireEncode(failed, nullptr, BIN));
         REQUIRE(eventually([&] { return consumer.nCheckedIn() == 1; }));
-        CHECK_FALSE(registry.peerHasBlob(PEER, blob));
+        CHECK_FALSE(registry.peerHas(PEER, blob));
         CHECK(consumer.nFailed() == 0);
 
         connection.client->close(GPeerClose::NORMAL);
@@ -860,4 +860,43 @@ TEST_CASE(
             .size() == 1
     );
     CHECK(log->messagesWith({"cannot"}).empty());
+}
+
+/******************************************************************************/
+/**
+ * A wake-up stands for an item. A parked session that serves nothing any more while its connection
+ * lives on -- its client is of another build and closes the connection itself -- still takes the
+ * item it is woken for and gives it back when it goes, which wakes the next parked session.
+ * Guards against a wake-up swallowed by such a session, which left the item pending while another
+ * session waited for it.
+ */
+TEST_CASE(
+    "GPeerSessionT: a session that serves nothing any more passes its wake-up on",
+    "[courtier][peer][session]"
+) {
+    GFakeConsumer consumer;
+    GIoThreads server;
+    GIoThreads client;
+    const auto first = connect(consumer, server.executor(), client.executor(), nullptr, 1);
+    const auto second = connect(consumer, server.executor(), client.executor(), nullptr, 2);
+    first.client->send(GFrameKind::PULL);
+    REQUIRE(eventually([&] { return consumer.nParked() == 1; }));
+    second.client->send(GFrameKind::PULL);
+    REQUIRE(eventually([&] { return consumer.nParked() == 2; }));
+
+    // The first client is of another build: its session serves nothing more, the client closes
+    GCommandContainerT<GFaultyContainer> hello{GFrameKind::NONE};
+    hello.setHello("0123456789abcdef-other", "", 0ms, "0.0.1-other");
+    first.client->sendBytes(Gem::Courtier::wireEncode(hello, nullptr, BIN));
+    std::this_thread::sleep_for(QUIET);
+
+    // One item: the first session, parked longest, is woken for it
+    consumer.offer({7});
+    first.client->close(GPeerClose::ERROR);
+    REQUIRE(eventually([&] { return second.client->count(GFrameKind::WORK) == 1; }));
+    CHECK(first.client->nFrames() == 0);
+    CHECK(consumer.nPending() == 0);
+
+    second.client->close(GPeerClose::NORMAL);
+    REQUIRE(eventually([&] { return consumer.nSessions() == 0; }));
 }

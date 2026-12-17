@@ -122,8 +122,8 @@ Courtier::GBatchOutcome runOverSockets(
         .ip = "127.0.0.1",
         .serialization_mode = BIN,
         .n_threads = 2,
-        .client_prefetch_depth = prefetch_depth,
     };
+    config.client_prefetch_depth = prefetch_depth;
     const auto consumer = std::make_shared<Courtier::GWebsocketConsumerT<GFaultyContainer>>(config);
     consumer->startServer();
     config.port = consumer->port(); // the server chose a free port; its clients are told
@@ -304,8 +304,8 @@ TEST_CASE(
         .ip = "127.0.0.1",
         .serialization_mode = BIN,
         .n_threads = 2,
-        .client_prefetch_depth = 3,
     };
+    config.client_prefetch_depth = 3;
     CHECK(mostAtOnce(config) == 1);
 
     config.client_parallel_evaluations = 2;
@@ -515,8 +515,8 @@ TEST_CASE(
             .ip = "127.0.0.1",
             .serialization_mode = BIN,
             .n_threads = 2,
-            .client_prefetch_depth = prefetch_depth,
         };
+        config.client_prefetch_depth = prefetch_depth;
         auto consumer = std::make_shared<Courtier::GWebsocketConsumerT<GFaultyContainer>>(config);
         consumer->startServer();
         config.port = consumer->port(); // the server chose a free port; its clients are told

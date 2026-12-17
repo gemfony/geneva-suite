@@ -66,8 +66,8 @@
  * transports; each implementation (and the in-process pair of the tests) is checked against them.
  * "The role" is whoever installed the handlers: the server's session or the client.
  *
- *  1. **Two phases.** Nothing is reported before GPeerI::start(); onOpen precedes any onMessage.
- *     A peer that cannot be opened reports onClosed (GPeerEnd::FAILED) without onOpen.
+ *  1. **Two phases.** Nothing is reported before GPeerI::start(); on_open precedes any on_message.
+ *     A peer that cannot be opened reports on_closed (GPeerEnd::FAILED) without on_open.
  *  2. **One executor, serialized.** send() and setKeepAlive() are called on the
  *     peer's executor; abort() only at teardown (see there); close() and executor() from any thread; start() from any thread, once, before
  *     anything else. start() puts its work on the executor, and a close() made from any thread
@@ -82,13 +82,13 @@
  *     send() is posted to the executor, not reported inline: the role's member function that
  *     called send() is still on the stack.
  *  4. **Ownership.** Pending work on the executor owns the peer; the peer owns the role through
- *     its handlers and drops them after onClosed; the role refers to the peer weakly. A peer keeps
+ *     its handlers and drops them after on_closed; the role refers to the peer weakly. A peer keeps
  *     its executor's context busy (it has work pending there) from start() until it has ended,
  *     also when the transport works on threads of its own (it holds work on the handlers'
  *     context, as GWebsocketPeer does).
- *  5. **onClosed at most once**, and exactly once while the executor runs. A peer whose pending
+ *  5. **on_closed at most once**, and exactly once while the executor runs. A peer whose pending
  *     work is discarded with its context ends without it. A role therefore releases what it holds
- *     in its destructor, never in onClosed.
+ *     in its destructor, never in on_closed.
  *  6. **A close sends what was handed over before it.** Messages handed to send() before close()
  *     are written, in order, before the close, and what the close says (GPeerClose) goes with it.
  *     After close() a send() is dropped. What arrives after close() has been called is still
@@ -102,7 +102,7 @@
  *     of the tests) may open on the role's executor. Either way, a role that asks for the close
  *     before its end has opened is told nothing but the end (rule 1); a role whose end has opened
  *     is told of the open and of what was read before its close went out, also when its close()
- *     came before onOpen had run. A close proves nothing about what the other end received: nothing
+ *     came before on_open had run. A close proves nothing about what the other end received: nothing
  *     waits for an answer to it, and the server's lease puts back what a client held. "Before" is
  *     the order of the calls: a send() that has returned before close() is called (on the same
  *     thread, or ordered by the role); a send() on the executor and a close() from another thread
@@ -177,6 +177,24 @@ constexpr auto gem_enum_names(GPeerClose) {
     );
 }
 
+/**
+ * @brief What a close says, as the one byte a transport that has no close of its own sends (MPI,
+ * MQTT) @param how What the close says @return The byte
+ */
+[[nodiscard]] constexpr char closeByte(GPeerClose how) noexcept {
+    return static_cast<char>(std::to_underlying(how));
+}
+
+/**
+ * @brief What a close byte (closeByte()) says. A byte this end does not know says ERROR: the other
+ * end gave up, for a reason this end cannot name.
+ * @param byte The byte, as read @return What the close says
+ */
+[[nodiscard]] constexpr GPeerClose closeFromByte(char byte) noexcept {
+    return Gem::Common::enumFromNumber<GPeerClose>(static_cast<unsigned char>(byte))
+        .value_or(GPeerClose::ERROR);
+}
+
 /******************************************************************************/
 /**
  * What a role (the server's session, or the client) wants to be told by its peer. All three are
@@ -193,7 +211,6 @@ struct GPeerHandlers {
      * if none arrived. The third is a description for the log.
      */
     Gem::Common::GMoveOnlyFunctionT<void(GPeerEnd, GPeerClose, std::string_view)> on_closed;
-    // NOLINTEND(readability-identifier-naming)
 };
 
 /******************************************************************************/
@@ -221,7 +238,7 @@ public:
 
     /**
      * @brief Sends one complete message. On the executor. Messages arrive in the order they were
-     * sent; one handed over before onOpen or after close() is dropped. The transport shares the
+     * sent; one handed over before on_open or after close() is dropped. The transport shares the
      * message with the caller and never changes it; it may hold it until it has been written.
      */
     virtual void send(GMessage) = 0;
@@ -239,8 +256,8 @@ public:
      * been sent. For teardown only: called when no thread runs a handler of the peer or does its
      * I/O any more -- on a client after its executor's context has stopped running (rule 7: the
      * connector's peers do their I/O there). A listener's peers are not aborted: endWork() lets
-     * them go. Calls onClosed itself (if the peer has not ended) and drops the handlers. A peer
-     * aborted before the work of its start() has run does not open afterwards. What onClosed
+     * them go. Calls on_closed itself (if the peer has not ended) and drops the handlers. A peer
+     * aborted before the work of its start() has run does not open afterwards. What on_closed
      * then says: CLOSED_HERE for a peer that had not ended, whatever was called before (the
      * teardown is this end's own end); for a peer that had ended and whose report had not run,
      * the end it had found.
@@ -323,7 +340,7 @@ public:
     /**
      * @brief Ends the transport's own work (rule 7). Called once, by the shell, when no handler
      * runs any more (after the executor's threads have been joined) and before the executor's
-     * context is destroyed. Peers that have not ended are let go without onClosed (rule 5).
+     * context is destroyed. Peers that have not ended are let go without on_closed (rule 5).
      * Afterwards the listener holds nothing that refers to that context (no executor, no strand,
      * no handler): the context is destroyed before the listener.
      */

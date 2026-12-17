@@ -1504,6 +1504,13 @@ public:
     void parseKnownOptions(int argc, char **argv);
     /** @brief Whether the last parse found the option on the command line, not its default */
     [[nodiscard]] bool givenExplicitly(std::string const &option_name) const;
+
+    /**
+     * @brief Records that the configuration-file key @p former is called @p key now: a file that
+     * still holds the former key is refused (or, with unknown keys allowed, warned about) with the
+     * new name
+     */
+    void registerFormerKey(std::string former, std::string key);
     /**
      * @brief Starts a section of the help text: the command-line options registered from now on
      * are listed under @p caption, the hidden ones (--show_all) under @p hidden_caption if given
@@ -2157,6 +2164,8 @@ private:
         bool do_rewrite,
         std::string const &rewrite_header = ""
     );
+    /// The keys of earlier versions, each with its name now (registerFormerKey())
+    std::map<std::string, std::string> former_keys_;
     /** @brief The top-level keys the registered parameters occupy, each with the keys of its group */
     [[nodiscard]] std::map<std::string, std::vector<std::string>> knownConfigKeys_() const;
     /**

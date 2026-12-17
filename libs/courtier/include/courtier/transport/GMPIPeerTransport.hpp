@@ -52,11 +52,11 @@
 #include <boost/asio/strand.hpp>
 
 // Geneva headers go here
+#include "common/concurrency/GCompletionLatch.hpp"
 #include "common/concurrency/GThreadGroup.hpp"
-#include "common/concurrency/GThreadSafeKeyedStoreT.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/GWireSerializationContext.hpp" // GWirePeerId
-#include "courtier/transport/GIoContext.hpp"
+#include "courtier/transport/GIoThreads.hpp"
 #include "courtier/transport/GMPICallsI.hpp"   // the MPI calls, behind an interface
 #include "courtier/transport/GMPIPollCore.hpp" // the poll that receives for every peer
 #include "courtier/transport/GPeerI.hpp"       // the interfaces
@@ -107,7 +107,7 @@
  *    overtake or fall behind.
  *  - The greeting goes out before anything an end on the submitter sends (start() greets before it
  *    hands the ends to the shell); a client's end drops a message of the role that comes before it,
- *    with a warning, and stays open (GPeerI.hpp, rule 1: nothing reaches the role before onOpen).
+ *    with a warning, and stays open (GPeerI.hpp, rule 1: nothing reaches the role before on_open).
  *  - Every way an end ends tells the other rank once (tellOther_()), unless it knows: a client
  *    without a keep-alive would otherwise wait for ever. A new way to end must go through
  *    finish_() after tellOther_(), or through endOfWork() before the poll's shutdown(). After
@@ -212,7 +212,7 @@ public:
 
     /** @brief One message from the other rank, on the strand */
     void received(int, std::string &&) override;
-    /** @brief The poll lets go: the handlers are dropped without onClosed */
+    /** @brief The poll lets go: the handlers are dropped without on_closed */
     void discard() override;
     /** @brief The poll has failed: the end reports GPeerEnd::FAILED */
     void pollFailed(const std::string &) override;
@@ -360,8 +360,7 @@ private:
     std::shared_ptr<GMPICallsI> calls_; ///< The MPI calls on courtier's communicator
     GMPIPeerOptions options_;           ///< How the peers and the poll are set up
 
-    GIoContext poll_context_; ///< Where the poll runs
-    std::optional<boost::asio::executor_work_guard<GIoContext::executor_type>> work_guard_;
+    GIoThreads poll_; ///< Where the poll runs, on a thread of its own
     /**
      * Made by start(); declared after its context. Touched by the owner's calls only, one at a
      * time (GListenerI)
@@ -369,14 +368,12 @@ private:
     std::shared_ptr<GMPIPollCore> core_;
 
     on_peer_type on_peer_; ///< Set by start(), called on the poll's thread, dropped by endWork()
-    /// The calls of on_peer that have been posted and have not returned, by rank (stop() waits)
-    Gem::Common::Concurrency::GThreadSafeKeyedStoreT<GWirePeerId, bool> on_peer_calls_;
+    /// The calls of on_peer that have been posted and have not returned (stop() waits for them)
+    Gem::Common::Concurrency::GCompletionLatch on_peer_calls_;
     /// The peers made by start(), to be told the end of the work (tellEnds_()); start() and endWork()
     std::vector<std::weak_ptr<GMPIPeer>> peers_;
 
-    Gem::Common::Concurrency::GThreadGroup thread_; ///< The poll's thread
-    std::atomic<bool> running_{false};              ///< The poll's thread runs
-    std::atomic<bool> stopped_{false};              ///< stop() was called
+    std::atomic<bool> stopped_{false}; ///< stop() was called
 };
 
 /******************************************************************************/

@@ -80,7 +80,8 @@ public:
      * @brief Evaluates the whole batch: writes batch.n_results results per item into
      * batch.results and, for an item it could not evaluate, the reason into batch.failures. A
      * backend that cannot evaluate the batch at all throws; the consumer calls it once more, with
-     * fresh result buffers, and the batch's submitter gets the exception of a second failure.
+     * fresh result buffers, and after a second failure fails every item of the batch with its
+     * reason.
      * @param batch The packed batch and the buffers of its results
      */
     virtual void evaluate(const BatchView<scalar_type> &batch) = 0;

@@ -540,6 +540,34 @@ void submit(consumer_type &consumer, std::vector<item_ptr> &batch) {
     consumer.processBatch(std::span<item_ptr>(batch.data(), batch.size()), policy);
 }
 
+/**
+ * @brief Submits @p batch to @p consumer without a retry and says why it could not be evaluated
+ * @param consumer The consumer
+ * @param batch The batch
+ * @return The error every slot reported (empty if every item was evaluated); a slot whose error
+ *         differs from the first is reported as "slots differ"
+ */
+template <typename consumer_type>
+std::string failureOf(consumer_type &consumer, std::vector<item_ptr> &batch) {
+    const Gem::Courtier::GBatchOutcome outcome = consumer.processBatch(
+        std::span<item_ptr>(batch.data(), batch.size()),
+        Gem::Courtier::waitForAll()
+    );
+    if(outcome.count(Gem::Courtier::SlotState::EVALUATED) == outcome.slots.size()) {
+        return {};
+    }
+    std::string first = outcome.slots.front().attempts.empty()
+                          ? std::string("no attempt")
+                          : outcome.slots.front().attempts.front().message;
+    for(const auto &slot : outcome.slots) {
+        if(slot.state != Gem::Courtier::SlotState::ERROR_REPORTED || slot.attempts.empty() ||
+           slot.attempts.front().message != first) {
+            return "slots differ";
+        }
+    }
+    return first;
+}
+
 } /* anonymous namespace */
 
 TEST_CASE(
@@ -733,8 +761,8 @@ TEST_CASE(
         std::make_unique<GRowsBackend>()
     );
     std::vector<item_ptr> batch = makeBatch(2, 1); // one result, then two
-    CHECK_THROWS_WITH(
-        submit(consumer, batch),
+    CHECK_THAT(
+        failureOf(consumer, batch),
         ContainsSubstring("item 1 has 1 parameters and 2 results, item 0 1 and 1")
     );
     CHECK_FALSE(marshaller->packed);
@@ -817,13 +845,7 @@ TEST_CASE(
     );
     const auto failure_of_a_batch = [&consumer] {
         std::vector<item_ptr> batch = makeBatch(2, 1);
-        try {
-            submit(consumer, batch);
-        }
-        catch(const std::exception &e) {
-            return std::string(e.what());
-        }
-        return std::string();
+        return failureOf(consumer, batch);
     };
 
     CHECK_THAT(failure_of_a_batch(), ContainsSubstring("the stand-in cannot be initialized"));
@@ -937,8 +959,9 @@ TEST_CASE(
 
 /******************************************************************************/
 // A call of the backend that fails as a whole (it throws) is made once more before the submitter
-// sees the batch; a second failure reaches the submitter. Guards against one busy device ending a
-// run, and against a backend that keeps failing being called for ever.
+// sees the batch; a second failure fails the items with its reason, and the submitter's policy
+// decides about them. Guards against one busy device ending a run, against a backend that keeps
+// failing being called for ever, and against a consumer that ends its submitter by throwing.
 TEST_CASE(
     "courtier(batch): a backend call that fails as a whole is made once more",
     "[courtier][batch]"
@@ -957,12 +980,12 @@ TEST_CASE(
         CHECK(consumer.activeBackendName() == "failing-calls");
         CHECK(watch->calls() == 2);
     }
-    SECTION("two failed calls: the submitter gets the exception") {
+    SECTION("two failed calls: the items fail with the reason") {
         GBatchConsumerT<GFaultyContainer, double> consumer(
             std::make_shared<GLifecycleMarshaller>(2),
             std::make_unique<GFailingCallsBackend>(2)
         );
         std::vector<item_ptr> batch = makeBatch(3, 5);
-        CHECK_THROWS_WITH(submit(consumer, batch), ContainsSubstring("the device was busy"));
+        CHECK_THAT(failureOf(consumer, batch), ContainsSubstring("the device was busy"));
     }
 }

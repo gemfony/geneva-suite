@@ -555,11 +555,11 @@ TEST_CASE(
 
 /******************************************************************************/
 /**
- * endWork() lets the open connections go without onClosed (GListenerI::endWork(), rule 5): the
+ * endWork() lets the open connections go without on_closed (GListenerI::endWork(), rule 5): the
  * handlers are dropped, and with them what they hold.
  */
 TEST_CASE(
-    "GWebsocketListener: endWork lets open connections go without onClosed",
+    "GWebsocketListener: endWork lets open connections go without on_closed",
     "[courtier][websocket][transport]"
 ) {
     // The shell's context, as GPeerConsumerT keeps it: its thread is joined before endWork(), the

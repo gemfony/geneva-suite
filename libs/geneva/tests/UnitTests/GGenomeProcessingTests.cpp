@@ -1105,7 +1105,7 @@ TEST_CASE(
         CHECK_NOTHROW(batch[0]->completeProcessing({GIndividualProcessingResult(12.)}));
     }
 
-    SECTION("a failing backend reaches the submitter; the items are begun again when resubmitted") {
+    SECTION("a failing backend fails the items; they are begun again when resubmitted") {
         GBatchConsumerT<GGenome, double> failing(
             std::make_shared<GGenomeMarshallerT<double>>(),
             std::make_unique<Gem::Tests::GFailingBackend>()
@@ -1115,15 +1115,24 @@ TEST_CASE(
                 std::make_shared<Gem::Tests::GParameterSettingPreProcessor>()
             );
         }
-        CHECK_THROWS_WITH(
-            failing.processBatch(batch, GSubmissionPolicy::allValues()),
-            Catch::Matchers::ContainsSubstring("device failed")
-        );
+        const Gem::Courtier::GBatchOutcome outcome =
+            failing.processBatch(batch, GSubmissionPolicy::allValues());
+        CHECK(outcome.count(Gem::Courtier::SlotState::ERROR_REPORTED) == batch.size());
+        for(const auto &slot : outcome.slots) {
+            REQUIRE(slot.attempts.size() == 1);
+            CHECK_THAT(
+                slot.attempts.front().message,
+                Catch::Matchers::ContainsSubstring("device failed")
+            );
+        }
         for(const auto &item : batch) {
-            CHECK(item->processingStatus() == ProcessingStatus::DO_PROCESS); // begun, not done
+            CHECK(item->processingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
         }
 
         // Un-submitted and submitted again, an item is not begun any more
+        for(auto &item : batch) {
+            item->set_processing_status(ProcessingStatus::DO_PROCESS);
+        }
         batch[0]->set_processing_status(ProcessingStatus::UNPROCESSED);
         batch[0]->set_processing_status(ProcessingStatus::DO_PROCESS);
         CHECK_THROWS_AS(

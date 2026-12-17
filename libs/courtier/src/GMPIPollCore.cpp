@@ -74,19 +74,13 @@ GMPIPollCore::GMPIPollCore(
   , ended_ranks_(receivers_.size(), false)
   , keep_alive_(timing.keep_alive)
   , life_(receivers_.size()) {
-    if(not calls_) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer() << "No calls to MPI were given" << '\n'
-        );
-    }
+    Gem::Common::checkThat(calls_ != nullptr, "No calls to MPI were given");
     // The pauses were checked by pause_'s constructor (GBackoff::check())
-    if(timing_.rounds < 1 || timing_.drain_grace.count() < 0 || timing_.keep_alive.count() < 0) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "The timing is not usable: it needs at least one round, and a drain grace and a "
-            << "keep-alive interval that are not negative" << '\n'
-        );
-    }
+    Gem::Common::checkThat(
+        timing_.rounds >= 1 && timing_.drain_grace.count() >= 0 && timing_.keep_alive.count() >= 0,
+        "The timing is not usable: it needs at least one round, and a drain grace and a ",
+        "keep-alive interval that are not negative"
+    );
 }
 
 /******************************************************************************/
@@ -128,12 +122,13 @@ void GMPIPollCore::addReceiver(int rank, std::shared_ptr<GMPIPollReceiverI> rece
     else if(receivers_[static_cast<std::size_t>(rank)]) {
         refusal = "the rank has a receiver already";
     }
-    if(refusal != nullptr) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "A receiver for rank " << rank << " cannot be added: " << refusal << '\n'
-        );
-    }
+    Gem::Common::checkThat(
+        refusal == nullptr,
+        "A receiver for rank ",
+        rank,
+        " cannot be added: ",
+        refusal
+    );
     const auto index = static_cast<std::size_t>(rank);
     receiver_executors_[index] = receiver->executor();
     receivers_[index] = std::move(receiver);
@@ -199,12 +194,14 @@ void GMPIPollCore::setKeepAlive(std::chrono::milliseconds interval) {
  */
 void GMPIPollCore::startSend(int rank, int tag, std::shared_ptr<const std::string> message) {
     Gem::Common::checkThat(message != nullptr, "A send to rank ", rank, " has no message");
-    if(not this->validRank_(rank)) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer() << "Rank " << rank << " is not one of the " << size_
-                                          << " ranks of the communicator" << '\n'
-        );
-    }
+    Gem::Common::checkThat(
+        this->validRank_(rank),
+        "Rank ",
+        rank,
+        " is not one of the ",
+        size_,
+        " ranks of the communicator"
+    );
     // Counted in before the end is looked at, and out on every way out of this call. shutdown()
     // sets its flag before it looks at the count (both sequentially consistent): either this call
     // sees the flag, or shutdown() sees the call and waits for it.

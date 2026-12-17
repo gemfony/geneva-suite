@@ -79,7 +79,10 @@
         "interval": {
             "comment": [
                 "-1: at every improvement, 0: never. The number of iterations after which",
-                "a checkpoint is written"
+                "a checkpoint is written. With checkpoints on, an algorithm that needs every",
+                "value (gradient descent, Nelder-Mead) and the parameter scan copy themselves",
+                "before every iteration, their population included, so that a halt drops the",
+                "iteration and the final checkpoint holds the state before it"
             ],
             "default": 0,
             "value": 0
@@ -237,8 +240,9 @@
         },
         "overdue_after": {
             "comment": [
-                "null: the estimate from the return times. A time in milliseconds after which an",
-                "item is overdue; an item still open after its copies at that time is given up"
+                "null: the estimate from the return times. A time, as hh:mm:ss, mm:ss or seconds,",
+                "after which an item is overdue; an item still open after its copies at that time is",
+                "given up"
             ],
             "default": null,
             "value": null

@@ -215,6 +215,31 @@ TEST_CASE(
 }
 
 /******************************************************************************/
+// An item that is set due again (a retry of a failed evaluation) forgets what was observed of the
+// failed external program of its earlier attempt, as it forgets that attempt's error text. Guards
+// against a retry whose own report carries the exit code and signal of the attempt before it.
+TEST_CASE(
+    "GProcessable::set_processing_status(): a retry forgets the earlier program failure",
+    "[proc][status]"
+) {
+    GStatusProbeContainer c(GStatusProbeContainer::Mode::FLAG_ERROR);
+    CHECK_THROWS_AS(c.process(), GProcessingException);
+    GProcessingOutcome failed = c.processingOutcome();
+    failed.program_exit_code = 3;
+    failed.program_signal = 9;
+    failed.program_output_tail = "the end of its output";
+    c.applyProcessingOutcome(failed);
+    REQUIRE(c.processingOutcome().program_exit_code == 3);
+
+    c.set_processing_status(ProcessingStatus::DO_PROCESS);
+    const GProcessingOutcome retried = c.processingOutcome();
+    CHECK(retried.error_descriptions.empty());
+    CHECK_FALSE(retried.program_exit_code.has_value());
+    CHECK_FALSE(retried.program_signal.has_value());
+    CHECK(retried.program_output_tail.empty());
+}
+
+/******************************************************************************/
 // The names of courtier's enums (gem_enum_names()): every name is pinned, as logs and messages quote
 // them, and each name leads back to its value.
 TEST_CASE("courtier's enums: every value has its name", "[proc][status][names]") {

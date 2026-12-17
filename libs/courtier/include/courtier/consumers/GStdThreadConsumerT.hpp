@@ -41,6 +41,7 @@
 
 // Geneva headers (reused from the common library)
 #include "common/GStopwatch.hpp"
+#include "common/GWaitEnd.hpp"
 #include "common/concurrency/GThreadPool.hpp"
 #include "courtier/GBaseConsumerT.hpp"
 #include "courtier/consumers/GStdThreadConsumerConfig.hpp"
@@ -50,7 +51,7 @@ namespace Gem::Courtier {
 /******************************************************************************/
 /**
  * A local, multi-threaded consumer. Each round's items are evaluated concurrently on a
- * Gem::Common::Concurrency::GThreadPool. A local evaluation never goes MISSING -- it either succeeds
+ * Gem::Common::Concurrency::GThreadPool. A local evaluation never goes missing -- it either succeeds
  * (PROCESSED) or, when the item's processing throws, is funnelled by
  * GProcessingContainerT::process() into the item's EXCEPTION_CAUGHT status (the throw is caught
  * here so it never escapes the worker thread). Reconciliation against the policy is inherited
@@ -84,10 +85,10 @@ public:
     /**
      * @brief Process-wide count of how many thread-pool consumers (of this work-item type) have ever
      * been constructed. Each instance owns its own GThreadPool, so this also counts the worker pools
-     * built. The single-shared-consumer goal is that every submitter needing this KIND and given no
-     * consumer converges on ONE shared instance, so a whole process (even with nested submitters,
-     * as in a user such as Geneva's EA-in-EA) builds exactly one; the count is the observable for
-     * that invariant. Lightweight (one relaxed atomic add per ctor).
+     * built. The single-shared-consumer goal is that every submitter needing this kind and given no
+     * consumer converges on one shared instance, so a whole process (even with nested submitters,
+     * as in a user such as Geneva's EA-in-EA) builds exactly one, and tests check that by this
+     * count. One relaxed atomic add per construction.
      * @return A reference to the process-wide construction counter.
      */
     static std::atomic<std::size_t> &instances_constructed() {
@@ -103,10 +104,10 @@ protected:
      * An item that has not begun when the producer's wait end is reached (policy.wait_end) is not
      * evaluated: it stays DO_PROCESS, outstanding.
      *
-     * Delegates the fork/join to GThreadPool::blocking_for_each, which waits on a PER-BATCH latch rather
+     * Delegates the fork/join to GThreadPool::blocking_for_each, which waits on a per-BATCH latch rather
      * than GThreadPool::wait() (a global drain barrier): the pool is shared, so several submitters can
      * submit concurrently (the fan-in case -- e.g. a user such as Geneva's meta-optimization over a
-     * population of inner algorithms), and each must wait for ONLY its own items, not the whole
+     * population of inner algorithms), and each must wait for only its own items, not the whole
      * pool.
      *
      * @param items The work items of one round; each is evaluated on the shared pool and the call blocks until all have finished
@@ -125,16 +126,18 @@ protected:
         // An item that has not begun when the producer's wait ends is left outstanding; a time
         // limit of the policy has no effect here: an evaluation in this process cannot be left
         // behind
-        const Gem::Courtier::WaitEnd &wait_end = policy.wait_end;
+        // The workers ask before every item; the termination file is looked at once per interval
+        const Gem::Common::GWaitEndSampler wait_end(policy.wait_end);
         this->sayTimeFieldsHaveNoEffect_("thread pool");
         const Gem::Common::GStopwatch waited;
-        std::chrono::milliseconds interval{0};
+        auto intervals = this->lineIntervals_();
+        bool first_call = true;
         const auto still_running = [&](std::size_t open) {
-            if(interval.count() != 0) {
+            if(not first_call) {
                 this->sayStillRunning_("thread pool", items.size(), open, waited.elapsed());
             }
-            interval = this->nextLineInterval(interval);
-            return interval;
+            first_call = false;
+            return std::chrono::duration_cast<std::chrono::milliseconds>(intervals.next());
         };
         pool_.blocking_for_each(
             items,

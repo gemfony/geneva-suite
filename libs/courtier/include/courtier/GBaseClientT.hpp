@@ -64,8 +64,6 @@ namespace Gem::Courtier {
  * set with setItemProcessor() takes the place of that call for every item that is due.
  *
  * @tparam processable_type The work-item type the client retrieves, processes and returns (must derive GProcessable)
- *
- * TODO: Identify this client with a UUID
  */
 template <typename processable_type>
 class GBaseClientT {
@@ -240,7 +238,8 @@ protected:
     /**
 	  * @brief Increments the processing counter.
 	  *
-	  * We do not use atomics, as only one processing step is supposed to run at the same time.
+	  * Called on the one thread that keeps the client's books (a networked client's io thread),
+	  * so the count needs no atomic.
 	  */
     void incrementProcessingCounter() {
         processed_++;
@@ -272,7 +271,7 @@ protected:
 	  */
     bool halt() {
         // The transports poll this once per second (halt timer), so the reason is logged only
-        // ONCE -- otherwise every poll after the condition triggers would repeat the line.
+        // once -- otherwise every poll after the condition triggers would repeat the line.
         const auto halt_once = [this](const char *reason) {
             if(not halt_logged_) {
                 halt_logged_ = true;
@@ -368,7 +367,7 @@ private:
     std::atomic<bool> terminal_error_{false}; ///< Indicates whether a terminal error was received
     std::atomic<bool> close_requested_{
         false
-    }; ///< Indicates whether a the termination was requested by the server
+    }; ///< Indicates whether the termination was requested by the server
     bool halt_logged_ = false; ///< Ensures the halt reason is logged only once (halt() is polled)
 
     /// Processes a due item in place of its process(); empty: the item's process()

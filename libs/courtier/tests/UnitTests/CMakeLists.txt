@@ -400,7 +400,7 @@ ADD_TEST(NAME GCourtierClientEndGrace_function-lost
 		COMMAND ${CMAKE_COMMAND}
 			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=function-lost"
 			-DEXPECT_EXIT=1
-			"-DEXPECT=the run is taken for over;the server was lost and"
+			"-DEXPECT=the run is taken for over;the server was lost and;the client has ended. Processed"
 			"-DREFUSE=the client returned"
 			-DLIMIT=60
 			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)

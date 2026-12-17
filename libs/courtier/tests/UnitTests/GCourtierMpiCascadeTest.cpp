@@ -1608,9 +1608,9 @@ WebsocketRun runOverWebsocket(
         .ip = "127.0.0.1",
         .serialization_mode = Gem::Common::SerializationMode::BINARY,
         .n_threads = 2,
-        .client_prefetch_depth = 2,
-        .client_parallel_evaluations = 2,
     };
+    config.client_prefetch_depth = 2;
+    config.client_parallel_evaluations = 2;
     const auto consumer =
         std::make_shared<Courtier::GWebsocketConsumerT<Courtier::GFaultyContainer>>(config);
     consumer->startServer();
@@ -1752,6 +1752,12 @@ MpiClientRun runAsMpiClient(
             config.client_prefetch_depth,
             config.client_parallel_evaluations
         )
+    );
+    // A lead's members take no part in courtier's protocol: the lead's client does not leave its
+    // process while a round runs, which would leave them waiting
+    report.check(
+        Courtier::mpiEnvironment()->othersOutsideProtocol(),
+        "a lead sees no processes outside courtier's protocol"
     );
     std::atomic<bool> client_threw{false};
     {

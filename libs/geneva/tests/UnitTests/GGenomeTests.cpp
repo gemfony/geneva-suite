@@ -2023,7 +2023,7 @@ TEST_CASE(
     }
     // The layout was interned once and peer 1 is recorded as holding it.
     CHECK(server_reg.size() == 1);
-    CHECK(server_reg.peerHasBlob(1, widOf(a)));
+    CHECK(server_reg.peerHas(1, widOf(a)));
     // The id-only item is materially smaller (the whole O(groups) layout dropped to a 16-byte id).
     CHECK(s_second.size() < s_first.size());
 
@@ -2624,8 +2624,8 @@ TEST_CASE(
         .ip = "127.0.0.1",
         .serialization_mode = BIN,
         .n_threads = 2,
-        .client_prefetch_depth = 4,
     };
+    config.client_prefetch_depth = 4;
     auto const consumer = std::make_shared<Courtier::GWebsocketConsumerT<GGenome>>(config);
     consumer->startServer();
     config.port = consumer->port(); // the server chose a free port; its clients are told
@@ -2714,8 +2714,8 @@ TEST_CASE(
         .ip = "127.0.0.1",
         .serialization_mode = BIN,
         .n_threads = 2,
-        .client_prefetch_depth = 4,
     };
+    config.client_prefetch_depth = 4;
     auto const consumer = std::make_shared<Courtier::GWebsocketConsumerT<GGenome>>(config);
     consumer->startServer();
     config.port = consumer->port(); // the server chose a free port; its clients are told
@@ -2802,8 +2802,8 @@ TEST_CASE(
         .ip = "127.0.0.1",
         .serialization_mode = BIN,
         .n_threads = 2,
-        .client_prefetch_depth = 4,
     };
+    config.client_prefetch_depth = 4;
     auto const consumer = std::make_shared<Courtier::GWebsocketConsumerT<GGenome>>(config);
     consumer->setInternedBlobCapacity(2); // below the 4 distinct layouts -> eviction is forced
     consumer->startServer();
@@ -3050,8 +3050,8 @@ TEST_CASE(
         .ip = "127.0.0.1",
         .serialization_mode = BIN,
         .n_threads = 2,
-        .client_prefetch_depth = 2,
     };
+    config.client_prefetch_depth = 2;
     auto const consumer = std::make_shared<Courtier::GWebsocketConsumerT<GGenome>>(config);
     consumer->startServer();
     config.port = consumer->port(); // the server chose a free port; its clients are told
@@ -3139,8 +3139,8 @@ TEST_CASE(
         .ip = "127.0.0.1",
         .serialization_mode = BIN,
         .n_threads = 2,
-        .client_prefetch_depth = 2,
     };
+    config.client_prefetch_depth = 2;
     auto const consumer = std::make_shared<Courtier::GWebsocketConsumerT<GGenome>>(config);
     consumer->startServer();
     config.port = consumer->port(); // the server chose a free port; its client is told
@@ -3256,8 +3256,8 @@ TEST_CASE(
         .ip = "127.0.0.1",
         .serialization_mode = BIN,
         .n_threads = 4,
-        .client_prefetch_depth = 4,
     };
+    config.client_prefetch_depth = 4;
     auto const consumer = std::make_shared<Courtier::GWebsocketConsumerT<GGenome>>(config);
     consumer->startServer();
     config.port = consumer->port(); // the server chose a free port; its clients are told

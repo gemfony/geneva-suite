@@ -53,6 +53,7 @@
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
 #include "common/GProviderT.hpp"
+#include "common/GScopeExitT.hpp"
 #include "common/GSettings.hpp"
 #include "common/GStopwatch.hpp"              // GStopwatch, the time of a batch
 #include "common/concurrency/GThreadPool.hpp" // the one evaluation thread
@@ -71,7 +72,7 @@ namespace Gem::Courtier::Batch {
  * problem's marshaller (GEvaluationMarshallerIT: pack, unpack) and the backend
  * (GEvaluationBackendIT: evaluate), and owns neither the problem nor the evaluation.
  *
- * It is an ordinary courtier LOCAL consumer (it derives from GBaseConsumerT like every other
+ * It is an ordinary courtier local consumer (it derives from GBaseConsumerT like every other
  * consumer), so it plugs into the span+policy submission path unchanged, and it is selected like
  * every other consumer (`--consumer batch`): a program contributes its marshaller into the
  * marshaller store of its item type (registerMarshaller(), or a module) and courtier's launcher
@@ -81,7 +82,7 @@ namespace Gem::Courtier::Batch {
  * (backendProviderStore()); each backend reads its own configuration file.
  *
  * Several submitters may submit to the one process consumer at the same time (the fan-in case, a
- * user such as Geneva's meta-optimization). Every submitter may call in; ONE thread evaluates. A
+ * user such as Geneva's meta-optimization). Every submitter may call in; one thread evaluates. A
  * batch is queued to that evaluation thread and its submitter waits for it, so batches reach the
  * backend one after another, in the order they were submitted, and always from the same thread --
  * whatever a backend's rules about threads are (a CUDA context, for one). The buffers and the
@@ -91,7 +92,10 @@ namespace Gem::Courtier::Batch {
  * and number of results (a batch that mixes them is refused); pack(); the problem constants (once
  * if they are static); the backend's evaluate(), timed as one window that every item reports as
  * its processing time, and called once more if it throws; unpack(), where an item the backend
- * wrote a failure for fails alone.
+ * wrote a failure for fails alone. A batch that cannot be evaluated -- its backend cannot be made,
+ * its items do not fit together, or the backend's call fails twice -- fails each of its items with
+ * the reason, as the program backend fails an item: the consumer never throws to its submitter,
+ * whose policy decides about the items.
  *
  * @tparam processable_type The work-item type
  * @tparam scalar_type The element of the parameters and the results (float or double)
@@ -168,8 +172,8 @@ protected:
     /***************************************************************************/
     /**
      * @brief Queues the round's batch to the evaluation thread and waits until it has been
-     * evaluated. Safe to call from several threads at once; an exception thrown while the batch is
-     * evaluated is rethrown here, in the submitter.
+     * evaluated. Safe to call from several threads at once. A batch that cannot be evaluated
+     * comes back with its due items failed (evaluateOrFail_()).
      *
      * @param items The whole round's batch of work items, evaluated in place
      * @param policy The submitter's policy: a batch whose wait end is reached is not begun
@@ -194,9 +198,8 @@ protected:
         auto evaluated =
             evaluation_thread_.async_schedule([this, items] { this->evaluateBatch_(items); });
         // A batch that runs long says so, at a growing interval
-        for(std::chrono::milliseconds interval = this->nextLineInterval({});
-            evaluated.wait_for(interval) != std::future_status::ready;
-            interval = this->nextLineInterval(interval)) {
+        auto intervals = this->lineIntervals_();
+        while(evaluated.wait_for(intervals.next()) != std::future_status::ready) {
             this->sayStillRunning_(
                 "batch",
                 items.size(),
@@ -274,7 +277,7 @@ private:
             return;
         }
         if(due_slots_.size() == items.size()) {
-            evaluateDue_(items);
+            evaluateOrFail_(items);
             return;
         }
 
@@ -282,20 +285,42 @@ private:
         for(const std::size_t slot : due_slots_) {
             due_items_.push_back(std::move(items[slot]));
         }
-        const auto move_back = [&] {
+        const Gem::Common::GScopeExitT move_back([&] {
             for(std::size_t k = 0; k < due_slots_.size(); ++k) {
                 items[due_slots_[k]] = std::move(due_items_[k]);
             }
             due_items_.clear();
-        };
+        });
+        evaluateOrFail_(std::span<item_ptr>(due_items_));
+    }
+
+    /***************************************************************************/
+    /**
+     * @brief Evaluates a batch of due items (evaluateDue_()). A batch that cannot be evaluated
+     * fails each of its items that is still due with the reason (failProcessing()), as an item
+     * fails that the backend reports a failure for; the submitter's policy then decides about it,
+     * as about any failed evaluation. Runs on the evaluation thread.
+     *
+     * @param items Non-null DO_PROCESS work items, evaluated in place
+     */
+    void evaluateOrFail_(std::span<item_ptr> items) {
+        const Gem::Common::GStopwatch evaluation;
+        failed_call_.reset(); // what a call of an earlier batch left
         try {
-            evaluateDue_(std::span<item_ptr>(due_items_));
+            evaluateDue_(items);
         }
         catch(...) {
-            move_back();
-            throw;
+            const std::string reason = "The batch could not be evaluated: " +
+                                       Gem::Common::describeException(std::current_exception());
+            for(const item_ptr &item : items) {
+                failProcessing(
+                    *item,
+                    reason,
+                    evaluation.elapsedSeconds(),
+                    failed_call_ ? &*failed_call_ : nullptr
+                );
+            }
         }
-        move_back();
     }
 
     /***************************************************************************/
@@ -337,7 +362,7 @@ private:
             dim
         );
 
-        // The problem constants are built ONCE when they are static (e.g. a fixed target image)
+        // The problem constants are built once when they are static (e.g. a fixed target image)
         if(not pconst_built_ || not marshaller_->problemConstantsStatic()) {
             pconst_ = marshaller_->problemConstants();
             pconst_built_ = true;
@@ -359,7 +384,7 @@ private:
         // The batch is evaluated at once, so its time is one window that every item of the batch
         // reports as its processing time. A call that fails as a whole (it throws: a device that
         // was busy, a program that could not start) is made once more with fresh buffers; a second
-        // failure reaches the submitter.
+        // failure fails the items (evaluateOrFail_()).
         const Gem::Common::GStopwatch evaluation;
         try {
             backend_->evaluate(batch);
@@ -419,13 +444,9 @@ private:
     std::optional<GFailedCall> failed_call_; ///< How a call of a program that failed ended
     std::vector<std::size_t> due_slots_;     ///< Reused: the batch positions of the due slots
     std::vector<item_ptr> due_items_;        ///< Reused: the due items of a partial batch
-    // A value plus a "has it been built" flag, kept as two members rather than folded into a
-    // std::optional or a load-once cell. Neither fits: the constants are REBUILT every round when
-    // the marshaller reports them as non-static, so this is not a load-once constant, and the flag
-    // is read together with problemConstantsStatic() rather than on its own. The pair also lets
-    // the vector keep its capacity across rounds, which an optional's reset would throw away.
-    std::vector<std::byte> pconst_; ///< Cached problem constants (built once when static)
-    bool pconst_built_ = false;     ///< Whether pconst_ has been built
+    /// The problem constants: built once when static, else every batch, in the same buffer
+    std::vector<std::byte> pconst_;
+    bool pconst_built_ = false; ///< Whether pconst_ has been built
 
     /**
      * The one thread that evaluates: every batch is queued to it (see the class comment), and it

@@ -52,7 +52,6 @@ namespace {
  * How long the listener's stop() waits for the calls of on_peer under way. Short and independent
  * of the stop grace, so that a stop takes one grace (the shell's wait for its clients), not two.
  */
-constexpr std::chrono::milliseconds LISTENER_STOP_BOUND{1000};
 
 /**
  * How long the shell waits for the ends at the end of a run (GMPIListener::stopGrace()): an end
@@ -61,29 +60,12 @@ constexpr std::chrono::milliseconds LISTENER_STOP_BOUND{1000};
  */
 constexpr std::chrono::milliseconds STOP_GRACE{1000};
 
-/** @brief @param how What a close says @return It, as the payload of a close */
-std::string encodeClose(GPeerClose how) {
-    std::string payload(1, static_cast<char>(how)); // not braced: that would be two characters
-    return payload;
-}
-
 /**
- * @brief @param payload The payload of a close @return What it says; NORMAL if it says nothing
- * this end knows
+ * @brief @param payload The payload of a close @return What it says (closeFromByte()); NORMAL if
+ * it is empty
  */
 GPeerClose decodeClose(const std::string &payload) {
-    if(payload.empty()) {
-        return GPeerClose::NORMAL;
-    }
-    switch(static_cast<GPeerClose>(payload.front())) {
-    case GPeerClose::NORMAL:
-        return GPeerClose::NORMAL;
-    case GPeerClose::ERROR:
-        return GPeerClose::ERROR;
-    case GPeerClose::RUN_ENDED:
-        return GPeerClose::RUN_ENDED;
-    }
-    return GPeerClose::NORMAL;
+    return payload.empty() ? GPeerClose::NORMAL : closeFromByte(payload.front());
 }
 
 } /* anonymous namespace */
@@ -235,7 +217,7 @@ void GMPIPeer::received(int tag, std::string &&bytes) {
 /******************************************************************************/
 /**
  * The poll lets go of this end (its work has ended, GPeerI.hpp rule 7): the handlers, and with
- * them the role, are dropped without onClosed. When no handler runs any more.
+ * them the role, are dropped without on_closed. When no handler runs any more.
  */
 void GMPIPeer::discard() {
     state_ = GState::ENDED;
@@ -450,7 +432,7 @@ void GMPIPeer::tellOther_(GPeerClose word) {
         return;
     }
     other_told_ = true;
-    this->sendControl_(TAG_PEER_CLOSE, encodeClose(word));
+    this->sendControl_(TAG_PEER_CLOSE, std::string(1, closeByte(word)));
 }
 
 /******************************************************************************/
@@ -512,11 +494,7 @@ void GMPIPeer::finish_(GPeerEnd end, GPeerClose how, std::string_view detail) {
 GMPIListener::GMPIListener(std::shared_ptr<GMPICallsI> calls, GMPIPeerOptions options)
   : calls_(std::move(calls))
   , options_(std::move(options)) {
-    if(not calls_) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer() << "No calls to MPI were given" << '\n'
-        );
-    }
+    Gem::Common::checkThat(calls_ != nullptr, "No calls to MPI were given");
 }
 
 /******************************************************************************/
@@ -554,28 +532,28 @@ GMPIListener::~GMPIListener() {
  *         besides this one
  */
 void GMPIListener::start(boost::asio::any_io_executor executor, on_peer_type on_peer) {
-    if(core_) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer() << "In " << options_.name << ": Error!" << '\n'
-                                          << "The listener has been started before" << '\n'
-        );
-    }
-    if(calls_->size() < 2) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "In " << options_.name << ": Error!" << '\n'
-            << "The MPI consumer has no client rank: its communicator holds this rank only, "
-               "which submits the work. The work is evaluated on the other ranks of the job, and "
-               "an MPI job keeps the ranks it was started with, so nothing would ever be "
-               "evaluated. Start the program under the MPI launcher with at least two "
-               "processes, e.g. \"mpirun -np 4 <program> --consumer mpi\" (one submitter and "
-               "three clients)."
-            << '\n'
-        );
-    }
+    Gem::Common::checkThat(
+        not core_,
+        "In ",
+        options_.name,
+        ": ",
+        "The listener has been started before"
+    );
+    Gem::Common::checkThat(
+        calls_->size() >= 2,
+        "In ",
+        options_.name,
+        ": ",
+        "The MPI consumer has no client rank: its communicator holds this rank only, "
+        "which submits the work. The work is evaluated on the other ranks of the job, and "
+        "an MPI job keeps the ranks it was started with, so nothing would ever be "
+        "evaluated. Start the program under the MPI launcher with at least two "
+        "processes, e.g. \"mpirun -np 4 <program> --consumer mpi\" (one submitter and "
+        "three clients)."
+    );
 
     const auto core =
-        std::make_shared<GMPIPollCore>(calls_, poll_context_.get_executor(), options_.poll);
+        std::make_shared<GMPIPollCore>(calls_, poll_.context().get_executor(), options_.poll);
     std::vector<std::shared_ptr<GMPIPeer>> peers = this->makePeers_(core, executor);
     this->startPoll_();
     core_ = core;
@@ -629,9 +607,7 @@ std::vector<std::shared_ptr<GMPIPeer>> GMPIListener::makePeers_(
  * (common/GFatalReport.hpp).
  */
 void GMPIListener::startPoll_() {
-    work_guard_.emplace(poll_context_.get_executor());
-    thread_.create_thread([this] { poll_context_.run(); });
-    running_.store(true);
+    poll_.start(1);
 }
 
 /******************************************************************************/
@@ -647,12 +623,10 @@ void GMPIListener::startPoll_() {
  * @param peers The peers, not started
  */
 void GMPIListener::handOver_(std::vector<std::shared_ptr<GMPIPeer>> peers) {
-    for(const auto &peer : peers) {
-        on_peer_calls_.set(static_cast<GWirePeerId>(peer->rank()), true);
-    }
-    boost::asio::post(poll_context_, [this, peers = std::move(peers)] {
+    on_peer_calls_.arm(peers.size());
+    boost::asio::post(poll_.context(), [this, peers = std::move(peers)] {
         for(const auto &peer : peers) {
-            if(poll_context_.stopped()) {
+            if(poll_.context().stopped()) {
                 // endWork() after a stop whose bound was hit: the calls not yet made are dropped,
                 // as the shell's threads have gone (the poll still holds the peers for tellEnds_())
                 return;
@@ -673,7 +647,7 @@ void GMPIListener::handOver_(std::vector<std::shared_ptr<GMPIPeer>> peers) {
                            << GEM_WARNING;
                 peer->close(GPeerClose::ERROR);
             }
-            on_peer_calls_.remove(peer_id);
+            std::ignore = on_peer_calls_.count_down();
         }
     });
 }
@@ -685,11 +659,11 @@ void GMPIListener::handOver_(std::vector<std::shared_ptr<GMPIPeer>> peers) {
  * thread (the calls waited for run there). Idempotent.
  */
 void GMPIListener::stop() {
-    if(not running_.load() || stopped_.exchange(true)) {
+    if(not poll_.running() || stopped_.exchange(true)) {
         return;
     }
-    if(not on_peer_calls_.waitUntilEmpty(LISTENER_STOP_BOUND)) {
-        GEM_LOGGER << "In " << options_.name << ": " << on_peer_calls_.size()
+    if(not on_peer_calls_.wait_for(LISTENER_STOP_BOUND)) {
+        GEM_LOGGER << "In " << options_.name << ": " << on_peer_calls_.remaining()
                    << " rank(s) did not reach the server within " << LISTENER_STOP_BOUND.count()
                    << " ms of the stop" << '\n'
                    << GEM_WARNING;
@@ -702,7 +676,7 @@ void GMPIListener::stop() {
  * every end that has not ended tells its client rank that the run has ended, unless that rank knows
  * (a client is never left waiting for a submitter that has gone); the sends under way get the drain
  * grace to complete; then the poll ends (what has not completed is given up, the peers are let go
- * without onClosed) and its context is shut down. Afterwards nothing here refers to the shell's
+ * without on_closed) and its context is shut down. Afterwards nothing here refers to the shell's
  * executor.
  */
 void GMPIListener::endWork() {
@@ -714,7 +688,7 @@ void GMPIListener::endWork() {
         std::ignore = core_->drainSends(options_.poll.drain_grace);
         std::ignore = core_->shutdown();
     }
-    poll_context_.shutdown();
+    poll_.context().shutdown();
     on_peer_ = nullptr;
 }
 
@@ -747,8 +721,8 @@ void GMPIListener::announceEndWithoutStart() {
         return; // started: the shell ends the run
     }
     const auto core =
-        std::make_shared<GMPIPollCore>(calls_, poll_context_.get_executor(), options_.poll);
-    const auto peers = this->makePeers_(core, poll_context_.get_executor());
+        std::make_shared<GMPIPollCore>(calls_, poll_.context().get_executor(), options_.poll);
+    const auto peers = this->makePeers_(core, poll_.context().get_executor());
     if(peers.empty()) {
         std::ignore = core->shutdown();
         return;
@@ -772,7 +746,7 @@ void GMPIListener::announceEndWithoutStart() {
     // The closes just sent get the drain grace to arrive (a rank that never receives is given up)
     std::ignore = core->drainSends(options_.poll.drain_grace);
     std::ignore = core->shutdown();
-    poll_context_.shutdown();
+    poll_.context().shutdown();
 }
 
 /******************************************************************************/
@@ -792,12 +766,7 @@ void GMPIListener::tellEnds_() {
 /******************************************************************************/
 /** Stops the poll's context and joins its thread. */
 void GMPIListener::joinPoll_() {
-    if(not running_.exchange(false)) {
-        return;
-    }
-    work_guard_.reset();
-    poll_context_.stop();
-    thread_.join_all();
+    std::ignore = poll_.join();
 }
 
 /******************************************************************************/
@@ -813,13 +782,10 @@ void GMPIListener::joinPoll_() {
 GMPIConnector::GMPIConnector(std::shared_ptr<GMPICallsI> calls, GMPIPeerOptions options)
   : calls_(std::move(calls))
   , options_(std::move(options)) {
-    if(not calls_ || calls_->rank() == RANK_MASTER_NODE) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << (calls_ ? "The submitter's rank has no connector" : "No calls to MPI were given")
-            << '\n'
-        );
-    }
+    Gem::Common::checkThat(
+        calls_ != nullptr && calls_->rank() != RANK_MASTER_NODE,
+        (calls_ ? "The submitter's rank has no connector" : "No calls to MPI were given")
+    );
 }
 
 /******************************************************************************/

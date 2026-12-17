@@ -144,12 +144,7 @@ MPI_Status probePolled(
         pause_min,
         pause_max
     );
-    if(result != MPI_SUCCESS) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "MPI_Iprobe failed with the error code " << result << '\n'
-        );
-    }
+    Gem::Common::checkThat(result == MPI_SUCCESS, "MPI_Iprobe failed with the error code ", result);
     return status;
 }
 
@@ -182,16 +177,13 @@ int mpiScatter(
     std::chrono::microseconds pause_max
 ) {
     Gem::Common::Concurrency::GBackoff::check(pause_min, pause_max); // before anything is started
-    // NOLINTBEGIN(clang-analyzer-optin.mpi.MPI-Checker): waitPolled() completes the request; the
-    // checker does not know it
-    MPI_Request request = MPI_REQUEST_NULL;
-    const int started =
-        MPI_Iscatter(send_buf, count, type, recv_buf, count, type, root, comm, &request);
-    if(started != MPI_SUCCESS) {
-        return started;
-    }
-    return waitPolled(std::span<MPI_Request>(&request, 1), pause_min, pause_max);
-    // NOLINTEND(clang-analyzer-optin.mpi.MPI-Checker)
+    return startPolled(
+        [&](MPI_Request *request) {
+            return MPI_Iscatter(send_buf, count, type, recv_buf, count, type, root, comm, request);
+        },
+        pause_min,
+        pause_max
+    );
 }
 
 /******************************************************************************/
@@ -223,16 +215,13 @@ int mpiGather(
     std::chrono::microseconds pause_max
 ) {
     Gem::Common::Concurrency::GBackoff::check(pause_min, pause_max); // before anything is started
-    // NOLINTBEGIN(clang-analyzer-optin.mpi.MPI-Checker): waitPolled() completes the request; the
-    // checker does not know it
-    MPI_Request request = MPI_REQUEST_NULL;
-    const int started =
-        MPI_Igather(send_buf, count, type, recv_buf, count, type, root, comm, &request);
-    if(started != MPI_SUCCESS) {
-        return started;
-    }
-    return waitPolled(std::span<MPI_Request>(&request, 1), pause_min, pause_max);
-    // NOLINTEND(clang-analyzer-optin.mpi.MPI-Checker)
+    return startPolled(
+        [&](MPI_Request *request) {
+            return MPI_Igather(send_buf, count, type, recv_buf, count, type, root, comm, request);
+        },
+        pause_min,
+        pause_max
+    );
 }
 
 /******************************************************************************/

@@ -852,9 +852,9 @@ class GLayoutItem final : public Gem::Courtier::GProcessingContainerT<GLayoutIte
                 if(not ctx->registry->contains(id)) {
                     ctx->registry->set(id, layout_);
                 }
-                present = not ctx->registry->peerHasBlob(ctx->peer, id);
+                present = not ctx->registry->peerHas(ctx->peer, id);
                 if(present) {
-                    ctx->registry->markPeerHasBlob(ctx->peer, id);
+                    ctx->registry->markPeerHas(ctx->peer, id);
                 }
             }
         }
@@ -2207,7 +2207,7 @@ public:
       , executor_(inner->executor())
       , late_(std::move(late)) { /* nothing */
     }
-    /** @brief Wraps the client's onMessage @param handlers See GPeerI */
+    /** @brief Wraps the client's on_message @param handlers See GPeerI */
     void start(GPeerHandlers handlers) override {
         const auto inner = inner_.lock();
         if(not inner) {
@@ -3088,4 +3088,34 @@ TEST_CASE(
     CHECK_FALSE(client->terminalErrorFlagged());
     CHECK(client->connections() == 0);
     CHECK(world.route().nRefused() >= 1);
+}
+
+/******************************************************************************/
+/**
+ * An idle client still holds its last RESULT when its connection is lost (no WORK followed it);
+ * it sends it once more on the next connection, marked so in its head, and the server counts it
+ * as a duplicate of a result it has: its batch has closed. Guards against a "lost" late return
+ * counted, and warned about, for every idle client that reconnects.
+ */
+TEST_CASE(
+    "GPeerClientT: a result sent once more after a loss is a duplicate at the server",
+    "[courtier][peer][client]"
+) {
+    const auto evaluations = std::make_shared<Evaluations>();
+    const auto watch = std::make_shared<GInProcessPeerWatch>();
+    GWorld world;
+    const auto client = world.client(
+        GPeerClientOptions{.name = "idle client", .mode = BIN},
+        evaluations,
+        0ms,
+        watch,
+        AS_IS
+    );
+    auto items = makeBatch(1);
+    REQUIRE(world.runBatch(items));
+    REQUIRE(eventually([&] { return world.shell().parkedCount() == 1; })); // its next PULL waits
+    watch->last()->sever();
+    REQUIRE(eventually([&] { return client->resultsResent() == 1; }));
+    REQUIRE(eventually([&] { return world.shell().lateDuplicateCount() == 1; }));
+    CHECK(world.shell().lateReturnDroppedCount() == 0);
 }

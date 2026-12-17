@@ -44,7 +44,7 @@
 #include "common/GHmsDuration.hpp"
 #include "common/GSettings.hpp"        // setting()
 #include "courtier/GCourtierEnums.hpp" // CONSUMER_PING_INTERVAL, CLIENT_FIRST_CONTACT_LIMIT
-#include "courtier/consumers/GNetworkedConsumerConfig.hpp"
+#include "courtier/consumers/GPeerClientConfig.hpp"
 
 namespace Gem::Courtier {
 
@@ -61,7 +61,7 @@ namespace Gem::Courtier {
  * settings of an encrypted broker connection (TLS) or of a login would join here and reach the
  * transport through GMqttOptions; there are none yet.
  */
-struct GMqttConsumerConfig : GNetworkedConsumerConfig {
+struct GMqttConsumerConfig : PeerClientConfig<1> {
     /// The mnemonic of the consumer family this struct configures, as chosen with --consumer
     static constexpr std::string_view MNEMONIC = "mqtt";
     /// The configuration file of the family, relative to the working directory
@@ -93,26 +93,11 @@ struct GMqttConsumerConfig : GNetworkedConsumerConfig {
      * that has started within at most both, about a minute at the defaults (see GMqttClientT).
      */
     Gem::Common::GHmsDuration ping_interval{CONSUMER_PING_INTERVAL};
-    /// Client: n, how many work items it holds at once (see GWebsocketConsumerConfig)
-    std::size_t client_prefetch_depth = 1;
-    /// Client: m, how many of them it evaluates at the same time; from 1 to clientPrefetchDepth
-    std::size_t client_parallel_evaluations = 1;
-    /**
-     * Client: seconds it tries to reach a server before its first contact with one (0: for as
-     * long as it runs)
-     */
-    Gem::Common::GHmsDuration client_first_contact_limit{CLIENT_FIRST_CONTACT_LIMIT};
     /**
      * Client: seconds it tries to reach a server again after it has lost its connection (0: for
      * as long as it runs)
      */
     Gem::Common::GHmsDuration client_reconnect_limit{CLIENT_RECONNECT_LIMIT};
-    /**
-     * Client: how long it waits for its running evaluations once it knows that the run is over;
-     * then it asks its external programs to stop and ends its process if an evaluation still runs
-     * (0: it waits without end)
-     */
-    Gem::Common::GHmsDuration client_end_grace{CLIENT_END_GRACE};
 
     /**
      * @brief The keys of the file and the command-line options, in the order of the help text;
@@ -142,7 +127,8 @@ struct GMqttConsumerConfig : GNetworkedConsumerConfig {
                     &config_type::n_threads,
                     "The number of threads the server's sessions run on (0: as many as the "
                     "hardware threads assigned to the process)"
-                ),
+                )
+                    .formerly("nThreads"),
                 setting(
                     "ping_interval",
                     &config_type::ping_interval,
@@ -155,39 +141,13 @@ struct GMqttConsumerConfig : GNetworkedConsumerConfig {
                     "about a minute at the defaults"
                 ),
                 setting(
-                    "prefetch_depth",
-                    &config_type::client_prefetch_depth,
-                    "n: how many work items a client holds at once -- the one(s) being evaluated "
-                    "and those fetched ahead (how many it evaluates at once: "
-                    "--parallel_evaluations)"
-                ),
-                setting(
-                    "parallel_evaluations",
-                    &config_type::client_parallel_evaluations,
-                    "m: how many of the items a client holds it evaluates at the same time; from 1 "
-                    "to the prefetch depth"
-                ),
-                setting(
-                    "first_contact_limit",
-                    &config_type::client_first_contact_limit,
-                    "0: for as long as it runs. How long a client tries to reach its server before "
-                    "it gives up"
-                ),
-                setting(
                     "reconnect_limit",
                     &config_type::client_reconnect_limit,
                     "0: for as long as it runs. How long a client that has lost its connection "
                     "tries to reach its server again"
-                ),
-                setting(
-                    "client_end_grace",
-                    &config_type::client_end_grace,
-                    "0: without end. How long a client waits for its running evaluations once the "
-                    "run is over; then it asks its external programs to stop and ends if an "
-                    "evaluation still runs"
                 )
             ),
-            GNetworkedConsumerConfig::keys()
+            PeerClientConfig<1>::keys()
         );
     }
 };

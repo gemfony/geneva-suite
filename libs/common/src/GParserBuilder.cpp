@@ -464,6 +464,17 @@ void GParserBuilder::loadFromDocument(
 
 /******************************************************************************/
 /**
+ * Records that a configuration-file key has a new name (see the header).
+ *
+ * @param former The key as an earlier version wrote it
+ * @param key The key now
+ */
+void GParserBuilder::registerFormerKey(std::string former, std::string key) {
+    former_keys_.insert_or_assign(std::move(former), std::move(key));
+}
+
+/******************************************************************************/
+/**
  * The unknown-key diagnostic of loadFromDocument(): detects configuration-file keys that no
  * registered parameter consumes (config/code drift -- a renamed or stale key), with the nearest
  * known key as a proposal. An unknown key is an error or, if unknown keys are allowed, a warning.
@@ -507,8 +518,11 @@ void GParserBuilder::checkUnknownKeys_(
     for(auto const &[key, names] : unknown) {
         const std::string word = key.substr(key.find('/') + 1);
         const std::optional<std::string> nearest = nearestName(word, *names);
-        const std::string proposal =
+        std::string proposal =
             nearest ? std::format("Did you mean \"{}\"?", *nearest) : "No known key is similar.";
+        if(const auto former = former_keys_.find(key); former != former_keys_.end()) {
+            proposal = std::format("The key is called \"{}\" now.", former->second);
+        }
         if(unknown_key_is_error_) {
             throw GException(
                 GErrorStreamer() << "Configuration file " << config_path.string() << '\n'

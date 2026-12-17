@@ -85,12 +85,12 @@ inline SUBMISSION_UUID_TYPE mintSubmissionUuid() {
 }
 
 /**
- * @brief A self-minting lineage id whose value-semantics encode the identity contract in ONE place, so
+ * @brief A self-minting lineage id whose value-semantics encode the identity contract in one place, so
  * the enclosing GProcessable can keep its special members defaulted:
  *  - default construction / move  -> a fresh (or transferred) id, as usual;
- *  - COPY construction            -> a FRESH id (a copy of a work item is a NEW item, e.g. a refill);
- *  - COPY assignment              -> KEEPS the target's own id (load(other) must not steal the source's lineage);
- *  - (de)serialization            -> the raw value is written/read, so a wire or checkpoint round-trip PRESERVES
+ *  - copy construction            -> a fresh id (a copy of a work item is a new item, e.g. a refill);
+ *  - copy assignment              -> keeps the target's own id (load(other) must not steal the source's lineage);
+ *  - (de)serialization            -> the raw value is written/read, so a wire or checkpoint round-trip preserves
  *                                    the id (a deserialized object is default-constructed -> fresh -> then the
  *                                    archived value overwrites it).
  * The asymmetry is intentional and is pinned by the [proc][id] unit tests.
@@ -113,9 +113,9 @@ struct LineageId {
 
 /**
  * @brief The mark that a work item's processing was begun (GProcessable::beginProcessing()) and not
- * yet completed. It belongs to the object it was set on, and its value-semantics say so in ONE
+ * yet completed. It belongs to the object it was set on, and its value-semantics say so in one
  * place, so the enclosing GProcessable can keep its special members defaulted:
- *  - COPY construction / assignment -> the target is NOT begun (a clone is a new item, a load
+ *  - copy construction / assignment -> the target is not begun (a clone is a new item, a load
  *                                      replaces the content; neither may be completed without a
  *                                      beginning of its own);
  *  - move                           -> transferred, as usual;
@@ -142,10 +142,10 @@ struct ProcessingBegunMark {
  * @brief The two marks a work item carries for a failed evaluation (GBatchOutcome): that the
  * submitter put the item into its slot in place of one whose evaluation failed or went missing (a
  * substitute), and that the submitter forbids such a substitution for it. They belong to the object they were set
- * on -- to the slot of a batch, not to its content -- and their value-semantics say so in ONE place,
+ * on -- to the slot of a batch, not to its content -- and their value-semantics say so in one place,
  * so the enclosing GProcessable can keep its special members defaulted:
- *  - COPY construction -> the target carries neither mark (a clone is a new item);
- *  - COPY assignment   -> the target KEEPS its own marks (a load or an absorbed return replaces the
+ *  - copy construction -> the target carries neither mark (a clone is a new item);
+ *  - copy assignment   -> the target keeps its own marks (a load or an absorbed return replaces the
  *                         content of a slot, not its part in the submission);
  *  - move              -> transferred, as usual;
  *  - (de)serialization -> not serialized (transient, like the dispatch state).
@@ -177,7 +177,7 @@ class GBaseConsumerT;
 // An exception to be thrown if an exception was thrown during a work item's processing. It lives on the
 // non-generic lifecycle base so both the courtier transports (which catch it around a process() call) and
 // any processable (a GProcessingContainerT or another class that derives GTypedProcessableT)
-// throw and catch the SAME type.
+// throw and catch the same type.
 class GProcessingException : public Gem::Common::GException {
     using Gem::Common::GException::GException;
 };
@@ -186,11 +186,11 @@ class GProcessingException : public Gem::Common::GException {
 /**
  * @brief The non-generic processing lifecycle of a courtier work item.
  *
- * GProcessable holds everything about a work item that is INDEPENDENT of what it computes: its
+ * GProcessable holds everything about a work item that is independent of what it computes: its
  * processing status (the UNPROCESSED / DO_PROCESS / PROCESSED / EXCEPTION_CAUGHT / ERROR_FLAGGED
  * state machine), its accumulated error descriptions, the transport routing ids (the per-dispatch
  * correlation id and the stable lineage id), the transient per-batch dispatch-scheduling state, and
- * the processing timing. It carries NO result store and is NOT
+ * the processing timing. It carries NO result store and is not
  * templated on a result type, so the courtier transport and consumer machinery can reason about a work
  * item's lifecycle without knowing what it evaluates to.
  *
@@ -215,7 +215,7 @@ class GProcessable {
      * @brief Serialises the non-generic lifecycle state (status, errors, routing ids, timing).
      * The transient dispatch-scheduling state (dispatch_state_), the transient mark of a begun
      * processing (processing_begun_) and the transient marks of a failed evaluation
-     * (submission_marks_) are deliberately NOT serialised.
+     * (submission_marks_) are deliberately not serialised.
      *
      * @tparam archive_type The GArchive codec type
      * @param ar The archive to (de)serialise the lifecycle state with
@@ -225,7 +225,7 @@ class GProcessable {
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
         using Gem::Common::archiveNamed;
         // The stable lineage id travels by value (its two 64-bit halves) so a wire / checkpoint round-trip
-        // PRESERVES it -- see Detail::LineageId for why this preserves while clone() mints fresh.
+        // preserves it -- see Detail::LineageId for why this preserves while clone() mints fresh.
         archiveNamed(ar, "submission_uuid_hi", submission_uuid_.value[0]);
         archiveNamed(ar, "submission_uuid_lo", submission_uuid_.value[1]);
         archiveNamed(ar, "correlation_id_", correlation_id_);
@@ -343,10 +343,12 @@ public:
         }
 
         // Every accepted transition performs the same reset: adopt the state (which forgets a
-        // begun processing), forget past errors and drop any stored results (via the
-        // clearStoredResults_() hook of the result-bearing class).
+        // begun processing), forget past errors with what was observed of a failed external
+        // program, and drop any stored results (via the clearStoredResults_() hook of the
+        // result-bearing class).
         this->assignStatus_(target_ps);
         stored_error_descriptions_.clear();
+        this->clearProgramFailure_();
         this->clearStoredResults_();
     }
 
@@ -404,7 +406,7 @@ public:
     /**
      * @brief The stable, per-item lineage id. Minted once at construction, preserved across
      * every (re-)dispatch and serialized round-trip, fresh only on clone(). Unlike the per-dispatch
-     * correlation id (which routes a single return to its slot), this identifies the ITEM, so a late
+     * correlation id (which routes a single return to its slot), this identifies the item, so a late
      * return can be reunited with -- and de-duplicated against -- the live item it belongs to even
      * after it has been resubmitted under a new correlation id.
      * @return This work item's 128-bit lineage id
@@ -413,7 +415,7 @@ public:
         return submission_uuid_.value;
     }
     /**
-     * @brief Overwrites the lineage id. Used only to RESTORE a source's identity onto a stand-in copy:
+     * @brief Overwrites the lineage id. Used only to restore a source's identity onto a stand-in copy:
      * a plain clone mints a fresh id, but a copy that stands in for an existing item (a consumer's
      * retained original, a checkpoint restore) must keep the lineage of the item it represents. Not for
      * general use -- the id is otherwise immutable after construction. In particular, the clone a
@@ -427,7 +429,7 @@ public:
 
     /**
      * @brief Sets the courtier per-batch scheduling state. This is transient, server-side-only
-     * bookkeeping (NOT serialized): it lets a networked consumer track, on the item itself, whether
+     * bookkeeping (not serialized): it lets a networked consumer track, on the item itself, whether
      * the slot is awaiting a client / in flight / done within one dispatch round.
      * @param s The new per-batch dispatch/scheduling state for this work item
      */
@@ -518,7 +520,7 @@ public:
      *
      * A work item may hold state that deliberately does not travel on the wire: it stays with the
      * submitter and is written only to a checkpoint or file (see SerWireOmittedPtr). A work item
-     * that has made a networked round-trip therefore comes back WITHOUT it. When a networked
+     * that has made a networked round-trip therefore comes back without it. When a networked
      * consumer reconciles such a return against the originally-submitted item it still holds, it
      * calls this to take that state back from the original, so the submitter's item keeps it across
      * the round-trip. The base retains no such state, so this is a no-op unless a derived class
@@ -560,10 +562,10 @@ public:
      * @brief Writes a returned outcome onto this (server-side) work item.
      *
      * The counterpart of processingOutcome(), applied by the consumer to the live slot the return belongs
-     * to. The status is assigned DIRECTLY rather than through set_processing_status(), because this is a
+     * to. The status is assigned directly rather than through set_processing_status(), because this is a
      * remote report of an already-completed evaluation, not a local state transition: the validating
      * setter would reject e.g. PROCESSED -> PROCESSED and would clear the very results the caller is about
-     * to write. The item KEEPS its own lineage id (the consumer checks the outcome's uuid at
+     * to write. The item keeps its own lineage id (the consumer checks the outcome's uuid at
      * check-in, but a slot's identity is not redefined by a return); the transient dispatch state
      * is likewise untouched. A begun processing is forgotten: the outcome ends it.
      * @param outcome The lifecycle record reported by the worker
@@ -584,7 +586,7 @@ public:
     // In-place, pointer-preserving return reconciliation (server-side).
 
     /**
-     * @brief Absorbs the computed results + processing lifecycle of a returned item @p src INTO this
+     * @brief Absorbs the computed results + processing lifecycle of a returned item @p src into this
      * work item, keeping this item's own heap address and lineage id.
      *
      * This is the pointer-preserving counterpart of "the returned object becomes the slot": rather
@@ -593,7 +595,7 @@ public:
      * originally-submitted object and absorbs only what the worker computed. Address stability lets
      * other parts of the system (e.g. a submitter's per-item prefetch overlapping the processing)
      * hold a snapshot of the batch's addresses across a submission. The lifecycle (status / errors /
-     * timing / correlation id) is copied while THIS item keeps its own stable lineage id; a
+     * timing / correlation id) is copied while this item keeps its own stable lineage id; a
      * result-bearing derived class additionally copies its result store, and deliberately keeps its
      * own input data and the state that does not travel on the wire (such a class documents what
      * it keeps).
@@ -623,7 +625,7 @@ public:
 protected:
     /***************************************************************************/
     /**
-     * @brief The shared processing lifecycle, stated ONCE for every processable item. This is the
+     * @brief The shared processing lifecycle, stated once for every processable item. This is the
      * template method the typed process() entry points (GProcessingContainerT::process, and the
      * process() of another class that derives GTypedProcessableT) wrap: DO_PROCESS precondition,
      * error/result reset, the timed pre -> core -> (guarded) post sequence, exception funneling
@@ -631,8 +633,8 @@ protected:
      * raises GProcessingException. The pre-processing step is the preProcess_() hook
      * (beginProcessing() on this class needs it); the other two class-specific steps arrive as
      * callables: @p core the actual evaluation/processing, @p post the post-processing step. The
-     * item is marked PROCESSED BEFORE post-processing runs -- a post-processor refines an
-     * ALREADY-EVALUATED item (e.g. by a short refinement) and rejects a dirty one -- and an
+     * item is marked PROCESSED before post-processing runs -- a post-processor refines an
+     * already-EVALUATED item (e.g. by a short refinement) and rejects a dirty one -- and an
      * item that flagged an error (ERROR_FLAGGED) keeps its error status: PROCESSED is never
      * assigned and post-processing is skipped.
      *
@@ -762,7 +764,7 @@ protected:
             std::forward<core_fn_type>(core)();
 
             // The results have now been computed, so the work item is processed. Mark it PROCESSED
-            // BEFORE post-processing: a post-processor refines an ALREADY-EVALUATED item and rejects
+            // before post-processing: a post-processor refines an already-EVALUATED item and rejects
             // a dirty one. If processing flagged an error (ERROR_FLAGGED), the error status is left
             // intact and post-processing is skipped.
             const double core_time = stopwatch.elapsedSeconds();
@@ -789,7 +791,7 @@ protected:
     static void requireResults_(std::string_view context, bool results_given) {
         if(not results_given) {
             throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer() << "In " << context << ": Error!" << '\n'
+                Gem::Common::GErrorStreamer() << "In " << context << ": "
                                               << "No results were given" << '\n'
             );
         }

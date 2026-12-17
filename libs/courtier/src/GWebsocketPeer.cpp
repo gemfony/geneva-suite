@@ -138,10 +138,9 @@ GWebsocketPeer::GWebsocketPeer(
         handler_executor ? boost::asio::any_io_executor(boost::asio::make_strand(handler_executor))
                          : io_executor_
     )
-  , owner_work_(
-        boost::asio::prefer(handler_strand_, boost::asio::execution::outstanding_work_t::tracked)
-    )
   , close_timer_(io_executor_) {
+    owner_work_ =
+        boost::asio::prefer(handler_strand_, boost::asio::execution::outstanding_work_t::tracked);
     this->configure_();
 }
 
@@ -214,7 +213,7 @@ void GWebsocketPeer::start(GPeerHandlers handlers) {
  * say) for longer than the idle limit, and an end that read nothing meanwhile would leave the other
  * end's pings unanswered until the other end gives up (GPeerI.hpp, rule 2). Since what is read is
  * delivered, the role is told of the open and of every message read before its close has gone out,
- * also when it asks for the close before onOpen has run (rule 6). A role that asked for the close
+ * also when it asks for the close before on_open has run (rule 6). A role that asked for the close
  * before the open is told nothing but the end (rule 1): no read is started, as what it read could
  * reach no role, and the close goes out (Beast's close operation reads what follows).
  *
@@ -242,7 +241,7 @@ void GWebsocketPeer::handshakeDone_(const error_code &ec) {
         return;
     }
     this->read_();
-    // Posted from here, before any message: onOpen precedes every onMessage on the strand (rule 1)
+    // Posted from here, before any message: on_open precedes every on_message on the strand (rule 1)
     boost::asio::dispatch(handler_strand_, [self = this->shared_from_this()] {
         if(self->handlers_.on_open) {
             self->handlers_.on_open();
@@ -341,7 +340,7 @@ void GWebsocketPeer::send(GMessage message) {
             if(self->closing_ || not self->open_ || not message) {
                 return;
             }
-            self->write_queue_.push_back(std::move(message));
+            self->send_queue_.push_back(std::move(message));
             self->pump_();
         }
     );
@@ -356,15 +355,15 @@ void GWebsocketPeer::pump_() {
     if(writing_ || finished_ || close_sent_) {
         return;
     }
-    if(write_queue_.empty()) {
+    if(send_queue_.empty()) {
         if(closing_) {
             this->closeWhenSent_();
         }
         return;
     }
     writing_ = true;
-    outgoing_ = std::move(write_queue_.front());
-    write_queue_.pop_front();
+    outgoing_ = std::move(send_queue_.front());
+    send_queue_.pop_front();
 
     const auto self = this->shared_from_this();
     ws_.async_write(
@@ -399,10 +398,7 @@ void GWebsocketPeer::writeDone_(const error_code &ec) {
  *
  * @param how What the other end is told
  */
-void GWebsocketPeer::close(GPeerClose how) {
-    if(close_requested_.exchange(true)) {
-        return;
-    }
+void GWebsocketPeer::postClose_(GPeerClose how) {
     boost::asio::post(io_executor_, [self = this->shared_from_this(), how] {
         self->beginClose_(how);
     });
@@ -430,9 +426,7 @@ void GWebsocketPeer::beginClose_(GPeerClose how) {
         // The other end's close has been read (Beast answers it within the read in progress), and
         // that read ends the connection as CLOSED_THERE, with what that close said: the first
         // close decides, and this one adds nothing. Without this a close() that arrives between
-        // Beast's answer and the read's end reports CLOSED_HERE and loses the other end's word. The
-        // order of the posted close and of Beast's completion cannot be forced from outside, so no
-        // test pins it every time.
+        // Beast's answer and the read's end reports CLOSED_HERE and loses the other end's word.
         return;
     }
     closing_ = true;
@@ -472,7 +466,7 @@ void GWebsocketPeer::beginClose_(GPeerClose how) {
  * close, and reports CLOSED_HERE (finish_()).
  */
 void GWebsocketPeer::closeWhenSent_() {
-    if(close_sent_ || finished_ || writing_ || not write_queue_.empty()) {
+    if(close_sent_ || finished_ || writing_ || not send_queue_.empty()) {
         return;
     }
     close_sent_ = true;
@@ -562,7 +556,7 @@ void GWebsocketPeer::finish_(const error_code &cause, bool report_inline) {
     finished_ = true;
     closing_ = true;
     close_timer_.cancel();
-    write_queue_.clear();
+    send_queue_.clear();
 
     if(cause == boost::beast::error::timeout && open_ && not close_received_) {
         // Which end gave up, and after how much silence: the other end is either gone, or it could
@@ -637,25 +631,6 @@ void GWebsocketPeer::finish_(const error_code &cause, bool report_inline) {
             }
         );
     }
-}
-
-/******************************************************************************/
-/**
- * On the handler strand (or, from abort(), where no handler runs): tells the role that the
- * connection is over, once, drops the handlers and with them this peer's hold on the role, and
- * lets go of the handler context.
- *
- * @param end Why the connection ended
- * @param how What the other end's close said
- * @param detail Words about it, for the log
- */
-void GWebsocketPeer::report_(GPeerEnd end, GPeerClose how, const std::string &detail) {
-    GPeerHandlers handlers = std::move(handlers_);
-    handlers_ = GPeerHandlers{};
-    if(handlers.on_closed) {
-        handlers.on_closed(end, how, detail);
-    }
-    owner_work_ = {};
 }
 
 /******************************************************************************/

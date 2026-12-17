@@ -161,7 +161,13 @@ struct GOptimizationAlgorithmSettings {
      * (0: no limit; the global archive then keeps every distinct individual offered to it)
      */
     std::size_t n_record_best_individuals = DEFAULT_N_RECORD_BEST_INDIVIDUALS;
-    /// The number of iterations after which a checkpoint is written (-1: at every improvement, 0: never)
+    /**
+     * The number of iterations after which a checkpoint is written (-1: at every improvement, 0:
+     * never). With checkpoints on, an algorithm that needs every value or whose position advances
+     * past the items it hands out (a scan) copies itself before every iteration, so that a halt
+     * can drop the iteration and the final checkpoint holds the state before it: memory and time
+     * of one copy of the algorithm, its population included, per iteration
+     */
     std::int32_t checkpoint_interval = 0;
     /// The directory of the checkpoint files, created when the first one is written
     std::filesystem::path checkpoint_directory = "./checkpoints/";
@@ -262,7 +268,10 @@ struct GOptimizationAlgorithmSettings {
                     "interval",
                     &S::checkpoint_interval,
                     "-1: at every improvement, 0: never. The number of iterations after which\n"
-                    "a checkpoint is written"
+                    "a checkpoint is written. With checkpoints on, an algorithm that needs every\n"
+                    "value (gradient descent, Nelder-Mead) and the parameter scan copy themselves\n"
+                    "before every iteration, their population included, so that a halt drops the\n"
+                    "iteration and the final checkpoint holds the state before it"
                 ),
                 setting(
                     "directory",
@@ -890,11 +899,18 @@ protected:
     /**
      * @brief Submits the population's [start, end) range for evaluation. The population element IS the
      * work item (carrying its own OA scratch), so the population vector is the submission vector:
-     * workOn() submits a span over the live sub-range and reconciles it in place -- no move-out /
-     * move-back, the scratch rides along on each individual untouched.
+     * workOn() submits a span over the live sub-range and evaluates it in place, the scratch of each
+     * individual with it.
      * @return The outcome of every slot of the range
      */
     Gem::Courtier::GBatchOutcome workOnPopulation(std::size_t start, std::size_t end);
+
+    /**
+     * @brief The outcome of a range [start, end) that was evaluated in this process: a slot for each
+     * of its items, every one evaluated (a local evaluation never stays outstanding)
+     */
+    [[nodiscard]] static Gem::Courtier::GBatchOutcome
+    evaluatedOutcome_(std::size_t start, std::size_t end);
 
     /**
      * @brief Settles the slots of a submission that hold no evaluated individual (see
@@ -1280,11 +1296,6 @@ private:
     [[nodiscard]] bool evaluationHalt() const;
 
     /**
-     * @brief Triggers termination of the optimization run when a user-defined file is modified.
-     */
-    [[nodiscard]] bool touchHalt() const;
-
-    /**
      * @brief Custom setting of halt criteria.
      */
     virtual bool customHalt_() const;
@@ -1380,8 +1391,8 @@ private:
      */
     Gem::Common::GTimeLimit run_time_limit_;
     /**
-     * transient: the start time of this run for the touchHalt feature, on the clock of the
-     * file system, against which the termination file's modification time is compared
+     * transient: the start time of this run on the clock of the file system, against which the
+     * termination file's modification time is compared (halt(), waitEnd_())
      */
     mutable std::filesystem::file_time_type file_start_time_;
     std::atomic<bool> halted_{true}; ///< Set to true when halt() has returned "true"
@@ -1405,13 +1416,7 @@ private:
      * the run may halt by it
      * @return The wait end, for the policy of a submission
      */
-    [[nodiscard]] Gem::Courtier::WaitEnd waitEnd_() const;
-
-    Gem::Courtier::GBatchOutcome workOnViaConsumer_(
-        std::vector<std::unique_ptr<Genome::GGenome>> &work_items,
-        std::size_t start,
-        std::size_t end
-    );
+    [[nodiscard]] Gem::Common::WaitEnd waitEnd_() const;
 
     /**
      * @brief Returns the one process-wide consumer (the default one, from Geneva's module, if the

@@ -111,7 +111,7 @@ struct GConsumerModules {
 
     /** @brief The module of a consumer @param mnemonic The consumer @return Its path */
     [[nodiscard]] std::filesystem::path moduleOf(const std::string &mnemonic) const {
-        return directory / (prefix + mnemonic + suffix);
+        return Gem::Common::moduleFile(directory, mnemonic, prefix, suffix);
     }
     /** @brief The consumers whose modules lie in the directory @return Their mnemonics */
     [[nodiscard]] std::vector<std::string> available() const;
@@ -666,6 +666,22 @@ int GLauncherT<processable_type>::run_(GProducerDescriptionI &description, Steps
     catch(const Gem::Common::GCommandLineError &e) {
         std::cerr << e.what() << '\n' << e.usage() << '\n';
         return EXIT_FAILURE;
+    }
+    // The two switches of step 1 are read before the parse, by their full names; the parser also
+    // takes a shortened name, which step 1 has missed
+    for(const auto &[flag, early, parsed] :
+        {std::tuple{Gem::Common::CONFIG_EMISSION_FLAG, refresh_, cl_update_configs_},
+         std::tuple{
+             Gem::Common::IGNORE_UNKNOWN_KEYS_FLAG,
+             Gem::Common::commandLineHasFlag(argc_, argv_, Gem::Common::IGNORE_UNKNOWN_KEYS_FLAG),
+             cl_ignore_unknown_keys_
+         }}) {
+        if(early != parsed) {
+            throw refusal_(
+                "The switch " + std::string(flag) +
+                " is read before the command line is parsed and must be written in full."
+            );
+        }
     }
     if(gpb_.givenExplicitly("record_dir")) {
         Gem::Common::Record::recorder().setDirectory(cl_record_dir_);

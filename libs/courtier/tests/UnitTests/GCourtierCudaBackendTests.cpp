@@ -370,6 +370,16 @@ extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
         }
     }
 
+    // An allocation that fails leaves no capacity behind: a later, smaller batch gets memory again
+    // instead of a null buffer that the larger capacity seemed to cover
+    needs.scratch = std::size_t{1} << 50U;
+    CHECK_THROWS(evaluateOn(backend, params, N_ITEMS, 1));
+    needs.scratch = 300 * sizeof(double);
+    const std::vector<double> after_failure = evaluateOn(backend, params, N_ITEMS, 1);
+    for(std::size_t i = 0; i < N_ITEMS; ++i) {
+        CHECK(after_failure[i] == 1000. * static_cast<double>(i + 1) * 300. + 300. * 299. / 2);
+    }
+
     const auto plain = kernelFile("GCourtierNoScratchKernel.cu", R"(
 extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
     const unsigned char *pconst, int pconst_size, double *results, int threads_per_item) {

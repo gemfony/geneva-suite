@@ -73,15 +73,7 @@ void GAntColonyOptimizationSettings::check() const {
     Gem::Common::checkThat(n_ants > 0, "n_ants is ", n_ants, "; it must be at least 1");
     Gem::Common::checkThat(q > 0., "q is ", q, "; it must be > 0");
     Gem::Common::checkThat(xi > 0., "xi is ", xi, "; it must be > 0");
-    submission.check();
-    // It takes no late result, so a batch that closed early would lose its slowest evaluations
-    Gem::Common::checkThat(
-        submission.min_returned_share >= 1.,
-        "ant colony optimization takes no late results: its submission policy's "
-        "min_returned_share ",
-        submission.min_returned_share,
-        " must be 1 (it waits for every evaluation)"
-    );
+    submission.checkWaitsForAll("ant colony optimization");
 }
 
 /******************************************************************************/

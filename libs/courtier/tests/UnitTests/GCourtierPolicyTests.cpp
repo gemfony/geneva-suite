@@ -222,7 +222,7 @@ TEST_CASE(
     SECTION("a stated time after which an item is overdue that is not positive") {
         auto policy = GSubmissionPolicy::grid();
         CHECK(policy.on_copies_used_up == OnCopiesUsedUp::GIVE_UP);
-        policy.overdue_after = std::chrono::milliseconds(0);
+        policy.overdue_after = Gem::Common::GHmsDuration{};
         CHECK_THROWS_AS(f.workOn(batch, policy), Gem::Common::GException);
     }
     SECTION("a share outside ]0, 1]") {

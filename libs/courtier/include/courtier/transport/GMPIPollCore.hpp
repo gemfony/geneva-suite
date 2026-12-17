@@ -72,7 +72,6 @@ struct GMPIPollTiming {
     std::chrono::milliseconds drain_grace = MPI_PEER_DRAIN_GRACE;
     /// The keep-alive interval the ticks start with (0: none; see setKeepAlive())
     std::chrono::milliseconds keep_alive{0};
-    // NOLINTEND(readability-identifier-naming)
 };
 
 /******************************************************************************/
@@ -137,7 +136,7 @@ public:
  * posts it to the executor of that rank's receiver, takes over the sends that were started since
  * and frees those that have completed. While messages keep coming it goes on at once -- after
  * GMPIPollTiming::rounds messages through a post, so that other handlers of the executor get their
- * turn --, otherwise after a pause that grows from GMPIPollTiming::pauseMin to pauseMax. A
+ * turn --, otherwise after a pause that grows from GMPIPollTiming::pause_min to pause_max. A
  * received message and a started send reset the pause, and a started send ends a pause that is
  * under way (the "kick"): the answer to a send is what the poll waits for.
  *

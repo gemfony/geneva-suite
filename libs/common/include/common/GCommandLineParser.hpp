@@ -491,7 +491,7 @@ void validate(
         return;
     }
     if(auto const number = Gem::Common::parseWhole<std::int64_t>(text)) {
-        if(auto const value = Gem::Common::Detail::enumFromNumber<enum_type>(*number)) {
+        if(auto const value = Gem::Common::enumFromNumber<enum_type>(*number)) {
             v = boost::any(*value);
             return;
         }

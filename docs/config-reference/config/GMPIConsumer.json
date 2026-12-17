@@ -11,13 +11,6 @@
         "default": 2,
         "value": 2
     },
-    "prefetch_depth": {
-        "comment": [
-            "n: how many work items a client holds at once -- the one(s) being evaluated and the next one, fetched while the current one is evaluated (1: none is fetched ahead; how many it evaluates at once: --parallel_evaluations). 2 by default for MPI. Waiting requests are served oldest first, whether their client evaluates or not: when fewer items become available than requests wait (between iterations, say), one sent while evaluating may get an item before a newer one of an idle client"
-        ],
-        "default": 2,
-        "value": 2
-    },
     "serialization_mode": {
         "comment": [
             "The serialization of the items"
@@ -29,13 +22,6 @@
         "default": "BINARY",
         "value": "BINARY"
     },
-    "parallel_evaluations": {
-        "comment": [
-            "m: how many of the items a client holds (--prefetch_depth) it evaluates at the same time; from 1 to the prefetch depth"
-        ],
-        "default": 1,
-        "value": 1
-    },
     "ping_interval": {
         "comment": [
             "0: off. Keep-alive of the submitter: every rank is sent a sign of life this often; a rank not heard from for more than twice that time is lost, and the job is ended when the run is over. The clients take it from the submitter"
@@ -43,9 +29,23 @@
         "default": "00:00:15",
         "value": "00:00:15"
     },
+    "prefetch_depth": {
+        "comment": [
+            "n: how many work items a client holds at once -- the one(s) being evaluated and those fetched ahead, so that the transfer of the next item overlaps the evaluation of the current one (how many it evaluates at once: --parallel_evaluations)"
+        ],
+        "default": 2,
+        "value": 2
+    },
+    "parallel_evaluations": {
+        "comment": [
+            "m: how many of the items a client holds (--prefetch_depth) it evaluates at the same time; from 1 to the prefetch depth"
+        ],
+        "default": 1,
+        "value": 1
+    },
     "first_contact_limit": {
         "comment": [
-            "0: for as long as it runs. How long a client waits for the submitter's greeting before it gives up"
+            "0: for as long as it runs. How long a client tries to reach its server -- until the server's greeting -- before it gives up"
         ],
         "default": "00:00:00",
         "value": "00:00:00"

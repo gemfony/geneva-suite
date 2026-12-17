@@ -1087,9 +1087,9 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// onOpen is not delivered after close() (and so no message either, rule 1): a close asked for while
+// on_open is not delivered after close() (and so no message either, rule 1): a close asked for while
 // the handshake is under way, and a handshake that then succeeds.
-TEST_CASE("GWebsocketPeer does not report onOpen after close()", "[courtier][websocket][peer]") {
+TEST_CASE("GWebsocketPeer does not report on_open after close()", "[courtier][websocket][peer]") {
     boost::asio::io_context ctx;
     auto [accepted, connecting] = connectedPair(ctx);
     GSeen server_seen;

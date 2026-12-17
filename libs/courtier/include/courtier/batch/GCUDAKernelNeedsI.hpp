@@ -65,10 +65,10 @@ public:
     }
 
     /**
-     * @brief How many GPU threads cooperate on ONE item (intra-item parallelism). The default 1
+     * @brief How many GPU threads cooperate on one item (intra-item parallelism). The default 1
      * means one thread per item, launched in blocks of the configured size (block_x; good when the
      * batch is large -- thousands of items already saturate the GPU). A value > 1 adds parallelism
-     * WITHIN each item, for a small batch of heavy items: the backend launches ONE BLOCK PER ITEM
+     * within each item, for a small batch of heavy items: the backend launches one block per item
      * of exactly this many threads (grid = n_items, the configured block_x does not apply). The
      * kernel finds its item in blockIdx.x, lets each thread compute a part of it, and joins the
      * parts inside the block in a fixed order (no atomics), so an item gets the same value at every

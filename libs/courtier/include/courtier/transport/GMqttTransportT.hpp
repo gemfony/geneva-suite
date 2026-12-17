@@ -51,7 +51,7 @@ namespace Gem::Courtier::Consumers {
  * connects again (see GPeerClientT); one that hears no server within twice its keep-alive (no
  * server took its join, say because none had started yet) ends too, and the client tries again:
  * a client started long before its server waits without a limit by default
- * (clientFirstContactLimit 0). Each round it joins, waits two keep-alive intervals for an answer,
+ * (client_first_contact_limit 0). Each round it joins, waits two keep-alive intervals for an answer,
  * and then pauses before it joins again; the pause doubles with every round from 0.25 s up to 30 s
  * (CLIENT_RECONNECT_PAUSE_MIN, CLIENT_RECONNECT_PAUSE_MAX; drawn from its upper half) and starts small
  * again only after a contact. A server that starts meanwhile is found at the end of the client's
@@ -77,8 +77,8 @@ public:
      *
      * @param config Reads ip, port and topic (the broker and the topic prefix of its server),
      *        serializationMode, pingInterval (the MQTT keep-alive of its connections, in seconds;
-     *        0: off), clientPrefetchDepth, clientParallelEvaluations, clientFirstContactLimit and
-     *        clientReconnectLimit (see GMqttConsumerConfig). nThreads is ignored.
+     *        0: off), client_prefetch_depth, client_parallel_evaluations, client_first_contact_limit and
+     *        client_reconnect_limit (see GMqttConsumerConfig). n_threads is ignored.
      */
     explicit GMqttClientT(const config_type &config)
       : GPeerClientT<processable_type>(

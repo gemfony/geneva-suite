@@ -57,6 +57,13 @@
         "default": false,
         "value": false
     },
+    "reconnect_limit": {
+        "comment": [
+            "0: for as long as it runs. How long a client that has lost its connection tries to reach its server again"
+        ],
+        "default": "00:10:00",
+        "value": "00:10:00"
+    },
     "prefetch_depth": {
         "comment": [
             "n: how many work items a client holds at once -- the one(s) being evaluated and those fetched ahead, so that the transfer of the next item overlaps the evaluation of the current one (how many it evaluates at once: --parallel_evaluations)"
@@ -73,17 +80,10 @@
     },
     "first_contact_limit": {
         "comment": [
-            "0: for as long as it runs. How long a client tries to reach its server before it gives up"
+            "0: for as long as it runs. How long a client tries to reach its server -- until the server's greeting -- before it gives up"
         ],
         "default": "00:00:00",
         "value": "00:00:00"
-    },
-    "reconnect_limit": {
-        "comment": [
-            "0: for as long as it runs. How long a client that has lost its connection tries to reach its server again"
-        ],
-        "default": "00:10:00",
-        "value": "00:10:00"
     },
     "client_end_grace": {
         "comment": [

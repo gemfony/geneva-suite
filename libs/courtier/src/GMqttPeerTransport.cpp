@@ -63,9 +63,12 @@ namespace {
 using boost::system::error_code;
 namespace Mqtt = boost::mqtt5;
 
-/// The first byte of every payload on a connection's topics
-constexpr char DATA = 0;  ///< A message of the role follows
-constexpr char CLOSE = 1; ///< One byte follows: the GPeerClose
+/**
+ * The last byte of every payload on a connection's topics, its kind: last, so that a reader takes
+ * it off without moving the message
+ */
+constexpr char DATA = 0;  ///< A message of the role precedes it
+constexpr char CLOSE = 1; ///< One byte precedes it: the GPeerClose
 constexpr char GONE = 2;  ///< The will: the other end's broker connection was lost
 
 /**
@@ -76,7 +79,6 @@ constexpr char GONE = 2;  ///< The will: the other end's broker connection was l
  */
 constexpr std::uint32_t MQTT_MAX_PACKET = 2'000'000;
 /// How long stop() waits for the listener's strand, after the call of on_peer under way
-constexpr std::chrono::milliseconds LISTENER_STOP_BOUND{1000};
 
 /******************************************************************************/
 /**
@@ -246,19 +248,6 @@ std::string newId() {
     return std::format("{:016x}", Gem::Common::randomBits64());
 }
 
-/** @brief @param byte The second byte of a CLOSE @return What the close says */
-GPeerClose closeFor(char byte) {
-    switch(static_cast<GPeerClose>(byte)) {
-    case GPeerClose::NORMAL:
-        return GPeerClose::NORMAL;
-    case GPeerClose::RUN_ENDED:
-        return GPeerClose::RUN_ENDED;
-    case GPeerClose::ERROR:
-        break;
-    }
-    return GPeerClose::ERROR;
-}
-
 } /* anonymous namespace */
 
 /******************************************************************************/
@@ -298,10 +287,9 @@ GMqttPeer::GMqttPeer(
         handler_executor ? boost::asio::any_io_executor(boost::asio::make_strand(handler_executor))
                          : io_
     )
-  , owner_work_(
-        boost::asio::prefer(handler_strand_, boost::asio::execution::outstanding_work_t::tracked)
-    )
-  , limit_timer_(io_) { /* nothing */
+  , limit_timer_(io_) {
+    owner_work_ =
+        boost::asio::prefer(handler_strand_, boost::asio::execution::outstanding_work_t::tracked);
 }
 
 /******************************************************************************/
@@ -565,12 +553,12 @@ void GMqttPeer::readDone_(const std::string &error, std::string &payload) {
         limit_timer_.cancel(); // a server has answered the join
     }
     heard_ = true;
-    const char kind = payload.empty() ? CLOSE : payload.front();
+    const char kind = payload.empty() ? CLOSE : payload.back();
     if(kind == DATA && close_sent_) {
         this->read_(); // dropped: this end's close has gone out (GPeerI.hpp, rule 6)
     }
     else if(kind == DATA) {
-        payload.erase(0, 1);
+        payload.pop_back();
         received_.fetch_add(1);
         if(not started_flag_) {
             waiting_.push_back(std::move(payload));
@@ -588,7 +576,7 @@ void GMqttPeer::readDone_(const std::string &error, std::string &payload) {
     else if(kind == CLOSE && payload.size() == 2) {
         this->finish_(
             GPeerEnd::CLOSED_THERE,
-            closeFor(payload[1]),
+            closeFromByte(payload.front()),
             "closed by the other end",
             GLetGo::DISCONNECT
         );
@@ -721,10 +709,11 @@ void GMqttPeer::pump_() {
     publishing_ = true;
     const GMessage message = std::move(send_queue_.front());
     send_queue_.pop_front();
+    // The one copy of the message the client's publish needs (it owns what it sends)
     std::string payload;
     payload.reserve(message->size() + 1);
-    payload.push_back(DATA);
     payload.append(*message);
+    payload.push_back(DATA);
     link_->client.async_publish<Mqtt::qos_e::at_most_once>(
         out_topic_,
         std::move(payload),
@@ -763,10 +752,7 @@ void GMqttPeer::published_(const std::string &error) {
  *
  * @param how What the other end is told
  */
-void GMqttPeer::close(GPeerClose how) {
-    if(close_requested_.exchange(true)) {
-        return;
-    }
+void GMqttPeer::postClose_(GPeerClose how) {
     boost::asio::post(io_, [self = this->shared_from_this(), how] { self->beginClose_(how); });
 }
 
@@ -799,7 +785,7 @@ void GMqttPeer::beginClose_(GPeerClose how) {
 void GMqttPeer::sendClose_() {
     publishing_ = true;
     const auto self = this->shared_from_this();
-    std::string payload{CLOSE, static_cast<char>(close_how_)};
+    std::string payload{closeByte(close_how_), CLOSE};
     link_->client.async_publish<Mqtt::qos_e::at_most_once>(
         out_topic_,
         std::move(payload),
@@ -975,7 +961,7 @@ void GMqttPeer::letGo_(GLetGo let_go) {
     case GLetGo::CLOSE_FIRST:
         client.async_publish<Mqtt::qos_e::at_most_once>(
             out_topic_,
-            std::string{CLOSE, static_cast<char>(GPeerClose::NORMAL)},
+            std::string{closeByte(GPeerClose::NORMAL), CLOSE},
             Mqtt::retain_e::no,
             Mqtt::publish_props{},
             [self = this->shared_from_this()](error_code) {
@@ -991,23 +977,6 @@ void GMqttPeer::letGo_(GLetGo let_go) {
         client.cancel();
         break;
     }
-}
-
-/******************************************************************************/
-/**
- * On the handler strand (or, from abort(), where no handler runs): tells the role that the
- * connection is over, once, drops the handlers and with them the end's hold on the role, and lets
- * go of the handler context.
- *
- * @param end Why it ended @param how What the other end's close said @param detail Words about it
- */
-void GMqttPeer::report_(GPeerEnd end, GPeerClose how, const std::string &detail) {
-    GPeerHandlers handlers = std::move(handlers_);
-    handlers_ = GPeerHandlers{};
-    if(handlers.on_closed) {
-        handlers.on_closed(end, how, detail);
-    }
-    owner_work_ = {};
 }
 
 /******************************************************************************/
@@ -1052,7 +1021,7 @@ GMqttListener::GMqttListener(
   : name_(std::move(name))
   , options_(checked(std::move(options)))
   , stop_grace_(stop_grace)
-  , strand_(io_context_.get_executor()) { /* nothing */
+  , strand_(io_.context().get_executor()) { /* nothing */
 }
 
 /******************************************************************************/
@@ -1083,10 +1052,8 @@ void GMqttListener::start(boost::asio::any_io_executor executor, on_peer_type on
     joins_ = std::make_unique<GJoins>(strand_);
 
     std::string why;
-    work_guard_.emplace(io_context_.get_executor());
     try {
-        threads_.create_thread([this] { io_context_.run(); });
-        running_.store(true);
+        io_.start(1);
     }
     catch(...) {
         why = "could not start the I/O thread: " +
@@ -1107,7 +1074,6 @@ void GMqttListener::start(boost::asio::any_io_executor executor, on_peer_type on
     }
 
     // As if not started: the thread is stopped and joined, and the client's operations complete
-    running_.store(true);
     this->joinIo_();
     this->letClientsGo_();
     joins_.reset();
@@ -1255,6 +1221,9 @@ void GMqttListener::joined_(std::string id) {
                    << GEM_WARNING;
         return;
     }
+    // An end that has ended is forgotten, so that the map holds the connections that live, not
+    // every one there was
+    std::erase_if(ends_, [](const auto &known) { return known.second.expired(); });
     auto [known, inserted] = ends_.try_emplace(id);
     if(not inserted) {
         return; // this connection has joined before
@@ -1263,7 +1232,7 @@ void GMqttListener::joined_(std::string id) {
         options_,
         std::move(id),
         GMqttPeer::GSide::SERVER,
-        boost::asio::make_strand(io_context_),
+        boost::asio::make_strand(io_.context()),
         handler_executor_
     );
     known->second = peer;
@@ -1314,7 +1283,7 @@ void GMqttListener::handOver_(const std::shared_ptr<GMqttPeer> &peer, const std:
  * LISTENER_STOP_BOUND. Not on the I/O thread.
  */
 void GMqttListener::stop() {
-    if(not running_.load() || stopped_.exchange(true)) {
+    if(not io_.running() || stopped_.exchange(true)) {
         return;
     }
     const auto done = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
@@ -1335,14 +1304,14 @@ void GMqttListener::stop() {
 /**
  * Ends the transport's own work (GPeerI.hpp, rule 7): the I/O thread is stopped and joined, the MQTT
  * clients that still run are stopped and their operations complete (letClientsGo_()), and the I/O
- * context is shut down. The ends that had not ended go without onClosed and without a DISCONNECT
+ * context is shut down. The ends that had not ended go without on_closed and without a DISCONNECT
  * (their clients hear their wills). Afterwards nothing here refers to the shell's executor.
  */
 void GMqttListener::endWork() {
     stopped_.store(true);
     this->joinIo_();
     this->letClientsGo_();
-    io_context_.shutdown();
+    io_.context().shutdown();
     joins_.reset();
     ends_.clear();
     on_peer_ = nullptr;
@@ -1355,11 +1324,10 @@ void GMqttListener::endWork() {
  * their MQTT clients, and the context runs here until their operations have completed, at most
  * LISTENER_STOP_BOUND. No operation of an MQTT client may be destroyed unfinished: Boost.MQTT5 (Boost
  * 1.92) reads memory it has just freed when an operation of a client that connects, or has been
- * stopped, goes with its context (ThreadSanitizer: heap-use-after-free in the nested handlers of
- * its reconnect operation; GCourtierMqttTransportTests, a listener without a broker).
+ * stopped, goes with its context (in the nested handlers of its reconnect operation).
  */
 void GMqttListener::letClientsGo_() {
-    io_context_.restart();
+    io_.context().restart();
     if(joins_) {
         if(joins_->client) {
             joins_->client->cancel();
@@ -1371,18 +1339,13 @@ void GMqttListener::letClientsGo_() {
             end->drop_();
         }
     }
-    io_context_.run_for(LISTENER_STOP_BOUND);
+    io_.context().run_for(LISTENER_STOP_BOUND);
 }
 
 /******************************************************************************/
 /** Stops the I/O context and joins its thread. */
 void GMqttListener::joinIo_() {
-    if(not running_.exchange(false)) {
-        return;
-    }
-    work_guard_.reset();
-    io_context_.stop();
-    threads_.join_all();
+    std::ignore = io_.join();
 }
 
 /******************************************************************************/

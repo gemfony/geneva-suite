@@ -51,12 +51,12 @@ namespace Gem::Courtier {
  * @brief The generic, self-contained base for a consumer-submittable work item: the typed half
  * (GTypedProcessableT) plus the process() orchestration around the user's process_() hook.
  *
- * GProcessable carries the non-generic processing LIFECYCLE (status / routing / timing), and
+ * GProcessable carries the non-generic processing lifecycle (status / routing / timing), and
  * GTypedProcessableT the typed result store and the pre-/post-processors; neither has a process(),
  * so neither is by itself a submittable work item. This class adds the missing piece: the process()
  * orchestration (timing, the configured pre-/post-processors, error/exception handling around the
  * user's process_() hook) -- i.e. the full contract the courtier consumers require of an item they
- * evaluate. Derive this (CRTP-style, passing yourself as processable_type) to make your OWN type
+ * evaluate. Derive this (CRTP-style, passing yourself as processable_type) to make your own type
  * runnable on any courtier consumer; re-implement the pure virtual process_() and make the derived
  * class serializable so it travels on the networked transports. The transports archive an item
  * through a pointer to processable_type by value, so the derived class is declared final (weft
@@ -133,7 +133,7 @@ public:
         const std::vector<processing_result_type> &res_vec = std::vector<processing_result_type>()
     ) {
         // The full lifecycle (precondition, reset, timed pre -> core -> guarded post, exception
-        // funneling, error epilogue) is stated ONCE, on GProcessable::runProcessingLifecycle_.
+        // funneling, error epilogue) is stated once, on GProcessable::runProcessingLifecycle_.
         this->runProcessingLifecycle_(
             "GProcessingContainerT<processable_type>::process()",
             not res_vec.empty(),

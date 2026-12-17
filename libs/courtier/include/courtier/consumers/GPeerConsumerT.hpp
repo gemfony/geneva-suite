@@ -48,8 +48,6 @@
 #include <utility>
 
 // Boost headers go here
-#include <boost/asio/executor_work_guard.hpp>
-#include <boost/asio/io_context.hpp>
 
 // Geneva headers go here
 #include "common/GCommonEnums.hpp"
@@ -57,10 +55,10 @@
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
-#include "common/concurrency/GThreadGroup.hpp"
 #include "common/concurrency/GThreadSafeKeyedStoreT.hpp"
 #include "courtier/GWireSerializationContext.hpp" // blob send-once: shared registry
 #include "courtier/consumers/GNetworkedConsumerT.hpp"
+#include "courtier/transport/GIoThreads.hpp"    // the session threads
 #include "courtier/transport/GPeerI.hpp"        // the listener and its peers
 #include "courtier/transport/GPeerSessionT.hpp" // one session per peer
 
@@ -73,14 +71,14 @@ namespace Gem::Courtier {
  * ended in a registry, and ends the run: it tells every client that the run is over and waits for
  * them, bounded (GPeerI.hpp, rule 8).
  *
- * Threads. The shell's io context is the session pool: nThreads threads (getNHardwareThreads()
+ * Threads. The shell's io context is the session pool: n_threads threads (getNHardwareThreads()
  * if 0) that run the sessions' handlers and nothing else. The listener is handed the executor of that pool; the threads that
  * move the bytes, if the transport has any, are the listener's own (rule 2), and a session is made
  * there too (startSession_(), called by the listener's on_peer; GListenerI::start()): while every
  * session thread is busy, a client that connects is still taken on.
  *
  * The peers. A session enters the registry (keyed by the client's id in the blob registry) when its
- * peer has been started, and leaves it in its destructor, through its serverSignOn() hook;
+ * peer has been started, and leaves it in its destructor, through its server_sign_on() hook;
  * nActiveSessions() is the registry's size. The registry holds the peers weakly: it never keeps a
  * connection alive. The order is what keeps rule 2 of GPeerI.hpp: stopServer() closes only peers it
  * finds in the registry, so it never closes a peer before that peer's start(). A session that
@@ -154,7 +152,7 @@ public:
       , listener_(std::move(listener)) {
         if(not listener_) {
             throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer() << "In " << consumer_name_ << ": Error!" << '\n'
+                Gem::Common::GErrorStreamer() << "In " << consumer_name_ << ": "
                                               << "The listener must not be empty" << '\n'
             );
         }
@@ -250,9 +248,8 @@ public:
                 why = "the listener could not be started before";
             }
             throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer()
-                << "In " << consumer_name_ << "::startServer(): Error!" << '\n'
-                << "The consumer cannot be started: " << why << '\n'
+                Gem::Common::GErrorStreamer() << "In " << consumer_name_ << "::startServer(): "
+                                              << "The consumer cannot be started: " << why << '\n'
             );
         }
 
@@ -260,16 +257,13 @@ public:
         // its peer from start() on. If start() throws, nothing has been started.
         lifecycle_ = GLifecycle::START_FAILED; // until the listener's start() has returned
         listener_->start(
-            io_context_.get_executor(),
+            sessions_.context().get_executor(),
             [this](const std::shared_ptr<Consumers::GPeerI> &peer, GWirePeerId peer_id) {
                 this->startSession_(peer, peer_id);
             }
         );
         lifecycle_ = GLifecycle::STARTED;
-
-        for(std::size_t t = 0; t < n_threads_; ++t) {
-            threads_.create_thread([this] { io_context_.run(); });
-        }
+        sessions_.start(n_threads_);
     }
 
     /***************************************************************************/
@@ -316,9 +310,7 @@ public:
             failure = std::current_exception();
         }
 
-        work_guard_.reset();
-        io_context_.stop();
-        threads_.join_all();
+        std::ignore = sessions_.join();
 
         // No session runs any more: the transport's own work can end.
         try {
@@ -401,7 +393,7 @@ private:
         };
 
         const std::weak_ptr<Consumers::GPeerI> weak_peer = peer;
-        // Whether the session's client has spoken: set by clientSpoke on the session's executor,
+        // Whether the session's client has spoken: set by client_spoke on the session's executor,
         // read by the sign-off in the session's destructor, which follows its last handler
         const auto spoke = std::make_shared<bool>(false);
         const auto session = std::make_shared<session_type>(
@@ -415,7 +407,7 @@ private:
                         lease->add(result.item, result.checkout);
                         return result;
                     },
-                // Only a failing allocation makes checkin() throw (see getPayloadItem): a result
+                // Only a failing allocation makes checkin() throw (see get_payload_item): a result
                 // that cannot be applied fails its slot, and a late one (its batch has ended) that
                 // cannot be applied to its retained original is dropped and counted.
                 .put_payload_item =
@@ -430,7 +422,7 @@ private:
                     },
                 .fail_payload_item =
                     [this, lease](Gem::Courtier::CORRELATION_ID_TYPE id, const std::string &what) {
-                        // Only a failing allocation makes failInFlight() throw (see getPayloadItem)
+                        // Only a failing allocation makes failInFlight() throw (see get_payload_item)
                         if(auto checkout = lease->remove(id)) {
                             this->failInFlight(id, *checkout, what);
                         }
@@ -488,11 +480,8 @@ private:
 
     std::unique_ptr<Consumers::GListenerI> listener_; ///< The transport; lives as long as this
 
-    boost::asio::io_context io_context_; ///< The session pool's context
-    std::optional<boost::asio::executor_work_guard<boost::asio::io_context::executor_type>>
-        work_guard_{boost::asio::make_work_guard(io_context_)}; ///< Keeps the threads in run()
-
-    Gem::Common::Concurrency::GThreadGroup threads_; ///< The session threads
+    /// The session pool: its context and the session threads that run it
+    Consumers::GIoThreads sessions_;
 
     /** @brief Where the consumer is in its life (startServer(), stopServer()) */
     enum class GLifecycle : std::uint8_t {

@@ -44,13 +44,13 @@ namespace Gem::Courtier {
 
 /******************************************************************************/
 /**
- * The processing LIFECYCLE a worker reports back for one dispatched slot -- courtier's own half of a
+ * The processing lifecycle a worker reports back for one dispatched slot -- courtier's own half of a
  * RESULT frame.
  *
  * Everything here is transport/scheduling state that courtier itself acts on: the status decides whether
  * the reconciliation loop sees a slot as processed, failed or missing; the error text is what a failure
  * reports; the timings say how long the stages took; the correlation id routes the return to its slot. None
- * of it says anything about the PROBLEM being solved -- that lives in the frame's library tag and payload,
+ * of it says anything about the problem being solved -- that lives in the frame's library tag and payload,
  * which courtier only relays.
  *
  * Carrying the lifecycle in the frame rather than inside a returned work item is what makes a

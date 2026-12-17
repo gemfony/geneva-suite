@@ -11,6 +11,7 @@ Gem::Common::GReflectiveInterfaceAccess: public static template<typename T> std:
 Gem::Common::GReflectiveInterfaceAccess: public static template<typename T> variable bool HAS_MEMBERS = requires(T&t) { t.localMembers_(); }
 Gem::Common::GReflectiveInterfaceAccess: public static template<typename T> void postLoad(T&)
 Gem::Common::GSettingT: public GSettingT commandLineDefault(value_type) const
+Gem::Common::GSettingT: public GSettingT formerly(std::string) const
 Gem::Common::GSettingT: public GSettingT hidden() const
 Gem::Common::GSettingT: public GSettingT implicitValue(value_type) const
 Gem::Common::GSettingT: public GSettingT secondary() const
@@ -1209,6 +1210,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected opera
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected operator= (from Gem::Common::GConfigurableI)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected operator= (from Gem::Common::GReflectiveInterfaceBaseT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected postLoad_ (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected static Gem::Courtier::GBatchOutcome evaluatedOutcome_(std::size_t, std::size_t)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::shared_ptr<GPersonalityTraits> makePersonalityTraits() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::size_t requireFloatingPointGenome_(const std::string&) const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::vector<std::unique_ptr<Genome::GGenome>> awaitOldWorkItems_(std::size_t) const

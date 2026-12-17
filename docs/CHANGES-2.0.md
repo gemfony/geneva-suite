@@ -743,6 +743,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | an algorithm's `late_return_ttl`, `late_return_cap_factor` | the networked consumer's `late_return_capacity_factor` (late returns no longer age) |
   | `GNetworkedTimeoutConfig`, `applyTimeoutConfig()`, `NETWORKED_CONSUMER_CONFIG_FILE` | `GNetworkedConsumerConfig` (the base of the networked consumers' structs), `applyNetworkedConfig()`, each struct's `CONFIG_FILE` |
   | `GBaseConsumerT::enableLateReturns(cap, ttl_rounds)`, `getLateReturns()` | gone; late returns are kept per submitter by its policy, `getLateReturns(submitter)` |
+  | file keys `nThreads`, `clientPrefetchDepth` | `n_threads`, `prefetch_depth`; a file that holds an old key is refused with the new name |
+  | `GPeerSessionT::SessionHooks` `getPayloadItem`, `putPayloadItem`, `failPayloadItem`, `checkServerStopped`, `serverSignOn`, `clientSpoke` | `get_payload_item`, `put_payload_item`, `fail_payload_item`, `check_server_stopped`, `server_sign_on`, `client_spoke` |
+  | `GPeerHandlers` `onOpen`, `onMessage`, `onClosed` | `on_open`, `on_message`, `on_closed` |
+  | `GPeerClientOptions` `firstContactLimit`, `reconnectLimit`, `prefetchDepth`, `parallelEvaluations`; `GMPIPollTiming` `pauseMin`, `pauseMax` | `first_contact_limit`, `reconnect_limit`, `prefetch_depth`, `parallel_evaluations`; `pause_min`, `pause_max` |
 - **Failing clients: the time limits are the algorithm's.** A lost client is noticed by its
   connection (every transport keeps signs of life), and what it held is handed out again at once.
   For a client that hangs inside an evaluation while its process answers, a networked consumer
@@ -767,8 +771,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   close early only when its submitter keeps late returns. The numbers were measured with up to
   400 websocket clients (a share of 0.9 went on about ten times faster than waiting for all and
   lost no result; one copy recovered a hanging client every time, more only copied slow items).
-  Further fields: `overdue_after` (a time the user states; it replaces the estimate and gives an
-  item up after its copies), `on_copies_used_up` (`WAIT` or `GIVE_UP`) and `max_failed_retries`.
+  Further fields: `overdue_after` (a time the user states, as hh:mm:ss, mm:ss or seconds like
+  every other time setting; it replaces the estimate and gives an item up after its copies), `on_copies_used_up` (`WAIT` or `GIVE_UP`) and `max_failed_retries`.
   The wait for a batch also ends at a stop request, the termination file and the end of
   `max_duration`: the algorithm then halts with its final checkpoint. The old keys
   `reclaim_lease` and `give_up_window` are gone (a file that holds them is refused), and so are
@@ -913,7 +917,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   slot evaluated, error reported (each attempt with its message, exit status or signal, the end of
   the program's output and its duration -- also for a call of the program backend that failed as a
   whole), outstanding or given up, and whether a halt criterion ended the wait. A call of a batch
-  backend that throws is made once more by the batch consumer; an item is retried only by its
+  backend that throws is made once more by the batch consumer; a batch that still cannot be
+  evaluated (also one whose items do not fit together, or whose backend cannot be made) fails its
+  items with the reason, the batch consumer never throws to the algorithm; an item is retried only by its
   policy's `max_failed_retries` (Nelder-Mead's and the scan's own keys of that name moved into the
   block). `SubmissionStatus`, `OnUnresolved::CLONE`, the clone template, `max_resubmissions`,
   `getSubmissionPolicy_()`, `reapsLateReturns()` and the old presets of `GSubmissionPolicy` are gone.
@@ -1155,6 +1161,21 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `docs/api-surface/` record -- public classes and members, configuration keys and their values,
   command-line options, algorithm mnemonics, the build interface -- are a contract from here on: the
   renames and removals of this section are the last before 2.0 (CODING-STYLE 4.4).
+- **Small API changes of courtier and common** (source-breaking where a program used them):
+  `Gem::Courtier::WaitEnd` is `Gem::Common::WaitEnd` (`common/GWaitEnd.hpp`, with `cause()` and the
+  sampler `GWaitEndSampler`); `GBaseConsumerT::nextLineInterval()` is gone (the intervals come from
+  `GBackoff`, `lineIntervals_()`); `isFrameKind()` is gone, as is `Gem::Common::Detail::enumFromNumber`,
+  now `Gem::Common::enumFromNumber()`; `GWireBlobRegistry::peerHasBlob()` and `markPeerHasBlob()` are
+  `peerHas()` and `markPeerHas()` of its base; `GSubmissionPolicy::overdue_after` is a
+  `GHmsDuration`. New: `GSubmissionPolicy::checkWaitsForAll()`, `Gem::Common::moduleFile()`,
+  `courtier/transport/GIoThreads.hpp`, `startPolled()` of the MPI polled calls, `closeByte()` /
+  `closeFromByte()` (an unknown close byte says `ERROR` on every transport).
+  The client settings of the networked consumers' structs (`client_prefetch_depth`,
+  `client_parallel_evaluations`, `client_first_contact_limit`, `client_end_grace`) stand in their
+  common base `PeerClientConfig`: a designated initializer cannot name them, a program sets them
+  after the struct is made (`config.client_prefetch_depth = 2;`). The MPI consumer's `n_threads` is a
+  `std::size_t` as the others'. `GWebsocketConsumerProviderT` and `GMqttConsumerProviderT` are
+  aliases of `GPeerConsumerProviderT`.
 - **Simulated annealing (`GSimulatedAnnealing`, mnemonic `sa`) is gone** (source- and
   configuration-breaking): its class, settings, `GSimulatedAnnealing.json` and the example `direct-sa`
   are removed. Classical simulated annealing is a configuration of the generalized simulated

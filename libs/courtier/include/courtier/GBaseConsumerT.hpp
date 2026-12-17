@@ -57,10 +57,11 @@
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
-#include "common/record/GRecorder.hpp" // the end-of-run report (recordEndOfRun())
-#include "courtier/GCourtierEnums.hpp" // ProcessingStatus
-#include "courtier/GProcessable.hpp"   // the non-generic work-item lifecycle base
-#include "courtier/GReturnTimes.hpp"   // GReturnTimeFigures
+#include "common/concurrency/GBackoff.hpp" // the intervals of the lines about a running batch
+#include "common/record/GRecorder.hpp"     // the end-of-run report (recordEndOfRun())
+#include "courtier/GCourtierEnums.hpp"     // ProcessingStatus
+#include "courtier/GProcessable.hpp"       // the non-generic work-item lifecycle base
+#include "courtier/GReturnTimes.hpp"       // GReturnTimeFigures
 #include "courtier/GSlotOutcome.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
 
@@ -362,17 +363,13 @@ protected:
     static constexpr std::chrono::hours LONGEST_LINE_INTERVAL{1};
 
     /**
-     * @brief The interval after a line about the wait of a batch: FIRST_LINE_WITHOUT_LIMIT at
-     * first, then twice the last, up to LONGEST_LINE_INTERVAL, so that a long wait writes few
-     * lines
-     * @param last The interval before (0: no line yet)
-     * @return The next interval
+     * @brief The intervals between the lines about a batch that still runs in this process:
+     * FIRST_LINE_WITHOUT_LIMIT at first, then twice the last, up to LONGEST_LINE_INTERVAL, so that
+     * a long wait writes few lines
+     * @return A backoff whose next() is the next interval
      */
-    [[nodiscard]] static std::chrono::milliseconds
-    nextLineInterval(std::chrono::milliseconds last) noexcept {
-        return last.count() == 0
-                 ? std::chrono::milliseconds(FIRST_LINE_WITHOUT_LIMIT)
-                 : std::min<std::chrono::milliseconds>(2 * last, LONGEST_LINE_INTERVAL);
+    [[nodiscard]] static Gem::Common::Concurrency::GBackoff lineIntervals_() {
+        return {FIRST_LINE_WITHOUT_LIMIT, LONGEST_LINE_INTERVAL};
     }
 
     /**

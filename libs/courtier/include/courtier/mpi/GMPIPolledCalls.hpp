@@ -45,6 +45,7 @@
 
 // Standard headers go here
 #include <chrono>
+#include <concepts>
 #include <span>
 
 // MPI headers go here
@@ -61,6 +62,32 @@ namespace Gem::Courtier {
 /** @brief Waits until MPI_Iprobe finds a message of the given source and tag on a communicator */
 [[nodiscard]] MPI_Status
 probePolled(int, int, MPI_Comm, std::chrono::microseconds, std::chrono::microseconds);
+
+/**
+ * @brief Starts one nonblocking MPI operation and waits for it with waitPolled()
+ * @tparam start_type Called as start(&request): starts the operation (an MPI_I... call) and returns
+ *         its error code
+ * @param start Starts the operation
+ * @param pause_min The first pause between two looks @param pause_max The longest pause
+ * @return MPI_SUCCESS, or the error code of the start (nothing was started then) or of the wait
+ * @throws GException if the pauses break GBackoff's rule (waitPolled())
+ */
+template <std::invocable<MPI_Request *> start_type>
+[[nodiscard]] int startPolled(
+    const start_type &start,
+    std::chrono::microseconds pause_min,
+    std::chrono::microseconds pause_max
+) {
+    // NOLINTBEGIN(clang-analyzer-optin.mpi.MPI-Checker): waitPolled() completes the request; the
+    // checker does not know it
+    MPI_Request request = MPI_REQUEST_NULL;
+    const int started = start(&request);
+    if(started != MPI_SUCCESS) {
+        return started;
+    }
+    return waitPolled(std::span<MPI_Request>(&request, 1), pause_min, pause_max);
+    // NOLINTEND(clang-analyzer-optin.mpi.MPI-Checker)
+}
 
 /** @brief MPI_Iscatter of the given number of elements per process, completed with waitPolled() */
 [[nodiscard]] int mpiScatter(

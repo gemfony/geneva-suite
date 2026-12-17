@@ -83,8 +83,8 @@ struct InPeerCall {
  */
 class GRole : public std::enable_shared_from_this<GRole> {
 public:
-    std::function<void(GRole &)> when_open;                         ///< Done on onOpen
-    std::function<void(GRole &, const std::string &)> when_message; ///< Done on onMessage
+    std::function<void(GRole &)> when_open;                         ///< Done on on_open
+    std::function<void(GRole &, const std::string &)> when_message; ///< Done on on_message
 
     /** @brief @return Handlers that report to this role (and own it) */
     Gem::Courtier::Consumers::GPeerHandlers handlers() {
@@ -156,7 +156,7 @@ public:
         return n;
     }
 
-    /** @brief @return How often onClosed was called */
+    /** @brief @return How often on_closed was called */
     int nClosed() const {
         return n_closed_.load();
     }
@@ -177,7 +177,7 @@ private:
 
     mutable std::mutex mutex_;        ///< Guards events_ (the test reads them on its own thread)
     std::vector<std::string> events_; ///< What happened, in order
-    std::atomic<int> n_closed_{0};    ///< onClosed calls
+    std::atomic<int> n_closed_{0};    ///< on_closed calls
     std::atomic<int> n_nested_{0};    ///< Handlers run inside a call of GPeerI
     std::weak_ptr<Gem::Courtier::Consumers::GPeerI> peer_; ///< The peer, weakly (rule 4)
 };

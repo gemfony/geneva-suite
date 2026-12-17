@@ -58,7 +58,7 @@ namespace Gem::Courtier::Consumers {
  * on courtier's communicator.
  *
  * It opens when the submitter's consumer has started (its greeting), and waits for that as long as
- * clientFirstContactLimit says (0: as long as it runs; a master that never starts MPI leaves it
+ * client_first_contact_limit says (0: as long as it runs; a master that never starts MPI leaves it
  * waiting until the job ends). It then asks for work; with nothing to do its request waits at the
  * submitter, and the next item reaches it as soon as there is one. With the default depth of 2 it
  * holds the next item while it evaluates the current one.
@@ -85,8 +85,10 @@ public:
      * @brief Builds the client on a process whose role is CLIENT.
      *
      * @param environment The process's MPI environment; must not be null
-     * @param config Reads serializationMode, clientPrefetchDepth (n), clientParallelEvaluations
-     *        (m; between 1 and n, else the client is refused) and clientFirstContactLimit.
+     * @param config Reads serializationMode, client_prefetch_depth (n), client_parallel_evaluations
+     *        (m; between 1 and n, else the client is refused), client_first_contact_limit and
+     *        client_end_grace (not on a cascade's lead, which waits for its evaluations without
+     *        end: GMPIEnvironment::othersOutsideProtocol()).
      *        n_threads is the server's.
      * @throws GException if @p environment is null or the role of this process is not
      *         CLIENT
@@ -106,7 +108,12 @@ public:
                 .prefetch_depth = config.client_prefetch_depth,
                 .parallel_evaluations = config.client_parallel_evaluations,
                 .first_contact_limit = config.client_first_contact_limit.value,
-                .end_grace = config.client_end_grace.value,
+                // A cascade's lead waits for its evaluation, a round of its members, without end:
+                // leaving would leave the members waiting in the round, and ending the job would
+                // end the submitter, which may still write its results
+                .end_grace = environment->othersOutsideProtocol()
+                               ? std::chrono::milliseconds::zero()
+                               : config.client_end_grace.value,
                 // A rank that leaves with an evaluation still running finalizes MPI first, so
                 // that the job ends with 0
                 .before_leaving_process = [environment] { environment->finalizeBeforeLeaving(); }
@@ -137,18 +144,13 @@ private:
      */
     static std::shared_ptr<GMPIEnvironment>
     requireClient_(std::shared_ptr<GMPIEnvironment> environment) {
-        if(not environment) {
-            throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer() << "The MPI environment must not be empty" << '\n'
-            );
-        }
-        if(environment->role() != Gem::Courtier::ProcessRole::CLIENT) {
-            throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer()
-                << "The MPI client is built on a process whose role is CLIENT only; this process "
-                << "has the role " << Gem::Common::enumName(environment->role()) << '\n'
-            );
-        }
+        Gem::Common::checkThat(environment != nullptr, "The MPI environment must not be empty");
+        Gem::Common::checkThat(
+            environment->role() == Gem::Courtier::ProcessRole::CLIENT,
+            "The MPI client is built on a process whose role is CLIENT only; this process ",
+            "has the role ",
+            Gem::Common::enumName(environment->role())
+        );
         return environment;
     }
 };
