@@ -136,7 +136,8 @@ struct WaitEnd {
  * min_returned_share of 1, when its time limit has passed AND that share is evaluated; the results
  * that come later are then kept for the submitter (keep_late_returns, required for such a batch).
  *
- * Two presets cover the producers of an optimization: allValues() for one that needs every value
+ * Three presets cover the producers of an optimization (grid() for one that walks a grid and goes
+ * on with a gap where an item is given up): allValues() for one that needs every value
  * (a gradient descent) or waits for every one (a population algorithm that cannot take a result
  * of an earlier iteration) and population() for one that goes on with most of a population and
  * takes the late results into a later iteration (an evolutionary algorithm). Their numbers are first choices, to be measured. An algorithm holds its
@@ -151,7 +152,10 @@ struct GSubmissionPolicy {
     OverdueBasis overdue_basis = OverdueBasis::LONGEST;
     /// An item is overdue after this times the basis
     double overdue_factor = 3.;
-    /// A time the user states; replaces the estimate when set (not set: the estimate)
+    /**
+     * A time the user states; replaces the estimate when set, and an item still open after its
+     * copies at that time is given up whatever on_copies_used_up says (not set: the estimate)
+     */
     std::optional<std::chrono::milliseconds> overdue_after;
     /// The copies of an overdue item, one after another (0: none)
     std::size_t max_copies = 3;
@@ -220,6 +224,19 @@ struct GSubmissionPolicy {
         };
     }
 
+    /***************************************************************************/
+    /**
+     * @brief For a producer that walks a grid (a parameter scan on a grid): as allValues(), but an
+     * item whose copies are used up and that is still out is given up (OnCopiesUsedUp::GIVE_UP):
+     * the producer goes on with a gap there, which a late result may fill.
+     * @return The preset
+     */
+    static GSubmissionPolicy grid() {
+        GSubmissionPolicy policy = allValues();
+        policy.on_copies_used_up = OnCopiesUsedUp::GIVE_UP;
+        return policy;
+    }
+
     /**
      * @brief The keys of the block "submission" of an algorithm's configuration file
      * (Gem::Common::GSettings.hpp; the submitter is no setting)
@@ -250,8 +267,8 @@ struct GSubmissionPolicy {
             setting(
                 "overdue_after",
                 &S::overdue_after,
-                "null: the estimate from the return times (the only form handled yet). A time in\n"
-                "milliseconds after which an item is overdue"
+                "null: the estimate from the return times. A time in milliseconds after which an\n"
+                "item is overdue; an item still open after its copies at that time is given up"
             ),
             setting(
                 "max_copies",
@@ -262,8 +279,8 @@ struct GSubmissionPolicy {
             setting(
                 "on_copies_used_up",
                 &S::on_copies_used_up,
-                "What happens when the copies are used up: WAIT (the only form handled yet), with\n"
-                "a log line at intervals, or GIVE_UP"
+                "What happens when the copies are used up: WAIT, with a log line at intervals, or\n"
+                "GIVE_UP: the batch returns without the item"
             ),
             setting(
                 "max_failed_retries",
@@ -282,8 +299,7 @@ struct GSubmissionPolicy {
     /**
      * @brief Refuses values that do not fit -- among them a batch that may close early
      * (min_returned_share below 1) without keeping the late returns, which would throw away every
-     * evaluation slower than the others -- and what is not handled yet: giving an item up after
-     * its copies (OnCopiesUsedUp::GIVE_UP) and a stated time (overdue_after)
+     * evaluation slower than the others
      * @throws Gem::Common::GException naming the case
      */
     void check() const {
@@ -308,14 +324,8 @@ struct GSubmissionPolicy {
             "than the others would be lost. Keep late returns, or wait for all (1)"
         );
         Gem::Common::checkThat(
-            on_copies_used_up == OnCopiesUsedUp::WAIT,
-            "The submission policy asks to give an item up after its copies "
-            "(on_copies_used_up GIVE_UP); this version only waits (WAIT)"
-        );
-        Gem::Common::checkThat(
-            not overdue_after.has_value(),
-            "The submission policy states a time after which an item is overdue (overdue_after); "
-            "this version only takes the estimate from the measured return times (leave it null)"
+            not overdue_after.has_value() || overdue_after->count() > 0,
+            "The submission policy's overdue_after is not positive"
         );
     }
 

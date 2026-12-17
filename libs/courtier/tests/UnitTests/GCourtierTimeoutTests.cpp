@@ -1612,3 +1612,60 @@ TEST_CASE(
     CHECK(outcome.count(Courtier::SlotState::OUTSTANDING) == 3);
     CHECK(std::ranges::none_of(batch, [](const item_ptr &p) { return p->is_processed(); }));
 }
+
+/******************************************************************************/
+// An item whose copies are used up is given up when the policy says so: the batch returns without
+// it, its slot "given up". A time the user states replaces the estimate (also before the first
+// return time) and gives up an item still open after its copies, whatever the policy says. Guards
+// against a producer that walks a grid waiting for ever for one hanging point, and against a
+// stated time that has no effect.
+TEST_CASE(
+    "courtier(timeout): an item is given up after its copies when the policy says so",
+    "[courtier][timeout][giveup]"
+) {
+    GSimNetConsumer consumer;
+    auto policy = Courtier::GSubmissionPolicy::grid();
+    policy.max_copies = 1;
+    std::chrono::milliseconds at_least{0}; // when the item is given up at the earliest
+
+    SECTION("GIVE_UP, the limit from the return times") {
+        policy.overdue_factor = 2.;
+        seedReturnTimes(consumer, policy, 2, 100ms); // the limit is about 200 ms
+    }
+    SECTION("a stated time, with WAIT and no return times yet") {
+        policy.on_copies_used_up = Courtier::OnCopiesUsedUp::WAIT;
+        policy.overdue_after = 200ms;
+        policy.submitter = {7, 7};
+        // The stated time replaces the estimate that the quick returns of the other items give:
+        // the item is overdue after 200 ms, its copy 200 ms later
+        at_least = 350ms;
+    }
+
+    auto batch = makeBatch(3);
+    std::atomic<bool> done{false};
+    Courtier::GBatchOutcome outcome;
+    const auto started = std::chrono::steady_clock::now();
+    auto submitter = submitBatch(consumer, batch, policy, done, outcome);
+    const GStopAtEndT stop_at_end(consumer);
+    std::vector<item_ptr> hanging;
+    for(std::size_t i = 0; i < 3; ++i) {
+        auto p = checkoutWithin(consumer);
+        REQUIRE(p);
+        if(p->get_stored_number() == 1) {
+            hanging.push_back(std::move(p)); // never returns
+        }
+        else {
+            evaluateAndCheckIn(consumer, std::move(p));
+        }
+    }
+    hanging.push_back(checkoutWithin(consumer, 5s)); // its copy, which hangs as well
+    REQUIRE(hanging.back());
+    REQUIRE(eventually([&] { return done.load(); }, 5s));
+    submitter.join();
+    CHECK(std::chrono::steady_clock::now() - started >= at_least);
+    CHECK(outcome.count(Courtier::SlotState::GIVEN_UP) == 1);
+    CHECK(outcome.slots[1].state == Courtier::SlotState::GIVEN_UP);
+    CHECK(outcome.slots[1].copies == 1);
+    CHECK(outcome.count(Courtier::SlotState::EVALUATED) == 2);
+    CHECK(consumer.givenUpCount() == 1);
+}

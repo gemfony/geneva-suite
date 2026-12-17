@@ -643,6 +643,39 @@ TEST_CASE("a CGD whose lost return a copy repairs goes on", "[oa][lostreturn]") 
 }
 
 /******************************************************************************/
+TEST_CASE("a CGD whose probe is given up ends early or ends the run", "[oa][lostreturn]") {
+    // A gradient descent needs every value: a probe whose return is lost is given up after its
+    // copies (the grid preset gives up), and the algorithm ends early by default, handing its best
+    // on; with on_unresolved END_RUN the run ends with an error. Guards against a given-up slot
+    // that an all-values algorithm takes for a value, and against the user's rule having no effect.
+    namespace Courtier = Gem::Courtier;
+    const auto run = [](OA::OnUnresolved on_unresolved) {
+        auto const script = std::make_shared<GLossScript>();
+        script->lose(2);
+        GLossyNetwork const network(script);
+        auto const cgd = std::make_shared<OA::GConjugateGradientDescent>();
+        cgd->settings().n_starting_points = 1;
+        cgd->settings().max_iterations = 2;
+        cgd->settings().max_stall_iterations = 0;
+        cgd->settings().report_interval = 0;
+        cgd->settings().on_unresolved = on_unresolved;
+        cgd->settings().submission = Courtier::GSubmissionPolicy::grid();
+        cgd->settings().submission.max_copies = 0;
+        cgd->settings().submission.overdue_factor = 50.;
+        cgd->push_back(GLostReturnSphere().clone());
+        cgd->optimize();
+        CHECK(network.figure("given_up") == 1);
+        return cgd->iteration();
+    };
+    CHECK(run(OA::OnUnresolved::END_ALGORITHM) == 0); // ended early in its first iteration
+    CHECK_THROWS_WITH(
+        run(OA::OnUnresolved::END_RUN),
+        Catch::Matchers::ContainsSubstring("on_unresolved END_RUN") &&
+            Catch::Matchers::ContainsSubstring("given up")
+    );
+}
+
+/******************************************************************************/
 // Guards against a consumer that grows with every run: each run is a submitter of its own, and the
 // consumer keeps its return times and late returns only while the run lasts.
 TEST_CASE("sequential runs on one consumer leave nothing behind", "[oa][lostreturn]") {

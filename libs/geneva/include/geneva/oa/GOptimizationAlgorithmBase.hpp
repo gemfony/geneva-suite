@@ -34,6 +34,7 @@
 #include "geneva/GNamespaceAliases.hpp"
 
 // Standard header files go here
+#include <array>
 #include <chrono>
 #include <concepts>
 #include <cstdint>
@@ -99,6 +100,24 @@ using Gem::Common::operator>>;
 
 // Forward declaration
 class GAdaptionConfig;
+
+/******************************************************************************/
+/**
+ * @brief What happens when an algorithm cannot go on with a submission: one that needs every value
+ * has a slot without a result after its retries and copies, or nothing of a submission could be
+ * evaluated at all
+ */
+enum class OnUnresolved : Gem::Common::ENUMBASETYPE {
+    END_ALGORITHM = 0, ///< The algorithm ends early and hands its best on (to the next of a chain)
+    END_RUN = 1        ///< The run ends: optimize() throws with what was observed
+};
+
+/** @brief The names of the actions, as a configuration file holds them */
+constexpr auto gem_enum_names(OnUnresolved) {
+    return std::to_array<std::pair<OnUnresolved, std::string_view>>(
+        {{OnUnresolved::END_ALGORITHM, "END_ALGORITHM"}, {OnUnresolved::END_RUN, "END_RUN"}}
+    );
+}
 
 /******************************************************************************/
 /**
@@ -169,6 +188,8 @@ struct GOptimizationAlgorithmSettings {
     Gem::Common::GHmsDuration min_duration{};
     /// Whether the reason for the end of a run is emitted
     bool emit_termination_reason = true;
+    /// What happens when the algorithm cannot go on with a submission (OnUnresolved)
+    OnUnresolved on_unresolved = OnUnresolved::END_ALGORITHM;
 
     /**
      * @brief The description of the settings (the keys of the configuration file)
@@ -291,6 +312,15 @@ struct GOptimizationAlgorithmSettings {
                 "emit_termination_reason",
                 &S::emit_termination_reason,
                 "Whether the reason for the termination is emitted (true / false)"
+            ),
+            setting(
+                "on_unresolved",
+                &S::on_unresolved,
+                "What happens when the algorithm cannot go on with a submission (an evaluation\n"
+                "it needs is missing after its retries and copies, or nothing of a submission\n"
+                "could be evaluated). Options\n"
+                "END_ALGORITHM: the algorithm ends early and hands its best on\n"
+                "END_RUN: the run ends with an error that says what was observed"
             )
         );
     }
@@ -457,6 +487,7 @@ private:
             settings.n_adaption_threads,
             settings.report_interval,
             settings.emit_termination_reason,
+            settings.on_unresolved,
             self.submissionPolicy_(),
             self.pluggable_monitors_cnt_
         );
@@ -889,6 +920,9 @@ protected:
      * the best found so far; unevaluated individuals, due again, if there is neither
      */
     void keepEvaluatedIndividuals_();
+
+    /** @brief Ends the run instead of the algorithm if on_unresolved says END_RUN */
+    void endRunIfAsked_(const std::string &reason) const;
 
     /**
      * @brief Whether this run ended early, since a submission could not be evaluated in full

@@ -228,6 +228,8 @@ makeAlgorithm(const std::string &algorithm, std::size_t retries) {
     if(algorithm == "ps") {
         auto ps = std::make_shared<OA::GParameterScan>();
         ps->settings().parameter_options = "d(0, -5., 5., 3), d(1, -5., 5., 3)";
+        ps->settings().scan_mode = OA::ScanMode::GRID;
+        ps->settings().submission = Gem::Courtier::GSubmissionPolicy::grid();
         ps->settings().submission.max_failed_retries = retries;
         return ps;
     }

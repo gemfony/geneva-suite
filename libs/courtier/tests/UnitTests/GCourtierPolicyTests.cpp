@@ -213,20 +213,16 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE(
-    "courtier: a policy asking for what is not handled yet is refused and changes nothing",
+    "courtier: a policy that does not fit is refused and changes nothing",
     "[courtier][policy]"
 ) {
     LocalFixture f;
     auto batch = makeBatch(3);
 
-    SECTION("giving an item up after its copies") {
-        auto policy = GSubmissionPolicy::allValues();
-        policy.on_copies_used_up = OnCopiesUsedUp::GIVE_UP;
-        CHECK_THROWS_AS(f.workOn(batch, policy), Gem::Common::GException);
-    }
-    SECTION("a stated time after which an item is overdue") {
-        auto policy = GSubmissionPolicy::allValues();
-        policy.overdue_after = std::chrono::milliseconds(100);
+    SECTION("a stated time after which an item is overdue that is not positive") {
+        auto policy = GSubmissionPolicy::grid();
+        CHECK(policy.on_copies_used_up == OnCopiesUsedUp::GIVE_UP);
+        policy.overdue_after = std::chrono::milliseconds(0);
         CHECK_THROWS_AS(f.workOn(batch, policy), Gem::Common::GException);
     }
     SECTION("a share outside ]0, 1]") {

@@ -14,6 +14,7 @@ GAntColonyOptimization.json: min_iterations integer
 GAntColonyOptimization.json: n_adaption_threads integer
 GAntColonyOptimization.json: n_ants integer
 GAntColonyOptimization.json: n_record_best_individuals integer
+GAntColonyOptimization.json: on_unresolved enum END_ALGORITHM|END_RUN
 GAntColonyOptimization.json: q number
 GAntColonyOptimization.json: quality_threshold null
 GAntColonyOptimization.json: report_interval integer
@@ -53,6 +54,7 @@ GConjugateGradientDescent.json: min_iterations integer
 GConjugateGradientDescent.json: n_adaption_threads integer
 GConjugateGradientDescent.json: n_record_best_individuals integer
 GConjugateGradientDescent.json: n_starting_points integer
+GConjugateGradientDescent.json: on_unresolved enum END_ALGORITHM|END_RUN
 GConjugateGradientDescent.json: quality_threshold null
 GConjugateGradientDescent.json: report_interval integer
 GConjugateGradientDescent.json: step_size number
@@ -83,6 +85,7 @@ GEvolutionaryAlgorithm.json: min_duration string
 GEvolutionaryAlgorithm.json: min_iterations integer
 GEvolutionaryAlgorithm.json: n_adaption_threads integer
 GEvolutionaryAlgorithm.json: n_record_best_individuals integer
+GEvolutionaryAlgorithm.json: on_unresolved enum END_ALGORITHM|END_RUN
 GEvolutionaryAlgorithm.json: population.n_parents integer
 GEvolutionaryAlgorithm.json: population.size integer
 GEvolutionaryAlgorithm.json: population_growth.growth_rate integer
@@ -131,6 +134,7 @@ GGeneralizedSimulatedAnnealing.json: min_iterations integer
 GGeneralizedSimulatedAnnealing.json: n_adaption_threads integer
 GGeneralizedSimulatedAnnealing.json: n_chains integer
 GGeneralizedSimulatedAnnealing.json: n_record_best_individuals integer
+GGeneralizedSimulatedAnnealing.json: on_unresolved enum END_ALGORITHM|END_RUN
 GGeneralizedSimulatedAnnealing.json: qa number
 GGeneralizedSimulatedAnnealing.json: quality_threshold null
 GGeneralizedSimulatedAnnealing.json: qv number
@@ -184,6 +188,7 @@ GNelderMead.json: min_iterations integer
 GNelderMead.json: n_adaption_threads integer
 GNelderMead.json: n_record_best_individuals integer
 GNelderMead.json: n_simplices integer
+GNelderMead.json: on_unresolved enum END_ALGORITHM|END_RUN
 GNelderMead.json: quality_threshold null
 GNelderMead.json: report_interval integer
 GNelderMead.json: restart_threshold integer
@@ -221,6 +226,7 @@ GParameterScan.json: min_duration string
 GParameterScan.json: min_iterations integer
 GParameterScan.json: n_adaption_threads integer
 GParameterScan.json: n_record_best_individuals integer
+GParameterScan.json: on_unresolved enum END_ALGORITHM|END_RUN
 GParameterScan.json: parameter_options string
 GParameterScan.json: population.size integer
 GParameterScan.json: quality_threshold null
@@ -261,6 +267,7 @@ GSepCmaEvolutionStrategy.json: min_iterations integer
 GSepCmaEvolutionStrategy.json: mu integer
 GSepCmaEvolutionStrategy.json: n_adaption_threads integer
 GSepCmaEvolutionStrategy.json: n_record_best_individuals integer
+GSepCmaEvolutionStrategy.json: on_unresolved enum END_ALGORITHM|END_RUN
 GSepCmaEvolutionStrategy.json: pareto_mode bool
 GSepCmaEvolutionStrategy.json: quality_threshold null
 GSepCmaEvolutionStrategy.json: report_interval integer
@@ -289,6 +296,7 @@ GStandardPSO2011.json: min_iterations integer
 GStandardPSO2011.json: n_adaption_threads integer
 GStandardPSO2011.json: n_informants integer
 GStandardPSO2011.json: n_record_best_individuals integer
+GStandardPSO2011.json: on_unresolved enum END_ALGORITHM|END_RUN
 GStandardPSO2011.json: quality_threshold null
 GStandardPSO2011.json: report_interval integer
 GStandardPSO2011.json: submission.keep_late_returns bool
@@ -322,6 +330,7 @@ GSwarmAlgorithm.json: n_adaption_threads integer
 GSwarmAlgorithm.json: n_record_best_individuals integer
 GSwarmAlgorithm.json: neighborhoods.count integer
 GSwarmAlgorithm.json: neighborhoods.members integer
+GSwarmAlgorithm.json: on_unresolved enum END_ALGORITHM|END_RUN
 GSwarmAlgorithm.json: quality_threshold null
 GSwarmAlgorithm.json: random_fill_up bool
 GSwarmAlgorithm.json: report_interval integer

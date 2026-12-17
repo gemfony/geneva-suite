@@ -1326,11 +1326,11 @@ TEST_CASE(
     CHECK(ea->settings().submission.min_returned_share == 0.5); // the code's value stays
     CHECK(ea->settings().submission.overdue_basis == OverdueBasis::MEAN);
 
-    // What this version does not handle is refused by the settings' check
-    ea->settings().submission.on_copies_used_up = Gem::Courtier::OnCopiesUsedUp::GIVE_UP;
+    // A policy that does not fit is refused by the settings' check
+    ea->settings().submission.min_returned_share = 1.5;
     CHECK_THROWS_WITH(
         ea->settings().check(),
-        Catch::Matchers::ContainsSubstring("on_copies_used_up GIVE_UP")
+        Catch::Matchers::ContainsSubstring("min_returned_share")
     );
 }
 

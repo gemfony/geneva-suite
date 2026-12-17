@@ -209,14 +209,12 @@ public:
      * left with the error it reported or, if outstanding, out of processing (UNPROCESSED); the
      * submitter decides what happens to it. The consumer never ends the program.
      *
-     * Not handled yet, and refused: OnCopiesUsedUp::GIVE_UP and a stated time (overdue_after).
-     *
      * @param items The batch of (uniquely owned) work items to evaluate, in place
      * @param policy How slow, missing and failed evaluations are treated
      * @return The outcome of every slot, in the order of @p items
      * @throws Gem::Common::GException if an item is neither due nor processed (taken out of
-     *         processing, or left failed by an earlier submission), or if the policy asks for what
-     *         is not handled yet or does not fit; no slot is changed then
+     *         processing, or left failed by an earlier submission), or if the policy does not fit;
+     *         no slot is changed then
      */
     // NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity) -- one coherent round loop (dispatch, per-slot classification against the policy, the retries) sharing the per-slot state throughout
     GBatchOutcome processBatch(std::span<item_ptr> items, const GSubmissionPolicy &policy) {
@@ -318,9 +316,9 @@ public:
                     }
                 }
                 else {
-                    // Still DO_PROCESS: the consumer closed the batch without it. Taking it out of
-                    // processing keeps a further round from selecting it again.
-                    slot.state = SlotState::OUTSTANDING;
+                    // Still DO_PROCESS: the consumer closed the batch without it, or gave it up.
+                    // Taking it out of processing keeps a further round from selecting it again.
+                    slot.state = reports[k].given_up ? SlotState::GIVEN_UP : SlotState::OUTSTANDING;
                     slot.outstanding_for = reports[k].outstanding_for;
                     slot.copies = reports[k].copies;
                     items[k]->set_processing_status(ProcessingStatus::UNPROCESSED);

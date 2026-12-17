@@ -186,6 +186,7 @@ struct GSlotReport {
     std::chrono::duration<double> duration{};        ///< A returned slot: how long it took
     std::chrono::duration<double> outstanding_for{}; ///< An outstanding slot: how long it is out
     std::size_t copies = 0;                          ///< An outstanding slot: its copies
+    bool given_up = false; ///< An outstanding slot: the consumer gave it up after its copies
 };
 
 /******************************************************************************/

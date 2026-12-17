@@ -120,7 +120,9 @@ namespace Gem::Courtier {
  *    times is overdue (one log line). It goes to a free client as a copy, the next copy only when
  *    that one is overdue as well, at most max_copies; the first result counts, a later duplicate is
  *    dropped and counted. When the copies are used up the consumer waits and logs at intervals what
- *    it waits for and since when.
+ *    it waits for and since when -- or, by the policy (OnCopiesUsedUp::GIVE_UP, or a time the user
+ *    stated, overdue_after, which also replaces the estimate), gives the item up: the batch
+ *    returns without it, its slot "given up".
  *  - a batch whose policy allows a min_returned_share below 1 closes when that share is evaluated
  *    (an item that reported an error does not count) AND every item still open has been handed
  *    out and is overdue, each counted from its own hand-out;
@@ -307,6 +309,15 @@ public:
         return n_overdue_;
     }
     /**
+     * @brief Number of items given up after their copies since construction
+     * (OnCopiesUsedUp::GIVE_UP, or a time the user stated)
+     * @return The running total of items given up
+     */
+    [[nodiscard]] std::uint64_t givenUpCount() const {
+        std::scoped_lock const lk(mtx_);
+        return n_given_up_;
+    }
+    /**
      * @brief Number of log lines written since construction while waiting for an item whose copies
      * are used up, or for the share of a batch that may close
      * @return The running total of such log lines
@@ -347,7 +358,7 @@ public:
     /**
      * @brief The end-of-run figures (GBaseConsumerT::recordEndOfRun()): the connected clients, if
      * the consumer can tell (connectedClients()), and the counters above -- requeued items,
-     * copies and overdue items, dropped, foreign and dropped late returns, empty checkouts
+     * copies, overdue and given-up items, dropped, foreign and dropped late returns, empty checkouts
      * @return The figures, by name
      */
     [[nodiscard]] GBaseConsumerT<processable_type>::figures_type endOfRunFigures() const override {
@@ -359,6 +370,7 @@ public:
         figures.emplace_back("requeued", n_requeued_);
         figures.emplace_back("copies", n_copies_);
         figures.emplace_back("overdue", n_overdue_);
+        figures.emplace_back("given_up", n_given_up_);
         figures.emplace_back("dropped_returns", n_dropped_returns_);
         figures.emplace_back("foreign_returns", n_foreign_returns_);
         figures.emplace_back("late_returns_dropped", late_dropped_count_);
@@ -539,6 +551,11 @@ protected:
         if(ds != DispatchState::IN_FLIGHT && ds != DispatchState::PENDING) {
             ++n_dropped_returns_; // out of range, not in the batch, or a duplicate of a done slot
             return;
+        }
+        if(b.gave_up[slot]) {
+            // Given up after its copies, it comes back while its batch still waits: it counts
+            b.gave_up[slot] = false;
+            --b.given_up;
         }
         if(ds == DispatchState::PENDING) {
             // The slot was put back (a copy of an overdue item, a session put-back) and its first
@@ -766,6 +783,7 @@ protected:
             b.checkouts.assign(n, 0);
             b.copies.assign(n, 0);
             b.overdue_logged.assign(n, false);
+            b.gave_up.assign(n, false);
             b.next_wait_log.assign(n, std::nullopt);
             // Select exactly the DO_PROCESS slots of the span for this batch: tag each with its
             // (batch_id, slot) correlation token (slot == span index) and mark it PENDING. Slots in any
@@ -805,7 +823,7 @@ protected:
             BatchState &b =
                 my_it->second; // stable across waits: std::map refs survive other ins/erase
             while(true) {
-                if(b.done == b.target || stop_.load() || b.policy.wait_end.reached()) {
+                if(b.done + b.given_up == b.target || stop_.load() || b.policy.wait_end.reached()) {
                     break; // the open slots of a batch whose wait has ended are outstanding
                 }
                 const auto now = clock::now();
@@ -815,6 +833,9 @@ protected:
                         break;
                     }
                     const auto [n_copies, next_due] = overdueSweep_locked(b, now, *limit);
+                    if(b.done + b.given_up == b.target) {
+                        break; // the last open items were given up
+                    }
                     if(n_copies > 0) {
                         // Copies were made pending: tell the callers, without the lock. The batch's
                         // last check-in may arrive in that window, and its notification would find
@@ -889,6 +910,7 @@ protected:
                         reports[k].outstanding_for = end - b.first_out_at[k].value();
                     }
                     reports[k].copies = b.copies[k];
+                    reports[k].given_up = b.gave_up[k];
                 }
             }
             total_pending_ -= b.pending;
@@ -1070,6 +1092,7 @@ private:
         std::size_t target = 0;    ///< Number of slots in this batch
         std::size_t done = 0;      ///< Slots that have reached DONE
         std::size_t evaluated = 0; ///< Slots that came back evaluated (not with an error)
+        std::size_t given_up = 0;  ///< Slots given up after their copies, still out
         std::size_t pending = 0;   ///< Slots currently PENDING (awaiting a client)
         std::size_t cursor = 0;    ///< Next slot index to consider in checkout
         Gem::Courtier::GSubmissionPolicy policy;       ///< The submitter's policy
@@ -1079,6 +1102,7 @@ private:
         std::vector<std::uint64_t> checkouts; ///< Per-slot: the number of its current checkout
         std::vector<std::size_t> copies;      ///< Per-slot: the copies of it that went out
         std::vector<bool> overdue_logged;     ///< Per-slot: whether its overdue line was written
+        std::vector<bool> gave_up;            ///< Per-slot: whether it was given up
         /// Per-slot: when the next line about the wait for it is due, once its copies are used up
         std::vector<std::optional<clock::time_point>> next_wait_log;
         clock::time_point next_share_log; ///< When the next line about the share is due
@@ -1248,14 +1272,17 @@ private:
 
     /***************************************************************************/
     /**
-     * @brief The time after which an item of a batch under @p policy is overdue: overdue_factor
-     * times the policy's basis of the submitter's recent return times, never below two keep-alive
-     * intervals. Caller holds mtx_.
+     * @brief The time after which an item of a batch under @p policy is overdue: the time the user
+     * stated (overdue_after), else overdue_factor times the policy's basis of the submitter's
+     * recent return times, never below two keep-alive intervals. Caller holds mtx_.
      * @param policy The submitter's policy
      * @return The limit, or nothing before the submitter's first result
      */
     [[nodiscard]] std::optional<clock::duration>
     overdueLimit_locked(const Gem::Courtier::GSubmissionPolicy &policy) const {
+        if(policy.overdue_after) {
+            return std::chrono::duration_cast<clock::duration>(*policy.overdue_after);
+        }
         const auto it = return_times_.find(policy.submitter);
         if(it == return_times_.end()) {
             return std::nullopt;
@@ -1308,8 +1335,9 @@ private:
                 continue;
             }
             const auto ds = b.items[k]->dispatchState();
-            if(ds != Gem::Courtier::DispatchState::PENDING &&
-               ds != Gem::Courtier::DispatchState::IN_FLIGHT) {
+            if((ds != Gem::Courtier::DispatchState::PENDING &&
+                ds != Gem::Courtier::DispatchState::IN_FLIGHT) ||
+               b.gave_up[k]) {
                 continue;
             }
             if(not b.first_out_at[k].has_value()) {
@@ -1368,7 +1396,8 @@ private:
         }
         for(std::size_t k = 0; k < b.items.size(); ++k) {
             if(not b.items[k] ||
-               b.items[k]->dispatchState() != Gem::Courtier::DispatchState::IN_FLIGHT) {
+               b.items[k]->dispatchState() != Gem::Courtier::DispatchState::IN_FLIGHT ||
+               b.gave_up[k]) {
                 continue;
             }
             const auto [copied, due] = overdueSlot_locked(b, k, now, limit);
@@ -1444,6 +1473,18 @@ private:
                 ++n_copies_;
                 return {true, std::nullopt};
             }
+            return {false, std::nullopt};
+        }
+        if(b.policy.on_copies_used_up == Gem::Courtier::OnCopiesUsedUp::GIVE_UP ||
+           b.policy.overdue_after) {
+            // Given up: the batch returns without it (a time the user stated gives up any item)
+            b.gave_up[k] = true;
+            ++b.given_up;
+            ++n_given_up_;
+            GEM_LOGGER << "Slot " << k << " of a batch of " << b.target << " is given up: out for "
+                       << out_for.count() << " s, " << b.copies[k]
+                       << " copies have gone out as well" << '\n'
+                       << GEM_WARNING;
             return {false, std::nullopt};
         }
         if(b.policy.min_returned_share < 1.) {
@@ -1538,6 +1579,7 @@ private:
     std::uint64_t n_copies_ = 0;    ///< Copies of overdue items that went out
     std::uint64_t n_overdue_ = 0;   ///< Items that became overdue
     std::uint64_t n_wait_logs_ = 0; ///< Lines written while waiting for an item or a share
+    std::uint64_t n_given_up_ = 0;  ///< Items given up after their copies
 
     /// The recent return times of each submitter (returnTimes())
     std::map<Gem::Courtier::SUBMISSION_UUID_TYPE, Gem::Courtier::GReturnTimesWindow> return_times_;

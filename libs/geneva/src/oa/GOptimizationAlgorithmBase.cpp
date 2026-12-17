@@ -811,6 +811,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
                 ended_early_ = true;
                 break;
             }
+            this->endRunIfAsked_(ends.reason);
             GEM_LOGGER << "The algorithm " << this->algorithmMnemonic()
                        << " ends early in iteration " << iteration_
                        << ", since its submission could not be evaluated in full:" << '\n'
@@ -1429,6 +1430,25 @@ void GOptimizationAlgorithmBase::settleOutcome_(
                << outcome.count(Gem::Courtier::SlotState::OUTSTANDING)
                << " did not come back in time); their slots hold copies of an evaluated one" << '\n'
                << GEM_WARNING;
+}
+
+/******************************************************************************/
+/**
+ * Ends the run when the setting on_unresolved asks for it (END_RUN), instead of the algorithm.
+ *
+ * @param reason What could not be evaluated, as the outcome says
+ * @throws Gem::Common::GException with @p reason under END_RUN
+ */
+void GOptimizationAlgorithmBase::endRunIfAsked_(const std::string &reason) const {
+    if(this->settings().on_unresolved == OnUnresolved::END_RUN) {
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
+            << "The run ends (on_unresolved END_RUN): the algorithm " << this->algorithmMnemonic()
+            << " cannot go on in iteration " << iteration_
+            << ", since its submission could not be evaluated in full:" << '\n'
+            << reason
+        );
+    }
 }
 
 /******************************************************************************/

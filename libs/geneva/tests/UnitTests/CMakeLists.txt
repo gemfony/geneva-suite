@@ -320,12 +320,12 @@ FOREACH(_algorithm nm cgd)
 	SET_TESTS_PROPERTIES(GFailedEvaluation_${_algorithm}_ends PROPERTIES LABELS "geneva")
 	GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_${_algorithm}_ends S)
 ENDFOREACH()
-# A point of a parameter scan whose evaluation failed is filled like a population's slot: the scan
-# goes on
+# A grid point whose evaluation failed is a logged gap of the scan, its slot filled like a
+# population's: the scan goes on
 ADD_TEST(NAME GFailedEvaluation_ps_fills
 		COMMAND ${CMAKE_COMMAND}
 			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=ps;--retries=0"
-			-DEXPECT_EXIT=zero "-DEXPECT=have no result;The run completed after one failed evaluation"
+			-DEXPECT_EXIT=zero "-DEXPECT=gap(s) on its grid;The run completed after one failed evaluation"
 			-DREFUSE=ends early
 			-DLIMIT=60
 			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)

@@ -315,8 +315,8 @@ bool GParameterScan::customHalt_() const {
  * consumer.
  *
  * Items are evaluated up to a maximum position in the vector. Note that we always start the
- * evaluation with the first item in the vector. Throws if not every work item returned or if
- * any returned item carried errors.
+ * evaluation with the first item in the vector. A point without a result is filled like a
+ * population's slot; on the grid it is logged as a gap of the scan.
  */
 void GParameterScan::evaluatePopulation_() {
     using namespace Gem::Courtier;
@@ -329,9 +329,16 @@ void GParameterScan::evaluatePopulation_() {
     //--------------------------------------------------------------------------------
     // Submit all work items and wait for their return
 
-    // An incomplete or errored return cannot be accepted in a parameter scan: a point without a
-    // result ends the scan early (needsEveryValue_()).
-    this->workOnPopulation(0, population().size());
+    // A point without a result is filled like a population's slot (workOn()); on the grid it is a
+    // gap of the scan, which a late result fills when it comes
+    const Gem::Courtier::GBatchOutcome outcome = this->workOnPopulation(0, population().size());
+    if(settings_.scan_mode == ScanMode::GRID && outcome.anyUnresolved()) {
+        GEM_LOGGER << "The parameter scan has "
+                   << (outcome.slots.size() - outcome.count(Gem::Courtier::SlotState::EVALUATED))
+                   << " gap(s) on its grid in iteration " << this->iteration()
+                   << "; a result that comes later fills its gap:" << '\n'
+                   << outcome.describe() << GEM_WARNING;
+    }
 }
 
 /******************************************************************************/

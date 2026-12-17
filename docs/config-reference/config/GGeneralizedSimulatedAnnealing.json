@@ -153,6 +153,21 @@
         "default": true,
         "value": true
     },
+    "on_unresolved": {
+        "comment": [
+            "What happens when the algorithm cannot go on with a submission (an evaluation",
+            "it needs is missing after its retries and copies, or nothing of a submission",
+            "could be evaluated). Options",
+            "END_ALGORITHM: the algorithm ends early and hands its best on",
+            "END_RUN: the run ends with an error that says what was observed"
+        ],
+        "names": [
+            "END_ALGORITHM",
+            "END_RUN"
+        ],
+        "default": "END_ALGORITHM",
+        "value": "END_ALGORITHM"
+    },
     "n_chains": {
         "comment": [
             "The number of independent Markov chains"
@@ -251,8 +266,8 @@
         },
         "overdue_after": {
             "comment": [
-                "null: the estimate from the return times (the only form handled yet). A time in",
-                "milliseconds after which an item is overdue"
+                "null: the estimate from the return times. A time in milliseconds after which an",
+                "item is overdue; an item still open after its copies at that time is given up"
             ],
             "default": null,
             "value": null
@@ -267,8 +282,8 @@
         },
         "on_copies_used_up": {
             "comment": [
-                "What happens when the copies are used up: WAIT (the only form handled yet), with",
-                "a log line at intervals, or GIVE_UP"
+                "What happens when the copies are used up: WAIT, with a log line at intervals, or",
+                "GIVE_UP: the batch returns without the item"
             ],
             "names": [
                 "WAIT",
