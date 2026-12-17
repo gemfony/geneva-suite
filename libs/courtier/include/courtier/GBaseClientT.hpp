@@ -191,6 +191,7 @@ public:
                     Gem::Common::GErrorStreamer() << "Finalization failed." << '\n'
                 );
             }
+            this->afterRun_();
         }
         catch(...) {
             throw Gem::Common::GException(
@@ -335,6 +336,15 @@ private:
      */
     virtual bool finally() {
         return true;
+    }
+
+    //---------------------------------------------------------------------------
+    /**
+     * @brief Called at the very end of run(), after finally(), on the thread of run(): a client
+     * that leaves its process there (GPeerClientT after the end of the run) does it here, once
+     * its last lines are written and its end has run. Default: nothing.
+     */
+    virtual void afterRun_() { /* nothing */
     }
 
     //---------------------------------------------------------------------------

@@ -30,6 +30,7 @@
 #pragma once
 
 // Global checks, defines and includes needed for all of Geneva
+#include "common/GFileExchangeRun.hpp" // removeRunDirectoriesNow()
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers go here
@@ -168,9 +169,10 @@ struct GPeerClientOptions {
  * evaluator individual's do by default), and if an evaluation still runs after the
  * time such a program is given to end (GPeerClientOptions::program_grace and a second), the process
  * ends with a message: a function in the process cannot be stopped. After an announced end of the
- * run that is no failure: run() returns on its own thread, calls
- * GPeerClientOptions::before_leaving_process (the MPI client finalizes MPI) and leaves the process
- * with exit code 0 (std::quick_exit, no destructors: they would wait for the evaluation). After a
+ * run that is no failure: run() writes its last lines, runs its end, ends its transport, removes
+ * the run directories that still exist, calls GPeerClientOptions::before_leaving_process (the MPI
+ * client finalizes MPI) and leaves the process with exit code 0 on its own thread
+ * (std::quick_exit: no destructors, which would wait for the evaluation). After a
  * server that was lost the process ends with a failure. A client that ends at its own
  * halt and then loses its server without the end of the run takes the run for over once the
  * reconnect limit has passed without a server. At its own halt (its time or item limit, a
@@ -307,24 +309,36 @@ private:
         if(const auto peer = peer_.lock()) {
             peer->abort();
         }
-        if(leave_process_) {
-            // An evaluation in the process still runs, whose result is not needed: the process
-            // ends without its destructors, which would wait for it -- after what must be done
-            // first, on this thread (the MPI client finalizes MPI)
-            if(options_.before_leaving_process) {
-                options_.before_leaving_process();
-            }
-            std::cout.flush();
-            std::cerr.flush();
-            // NOLINTNEXTLINE(concurrency-mt-unsafe): the process ends here on purpose
-            std::quick_exit(EXIT_SUCCESS);
-        }
         // The last lines are read by the speed-up benchmarks (testSpeedupTools.py)
         GEM_LOGGER << options_.name << ": the client has ended. Processed " << this->nProcessed()
                    << " items in total" << '\n'
                    << "prefetch depth was " << options_.prefetch_depth << '\n'
                    << "parallel evaluations were " << options_.parallel_evaluations << '\n'
                    << GEM_LOGGING;
+    }
+
+    //-------------------------------------------------------------------------
+    /**
+     * @brief After run()'s end (its last lines, finally()): a client whose run has ended while an
+     * evaluation in the process, whose result is not needed, still runs leaves the process
+     * without its destructors, which would wait for it. First it ends its transport (the
+     * connector; the MPI connector shuts its poll down), removes the run directories that still
+     * exist (Gem::Common::removeRunDirectoriesNow()) and calls before_leaving_process (the MPI
+     * client finalizes MPI), on this thread; quick_exit then only skips the evaluation thread.
+     */
+    void afterRun_() override {
+        if(not leave_process_) {
+            return;
+        }
+        connector_.reset();
+        Gem::Common::removeRunDirectoriesNow();
+        if(options_.before_leaving_process) {
+            options_.before_leaving_process();
+        }
+        std::cout.flush();
+        std::cerr.flush();
+        // NOLINTNEXTLINE(concurrency-mt-unsafe): the process ends here on purpose
+        std::quick_exit(EXIT_SUCCESS);
     }
 
     //-------------------------------------------------------------------------

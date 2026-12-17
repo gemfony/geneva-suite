@@ -190,6 +190,22 @@ private:
 };
 
 /******************************************************************************/
+/** Requests a stop at the first evaluation of an item that may not be substituted (a parent) and fails it */
+class GStopAtParent : public GFaultInjector {
+public:
+    Fault evaluate(const GGenome &item, Gem::Hap::GRandomBase & /*gr*/) override {
+        if(item.isSubstitutable() || done_.exchange(true)) {
+            return Fault::NONE;
+        }
+        Gem::Common::requestStop();
+        return Fault::FLAG_ERROR;
+    }
+
+private:
+    std::atomic<bool> done_{false};
+};
+
+/******************************************************************************/
 /** Fails every evaluation the same way, as one mistake in evaluate() does. */
 class GFailAlways : public GFaultInjector {
 public:
@@ -205,6 +221,7 @@ using Gem::Tests::GFailedEvaluationSphere;
 using Gem::Tests::GFailNth;
 using Gem::Tests::GFailOnce;
 using Gem::Tests::GStopAtNth;
+using Gem::Tests::GStopAtParent;
 
 /******************************************************************************/
 /**
@@ -471,6 +488,100 @@ int runCgdResume(const std::filesystem::path &checkpoint) {
 }
 
 /**
+ * A grid scan of 3 x 3 points in batches of three that writes a checkpoint after every iteration;
+ * a stop request ends an evaluation of its second batch. The batch is dropped (a halt never turns
+ * open points into gaps), the final checkpoint holds the state after the first batch, and a run
+ * resumed from it in a process of its own evaluates the six points that remain.
+ * @param self This program
+ * @return The exit code
+ */
+int runPsStop(const std::filesystem::path &self) {
+    const std::filesystem::path directory = std::filesystem::absolute("ps-stop-checkpoints");
+    std::filesystem::remove_all(directory);
+    OA::GParameterScan ps;
+    ps.settings().parameter_options = "d(0, -1., 1., 3), d(1, -1., 1., 3)";
+    ps.settings().scan_mode = OA::ScanMode::GRID;
+    ps.settings().population_size = 3;
+    ps.settings().max_stall_iterations = 0;
+    ps.settings().report_interval = 100000;
+    ps.settings().emit_termination_reason = false;
+    ps.settings().checkpoint_interval = 1;
+    ps.settings().checkpoint_directory = directory;
+    ps.push_back(GFailedEvaluationSphere().clone());
+    GFaultInjectorRegistry::set(std::make_unique<GStopAtNth>(5));
+    ps.optimize();
+    GFaultInjectorRegistry::clear();
+    std::filesystem::path final_checkpoint;
+    for(const auto &entry : std::filesystem::directory_iterator(directory)) {
+        if(entry.path().filename().string().contains("-final-")) {
+            final_checkpoint = entry.path();
+        }
+    }
+    if(final_checkpoint.empty()) {
+        std::cout << "FAIL: no final checkpoint after the stop\n";
+        return 1;
+    }
+    const auto resumed = Gem::Common::runExternalCommand(
+        self,
+        {"--algorithm=ps-resume", "--checkpoint=" + final_checkpoint.string()},
+        {}
+    );
+    std::filesystem::remove_all(directory);
+    return Gem::Common::exitedWithSuccess(resumed) ? 0 : 1;
+}
+
+/**
+ * Resumes the scan of runPsStop() from @p checkpoint and counts its evaluations
+ * @param checkpoint The checkpoint
+ * @return The exit code
+ */
+int runPsResume(const std::filesystem::path &checkpoint) {
+    OA::GParameterScan ps;
+    ps.loadCheckpoint(checkpoint);
+    ps.settings().checkpoint_interval = 0;
+    auto counter = std::make_unique<GFailNth>(0);
+    const GFailNth *const watch = counter.get();
+    GFaultInjectorRegistry::set(std::move(counter));
+    ps.optimize(ps.iteration() + 1);
+    const std::size_t evaluated = watch->count();
+    GFaultInjectorRegistry::clear();
+    std::cout << "the resumed scan evaluated " << evaluated << " points\n";
+    if(evaluated != 6) {
+        std::cout << "FAIL: the resumed scan did not evaluate the six points that remain\n";
+        return 1;
+    }
+    return 0;
+}
+
+/******************************************************************************/
+/**
+ * An evolutionary algorithm whose first parent's evaluation is ended by a stop request (it fails,
+ * as an external program that the stop ends): a halt, not an early end, and with on_unresolved
+ * END_RUN not the end of the run
+ * @return The exit code
+ */
+int runEaStopParent() {
+    const auto ea =
+        std::dynamic_pointer_cast<OA::GEvolutionaryAlgorithm>(makeAlgorithm("ea-parent", 0));
+    ea->settings().max_iterations = 4;
+    ea->settings().max_stall_iterations = 0;
+    ea->settings().report_interval = 100000;
+    ea->settings().emit_termination_reason = false;
+    ea->settings().on_unresolved = OA::OnUnresolved::END_RUN;
+    ea->push_back(GFailedEvaluationSphere().clone());
+    GFaultInjectorRegistry::set(std::make_unique<GStopAtParent>());
+    ea->optimize();
+    GFaultInjectorRegistry::clear();
+    if(ea->earlyEnd()) {
+        std::cout << "FAIL: the halt was recorded as an early end\n";
+        return 1;
+    }
+    std::cout << "the run halted without an early end\n";
+    return 0;
+}
+
+/******************************************************************************/
+/**
  * A chain of a CGD whose first evaluation fails (it ends early and hands its best on) and an
  * evolutionary algorithm: GOptimizer records the early end in its result and names it in its final
  * report
@@ -526,6 +637,15 @@ std::optional<int> runOwnScenario(
     }
     if(algorithm == "chain") {
         return runChain();
+    }
+    if(algorithm == "ps-stop") {
+        return runPsStop(self);
+    }
+    if(algorithm == "ps-resume") {
+        return runPsResume(checkpoint);
+    }
+    if(algorithm == "ea-stop-parent") {
+        return runEaStopParent();
     }
     if(algorithm == "ea-resume") {
         return runEaResume(checkpoint);

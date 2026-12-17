@@ -164,7 +164,8 @@ struct GSubmissionPolicy {
     double overdue_factor = 3.;
     /**
      * A time the user states; replaces the estimate when set, and an item still open after its
-     * copies at that time is given up whatever on_copies_used_up says (not set: the estimate)
+     * copies at that time is given up whatever on_copies_used_up says (not set: the estimate). It
+     * may lie below two keep-alive intervals: the user stated it.
      */
     std::optional<std::chrono::milliseconds> overdue_after;
     /// The copies of an overdue item, one after another (0: none)

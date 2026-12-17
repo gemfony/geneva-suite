@@ -931,6 +931,16 @@ protected:
      */
     void keepEvaluatedIndividuals_();
 
+    /** @brief The late returns of @p items that are safe to integrate (getOldWorkItems()) */
+    [[nodiscard]] std::vector<std::unique_ptr<Genome::GGenome>>
+    integrableLateReturns_(std::vector<std::unique_ptr<Genome::GGenome>> items) const;
+
+    /**
+     * @brief The halt of an iteration whose wait a halt criterion ended: back to the state before
+     * it, if there is one, else with what was evaluated (never an early end)
+     */
+    bool haltMidIteration_(std::unique_ptr<GOptimizationAlgorithmBase> &before_iteration);
+
     /** @brief Ends the run instead of the algorithm if on_unresolved says END_RUN */
     void endRunIfAsked_(const std::string &reason) const;
 
@@ -982,6 +992,14 @@ protected:
      * in the calling algorithm.
      */
     [[nodiscard]] std::vector<std::unique_ptr<Genome::GGenome>> getOldWorkItems() const;
+
+    /**
+     * @brief As getOldWorkItems(), but waits first, up to one time limit of this run's submission
+     * policy (and its wait end), for late returns: for an algorithm that is about to end with
+     * results still out (a scan's last batch)
+     */
+    [[nodiscard]] std::vector<std::unique_ptr<Genome::GGenome>>
+    awaitOldWorkItems_(std::size_t n) const;
 
     /**
      * @brief Returns a fresh personality-traits object for this algorithm. Protected, non-virtual

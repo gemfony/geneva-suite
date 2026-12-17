@@ -106,9 +106,7 @@ namespace Gem::Courtier {
  * through it but never takes ownership. It writes into the items in place -- a returned result in
  * checkin() (applyProcessingOutcome(), then GWireProtocolT::applyReturn()), a failure, and each
  * item's dispatch state -- but never replaces, frees or moves one during dispatch_: the submitter
- * stays the sole owner of its items, and their addresses do not change there. (Under the clone
- * policy the inherited reconciliation may replace an item whose type cannot load content in place,
- * see GBaseConsumerT::processBatch().)
+ * stays the sole owner of its items, and their addresses do not change there.
  *
  * Time limits come from the submitter's policy (GSubmissionPolicy) and from the return times the
  * consumer measures, per submitter (returnTimes()): from the first hand-out of an item to its result
@@ -274,6 +272,34 @@ public:
     getLateReturns(const Gem::Courtier::SUBMISSION_UUID_TYPE &submitter) override {
         std::scoped_lock const lk(mtx_);
         const auto it = late_stores_.find(submitter);
+        return it == late_stores_.end() ? std::vector<item_ptr>{} : it->second.store.drainParked();
+    }
+
+    /**
+     * @brief GBaseConsumerT hook: waits, up to one time limit of @p policy (none without an
+     * estimate or a stated time), its wait end and the consumer's stop, until @p n late returns
+     * of the policy's submitter are kept, then hands them over as getLateReturns() does
+     * @param policy The submitter's policy @param n How many late returns it waits for
+     * @return Its late returns (ownership transferred)
+     */
+    std::vector<item_ptr>
+    awaitLateReturns(const Gem::Courtier::GSubmissionPolicy &policy, std::size_t n) override {
+        std::unique_lock<std::mutex> lk(mtx_);
+        if(const auto limit = overdueLimit_locked(policy)) {
+            const auto deadline = clock::now() + *limit;
+            const auto kept = [&] {
+                const auto it = late_stores_.find(policy.submitter);
+                return it == late_stores_.end() ? std::size_t{0} : it->second.store.parkedSize();
+            };
+            while(kept() < n && not stop_.load() && not policy.wait_end.reached() &&
+                  clock::now() < deadline) {
+                cv_done_.wait_until(
+                    lk,
+                    std::min(deadline, clock::now() + Gem::Courtier::WaitEnd::POLL_INTERVAL)
+                );
+            }
+        }
+        const auto it = late_stores_.find(policy.submitter);
         return it == late_stores_.end() ? std::vector<item_ptr>{} : it->second.store.drainParked();
     }
 
@@ -952,13 +978,19 @@ protected:
                     }
                     reports[k].copies = b.copies[k];
                     reports[k].given_up = b.gave_up[k];
+                    if(late != nullptr && b.checkouts[k] > 1) {
+                        // Two hand-outs are out: the first late return takes the retained
+                        // original, the second is a duplicate, not a loss
+                        rememberDuplicate_locked(b.items[k]->correlationId());
+                    }
                 }
             }
             if(b.done == b.target) {
-                // Complete: its return times are those of a whole batch, not its fastest
+                // Complete: its return times are those of a whole batch, not its fastest -- if
+                // enough of it was evaluated (errors give no return time)
                 if(const auto it = return_times_.find(b.policy.submitter);
                    it != return_times_.end()) {
-                    it->second.noteBatchCompleted();
+                    it->second.noteBatchCompleted(b.evaluated);
                 }
             }
             total_pending_ -= b.pending;
@@ -1087,8 +1119,10 @@ private:
             recordLateDrop_locked(1);
             return;
         }
-        // Park it for its submitter; an eviction from a full store the park triggers is a drop
+        // Park it for its submitter; an eviction from a full store the park triggers is a drop. A
+        // submitter may wait for it (awaitLateReturns())
         recordLateDrop_locked(late->store.park(std::move(p)));
+        cv_done_.notify_all();
     }
 
     /**
@@ -1342,8 +1376,8 @@ private:
         ++b.done;
         // The waiting dispatch_ calls re-check their batches: when one is complete, or may close
         // early now that its share is evaluated (before, a result changes nothing for it)
-        if(b.done == b.target ||
-           (b.policy.min_returned_share < 1. && b.evaluated >= neededReturns(b))) {
+        if(b.done == b.target || (b.policy.min_returned_share < 1. &&
+                                  (b.evaluated >= neededReturns(b) || shareOutOfReach(b)))) {
             cv_done_.notify_all();
         }
     }
@@ -1421,8 +1455,9 @@ private:
     /***************************************************************************/
     /**
      * @brief The time after which an item of a batch under @p policy is overdue: the time the user
-     * stated (overdue_after), else overdue_factor times the policy's basis of the submitter's
-     * recent return times, never below two keep-alive intervals. Caller holds mtx_.
+     * stated (overdue_after; it may lie below two keep-alive intervals -- the user stated it), else
+     * overdue_factor times the policy's basis of the submitter's recent return times, never below
+     * two keep-alive intervals. Caller holds mtx_.
      * @param policy The submitter's policy
      * @return The limit, or nothing before the submitter's first result
      */
@@ -1550,14 +1585,29 @@ private:
 
     /**
      * @brief The number of evaluated items a batch that may close early needs: min_returned_share
-     * of it, rounded up (an item that reported an error does not count)
+     * of it, rounded down, and at least one (an item that reported an error does not count). Rounded
+     * down, so that any batch of two or more may close with one item missing.
      * @param b The batch
      * @return The number
      */
     [[nodiscard]] static std::size_t neededReturns(const BatchState &b) {
-        return static_cast<std::size_t>(
-            std::ceil(b.policy.min_returned_share * static_cast<double>(b.target))
+        return std::max<std::size_t>(
+            1,
+            static_cast<std::size_t>(
+                std::floor(b.policy.min_returned_share * static_cast<double>(b.target))
+            )
         );
+    }
+
+    /**
+     * @brief Whether batch @p b can no longer reach the evaluated items it needs, since too many of
+     * its items reported an error: evaluated + open < needed
+     * @param b The batch
+     * @return true if the share is out of reach
+     */
+    [[nodiscard]] static bool shareOutOfReach(const BatchState &b) {
+        const std::size_t open = b.target - b.done - b.given_up;
+        return b.evaluated + open < neededReturns(b);
     }
 
     /**
@@ -1597,14 +1647,17 @@ private:
 
     /**
      * @brief Whether batch @p b closes now: its policy allows a share below 1, that share is
-     * evaluated AND every item still open has been handed out and is overdue, counted from its own hand-out.
+     * evaluated (or out of reach, shareOutOfReach()) AND every item still open has been handed out and is overdue, counted from its own hand-out.
      * Caller holds mtx_.
      * @param b The batch @param now The current time @param limit The batch's time limit
      * @return true if it closes
      */
     [[nodiscard]] static bool
     closes_locked(const BatchState &b, clock::time_point now, clock::duration limit) {
-        if(b.policy.min_returned_share >= 1. || b.evaluated < neededReturns(b)) {
+        // A batch whose share is out of reach (errors) closes like one whose share is back: once
+        // every open item is overdue -- it never waits for ever
+        if(b.policy.min_returned_share >= 1. ||
+           (b.evaluated < neededReturns(b) && not shareOutOfReach(b))) {
             return false;
         }
         const auto overdue_at = allOpenOverdueAt_locked(b, limit);

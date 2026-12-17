@@ -744,6 +744,21 @@ TEST_CASE("Every algorithm holds its submission policy preset by its kind", "[oa
         nm.settings().check(),
         Catch::Matchers::ContainsSubstring("keep_late_returns")
     );
+
+    // An algorithm that takes no late result refuses a batch that may close early, also when the
+    // policy keeps late returns (they would never be taken)
+    OA::GStandardPSO2011 pso;
+    pso.settings().submission = GSubmissionPolicy::population();
+    CHECK_THROWS_WITH(
+        pso.settings().check(),
+        Catch::Matchers::ContainsSubstring("takes no late results")
+    );
+    OA::GSepCmaEvolutionStrategy sep;
+    sep.settings().submission = GSubmissionPolicy::population();
+    CHECK_THROWS_WITH(
+        sep.settings().check(),
+        Catch::Matchers::ContainsSubstring("takes no late results")
+    );
 }
 
 /******************************************************************************/

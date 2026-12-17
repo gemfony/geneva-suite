@@ -113,9 +113,15 @@ public:
         largest_batch_ = std::max(largest_batch_, n_items);
     }
 
-    /** @brief Notes that a batch of the submitter came back complete */
-    void noteBatchCompleted() noexcept {
-        batch_completed_ = true;
+    /**
+     * @brief Notes that a batch of the submitter came back complete; its return times count as a
+     * whole batch's only if at least half of the largest batch was evaluated (an item that reported
+     * an error gives no return time)
+     * @param n_evaluated How many items of the batch were evaluated
+     */
+    void noteBatchCompleted(std::size_t n_evaluated) noexcept {
+        batch_completed_ =
+            batch_completed_ || (n_evaluated > 0 && 2 * n_evaluated >= largest_batch_);
     }
 
     /** @brief @return Whether the window holds no return time yet */

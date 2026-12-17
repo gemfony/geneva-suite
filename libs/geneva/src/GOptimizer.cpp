@@ -712,9 +712,15 @@ void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
         }
 
         // Unload the individuals from the last algorithm and store them again in this object. An
-        // algorithm that ended early hands on what it prepared for that (its evaluated
-        // individuals and its best; its archive may still be empty)
-        if(copy_best_individuals_only_ && not alg_ptr->earlyEnd()) {
+        // algorithm that ended early, or whose archive is still empty, hands on its population
+        // (prepared for that: its evaluated individuals and its best)
+        bool recorded = false; // whether the algorithm's archive holds a best (a halt in its
+                               // first iteration leaves it empty)
+        alg_ptr->visitBestGlobalIndividuals([&recorded](const Genome::GGenome &) {
+            recorded = true;
+            return false;
+        });
+        if(copy_best_individuals_only_ && recorded && not alg_ptr->earlyEnd()) {
             for(auto &best_ind_ptr : alg_ptr->getBestGlobalIndividuals<Genome::GGenome>()) {
                 seeds_.push_back(std::move(best_ind_ptr));
             }

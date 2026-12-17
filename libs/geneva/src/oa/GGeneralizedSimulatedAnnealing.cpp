@@ -87,6 +87,14 @@ void GGeneralizedSimulatedAnnealingSettings::check() const {
     );
     checkThat(alpha > 0. && alpha < 1., "alpha is ", alpha, "; it must lie in ]0, 1[");
     submission.check();
+    // It takes no late result, so a batch that closed early would lose its slowest evaluations
+    Gem::Common::checkThat(
+        submission.min_returned_share >= 1.,
+        "generalized simulated annealing takes no late results: its submission policy's "
+        "min_returned_share ",
+        submission.min_returned_share,
+        " must be 1 (it waits for every evaluation)"
+    );
 }
 
 /******************************************************************************/

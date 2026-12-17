@@ -111,6 +111,22 @@ public:
 
     /***************************************************************************/
     /**
+     * @brief As getLateReturns(), but waits first, up to one time limit of @p policy, until @p n
+     * late returns of its submitter are kept: a submitter that ends after a batch it closed early
+     * (a user such as Geneva's parameter scan, at its last batch) takes what comes in that time.
+     * The wait ends at once without a limit, and at the policy's wait end. Default: no wait; a
+     * local consumer keeps no late returns. A networked consumer waits (GNetworkedConsumerT).
+     * @param policy The submitter's policy (its submitter, limit and wait end)
+     * @param n How many late returns the submitter waits for
+     * @return Its late returns (ownership transferred)
+     */
+    virtual std::vector<item_ptr>
+    awaitLateReturns(const GSubmissionPolicy &policy, [[maybe_unused]] std::size_t n) {
+        return this->getLateReturns(policy.submitter);
+    }
+
+    /***************************************************************************/
+    /**
      * @brief How many clients are connected to this consumer now: the one question about its
      * clients that every consumer answers, so that a caller need not know the transport. A
      * consumer without clients (a local one) answers 0, the default; a networked consumer that

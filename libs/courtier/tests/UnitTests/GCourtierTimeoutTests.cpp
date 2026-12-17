@@ -1696,8 +1696,18 @@ TEST_CASE(
     single.noteBatch(1);
     single.add(5ms);
     CHECK_FALSE(single.estimates()); // one return is no sample
-    single.noteBatchCompleted();
+    single.noteBatchCompleted(1);
     CHECK(single.estimates()); // a whole batch is
+
+    // A batch of errors is no sample: it counts as complete only if half of it was evaluated
+    Courtier::GReturnTimesWindow errors;
+    errors.noteBatch(10);
+    errors.add(5ms);
+    errors.add(6ms);
+    errors.noteBatchCompleted(2);
+    CHECK_FALSE(errors.estimates());
+    errors.noteBatchCompleted(5);
+    CHECK(errors.estimates());
 
     Courtier::GReturnTimesWindow large;
     large.noteBatch(Courtier::GReturnTimesWindow::CAPACITY + 50);
@@ -1895,4 +1905,114 @@ TEST_CASE(
     }
     REQUIRE(eventually([&] { return done.load(); }, 5s));
     submitter.join();
+}
+
+/******************************************************************************/
+// A population batch never waits for ever: it needs floor(x * n) evaluated items, at least one, so
+// that any batch of two or more may close with an item missing; and when errors put that share out
+// of reach it closes once every open item is overdue. Guards against a population that waits for
+// ever for a hanging client.
+TEST_CASE(
+    "courtier(timeout): a population batch with a hanging client always closes",
+    "[courtier][timeout][close]"
+) {
+    GSimNetConsumer consumer;
+    auto policy = Courtier::GSubmissionPolicy::population();
+    policy.overdue_factor = 2.;
+    seedReturnTimes(consumer, policy, 4, 100ms); // the limit is about 200 ms
+
+    const auto run = [&](std::size_t n, const std::vector<std::size_t> &failing) {
+        auto batch = makeBatch(n, 0, failing, FaultMode::FLAG_ERROR);
+        std::atomic<bool> done{false};
+        Courtier::GBatchOutcome outcome;
+        auto submitter = submitBatch(consumer, batch, policy, done, outcome);
+        const GStopAtEndT stop_at_end(consumer);
+        item_ptr hanging;
+        for(std::size_t i = 0; i < n; ++i) {
+            auto p = checkoutWithin(consumer);
+            REQUIRE(p);
+            if(p->get_stored_number() == n - 1) {
+                hanging = std::move(p); // never returns
+            }
+            else if(std::ranges::contains(failing, p->get_stored_number())) {
+                CHECK_THROWS(p->process());
+                consumer.checkin(std::move(p));
+            }
+            else {
+                evaluateAndCheckIn(consumer, std::move(p));
+            }
+        }
+        const bool closed = eventually([&] { return done.load(); }, 5s);
+        if(not closed) {
+            evaluateAndCheckIn(consumer, std::move(hanging)); // lets the batch end
+        }
+        submitter.join();
+        return std::make_pair(closed, outcome);
+    };
+
+    SECTION("6 items, one hangs: floor(0.9 x 6) = 5 are needed") {
+        const auto [closed, outcome] = run(6, {});
+        CHECK(closed);
+        CHECK(outcome.count(Courtier::SlotState::OUTSTANDING) == 1);
+    }
+    SECTION("20 items, 3 report errors and one hangs: 18 are out of reach") {
+        const auto [closed, outcome] = run(20, {0, 1, 2});
+        CHECK(closed);
+        CHECK(outcome.count(Courtier::SlotState::ERROR_REPORTED) == 3);
+        CHECK(outcome.count(Courtier::SlotState::OUTSTANDING) == 1);
+    }
+}
+
+/******************************************************************************/
+// An item whose original and copy are both out when its batch closes: the first late return takes
+// the retained original, the second is a duplicate, not a lost result. Guards against counting a
+// duplicate among the lost late returns.
+TEST_CASE(
+    "courtier(late): the second late return of an item out twice at the close is a duplicate",
+    "[courtier][latereturn]"
+) {
+    GSimNetConsumer consumer;
+    keepLateReturns(consumer, /*capacity_factor*/ 2);
+    auto policy = Courtier::GSubmissionPolicy::population();
+    policy.min_returned_share = 0.67; // two of three
+    policy.max_copies = 1;
+    policy.overdue_factor = 2.;
+    seedReturnTimes(consumer, policy, 3, 50ms); // the limit is about 100 ms
+
+    auto batch = makeBatch(3);
+    std::atomic<bool> done{false};
+    Courtier::GBatchOutcome outcome;
+    auto submitter = submitBatch(consumer, batch, policy, done, outcome);
+    const GStopAtEndT stop_at_end(consumer);
+    std::vector<item_ptr> originals;
+    for(std::size_t i = 0; i < 3; ++i) {
+        originals.push_back(checkoutWithin(consumer));
+        REQUIRE(originals.back());
+    }
+    evaluateAndCheckIn(consumer, std::move(originals[0]));
+    std::vector<item_ptr> copies; // of the two that hang, once they are overdue
+    for(std::size_t i = 0; i < 2; ++i) {
+        copies.push_back(checkoutWithin(consumer, 5s));
+        REQUIRE(copies.back());
+    }
+    // One copy returns: two of three are evaluated, and the batch closes once the other item's
+    // copy is overdue -- with its original and its copy both out
+    const std::size_t returned = copies[0]->get_stored_number();
+    evaluateAndCheckIn(consumer, std::move(copies[0]));
+    REQUIRE(eventually([&] { return done.load(); }, 5s));
+    submitter.join();
+    REQUIRE(outcome.count(Courtier::SlotState::OUTSTANDING) == 1);
+
+    for(auto &p : originals) {
+        if(p) {
+            evaluateAndCheckIn(consumer, std::move(p)); // the returned one's original: a duplicate
+        }
+    }
+    evaluateAndCheckIn(consumer, std::move(copies[1]));
+    CHECK(consumer.lateReturnBufferSize() == 1); // the open item, once
+    CHECK(
+        consumer.lateDuplicateCount() == 2
+    ); // the returned one's original, the second of the open one
+    CHECK(consumer.lateReturnDroppedCount() == 0); // nothing counted as lost
+    CHECK(returned != 0);
 }

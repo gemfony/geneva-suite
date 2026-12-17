@@ -389,6 +389,29 @@ ADD_TEST(NAME GFailedEvaluation_ea-stop
 			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
 SET_TESTS_PROPERTIES(GFailedEvaluation_ea-stop PROPERTIES LABELS "geneva")
 GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_ea-stop S)
+# A scan whose batch a stop request ends drops the batch (a halt makes no gaps); a run resumed from
+# its final checkpoint evaluates every point that remains
+ADD_TEST(NAME GFailedEvaluation_ps-stop
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=ps-stop"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=the iteration is dropped;the resumed scan evaluated 6 points"
+			-DLIMIT=60
+			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GFailedEvaluation_ps-stop PROPERTIES LABELS "geneva")
+GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_ps-stop S)
+# A stop request that ends the evaluation of a parent is a halt: no early end, and on_unresolved
+# END_RUN does not end the run
+ADD_TEST(NAME GFailedEvaluation_ea-stop-parent
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=ea-stop-parent"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=the run halted without an early end"
+			"-DREFUSE=on_unresolved END_RUN;ends early"
+			-DLIMIT=60
+			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GFailedEvaluation_ea-stop-parent PROPERTIES LABELS "geneva")
+GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_ea-stop-parent S)
 # An algorithm of a chain that ends early is recorded in GOptimizer's result and final report
 ADD_TEST(NAME GFailedEvaluation_chain
 		COMMAND ${CMAKE_COMMAND}

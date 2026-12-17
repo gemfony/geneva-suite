@@ -385,6 +385,17 @@ ADD_TEST(NAME GCourtierClientEndGrace_function
 			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
 SET_TESTS_PROPERTIES(GCourtierClientEndGrace_function PROPERTIES LABELS "courtier")
 GEM_TEST_SIZE(GCourtierClientEndGrace_function M)
+# A client that leaves its process after the end of the run first writes its last lines and removes
+# the run directories of its evaluations
+ADD_TEST(NAME GCourtierClientEndGrace_function-child
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=function-child"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=the evaluation's run directory;the child left no run directory"
+			-DLIMIT=60
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GCourtierClientEndGrace_function-child PROPERTIES LABELS "courtier")
+GEM_TEST_SIZE(GCourtierClientEndGrace_function-child M)
 ADD_TEST(NAME GCourtierClientEndGrace_function-lost
 		COMMAND ${CMAKE_COMMAND}
 			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=function-lost"

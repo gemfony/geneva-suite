@@ -84,6 +84,15 @@ private:
 
 /******************************************************************************/
 /**
+ * @brief Removes every run directory of this process that exists now and is not kept: for a
+ * process that is about to leave without its destructors while an evaluation still runs in it (a
+ * user such as courtier's client after the end of the run), so that no run directory stays behind.
+ * The GRunDirectory objects remove nothing more when they end. Never throws.
+ */
+void removeRunDirectoriesNow() noexcept;
+
+/******************************************************************************/
+/**
  * @brief In an argument of a GFileExchangeSpec, this text stands for the absolute path of the run
  * directory
  */

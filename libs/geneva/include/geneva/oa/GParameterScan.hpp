@@ -583,6 +583,8 @@ private:
     }
 
     bool cycle_logic_halt_ = false; ///< Whether the scan has visited its last point
+    /// transient: the points of this run without a result so far (gaps that a late value may fill)
+    std::size_t n_open_gaps_ = 0;
 
     std::vector<ScanAxis<bool>> b_axes_;         ///< The scanned boolean parameters
     std::vector<ScanAxis<std::int32_t>> i_axes_; ///< The scanned integer parameters

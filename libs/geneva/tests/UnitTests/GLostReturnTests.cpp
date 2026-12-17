@@ -49,6 +49,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -133,6 +134,33 @@ protected:
         }
         const std::scoped_lock lock(evaluated_mutex);
         evaluated.push_back(std::move(values));
+        return {sum};
+    }
+};
+
+/******************************************************************************/
+/** A GLostReturnSphere whose point (0, 0, x) takes 0.9 s to evaluate */
+class GSlowCentreSphere final : public Genome::GGenomeT<GSlowCentreSphere> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "GSlowCentreSphere";
+
+    GSlowCentreSphere() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(3, Genome::Bounds{-10., 10.}).init(2.);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        auto const values = this->parameterValues<double>();
+        if(std::abs(values[0]) < 1e-9 && std::abs(values[1]) < 1e-9) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(900));
+        }
+        double sum = 0.;
+        for(double const x : values) {
+            sum += x * x;
+        }
         return {sum};
     }
 };
@@ -720,6 +748,64 @@ TEST_CASE("a grid point without a result is a gap that its late value fills", "[
         }
     }
     CHECK_FALSE(log->messagesWith({"gap(s) in iteration 1"}).empty());
+}
+
+/******************************************************************************/
+TEST_CASE(
+    "the gap of a scan's last batch is filled by a value that comes in time",
+    "[oa][lostreturn]"
+) {
+    // A grid scan of 3 x 3 points in one batch, on two clients; the best point (0, 0, 2) takes
+    // 0.9 s. With a stated time of 0.6 s and no copy it is given up as a gap, and the batch -- the
+    // last one -- closes. Before the scan ends it waits once more, up to one time limit, and the
+    // value that comes then is in its results. Guards against the last batch's gaps, which no later
+    // iteration fills, being dropped when the run ends.
+    auto const script = std::make_shared<GLossScript>();
+    auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    const Gem::Common::GScopeExitT reset([] { GEM_LOGGER.resetLogTargets(); });
+    {
+        GLossyNetwork const network(script, 2);
+        OA::GParameterScan scan;
+        scan.settings().parameter_options = "d(0, -1., 1., 3), d(1, -1., 1., 3)";
+        scan.settings().scan_mode = OA::ScanMode::GRID;
+        scan.settings().population_size = 9;
+        scan.settings().max_stall_iterations = 0;
+        scan.settings().report_interval = 0;
+        scan.settings().submission.max_copies = 0;
+        scan.settings().submission.overdue_after = std::chrono::milliseconds(600);
+        scan.push_back(GSlowCentreSphere().clone());
+        scan.optimize();
+        CHECK(network.figure("given_up") == 1);
+        const auto best = scan.getBestGlobalIndividual<Genome::GGenome>();
+        CHECK(best->rawFitness(0) == 4.); // the given-up point's value is in the results
+    }
+    CHECK_FALSE(log->messagesWith({"gap(s) in iteration 0"}).empty());
+    CHECK(log->messagesWith({"point(s) without a result"}).empty());
+}
+
+/******************************************************************************/
+TEST_CASE("a CGD halted by its time limit while it waits is no early end", "[oa][lostreturn]") {
+    // A gradient descent waits for a probe whose return is lost (its copy has no other client to
+    // go to); the end of max_duration ends the wait. That is a halt: the run ends with what was
+    // evaluated, is not recorded as an early end, and on_unresolved END_RUN does not end the run.
+    auto const script = std::make_shared<GLossScript>();
+    script->lose(2);
+    GLossyNetwork const network(script);
+    auto const cgd = std::make_shared<OA::GConjugateGradientDescent>();
+    cgd->settings().n_starting_points = 1;
+    cgd->settings().max_iterations = 100;
+    cgd->settings().max_stall_iterations = 0;
+    cgd->settings().report_interval = 0;
+    cgd->settings().on_unresolved = OA::OnUnresolved::END_RUN;
+    cgd->settings().max_duration = Gem::Common::GHmsDuration{std::chrono::seconds(2)};
+    cgd->settings().submission.overdue_factor = 50.;
+    cgd->push_back(GLostReturnSphere().clone());
+    CHECK_NOTHROW(cgd->optimize());
+    CHECK_FALSE(cgd->earlyEnd().has_value());
+    CHECK(std::ranges::any_of(populationOf(*cgd), [](auto const &ind) {
+        return ind->is_processed();
+    }));
 }
 
 /******************************************************************************/

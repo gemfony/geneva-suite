@@ -63,11 +63,14 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <memory>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <sys/types.h>
+#include <system_error>
 #include <thread>
 #include <unistd.h>
 #include <vector>
@@ -121,8 +124,11 @@ makeClient(const Gem::Courtier::GWebsocketConsumerConfig &config) {
  * @return Why the evaluation failed (it always does: the program writes no result)
  */
 std::string evaluateWithSleeper(int seconds, Gem::Courtier::Batch::GProgramBackendConfig config) {
-    const std::filesystem::path script =
-        std::filesystem::absolute("end-grace-sleeper-" + std::to_string(seconds) + ".sh");
+    // A name of this process's own: scenarios that run beside each other in one directory must
+    // not rewrite a script another one runs ("Text file busy")
+    const std::filesystem::path script = std::filesystem::absolute(
+        "end-grace-sleeper-" + std::to_string(seconds) + "-" + std::to_string(::getpid()) + ".sh"
+    );
     {
         std::ofstream out(script);
         out << "#!/bin/sh\nexec sleep " << seconds << "\n";
@@ -136,6 +142,8 @@ std::string evaluateWithSleeper(int seconds, Gem::Courtier::Batch::GProgramBacke
     const std::vector<double> values{1.};
     const auto out =
         Gem::Courtier::Batch::evaluateWithProgram(config, values, 1, 1, {}, 1, "0", "input.json");
+    std::error_code ignored;
+    std::filesystem::remove(script, ignored);
     return out.failures.front();
 }
 
@@ -269,18 +277,85 @@ int clientStop(const std::filesystem::path &self) {
 } // namespace
 
 // NOLINTNEXTLINE(readability-function-size): one scenario, step by step: server, client, end, wait
-int main(int argc, char **argv) {
-    Gem::Common::installFatalReport(); // an error nobody handles: its message and the exit code 1
-    std::string scenario;
-    Gem::Common::GParserBuilder gpb;
-    gpb.registerCLParameter("scenario", scenario, std::string(""), "function | program | ...");
-    unsigned short port = 0;
-    gpb.registerCLParameter("port", port, static_cast<unsigned short>(0), "stopped-client: port");
-    if(gpb.parseCommandLine(argc, argv) == Gem::Common::GCL_HELP_REQUESTED) {
-        return 0;
+/**
+ * Runs the scenario "function" as a child process (@p self) and checks what it left: exit code 0,
+ * its last line (the "Processed ... items" line the release harness reads) written, and no run
+ * directory of its evaluation
+ * @param self This program
+ * @return The exit code
+ */
+int functionChild(const std::filesystem::path &self) {
+    // A working directory of its own: the scenario "function" may run beside it
+    const std::filesystem::path work =
+        std::filesystem::absolute("function-child-" + std::to_string(::getpid()));
+    std::filesystem::create_directories(work);
+    const std::filesystem::path output = work / "output.txt";
+    const auto run = Gem::Common::runExternalCommand(
+        self,
+        {"--scenario=function"},
+        output,
+        Gem::Common::GProgramLimits{.working_directory = work}
+    );
+    std::ifstream in(output);
+    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    std::cout << text;
+    if(not Gem::Common::exitedWithSuccess(run)) {
+        std::cout << "FAIL: the client did not end with exit code 0\n";
+        return 1;
     }
+    if(not text.contains("Processed")) {
+        std::cout << "FAIL: the client's last lines are missing\n";
+        return 1;
+    }
+    const std::filesystem::path parent = work / "end-grace-run-directories";
+    const bool left = std::filesystem::exists(parent) && not std::filesystem::is_empty(parent);
+    std::filesystem::remove_all(work);
+    if(left) {
+        std::cout << "FAIL: a run directory is left\n";
+        return 1;
+    }
+    std::cout << "the child left no run directory\n";
+    return 0;
+}
+
+/**
+ * The evaluation of the scenarios of main(): a function that never returns and holds a run
+ * directory, or the program backend's evaluation of a program that would run a minute
+ * @param item The item @param function Whether the evaluation is the function
+ */
+void evaluateInScenario(GFaultyContainer &item, bool function) {
+    if(function) {
+        // The evaluation holds a run directory, which the client removes when it leaves
+        const Gem::Common::GRunDirectory run_directory(
+            std::filesystem::absolute("end-grace-run-directories"),
+            "evaluation"
+        );
+        std::cout << "the evaluation's run directory: " << run_directory.path().string() << '\n'
+                  << std::flush;
+        while(true) { // a function in the process that cannot be stopped
+            std::this_thread::sleep_for(1s);
+        }
+    }
+    // The program backend's evaluation, with its default settings: a stop request ends it
+    std::cout << "the evaluation: " << evaluateWithSleeper(60, {}) << '\n';
+    item.markAsProcessedWith({true});
+}
+
+/**
+ * Runs a scenario that has a function of its own
+ * @param scenario The scenario @param self This program @param port stopped-client: the port
+ * @return Its exit code; nothing for the scenarios of main()
+ */
+std::optional<int> runOwnScenario(
+    const std::string &scenario,
+    const std::filesystem::path &self,
+    unsigned short port
+) {
     if(scenario == "client-stop") {
-        return clientStop(std::filesystem::absolute(argv[0]));
+        return clientStop(self);
+    }
+    if(scenario == "function-child") {
+        return functionChild(self);
     }
     if(scenario == "stopped-client") {
         return stoppedClient(port);
@@ -288,13 +363,17 @@ int main(int argc, char **argv) {
     if(scenario == "stop-default" || scenario == "stop-off") {
         return stopScenario(scenario == "stop-default");
     }
-    const bool function = scenario == "function" || scenario == "function-lost";
-    const bool lost = scenario == "halt-then-lost" || scenario == "function-lost";
-    if(not function && scenario != "program" && not lost) {
-        std::cerr << "Unknown scenario: " << scenario << '\n';
-        return 2;
-    }
+    return std::nullopt;
+}
 
+/**
+ * The scenarios function, function-lost, program and halt-then-lost: a server, a client that
+ * evaluates one item (evaluateInScenario()), the end of the run or a lost server
+ * @param function Whether the evaluation is the function that never returns
+ * @param lost Whether the client halts and then loses its server
+ * @return The exit code
+ */
+int serverAndClient(bool function, bool lost) {
     Gem::Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
         .serialization_mode = Gem::Common::SerializationMode::BINARY,
@@ -313,14 +392,7 @@ int main(int argc, char **argv) {
     const auto arrived = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
     client->setItemProcessor([arrived, function](GFaultyContainer &item) {
         arrived->count_down();
-        if(function) {
-            while(true) { // a function in the process that cannot be stopped
-                std::this_thread::sleep_for(1s);
-            }
-        }
-        // The program backend's evaluation, with its default settings: a stop request ends it
-        std::cout << "the evaluation: " << evaluateWithSleeper(60, {}) << '\n';
-        item.markAsProcessedWith({true});
+        evaluateInScenario(item, function);
     });
     std::jthread client_thread([client] { client->run(); });
 
@@ -350,4 +422,27 @@ int main(int argc, char **argv) {
     const auto took = std::chrono::duration<double>(std::chrono::steady_clock::now() - ended_at);
     std::cout << "the client returned after " << took.count() << " s\n";
     return took < 10s ? 0 : 1; // the grace and the end of the program, not the second stage
+}
+
+int main(int argc, char **argv) {
+    Gem::Common::installFatalReport(); // an error nobody handles: its message and the exit code 1
+    std::string scenario;
+    Gem::Common::GParserBuilder gpb;
+    gpb.registerCLParameter("scenario", scenario, std::string(""), "function | program | ...");
+    unsigned short port = 0;
+    gpb.registerCLParameter("port", port, static_cast<unsigned short>(0), "stopped-client: port");
+    if(gpb.parseCommandLine(argc, argv) == Gem::Common::GCL_HELP_REQUESTED) {
+        return 0;
+    }
+    if(const auto own = runOwnScenario(scenario, std::filesystem::absolute(argv[0]), port)) {
+        return *own;
+    }
+    const bool function = scenario == "function" || scenario == "function-lost";
+    const bool lost = scenario == "halt-then-lost" || scenario == "function-lost";
+    if(not function && scenario != "program" && not lost) {
+        std::cerr << "Unknown scenario: " << scenario << '\n';
+        return 2;
+    }
+
+    return serverAndClient(function, lost);
 }
