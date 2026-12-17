@@ -860,8 +860,10 @@ protected:
      * evaluated individuals and the best found so far (keepEvaluatedIndividuals_()). Any other
      * algorithm fills each slot without a result -- outstanding or error reported -- with a copy of
      * an evaluated individual of the same submission, marked as a substitute
-     * (GProcessable::isSubstitute()); a slot whose individual may not be substituted
-     * (GProcessable::setSubstitutable()) ends the algorithm early as well. workOn() settles its own
+     * (GProcessable::isSubstitute()); the evaluated individuals are taken in turn. A slot whose
+     * individual may not be substituted (GProcessable::setSubstitutable()) and that reported an
+     * error ends the algorithm early as well; one that is only outstanding is filled, its result
+     * may still come as a late return. workOn() settles its own
      * submissions; an algorithm that evaluates outside courtier (the meta-EA runs its individuals on
      * a pool of its own) calls it with the outcome it built.
      * @param work_items The work items the outcome belongs to
@@ -912,8 +914,8 @@ protected:
      *  - LINEAGE de-duplication: a return whose stable per-individual submission UUID is already
      *    represented in the live population or duplicated within this batch (two hand-outs of one
      *    individual, both returning late) is dropped, so a lineage is never counted twice.
-     * How old a late return may be is the consumer's (late_return_max_age, counted in this run's own
-     * batches). The remaining reaping policy (personality re-stamping, neighborhood handling) stays
+     * How many late returns are kept is the consumer's (late_return_capacity_factor). The remaining
+     * reaping policy (personality re-stamping, neighborhood handling) stays
      * in the calling algorithm.
      */
     [[nodiscard]] std::vector<std::unique_ptr<Genome::GGenome>> getOldWorkItems() const;
@@ -1103,15 +1105,15 @@ private:
 
     /**
      * @brief The submission policy this algorithm uses when routed through courtier. Default: the
-     *  population preset (Gem::Courtier::GSubmissionPolicy::population()), keeping late returns
-     *  only for an algorithm that reaps them (reapsLateReturns()). The algorithms that need every
-     *  value (needsEveryValue_()) choose the all-values preset.
+     *  population preset (Gem::Courtier::GSubmissionPolicy::population()) for an algorithm that
+     *  reaps late returns (reapsLateReturns()), since its batches may close before every result is
+     *  back; else the all-values preset, which waits for every result and copies an overdue item.
+     *  The algorithms that need every value (needsEveryValue_()) choose the all-values preset.
      * @return The submission policy used for courtier submissions
      */
     virtual Gem::Courtier::GSubmissionPolicy getSubmissionPolicy_() const {
-        auto policy = Gem::Courtier::GSubmissionPolicy::population();
-        policy.keep_late_returns = this->reapsLateReturns();
-        return policy;
+        return this->reapsLateReturns() ? Gem::Courtier::GSubmissionPolicy::population()
+                                        : Gem::Courtier::GSubmissionPolicy::allValues();
     }
 
     /**

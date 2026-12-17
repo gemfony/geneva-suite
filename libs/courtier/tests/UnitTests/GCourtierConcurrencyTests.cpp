@@ -556,10 +556,7 @@ TEST_CASE(
 TEST_CASE("courtier(park): a late return is kept when its caller parks next", "[courtier][park]") {
     GSimNetConsumer consumer;
     consumer.applyNetworkedConfig(
-        Courtier::GNetworkedConsumerConfig{
-            .late_return_max_age = 8,
-            .late_return_capacity_factor = 4.
-        }
+        Courtier::GNetworkedConsumerConfig{.late_return_capacity_factor = 4.}
     );
 
     // Only the return of a slot that had not returned when its batch ended is kept, so a batch of

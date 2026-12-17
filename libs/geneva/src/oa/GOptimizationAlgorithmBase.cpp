@@ -1338,13 +1338,16 @@ void GOptimizationAlgorithmBase::settleOutcome_(
         "settleOutcome_(): the outcome reaches past the work items"
     );
 
-    // The source of a copy: an evaluated individual of the same submission
-    const auto source = std::ranges::find_if(
-        work_items.begin() + static_cast<std::ptrdiff_t>(start),
-        work_items.begin() + static_cast<std::ptrdiff_t>(end),
-        [](const auto &ind) { return ind && ind->is_processed() && not ind->has_errors(); }
-    );
-    if(source == work_items.begin() + static_cast<std::ptrdiff_t>(end)) {
+    // The sources of the copies: the evaluated individuals of the same submission, taken in turn,
+    // so that the slots without a result do not all hold copies of one individual
+    std::vector<std::size_t> sources;
+    for(std::size_t k = start; k < end; ++k) {
+        const auto &ind = work_items[k];
+        if(ind && ind->is_processed() && not ind->has_errors()) {
+            sources.push_back(k);
+        }
+    }
+    if(sources.empty()) {
         // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal to optimize(), see the type
         throw GAlgorithmEndsEarly{
             .reason =
@@ -1363,20 +1366,25 @@ void GOptimizationAlgorithmBase::settleOutcome_(
             continue;
         }
         auto &slot = work_items[start + k];
-        if(not slot->isSubstitutable()) {
+        // An individual that may not be replaced is replaced all the same when it did not come
+        // back in time: its result still arrives later, as a late return. Only an error it
+        // reported ends the algorithm.
+        if(not slot->isSubstitutable() &&
+           outcome.slots[k].state == Gem::Courtier::SlotState::ERROR_REPORTED) {
             // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal to optimize(), see the type
             throw GAlgorithmEndsEarly{
                 .reason = "An individual that may not be replaced by a copy (slot " +
-                          std::to_string(k) + ") has no result.\n" + outcome.describe()
+                          std::to_string(k) + ") reported an error.\n" + outcome.describe()
             };
         }
+        const auto &source = work_items[sources[n_filled % sources.size()]];
         // A copy in place keeps the slot's address; a type that cannot load content in place is
         // replaced. Either way the copy is a new individual with a lineage of its own.
-        if(slot->loadContentFrom(**source)) {
+        if(slot->loadContentFrom(*source)) {
             slot->setSubmissionUuid(Gem::Courtier::Detail::mintSubmissionUuid());
         }
         else {
-            slot = (*source)->clone();
+            slot = source->clone();
         }
         Gem::Courtier::markAsSubstitute(*slot, true);
         ++n_filled;

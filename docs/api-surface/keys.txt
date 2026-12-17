@@ -133,7 +133,6 @@ GGeneralizedSimulatedAnnealing.json: termination_file null
 GMPIConsumer.json: client_end_grace string
 GMPIConsumer.json: first_contact_limit string
 GMPIConsumer.json: late_return_capacity_factor number
-GMPIConsumer.json: late_return_max_age integer
 GMPIConsumer.json: n_threads integer
 GMPIConsumer.json: parallel_evaluations integer
 GMPIConsumer.json: ping_interval string
@@ -142,7 +141,6 @@ GMPIConsumer.json: serialization_mode enum BINARY|JSON
 GMqttConsumer.json: client_end_grace string
 GMqttConsumer.json: first_contact_limit string
 GMqttConsumer.json: late_return_capacity_factor number
-GMqttConsumer.json: late_return_max_age integer
 GMqttConsumer.json: mqtt_ip string
 GMqttConsumer.json: mqtt_port integer
 GMqttConsumer.json: mqtt_topic string
@@ -288,7 +286,6 @@ GSwarmAlgorithm.json: velocity_range_percentage number
 GWebsocketConsumer.json: client_end_grace string
 GWebsocketConsumer.json: first_contact_limit string
 GWebsocketConsumer.json: late_return_capacity_factor number
-GWebsocketConsumer.json: late_return_max_age integer
 GWebsocketConsumer.json: n_threads integer
 GWebsocketConsumer.json: parallel_evaluations integer
 GWebsocketConsumer.json: ping_interval string

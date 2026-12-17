@@ -95,11 +95,13 @@ constexpr auto gem_enum_names(OnCopiesUsedUp) {
  * recent ones (overdue_basis); before the first results there is no estimate and no limit. An
  * overdue item goes to a free client as a copy, one copy after another, at most max_copies; the
  * first result counts. A batch closes when all its items are back, or, below a
- * min_returned_share of 1, when its time limit has passed AND that share is back.
+ * min_returned_share of 1, when its time limit has passed AND that share is evaluated; the results
+ * that come later are then kept for the submitter (keep_late_returns, required for such a batch).
  *
  * Two presets cover the producers of an optimization: allValues() for one that needs every value
- * (a gradient descent) and population() for one that goes on with most of a population (an
- * evolutionary algorithm). Their numbers are first choices, to be measured. An algorithm holds its
+ * (a gradient descent) or waits for every one (a population algorithm that cannot take a result
+ * of an earlier iteration) and population() for one that goes on with most of a population and
+ * takes the late results into a later iteration (an evolutionary algorithm). Their numbers are first choices, to be measured. An algorithm holds its
  * policy as a block "submission" of its settings (keys()), so that a user may change its fields in
  * the configuration file or set the whole struct in code.
  */
@@ -233,7 +235,9 @@ struct GSubmissionPolicy {
     }
 
     /**
-     * @brief Refuses values that do not fit, and what is not handled yet: giving an item up after
+     * @brief Refuses values that do not fit -- among them a batch that may close early
+     * (min_returned_share below 1) without keeping the late returns, which would throw away every
+     * evaluation slower than the others -- and what is not handled yet: giving an item up after
      * its copies (OnCopiesUsedUp::GIVE_UP) and a stated time (overdue_after)
      * @throws Gem::Common::GException naming the case
      */
@@ -249,6 +253,14 @@ struct GSubmissionPolicy {
             "The submission policy's overdue_factor ",
             overdue_factor,
             " is not positive"
+        );
+        Gem::Common::checkThat(
+            min_returned_share >= 1. || keep_late_returns,
+            "The submission policy lets a batch close before all its items are back "
+            "(min_returned_share ",
+            min_returned_share,
+            ") but keeps no late returns (keep_late_returns false): an evaluation that is slower "
+            "than the others would be lost. Keep late returns, or wait for all (1)"
         );
         Gem::Common::checkThat(
             on_copies_used_up == OnCopiesUsedUp::WAIT,

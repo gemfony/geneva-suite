@@ -41,6 +41,7 @@
 #include <cstdint>
 #include <exception>
 #include <functional>
+#include <limits>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -120,8 +121,9 @@ namespace Gem::Courtier {
  *    that one is overdue as well, at most max_copies; the first result counts, a later duplicate is
  *    dropped and counted. When the copies are used up the consumer waits and logs at intervals what
  *    it waits for and since when.
- *  - a batch whose policy allows a min_returned_share below 1 closes when that share is back AND
- *    every item still open has been handed out and is overdue, each counted from its own hand-out;
+ *  - a batch whose policy allows a min_returned_share below 1 closes when that share is evaluated
+ *    (an item that reported an error does not count) AND every item still open has been handed
+ *    out and is overdue, each counted from its own hand-out;
  *    never on the share alone, and never while an item waits for its first client. Its open slots
  *    are left DO_PROCESS (outstanding) for the submitter.
  * The wait itself has no period: it sleeps until the batch is done, a stop, a result of a batch that
@@ -141,8 +143,8 @@ public:
     /***************************************************************************/
     /**
      * @brief Takes the settings every networked consumer has (typically read from the family's
-     * configuration file): how many late returns are kept for how long (getLateReturns()). The
-     * time limits are the submitter's (GSubmissionPolicy), see the class comment.
+     * configuration file): how many late returns are kept (getLateReturns()). The time limits are
+     * the submitter's (GSubmissionPolicy), see the class comment.
      *
      * @param cfg The settings to apply
      * @throws GException if the capacity factor is negative (the exception names the key); the
@@ -151,7 +153,6 @@ public:
     void applyNetworkedConfig(const GNetworkedConsumerConfig &cfg) {
         cfg.check();
         std::scoped_lock const lk(mtx_);
-        late_return_max_age_ = cfg.late_return_max_age;
         late_return_capacity_factor_ = cfg.late_return_capacity_factor;
     }
 
@@ -233,7 +234,7 @@ public:
     }
     /**
      * @brief Total late returns dropped since construction -- an observable, non-silent drop count.
-     * Counts cap/TTL evictions, late returns (carrying their item or payload-only) with no matching
+     * Counts evictions from a full store, late returns (carrying their item or payload-only) with no matching
      * retained original -- among them every late return of a submitter that keeps none -- and late
      * returns that could not be applied to their retained original.
      * @return The running total of dropped late returns
@@ -580,6 +581,7 @@ protected:
         // than once (a copy, a put-back) it is not known which hand-out returned, and the first one
         // gives an upper bound -- so that evaluations that get slower are learned and copying stops
         if(b.items[slot]->is_processed()) {
+            ++b.evaluated;
             auto &window = return_times_[b.policy.submitter];
             const bool first = window.empty();
             window.add(clock::now() - b.first_out_at[slot].value_or(b.checked_out_at[slot]));
@@ -838,7 +840,8 @@ protected:
             // later return still has something to be applied to, and can be taken by that submitter
             // via getLateReturns() instead of dropped. Only when the submitter's policy keeps late
             // returns; bounded by the store's cap (late_return_capacity_factor times the largest
-            // batch of the submitter) and age (late_return_max_age of its own batches).
+            // batch of the submitter), which drops the oldest entry first. They do not age: a slow
+            // evaluation is as good when it comes, and the submitter's run ending forgets them.
             LateStore *late = nullptr;
             if(b.policy.keep_late_returns) {
                 late = &late_stores_[b.policy.submitter];
@@ -848,7 +851,7 @@ protected:
                         std::ceil(late_return_capacity_factor_ * static_cast<double>(b.target))
                     )
                 );
-                late->store.configure(late->cap, late_return_max_age_);
+                late->store.configure(late->cap, NO_AGE_LIMIT);
             }
             if(late != nullptr && late->store.buffering()) {
                 for(std::size_t k = 0; k < b.items.size(); ++k) {
@@ -886,9 +889,9 @@ protected:
             }
             total_pending_ -= b.pending;
             batches_.erase(my_it);
-            // A batch of the submitter completed: advance the epoch of its store and age out any
-            // TTL-expired entries (so stale late returns / retained originals are evicted even when
-            // none arrives). Parked entries evicted here are genuine drops -> record them.
+            // A batch of the submitter retired: the store's epoch advances, which bounds its
+            // retained originals by the cap, the oldest first (nothing ages out: there is no age
+            // limit). Parked entries evicted here are genuine drops -> record them.
             if(late != nullptr) {
                 recordLateDrop_locked(late->store.advanceEpochAndEvict());
             }
@@ -910,6 +913,8 @@ private:
     static constexpr Gem::Courtier::CORRELATION_ID_TYPE SLOT_MASK = (1ull << SLOT_BITS) - 1ull;
     static constexpr Gem::Courtier::CORRELATION_ID_TYPE BATCH_MASK = (1ull << 40) - 1ull;
     static constexpr std::size_t MAX_BATCH_SIZE = std::size_t{1} << SLOT_BITS;
+    /// The age at which a late return or a retained original is evicted: none, its store's cap bounds it
+    static constexpr std::uint64_t NO_AGE_LIMIT = std::numeric_limits<std::uint64_t>::max();
 
     /**
      * @brief Packs a batch_id and slot into the on-wire correlation id (batch in the high 40 bits,
@@ -944,8 +949,8 @@ private:
      * @brief Parks a late arrival (a return for a batch that already finished/timed out) instead of
      * dropping it silently -- but only when an original was retained for its correlation id, i.e.
      * its slot had not returned when its batch ended and its submitter keeps late returns. Without
-     * one (a duplicate of a slot completed in time, an original past its ttl, or a submitter that
-     * keeps none) the drop is merely COUNTED. A late return that cannot be applied to its retained original
+     * one (a duplicate of a slot completed in time, an original evicted from a full store, or a
+     * submitter that keeps none) the drop is merely COUNTED. A late return that cannot be applied to its retained original
      * (applyProcessingOutcome(), GWireProtocolT::applyReturn() or graftRetainedStateFrom() throws:
      * a payload that does not fit, a user type's own code) is dropped and counted as well, with a
      * warning that names its id and what was thrown; like a return arriving in time that cannot be
@@ -1002,13 +1007,14 @@ private:
             recordLateDrop_locked(1);
             return;
         }
-        // Park it for its submitter; any TTL/cap eviction the park triggers is a genuine drop
+        // Park it for its submitter; an eviction from a full store the park triggers is a drop
         recordLateDrop_locked(late->store.park(std::move(p)));
     }
 
     /**
-     * @brief Records that @p n late returns were dropped (disabled-buffer arrival, no retained
-     * original, a return that could not be applied to it, or cap/TTL eviction) and warns ONCE so the loss is observable without log spam.
+     * @brief Records that @p n late returns were dropped (a submitter that keeps none, no retained
+     * original, a return that could not be applied to it, or an eviction from a full store) and
+     * warns ONCE so the loss is observable without log spam.
      * Caller holds mtx_.
      * @param n The number of late returns just dropped, added to the running total
      */
@@ -1026,9 +1032,9 @@ private:
                        << '\n'
                        << "used. A submitter keeps late returns by its policy (keep_late_returns)"
                        << '\n'
-                       << "and the consumer's settings (late_return_capacity_factor," << '\n'
-                       << "late_return_max_age); the running drop total is available via" << '\n'
-                       << "lateReturnDroppedCount()." << '\n'
+                       << "and the consumer's setting late_return_capacity_factor; the running"
+                       << '\n'
+                       << "drop total is available via lateReturnDroppedCount()." << '\n'
                        << GEM_WARNING;
         }
     }
@@ -1059,6 +1065,7 @@ private:
         std::span<item_ptr> items; ///< Borrowed batch span (not owned); empty by default
         std::size_t target = 0;    ///< Number of slots in this batch
         std::size_t done = 0;      ///< Slots that have reached DONE
+        std::size_t evaluated = 0; ///< Slots that came back evaluated (not with an error)
         std::size_t pending = 0;   ///< Slots currently PENDING (awaiting a client)
         std::size_t cursor = 0;    ///< Next slot index to consider in checkout
         Gem::Courtier::GSubmissionPolicy policy;       ///< The submitter's policy
@@ -1270,8 +1277,8 @@ private:
     }
 
     /**
-     * @brief The number of returns a batch that may close early needs: min_returned_share of it,
-     * rounded up
+     * @brief The number of evaluated items a batch that may close early needs: min_returned_share
+     * of it, rounded up (an item that reported an error does not count)
      * @param b The batch
      * @return The number
      */
@@ -1313,15 +1320,15 @@ private:
     }
 
     /**
-     * @brief Whether batch @p b closes now: its policy allows a share below 1, that share is back
-     * AND every item still open has been handed out and is overdue, counted from its own hand-out.
+     * @brief Whether batch @p b closes now: its policy allows a share below 1, that share is
+     * evaluated AND every item still open has been handed out and is overdue, counted from its own hand-out.
      * Caller holds mtx_.
      * @param b The batch @param now The current time @param limit The batch's time limit
      * @return true if it closes
      */
     [[nodiscard]] static bool
     closes_locked(const BatchState &b, clock::time_point now, clock::duration limit) {
-        if(b.policy.min_returned_share >= 1. || b.done < neededReturns(b)) {
+        if(b.policy.min_returned_share >= 1. || b.evaluated < neededReturns(b)) {
             return false;
         }
         const auto overdue_at = allOpenOverdueAt_locked(b, limit);
@@ -1389,9 +1396,9 @@ private:
             return overdue_at;
         }
         if(now >= b.next_share_log) {
-            // Every open item is overdue, and less than the share is back: the batch waits for it
-            GEM_LOGGER << "A batch waits for its share: " << b.done << " of " << b.target
-                       << " items are back, " << neededReturns(b) << " are needed; every open "
+            // Every open item is overdue, and less than the share is evaluated: the batch waits
+            GEM_LOGGER << "A batch waits for its share: " << b.evaluated << " of " << b.target
+                       << " items are evaluated, " << neededReturns(b) << " are needed; every open "
                        << "item is out longer than its limit of "
                        << std::chrono::duration<double>(limit).count() << " s" << '\n'
                        << GEM_LOGGING;
@@ -1498,9 +1505,9 @@ private:
     // --- late-return facility: a result that arrives after its batch closed is PARKED for its
     //     submitter's getLateReturns() instead of dropped, and a clone of each un-returned original
     //     is RETAINED (keyed by correlation id) so a late payload-only return can still be applied.
-    //     Each submitter whose policy keeps late returns has an aging store of its own (FIFO +
-    //     keyed faces, one epoch + cap + TTL); its epoch advances once per retired batch of that
-    //     submitter, and only that submitter drains it. The apply-or-drop policy and the drop
+    //     Each submitter whose policy keeps late returns has a store of its own (FIFO + keyed
+    //     faces, bounded by a cap that evicts the oldest entry; no age limit), and only that
+    //     submitter drains it. The apply-or-drop policy and the drop
     //     accounting below are the consumer's; the stores are used under mtx_, so their
     //     operations stay consistent with the batch bookkeeping. ---
     /** @brief The late returns of one submitter */
@@ -1512,7 +1519,7 @@ private:
     /// The late returns of each submitter that keeps them
     std::map<Gem::Courtier::SUBMISSION_UUID_TYPE, LateStore> late_stores_;
     std::uint64_t late_dropped_count_ =
-        0; ///< Total late items dropped (disabled/cap/TTL) -- observable
+        0; ///< Total late items dropped (see lateReturnDroppedCount()) -- observable
 
     // --- counters for diagnostics and tests (guarded by mtx_; see the getters) ---
     std::uint64_t n_requeued_ = 0;        ///< In-flight items put back to pending
@@ -1534,8 +1541,6 @@ private:
     std::chrono::milliseconds keep_alive_{0};
 
     // --- the user's settings (applyNetworkedConfig()) ---
-    /// The dispatch rounds a late return is kept (late_return_max_age)
-    std::uint64_t late_return_max_age_ = GNetworkedConsumerConfig{}.late_return_max_age;
     /// The late returns kept per member of the reaping population (late_return_capacity_factor)
     double late_return_capacity_factor_ = GNetworkedConsumerConfig{}.late_return_capacity_factor;
 };

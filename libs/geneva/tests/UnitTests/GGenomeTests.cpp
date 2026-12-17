@@ -2415,10 +2415,7 @@ TEST_CASE(
     Gem::Tests::GLateReturnConsumer consumer;
     // The submitter's late returns are kept, so un-returned originals are retained
     consumer.applyNetworkedConfig(
-        Courtier::GNetworkedConsumerConfig{
-            .late_return_max_age = 100,
-            .late_return_capacity_factor = 4.
-        }
+        Courtier::GNetworkedConsumerConfig{.late_return_capacity_factor = 4.}
     );
 
     constexpr std::size_t N = 3;

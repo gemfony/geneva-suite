@@ -31,8 +31,8 @@
  * @file
  * An evolutionary algorithm over a networked consumer (the server's shell GPeerConsumerT on the
  * in-process transport of courtier's tests) whose returns are lost: a return a copy repairs, one
- * left outstanding and replaced by a substitute, one outstanding for a parent (the algorithm ends
- * early), one that arrives after its iteration, and an individual taken out of processing. After
+ * left outstanding and replaced by a substitute, one outstanding for a parent (replaced as well),
+ * one that arrives after its iteration, and an individual taken out of processing. After
  * each, every checkpoint holds evaluated individuals only, and a run resumed from it evaluates none
  * of them again.
  *
@@ -41,7 +41,7 @@
  * Which return is lost is decided by its number (GLossScript), never by a time. The algorithm's
  * time limit (checkpointingEA()) only ends the batch of a lost return: it lies far above the time
  * an in-process return takes, also on a loaded host, so that no return the script lets through is
- * missed (one of a parent would end the algorithm).
+ * missed.
  */
 
 #include <catch2/catch_test_macros.hpp>
@@ -566,13 +566,11 @@ TEST_CASE("an EA refuses an individual taken out of processing", "[oa][lostretur
 }
 
 /******************************************************************************/
-TEST_CASE(
-    "an EA whose parent's return is given up ends early before any checkpoint",
-    "[oa][lostreturn]"
-) {
-    // The return of slot 0 (a parent, which may not be substituted) of the first iteration is
-    // lost and its batch closes without it: the algorithm ends early, in its first iteration, and
-    // has written no checkpoint; it hands on the individuals that were evaluated
+TEST_CASE("an EA whose parent's return is outstanding takes a substitute", "[oa][lostreturn]") {
+    // Guards against an EA that ends in its first iteration because a parent is slow: the return
+    // of slot 0 (a parent) of the first iteration is lost and its batch closes without it. A
+    // parent that did not come back in time is replaced like a child (only one that reported an
+    // error ends the algorithm), and the run goes on with checkpoints of evaluated individuals.
     auto const script = std::make_shared<GLossScript>();
     script->lose(0);
     Fs::path const cp_dir = checkpointDirectory("parent");
@@ -580,13 +578,11 @@ TEST_CASE(
         GLossyNetwork const network(script);
         auto const ea = checkpointingEA(2, cp_dir);
         ea->optimize();
-        CHECK(ea->iteration() == 0);
-        CHECK(populationOf(*ea).size() == POPULATION - 1);
-        for(auto const &ind : populationOf(*ea)) {
-            CHECK(ind->is_processed());
-        }
+        CHECK(script->nLost() == 1);
+        CHECK(ea->iteration() == 2);
     }
-    CHECK((not Fs::exists(cp_dir) || Fs::is_empty(cp_dir)));
+    checkCheckpoint(checkpointOf(cp_dir, 0));
+    checkCheckpoint(checkpointOf(cp_dir, 1));
     Fs::remove_all(cp_dir);
 }
 

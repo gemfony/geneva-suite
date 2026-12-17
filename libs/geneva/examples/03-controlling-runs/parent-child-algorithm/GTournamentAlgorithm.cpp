@@ -143,7 +143,7 @@ private:
         );
     }
 
-    /** @brief Evaluates what is due; a failed child may be replaced, a failed parent not */
+    /** @brief Evaluates what is due; a failed child may be replaced, an errored parent not */
     void evaluatePopulation_() override {
         auto const [first, last] = this->getEvaluationRange_();
         for(std::size_t i = first; i < last; ++i) {
