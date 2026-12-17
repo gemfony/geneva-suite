@@ -241,8 +241,8 @@
                 "The share of a batch that must be back before it may close (1: all), in ]0, 1].",
                 "Below 1 a batch also closes when its time limit has passed AND this share is back"
             ],
-            "default": 9E-1,
-            "value": 9E-1
+            "default": 1E0,
+            "value": 1E0
         },
         "overdue_basis": {
             "comment": [
@@ -254,8 +254,8 @@
                 "MEDIAN",
                 "MEAN"
             ],
-            "default": "MEDIAN",
-            "value": "MEDIAN"
+            "default": "LONGEST",
+            "value": "LONGEST"
         },
         "overdue_factor": {
             "comment": [
@@ -277,8 +277,8 @@
                 "0: none. The copies of an overdue item that go to a free client, one after",
                 "another; the first result counts"
             ],
-            "default": 0,
-            "value": 0
+            "default": 1,
+            "value": 1
         },
         "on_copies_used_up": {
             "comment": [
@@ -289,8 +289,8 @@
                 "WAIT",
                 "GIVE_UP"
             ],
-            "default": "WAIT",
-            "value": "WAIT"
+            "default": "GIVE_UP",
+            "value": "GIVE_UP"
         },
         "max_failed_retries": {
             "comment": [

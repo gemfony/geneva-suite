@@ -1215,6 +1215,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected variable Gem::Hap::GRandom gr_
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected variable std::uniform_real_distribution<double> uniform_real_distribution_
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected variable std::unique_ptr<Gem::Common::Concurrency::GThreadPool> tp_ptr_
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual bool leavesGaps_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual bool needsEveryValue_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual void finalize()
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual void init()
@@ -1350,7 +1351,7 @@ Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public report_inter
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public variable Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::population()
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public variable Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::grid()
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public variable ScanMode scan_mode = ScanMode::RANDOM
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public variable bool scan_sigma_absolute = false
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public variable double scan_flip_probability = 0.1

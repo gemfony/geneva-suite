@@ -955,6 +955,17 @@ protected:
     }
 
     /**
+     * @brief Whether this algorithm leaves a slot without an evaluated individual as a gap instead
+     * of filling it with a copy of an evaluated one (settleOutcome_()): a parameter scan, whose
+     * results must hold each point once and as it was evaluated. Such an algorithm takes the gaps
+     * out of its population itself. Default: false.
+     * @return true if it leaves gaps
+     */
+    [[nodiscard]] virtual bool leavesGaps_() const {
+        return false;
+    }
+
+    /**
      * @brief Takes the late returns the consumer kept for this run (results that came back after
      * their batch had closed) and returns only those that are SAFE TO INTEGRATE -- the single,
      * algorithm-agnostic gate every optimization algorithm reaps late returns through. Only this

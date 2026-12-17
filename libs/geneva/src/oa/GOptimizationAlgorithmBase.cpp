@@ -1389,6 +1389,9 @@ void GOptimizationAlgorithmBase::settleOutcome_(
         // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal to optimize(), see the type
         throw GAlgorithmEndsEarly{.reason = outcome.describe()};
     }
+    if(this->leavesGaps_()) {
+        return; // the algorithm takes the gaps out itself
+    }
 
     std::size_t n_filled = 0;
     for(std::size_t k = 0; k < outcome.slots.size(); ++k) {

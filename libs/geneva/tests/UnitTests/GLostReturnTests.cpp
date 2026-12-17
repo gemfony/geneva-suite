@@ -69,6 +69,9 @@
 
 #include "GInProcessPeer.hpp"
 #include "common/GHmsDuration.hpp"
+#include "common/GLogger.hpp"
+#include "common/GScopeExitT.hpp"
+#include "common/testing/GCapturedLog.hpp"
 #include "courtier/GCommandContainerT.hpp"
 #include "courtier/GConsumerRegistry.hpp"
 #include "courtier/consumers/GNetworkedConsumerConfig.hpp"
@@ -80,6 +83,7 @@
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
+#include "geneva/oa/GParameterScan.hpp"
 
 #include "GOptimizationAlgorithmBaseTestAccess.hpp"
 
@@ -681,6 +685,41 @@ TEST_CASE("a CGD whose probe is given up ends early or ends the run", "[oa][lost
         Catch::Matchers::ContainsSubstring("on_unresolved END_RUN") &&
             Catch::Matchers::ContainsSubstring("given up")
     );
+}
+
+/******************************************************************************/
+TEST_CASE("a grid point without a result is a gap that its late value fills", "[oa][lostreturn]") {
+    // A scan walks a grid of 3 x 3 points (the third parameter stays 2) in batches of three. The
+    // return of point 4, (0, 0, 2), the best one, is held back until the next batch runs: its batch
+    // gives it up as a gap (the grid preset; the copy has no other client to go to and is
+    // withdrawn), and its value arrives as a late return and fills the gap -- the best the scan
+    // records is that point. Guards against a gap that a copy of another point fills, and against a
+    // late value that is lost.
+    auto const script = std::make_shared<GLossScript>();
+    script->hold(4, 6);
+    auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    const Gem::Common::GScopeExitT reset([] { GEM_LOGGER.resetLogTargets(); });
+    {
+        GLossyNetwork const network(script);
+        OA::GParameterScan scan;
+        scan.settings().parameter_options = "d(0, -1., 1., 3), d(1, -1., 1., 3)";
+        scan.settings().scan_mode = OA::ScanMode::GRID;
+        scan.settings().population_size = 3;
+        scan.settings().max_stall_iterations = 0;
+        scan.settings().report_interval = 0;
+        scan.settings().submission.overdue_factor = 50.;
+        scan.push_back(GLostReturnSphere().clone());
+        scan.optimize();
+        CHECK(script->nReleased() == 1);
+        CHECK(network.figure("given_up") == 1);
+        const auto best = scan.getBestGlobalIndividual<Genome::GGenome>();
+        CHECK(best->rawFitness(0) == 4.); // the late value of point 4 is in the results
+        for(const auto &ind : populationOf(scan)) {
+            CHECK_FALSE(ind->isSubstitute()); // no copy of another point
+        }
+    }
+    CHECK_FALSE(log->messagesWith({"gap(s) in iteration 1"}).empty());
 }
 
 /******************************************************************************/

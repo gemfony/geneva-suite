@@ -721,13 +721,14 @@ TEST_CASE("The setup builds the run state of a new run and not of a resumed one"
 /******************************************************************************/
 // Every algorithm holds its submission policy as a block of its settings, preset by the kind of
 // algorithm: one that waits for every value (or takes no late results) by the all-values preset, one
-// that may go on without its slowest results and takes them later by the population preset. Guards
+// that may go on without its slowest results and takes them later by the population preset, a scan
+// by the grid preset (a point without a result is a gap). Guards
 // against an algorithm whose policy cannot be set, or whose batches close early and lose results.
 TEST_CASE("Every algorithm holds its submission policy preset by its kind", "[oa][submission]") {
     using Gem::Courtier::GSubmissionPolicy;
     CHECK(OA::GEvolutionaryAlgorithm().settings().submission == GSubmissionPolicy::population());
     CHECK(OA::GSwarmAlgorithm().settings().submission == GSubmissionPolicy::population());
-    CHECK(OA::GParameterScan().settings().submission == GSubmissionPolicy::population());
+    CHECK(OA::GParameterScan().settings().submission == GSubmissionPolicy::grid());
     CHECK(OA::GConjugateGradientDescent().settings().submission == GSubmissionPolicy::allValues());
     CHECK(OA::GNelderMead().settings().submission == GSubmissionPolicy::allValues());
     CHECK(

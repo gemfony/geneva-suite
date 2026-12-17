@@ -41,6 +41,8 @@
 #include <cstdlib>
 #include <deque>
 #include <exception>
+#include <functional>
+#include <iostream>
 #include <limits>
 #include <memory>
 #include <random>
@@ -107,6 +109,13 @@ struct GPeerClientOptions {
      * programs the evaluations run (GProgramLimits::grace), which the client cannot see itself
      */
     std::chrono::seconds program_grace = Gem::Common::GProgramLimits{}.grace;
+    /**
+     * Called on the thread of run() before a client whose run has ended leaves its process with
+     * an evaluation in the process that cannot be stopped (see GPeerClientT, "End"): what must be
+     * done before the process ends without its destructors -- the MPI client finalizes MPI there,
+     * so that the job ends with 0. Empty: nothing.
+     */
+    std::function<void()> before_leaving_process;
     // NOLINTEND(readability-identifier-naming)
 };
 
@@ -159,7 +168,10 @@ struct GPeerClientOptions {
  * evaluator individual's do by default), and if an evaluation still runs after the
  * time such a program is given to end (GPeerClientOptions::program_grace and a second), the process
  * ends with a message: a function in the process cannot be stopped. After an announced end of the
- * run that is no failure (exit code 0); after a server that was lost it is one. A client that ends at its own
+ * run that is no failure: run() returns on its own thread, calls
+ * GPeerClientOptions::before_leaving_process (the MPI client finalizes MPI) and leaves the process
+ * with exit code 0 (std::quick_exit, no destructors: they would wait for the evaluation). After a
+ * server that was lost the process ends with a failure. A client that ends at its own
  * halt and then loses its server without the end of the run takes the run for over once the
  * reconnect limit has passed without a server. At its own halt (its time or item limit, a
  * close request) the client waits for its evaluations without end, since their results are still
@@ -294,6 +306,18 @@ private:
         // Nothing can be waited for any more: a peer that is still there is ended at once
         if(const auto peer = peer_.lock()) {
             peer->abort();
+        }
+        if(leave_process_) {
+            // An evaluation in the process still runs, whose result is not needed: the process
+            // ends without its destructors, which would wait for it -- after what must be done
+            // first, on this thread (the MPI client finalizes MPI)
+            if(options_.before_leaving_process) {
+                options_.before_leaving_process();
+            }
+            std::cout.flush();
+            std::cerr.flush();
+            // NOLINTNEXTLINE(concurrency-mt-unsafe): the process ends here on purpose
+            std::quick_exit(EXIT_SUCCESS);
         }
         // The last lines are read by the speed-up benchmarks (testSpeedupTools.py)
         GEM_LOGGER << options_.name << ": the client has ended. Processed " << this->nProcessed()
@@ -960,11 +984,15 @@ private:
                 return;
             }
             if(self->run_announced_) {
-                // The server ended the run: the results are not needed, and ending is no failure
+                // The server ended the run: the results are not needed, and ending is no failure.
+                // run() returns on its own thread, which leaves the process (run_())
                 GEM_LOGGER << self->options_.name << ": the run has ended; " << self->computing_
                            << " evaluation(s) whose results are not needed any more still run "
                            << "and cannot be stopped, so the client ends its process" << '\n'
-                           << GEM_LOGEXIT(EXIT_SUCCESS);
+                           << GEM_LOGGING;
+                self->leave_process_ = true;
+                self->io_context_.stop();
+                return;
             }
             GEM_LOGGER << self->options_.name << ": the server was lost and " << self->computing_
                        << " evaluation(s) still run, which cannot be stopped: the client ends "
@@ -1043,6 +1071,8 @@ private:
     bool program_unchecked_told_ = false; ///< The log has said that the program is not checked
     bool run_over_ = false;      ///< The client knows that the run is over (see the class, "End")
     bool run_announced_ = false; ///< The server announced the end of the run (RUN_ENDED)
+    /// The run has ended and an evaluation cannot be stopped: run() leaves the process
+    bool leave_process_ = false;
     clock::time_point run_started_at_;   ///< When run_() began
     clock::time_point last_contact_end_; ///< The end of the last connection with contact
     Gem::Common::Concurrency::GBackoff pauses_{

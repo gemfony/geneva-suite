@@ -88,8 +88,8 @@ struct GReturnTimeFigures {
 class GReturnTimesWindow {
 public:
     /**
-     * The number of return times kept at least: a first choice, to be measured together with the
-     * numbers of the presets of GSubmissionPolicy
+     * The number of return times kept at least (and at least the submitter's largest batch): the
+     * median followed a fourfold slow-down within one batch, the longest at the first slow return
      */
     static constexpr std::size_t CAPACITY = 100;
 

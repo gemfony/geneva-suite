@@ -206,9 +206,13 @@ std::optional<std::uint64_t> GParameterScan::nextIterationEvaluations_() const {
  * first position and the run ends (customHalt_()).
  */
 void GParameterScan::fillPopulation_() {
-    // The late results an earlier iteration held have reached the archive
+    // The late results an earlier iteration held have reached the archive; the gaps it left are
+    // slots again
     if(population().size() > this->configuredPopulationSize()) {
         population().resize(this->configuredPopulationSize());
+    }
+    while(population().size() < this->configuredPopulationSize()) {
+        population().push_back(population().front()->clone());
     }
     for(std::size_t ind_pos = 0; ind_pos < this->configuredPopulationSize(); ++ind_pos) {
         bool last = false;
@@ -315,8 +319,8 @@ bool GParameterScan::customHalt_() const {
  * consumer.
  *
  * Items are evaluated up to a maximum position in the vector. Note that we always start the
- * evaluation with the first item in the vector. A point without a result is filled like a
- * population's slot; on the grid it is logged as a gap of the scan.
+ * evaluation with the first item in the vector. A point without a result is a gap of the scan:
+ * logged and taken out of the population of this iteration.
  */
 void GParameterScan::evaluatePopulation_() {
     using namespace Gem::Courtier;
@@ -329,15 +333,20 @@ void GParameterScan::evaluatePopulation_() {
     //--------------------------------------------------------------------------------
     // Submit all work items and wait for their return
 
-    // A point without a result is filled like a population's slot (workOn()); on the grid it is a
-    // gap of the scan, which a late result fills when it comes
+    // A point without a result is a gap of the scan: logged, taken out of the population of this
+    // iteration (the archives see only evaluated points), and filled when its result comes later
     const Gem::Courtier::GBatchOutcome outcome = this->workOnPopulation(0, population().size());
-    if(settings_.scan_mode == ScanMode::GRID && outcome.anyUnresolved()) {
+    if(outcome.anyUnresolved()) {
         GEM_LOGGER << "The parameter scan has "
                    << (outcome.slots.size() - outcome.count(Gem::Courtier::SlotState::EVALUATED))
-                   << " gap(s) on its grid in iteration " << this->iteration()
+                   << " gap(s) in iteration " << this->iteration()
                    << "; a result that comes later fills its gap:" << '\n'
                    << outcome.describe() << GEM_WARNING;
+        for(std::size_t k = outcome.slots.size(); k-- > 0;) {
+            if(outcome.slots[k].unresolved()) {
+                population().erase(population().begin() + static_cast<std::ptrdiff_t>(k));
+            }
+        }
     }
 }
 

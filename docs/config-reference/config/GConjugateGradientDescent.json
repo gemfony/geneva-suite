@@ -294,8 +294,8 @@
                 "0: none. The copies of an overdue item that go to a free client, one after",
                 "another; the first result counts"
             ],
-            "default": 3,
-            "value": 3
+            "default": 1,
+            "value": 1
         },
         "on_copies_used_up": {
             "comment": [

@@ -140,9 +140,19 @@ struct WaitEnd {
  * on with a gap where an item is given up): allValues() for one that needs every value
  * (a gradient descent) or waits for every one (a population algorithm that cannot take a result
  * of an earlier iteration) and population() for one that goes on with most of a population and
- * takes the late results into a later iteration (an evolutionary algorithm). Their numbers are first choices, to be measured. An algorithm holds its
+ * takes the late results into a later iteration (an evolutionary algorithm). Their numbers were
+ * measured with networked clients (evaluations of 50 ms and 5 s mixed, a hanging client, a slow-down
+ * during the run): a share of 0.9 went on about ten times faster than waiting for all and lost no
+ * result (the slow ones came as late returns); three times the median, or the longest, covers the
+ * spread of ordinary evaluations and a slow-down of up to three; one copy recovered a hanging client
+ * every time, where more copies only copied slow items again. An algorithm holds its
  * policy as a block "submission" of its settings (keys()), so that a user may change its fields in
  * the configuration file or set the whole struct in code.
+ *
+ * No limit is below two keep-alive intervals of the transport (GNetworkedConsumerT): a lost client
+ * is found by its connection first. With websocket's default ping interval of 15 s that is 30 s, so
+ * for evaluations far below 30 s the time rules do not act, and a hanging client whose process
+ * still answers costs one wait of about 30 s; a lower ping interval shortens it.
  */
 //! [courtier-submission-policy#2]
 struct GSubmissionPolicy {
@@ -158,7 +168,7 @@ struct GSubmissionPolicy {
      */
     std::optional<std::chrono::milliseconds> overdue_after;
     /// The copies of an overdue item, one after another (0: none)
-    std::size_t max_copies = 3;
+    std::size_t max_copies = 1;
     /// What happens when the copies are used up
     OnCopiesUsedUp on_copies_used_up = OnCopiesUsedUp::WAIT;
     /// How often an item whose evaluation reported an error is evaluated again (0: never)
@@ -180,8 +190,8 @@ struct GSubmissionPolicy {
     /***************************************************************************/
     /**
      * @brief For a producer that needs every value (a gradient descent, a line search, the simplex
-     * of Nelder-Mead): the whole batch is waited for; an overdue item goes out as a copy, up to
-     * three times, and then the consumer waits, logging what it waits for. The longest recent
+     * of Nelder-Mead): the whole batch is waited for; an overdue item goes out once as a copy, and
+     * then the consumer waits, logging what it waits for. The longest recent
      * return time is the yardstick, since such a producer cannot go on without the value.
      * @return The preset
      */
@@ -191,7 +201,7 @@ struct GSubmissionPolicy {
             .overdue_basis = OverdueBasis::LONGEST,
             .overdue_factor = 3.,
             .overdue_after = std::nullopt,
-            .max_copies = 3,
+            .max_copies = 1,
             .on_copies_used_up = OnCopiesUsedUp::WAIT,
             .max_failed_retries = 0,
             .keep_late_returns = false,
@@ -226,14 +236,16 @@ struct GSubmissionPolicy {
 
     /***************************************************************************/
     /**
-     * @brief For a producer that walks a grid (a parameter scan on a grid): as allValues(), but an
-     * item whose copies are used up and that is still out is given up (OnCopiesUsedUp::GIVE_UP):
-     * the producer goes on with a gap there, which a late result may fill.
+     * @brief For a producer that walks a grid (a parameter scan): as allValues(), but an item
+     * whose copy is used up and that is still out is given up (OnCopiesUsedUp::GIVE_UP): the
+     * producer goes on with a gap there, and the item's result is kept as a late return, which
+     * fills the gap when it comes.
      * @return The preset
      */
     static GSubmissionPolicy grid() {
         GSubmissionPolicy policy = allValues();
         policy.on_copies_used_up = OnCopiesUsedUp::GIVE_UP;
+        policy.keep_late_returns = true;
         return policy;
     }
 

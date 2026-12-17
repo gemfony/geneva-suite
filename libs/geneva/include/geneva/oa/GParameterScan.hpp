@@ -249,10 +249,11 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
     /// Mode AROUND_START: the probability with which each boolean parameter is flipped (in [0, 1])
     double scan_flip_probability = 0.1;
     /**
-     * How slow, missing and failed evaluations are treated: the population preset -- a batch may
-     * close without its slowest points, whose results still reach the archive when they come
+     * How slow, missing and failed evaluations are treated: the grid preset, in every scan mode --
+     * a point is waited for, copied once when it is overdue and then given up as a gap of the scan,
+     * which its result fills when it comes
      */
-    Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::population();
+    Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::grid();
 
     /**
      * @brief The description of the settings: the base's and this struct's
@@ -481,13 +482,21 @@ protected:
 
 private:
     /**
-     * @brief A point without a result does not end the scan: its slot is filled like a population's
-     * (a copy of another point, which the archive holds once), and its result reaches the archive
-     * when it comes
+     * @brief A point without a result does not end the scan: it is a gap, and its result reaches
+     * the archive when it comes
      * @return false
      */
     [[nodiscard]] bool needsEveryValue_() const override {
         return false;
+    }
+
+    /**
+     * @brief A point without a result is a gap of the scan, never filled with a copy of another
+     * point (evaluatePopulation_() takes it out of the population)
+     * @return true
+     */
+    [[nodiscard]] bool leavesGaps_() const override {
+        return true;
     }
 
 protected:

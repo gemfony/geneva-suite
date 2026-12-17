@@ -118,12 +118,17 @@ namespace Gem::Courtier {
  * has come back there is no estimate (GReturnTimesWindow::estimates()) and no limit: a batch then
  * waits for all its items. A lost client is noticed by its connection
  * (every transport gives signs of life), and the session puts back what it held at once
- * (CheckoutLease); the limit is never below two keep-alive intervals, so that this comes first. A
+ * (CheckoutLease); the limit is never below two keep-alive intervals, so that this comes first and
+ * two mechanisms never act on one case. The consequence: with websocket's default ping interval of
+ * 15 s no limit is below 30 s, so for evaluations far below 30 s the time rules do not act, and a
+ * hanging client costs one wait of about 30 s; a lower ping interval shortens it. A
  * client that hangs inside an evaluation while its process still answers is noticed by the limit:
  *  - an item in flight longer than overdue_factor times the policy's basis of the recent return
  *    times is overdue (counted). It goes to a free client as a copy, the next copy only when
  *    that one is overdue as well, at most max_copies; the first result counts, a later duplicate is
- *    dropped and counted. When the copies are used up the consumer waits -- or, by the policy (OnCopiesUsedUp::GIVE_UP, or a time the user
+ *    dropped and counted. Where an item is given up after its copies, a copy that no other client
+ *    takes within one more limit (only the session that holds the item asks) is withdrawn and
+ *    counts as used. When the copies are used up the consumer waits -- or, by the policy (OnCopiesUsedUp::GIVE_UP, or a time the user
  *    stated, overdue_after, which also replaces the estimate), gives the item up: the batch
  *    returns without it, its slot "given up".
  *  - a batch whose policy allows a min_returned_share below 1 closes when that share is evaluated
@@ -1634,6 +1639,23 @@ private:
             sooner(*t);
         }
         for(std::size_t k = 0; k < b.items.size(); ++k) {
+            if(b.items[k] && b.pending_copy[k] &&
+               (b.policy.on_copies_used_up == Gem::Courtier::OnCopiesUsedUp::GIVE_UP ||
+                b.policy.overdue_after)) {
+                // A copy that no other client has taken within one more limit (only the holder
+                // asks) is withdrawn where the item is to be given up after its copies: the
+                // original is still out, and the item is treated as one whose copy is used up.
+                // Under WAIT the copy stays pending for a client that comes later.
+                const auto withdraw_at = b.checked_out_at[k] + 2 * limit;
+                if(now < withdraw_at) {
+                    sooner(withdraw_at);
+                    continue;
+                }
+                b.pending_copy[k] = false;
+                b.items[k]->setDispatchState(Gem::Courtier::DispatchState::IN_FLIGHT);
+                --b.pending;
+                --total_pending_;
+            }
             if(not b.items[k] ||
                b.items[k]->dispatchState() != Gem::Courtier::DispatchState::IN_FLIGHT ||
                b.gave_up[k]) {
