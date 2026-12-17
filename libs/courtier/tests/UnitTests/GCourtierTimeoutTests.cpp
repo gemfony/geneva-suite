@@ -1823,9 +1823,9 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// A late return of an item whose copy came back in time is a duplicate, counted apart from the
-// late returns that are lost. Guards against duplicates that read as lost results in the count and
-// in the warning.
+// The late returns of an item whose copy came back in time are duplicates, counted apart from the
+// late returns that are lost -- each of them, however many copies went out. Guards against
+// duplicates that read as lost results in the count and in the warning.
 TEST_CASE(
     "courtier(late): a late duplicate of a copied item is counted apart from lost returns",
     "[courtier][latereturn]"
@@ -1833,7 +1833,7 @@ TEST_CASE(
     GSimNetConsumer consumer;
     keepLateReturns(consumer, /*capacity_factor*/ 2);
     auto policy = Courtier::GSubmissionPolicy::allValues();
-    policy.max_copies = 1;
+    policy.max_copies = 2;
     policy.overdue_factor = 2.;
     seedReturnTimes(consumer, policy, 2, 50ms); // the limit is about 100 ms
 
@@ -1845,15 +1845,18 @@ TEST_CASE(
     auto slow = checkoutWithin(consumer); // the original, which comes back late
     REQUIRE(slow);
     evaluateAndCheckIn(consumer, checkoutWithin(consumer));
-    auto copy = checkoutWithin(consumer, 5s); // its copy, once it is overdue
-    REQUIRE(copy);
-    evaluateAndCheckIn(consumer, std::move(copy));
+    auto first_copy = checkoutWithin(consumer, 5s); // its first copy, once it is overdue
+    REQUIRE(first_copy);
+    auto second_copy = checkoutWithin(consumer, 5s); // the second, once the first is overdue
+    REQUIRE(second_copy);
+    evaluateAndCheckIn(consumer, std::move(second_copy));
     REQUIRE(eventually([&] { return done.load(); }, 5s));
     submitter.join();
     REQUIRE_FALSE(outcome.anyUnresolved());
 
     evaluateAndCheckIn(consumer, std::move(slow)); // its batch has ended
-    CHECK(consumer.lateDuplicateCount() == 1);
+    evaluateAndCheckIn(consumer, std::move(first_copy));
+    CHECK(consumer.lateDuplicateCount() == 2); // both, not the first alone
     CHECK(consumer.lateReturnDroppedCount() == 0);
     CHECK(consumer.lateReturnBufferSize() == 0);
 }

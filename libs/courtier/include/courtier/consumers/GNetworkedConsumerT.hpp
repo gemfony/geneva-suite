@@ -1045,8 +1045,10 @@ private:
             }
         }
         if(not orig || late == nullptr) {
-            if(expected_duplicates_.erase(id) > 0) {
-                ++n_late_duplicates_; // another hand-out of its item returned in time
+            if(expected_duplicates_.contains(id)) {
+                // Another hand-out of its item returned in time; the item stays remembered, as
+                // more than one copy of it may still come
+                ++n_late_duplicates_;
                 return;
             }
             recordLateDrop_locked(1);
@@ -1442,6 +1444,48 @@ private:
     using GBaseConsumerT<processable_type>::LONGEST_LINE_INTERVAL;
 
     /**
+     * @brief The words of a wait line (waitLine_locked()). Caller holds mtx_.
+     * @param b The batch @param now The current time @param limit Its limit, if it has one
+     * @param n_open Its open items @param n_overdue Those overdue @param n_used_up Those overdue
+     *        with their copies used up @param longest_out The longest time an open item is out
+     * @return The line
+     */
+    [[nodiscard]] std::string describeWait_locked(
+        const BatchState &b,
+        clock::time_point now,
+        std::optional<clock::duration> limit,
+        std::size_t n_open,
+        std::size_t n_overdue,
+        std::size_t n_used_up,
+        std::chrono::duration<double> longest_out
+    ) const {
+        std::ostringstream line;
+        line << "A batch of " << b.target << " items still waits after "
+             << std::chrono::duration<double>(now - b.started).count() << " s: " << b.evaluated
+             << " evaluated, " << (b.done - b.evaluated) << " with an error, " << n_open
+             << " open (the longest out for " << longest_out.count() << " s)";
+        if(limit) {
+            line << ", " << n_overdue << " of them overdue (limit "
+                 << std::chrono::duration<double>(*limit).count() << " s";
+            if(const auto it = return_times_.find(b.policy.submitter); it != return_times_.end()) {
+                if(const auto figures = it->second.figures()) {
+                    line << " from " << figures->count << " return times: longest "
+                         << figures->longest.count() << " s, median " << figures->median.count()
+                         << " s";
+                }
+            }
+            line << "), " << n_used_up << " with their copies used up";
+            if(b.policy.min_returned_share < 1.) {
+                line << "; " << neededReturns(b) << " evaluated are needed to go on";
+            }
+        }
+        else {
+            line << "; no estimate of the return times yet, so no limit";
+        }
+        return line.str();
+    }
+
+    /**
      * @brief Writes the one line of batch @p b about its wait, when one is due: with a limit once
      * an open item is overdue, without one once the batch has waited FIRST_LINE_WITHOUT_LIMIT;
      * then at an interval that doubles from the limit (at least a second), or from
@@ -1481,23 +1525,9 @@ private:
         if(limit ? n_overdue == 0 : now - b.started < FIRST_LINE_WITHOUT_LIMIT) {
             return limit ? std::nullopt : std::optional(b.started + FIRST_LINE_WITHOUT_LIMIT);
         }
-        std::ostringstream line;
-        line << "A batch of " << b.target << " items still waits after "
-             << std::chrono::duration<double>(now - b.started).count() << " s: " << b.evaluated
-             << " evaluated, " << (b.done - b.evaluated) << " with an error, " << n_open
-             << " open (the longest out for " << longest_out.count() << " s)";
-        if(limit) {
-            line << ", " << n_overdue << " of them overdue (limit "
-                 << std::chrono::duration<double>(*limit).count() << " s), " << n_used_up
-                 << " with their copies used up";
-            if(b.policy.min_returned_share < 1.) {
-                line << "; " << neededReturns(b) << " evaluated are needed to go on";
-            }
-        }
-        else {
-            line << "; no estimate of the return times yet, so no limit";
-        }
-        GEM_LOGGER << line.str() << '\n' << GEM_LOGGING;
+        GEM_LOGGER << describeWait_locked(b, now, limit, n_open, n_overdue, n_used_up, longest_out)
+                   << '\n'
+                   << GEM_LOGGING;
         ++n_wait_logs_;
         if(b.wait_line_interval != clock::duration::zero()) {
             b.wait_line_interval =
