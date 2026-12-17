@@ -75,14 +75,21 @@ struct GReturnTimeFigures {
 /******************************************************************************/
 /**
  * @brief A sliding window of the last return times of one submitter, across all its submissions,
- * so that its figures follow when evaluations get slower or faster during a run. Not thread-safe:
- * its owner guards it.
+ * so that its figures follow when evaluations get slower or faster during a run. It holds at least
+ * CAPACITY return times, and at least the submitter's largest batch (noteBatch()).
+ *
+ * The figures are an estimate only once they can be trusted (estimates()): the first results of a
+ * batch are its fastest, and a limit taken from them would call the ordinary evaluations overdue.
+ * So the submitter must have completed a batch (noteBatchCompleted()), or half of its largest batch
+ * (and two at least) must have come back -- then the median of the window is about the quarter of
+ * the batch's times, not its fastest one, while a first batch with an item that never returns still
+ * gets a limit. Not thread-safe: its owner guards it.
  */
 class GReturnTimesWindow {
 public:
     /**
-     * The number of return times kept: a first choice, to be measured together with the numbers
-     * of the presets of GSubmissionPolicy
+     * The number of return times kept at least: a first choice, to be measured together with the
+     * numbers of the presets of GSubmissionPolicy
      */
     static constexpr std::size_t CAPACITY = 100;
 
@@ -91,10 +98,24 @@ public:
      * @param took The time from the hand-out of an item to its result
      */
     void add(std::chrono::duration<double> took) {
-        if(times_.size() == CAPACITY) {
+        while(times_.size() >= capacity()) {
             times_.pop_front();
         }
         times_.push_back(took.count());
+        figures_.reset();
+    }
+
+    /**
+     * @brief Notes a batch of the submitter: the window holds at least its largest batch
+     * @param n_items The items of the batch that are evaluated
+     */
+    void noteBatch(std::size_t n_items) noexcept {
+        largest_batch_ = std::max(largest_batch_, n_items);
+    }
+
+    /** @brief Notes that a batch of the submitter came back complete */
+    void noteBatchCompleted() noexcept {
+        batch_completed_ = true;
     }
 
     /** @brief @return Whether the window holds no return time yet */
@@ -103,29 +124,59 @@ public:
     }
 
     /**
-     * @brief The figures of the window
+     * @brief Whether the figures are an estimate a limit may be taken from (see the class comment)
+     * @return true once a batch was completed or half of the largest batch came back
+     */
+    [[nodiscard]] bool estimates() const noexcept {
+        return not times_.empty() &&
+               (batch_completed_ ||
+                times_.size() >= std::max<std::size_t>(2, (largest_batch_ + 1) / 2));
+    }
+
+    /**
+     * @brief The figures of the window, computed once per change
      * @return They, or nothing before the first return time
      */
     [[nodiscard]] std::optional<GReturnTimeFigures> figures() const {
         if(times_.empty()) {
             return std::nullopt;
         }
-        std::vector<double> sorted(times_.begin(), times_.end());
-        std::ranges::sort(sorted);
-        const std::size_t n = sorted.size();
-        const double median =
-            n % 2 == 1 ? sorted[n / 2] : 0.5 * (sorted[(n / 2) - 1] + sorted[n / 2]);
-        const double sum = std::accumulate(sorted.begin(), sorted.end(), 0.);
-        return GReturnTimeFigures{
-            .count = n,
-            .longest = std::chrono::duration<double>(sorted.back()),
-            .median = std::chrono::duration<double>(median),
-            .mean = std::chrono::duration<double>(sum / static_cast<double>(n))
-        };
+        if(not figures_) {
+            std::vector<double> sorted(times_.begin(), times_.end());
+            std::ranges::sort(sorted);
+            const std::size_t n = sorted.size();
+            const double median =
+                n % 2 == 1 ? sorted[n / 2] : 0.5 * (sorted[(n / 2) - 1] + sorted[n / 2]);
+            const double sum = std::accumulate(sorted.begin(), sorted.end(), 0.);
+            figures_ = GReturnTimeFigures{
+                .count = n,
+                .longest = std::chrono::duration<double>(sorted.back()),
+                .median = std::chrono::duration<double>(median),
+                .mean = std::chrono::duration<double>(sum / static_cast<double>(n))
+            };
+        }
+        return figures_;
+    }
+
+    /**
+     * @brief The figures a limit may be taken from
+     * @return They, or nothing before they are an estimate (estimates())
+     */
+    [[nodiscard]] std::optional<GReturnTimeFigures> estimate() const {
+        return estimates() ? figures() : std::nullopt;
     }
 
 private:
-    std::deque<double> times_; ///< The return times in seconds, oldest first
+    /** @brief @return How many return times the window holds at most */
+    [[nodiscard]] std::size_t capacity() const noexcept {
+        return std::max(CAPACITY, largest_batch_);
+    }
+
+    std::deque<double> times_;      ///< The return times in seconds, oldest first
+    std::size_t largest_batch_ = 0; ///< The submitter's largest batch so far
+    bool batch_completed_ = false;  ///< Whether a batch of the submitter came back complete
+    /// transient: the figures of times_, computed on demand and forgotten at the next add()
+    mutable std::optional<GReturnTimeFigures> figures_;
 };
 
 /******************************************************************************/

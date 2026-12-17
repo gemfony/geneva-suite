@@ -38,6 +38,7 @@
  *
  * The client is a real GPeerClientT that evaluates one item at a time, so its returns arrive in the
  * order the items were handed out: within the first iteration the n-th return is the one of slot n.
+ * The cases about a copy run two clients, since a copy never goes to the client that holds the item.
  * Which return is lost is decided by its number (GLossScript), never by a time. The algorithm's
  * time limit (checkpointingEA()) only ends the batch of a lost return: it lies far above the time
  * an in-process return takes, also on a loaded host, so that no return the script lets through is
@@ -353,8 +354,11 @@ private:
  */
 class GLossyNetwork {
 public:
-    /** @brief @param script What happens to the returns */
-    explicit GLossyNetwork(std::shared_ptr<GLossScript> script)
+    /**
+     * @brief @param script What happens to the returns @param n_clients The clients (a copy of an
+     * item never goes to the client that holds it)
+     */
+    explicit GLossyNetwork(std::shared_ptr<GLossScript> script, std::size_t n_clients = 1)
       : listener_(std::make_shared<GInProcessListener>(GInProcessListener::Options{}))
       , shell_(
             std::make_shared<Gem::Courtier::GPeerConsumerT<Genome::GGenome>>(
@@ -366,17 +370,20 @@ public:
         ) {
         shell_->startServer();
         Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance().setConsumer(shell_);
-        client_ = std::make_shared<Gem::Courtier::Consumers::GPeerClientT<Genome::GGenome>>(
-            std::make_unique<GInProcessConnector>(std::make_shared<GInProcessRoute>(listener_)),
-            Gem::Courtier::Consumers::GPeerClientOptions{.name = "LossyClient", .mode = BIN}
-        );
-        client_thread_ = std::jthread([client = client_] { client->run(); });
+        for(std::size_t c = 0; c < n_clients; ++c) {
+            auto client = std::make_shared<Gem::Courtier::Consumers::GPeerClientT<Genome::GGenome>>(
+                std::make_unique<GInProcessConnector>(std::make_shared<GInProcessRoute>(listener_)),
+                Gem::Courtier::Consumers::GPeerClientOptions{.name = "LossyClient", .mode = BIN}
+            );
+            client_threads_.emplace_back([client] { client->run(); });
+            clients_.push_back(std::move(client));
+        }
     }
 
     /** @brief Stops the server, joins the client, and empties the registry */
     ~GLossyNetwork() {
         shell_->stopServer();
-        client_thread_ = std::jthread{}; // joins
+        client_threads_.clear(); // joins
         Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance().clear();
     }
     GLossyNetwork(GLossyNetwork const &) = delete;
@@ -403,8 +410,8 @@ public:
 private:
     std::shared_ptr<GInProcessListener> listener_;
     std::shared_ptr<Gem::Courtier::GPeerConsumerT<Genome::GGenome>> shell_;
-    std::shared_ptr<Gem::Courtier::Consumers::GPeerClientT<Genome::GGenome>> client_;
-    std::jthread client_thread_;
+    std::vector<std::shared_ptr<Gem::Courtier::Consumers::GPeerClientT<Genome::GGenome>>> clients_;
+    std::vector<std::jthread> client_threads_;
 };
 
 /******************************************************************************/
@@ -493,13 +500,13 @@ void checkCheckpoint(Fs::path const &cp) {
 /******************************************************************************/
 
 TEST_CASE("an EA whose lost return a copy repairs", "[oa][lostreturn]") {
-    // The return of slot 3 (a child) of the first iteration is lost; the batch waits for all, the
-    // item is overdue and goes out as a copy, and the copy's return arrives
+    // The fourth return of the first iteration is lost; the batch waits for all, the item is
+    // overdue and goes out as a copy to the other client, and the copy's return arrives
     auto const script = std::make_shared<GLossScript>();
     script->lose(3);
     Fs::path const cp_dir = checkpointDirectory("copy");
     {
-        GLossyNetwork const network(script);
+        GLossyNetwork const network(script, 2);
         auto const ea = checkpointingEA(2, cp_dir);
         ea->settings().submission.min_returned_share = 1.;
         ea->settings().submission.max_copies = 1;
@@ -622,12 +629,13 @@ TEST_CASE("an EA that waits for a lost return halts at its time limit", "[oa][lo
 /******************************************************************************/
 TEST_CASE("a CGD whose lost return a copy repairs goes on", "[oa][lostreturn]") {
     // A gradient descent needs every value: the return of a probe of its first gradient is lost,
-    // the probe is overdue once the others have come back, a copy goes out, and its result counts.
-    // Return 0 is the starting point, which gives the submitter its first return time.
+    // the probe is overdue once the others have come back, a copy goes out to the other client,
+    // and its result counts. Return 0 is the starting point, a batch of its own, which gives the
+    // submitter its first return times.
     auto const script = std::make_shared<GLossScript>();
     script->lose(2);
     {
-        GLossyNetwork const network(script);
+        GLossyNetwork const network(script, 2);
         auto const cgd = std::make_shared<OA::GConjugateGradientDescent>();
         cgd->settings().n_starting_points = 1;
         cgd->settings().max_iterations = 2;

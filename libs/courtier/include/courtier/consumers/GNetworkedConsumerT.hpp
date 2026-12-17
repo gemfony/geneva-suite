@@ -39,6 +39,7 @@
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <exception>
 #include <functional>
 #include <limits>
@@ -110,9 +111,10 @@ namespace Gem::Courtier {
  * Time limits come from the submitter's policy (GSubmissionPolicy) and from the return times the
  * consumer measures, per submitter (returnTimes()): from the first hand-out of an item to its result
  * (for an item that went out more than once an upper bound), a sliding window across all the
- * submitter's batches, forgotten when the submitter's run ends (forgetSubmitter()). Before the first
- * results there is no estimate
- * and no limit: a batch then waits for all its items. A lost client is noticed by its connection
+ * submitter's batches that holds at least its largest batch, forgotten when the submitter's run
+ * ends (forgetSubmitter()). Before the submitter has completed a batch or half of its largest batch
+ * has come back there is no estimate (GReturnTimesWindow::estimates()) and no limit: a batch then
+ * waits for all its items. A lost client is noticed by its connection
  * (every transport gives signs of life), and the session puts back what it held at once
  * (CheckoutLease); the limit is never below two keep-alive intervals, so that this comes first. A
  * client that hangs inside an evaluation while its process still answers is noticed by the limit:
@@ -483,16 +485,19 @@ protected:
      * gone), and put back what it gets: that wakes the next one.
      *
      * @param wake Called once when the caller should ask again (see GWakeFn for what it may do)
+     * @param holder The lease of the asking session, if it has one: it gets no copy of an item it
+     *        holds already (a prefetching client holds several)
      * @return An item; or `parked`, with @p wake kept; or neither once the server is stopping
      */
-    Gem::Courtier::GCheckoutResult<processable_type> checkoutOrPark(Gem::Courtier::GWakeFn wake) {
+    Gem::Courtier::GCheckoutResult<processable_type>
+    checkoutOrPark(Gem::Courtier::GWakeFn wake, const CheckoutLease *holder = nullptr) {
         std::scoped_lock const lk(mtx_);
         if(stop_.load()) {
             return {};
         }
         if(total_pending_ > 0) {
             std::uint64_t checkout = 0;
-            if(auto item = checkout_locked(&checkout)) {
+            if(auto item = checkout_locked(&checkout, holder)) {
                 return {.item = std::move(item), .checkout = checkout};
             }
             // Every pending slot failed to clone and was completed as failed: nothing to hand
@@ -563,6 +568,7 @@ protected:
             // served again.
             --b.pending;
             --total_pending_;
+            b.pending_copy[slot] = false;
         }
         b.took[slot] = clock::now() - b.checked_out_at[slot];
 
@@ -603,9 +609,9 @@ protected:
         if(b.items[slot]->is_processed()) {
             ++b.evaluated;
             auto &window = return_times_[b.policy.submitter];
-            const bool first = window.empty();
+            const bool had_estimate = window.estimates();
             window.add(clock::now() - b.first_out_at[slot].value_or(b.checked_out_at[slot]));
-            if(first) {
+            if(not had_estimate && window.estimates()) {
                 // The submitter's batches waited without a limit until now
                 cv_done_.notify_all();
             }
@@ -784,6 +790,7 @@ protected:
             b.copies.assign(n, 0);
             b.overdue_logged.assign(n, false);
             b.gave_up.assign(n, false);
+            b.pending_copy.assign(n, false);
             b.next_wait_log.assign(n, std::nullopt);
             // Select exactly the DO_PROCESS slots of the span for this batch: tag each with its
             // (batch_id, slot) correlation token (slot == span index) and mark it PENDING. Slots in any
@@ -808,6 +815,7 @@ protected:
             }
             b.target = n_sel;
             b.pending = n_sel;
+            return_times_[policy.submitter].noteBatch(n_sel);
             my_it = batches_.emplace(key, std::move(b)).first;
             total_pending_ += n_sel;
             n_announced = n_sel;
@@ -837,11 +845,14 @@ protected:
                         break; // the last open items were given up
                     }
                     if(n_copies > 0) {
-                        // Copies were made pending: tell the callers, without the lock. The batch's
+                        // Copies were made pending: tell the callers, without the lock. Every
+                        // parked caller is woken, not one per copy: the session that holds an
+                        // item may not take its copy, and a wake-up spent on it would leave the
+                        // copy waiting with another caller asleep (copies are rare). The batch's
                         // last check-in may arrive in that window, and its notification would find
                         // nobody waiting -- so look at the batch again instead of going to sleep.
                         lk.unlock();
-                        announceWork_(n_copies);
+                        announceWork_(std::max(n_copies, parked_.size()));
                         lk.lock();
                         continue;
                     }
@@ -911,6 +922,13 @@ protected:
                     }
                     reports[k].copies = b.copies[k];
                     reports[k].given_up = b.gave_up[k];
+                }
+            }
+            if(b.done == b.target) {
+                // Complete: its return times are those of a whole batch, not its fastest
+                if(const auto it = return_times_.find(b.policy.submitter);
+                   it != return_times_.end()) {
+                    it->second.noteBatchCompleted();
                 }
             }
             total_pending_ -= b.pending;
@@ -1103,6 +1121,8 @@ private:
         std::vector<std::size_t> copies;      ///< Per-slot: the copies of it that went out
         std::vector<bool> overdue_logged;     ///< Per-slot: whether its overdue line was written
         std::vector<bool> gave_up;            ///< Per-slot: whether it was given up
+        std::vector<bool> pending_copy;     ///< Per-slot: pending as a copy, its original still out
+        std::deque<std::size_t> copy_queue; ///< The slots pending as copies, oldest first
         /// Per-slot: when the next line about the wait for it is due, once its copies are used up
         std::vector<std::optional<clock::time_point>> next_wait_log;
         clock::time_point next_share_log; ///< When the next line about the share is due
@@ -1111,20 +1131,42 @@ private:
     /***************************************************************************/
     /**
      * @brief Serves the next PENDING slot, round-robin across active batches for fairness (so no
-     * single submitter starves the others). Caller holds mtx_.
+     * single submitter starves the others). Items that have not left yet (and items put back by a
+     * session that ended) go first; a copy of an overdue item goes out only when none of them is
+     * pending, and never to the session that holds the item already (@p holder). Caller holds mtx_.
      *
      * The slot's item is cloned before anything about the slot changes. A slot whose clone throws
      * cannot be shipped; it is completed as failed (see failSlot_locked()) and the scan goes on
      * with the next slot, so the exception neither leaves the slot in flight with nobody holding
      * it nor reaches the session that asked for work.
      * @param checkout Receives which checkout of its slot this is, if not null
+     * @param holder The lease of the session that asks, if it has one: it gets no copy of an item it
+     *        holds
      * @return A clone of the next pending item to ship, or nullptr if no slot is pending
      */
-    item_ptr checkout_locked(std::uint64_t *checkout = nullptr) {
+    item_ptr
+    checkout_locked(std::uint64_t *checkout = nullptr, const CheckoutLease *holder = nullptr) {
         if(total_pending_ == 0 || batches_.empty()) {
             ++n_empty_checkouts_;
             return nullptr;
         }
+        if(auto fresh = checkoutFresh_locked(checkout)) {
+            return fresh;
+        }
+        if(auto copy = checkoutCopy_locked(checkout, holder)) {
+            return copy;
+        }
+        ++n_empty_checkouts_;
+        return nullptr;
+    }
+
+    /**
+     * @brief Serves the next PENDING slot that is no copy (see checkout_locked()), round-robin
+     * across the batches. Caller holds mtx_.
+     * @param checkout Receives which checkout of its slot this is, if not null
+     * @return A clone of the item, or nullptr if none is pending
+     */
+    item_ptr checkoutFresh_locked(std::uint64_t *checkout) {
         // Start just past the last-served batch and walk the (ordered) map once, wrapping around.
         auto it = batches_.upper_bound(last_served_batch_);
         for(std::size_t scanned = 0; scanned < batches_.size(); ++scanned) {
@@ -1133,58 +1175,104 @@ private:
             }
             BatchState &b = it->second;
             while(true) {
-                // Skip non-participating slots: null entries and anything not PENDING (see
-                // dispatch_'s selection comment -- the span may carry null / already-resolved
-                // slots).
-                while(b.cursor < b.items.size() &&
-                      (not b.items[b.cursor] || b.items[b.cursor]->dispatchState() !=
-                                                    Gem::Courtier::DispatchState::PENDING)) {
+                // Skip non-participating slots (null entries, anything not PENDING: the span may
+                // carry null / already-resolved slots) and pending copies, which go out last
+                while(b.cursor < b.items.size() && (not b.items[b.cursor] ||
+                                                    b.items[b.cursor]->dispatchState() !=
+                                                        Gem::Courtier::DispatchState::PENDING ||
+                                                    b.pending_copy[b.cursor])) {
                     ++b.cursor;
                 }
                 if(b.cursor >= b.items.size()) {
-                    break; // nothing pending in this batch
+                    break; // nothing fresh pending in this batch
                 }
                 const std::size_t k = b.cursor++;
-                // Hand the session a clone to serialize and ship; the owning copy stays in the
-                // slot, marked IN_FLIGHT. Its correlation id rides the clone, so checkin() finds
-                // the slot again. Clone via the consumer's type-generic helper (polymorphic functor
-                // or copy-construct), before the slot is touched: a clone that throws leaves
-                // nothing to undo but the cursor, which has passed a slot that is about to be DONE.
-                item_ptr clone;
-                try {
-                    clone = this->clone_item_(b.items[k]);
+                if(auto clone = handOut_locked(b, k, checkout)) {
+                    last_served_batch_ = it->first;
+                    return clone;
                 }
-                catch(...) {
-                    --b.pending;
-                    --total_pending_;
-                    failSlot_locked(
-                        b,
-                        k,
-                        b.items[k]->processingOutcome(),
-                        "The work item could not be cloned for dispatch: " +
-                            Gem::Common::describeException(std::current_exception()),
-                        "checkout()"
-                    );
-                    continue; // on to the next PENDING slot of this batch
-                }
-                b.items[k]->setDispatchState(Gem::Courtier::DispatchState::IN_FLIGHT);
-                b.checked_out_at[k] = clock::now();
-                if(not b.first_out_at[k]) {
-                    b.first_out_at[k] = b.checked_out_at[k];
-                }
-                ++b.checkouts[k];
-                if(checkout != nullptr) {
-                    *checkout = b.checkouts[k];
-                }
-                --b.pending;
-                --total_pending_;
-                last_served_batch_ = it->first;
-                return clone;
             }
             ++it;
         }
-        ++n_empty_checkouts_;
         return nullptr;
+    }
+
+    /**
+     * @brief Serves a pending copy of an overdue item, the oldest first, round-robin across the
+     * batches, but none to the session that holds the item (@p holder). Caller holds mtx_.
+     * @param checkout Receives which checkout of its slot this is, if not null
+     * @param holder The lease of the session that asks, or null
+     * @return A clone of the item, or nullptr if no copy may go to this session
+     */
+    item_ptr checkoutCopy_locked(std::uint64_t *checkout, const CheckoutLease *holder) {
+        auto it = batches_.upper_bound(last_served_batch_);
+        for(std::size_t scanned = 0; scanned < batches_.size(); ++scanned) {
+            if(it == batches_.end()) {
+                it = batches_.begin();
+            }
+            BatchState &b = it->second;
+            for(auto q = b.copy_queue.begin(); q != b.copy_queue.end();) {
+                const std::size_t k = *q;
+                if(not b.pending_copy[k] ||
+                   b.items[k]->dispatchState() != Gem::Courtier::DispatchState::PENDING) {
+                    q = b.copy_queue.erase(q); // its original came back meanwhile
+                    continue;
+                }
+                if(holder != nullptr && holder->in_flight.contains(b.items[k]->correlationId())) {
+                    ++q; // this session holds the original: a copy there would be no copy
+                    continue;
+                }
+                b.copy_queue.erase(q);
+                if(auto clone = handOut_locked(b, k, checkout)) {
+                    last_served_batch_ = it->first;
+                    return clone;
+                }
+                q = b.copy_queue.begin(); // the clone failed and the slot is done: look again
+            }
+            ++it;
+        }
+        return nullptr;
+    }
+
+    /**
+     * @brief Hands slot @p k of batch @p b out: a clone of its item, the slot IN_FLIGHT. A slot
+     * whose clone throws is completed as failed instead. Caller holds mtx_.
+     * @param b The batch @param k The slot, PENDING
+     * @param checkout Receives which checkout of its slot this is, if not null
+     * @return The clone, or nullptr if it could not be made
+     */
+    item_ptr handOut_locked(BatchState &b, std::size_t k, std::uint64_t *checkout) {
+        // Hand the session a clone to serialize and ship; the owning copy stays in the slot,
+        // marked IN_FLIGHT. Its correlation id rides the clone, so checkin() finds the slot again.
+        // The clone is made before the slot is touched: a clone that throws leaves nothing to undo.
+        item_ptr clone;
+        --b.pending;
+        --total_pending_;
+        b.pending_copy[k] = false;
+        try {
+            clone = this->clone_item_(b.items[k]);
+        }
+        catch(...) {
+            failSlot_locked(
+                b,
+                k,
+                b.items[k]->processingOutcome(),
+                "The work item could not be cloned for dispatch: " +
+                    Gem::Common::describeException(std::current_exception()),
+                "checkout()"
+            );
+            return nullptr;
+        }
+        b.items[k]->setDispatchState(Gem::Courtier::DispatchState::IN_FLIGHT);
+        b.checked_out_at[k] = clock::now();
+        if(not b.first_out_at[k]) {
+            b.first_out_at[k] = b.checked_out_at[k];
+        }
+        ++b.checkouts[k];
+        if(checkout != nullptr) {
+            *checkout = b.checkouts[k];
+        }
+        return clone;
     }
 
     /***************************************************************************/
@@ -1197,9 +1285,10 @@ private:
     void completeSlot_locked(BatchState &b, std::size_t slot) {
         b.items[slot]->setDispatchState(Gem::Courtier::DispatchState::DONE);
         ++b.done;
-        // Each waiting dispatch_ re-checks its own batch: when it is complete, and with every
-        // result of a batch that may close before
-        if(b.done == b.target || b.policy.min_returned_share < 1.) {
+        // The waiting dispatch_ calls re-check their batches: when one is complete, or may close
+        // early now that its share is evaluated (before, a result changes nothing for it)
+        if(b.done == b.target ||
+           (b.policy.min_returned_share < 1. && b.evaluated >= neededReturns(b))) {
             cv_done_.notify_all();
         }
     }
@@ -1261,9 +1350,13 @@ private:
         b.items[slot]->setDispatchState(Gem::Courtier::DispatchState::PENDING);
         ++b.pending;
         ++total_pending_;
-        if(not as_copy) {
-            ++n_requeued_;
+        if(as_copy) {
+            // Served after the items that have not left yet (checkout_locked())
+            b.pending_copy[slot] = true;
+            b.copy_queue.push_back(slot);
+            return true;
         }
+        ++n_requeued_;
         if(slot < b.cursor) {
             b.cursor = slot;
         }
@@ -1287,7 +1380,7 @@ private:
         if(it == return_times_.end()) {
             return std::nullopt;
         }
-        const auto figures = it->second.figures();
+        const auto figures = it->second.estimate();
         if(not figures) {
             return std::nullopt;
         }
@@ -1322,7 +1415,8 @@ private:
     /**
      * @brief When every item of batch @p b that is still open is overdue, each counted from its own
      * latest hand-out; nothing while an open item has not been handed out yet (a batch larger than
-     * the client pool keeps its last items waiting for a client, which is no sign of trouble).
+     * the client pool keeps its last items waiting for a client, which is no sign of trouble) or
+     * waits to go out again after its session ended.
      * Caller holds mtx_.
      * @param b The batch @param limit The batch's time limit
      * @return The time from which every open item is overdue, or nothing
@@ -1340,8 +1434,10 @@ private:
                b.gave_up[k]) {
                 continue;
             }
-            if(not b.first_out_at[k].has_value()) {
-                return std::nullopt; // still waiting for its first hand-out
+            if(ds == Gem::Courtier::DispatchState::PENDING && not b.pending_copy[k]) {
+                // Waiting for its first hand-out, or put back by a session that ended: it counts
+                // as not handed out until it leaves again
+                return std::nullopt;
             }
             const auto due = b.checked_out_at[k] + limit;
             if(not at || due > *at) {
