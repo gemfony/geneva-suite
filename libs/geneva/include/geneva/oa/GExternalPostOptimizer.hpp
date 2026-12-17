@@ -182,7 +182,8 @@ struct GExternalPostOptimizerSettings {
  * there with --start_individual and --best_individual (GOptimizer), in its own process with its own
  * consumer -- e.g. --consumer batch on the client's GPU -- and gives the individual the parameters
  * and the fitness of the program's best. A changed individual travels back to the server whole
- * (Genome::GenevaCommand::EVALUATED_AND_MODIFIED).
+ * (Genome::GenevaCommand::EVALUATED_AND_MODIFIED); the process that post-processed logs one line
+ * for it.
  *
  * The individual the program starts from carries no post-processor and no algorithm scratch, and is
  * evaluated there once more, so that every fitness of the program's run comes from the program

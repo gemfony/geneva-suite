@@ -234,20 +234,23 @@ ENDIF ()
 # A networked run with the external post-optimization on the device: a websocket server and one
 # client, processes of their own (libs/courtier/docprograms/runServerAndClients.sh). The client
 # evaluates each candidate on the CPU and improves it by a run of this program with --consumer batch
-# on the device, which hands its best back; the server's run ends with a result. Two candidates in
-# one iteration; registered where this host has a CUDA device.
+# on the device, which hands its best back; the server's run ends with a result, and the client's
+# output shows that it took a changed best (CLIENT_LOGS shows it). Two candidates in one
+# iteration; registered where this host has a CUDA device.
 IF ( GEM_CUDA_DEVICE_FOUND )
 	FILE ( WRITE ${_test_settings}/ea-post-optimization.json
 		"{ \"max_iterations\": { \"value\": 1 }, \"population\": { \"size\": { \"value\": 2 }, \"n_parents\": { \"value\": 1 } } }\n" )
 	ADD_TEST ( NAME GCUDAWorker_ExternalPostOptimization
-		COMMAND ${PROJECT_SOURCE_DIR}/libs/courtier/docprograms/runServerAndClients.sh
-			$<TARGET_FILE:${EXECUTABLENAME}> websocket 1 - --module $<TARGET_FILE:GImageIndividual>
-			--external_post_optimization
-			-a "ea(settings=${_test_settings}/ea-post-optimization.json, adaption=config/GImageAdaption.json)"
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=${PROJECT_SOURCE_DIR}/libs/courtier/docprograms/runServerAndClients.sh;$<TARGET_FILE:${EXECUTABLENAME}>;websocket;1;-;--module;$<TARGET_FILE:GImageIndividual>;--external_post_optimization;-a;ea(settings=${_test_settings}/ea-post-optimization.json, adaption=config/GImageAdaption.json)"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=cuda-worker finished. Best fitness;the individual takes the program's best"
+			"-DREFUSE=failed with;ends early;without a result"
+			-DLIMIT=500
+			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake
 		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} )
 	SET_TESTS_PROPERTIES ( GCUDAWorker_ExternalPostOptimization PROPERTIES
-		LABELS "geneva;example" PROCESSORS 2 TIMEOUT 600
-		FAIL_REGULAR_EXPRESSION "failed with;ends early;without a result" )
+		LABELS "geneva;example" PROCESSORS 2 TIMEOUT 600 ENVIRONMENT CLIENT_LOGS=1 )
 	GEM_TEST_SIZE ( GCUDAWorker_ExternalPostOptimization L )
 ENDIF ()
 

@@ -573,4 +573,28 @@ FOREACH(_case
 	GENEVA_UNIT_TEST_SIZE(GStartIndividual_${_scenario} S)
 ENDFOREACH()
 
+#
+# A networked run with the external post-optimizer and a deterministic external program
+# (GExternalPostOptimizerNetworkExerciser): a websocket server and two clients, processes of their
+# own (libs/courtier/docprograms/runServerAndClients.sh); every individual is shifted by the
+# program, and the server holds the shifted individuals with the fitness of their parameters
+#
+ADD_EXECUTABLE(GExternalPostOptimizerNetworkExerciser GExternalPostOptimizerNetworkExerciser.cpp)
+# The consumers come from Geneva's modules (see above)
+SET_TARGET_PROPERTIES(GExternalPostOptimizerNetworkExerciser PROPERTIES ENABLE_EXPORTS ON)
+TARGET_LINK_LIBRARIES(GExternalPostOptimizerNetworkExerciser ${GENEVA_LIBRARIES} ${Boost_LIBRARIES})
+SET(_workdir ${CMAKE_CURRENT_BINARY_DIR}/external-post-optimizer-network)
+FILE(WRITE ${_workdir}/ea-one-iteration.json
+	"{ \"max_iterations\": { \"value\": 1 }, \"population\": { \"size\": { \"value\": 4 } } }\n")
+ADD_TEST(NAME GExternalPostOptimizer_websocket
+	COMMAND ${CMAKE_COMMAND}
+		"-DCOMMAND=${PROJECT_SOURCE_DIR}/libs/courtier/docprograms/runServerAndClients.sh;$<TARGET_FILE:GExternalPostOptimizerNetworkExerciser>;websocket;2;-;-a;ea(settings=${_workdir}/ea-one-iteration.json)"
+		-DEXPECT_EXIT=zero
+		"-DEXPECT=every best individual the server holds carries the change of the external program"
+		-DLIMIT=200
+		-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake
+	WORKING_DIRECTORY ${_workdir})
+SET_TESTS_PROPERTIES(GExternalPostOptimizer_websocket PROPERTIES LABELS "geneva" PROCESSORS 3)
+GENEVA_UNIT_TEST_SIZE(GExternalPostOptimizer_websocket M)
+
 GEM_AGGREGATE_TARGET( "tests-geneva-unit" )

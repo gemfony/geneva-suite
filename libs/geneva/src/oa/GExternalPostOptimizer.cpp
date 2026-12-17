@@ -31,6 +31,7 @@
 
 // Standard headers go here
 #include <chrono>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <utility>
@@ -41,6 +42,7 @@
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GFileExchangeRun.hpp"
 #include "common/GJsonIO.hpp"
+#include "common/GLogger.hpp"
 #include "geneva/genome/GIndividualFile.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 
@@ -188,7 +190,23 @@ bool GExternalPostOptimizer::raw_processing_(Genome::GGenome &p) {
         p.numberOfResults()
     );
 
+    // A changed individual is logged: the client's log shows that the program's best was taken
+    auto const same = [&best, &p]<typename T> {
+        auto const n = p.countParameters<T>(ActivityMode::ALL);
+        return best.countParameters<T>(ActivityMode::ALL) == n and
+               (n == 0 or best.parameterValues<T>() == p.parameterValues<T>());
+    };
+    bool const changed =
+        not(same.template operator()<double>() and same.template operator()<float>() and
+            same.template operator()<std::int32_t>() and same.template operator()<bool>());
+    double const before = p.rawFitness(0);
     p.cannibalize(best);
+    if(changed) {
+        GEM_LOGGER
+            << "GExternalPostOptimizer: the individual takes the program's best, raw fitness "
+            << before << " -> " << p.rawFitness(0) << '\n'
+            << GEM_LOGGING;
+    }
     return true;
 }
 

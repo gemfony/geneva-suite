@@ -49,6 +49,7 @@
 #                    The client halts and ends; the run must still be going when the signal
 #                    arrives, and must end as without it (another client finishes it).
 # WEBSOCKET_PORT     (environment) the port of the first websocket server instead of a drawn one
+# CLIENT_LOGS        (environment) if set, the clients' output is shown at the end as well
 # SERVER_SIGNAL      (environment) a signal sent to the server while it waits for its clients,
 #                    none of which is started then: the server must end with 0 within 10 s, and
 #                    its consumer's end-of-run report must be recorded (a header and one row in
@@ -148,5 +149,8 @@ for pid in "${client_pids[@]}"; do
     if kill -0 "$pid" 2> /dev/null; then kill "$pid"; failed=1; echo "a client did not end"; fi
     wait "$pid" || failed=1
 done
+if [ -n "${CLIENT_LOGS:-}" ]; then
+    for ((i = 0; i < clients; i++)); do echo "client$i.log:"; cat "client$i.log"; done
+fi
 echo "server exit $server_exit, clients $([ $failed = 0 ] && echo ok || echo failed)"
 [ "$server_exit" = 0 ] && [ "$failed" = 0 ] && [ "$signal_failed" = 0 ]
