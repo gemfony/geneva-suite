@@ -80,6 +80,7 @@ void GStandardPSO2011Settings::check() const {
         n_informants,
         "; it must be at least 1"
     );
+    submission.check();
 }
 
 /******************************************************************************/

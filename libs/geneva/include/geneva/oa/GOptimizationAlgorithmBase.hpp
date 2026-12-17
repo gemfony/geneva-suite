@@ -424,7 +424,9 @@ private:
      * best-so-far records, the stall counter, the worst known valid evaluations, and the search
      * state and search parameters of the derived algorithms. What the job that resumes it is to do
      * with that state comes from that job's own configuration: these halt criteria, checkpoint
-     * settings, threads, report interval and termination messages. Kept from the checkpoint
+     * settings, threads, report interval, termination messages and the submission policy (how
+     * slow, missing and failed evaluations are treated depends on where the job runs). Kept from
+     * the checkpoint
      * instead, a resumed run could not be given a higher iteration limit, nor write its checkpoints
      * elsewhere. The pluggable optimization monitors belong to the job as well: those registered
      * before the load stay, those of the checkpoint are dropped -- else GOptimizer, which registers
@@ -455,6 +457,7 @@ private:
             settings.n_adaption_threads,
             settings.report_interval,
             settings.emit_termination_reason,
+            self.submissionPolicy_(),
             self.pluggable_monitors_cnt_
         );
     }
@@ -926,20 +929,6 @@ protected:
     [[nodiscard]] std::vector<std::unique_ptr<Genome::GGenome>> getOldWorkItems() const;
 
     /**
-     * @brief Whether this algorithm reuses late returns -- results that arrived after their submission
-     *  batch had closed. Default: FALSE; the default submission policy (getSubmissionPolicy_()) then
-     *  keeps no late returns on this algorithm's behalf. Population-based algorithms whose selection
-     *  can absorb an extra candidate (the EA via GParentChildAlgorithm, and the swarm algorithm)
-     *  override this to true. Algorithms whose population is bound to the current iteration --
-     *  gradient descent's finite-difference stencil -- or walked as an ordered grid (parameter scan)
-     *  leave it false.
-     * @return true if the algorithm reaps and integrates late returns
-     */
-    [[nodiscard]] virtual bool reapsLateReturns() const {
-        return false;
-    }
-
-    /**
      * @brief Returns a fresh personality-traits object for this algorithm. Protected, non-virtual
      *  wrapper around the private getPersonalityTraits_() factory so intermediate base classes (e.g.
      *  GParentChildAlgorithm) can mint the correct concrete personality for slots they build themselves.
@@ -1109,17 +1098,18 @@ private:
     virtual std::size_t getNProcessableItems_() const;
 
     /**
-     * @brief The submission policy this algorithm uses when routed through courtier. Default: the
-     *  population preset (Gem::Courtier::GSubmissionPolicy::population()) for an algorithm that
-     *  reaps late returns (reapsLateReturns()), since its batches may close before every result is
-     *  back; else the all-values preset, which waits for every result and copies an overdue item.
-     *  The algorithms that need every value (needsEveryValue_()) choose the all-values preset.
-     * @return The submission policy used for courtier submissions
+     * @brief The submission policy of this algorithm: how slow, missing and failed evaluations of
+     *  its submissions are treated. A setting of every algorithm -- the block "submission" of its
+     *  settings struct, preset by the algorithm (Gem::Courtier::GSubmissionPolicy::allValues() for
+     *  one that waits for every value, population() for one that may go on without some and takes
+     *  their late results into a later iteration). It belongs to the job: a run resumed from a
+     *  checkpoint keeps the job's (jobSettings_()). GOptimizationAlgorithmT supplies it from
+     *  settings().submission.
+     * @return The policy, to read and to change
      */
-    virtual Gem::Courtier::GSubmissionPolicy getSubmissionPolicy_() const {
-        return this->reapsLateReturns() ? Gem::Courtier::GSubmissionPolicy::population()
-                                        : Gem::Courtier::GSubmissionPolicy::allValues();
-    }
+    [[nodiscard]] virtual Gem::Courtier::GSubmissionPolicy &submissionPolicy_() = 0;
+    /** @brief The submission policy of this algorithm, to read @return The policy */
+    [[nodiscard]] virtual const Gem::Courtier::GSubmissionPolicy &submissionPolicy_() const = 0;
 
     /**
      * @brief Retrieve a personality trait object belonging to this algorithm.

@@ -79,8 +79,8 @@ struct GNelderMeadSettings : GOptimizationAlgorithmSettings {
     double initial_edge = 0.1;
     /// The stall count after which the simplices are restarted (0: never)
     std::uint32_t restart_threshold = 0;
-    /// How often a failed evaluation is evaluated again before the run ends
-    std::size_t max_failed_retries = 0;
+    /// How slow, missing and failed evaluations are treated (the all-values preset)
+    Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::allValues();
 
     /**
      * @brief The description of the settings: the base's and this struct's
@@ -113,12 +113,7 @@ struct GNelderMeadSettings : GOptimizationAlgorithmSettings {
                     "0: no restarts. The stall count after which the simplices are restarted\n"
                     "(oriented, around the best vertex) to escape a degenerate collapse"
                 ),
-                setting(
-                    "max_failed_retries",
-                    &S::max_failed_retries,
-                    "0: the first failure ends the run. How often a failed evaluation is\n"
-                    "evaluated again before the run ends"
-                )
+                Gem::Common::settingBlock("submission", &S::submission)
             )
         );
     }
@@ -276,17 +271,6 @@ protected:
     // Virtual or overridden protected functions
 
 private:
-    /**
-     * @brief Needs every value: it submits by the all-values preset, a failed evaluation evaluated
-     * again up to max_failed_retries times (a setting).
-     * @return The all-values submission policy
-     */
-    Gem::Courtier::GSubmissionPolicy getSubmissionPolicy_() const override {
-        auto policy = Gem::Courtier::GSubmissionPolicy::allValues();
-        policy.max_failed_retries = settings_.max_failed_retries;
-        return policy;
-    }
-
     /**
      * @brief A slot without an evaluated individual ends this algorithm early
      * @return true

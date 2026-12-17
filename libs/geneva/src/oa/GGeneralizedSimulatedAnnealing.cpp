@@ -86,6 +86,7 @@ void GGeneralizedSimulatedAnnealingSettings::check() const {
         Gem::Common::enumNameList<CoolingSchedule>()
     );
     checkThat(alpha > 0. && alpha < 1., "alpha is ", alpha, "; it must lie in ]0, 1[");
+    submission.check();
 }
 
 /******************************************************************************/

@@ -65,6 +65,12 @@ struct GSepCmaEvolutionStrategySettings : GOptimizationAlgorithmSettings {
     double initial_sigma = 0.3;   ///< The initial global step size, a fraction of the range (> 0)
 
     /**
+     * How slow, missing and failed evaluations are treated (the all-values preset: the algorithm
+     * takes no late results, so it waits for every one)
+     */
+    Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::allValues();
+
+    /**
      * @brief The description of the settings: the base's and this struct's
      * @return A tuple of the entries
      */
@@ -97,7 +103,8 @@ struct GSepCmaEvolutionStrategySettings : GOptimizationAlgorithmSettings {
                     "initial_sigma",
                     &S::initial_sigma,
                     "The initial global step size sigma, as a fraction of the parameter range."
-                )
+                ),
+                Gem::Common::settingBlock("submission", &S::submission)
             )
         );
     }

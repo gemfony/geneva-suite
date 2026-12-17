@@ -97,6 +97,7 @@ void GSwarmAlgorithmSettings::check() const {
         velocity_range_percentage,
         "; it must lie in ]0, 1]"
     );
+    submission.check();
 }
 
 /******************************************************************************/

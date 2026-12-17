@@ -248,8 +248,11 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
     bool scan_sigma_absolute = false;
     /// Mode AROUND_START: the probability with which each boolean parameter is flipped (in [0, 1])
     double scan_flip_probability = 0.1;
-    /// How often a failed evaluation is evaluated again before the run ends
-    std::size_t max_failed_retries = 0;
+    /**
+     * How slow, missing and failed evaluations are treated: the population preset -- a batch may
+     * close without its slowest points, whose results still reach the archive when they come
+     */
+    Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::population();
 
     /**
      * @brief The description of the settings: the base's and this struct's
@@ -309,12 +312,7 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
                     "AROUND_START: the probability with which each boolean parameter is\n"
                     "flipped"
                 ),
-                setting(
-                    "max_failed_retries",
-                    &S::max_failed_retries,
-                    "0: the first failure ends the run. How often a failed evaluation is\n"
-                    "evaluated again before the run ends"
-                )
+                Gem::Common::settingBlock("submission", &S::submission)
             )
         );
     }
@@ -483,22 +481,13 @@ protected:
 
 private:
     /**
-     * @brief Needs every value: it submits by the all-values preset, a failed evaluation evaluated
-     * again up to max_failed_retries times (a setting).
-     * @return The all-values submission policy
-     */
-    Gem::Courtier::GSubmissionPolicy getSubmissionPolicy_() const override {
-        auto policy = Gem::Courtier::GSubmissionPolicy::allValues();
-        policy.max_failed_retries = settings_.max_failed_retries;
-        return policy;
-    }
-
-    /**
-     * @brief A slot without an evaluated individual ends this algorithm early
-     * @return true
+     * @brief A point without a result does not end the scan: its slot is filled like a population's
+     * (a copy of another point, which the archive holds once), and its result reaches the archive
+     * when it comes
+     * @return false
      */
     [[nodiscard]] bool needsEveryValue_() const override {
-        return true;
+        return false;
     }
 
 protected:

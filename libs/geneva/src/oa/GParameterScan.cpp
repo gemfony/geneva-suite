@@ -145,13 +145,23 @@ void GParameterScan::resetToOptimizationStart_() {
 
 /******************************************************************************/
 /**
- * @brief The actual business logic to be performed during each iteration. Returns the best achieved fitness.
+ * @brief The actual business logic to be performed during each iteration: fills the points, has
+ * them evaluated and adds the late results of earlier points. Returns the best achieved fitness.
  *
  * @return A tuple holding the best raw and transformed fitness achieved this iteration
  */
 Fitness GParameterScan::cycleLogic_() {
     this->fillPopulation_();
     evaluatePopulation_();
+
+    // The results of points that came back after their batch had closed join this iteration's
+    // population, so that the archive sees them; the next iteration fills only its own points
+    for(auto &late : this->getOldWorkItems()) {
+        // A late return arrives with a stale personality: it gets this algorithm's
+        late->setAssignedIteration(this->iteration());
+        late->setPersonality(this->makePersonalityTraits());
+        population().push_back(std::move(late));
+    }
 
     // The best fitness found in this iteration (an individual that is not evaluated is refused)
     return bestFitness(population());
@@ -196,6 +206,10 @@ std::optional<std::uint64_t> GParameterScan::nextIterationEvaluations_() const {
  * first position and the run ends (customHalt_()).
  */
 void GParameterScan::fillPopulation_() {
+    // The late results an earlier iteration held have reached the archive
+    if(population().size() > this->configuredPopulationSize()) {
+        population().resize(this->configuredPopulationSize());
+    }
     for(std::size_t ind_pos = 0; ind_pos < this->configuredPopulationSize(); ++ind_pos) {
         bool last = false;
         if(0 == simple_scan_items_) {
@@ -351,6 +365,7 @@ void GParameterScanSettings::check() const {
         scan_flip_probability,
         "; it lies in [0, 1]"
     );
+    submission.check();
 }
 
 /******************************************************************************/

@@ -62,6 +62,12 @@ struct GStandardPSO2011Settings : GOptimizationAlgorithmSettings {
     std::size_t n_informants = 3; ///< The number of particles each particle informs (> 0)
 
     /**
+     * How slow, missing and failed evaluations are treated (the all-values preset: the algorithm
+     * takes no late results, so it waits for every one)
+     */
+    Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::allValues();
+
+    /**
      * @brief The description of the settings: the base's and this struct's
      * @return A tuple of the entries
      */
@@ -80,7 +86,8 @@ struct GStandardPSO2011Settings : GOptimizationAlgorithmSettings {
                     "n_informants",
                     &S::n_informants,
                     "The number of particles each particle informs (K, default 3)."
-                )
+                ),
+                Gem::Common::settingBlock("submission", &S::submission)
             )
         );
     }

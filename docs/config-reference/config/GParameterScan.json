@@ -220,12 +220,77 @@
         "default": 1E-1,
         "value": 1E-1
     },
-    "max_failed_retries": {
-        "comment": [
-            "0: the first failure ends the run. How often a failed evaluation is",
-            "evaluated again before the run ends"
-        ],
-        "default": 0,
-        "value": 0
+    "submission": {
+        "min_returned_share": {
+            "comment": [
+                "The share of a batch that must be back before it may close (1: all), in ]0, 1].",
+                "Below 1 a batch also closes when its time limit has passed AND this share is back"
+            ],
+            "default": 9E-1,
+            "value": 9E-1
+        },
+        "overdue_basis": {
+            "comment": [
+                "The figure of the recent return times an item is compared with: LONGEST,",
+                "MEDIAN or MEAN"
+            ],
+            "names": [
+                "LONGEST",
+                "MEDIAN",
+                "MEAN"
+            ],
+            "default": "MEDIAN",
+            "value": "MEDIAN"
+        },
+        "overdue_factor": {
+            "comment": [
+                "An item is overdue after this times the basis (> 0)"
+            ],
+            "default": 3E0,
+            "value": 3E0
+        },
+        "overdue_after": {
+            "comment": [
+                "null: the estimate from the return times (the only form handled yet). A time in",
+                "milliseconds after which an item is overdue"
+            ],
+            "default": null,
+            "value": null
+        },
+        "max_copies": {
+            "comment": [
+                "0: none. The copies of an overdue item that go to a free client, one after",
+                "another; the first result counts"
+            ],
+            "default": 0,
+            "value": 0
+        },
+        "on_copies_used_up": {
+            "comment": [
+                "What happens when the copies are used up: WAIT (the only form handled yet), with",
+                "a log line at intervals, or GIVE_UP"
+            ],
+            "names": [
+                "WAIT",
+                "GIVE_UP"
+            ],
+            "default": "WAIT",
+            "value": "WAIT"
+        },
+        "max_failed_retries": {
+            "comment": [
+                "0: none. How often an item whose evaluation reported an error is evaluated again"
+            ],
+            "default": 0,
+            "value": 0
+        },
+        "keep_late_returns": {
+            "comment": [
+                "Whether a result that comes back after its batch closed is kept for the",
+                "algorithm"
+            ],
+            "default": true,
+            "value": true
+        }
     }
 }

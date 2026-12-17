@@ -216,7 +216,7 @@ std::shared_ptr<OA::GOptimizationAlgorithmBase>
 makeAlgorithm(const std::string &algorithm, std::size_t retries) {
     if(algorithm == "nm") {
         auto nm = std::make_shared<OA::GNelderMead>();
-        nm->settings().max_failed_retries = retries;
+        nm->settings().submission.max_failed_retries = retries;
         return nm;
     }
     if(algorithm == "cgd") {
@@ -228,7 +228,7 @@ makeAlgorithm(const std::string &algorithm, std::size_t retries) {
     if(algorithm == "ps") {
         auto ps = std::make_shared<OA::GParameterScan>();
         ps->settings().parameter_options = "d(0, -5., 5., 3), d(1, -5., 5., 3)";
-        ps->settings().max_failed_retries = retries;
+        ps->settings().submission.max_failed_retries = retries;
         return ps;
     }
     if(algorithm == "ea-parent" || algorithm == "ea-all") {

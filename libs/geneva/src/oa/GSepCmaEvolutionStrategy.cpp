@@ -81,6 +81,7 @@ void GSepCmaEvolutionStrategySettings::check() const {
         initial_sigma,
         "; it must be > 0"
     );
+    submission.check();
 }
 
 /******************************************************************************/

@@ -419,8 +419,8 @@ void GOptimizationAlgorithmBase::checkpoint(bool is_better) const {
 /******************************************************************************/
 /**
  * @brief Loads the state of a run from a checkpoint file. The settings of the job that resumes it
- * (jobSettings_(): halt criteria, checkpoint settings, threads, report interval, pluggable
- * monitors) are kept: they come from this job's configuration, command line and registrations, not
+ * (jobSettings_(): halt criteria, checkpoint settings, threads, report interval, submission
+ * policy, pluggable monitors) are kept: they come from this job's configuration, command line and registrations, not
  * from the checkpoint.
  *
  * @param cp_file The path to the checkpoint file to be loaded
@@ -1485,7 +1485,7 @@ GOptimizationAlgorithmBase::workOnPopulation(std::size_t start, std::size_t end)
  * live population sub-range, so results land directly in the population: no subset copy and no
  * write-back. Only the individuals of the range that are due for processing (changed since their
  * last evaluation) are evaluated; the others keep their results. The policy is the algorithm's
- * (getSubmissionPolicy_()), with this run as the submitter.
+ * (submissionPolicy_()), with this run as the submitter.
  *
  * @param work_items The work-item vector whose sub-range is submitted (evaluated in place)
  * @param start The index of the first work item in the contiguous sub-range to submit
@@ -1511,7 +1511,7 @@ Gem::Courtier::GBatchOutcome GOptimizationAlgorithmBase::workOnViaConsumer_(
         }))
     );
     const auto consumer = this->consumerForSubmission_();
-    Gem::Courtier::GSubmissionPolicy policy = this->getSubmissionPolicy_();
+    Gem::Courtier::GSubmissionPolicy policy = this->submissionPolicy_();
     policy.submitter = submitter_;
     policy.wait_end = this->waitEnd_();
     Gem::Courtier::GBatchOutcome outcome = consumer->processBatch(sp, policy);

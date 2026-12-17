@@ -137,6 +137,19 @@ private:
         return std::make_shared<typename derived_type::personality_traits_type>();
     }
 
+    /**
+     * @brief The submission policy of the algorithm: the block "submission" of derived_type's
+     * settings struct
+     * @return The policy, to read and to change
+     */
+    [[nodiscard]] Gem::Courtier::GSubmissionPolicy &submissionPolicy_() override {
+        return static_cast<derived_type &>(*this).settings().submission;
+    }
+    /** @brief The submission policy of the algorithm, to read @return The policy */
+    [[nodiscard]] const Gem::Courtier::GSubmissionPolicy &submissionPolicy_() const override {
+        return static_cast<const derived_type &>(*this).settings().submission;
+    }
+
     /** @brief Checks the settings of the algorithm (the check() of derived_type's settings struct) */
     void checkSettings_() const override {
         static_cast<const derived_type &>(*this).settings().check();

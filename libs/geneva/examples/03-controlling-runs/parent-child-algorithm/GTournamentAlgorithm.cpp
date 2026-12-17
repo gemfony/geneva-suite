@@ -64,9 +64,14 @@ namespace OA = Gem::Geneva::OptimizationAlgorithms;
 namespace Tournament {
 
 //! [own-parent-child-settings]
-/** @brief The settings: those of every parent-child algorithm, and the size of a tournament */
+/**
+ * @brief The settings: those of every parent-child algorithm, the size of a tournament and how
+ * slow, missing and failed evaluations are treated
+ */
 struct GTournamentSettings : OA::GParentChildSettings {
     std::size_t tournament_size = 2; ///< The individuals drawn for one tournament
+    /// The population preset: a batch may close without its slowest children, which come later
+    Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::population();
 
     /** @brief The description of the settings @return A tuple of the entries */
     static auto keys() {
@@ -77,12 +82,13 @@ struct GTournamentSettings : OA::GParentChildSettings {
                     "tournament_size",
                     &GTournamentSettings::tournament_size,
                     "The number of individuals drawn for one tournament, at least 1"
-                )
+                ),
+                Gem::Common::settingBlock("submission", &GTournamentSettings::submission)
             )
         );
     }
 
-    /** @brief Refuses settings that do not fit: the base's, and an empty tournament */
+    /** @brief Refuses settings that do not fit: the base's, an empty tournament, a wrong policy */
     // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): extends the base's check()
     void check() const {
         OA::GParentChildSettings::check();
@@ -92,6 +98,7 @@ struct GTournamentSettings : OA::GParentChildSettings {
             tournament_size,
             "; it must be at least 1"
         );
+        submission.check();
     }
 
     /** @brief Compares two settings @return Whether they are equal */

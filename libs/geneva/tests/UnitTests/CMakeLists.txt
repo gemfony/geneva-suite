@@ -309,7 +309,8 @@ FOREACH(_algorithm nm cgd ps)
 				-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
 	SET_TESTS_PROPERTIES(GFailedEvaluation_${_algorithm}_retried PROPERTIES LABELS "geneva")
 	GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_${_algorithm}_retried S)
-
+ENDFOREACH()
+FOREACH(_algorithm nm cgd)
 	ADD_TEST(NAME GFailedEvaluation_${_algorithm}_ends
 			COMMAND ${CMAKE_COMMAND}
 				"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=${_algorithm};--retries=0"
@@ -319,6 +320,17 @@ FOREACH(_algorithm nm cgd ps)
 	SET_TESTS_PROPERTIES(GFailedEvaluation_${_algorithm}_ends PROPERTIES LABELS "geneva")
 	GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_${_algorithm}_ends S)
 ENDFOREACH()
+# A point of a parameter scan whose evaluation failed is filled like a population's slot: the scan
+# goes on
+ADD_TEST(NAME GFailedEvaluation_ps_fills
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=ps;--retries=0"
+			-DEXPECT_EXIT=zero "-DEXPECT=have no result;The run completed after one failed evaluation"
+			-DREFUSE=ends early
+			-DLIMIT=60
+			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GFailedEvaluation_ps_fills PROPERTIES LABELS "geneva")
+GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_ps_fills S)
 
 ADD_TEST(NAME GFailedEvaluation_ea-parent_ends
 		COMMAND ${CMAKE_COMMAND}
