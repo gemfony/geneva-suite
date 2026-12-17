@@ -30,8 +30,11 @@
 #include "geneva/genome/GIndividualFile.hpp"
 
 // Standard header files go here
+#include <cstdint>
 #include <exception>
+#include <format>
 #include <ostream>
+#include <typeinfo>
 
 // Geneva header files go here
 #include "common/GChecks.hpp"
@@ -39,6 +42,7 @@
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GSerializationHelperFunctionsT.hpp"
+#include "geneva/GOptimizationEnums.hpp"
 
 namespace Gem::Geneva::Genome {
 
@@ -105,6 +109,52 @@ void writeIndividualFile(const std::filesystem::path &file, const GGenome &indiv
  */
 std::shared_ptr<GGenome> readIndividualFile(const std::filesystem::path &file) {
     return individualFromText(Gem::Common::loadTextDataFromFile(file), "the file " + file.string());
+}
+
+/******************************************************************************/
+/**
+ * Refuses an individual that another program handed over when it is not of the class and the
+ * layout of the individuals it is to join.
+ *
+ * @param individual The individual handed over
+ * @param reference An individual of those it is to join
+ * @param what What the individual is, for the message (e.g. "the start individual of the file x")
+ * @throws GException if the class or the layout differs
+ */
+void checkIndividualFits(
+    const GGenome &individual,
+    const GGenome &reference,
+    const std::string &what
+) {
+    // The parameters of each type, for the message
+    auto const counts = [](const GGenome &g) {
+        auto const all = ActivityMode::ALL;
+        return std::format(
+            "{} double, {} float, {} int32 and {} bool parameter(s)",
+            g.countParameters<double>(all),
+            g.countParameters<float>(all),
+            g.countParameters<std::int32_t>(all),
+            g.countParameters<bool>(all)
+        );
+    };
+    Gem::Common::checkThat(
+        typeid(individual) == typeid(reference),
+        what,
+        " is of the class ",
+        individual.name(),
+        ", not of the class ",
+        reference.name(),
+        " of the individuals it is to join"
+    );
+    Gem::Common::checkThat(
+        individual.layout()->sameStructure(*reference.layout()),
+        what,
+        " has another layout than the individuals it is to join: ",
+        counts(individual),
+        " against ",
+        counts(reference),
+        ", or other groups or bounds"
+    );
 }
 
 /******************************************************************************/

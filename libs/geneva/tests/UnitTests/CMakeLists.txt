@@ -544,4 +544,33 @@ GEM_USER_MISTAKE(MalformedConfigFile none
 # Take care of other particularities of this test
 #
 
+#
+# The options --start_individual and --best_individual of a run (GStartIndividualExerciser
+# <scenario>): a start individual is evaluated anew, a run without a result leaves no best file of
+# an earlier run, a start individual of another class is refused
+#
+ADD_EXECUTABLE(GStartIndividualExerciser GStartIndividualExerciser.cpp)
+# The default consumer comes from Geneva's module "threads" (see above)
+SET_TARGET_PROPERTIES(GStartIndividualExerciser PROPERTIES ENABLE_EXPORTS ON)
+TARGET_LINK_LIBRARIES(GStartIndividualExerciser ${GENEVA_LIBRARIES} ${Boost_LIBRARIES})
+FOREACH(_case
+		"stored-fitness|zero|the best individual has the fitness of its parameters"
+		"stale-best|zero|the run without a result left no best individual"
+		"foreign-start|1|is of the class FlatSphere<2>, not of the class FlatSphere<3>")
+	STRING(REPLACE "|" ";" _case "${_case}")
+	LIST(GET _case 0 _scenario)
+	LIST(GET _case 1 _exit)
+	LIST(GET _case 2 _expect)
+	SET(_workdir ${CMAKE_CURRENT_BINARY_DIR}/start-individual/${_scenario})
+	FILE(MAKE_DIRECTORY ${_workdir})
+	ADD_TEST(NAME GStartIndividual_${_scenario}
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GStartIndividualExerciser>;${_scenario}"
+			-DEXPECT_EXIT=${_exit} "-DEXPECT=${_expect}" -DLIMIT=60
+			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake
+		WORKING_DIRECTORY ${_workdir})
+	SET_TESTS_PROPERTIES(GStartIndividual_${_scenario} PROPERTIES LABELS "geneva")
+	GENEVA_UNIT_TEST_SIZE(GStartIndividual_${_scenario} S)
+ENDFOREACH()
+
 GEM_AGGREGATE_TARGET( "tests-geneva-unit" )

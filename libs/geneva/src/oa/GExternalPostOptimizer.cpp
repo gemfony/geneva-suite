@@ -33,7 +33,6 @@
 #include <chrono>
 #include <memory>
 #include <string>
-#include <typeinfo>
 #include <utility>
 #include <vector>
 
@@ -172,12 +171,10 @@ bool GExternalPostOptimizer::raw_processing_(Genome::GGenome &p) {
         "the best individual of the program " + run.program.command
     );
     Genome::GGenome &best = *best_ptr;
-    Gem::Common::checkThat(
-        typeid(best) == typeid(p),
-        "GExternalPostOptimizer: the program handed back an individual of the class ",
-        best.name(),
-        ", not of the class ",
-        p.name()
+    Genome::checkIndividualFits(
+        best,
+        p,
+        "GExternalPostOptimizer: the best individual of the program " + run.program.command
     );
     Gem::Common::checkThat(
         best.is_processed() and best.numberOfResults() == p.numberOfResults(),

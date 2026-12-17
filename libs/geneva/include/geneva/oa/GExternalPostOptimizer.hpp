@@ -55,8 +55,9 @@ namespace Gem::Geneva {
  */
 struct GExternalPostOptimizerSettings {
     /**
-     * @brief The Geneva program that optimizes the individual. A relative path is taken relative
-     * to the working directory of the process that post-processes (on a client: the client's)
+     * @brief The Geneva program that optimizes the individual: a name without a directory part
+     * (GCUDAWorker) is looked up in PATH, a path with one (./GCUDAWorker) is taken relative to the
+     * working directory of the process that post-processes (on a client: the client's)
      */
     std::filesystem::path program;
     /** @brief Its options, split at whitespace into separate arguments (no shell, no quoting) */
@@ -94,9 +95,10 @@ struct GExternalPostOptimizerSettings {
                 "program",
                 &GExternalPostOptimizerSettings::program,
                 "The Geneva program that optimizes each evaluated individual, started from it\n"
-                "(--start_individual) and handing back its best (--best_individual). A relative\n"
-                "path is taken relative to the working directory of the process that evaluates\n"
-                "(on a client: the client's)"
+                "(--start_individual) and handing back its best (--best_individual). A name\n"
+                "without a directory part (GCUDAWorker) is looked up in PATH, a path with one\n"
+                "(./GCUDAWorker) is taken relative to the working directory of the process that\n"
+                "evaluates (on a client: the client's)"
             ),
             setting(
                 "options",
@@ -160,6 +162,10 @@ struct GExternalPostOptimizerSettings {
  * usable best individual makes the post-processing fail with what is known of the program
  * (Gem::Common::GProgramFailure): the individual is reported as failed and keeps the parameters it
  * had. On a client, an evaluation that fails while a stop is requested is not returned at all.
+ *
+ * Each evaluation starts a program of its own: a client that evaluates m items at once
+ * (parallel_evaluations) runs m programs at once, each with its own threads or its own use of the
+ * GPU. A client that runs external post-optimizations is best given --parallel_evaluations 1.
  */
 class GExternalPostOptimizer // NOLINT(cppcoreguidelines-special-member-functions)
   : public Gem::Common::

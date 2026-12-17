@@ -411,6 +411,10 @@ GOptimizer &GOptimizer::optimize_() {
         std::exit(0);
     }
     this->ensureAlgorithmPresent();
+    // --best_individual: a file an earlier run left would pass for the best of a run without one
+    if(best_individual_file_) {
+        std::filesystem::remove(*best_individual_file_);
+    }
     std::uint32_t const first_algorithm_offset = this->prepareInitialPopulation();
     this->runAlgorithmChain(first_algorithm_offset);
 
@@ -498,7 +502,10 @@ void GOptimizer::ensureAlgorithmPresent() {
  * A checkpoint brings the whole population: the individuals registered with this object are then
  * dropped, as they belong to the start of a new run. The individual of --start_individual comes
  * first among the start individuals, and the first algorithm fills its population from them: a run
- * that starts from a given individual searches around it, so the content creator is not asked.
+ * that starts from a given individual searches around it, so the content creator is not asked for
+ * the population (it makes one individual, to check that the start individual is of its class and
+ * layout, as the seeds given in code are, where there are some). The start individual is due: the
+ * run evaluates it itself.
  *
  * Returns the iteration offset for the FIRST algorithm only (0, or the one a checkpoint resume
  * gives); every subsequent algorithm in the chain starts at iteration 0 so it gets its
@@ -528,7 +535,25 @@ std::uint32_t GOptimizer::prepareInitialPopulation() {
     }
 
     if(start_individual_file_) {
-        seeds_.insert(seeds_.begin(), Genome::readIndividualFile(*start_individual_file_));
+        auto start = Genome::readIndividualFile(*start_individual_file_);
+        // It joins the seeds given in code, or the individuals the content creator makes
+        std::shared_ptr<Genome::GGenome> reference;
+        if(not seeds_.empty()) {
+            reference = seeds_.front();
+        }
+        else if(content_creator_ptr_) {
+            reference = content_creator_ptr_->get();
+        }
+        if(reference) {
+            Genome::checkIndividualFits(
+                *start,
+                *reference,
+                "The start individual of " + start_individual_file_->string()
+            );
+        }
+        // Evaluated in this run, so that every fitness the run compares is its own
+        start->mark_as_due_for_processing();
+        seeds_.insert(seeds_.begin(), std::move(start));
     }
     else {
         this->fillPopulationFromContentCreator();

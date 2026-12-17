@@ -396,15 +396,18 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
     gpb.registerCLParameter(
         "start_individual",
         start_individual_,
-        "A file holding one individual, as --best_individual writes it: the run starts from it. It "
-        "comes first among the start individuals, and the first algorithm fills its population "
-        "from them; a content creator is not asked. Not together with --checkpoint"
+        "A file holding one individual, as --best_individual writes it: the run starts from it, "
+        "evaluated anew (a fitness it carries is not taken). It must be of the class and layout "
+        "of the program's individuals. It comes first among the start individuals, and the first "
+        "algorithm fills its population from them; a content creator does not add to it. Not "
+        "together with --checkpoint"
     );
     gpb.registerCLParameter(
         "best_individual",
         best_individual_,
-        "A file the best individual of the run is written to at its end (replaced as a whole); a "
-        "run without a result writes nothing. --start_individual reads it"
+        "A file the best individual of the run is written to at its end (replaced as a whole). A "
+        "file of that name is removed when the run starts, so a run without a result leaves "
+        "none. --start_individual reads it"
     );
     // The configuration file has been read: its value is the default of the option
     gpb.registerCLParameter<bool>(

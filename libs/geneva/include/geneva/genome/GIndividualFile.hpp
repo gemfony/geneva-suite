@@ -69,6 +69,16 @@ void writeIndividualFile(const std::filesystem::path &file, const GGenome &indiv
 /** @brief Reads the individual of a file written by writeIndividualFile() */
 [[nodiscard]] std::shared_ptr<GGenome> readIndividualFile(const std::filesystem::path &file);
 
+/**
+ * @brief Refuses an individual that another program handed over when it is not of the class and
+ * the layout (the parameters, their types, groups and bounds) of the individuals it is to join
+ */
+void checkIndividualFits(
+    const GGenome &individual,
+    const GGenome &reference,
+    const std::string &what
+);
+
 /******************************************************************************/
 
 } /* namespace Gem::Geneva::Genome */

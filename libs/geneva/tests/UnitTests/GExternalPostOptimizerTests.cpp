@@ -94,14 +94,20 @@ GSphere3 evaluatedAt(const std::vector<double> &values) {
     return ind;
 }
 
+/** @brief The fitness of the prepared best, which is not the sphere value of its parameters */
+constexpr double PROGRAM_FITNESS = 42.;
+
 /**
- * @brief Writes an evaluated sphere individual at (0.1, 0.2, 0.3) to the file "prepared.json", as a
- * program writes its best
+ * @brief Writes a sphere individual at (0.1, 0.2, 0.3) to the file "prepared.json", as a program
+ * writes its best, evaluated by the program to PROGRAM_FITNESS
  * @return The file's absolute path
  */
 Fs::path preparedBest() {
     const Fs::path file = Fs::absolute("prepared.json");
-    Genome::writeIndividualFile(file, evaluatedAt({0.1, 0.2, 0.3}));
+    GSphere3 best;
+    best.setParameterValues<double>(std::vector<double>{0.1, 0.2, 0.3});
+    best.process([](const Genome::GGenome &) { return std::vector<double>{PROGRAM_FITNESS}; });
+    Genome::writeIndividualFile(file, best);
     return file;
 }
 
@@ -135,7 +141,8 @@ TEST_CASE(
     CHECK(post(ind));
     CHECK(ind.is_processed());
     CHECK(ind.parameterValues<double>() == std::vector<double>{0.1, 0.2, 0.3});
-    CHECK(ind.rawFitness(0) == evaluatedAt({0.1, 0.2, 0.3}).rawFitness(0));
+    // The fitness the program found, not one evaluated here
+    CHECK(ind.rawFitness(0) == PROGRAM_FITNESS);
     CHECK(noRunLeft(post.settings()));
 
     // The program started from a due copy of the individual, without a post-processor
