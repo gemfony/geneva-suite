@@ -248,6 +248,25 @@ public:
         }
     }
 
+    /**
+     * @brief Frees courtier's communicator and finalizes MPI now, from the thread that calls it --
+     * the main thread, MPI_Finalize's own -- for a process that is about to leave without its
+     * destructors: a client whose run has ended while an evaluation in the process, which makes no
+     * MPI call of courtier's, still runs (GPeerClientOptions::before_leaving_process). The job then
+     * ends with the process's exit code. Does nothing if MPI has been finalized already.
+     */
+    void finalizeBeforeLeaving() {
+        int finalized = 0;
+        MPI_Finalized(&finalized);
+        if(finalized != 0) {
+            return;
+        }
+        if(communicator_ != MPI_COMM_NULL) {
+            MPI_Comm_free(&communicator_);
+        }
+        MPI_Finalize();
+    }
+
     GMPIEnvironment(const GMPIEnvironment &) = delete;
     GMPIEnvironment(GMPIEnvironment &&) = delete;
     GMPIEnvironment &operator=(const GMPIEnvironment &) = delete;

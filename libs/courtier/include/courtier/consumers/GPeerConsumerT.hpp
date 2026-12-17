@@ -408,7 +408,8 @@ private:
             typename session_type::SessionHooks{
                 .get_payload_item =
                     [this, lease](Gem::Courtier::GWakeFn wake) {
-                        auto result = this->checkoutOrPark(std::move(wake));
+                        // The lease names what the session holds: it gets no copy of that
+                        auto result = this->checkoutOrPark(std::move(wake), lease.get());
                         // Only a failing allocation makes this throw; it ends the program through
                         // the fatal report (common/GFatalReport.hpp).
                         lease->add(result.item, result.checkout);

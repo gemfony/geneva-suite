@@ -33,10 +33,14 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
+#include <exception>
 #include <filesystem>
+#include <future>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <type_traits>
@@ -86,7 +90,8 @@ namespace Gem::Courtier::Batch {
  * A batch is evaluated as: the due slots are selected; every item must have the same dimension
  * and number of results (a batch that mixes them is refused); pack(); the problem constants (once
  * if they are static); the backend's evaluate(), timed as one window that every item reports as
- * its processing time; unpack(), where an item the backend wrote a failure for fails alone.
+ * its processing time, and called once more if it throws; unpack(), where an item the backend
+ * wrote a failure for fails alone.
  *
  * @tparam processable_type The work-item type
  * @tparam scalar_type The element of the parameters and the results (float or double)
@@ -167,24 +172,39 @@ protected:
      * evaluated is rethrown here, in the submitter.
      *
      * @param items The whole round's batch of work items, evaluated in place
+     * @param policy The submitter's policy: a batch whose wait end is reached is not begun
      * @param reports Receives the time of the round for every slot it evaluated: the batch is
      *        evaluated at once
      */
     void dispatch_(
         std::span<item_ptr> items,
-        const Gem::Courtier::GSubmissionPolicy & /* policy: nothing is ever outstanding here */,
+        const Gem::Courtier::GSubmissionPolicy &policy,
         std::span<Gem::Courtier::GSlotReport> reports
     ) override {
-        if(items.empty()) {
-            return;
+        if(items.empty() || policy.wait_end.reached()) {
+            return; // a batch whose wait has ended is not begun: its slots stay outstanding
         }
         std::vector<bool> due(items.size());
         for(std::size_t i = 0; i < items.size(); ++i) {
             due[i] = items[i] &&
                      items[i]->processingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS;
         }
+        this->sayTimeFieldsHaveNoEffect_("batch");
         const Gem::Common::GStopwatch round;
-        evaluation_thread_.async_schedule([this, items] { this->evaluateBatch_(items); }).get();
+        auto evaluated =
+            evaluation_thread_.async_schedule([this, items] { this->evaluateBatch_(items); });
+        // A batch that runs long says so, at a growing interval
+        for(std::chrono::milliseconds interval = this->nextLineInterval({});
+            evaluated.wait_for(interval) != std::future_status::ready;
+            interval = this->nextLineInterval(interval)) {
+            this->sayStillRunning_(
+                "batch",
+                items.size(),
+                static_cast<std::size_t>(std::ranges::count(due, true)),
+                round.elapsed()
+            );
+        }
+        evaluated.get();
         const std::chrono::duration<double> took(round.elapsedSeconds());
         for(std::size_t i = 0; i < items.size(); ++i) {
             if(due[i]) {
@@ -324,6 +344,7 @@ private:
         }
         results_.assign(items.size() * n_results, scalar_type(0));
         failures_.assign(items.size(), std::string{});
+        failed_call_.reset();
         const BatchView<scalar_type> batch{
             .parameters = params_,
             .n_items = items.size(),
@@ -331,13 +352,29 @@ private:
             .constants = pconst_,
             .results = results_,
             .n_results = n_results,
-            .failures = failures_
+            .failures = failures_,
+            .failed_call = &failed_call_
         };
 
         // The batch is evaluated at once, so its time is one window that every item of the batch
-        // reports as its processing time.
+        // reports as its processing time. A call that fails as a whole (it throws: a device that
+        // was busy, a program that could not start) is made once more with fresh buffers; a second
+        // failure reaches the submitter.
         const Gem::Common::GStopwatch evaluation;
-        backend_->evaluate(batch);
+        try {
+            backend_->evaluate(batch);
+        }
+        catch(...) {
+            GEM_LOGGER << "The call of the backend '" << backend_->name()
+                       << "' failed: " << Gem::Common::describeException(std::current_exception())
+                       << '\n'
+                       << "The batch is evaluated once more." << '\n'
+                       << GEM_WARNING;
+            std::ranges::fill(results_, scalar_type(0));
+            std::ranges::fill(failures_, std::string{});
+            failed_call_.reset();
+            backend_->evaluate(batch);
+        }
         const double evaluation_time = evaluation.elapsedSeconds();
 
         marshaller_->unpack(items, batch, evaluation_time);
@@ -376,11 +413,12 @@ private:
     /// The initialized backend (null before the first batch); destroyed before the marshaller
     std::shared_ptr<backend_type> backend_;
 
-    std::vector<scalar_type> params_;    ///< Reused parameter buffer (no per-round reallocation)
-    std::vector<scalar_type> results_;   ///< Reused result buffer
-    std::vector<std::string> failures_;  ///< Reused failure buffer, one reason per item
-    std::vector<std::size_t> due_slots_; ///< Reused: the batch positions of the due slots
-    std::vector<item_ptr> due_items_;    ///< Reused: the due items of a partial batch
+    std::vector<scalar_type> params_;   ///< Reused parameter buffer (no per-round reallocation)
+    std::vector<scalar_type> results_;  ///< Reused result buffer
+    std::vector<std::string> failures_; ///< Reused failure buffer, one reason per item
+    std::optional<GFailedCall> failed_call_; ///< How a call of a program that failed ended
+    std::vector<std::size_t> due_slots_;     ///< Reused: the batch positions of the due slots
+    std::vector<item_ptr> due_items_;        ///< Reused: the due items of a partial batch
     // A value plus a "has it been built" flag, kept as two members rather than folded into a
     // std::optional or a load-once cell. Neither fits: the constants are REBUILT every round when
     // the marshaller reports them as non-static, so this is not a load-once constant, and the flag

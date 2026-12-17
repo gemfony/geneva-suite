@@ -556,22 +556,31 @@ TEST_CASE(
 TEST_CASE("courtier(park): a late return is kept when its caller parks next", "[courtier][park]") {
     GSimNetConsumer consumer;
     consumer.applyNetworkedConfig(
-        Courtier::GNetworkedConsumerConfig{
-            .late_return_max_age = 8,
-            .late_return_capacity_factor = 4.
-        }
+        Courtier::GNetworkedConsumerConfig{.late_return_capacity_factor = 4.}
     );
 
+    auto policy = Courtier::waitForAll();
+    policy.min_returned_share = 0.5;
+    policy.keep_late_returns = true;
+    {
+        // A complete first batch gives the submitter return times it may take a limit from
+        auto first = makeBatch(2, tag(1, 0));
+        std::atomic<bool> first_done{false};
+        const std::jthread first_submitter([&] {
+            consumer.processBatch(std::span<item_ptr>(first.data(), first.size()), policy);
+            first_done.store(true);
+        });
+        REQUIRE(driveUntil(consumer, first_done, [&](item_ptr p) {
+            evaluateAndReturn(consumer, std::move(p));
+        }));
+    }
+
     // Only the return of a slot that had not returned when its batch ended is kept, so a batch of
-    // two retires with the slot a slow worker holds still out: the other slot returns, gives the
-    // submitter its return times, and the batch, which may close with half of it back, closes
-    // once its limit has passed.
+    // two retires with the slot a slow worker holds still out: the other slot returns, and the
+    // batch, which may close with half of it back, closes once its limit has passed.
     auto batch = makeBatch(2, tag(0, 0));
     std::atomic<bool> done{false};
     std::jthread submitter([&] {
-        auto policy = Courtier::waitForAll();
-        policy.min_returned_share = 0.5;
-        policy.keep_late_returns = true;
         consumer.processBatch(std::span<item_ptr>(batch.data(), batch.size()), policy);
         done.store(true);
     });

@@ -40,6 +40,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
@@ -57,6 +58,8 @@
 
 #include "GDemoProcessingContainers.hpp"
 #include "common/GCommonEnums.hpp"
+#include "common/GErrorStreamer.hpp"
+#include "common/GExceptions.hpp"
 #include "common/GSettings.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
 #include "common/testing/GTestSupport.hpp"
@@ -410,6 +413,41 @@ public:
 
 private:
     double failing_;
+};
+
+/** @brief A backend whose first calls fail as a whole (they throw); then it evaluates as GRowsBackend */
+class GFailingCallsBackend final : public GEvaluationBackendIT<double> {
+public:
+    explicit GFailingCallsBackend(std::size_t failing_calls)
+      : failing_calls_(failing_calls) { /* nothing */
+    }
+
+    void initialize(const GMarshallerBase &marshaller) override {
+        rows_.initialize(marshaller);
+    }
+
+    void evaluate(const BatchView<double> &batch) override {
+        if(calls_++ < failing_calls_) {
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer() << "the device was busy" << '\n'
+            );
+        }
+        rows_.evaluate(batch);
+    }
+
+    [[nodiscard]] std::string name() const override {
+        return "failing-calls";
+    }
+
+    /** @return The calls so far */
+    [[nodiscard]] std::size_t calls() const {
+        return calls_;
+    }
+
+private:
+    std::size_t failing_calls_;
+    std::size_t calls_ = 0;
+    GRowsBackend rows_;
 };
 
 /**
@@ -895,4 +933,36 @@ TEST_CASE(
     CHECK(Fs::exists(Gem::Courtier::PROGRAM_BACKEND_CONFIG_FILE));
     CHECK(Fs::exists(GFileBackend::CONFIG_FILE));
     Gem::Courtier::Batch::backendProviderStore<double>()->remove("test-file");
+}
+
+/******************************************************************************/
+// A call of the backend that fails as a whole (it throws) is made once more before the submitter
+// sees the batch; a second failure reaches the submitter. Guards against one busy device ending a
+// run, and against a backend that keeps failing being called for ever.
+TEST_CASE(
+    "courtier(batch): a backend call that fails as a whole is made once more",
+    "[courtier][batch]"
+) {
+    using Catch::Matchers::ContainsSubstring;
+    SECTION("one failed call: the batch is evaluated by the second") {
+        auto backend = std::make_unique<GFailingCallsBackend>(1);
+        const GFailingCallsBackend *const watch = backend.get();
+        GBatchConsumerT<GFaultyContainer, double> consumer(
+            std::make_shared<GLifecycleMarshaller>(2),
+            std::move(backend)
+        );
+        std::vector<item_ptr> batch = makeBatch(3, 5);
+        submit(consumer, batch);
+        CHECK(std::ranges::all_of(batch, [](const item_ptr &p) { return p->is_processed(); }));
+        CHECK(consumer.activeBackendName() == "failing-calls");
+        CHECK(watch->calls() == 2);
+    }
+    SECTION("two failed calls: the submitter gets the exception") {
+        GBatchConsumerT<GFaultyContainer, double> consumer(
+            std::make_shared<GLifecycleMarshaller>(2),
+            std::make_unique<GFailingCallsBackend>(2)
+        );
+        std::vector<item_ptr> batch = makeBatch(3, 5);
+        CHECK_THROWS_WITH(submit(consumer, batch), ContainsSubstring("the device was busy"));
+    }
 }

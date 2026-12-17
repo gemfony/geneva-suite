@@ -30,6 +30,7 @@
 #pragma once
 
 // Global checks, defines and includes needed for all of Geneva
+#include "common/GFileExchangeRun.hpp" // removeRunDirectoriesNow()
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers go here
@@ -41,6 +42,8 @@
 #include <cstdlib>
 #include <deque>
 #include <exception>
+#include <functional>
+#include <iostream>
 #include <limits>
 #include <memory>
 #include <random>
@@ -107,6 +110,13 @@ struct GPeerClientOptions {
      * programs the evaluations run (GProgramLimits::grace), which the client cannot see itself
      */
     std::chrono::seconds program_grace = Gem::Common::GProgramLimits{}.grace;
+    /**
+     * Called on the thread of run() before a client whose run has ended leaves its process with
+     * an evaluation in the process that cannot be stopped (see GPeerClientT, "End"): what must be
+     * done before the process ends without its destructors -- the MPI client finalizes MPI there,
+     * so that the job ends with 0. Empty: nothing.
+     */
+    std::function<void()> before_leaving_process;
     // NOLINTEND(readability-identifier-naming)
 };
 
@@ -158,7 +168,12 @@ struct GPeerClientOptions {
  * started with GProgramLimits::end_on_stop_request ends, as the program backend's and the external
  * evaluator individual's do by default), and if an evaluation still runs after the
  * time such a program is given to end (GPeerClientOptions::program_grace and a second), the process
- * ends with a message: a function in the process cannot be stopped. A client that ends at its own
+ * ends with a message: a function in the process cannot be stopped. After an announced end of the
+ * run that is no failure: run() writes its last lines, runs its end, ends its transport, removes
+ * the run directories that still exist, calls GPeerClientOptions::before_leaving_process (the MPI
+ * client finalizes MPI) and leaves the process with exit code 0 on its own thread
+ * (std::quick_exit: no destructors, which would wait for the evaluation). After a
+ * server that was lost the process ends with a failure. A client that ends at its own
  * halt and then loses its server without the end of the run takes the run for over once the
  * reconnect limit has passed without a server. At its own halt (its time or item limit, a
  * close request) the client waits for its evaluations without end, since their results are still
@@ -304,6 +319,30 @@ private:
 
     //-------------------------------------------------------------------------
     /**
+     * @brief After run()'s end (its last lines, finally()): a client whose run has ended while an
+     * evaluation in the process, whose result is not needed, still runs leaves the process
+     * without its destructors, which would wait for it. First it ends its transport (the
+     * connector; the MPI connector shuts its poll down), removes the run directories that still
+     * exist (Gem::Common::removeRunDirectoriesNow()) and calls before_leaving_process (the MPI
+     * client finalizes MPI), on this thread; quick_exit then only skips the evaluation thread.
+     */
+    void afterRun_() override {
+        if(not leave_process_) {
+            return;
+        }
+        connector_.reset();
+        Gem::Common::removeRunDirectoriesNow();
+        if(options_.before_leaving_process) {
+            options_.before_leaving_process();
+        }
+        std::cout.flush();
+        std::cerr.flush();
+        // NOLINTNEXTLINE(concurrency-mt-unsafe): the process ends here on purpose
+        std::quick_exit(EXIT_SUCCESS);
+    }
+
+    //-------------------------------------------------------------------------
+    /**
      * @brief Asks the connector for a connection (io thread, or run_() before the io context
      * runs).
      */
@@ -377,6 +416,7 @@ private:
         if(how == GPeerClose::RUN_ENDED) {
             // No result is needed any more: nothing is sent, evaluated or kept
             run_over_ = true;
+            run_announced_ = true;
             this->flagCloseRequested();
             GEM_LOGGER << options_.name << ": the server announced the end of the run" << '\n'
                        << GEM_LOGGING;
@@ -957,7 +997,18 @@ private:
                 );
                 return;
             }
-            GEM_LOGGER << self->options_.name << ": the run is over and " << self->computing_
+            if(self->run_announced_) {
+                // The server ended the run: the results are not needed, and ending is no failure.
+                // run() returns on its own thread, which leaves the process (run_())
+                GEM_LOGGER << self->options_.name << ": the run has ended; " << self->computing_
+                           << " evaluation(s) whose results are not needed any more still run "
+                           << "and cannot be stopped, so the client ends its process" << '\n'
+                           << GEM_LOGGING;
+                self->leave_process_ = true;
+                self->io_context_.stop();
+                return;
+            }
+            GEM_LOGGER << self->options_.name << ": the server was lost and " << self->computing_
                        << " evaluation(s) still run, which cannot be stopped: the client ends "
                        << "its process" << '\n'
                        << GEM_LOGEXIT(EXIT_FAILURE);
@@ -1032,7 +1083,10 @@ private:
     bool contact_on_connection_ = false;  ///< The HELLO has arrived on the current connection
     bool contact_ever_ = false;           ///< A HELLO has arrived on some connection
     bool program_unchecked_told_ = false; ///< The log has said that the program is not checked
-    bool run_over_ = false; ///< The client knows that the run is over (see the class, "End")
+    bool run_over_ = false;      ///< The client knows that the run is over (see the class, "End")
+    bool run_announced_ = false; ///< The server announced the end of the run (RUN_ENDED)
+    /// The run has ended and an evaluation cannot be stopped: run() leaves the process
+    bool leave_process_ = false;
     clock::time_point run_started_at_;   ///< When run_() began
     clock::time_point last_contact_end_; ///< The end of the last connection with contact
     Gem::Common::Concurrency::GBackoff pauses_{

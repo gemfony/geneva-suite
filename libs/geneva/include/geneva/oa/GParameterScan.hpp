@@ -248,8 +248,12 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
     bool scan_sigma_absolute = false;
     /// Mode AROUND_START: the probability with which each boolean parameter is flipped (in [0, 1])
     double scan_flip_probability = 0.1;
-    /// How often a failed evaluation is evaluated again before the run ends
-    std::size_t max_failed_retries = 0;
+    /**
+     * How slow, missing and failed evaluations are treated: the grid preset, in every scan mode --
+     * a point is waited for, copied once when it is overdue and then given up as a gap of the scan,
+     * which its result fills when it comes
+     */
+    Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::grid();
 
     /**
      * @brief The description of the settings: the base's and this struct's
@@ -309,12 +313,7 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
                     "AROUND_START: the probability with which each boolean parameter is\n"
                     "flipped"
                 ),
-                setting(
-                    "max_failed_retries",
-                    &S::max_failed_retries,
-                    "0: the first failure ends the run. How often a failed evaluation is\n"
-                    "evaluated again before the run ends"
-                )
+                Gem::Common::settingBlock("submission", &S::submission)
             )
         );
     }
@@ -483,21 +482,20 @@ protected:
 
 private:
     /**
-     * @brief Needs every value: it submits by the all-values preset, a failed evaluation evaluated
-     * again up to max_failed_retries times (a setting).
-     * @return The all-values submission policy
+     * @brief A point without a result does not end the scan: it is a gap, and its result reaches
+     * the archive when it comes
+     * @return false
      */
-    Gem::Courtier::GSubmissionPolicy getSubmissionPolicy_() const override {
-        auto policy = Gem::Courtier::GSubmissionPolicy::allValues();
-        policy.max_failed_retries = settings_.max_failed_retries;
-        return policy;
+    [[nodiscard]] bool needsEveryValue_() const override {
+        return false;
     }
 
     /**
-     * @brief A slot without an evaluated individual ends this algorithm early
+     * @brief A point without a result is a gap of the scan, never filled with a copy of another
+     * point (evaluatePopulation_() takes it out of the population)
      * @return true
      */
-    [[nodiscard]] bool needsEveryValue_() const override {
+    [[nodiscard]] bool leavesGaps_() const override {
         return true;
     }
 
@@ -585,6 +583,8 @@ private:
     }
 
     bool cycle_logic_halt_ = false; ///< Whether the scan has visited its last point
+    /// transient: the points of this run without a result so far (gaps that a late value may fill)
+    std::size_t n_open_gaps_ = 0;
 
     std::vector<ScanAxis<bool>> b_axes_;         ///< The scanned boolean parameters
     std::vector<ScanAxis<std::int32_t>> i_axes_; ///< The scanned integer parameters

@@ -28,11 +28,13 @@
  ********************************************************************************/
 
 // Standard headers go here
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <functional>
 #include <future>
 #include <memory>
 #include <new>
@@ -688,4 +690,36 @@ TEST_CASE(
     CHECK(threw);
     CHECK(running_at_exit == 0); // no task of the call ran on after it had left
     pool.wait();
+}
+
+/******************************************************************************/
+// The reporting form of blocking_for_each calls its function on the waiting thread while the batch
+// runs, with the number of elements not finished: first at once, then after each interval it
+// returns. Guards against a long batch on a local pool that cannot say that it still runs.
+TEST_CASE(
+    "GThreadPool::blocking_for_each reports while it waits for the batch",
+    "[concurrency][threadpool]"
+) {
+    GThreadPool pool(2);
+    std::vector<int> data(4, 0);
+    std::vector<std::size_t> open_seen;
+    const auto waiting = std::this_thread::get_id();
+    bool on_waiting_thread = true;
+    pool.blocking_for_each(
+        std::span<int>(data),
+        [](int &x) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(150));
+            x = 1;
+        },
+        [&](std::size_t open) {
+            open_seen.push_back(open);
+            on_waiting_thread = on_waiting_thread && std::this_thread::get_id() == waiting;
+            return std::chrono::milliseconds(20);
+        }
+    );
+    CHECK(std::ranges::all_of(data, [](int x) { return x == 1; }));
+    REQUIRE(open_seen.size() >= 3);
+    CHECK(open_seen.front() == 4);
+    CHECK(on_waiting_thread);
+    CHECK(std::ranges::is_sorted(open_seen, std::ranges::greater{}));
 }

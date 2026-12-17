@@ -48,16 +48,6 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 
 /******************************************************************************/
 /**
- * @brief This random search wants every value of its population: it submits by the all-values preset.
- *
- * @return The all-values submission policy
- */
-Gem::Courtier::GSubmissionPolicy GRandomSearch::getSubmissionPolicy_() const {
-    return Gem::Courtier::GSubmissionPolicy::allValues();
-}
-
-/******************************************************************************/
-/**
  * @brief The per-iteration business logic: re-randomize the whole population, evaluate it, report the best.
  *
  * @return A tuple holding the raw and transformed fitness of the best individual found this iteration
@@ -78,7 +68,7 @@ Fitness GRandomSearch::cycleLogic_() {
 /******************************************************************************/
 /**
  * @brief Triggers fitness calculation of the whole population through the process consumer. The
- * consumer evaluates the batch by the submission policy (getSubmissionPolicy_()); an individual
+ * consumer evaluates the batch by the submission policy of the settings (submission); an individual
  * without a result ends the algorithm early (needsEveryValue_()).
  */
 void GRandomSearch::evaluatePopulation_() {

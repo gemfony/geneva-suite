@@ -378,15 +378,6 @@ protected:
      */
     void fixAfterJobSubmission();
 
-    /**
-     * @brief The EA reuses late returns: an asynchronously-returned child is admitted as an extra
-     * candidate and kept only if the subsequent selection finds it competitive.
-     * @return true (mu/lambda algorithms reap late returns)
-     */
-    bool reapsLateReturns() const override {
-        return true;
-    }
-
     /** @brief Increases the population size if requested by the user */
     void performScheduledPopulationGrowth();
     /**

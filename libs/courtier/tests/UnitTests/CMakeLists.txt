@@ -328,8 +328,9 @@ ENDFOREACH()
 
 # The end grace of a networked client: once the run is over, a client waits a second for its
 # running evaluation, then asks its external programs to stop -- the program ends and run() returns
-# -- and ends its process if a function in it still runs (exit code 1, after the grace and the
-# time an external program is given to end).
+# -- and ends its process if a function in it still runs, after the grace and the time an external
+# program is given to end: with exit code 0 after the announced end of the run, 1 after its server
+# was lost.
 ADD_EXECUTABLE(GCourtierClientEndGraceExerciser GCourtierClientEndGraceExerciser.cpp)
 TARGET_LINK_LIBRARIES(GCourtierClientEndGraceExerciser ${LIBRARIES_TO_LINK})
 INSTALL(TARGETS GCourtierClientEndGraceExerciser
@@ -377,13 +378,34 @@ GEM_TEST_SIZE(GCourtierClientStop M)
 ADD_TEST(NAME GCourtierClientEndGrace_function
 		COMMAND ${CMAKE_COMMAND}
 			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=function"
-			-DEXPECT_EXIT=1
-			"-DEXPECT=their external programs are asked to stop;which cannot be stopped: the client ends its process"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=their external programs are asked to stop;whose results are not needed any more still run"
 			"-DREFUSE=the client returned"
 			-DLIMIT=60
 			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
 SET_TESTS_PROPERTIES(GCourtierClientEndGrace_function PROPERTIES LABELS "courtier")
 GEM_TEST_SIZE(GCourtierClientEndGrace_function M)
+# A client that leaves its process after the end of the run first writes its last lines and removes
+# the run directories of its evaluations
+ADD_TEST(NAME GCourtierClientEndGrace_function-child
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=function-child"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=the evaluation's run directory;the child left no run directory"
+			-DLIMIT=60
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GCourtierClientEndGrace_function-child PROPERTIES LABELS "courtier")
+GEM_TEST_SIZE(GCourtierClientEndGrace_function-child M)
+ADD_TEST(NAME GCourtierClientEndGrace_function-lost
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=function-lost"
+			-DEXPECT_EXIT=1
+			"-DEXPECT=the run is taken for over;the server was lost and"
+			"-DREFUSE=the client returned"
+			-DLIMIT=60
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GCourtierClientEndGrace_function-lost PROPERTIES LABELS "courtier")
+GEM_TEST_SIZE(GCourtierClientEndGrace_function-lost M)
 
 # The MPI consumer fixes its rank layout at launch, so it is exercised as a multi-process program
 # under mpirun (1 master + 2 workers, unless an entry says otherwise) rather than as an in-process

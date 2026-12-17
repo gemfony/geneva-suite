@@ -153,6 +153,21 @@
         "default": true,
         "value": true
     },
+    "on_unresolved": {
+        "comment": [
+            "What happens when the algorithm cannot go on with a submission (an evaluation",
+            "it needs is missing after its retries and copies, or nothing of a submission",
+            "could be evaluated). Options",
+            "END_ALGORITHM: the algorithm ends early and hands its best on",
+            "END_RUN: the run ends with an error that says what was observed"
+        ],
+        "names": [
+            "END_ALGORITHM",
+            "END_RUN"
+        ],
+        "default": "END_ALGORITHM",
+        "value": "END_ALGORITHM"
+    },
     "n_simplices": {
         "comment": [
             "The number of simultaneous Nelder-Mead simplices"
@@ -204,12 +219,77 @@
         "default": 0,
         "value": 0
     },
-    "max_failed_retries": {
-        "comment": [
-            "0: the first failure ends the run. How often a failed evaluation is",
-            "evaluated again before the run ends"
-        ],
-        "default": 0,
-        "value": 0
+    "submission": {
+        "min_returned_share": {
+            "comment": [
+                "The share of a batch that must be back before it may close (1: all), in ]0, 1].",
+                "Below 1 a batch also closes when its time limit has passed AND this share is back"
+            ],
+            "default": 1E0,
+            "value": 1E0
+        },
+        "overdue_basis": {
+            "comment": [
+                "The figure of the recent return times an item is compared with: LONGEST,",
+                "MEDIAN or MEAN"
+            ],
+            "names": [
+                "LONGEST",
+                "MEDIAN",
+                "MEAN"
+            ],
+            "default": "LONGEST",
+            "value": "LONGEST"
+        },
+        "overdue_factor": {
+            "comment": [
+                "An item is overdue after this times the basis (> 0)"
+            ],
+            "default": 3E0,
+            "value": 3E0
+        },
+        "overdue_after": {
+            "comment": [
+                "null: the estimate from the return times. A time in milliseconds after which an",
+                "item is overdue; an item still open after its copies at that time is given up"
+            ],
+            "default": null,
+            "value": null
+        },
+        "max_copies": {
+            "comment": [
+                "0: none. The copies of an overdue item that go to a free client, one after",
+                "another; the first result counts"
+            ],
+            "default": 1,
+            "value": 1
+        },
+        "on_copies_used_up": {
+            "comment": [
+                "What happens when the copies are used up: WAIT, with a log line at intervals, or",
+                "GIVE_UP: the batch returns without the item"
+            ],
+            "names": [
+                "WAIT",
+                "GIVE_UP"
+            ],
+            "default": "WAIT",
+            "value": "WAIT"
+        },
+        "max_failed_retries": {
+            "comment": [
+                "0: none. How often an item whose evaluation reported an error is evaluated again"
+            ],
+            "default": 0,
+            "value": 0
+        },
+        "keep_late_returns": {
+            "comment": [
+                "Whether a result that comes back after its batch closed is kept for the",
+                "algorithm"
+            ],
+            "default": false,
+            "value": false
+        }
     }
 }

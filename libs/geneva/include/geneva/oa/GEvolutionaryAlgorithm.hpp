@@ -478,15 +478,6 @@ private:
     /** @brief We submit individuals to the process consumer and wait for processed items */
     void evaluatePopulation_() override;
 
-    /**
-     * @brief Submits by the policy of its settings (submission, the population preset unless
-     * changed)
-     * @return The submission policy of the settings
-     */
-    Gem::Courtier::GSubmissionPolicy getSubmissionPolicy_() const override {
-        return settings_.submission;
-    }
-
     /** @brief Evaluates the population's [start, end) range and returns the outcome of every slot. */
     virtual Gem::Courtier::GBatchOutcome
     evaluatePopulationRange_(std::size_t start, std::size_t end);

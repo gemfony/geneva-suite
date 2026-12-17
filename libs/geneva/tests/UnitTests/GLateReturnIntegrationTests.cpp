@@ -58,6 +58,7 @@
 #include "common/GScopeExitT.hpp"
 #include "courtier/GConsumerRegistry.hpp"
 #include "courtier/GCourtierEnums.hpp" // SUBMISSION_UUID_TYPE
+#include "courtier/GSlotOutcome.hpp"   // GBatchOutcome
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
@@ -406,4 +407,66 @@ TEST_CASE("an algorithm that ends early hands its best known on", "[oa][earlyend
         REQUIRE(population.size() == 1);
         CHECK(population.front()->is_due_for_processing());
     }
+}
+
+/******************************************************************************/
+// A population algorithm fills the slots without a result with copies of the evaluated individuals
+// of the submission, taken in turn. Guards against every gap holding a copy of one individual,
+// which would crowd the next selection with a single genome.
+TEST_CASE("the slots without a result hold copies of different evaluated ones", "[oa][fill]") {
+    OA::GEvolutionaryAlgorithm ea;
+    std::vector<std::unique_ptr<GGenome>> items;
+    for(const double value : {1., 2.}) {
+        auto ind = std::make_unique<GLRSphere>();
+        ind->setParameterValues<double>(std::vector<double>{value, value});
+        ind->process();
+        items.push_back(std::move(ind));
+    }
+    Gem::Courtier::GBatchOutcome outcome;
+    outcome.slots.resize(6);
+    for(std::size_t k = 2; k < 6; ++k) {
+        items.push_back(makeUnprocessed(uuid(60 + k, 60 + k)));
+        outcome.slots[k].state = Gem::Courtier::SlotState::OUTSTANDING;
+    }
+    GOptimizationAlgorithmBaseTestAccess::settleOutcome(ea, items, 0, outcome);
+    std::multiset<double> held;
+    for(std::size_t k = 2; k < 6; ++k) {
+        REQUIRE(items[k]->is_processed());
+        CHECK(items[k]->isSubstitute());
+        held.insert(items[k]->parameterValues<double>().front());
+    }
+    CHECK(held.count(1.) == 2);
+    CHECK(held.count(2.) == 2);
+}
+
+/******************************************************************************/
+// An individual that may not be replaced (an EA's parent) is replaced all the same when it did not
+// come back in time -- its result may still arrive -- and ends the algorithm only when its
+// evaluation reported an error. Guards against an EA that ends in its first iteration because a
+// parent is slow.
+TEST_CASE("an outstanding parent is replaced and one that reported an error ends", "[oa][fill]") {
+    OA::GEvolutionaryAlgorithm ea;
+    const auto submission = [](Gem::Courtier::SlotState parent_state) {
+        std::vector<std::unique_ptr<GGenome>> items;
+        items.push_back(makeUnprocessed(uuid(70, 70)));
+        items.front()->setSubstitutable(false);
+        items.push_back(makeProcessed(uuid(71, 71)));
+        Gem::Courtier::GBatchOutcome outcome;
+        outcome.slots.resize(2);
+        outcome.slots[0].state = parent_state;
+        return std::make_pair(std::move(items), outcome);
+    };
+    auto [outstanding, outstanding_outcome] = submission(Gem::Courtier::SlotState::OUTSTANDING);
+    GOptimizationAlgorithmBaseTestAccess::settleOutcome(ea, outstanding, 0, outstanding_outcome);
+    CHECK(outstanding[0]->isSubstitute());
+
+    auto [errored, errored_outcome] = submission(Gem::Courtier::SlotState::ERROR_REPORTED);
+    bool ended = false;
+    try {
+        GOptimizationAlgorithmBaseTestAccess::settleOutcome(ea, errored, 0, errored_outcome);
+    }
+    catch(...) { // the signal of an early end, which only the algorithm's run loop names
+        ended = true;
+    }
+    CHECK(ended);
 }

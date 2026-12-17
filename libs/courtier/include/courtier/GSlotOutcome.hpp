@@ -92,6 +92,12 @@ struct GSlotOutcome {
  */
 struct GBatchOutcome {
     std::vector<GSlotOutcome> slots; ///< One entry per slot of the batch
+    /**
+     * Whether the wait for the batch was ended by its producer's wait end (a stop request, a
+     * deadline, a termination file; GSubmissionPolicy::wait_end) while slots were open: the slots
+     * without a result are no sign of trouble with their evaluation
+     */
+    bool wait_ended = false;
 
     /**
      * @brief The number of slots in a state
@@ -180,6 +186,7 @@ struct GSlotReport {
     std::chrono::duration<double> duration{};        ///< A returned slot: how long it took
     std::chrono::duration<double> outstanding_for{}; ///< An outstanding slot: how long it is out
     std::size_t copies = 0;                          ///< An outstanding slot: its copies
+    bool given_up = false; ///< An outstanding slot: the consumer gave it up after its copies
 };
 
 /******************************************************************************/

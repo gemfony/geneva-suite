@@ -740,24 +740,45 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `--beast_`, `--mqtt_`, `--mpi_` + `ping_interval`, `prefetch_depth`, `parallel_evaluations`, `first_contact_limit`, `reconnect_limit`, `serialization_mode` | the same without prefix: `--ping_interval`, ... |
   | `--beast_ip`, `--beast_port`, `--beast_listen_address`, `--beast_verbose_control_frames` | `--websocket_ip`, `--websocket_port`, `--websocket_listen_address`, `--websocket_verbose_control_frames` |
   | `GNetworkedConsumer.json`: `reclaim_lease_ms`, `give_up_window_ms` | gone; the algorithm's `submission` block (see "Failing clients" below) |
-  | an algorithm's `late_return_ttl`, `late_return_cap_factor` | the networked consumer's `late_return_max_age`, `late_return_capacity_factor` |
+  | an algorithm's `late_return_ttl`, `late_return_cap_factor` | the networked consumer's `late_return_capacity_factor` (late returns no longer age) |
   | `GNetworkedTimeoutConfig`, `applyTimeoutConfig()`, `NETWORKED_CONSUMER_CONFIG_FILE` | `GNetworkedConsumerConfig` (the base of the networked consumers' structs), `applyNetworkedConfig()`, each struct's `CONFIG_FILE` |
   | `GBaseConsumerT::enableLateReturns(cap, ttl_rounds)`, `getLateReturns()` | gone; late returns are kept per submitter by its policy, `getLateReturns(submitter)` |
 - **Failing clients: the time limits are the algorithm's.** A lost client is noticed by its
   connection (every transport keeps signs of life), and what it held is handed out again at once.
   For a client that hangs inside an evaluation while its process answers, a networked consumer
-  measures the return times of each submitter (a sliding window, from the first hand-out of an
-  item to its result) and calls an item overdue after a factor times their longest, median or
-  mean, never below two keep-alive intervals; before the first results there is no limit. What
-  happens then is the submitter's policy, `GSubmissionPolicy`, a block `submission` of the settings
-  of CGD and the EA (the other algorithms keep their preset for now): an overdue item goes out as
-  a copy, one at a time, up to `max_copies`, the first result counts, and then the consumer waits
-  and says so at intervals (the all-values preset); a population batch closes when at least
-  `min_returned_share` is back and every open item has been handed out and is overdue (the
-  population preset). The old keys `reclaim_lease` and `give_up_window` are gone (a file that holds
-  them is refused), and so are the treatments `adaptive` / `fixed` / `wait_indefinitely` of 1.x.
-  A client ends `client_end_grace` (60 s) after it knows the run is over, if an evaluation still
-  runs; an external program can be ended by an `output_silence_limit`.
+  measures the return times of each submitter (a sliding window of at least 100 and at least the
+  submitter's largest batch, from the first hand-out of an item to its result) and calls an item
+  overdue after a factor times their longest, median or mean. There is no limit before the
+  submitter has completed a batch or half of its largest batch has come back, and no limit is below
+  two keep-alive intervals: with websocket's default `--ping_interval` of 15 s that is 30 s, so for
+  evaluations far below 30 s the time rules do not act, and a hanging client whose process answers
+  costs one wait of about 30 s; a lower ping interval shortens it. What happens is the submitter's
+  policy, `GSubmissionPolicy`, a block `submission` of every algorithm's settings (settable in the
+  file entry by entry or in code as a whole struct; it belongs to the job, so a resumed run keeps
+  its job's). Three presets: `allValues()` (CGD, Nelder-Mead, and the population algorithms that
+  take no late result -- generalized annealing, PSO 2011, sep-CMA-ES, ant colony): the batch waits
+  for all, an item overdue after 3 x the longest return time goes out once as a copy to another
+  client (never to the one that holds it, and after the items that have not left yet), and then
+  the consumer waits, with one line about the wait at a growing interval; `population()` (the EA
+  and its relatives, the swarm): a batch closes once 90 % of it is evaluated and every open item is
+  overdue after 3 x the median, the open items' results come later as late returns, which only
+  this run takes; `grid()` (the parameter scan, in every mode): as all values, but an item is given
+  up after its copy, and the scan goes on with a logged gap that the late result fills. A batch may
+  close early only when its submitter keeps late returns. The numbers were measured with up to
+  400 websocket clients (a share of 0.9 went on about ten times faster than waiting for all and
+  lost no result; one copy recovered a hanging client every time, more only copied slow items).
+  Further fields: `overdue_after` (a time the user states; it replaces the estimate and gives an
+  item up after its copies), `on_copies_used_up` (`WAIT` or `GIVE_UP`) and `max_failed_retries`.
+  The wait for a batch also ends at a stop request, the termination file and the end of
+  `max_duration`: the algorithm then halts with its final checkpoint. The old keys
+  `reclaim_lease` and `give_up_window` are gone (a file that holds them is refused), and so are
+  `late_return_max_age` (late returns no longer age; the store's capacity bounds them) and the
+  treatments `adaptive` / `fixed` / `wait_indefinitely` of 1.x. A client ends `client_end_grace`
+  (60 s) after it knows the run is over, if an evaluation still runs: an external program is asked
+  to stop (the program backend's and the external evaluator's end at a stop request by default,
+  `end_on_stop_request`); a function in the process cannot be stopped, so the process leaves with
+  exit code 0 after an announced end (an MPI rank finalizes MPI first, so the job ends with 0) and
+  with 1 when the server was lost. An external program can be ended by an `output_silence_limit`.
 - **A websocket client that finds no work waits at the server instead of polling.**
   The server keeps the request and answers it when an item becomes available; one waiting client
   is woken per item, the one that has waited longest first. A client thus gets its next item as
@@ -890,18 +911,25 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   the item, as it does for any failed evaluation.
 - **The consumer executes, the algorithm decides.** `processBatch()` returns a `GBatchOutcome`: per
   slot evaluated, error reported (each attempt with its message, exit status or signal, the end of
-  the program's output and its duration) or outstanding. A batch of which nothing could be
-  evaluated is evaluated once more. `SubmissionStatus`, `OnUnresolved`, the clone template,
-  `max_resubmissions` and the old presets of `GSubmissionPolicy` are gone. The algorithm base
-  settles the outcome: an algorithm that needs every value (CGD, Nelder-Mead, the scan) ends early
-  at a slot without a result and hands its evaluated individuals and its best on; a population
-  algorithm (the meta-EA included) fills such a slot -- outstanding or error reported -- with a
-  copy of an evaluated sibling, marked as a substitute (`GProcessable::isSubstitute()`); a slot
-  whose item may not be substituted (`setSubstitutable(false)`, the EA's parents) and a submission
-  of which nothing could be evaluated end the algorithm early, never the process. The algorithms'
-  own code for failed items is gone (`requireCompleteEvaluation_()`, `discardUnusableItems_()`, the
-  failed-vertex case of Nelder-Mead). Nelder-Mead and the parameter scan have a setting
-  `max_failed_retries`; for CGD and the EA it is `submission.max_failed_retries`.
+  the program's output and its duration -- also for a call of the program backend that failed as a
+  whole), outstanding or given up, and whether a halt criterion ended the wait. A call of a batch
+  backend that throws is made once more by the batch consumer; an item is retried only by its
+  policy's `max_failed_retries` (Nelder-Mead's and the scan's own keys of that name moved into the
+  block). `SubmissionStatus`, `OnUnresolved::CLONE`, the clone template, `max_resubmissions`,
+  `getSubmissionPolicy_()`, `reapsLateReturns()` and the old presets of `GSubmissionPolicy` are gone.
+  The algorithm base settles the outcome: an algorithm that needs every value (CGD, Nelder-Mead)
+  ends early at a slot without a result and hands its evaluated individuals and its best on --
+  or, with the setting `on_unresolved` `END_RUN`, ends the run with an error; a population algorithm
+  (the meta-EA included) fills such a slot with a copy of an evaluated sibling, the siblings taken in
+  turn, marked as a substitute (`GProcessable::isSubstitute()`); the scan leaves it as a gap. An
+  item that may not be substituted (`setSubstitutable(false)`, the EA's parents) ends the algorithm
+  early only when its evaluation reported an error; one that is merely late is replaced. A
+  submission of which nothing could be evaluated ends the algorithm early, never the process.
+  GOptimizer records every algorithm of its chain that ended early (`earlyEnds()`) and names them
+  at the end of the run. Late returns that duplicate a result that came in time are counted apart
+  (`lateDuplicateCount()`) from those that are lost. The algorithms' own code for failed items is
+  gone (`requireCompleteEvaluation_()`, `discardUnusableItems_()`, the failed-vertex case of
+  Nelder-Mead).
 - **Several submitters may use the batch consumer at once**; their batches are queued to one
   evaluation thread.
 - **The batch path keeps the processing contract of a CPU consumer.** A marshaller begins each

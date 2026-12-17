@@ -102,6 +102,12 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
     double alpha = 0.95; ///< The factor per step of the GEOMETRIC schedule, in ]0,1[
 
     /**
+     * How slow, missing and failed evaluations are treated (the all-values preset: the algorithm
+     * takes no late results, so it waits for every one)
+     */
+    Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::allValues();
+
+    /**
      * @brief The description of the settings: the base's and this struct's
      * @return A tuple of the entries
      */
@@ -155,7 +161,8 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
                     &S::alpha,
                     "The factor by which the GEOMETRIC schedule lowers the visiting\n"
                     "temperature per step, in ]0,1["
-                )
+                ),
+                Gem::Common::settingBlock("submission", &S::submission)
             )
         );
     }

@@ -34,6 +34,8 @@
 #include "geneva/GNamespaceAliases.hpp"
 
 // Standard header files go here
+#include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -64,6 +66,19 @@ namespace Gem::Geneva {
 
 /******************************************************************************/
 // Default values for the variables used by the optimizer
+
+/******************************************************************************/
+/**
+ * @brief An algorithm of a chain that ended early (GOptimizer::earlyEnds())
+ */
+struct GEarlyEnd {
+    std::string algorithm;   ///< The mnemonic of the algorithm
+    std::size_t position{0}; ///< Its position in the chain (from 0)
+    std::uint32_t iteration{
+        0
+    }; ///< The iteration in which it ended (one past its last complete one)
+    std::string reason; ///< Why, in the words of the outcome of its submission
+};
 
 /******************************************************************************/
 /**
@@ -141,6 +156,16 @@ public:
      */
     //! [coding-naming-example#1]
     [[nodiscard]] bool copyBestIndividualsOnly() const;
+
+    /**
+     * @brief The algorithms of the last run's chain that ended early, in the order of the chain:
+     * each handed its best on (to the next algorithm, or as the result) instead of running to its
+     * halt criteria. The run's final report names them as well.
+     * @return The early ends; empty if every algorithm ran to its end
+     */
+    [[nodiscard]] const std::vector<GEarlyEnd> &earlyEnds() const noexcept {
+        return early_ends_;
+    }
     //! [coding-naming-example#1]
 
     /**
@@ -333,6 +358,9 @@ private:
      * algorithms of the chain, the last algorithm's individuals after it (see size())
      */
     std::vector<std::shared_ptr<Genome::GGenome>> seeds_;
+
+    /// transient: the algorithms of the last run's chain that ended early (earlyEnds())
+    std::vector<GEarlyEnd> early_ends_;
 
     //---------------------------------------------------------------------------
     // Internal parameters

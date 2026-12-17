@@ -34,6 +34,7 @@
 #include "geneva/GNamespaceAliases.hpp"
 
 // Standard header files go here
+#include <array>
 #include <chrono>
 #include <concepts>
 #include <cstdint>
@@ -99,6 +100,24 @@ using Gem::Common::operator>>;
 
 // Forward declaration
 class GAdaptionConfig;
+
+/******************************************************************************/
+/**
+ * @brief What happens when an algorithm cannot go on with a submission: one that needs every value
+ * has a slot without a result after its retries and copies, or nothing of a submission could be
+ * evaluated at all
+ */
+enum class OnUnresolved : Gem::Common::ENUMBASETYPE {
+    END_ALGORITHM = 0, ///< The algorithm ends early and hands its best on (to the next of a chain)
+    END_RUN = 1        ///< The run ends: optimize() throws with what was observed
+};
+
+/** @brief The names of the actions, as a configuration file holds them */
+constexpr auto gem_enum_names(OnUnresolved) {
+    return std::to_array<std::pair<OnUnresolved, std::string_view>>(
+        {{OnUnresolved::END_ALGORITHM, "END_ALGORITHM"}, {OnUnresolved::END_RUN, "END_RUN"}}
+    );
+}
 
 /******************************************************************************/
 /**
@@ -169,6 +188,8 @@ struct GOptimizationAlgorithmSettings {
     Gem::Common::GHmsDuration min_duration{};
     /// Whether the reason for the end of a run is emitted
     bool emit_termination_reason = true;
+    /// What happens when the algorithm cannot go on with a submission (OnUnresolved)
+    OnUnresolved on_unresolved = OnUnresolved::END_ALGORITHM;
 
     /**
      * @brief The description of the settings (the keys of the configuration file)
@@ -291,6 +312,15 @@ struct GOptimizationAlgorithmSettings {
                 "emit_termination_reason",
                 &S::emit_termination_reason,
                 "Whether the reason for the termination is emitted (true / false)"
+            ),
+            setting(
+                "on_unresolved",
+                &S::on_unresolved,
+                "What happens when the algorithm cannot go on with a submission (an evaluation\n"
+                "it needs is missing after its retries and copies, or nothing of a submission\n"
+                "could be evaluated). Options\n"
+                "END_ALGORITHM: the algorithm ends early and hands its best on\n"
+                "END_RUN: the run ends with an error that says what was observed"
             )
         );
     }
@@ -424,7 +454,9 @@ private:
      * best-so-far records, the stall counter, the worst known valid evaluations, and the search
      * state and search parameters of the derived algorithms. What the job that resumes it is to do
      * with that state comes from that job's own configuration: these halt criteria, checkpoint
-     * settings, threads, report interval and termination messages. Kept from the checkpoint
+     * settings, threads, report interval, termination messages and the submission policy (how
+     * slow, missing and failed evaluations are treated depends on where the job runs). Kept from
+     * the checkpoint
      * instead, a resumed run could not be given a higher iteration limit, nor write its checkpoints
      * elsewhere. The pluggable optimization monitors belong to the job as well: those registered
      * before the load stay, those of the checkpoint are dropped -- else GOptimizer, which registers
@@ -455,6 +487,8 @@ private:
             settings.n_adaption_threads,
             settings.report_interval,
             settings.emit_termination_reason,
+            settings.on_unresolved,
+            self.submissionPolicy_(),
             self.pluggable_monitors_cnt_
         );
     }
@@ -640,6 +674,16 @@ public:
      * @brief Checks whether the optimization process has been halted.
      */
     [[nodiscard]] bool halted() const;
+
+    /**
+     * @brief Why the last run of this algorithm ended early -- a submission it could not go on
+     * with (see the setting on_unresolved), or a halt criterion that ended the wait before an
+     * iteration could be kept -- in the words of the outcome
+     * @return The reason; not set if the run did not end early
+     */
+    [[nodiscard]] std::optional<std::string> earlyEnd() const {
+        return early_end_;
+    }
 
     /** @brief Resets the class to the state before the optimize call. */
     void resetToOptimizationStart();
@@ -854,14 +898,21 @@ protected:
 
     /**
      * @brief Settles the slots of a submission that hold no evaluated individual (see
-     * Gem::Courtier::GBatchOutcome). If no individual of the submission is evaluated, the algorithm
+     * Gem::Courtier::GBatchOutcome). When the wait was ended by a halt criterion (a stop request,
+     * the termination file, max_duration: GBatchOutcome::wait_ended), the run halts instead: an
+     * algorithm that needs every value drops the iteration and halts with the state before it,
+     * any other fills the open slots as below (with evaluated individuals from outside the
+     * submission if none of it came back) and halts after the iteration; both write their final
+     * checkpoint. Otherwise: if no individual of the submission is evaluated, the algorithm
      * ends early (never the process). An algorithm that needs every value (needsEveryValue_())
      * ends early otherwise, too. Ending early: with a message built from the outcome, handing on its
      * evaluated individuals and the best found so far (keepEvaluatedIndividuals_()). Any other
      * algorithm fills each slot without a result -- outstanding or error reported -- with a copy of
      * an evaluated individual of the same submission, marked as a substitute
-     * (GProcessable::isSubstitute()); a slot whose individual may not be substituted
-     * (GProcessable::setSubstitutable()) ends the algorithm early as well. workOn() settles its own
+     * (GProcessable::isSubstitute()); the evaluated individuals are taken in turn. A slot whose
+     * individual may not be substituted (GProcessable::setSubstitutable()) and that reported an
+     * error ends the algorithm early as well; one that is only outstanding is filled, its result
+     * may still come as a late return. workOn() settles its own
      * submissions; an algorithm that evaluates outside courtier (the meta-EA runs its individuals on
      * a pool of its own) calls it with the outcome it built.
      * @param work_items The work items the outcome belongs to
@@ -880,23 +931,47 @@ protected:
      */
     void keepEvaluatedIndividuals_();
 
+    /** @brief The late returns of @p items that are safe to integrate (getOldWorkItems()) */
+    [[nodiscard]] std::vector<std::unique_ptr<Genome::GGenome>>
+    integrableLateReturns_(std::vector<std::unique_ptr<Genome::GGenome>> items) const;
+
+    /**
+     * @brief The halt of an iteration whose wait a halt criterion ended: back to the state before
+     * it, if there is one, else with what was evaluated (never an early end)
+     */
+    bool haltMidIteration_(std::unique_ptr<GOptimizationAlgorithmBase> &before_iteration);
+
+    /** @brief Ends the run instead of the algorithm if on_unresolved says END_RUN */
+    void endRunIfAsked_(const std::string &reason) const;
+
     /**
      * @brief Whether this run ended early, since a submission could not be evaluated in full
      * (settleOutcome_()); a derived class's finalize() skips work that needs the full population
      * @return true if it ended early
      */
     [[nodiscard]] bool endedEarly() const noexcept {
-        return ended_early_;
+        return early_end_.has_value();
     }
 
     /**
      * @brief Whether this algorithm needs every value of a submission to go on (a gradient descent,
-     * the simplex of Nelder-Mead, a scan): a slot without an evaluated individual then ends it early
+     * the simplex of Nelder-Mead): a slot without an evaluated individual then ends it early
      * (settleOutcome_()). Default: false -- a population-based algorithm goes on with copies of
-     * evaluated siblings in such slots.
+     * evaluated siblings in such slots, a parameter scan with gaps (leavesGaps_()).
      * @return true if the algorithm needs every value
      */
     [[nodiscard]] virtual bool needsEveryValue_() const {
+        return false;
+    }
+
+    /**
+     * @brief Whether this algorithm leaves a slot without an evaluated individual as a gap instead
+     * of filling it with a copy of an evaluated one (settleOutcome_()): a parameter scan, whose
+     * results must hold each point once and as it was evaluated. Such an algorithm takes the gaps
+     * out of its population itself. Default: false.
+     * @return true if it leaves gaps
+     */
+    [[nodiscard]] virtual bool leavesGaps_() const {
         return false;
     }
 
@@ -912,25 +987,19 @@ protected:
      *  - LINEAGE de-duplication: a return whose stable per-individual submission UUID is already
      *    represented in the live population or duplicated within this batch (two hand-outs of one
      *    individual, both returning late) is dropped, so a lineage is never counted twice.
-     * How old a late return may be is the consumer's (late_return_max_age, counted in this run's own
-     * batches). The remaining reaping policy (personality re-stamping, neighborhood handling) stays
+     * How many late returns are kept is the consumer's (late_return_capacity_factor). The remaining
+     * reaping policy (personality re-stamping, neighborhood handling) stays
      * in the calling algorithm.
      */
     [[nodiscard]] std::vector<std::unique_ptr<Genome::GGenome>> getOldWorkItems() const;
 
     /**
-     * @brief Whether this algorithm reuses late returns -- results that arrived after their submission
-     *  batch had closed. Default: FALSE; the default submission policy (getSubmissionPolicy_()) then
-     *  keeps no late returns on this algorithm's behalf. Population-based algorithms whose selection
-     *  can absorb an extra candidate (the EA via GParentChildAlgorithm, and the swarm algorithm)
-     *  override this to true. Algorithms whose population is bound to the current iteration --
-     *  gradient descent's finite-difference stencil -- or walked as an ordered grid (parameter scan)
-     *  leave it false.
-     * @return true if the algorithm reaps and integrates late returns
+     * @brief As getOldWorkItems(), but waits first, up to one time limit of this run's submission
+     * policy (and its wait end), for late returns: for an algorithm that is about to end with
+     * results still out (a scan's last batch)
      */
-    [[nodiscard]] virtual bool reapsLateReturns() const {
-        return false;
-    }
+    [[nodiscard]] std::vector<std::unique_ptr<Genome::GGenome>>
+    awaitOldWorkItems_(std::size_t n) const;
 
     /**
      * @brief Returns a fresh personality-traits object for this algorithm. Protected, non-virtual
@@ -1048,8 +1117,8 @@ private:
      * consumer keeps return times and late returns per submitter
      */
     Gem::Courtier::SUBMISSION_UUID_TYPE submitter_{0, 0};
-    /// transient: whether this run ended early (endedEarly())
-    bool ended_early_ = false;
+    /// transient: why this run ended early (endedEarly(), earlyEnd()); not set: it did not
+    std::optional<std::string> early_end_;
 
     /***************************************************************************/
     // Overloaded or virtual base functions
@@ -1102,17 +1171,18 @@ private:
     virtual std::size_t getNProcessableItems_() const;
 
     /**
-     * @brief The submission policy this algorithm uses when routed through courtier. Default: the
-     *  population preset (Gem::Courtier::GSubmissionPolicy::population()), keeping late returns
-     *  only for an algorithm that reaps them (reapsLateReturns()). The algorithms that need every
-     *  value (needsEveryValue_()) choose the all-values preset.
-     * @return The submission policy used for courtier submissions
+     * @brief The submission policy of this algorithm: how slow, missing and failed evaluations of
+     *  its submissions are treated. A setting of every algorithm -- the block "submission" of its
+     *  settings struct, preset by the algorithm (Gem::Courtier::GSubmissionPolicy::allValues() for
+     *  one that waits for every value, population() for one that may go on without some and takes
+     *  their late results into a later iteration). It belongs to the job: a run resumed from a
+     *  checkpoint keeps the job's (jobSettings_()). GOptimizationAlgorithmT supplies it from
+     *  settings().submission.
+     * @return The policy, to read and to change
      */
-    virtual Gem::Courtier::GSubmissionPolicy getSubmissionPolicy_() const {
-        auto policy = Gem::Courtier::GSubmissionPolicy::population();
-        policy.keep_late_returns = this->reapsLateReturns();
-        return policy;
-    }
+    [[nodiscard]] virtual Gem::Courtier::GSubmissionPolicy &submissionPolicy_() = 0;
+    /** @brief The submission policy of this algorithm, to read @return The policy */
+    [[nodiscard]] virtual const Gem::Courtier::GSubmissionPolicy &submissionPolicy_() const = 0;
 
     /**
      * @brief Retrieve a personality trait object belonging to this algorithm.
@@ -1329,6 +1399,14 @@ private:
      * consumer (GConsumerRegistry); the default one is built from Geneva's module if the process was
      * never given one.
      */
+    /**
+     * @brief What ends the wait for a submission besides its policy: the halt criteria that end a
+     * run at once (the termination file; a stop request always) and the end of max_duration once
+     * the run may halt by it
+     * @return The wait end, for the policy of a submission
+     */
+    [[nodiscard]] Gem::Courtier::WaitEnd waitEnd_() const;
+
     Gem::Courtier::GBatchOutcome workOnViaConsumer_(
         std::vector<std::unique_ptr<Genome::GGenome>> &work_items,
         std::size_t start,

@@ -35,13 +35,16 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <string_view>
 #include <utility>
 
 #include "common/GChecks.hpp"
 #include "common/GCommonEnums.hpp"
+#include "common/GCommonHelperFunctions.hpp" // modifiedAfter()
 #include "common/GSettings.hpp"
+#include "common/GStopRequest.hpp"
 #include "courtier/GCourtierEnums.hpp" // SUBMISSION_UUID_TYPE
 
 namespace Gem::Courtier {
@@ -85,6 +88,41 @@ constexpr auto gem_enum_names(OnCopiesUsedUp) {
 
 /******************************************************************************/
 /**
+ * @brief What ends the wait for a batch before its policy closes it, set by the producer for each
+ * submission (not a setting): a stop request (Gem::Common::stopRequested()), always; a deadline,
+ * such as the rest of the producer's own time limit; a file whose modification after a time ends
+ * the producer's run. A consumer that is waiting then returns, its open slots outstanding, and
+ * starts no further evaluation of the batch. Neither a stop request nor a file can wake a waiting
+ * thread, so a waiting consumer looks at least every POLL_INTERVAL.
+ */
+struct WaitEnd {
+    /// How often a waiting consumer looks whether the wait ends
+    static constexpr std::chrono::milliseconds POLL_INTERVAL{500};
+
+    /// When the wait ends (not set: no deadline)
+    std::optional<std::chrono::steady_clock::time_point> deadline;
+    /// A file whose modification after since ends the wait (not set: none)
+    std::optional<std::filesystem::path> termination_file;
+    /// The time after which a modification of termination_file counts, on the file clock
+    std::filesystem::file_time_type since;
+
+    /**
+     * @brief Whether the wait ends now
+     * @return true if a stop was requested, the deadline has passed or the termination file was
+     *         modified after since
+     */
+    [[nodiscard]] bool reached() const {
+        return Gem::Common::stopRequested() ||
+               (deadline && std::chrono::steady_clock::now() >= *deadline) ||
+               (termination_file && Gem::Common::modifiedAfter(*termination_file, since));
+    }
+
+    /** @brief Compares two wait ends @return Whether they are equal */
+    bool operator==(const WaitEnd &) const = default;
+};
+
+/******************************************************************************/
+/**
  * A submission policy tells the consumer how to treat a batch (a std::span over the submitter's
  * work items) whose evaluations are slow, missing or fail. The consumer acts by it; the submitter
  * decides what to do with the outcome of every slot (GBatchOutcome) when the call returns.
@@ -95,13 +133,26 @@ constexpr auto gem_enum_names(OnCopiesUsedUp) {
  * recent ones (overdue_basis); before the first results there is no estimate and no limit. An
  * overdue item goes to a free client as a copy, one copy after another, at most max_copies; the
  * first result counts. A batch closes when all its items are back, or, below a
- * min_returned_share of 1, when its time limit has passed AND that share is back.
+ * min_returned_share of 1, when its time limit has passed AND that share is evaluated; the results
+ * that come later are then kept for the submitter (keep_late_returns, required for such a batch).
  *
- * Two presets cover the producers of an optimization: allValues() for one that needs every value
- * (a gradient descent) and population() for one that goes on with most of a population (an
- * evolutionary algorithm). Their numbers are first choices, to be measured. An algorithm holds its
+ * Three presets cover the producers of an optimization (grid() for one that walks a grid and goes
+ * on with a gap where an item is given up): allValues() for one that needs every value
+ * (a gradient descent) or waits for every one (a population algorithm that cannot take a result
+ * of an earlier iteration) and population() for one that goes on with most of a population and
+ * takes the late results into a later iteration (an evolutionary algorithm). Their numbers were
+ * measured with networked clients (evaluations of 50 ms and 5 s mixed, a hanging client, a slow-down
+ * during the run): a share of 0.9 went on about ten times faster than waiting for all and lost no
+ * result (the slow ones came as late returns); three times the median, or the longest, covers the
+ * spread of ordinary evaluations and a slow-down of up to three; one copy recovered a hanging client
+ * every time, where more copies only copied slow items again. An algorithm holds its
  * policy as a block "submission" of its settings (keys()), so that a user may change its fields in
  * the configuration file or set the whole struct in code.
+ *
+ * No limit is below two keep-alive intervals of the transport (GNetworkedConsumerT): a lost client
+ * is found by its connection first. With websocket's default ping interval of 15 s that is 30 s, so
+ * for evaluations far below 30 s the time rules do not act, and a hanging client whose process
+ * still answers costs one wait of about 30 s; a lower ping interval shortens it.
  */
 //! [courtier-submission-policy#2]
 struct GSubmissionPolicy {
@@ -111,10 +162,14 @@ struct GSubmissionPolicy {
     OverdueBasis overdue_basis = OverdueBasis::LONGEST;
     /// An item is overdue after this times the basis
     double overdue_factor = 3.;
-    /// A time the user states; replaces the estimate when set (not set: the estimate)
+    /**
+     * A time the user states; replaces the estimate when set, and an item still open after its
+     * copies at that time is given up whatever on_copies_used_up says (not set: the estimate). It
+     * may lie below two keep-alive intervals: the user stated it.
+     */
     std::optional<std::chrono::milliseconds> overdue_after;
     /// The copies of an overdue item, one after another (0: none)
-    std::size_t max_copies = 3;
+    std::size_t max_copies = 1;
     /// What happens when the copies are used up
     OnCopiesUsedUp on_copies_used_up = OnCopiesUsedUp::WAIT;
     /// How often an item whose evaluation reported an error is evaluated again (0: never)
@@ -127,12 +182,17 @@ struct GSubmissionPolicy {
      * for its submissions, not by a user; {0, 0} is the anonymous submitter.
      */
     SUBMISSION_UUID_TYPE submitter{0, 0};
+    /**
+     * What ends the wait for a batch besides the policy (a stop request always). Set by the
+     * producer for its submissions, not by a user.
+     */
+    WaitEnd wait_end{};
 
     /***************************************************************************/
     /**
      * @brief For a producer that needs every value (a gradient descent, a line search, the simplex
-     * of Nelder-Mead): the whole batch is waited for; an overdue item goes out as a copy, up to
-     * three times, and then the consumer waits, logging what it waits for. The longest recent
+     * of Nelder-Mead): the whole batch is waited for; an overdue item goes out once as a copy, and
+     * then the consumer waits, logging what it waits for. The longest recent
      * return time is the yardstick, since such a producer cannot go on without the value.
      * @return The preset
      */
@@ -142,11 +202,12 @@ struct GSubmissionPolicy {
             .overdue_basis = OverdueBasis::LONGEST,
             .overdue_factor = 3.,
             .overdue_after = std::nullopt,
-            .max_copies = 3,
+            .max_copies = 1,
             .on_copies_used_up = OnCopiesUsedUp::WAIT,
             .max_failed_retries = 0,
             .keep_late_returns = false,
-            .submitter = {0, 0}
+            .submitter = {0, 0},
+            .wait_end = {}
         };
     }
 
@@ -169,8 +230,24 @@ struct GSubmissionPolicy {
             .on_copies_used_up = OnCopiesUsedUp::WAIT,
             .max_failed_retries = 0,
             .keep_late_returns = true,
-            .submitter = {0, 0}
+            .submitter = {0, 0},
+            .wait_end = {}
         };
+    }
+
+    /***************************************************************************/
+    /**
+     * @brief For a producer that walks a grid (a parameter scan): as allValues(), but an item
+     * whose copy is used up and that is still out is given up (OnCopiesUsedUp::GIVE_UP): the
+     * producer goes on with a gap there, and the item's result is kept as a late return, which
+     * fills the gap when it comes.
+     * @return The preset
+     */
+    static GSubmissionPolicy grid() {
+        GSubmissionPolicy policy = allValues();
+        policy.on_copies_used_up = OnCopiesUsedUp::GIVE_UP;
+        policy.keep_late_returns = true;
+        return policy;
     }
 
     /**
@@ -203,8 +280,8 @@ struct GSubmissionPolicy {
             setting(
                 "overdue_after",
                 &S::overdue_after,
-                "null: the estimate from the return times (the only form handled yet). A time in\n"
-                "milliseconds after which an item is overdue"
+                "null: the estimate from the return times. A time in milliseconds after which an\n"
+                "item is overdue; an item still open after its copies at that time is given up"
             ),
             setting(
                 "max_copies",
@@ -215,8 +292,8 @@ struct GSubmissionPolicy {
             setting(
                 "on_copies_used_up",
                 &S::on_copies_used_up,
-                "What happens when the copies are used up: WAIT (the only form handled yet), with\n"
-                "a log line at intervals, or GIVE_UP"
+                "What happens when the copies are used up: WAIT, with a log line at intervals, or\n"
+                "GIVE_UP: the batch returns without the item"
             ),
             setting(
                 "max_failed_retries",
@@ -233,8 +310,9 @@ struct GSubmissionPolicy {
     }
 
     /**
-     * @brief Refuses values that do not fit, and what is not handled yet: giving an item up after
-     * its copies (OnCopiesUsedUp::GIVE_UP) and a stated time (overdue_after)
+     * @brief Refuses values that do not fit -- among them a batch that may close early
+     * (min_returned_share below 1) without keeping the late returns, which would throw away every
+     * evaluation slower than the others
      * @throws Gem::Common::GException naming the case
      */
     void check() const {
@@ -251,19 +329,21 @@ struct GSubmissionPolicy {
             " is not positive"
         );
         Gem::Common::checkThat(
-            on_copies_used_up == OnCopiesUsedUp::WAIT,
-            "The submission policy asks to give an item up after its copies "
-            "(on_copies_used_up GIVE_UP); this version only waits (WAIT)"
+            min_returned_share >= 1. || keep_late_returns,
+            "The submission policy lets a batch close before all its items are back "
+            "(min_returned_share ",
+            min_returned_share,
+            ") but keeps no late returns (keep_late_returns false): an evaluation that is slower "
+            "than the others would be lost. Keep late returns, or wait for all (1)"
         );
         Gem::Common::checkThat(
-            not overdue_after.has_value(),
-            "The submission policy states a time after which an item is overdue (overdue_after); "
-            "this version only takes the estimate from the measured return times (leave it null)"
+            not overdue_after.has_value() || overdue_after->count() > 0,
+            "The submission policy's overdue_after is not positive"
         );
     }
 
     /**
-     * @brief Serializes the policy, each setting under its key (not the submitter)
+     * @brief Serializes the policy, each setting under its key (not the submitter, not the wait end)
      * @param ar The archive
      */
     template <typename archive_type>

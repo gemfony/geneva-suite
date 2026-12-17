@@ -91,10 +91,13 @@ public:
      * @throws GException if @p environment is null or the role of this process is not
      *         CLIENT
      */
-    GMPIConsumerWorkerNodeT(std::shared_ptr<GMPIEnvironment> environment, const config_type &config)
+    GMPIConsumerWorkerNodeT(
+        const std::shared_ptr<GMPIEnvironment> &environment,
+        const config_type &config
+    )
       : GPeerClientT<processable_type>(
             std::make_unique<GMPIConnector>(
-                std::make_shared<GMPICalls>(requireClient_(std::move(environment))),
+                std::make_shared<GMPICalls>(requireClient_(environment)),
                 GMPIPeerOptions{.name = "GMPIConsumerWorkerNodeT<> client"}
             ),
             GPeerClientOptions{
@@ -103,7 +106,10 @@ public:
                 .prefetch_depth = config.client_prefetch_depth,
                 .parallel_evaluations = config.client_parallel_evaluations,
                 .first_contact_limit = config.client_first_contact_limit.value,
-                .end_grace = config.client_end_grace.value
+                .end_grace = config.client_end_grace.value,
+                // A rank that leaves with an evaluation still running finalizes MPI first, so
+                // that the job ends with 0
+                .before_leaving_process = [environment] { environment->finalizeBeforeLeaving(); }
             }
         ) { /* nothing */
     }

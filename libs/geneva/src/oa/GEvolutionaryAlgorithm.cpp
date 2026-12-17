@@ -368,7 +368,8 @@ void GType::evaluatePopulation_() {
     );
 
     // The parents (evaluated in the first iteration only) may not be replaced by a substitute when
-    // their evaluation fails: a failed parent ends the algorithm early. A child may be replaced.
+    // their evaluation reports an error: such a parent ends the algorithm early. A parent that does
+    // not come back in time is replaced like a child; its result may still come as a late return.
     for(std::size_t i = first; i < last; ++i) {
         population().at(i)->setSubstitutable(i >= this->nParents());
     }

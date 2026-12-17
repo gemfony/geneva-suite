@@ -466,10 +466,13 @@ public:
 
     /**
      * @brief Says whether the submitter may replace this item by a substitute when its evaluation
-     * fails or goes missing. Set by the submitter before the submission (a user such as Geneva's
+     * reports an error. Set by the submitter before the submission (a user such as Geneva's
      * evolutionary algorithm forbids it for its parents, whose slot then is no slot it may fill);
      * kept until it is set again. A copy of the item does not carry it, and it is not serialized.
-     * @param substitutable false if a failed evaluation of this item may not be replaced by a substitute
+     * An item that does not come back in time may be replaced all the same: its result can still
+     * arrive later.
+     * @param substitutable false if an evaluation of this item that reported an error may not be
+     *        replaced by a substitute
      */
     void setSubstitutable(bool substitutable) noexcept {
         submission_marks_.not_substitutable = not substitutable;

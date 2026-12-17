@@ -32,6 +32,7 @@
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GConfigEmission.hpp"
 #include "common/GEnumerate.hpp"
+#include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GFactoryT.hpp"
 #include "common/GLogger.hpp"
@@ -409,6 +410,18 @@ GOptimizer &GOptimizer::optimize_() {
     this->ensureAlgorithmPresent();
     std::uint32_t const first_algorithm_offset = this->prepareInitialPopulation();
     this->runAlgorithmChain(first_algorithm_offset);
+
+    // The final report names every algorithm of the chain that ended early
+    if(not early_ends_.empty()) {
+        Gem::Common::GErrorStreamer report;
+        report << "The run is complete, but " << early_ends_.size()
+               << " algorithm(s) of its chain ended early and handed their best on:" << '\n';
+        for(const auto &end : early_ends_) {
+            report << "- " << end.algorithm << " (position " << end.position << " of the chain), "
+                   << "in iteration " << end.iteration << ": " << end.reason << '\n';
+        }
+        GEM_LOGGER << std::string(report) << GEM_WARNING;
+    }
     return *this;
 }
 
@@ -629,6 +642,7 @@ void GOptimizer::fillPopulationFromContentCreator() {
  */
 void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
     total_iterations_ = 0;
+    early_ends_.clear();
     for(auto const &[alg_index, alg_ptr] : Gem::Common::enumerate(algorithms_cnt_)) {
         // Every algorithm submits through the one process consumer (registered in GConsumerRegistry
         // by the launcher). A standalone algorithm with none set builds the default consumer on
@@ -666,6 +680,18 @@ void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
             alg_ptr->optimize();
         }
 
+        // An early end is part of the result: kept, and named in the final report
+        if(auto reason = alg_ptr->earlyEnd()) {
+            early_ends_.push_back(
+                GEarlyEnd{
+                    .algorithm = alg_ptr->algorithmMnemonic(),
+                    .position = static_cast<std::size_t>(alg_index),
+                    .iteration = alg_ptr->iteration(),
+                    .reason = std::move(*reason)
+                }
+            );
+        }
+
         // Count on through the chain: the next algorithm's chain offset, and getIteration_(). An
         // algorithm ends one past its last iteration, so this is the number of chain iterations
         // so far. It is not the next algorithm's start iteration, which is 0.
@@ -685,8 +711,16 @@ void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
             break;
         }
 
-        // Unload the individuals from the last algorithm and store them again in this object
-        if(copy_best_individuals_only_) {
+        // Unload the individuals from the last algorithm and store them again in this object. An
+        // algorithm that ended early, or whose archive is still empty, hands on its population
+        // (prepared for that: its evaluated individuals and its best)
+        bool recorded = false; // whether the algorithm's archive holds a best (a halt in its
+                               // first iteration leaves it empty)
+        alg_ptr->visitBestGlobalIndividuals([&recorded](const Genome::GGenome &) {
+            recorded = true;
+            return false;
+        });
+        if(copy_best_individuals_only_ && recorded && not alg_ptr->earlyEnd()) {
             for(auto &best_ind_ptr : alg_ptr->getBestGlobalIndividuals<Genome::GGenome>()) {
                 seeds_.push_back(std::move(best_ind_ptr));
             }

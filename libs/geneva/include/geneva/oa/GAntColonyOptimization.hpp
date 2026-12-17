@@ -163,6 +163,12 @@ struct GAntColonyOptimizationSettings : GOptimizationAlgorithmSettings {
     double xi = 0.85;        ///< The evaporation / convergence-speed parameter (> 0)
 
     /**
+     * How slow, missing and failed evaluations are treated (the all-values preset: the algorithm
+     * takes no late results, so it waits for every one)
+     */
+    Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::allValues();
+
+    /**
      * @brief The description of the settings: the base's and this struct's
      * @return A tuple of the entries
      */
@@ -189,7 +195,12 @@ struct GAntColonyOptimizationSettings : GOptimizationAlgorithmSettings {
                     "The ACOR locality / intensification parameter q (> 0; small = strong "
                     "intensification)"
                 ),
-                setting("xi", &S::xi, "The ACOR evaporation / convergence-speed parameter xi (> 0)")
+                setting(
+                    "xi",
+                    &S::xi,
+                    "The ACOR evaporation / convergence-speed parameter xi (> 0)"
+                ),
+                Gem::Common::settingBlock("submission", &S::submission)
             )
         );
     }

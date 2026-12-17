@@ -235,6 +235,11 @@ public:
         for(std::size_t i = 0; i < batch.n_items; ++i) {
             batch.failures[i] = out.failures[i];
         }
+        // How a call that failed as a whole ended reaches the items it failed
+        if(out.failed_call && batch.failed_call != nullptr) {
+            *batch.failed_call =
+                GFailedCall{.run = *out.failed_call, .output_tail = out.output_tail};
+        }
     }
 
     /** @brief Writes PROGRAM_BACKEND_CONFIG_FILE's defaults, keeping present values */

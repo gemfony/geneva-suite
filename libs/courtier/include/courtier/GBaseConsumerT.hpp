@@ -33,15 +33,18 @@
 
 // Standard headers
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <functional>
 #include <memory>
+#include <mutex> // std::once_flag
 #include <optional>
 #include <ranges>
 #include <span>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -104,6 +107,22 @@ public:
     virtual std::vector<item_ptr>
     getLateReturns([[maybe_unused]] const SUBMISSION_UUID_TYPE &submitter) {
         return {};
+    }
+
+    /***************************************************************************/
+    /**
+     * @brief As getLateReturns(), but waits first, up to one time limit of @p policy, until @p n
+     * late returns of its submitter are kept: a submitter that ends after a batch it closed early
+     * (a user such as Geneva's parameter scan, at its last batch) takes what comes in that time.
+     * The wait ends at once without a limit, and at the policy's wait end. Default: no wait; a
+     * local consumer keeps no late returns. A networked consumer waits (GNetworkedConsumerT).
+     * @param policy The submitter's policy (its submitter, limit and wait end)
+     * @param n How many late returns the submitter waits for
+     * @return Its late returns (ownership transferred)
+     */
+    virtual std::vector<item_ptr>
+    awaitLateReturns(const GSubmissionPolicy &policy, [[maybe_unused]] std::size_t n) {
+        return this->getLateReturns(policy.submitter);
     }
 
     /***************************************************************************/
@@ -202,23 +221,21 @@ public:
      * An item whose evaluation reports an error is evaluated again up to
      * policy.max_failed_retries times; then its slot is "error reported", with what each attempt
      * reported. A slot that the consumer leaves outstanding (a networked consumer closes a batch
-     * by the policy, see GNetworkedConsumerT) is "outstanding". If nothing of the batch could be
-     * evaluated and only errors came back, the batch is evaluated once more before the call
-     * returns: a fault of a whole batch (a backend call that failed) costs one more round, not the
-     * submitter's run. A slot that holds no evaluated item when the call returns keeps its item,
+     * by the policy, see GNetworkedConsumerT) is "outstanding". When the producer's wait end
+     * (policy.wait_end: a stop request, a deadline, a termination file) is reached, the call
+     * returns after the round that saw it: nothing is retried, the slots not evaluated yet are
+     * outstanding, and the outcome says so (GBatchOutcome::wait_ended). A slot that holds no evaluated item when the call returns keeps its item,
      * left with the error it reported or, if outstanding, out of processing (UNPROCESSED); the
      * submitter decides what happens to it. The consumer never ends the program.
-     *
-     * Not handled yet, and refused: OnCopiesUsedUp::GIVE_UP and a stated time (overdue_after).
      *
      * @param items The batch of (uniquely owned) work items to evaluate, in place
      * @param policy How slow, missing and failed evaluations are treated
      * @return The outcome of every slot, in the order of @p items
      * @throws Gem::Common::GException if an item is neither due nor processed (taken out of
-     *         processing, or left failed by an earlier submission), or if the policy asks for what
-     *         is not handled yet or does not fit; no slot is changed then
+     *         processing, or left failed by an earlier submission), or if the policy does not fit;
+     *         no slot is changed then
      */
-    // NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity) -- one coherent round loop (dispatch, per-slot classification against the policy, the one further round of a batch that only failed) sharing the per-slot state throughout
+    // NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity) -- one coherent round loop (dispatch, per-slot classification against the policy, the retries) sharing the per-slot state throughout
     GBatchOutcome processBatch(std::span<item_ptr> items, const GSubmissionPolicy &policy) {
         using Gem::Courtier::ProcessingStatus;
 
@@ -261,14 +278,13 @@ public:
             return outcome; // nothing is due: no round
         }
 
-        bool any_evaluated = false;
-        bool further_round_taken = false;
         std::vector<GSlotReport> reports(n);
         while(std::ranges::any_of(pending, std::identity{})) {
             // Consumer-specific evaluation of this round, directly over the batch span: only the
             // DO_PROCESS slots are evaluated, each result written into its own slot
             std::ranges::fill(reports, GSlotReport{});
             this->dispatch_(items, policy, reports);
+            const bool wait_over = policy.wait_end.reached();
 
             // The error messages of this round, each with the number of items that failed with it:
             // one mistake in an evaluation fails every item the same way
@@ -282,7 +298,6 @@ public:
                 if(st == ProcessingStatus::PROCESSED) {
                     slot.state = SlotState::EVALUATED;
                     pending[k] = false;
-                    any_evaluated = true;
                 }
                 else if(
                     st == ProcessingStatus::EXCEPTION_CAUGHT ||
@@ -311,7 +326,7 @@ public:
                         }
                     );
                     // A retry rides out a transient fault; a deterministic one keeps failing
-                    if(slot.attempts.size() <= policy.max_failed_retries) {
+                    if(slot.attempts.size() <= policy.max_failed_retries && not wait_over) {
                         items[k]->set_processing_status(ProcessingStatus::DO_PROCESS);
                     }
                     else {
@@ -320,9 +335,9 @@ public:
                     }
                 }
                 else {
-                    // Still DO_PROCESS: the consumer closed the batch without it. Taking it out of
-                    // processing keeps a further round from selecting it again.
-                    slot.state = SlotState::OUTSTANDING;
+                    // Still DO_PROCESS: the consumer closed the batch without it, or gave it up.
+                    // Taking it out of processing keeps a further round from selecting it again.
+                    slot.state = reports[k].given_up ? SlotState::GIVEN_UP : SlotState::OUTSTANDING;
                     slot.outstanding_for = reports[k].outstanding_for;
                     slot.copies = reports[k].copies;
                     items[k]->set_processing_status(ProcessingStatus::UNPROCESSED);
@@ -335,36 +350,75 @@ public:
                 GEM_LOGGER << count << " work item(s) of a batch failed with:" << '\n'
                            << message << GEM_ERROR;
             }
-
-            // Nothing of the batch could be evaluated, and only errors came back: a fault of the
-            // whole batch (a failed backend call) is given one more round
-            if(std::ranges::none_of(pending, std::identity{}) && not any_evaluated &&
-               not further_round_taken && outcome.count(SlotState::ERROR_REPORTED) > 0 &&
-               outcome.count(SlotState::OUTSTANDING) == 0) {
-                further_round_taken = true;
-                GEM_LOGGER << "No work item of a batch could be evaluated; the batch is evaluated "
-                           << "once more" << '\n'
-                           << GEM_WARNING;
-                for(std::size_t k = 0; k < n; ++k) {
-                    if(outcome.slots[k].state == SlotState::ERROR_REPORTED) {
-                        outcome.slots[k].state = SlotState::EVALUATED;
-                        items[k]->set_processing_status(ProcessingStatus::DO_PROCESS);
-                        pending[k] = true;
-                    }
-                }
-            }
+            outcome.wait_ended = wait_over && outcome.anyUnresolved();
         }
         return outcome;
     }
 
 protected:
+    /// How long a batch waits without a limit before it writes its first line about the wait
+    static constexpr std::chrono::seconds FIRST_LINE_WITHOUT_LIMIT{10};
+    /// The longest interval between two lines about the wait of one batch (the interval doubles)
+    static constexpr std::chrono::hours LONGEST_LINE_INTERVAL{1};
+
+    /**
+     * @brief The interval after a line about the wait of a batch: FIRST_LINE_WITHOUT_LIMIT at
+     * first, then twice the last, up to LONGEST_LINE_INTERVAL, so that a long wait writes few
+     * lines
+     * @param last The interval before (0: no line yet)
+     * @return The next interval
+     */
+    [[nodiscard]] static std::chrono::milliseconds
+    nextLineInterval(std::chrono::milliseconds last) noexcept {
+        return last.count() == 0
+                 ? std::chrono::milliseconds(FIRST_LINE_WITHOUT_LIMIT)
+                 : std::min<std::chrono::milliseconds>(2 * last, LONGEST_LINE_INTERVAL);
+    }
+
+    /**
+     * @brief For a consumer that evaluates in this process: says once, with the first batch, that
+     * the time fields of a submission policy (overdue_basis, overdue_factor, overdue_after,
+     * max_copies, on_copies_used_up, min_returned_share) have no effect here -- it waits for every
+     * evaluation, since one that runs in this process cannot be left behind
+     * @param consumer The name of the consumer, for the line
+     */
+    void sayTimeFieldsHaveNoEffect_(std::string_view consumer) {
+        std::call_once(time_fields_said_, [consumer] {
+            GEM_LOGGER << "The " << consumer << " consumer evaluates in this process and waits "
+                       << "for every evaluation: the time fields of a submission policy" << '\n'
+                       << "(overdue_basis, overdue_factor, overdue_after, max_copies, "
+                       << "on_copies_used_up, min_returned_share) have no effect here" << '\n'
+                       << GEM_LOGGING;
+        });
+    }
+
+    /**
+     * @brief For a consumer that evaluates in this process: the line about a batch that still
+     * runs, with how long and how many of its items are not finished
+     * @param consumer The name of the consumer @param n_items The items of the batch
+     * @param open How many are not finished @param waited How long it runs
+     */
+    static void sayStillRunning_(
+        std::string_view consumer,
+        std::size_t n_items,
+        std::size_t open,
+        std::chrono::duration<double> waited
+    ) {
+        GEM_LOGGER << "A batch of " << n_items << " items of the " << consumer
+                   << " consumer still runs after " << waited.count() << " s: " << open
+                   << " not finished" << '\n'
+                   << GEM_LOGGING;
+    }
+
     /***************************************************************************/
     /**
      * Consumer-specific evaluation of one round, directly over the batch span. The consumer processes
      * exactly the slots whose status is DO_PROCESS (skipping null slots and slots in any other state),
      * leaving each evaluated item PROCESSED or -- on a caught processing exception -- EXCEPTION_CAUGHT/
      * ERROR_FLAGGED, or -- for a networked consumer that closes the batch by @p policy before the
-     * item came back -- DO_PROCESS (outstanding). It writes into @p reports how long each evaluation
+     * item came back, or any consumer once policy.wait_end is reached -- DO_PROCESS (outstanding).
+     * A consumer starts no evaluation once the wait end is reached, and one that waits for
+     * results returns then. It writes into @p reports how long each evaluation
      * took as it saw it, and for an outstanding slot how long it has been out and its copies. Must
      * not let exceptions escape (a failed evaluation is reported via the item's status, not by
      * throwing).
@@ -447,6 +501,7 @@ public:
 private:
     /***************************************************************************/
     std::function<item_ptr(const item_ptr &)> clone_fn_; ///< The clone function, if one was set
+    std::once_flag time_fields_said_; ///< transient: whether the time fields' line was written
 };
 
 /******************************************************************************/

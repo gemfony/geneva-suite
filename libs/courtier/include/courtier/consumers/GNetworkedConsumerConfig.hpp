@@ -30,7 +30,6 @@
 #pragma once
 
 // Standard headers
-#include <cstdint>
 #include <tuple>
 
 // Geneva headers
@@ -42,8 +41,9 @@ namespace Gem::Courtier {
 /******************************************************************************/
 /**
  * @brief The settings every networked consumer has besides those of its transport: how many late
- * returns it keeps for a submitter whose policy keeps them (GSubmissionPolicy::keep_late_returns),
- * and for how long. It is the base of the configuration struct of each networked consumer
+ * returns it keeps for a submitter whose policy keeps them (GSubmissionPolicy::keep_late_returns).
+ * They do not age: a store that is full drops its oldest entry, and a submitter's run that ends
+ * forgets its store. It is the base of the configuration struct of each networked consumer
  * family (websocket, MQTT, MPI), whose description joins these keys, so they stand in that family's
  * configuration file and are options of its command line. Each consumer applies them when it is
  * built (GNetworkedConsumerT::applyNetworkedConfig()).
@@ -53,8 +53,6 @@ namespace Gem::Courtier {
  * the return times the consumer sees (see GNetworkedConsumerT).
  */
 struct GNetworkedConsumerConfig {
-    /// The number of its own batches a late return is kept for its submitter before it is dropped
-    std::uint64_t late_return_max_age = 2;
     /**
      * The capacity of a submitter's store of late returns, as a multiple of its largest batch (0:
      * no late return is kept)
@@ -76,13 +74,6 @@ struct GNetworkedConsumerConfig {
         using Gem::Common::setting;
         using config_type = GNetworkedConsumerConfig;
         return std::make_tuple(
-            setting(
-                "late_return_max_age",
-                &config_type::late_return_max_age,
-                "In batches of its submitter: how long a result that came back after its batch "
-                "had closed is kept for the algorithm before it is dropped"
-            )
-                .hidden(),
             setting(
                 "late_return_capacity_factor",
                 &config_type::late_return_capacity_factor,

@@ -305,8 +305,8 @@ TEST_CASE(
     );
     REQUIRE(outcome.slots.size() == 1);
     REQUIRE(outcome.slots[0].state == Gem::Courtier::SlotState::ERROR_REPORTED);
-    // The batch of which nothing could be evaluated was evaluated once more: two attempts
-    REQUIRE(outcome.slots[0].attempts.size() == 2);
+    // One attempt: the policy retries nothing
+    REQUIRE(outcome.slots[0].attempts.size() == 1);
     const Gem::Courtier::GAttempt &attempt = outcome.slots[0].attempts[0];
     CHECK(attempt.exit_code == std::optional<int>(3));
     CHECK_FALSE(attempt.signal.has_value());

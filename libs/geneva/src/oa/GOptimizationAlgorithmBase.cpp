@@ -100,6 +100,26 @@ struct GAlgorithmEndsEarly {
  * @param pq The archive
  * @return The copy, or an empty pointer if the archive is empty
  */
+/**
+ * @brief The positions of the evaluated individuals (processed, without errors) in [from, to)
+ * @param work_items The individuals @param from The first position @param to One past the last
+ * @return The positions, in order
+ */
+std::vector<std::size_t> evaluatedPositions(
+    const std::vector<std::unique_ptr<Genome::GGenome>> &work_items,
+    std::size_t from,
+    std::size_t to
+) {
+    std::vector<std::size_t> positions;
+    for(std::size_t k = from; k < to; ++k) {
+        const auto &ind = work_items[k];
+        if(ind && ind->is_processed() && not ind->has_errors()) {
+            positions.push_back(k);
+        }
+    }
+    return positions;
+}
+
 std::unique_ptr<Genome::GGenome> bestCopyOf(const Genome::GGenomeFixedSizePriorityQueue &pq) {
     if(pq.empty()) {
         return nullptr; // nothing recorded: GOptimizerIT says so
@@ -399,8 +419,8 @@ void GOptimizationAlgorithmBase::checkpoint(bool is_better) const {
 /******************************************************************************/
 /**
  * @brief Loads the state of a run from a checkpoint file. The settings of the job that resumes it
- * (jobSettings_(): halt criteria, checkpoint settings, threads, report interval, pluggable
- * monitors) are kept: they come from this job's configuration, command line and registrations, not
+ * (jobSettings_(): halt criteria, checkpoint settings, threads, report interval, submission
+ * policy, pluggable monitors) are kept: they come from this job's configuration, command line and registrations, not
  * from the checkpoint.
  *
  * @param cp_file The path to the checkpoint file to be loaded
@@ -703,7 +723,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
 
     // A run is a submitter of its own: the consumer keeps return times and late returns per run
     submitter_ = Gem::Courtier::Detail::mintSubmissionUuid();
-    ended_early_ = false;
+    early_end_.reset();
     // When the run ends -- also by an exception -- the consumer forgets what it kept for it
     const Gem::Common::GScopeExitT forget_submitter([this] {
         if(const auto consumer =
@@ -736,6 +756,8 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
     // With a limit on evaluations the first iteration must fit into it (the others are checked by
     // halt() before they start); throws if it does not, or if the algorithm cannot state its count
     bool first_of_job = true;
+    // A halt dropped an incomplete iteration that no state before it could replace
+    bool iteration_dropped = false;
 
     // A run resumed from a checkpoint goes on only while its halt criteria allow it: one resumed
     // from the final checkpoint of a run that has ended, under the limits it ended by, does no
@@ -755,10 +777,15 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
 
         // Update fitness values and the stall counter. An iteration whose submission left slots
         // the algorithm cannot go on without ends the algorithm here: it hands on what it has.
-        // A run that writes checkpoints keeps its state before the iteration: a stop request that
-        // ends evaluations of the iteration drops it, and the final checkpoint holds that state
+        // An algorithm that needs every value, or whose position advances past the items it
+        // hands out (a scan, leavesGaps_()), and writes checkpoints keeps its state before the
+        // iteration: a halt criterion that ends the wait for its evaluations drops the iteration,
+        // and the final checkpoint holds that state, so that a resumed run evaluates its items. A
+        // population algorithm fills such slots and halts at the end of the iteration, so it needs
+        // no copy of itself.
         std::unique_ptr<GOptimizationAlgorithmBase> before_iteration;
-        if(this->settings().checkpoint_interval != 0 && this->afterFirstIteration()) {
+        if(this->settings().checkpoint_interval != 0 && this->afterFirstIteration() &&
+           (this->needsEveryValue_() || this->leavesGaps_())) {
             before_iteration = this->clone<GOptimizationAlgorithmBase>();
         }
         std::optional<Fitness> iteration_best;
@@ -766,35 +793,19 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
             iteration_best = cycleLogic_();
         }
         catch(GAlgorithmEndsEarly const &ends) {
-            if(ends.stopped && before_iteration) {
-                GEM_LOGGER << "A stop was requested while iteration " << iteration_
-                           << " of the algorithm " << this->algorithmMnemonic()
-                           << " was evaluated; the iteration is dropped, and the run ends with "
-                           << "the state before it" << '\n'
-                           << GEM_LOGGING;
-                const std::uint32_t interrupted = iteration_;
-                this->load(before_iteration);
-                iteration_ = interrupted; // one past the last iteration that ran
-                halted_ = true;           // the final checkpoint below is written as such
-                break;
-            }
             if(ends.stopped) {
-                // No state before the iteration to go back to (no checkpoints, or the first one)
-                GEM_LOGGER << "A stop was requested while iteration " << iteration_
-                           << " of the algorithm " << this->algorithmMnemonic()
-                           << " was evaluated; it ends with what was evaluated" << '\n'
-                           << GEM_LOGGING;
-                keepEvaluatedIndividuals_();
-                ended_early_ = true;
+                iteration_dropped = this->haltMidIteration_(before_iteration);
                 break;
             }
+            this->endRunIfAsked_(ends.reason);
             GEM_LOGGER << "The algorithm " << this->algorithmMnemonic()
                        << " ends early in iteration " << iteration_
                        << ", since its submission could not be evaluated in full:" << '\n'
                        << ends.reason << "It hands its best on." << '\n'
                        << GEM_WARNING;
             keepEvaluatedIndividuals_();
-            ended_early_ = true;
+            early_end_ = "Its submission in iteration " + std::to_string(iteration_) +
+                         " could not be evaluated in full.\n" + ends.reason;
             break;
         }
         updateStallCounter((best_current_primary_fitness_ = *iteration_best));
@@ -856,7 +867,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
     // skipping one.
     // An algorithm that ended early has no iteration to add: the one that broke off is not
     // checkpointed, and iteration_ already stands one past the last iteration that ran.
-    if(not ended_early_) {
+    if(not early_end_ && not iteration_dropped) {
         --iteration_;
         checkpoint(progress());
         ++iteration_;
@@ -871,10 +882,19 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
         finalize();
     }
     catch(GAlgorithmEndsEarly const &ends) {
-        GEM_LOGGER << "The final work of the algorithm " << this->algorithmMnemonic()
-                   << " ends early, since its submission could not be evaluated in full:" << '\n'
-                   << ends.reason << GEM_WARNING;
-        ended_early_ = true;
+        if(ends.stopped) {
+            // A halt criterion ended the wait for the final work: a halt, not an early end
+            GEM_LOGGER << "A halt criterion ended the final work of the algorithm "
+                       << this->algorithmMnemonic() << '\n'
+                       << GEM_LOGGING;
+        }
+        else {
+            GEM_LOGGER << "The final work of the algorithm " << this->algorithmMnemonic()
+                       << " ends early, since its submission could not be evaluated in full:"
+                       << '\n'
+                       << ends.reason << GEM_WARNING;
+            early_end_ = "Its final work could not be evaluated in full.\n" + ends.reason;
+        }
         this->GOptimizationAlgorithmBase::finalize();
     }
 
@@ -1326,9 +1346,12 @@ void GOptimizationAlgorithmBase::settleOutcome_(
     if(not outcome.anyUnresolved()) {
         return;
     }
-    if(Gem::Common::stopRequested()) {
-        // The slots were ended by the stop request (an external program ends at one): the run
-        // halts with the state before the iteration (optimize()), it does not end early
+    // The wait was ended by a halt criterion (a stop request -- an external program ends at one --,
+    // the termination file, the run's time limit): the run halts, it does not end early. An
+    // algorithm that needs every value goes back to the state before the iteration (optimize());
+    // any other fills its open slots as always and halts at the end of the iteration.
+    const bool halting = outcome.wait_ended || Gem::Common::stopRequested();
+    if(halting && (this->needsEveryValue_() || this->leavesGaps_())) {
         // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal to optimize(), see the type
         throw GAlgorithmEndsEarly{.reason = outcome.describe(), .stopped = true};
     }
@@ -1338,23 +1361,29 @@ void GOptimizationAlgorithmBase::settleOutcome_(
         "settleOutcome_(): the outcome reaches past the work items"
     );
 
-    // The source of a copy: an evaluated individual of the same submission
-    const auto source = std::ranges::find_if(
-        work_items.begin() + static_cast<std::ptrdiff_t>(start),
-        work_items.begin() + static_cast<std::ptrdiff_t>(end),
-        [](const auto &ind) { return ind && ind->is_processed() && not ind->has_errors(); }
-    );
-    if(source == work_items.begin() + static_cast<std::ptrdiff_t>(end)) {
+    // The sources of the copies: the evaluated individuals of the same submission, taken in turn,
+    // so that the slots without a result do not all hold copies of one individual
+    std::vector<std::size_t> sources = evaluatedPositions(work_items, start, end);
+    if(sources.empty() && halting) {
+        // Halting, nothing of the submission came back: the evaluated individuals outside it (an
+        // EA's parents) fill it, so that the iteration ends with a complete population
+        sources = evaluatedPositions(work_items, 0, work_items.size());
+    }
+    if(sources.empty()) {
         // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal to optimize(), see the type
         throw GAlgorithmEndsEarly{
             .reason =
-                "No individual of the submission could be evaluated at all.\n" + outcome.describe()
+                "No individual of the submission could be evaluated at all.\n" + outcome.describe(),
+            .stopped = halting
         };
     }
 
     if(this->needsEveryValue_()) {
         // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal to optimize(), see the type
         throw GAlgorithmEndsEarly{.reason = outcome.describe()};
+    }
+    if(this->leavesGaps_()) {
+        return; // the algorithm takes the gaps out itself
     }
 
     std::size_t n_filled = 0;
@@ -1363,23 +1392,36 @@ void GOptimizationAlgorithmBase::settleOutcome_(
             continue;
         }
         auto &slot = work_items[start + k];
-        if(not slot->isSubstitutable()) {
+        // An individual that may not be replaced is replaced all the same when it did not come
+        // back in time (its result still arrives later, as a late return) or when a halt ended
+        // its evaluation. Only an error it reported otherwise ends the algorithm.
+        if(not halting && not slot->isSubstitutable() &&
+           outcome.slots[k].state == Gem::Courtier::SlotState::ERROR_REPORTED) {
             // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal to optimize(), see the type
             throw GAlgorithmEndsEarly{
                 .reason = "An individual that may not be replaced by a copy (slot " +
-                          std::to_string(k) + ") has no result.\n" + outcome.describe()
+                          std::to_string(k) + ") reported an error.\n" + outcome.describe()
             };
         }
+        const auto &source = work_items[sources[n_filled % sources.size()]];
         // A copy in place keeps the slot's address; a type that cannot load content in place is
         // replaced. Either way the copy is a new individual with a lineage of its own.
-        if(slot->loadContentFrom(**source)) {
+        if(slot->loadContentFrom(*source)) {
             slot->setSubmissionUuid(Gem::Courtier::Detail::mintSubmissionUuid());
         }
         else {
-            slot = (*source)->clone();
+            slot = source->clone();
         }
         Gem::Courtier::markAsSubstitute(*slot, true);
         ++n_filled;
+    }
+    if(halting) {
+        GEM_LOGGER << "The wait for a submission of " << this->algorithmMnemonic()
+                   << " ended at a halt criterion; " << n_filled << " of " << outcome.slots.size()
+                   << " individuals have no result, their slots hold "
+                   << "copies of evaluated ones, and the run halts after this iteration" << '\n'
+                   << GEM_LOGGING;
+        return;
     }
     GEM_LOGGER << n_filled << " of " << outcome.slots.size() << " individuals of a submission of "
                << this->algorithmMnemonic() << " have no result ("
@@ -1387,6 +1429,60 @@ void GOptimizationAlgorithmBase::settleOutcome_(
                << outcome.count(Gem::Courtier::SlotState::OUTSTANDING)
                << " did not come back in time); their slots hold copies of an evaluated one" << '\n'
                << GEM_WARNING;
+}
+
+/******************************************************************************/
+/**
+ * The halt of an iteration whose wait a halt criterion ended. With the state before the iteration
+ * (an algorithm that needs every value or leaves gaps, and writes checkpoints) the iteration is
+ * dropped and the run ends with that state, which the final checkpoint holds. Without it the run
+ * ends with what was evaluated and the best known, and the incomplete iteration is not
+ * checkpointed. Either way a halt, never an early end.
+ *
+ * @param before_iteration The state before the iteration, or empty
+ * @return true if the iteration was dropped without a state to replace it (no final checkpoint)
+ */
+bool GOptimizationAlgorithmBase::haltMidIteration_(
+    std::unique_ptr<GOptimizationAlgorithmBase> &before_iteration
+) {
+    halted_ = true; // the final checkpoint, if any, is written as such
+    if(before_iteration) {
+        GEM_LOGGER << "A halt criterion ended the wait while iteration " << iteration_
+                   << " of the algorithm " << this->algorithmMnemonic()
+                   << " was evaluated; the iteration is dropped, and the run ends with "
+                   << "the state before it" << '\n'
+                   << GEM_LOGGING;
+        const std::uint32_t interrupted = iteration_;
+        this->load(before_iteration);
+        iteration_ = interrupted; // one past the last iteration that ran
+        halted_ = true;
+        return false;
+    }
+    GEM_LOGGER << "A halt criterion ended the wait while iteration " << iteration_
+               << " of the algorithm " << this->algorithmMnemonic()
+               << " was evaluated; it ends with what was evaluated" << '\n'
+               << GEM_LOGGING;
+    keepEvaluatedIndividuals_();
+    return true;
+}
+
+/******************************************************************************/
+/**
+ * Ends the run when the setting on_unresolved asks for it (END_RUN), instead of the algorithm.
+ *
+ * @param reason What could not be evaluated, as the outcome says
+ * @throws Gem::Common::GException with @p reason under END_RUN
+ */
+void GOptimizationAlgorithmBase::endRunIfAsked_(const std::string &reason) const {
+    if(this->settings().on_unresolved == OnUnresolved::END_RUN) {
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
+            << "The run ends (on_unresolved END_RUN): the algorithm " << this->algorithmMnemonic()
+            << " cannot go on in iteration " << iteration_
+            << ", since its submission could not be evaluated in full:" << '\n'
+            << reason
+        );
+    }
 }
 
 /******************************************************************************/
@@ -1443,7 +1539,7 @@ GOptimizationAlgorithmBase::workOnPopulation(std::size_t start, std::size_t end)
  * live population sub-range, so results land directly in the population: no subset copy and no
  * write-back. Only the individuals of the range that are due for processing (changed since their
  * last evaluation) are evaluated; the others keep their results. The policy is the algorithm's
- * (getSubmissionPolicy_()), with this run as the submitter.
+ * (submissionPolicy_()), with this run as the submitter.
  *
  * @param work_items The work-item vector whose sub-range is submitted (evaluated in place)
  * @param start The index of the first work item in the contiguous sub-range to submit
@@ -1469,11 +1565,36 @@ Gem::Courtier::GBatchOutcome GOptimizationAlgorithmBase::workOnViaConsumer_(
         }))
     );
     const auto consumer = this->consumerForSubmission_();
-    Gem::Courtier::GSubmissionPolicy policy = this->getSubmissionPolicy_();
+    Gem::Courtier::GSubmissionPolicy policy = this->submissionPolicy_();
     policy.submitter = submitter_;
+    policy.wait_end = this->waitEnd_();
     Gem::Courtier::GBatchOutcome outcome = consumer->processBatch(sp, policy);
     this->settleOutcome_(work_items, start, outcome);
     return outcome;
+}
+
+/******************************************************************************/
+/**
+ * What ends the wait for a submission of this run besides its policy (see the header): the
+ * termination file, if set, modified after the run started, and the end of max_duration, once the
+ * minima of the run (min_iterations after this iteration, min_duration) would let it halt; a stop
+ * request always (Gem::Courtier::WaitEnd::reached()).
+ *
+ * @return The wait end
+ */
+Gem::Courtier::WaitEnd GOptimizationAlgorithmBase::waitEnd_() const {
+    const auto &s = this->settings();
+    Gem::Courtier::WaitEnd end;
+    end.termination_file = s.termination_file;
+    end.since = file_start_time_;
+    if(s.max_duration.value.count() != 0 && iteration_ + 1 >= s.min_iterations &&
+       s.max_duration.value >= s.min_duration.value) {
+        end.deadline = std::chrono::steady_clock::now() +
+                       std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+                           run_time_limit_.remaining()
+                       );
+    }
+    return end;
 }
 
 /******************************************************************************/
@@ -1509,7 +1630,39 @@ std::vector<std::unique_ptr<Genome::GGenome>> GOptimizationAlgorithmBase::getOld
         return {};
     }
     auto items = consumer->getLateReturns(submitter_);
+    return this->integrableLateReturns_(std::move(items));
+}
 
+/******************************************************************************/
+/**
+ * Waits, up to one time limit of this run's policy, for @p n late returns, and takes them as
+ * getOldWorkItems() does (see the header).
+ *
+ * @param n How many late returns to wait for
+ * @return The late returns that are safe to integrate
+ */
+std::vector<std::unique_ptr<Genome::GGenome>>
+GOptimizationAlgorithmBase::awaitOldWorkItems_(std::size_t n) const {
+    const auto consumer = Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance().consumer();
+    if(not consumer) {
+        return {};
+    }
+    Gem::Courtier::GSubmissionPolicy policy = this->submissionPolicy_();
+    policy.submitter = submitter_;
+    policy.wait_end = this->waitEnd_();
+    return this->integrableLateReturns_(consumer->awaitLateReturns(policy, n));
+}
+
+/******************************************************************************/
+/**
+ * The late returns of @p items that are safe to integrate (see getOldWorkItems())
+ *
+ * @param items Late returns, as the consumer handed them over
+ * @return Those that are safe to integrate
+ */
+std::vector<std::unique_ptr<Genome::GGenome>> GOptimizationAlgorithmBase::integrableLateReturns_(
+    std::vector<std::unique_ptr<Genome::GGenome>> items
+) const {
     // Pre-load the de-dup set with the UUIDs already represented in the LIVE population, so a late
     // return whose lineage is still present (a copy of an individual whose other hand-out already
     // returned) is rejected. retainIntegrableLateReturns() then drops invalid and duplicate returns.
@@ -1887,16 +2040,8 @@ bool GOptimizationAlgorithmBase::touchHalt() const {
     }
     std::filesystem::path const &p = *this->settings().termination_file;
 
-    // Return if the file doesn't exist
-    if(not std::filesystem::exists(p)) {
-        return false;
-    }
-
-    // Determine the modification time of the file
-    const auto mod_time = std::filesystem::last_write_time(p);
-
     // Check if the file was modified after the start of the optimization run
-    if(mod_time > file_start_time_) {
+    if(Gem::Common::modifiedAfter(p, file_start_time_)) {
         if(this->settings().emit_termination_reason) {
             GEM_LOGGER << "Terminating optimization run because" << '\n'
                        << p << " was modified after the start of the optimization" << '\n'

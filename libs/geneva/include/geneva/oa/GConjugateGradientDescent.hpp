@@ -357,15 +357,6 @@ protected:
 
 private:
     /**
-     * @brief Needs every value: it submits by the policy of its settings (submission, the
-     * all-values preset unless changed)
-     * @return The submission policy of the settings
-     */
-    Gem::Courtier::GSubmissionPolicy getSubmissionPolicy_() const override {
-        return settings_.submission;
-    }
-
-    /**
      * @brief A slot without an evaluated individual ends this algorithm early
      * @return true
      */

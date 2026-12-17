@@ -31,23 +31,25 @@
  * @file
  * An evolutionary algorithm over a networked consumer (the server's shell GPeerConsumerT on the
  * in-process transport of courtier's tests) whose returns are lost: a return a copy repairs, one
- * left outstanding and replaced by a substitute, one outstanding for a parent (the algorithm ends
- * early), one that arrives after its iteration, and an individual taken out of processing. After
+ * left outstanding and replaced by a substitute, one outstanding for a parent (replaced as well),
+ * one that arrives after its iteration, and an individual taken out of processing. After
  * each, every checkpoint holds evaluated individuals only, and a run resumed from it evaluates none
  * of them again.
  *
  * The client is a real GPeerClientT that evaluates one item at a time, so its returns arrive in the
  * order the items were handed out: within the first iteration the n-th return is the one of slot n.
+ * The cases about a copy run two clients, since a copy never goes to the client that holds the item.
  * Which return is lost is decided by its number (GLossScript), never by a time. The algorithm's
  * time limit (checkpointingEA()) only ends the batch of a lost return: it lies far above the time
  * an in-process return takes, also on a loaded host, so that no return the script lets through is
- * missed (one of a parent would end the algorithm).
+ * missed.
  */
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -67,6 +69,10 @@
 #include <boost/asio/any_io_executor.hpp>
 
 #include "GInProcessPeer.hpp"
+#include "common/GHmsDuration.hpp"
+#include "common/GLogger.hpp"
+#include "common/GScopeExitT.hpp"
+#include "common/testing/GCapturedLog.hpp"
 #include "courtier/GCommandContainerT.hpp"
 #include "courtier/GConsumerRegistry.hpp"
 #include "courtier/consumers/GNetworkedConsumerConfig.hpp"
@@ -78,6 +84,7 @@
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
+#include "geneva/oa/GParameterScan.hpp"
 
 #include "GOptimizationAlgorithmBaseTestAccess.hpp"
 
@@ -127,6 +134,33 @@ protected:
         }
         const std::scoped_lock lock(evaluated_mutex);
         evaluated.push_back(std::move(values));
+        return {sum};
+    }
+};
+
+/******************************************************************************/
+/** A GLostReturnSphere whose point (0, 0, x) takes 0.9 s to evaluate */
+class GSlowCentreSphere final : public Genome::GGenomeT<GSlowCentreSphere> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "GSlowCentreSphere";
+
+    GSlowCentreSphere() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(3, Genome::Bounds{-10., 10.}).init(2.);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        auto const values = this->parameterValues<double>();
+        if(std::abs(values[0]) < 1e-9 && std::abs(values[1]) < 1e-9) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(900));
+        }
+        double sum = 0.;
+        for(double const x : values) {
+            sum += x * x;
+        }
         return {sum};
     }
 };
@@ -352,8 +386,11 @@ private:
  */
 class GLossyNetwork {
 public:
-    /** @brief @param script What happens to the returns */
-    explicit GLossyNetwork(std::shared_ptr<GLossScript> script)
+    /**
+     * @brief @param script What happens to the returns @param n_clients The clients (a copy of an
+     * item never goes to the client that holds it)
+     */
+    explicit GLossyNetwork(std::shared_ptr<GLossScript> script, std::size_t n_clients = 1)
       : listener_(std::make_shared<GInProcessListener>(GInProcessListener::Options{}))
       , shell_(
             std::make_shared<Gem::Courtier::GPeerConsumerT<Genome::GGenome>>(
@@ -365,17 +402,20 @@ public:
         ) {
         shell_->startServer();
         Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance().setConsumer(shell_);
-        client_ = std::make_shared<Gem::Courtier::Consumers::GPeerClientT<Genome::GGenome>>(
-            std::make_unique<GInProcessConnector>(std::make_shared<GInProcessRoute>(listener_)),
-            Gem::Courtier::Consumers::GPeerClientOptions{.name = "LossyClient", .mode = BIN}
-        );
-        client_thread_ = std::jthread([client = client_] { client->run(); });
+        for(std::size_t c = 0; c < n_clients; ++c) {
+            auto client = std::make_shared<Gem::Courtier::Consumers::GPeerClientT<Genome::GGenome>>(
+                std::make_unique<GInProcessConnector>(std::make_shared<GInProcessRoute>(listener_)),
+                Gem::Courtier::Consumers::GPeerClientOptions{.name = "LossyClient", .mode = BIN}
+            );
+            client_threads_.emplace_back([client] { client->run(); });
+            clients_.push_back(std::move(client));
+        }
     }
 
     /** @brief Stops the server, joins the client, and empties the registry */
     ~GLossyNetwork() {
         shell_->stopServer();
-        client_thread_ = std::jthread{}; // joins
+        client_threads_.clear(); // joins
         Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance().clear();
     }
     GLossyNetwork(GLossyNetwork const &) = delete;
@@ -402,8 +442,8 @@ public:
 private:
     std::shared_ptr<GInProcessListener> listener_;
     std::shared_ptr<Gem::Courtier::GPeerConsumerT<Genome::GGenome>> shell_;
-    std::shared_ptr<Gem::Courtier::Consumers::GPeerClientT<Genome::GGenome>> client_;
-    std::jthread client_thread_;
+    std::vector<std::shared_ptr<Gem::Courtier::Consumers::GPeerClientT<Genome::GGenome>>> clients_;
+    std::vector<std::jthread> client_threads_;
 };
 
 /******************************************************************************/
@@ -492,13 +532,13 @@ void checkCheckpoint(Fs::path const &cp) {
 /******************************************************************************/
 
 TEST_CASE("an EA whose lost return a copy repairs", "[oa][lostreturn]") {
-    // The return of slot 3 (a child) of the first iteration is lost; the batch waits for all, the
-    // item is overdue and goes out as a copy, and the copy's return arrives
+    // The fourth return of the first iteration is lost; the batch waits for all, the item is
+    // overdue and goes out as a copy to the other client, and the copy's return arrives
     auto const script = std::make_shared<GLossScript>();
     script->lose(3);
     Fs::path const cp_dir = checkpointDirectory("copy");
     {
-        GLossyNetwork const network(script);
+        GLossyNetwork const network(script, 2);
         auto const ea = checkpointingEA(2, cp_dir);
         ea->settings().submission.min_returned_share = 1.;
         ea->settings().submission.max_copies = 1;
@@ -566,13 +606,11 @@ TEST_CASE("an EA refuses an individual taken out of processing", "[oa][lostretur
 }
 
 /******************************************************************************/
-TEST_CASE(
-    "an EA whose parent's return is given up ends early before any checkpoint",
-    "[oa][lostreturn]"
-) {
-    // The return of slot 0 (a parent, which may not be substituted) of the first iteration is
-    // lost and its batch closes without it: the algorithm ends early, in its first iteration, and
-    // has written no checkpoint; it hands on the individuals that were evaluated
+TEST_CASE("an EA whose parent's return is outstanding takes a substitute", "[oa][lostreturn]") {
+    // Guards against an EA that ends in its first iteration because a parent is slow: the return
+    // of slot 0 (a parent) of the first iteration is lost and its batch closes without it. A
+    // parent that did not come back in time is replaced like a child (only one that reported an
+    // error ends the algorithm), and the run goes on with checkpoints of evaluated individuals.
     auto const script = std::make_shared<GLossScript>();
     script->lose(0);
     Fs::path const cp_dir = checkpointDirectory("parent");
@@ -580,25 +618,56 @@ TEST_CASE(
         GLossyNetwork const network(script);
         auto const ea = checkpointingEA(2, cp_dir);
         ea->optimize();
-        CHECK(ea->iteration() == 0);
-        CHECK(populationOf(*ea).size() == POPULATION - 1);
-        for(auto const &ind : populationOf(*ea)) {
-            CHECK(ind->is_processed());
+        CHECK(script->nLost() == 1);
+        CHECK(ea->iteration() == 2);
+    }
+    checkCheckpoint(checkpointOf(cp_dir, 0));
+    checkCheckpoint(checkpointOf(cp_dir, 1));
+    Fs::remove_all(cp_dir);
+}
+
+/******************************************************************************/
+TEST_CASE("an EA that waits for a lost return halts at its time limit", "[oa][lostreturn]") {
+    // Guards against a run held past its max_duration by a batch that waits for all: the return of
+    // slot 3 is lost and no copy goes out, so only the end of the run's time ends the wait. The EA
+    // fills the slot, completes the iteration, halts and writes its final checkpoint.
+    auto const script = std::make_shared<GLossScript>();
+    script->lose(3);
+    Fs::path const cp_dir = checkpointDirectory("time-limit");
+    {
+        GLossyNetwork const network(script);
+        auto const ea = checkpointingEA(100, cp_dir);
+        ea->settings().submission.min_returned_share = 1.;
+        ea->settings().submission.max_copies = 0;
+        ea->settings().max_duration = Gem::Common::GHmsDuration{std::chrono::seconds(2)};
+        ea->settings().checkpoint_interval = 50;
+        auto const start = std::chrono::steady_clock::now();
+        ea->optimize();
+        CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(30));
+        CHECK(script->nLost() == 1);
+        CHECK(ea->iteration() == 1); // the first iteration was completed, then the run halted
+    }
+    Fs::path final_checkpoint;
+    for(auto const &entry : Fs::directory_iterator(cp_dir)) {
+        if(entry.path().filename().string().contains("-final-")) {
+            final_checkpoint = entry.path();
         }
     }
-    CHECK((not Fs::exists(cp_dir) || Fs::is_empty(cp_dir)));
+    REQUIRE_FALSE(final_checkpoint.empty());
+    checkCheckpoint(final_checkpoint);
     Fs::remove_all(cp_dir);
 }
 
 /******************************************************************************/
 TEST_CASE("a CGD whose lost return a copy repairs goes on", "[oa][lostreturn]") {
     // A gradient descent needs every value: the return of a probe of its first gradient is lost,
-    // the probe is overdue once the others have come back, a copy goes out, and its result counts.
-    // Return 0 is the starting point, which gives the submitter its first return time.
+    // the probe is overdue once the others have come back, a copy goes out to the other client,
+    // and its result counts. Return 0 is the starting point, a batch of its own, which gives the
+    // submitter its first return times.
     auto const script = std::make_shared<GLossScript>();
     script->lose(2);
     {
-        GLossyNetwork const network(script);
+        GLossyNetwork const network(script, 2);
         auto const cgd = std::make_shared<OA::GConjugateGradientDescent>();
         cgd->settings().n_starting_points = 1;
         cgd->settings().max_iterations = 2;
@@ -611,6 +680,132 @@ TEST_CASE("a CGD whose lost return a copy repairs goes on", "[oa][lostreturn]") 
         CHECK(network.figure("copies") >= 1);
         CHECK(cgd->iteration() == 2); // it went on: nothing was missing
     }
+}
+
+/******************************************************************************/
+TEST_CASE("a CGD whose probe is given up ends early or ends the run", "[oa][lostreturn]") {
+    // A gradient descent needs every value: a probe whose return is lost is given up after its
+    // copies (the grid preset gives up), and the algorithm ends early by default, handing its best
+    // on; with on_unresolved END_RUN the run ends with an error. Guards against a given-up slot
+    // that an all-values algorithm takes for a value, and against the user's rule having no effect.
+    namespace Courtier = Gem::Courtier;
+    const auto run = [](OA::OnUnresolved on_unresolved) {
+        auto const script = std::make_shared<GLossScript>();
+        script->lose(2);
+        GLossyNetwork const network(script);
+        auto const cgd = std::make_shared<OA::GConjugateGradientDescent>();
+        cgd->settings().n_starting_points = 1;
+        cgd->settings().max_iterations = 2;
+        cgd->settings().max_stall_iterations = 0;
+        cgd->settings().report_interval = 0;
+        cgd->settings().on_unresolved = on_unresolved;
+        cgd->settings().submission = Courtier::GSubmissionPolicy::grid();
+        cgd->settings().submission.max_copies = 0;
+        cgd->settings().submission.overdue_factor = 50.;
+        cgd->push_back(GLostReturnSphere().clone());
+        cgd->optimize();
+        CHECK(network.figure("given_up") == 1);
+        return cgd->iteration();
+    };
+    CHECK(run(OA::OnUnresolved::END_ALGORITHM) == 0); // ended early in its first iteration
+    CHECK_THROWS_WITH(
+        run(OA::OnUnresolved::END_RUN),
+        Catch::Matchers::ContainsSubstring("on_unresolved END_RUN") &&
+            Catch::Matchers::ContainsSubstring("given up")
+    );
+}
+
+/******************************************************************************/
+TEST_CASE("a grid point without a result is a gap that its late value fills", "[oa][lostreturn]") {
+    // A scan walks a grid of 3 x 3 points (the third parameter stays 2) in batches of three. The
+    // return of point 4, (0, 0, 2), the best one, is held back until the next batch runs: its batch
+    // gives it up as a gap (the grid preset; the copy has no other client to go to and is
+    // withdrawn), and its value arrives as a late return and fills the gap -- the best the scan
+    // records is that point. Guards against a gap that a copy of another point fills, and against a
+    // late value that is lost.
+    auto const script = std::make_shared<GLossScript>();
+    script->hold(4, 6);
+    auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    const Gem::Common::GScopeExitT reset([] { GEM_LOGGER.resetLogTargets(); });
+    {
+        GLossyNetwork const network(script);
+        OA::GParameterScan scan;
+        scan.settings().parameter_options = "d(0, -1., 1., 3), d(1, -1., 1., 3)";
+        scan.settings().scan_mode = OA::ScanMode::GRID;
+        scan.settings().population_size = 3;
+        scan.settings().max_stall_iterations = 0;
+        scan.settings().report_interval = 0;
+        scan.settings().submission.overdue_factor = 50.;
+        scan.push_back(GLostReturnSphere().clone());
+        scan.optimize();
+        CHECK(script->nReleased() == 1);
+        CHECK(network.figure("given_up") == 1);
+        const auto best = scan.getBestGlobalIndividual<Genome::GGenome>();
+        CHECK(best->rawFitness(0) == 4.); // the late value of point 4 is in the results
+        for(const auto &ind : populationOf(scan)) {
+            CHECK_FALSE(ind->isSubstitute()); // no copy of another point
+        }
+    }
+    CHECK_FALSE(log->messagesWith({"gap(s) in iteration 1"}).empty());
+}
+
+/******************************************************************************/
+TEST_CASE(
+    "the gap of a scan's last batch is filled by a value that comes in time",
+    "[oa][lostreturn]"
+) {
+    // A grid scan of 3 x 3 points in one batch, on two clients; the best point (0, 0, 2) takes
+    // 0.9 s. With a stated time of 0.6 s and no copy it is given up as a gap, and the batch -- the
+    // last one -- closes. Before the scan ends it waits once more, up to one time limit, and the
+    // value that comes then is in its results. Guards against the last batch's gaps, which no later
+    // iteration fills, being dropped when the run ends.
+    auto const script = std::make_shared<GLossScript>();
+    auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    const Gem::Common::GScopeExitT reset([] { GEM_LOGGER.resetLogTargets(); });
+    {
+        GLossyNetwork const network(script, 2);
+        OA::GParameterScan scan;
+        scan.settings().parameter_options = "d(0, -1., 1., 3), d(1, -1., 1., 3)";
+        scan.settings().scan_mode = OA::ScanMode::GRID;
+        scan.settings().population_size = 9;
+        scan.settings().max_stall_iterations = 0;
+        scan.settings().report_interval = 0;
+        scan.settings().submission.max_copies = 0;
+        scan.settings().submission.overdue_after = std::chrono::milliseconds(600);
+        scan.push_back(GSlowCentreSphere().clone());
+        scan.optimize();
+        CHECK(network.figure("given_up") == 1);
+        const auto best = scan.getBestGlobalIndividual<Genome::GGenome>();
+        CHECK(best->rawFitness(0) == 4.); // the given-up point's value is in the results
+    }
+    CHECK_FALSE(log->messagesWith({"gap(s) in iteration 0"}).empty());
+    CHECK(log->messagesWith({"point(s) without a result"}).empty());
+}
+
+/******************************************************************************/
+TEST_CASE("a CGD halted by its time limit while it waits is no early end", "[oa][lostreturn]") {
+    // A gradient descent waits for a probe whose return is lost (its copy has no other client to
+    // go to); the end of max_duration ends the wait. That is a halt: the run ends with what was
+    // evaluated, is not recorded as an early end, and on_unresolved END_RUN does not end the run.
+    auto const script = std::make_shared<GLossScript>();
+    script->lose(2);
+    GLossyNetwork const network(script);
+    auto const cgd = std::make_shared<OA::GConjugateGradientDescent>();
+    cgd->settings().n_starting_points = 1;
+    cgd->settings().max_iterations = 100;
+    cgd->settings().max_stall_iterations = 0;
+    cgd->settings().report_interval = 0;
+    cgd->settings().on_unresolved = OA::OnUnresolved::END_RUN;
+    cgd->settings().max_duration = Gem::Common::GHmsDuration{std::chrono::seconds(2)};
+    cgd->settings().submission.overdue_factor = 50.;
+    cgd->push_back(GLostReturnSphere().clone());
+    CHECK_NOTHROW(cgd->optimize());
+    CHECK_FALSE(cgd->earlyEnd().has_value());
+    CHECK(std::ranges::any_of(populationOf(*cgd), [](auto const &ind) {
+        return ind->is_processed();
+    }));
 }
 
 /******************************************************************************/

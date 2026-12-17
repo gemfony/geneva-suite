@@ -825,7 +825,7 @@ TEST_CASE(
             ++n_keys;
         }
     }
-    CHECK(n_keys == 14);
+    CHECK(n_keys == 13);
 
     std::filesystem::remove(file);
     Gem::Common::writeSettings(
@@ -870,7 +870,6 @@ TEST_CASE(
     }
     for(const std::string hidden :
         {"--websocket_verbose_control_frames [=arg(=1)] (=0)",
-         "--late_return_max_age arg (=2)",
          "--late_return_capacity_factor arg (=2)"}) {
         INFO(hidden);
         CHECK_FALSE(help.contains(hidden));

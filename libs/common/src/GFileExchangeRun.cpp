@@ -35,6 +35,8 @@
 #include <fstream>
 #include <ios>
 #include <iterator>
+#include <mutex>
+#include <set>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -47,6 +49,22 @@
 #include "common/GCommonHelperFunctionsT.hpp"
 
 namespace Gem::Common {
+
+namespace {
+/**
+ * @brief The run directories of this process that exist and are not kept (removeRunDirectoriesNow())
+ * @return The set, built once
+ */
+std::set<std::filesystem::path> &liveRunDirectories() {
+    static std::set<std::filesystem::path> directories;
+    return directories;
+}
+/** @brief Guards liveRunDirectories() @return The mutex */
+std::mutex &liveRunDirectoriesMutex() {
+    static std::mutex mutex;
+    return mutex;
+}
+} // namespace
 
 /******************************************************************************/
 namespace {
@@ -106,6 +124,8 @@ GRunDirectory::GRunDirectory(std::filesystem::path const &parent, std::string co
         path_.string(),
         " exists already"
     );
+    const std::scoped_lock lock(liveRunDirectoriesMutex());
+    liveRunDirectories().insert(path_);
 }
 
 /******************************************************************************/
@@ -117,6 +137,31 @@ GRunDirectory::~GRunDirectory() {
     if(not keep_) {
         std::error_code ignored;
         std::filesystem::remove_all(path_, ignored);
+    }
+    try {
+        const std::scoped_lock lock(liveRunDirectoriesMutex());
+        liveRunDirectories().erase(path_);
+    }
+    // NOLINTNEXTLINE(bugprone-empty-catch): a destructor does not throw; the entry only names a path
+    catch(...) {
+    }
+}
+
+/******************************************************************************/
+/**
+ * Removes every run directory of this process that exists now and is not kept (see the header).
+ */
+void removeRunDirectoriesNow() noexcept {
+    try {
+        const std::scoped_lock lock(liveRunDirectoriesMutex());
+        for(const auto &path : liveRunDirectories()) {
+            std::error_code ignored;
+            std::filesystem::remove_all(path, ignored);
+        }
+        liveRunDirectories().clear();
+    }
+    // NOLINTNEXTLINE(bugprone-empty-catch): best effort before the process leaves
+    catch(...) {
     }
 }
 
@@ -136,6 +181,8 @@ std::filesystem::path const &GRunDirectory::path() const {
  */
 void GRunDirectory::keep() {
     keep_ = true;
+    const std::scoped_lock lock(liveRunDirectoriesMutex());
+    liveRunDirectories().erase(path_);
 }
 
 /******************************************************************************/

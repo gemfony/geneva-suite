@@ -62,6 +62,7 @@
 #include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
 #include "geneva/oa/GNelderMead.hpp"
 #include "geneva/oa/GParameterScan.hpp"
+#include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
 #include "geneva/oa/GStandardPSO2011.hpp"
 #include "geneva/oa/GSwarmAlgorithm.hpp"
 
@@ -715,4 +716,63 @@ TEST_CASE("The setup builds the run state of a new run and not of a resumed one"
     resumed.settings().max_iterations = 2;
     resumed.optimize();
     CHECK(resumed.fresh_starts == 1);
+}
+
+/******************************************************************************/
+// Every algorithm holds its submission policy as a block of its settings, preset by the kind of
+// algorithm: one that waits for every value (or takes no late results) by the all-values preset, one
+// that may go on without its slowest results and takes them later by the population preset, a scan
+// by the grid preset (a point without a result is a gap). Guards
+// against an algorithm whose policy cannot be set, or whose batches close early and lose results.
+TEST_CASE("Every algorithm holds its submission policy preset by its kind", "[oa][submission]") {
+    using Gem::Courtier::GSubmissionPolicy;
+    CHECK(OA::GEvolutionaryAlgorithm().settings().submission == GSubmissionPolicy::population());
+    CHECK(OA::GSwarmAlgorithm().settings().submission == GSubmissionPolicy::population());
+    CHECK(OA::GParameterScan().settings().submission == GSubmissionPolicy::grid());
+    CHECK(OA::GConjugateGradientDescent().settings().submission == GSubmissionPolicy::allValues());
+    CHECK(OA::GNelderMead().settings().submission == GSubmissionPolicy::allValues());
+    CHECK(
+        OA::GGeneralizedSimulatedAnnealing().settings().submission == GSubmissionPolicy::allValues()
+    );
+    CHECK(OA::GStandardPSO2011().settings().submission == GSubmissionPolicy::allValues());
+    CHECK(OA::GSepCmaEvolutionStrategy().settings().submission == GSubmissionPolicy::allValues());
+    CHECK(OA::GAntColonyOptimization().settings().submission == GSubmissionPolicy::allValues());
+
+    OA::GNelderMead nm;
+    nm.settings().submission.min_returned_share = 0.5; // without late returns kept
+    CHECK_THROWS_WITH(
+        nm.settings().check(),
+        Catch::Matchers::ContainsSubstring("keep_late_returns")
+    );
+
+    // An algorithm that takes no late result refuses a batch that may close early, also when the
+    // policy keeps late returns (they would never be taken)
+    OA::GStandardPSO2011 pso;
+    pso.settings().submission = GSubmissionPolicy::population();
+    CHECK_THROWS_WITH(
+        pso.settings().check(),
+        Catch::Matchers::ContainsSubstring("takes no late results")
+    );
+    OA::GSepCmaEvolutionStrategy sep;
+    sep.settings().submission = GSubmissionPolicy::population();
+    CHECK_THROWS_WITH(
+        sep.settings().check(),
+        Catch::Matchers::ContainsSubstring("takes no late results")
+    );
+}
+
+/******************************************************************************/
+// The submission policy belongs to the job, not to the checkpoint: how slow and failed evaluations
+// are treated depends on where the job runs. Guards against a resumed run that silently goes on with
+// the policy of the run that wrote the checkpoint.
+TEST_CASE("A resumed run keeps the submission policy of its job", "[oa][resume][submission]") {
+    OA::GNelderMead run;
+    auto const cp = runToCheckpoint(run);
+    OA::GNelderMead resumed;
+    resumed.settings().submission.max_failed_retries = 7;
+    resumed.settings().submission.max_copies = 1;
+    resumed.loadCheckpoint(cp);
+    Fs::remove_all(cp.parent_path());
+    CHECK(resumed.settings().submission.max_failed_retries == 7);
+    CHECK(resumed.settings().submission.max_copies == 1);
 }

@@ -145,13 +145,37 @@ void GParameterScan::resetToOptimizationStart_() {
 
 /******************************************************************************/
 /**
- * @brief The actual business logic to be performed during each iteration. Returns the best achieved fitness.
+ * @brief The actual business logic to be performed during each iteration: fills the points, has
+ * them evaluated and adds the late results of earlier points. Returns the best achieved fitness.
  *
  * @return A tuple holding the best raw and transformed fitness achieved this iteration
  */
 Fitness GParameterScan::cycleLogic_() {
     this->fillPopulation_();
     evaluatePopulation_();
+
+    // The results of points that came back after their batch had closed join this iteration's
+    // population, so that the archive sees them; the next iteration fills only its own points.
+    // After the last batch the scan waits once more, up to one time limit, for the values of its
+    // gaps, and reports those still missing.
+    auto late_returns = this->getOldWorkItems();
+    if(cycle_logic_halt_ && late_returns.size() < n_open_gaps_) {
+        for(auto &late : this->awaitOldWorkItems_(n_open_gaps_ - late_returns.size())) {
+            late_returns.push_back(std::move(late));
+        }
+    }
+    n_open_gaps_ -= std::min(n_open_gaps_, late_returns.size());
+    for(auto &late : late_returns) {
+        // A late return arrives with a stale personality: it gets this algorithm's
+        late->setAssignedIteration(this->iteration());
+        late->setPersonality(this->makePersonalityTraits());
+        population().push_back(std::move(late));
+    }
+    if(cycle_logic_halt_ && n_open_gaps_ > 0) {
+        GEM_LOGGER << "The parameter scan ends with " << n_open_gaps_
+                   << " point(s) without a result: they are gaps in its results" << '\n'
+                   << GEM_WARNING;
+    }
 
     // The best fitness found in this iteration (an individual that is not evaluated is refused)
     return bestFitness(population());
@@ -196,6 +220,14 @@ std::optional<std::uint64_t> GParameterScan::nextIterationEvaluations_() const {
  * first position and the run ends (customHalt_()).
  */
 void GParameterScan::fillPopulation_() {
+    // The late results an earlier iteration held have reached the archive; the gaps it left are
+    // slots again
+    if(population().size() > this->configuredPopulationSize()) {
+        population().resize(this->configuredPopulationSize());
+    }
+    while(population().size() < this->configuredPopulationSize()) {
+        population().push_back(population().front()->clone());
+    }
     for(std::size_t ind_pos = 0; ind_pos < this->configuredPopulationSize(); ++ind_pos) {
         bool last = false;
         if(0 == simple_scan_items_) {
@@ -301,8 +333,8 @@ bool GParameterScan::customHalt_() const {
  * consumer.
  *
  * Items are evaluated up to a maximum position in the vector. Note that we always start the
- * evaluation with the first item in the vector. Throws if not every work item returned or if
- * any returned item carried errors.
+ * evaluation with the first item in the vector. A point without a result is a gap of the scan:
+ * logged and taken out of the population of this iteration.
  */
 void GParameterScan::evaluatePopulation_() {
     using namespace Gem::Courtier;
@@ -315,9 +347,22 @@ void GParameterScan::evaluatePopulation_() {
     //--------------------------------------------------------------------------------
     // Submit all work items and wait for their return
 
-    // An incomplete or errored return cannot be accepted in a parameter scan: a point without a
-    // result ends the scan early (needsEveryValue_()).
-    this->workOnPopulation(0, population().size());
+    // A point without a result is a gap of the scan: logged, taken out of the population of this
+    // iteration (the archives see only evaluated points), and filled when its result comes later
+    const Gem::Courtier::GBatchOutcome outcome = this->workOnPopulation(0, population().size());
+    if(outcome.anyUnresolved()) {
+        GEM_LOGGER << "The parameter scan has "
+                   << (outcome.slots.size() - outcome.count(Gem::Courtier::SlotState::EVALUATED))
+                   << " gap(s) in iteration " << this->iteration()
+                   << "; a result that comes before the scan ends fills its gap:" << '\n'
+                   << outcome.describe() << GEM_WARNING;
+        for(std::size_t k = outcome.slots.size(); k-- > 0;) {
+            if(outcome.slots[k].unresolved()) {
+                ++n_open_gaps_;
+                population().erase(population().begin() + static_cast<std::ptrdiff_t>(k));
+            }
+        }
+    }
 }
 
 /******************************************************************************/
@@ -351,6 +396,7 @@ void GParameterScanSettings::check() const {
         scan_flip_probability,
         "; it lies in [0, 1]"
     );
+    submission.check();
 }
 
 /******************************************************************************/
@@ -581,6 +627,7 @@ void GParameterScan::init() {
     GOptimizationAlgorithmBase::init();
 
     cycle_logic_halt_ = false;
+    n_open_gaps_ = 0;
 }
 
 /******************************************************************************/

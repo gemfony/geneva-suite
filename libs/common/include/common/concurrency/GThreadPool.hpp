@@ -34,6 +34,7 @@
 
 // Standard header files go here
 #include <atomic>
+#include <chrono>
 #include <concepts>
 #include <condition_variable>
 #include <cstddef>
@@ -257,6 +258,31 @@ public:
      */
     template <typename T, typename fn_type>
     void blocking_for_each(std::span<T> items, const fn_type &per_item) {
+        this->blocking_for_each(items, per_item, [](std::size_t /* open */) {
+            return std::chrono::milliseconds::max(); // no report: wait for all
+        });
+    }
+
+    /***************************************************************************/
+    /**
+     * @brief As blocking_for_each(items, per_item), and while it waits it calls @p while_waiting on
+     * the waiting thread itself, with the number of elements not finished yet: first right away,
+     * then after each interval it returns, as long as elements are open (a long wait can say so
+     * without a thread of its own). An interval of std::chrono::milliseconds::max() waits for all.
+     *
+     * @tparam T The element type of the span
+     * @tparam fn_type A callable invoked as @c per_item(T&) for each element
+     * @tparam wait_fn_type A callable invoked as @c while_waiting(std::size_t open) that returns the
+     *         std::chrono::milliseconds until its next call
+     * @param items The batch to run @param per_item The work to run on each element
+     * @param while_waiting Called while the batch runs (see above)
+     */
+    template <typename T, typename fn_type, typename wait_fn_type>
+    void blocking_for_each(
+        std::span<T> items,
+        const fn_type &per_item,
+        const wait_fn_type &while_waiting
+    ) {
         this->refuseFromOwnWorker("blocking_for_each()");
         if(items.empty()) {
             return;
@@ -296,7 +322,17 @@ public:
             latch->wait();
             throw;
         }
-        latch->wait();
+        std::chrono::milliseconds next = while_waiting(latch->remaining());
+        while(latch->remaining() > 0) {
+            if(next == std::chrono::milliseconds::max()) {
+                latch->wait();
+                break;
+            }
+            if(latch->wait_for(next)) {
+                break;
+            }
+            next = while_waiting(latch->remaining());
+        }
         checkThat(
             n_refused == 0,
             "blocking_for_each(): ",

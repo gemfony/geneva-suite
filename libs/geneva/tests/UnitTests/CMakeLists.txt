@@ -309,7 +309,8 @@ FOREACH(_algorithm nm cgd ps)
 				-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
 	SET_TESTS_PROPERTIES(GFailedEvaluation_${_algorithm}_retried PROPERTIES LABELS "geneva")
 	GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_${_algorithm}_retried S)
-
+ENDFOREACH()
+FOREACH(_algorithm nm cgd)
 	ADD_TEST(NAME GFailedEvaluation_${_algorithm}_ends
 			COMMAND ${CMAKE_COMMAND}
 				"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=${_algorithm};--retries=0"
@@ -319,6 +320,16 @@ FOREACH(_algorithm nm cgd ps)
 	SET_TESTS_PROPERTIES(GFailedEvaluation_${_algorithm}_ends PROPERTIES LABELS "geneva")
 	GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_${_algorithm}_ends S)
 ENDFOREACH()
+# A point of a scan whose evaluation failed is a logged gap of the scan: the scan goes on
+ADD_TEST(NAME GFailedEvaluation_ps_gap
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=ps;--retries=0"
+			-DEXPECT_EXIT=zero "-DEXPECT=gap(s) in iteration;The run completed after one failed evaluation"
+			"-DREFUSE=ends early;have no result"
+			-DLIMIT=60
+			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GFailedEvaluation_ps_gap PROPERTIES LABELS "geneva")
+GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_ps_gap S)
 
 ADD_TEST(NAME GFailedEvaluation_ea-parent_ends
 		COMMAND ${CMAKE_COMMAND}
@@ -330,13 +341,13 @@ SET_TESTS_PROPERTIES(GFailedEvaluation_ea-parent_ends PROPERTIES LABELS "geneva"
 GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_ea-parent_ends S)
 
 # Every evaluation fails the same way: the message is reported once with the number of items (not
-# once per item, each in a block of its own), the batch is evaluated once more, and the algorithm
+# once per item, each in a block of its own), and the algorithm
 # ends early -- never the process
 ADD_TEST(NAME GFailedEvaluation_ea-all_reported-once
 		COMMAND ${CMAKE_COMMAND}
 			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=ea-all"
 			-DEXPECT_EXIT=zero
-			"-DEXPECT=work item(s) of a batch failed with:;evaluated once more;No individual of the submission could be evaluated at all;ends early in iteration 0;The run returned without a result"
+			"-DEXPECT=work item(s) of a batch failed with:;No individual of the submission could be evaluated at all;ends early in iteration 0;The run returned without a result"
 			"-DREFUSE=A task of a bulk fork/join ended with an error"
 			-DLIMIT=60
 			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
@@ -365,6 +376,52 @@ ADD_TEST(NAME GFailedEvaluation_cgd-stop
 			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
 SET_TESTS_PROPERTIES(GFailedEvaluation_cgd-stop PROPERTIES LABELS "geneva")
 GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_cgd-stop S)
+# A population algorithm whose evaluations a stop request ends fills the open slots, completes the
+# iteration and writes its final checkpoint; a run resumed from it goes on. Writing checkpoints does
+# not copy the algorithm before every iteration.
+ADD_TEST(NAME GFailedEvaluation_ea-stop
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=ea-stop"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=ended at a halt criterion;the final checkpoint was written;the resumed run continued"
+			"-DREFUSE=the iteration is dropped"
+			-DLIMIT=60
+			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GFailedEvaluation_ea-stop PROPERTIES LABELS "geneva")
+GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_ea-stop S)
+# A scan whose batch a stop request ends drops the batch (a halt makes no gaps); a run resumed from
+# its final checkpoint evaluates every point that remains
+ADD_TEST(NAME GFailedEvaluation_ps-stop
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=ps-stop"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=the iteration is dropped;the resumed scan evaluated 6 points"
+			-DLIMIT=60
+			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GFailedEvaluation_ps-stop PROPERTIES LABELS "geneva")
+GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_ps-stop S)
+# A stop request that ends the evaluation of a parent is a halt: no early end, and on_unresolved
+# END_RUN does not end the run
+ADD_TEST(NAME GFailedEvaluation_ea-stop-parent
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=ea-stop-parent"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=the run halted without an early end"
+			"-DREFUSE=on_unresolved END_RUN;ends early"
+			-DLIMIT=60
+			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GFailedEvaluation_ea-stop-parent PROPERTIES LABELS "geneva")
+GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_ea-stop-parent S)
+# An algorithm of a chain that ends early is recorded in GOptimizer's result and final report
+ADD_TEST(NAME GFailedEvaluation_chain
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=chain"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=algorithm(s) of its chain ended early;the result records the early end of cgd"
+			-DLIMIT=60
+			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GFailedEvaluation_chain PROPERTIES LABELS "geneva")
+GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_chain S)
 ADD_TEST(NAME GFailedEvaluation_cgd-ends-then-finalize
 		COMMAND ${CMAKE_COMMAND}
 			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=cgd-ends-then-finalize"

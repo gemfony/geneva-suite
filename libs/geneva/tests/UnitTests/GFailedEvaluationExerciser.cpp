@@ -41,10 +41,10 @@
  * max_failed_retries >= 1 it is evaluated again and the run completes; with 0 the algorithm ends
  * early. The evolutionary algorithm has no such setting: its parent may not be substituted, so the
  * algorithm ends early. For ea-all every evaluation fails the same way (one mistake in evaluate()):
- * the consumer reports the message once with the number of items, evaluates the batch once more,
- * and the algorithm ends early, naming the message (never the process). cgd-estimate-fails fails
+ * the consumer reports the message once with the number of items, and the algorithm ends early, naming the message (never the process). cgd-estimate-fails fails
  * the first probe of CGD's error estimate in its final work; cgd-ends-then-finalize ends a CGD early
- * whose error estimate is then skipped.
+ * whose error estimate is then skipped. cgd-stop and ea-stop end an iteration by a stop request
+ * and resume from the final checkpoint (cgd-resume, ea-resume).
  */
 
 #include <atomic>
@@ -54,6 +54,7 @@
 #include <functional>
 #include <iostream>
 #include <memory>
+#include <optional>
 #include <ranges>
 #include <string>
 #include <string_view>
@@ -66,6 +67,7 @@
 #include "common/GParserBuilder.hpp"
 #include "common/GStopRequest.hpp" // requestStop()
 #include "geneva/GFaultInjector.hpp"
+#include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
@@ -83,8 +85,9 @@ namespace OA = Gem::Geneva::OptimizationAlgorithms;
 namespace Gem::Tests {
 
 /******************************************************************************/
-/** A sphere over two doubles in [-5, 5), started at (1, 1). */
-class GFailedEvaluationSphere : public GGenomeT<GFailedEvaluationSphere> {
+/** A sphere over two doubles in [-5, 5), started at (1, 1); it counts its copies. */
+class GFailedEvaluationSphere // NOLINT(cppcoreguidelines-special-member-functions)
+  : public GGenomeT<GFailedEvaluationSphere> {
 public:
     static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "GFailedEvaluationSphere";
@@ -93,6 +96,16 @@ public:
         GGenomeBuilder b;
         b.add<double>(2, Genome::Bounds{-5., 5.}).init(1.0);
         this->setGenome(b.build());
+    }
+    /** @brief A copy, counted @param cp The original */
+    GFailedEvaluationSphere(const GFailedEvaluationSphere &cp)
+      : GGenomeT<GFailedEvaluationSphere>(cp) {
+        copies().fetch_add(1);
+    }
+    /** @return The copies made in this process */
+    static std::atomic<std::size_t> &copies() {
+        static std::atomic<std::size_t> n{0};
+        return n;
     }
 
 protected:
@@ -177,6 +190,22 @@ private:
 };
 
 /******************************************************************************/
+/** Requests a stop at the first evaluation of an item that may not be substituted (a parent) and fails it */
+class GStopAtParent : public GFaultInjector {
+public:
+    Fault evaluate(const GGenome &item, Gem::Hap::GRandomBase & /*gr*/) override {
+        if(item.isSubstitutable() || done_.exchange(true)) {
+            return Fault::NONE;
+        }
+        Gem::Common::requestStop();
+        return Fault::FLAG_ERROR;
+    }
+
+private:
+    std::atomic<bool> done_{false};
+};
+
+/******************************************************************************/
 /** Fails every evaluation the same way, as one mistake in evaluate() does. */
 class GFailAlways : public GFaultInjector {
 public:
@@ -192,6 +221,7 @@ using Gem::Tests::GFailedEvaluationSphere;
 using Gem::Tests::GFailNth;
 using Gem::Tests::GFailOnce;
 using Gem::Tests::GStopAtNth;
+using Gem::Tests::GStopAtParent;
 
 /******************************************************************************/
 /**
@@ -204,7 +234,7 @@ std::shared_ptr<OA::GOptimizationAlgorithmBase>
 makeAlgorithm(const std::string &algorithm, std::size_t retries) {
     if(algorithm == "nm") {
         auto nm = std::make_shared<OA::GNelderMead>();
-        nm->settings().max_failed_retries = retries;
+        nm->settings().submission.max_failed_retries = retries;
         return nm;
     }
     if(algorithm == "cgd") {
@@ -216,7 +246,7 @@ makeAlgorithm(const std::string &algorithm, std::size_t retries) {
     if(algorithm == "ps") {
         auto ps = std::make_shared<OA::GParameterScan>();
         ps->settings().parameter_options = "d(0, -5., 5., 3), d(1, -5., 5., 3)";
-        ps->settings().max_failed_retries = retries;
+        ps->settings().submission.max_failed_retries = retries;
         return ps;
     }
     if(algorithm == "ea-parent" || algorithm == "ea-all") {
@@ -331,6 +361,111 @@ int runCgdStop(const std::filesystem::path &self) {
 
 /******************************************************************************/
 /**
+ * An evolutionary algorithm of 8 (2 parents) that writes a checkpoint every third iteration; a stop
+ * request ends an evaluation of a child of its third iteration (2). A population algorithm fills
+ * the slots the stop left open, completes the iteration and halts: its final checkpoint holds
+ * iteration 2, and a run resumed from it in a process of its own (@p self) goes on from there.
+ * First it checks that writing checkpoints does not copy the algorithm before every iteration:
+ * the copies of the individual made by a run of four iterations with checkpoints and by one
+ * without differ by less than a population per iteration.
+ * @param self This program
+ * @return The exit code
+ */
+int runEaStop(const std::filesystem::path &self) {
+    const std::filesystem::path directory = std::filesystem::absolute("ea-stop-checkpoints");
+    const auto make = [&directory](std::uint32_t iterations, std::uint32_t checkpoint_interval) {
+        auto ea =
+            std::dynamic_pointer_cast<OA::GEvolutionaryAlgorithm>(makeAlgorithm("ea-parent", 0));
+        ea->settings().max_iterations = iterations;
+        ea->settings().max_stall_iterations = 0;
+        ea->settings().report_interval = 100000;
+        ea->settings().emit_termination_reason = false;
+        ea->settings().checkpoint_interval = checkpoint_interval;
+        ea->settings().checkpoint_directory = directory;
+        ea->push_back(GFailedEvaluationSphere().clone());
+        return ea;
+    };
+    const auto copies_of_a_run = [&make](std::uint32_t checkpoint_interval) {
+        const auto ea = make(4, checkpoint_interval);
+        const std::size_t before = GFailedEvaluationSphere::copies().load();
+        ea->optimize();
+        return GFailedEvaluationSphere::copies().load() - before;
+    };
+    std::filesystem::remove_all(directory);
+    const std::size_t without = copies_of_a_run(0);
+    const std::size_t with = copies_of_a_run(1);
+    std::cout << "copies of the individual in four iterations: " << without
+              << " without checkpoints, " << with << " with\n";
+    if(with >= without + (3UZ * 8UZ)) {
+        std::cout << "FAIL: the algorithm was copied before its iterations\n";
+        return 1;
+    }
+    std::filesystem::remove_all(directory);
+
+    // The evaluations of the first two iterations: the second after them is a child of the third
+    auto counter = std::make_unique<GFailNth>(0);
+    const GFailNth *const watch = counter.get();
+    GFaultInjectorRegistry::set(std::move(counter));
+    make(2, 0)->optimize();
+    const std::size_t stop_at = watch->count() + 2;
+    GFaultInjectorRegistry::clear();
+
+    const auto ea = make(8, 3);
+    GFaultInjectorRegistry::set(std::make_unique<GStopAtNth>(stop_at));
+    ea->optimize();
+    GFaultInjectorRegistry::clear();
+    std::filesystem::path final_checkpoint;
+    for(const auto &entry : std::filesystem::directory_iterator(directory)) {
+        if(entry.path().filename().string().contains("-final-")) {
+            final_checkpoint = entry.path();
+        }
+    }
+    if(final_checkpoint.empty()) {
+        std::cout << "FAIL: no final checkpoint after the stop\n";
+        return 1;
+    }
+    std::cout << "the final checkpoint was written\n";
+    const auto resumed = Gem::Common::runExternalCommand(
+        self,
+        {"--algorithm=ea-resume", "--checkpoint=" + final_checkpoint.string()},
+        {}
+    );
+    std::filesystem::remove_all(directory);
+    return Gem::Common::exitedWithSuccess(resumed) ? 0 : 1;
+}
+
+/******************************************************************************/
+/**
+ * Resumes an evolutionary algorithm from @p checkpoint, which holds iteration 2, and runs it on to
+ * its eighth iteration
+ * @param checkpoint The checkpoint
+ * @return The exit code
+ */
+int runEaResume(const std::filesystem::path &checkpoint) {
+    OA::GEvolutionaryAlgorithm ea;
+    ea.loadCheckpoint(checkpoint);
+    const std::uint32_t from = ea.iteration();
+    for(const auto &ind : ea) {
+        if(not ind->is_processed()) {
+            std::cout << "FAIL: the checkpoint holds an individual without a result\n";
+            return 1;
+        }
+    }
+    ea.settings().checkpoint_interval = 0;
+    ea.settings().max_iterations = 8;
+    ea.optimize(from + 1);
+    std::cout << "the resumed run went on from iteration " << from << " to " << ea.iteration()
+              << '\n';
+    if(from != 2 || ea.iteration() <= from + 1) {
+        std::cout << "FAIL: the run was not resumed after iteration 2\n";
+        return 1;
+    }
+    std::cout << "the resumed run continued\n";
+    return 0;
+}
+
+/******************************************************************************/
+/**
  * Resumes a CGD from @p checkpoint and runs it on to its eighth iteration
  * @param checkpoint The checkpoint
  * @return The exit code
@@ -352,6 +487,175 @@ int runCgdResume(const std::filesystem::path &checkpoint) {
     return 0;
 }
 
+/**
+ * A grid scan of 3 x 3 points in batches of three that writes a checkpoint after every iteration;
+ * a stop request ends an evaluation of its second batch. The batch is dropped (a halt never turns
+ * open points into gaps), the final checkpoint holds the state after the first batch, and a run
+ * resumed from it in a process of its own evaluates the six points that remain.
+ * @param self This program
+ * @return The exit code
+ */
+int runPsStop(const std::filesystem::path &self) {
+    const std::filesystem::path directory = std::filesystem::absolute("ps-stop-checkpoints");
+    std::filesystem::remove_all(directory);
+    OA::GParameterScan ps;
+    ps.settings().parameter_options = "d(0, -1., 1., 3), d(1, -1., 1., 3)";
+    ps.settings().scan_mode = OA::ScanMode::GRID;
+    ps.settings().population_size = 3;
+    ps.settings().max_stall_iterations = 0;
+    ps.settings().report_interval = 100000;
+    ps.settings().emit_termination_reason = false;
+    ps.settings().checkpoint_interval = 1;
+    ps.settings().checkpoint_directory = directory;
+    ps.push_back(GFailedEvaluationSphere().clone());
+    GFaultInjectorRegistry::set(std::make_unique<GStopAtNth>(5));
+    ps.optimize();
+    GFaultInjectorRegistry::clear();
+    std::filesystem::path final_checkpoint;
+    for(const auto &entry : std::filesystem::directory_iterator(directory)) {
+        if(entry.path().filename().string().contains("-final-")) {
+            final_checkpoint = entry.path();
+        }
+    }
+    if(final_checkpoint.empty()) {
+        std::cout << "FAIL: no final checkpoint after the stop\n";
+        return 1;
+    }
+    const auto resumed = Gem::Common::runExternalCommand(
+        self,
+        {"--algorithm=ps-resume", "--checkpoint=" + final_checkpoint.string()},
+        {}
+    );
+    std::filesystem::remove_all(directory);
+    return Gem::Common::exitedWithSuccess(resumed) ? 0 : 1;
+}
+
+/**
+ * Resumes the scan of runPsStop() from @p checkpoint and counts its evaluations
+ * @param checkpoint The checkpoint
+ * @return The exit code
+ */
+int runPsResume(const std::filesystem::path &checkpoint) {
+    OA::GParameterScan ps;
+    ps.loadCheckpoint(checkpoint);
+    ps.settings().checkpoint_interval = 0;
+    auto counter = std::make_unique<GFailNth>(0);
+    const GFailNth *const watch = counter.get();
+    GFaultInjectorRegistry::set(std::move(counter));
+    ps.optimize(ps.iteration() + 1);
+    const std::size_t evaluated = watch->count();
+    GFaultInjectorRegistry::clear();
+    std::cout << "the resumed scan evaluated " << evaluated << " points\n";
+    if(evaluated != 6) {
+        std::cout << "FAIL: the resumed scan did not evaluate the six points that remain\n";
+        return 1;
+    }
+    return 0;
+}
+
+/******************************************************************************/
+/**
+ * An evolutionary algorithm whose first parent's evaluation is ended by a stop request (it fails,
+ * as an external program that the stop ends): a halt, not an early end, and with on_unresolved
+ * END_RUN not the end of the run
+ * @return The exit code
+ */
+int runEaStopParent() {
+    const auto ea =
+        std::dynamic_pointer_cast<OA::GEvolutionaryAlgorithm>(makeAlgorithm("ea-parent", 0));
+    ea->settings().max_iterations = 4;
+    ea->settings().max_stall_iterations = 0;
+    ea->settings().report_interval = 100000;
+    ea->settings().emit_termination_reason = false;
+    ea->settings().on_unresolved = OA::OnUnresolved::END_RUN;
+    ea->push_back(GFailedEvaluationSphere().clone());
+    GFaultInjectorRegistry::set(std::make_unique<GStopAtParent>());
+    ea->optimize();
+    GFaultInjectorRegistry::clear();
+    if(ea->earlyEnd()) {
+        std::cout << "FAIL: the halt was recorded as an early end\n";
+        return 1;
+    }
+    std::cout << "the run halted without an early end\n";
+    return 0;
+}
+
+/******************************************************************************/
+/**
+ * A chain of a CGD whose first evaluation fails (it ends early and hands its best on) and an
+ * evolutionary algorithm: GOptimizer records the early end in its result and names it in its final
+ * report
+ * @return The exit code
+ */
+int runChain() {
+    GOptimizer go;
+    const auto cgd =
+        std::dynamic_pointer_cast<OA::GConjugateGradientDescent>(makeAlgorithm("cgd", 0));
+    const auto ea =
+        std::dynamic_pointer_cast<OA::GEvolutionaryAlgorithm>(makeAlgorithm("ea-parent", 0));
+    for(const auto &alg :
+        {std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(cgd),
+         std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(ea)}) {
+        alg->settings().max_iterations = 2;
+        alg->settings().max_stall_iterations = 0;
+        alg->settings().report_interval = 100000;
+        alg->settings().emit_termination_reason = false;
+        go.addAlgorithm(alg);
+    }
+    go.push_back(std::make_shared<GFailedEvaluationSphere>());
+    GFaultInjectorRegistry::set(std::make_unique<GFailNth>(1));
+    go.optimize();
+    GFaultInjectorRegistry::clear();
+    const auto &ends = go.earlyEnds();
+    if(ends.size() != 1 || ends.front().algorithm != "cgd" || ends.front().position != 0) {
+        std::cout << "FAIL: the early end of the CGD is not recorded\n";
+        return 1;
+    }
+    std::cout << "the result records the early end of " << ends.front().algorithm << '\n';
+    return 0;
+}
+
+/******************************************************************************/
+/**
+ * Runs a scenario that has a function of its own
+ * @param algorithm The scenario @param checkpoint The checkpoint of a resume @param self This program
+ * @return Its exit code; nothing if the scenario has no function of its own
+ */
+std::optional<int> runOwnScenario(
+    const std::string &algorithm,
+    const std::string &checkpoint,
+    const std::filesystem::path &self
+) {
+    if(algorithm == "cgd-stop") {
+        return runCgdStop(self);
+    }
+    if(algorithm == "cgd-resume") {
+        return runCgdResume(checkpoint);
+    }
+    if(algorithm == "ea-stop") {
+        return runEaStop(self);
+    }
+    if(algorithm == "chain") {
+        return runChain();
+    }
+    if(algorithm == "ps-stop") {
+        return runPsStop(self);
+    }
+    if(algorithm == "ps-resume") {
+        return runPsResume(checkpoint);
+    }
+    if(algorithm == "ea-stop-parent") {
+        return runEaStopParent();
+    }
+    if(algorithm == "ea-resume") {
+        return runEaResume(checkpoint);
+    }
+    if(algorithm == "cgd-estimate-fails" || algorithm == "cgd-ends-then-finalize") {
+        return runCgdEstimate(algorithm == "cgd-estimate-fails");
+    }
+    return std::nullopt;
+}
+
 int main(int argc, char **argv) {
     Gem::Common::installFatalReport(); // an error nobody handles: its message and the exit code 1
     std::string algorithm;
@@ -362,7 +666,7 @@ int main(int argc, char **argv) {
         "checkpoint",
         checkpoint,
         std::string(""),
-        "cgd-resume: the checkpoint"
+        "cgd-resume, ea-resume: the checkpoint"
     );
     gpb.registerCLParameter(
         "algorithm",
@@ -379,15 +683,8 @@ int main(int argc, char **argv) {
     if(gpb.parseCommandLine(argc, argv) == Gem::Common::GCL_HELP_REQUESTED) {
         return 0;
     }
-
-    if(algorithm == "cgd-stop") {
-        return runCgdStop(std::filesystem::absolute(argv[0]));
-    }
-    if(algorithm == "cgd-resume") {
-        return runCgdResume(checkpoint);
-    }
-    if(algorithm == "cgd-estimate-fails" || algorithm == "cgd-ends-then-finalize") {
-        return runCgdEstimate(algorithm == "cgd-estimate-fails");
+    if(const auto own = runOwnScenario(algorithm, checkpoint, std::filesystem::absolute(argv[0]))) {
+        return *own;
     }
 
     auto const algo = makeAlgorithm(algorithm, retries);

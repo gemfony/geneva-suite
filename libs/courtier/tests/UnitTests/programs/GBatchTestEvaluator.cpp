@@ -42,6 +42,7 @@
 #include <chrono>
 #include <cstring>
 #include <fstream>
+#include <iostream>
 #include <iterator>
 #include <span>
 #include <sstream>
@@ -145,6 +146,7 @@ int main(int argc, char *const *argv) {
     const Call call =
         readCall(std::span<char *const>(argv + 1, static_cast<std::size_t>(argc - 1)));
     if(call.misbehaviour == "--crash") {
+        std::cerr << "the evaluator gives up on this batch\n" << std::flush;
         return 3;
     }
     if(call.misbehaviour == "--sleep") {

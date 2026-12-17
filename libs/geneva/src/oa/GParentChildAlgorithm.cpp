@@ -316,8 +316,8 @@ void GParentChildAlgorithm::fixAfterJobSubmission() {
     // OA personality (parent/child role, traits) rides ON the individual, but a late return arrives
     // with a wire-stripped scratch and a stale personality, so we re-stamp a fresh concrete personality
     // below and let the subsequent selection keep each return only if it is competitive -- which makes
-    // this MO-safe without any bespoke "fitness >" comparison. How old a late return may be is the
-    // consumer's (late_return_max_age, in this run's own batches).
+    // this MO-safe without any bespoke "fitness >" comparison. How many late returns are kept is the
+    // consumer's (late_return_capacity_factor).
     auto old_work_items = this->getOldWorkItems();
 
     // Make it known to remaining old individuals that they are now part of a new iteration

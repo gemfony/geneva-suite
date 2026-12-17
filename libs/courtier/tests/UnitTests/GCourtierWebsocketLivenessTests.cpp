@@ -467,7 +467,7 @@ GCommandContainerT<GFaultyContainer> readFrame(HandDrivenPeer &peer) {
 
 /**
  * @brief A batch of one item that may end without a usable result: its slot is then reported
- * as such, and the test judges it
+ * as such, and the test judges it. A failed evaluation is retried once.
  * @param consumer The server @param items The batch @return It, running, with its outcome
  */
 std::future<Gem::Courtier::GBatchOutcome> tolerantBatch(
@@ -475,9 +475,11 @@ std::future<Gem::Courtier::GBatchOutcome> tolerantBatch(
     std::vector<std::unique_ptr<GFaultyContainer>> &items
 ) {
     return std::async(std::launch::async, [consumer, &items] {
+        auto policy = Gem::Courtier::waitForAll();
+        policy.max_failed_retries = 1;
         return consumer->processBatch(
             std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
-            Gem::Courtier::waitForAll()
+            policy
         );
     });
 }
@@ -515,8 +517,8 @@ TEST_CASE(
     const std::string result = Gem::Courtier::containerToString(work, BIN);
     peer.ws.write(boost::asio::buffer(result.substr(0, result.size() - 8))); // the payload is cut
 
-    // The item failed, and nothing else of the batch was evaluated: the batch is evaluated once
-    // more, on the same connection, and this time the result arrives whole.
+    // The item failed and is retried by the policy, on the same connection, and this time the
+    // result arrives whole.
     peer.ws.write(
         boost::asio::buffer(
             Gem::Courtier::containerToString(
@@ -538,7 +540,7 @@ TEST_CASE(
     }
     const Gem::Courtier::GBatchOutcome outcome = batch.get();
     // The first result was taken for a failure, not for a successful return: its attempt is on
-    // record, and the item came back evaluated from the further round
+    // record, and the item came back evaluated from the retry
     REQUIRE(items.front());
     CHECK(items.front()->is_processed());
     REQUIRE(outcome.slots.size() == 1);

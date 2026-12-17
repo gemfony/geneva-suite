@@ -35,15 +35,28 @@
 // Standard headers
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
 
 // Geneva headers
-#include "courtier/GCourtierEnums.hpp" // ProcessingStatus
+#include "common/GCommonHelperFunctions.hpp" // GProgramResult
+#include "courtier/GCourtierEnums.hpp"       // ProcessingStatus
 #include "courtier/GProcessable.hpp"
 
 namespace Gem::Courtier::Batch {
+
+/******************************************************************************/
+/**
+ * @brief How a call of an external program that failed as a whole ended: its exit status or the
+ * signal that ended it, and the last lines of its output -- what an item that the call failed
+ * carries into its slot's outcome (failProcessing())
+ */
+struct GFailedCall {
+    Gem::Common::GProgramResult run; ///< How the program ended
+    std::string output_tail;         ///< The last lines of its output
+};
 
 /******************************************************************************/
 /**
@@ -68,6 +81,19 @@ struct BatchView {
      * alone; the others are completed with their results.
      */
     std::span<std::string> failures;
+    /**
+     * Where a backend whose call of an external program failed as a whole records how it ended
+     * (not owned; null: the consumer keeps no such record). The items the call failed carry it.
+     */
+    std::optional<GFailedCall> *failed_call = nullptr;
+
+    /**
+     * @brief The record of a failed call, if the backend wrote one
+     * @return It, or null
+     */
+    [[nodiscard]] const GFailedCall *failedCall() const noexcept {
+        return failed_call != nullptr && failed_call->has_value() ? &**failed_call : nullptr;
+    }
 };
 
 /******************************************************************************/
@@ -195,12 +221,29 @@ public:
  * @param item The item, its processing begun with beginProcessing()
  * @param reason Why the backend could not evaluate it (not empty)
  * @param evaluation_time The time in seconds the evaluation of the whole batch took
+ * @param call How a call of an external program that failed as a whole ended (BatchView::
+ *        failedCall()), carried into the item's outcome as an external evaluation's is; null: none
  */
-inline void failProcessing(GProcessable &item, const std::string &reason, double evaluation_time) {
+inline void failProcessing(
+    GProcessable &item,
+    const std::string &reason,
+    double evaluation_time,
+    const GFailedCall *call = nullptr
+) {
     if(not item.is_due_for_processing()) {
         return;
     }
     GProcessingOutcome outcome = item.processingOutcome();
+    if(call != nullptr) {
+        using Gem::Common::ProgramEnd;
+        if(call->run.end == ProgramEnd::EXITED) {
+            outcome.program_exit_code = call->run.code;
+        }
+        else if(call->run.end == ProgramEnd::SIGNALLED) {
+            outcome.program_signal = call->run.code;
+        }
+        outcome.program_output_tail = call->output_tail;
+    }
     outcome.status = ProcessingStatus::EXCEPTION_CAUGHT;
     outcome.error_descriptions += "In the evaluation of a batch:\n" + reason + '\n';
     outcome.processing_time = evaluation_time;

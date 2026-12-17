@@ -64,7 +64,8 @@ using Gem::Common::checkThat;
 /******************************************************************************/
 /**
  * @brief Refuses settings that do not fit: the base's, no simplices, and coefficients outside their
- * ranges (alpha > 0, gamma > 1, rho and sigma in ]0,1[, initial_edge > 0).
+ * ranges (alpha > 0, gamma > 1, rho and sigma in ]0,1[, initial_edge > 0), and a submission
+ * policy that does not fit.
  */
 void GNelderMeadSettings::check() const {
     GOptimizationAlgorithmSettings::check();
@@ -74,6 +75,7 @@ void GNelderMeadSettings::check() const {
     checkThat(rho > 0. && rho < 1., "rho is ", rho, "; it must lie in ]0, 1[");
     checkThat(sigma > 0. && sigma < 1., "sigma is ", sigma, "; it must lie in ]0, 1[");
     checkThat(initial_edge > 0., "initial_edge is ", initial_edge, "; it must be > 0");
+    submission.check();
 }
 
 /******************************************************************************/
