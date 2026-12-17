@@ -92,8 +92,9 @@
  * limit is given up; a client's end that hears nothing of a server within the limit after its
  * join ends SILENT (nobody took the join), and its client connects again.
  *
- * **What travels.** Every payload on P/I/up and P/I/down begins with one byte: DATA (a message of
- * the role follows), CLOSE (followed by one byte, the GPeerClose), or gone (the will). A close goes
+ * **What travels.** Every payload on P/I/up and P/I/down ends with one byte, its kind: DATA (a
+ * message of the role precedes it), CLOSE (one byte, the GPeerClose, precedes it), or gone (the
+ * will); at the end, so that a reader takes it off without moving the message. A close goes
  * on the same topic as the data, so it arrives after it (GPeerI.hpp, rule 6). After its close an
  * end unsubscribes from what it reads, and only when the broker has acknowledged that -- it has then
  * read everything the end published before and forwards nothing more to it -- does the end

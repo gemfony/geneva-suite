@@ -63,9 +63,12 @@ namespace {
 using boost::system::error_code;
 namespace Mqtt = boost::mqtt5;
 
-/// The first byte of every payload on a connection's topics
-constexpr char DATA = 0;  ///< A message of the role follows
-constexpr char CLOSE = 1; ///< One byte follows: the GPeerClose
+/**
+ * The last byte of every payload on a connection's topics, its kind: last, so that a reader takes
+ * it off without moving the message
+ */
+constexpr char DATA = 0;  ///< A message of the role precedes it
+constexpr char CLOSE = 1; ///< One byte precedes it: the GPeerClose
 constexpr char GONE = 2;  ///< The will: the other end's broker connection was lost
 
 /**
@@ -550,12 +553,12 @@ void GMqttPeer::readDone_(const std::string &error, std::string &payload) {
         limit_timer_.cancel(); // a server has answered the join
     }
     heard_ = true;
-    const char kind = payload.empty() ? CLOSE : payload.front();
+    const char kind = payload.empty() ? CLOSE : payload.back();
     if(kind == DATA && close_sent_) {
         this->read_(); // dropped: this end's close has gone out (GPeerI.hpp, rule 6)
     }
     else if(kind == DATA) {
-        payload.erase(0, 1);
+        payload.pop_back();
         received_.fetch_add(1);
         if(not started_flag_) {
             waiting_.push_back(std::move(payload));
@@ -573,7 +576,7 @@ void GMqttPeer::readDone_(const std::string &error, std::string &payload) {
     else if(kind == CLOSE && payload.size() == 2) {
         this->finish_(
             GPeerEnd::CLOSED_THERE,
-            closeFromByte(payload[1]),
+            closeFromByte(payload.front()),
             "closed by the other end",
             GLetGo::DISCONNECT
         );
@@ -706,10 +709,11 @@ void GMqttPeer::pump_() {
     publishing_ = true;
     const GMessage message = std::move(send_queue_.front());
     send_queue_.pop_front();
+    // The one copy of the message the client's publish needs (it owns what it sends)
     std::string payload;
     payload.reserve(message->size() + 1);
-    payload.push_back(DATA);
     payload.append(*message);
+    payload.push_back(DATA);
     link_->client.async_publish<Mqtt::qos_e::at_most_once>(
         out_topic_,
         std::move(payload),
@@ -781,7 +785,7 @@ void GMqttPeer::beginClose_(GPeerClose how) {
 void GMqttPeer::sendClose_() {
     publishing_ = true;
     const auto self = this->shared_from_this();
-    std::string payload{CLOSE, closeByte(close_how_)};
+    std::string payload{closeByte(close_how_), CLOSE};
     link_->client.async_publish<Mqtt::qos_e::at_most_once>(
         out_topic_,
         std::move(payload),
@@ -957,7 +961,7 @@ void GMqttPeer::letGo_(GLetGo let_go) {
     case GLetGo::CLOSE_FIRST:
         client.async_publish<Mqtt::qos_e::at_most_once>(
             out_topic_,
-            std::string{CLOSE, static_cast<char>(GPeerClose::NORMAL)},
+            std::string{closeByte(GPeerClose::NORMAL), CLOSE},
             Mqtt::retain_e::no,
             Mqtt::publish_props{},
             [self = this->shared_from_this()](error_code) {
@@ -1320,8 +1324,7 @@ void GMqttListener::endWork() {
  * their MQTT clients, and the context runs here until their operations have completed, at most
  * LISTENER_STOP_BOUND. No operation of an MQTT client may be destroyed unfinished: Boost.MQTT5 (Boost
  * 1.92) reads memory it has just freed when an operation of a client that connects, or has been
- * stopped, goes with its context (ThreadSanitizer: heap-use-after-free in the nested handlers of
- * its reconnect operation; GCourtierMqttTransportTests, a listener without a broker).
+ * stopped, goes with its context (in the nested handlers of its reconnect operation).
  */
 void GMqttListener::letClientsGo_() {
     io_.context().restart();

@@ -444,13 +444,9 @@ private:
     std::optional<GFailedCall> failed_call_; ///< How a call of a program that failed ended
     std::vector<std::size_t> due_slots_;     ///< Reused: the batch positions of the due slots
     std::vector<item_ptr> due_items_;        ///< Reused: the due items of a partial batch
-    // A value plus a "has it been built" flag, kept as two members rather than folded into a
-    // std::optional or a load-once cell. Neither fits: the constants are rebuilt every round when
-    // the marshaller reports them as non-static, so this is not a load-once constant, and the flag
-    // is read together with problemConstantsStatic() rather than on its own. The pair also lets
-    // the vector keep its capacity across rounds, which an optional's reset would throw away.
-    std::vector<std::byte> pconst_; ///< Cached problem constants (built once when static)
-    bool pconst_built_ = false;     ///< Whether pconst_ has been built
+    /// The problem constants: built once when static, else every batch, in the same buffer
+    std::vector<std::byte> pconst_;
+    bool pconst_built_ = false; ///< Whether pconst_ has been built
 
     /**
      * The one thread that evaluates: every batch is queued to it (see the class comment), and it

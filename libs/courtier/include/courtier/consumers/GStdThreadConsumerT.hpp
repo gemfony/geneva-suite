@@ -87,8 +87,8 @@ public:
      * been constructed. Each instance owns its own GThreadPool, so this also counts the worker pools
      * built. The single-shared-consumer goal is that every submitter needing this kind and given no
      * consumer converges on one shared instance, so a whole process (even with nested submitters,
-     * as in a user such as Geneva's EA-in-EA) builds exactly one; the count is the observable for
-     * that invariant. Lightweight (one relaxed atomic add per ctor).
+     * as in a user such as Geneva's EA-in-EA) builds exactly one, and tests check that by this
+     * count. One relaxed atomic add per construction.
      * @return A reference to the process-wide construction counter.
      */
     static std::atomic<std::size_t> &instances_constructed() {

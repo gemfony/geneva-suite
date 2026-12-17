@@ -357,8 +357,7 @@ private:
             communicator_ != MPI_COMM_NULL,
             "In GMPIEnvironment::",
             what,
-            ": Error!",
-            '\n',
+            ": ",
             "This process takes no part in courtier's MPI protocol and has no ",
             "communicator."
         );

@@ -791,7 +791,7 @@ protected:
     static void requireResults_(std::string_view context, bool results_given) {
         if(not results_given) {
             throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer() << "In " << context << ": Error!" << '\n'
+                Gem::Common::GErrorStreamer() << "In " << context << ": "
                                               << "No results were given" << '\n'
             );
         }

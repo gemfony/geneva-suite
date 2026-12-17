@@ -79,7 +79,10 @@
         "interval": {
             "comment": [
                 "-1: at every improvement, 0: never. The number of iterations after which",
-                "a checkpoint is written"
+                "a checkpoint is written. With checkpoints on, an algorithm that needs every",
+                "value (gradient descent, Nelder-Mead) and the parameter scan copy themselves",
+                "before every iteration, their population included, so that a halt drops the",
+                "iteration and the final checkpoint holds the state before it"
             ],
             "default": 0,
             "value": 0

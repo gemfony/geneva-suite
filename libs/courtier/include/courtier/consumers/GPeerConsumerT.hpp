@@ -152,7 +152,7 @@ public:
       , listener_(std::move(listener)) {
         if(not listener_) {
             throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer() << "In " << consumer_name_ << ": Error!" << '\n'
+                Gem::Common::GErrorStreamer() << "In " << consumer_name_ << ": "
                                               << "The listener must not be empty" << '\n'
             );
         }
@@ -248,9 +248,8 @@ public:
                 why = "the listener could not be started before";
             }
             throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer()
-                << "In " << consumer_name_ << "::startServer(): Error!" << '\n'
-                << "The consumer cannot be started: " << why << '\n'
+                Gem::Common::GErrorStreamer() << "In " << consumer_name_ << "::startServer(): "
+                                              << "The consumer cannot be started: " << why << '\n'
             );
         }
 

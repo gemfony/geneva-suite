@@ -162,16 +162,20 @@ std::optional<GMPIProbed> GMPICalls::probe() {
  * @return The message's bytes
  */
 std::string GMPICalls::receive(const GMPIProbed &probed) {
-    std::string message(probed.size, '\0');
-    MPI_Recv(
-        message.data(),
-        static_cast<int>(probed.size),
-        MPI_CHAR,
-        probed.source,
-        probed.tag,
-        communicator_,
-        MPI_STATUS_IGNORE
-    );
+    // The message is received into the string's storage as it is made, without filling it first
+    std::string message;
+    message.resize_and_overwrite(probed.size, [&](char *bytes, std::size_t size) {
+        MPI_Recv(
+            bytes,
+            static_cast<int>(size),
+            MPI_CHAR,
+            probed.source,
+            probed.tag,
+            communicator_,
+            MPI_STATUS_IGNORE
+        );
+        return size;
+    });
     return message;
 }
 

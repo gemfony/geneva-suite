@@ -536,16 +536,14 @@ void GMPIListener::start(boost::asio::any_io_executor executor, on_peer_type on_
         not core_,
         "In ",
         options_.name,
-        ": Error!",
-        '\n',
+        ": ",
         "The listener has been started before"
     );
     Gem::Common::checkThat(
         calls_->size() >= 2,
         "In ",
         options_.name,
-        ": Error!",
-        '\n',
+        ": ",
         "The MPI consumer has no client rank: its communicator holds this rank only, "
         "which submits the work. The work is evaluated on the other ranks of the job, and "
         "an MPI job keeps the ranks it was started with, so nothing would ever be "

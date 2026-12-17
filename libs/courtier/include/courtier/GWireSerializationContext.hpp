@@ -157,8 +157,7 @@ struct GWireSerializationContext {
  * RAII installer of the thread-local active GWireSerializationContext. A transport constructs one around
  * a single work-item (de)serialization; the item's serializer reads GWireSerializationScope::current()
  * for the duration. Scopes nest (the previous context is restored on destruction). Passing nullptr
- * installs "no context" (the item then uses its full encoding) -- this is how the wire path stays
- * default-off until the switch is flipped.
+ * installs "no context": the item then uses its full encoding.
  */
 class GWireSerializationScope {
 public:

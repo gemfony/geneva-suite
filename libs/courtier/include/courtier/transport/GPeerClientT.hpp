@@ -535,7 +535,7 @@ private:
                    << "No server within the limit ("
                    << std::chrono::duration_cast<std::chrono::duration<double>>(limit).count()
                    << " s, " << (contact_ever_ ? "after a loss" : "first contact")
-                   << "). This will terminate the client." << '\n'
+                   << "): the client ends" << '\n'
                    << GEM_LOGGING;
         run_over_ = contact_ever_; // after a loss the run is taken for over
         this->flagTerminalError();
@@ -654,7 +654,7 @@ private:
         if(const std::string mismatch = helloMismatch(hello); not mismatch.empty()) {
             GEM_LOGGER << "In " << options_.name << ":" << '\n'
                        << mismatch << '\n'
-                       << "This will terminate the client." << '\n'
+                       << "The client tells the server and ends." << '\n'
                        << GEM_LOGGING;
             // The server learns why: this client's HELLO goes before the close (GPeerI.hpp, rule 6)
             if(const auto peer = peer_.lock()) {
@@ -1059,7 +1059,7 @@ private:
            options.parallel_evaluations > options.prefetch_depth) {
             throw Gem::Common::GException(
                 Gem::Common::GErrorStreamer()
-                << "In " << options.name << ": Error!" << '\n'
+                << "In " << options.name << ": "
                 << "The client is to evaluate " << options.parallel_evaluations
                 << " items at the same time (parallel evaluations), but it holds at most "
                 << options.prefetch_depth << " (the prefetch depth). The parallel evaluations must "

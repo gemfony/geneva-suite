@@ -161,7 +161,13 @@ struct GOptimizationAlgorithmSettings {
      * (0: no limit; the global archive then keeps every distinct individual offered to it)
      */
     std::size_t n_record_best_individuals = DEFAULT_N_RECORD_BEST_INDIVIDUALS;
-    /// The number of iterations after which a checkpoint is written (-1: at every improvement, 0: never)
+    /**
+     * The number of iterations after which a checkpoint is written (-1: at every improvement, 0:
+     * never). With checkpoints on, an algorithm that needs every value or whose position advances
+     * past the items it hands out (a scan) copies itself before every iteration, so that a halt
+     * can drop the iteration and the final checkpoint holds the state before it: memory and time
+     * of one copy of the algorithm, its population included, per iteration
+     */
     std::int32_t checkpoint_interval = 0;
     /// The directory of the checkpoint files, created when the first one is written
     std::filesystem::path checkpoint_directory = "./checkpoints/";
@@ -262,7 +268,10 @@ struct GOptimizationAlgorithmSettings {
                     "interval",
                     &S::checkpoint_interval,
                     "-1: at every improvement, 0: never. The number of iterations after which\n"
-                    "a checkpoint is written"
+                    "a checkpoint is written. With checkpoints on, an algorithm that needs every\n"
+                    "value (gradient descent, Nelder-Mead) and the parameter scan copy themselves\n"
+                    "before every iteration, their population included, so that a halt drops the\n"
+                    "iteration and the final checkpoint holds the state before it"
                 ),
                 setting(
                     "directory",
@@ -890,8 +899,8 @@ protected:
     /**
      * @brief Submits the population's [start, end) range for evaluation. The population element IS the
      * work item (carrying its own OA scratch), so the population vector is the submission vector:
-     * workOn() submits a span over the live sub-range and reconciles it in place -- no move-out /
-     * move-back, the scratch rides along on each individual untouched.
+     * workOn() submits a span over the live sub-range and evaluates it in place, the scratch of each
+     * individual with it.
      * @return The outcome of every slot of the range
      */
     Gem::Courtier::GBatchOutcome workOnPopulation(std::size_t start, std::size_t end);

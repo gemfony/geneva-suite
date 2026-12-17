@@ -1511,8 +1511,8 @@ void GOptimizationAlgorithmBase::keepEvaluatedIndividuals_() {
 /**
  * Submits the population's [start, end) range for evaluation. The population element IS the work item
  * (a Genome::GGenome carrying its own OA scratch), so the population vector is the submission
- * vector: workOn() submits a span over the live sub-range and evaluates it in place. No move-out /
- * move-back is needed -- the scratch rides along on each individual untouched.
+ * vector: workOn() submits a span over the live sub-range and evaluates it in place, the scratch of
+ * each individual with it.
  *
  * @param start The index of the first individual in the population to be evaluated
  * @param end One past the index of the last individual to be evaluated (range is [start, end))
@@ -1667,7 +1667,7 @@ std::vector<std::unique_ptr<Genome::GGenome>> GOptimizationAlgorithmBase::integr
 /******************************************************************************/
 /**
  * @brief The pure validity + lineage-dedup filter behind getOldWorkItems(). See the header for the
- * contract. Factored out (and static) so it can be unit-tested with synthetic items, no consumer needed.
+ * contract. Static: it needs no consumer, and is tested with items made for the test.
  *
  * @param items The drained late returns to filter (mutated in place)
  * @param seen The set of already-represented submission UUIDs (updated with survivors)
@@ -1676,8 +1676,7 @@ void GOptimizationAlgorithmBase::retainIntegrableLateReturns(
     std::vector<std::unique_ptr<Genome::GGenome>> &items,
     std::set<Gem::Courtier::SUBMISSION_UUID_TYPE> &seen
 ) {
-    // VALIDITY: keep only clean successes. is_processed() and has_errors() are mutually exclusive states,
-    // but we test both so the filter stays watertight against any status added between them in future.
+    // Only clean successes stay: processed and without errors (the two exclude each other today)
     std::erase_if(items, [](const auto &x) -> bool {
         return (not x->is_processed()) || x->has_errors();
     });

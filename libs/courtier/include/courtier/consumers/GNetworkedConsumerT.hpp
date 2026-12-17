@@ -57,9 +57,9 @@
 
 // Geneva headers
 #include "common/GEnumerate.hpp"
-#include "common/GErrorStreamer.hpp" // GErrorStreamer (a refused time limit)
-#include "common/GExceptions.hpp"    // GException (a refused time limit)
-#include "common/GLogger.hpp"        // GEM_LOGGER << ... << GEM_WARNING (late-return drop warning)
+#include "common/GErrorStreamer.hpp"
+#include "common/GExceptions.hpp"
+#include "common/GLogger.hpp" // GEM_LOGGER << ... << GEM_WARNING (late-return drop warning)
 #include "common/GMoveOnlyFunctionT.hpp"
 #include "common/GScopeExitT.hpp"
 #include "common/GWaitEnd.hpp"                 // GWaitEndSampler, the wait end of a batch
@@ -80,7 +80,7 @@ namespace Gem::Courtier {
 
 /******************************************************************************/
 /**
- * Base class for networked courtier consumers (websocket, MPI). It owns the work machinery
+ * Base class for networked courtier consumers (websocket, MQTT, MPI). It owns the work machinery
  * that turns the synchronous reconcile-the-span contract of GBaseConsumerT into the asynchronous,
  * checkout/return world of remote clients -- and it does so for many concurrent submitters at once
  * (the fan-in design), so several submitters can each submit to the same shared client pool
@@ -817,7 +817,7 @@ protected:
      * @param reports Receives, per slot, the time from hand-out to result, or for a slot left
      *        outstanding the time since its first hand-out and its copies
      */
-    // NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity) -- one coherent batch dispatch lifecycle (register under lock, wait with the user's limits, then deregister + retain late-return originals) sharing the same locked BatchState across phases; splitting would fragment the locking discipline the comments document
+    // NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity) -- registration, the wait and the end of one batch share its state under one lock
     void dispatch_(
         std::span<item_ptr> items,
         const Gem::Courtier::GSubmissionPolicy &policy,
@@ -1394,7 +1394,8 @@ private:
     item_ptr handOut_locked(BatchState &b, std::size_t k, std::uint64_t *checkout) {
         // Hand the session a clone to serialize and ship; the owning copy stays in the slot,
         // marked IN_FLIGHT. Its correlation id rides the clone, so checkin() finds the slot again.
-        // The clone is made before the slot is touched: a clone that throws leaves nothing to undo.
+        // A clone that throws fails the slot (failSlot_locked()), which is taken out of the
+        // pending counts first.
         item_ptr clone;
         --b.pending;
         --total_pending_;
