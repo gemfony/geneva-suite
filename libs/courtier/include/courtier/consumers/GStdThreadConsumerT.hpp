@@ -33,12 +33,14 @@
 
 // Standard headers
 #include <atomic>
+#include <chrono>
 #include <cstddef>
 #include <memory>
 #include <span>
 #include <vector>
 
 // Geneva headers (reused from the common library)
+#include "common/GStopwatch.hpp"
 #include "common/concurrency/GThreadPool.hpp"
 #include "courtier/GBaseConsumerT.hpp"
 #include "courtier/consumers/GStdThreadConsumerConfig.hpp"
@@ -106,13 +108,20 @@ protected:
      * pool.
      *
      * @param items The work items of one round; each is evaluated on the shared pool and the call blocks until all have finished
+     * @param reports Receives the time each evaluation took
      */
-    void dispatch_(std::span<item_ptr> items) override {
+    void dispatch_(
+        std::span<item_ptr> items,
+        const Gem::Courtier::GSubmissionPolicy & /* policy: nothing is ever outstanding here */,
+        std::span<Gem::Courtier::GSlotReport> reports
+    ) override {
         // Run the batch across the shared pool and block until it finishes. Only DO_PROCESS slots are
         // evaluated (null/already-resolved slots are no-ops); an item that throws records its own failure
         // status (EXCEPTION_CAUGHT), which blocking_for_each swallows so it never escapes the worker.
-        pool_.blocking_for_each(items, [](item_ptr &it) {
+        const item_ptr *const first = items.data();
+        pool_.blocking_for_each(items, [first, reports](item_ptr &it) {
             if(it && it->processingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS) {
+                const Gem::Common::GStopwatch stopwatch;
                 try {
                     it->process();
                 }
@@ -120,6 +129,8 @@ protected:
                 // NOLINTNEXTLINE(bugprone-empty-catch): the item holds its failure and its message
                 catch(const Gem::Courtier::GProcessingException &) {
                 }
+                reports[static_cast<std::size_t>(&it - first)].duration =
+                    std::chrono::duration<double>(stopwatch.elapsedSeconds());
             }
         });
     }

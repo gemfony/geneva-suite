@@ -48,7 +48,7 @@
 // Geneva headers
 #include "common/GMemberReflectionT.hpp"
 #include "common/concurrency/GThreadPool.hpp"
-#include "courtier/GSubmissionStatus.hpp"
+#include "courtier/GSlotOutcome.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
 
@@ -221,15 +221,16 @@ protected:
     /**
      * @brief Evaluates the population's [start, end) range on this meta-EA's OWN orchestration thread
      * pool instead of the process-wide work consumer. Each item's process() runs an umbrella-individual
-     * (which spawns a sub-optimization that uses the work consumer). A local evaluation never goes
-     * MISSING -- process() either succeeds (PROCESSED) or records a caught exception -- so the returned
-     * status is always "complete", with the error flag set if any item failed.
+     * (which spawns a sub-optimization that uses the work consumer). A local evaluation never stays
+     * outstanding -- process() either succeeds (PROCESSED) or records a caught exception. A failed
+     * umbrella-individual is settled as in every population algorithm (settleOutcome_()): its slot
+     * is filled with a copy of an evaluated candidate.
      *
      * @param start First population index to evaluate (inclusive)
      * @param end One past the last population index to evaluate
-     * @return The executor status: always complete; error flag set if any umbrella-individual failed
+     * @return The outcome of every slot of the range
      */
-    Gem::Courtier::SubmissionStatus
+    Gem::Courtier::GBatchOutcome
     evaluatePopulationRange_(std::size_t start, std::size_t end) override;
 
     /**

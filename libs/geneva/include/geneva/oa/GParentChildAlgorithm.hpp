@@ -386,15 +386,6 @@ protected:
     bool reapsLateReturns() const override {
         return true;
     }
-    /**
-     * @brief The EA admits a late return only from the current or immediately-preceding iteration: a child
-     * evaluated in iteration N typically returns during N+1, so a one-generation window catches exactly
-     * those late returns and drops staler ones.
-     * @return 1 (a one-generation age window)
-     */
-    std::uint32_t lateReturnMaxAge() const override {
-        return 1;
-    }
 
     /** @brief Increases the population size if requested by the user */
     void performScheduledPopulationGrowth();

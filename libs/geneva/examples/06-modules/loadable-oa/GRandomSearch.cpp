@@ -48,12 +48,12 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 
 /******************************************************************************/
 /**
- * @brief Random search cannot tolerate a missing/failed evaluation: submit under full-success-or-fatal.
+ * @brief This random search wants every value of its population: it submits by the all-values preset.
  *
- * @return The full-success-or-fatal submission policy
+ * @return The all-values submission policy
  */
 Gem::Courtier::GSubmissionPolicy GRandomSearch::getSubmissionPolicy_() const {
-    return Gem::Courtier::GSubmissionPolicy::full_success_or_fatal();
+    return Gem::Courtier::GSubmissionPolicy::allValues();
 }
 
 /******************************************************************************/
@@ -78,8 +78,8 @@ Fitness GRandomSearch::cycleLogic_() {
 /******************************************************************************/
 /**
  * @brief Triggers fitness calculation of the whole population through the process consumer. The
- * consumer reconciles the batch by the submission policy (getSubmissionPolicy_()): under
- * full-success-or-fatal every individual comes back evaluated, or the run ends.
+ * consumer evaluates the batch by the submission policy (getSubmissionPolicy_()); an individual
+ * without a result ends the algorithm early (needsEveryValue_()).
  */
 void GRandomSearch::evaluatePopulation_() {
     this->workOnPopulation(0, this->size());

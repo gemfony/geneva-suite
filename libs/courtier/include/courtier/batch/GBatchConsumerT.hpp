@@ -33,6 +33,7 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers
+#include <chrono>
 #include <cstddef>
 #include <filesystem>
 #include <memory>
@@ -166,12 +167,30 @@ protected:
      * evaluated is rethrown here, in the submitter.
      *
      * @param items The whole round's batch of work items, evaluated in place
+     * @param reports Receives the time of the round for every slot it evaluated: the batch is
+     *        evaluated at once
      */
-    void dispatch_(std::span<item_ptr> items) override {
+    void dispatch_(
+        std::span<item_ptr> items,
+        const Gem::Courtier::GSubmissionPolicy & /* policy: nothing is ever outstanding here */,
+        std::span<Gem::Courtier::GSlotReport> reports
+    ) override {
         if(items.empty()) {
             return;
         }
+        std::vector<bool> due(items.size());
+        for(std::size_t i = 0; i < items.size(); ++i) {
+            due[i] = items[i] &&
+                     items[i]->processingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS;
+        }
+        const Gem::Common::GStopwatch round;
         evaluation_thread_.async_schedule([this, items] { this->evaluateBatch_(items); }).get();
+        const std::chrono::duration<double> took(round.elapsedSeconds());
+        for(std::size_t i = 0; i < items.size(); ++i) {
+            if(due[i]) {
+                reports[i].duration = took;
+            }
+        }
     }
 
 private:

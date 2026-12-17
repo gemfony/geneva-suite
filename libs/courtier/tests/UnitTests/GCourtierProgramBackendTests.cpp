@@ -243,9 +243,9 @@ TEST_CASE(
         consumer_config
     );
     auto batch = Gem::Courtier::makeBatch(3, 1); // stored numbers 1, 2, 3: first values -1, 0, 1
-    consumer.processBatch(
+    const Gem::Courtier::GBatchOutcome outcome = consumer.processBatch(
         std::span<std::unique_ptr<Gem::Courtier::GFaultyContainer>>(batch.data(), batch.size()),
-        Gem::Courtier::GSubmissionPolicy::clone_on_partial_return()
+        Gem::Courtier::waitForAll()
     );
     CHECK(consumer.activeBackendName() == "program");
     REQUIRE(marshaller->received.size() == 3);
@@ -253,5 +253,7 @@ TEST_CASE(
     CHECK(marshaller->received[2] == 2.);
     CHECK(batch[1]->is_processed());
     CHECK(batch[2]->is_processed());
-    CHECK(batch[0]->isSubstitute()); // the program marked it invalid
+    // The program marked it invalid
+    CHECK(outcome.slots[0].state == Gem::Courtier::SlotState::ERROR_REPORTED);
+    CHECK(batch[0]->has_errors());
 }

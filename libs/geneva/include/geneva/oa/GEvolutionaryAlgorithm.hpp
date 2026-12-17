@@ -67,6 +67,8 @@ struct GEvolutionaryAlgorithmSettings : GParentChildSettings {
     double metropolis_temperature = 1000.;
     /// The factor by which METROPOLIS_SINGLE lowers its temperature per iteration, in ]0,1[
     double metropolis_cooling = 0.95;
+    /// How slow, missing and failed evaluations are treated (the population preset)
+    Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::population();
 
     /**
      * @brief The description of the settings: GParentChildAlgorithm's and this struct's
@@ -128,7 +130,8 @@ struct GEvolutionaryAlgorithmSettings : GParentChildSettings {
                     "metropolis_cooling",
                     &S::metropolis_cooling,
                     "The factor by which METROPOLIS_SINGLE lowers T per iteration, in ]0,1["
-                )
+                ),
+                Gem::Common::settingBlock("submission", &S::submission)
             )
         );
     }
@@ -475,8 +478,17 @@ private:
     /** @brief We submit individuals to the process consumer and wait for processed items */
     void evaluatePopulation_() override;
 
-    /** @brief Evaluates the population's [start, end) range and returns the executor status. */
-    virtual Gem::Courtier::SubmissionStatus
+    /**
+     * @brief Submits by the policy of its settings (submission, the population preset unless
+     * changed)
+     * @return The submission policy of the settings
+     */
+    Gem::Courtier::GSubmissionPolicy getSubmissionPolicy_() const override {
+        return settings_.submission;
+    }
+
+    /** @brief Evaluates the population's [start, end) range and returns the outcome of every slot. */
+    virtual Gem::Courtier::GBatchOutcome
     evaluatePopulationRange_(std::size_t start, std::size_t end);
 
     /** @brief Choose new parents, based on the selection scheme set by the user (then drive the controller). */

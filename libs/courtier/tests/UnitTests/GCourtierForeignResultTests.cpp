@@ -214,10 +214,7 @@ TEST_CASE(
     std::vector<std::unique_ptr<GFaultyContainer>> items;
     items.push_back(std::make_unique<GFaultyContainer>(SECOND_ITEM));
     auto batch = std::async(std::launch::async, [&] {
-        second->processBatch(
-            std::span(items.data(), items.size()),
-            Gem::Courtier::GSubmissionPolicy::full_success_or_fatal()
-        );
+        second->processBatch(std::span(items.data(), items.size()), Gem::Courtier::waitForAll());
     });
     relay.setUpstream(second->port());
     relay.cutAfter(Gem::Courtier::Tests::RelayDirection::TO_SERVER, 0);

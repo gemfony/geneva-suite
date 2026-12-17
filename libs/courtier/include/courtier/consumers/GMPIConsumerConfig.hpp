@@ -96,6 +96,12 @@ struct MPIConsumerConfig : GNetworkedConsumerConfig {
      * as it runs)
      */
     Gem::Common::GHmsDuration client_first_contact_limit{CLIENT_FIRST_CONTACT_LIMIT};
+    /**
+     * Client: how long it waits for its running evaluations once the submitter has announced the
+     * end of the run; then it asks its external programs to stop and ends its process if an
+     * evaluation still runs (0: it waits without end)
+     */
+    Gem::Common::GHmsDuration client_end_grace{CLIENT_END_GRACE};
 
     /**
      * @brief The keys of the file and the command-line options, in the order of the help text;
@@ -149,6 +155,13 @@ struct MPIConsumerConfig : GNetworkedConsumerConfig {
                     &config_type::client_first_contact_limit,
                     "0: for as long as it runs. How long a client waits for the submitter's "
                     "greeting before it gives up"
+                ),
+                setting(
+                    "client_end_grace",
+                    &config_type::client_end_grace,
+                    "0: without end. How long a client waits for its running evaluations once the "
+                    "run is over; then it asks its external programs to stop and ends if an "
+                    "evaluation still runs"
                 )
             ),
             GNetworkedConsumerConfig::keys()

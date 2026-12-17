@@ -297,9 +297,9 @@ IF(GEM_CUDA_BACKEND_ENABLED)
 	ENDIF()
 ENDIF()
 
-# The fatal reconciliation paths end the process with the fatal report (the message and the exit
-# code 1, no core dump), so they are exercised as subprocesses: the "ok" control must succeed (exit
-# 0); each fatal scenario must end with 1 and say why it ended (../CheckJobEnds.cmake), so that an
+# A consumer that cannot route a batch ends the process with the fatal report (the message and the
+# exit code 1, no core dump), so it is exercised as a subprocess: the "ok" control must succeed (exit
+# 0); the fatal scenario must end with 1 and say why it ended (../CheckJobEnds.cmake), so that an
 # unrelated failure -- an unknown scenario, a malformed command line, another exception -- is red,
 # and so is a regression that prints the message but returns ("returned without terminating").
 ADD_EXECUTABLE(GCourtierFatalExerciser GCourtierFatalExerciser.cpp)
@@ -311,18 +311,9 @@ ADD_TEST(NAME GCourtierFatal_ok COMMAND GCourtierFatalExerciser --scenario=ok)
 SET_TESTS_PROPERTIES(GCourtierFatal_ok PROPERTIES LABELS "courtier")
 GEM_TEST_SIZE(GCourtierFatal_ok S)
 
-SET(_fatal_unfixable "a work item could not be evaluated (failed or missing) and the submission policy forbids substitution")
-SET(_fatal_none "no work item could be evaluated at all")
-SET(_fatal_message_fatal-unfixable "FATAL: processBatch(): ${_fatal_unfixable}")
-SET(_fatal_message_fatal-none-fatal "FATAL: processBatch(): ${_fatal_none}")
-SET(_fatal_message_fatal-none-clone "FATAL: processBatch(): ${_fatal_none}")
-# An item that may not be substituted ends the run under the tolerant policy as well
-SET(_fatal_message_fatal-not-substitutable
-	"FATAL: processBatch(): a work item that may not be substituted could not be evaluated")
 SET(_fatal_message_fatal-oversized-batch
 	"FATAL: GNetworkedConsumerT::dispatch_(): a batch of 16777217 items exceeds the maximum")
-FOREACH(scenario fatal-unfixable fatal-none-fatal fatal-none-clone fatal-not-substitutable
-		fatal-oversized-batch)
+FOREACH(scenario fatal-oversized-batch)
 	ADD_TEST(NAME GCourtierFatal_${scenario}
 			COMMAND ${CMAKE_COMMAND}
 				"-DCOMMAND=$<TARGET_FILE:GCourtierFatalExerciser>;--scenario=${scenario}"
@@ -334,6 +325,65 @@ FOREACH(scenario fatal-unfixable fatal-none-fatal fatal-none-clone fatal-not-sub
 	SET_TESTS_PROPERTIES(GCourtierFatal_${scenario} PROPERTIES LABELS "courtier")
 	GEM_TEST_SIZE(GCourtierFatal_${scenario} S)
 ENDFOREACH()
+
+# The end grace of a networked client: once the run is over, a client waits a second for its
+# running evaluation, then asks its external programs to stop -- the program ends and run() returns
+# -- and ends its process if a function in it still runs (exit code 1, after the grace and the
+# time an external program is given to end).
+ADD_EXECUTABLE(GCourtierClientEndGraceExerciser GCourtierClientEndGraceExerciser.cpp)
+TARGET_LINK_LIBRARIES(GCourtierClientEndGraceExerciser ${LIBRARIES_TO_LINK})
+INSTALL(TARGETS GCourtierClientEndGraceExerciser
+		DESTINATION ${INSTALL_PREFIX_DATA}/tests/courtier/UnitTests)
+ADD_TEST(NAME GCourtierClientEndGrace_program
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=program"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=their external programs are asked to stop;was ended by a stop request;the client returned"
+			-DLIMIT=50
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GCourtierClientEndGrace_program PROPERTIES LABELS "courtier")
+GEM_TEST_SIZE(GCourtierClientEndGrace_program S)
+ADD_TEST(NAME GCourtierClientEndGrace_halt-then-lost
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=halt-then-lost"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=the run is taken for over;their external programs are asked to stop;was ended by a stop request;the client returned"
+			-DLIMIT=50
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GCourtierClientEndGrace_halt-then-lost PROPERTIES LABELS "courtier")
+GEM_TEST_SIZE(GCourtierClientEndGrace_halt-then-lost M)
+# The program backend's evaluation program and a stop request: ended by default, run to its end
+# when end_on_stop_request is off
+FOREACH(_stop IN ITEMS stop-default stop-off)
+	ADD_TEST(NAME GCourtierProgramStop_${_stop}
+			COMMAND ${CMAKE_COMMAND}
+				"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=${_stop}"
+				-DEXPECT_EXIT=zero "-DEXPECT=the evaluation took" -DLIMIT=30
+				-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
+	SET_TESTS_PROPERTIES(GCourtierProgramStop_${_stop} PROPERTIES LABELS "courtier")
+	GEM_TEST_SIZE(GCourtierProgramStop_${_stop} S)
+ENDFOREACH()
+# A stop request on a client is its own halt: an evaluation whose program it ended returns no error,
+# the client ends, and another client evaluates the item
+ADD_TEST(NAME GCourtierClientStop
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=client-stop"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=the stopped client returned;the stopped client ended;no error reached the server"
+			-DLIMIT=60
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GCourtierClientStop PROPERTIES LABELS "courtier")
+GEM_TEST_SIZE(GCourtierClientStop M)
+ADD_TEST(NAME GCourtierClientEndGrace_function
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=function"
+			-DEXPECT_EXIT=1
+			"-DEXPECT=their external programs are asked to stop;which cannot be stopped: the client ends its process"
+			"-DREFUSE=the client returned"
+			-DLIMIT=60
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GCourtierClientEndGrace_function PROPERTIES LABELS "courtier")
+GEM_TEST_SIZE(GCourtierClientEndGrace_function M)
 
 # The MPI consumer fixes its rank layout at launch, so it is exercised as a multi-process program
 # under mpirun (1 master + 2 workers, unless an entry says otherwise) rather than as an in-process

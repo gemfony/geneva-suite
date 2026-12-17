@@ -28,19 +28,20 @@
  ********************************************************************************/
 
 /**
- * Tests of processBatch() and its submission policies on the thread-pool consumer, with the
- * GFaultyContainer test double to exhibit success, a clean error flag and throwing evaluations: a
- * red means a batch comes back with a slot that is unevaluated, or filled from the wrong item.
+ * Tests of processBatch() on the thread-pool consumer, with the GFaultyContainer test double to
+ * exhibit success, a clean error flag and throwing evaluations: a red means a slot is reported
+ * otherwise than it ended, an error is retried more or less often than the policy says, or a batch
+ * of which nothing could be evaluated is not given its one further round.
  *
- * The fatal policy paths (full_success_or_fatal hitting an unfixable failure, the zero-usable
- * floor) end the process, which Catch2 cannot observe in-process. GCourtierFatalExerciser runs them
- * as programs of their own (the entries GCourtierFatal_*, which check the exit code and the message).
+ * Filling a slot without a result is the submitter's business (Geneva's algorithm base, see its
+ * tests); the consumer only reports.
  */
 
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <memory>
 #include <span>
@@ -49,6 +50,7 @@
 #include "GDemoProcessingContainers.hpp"
 #include "common/GExceptions.hpp"
 #include "courtier/GBaseConsumerT.hpp"
+#include "courtier/GSlotOutcome.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/consumers/GStdThreadConsumerT.hpp"
 
@@ -82,21 +84,32 @@ struct LocalFixtureT {
 
     std::shared_ptr<GBaseConsumerT<GFaultyContainer>> consumer;
 
-    /** @brief Reconciles the batch in place against the policy via the consumer directly. */
-    void workOn(
-        std::vector<item_ptr> &items,
-        const GSubmissionPolicy &policy,
-        item_ptr clone_template = nullptr
-    ) {
-        consumer->processBatch(
-            std::span<item_ptr>(items.data(), items.size()),
-            policy,
-            std::move(clone_template)
-        );
+    /** @brief Evaluates the batch in place by the policy, via the consumer directly. */
+    GBatchOutcome workOn(std::vector<item_ptr> &items, const GSubmissionPolicy &policy) {
+        return consumer->processBatch(std::span<item_ptr>(items.data(), items.size()), policy);
     }
 };
 
 using LocalFixture = LocalFixtureT<GStdThreadConsumerT<GFaultyContainer>>;
+
+/**
+ * @brief Checks that exactly the slots @p failed of @p outcome are "error reported", each with one
+ * attempt that carries a message, and every other slot is evaluated
+ */
+void checkErrorsReported(const GBatchOutcome &outcome, const std::vector<std::size_t> &failed) {
+    for(std::size_t k = 0; k < outcome.slots.size(); ++k) {
+        INFO("slot " << k);
+        if(std::ranges::find(failed, k) != failed.end()) {
+            CHECK(outcome.slots[k].state == SlotState::ERROR_REPORTED);
+            REQUIRE(outcome.slots[k].attempts.size() == 1);
+            CHECK_FALSE(outcome.slots[k].attempts[0].message.empty());
+            CHECK(outcome.slots[k].attempts[0].duration >= std::chrono::duration<double>::zero());
+        }
+        else {
+            CHECK(outcome.slots[k].state == SlotState::EVALUATED);
+        }
+    }
+}
 
 } /* anonymous namespace */
 
@@ -106,89 +119,124 @@ TEST_CASE("courtier: a clean batch is fully evaluated", "[courtier][policy]") {
     LocalFixture f;
     auto batch = makeBatch(16);
 
-    f.workOn(batch, GSubmissionPolicy::full_success_or_fatal());
+    const GBatchOutcome outcome = f.workOn(batch, GSubmissionPolicy::allValues());
 
     CHECK(countProcessed(batch) == 16);
+    REQUIRE(outcome.slots.size() == 16);
+    CHECK_FALSE(outcome.anyUnresolved());
+    CHECK(outcome.describe().empty());
 }
 
-TEST_CASE("courtier: clone-on-partial-return refills throwing slots", "[courtier][policy]") {
+TEST_CASE("courtier: throwing slots are reported with what they threw", "[courtier][policy]") {
     LocalFixture f;
     auto batch = makeBatch(12, 0, {1, 4, 7, 11}, FaultMode::THROW_PROCESSING);
 
-    f.workOn(batch, GSubmissionPolicy::clone_on_partial_return());
+    const GBatchOutcome outcome = f.workOn(batch, GSubmissionPolicy::population());
 
-    // Every slot ends up holding a successfully evaluated item (originals or clones of survivors).
-    CHECK(countProcessed(batch) == 12);
+    // The consumer fills nothing: the failed items stay in their slots, reported
+    CHECK(countProcessed(batch) == 8);
+    checkErrorsReported(outcome, {1, 4, 7, 11});
+    CHECK(outcome.describe().contains("Slot 4"));
 }
 
-TEST_CASE("courtier: clone-on-partial-return handles a clean-error flag", "[courtier][policy]") {
+TEST_CASE("courtier: a clean-error flag is reported as an error", "[courtier][policy]") {
     LocalFixture f;
     auto batch = makeBatch(8, 0, {3, 6}, FaultMode::FLAG_ERROR);
 
-    f.workOn(batch, GSubmissionPolicy::clone_on_partial_return());
+    const GBatchOutcome outcome = f.workOn(batch, GSubmissionPolicy::population());
 
-    CHECK(countProcessed(batch) == 8);
+    CHECK(countProcessed(batch) == 6);
+    checkErrorsReported(outcome, {3, 6});
 }
 
 TEST_CASE("courtier: a single-item clean batch works", "[courtier][policy]") {
     LocalFixture f;
     auto batch = makeBatch(1);
 
-    f.workOn(batch, GSubmissionPolicy::fail_on_no_return());
+    const GBatchOutcome outcome = f.workOn(batch, GSubmissionPolicy::allValues());
 
     CHECK(countProcessed(batch) == 1);
+    CHECK_FALSE(outcome.anyUnresolved());
 }
 
 TEST_CASE("courtier: an empty batch is a no-op", "[courtier][policy]") {
     LocalFixture f;
     std::vector<item_ptr> batch;
 
-    f.workOn(batch, GSubmissionPolicy::full_success_or_fatal());
+    const GBatchOutcome outcome = f.workOn(batch, GSubmissionPolicy::allValues());
 
     CHECK(batch.empty());
+    CHECK(outcome.slots.empty());
 }
 
-TEST_CASE("courtier: a mostly-faulty batch still recovers via cloning", "[courtier][policy]") {
+TEST_CASE(
+    "courtier: a mostly-faulty batch is reported and not evaluated again",
+    "[courtier][policy]"
+) {
     LocalFixture f;
-    // 9 of 10 throw; the lone survivor seeds the clones.
+    // 9 of 10 throw; one evaluated item means the batch is no fault of the whole batch
     auto batch = makeBatch(10, 0, {0, 1, 2, 3, 4, 5, 6, 8, 9}, FaultMode::THROW_PROCESSING);
 
-    f.workOn(batch, GSubmissionPolicy::clone_on_partial_return());
+    const GBatchOutcome outcome = f.workOn(batch, GSubmissionPolicy::population());
 
-    CHECK(countProcessed(batch) == 10);
+    CHECK(countProcessed(batch) == 1);
+    checkErrorsReported(outcome, {0, 1, 2, 3, 4, 5, 6, 8, 9});
 }
 
 /******************************************************************************/
-// The reconciliation contract must also hold for the one local consumer in its single-threaded (serial)
+// The contract must also hold for the one local consumer in its single-threaded (serial)
 // configuration -- one worker thread == serial execution. The multi-threaded case is exercised by the
 // LocalFixture tests above.
 
 TEST_CASE(
-    "courtier: the local consumer honours the reconciliation contract when single-threaded",
+    "courtier: the local consumer honours the outcome contract when single-threaded",
     "[courtier][policy][consumers]"
 ) {
     LocalFixtureT<GStdThreadConsumerT<GFaultyContainer>> f(1);
 
     SECTION("clean batch") {
         auto batch = makeBatch(8);
-        f.workOn(batch, GSubmissionPolicy::full_success_or_fatal());
+        CHECK_FALSE(f.workOn(batch, GSubmissionPolicy::allValues()).anyUnresolved());
         CHECK(countProcessed(batch) == 8);
     }
 
-    SECTION("clone-on-partial-return refills throwing slots") {
+    SECTION("throwing slots are reported") {
         auto batch = makeBatch(8, 0, {2, 5}, FaultMode::THROW_PROCESSING);
-        f.workOn(batch, GSubmissionPolicy::clone_on_partial_return());
-        CHECK(countProcessed(batch) == 8);
+        checkErrorsReported(f.workOn(batch, GSubmissionPolicy::population()), {2, 5});
     }
 
-    SECTION("clone-on-partial-return handles a clean-error flag") {
+    SECTION("a clean-error flag is reported") {
         auto batch = makeBatch(8, 0, {1, 6}, FaultMode::FLAG_ERROR);
-        f.workOn(batch, GSubmissionPolicy::clone_on_partial_return());
-        CHECK(countProcessed(batch) == 8);
+        checkErrorsReported(f.workOn(batch, GSubmissionPolicy::population()), {1, 6});
     }
 }
 
 /******************************************************************************/
+
+TEST_CASE(
+    "courtier: a policy asking for what is not handled yet is refused and changes nothing",
+    "[courtier][policy]"
+) {
+    LocalFixture f;
+    auto batch = makeBatch(3);
+
+    SECTION("giving an item up after its copies") {
+        auto policy = GSubmissionPolicy::allValues();
+        policy.on_copies_used_up = OnCopiesUsedUp::GIVE_UP;
+        CHECK_THROWS_AS(f.workOn(batch, policy), Gem::Common::GException);
+    }
+    SECTION("a stated time after which an item is overdue") {
+        auto policy = GSubmissionPolicy::allValues();
+        policy.overdue_after = std::chrono::milliseconds(100);
+        CHECK_THROWS_AS(f.workOn(batch, policy), Gem::Common::GException);
+    }
+    SECTION("a share outside ]0, 1]") {
+        auto policy = GSubmissionPolicy::population();
+        policy.min_returned_share = 0.;
+        CHECK_THROWS_AS(f.workOn(batch, policy), Gem::Common::GException);
+    }
+    CHECK(countProcessed(batch) == 0);
+}
 
 /******************************************************************************/
 // A work item whose type is a polymorphic base: clone_item_() must copy it through its own clone(),
@@ -285,59 +333,52 @@ TEST_CASE(
     "courtier: a work item with clone() is cloned through it and not copy-constructed",
     "[courtier][policy][clone]"
 ) {
-    const auto consumer = std::make_shared<GStdThreadConsumerT<GShapeItem>>();
+    // The consumer's copy of an item (the one a networked consumer ships) seen from a test
+    struct GCloneProbe : GBaseConsumerT<GShapeItem> {
+        using GBaseConsumerT<GShapeItem>::clone_item_;
+        void dispatch_(
+            std::span<item_ptr> /* items */,
+            const GSubmissionPolicy & /* policy */,
+            std::span<GSlotReport> /* reports */
+        ) override {
+        }
+    };
+    GCloneProbe consumer;
     auto batch = roundBatch();
 
-    SECTION("the refill has the dynamic type of its source") {
-        consumer->processBatch(
-            std::span<shape_ptr>(batch.data(), batch.size()),
-            GSubmissionPolicy::clone_on_partial_return()
-        );
-        REQUIRE(batch[3]);
-        CHECK(batch[3]->is_processed());
-        CHECK(batch[3]->kind() == "round");
-        CHECK(dynamic_cast<const GRoundItem *>(batch[3].get()) != nullptr);
+    SECTION("the copy has the dynamic type of its source") {
+        const shape_ptr copy = consumer.clone_item_(batch[0]);
+        REQUIRE(copy);
+        CHECK(copy->kind() == "round");
+        CHECK(dynamic_cast<const GRoundItem *>(copy.get()) != nullptr);
     }
 
     SECTION("a function that was set comes first") {
-        consumer->setCloneFunction([](const shape_ptr &src) -> shape_ptr {
+        consumer.setCloneFunction([](const shape_ptr &src) -> shape_ptr {
             return std::make_unique<GShapeItem>(*src);
         });
-        consumer->processBatch(
-            std::span<shape_ptr>(batch.data(), batch.size()),
-            GSubmissionPolicy::clone_on_partial_return()
-        );
-        REQUIRE(batch[3]);
-        CHECK(batch[3]->is_processed());
-        CHECK(batch[3]->kind() == "base");
+        const shape_ptr copy = consumer.clone_item_(batch[0]);
+        REQUIRE(copy);
+        CHECK(copy->kind() == "base");
     }
 }
 
 /******************************************************************************/
-// The marks a work item carries for a failed evaluation: a refill is marked as a substitute, and an
-// item its submitter forbids to substitute is evaluated again instead.
+// The mark of a substitute is the submitter's; a new submission clears it.
 
 TEST_CASE(
-    "courtier: a refilled slot is marked as a substitute until it is submitted again",
+    "courtier: a slot marked as a substitute is one no longer once it is submitted again",
     "[courtier][policy][substitute]"
 ) {
     LocalFixture f;
-    auto batch = makeBatch(6, 0, {2, 4}, FaultMode::THROW_PROCESSING);
+    auto batch = makeBatch(4);
+    markAsSubstitute(*batch[2], true);
+    batch[2]->setSubstitutable(false);
 
-    f.workOn(batch, GSubmissionPolicy::clone_on_partial_return());
+    CHECK_FALSE(f.workOn(batch, GSubmissionPolicy::allValues()).anyUnresolved());
 
-    REQUIRE(countProcessed(batch) == 6);
-    for(std::size_t i = 0; i < batch.size(); ++i) {
-        INFO("slot " << i);
-        CHECK(batch[i]->isSubstitute() == (i == 2 || i == 4));
-    }
-
-    // The refills are copies of items that did not fail: submitted again, every slot is evaluated
-    // and none is a substitute any more.
-    f.workOn(batch, GSubmissionPolicy::clone_on_partial_return());
-
-    CHECK(countProcessed(batch) == 6);
     CHECK(std::ranges::none_of(batch, [](const item_ptr &p) { return p->isSubstitute(); }));
+    CHECK_FALSE(batch[2]->isSubstitutable()); // the submitter's mark stays until it is set again
 }
 
 namespace {
@@ -398,36 +439,77 @@ using flaky_ptr = std::unique_ptr<GFlakyItem>;
 
 } // anonymous namespace
 
-// Two items checked slot by slot; the complexity counted is that of Catch2's macros.
+// Items checked slot by slot; the complexity counted is that of Catch2's macros.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity)
 TEST_CASE(
-    "courtier: an item that may not be substituted is evaluated again and not substituted",
-    "[courtier][policy][substitute]"
+    "courtier: a failed item is evaluated again by the policy's retries in its own slot",
+    "[courtier][policy][retry]"
 ) {
     const auto consumer = std::make_shared<GStdThreadConsumerT<GFlakyItem>>();
     std::vector<flaky_ptr> batch;
     batch.push_back(std::make_unique<GFlakyItem>(0, 0));
-    batch.push_back(std::make_unique<GFlakyItem>(1, 1));   // fails once, may not be substituted
-    batch.push_back(std::make_unique<GFlakyItem>(2, 100)); // keeps failing, may be substituted
+    batch.push_back(std::make_unique<GFlakyItem>(1, 1));   // fails once
+    batch.push_back(std::make_unique<GFlakyItem>(2, 100)); // keeps failing
     batch.push_back(std::make_unique<GFlakyItem>(3, 0));
-    batch[1]->setSubstitutable(false);
     const GFlakyItem *const kept = batch[1].get();
 
-    auto policy = GSubmissionPolicy::clone_on_partial_return();
+    auto policy = GSubmissionPolicy::allValues();
     policy.max_failed_retries = 1;
-    consumer->processBatch(std::span<flaky_ptr>(batch.data(), batch.size()), policy);
+    const GBatchOutcome outcome =
+        consumer->processBatch(std::span<flaky_ptr>(batch.data(), batch.size()), policy);
 
-    // The item that may not be substituted was evaluated again: the same object, its own result.
+    // The item that failed once was evaluated again: the same object, its own result.
     REQUIRE(batch[1].get() == kept);
     CHECK(batch[1]->is_processed());
-    CHECK(batch[1]->id() == 1);
-    CHECK_FALSE(batch[1]->isSubstitute());
-    CHECK_FALSE(batch[1]->isSubstitutable()); // the submitter's mark stays until it is set again
+    CHECK(outcome.slots[1].state == SlotState::EVALUATED);
 
-    // The one that may be substituted failed beyond its budget and was refilled.
-    CHECK(batch[2]->is_processed());
-    CHECK(batch[2]->isSubstitute());
-    CHECK(batch[2]->id() != 2);
+    // The one that keeps failing is reported with both of its attempts
+    CHECK(outcome.slots[2].state == SlotState::ERROR_REPORTED);
+    CHECK(outcome.slots[2].attempts.size() == 2);
+    CHECK(batch[2]->has_errors());
+    CHECK(batch[2]->id() == 2);
+    CHECK(outcome.slots[0].state == SlotState::EVALUATED);
+    CHECK(outcome.slots[3].state == SlotState::EVALUATED);
+}
+
+// NOLINTNEXTLINE(readability-function-cognitive-complexity)
+TEST_CASE(
+    "courtier: a batch of which nothing could be evaluated is evaluated once more",
+    "[courtier][policy][retry]"
+) {
+    // Guards against a fault of a whole batch (a backend call that failed once) ending the
+    // submitter's run although a second round would have succeeded.
+    const auto consumer = std::make_shared<GStdThreadConsumerT<GFlakyItem>>();
+
+    SECTION("a batch that failed once is evaluated in its second round") {
+        std::vector<flaky_ptr> batch;
+        batch.reserve(4);
+        for(std::size_t i = 0; i < 4; ++i) {
+            batch.push_back(std::make_unique<GFlakyItem>(i, 1));
+        }
+        const GBatchOutcome outcome = consumer->processBatch(
+            std::span<flaky_ptr>(batch.data(), batch.size()),
+            GSubmissionPolicy::population()
+        );
+        CHECK_FALSE(outcome.anyUnresolved());
+        CHECK(std::ranges::all_of(batch, [](const flaky_ptr &p) { return p->is_processed(); }));
+    }
+
+    SECTION("a batch that keeps failing is reported after the one further round") {
+        std::vector<flaky_ptr> batch;
+        batch.reserve(3);
+        for(std::size_t i = 0; i < 3; ++i) {
+            batch.push_back(std::make_unique<GFlakyItem>(i, 100));
+        }
+        const GBatchOutcome outcome = consumer->processBatch(
+            std::span<flaky_ptr>(batch.data(), batch.size()),
+            GSubmissionPolicy::population()
+        );
+        REQUIRE(outcome.count(SlotState::ERROR_REPORTED) == 3);
+        for(const auto &slot : outcome.slots) {
+            CHECK(slot.attempts.size() == 2);
+        }
+    }
 }
 
 namespace {
@@ -481,10 +563,10 @@ std::vector<counting_ptr> makeCountingBatch(std::size_t n) {
 }
 
 void submitCounting(GBaseConsumerT<GCountingItem> &consumer, std::vector<counting_ptr> &batch) {
-    consumer.processBatch(
+    static_cast<void>(consumer.processBatch(
         std::span<counting_ptr>(batch.data(), batch.size()),
-        GSubmissionPolicy::full_success_or_fatal()
-    );
+        GSubmissionPolicy::allValues()
+    ));
 }
 
 } // anonymous namespace
@@ -521,7 +603,7 @@ TEST_CASE(
     CHECK(batch[0].get() == addresses[0]);
     CHECK(batch[2].get() == addresses[1]);
 
-    // A batch with nothing due evaluates nothing, and is no failure of the policy's floor.
+    // A batch with nothing due evaluates nothing.
     submitCounting(consumer, batch);
     CHECK(batch[0]->evaluations() == 1);
     CHECK(batch[1]->evaluations() == 2);

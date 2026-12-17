@@ -133,8 +133,8 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
     /// The parameter-error estimate at convergence
     ErrorEstimationMode error_estimation = ErrorEstimationMode::NONE;
     double error_definition = 1.; ///< The MINUIT error definition UP (1 = chi^2, 0.5 = -logL; > 0)
-    /// How often a failed evaluation is evaluated again before the run ends
-    std::size_t max_failed_retries = 0;
+    /// How slow, missing and failed evaluations are treated (the all-values preset)
+    Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::allValues();
 
     /**
      * @brief The description of the settings: the base's and this struct's
@@ -205,12 +205,7 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
                     "The MINUIT error definition UP: the objective increase\n"
                     "defining one standard deviation (1 = chi^2, 0.5 = -logL)"
                 ),
-                setting(
-                    "max_failed_retries",
-                    &S::max_failed_retries,
-                    "0: the first failure ends the run. How often a failed evaluation is\n"
-                    "evaluated again before the run ends"
-                )
+                Gem::Common::settingBlock("submission", &S::submission)
             )
         );
     }
@@ -362,16 +357,20 @@ protected:
 
 private:
     /**
-     * @brief Need-all algorithm: a missing or failed evaluation cannot be tolerated, so it submits
-     * through courtier under full-success-or-fatal, a failed evaluation evaluated again up to
-     * max_failed_retries times (a setting).
-     *
-     * @return The full-success-or-fatal submission policy
+     * @brief Needs every value: it submits by the policy of its settings (submission, the
+     * all-values preset unless changed)
+     * @return The submission policy of the settings
      */
     Gem::Courtier::GSubmissionPolicy getSubmissionPolicy_() const override {
-        auto policy = Gem::Courtier::GSubmissionPolicy::full_success_or_fatal();
-        policy.max_failed_retries = settings_.max_failed_retries;
-        return policy;
+        return settings_.submission;
+    }
+
+    /**
+     * @brief A slot without an evaluated individual ends this algorithm early
+     * @return true
+     */
+    [[nodiscard]] bool needsEveryValue_() const override {
+        return true;
     }
 
 protected:

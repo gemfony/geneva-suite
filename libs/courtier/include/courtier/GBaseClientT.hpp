@@ -47,7 +47,8 @@
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
-#include "common/GStopwatch.hpp" // GTimeLimit, the client's time frame
+#include "common/GStopRequest.hpp" // stopRequested(): a stop request halts the client
+#include "common/GStopwatch.hpp"   // GTimeLimit, the client's time frame
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/GProcessable.hpp"
 
@@ -287,6 +288,12 @@ protected:
         // Has the application been asked to shut down?
         if(closeRequested()) {
             return halt_once("the application was asked to shut down");
+        }
+
+        // A stop request (a batch system's warning) is the client's own halt: it takes no new
+        // work, and an evaluation its program ended for it is no result (see GPeerClientT)
+        if(Gem::Common::stopRequested()) {
+            return halt_once("a stop was requested");
         }
 
         // Maximum number of processing steps reached ?

@@ -45,12 +45,11 @@
 #include <vector>
 
 #include "GDemoProcessingContainers.hpp"
-#include "courtier/GSubmissionPolicy.hpp"
+#include "courtier/GSubmissionPolicy.hpp" // the policy of waitForAll()
 #include "courtier/batch/GBatchConsumerT.hpp"
 #include "courtier/batch/GCUDABackendT.hpp"
 
 using Gem::Courtier::GFaultyContainer;
-using Gem::Courtier::GSubmissionPolicy;
 using Gem::Courtier::makeBatch;
 using Gem::Courtier::Batch::BatchView;
 using Gem::Courtier::Batch::GBatchConsumerT;
@@ -424,7 +423,7 @@ extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
     std::vector<item_ptr> batch = makeBatch(4, 1);
     consumer.processBatch(
         std::span<item_ptr>(batch.data(), batch.size()),
-        GSubmissionPolicy::full_success_or_fatal()
+        Gem::Courtier::waitForAll()
     );
     CHECK(consumer.activeBackendName() == "cuda");
     REQUIRE(marshaller->received.size() == batch.size());

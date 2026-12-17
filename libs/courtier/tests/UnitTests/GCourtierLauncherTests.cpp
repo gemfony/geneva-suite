@@ -139,7 +139,7 @@ std::size_t submitEight() {
     }
     consumer->processBatch(
         std::span<std::unique_ptr<GSimpleContainer>>(batch.data(), batch.size()),
-        Gem::Courtier::GSubmissionPolicy::full_success_or_fatal()
+        Gem::Courtier::waitForAll()
     );
     std::size_t processed = 0;
     for(const auto &item : batch) {
@@ -428,7 +428,11 @@ public:
     }
 
 private:
-    void dispatch_(std::span<item_ptr> items) override {
+    void dispatch_(
+        std::span<item_ptr> items,
+        const Gem::Courtier::GSubmissionPolicy & /* policy */,
+        std::span<Gem::Courtier::GSlotReport> /* reports */
+    ) override {
         for(auto &item : items) {
             if(item && item->processingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS) {
                 item->process();
@@ -821,7 +825,7 @@ TEST_CASE(
             ++n_keys;
         }
     }
-    CHECK(n_keys == 15);
+    CHECK(n_keys == 14);
 
     std::filesystem::remove(file);
     Gem::Common::writeSettings(
@@ -858,15 +862,14 @@ TEST_CASE(
          "--prefetch_depth arg (=1)",
          "--parallel_evaluations arg (=1)",
          "--first_contact_limit arg (=00:00:00)",
-         "--reconnect_limit arg (=00:10:00)"}) {
+         "--reconnect_limit arg (=00:10:00)",
+         "--client_end_grace arg (=00:01:00)"}) {
         INFO(listed);
         CHECK(help.contains(listed));
         CHECK(all.contains(listed));
     }
     for(const std::string hidden :
         {"--websocket_verbose_control_frames [=arg(=1)] (=0)",
-         "--reclaim_lease arg (=00:00:00)",
-         "--give_up_window arg (=00:00:00)",
          "--late_return_max_age arg (=2)",
          "--late_return_capacity_factor arg (=2)"}) {
         INFO(hidden);
@@ -935,7 +938,11 @@ public:
     }
 
 private:
-    void dispatch_(std::span<item_ptr> items) override {
+    void dispatch_(
+        std::span<item_ptr> items,
+        const Gem::Courtier::GSubmissionPolicy & /* policy */,
+        std::span<Gem::Courtier::GSlotReport> /* reports */
+    ) override {
         for(auto &item : items) {
             if(item && item->processingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS) {
                 item->process();

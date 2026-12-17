@@ -78,6 +78,7 @@
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
+#include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
 #include "geneva/oa/GMonitorBase.hpp"
@@ -1279,6 +1280,57 @@ TEST_CASE("ea writes its sorting method by name and reads a name or a number", "
             "MU_COMMA_NU_KEEP_BEST_SINGLE, MU_PLUS_NU_PARETO, MU_COMMA_NU_PARETO or "
             "METROPOLIS_SINGLE"
         )
+    );
+}
+
+/******************************************************************************/
+
+// One linear scenario; the complexity counted is that of Catch2's macros.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity)
+TEST_CASE(
+    "ea and cgd hold their submission policy as a block of their settings",
+    "[ea][oa][config][submission]"
+) {
+    // The policy is preset by the algorithm, may be set as a whole struct in code, and the
+    // configuration file overrides it entry by entry, as any other setting; a red means that a
+    // field cannot be set one of the ways, or the precedence differs from the other settings.
+    using Gem::Courtier::GSubmissionPolicy;
+    using Gem::Courtier::OverdueBasis;
+    CHECK(OA::GEvolutionaryAlgorithm().settings().submission == GSubmissionPolicy::population());
+    CHECK(OA::GConjugateGradientDescent().settings().submission == GSubmissionPolicy::allValues());
+
+    auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto in_code = GSubmissionPolicy::population();
+    in_code.min_returned_share = 0.5;
+    in_code.overdue_basis = OverdueBasis::MEAN;
+    ea->settings().submission = in_code;
+
+    const auto dir = Gem::Common::Testing::processScratchPath("geneva_ea_submission_tests");
+    std::filesystem::create_directories(dir);
+    const auto cfg = dir / "GEvolutionaryAlgorithm.json";
+    {
+        Gem::Common::GParserBuilder gpb;
+        ea->addConfigurationOptions(gpb);
+        gpb.writeConfigFile(cfg);
+    }
+    const auto written = Gem::Common::parseJsonFile(cfg);
+    std::filesystem::remove(cfg);
+    CHECK(written.at("submission").at("overdue_basis").at("value") == boost::json::value("MEAN"));
+
+    Gem::Common::GParserBuilder gpb;
+    ea->addConfigurationOptions(gpb);
+    gpb.loadFromDocument(
+        boost::json::parse(R"({ "submission": { "max_copies": { "value": 2 } } })")
+    );
+    CHECK(ea->settings().submission.max_copies == 2);
+    CHECK(ea->settings().submission.min_returned_share == 0.5); // the code's value stays
+    CHECK(ea->settings().submission.overdue_basis == OverdueBasis::MEAN);
+
+    // What this version does not handle is refused by the settings' check
+    ea->settings().submission.on_copies_used_up = Gem::Courtier::OnCopiesUsedUp::GIVE_UP;
+    CHECK_THROWS_WITH(
+        ea->settings().check(),
+        Catch::Matchers::ContainsSubstring("on_copies_used_up GIVE_UP")
     );
 }
 

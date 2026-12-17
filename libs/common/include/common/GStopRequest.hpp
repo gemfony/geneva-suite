@@ -54,7 +54,15 @@ void installStopHandlers();
 
 /******************************************************************************/
 /**
- * @brief Whether a stop was requested since installStopHandlers()
+ * @brief Requests a stop from within the program, as one of the signals of installStopHandlers()
+ * does: a client of a run that is over asks the external programs it still runs to end (those
+ * started with GProgramLimits::end_on_stop_request). Thread-safe; a request is not taken back.
+ */
+void requestStop() noexcept;
+
+/******************************************************************************/
+/**
+ * @brief Whether a stop was requested since installStopHandlers(), or by requestStop()
  * @return true once one of its signals has arrived
  */
 [[nodiscard]] bool stopRequested();

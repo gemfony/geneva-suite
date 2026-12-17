@@ -1,4 +1,13 @@
 //------------------------------------------------------------------------------------------------------
+* Version 2.0.0-beta2 (in development)
+
+- Failing clients and time limits are the algorithm's submission policy (a block "submission" of
+  the settings of CGD and the EA): measured return times, copies of overdue items, a population
+  that goes on past its time limit with a share of its results; the consumer keys reclaim_lease
+  and give_up_window are gone. A client ends client_end_grace after the end of the run; an external
+  program can be ended by an output_silence_limit. Details: docs/CHANGES-2.0.md, section 5.
+
+//------------------------------------------------------------------------------------------------------
 * Version 2.0.0-beta1 "Puente de Santiago" - December 15, 2026
 
 Version 2.0.0-beta1 is not an incremental release: it is a ground-up REDESIGN of Geneva and the

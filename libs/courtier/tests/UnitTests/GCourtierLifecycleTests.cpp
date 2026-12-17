@@ -50,14 +50,15 @@
 #include <boost/asio.hpp>
 
 #include "GDemoProcessingContainers.hpp"
-#include "courtier/GSubmissionPolicy.hpp"
+#include "courtier/GSubmissionPolicy.hpp" // the policy of waitForAll()
 #include "courtier/consumers/GWebsocketConsumerT.hpp"
 #include "courtier/transport/GWebsocketTransportT.hpp"
 
 using Gem::Courtier::FaultMode;
 using Gem::Courtier::GBaseClientT;
+using Gem::Courtier::GBatchOutcome;
 using Gem::Courtier::GFaultyContainer;
-using Gem::Courtier::GSubmissionPolicy;
+using Gem::Courtier::SlotState;
 using Gem::Courtier::Consumers::GWebsocketClientT;
 using namespace std::chrono_literals;
 
@@ -202,7 +203,7 @@ TEST_CASE(
     }
     consumer->processBatch(
         std::span<item_ptr>(items.data(), items.size()),
-        GSubmissionPolicy::full_success_or_fatal()
+        Gem::Courtier::waitForAll()
     );
 
     consumer.reset(); // the server goes away without a word to its clients
@@ -281,25 +282,30 @@ TEST_CASE(
     auto first = batch(false);
     consumer->processBatch(
         std::span<item_ptr>(first.data(), first.size()),
-        GSubmissionPolicy::full_success_or_fatal()
+        Gem::Courtier::waitForAll()
     );
     CHECK(all_marked(first));
     CHECK(calls.load() == N_ITEMS);
 
-    // 2. A processor that throws leaves its item flagged; the slots are refilled with clones.
+    // 2. A processor that throws leaves its item flagged, and the batch reports it.
     auto second = batch(true);
-    consumer->processBatch(
+    const GBatchOutcome outcome = consumer->processBatch(
         std::span<item_ptr>(second.data(), second.size()),
-        GSubmissionPolicy::clone_on_partial_return()
+        Gem::Courtier::waitForAll()
     );
-    CHECK(all_marked(second));
+    for(std::size_t i = 0; i < N_ITEMS; ++i) {
+        INFO("slot " << i);
+        const bool fails = i % 4 == 0;
+        CHECK(outcome.slots[i].state == (fails ? SlotState::ERROR_REPORTED : SlotState::EVALUATED));
+        CHECK(second[i]->has_errors() == fails);
+    }
     CHECK(calls.load() == 2 * N_ITEMS);
 
     // 3. Both clients kept running after their processors threw.
     auto third = batch(false);
     consumer->processBatch(
         std::span<item_ptr>(third.data(), third.size()),
-        GSubmissionPolicy::full_success_or_fatal()
+        Gem::Courtier::waitForAll()
     );
     CHECK(all_marked(third));
     CHECK(calls.load() == 3 * N_ITEMS);

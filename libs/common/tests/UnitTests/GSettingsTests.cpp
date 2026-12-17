@@ -750,6 +750,102 @@ TEST_CASE("A group holds one or more entries under its key", "[common][settings]
     }
 }
 
+namespace {
+
+/** A settings struct of its own: the block of Blocked */
+struct Inner {
+    double share = 1.;
+    std::optional<std::chrono::milliseconds> after;
+    SerializationMode mode = SerializationMode::BINARY;
+
+    static auto keys() {
+        return std::make_tuple(
+            setting("share", &Inner::share, "The share"),
+            setting("after", &Inner::after, "The time (ms; null: none)"),
+            setting("mode", &Inner::mode, "The mode")
+        );
+    }
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned int) {
+        serializeSettings(ar, *this);
+    }
+    bool operator==(const Inner &) const = default;
+};
+
+/** A struct with a plain entry and a block, whose default differs from Inner's */
+struct Blocked {
+    std::size_t level = 2;
+    Inner inner{.share = 0.5, .after = std::nullopt, .mode = SerializationMode::JSON};
+
+    static auto keys() {
+        return std::make_tuple(
+            setting("level", &Blocked::level, "The level"),
+            settingBlock("inner", &Blocked::inner)
+        );
+    }
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned int) {
+        serializeSettings(ar, *this);
+    }
+    bool operator==(const Blocked &) const = default;
+};
+
+} // namespace
+
+// Two sections of one kind; the complexity counted is that of Catch2's macros.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity)
+TEST_CASE("A member that is a settings struct is a block under its key", "[common][settings]") {
+    const auto path = scratchPath("blocked.json");
+    SECTION("its entries stand under its key in the file; the values round-trip") {
+        Blocked values;
+        values.inner.after = std::chrono::milliseconds(250);
+        writeSettings(path, values);
+        const auto doc = parseJsonFile(path);
+        CHECK(doc.at("inner").as_object().size() == 3);
+        CHECK(doc.at("inner").at("mode").at("default").as_string() == "JSON");
+        CHECK(doc.at("inner").at("after").at("value").to_number<std::int64_t>() == 250);
+        CHECK(readSettings<Blocked>(path) == values);
+    }
+    SECTION("a value set in code is the default the file overrides, entry by entry") {
+        writeText(path, R"({ "inner": { "share": { "value": 0.25 } } })");
+        Blocked in_code;
+        in_code.inner.mode = SerializationMode::BINARY;
+        const auto read = readSettings<Blocked>(path, in_code);
+        CHECK(read.inner.share == 0.25);
+        CHECK(read.inner.mode == SerializationMode::BINARY);
+        writeText(path, R"({ "inner": { "shares": { "value": 0.25 } } })");
+        CHECK_THROWS_WITH(readSettings<Blocked>(path), ContainsSubstring("share"));
+    }
+    SECTION("on the command line each entry is an option label_key") {
+        GParserBuilder gpb;
+        Blocked bound;
+        registerCLSettings(gpb, bound);
+        GCommandLine argv({"--inner_share", "0.75", "--level", "3"});
+        (void)gpb.parseCommandLine(argv.argc(), argv.argv());
+        CHECK(bound.inner.share == 0.75);
+        CHECK(bound.level == 3);
+    }
+    SECTION("a number of the block is set and read by label/key") {
+        Blocked blocked;
+        setSettingValue(blocked, "inner/share", 0.125);
+        CHECK(blocked.inner.share == 0.125);
+        CHECK(settingValue(blocked, "inner/share") == 0.125);
+    }
+    SECTION("the block serializes as a whole, under its key") {
+        Blocked values;
+        values.inner.after = std::chrono::milliseconds(9);
+        for(const auto mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
+            Blocked read;
+            archiveFromString("settings", read, archiveToString("settings", values, mode), mode);
+            CHECK(read == values);
+        }
+        CHECK_THAT(
+            archiveToString("settings", values, SerializationMode::JSON),
+            ContainsSubstring("\"inner\"")
+        );
+    }
+}
+
 TEST_CASE("GHmsDuration reads and writes hh:mm:ss", "[common][settings]") {
     const auto read = [](const std::string &text) { return parseWhole<GHmsDuration>(text); };
     CHECK(read("00:00:00") == GHmsDuration{});

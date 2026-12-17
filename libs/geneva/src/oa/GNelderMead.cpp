@@ -418,7 +418,7 @@ void GNelderMead::markVertexBorn(std::size_t s, std::size_t v) {
 /******************************************************************************/
 /**
  * @brief Triggers fitness calculation of all individuals via the consumer. Every vertex comes back
- * evaluated: the strict submission policy (getSubmissionPolicy_()) ends the run otherwise.
+ * evaluated: a vertex without a result ends the algorithm early otherwise (needsEveryValue_()).
  */
 void GNelderMead::evaluatePopulation_() {
     this->workOnPopulation(0, population().size());

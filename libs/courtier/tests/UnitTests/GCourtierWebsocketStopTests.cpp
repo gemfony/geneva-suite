@@ -159,17 +159,13 @@ private:
 
 /**
  * @brief Submits @p items to @p consumer; the batch may end with the run (its slots are then
- * filled with clones of a template) @return The batch, running
+ * outstanding) @return The batch, running
  */
 std::future<void>
 submit(consumer_type &consumer, std::vector<std::unique_ptr<GFaultyContainer>> &items) {
     return std::async(std::launch::async, [&consumer, &items] {
-        auto policy = Gem::Courtier::GSubmissionPolicy::clone_on_partial_return();
-        policy.fatal_on_none_returned = false;
-        auto clone_template = std::make_unique<GFaultyContainer>(99);
-        clone_template->markAsProcessedWith({true});
-        consumer
-            .processBatch(std::span(items.data(), items.size()), policy, std::move(clone_template));
+        const auto policy = Gem::Courtier::waitForAll();
+        consumer.processBatch(std::span(items.data(), items.size()), policy);
     });
 }
 

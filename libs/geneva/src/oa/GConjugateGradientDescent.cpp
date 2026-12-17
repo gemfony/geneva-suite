@@ -112,6 +112,7 @@ constexpr Gem::Geneva::Genome::AuxKey AUX_KEY_CGD_LBFGS_COUNT =
  */
 void GConjugateGradientDescentSettings::check() const {
     GOptimizationAlgorithmSettings::check();
+    submission.check();
     checkThat(
         n_starting_points > 0,
         "n_starting_points is ",
@@ -695,8 +696,8 @@ std::vector<double> GConjugateGradientDescent::evaluateProbes(
  * @brief Triggers fitness calculation of all individuals through the process consumer.
  */
 void GConjugateGradientDescent::evaluatePopulation_() {
-    // A conjugate-gradient method needs a complete set of evaluated solutions: the strict submission
-    // policy (getSubmissionPolicy_()) ends the run otherwise.
+    // A conjugate-gradient method needs a complete set of evaluated solutions: a solution without a
+    // result ends the algorithm early otherwise (needsEveryValue_()).
     this->workOnPopulation(0, population().size());
 }
 
@@ -802,9 +803,19 @@ std::optional<std::uint64_t> GConjugateGradientDescent::nextIterationEvaluations
 void GConjugateGradientDescent::finalize() {
     // Optional MINUIT-style parameter-error estimate at the converged minimum (opt-in). The curvature
     // probes are evaluated through the same consumer the algorithm uses, exactly like the line search.
-    if(settings_.error_estimation != ErrorEstimationMode::NONE) {
+    if(settings_.error_estimation != ErrorEstimationMode::NONE && this->endedEarly()) {
+        // The population is no longer the starting points of the descent: no estimate is made
+        GEM_LOGGER
+            << "GConjugateGradientDescent: the algorithm ended early, so its parameter-error "
+               "estimate is skipped"
+            << '\n'
+            << GEM_WARNING;
+    }
+    else if(settings_.error_estimation != ErrorEstimationMode::NONE) {
         // Pick the best starting point (the lowest min-only fitness).
-        const auto starting_points = std::span(population()).first(settings_.n_starting_points);
+        const auto starting_points =
+            std::span(population())
+                .first(std::min<std::size_t>(settings_.n_starting_points, population().size()));
         const auto best_it = std::ranges::min_element(starting_points, {}, [](const auto &p) {
             return minOnlyTransformedFitness(*p);
         });

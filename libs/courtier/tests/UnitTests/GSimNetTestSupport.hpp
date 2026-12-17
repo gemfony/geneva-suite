@@ -72,7 +72,6 @@ public:
     using base_type::lateReturnDroppedCount;
     using base_type::requestStop;
     using base_type::requeue;
-    using base_type::setLateReturnBuffer;
 };
 
 /** @brief The consumer of most tests: the demo item that can be made to fail */

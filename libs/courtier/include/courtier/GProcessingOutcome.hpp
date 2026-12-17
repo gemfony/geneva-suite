@@ -33,6 +33,7 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers go here
+#include <optional>
 #include <string>
 
 // Geneva headers go here
@@ -75,6 +76,9 @@ struct GProcessingOutcome {
         archiveNamed(ar, "pre_processing_time", pre_processing_time);
         archiveNamed(ar, "processing_time", processing_time);
         archiveNamed(ar, "post_processing_time", post_processing_time);
+        archiveNamed(ar, "program_exit_code", program_exit_code);
+        archiveNamed(ar, "program_signal", program_signal);
+        archiveNamed(ar, "program_output_tail", program_output_tail);
         archiveNamed(ar, "correlation_id", correlation_id);
         archiveNamed(ar, "submission_uuid_hi", submission_uuid[0]);
         archiveNamed(ar, "submission_uuid_lo", submission_uuid[1]);
@@ -82,10 +86,14 @@ struct GProcessingOutcome {
     ///////////////////////////////////////////////////////////////////////
 
     ProcessingStatus status = ProcessingStatus::UNPROCESSED; ///< How the evaluation ended
-    std::string error_descriptions;         ///< Accumulated error text (empty on success)
-    double pre_processing_time = 0.;        ///< Pre-processing duration (seconds)
-    double processing_time = 0.;            ///< Processing duration (seconds)
-    double post_processing_time = 0.;       ///< Post-processing duration (seconds)
+    std::string error_descriptions;   ///< Accumulated error text (empty on success)
+    double pre_processing_time = 0.;  ///< Pre-processing duration (seconds)
+    double processing_time = 0.;      ///< Processing duration (seconds)
+    double post_processing_time = 0.; ///< Post-processing duration (seconds)
+    /// A failed external program: its exit status, if it exited (not set: not known)
+    std::optional<int> program_exit_code;
+    std::optional<int> program_signal;      ///< A failed external program: the signal that ended it
+    std::string program_output_tail;        ///< A failed external program: the end of its output
     CORRELATION_ID_TYPE correlation_id = 0; ///< (batch, slot) routing token of the slot
     /**
      * The item's stable lineage id; its first half names the process that handed the item out and

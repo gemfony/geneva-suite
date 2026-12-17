@@ -36,6 +36,7 @@
 #include <cerrno>
 #include <charconv>
 #include <chrono>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
@@ -410,6 +411,8 @@ std::string howItEnded(GProgramResult const &run, std::chrono::seconds time_limi
                " s was reached";
     case ProgramEnd::STOP_REQUEST:
         return "was ended by a stop request";
+    case ProgramEnd::OUTPUT_SILENCE:
+        return "was ended: it wrote no output for longer than its output silence limit";
     }
     return {};
 }
@@ -417,8 +420,9 @@ std::string howItEnded(GProgramResult const &run, std::chrono::seconds time_limi
 /******************************************************************************/
 /**
  * Runs an external program without a shell and waits for it to end, within the given limits (see
- * the declaration for the contract). The end of the program is noticed at once; the time limit and
- * the stop request are looked at every 100 ms, and only while one of them applies.
+ * the declaration for the contract). The end of the program is noticed at once; the time limit, the
+ * size of the output file (for the output silence limit) and the stop request are looked at every
+ * 100 ms, and only while one of them applies.
  *
  * @param program The program to run; a name without a directory part is looked up in PATH, a
  * relative path is taken relative to the caller's working directory
@@ -450,6 +454,15 @@ GProgramResult runExternalCommand(
     if(not command_output_file_name.empty()) {
         result.command +=
             " > " + shellQuotedForDisplay(command_output_file_name.string()) + " 2>&1";
+    }
+
+    if(limits.output_silence_limit.count() > 0 and command_output_file_name.empty()) {
+        throw GException(
+            GErrorStreamer() << "In runExternalCommand(): an output silence limit of "
+                             << limits.output_silence_limit.count()
+                             << " s needs an output file to watch, and none was given" << '\n'
+                             << "Command: " << result.command << '\n'
+        );
     }
 
     // A name without a directory part is looked up in PATH, as a shell does. A relative path
@@ -515,6 +528,21 @@ GProgramResult runExternalCommand(
         // Ends the program when a limit is reached: SIGTERM first, SIGKILL after the grace
         std::optional<ProgramEnd> ended_by;
         clock::time_point kill_at;
+        // The output file grows while the program writes; its size is compared every look
+        std::uintmax_t output_size = 0;
+        clock::time_point last_output = clock::now();
+        auto const silent_too_long = [&](clock::time_point now) {
+            if(limits.output_silence_limit.count() == 0) {
+                return false;
+            }
+            std::error_code size_error;
+            auto const size = std::filesystem::file_size(command_output_file_name, size_error);
+            if(not size_error and size != output_size) {
+                output_size = size;
+                last_output = now;
+            }
+            return now - last_output >= limits.output_silence_limit;
+        };
         std::function<void(boost::system::error_code const &)> watch =
             [&](boost::system::error_code const &timer_error) {
                 if(timer_error or ended) {
@@ -529,6 +557,9 @@ GProgramResult runExternalCommand(
                     else if(time_limit.expired()) {
                         ended_by = ProgramEnd::TIME_LIMIT;
                     }
+                    else if(silent_too_long(now)) {
+                        ended_by = ProgramEnd::OUTPUT_SILENCE;
+                    }
                     if(ended_by) {
                         child.request_exit(ignored);
                         kill_at = now + limits.grace;
@@ -541,7 +572,8 @@ GProgramResult runExternalCommand(
                 timer.expires_after(std::chrono::milliseconds(100));
                 timer.async_wait(watch);
             };
-        if(limits.end_on_stop_request or limits.time_limit.count() > 0) {
+        if(limits.end_on_stop_request or limits.time_limit.count() > 0 or
+           limits.output_silence_limit.count() > 0) {
             watch({});
         }
 

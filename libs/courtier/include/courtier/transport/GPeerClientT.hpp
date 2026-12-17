@@ -38,6 +38,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <deque>
 #include <exception>
 #include <limits>
@@ -52,9 +53,11 @@
 
 // Geneva headers go here
 #include "common/GCommonEnums.hpp"
+#include "common/GCommonHelperFunctions.hpp" // GProgramLimits (the grace of an external program)
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
+#include "common/GStopRequest.hpp" // requestStop() (a client of a run that is over)
 #include "common/concurrency/GBackoff.hpp"
 #include "common/concurrency/GThreadPoolAsio.hpp"
 #include "courtier/GBaseClientT.hpp"
@@ -93,6 +96,17 @@ struct GPeerClientOptions {
      * connection on which it had contact; 0: for as long as it runs
      */
     std::chrono::milliseconds reconnect_limit = CLIENT_RECONNECT_LIMIT;
+    /**
+     * How long the client waits for its running evaluations once it knows that the run is over
+     * (see GPeerClientT, "End"); 0: without end
+     */
+    std::chrono::milliseconds end_grace = CLIENT_END_GRACE;
+    /**
+     * How long the external programs of the evaluations are given to end after a stop request
+     * before the end grace ends the process: the grace between SIGTERM and SIGKILL of the
+     * programs the evaluations run (GProgramLimits::grace), which the client cannot see itself
+     */
+    std::chrono::seconds program_grace = Gem::Common::GProgramLimits{}.grace;
     // NOLINTEND(readability-identifier-naming)
 };
 
@@ -131,6 +145,24 @@ struct GPeerClientOptions {
  * opened and ends without RUN_ENDED and without a halt), the PULLs leave the list, the client
  * connects again and sends the RESULTs on the list once more after the HELLO. A result that
  * arrives twice is dropped by the server. When the client ends, what is on the list is dropped.
+ *
+ * Stop request. A stop request (a batch system's warning, Gem::Common::stopRequested()) is the
+ * client's own halt (GBaseClientT::halt()): it takes no new work. An evaluation that fails while a
+ * stop is requested was ended for it -- its program ends at a stop request -- and is no result: the
+ * client sends nothing for it and closes, and the server puts the item back for another client.
+ *
+ * End. Once the client knows that the run is over -- the server announced it (RUN_ENDED), or it
+ * has stayed unreachable for the reconnect limit -- no result is wanted any more, so a hanging and a
+ * slow evaluation are the same: the client waits GPeerClientOptions::end_grace for the evaluations
+ * that still run, then asks its external programs to stop (Gem::Common::requestStop(); a program
+ * started with GProgramLimits::end_on_stop_request ends, as the program backend's and the external
+ * evaluator individual's do by default), and if an evaluation still runs after the
+ * time such a program is given to end (GPeerClientOptions::program_grace and a second), the process
+ * ends with a message: a function in the process cannot be stopped. A client that ends at its own
+ * halt and then loses its server without the end of the run takes the run for over once the
+ * reconnect limit has passed without a server. At its own halt (its time or item limit, a
+ * close request) the client waits for its evaluations without end, since their results are still
+ * wanted. One timer on the io thread (the halt poll's, which an ending client no longer needs).
  *
  * Limits. A client that has had no contact within GPeerClientOptions::firstContactLimit, or none
  * again within GPeerClientOptions::reconnectLimit of the end of the last connection with contact,
@@ -344,15 +376,21 @@ private:
         }
         if(how == GPeerClose::RUN_ENDED) {
             // No result is needed any more: nothing is sent, evaluated or kept
+            run_over_ = true;
             this->flagCloseRequested();
             GEM_LOGGER << options_.name << ": the server announced the end of the run" << '\n'
                        << GEM_LOGGING;
             unanswered_.clear();
             pending_pulls_ = 0;
+            if(state_ == LinkState::ENDING && computing_ > 0 && options_.end_grace.count() > 0) {
+                // The client was ending at its own halt: now its results are not wanted either
+                this->armEndGrace_(options_.end_grace, false);
+            }
             this->beginEnding_(GPeerClose::NORMAL);
             return;
         }
         if(state_ == LinkState::ENDING) {
+            this->watchServerGone_();
             this->finishIfIdle_();
             return;
         }
@@ -457,6 +495,7 @@ private:
                    << " s, " << (contact_ever_ ? "after a loss" : "first contact")
                    << "). This will terminate the client." << '\n'
                    << GEM_LOGGING;
+        run_over_ = contact_ever_; // after a loss the run is taken for over
         this->flagTerminalError();
         this->beginEnding_(GPeerClose::NORMAL);
     }
@@ -664,6 +703,7 @@ private:
              limit = max_message_bytes_,
              guard = std::move(guard)] mutable {
                 std::string bytes;
+                bool stopped = false;
                 try {
                     // A failing evaluation leaves the item flagged; it is returned like any result
                     Gem::Courtier::processWorkFrame(
@@ -672,7 +712,16 @@ private:
                         self->itemProcessor()
                     );
                     std::ignore = Gem::Courtier::makeReturnFrame(frame);
-                    bytes = self->encodeResult_(frame, limit);
+                    // An evaluation that failed while a stop was requested was ended for it (its
+                    // program ends at a stop request): it is no result, and nothing is returned.
+                    // The client halts; the server puts the item back when the connection ends.
+                    const auto status = frame.outcome().status;
+                    stopped = Gem::Common::stopRequested() &&
+                              (status == Gem::Courtier::ProcessingStatus::EXCEPTION_CAUGHT ||
+                               status == Gem::Courtier::ProcessingStatus::ERROR_FLAGGED);
+                    if(not stopped) {
+                        bytes = self->encodeResult_(frame, limit);
+                    }
                 }
                 catch(...) {
                     bytes = self->failedResult_(
@@ -686,8 +735,14 @@ private:
                     io,
                     [self = std::move(self),
                      bytes = std::move(bytes),
+                     stopped,
                      guard = std::move(guard)] mutable {
-                        self->evaluated_(makeMessage(std::move(bytes)));
+                        if(stopped) {
+                            self->stoppedEvaluation_();
+                        }
+                        else {
+                            self->evaluated_(makeMessage(std::move(bytes)));
+                        }
                     }
                 );
             }
@@ -764,6 +819,19 @@ private:
     }
 
     //-------------------------------------------------------------------------
+    /**
+     * @brief An evaluation that a stop request ended (io thread): no result is sent, the client
+     * halts, and the server puts the item back when the connection ends
+     */
+    void stoppedEvaluation_() {
+        --computing_;
+        if(state_ != LinkState::ENDING) {
+            this->beginEnding_(GPeerClose::NORMAL);
+        }
+        this->finishIfIdle_();
+    }
+
+    //-------------------------------------------------------------------------
     /** @brief Puts a RESULT on the list and sends it if the link is open @param result It */
     // NOLINTNEXTLINE(performance-unnecessary-value-param): false positive, the message is moved into the list
     void postResult_(GMessage result) {
@@ -828,7 +896,72 @@ private:
             connector_->cancel(); // so that run() does not wait for the attempt to end
             attempting_ = false;
         }
+        if(run_over_ && computing_ > 0 && options_.end_grace.count() > 0) {
+            this->armEndGrace_(options_.end_grace, false);
+        }
         this->finishIfIdle_();
+    }
+
+    //-------------------------------------------------------------------------
+    /**
+     * @brief A client that ends at its own halt and still evaluates has lost its connection without
+     * the end of the run: if no server is reached again within the reconnect limit -- an ending
+     * client does not try -- the run counts as over, and the end grace begins. On the halt poll's
+     * timer, which an ending client no longer needs.
+     */
+    void watchServerGone_() {
+        if(run_over_ || computing_ == 0 || options_.end_grace.count() == 0 ||
+           options_.reconnect_limit.count() == 0) {
+            return;
+        }
+        halt_timer_.expires_after(options_.reconnect_limit);
+        const auto self = this->shared_from_this();
+        halt_timer_.async_wait([self](boost::system::error_code ec) {
+            if(ec || self->computing_ == 0 || self->run_over_) {
+                return;
+            }
+            GEM_LOGGER << self->options_.name << ": no server for "
+                       << std::chrono::duration<double>(self->options_.reconnect_limit).count()
+                       << " s while the client ends: the run is taken for over" << '\n'
+                       << GEM_LOGGING;
+            self->run_over_ = true;
+            self->armEndGrace_(self->options_.end_grace, false);
+        });
+    }
+
+    //-------------------------------------------------------------------------
+    /**
+     * @brief Waits @p wait for the evaluations of a client whose run is over (see the class
+     * comment, "End"), on the halt poll's timer, which an ending client no longer needs.
+     * @param wait How long @param asked Whether the external programs were asked to stop already
+     */
+    void armEndGrace_(std::chrono::milliseconds wait, bool asked) {
+        halt_timer_.expires_after(wait);
+        const auto self = this->shared_from_this();
+        halt_timer_.async_wait([self, asked](boost::system::error_code ec) {
+            if(ec || self->computing_ == 0) {
+                return;
+            }
+            if(not asked) {
+                GEM_LOGGER << self->options_.name << ": the run is over and " << self->computing_
+                           << " evaluation(s) still run after "
+                           << std::chrono::duration<double>(self->options_.end_grace).count()
+                           << " s; their external programs are asked to stop" << '\n'
+                           << GEM_WARNING;
+                Gem::Common::requestStop();
+                self->armEndGrace_(
+                    std::chrono::duration_cast<std::chrono::milliseconds>(
+                        self->options_.program_grace + std::chrono::seconds(1)
+                    ),
+                    true
+                );
+                return;
+            }
+            GEM_LOGGER << self->options_.name << ": the run is over and " << self->computing_
+                       << " evaluation(s) still run, which cannot be stopped: the client ends "
+                       << "its process" << '\n'
+                       << GEM_LOGEXIT(EXIT_FAILURE);
+        });
     }
 
     //-------------------------------------------------------------------------
@@ -837,7 +970,11 @@ private:
      * returns when the peer has ended. The close sends what was handed over before it.
      */
     void finishIfIdle_() {
-        if(state_ != LinkState::ENDING || computing_ > 0 || not peer_live_) {
+        if(state_ != LinkState::ENDING || computing_ > 0) {
+            return;
+        }
+        halt_timer_.cancel(); // an end grace that runs has nothing left to wait for
+        if(not peer_live_) {
             return;
         }
         if(const auto peer = peer_.lock()) {
@@ -895,8 +1032,9 @@ private:
     bool contact_on_connection_ = false;  ///< The HELLO has arrived on the current connection
     bool contact_ever_ = false;           ///< A HELLO has arrived on some connection
     bool program_unchecked_told_ = false; ///< The log has said that the program is not checked
-    clock::time_point run_started_at_;    ///< When run_() began
-    clock::time_point last_contact_end_;  ///< The end of the last connection with contact
+    bool run_over_ = false; ///< The client knows that the run is over (see the class, "End")
+    clock::time_point run_started_at_;   ///< When run_() began
+    clock::time_point last_contact_end_; ///< The end of the last connection with contact
     Gem::Common::Concurrency::GBackoff pauses_{
         CLIENT_RECONNECT_PAUSE_MIN,
         CLIENT_RECONNECT_PAUSE_MAX

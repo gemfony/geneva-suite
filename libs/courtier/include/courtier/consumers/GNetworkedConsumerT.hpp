@@ -32,8 +32,10 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers
+#include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
@@ -62,6 +64,7 @@
 #include "courtier/GCommandContainerT.hpp"  // the RESULT frame checkin() consumes
 #include "courtier/GCourtierEnums.hpp"      // CORRELATION_ID_TYPE, DispatchState
 #include "courtier/GProcessable.hpp"        // Detail::lineageSalt (the foreign-return check)
+#include "courtier/GReturnTimes.hpp"        // the return times of each submitter
 #include "courtier/GServerSessionLogic.hpp" // GWakeFn, GCheckoutResult
 #include "courtier/GWireProtocolT.hpp"      // the library seam that interprets a return
 #include "courtier/consumers/GNetworkedConsumerConfig.hpp" // the user's limits
@@ -80,8 +83,8 @@ namespace Gem::Courtier {
  *  - dispatch_(items) registers the round's items as a new BATCH (the scheduling state lives ON each
  *    item -- its DispatchState -- so there are no per-item side queues; each call BORROWS the caller's
  *    round vector, it never owns/copies the items). It then blocks until every slot of ITS batch
- *    reaches DONE, or until the user's give-up window elapses if one is set; items left DO_PROCESS ==
- *    MISSING are resubmitted/cloned/failed by the inherited reconciliation loop.
+ *    reaches DONE, or until a batch whose policy allows it closes early (see below); items left
+ *    DO_PROCESS are outstanding, reported to the submitter by the inherited round loop.
  *  - checkout()/checkin() are the queue endpoints a transport's session calls. checkout() serves the
  *    next pending slot, round-robin INTERLEAVED across all currently-active batches (so concurrent
  *    submitters make progress together, not one whole batch after another). checkin() matches a
@@ -91,7 +94,7 @@ namespace Gem::Courtier {
  * result belongs to (so two concurrent batches' slot 0s never collide), slot the index within that
  * batch. A result whose batch_id is no
  * longer active (a late arrival from a batch that already timed out / finished) never reaches a
- * live slot -- this is what makes resubmission and lease-reclaim safe. A batch holds at most
+ * live slot -- this is what makes copies of an item safe. A batch holds at most
  * maxBatchSize() items (the range of the slot index).
  *
  * Borrow contract: the
@@ -103,19 +106,26 @@ namespace Gem::Courtier {
  * policy the inherited reconciliation may replace an item whose type cannot load content in place,
  * see GBaseConsumerT::processBatch().)
  *
- * Time limits (applyNetworkedConfig()): by default there is none. A dispatch_ waits until its batch is
- * DONE or the consumer stops, however long an evaluation takes: that is the user's problem's business,
- * and nothing here guesses it. A lost client is noticed by its connection (both transports give signs
- * of life), and the session puts back what it held at once (CheckoutLease). A client that hangs inside
- * an evaluation while its process still answers is not noticed that way. The user may set two limits,
- * each 0 (none) by default:
- *  - the reclaim lease: an item in flight longer than this is put back and handed out again, on every
- *    transport. The first result back is taken; a later duplicate is dropped and counted.
- *  - the give-up window: a batch without any result for longer than this, counted from its start or
- *    its last result, is given up; its open slots are left DO_PROCESS == MISSING for the reconciliation
- *    loop, which resubmits them and then applies the submission policy.
- * The wait itself has no period: it sleeps until the batch is done, a stop, or the nearer of the
- * two limits is due.
+ * Time limits come from the submitter's policy (GSubmissionPolicy) and from the return times the
+ * consumer measures, per submitter (returnTimes()): from the first hand-out of an item to its result
+ * (for an item that went out more than once an upper bound), a sliding window across all the
+ * submitter's batches, forgotten when the submitter's run ends (forgetSubmitter()). Before the first
+ * results there is no estimate
+ * and no limit: a batch then waits for all its items. A lost client is noticed by its connection
+ * (every transport gives signs of life), and the session puts back what it held at once
+ * (CheckoutLease); the limit is never below two keep-alive intervals, so that this comes first. A
+ * client that hangs inside an evaluation while its process still answers is noticed by the limit:
+ *  - an item in flight longer than overdue_factor times the policy's basis of the recent return
+ *    times is overdue (one log line). It goes to a free client as a copy, the next copy only when
+ *    that one is overdue as well, at most max_copies; the first result counts, a later duplicate is
+ *    dropped and counted. When the copies are used up the consumer waits and logs at intervals what
+ *    it waits for and since when.
+ *  - a batch whose policy allows a min_returned_share below 1 closes when that share is back AND
+ *    every item still open has been handed out and is overdue, each counted from its own hand-out;
+ *    never on the share alone, and never while an item waits for its first client. Its open slots
+ *    are left DO_PROCESS (outstanding) for the submitter.
+ * The wait itself has no period: it sleeps until the batch is done, a stop, a result of a batch that
+ * may close, or the next time a limit or a log line is due.
  *
  * @tparam processable_type The work-item type the consumer schedules to remote clients and reconciles
  */
@@ -131,94 +141,101 @@ public:
     /***************************************************************************/
     /**
      * @brief Takes the settings every networked consumer has (typically read from the family's
-     * configuration file): the two time limits, both off (0) by default, see the class comment, and
-     * how many late returns are kept for how long (enableLateReturns()).
-     *
-     * The time limits are the SERVER-side "when is an item handed out again, or given up" concern;
-     * they are orthogonal to the submitter's GSubmissionPolicy (what to do about an item that was
-     * given up).
+     * configuration file): how many late returns are kept for how long (getLateReturns()). The
+     * time limits are the submitter's (GSubmissionPolicy), see the class comment.
      *
      * @param cfg The settings to apply
-     * @throws GException if a time is negative or too large for the clock, or the capacity factor
-     *         is negative (the exception names the key); the settings are then left as they were
+     * @throws GException if the capacity factor is negative (the exception names the key); the
+     *         settings are then left as they were
      */
     void applyNetworkedConfig(const GNetworkedConsumerConfig &cfg) {
         cfg.check();
-        const auto lease = Gem::Common::checkedDuration<std::chrono::milliseconds>(
-            "reclaim_lease",
-            cfg.reclaim_lease.value.count()
-        );
-        const auto window = Gem::Common::checkedDuration<std::chrono::milliseconds>(
-            "give_up_window",
-            cfg.give_up_window.value.count()
-        );
-        {
-            std::scoped_lock const lk(mtx_);
-            reclaim_lease_ = lease;
-            give_up_window_ = window;
-            late_return_max_age_ = cfg.late_return_max_age;
-            late_return_capacity_factor_ = cfg.late_return_capacity_factor;
-        }
-        cv_done_.notify_all(); // a waiting batch takes the new limits at once
+        std::scoped_lock const lk(mtx_);
+        late_return_max_age_ = cfg.late_return_max_age;
+        late_return_capacity_factor_ = cfg.late_return_capacity_factor;
     }
 
     /***************************************************************************/
     /**
-     * @brief Configures the bounded late-return buffer.
-     *
-     * A result that arrives after its batch already finished/timed out is normally dropped (its
-     * batch_id is no longer active). With this buffer enabled, such a late arrival -- a genuinely
-     * distinct evaluation that simply came back too late to be used this round -- is parked instead
-     * of discarded, so the submitter can reap it via getLateReturns(). The buffer is bounded two
-     * ways: @p cap (max items held; 0 DISABLES buffering, the default) and @p ttl_rounds (a held
-     * item is evicted after this many dispatch rounds). Each entry carries the dispatch-round
-     * "epoch" at which it was buffered, used only for TTL eviction; the batch id is a 40-bit,
-     * process-wide, non-wrapping counter, so a retired batch id is never re-minted and a buffered
-     * late return can never be confused with a fresh batch. Evictions (cap or TTL) are counted
-     * (lateReturnDroppedCount()) and warned once -- never silently lost.
-     *
-     * Enabling this buffer ALSO makes dispatch_ retain a clone of every un-returned original
-     * (keyed by correlation id, bounded by the same cap + ttl_rounds). A late return is parked only
-     * when such a retained original exists for its correlation id; the retained clone is consumed
-     * by it:
-     * @li A late return that CARRIES its work item is parked as it came, with the retained state
-     *     the wire strips grafted back from the retained original.
-     * @li A PAYLOAD-ONLY late return (a RESULT frame with only a library payload, no work item) is
-     *     applied TO the retained clone, which is then parked like a full return.
-     *
-     * A late return with NO matching retained original is DROPPED and counted in
-     * lateReturnDroppedCount(), whether or not it carries its item: either its slot was completed
-     * in time, so the frame duplicates a result the batch already used, or its original has
-     * outlived the ttl. Parking it would hand the submitter a result it already has, or one that
-     * no longer belongs to a live round.
-     *
-     * @param cap Maximum number of late items held; 0 disables buffering (the default)
-     * @param ttl_rounds A held item is evicted after this many dispatch rounds
+     * @brief The figures of a submitter's recent return times (see GReturnTimesWindow), for its
+     * log and monitors; the consumer needs no producer to read them. From any thread.
+     * @param submitter The submitter (GSubmissionPolicy::submitter)
+     * @return The figures, or nothing before the submitter's first result
      */
-    void setLateReturnBuffer(std::size_t cap, std::uint64_t ttl_rounds) {
-        late_store_.configure(cap, ttl_rounds);
+    [[nodiscard]] std::optional<Gem::Courtier::GReturnTimeFigures>
+    returnTimes(const Gem::Courtier::SUBMISSION_UUID_TYPE &submitter) const override {
+        std::scoped_lock const lk(mtx_);
+        const auto it = return_times_.find(submitter);
+        return it == return_times_.end() ? std::nullopt : it->second.figures();
     }
+
     /**
-     * @brief Number of late returns currently held in the buffer (reaped by the submitter via
+     * @brief GBaseConsumerT hook: forgets the return times and the late returns of a submitter
+     * whose run has ended. The late returns it still held, and any that arrives for it later, are
+     * dropped and counted (lateReturnDroppedCount()). From any thread.
+     * @param submitter The submitter (GSubmissionPolicy::submitter)
+     */
+    void forgetSubmitter(const Gem::Courtier::SUBMISSION_UUID_TYPE &submitter) noexcept override {
+        std::scoped_lock const lk(mtx_);
+        return_times_.erase(submitter);
+        if(const auto it = late_stores_.find(submitter); it != late_stores_.end()) {
+            const std::size_t dropped = it->second.store.parkedSize();
+            late_stores_.erase(it);
+            try {
+                recordLateDrop_locked(dropped);
+            }
+            // NOLINTNEXTLINE(bugprone-empty-catch): a warning that cannot be written is no reason to stop
+            catch(...) {
+            }
+        }
+    }
+
+    /**
+     * @brief The number of submitters the consumer keeps return times or late returns for now.
+     * Mostly for tests and diagnostics.
+     * @return The count
+     */
+    [[nodiscard]] std::size_t submitterCount() const {
+        std::scoped_lock const lk(mtx_);
+        std::size_t n = return_times_.size();
+        for(const auto &[submitter, late] : late_stores_) {
+            n += return_times_.contains(submitter) ? 0 : 1;
+        }
+        return n;
+    }
+
+    /***************************************************************************/
+    /**
+     * @brief Number of late returns held now for all submitters (a submitter takes its own with
      * getLateReturns()).
-     * @return The count of late items currently buffered
+     * @return The count of late items held
      */
     [[nodiscard]] std::size_t lateReturnBufferSize() const {
-        return late_store_.parkedSize();
+        std::scoped_lock const lk(mtx_);
+        std::size_t n = 0;
+        for(const auto &[submitter, late] : late_stores_) {
+            n += late.store.parkedSize();
+        }
+        return n;
     }
     /**
-     * @brief Number of un-returned originals currently retained so a later payload-only return can be
-     * applied to it (see setLateReturnBuffer()). Mostly for tests/diagnostics.
-     * @return The count of retained originals currently held
+     * @brief Number of un-returned originals retained now for all submitters, so that a later
+     * payload-only return can be applied to one. Mostly for tests and diagnostics.
+     * @return The count of retained originals
      */
     [[nodiscard]] std::size_t retainedOriginalCount() const {
-        return late_store_.retainedSize();
+        std::scoped_lock const lk(mtx_);
+        std::size_t n = 0;
+        for(const auto &[submitter, late] : late_stores_) {
+            n += late.store.retainedSize();
+        }
+        return n;
     }
     /**
      * @brief Total late returns dropped since construction -- an observable, non-silent drop count.
-     * Counts cap/TTL evictions, arrivals while buffering is disabled, late returns (carrying
-     * their item or payload-only) with no matching retained original (see setLateReturnBuffer()),
-     * and late returns that could not be applied to their retained original.
+     * Counts cap/TTL evictions, late returns (carrying their item or payload-only) with no matching
+     * retained original -- among them every late return of a submitter that keeps none -- and late
+     * returns that could not be applied to their retained original.
      * @return The running total of dropped late returns
      */
     [[nodiscard]] std::uint64_t lateReturnDroppedCount() const {
@@ -227,35 +244,18 @@ public:
     }
 
     /**
-     * @brief GBaseConsumerT hook: sizes the late-return buffer for the population of the algorithm
-     * that reaps the late returns: late_return_capacity_factor times @p population_size items, kept
-     * for late_return_max_age dispatch rounds (applyNetworkedConfig()); see setLateReturnBuffer(),
-     * and note that late returns with nothing retained are never buffered.
-     * @param population_size The population of the reaping algorithm; 0 disables buffering
+     * @brief GBaseConsumerT hook: hands the late returns kept for @p submitter to it, in the order
+     * they arrived, and forgets them. Every one is a complete work item: a full late return with
+     * the retained state of its retained original grafted back, or a payload-only late return
+     * applied to the retained original it named. Nobody takes another submitter's late returns.
+     * @param submitter The submitter (GSubmissionPolicy::submitter)
+     * @return Its late returns (ownership transferred)
      */
-    void enableLateReturns(std::size_t population_size) override {
-        std::size_t cap = 0;
-        std::uint64_t max_age = 0;
-        {
-            std::scoped_lock const lk(mtx_);
-            cap = static_cast<std::size_t>(
-                late_return_capacity_factor_ * static_cast<double>(population_size)
-            );
-            max_age = late_return_max_age_;
-        }
-        setLateReturnBuffer(cap, max_age);
-    }
-
-    /**
-     * @brief GBaseConsumerT hook: drain the late-return buffer, transferring the held items to the
-     * caller (the submitter, e.g. after each submission). FIFO / arrival
-     * order. Every parked item is a complete work item: a full late return with the retained state
-     * of its retained original grafted back, or a payload-only late return applied to the retained
-     * original it named on arrival (see setLateReturnBuffer()).
-     * @return The buffered late items in arrival order (ownership transferred; the buffer is emptied)
-     */
-    std::vector<item_ptr> getLateReturns() override {
-        return late_store_.drainParked();
+    std::vector<item_ptr>
+    getLateReturns(const Gem::Courtier::SUBMISSION_UUID_TYPE &submitter) override {
+        std::scoped_lock const lk(mtx_);
+        const auto it = late_stores_.find(submitter);
+        return it == late_stores_.end() ? std::vector<item_ptr>{} : it->second.store.drainParked();
     }
 
     /**
@@ -278,13 +278,38 @@ public:
     }
 
     /**
-     * @brief Number of in-flight items put back to pending since construction: by the user's
-     * reclaim lease, or by a session that lost its client.
+     * @brief Number of in-flight items put back to pending since construction by a session that
+     * lost its client (a copy of an overdue item is counted by copyCount()).
      * @return The running total of re-queued items
      */
     [[nodiscard]] std::uint64_t requeuedCount() const {
         std::scoped_lock const lk(mtx_);
         return n_requeued_;
+    }
+    /**
+     * @brief Number of copies of overdue items that went out since construction
+     * @return The running total of copies
+     */
+    [[nodiscard]] std::uint64_t copyCount() const {
+        std::scoped_lock const lk(mtx_);
+        return n_copies_;
+    }
+    /**
+     * @brief Number of items that became overdue since construction
+     * @return The running total of overdue items
+     */
+    [[nodiscard]] std::uint64_t overdueCount() const {
+        std::scoped_lock const lk(mtx_);
+        return n_overdue_;
+    }
+    /**
+     * @brief Number of log lines written since construction while waiting for an item whose copies
+     * are used up, or for the share of a batch that may close
+     * @return The running total of such log lines
+     */
+    [[nodiscard]] std::uint64_t waitLogCount() const {
+        std::scoped_lock const lk(mtx_);
+        return n_wait_logs_;
     }
     /**
      * @brief Number of returns for an ACTIVE batch that were not applied since construction: a
@@ -318,7 +343,7 @@ public:
     /**
      * @brief The end-of-run figures (GBaseConsumerT::recordEndOfRun()): the connected clients, if
      * the consumer can tell (connectedClients()), and the counters above -- requeued items,
-     * dropped, foreign and dropped late returns, empty checkouts
+     * copies and overdue items, dropped, foreign and dropped late returns, empty checkouts
      * @return The figures, by name
      */
     [[nodiscard]] GBaseConsumerT<processable_type>::figures_type endOfRunFigures() const override {
@@ -328,6 +353,8 @@ public:
         }
         std::scoped_lock const lk(mtx_);
         figures.emplace_back("requeued", n_requeued_);
+        figures.emplace_back("copies", n_copies_);
+        figures.emplace_back("overdue", n_overdue_);
         figures.emplace_back("dropped_returns", n_dropped_returns_);
         figures.emplace_back("foreign_returns", n_foreign_returns_);
         figures.emplace_back("late_returns_dropped", late_dropped_count_);
@@ -357,7 +384,7 @@ protected:
      * Items are keyed by their (batch_id, slot) correlation id, so add()/remove() pair up regardless of
      * the order results come back in, and each remembers which checkout of its slot the session got
      * (GCheckoutResult::checkout). A put-back names that checkout: if the slot has been checked out
-     * again since (the user's reclaim lease put it back and another session took it), the put-back does nothing,
+     * again since (a copy of the overdue item went to another session), the put-back does nothing,
      * so a lease gives back only its own checkout. The in-flight store is thread-safe: although a
      * single session drives its add()/remove() on one strand, the destructor may run on whichever io
      * thread releases the last reference, so the two must not race.
@@ -492,11 +519,11 @@ protected:
         const Gem::Courtier::CORRELATION_ID_TYPE id = frame.outcome().correlation_id;
         const auto it = batches_.find(decodeBatch(id));
         if(it == batches_.end()) {
-            // Batch no longer active: a late arrival from a timed-out/finished batch. Instead of
-            // dropping it silently, park it in the bounded late-return buffer for a later
-            // getLateReturns() to reap. With buffering disabled (the default), or when it cannot
-            // be applied to its retained original, this still counts the drop rather than losing
-            // it without trace.
+            // Batch no longer active: a late arrival from a closed batch. Instead of dropping it
+            // silently, park it in its submitter's store for that submitter's getLateReturns().
+            // When nothing was retained for it (the submitter keeps no late returns, or it is a
+            // duplicate) or it cannot be applied to its retained original, this still counts the
+            // drop rather than losing it without trace.
             bufferLateReturn_locked(frame, std::move(returned));
             return;
         }
@@ -510,12 +537,13 @@ protected:
             return;
         }
         if(ds == DispatchState::PENDING) {
-            // The slot was put back (reclaim lease / session put-back) and its first holder returns
-            // after all. Take the result: the slot leaves the pending set and is not served again.
+            // The slot was put back (a copy of an overdue item, a session put-back) and its first
+            // holder returns after all. Take the result: the slot leaves the pending set and is not
+            // served again.
             --b.pending;
             --total_pending_;
         }
-        b.last_progress = clock::now(); // the give-up window counts from here
+        b.took[slot] = clock::now() - b.checked_out_at[slot];
 
         // Reconcile the return INTO the live slot object in place, keeping its heap address (the
         // slot aliases the submitter's own item). Rather than swapping the returned object in --
@@ -547,6 +575,18 @@ protected:
                 "checkin()"
             );
             return;
+        }
+        // The return time of an item counts from its first hand-out: for one that went out more
+        // than once (a copy, a put-back) it is not known which hand-out returned, and the first one
+        // gives an upper bound -- so that evaluations that get slower are learned and copying stops
+        if(b.items[slot]->is_processed()) {
+            auto &window = return_times_[b.policy.submitter];
+            const bool first = window.empty();
+            window.add(clock::now() - b.first_out_at[slot].value_or(b.checked_out_at[slot]));
+            if(first) {
+                // The submitter's batches waited without a limit until now
+                cv_done_.notify_all();
+            }
         }
         completeSlot_locked(b, slot);
     }
@@ -640,6 +680,17 @@ protected:
 
     /***************************************************************************/
     /**
+     * @brief Sets the keep-alive interval of the transport: no time limit is below twice it, so that
+     * a lost client is always found by its connection first
+     * @param keep_alive The interval (0: none)
+     */
+    void setKeepAlive(std::chrono::milliseconds keep_alive) {
+        std::scoped_lock const lk(mtx_);
+        keep_alive_ = keep_alive;
+    }
+
+    /***************************************************************************/
+    /**
      * @brief Whether the server is being torn down (sessions use this to stop accepting work).
      * @return true once teardown has been requested
      */
@@ -666,13 +717,19 @@ protected:
      * Registers @p items as a fresh batch (state lives on the items themselves, the vector is merely
      * BORROWED), waits for them to return (or time out), and -- because checkin() writes results
      * straight into their slots -- simply deregisters and returns. Items that never reached DONE are
-     * left DO_PROCESS == MISSING for the reconciliation loop. Safe to call concurrently from many
+     * left DO_PROCESS (outstanding) for the round loop. Safe to call concurrently from many
      * threads: each call owns a distinct batch_id; the shared client pool is served round-robin.
      *
      * @param items The round's work items, BORROWED (not owned) for the duration of the call; results are written back into their slots in place
+     * @param reports Receives, per slot, the time from hand-out to result, or for a slot left
+     *        outstanding the time since its first hand-out and its copies
      */
     // NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity) -- one coherent batch dispatch lifecycle (register under lock, wait with the user's limits, then deregister + retain late-return originals) sharing the same locked BatchState across phases; splitting would fragment the locking discipline the comments document
-    void dispatch_(std::span<item_ptr> items) override {
+    void dispatch_(
+        std::span<item_ptr> items,
+        const Gem::Courtier::GSubmissionPolicy &policy,
+        std::span<Gem::Courtier::GSlotReport> reports
+    ) override {
         const std::size_t n = items.size();
         if(n == 0) {
             return;
@@ -696,17 +753,22 @@ protected:
             const batch_key_t key = (next_batch_id_++ & BATCH_MASK);
             BatchState b;
             b.items = items;
+            b.policy = policy;
             b.cursor = 0;
             b.checked_out_at.assign(n, start); // indexed by slot (the span index)
+            b.first_out_at.assign(n, std::nullopt);
+            b.took.assign(n, clock::duration::zero());
             b.checkouts.assign(n, 0);
-            b.last_progress = start;
+            b.copies.assign(n, 0);
+            b.overdue_logged.assign(n, false);
+            b.next_wait_log.assign(n, std::nullopt);
             // Select exactly the DO_PROCESS slots of the span for this batch: tag each with its
             // (batch_id, slot) correlation token (slot == span index) and mark it PENDING. Slots in any
             // other state -- already resolved, or null -- are set to DispatchState NONE and are
-            // ignored by checkout()/checkin()/leaseSweep(), so the span may carry non-participating
+            // ignored by checkout()/checkin()/overdueSweep_locked(), so the span may carry non-participating
             // slots without affecting routing or the write-back position. The reset matters: an
             // item keeps the state an earlier round left on it (IN_FLIGHT for a slot that timed
-            // out), and a stale IN_FLIGHT would be picked up by this batch's lease sweep.
+            // out), and a stale IN_FLIGHT would be taken for one of this batch's hand-outs.
             std::size_t n_sel = 0;
             for(auto &&[k, item] : Gem::Common::enumerate(items)) {
                 if(not item) {
@@ -729,10 +791,10 @@ protected:
         }
         announceWork_(n_announced);
 
-        // Wait until every slot of THIS batch is DONE or the consumer stops. With the user's
-        // limits: give up once nothing has come back for longer than the give-up window, and put
-        // back every slot that has been in flight longer than the reclaim lease. Without them the
-        // wait has no time-out at all; with them it sleeps until the nearer of the two is due.
+        // Wait until every slot of THIS batch is DONE, the consumer stops, or a batch that may close
+        // early closes (see the class comment). Without an estimate of the return times there is no
+        // limit and the wait has no time-out at all; with one it sleeps until the next limit or log
+        // line is due.
         {
             std::unique_lock<std::mutex> lk(mtx_);
             BatchState &b =
@@ -743,26 +805,21 @@ protected:
                 }
                 const auto now = clock::now();
                 std::optional<clock::time_point> wake_at;
-                if(give_up_window_ > std::chrono::milliseconds::zero()) {
-                    if(now - b.last_progress > give_up_window_) {
-                        break; // nothing came back for too long -> give up; unresolved slots MISSING
+                if(const auto limit = overdueLimit_locked(b.policy)) {
+                    if(closes_locked(b, now, *limit)) {
+                        break;
                     }
-                    wake_at = b.last_progress + give_up_window_;
-                }
-                if(reclaim_lease_ > std::chrono::milliseconds::zero()) {
-                    const auto [n_put_back, next_due] = leaseSweep_locked(b, now);
-                    if(n_put_back > 0) {
-                        // Items were put back: tell the callers, without the lock. The batch's last
-                        // check-in may arrive in that window, and its notification would find nobody
-                        // waiting -- so look at the batch again instead of going to sleep.
+                    const auto [n_copies, next_due] = overdueSweep_locked(b, now, *limit);
+                    if(n_copies > 0) {
+                        // Copies were made pending: tell the callers, without the lock. The batch's
+                        // last check-in may arrive in that window, and its notification would find
+                        // nobody waiting -- so look at the batch again instead of going to sleep.
                         lk.unlock();
-                        announceWork_(n_put_back);
+                        announceWork_(n_copies);
                         lk.lock();
                         continue;
                     }
-                    if(next_due && (not wake_at || *next_due < *wake_at)) {
-                        wake_at = next_due;
-                    }
+                    wake_at = next_due;
                 }
                 if(wake_at) {
                     cv_done_.wait_until(lk, *wake_at);
@@ -772,35 +829,69 @@ protected:
                 }
             }
             // Slots are already updated in place by checkin(); slots never reached DONE keep their
-            // original DO_PROCESS item == MISSING for the policy loop. Drop the still-PENDING slots
+            // original DO_PROCESS item (outstanding) for the round loop. Drop the still-PENDING slots
             // from the global count and deregister the batch (its borrowed vector is about to leave
             // dispatch_'s scope), so any very late checkin() for it becomes a no-op.
             //
-            // Before deregistering, retain a CLONE of each un-returned (MISSING) original, keyed by its
-            // correlation id, so a slow-but-alive worker's later payload-only return still has something
-            // to be applied to, and can be reaped via getLateReturns() instead of dropped.
-            // Only when buffering is enabled; bounded by the same TTL + cap as the late-return buffer.
-            if(late_store_.buffering()) {
+            // Before deregistering, retain a CLONE of each un-returned (outstanding) original, keyed by
+            // its correlation id, in the store of the batch's submitter, so a slow-but-alive worker's
+            // later return still has something to be applied to, and can be taken by that submitter
+            // via getLateReturns() instead of dropped. Only when the submitter's policy keeps late
+            // returns; bounded by the store's cap (late_return_capacity_factor times the largest
+            // batch of the submitter) and age (late_return_max_age of its own batches).
+            LateStore *late = nullptr;
+            if(b.policy.keep_late_returns) {
+                late = &late_stores_[b.policy.submitter];
+                late->cap = std::max(
+                    late->cap,
+                    static_cast<std::size_t>(
+                        std::ceil(late_return_capacity_factor_ * static_cast<double>(b.target))
+                    )
+                );
+                late->store.configure(late->cap, late_return_max_age_);
+            }
+            if(late != nullptr && late->store.buffering()) {
                 for(std::size_t k = 0; k < b.items.size(); ++k) {
-                    // Retain only THIS batch's still-unreturned slots (PENDING/IN_FLIGHT == MISSING):
+                    // Retain only THIS batch's still-unreturned slots (PENDING/IN_FLIGHT: outstanding):
                     // a DONE slot already returned, and a NONE slot never participated in this batch.
                     const auto ds = b.items[k] ? b.items[k]->dispatchState()
                                                : Gem::Courtier::DispatchState::NONE;
                     if(b.items[k] && (ds == Gem::Courtier::DispatchState::PENDING ||
                                       ds == Gem::Courtier::DispatchState::IN_FLIGHT)) {
-                        late_store_.retain(
+                        late->store.retain(
                             b.items[k]->correlationId(),
                             this->clone_item_(b.items[k])
                         );
                     }
                 }
             }
+            const auto end = clock::now();
+            for(std::size_t k = 0; k < b.items.size(); ++k) {
+                if(not b.items[k]) {
+                    continue;
+                }
+                const auto ds = b.items[k]->dispatchState();
+                if(ds == Gem::Courtier::DispatchState::DONE) {
+                    reports[k].duration = b.took[k];
+                }
+                else if(
+                    ds == Gem::Courtier::DispatchState::PENDING ||
+                    ds == Gem::Courtier::DispatchState::IN_FLIGHT
+                ) {
+                    if(b.first_out_at[k].has_value()) {
+                        reports[k].outstanding_for = end - b.first_out_at[k].value();
+                    }
+                    reports[k].copies = b.copies[k];
+                }
+            }
             total_pending_ -= b.pending;
             batches_.erase(my_it);
-            // A dispatch round completed: advance the late-buffer epoch and age out any TTL-expired
-            // entries (so stale late returns / retained originals are evicted even when none arrives).
-            // Parked entries evicted here are genuine drops -> record them.
-            recordLateDrop_locked(late_store_.advanceEpochAndEvict());
+            // A batch of the submitter completed: advance the epoch of its store and age out any
+            // TTL-expired entries (so stale late returns / retained originals are evicted even when
+            // none arrives). Parked entries evicted here are genuine drops -> record them.
+            if(late != nullptr) {
+                recordLateDrop_locked(late->store.advanceEpochAndEvict());
+            }
         }
     }
 
@@ -852,13 +943,13 @@ private:
     /**
      * @brief Parks a late arrival (a return for a batch that already finished/timed out) instead of
      * dropping it silently -- but only when an original was retained for its correlation id, i.e.
-     * its slot had not returned when its batch ended. Without one (a duplicate of a slot completed
-     * in time, an original past its ttl, or buffering disabled: cap == 0, the default) the drop is
-     * merely COUNTED. A late return that cannot be applied to its retained original
+     * its slot had not returned when its batch ended and its submitter keeps late returns. Without
+     * one (a duplicate of a slot completed in time, an original past its ttl, or a submitter that
+     * keeps none) the drop is merely COUNTED. A late return that cannot be applied to its retained original
      * (applyProcessingOutcome(), GWireProtocolT::applyReturn() or graftRetainedStateFrom() throws:
      * a payload that does not fit, a user type's own code) is dropped and counted as well, with a
      * warning that names its id and what was thrown; like a return arriving in time that cannot be
-     * applied, it must not end the caller. A parked item is later reaped by the submitter via
+     * applied, it must not end the caller. A parked item is later taken by its submitter via
      * getLateReturns(). Caller holds mtx_.
      * @param frame The late-arriving RESULT frame (its outcome routes it; its payload is applied)
      * @param p The work item the frame carried, or null for a payload-only return
@@ -869,8 +960,17 @@ private:
         // return names a work item it does not carry, and a return that carries its item belongs
         // to a slot that was completed in time (or whose original has outlived the buffer) -- the
         // frame is a duplicate, and parking it would hand the submitter a result it already has.
-        auto orig = late_store_.takeRetained(id);
-        if(not orig) {
+        // The original is in the store of the submitter whose batch it belonged to
+        LateStore *late = nullptr;
+        std::optional<item_ptr> orig;
+        for(auto &[submitter, store] : late_stores_) {
+            orig = store.store.takeRetained(id);
+            if(orig) {
+                late = &store;
+                break;
+            }
+        }
+        if(not orig || late == nullptr) {
             recordLateDrop_locked(1);
             return;
         }
@@ -902,12 +1002,8 @@ private:
             recordLateDrop_locked(1);
             return;
         }
-        if(not late_store_.buffering()) {
-            recordLateDrop_locked(1); // buffering off: count the drop, do not hold the item
-            return;
-        }
-        // Park it; any TTL/cap eviction the park triggers is a genuine drop -> record it.
-        recordLateDrop_locked(late_store_.park(std::move(p)));
+        // Park it for its submitter; any TTL/cap eviction the park triggers is a genuine drop
+        recordLateDrop_locked(late->store.park(std::move(p)));
     }
 
     /**
@@ -928,10 +1024,11 @@ private:
                        << '\n'
                        << "too late to be used this round, or it duplicated a result that was"
                        << '\n'
-                       << "used. Enable/enlarge the late-return buffer (setLateReturnBuffer)"
+                       << "used. A submitter keeps late returns by its policy (keep_late_returns)"
                        << '\n'
-                       << "to retain the late ones for the submitter to reap; the" << '\n'
-                       << "running drop total is available via lateReturnDroppedCount()." << '\n'
+                       << "and the consumer's settings (late_return_capacity_factor," << '\n'
+                       << "late_return_max_age); the running drop total is available via" << '\n'
+                       << "lateReturnDroppedCount()." << '\n'
                        << GEM_WARNING;
         }
     }
@@ -964,9 +1061,16 @@ private:
         std::size_t done = 0;      ///< Slots that have reached DONE
         std::size_t pending = 0;   ///< Slots currently PENDING (awaiting a client)
         std::size_t cursor = 0;    ///< Next slot index to consider in checkout
-        std::vector<clock::time_point> checked_out_at; ///< Per-slot checkout time (reclaim lease)
+        Gem::Courtier::GSubmissionPolicy policy;       ///< The submitter's policy
+        std::vector<clock::time_point> checked_out_at; ///< Per-slot time of its latest hand-out
+        std::vector<std::optional<clock::time_point>> first_out_at; ///< Per-slot first hand-out
+        std::vector<clock::duration> took; ///< Per-slot time from its last hand-out to its result
         std::vector<std::uint64_t> checkouts; ///< Per-slot: the number of its current checkout
-        clock::time_point last_progress; ///< Start, or the most recent checkin (give-up window)
+        std::vector<std::size_t> copies;      ///< Per-slot: the copies of it that went out
+        std::vector<bool> overdue_logged;     ///< Per-slot: whether its overdue line was written
+        /// Per-slot: when the next line about the wait for it is due, once its copies are used up
+        std::vector<std::optional<clock::time_point>> next_wait_log;
+        clock::time_point next_share_log; ///< When the next line about the share is due
     };
 
     /***************************************************************************/
@@ -1030,6 +1134,9 @@ private:
                 }
                 b.items[k]->setDispatchState(Gem::Courtier::DispatchState::IN_FLIGHT);
                 b.checked_out_at[k] = clock::now();
+                if(not b.first_out_at[k]) {
+                    b.first_out_at[k] = b.checked_out_at[k];
+                }
                 ++b.checkouts[k];
                 if(checkout != nullptr) {
                     *checkout = b.checkouts[k];
@@ -1055,8 +1162,10 @@ private:
     void completeSlot_locked(BatchState &b, std::size_t slot) {
         b.items[slot]->setDispatchState(Gem::Courtier::DispatchState::DONE);
         ++b.done;
-        if(b.done == b.target) {
-            cv_done_.notify_all(); // each waiting dispatch_ re-checks its own batch
+        // Each waiting dispatch_ re-checks its own batch: when it is complete, and with every
+        // result of a batch that may close before
+        if(b.done == b.target || b.policy.min_returned_share < 1.) {
+            cv_done_.notify_all();
         }
     }
 
@@ -1098,13 +1207,16 @@ private:
      * @param b The batch owning the slot
      * @param slot The slot index to flip back to PENDING
      * @param checkout If set, the slot is flipped only while this is its current checkout
+     * @param as_copy Whether the slot goes out once more as a copy of an overdue item (counted
+     *        as a copy, not as a put-back); its holder keeps evaluating it
      * @return true if the slot was flipped; false if it was out of range, not currently IN_FLIGHT,
      *         or checked out again since @p checkout
      */
     bool requeueSlot_locked(
         BatchState &b,
         std::size_t slot,
-        std::optional<std::uint64_t> checkout = std::nullopt
+        std::optional<std::uint64_t> checkout = std::nullopt,
+        bool as_copy = false
     ) {
         if(slot >= b.items.size() || not b.items[slot] ||
            b.items[slot]->dispatchState() != Gem::Courtier::DispatchState::IN_FLIGHT ||
@@ -1114,7 +1226,9 @@ private:
         b.items[slot]->setDispatchState(Gem::Courtier::DispatchState::PENDING);
         ++b.pending;
         ++total_pending_;
-        ++n_requeued_;
+        if(not as_copy) {
+            ++n_requeued_;
+        }
         if(slot < b.cursor) {
             b.cursor = slot;
         }
@@ -1123,37 +1237,219 @@ private:
 
     /***************************************************************************/
     /**
-     * @brief Puts back every slot of batch @p b that has been IN_FLIGHT longer than the user's
-     * reclaim lease (PENDING again, for re-service), and finds when the next slot becomes due.
-     * A slot that is PENDING now is checked out later than @p now, so it is due no earlier
-     * than @p now plus the lease: a checkout needs no wake-up of the waiting dispatch_. Caller
-     * holds mtx_; only called with a lease set.
-     * @param b The batch to sweep
-     * @param now The current time; each slot's checkout time is compared with the lease against it
-     * @return How many slots were put back (the caller then announces that much work), and when
-     *         the next slot becomes due (none if no slot is in flight or pending)
+     * @brief The time after which an item of a batch under @p policy is overdue: overdue_factor
+     * times the policy's basis of the submitter's recent return times, never below two keep-alive
+     * intervals. Caller holds mtx_.
+     * @param policy The submitter's policy
+     * @return The limit, or nothing before the submitter's first result
+     */
+    [[nodiscard]] std::optional<clock::duration>
+    overdueLimit_locked(const Gem::Courtier::GSubmissionPolicy &policy) const {
+        const auto it = return_times_.find(policy.submitter);
+        if(it == return_times_.end()) {
+            return std::nullopt;
+        }
+        const auto figures = it->second.figures();
+        if(not figures) {
+            return std::nullopt;
+        }
+        const auto estimate = std::chrono::duration_cast<clock::duration>(
+            policy.overdue_factor * figures->of(policy.overdue_basis)
+        );
+        return std::max<clock::duration>(estimate, 2 * keep_alive_);
+    }
+
+    /**
+     * @brief How long the consumer waits between two log lines about the same wait: the limit,
+     * but at least a second
+     * @param limit The batch's time limit
+     * @return The interval
+     */
+    [[nodiscard]] static clock::duration logInterval(clock::duration limit) {
+        return std::max<clock::duration>(limit, std::chrono::seconds(1));
+    }
+
+    /**
+     * @brief The number of returns a batch that may close early needs: min_returned_share of it,
+     * rounded up
+     * @param b The batch
+     * @return The number
+     */
+    [[nodiscard]] static std::size_t neededReturns(const BatchState &b) {
+        return static_cast<std::size_t>(
+            std::ceil(b.policy.min_returned_share * static_cast<double>(b.target))
+        );
+    }
+
+    /**
+     * @brief When every item of batch @p b that is still open is overdue, each counted from its own
+     * latest hand-out; nothing while an open item has not been handed out yet (a batch larger than
+     * the client pool keeps its last items waiting for a client, which is no sign of trouble).
+     * Caller holds mtx_.
+     * @param b The batch @param limit The batch's time limit
+     * @return The time from which every open item is overdue, or nothing
+     */
+    [[nodiscard]] static std::optional<clock::time_point>
+    allOpenOverdueAt_locked(const BatchState &b, clock::duration limit) {
+        std::optional<clock::time_point> at;
+        for(std::size_t k = 0; k < b.items.size(); ++k) {
+            if(not b.items[k]) {
+                continue;
+            }
+            const auto ds = b.items[k]->dispatchState();
+            if(ds != Gem::Courtier::DispatchState::PENDING &&
+               ds != Gem::Courtier::DispatchState::IN_FLIGHT) {
+                continue;
+            }
+            if(not b.first_out_at[k].has_value()) {
+                return std::nullopt; // still waiting for its first hand-out
+            }
+            const auto due = b.checked_out_at[k] + limit;
+            if(not at || due > *at) {
+                at = due;
+            }
+        }
+        return at;
+    }
+
+    /**
+     * @brief Whether batch @p b closes now: its policy allows a share below 1, that share is back
+     * AND every item still open has been handed out and is overdue, counted from its own hand-out.
+     * Caller holds mtx_.
+     * @param b The batch @param now The current time @param limit The batch's time limit
+     * @return true if it closes
+     */
+    [[nodiscard]] static bool
+    closes_locked(const BatchState &b, clock::time_point now, clock::duration limit) {
+        if(b.policy.min_returned_share >= 1. || b.done < neededReturns(b)) {
+            return false;
+        }
+        const auto overdue_at = allOpenOverdueAt_locked(b, limit);
+        return overdue_at.has_value() && now >= *overdue_at;
+    }
+
+    /**
+     * @brief Acts on the overdue items of batch @p b: logs each once, sends a copy of it to a free
+     * client (PENDING again) while its copies last and its latest hand-out is overdue, and logs at
+     * intervals what a batch that needs it waits for once they are used up; logs at intervals as
+     * well while a batch that may close waits for its share. Finds when the next limit or log line
+     * is due. Caller holds mtx_; only called with a limit.
+     * @param b The batch @param now The current time @param limit The batch's time limit
+     * @return How many copies were made pending (the caller announces that much work), and when the
+     *         next limit or log line is due (none if nothing is in flight)
      */
     [[nodiscard]] std::pair<std::size_t, std::optional<clock::time_point>>
-    leaseSweep_locked(BatchState &b, clock::time_point now) {
-        std::size_t n_put_back = 0;
+    overdueSweep_locked(BatchState &b, clock::time_point now, clock::duration limit) {
+        std::size_t n_copies = 0;
         std::optional<clock::time_point> next_due;
+        const auto sooner = [&next_due](clock::time_point t) {
+            if(not next_due || t < *next_due) {
+                next_due = t;
+            }
+        };
+        // A slot that is pending now is handed out later than now, so it is due no earlier than
+        // now plus the limit: a hand-out needs no wake-up of the waiting dispatch_
         if(b.pending > 0) {
-            next_due = now + reclaim_lease_;
+            sooner(now + limit);
+        }
+        if(const auto t = shareWait_locked(b, now, limit)) {
+            sooner(*t);
         }
         for(std::size_t k = 0; k < b.items.size(); ++k) {
             if(not b.items[k] ||
                b.items[k]->dispatchState() != Gem::Courtier::DispatchState::IN_FLIGHT) {
                 continue;
             }
-            const auto due = b.checked_out_at[k] + reclaim_lease_;
-            if(now > due) {
-                n_put_back += requeueSlot_locked(b, k) ? 1 : 0;
-            }
-            else if(not next_due || due < *next_due) {
-                next_due = due;
+            const auto [copied, due] = overdueSlot_locked(b, k, now, limit);
+            n_copies += copied ? 1 : 0;
+            if(due) {
+                sooner(*due);
             }
         }
-        return {n_put_back, next_due};
+        return {n_copies, next_due};
+    }
+
+    /**
+     * @brief For a batch that may close: when every open item will be overdue, or, once they all
+     * are without the share back, a log line at intervals. Caller holds mtx_.
+     * @param b The batch @param now The current time @param limit The batch's time limit
+     * @return When the open items are overdue or the next line is due; nothing for a batch that may
+     *         not close or has an item not handed out yet
+     */
+    [[nodiscard]] std::optional<clock::time_point>
+    shareWait_locked(BatchState &b, clock::time_point now, clock::duration limit) {
+        if(b.policy.min_returned_share >= 1.) {
+            return std::nullopt;
+        }
+        const auto overdue_at = allOpenOverdueAt_locked(b, limit);
+        if(not overdue_at) {
+            return std::nullopt;
+        }
+        if(*overdue_at > now) {
+            return overdue_at;
+        }
+        if(now >= b.next_share_log) {
+            // Every open item is overdue, and less than the share is back: the batch waits for it
+            GEM_LOGGER << "A batch waits for its share: " << b.done << " of " << b.target
+                       << " items are back, " << neededReturns(b) << " are needed; every open "
+                       << "item is out longer than its limit of "
+                       << std::chrono::duration<double>(limit).count() << " s" << '\n'
+                       << GEM_LOGGING;
+            ++n_wait_logs_;
+            b.next_share_log = now + logInterval(limit);
+        }
+        return b.next_share_log;
+    }
+
+    /**
+     * @brief Acts on slot @p k of batch @p b, which is in flight: once its latest hand-out is
+     * overdue, logs that once and sends a copy to a free client while the copies last; once they
+     * are used up and the batch needs the item, logs at intervals that it waits. Caller holds mtx_.
+     * @param b The batch @param k The slot @param now The current time
+     * @param limit The batch's time limit
+     * @return Whether a copy was made pending, and when the slot is due next (nothing once a copy
+     *         went out: its hand-out is due later)
+     */
+    [[nodiscard]] std::pair<bool, std::optional<clock::time_point>>
+    overdueSlot_locked(BatchState &b, std::size_t k, clock::time_point now, clock::duration limit) {
+        const auto due = b.checked_out_at[k] + limit;
+        if(now < due) {
+            return {false, due};
+        }
+        const auto out_for = std::chrono::duration<double>(now - b.first_out_at[k].value_or(now));
+        if(not b.overdue_logged[k]) {
+            b.overdue_logged[k] = true;
+            ++n_overdue_;
+            GEM_LOGGER << "An item is overdue: slot " << k << " of a batch of " << b.target
+                       << " is out for " << out_for.count() << " s, its limit is "
+                       << std::chrono::duration<double>(limit).count() << " s ("
+                       << b.policy.overdue_factor << " times the recent return times)" << '\n'
+                       << GEM_LOGGING;
+        }
+        if(b.copies[k] < b.policy.max_copies) {
+            // One copy at a time: the next only when this one is overdue as well
+            if(requeueSlot_locked(b, k, std::nullopt, /*as_copy=*/true)) {
+                ++b.copies[k];
+                ++n_copies_;
+                return {true, std::nullopt};
+            }
+            return {false, std::nullopt};
+        }
+        if(b.policy.min_returned_share < 1.) {
+            return {false, std::nullopt}; // the batch closes by its share; see shareWait_locked()
+        }
+        // The copies are used up and the batch needs the item: wait, and say so at intervals
+        const clock::time_point next_log = b.next_wait_log[k].value_or(now);
+        if(now >= next_log) {
+            GEM_LOGGER << "Waiting for slot " << k << " of a batch of " << b.target << ": out for "
+                       << out_for.count() << " s, " << b.copies[k]
+                       << " copies have gone out as well" << '\n'
+                       << GEM_WARNING;
+            ++n_wait_logs_;
+            b.next_wait_log[k] = now + logInterval(limit);
+            return {false, now + logInterval(limit)};
+        }
+        return {false, next_log};
     }
 
     /***************************************************************************/
@@ -1199,16 +1495,22 @@ private:
      */
     Gem::Common::Concurrency::GMPMCQueueT<Gem::Courtier::GWakeFn, 0> parked_;
 
-    // --- late-return facility: a result that arrives after its batch finished/timed out is PARKED
-    //     for a later getLateReturns() to reap instead of dropped, and a clone of each un-returned
-    //     original is RETAINED (keyed by correlation id) so a late payload-only return can still be
-    //     applied. Both live in one shared aging store (FIFO + keyed faces, one epoch + cap + TTL);
-    //     the epoch advances once per retired batch. Disabled by default (cap == 0); when enabled,
-    //     the submitter's reaper (via enableLateReturns() / getLateReturns()) drains the FIFO. The
-    //     apply-or-drop policy and the drop accounting below are the consumer's; the store is
-    //     invoked under mtx_, so its operations stay consistent with the batch bookkeeping. ---
-    Gem::Common::Concurrency::GAgingStoreT<Gem::Courtier::CORRELATION_ID_TYPE, item_ptr>
-        late_store_;
+    // --- late-return facility: a result that arrives after its batch closed is PARKED for its
+    //     submitter's getLateReturns() instead of dropped, and a clone of each un-returned original
+    //     is RETAINED (keyed by correlation id) so a late payload-only return can still be applied.
+    //     Each submitter whose policy keeps late returns has an aging store of its own (FIFO +
+    //     keyed faces, one epoch + cap + TTL); its epoch advances once per retired batch of that
+    //     submitter, and only that submitter drains it. The apply-or-drop policy and the drop
+    //     accounting below are the consumer's; the stores are used under mtx_, so their
+    //     operations stay consistent with the batch bookkeeping. ---
+    /** @brief The late returns of one submitter */
+    struct LateStore {
+        Gem::Common::Concurrency::GAgingStoreT<Gem::Courtier::CORRELATION_ID_TYPE, item_ptr>
+            store;           ///< Its retained originals and parked late returns
+        std::size_t cap = 0; ///< The capacity of the store, from the largest batch so far
+    };
+    /// The late returns of each submitter that keeps them
+    std::map<Gem::Courtier::SUBMISSION_UUID_TYPE, LateStore> late_stores_;
     std::uint64_t late_dropped_count_ =
         0; ///< Total late items dropped (disabled/cap/TTL) -- observable
 
@@ -1222,11 +1524,16 @@ private:
 
     std::atomic<bool> stop_{false};
 
-    // --- the user's settings (applyNetworkedConfig()); the time limits 0: none, the default ---
-    std::chrono::milliseconds reclaim_lease_{0}; ///< An item in flight longer than this is put back
-    std::chrono::milliseconds give_up_window_{
-        0
-    }; ///< A batch without a result this long is given up
+    std::uint64_t n_copies_ = 0;    ///< Copies of overdue items that went out
+    std::uint64_t n_overdue_ = 0;   ///< Items that became overdue
+    std::uint64_t n_wait_logs_ = 0; ///< Lines written while waiting for an item or a share
+
+    /// The recent return times of each submitter (returnTimes())
+    std::map<Gem::Courtier::SUBMISSION_UUID_TYPE, Gem::Courtier::GReturnTimesWindow> return_times_;
+    /// The keep-alive interval of the transport (setKeepAlive()); no limit is below twice it
+    std::chrono::milliseconds keep_alive_{0};
+
+    // --- the user's settings (applyNetworkedConfig()) ---
     /// The dispatch rounds a late return is kept (late_return_max_age)
     std::uint64_t late_return_max_age_ = GNetworkedConsumerConfig{}.late_return_max_age;
     /// The late returns kept per member of the reaping population (late_return_capacity_factor)

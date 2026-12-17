@@ -183,6 +183,9 @@ ProgramBatchResults evaluateWithProgram(
     }
     spec.result = RESULT_FILE;
     spec.limits.time_limit = time_limit;
+    spec.limits.output_silence_limit =
+        std::chrono::ceil<std::chrono::seconds>(config.output_silence_limit.value);
+    spec.limits.end_on_stop_request = config.end_on_stop_request;
     spec.keep = not config.remove_exec_temporaries;
 
     const auto run = Gem::Common::runWithFileExchange(spec, ".");
@@ -194,6 +197,8 @@ ProgramBatchResults evaluateWithProgram(
         }
     };
     if(not Gem::Common::exitedWithSuccess(run.program)) {
+        out.failed_call = run.program;
+        out.output_tail = run.output_tail;
         fail_all(
             Gem::Common::fileExchangeFailure(
                 "The external program " + Gem::Common::howItEnded(run.program, time_limit),

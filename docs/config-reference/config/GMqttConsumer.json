@@ -78,30 +78,23 @@
         "default": "00:10:00",
         "value": "00:10:00"
     },
-    "reclaim_lease": {
+    "client_end_grace": {
         "comment": [
-            "0: never (the default). An item in flight longer than this is handed out to another client (hh:mm:ss, mm:ss or seconds, to the millisecond: 0.3). The one bound on a client that hangs while its process answers"
+            "0: without end. How long a client waits for its running evaluations once the run is over; then it asks its external programs to stop and ends if an evaluation still runs"
         ],
-        "default": "00:00:00",
-        "value": "00:00:00"
-    },
-    "give_up_window": {
-        "comment": [
-            "0: never (the default). A batch without any result for longer than this (hh:mm:ss, mm:ss or seconds, to the millisecond), counted from its start or its last result, is given up and its open items go to the submission policy"
-        ],
-        "default": "00:00:00",
-        "value": "00:00:00"
+        "default": "00:01:00",
+        "value": "00:01:00"
     },
     "late_return_max_age": {
         "comment": [
-            "In dispatch rounds: how long a result that came back after its batch was done is kept for the algorithm before it is dropped"
+            "In batches of its submitter: how long a result that came back after its batch had closed is kept for the algorithm before it is dropped"
         ],
         "default": 2,
         "value": 2
     },
     "late_return_capacity_factor": {
         "comment": [
-            "0: no late return is kept. How many late returns are kept at most, as a multiple of the population of the algorithm that takes them"
+            "0: no late return is kept. How many late returns are kept at most for an algorithm, as a multiple of its largest batch"
         ],
         "default": 2E0,
         "value": 2E0

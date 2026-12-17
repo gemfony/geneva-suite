@@ -139,6 +139,7 @@ static void checkPopulationFits(GEvolutionaryAlgorithmSettings const &s, std::si
  */
 void GEvolutionaryAlgorithmSettings::check() const {
     GParentChildSettings::check();
+    submission.check();
     checkPopulationFits(*this, population_size);
     checkThat(
         metropolis_temperature > 0.,
@@ -180,8 +181,7 @@ void GType::extractCurrentParetoIndividuals(
 
 /******************************************************************************/
 
-Gem::Courtier::SubmissionStatus
-GType::evaluatePopulationRange_(std::size_t start, std::size_t end) {
+Gem::Courtier::GBatchOutcome GType::evaluatePopulationRange_(std::size_t start, std::size_t end) {
     if(inline_evaluation_) {
         // As a consumer does, only the individuals that are due are evaluated. process() throws
         // when an evaluation fails, so every item it returns from is evaluated.
@@ -192,7 +192,9 @@ GType::evaluatePopulationRange_(std::size_t start, std::size_t end) {
                 population().at(i)->process();
             }
         }
-        return Gem::Courtier::SubmissionStatus{.is_complete = true, .has_errors = false};
+        Gem::Courtier::GBatchOutcome outcome;
+        outcome.slots.resize(end > start ? end - start : 0);
+        return outcome;
     }
     return this->workOnPopulation(start, end);
 }
@@ -366,16 +368,13 @@ void GType::evaluatePopulation_() {
     );
 
     // The parents (evaluated in the first iteration only) may not be replaced by a substitute when
-    // their evaluation fails: a failed parent is evaluated again within the policy's budgets, or the
-    // run ends. A child may be.
+    // their evaluation fails: a failed parent ends the algorithm early. A child may be replaced.
     for(std::size_t i = first; i < last; ++i) {
         population().at(i)->setSubstitutable(i >= this->nParents());
     }
 
-    const auto status = this->evaluatePopulationRange_(first, last);
-
-    // Only an evaluation outside courtier (the meta-EA's) can leave unusable individuals behind
-    this->discardUnusableItems_(status);
+    // The slots that hold no evaluated individual are settled by the evaluation (workOn())
+    static_cast<void>(this->evaluatePopulationRange_(first, last));
 
     fixAfterJobSubmission();
 }

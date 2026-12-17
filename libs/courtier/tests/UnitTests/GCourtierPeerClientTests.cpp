@@ -497,9 +497,9 @@ public:
      */
     bool runBatch(std::vector<std::unique_ptr<GFaultyContainer>> &items) {
         auto batch = std::async(std::launch::async, [&] {
-            shell_.processBatch(
+            outcome_ = shell_.processBatch(
                 std::span(items.data(), items.size()),
-                Gem::Courtier::GSubmissionPolicy::clone_on_partial_return()
+                Gem::Courtier::waitForAll()
             );
         });
         const bool done = batch.wait_for(PATIENCE) == std::future_status::ready;
@@ -510,7 +510,13 @@ public:
         return done;
     }
 
+    /** @brief @return The outcome of the last batch of runBatch() */
+    [[nodiscard]] const Gem::Courtier::GBatchOutcome &outcome() const {
+        return outcome_;
+    }
+
 private:
+    Gem::Courtier::GBatchOutcome outcome_; ///< The outcome of the last batch of runBatch()
     std::shared_ptr<GInProcessListener> listener_;
     /// Where the clients' connectors connect to (the listener, until a test changes it)
     std::shared_ptr<GInProcessRoute> route_ = std::make_shared<GInProcessRoute>(listener_);
@@ -579,18 +585,11 @@ TEST_CASE(
             watch,
             AS_IS
         );
-        // The batch ends with the run, before a result can come back: its slots are filled with
-        // clones of a template, so that this is not fatal here.
-        auto policy = Gem::Courtier::GSubmissionPolicy::clone_on_partial_return();
-        policy.fatal_on_none_returned = false;
-        auto clone_template = std::make_unique<GFaultyContainer>(99);
-        clone_template->markAsProcessedWith({true});
+        // The batch ends with the run, before a result can come back: its slots are then
+        // outstanding.
+        const auto policy = Gem::Courtier::waitForAll();
         auto batch = std::async(std::launch::async, [&] {
-            world.shell().processBatch(
-                std::span(items.data(), items.size()),
-                policy,
-                std::move(clone_template)
-            );
+            world.shell().processBatch(std::span(items.data(), items.size()), policy);
         });
         // One item is evaluated, the other held (or still being decoded): the run ends now.
         REQUIRE(eventually([&] { return evaluations->total.load() == 1; }));
@@ -764,8 +763,8 @@ public:
     }
 
     /**
-     * @brief Submits @p n items; the batch may end with the run (its slots are then filled with
-     * clones of a template) @param n How many @return The batch, running
+     * @brief Submits @p n items; the batch may end with the run (its slots are then
+     * outstanding) @param n How many @return The batch, running
      */
     std::future<void> submit(std::size_t n) {
         items_.clear();
@@ -773,15 +772,8 @@ public:
             items_.push_back(std::make_unique<item_type>());
         }
         return std::async(std::launch::async, [this] {
-            auto policy = Gem::Courtier::GSubmissionPolicy::clone_on_partial_return();
-            policy.fatal_on_none_returned = false;
-            auto clone_template = std::make_unique<item_type>();
-            clone_template->markAsProcessedWith({true});
-            shell_.processBatch(
-                std::span(items_.data(), items_.size()),
-                policy,
-                std::move(clone_template)
-            );
+            const auto policy = Gem::Courtier::waitForAll();
+            shell_.processBatch(std::span(items_.data(), items_.size()), policy);
         });
     }
 
@@ -960,8 +952,8 @@ std::vector<std::unique_ptr<GFaultyContainer>> oneBadOneGood(Gem::Courtier::Faul
 } /* anonymous namespace */
 
 /**
- * An item the server cannot encode ends as failed (the policy then fills its slot with a clone of
- * the good one); it is not put back and served again. The client's other item is evaluated once.
+ * An item the server cannot encode ends as failed and is reported so; it is not put back and
+ * served again. The client's other item is evaluated once.
  */
 TEST_CASE(
     "GPeerClientT: an item the server cannot encode ends as failed",
@@ -984,7 +976,9 @@ TEST_CASE(
     CHECK(world.counts().n_work.load() == 1);
     CHECK(world.shell().requeuedCount() == 0);
     REQUIRE(items[0] != nullptr);
-    CHECK(items[0]->get_stored_number() == 1); // the failed slot holds a clone of the good item
+    CHECK(items[0]->has_errors());
+    CHECK(world.outcome().slots[0].state == Gem::Courtier::SlotState::ERROR_REPORTED);
+    CHECK(world.outcome().slots[1].state == Gem::Courtier::SlotState::EVALUATED);
 }
 
 /**
@@ -1013,7 +1007,8 @@ TEST_CASE(
     CHECK(world.shell().requeuedCount() == 0);
     CHECK_FALSE(world.clientsDone());
     REQUIRE(items[0] != nullptr);
-    CHECK(items[0]->get_stored_number() == 1);
+    CHECK(items[0]->has_errors());
+    CHECK(world.outcome().slots[0].state == Gem::Courtier::SlotState::ERROR_REPORTED);
 }
 
 /******************************************************************************/
@@ -1670,10 +1665,7 @@ TEST_CASE(
             GPeerClientOptions{.name = "held client", .mode = BIN, .reconnect_limit = 2s}
         );
         const std::jthread runner([client] { client->run(); });
-        shell.processBatch(
-            std::span(first.data(), first.size()),
-            Gem::Courtier::GSubmissionPolicy::full_success_or_fatal()
-        );
+        shell.processBatch(std::span(first.data(), first.size()), Gem::Courtier::waitForAll());
         watch->last()->sever(); // the first loss, of a connection with contact
         REQUIRE(eventually([&] { return listener->nConnections() == 2; }));
         std::this_thread::sleep_for(2500ms); // longer than the limit since the first loss
@@ -1681,7 +1673,7 @@ TEST_CASE(
         auto batch = std::async(std::launch::async, [&] {
             shell.processBatch(
                 std::span(second.data(), second.size()),
-                Gem::Courtier::GSubmissionPolicy::full_success_or_fatal()
+                Gem::Courtier::waitForAll()
             );
         });
         REQUIRE(eventually([] { return decode_waits.load(); }));
@@ -1982,15 +1974,8 @@ public:
             std::async(
                 std::launch::async,
                 [this, &items] {
-                    auto policy = Gem::Courtier::GSubmissionPolicy::clone_on_partial_return();
-                    policy.fatal_on_none_returned = false;
-                    auto clone_template = std::make_unique<GHeldDecodeItem>();
-                    clone_template->markAsProcessedWith({true});
-                    shell_.processBatch(
-                        std::span(items.data(), items.size()),
-                        policy,
-                        std::move(clone_template)
-                    );
+                    const auto policy = Gem::Courtier::waitForAll();
+                    shell_.processBatch(std::span(items.data(), items.size()), policy);
                 }
             ),
             [this] { shell_.stopServer(); }
@@ -2098,23 +2083,16 @@ TEST_CASE(
 namespace {
 
 /**
- * @brief A batch that may end without its results: its slots are then filled with clones of a
- * template (not fatal) @param world Where it runs @param items Its items @return It, running
+ * @brief A batch that may end without its results: its slots are then outstanding
+ * @param world Where it runs @param items Its items @return It, running
  */
 GBatchRun openBatch(GWorld &world, std::vector<std::unique_ptr<GFaultyContainer>> &items) {
     return {
         std::async(
             std::launch::async,
             [&world, &items] {
-                auto policy = Gem::Courtier::GSubmissionPolicy::clone_on_partial_return();
-                policy.fatal_on_none_returned = false;
-                auto clone_template = std::make_unique<GFaultyContainer>(99);
-                clone_template->markAsProcessedWith({true});
-                world.shell().processBatch(
-                    std::span(items.data(), items.size()),
-                    policy,
-                    std::move(clone_template)
-                );
+                const auto policy = Gem::Courtier::waitForAll();
+                world.shell().processBatch(std::span(items.data(), items.size()), policy);
             }
         ),
         [&world] { world.shell().stopServer(); }

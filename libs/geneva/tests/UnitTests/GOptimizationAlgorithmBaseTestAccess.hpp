@@ -106,6 +106,25 @@ struct GOptimizationAlgorithmBaseTestAccess {
     ) {
         GOptimizationAlgorithmBase::retainIntegrableLateReturns(items, seen);
     }
+    /** @brief Adds a copy of @p ind to the archive of the best individuals of @p alg */
+    static void addToArchive(GOptimizationAlgorithmBase &alg, const Genome::GGenome &ind) {
+        alg.best_global_individuals_pq_.addClone(ind.clone<Genome::GGenome>());
+    }
+    /** @brief The population @p alg hands on when it ends early (keepEvaluatedIndividuals_()) */
+    static void keepEvaluatedIndividuals(GOptimizationAlgorithmBase &alg) {
+        alg.keepEvaluatedIndividuals_();
+    }
+    /** @return The identity of @p alg as a submitter */
+    static Gem::Courtier::SUBMISSION_UUID_TYPE submitter(const GOptimizationAlgorithmBase &alg) {
+        return alg.submitter_;
+    }
+    /** @brief Sets the identity of @p alg as a submitter, as a run does when it starts */
+    static void setSubmitter(
+        GOptimizationAlgorithmBase &alg,
+        const Gem::Courtier::SUBMISSION_UUID_TYPE &submitter
+    ) {
+        alg.submitter_ = submitter;
+    }
     /** @return The late returns of the registered consumer that @p alg would integrate now */
     static std::vector<std::unique_ptr<Genome::GGenome>>
     oldWorkItems(const GOptimizationAlgorithmBase &alg) {
