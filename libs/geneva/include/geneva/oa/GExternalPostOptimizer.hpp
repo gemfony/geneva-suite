@@ -73,7 +73,10 @@ struct GExternalPostOptimizerSettings {
     Gem::Common::GHmsDuration time_limit{};
     /** @brief The time without new output after which a run is ended and fails (0: none) */
     Gem::Common::GHmsDuration output_silence_limit{};
-    /** @brief Whether a stop request ends a running program */
+    /**
+     * @brief Whether a stop request ends a running program; without, the program is waited for
+     * -- on a client only until the end of the run, when the client ends it
+     */
     bool end_on_stop_request = true;
 
     /** @brief Refuses settings that cannot work: a program must be named */
@@ -132,7 +135,8 @@ struct GExternalPostOptimizerSettings {
                 &GExternalPostOptimizerSettings::end_on_stop_request,
                 "true (the default): a stop request (a batch system's warning signal) ends a\n"
                 "running program, and the evaluation counts as failed (on a client it is not\n"
-                "returned); false: a running program is waited for"
+                "returned); false: a running program is waited for -- on a client only until\n"
+                "the end of the run, when the client ends it"
             )
         );
     }

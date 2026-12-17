@@ -55,6 +55,11 @@
  *   client-stop -- a client in a process of its own (stopped-client) gets a stop request (SIGUSR1)
  *               while its external program runs: the program ends, the client returns no error
  *               for it and ends, and another client evaluates the item.
+ *   program-off -- as function, but the evaluation runs an external program with
+ *               end_on_stop_request false, which the stop request of the end grace does not end:
+ *               the client ends it as it leaves its process (exit code 0).
+ *   program-off-child -- runs program-off as a child process and checks that the program did not
+ *               outlive it.
  */
 
 #include <chrono>
@@ -121,9 +126,14 @@ makeClient(const Gem::Courtier::GWebsocketConsumerConfig &config) {
  * @p seconds and writes no result
  * @param seconds How long the program sleeps
  * @param config The backend's settings (the program name is set here)
+ * @param pid_file If not empty: the program writes its process number into this file
  * @return Why the evaluation failed (it always does: the program writes no result)
  */
-std::string evaluateWithSleeper(int seconds, Gem::Courtier::Batch::GProgramBackendConfig config) {
+std::string evaluateWithSleeper(
+    int seconds,
+    Gem::Courtier::Batch::GProgramBackendConfig config,
+    const std::filesystem::path &pid_file = {}
+) {
     // A name of this process's own: scenarios that run beside each other in one directory must
     // not rewrite a script another one runs ("Text file busy")
     const std::filesystem::path script = std::filesystem::absolute(
@@ -131,7 +141,11 @@ std::string evaluateWithSleeper(int seconds, Gem::Courtier::Batch::GProgramBacke
     );
     {
         std::ofstream out(script);
-        out << "#!/bin/sh\nexec sleep " << seconds << "\n";
+        out << "#!/bin/sh\n";
+        if(not pid_file.empty()) {
+            out << "echo $$ > " << pid_file.string() << "\n";
+        }
+        out << "exec sleep " << seconds << "\n";
     }
     std::filesystem::permissions(
         script,
@@ -318,13 +332,69 @@ int functionChild(const std::filesystem::path &self) {
     return 0;
 }
 
+/** @brief What the evaluation of the scenarios of main() does (evaluateInScenario()) */
+enum class Evaluation {
+    FUNCTION,           ///< a function that never returns
+    PROGRAM,            ///< a program that a stop request ends
+    PROGRAM_NOT_STOPPED ///< a program that a stop request does not end
+};
+
+/**
+ * @brief Runs the scenario "program-off" as a child process (@p self) and checks that the external
+ * program of its evaluation did not outlive it
+ * @param self This program
+ * @return The exit code
+ */
+int programOffChild(const std::filesystem::path &self) {
+    const std::filesystem::path work =
+        std::filesystem::absolute("program-off-child-" + std::to_string(::getpid()));
+    std::filesystem::create_directories(work);
+    const std::filesystem::path output = work / "output.txt";
+    const auto run = Gem::Common::runExternalCommand(
+        self,
+        {"--scenario=program-off"},
+        output,
+        Gem::Common::GProgramLimits{.working_directory = work}
+    );
+    std::ifstream in(output);
+    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    std::cout << text;
+    pid_t pid = 0;
+    std::ifstream(work / "sleeper.pid") >> pid;
+    std::filesystem::remove_all(work);
+    if(not Gem::Common::exitedWithSuccess(run)) {
+        std::cout << "FAIL: the client did not end with exit code 0\n";
+        return 1;
+    }
+    if(pid <= 0) {
+        std::cout << "FAIL: the external program did not start\n";
+        return 1;
+    }
+    if(::kill(pid, 0) == 0) {
+        ::kill(pid, SIGKILL); // the program this test started, which outlived its client
+        std::cout << "FAIL: the external program outlived the client\n";
+        return 1;
+    }
+    std::cout << "the external program ended with the client\n";
+    return 0;
+}
+
 /**
  * The evaluation of the scenarios of main(): a function that never returns and holds a run
  * directory, or the program backend's evaluation of a program that would run a minute
- * @param item The item @param function Whether the evaluation is the function
+ * @param item The item @param evaluation What the evaluation does
  */
-void evaluateInScenario(GFaultyContainer &item, bool function) {
-    if(function) {
+void evaluateInScenario(GFaultyContainer &item, Evaluation evaluation) {
+    if(evaluation == Evaluation::PROGRAM_NOT_STOPPED) {
+        Gem::Courtier::Batch::GProgramBackendConfig config;
+        config.end_on_stop_request = false;
+        std::cout << "the evaluation: "
+                  << evaluateWithSleeper(60, config, std::filesystem::absolute("sleeper.pid"))
+                  << '\n';
+        item.markAsProcessedWith({true});
+        return;
+    }
+    if(evaluation == Evaluation::FUNCTION) {
         // The evaluation holds a run directory, which the client removes when it leaves
         const Gem::Common::GRunDirectory run_directory(
             std::filesystem::absolute("end-grace-run-directories"),
@@ -357,6 +427,9 @@ std::optional<int> runOwnScenario(
     if(scenario == "function-child") {
         return functionChild(self);
     }
+    if(scenario == "program-off-child") {
+        return programOffChild(self);
+    }
     if(scenario == "stopped-client") {
         return stoppedClient(port);
     }
@@ -369,11 +442,11 @@ std::optional<int> runOwnScenario(
 /**
  * The scenarios function, function-lost, program and halt-then-lost: a server, a client that
  * evaluates one item (evaluateInScenario()), the end of the run or a lost server
- * @param function Whether the evaluation is the function that never returns
+ * @param evaluation What the evaluation does
  * @param lost Whether the client halts and then loses its server
  * @return The exit code
  */
-int serverAndClient(bool function, bool lost) {
+int serverAndClient(Evaluation evaluation, bool lost) {
     Gem::Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
         .serialization_mode = Gem::Common::SerializationMode::BINARY,
@@ -390,9 +463,9 @@ int serverAndClient(bool function, bool lost) {
         client->setMaxTime(std::chrono::milliseconds(500)); // halts while it evaluates
     }
     const auto arrived = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
-    client->setItemProcessor([arrived, function](GFaultyContainer &item) {
+    client->setItemProcessor([arrived, evaluation](GFaultyContainer &item) {
         arrived->count_down();
-        evaluateInScenario(item, function);
+        evaluateInScenario(item, evaluation);
     });
     std::jthread client_thread([client] { client->run(); });
 
@@ -439,10 +512,17 @@ int main(int argc, char **argv) {
     }
     const bool function = scenario == "function" || scenario == "function-lost";
     const bool lost = scenario == "halt-then-lost" || scenario == "function-lost";
-    if(not function && scenario != "program" && not lost) {
+    if(not function && scenario != "program" && scenario != "program-off" && not lost) {
         std::cerr << "Unknown scenario: " << scenario << '\n';
         return 2;
     }
 
-    return serverAndClient(function, lost);
+    Evaluation evaluation = Evaluation::PROGRAM;
+    if(function) {
+        evaluation = Evaluation::FUNCTION;
+    }
+    else if(scenario == "program-off") {
+        evaluation = Evaluation::PROGRAM_NOT_STOPPED;
+    }
+    return serverAndClient(evaluation, lost);
 }

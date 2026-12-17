@@ -119,7 +119,8 @@ struct GProgramBackendConfig {
                 "system's warning signal (SIGUSR1, SIGHUP) on this process ends running "
                 "evaluations, which count as failed, so that the run can stop and write its "
                 "checkpoint in time, and a client at the end of a run stops its program; false: "
-                "a running program is waited for"
+                "a running program is waited for -- on a client only until the end of the run, "
+                "when the client ends it"
             )
         );
     }

@@ -62,7 +62,14 @@
 #ifdef __linux__
 #include <sched.h> // sched_getaffinity
 #endif
+#include <csignal> // SIGTERM, SIGKILL
+#include <map>
+#include <mutex>
 #include <sys/wait.h> // WIFSIGNALED, WTERMSIG, WEXITSTATUS
+#include <unistd.h>   // close()
+#ifdef __linux__
+#include <sys/syscall.h> // SYS_pidfd_open, SYS_pidfd_send_signal
+#endif
 
 // Boost.Process v2: BOOST_PROCESS_USE_STD_FS is set for this library in its CMakeLists.txt, so the
 // process paths are std::filesystem paths, whichever filesystem the Boost.Process library uses
@@ -433,6 +440,149 @@ std::string howItEnded(GProgramResult const &run, std::chrono::seconds time_limi
 }
 
 /******************************************************************************/
+namespace {
+
+/**
+ * @brief The programs runExternalCommand() runs in this process, for endExternalProgramsNow(): each
+ * by a handle that names its process alone (a pidfd on Linux, so that a process number used again
+ * after the program has ended is never signalled; elsewhere the process number)
+ */
+struct GRunningPrograms {
+    std::mutex mutex;                  ///< guards the other members
+    std::map<std::uint64_t, int> pids; ///< key: a number of the run; value: the process number
+    std::map<std::uint64_t, int> fds;  ///< key: a number of the run; value: its pidfd, if one
+    std::uint64_t next = 0;            ///< the number of the next run
+    bool closed = false;               ///< no program may start any more
+};
+
+/** @brief The programs of this process @return The record, built once and never destroyed */
+GRunningPrograms &runningPrograms() {
+    // Never destroyed, so that a thread that still runs a program at the end of the process finds
+    // it; the record is changed behind the const pointer, so it is a variable, no constant
+    // NOLINTNEXTLINE(cppcoreguidelines-owning-memory,readability-identifier-naming)
+    static auto *const programs = new GRunningPrograms();
+    return *programs;
+}
+
+/**
+ * @brief Sends a signal to a recorded program
+ * @param pid Its process number @param fd Its pidfd, or -1 @param signal The signal
+ */
+void signalProgram(int pid, int fd, int signal) noexcept {
+#if defined(__linux__) && defined(SYS_pidfd_send_signal)
+    if(fd >= 0) {
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): the system call has no other form
+        static_cast<void>(::syscall(SYS_pidfd_send_signal, fd, signal, nullptr, 0));
+        return;
+    }
+#endif
+    static_cast<void>(fd);
+    static_cast<void>(::kill(pid, signal));
+}
+
+/**
+ * @brief The record of one running program: made after its start under the lock of the record
+ * (refused once endExternalProgramsNow() has run), removed when the program has ended and been
+ * waited for
+ */
+class GRunningProgramMark {
+public:
+    /** @brief Records the program with the process number @p pid */
+    explicit GRunningProgramMark(int pid) {
+        auto &programs = runningPrograms();
+        key_ = programs.next++;
+        programs.pids.emplace(key_, pid);
+#if defined(__linux__) && defined(SYS_pidfd_open)
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): the system call has no other form
+        auto const fd = static_cast<int>(::syscall(SYS_pidfd_open, pid, 0));
+        if(fd >= 0) {
+            programs.fds.emplace(key_, fd);
+        }
+#endif
+    }
+    /** @brief Forgets the program; never throws */
+    ~GRunningProgramMark() {
+        auto &programs = runningPrograms();
+        const std::scoped_lock lock(programs.mutex);
+        programs.pids.erase(key_);
+        if(auto const it = programs.fds.find(key_); it != programs.fds.end()) {
+            static_cast<void>(::close(it->second));
+            programs.fds.erase(it);
+        }
+    }
+    GRunningProgramMark(GRunningProgramMark const &) = delete;
+    GRunningProgramMark(GRunningProgramMark &&) = delete;
+    GRunningProgramMark &operator=(GRunningProgramMark const &) = delete;
+    GRunningProgramMark &operator=(GRunningProgramMark &&) = delete;
+
+private:
+    std::uint64_t key_ = 0; ///< the number of the run
+};
+
+/**
+ * @brief Signals every recorded program
+ * @param signal The signal
+ * @return Whether a program is recorded
+ */
+bool signalRunningPrograms(int signal) noexcept {
+    auto &programs = runningPrograms();
+    const std::scoped_lock lock(programs.mutex);
+    for(auto const &[key, pid] : programs.pids) {
+        auto const fd = programs.fds.find(key);
+        signalProgram(pid, fd == programs.fds.end() ? -1 : fd->second, signal);
+    }
+    return not programs.pids.empty();
+}
+
+/**
+ * @brief Waits until no program is recorded any more, or the time is up
+ * @param until The end of the wait
+ * @return Whether no program is recorded
+ */
+bool waitForRunningPrograms(std::chrono::steady_clock::time_point until) noexcept {
+    auto &programs = runningPrograms();
+    while(true) {
+        {
+            const std::scoped_lock lock(programs.mutex);
+            if(programs.pids.empty()) {
+                return true;
+            }
+        }
+        if(std::chrono::steady_clock::now() >= until) {
+            return false;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
+}
+
+} // namespace
+
+/******************************************************************************/
+/**
+ * Ends every program runExternalCommand() runs in this process and lets no further one start (see
+ * the declaration).
+ *
+ * @param grace The time between SIGTERM and SIGKILL
+ */
+void endExternalProgramsNow(std::chrono::seconds grace) noexcept {
+    {
+        auto &programs = runningPrograms();
+        const std::scoped_lock lock(programs.mutex);
+        programs.closed = true;
+    }
+    if(not signalRunningPrograms(SIGTERM)) {
+        return;
+    }
+    if(waitForRunningPrograms(std::chrono::steady_clock::now() + grace)) {
+        return;
+    }
+    signalRunningPrograms(SIGKILL);
+    static_cast<void>(
+        waitForRunningPrograms(std::chrono::steady_clock::now() + std::chrono::seconds(1))
+    );
+}
+
+/******************************************************************************/
 /**
  * Runs an external program without a shell and waits for it to end, within the given limits (see
  * the declaration for the contract). The end of the program is noticed at once; the time limit, the
@@ -520,6 +670,19 @@ GProgramResult runExternalCommand(
         .err = output_file ? output_file.get() : stderr
     };
     GTimeLimit const time_limit{limits.time_limit};
+    // The start and its record happen under the record's lock, so that endExternalProgramsNow()
+    // sees every program that has started and none starts after it
+    std::optional<GRunningProgramMark> mark;
+    auto &programs = runningPrograms();
+    std::unique_lock record_lock(programs.mutex);
+    if(programs.closed) {
+        throw GException(
+            GErrorStreamer() << "In runExternalCommand(): the process ends its external programs "
+                             << "(endExternalProgramsNow()), so no program is started any more"
+                             << '\n'
+                             << "Command: " << result.command << '\n'
+        );
+    }
     auto child = limits.working_directory.empty()
                    ? Process::default_process_launcher()(context, ec, executable, arguments, stdio)
                    : Process::default_process_launcher()(
@@ -530,6 +693,10 @@ GProgramResult runExternalCommand(
                          stdio,
                          Process::process_start_dir{limits.working_directory}
                      );
+    if(not ec) {
+        mark.emplace(static_cast<int>(child.id()));
+    }
+    record_lock.unlock();
 
     if(not ec) {
         bool ended = false;

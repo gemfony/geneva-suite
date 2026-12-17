@@ -169,7 +169,9 @@ struct GPeerClientOptions {
  * started with GProgramLimits::end_on_stop_request ends, as the program backend's and the external
  * evaluator individual's do by default), and if an evaluation still runs after the
  * time such a program is given to end (GPeerClientOptions::program_grace and a second), the process
- * ends with a message: a function in the process cannot be stopped. After an announced end of the
+ * ends with a message: a function in the process cannot be stopped. Before it leaves, it ends every
+ * external program its evaluations still run, also one that a stop request does not end
+ * (Gem::Common::endExternalProgramsNow()). After an announced end of the
  * run that is no failure: run() writes its last lines, runs its end, ends its transport, removes
  * the run directories that still exist, calls GPeerClientOptions::before_leaving_process (the MPI
  * client finalizes MPI) and leaves the process with exit code 0 on its own thread
@@ -324,15 +326,19 @@ private:
      * @brief After run()'s end (its last lines, finally()): a client whose run has ended while an
      * evaluation in the process, whose result is not needed, still runs leaves the process
      * without its destructors, which would wait for it. First it ends its transport (the
-     * connector; the MPI connector shuts its poll down), removes the run directories that still
-     * exist (Gem::Common::removeRunDirectoriesNow()) and calls before_leaving_process (the MPI
-     * client finalizes MPI), on this thread; quick_exit then only skips the evaluation thread.
+     * connector; the MPI connector shuts its poll down), ends the external programs its
+     * evaluations still run, whatever their end_on_stop_request says (SIGTERM, SIGKILL after
+     * program_grace: Gem::Common::endExternalProgramsNow()), so that none outlives the process or
+     * runs on in a directory removed under it, removes the run directories that still exist
+     * (Gem::Common::removeRunDirectoriesNow()) and calls before_leaving_process (the MPI client
+     * finalizes MPI), on this thread; quick_exit then only skips the evaluation thread.
      */
     void afterRun_() override {
         if(not leave_process_) {
             return;
         }
         connector_.reset();
+        Gem::Common::endExternalProgramsNow(options_.program_grace);
         Gem::Common::removeRunDirectoriesNow();
         if(options_.before_leaving_process) {
             options_.before_leaving_process();
