@@ -48,7 +48,9 @@
 #include <mutex>
 #include <optional>
 #include <ranges>
+#include <set>
 #include <span>
+#include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -119,10 +121,9 @@ namespace Gem::Courtier {
  * (CheckoutLease); the limit is never below two keep-alive intervals, so that this comes first. A
  * client that hangs inside an evaluation while its process still answers is noticed by the limit:
  *  - an item in flight longer than overdue_factor times the policy's basis of the recent return
- *    times is overdue (one log line). It goes to a free client as a copy, the next copy only when
+ *    times is overdue (counted). It goes to a free client as a copy, the next copy only when
  *    that one is overdue as well, at most max_copies; the first result counts, a later duplicate is
- *    dropped and counted. When the copies are used up the consumer waits and logs at intervals what
- *    it waits for and since when -- or, by the policy (OnCopiesUsedUp::GIVE_UP, or a time the user
+ *    dropped and counted. When the copies are used up the consumer waits -- or, by the policy (OnCopiesUsedUp::GIVE_UP, or a time the user
  *    stated, overdue_after, which also replaces the estimate), gives the item up: the batch
  *    returns without it, its slot "given up".
  *  - a batch whose policy allows a min_returned_share below 1 closes when that share is evaluated
@@ -130,6 +131,10 @@ namespace Gem::Courtier {
  *    out and is overdue, each counted from its own hand-out;
  *    never on the share alone, and never while an item waits for its first client. Its open slots
  *    are left DO_PROCESS (outstanding) for the submitter.
+ * A waiting batch writes one line about its wait at a time (waitLine_locked()): once an open item
+ * is overdue, or, without an estimate, after FIRST_LINE_WITHOUT_LIMIT; then at an interval that
+ * doubles, so that a long wait writes few lines, each with what it waits for and since when.
+ *
  * The wait sleeps until the batch is done, a stop of the server, a result of a batch that may
  * close, or the next time a limit or a log line is due -- and looks at least every
  * WaitEnd::POLL_INTERVAL whether the producer's wait end (a stop request, its deadline, its
@@ -240,7 +245,8 @@ public:
         return n;
     }
     /**
-     * @brief Total late returns dropped since construction -- an observable, non-silent drop count.
+     * @brief Total late returns lost since construction -- an observable, non-silent drop count.
+     * A late duplicate of a result that came in time is counted apart (lateDuplicateCount()).
      * Counts evictions from a full store, late returns (carrying their item or payload-only) with no matching
      * retained original -- among them every late return of a submitter that keeps none -- and late
      * returns that could not be applied to their retained original.
@@ -311,6 +317,16 @@ public:
         return n_overdue_;
     }
     /**
+     * @brief Number of late returns since construction that duplicated a result which came in
+     * time (another hand-out of the item -- a copy, a put-back -- returned first); counted apart
+     * from the lost late returns (lateReturnDroppedCount())
+     * @return The running total of late duplicates
+     */
+    [[nodiscard]] std::uint64_t lateDuplicateCount() const {
+        std::scoped_lock const lk(mtx_);
+        return n_late_duplicates_;
+    }
+    /**
      * @brief Number of items given up after their copies since construction
      * (OnCopiesUsedUp::GIVE_UP, or a time the user stated)
      * @return The running total of items given up
@@ -320,8 +336,8 @@ public:
         return n_given_up_;
     }
     /**
-     * @brief Number of log lines written since construction while waiting for an item whose copies
-     * are used up, or for the share of a batch that may close
+     * @brief Number of lines written since construction about the wait of a batch (one batch
+     * writes them at a growing interval, see the class comment)
      * @return The running total of such log lines
      */
     [[nodiscard]] std::uint64_t waitLogCount() const {
@@ -360,7 +376,7 @@ public:
     /**
      * @brief The end-of-run figures (GBaseConsumerT::recordEndOfRun()): the connected clients, if
      * the consumer can tell (connectedClients()), and the counters above -- requeued items,
-     * copies, overdue and given-up items, dropped, foreign and dropped late returns, empty checkouts
+     * copies, overdue and given-up items, dropped and foreign returns, lost late returns and late duplicates, empty checkouts
      * @return The figures, by name
      */
     [[nodiscard]] GBaseConsumerT<processable_type>::figures_type endOfRunFigures() const override {
@@ -376,6 +392,7 @@ public:
         figures.emplace_back("dropped_returns", n_dropped_returns_);
         figures.emplace_back("foreign_returns", n_foreign_returns_);
         figures.emplace_back("late_returns_dropped", late_dropped_count_);
+        figures.emplace_back("late_duplicates", n_late_duplicates_);
         figures.emplace_back("empty_checkouts", n_empty_checkouts_);
         return figures;
     }
@@ -791,7 +808,8 @@ protected:
             b.overdue_logged.assign(n, false);
             b.gave_up.assign(n, false);
             b.pending_copy.assign(n, false);
-            b.next_wait_log.assign(n, std::nullopt);
+            b.started = start;
+            b.next_wait_line = start;
             // Select exactly the DO_PROCESS slots of the span for this batch: tag each with its
             // (batch_id, slot) correlation token (slot == span index) and mark it PENDING. Slots in any
             // other state -- already resolved, or null -- are set to DispatchState NONE and are
@@ -858,6 +876,9 @@ protected:
                     }
                     wake_at = next_due;
                 }
+                if(const auto line_due = waitLine_locked(b, now, overdueLimit_locked(b.policy))) {
+                    wake_at = wake_at ? std::min(*wake_at, *line_due) : *line_due;
+                }
                 // A stop request and a file cannot wake the wait: it looks at intervals, and at the
                 // producer's deadline
                 auto look_at = now + Gem::Courtier::WaitEnd::POLL_INTERVAL;
@@ -912,6 +933,10 @@ protected:
                 const auto ds = b.items[k]->dispatchState();
                 if(ds == Gem::Courtier::DispatchState::DONE) {
                     reports[k].duration = b.took[k];
+                    if(b.checkouts[k] > 1) {
+                        // Another hand-out of the item may still return: a duplicate, not a loss
+                        rememberDuplicate_locked(b.items[k]->correlationId());
+                    }
                 }
                 else if(
                     ds == Gem::Courtier::DispatchState::PENDING ||
@@ -1020,6 +1045,10 @@ private:
             }
         }
         if(not orig || late == nullptr) {
+            if(expected_duplicates_.erase(id) > 0) {
+                ++n_late_duplicates_; // another hand-out of its item returned in time
+                return;
+            }
             recordLateDrop_locked(1);
             return;
         }
@@ -1056,6 +1085,23 @@ private:
     }
 
     /**
+     * @brief Remembers the correlation id of an item that went out more than once and returned in
+     * time, so that a later return of another hand-out counts as a duplicate, not as a lost late
+     * return. The memory is bounded (EXPECTED_DUPLICATES_KEPT, the oldest goes first). Caller
+     * holds mtx_.
+     * @param id The correlation id
+     */
+    void rememberDuplicate_locked(Gem::Courtier::CORRELATION_ID_TYPE id) {
+        if(expected_duplicates_.insert(id).second) {
+            expected_duplicates_order_.push_back(id);
+        }
+        while(expected_duplicates_order_.size() > EXPECTED_DUPLICATES_KEPT) {
+            expected_duplicates_.erase(expected_duplicates_order_.front());
+            expected_duplicates_order_.pop_front();
+        }
+    }
+
+    /**
      * @brief Records that @p n late returns were dropped (a submitter that keeps none, no retained
      * original, a return that could not be applied to it, or an eviction from a full store) and
      * warns ONCE so the loss is observable without log spam.
@@ -1069,16 +1115,15 @@ private:
         late_dropped_count_ += n;
         if(not late_drop_warned_) {
             late_drop_warned_ = true;
-            GEM_LOGGER << "A late work-item return (a result for a" << '\n'
-                       << "batch that had already finished or timed out) was dropped. It came"
+            GEM_LOGGER << "A result that came after its batch had closed was lost: its submitter"
                        << '\n'
-                       << "too late to be used this round, or it duplicated a result that was"
+                       << "keeps no late returns (keep_late_returns), its run has ended, or its"
                        << '\n'
-                       << "used. A submitter keeps late returns by its policy (keep_late_returns)"
+                       << "store of late returns was full (late_return_capacity_factor). The"
                        << '\n'
-                       << "and the consumer's setting late_return_capacity_factor; the running"
+                       << "running total is available via lateReturnDroppedCount(); duplicates"
                        << '\n'
-                       << "drop total is available via lateReturnDroppedCount()." << '\n'
+                       << "of results that came in time are counted apart." << '\n'
                        << GEM_WARNING;
         }
     }
@@ -1124,8 +1169,11 @@ private:
         std::vector<bool> pending_copy;     ///< Per-slot: pending as a copy, its original still out
         std::deque<std::size_t> copy_queue; ///< The slots pending as copies, oldest first
         /// Per-slot: when the next line about the wait for it is due, once its copies are used up
-        std::vector<std::optional<clock::time_point>> next_wait_log;
-        clock::time_point next_share_log; ///< When the next line about the share is due
+        clock::time_point started;        ///< When the batch was registered
+        clock::time_point next_wait_line; ///< When the next line about the wait may be written
+        clock::duration wait_line_interval{
+            0
+        }; ///< The interval after the last such line (0: none yet)
     };
 
     /***************************************************************************/
@@ -1390,14 +1438,79 @@ private:
         return std::max<clock::duration>(estimate, 2 * keep_alive_);
     }
 
+    using GBaseConsumerT<processable_type>::FIRST_LINE_WITHOUT_LIMIT;
+    using GBaseConsumerT<processable_type>::LONGEST_LINE_INTERVAL;
+
     /**
-     * @brief How long the consumer waits between two log lines about the same wait: the limit,
-     * but at least a second
-     * @param limit The batch's time limit
-     * @return The interval
+     * @brief Writes the one line of batch @p b about its wait, when one is due: with a limit once
+     * an open item is overdue, without one once the batch has waited FIRST_LINE_WITHOUT_LIMIT;
+     * then at an interval that doubles from the limit (at least a second), or from
+     * FIRST_LINE_WITHOUT_LIMIT, up to LONGEST_LINE_INTERVAL, so that a long wait writes few lines.
+     * Caller holds mtx_.
+     * @param b The batch @param now The current time @param limit The batch's limit, if it has one
+     * @return When the next line is due, or nothing while no line is due (a limit's next overdue
+     *         time wakes the wait)
      */
-    [[nodiscard]] static clock::duration logInterval(clock::duration limit) {
-        return std::max<clock::duration>(limit, std::chrono::seconds(1));
+    std::optional<clock::time_point>
+    waitLine_locked(BatchState &b, clock::time_point now, std::optional<clock::duration> limit) {
+        if(now < b.next_wait_line) {
+            return b.next_wait_line;
+        }
+        std::size_t n_open = 0;
+        std::size_t n_overdue = 0;
+        std::size_t n_used_up = 0;
+        std::chrono::duration<double> longest_out{0};
+        for(std::size_t k = 0; k < b.items.size(); ++k) {
+            const auto ds =
+                b.items[k] ? b.items[k]->dispatchState() : Gem::Courtier::DispatchState::NONE;
+            if(ds != Gem::Courtier::DispatchState::PENDING &&
+               ds != Gem::Courtier::DispatchState::IN_FLIGHT) {
+                continue;
+            }
+            ++n_open;
+            if(const auto &first_out = b.first_out_at[k]) {
+                longest_out =
+                    std::max<std::chrono::duration<double>>(longest_out, now - first_out.value());
+            }
+            if(limit && ds == Gem::Courtier::DispatchState::IN_FLIGHT &&
+               now >= b.checked_out_at[k] + *limit) {
+                ++n_overdue;
+                n_used_up += b.copies[k] >= b.policy.max_copies ? 1 : 0;
+            }
+        }
+        if(limit ? n_overdue == 0 : now - b.started < FIRST_LINE_WITHOUT_LIMIT) {
+            return limit ? std::nullopt : std::optional(b.started + FIRST_LINE_WITHOUT_LIMIT);
+        }
+        std::ostringstream line;
+        line << "A batch of " << b.target << " items still waits after "
+             << std::chrono::duration<double>(now - b.started).count() << " s: " << b.evaluated
+             << " evaluated, " << (b.done - b.evaluated) << " with an error, " << n_open
+             << " open (the longest out for " << longest_out.count() << " s)";
+        if(limit) {
+            line << ", " << n_overdue << " of them overdue (limit "
+                 << std::chrono::duration<double>(*limit).count() << " s), " << n_used_up
+                 << " with their copies used up";
+            if(b.policy.min_returned_share < 1.) {
+                line << "; " << neededReturns(b) << " evaluated are needed to go on";
+            }
+        }
+        else {
+            line << "; no estimate of the return times yet, so no limit";
+        }
+        GEM_LOGGER << line.str() << '\n' << GEM_LOGGING;
+        ++n_wait_logs_;
+        if(b.wait_line_interval != clock::duration::zero()) {
+            b.wait_line_interval =
+                std::min<clock::duration>(2 * b.wait_line_interval, LONGEST_LINE_INTERVAL);
+        }
+        else if(limit) {
+            b.wait_line_interval = std::max<clock::duration>(*limit, std::chrono::seconds(1));
+        }
+        else {
+            b.wait_line_interval = FIRST_LINE_WITHOUT_LIMIT;
+        }
+        b.next_wait_line = now + b.wait_line_interval;
+        return b.next_wait_line;
     }
 
     /**
@@ -1506,11 +1619,10 @@ private:
     }
 
     /**
-     * @brief For a batch that may close: when every open item will be overdue, or, once they all
-     * are without the share back, a log line at intervals. Caller holds mtx_.
+     * @brief For a batch that may close: when every open item will be overdue. Caller holds mtx_.
      * @param b The batch @param now The current time @param limit The batch's time limit
-     * @return When the open items are overdue or the next line is due; nothing for a batch that may
-     *         not close or has an item not handed out yet
+     * @return When the open items are overdue; nothing for a batch that may not close, has an
+     *         item not handed out yet, or whose open items are all overdue already
      */
     [[nodiscard]] std::optional<clock::time_point>
     shareWait_locked(BatchState &b, clock::time_point now, clock::duration limit) {
@@ -1521,26 +1633,16 @@ private:
         if(not overdue_at) {
             return std::nullopt;
         }
-        if(*overdue_at > now) {
-            return overdue_at;
-        }
-        if(now >= b.next_share_log) {
-            // Every open item is overdue, and less than the share is evaluated: the batch waits
-            GEM_LOGGER << "A batch waits for its share: " << b.evaluated << " of " << b.target
-                       << " items are evaluated, " << neededReturns(b) << " are needed; every open "
-                       << "item is out longer than its limit of "
-                       << std::chrono::duration<double>(limit).count() << " s" << '\n'
-                       << GEM_LOGGING;
-            ++n_wait_logs_;
-            b.next_share_log = now + logInterval(limit);
-        }
-        return b.next_share_log;
+        // Every open item is overdue without the share evaluated: the batch waits for results
+        // (the wait line says so, waitLine_locked())
+        return *overdue_at > now ? overdue_at : std::nullopt;
     }
 
     /**
      * @brief Acts on slot @p k of batch @p b, which is in flight: once its latest hand-out is
-     * overdue, logs that once and sends a copy to a free client while the copies last; once they
-     * are used up and the batch needs the item, logs at intervals that it waits. Caller holds mtx_.
+     * overdue, counts that once and sends a copy to a free client while the copies last; once they
+     * are used up, gives it up if the policy says so, else the batch waits for it. Caller holds
+     * mtx_.
      * @param b The batch @param k The slot @param now The current time
      * @param limit The batch's time limit
      * @return Whether a copy was made pending, and when the slot is due next (nothing once a copy
@@ -1554,13 +1656,8 @@ private:
         }
         const auto out_for = std::chrono::duration<double>(now - b.first_out_at[k].value_or(now));
         if(not b.overdue_logged[k]) {
-            b.overdue_logged[k] = true;
+            b.overdue_logged[k] = true; // counted once; the batch's wait line names the overdue
             ++n_overdue_;
-            GEM_LOGGER << "An item is overdue: slot " << k << " of a batch of " << b.target
-                       << " is out for " << out_for.count() << " s, its limit is "
-                       << std::chrono::duration<double>(limit).count() << " s ("
-                       << b.policy.overdue_factor << " times the recent return times)" << '\n'
-                       << GEM_LOGGING;
         }
         if(b.copies[k] < b.policy.max_copies) {
             // One copy at a time: the next only when this one is overdue as well
@@ -1583,21 +1680,9 @@ private:
                        << GEM_WARNING;
             return {false, std::nullopt};
         }
-        if(b.policy.min_returned_share < 1.) {
-            return {false, std::nullopt}; // the batch closes by its share; see shareWait_locked()
-        }
-        // The copies are used up and the batch needs the item: wait, and say so at intervals
-        const clock::time_point next_log = b.next_wait_log[k].value_or(now);
-        if(now >= next_log) {
-            GEM_LOGGER << "Waiting for slot " << k << " of a batch of " << b.target << ": out for "
-                       << out_for.count() << " s, " << b.copies[k]
-                       << " copies have gone out as well" << '\n'
-                       << GEM_WARNING;
-            ++n_wait_logs_;
-            b.next_wait_log[k] = now + logInterval(limit);
-            return {false, now + logInterval(limit)};
-        }
-        return {false, next_log};
+        // The copies are used up: the batch waits for it (or closes by its share), and its wait
+        // line says so (waitLine_locked())
+        return {false, std::nullopt};
     }
 
     /***************************************************************************/
@@ -1672,10 +1757,17 @@ private:
 
     std::atomic<bool> stop_{false};
 
-    std::uint64_t n_copies_ = 0;    ///< Copies of overdue items that went out
-    std::uint64_t n_overdue_ = 0;   ///< Items that became overdue
-    std::uint64_t n_wait_logs_ = 0; ///< Lines written while waiting for an item or a share
-    std::uint64_t n_given_up_ = 0;  ///< Items given up after their copies
+    std::uint64_t n_copies_ = 0;          ///< Copies of overdue items that went out
+    std::uint64_t n_overdue_ = 0;         ///< Items that became overdue
+    std::uint64_t n_wait_logs_ = 0;       ///< Lines written while waiting for an item or a share
+    std::uint64_t n_given_up_ = 0;        ///< Items given up after their copies
+    std::uint64_t n_late_duplicates_ = 0; ///< Late returns of items that had returned in time
+    /// How many items that went out more than once are remembered (rememberDuplicate_locked())
+    static constexpr std::size_t EXPECTED_DUPLICATES_KEPT = 65536;
+    /// The ids of items that went out more than once and returned in time
+    std::set<Gem::Courtier::CORRELATION_ID_TYPE> expected_duplicates_;
+    /// The same ids, oldest first, to bound their number
+    std::deque<Gem::Courtier::CORRELATION_ID_TYPE> expected_duplicates_order_;
 
     /// The recent return times of each submitter (returnTimes())
     std::map<Gem::Courtier::SUBMISSION_UUID_TYPE, Gem::Courtier::GReturnTimesWindow> return_times_;

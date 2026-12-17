@@ -392,6 +392,7 @@ Gem::Geneva::GOptimizer: public algorithmName (from Gem::Geneva::Interface::GOpt
 Gem::Geneva::GOptimizer: public bool copyBestIndividualsOnly() const
 Gem::Geneva::GOptimizer: public bool empty() const noexcept
 Gem::Geneva::GOptimizer: public bool hasMonitors() const
+Gem::Geneva::GOptimizer: public const std::vector<GEarlyEnd>& earlyEnds() const noexcept
 Gem::Geneva::GOptimizer: public getBestGlobalIndividual (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::GOptimizer: public getBestGlobalIndividuals (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::GOptimizer: public getBestIterationIndividual (from Gem::Geneva::Interface::GOptimizerIT)
@@ -1271,6 +1272,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public pure-vir
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public readConfigFile (from Gem::Common::GConfigurableI)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public report (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public static variable std::string_view class_name = "GOptimizationAlgorithmBase"
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::optional<std::string> earlyEnd() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::size_t configuredPopulationSize() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::size_t size() const noexcept
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::string algorithmMnemonic() const

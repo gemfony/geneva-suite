@@ -723,7 +723,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
 
     // A run is a submitter of its own: the consumer keeps return times and late returns per run
     submitter_ = Gem::Courtier::Detail::mintSubmissionUuid();
-    ended_early_ = false;
+    early_end_.reset();
     // When the run ends -- also by an exception -- the consumer forgets what it kept for it
     const Gem::Common::GScopeExitT forget_submitter([this] {
         if(const auto consumer =
@@ -808,7 +808,9 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
                            << " was evaluated; it ends with what was evaluated" << '\n'
                            << GEM_LOGGING;
                 keepEvaluatedIndividuals_();
-                ended_early_ = true;
+                early_end_ = "A halt criterion ended the wait in iteration " +
+                             std::to_string(iteration_) + " before an iteration could be kept.\n" +
+                             ends.reason;
                 break;
             }
             this->endRunIfAsked_(ends.reason);
@@ -818,7 +820,8 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
                        << ends.reason << "It hands its best on." << '\n'
                        << GEM_WARNING;
             keepEvaluatedIndividuals_();
-            ended_early_ = true;
+            early_end_ = "Its submission in iteration " + std::to_string(iteration_) +
+                         " could not be evaluated in full.\n" + ends.reason;
             break;
         }
         updateStallCounter((best_current_primary_fitness_ = *iteration_best));
@@ -880,7 +883,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
     // skipping one.
     // An algorithm that ended early has no iteration to add: the one that broke off is not
     // checkpointed, and iteration_ already stands one past the last iteration that ran.
-    if(not ended_early_) {
+    if(not early_end_) {
         --iteration_;
         checkpoint(progress());
         ++iteration_;
@@ -898,7 +901,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
         GEM_LOGGER << "The final work of the algorithm " << this->algorithmMnemonic()
                    << " ends early, since its submission could not be evaluated in full:" << '\n'
                    << ends.reason << GEM_WARNING;
-        ended_early_ = true;
+        early_end_ = "Its final work could not be evaluated in full.\n" + ends.reason;
         this->GOptimizationAlgorithmBase::finalize();
     }
 

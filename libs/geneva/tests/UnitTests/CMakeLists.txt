@@ -390,6 +390,16 @@ ADD_TEST(NAME GFailedEvaluation_ea-stop
 			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
 SET_TESTS_PROPERTIES(GFailedEvaluation_ea-stop PROPERTIES LABELS "geneva")
 GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_ea-stop S)
+# An algorithm of a chain that ends early is recorded in GOptimizer's result and final report
+ADD_TEST(NAME GFailedEvaluation_chain
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=chain"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=algorithm(s) of its chain ended early;the result records the early end of cgd"
+			-DLIMIT=60
+			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GFailedEvaluation_chain PROPERTIES LABELS "geneva")
+GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_chain S)
 ADD_TEST(NAME GFailedEvaluation_cgd-ends-then-finalize
 		COMMAND ${CMAKE_COMMAND}
 			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=cgd-ends-then-finalize"

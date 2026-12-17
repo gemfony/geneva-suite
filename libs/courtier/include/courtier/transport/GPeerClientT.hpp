@@ -158,7 +158,8 @@ struct GPeerClientOptions {
  * started with GProgramLimits::end_on_stop_request ends, as the program backend's and the external
  * evaluator individual's do by default), and if an evaluation still runs after the
  * time such a program is given to end (GPeerClientOptions::program_grace and a second), the process
- * ends with a message: a function in the process cannot be stopped. A client that ends at its own
+ * ends with a message: a function in the process cannot be stopped. After an announced end of the
+ * run that is no failure (exit code 0); after a server that was lost it is one. A client that ends at its own
  * halt and then loses its server without the end of the run takes the run for over once the
  * reconnect limit has passed without a server. At its own halt (its time or item limit, a
  * close request) the client waits for its evaluations without end, since their results are still
@@ -377,6 +378,7 @@ private:
         if(how == GPeerClose::RUN_ENDED) {
             // No result is needed any more: nothing is sent, evaluated or kept
             run_over_ = true;
+            run_announced_ = true;
             this->flagCloseRequested();
             GEM_LOGGER << options_.name << ": the server announced the end of the run" << '\n'
                        << GEM_LOGGING;
@@ -957,7 +959,14 @@ private:
                 );
                 return;
             }
-            GEM_LOGGER << self->options_.name << ": the run is over and " << self->computing_
+            if(self->run_announced_) {
+                // The server ended the run: the results are not needed, and ending is no failure
+                GEM_LOGGER << self->options_.name << ": the run has ended; " << self->computing_
+                           << " evaluation(s) whose results are not needed any more still run "
+                           << "and cannot be stopped, so the client ends its process" << '\n'
+                           << GEM_LOGEXIT(EXIT_SUCCESS);
+            }
+            GEM_LOGGER << self->options_.name << ": the server was lost and " << self->computing_
                        << " evaluation(s) still run, which cannot be stopped: the client ends "
                        << "its process" << '\n'
                        << GEM_LOGEXIT(EXIT_FAILURE);
@@ -1032,7 +1041,8 @@ private:
     bool contact_on_connection_ = false;  ///< The HELLO has arrived on the current connection
     bool contact_ever_ = false;           ///< A HELLO has arrived on some connection
     bool program_unchecked_told_ = false; ///< The log has said that the program is not checked
-    bool run_over_ = false; ///< The client knows that the run is over (see the class, "End")
+    bool run_over_ = false;      ///< The client knows that the run is over (see the class, "End")
+    bool run_announced_ = false; ///< The server announced the end of the run (RUN_ENDED)
     clock::time_point run_started_at_;   ///< When run_() began
     clock::time_point last_contact_end_; ///< The end of the last connection with contact
     Gem::Common::Concurrency::GBackoff pauses_{

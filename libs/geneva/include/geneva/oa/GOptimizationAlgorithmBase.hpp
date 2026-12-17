@@ -675,6 +675,16 @@ public:
      */
     [[nodiscard]] bool halted() const;
 
+    /**
+     * @brief Why the last run of this algorithm ended early -- a submission it could not go on
+     * with (see the setting on_unresolved), or a halt criterion that ended the wait before an
+     * iteration could be kept -- in the words of the outcome
+     * @return The reason; not set if the run did not end early
+     */
+    [[nodiscard]] std::optional<std::string> earlyEnd() const {
+        return early_end_;
+    }
+
     /** @brief Resets the class to the state before the optimize call. */
     void resetToOptimizationStart();
 
@@ -930,7 +940,7 @@ protected:
      * @return true if it ended early
      */
     [[nodiscard]] bool endedEarly() const noexcept {
-        return ended_early_;
+        return early_end_.has_value();
     }
 
     /**
@@ -1078,8 +1088,8 @@ private:
      * consumer keeps return times and late returns per submitter
      */
     Gem::Courtier::SUBMISSION_UUID_TYPE submitter_{0, 0};
-    /// transient: whether this run ended early (endedEarly())
-    bool ended_early_ = false;
+    /// transient: why this run ended early (endedEarly(), earlyEnd()); not set: it did not
+    std::optional<std::string> early_end_;
 
     /***************************************************************************/
     // Overloaded or virtual base functions

@@ -38,6 +38,7 @@
 #include <cstddef>
 #include <exception>
 #include <filesystem>
+#include <future>
 #include <memory>
 #include <span>
 #include <string>
@@ -187,8 +188,22 @@ protected:
             due[i] = items[i] &&
                      items[i]->processingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS;
         }
+        this->sayTimeFieldsHaveNoEffect_("batch");
         const Gem::Common::GStopwatch round;
-        evaluation_thread_.async_schedule([this, items] { this->evaluateBatch_(items); }).get();
+        auto evaluated =
+            evaluation_thread_.async_schedule([this, items] { this->evaluateBatch_(items); });
+        // A batch that runs long says so, at a growing interval
+        for(std::chrono::milliseconds interval = this->nextLineInterval({});
+            evaluated.wait_for(interval) != std::future_status::ready;
+            interval = this->nextLineInterval(interval)) {
+            this->sayStillRunning_(
+                "batch",
+                items.size(),
+                static_cast<std::size_t>(std::ranges::count(due, true)),
+                round.elapsed()
+            );
+        }
+        evaluated.get();
         const std::chrono::duration<double> took(round.elapsedSeconds());
         for(std::size_t i = 0; i < items.size(); ++i) {
             if(due[i]) {

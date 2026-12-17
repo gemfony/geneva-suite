@@ -33,15 +33,18 @@
 
 // Standard headers
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <functional>
 #include <memory>
+#include <mutex> // std::once_flag
 #include <optional>
 #include <ranges>
 #include <span>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -337,6 +340,60 @@ public:
     }
 
 protected:
+    /// How long a batch waits without a limit before it writes its first line about the wait
+    static constexpr std::chrono::seconds FIRST_LINE_WITHOUT_LIMIT{10};
+    /// The longest interval between two lines about the wait of one batch (the interval doubles)
+    static constexpr std::chrono::hours LONGEST_LINE_INTERVAL{1};
+
+    /**
+     * @brief The interval after a line about the wait of a batch: FIRST_LINE_WITHOUT_LIMIT at
+     * first, then twice the last, up to LONGEST_LINE_INTERVAL, so that a long wait writes few
+     * lines
+     * @param last The interval before (0: no line yet)
+     * @return The next interval
+     */
+    [[nodiscard]] static std::chrono::milliseconds
+    nextLineInterval(std::chrono::milliseconds last) noexcept {
+        return last.count() == 0
+                 ? std::chrono::milliseconds(FIRST_LINE_WITHOUT_LIMIT)
+                 : std::min<std::chrono::milliseconds>(2 * last, LONGEST_LINE_INTERVAL);
+    }
+
+    /**
+     * @brief For a consumer that evaluates in this process: says once, with the first batch, that
+     * the time fields of a submission policy (overdue_basis, overdue_factor, overdue_after,
+     * max_copies, on_copies_used_up, min_returned_share) have no effect here -- it waits for every
+     * evaluation, since one that runs in this process cannot be left behind
+     * @param consumer The name of the consumer, for the line
+     */
+    void sayTimeFieldsHaveNoEffect_(std::string_view consumer) {
+        std::call_once(time_fields_said_, [consumer] {
+            GEM_LOGGER << "The " << consumer << " consumer evaluates in this process and waits "
+                       << "for every evaluation: the time fields of a submission policy" << '\n'
+                       << "(overdue_basis, overdue_factor, overdue_after, max_copies, "
+                       << "on_copies_used_up, min_returned_share) have no effect here" << '\n'
+                       << GEM_LOGGING;
+        });
+    }
+
+    /**
+     * @brief For a consumer that evaluates in this process: the line about a batch that still
+     * runs, with how long and how many of its items are not finished
+     * @param consumer The name of the consumer @param n_items The items of the batch
+     * @param open How many are not finished @param waited How long it runs
+     */
+    static void sayStillRunning_(
+        std::string_view consumer,
+        std::size_t n_items,
+        std::size_t open,
+        std::chrono::duration<double> waited
+    ) {
+        GEM_LOGGER << "A batch of " << n_items << " items of the " << consumer
+                   << " consumer still runs after " << waited.count() << " s: " << open
+                   << " not finished" << '\n'
+                   << GEM_LOGGING;
+    }
+
     /***************************************************************************/
     /**
      * Consumer-specific evaluation of one round, directly over the batch span. The consumer processes
@@ -428,6 +485,7 @@ public:
 private:
     /***************************************************************************/
     std::function<item_ptr(const item_ptr &)> clone_fn_; ///< The clone function, if one was set
+    std::once_flag time_fields_said_; ///< transient: whether the time fields' line was written
 };
 
 /******************************************************************************/

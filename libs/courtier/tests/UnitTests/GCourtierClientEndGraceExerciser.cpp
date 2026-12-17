@@ -37,8 +37,11 @@
  *   GCourtierClientEndGraceExerciser --scenario=<scenario>
  *
  * Scenarios:
- *   function -- the evaluation is a function that never returns: the process ends with a message,
- *               after the grace and the time an external program is given to end.
+ *   function -- the evaluation is a function that never returns: after the end of the run the
+ *               process ends with a plain line and exit code 0, after the grace and the time an
+ *               external program is given to end (its result is not needed any more).
+ *   function-lost -- as function, but as in halt-then-lost the server vanishes without the end of
+ *               the run: the process ends with exit code 1, the server was lost.
  *   program  -- the evaluation runs an external program through the program backend, with its
  *               default settings, that would run a minute: the end grace's stop request ends it,
  *               and the client returns from run() (its process is not ended).
@@ -285,7 +288,9 @@ int main(int argc, char **argv) {
     if(scenario == "stop-default" || scenario == "stop-off") {
         return stopScenario(scenario == "stop-default");
     }
-    if(scenario != "function" && scenario != "program" && scenario != "halt-then-lost") {
+    const bool function = scenario == "function" || scenario == "function-lost";
+    const bool lost = scenario == "halt-then-lost" || scenario == "function-lost";
+    if(not function && scenario != "program" && not lost) {
         std::cerr << "Unknown scenario: " << scenario << '\n';
         return 2;
     }
@@ -302,13 +307,13 @@ int main(int argc, char **argv) {
     config.port = relay.port();
 
     const auto client = makeClient(config);
-    if(scenario == "halt-then-lost") {
+    if(lost) {
         client->setMaxTime(std::chrono::milliseconds(500)); // halts while it evaluates
     }
     const auto arrived = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
-    client->setItemProcessor([arrived, scenario](GFaultyContainer &item) {
+    client->setItemProcessor([arrived, function](GFaultyContainer &item) {
         arrived->count_down();
-        if(scenario == "function") {
+        if(function) {
             while(true) { // a function in the process that cannot be stopped
                 std::this_thread::sleep_for(1s);
             }
@@ -328,13 +333,13 @@ int main(int argc, char **argv) {
         std::cerr << "FAIL: the evaluation did not begin\n";
         return 1;
     }
-    if(scenario == "halt-then-lost") {
+    if(lost) {
         std::this_thread::sleep_for(3s); // the client has halted and keeps waiting
         relay.setAccepting(false);
         relay.cutAll(); // the server is gone, without the end of the run
     }
     const auto ended_at = std::chrono::steady_clock::now();
-    if(scenario == "halt-then-lost") {
+    if(lost) {
         client_thread.join(); // after the reconnect limit and the grace: run() returns
     }
     consumer->stopServer(); // the end of the run: the batch returns, the clients are told

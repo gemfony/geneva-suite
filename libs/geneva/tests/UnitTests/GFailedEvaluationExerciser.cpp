@@ -67,6 +67,7 @@
 #include "common/GParserBuilder.hpp"
 #include "common/GStopRequest.hpp" // requestStop()
 #include "geneva/GFaultInjector.hpp"
+#include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
@@ -472,6 +473,41 @@ int runCgdResume(const std::filesystem::path &checkpoint) {
 }
 
 /**
+ * A chain of a CGD whose first evaluation fails (it ends early and hands its best on) and an
+ * evolutionary algorithm: GOptimizer records the early end in its result and names it in its final
+ * report
+ * @return The exit code
+ */
+int runChain() {
+    GOptimizer go;
+    const auto cgd =
+        std::dynamic_pointer_cast<OA::GConjugateGradientDescent>(makeAlgorithm("cgd", 0));
+    const auto ea =
+        std::dynamic_pointer_cast<OA::GEvolutionaryAlgorithm>(makeAlgorithm("ea-parent", 0));
+    for(const auto &alg :
+        {std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(cgd),
+         std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(ea)}) {
+        alg->settings().max_iterations = 2;
+        alg->settings().max_stall_iterations = 0;
+        alg->settings().report_interval = 100000;
+        alg->settings().emit_termination_reason = false;
+        go.addAlgorithm(alg);
+    }
+    go.push_back(std::make_shared<GFailedEvaluationSphere>());
+    GFaultInjectorRegistry::set(std::make_unique<GFailNth>(1));
+    go.optimize();
+    GFaultInjectorRegistry::clear();
+    const auto &ends = go.earlyEnds();
+    if(ends.size() != 1 || ends.front().algorithm != "cgd" || ends.front().position != 0) {
+        std::cout << "FAIL: the early end of the CGD is not recorded\n";
+        return 1;
+    }
+    std::cout << "the result records the early end of " << ends.front().algorithm << '\n';
+    return 0;
+}
+
+/******************************************************************************/
+/**
  * Runs a scenario that has a function of its own
  * @param algorithm The scenario @param checkpoint The checkpoint of a resume @param self This program
  * @return Its exit code; nothing if the scenario has no function of its own
@@ -489,6 +525,9 @@ std::optional<int> runOwnScenario(
     }
     if(algorithm == "ea-stop") {
         return runEaStop(self);
+    }
+    if(algorithm == "chain") {
+        return runChain();
     }
     if(algorithm == "ea-resume") {
         return runEaResume(checkpoint);

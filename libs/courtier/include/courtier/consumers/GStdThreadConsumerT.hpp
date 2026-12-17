@@ -126,21 +126,35 @@ protected:
         // limit of the policy has no effect here: an evaluation in this process cannot be left
         // behind
         const Gem::Courtier::WaitEnd &wait_end = policy.wait_end;
-        pool_.blocking_for_each(items, [first, reports, &wait_end](item_ptr &it) {
-            if(it && it->processingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS &&
-               not wait_end.reached()) {
-                const Gem::Common::GStopwatch stopwatch;
-                try {
-                    it->process();
-                }
-                // processBatch() reports equal messages of a batch once, with their count
-                // NOLINTNEXTLINE(bugprone-empty-catch): the item holds its failure and its message
-                catch(const Gem::Courtier::GProcessingException &) {
-                }
-                reports[static_cast<std::size_t>(&it - first)].duration =
-                    std::chrono::duration<double>(stopwatch.elapsedSeconds());
+        this->sayTimeFieldsHaveNoEffect_("thread pool");
+        const Gem::Common::GStopwatch waited;
+        std::chrono::milliseconds interval{0};
+        const auto still_running = [&](std::size_t open) {
+            if(interval.count() != 0) {
+                this->sayStillRunning_("thread pool", items.size(), open, waited.elapsed());
             }
-        });
+            interval = this->nextLineInterval(interval);
+            return interval;
+        };
+        pool_.blocking_for_each(
+            items,
+            [first, reports, &wait_end](item_ptr &it) {
+                if(it && it->processingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS &&
+                   not wait_end.reached()) {
+                    const Gem::Common::GStopwatch stopwatch;
+                    try {
+                        it->process();
+                    }
+                    // processBatch() reports equal messages of a batch once, with their count
+                    // NOLINTNEXTLINE(bugprone-empty-catch): the item holds its failure and its message
+                    catch(const Gem::Courtier::GProcessingException &) {
+                    }
+                    reports[static_cast<std::size_t>(&it - first)].duration =
+                        std::chrono::duration<double>(stopwatch.elapsedSeconds());
+                }
+            },
+            still_running
+        );
     }
 
 private:

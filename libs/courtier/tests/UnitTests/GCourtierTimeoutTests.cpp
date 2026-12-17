@@ -557,9 +557,11 @@ TEST_CASE(
     evaluateAndCheckIn(consumer, std::move(hanging[1]));
     REQUIRE(eventually([&] { return done.load(); }));
     CHECK_FALSE(outcome.anyUnresolved());
-    const auto dropped_before = consumer.droppedReturnCount();
+    const auto duplicates_before = consumer.droppedReturnCount() + consumer.lateDuplicateCount();
+    const auto lost_before = consumer.lateReturnDroppedCount();
     evaluateAndCheckIn(consumer, std::move(hanging[2]));
-    CHECK(consumer.droppedReturnCount() + consumer.lateReturnDroppedCount() > dropped_before);
+    CHECK(consumer.droppedReturnCount() + consumer.lateDuplicateCount() > duplicates_before);
+    CHECK(consumer.lateReturnDroppedCount() == lost_before); // a duplicate is no lost result
 }
 
 // One scenario in steps; the complexity counted is that of Catch2's macros.
@@ -1818,4 +1820,76 @@ TEST_CASE(
     REQUIRE(eventually([&] { return done.load(); }, 5s)); // now both open items are out and overdue
     submitter.join();
     CHECK(outcome.count(Courtier::SlotState::OUTSTANDING) == 2);
+}
+
+/******************************************************************************/
+// A late return of an item whose copy came back in time is a duplicate, counted apart from the
+// late returns that are lost. Guards against duplicates that read as lost results in the count and
+// in the warning.
+TEST_CASE(
+    "courtier(late): a late duplicate of a copied item is counted apart from lost returns",
+    "[courtier][latereturn]"
+) {
+    GSimNetConsumer consumer;
+    keepLateReturns(consumer, /*capacity_factor*/ 2);
+    auto policy = Courtier::GSubmissionPolicy::allValues();
+    policy.max_copies = 1;
+    policy.overdue_factor = 2.;
+    seedReturnTimes(consumer, policy, 2, 50ms); // the limit is about 100 ms
+
+    auto batch = makeBatch(2);
+    std::atomic<bool> done{false};
+    Courtier::GBatchOutcome outcome;
+    auto submitter = submitBatch(consumer, batch, policy, done, outcome);
+    const GStopAtEndT stop_at_end(consumer);
+    auto slow = checkoutWithin(consumer); // the original, which comes back late
+    REQUIRE(slow);
+    evaluateAndCheckIn(consumer, checkoutWithin(consumer));
+    auto copy = checkoutWithin(consumer, 5s); // its copy, once it is overdue
+    REQUIRE(copy);
+    evaluateAndCheckIn(consumer, std::move(copy));
+    REQUIRE(eventually([&] { return done.load(); }, 5s));
+    submitter.join();
+    REQUIRE_FALSE(outcome.anyUnresolved());
+
+    evaluateAndCheckIn(consumer, std::move(slow)); // its batch has ended
+    CHECK(consumer.lateDuplicateCount() == 1);
+    CHECK(consumer.lateReturnDroppedCount() == 0);
+    CHECK(consumer.lateReturnBufferSize() == 0);
+}
+
+/******************************************************************************/
+// A waiting batch writes one line about its wait at a time, at a growing interval, however many of
+// its items it waits for. Guards against a log that a hanging client floods with a line per item
+// and second.
+TEST_CASE(
+    "courtier(timeout): a waiting batch writes one line at a growing interval",
+    "[courtier][timeout][waitline]"
+) {
+    GSimNetConsumer consumer;
+    auto policy = Courtier::GSubmissionPolicy::allValues();
+    policy.max_copies = 0;
+    policy.overdue_factor = 2.;
+    seedReturnTimes(consumer, policy, 2, 50ms); // the limit is about 100 ms; lines after 1, 2, 4 s
+
+    auto batch = makeBatch(4);
+    std::atomic<bool> done{false};
+    Courtier::GBatchOutcome outcome;
+    auto submitter = submitBatch(consumer, batch, policy, done, outcome);
+    const GStopAtEndT stop_at_end(consumer);
+    std::vector<item_ptr> hanging;
+    for(std::size_t i = 0; i < 4; ++i) {
+        hanging.push_back(checkoutWithin(consumer));
+        REQUIRE(hanging.back());
+    }
+    const auto before = consumer.waitLogCount();
+    std::this_thread::sleep_for(3500ms);
+    const auto lines = consumer.waitLogCount() - before;
+    CHECK(lines >= 2); // at about 0.1, 1.1 and 3.1 s
+    CHECK(lines <= 4); // not one per item and second (14)
+    for(auto &p : hanging) {
+        evaluateAndCheckIn(consumer, std::move(p));
+    }
+    REQUIRE(eventually([&] { return done.load(); }, 5s));
+    submitter.join();
 }
