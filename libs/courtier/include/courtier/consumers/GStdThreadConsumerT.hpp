@@ -100,6 +100,8 @@ protected:
     /**
      * @brief Evaluates all items of one round concurrently. process() sets PROCESSED on success and
      * EXCEPTION_CAUGHT on a caught processing exception (which it also re-throws -- swallowed here).
+     * An item that has not begun when the producer's wait end is reached (policy.wait_end) is not
+     * evaluated: it stays DO_PROCESS, outstanding.
      *
      * Delegates the fork/join to GThreadPool::blocking_for_each, which waits on a PER-BATCH latch rather
      * than GThreadPool::wait() (a global drain barrier): the pool is shared, so several submitters can
@@ -108,19 +110,25 @@ protected:
      * pool.
      *
      * @param items The work items of one round; each is evaluated on the shared pool and the call blocks until all have finished
+     * @param policy The submitter's policy (only its wait end has an effect here)
      * @param reports Receives the time each evaluation took
      */
     void dispatch_(
         std::span<item_ptr> items,
-        const Gem::Courtier::GSubmissionPolicy & /* policy: nothing is ever outstanding here */,
+        const Gem::Courtier::GSubmissionPolicy &policy,
         std::span<Gem::Courtier::GSlotReport> reports
     ) override {
         // Run the batch across the shared pool and block until it finishes. Only DO_PROCESS slots are
         // evaluated (null/already-resolved slots are no-ops); an item that throws records its own failure
         // status (EXCEPTION_CAUGHT), which blocking_for_each swallows so it never escapes the worker.
         const item_ptr *const first = items.data();
-        pool_.blocking_for_each(items, [first, reports](item_ptr &it) {
-            if(it && it->processingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS) {
+        // An item that has not begun when the producer's wait ends is left outstanding; a time
+        // limit of the policy has no effect here: an evaluation in this process cannot be left
+        // behind
+        const Gem::Courtier::WaitEnd &wait_end = policy.wait_end;
+        pool_.blocking_for_each(items, [first, reports, &wait_end](item_ptr &it) {
+            if(it && it->processingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS &&
+               not wait_end.reached()) {
                 const Gem::Common::GStopwatch stopwatch;
                 try {
                     it->process();

@@ -100,6 +100,26 @@ struct GAlgorithmEndsEarly {
  * @param pq The archive
  * @return The copy, or an empty pointer if the archive is empty
  */
+/**
+ * @brief The positions of the evaluated individuals (processed, without errors) in [from, to)
+ * @param work_items The individuals @param from The first position @param to One past the last
+ * @return The positions, in order
+ */
+std::vector<std::size_t> evaluatedPositions(
+    const std::vector<std::unique_ptr<Genome::GGenome>> &work_items,
+    std::size_t from,
+    std::size_t to
+) {
+    std::vector<std::size_t> positions;
+    for(std::size_t k = from; k < to; ++k) {
+        const auto &ind = work_items[k];
+        if(ind && ind->is_processed() && not ind->has_errors()) {
+            positions.push_back(k);
+        }
+    }
+    return positions;
+}
+
 std::unique_ptr<Genome::GGenome> bestCopyOf(const Genome::GGenomeFixedSizePriorityQueue &pq) {
     if(pq.empty()) {
         return nullptr; // nothing recorded: GOptimizerIT says so
@@ -755,10 +775,13 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
 
         // Update fitness values and the stall counter. An iteration whose submission left slots
         // the algorithm cannot go on without ends the algorithm here: it hands on what it has.
-        // A run that writes checkpoints keeps its state before the iteration: a stop request that
-        // ends evaluations of the iteration drops it, and the final checkpoint holds that state
+        // An algorithm that needs every value and writes checkpoints keeps its state before the
+        // iteration: a halt criterion that ends the wait for its evaluations drops the iteration,
+        // and the final checkpoint holds that state. A population algorithm fills such slots and
+        // halts at the end of the iteration, so it needs no copy of itself.
         std::unique_ptr<GOptimizationAlgorithmBase> before_iteration;
-        if(this->settings().checkpoint_interval != 0 && this->afterFirstIteration()) {
+        if(this->settings().checkpoint_interval != 0 && this->afterFirstIteration() &&
+           this->needsEveryValue_()) {
             before_iteration = this->clone<GOptimizationAlgorithmBase>();
         }
         std::optional<Fitness> iteration_best;
@@ -767,7 +790,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
         }
         catch(GAlgorithmEndsEarly const &ends) {
             if(ends.stopped && before_iteration) {
-                GEM_LOGGER << "A stop was requested while iteration " << iteration_
+                GEM_LOGGER << "A halt criterion ended the wait while iteration " << iteration_
                            << " of the algorithm " << this->algorithmMnemonic()
                            << " was evaluated; the iteration is dropped, and the run ends with "
                            << "the state before it" << '\n'
@@ -780,7 +803,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
             }
             if(ends.stopped) {
                 // No state before the iteration to go back to (no checkpoints, or the first one)
-                GEM_LOGGER << "A stop was requested while iteration " << iteration_
+                GEM_LOGGER << "A halt criterion ended the wait while iteration " << iteration_
                            << " of the algorithm " << this->algorithmMnemonic()
                            << " was evaluated; it ends with what was evaluated" << '\n'
                            << GEM_LOGGING;
@@ -1326,9 +1349,12 @@ void GOptimizationAlgorithmBase::settleOutcome_(
     if(not outcome.anyUnresolved()) {
         return;
     }
-    if(Gem::Common::stopRequested()) {
-        // The slots were ended by the stop request (an external program ends at one): the run
-        // halts with the state before the iteration (optimize()), it does not end early
+    // The wait was ended by a halt criterion (a stop request -- an external program ends at one --,
+    // the termination file, the run's time limit): the run halts, it does not end early. An
+    // algorithm that needs every value goes back to the state before the iteration (optimize());
+    // any other fills its open slots as always and halts at the end of the iteration.
+    const bool halting = outcome.wait_ended || Gem::Common::stopRequested();
+    if(halting && this->needsEveryValue_()) {
         // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal to optimize(), see the type
         throw GAlgorithmEndsEarly{.reason = outcome.describe(), .stopped = true};
     }
@@ -1340,18 +1366,18 @@ void GOptimizationAlgorithmBase::settleOutcome_(
 
     // The sources of the copies: the evaluated individuals of the same submission, taken in turn,
     // so that the slots without a result do not all hold copies of one individual
-    std::vector<std::size_t> sources;
-    for(std::size_t k = start; k < end; ++k) {
-        const auto &ind = work_items[k];
-        if(ind && ind->is_processed() && not ind->has_errors()) {
-            sources.push_back(k);
-        }
+    std::vector<std::size_t> sources = evaluatedPositions(work_items, start, end);
+    if(sources.empty() && halting) {
+        // Halting, nothing of the submission came back: the evaluated individuals outside it (an
+        // EA's parents) fill it, so that the iteration ends with a complete population
+        sources = evaluatedPositions(work_items, 0, work_items.size());
     }
     if(sources.empty()) {
         // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal to optimize(), see the type
         throw GAlgorithmEndsEarly{
             .reason =
-                "No individual of the submission could be evaluated at all.\n" + outcome.describe()
+                "No individual of the submission could be evaluated at all.\n" + outcome.describe(),
+            .stopped = halting
         };
     }
 
@@ -1388,6 +1414,14 @@ void GOptimizationAlgorithmBase::settleOutcome_(
         }
         Gem::Courtier::markAsSubstitute(*slot, true);
         ++n_filled;
+    }
+    if(halting) {
+        GEM_LOGGER << "The wait for a submission of " << this->algorithmMnemonic()
+                   << " ended at a halt criterion; " << n_filled << " of " << outcome.slots.size()
+                   << " individuals have no result, their slots hold "
+                   << "copies of evaluated ones, and the run halts after this iteration" << '\n'
+                   << GEM_LOGGING;
+        return;
     }
     GEM_LOGGER << n_filled << " of " << outcome.slots.size() << " individuals of a submission of "
                << this->algorithmMnemonic() << " have no result ("
@@ -1479,9 +1513,34 @@ Gem::Courtier::GBatchOutcome GOptimizationAlgorithmBase::workOnViaConsumer_(
     const auto consumer = this->consumerForSubmission_();
     Gem::Courtier::GSubmissionPolicy policy = this->getSubmissionPolicy_();
     policy.submitter = submitter_;
+    policy.wait_end = this->waitEnd_();
     Gem::Courtier::GBatchOutcome outcome = consumer->processBatch(sp, policy);
     this->settleOutcome_(work_items, start, outcome);
     return outcome;
+}
+
+/******************************************************************************/
+/**
+ * What ends the wait for a submission of this run besides its policy (see the header): the
+ * termination file, if set, modified after the run started, and the end of max_duration, once the
+ * minima of the run (min_iterations after this iteration, min_duration) would let it halt; a stop
+ * request always (Gem::Courtier::WaitEnd::reached()).
+ *
+ * @return The wait end
+ */
+Gem::Courtier::WaitEnd GOptimizationAlgorithmBase::waitEnd_() const {
+    const auto &s = this->settings();
+    Gem::Courtier::WaitEnd end;
+    end.termination_file = s.termination_file;
+    end.since = file_start_time_;
+    if(s.max_duration.value.count() != 0 && iteration_ + 1 >= s.min_iterations &&
+       s.max_duration.value >= s.min_duration.value) {
+        end.deadline = std::chrono::steady_clock::now() +
+                       std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+                           run_time_limit_.remaining()
+                       );
+    }
+    return end;
 }
 
 /******************************************************************************/
@@ -1895,16 +1954,8 @@ bool GOptimizationAlgorithmBase::touchHalt() const {
     }
     std::filesystem::path const &p = *this->settings().termination_file;
 
-    // Return if the file doesn't exist
-    if(not std::filesystem::exists(p)) {
-        return false;
-    }
-
-    // Determine the modification time of the file
-    const auto mod_time = std::filesystem::last_write_time(p);
-
     // Check if the file was modified after the start of the optimization run
-    if(mod_time > file_start_time_) {
+    if(Gem::Common::modifiedAfter(p, file_start_time_)) {
         if(this->settings().emit_termination_reason) {
             GEM_LOGGER << "Terminating optimization run because" << '\n'
                        << p << " was modified after the start of the optimization" << '\n'

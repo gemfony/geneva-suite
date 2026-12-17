@@ -365,6 +365,19 @@ ADD_TEST(NAME GFailedEvaluation_cgd-stop
 			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
 SET_TESTS_PROPERTIES(GFailedEvaluation_cgd-stop PROPERTIES LABELS "geneva")
 GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_cgd-stop S)
+# A population algorithm whose evaluations a stop request ends fills the open slots, completes the
+# iteration and writes its final checkpoint; a run resumed from it goes on. Writing checkpoints does
+# not copy the algorithm before every iteration.
+ADD_TEST(NAME GFailedEvaluation_ea-stop
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=ea-stop"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=ended at a halt criterion;the final checkpoint was written;the resumed run continued"
+			"-DREFUSE=the iteration is dropped"
+			-DLIMIT=60
+			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GFailedEvaluation_ea-stop PROPERTIES LABELS "geneva")
+GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_ea-stop S)
 ADD_TEST(NAME GFailedEvaluation_cgd-ends-then-finalize
 		COMMAND ${CMAKE_COMMAND}
 			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=cgd-ends-then-finalize"

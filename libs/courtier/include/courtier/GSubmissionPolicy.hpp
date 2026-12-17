@@ -35,13 +35,16 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <string_view>
 #include <utility>
 
 #include "common/GChecks.hpp"
 #include "common/GCommonEnums.hpp"
+#include "common/GCommonHelperFunctions.hpp" // modifiedAfter()
 #include "common/GSettings.hpp"
+#include "common/GStopRequest.hpp"
 #include "courtier/GCourtierEnums.hpp" // SUBMISSION_UUID_TYPE
 
 namespace Gem::Courtier {
@@ -82,6 +85,41 @@ constexpr auto gem_enum_names(OnCopiesUsedUp) {
     );
 }
 //! [courtier-submission-policy#1]
+
+/******************************************************************************/
+/**
+ * @brief What ends the wait for a batch before its policy closes it, set by the producer for each
+ * submission (not a setting): a stop request (Gem::Common::stopRequested()), always; a deadline,
+ * such as the rest of the producer's own time limit; a file whose modification after a time ends
+ * the producer's run. A consumer that is waiting then returns, its open slots outstanding, and
+ * starts no further evaluation of the batch. Neither a stop request nor a file can wake a waiting
+ * thread, so a waiting consumer looks at least every POLL_INTERVAL.
+ */
+struct WaitEnd {
+    /// How often a waiting consumer looks whether the wait ends
+    static constexpr std::chrono::milliseconds POLL_INTERVAL{500};
+
+    /// When the wait ends (not set: no deadline)
+    std::optional<std::chrono::steady_clock::time_point> deadline;
+    /// A file whose modification after since ends the wait (not set: none)
+    std::optional<std::filesystem::path> termination_file;
+    /// The time after which a modification of termination_file counts, on the file clock
+    std::filesystem::file_time_type since;
+
+    /**
+     * @brief Whether the wait ends now
+     * @return true if a stop was requested, the deadline has passed or the termination file was
+     *         modified after since
+     */
+    [[nodiscard]] bool reached() const {
+        return Gem::Common::stopRequested() ||
+               (deadline && std::chrono::steady_clock::now() >= *deadline) ||
+               (termination_file && Gem::Common::modifiedAfter(*termination_file, since));
+    }
+
+    /** @brief Compares two wait ends @return Whether they are equal */
+    bool operator==(const WaitEnd &) const = default;
+};
 
 /******************************************************************************/
 /**
@@ -129,6 +167,11 @@ struct GSubmissionPolicy {
      * for its submissions, not by a user; {0, 0} is the anonymous submitter.
      */
     SUBMISSION_UUID_TYPE submitter{0, 0};
+    /**
+     * What ends the wait for a batch besides the policy (a stop request always). Set by the
+     * producer for its submissions, not by a user.
+     */
+    WaitEnd wait_end{};
 
     /***************************************************************************/
     /**
@@ -148,7 +191,8 @@ struct GSubmissionPolicy {
             .on_copies_used_up = OnCopiesUsedUp::WAIT,
             .max_failed_retries = 0,
             .keep_late_returns = false,
-            .submitter = {0, 0}
+            .submitter = {0, 0},
+            .wait_end = {}
         };
     }
 
@@ -171,7 +215,8 @@ struct GSubmissionPolicy {
             .on_copies_used_up = OnCopiesUsedUp::WAIT,
             .max_failed_retries = 0,
             .keep_late_returns = true,
-            .submitter = {0, 0}
+            .submitter = {0, 0},
+            .wait_end = {}
         };
     }
 
@@ -275,7 +320,7 @@ struct GSubmissionPolicy {
     }
 
     /**
-     * @brief Serializes the policy, each setting under its key (not the submitter)
+     * @brief Serializes the policy, each setting under its key (not the submitter, not the wait end)
      * @param ar The archive
      */
     template <typename archive_type>

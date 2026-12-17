@@ -301,6 +301,21 @@ std::filesystem::file_time_type touchTime(
 
 /******************************************************************************/
 /**
+ * Whether a file was modified after a time (see the header). A file that vanishes between the two
+ * questions counts as not modified.
+ *
+ * @param path The file
+ * @param since The time, on the file clock
+ * @return true if the file exists and its last write is later than @p since
+ */
+bool modifiedAfter(std::filesystem::path const &path, std::filesystem::file_time_type since) {
+    std::error_code ec;
+    const auto written = std::filesystem::last_write_time(path, ec);
+    return not ec && written > since;
+}
+
+/******************************************************************************/
+/**
  * Draws 64 random bits for an identifier (a file name, a connection id, the salt of a process).
  * Each thread has an engine of its own, seeded on first use with eight 32-bit words of
  * std::random_device through std::seed_seq. A single word of std::random_device (2^32 seeds)

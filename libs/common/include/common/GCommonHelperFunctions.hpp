@@ -77,6 +77,14 @@ std::filesystem::file_time_type touchTime(
 
 /******************************************************************************/
 /**
+ * @brief Whether a file was modified after a time: a file that does not exist was not (a user may
+ * create it only to signal, as a termination file).
+ */
+[[nodiscard]] bool
+modifiedAfter(std::filesystem::path const &path, std::filesystem::file_time_type since);
+
+/******************************************************************************/
+/**
  * @brief The number of hardware threads assigned to this process (its affinity mask on Linux).
  */
 unsigned int getNHardwareThreads();

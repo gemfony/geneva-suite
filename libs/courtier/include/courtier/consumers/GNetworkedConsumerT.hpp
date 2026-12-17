@@ -126,8 +126,11 @@ namespace Gem::Courtier {
  *    out and is overdue, each counted from its own hand-out;
  *    never on the share alone, and never while an item waits for its first client. Its open slots
  *    are left DO_PROCESS (outstanding) for the submitter.
- * The wait itself has no period: it sleeps until the batch is done, a stop, a result of a batch that
- * may close, or the next time a limit or a log line is due.
+ * The wait sleeps until the batch is done, a stop of the server, a result of a batch that may
+ * close, or the next time a limit or a log line is due -- and looks at least every
+ * WaitEnd::POLL_INTERVAL whether the producer's wait end (a stop request, its deadline, its
+ * termination file; GSubmissionPolicy::wait_end) is reached. Then it returns with the open slots
+ * outstanding.
  *
  * @tparam processable_type The work-item type the consumer schedules to remote clients and reconciles
  */
@@ -793,17 +796,17 @@ protected:
         }
         announceWork_(n_announced);
 
-        // Wait until every slot of THIS batch is DONE, the consumer stops, or a batch that may close
-        // early closes (see the class comment). Without an estimate of the return times there is no
-        // limit and the wait has no time-out at all; with one it sleeps until the next limit or log
-        // line is due.
+        // Wait until every slot of THIS batch is DONE, the consumer stops, the producer's wait end is
+        // reached, or a batch that may close early closes (see the class comment). Without an
+        // estimate of the return times there is no limit; with one it sleeps until the next limit or
+        // log line is due, and at most WaitEnd::POLL_INTERVAL.
         {
             std::unique_lock<std::mutex> lk(mtx_);
             BatchState &b =
                 my_it->second; // stable across waits: std::map refs survive other ins/erase
             while(true) {
-                if(b.done == b.target || stop_.load()) {
-                    break;
+                if(b.done == b.target || stop_.load() || b.policy.wait_end.reached()) {
+                    break; // the open slots of a batch whose wait has ended are outstanding
                 }
                 const auto now = clock::now();
                 std::optional<clock::time_point> wake_at;
@@ -823,12 +826,13 @@ protected:
                     }
                     wake_at = next_due;
                 }
-                if(wake_at) {
-                    cv_done_.wait_until(lk, *wake_at);
+                // A stop request and a file cannot wake the wait: it looks at intervals, and at the
+                // producer's deadline
+                auto look_at = now + Gem::Courtier::WaitEnd::POLL_INTERVAL;
+                if(const auto &deadline = b.policy.wait_end.deadline) {
+                    look_at = std::min(look_at, *deadline);
                 }
-                else {
-                    cv_done_.wait(lk);
-                }
+                cv_done_.wait_until(lk, wake_at ? std::min(*wake_at, look_at) : look_at);
             }
             // Slots are already updated in place by checkin(); slots never reached DONE keep their
             // original DO_PROCESS item (outstanding) for the round loop. Drop the still-PENDING slots

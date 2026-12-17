@@ -60,8 +60,10 @@
 
 #include "GDemoProcessingContainers.hpp"
 #include "GSimNetTestSupport.hpp"
+#include "common/GCommonHelperFunctions.hpp" // touchTime()
 #include "common/GJsonIO.hpp"
 #include "common/GSettings.hpp"
+#include "common/testing/GScratchDirectory.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "common/testing/GTestSupport.hpp" // eventually()
 #include "courtier/GSubmissionPolicy.hpp"
@@ -1546,4 +1548,67 @@ TEST_CASE(
     CHECK(batch[0]->is_processed());
     CHECK(processing_time(batch[0]) != FOREIGN_TIME);
     CHECK(consumer.foreignReturnCount() == 1);
+}
+
+/******************************************************************************/
+// The producer's wait end -- a deadline (the rest of its own time limit), a termination file, a
+// stop request -- ends the wait for a batch: the open slots come back outstanding and the outcome
+// says why. Guards against a waiting batch that holds a run past its time limit or its user's
+// request to end it, since nothing else could end that wait.
+TEST_CASE(
+    "courtier(timeout): the producer's wait end returns a waiting batch with its open slots",
+    "[courtier][timeout][waitend]"
+) {
+    GSimNetConsumer consumer;
+    auto policy = Courtier::waitForAll();
+    Gem::Common::Testing::GScratchDirectory const scratch("gem-wait-end");
+    const std::filesystem::path file = scratch.path() / "stop-the-run";
+
+    SECTION("the deadline passes") {
+        policy.wait_end.deadline = std::chrono::steady_clock::now() + 300ms;
+    }
+    SECTION("the termination file is modified") {
+        policy.wait_end.termination_file = file;
+        policy.wait_end.since = Gem::Common::touchTime(file);
+    }
+
+    auto batch = makeBatch(3);
+    std::atomic<bool> done{false};
+    Courtier::GBatchOutcome outcome;
+    auto submitter = submitBatch(consumer, batch, policy, done, outcome);
+    const GStopAtEndT stop_at_end(consumer);
+    std::vector<item_ptr> held;
+    for(std::size_t i = 0; i < 3; ++i) {
+        held.push_back(checkoutWithin(consumer));
+        REQUIRE(held.back());
+    }
+    evaluateAndCheckIn(consumer, std::move(held.front()));
+    if(policy.wait_end.termination_file) {
+        std::this_thread::sleep_for(300ms);
+        CHECK_FALSE(done.load());          // nothing ends the wait yet
+        std::this_thread::sleep_for(20ms); // a later time stamp than the one taken at the start
+        static_cast<void>(Gem::Common::touchTime(file));
+    }
+    REQUIRE(eventually([&] { return done.load(); }, 5s));
+    submitter.join();
+    CHECK(outcome.wait_ended);
+    CHECK(outcome.count(Courtier::SlotState::EVALUATED) == 1);
+    CHECK(outcome.count(Courtier::SlotState::OUTSTANDING) == 2);
+}
+
+// A local consumer starts no evaluation once the wait end is reached: its items stay outstanding.
+TEST_CASE(
+    "courtier(timeout): a local consumer begins nothing once the wait end is reached",
+    "[courtier][timeout][waitend]"
+) {
+    Courtier::GStdThreadConsumerT<GFaultyContainer> consumer;
+    auto policy = Courtier::GSubmissionPolicy::allValues();
+    policy.max_failed_retries = 2;
+    policy.wait_end.deadline = std::chrono::steady_clock::now(); // already passed
+    auto batch = makeBatch(3, 0, {0}, FaultMode::FLAG_ERROR);
+    const Courtier::GBatchOutcome outcome =
+        consumer.processBatch(std::span<item_ptr>(batch.data(), batch.size()), policy);
+    CHECK(outcome.wait_ended);
+    CHECK(outcome.count(Courtier::SlotState::OUTSTANDING) == 3);
+    CHECK(std::ranges::none_of(batch, [](const item_ptr &p) { return p->is_processed(); }));
 }

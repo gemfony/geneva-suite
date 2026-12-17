@@ -67,6 +67,7 @@
 #include <boost/asio/any_io_executor.hpp>
 
 #include "GInProcessPeer.hpp"
+#include "common/GHmsDuration.hpp"
 #include "courtier/GCommandContainerT.hpp"
 #include "courtier/GConsumerRegistry.hpp"
 #include "courtier/consumers/GNetworkedConsumerConfig.hpp"
@@ -583,6 +584,38 @@ TEST_CASE("an EA whose parent's return is outstanding takes a substitute", "[oa]
     }
     checkCheckpoint(checkpointOf(cp_dir, 0));
     checkCheckpoint(checkpointOf(cp_dir, 1));
+    Fs::remove_all(cp_dir);
+}
+
+/******************************************************************************/
+TEST_CASE("an EA that waits for a lost return halts at its time limit", "[oa][lostreturn]") {
+    // Guards against a run held past its max_duration by a batch that waits for all: the return of
+    // slot 3 is lost and no copy goes out, so only the end of the run's time ends the wait. The EA
+    // fills the slot, completes the iteration, halts and writes its final checkpoint.
+    auto const script = std::make_shared<GLossScript>();
+    script->lose(3);
+    Fs::path const cp_dir = checkpointDirectory("time-limit");
+    {
+        GLossyNetwork const network(script);
+        auto const ea = checkpointingEA(100, cp_dir);
+        ea->settings().submission.min_returned_share = 1.;
+        ea->settings().submission.max_copies = 0;
+        ea->settings().max_duration = Gem::Common::GHmsDuration{std::chrono::seconds(2)};
+        ea->settings().checkpoint_interval = 50;
+        auto const start = std::chrono::steady_clock::now();
+        ea->optimize();
+        CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(30));
+        CHECK(script->nLost() == 1);
+        CHECK(ea->iteration() == 1); // the first iteration was completed, then the run halted
+    }
+    Fs::path final_checkpoint;
+    for(auto const &entry : Fs::directory_iterator(cp_dir)) {
+        if(entry.path().filename().string().contains("-final-")) {
+            final_checkpoint = entry.path();
+        }
+    }
+    REQUIRE_FALSE(final_checkpoint.empty());
+    checkCheckpoint(final_checkpoint);
     Fs::remove_all(cp_dir);
 }
 

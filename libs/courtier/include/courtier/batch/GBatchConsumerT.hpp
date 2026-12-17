@@ -170,16 +170,17 @@ protected:
      * evaluated is rethrown here, in the submitter.
      *
      * @param items The whole round's batch of work items, evaluated in place
+     * @param policy The submitter's policy: a batch whose wait end is reached is not begun
      * @param reports Receives the time of the round for every slot it evaluated: the batch is
      *        evaluated at once
      */
     void dispatch_(
         std::span<item_ptr> items,
-        const Gem::Courtier::GSubmissionPolicy & /* policy: nothing is ever outstanding here */,
+        const Gem::Courtier::GSubmissionPolicy &policy,
         std::span<Gem::Courtier::GSlotReport> reports
     ) override {
-        if(items.empty()) {
-            return;
+        if(items.empty() || policy.wait_end.reached()) {
+            return; // a batch whose wait has ended is not begun: its slots stay outstanding
         }
         std::vector<bool> due(items.size());
         for(std::size_t i = 0; i < items.size(); ++i) {

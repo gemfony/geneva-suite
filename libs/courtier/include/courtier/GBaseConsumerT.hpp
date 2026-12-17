@@ -202,7 +202,10 @@ public:
      * An item whose evaluation reports an error is evaluated again up to
      * policy.max_failed_retries times; then its slot is "error reported", with what each attempt
      * reported. A slot that the consumer leaves outstanding (a networked consumer closes a batch
-     * by the policy, see GNetworkedConsumerT) is "outstanding". A slot that holds no evaluated item when the call returns keeps its item,
+     * by the policy, see GNetworkedConsumerT) is "outstanding". When the producer's wait end
+     * (policy.wait_end: a stop request, a deadline, a termination file) is reached, the call
+     * returns after the round that saw it: nothing is retried, the slots not evaluated yet are
+     * outstanding, and the outcome says so (GBatchOutcome::wait_ended). A slot that holds no evaluated item when the call returns keeps its item,
      * left with the error it reported or, if outstanding, out of processing (UNPROCESSED); the
      * submitter decides what happens to it. The consumer never ends the program.
      *
@@ -264,6 +267,7 @@ public:
             // DO_PROCESS slots are evaluated, each result written into its own slot
             std::ranges::fill(reports, GSlotReport{});
             this->dispatch_(items, policy, reports);
+            const bool wait_over = policy.wait_end.reached();
 
             // The error messages of this round, each with the number of items that failed with it:
             // one mistake in an evaluation fails every item the same way
@@ -305,7 +309,7 @@ public:
                         }
                     );
                     // A retry rides out a transient fault; a deterministic one keeps failing
-                    if(slot.attempts.size() <= policy.max_failed_retries) {
+                    if(slot.attempts.size() <= policy.max_failed_retries && not wait_over) {
                         items[k]->set_processing_status(ProcessingStatus::DO_PROCESS);
                     }
                     else {
@@ -329,6 +333,7 @@ public:
                 GEM_LOGGER << count << " work item(s) of a batch failed with:" << '\n'
                            << message << GEM_ERROR;
             }
+            outcome.wait_ended = wait_over && outcome.anyUnresolved();
         }
         return outcome;
     }
@@ -340,7 +345,9 @@ protected:
      * exactly the slots whose status is DO_PROCESS (skipping null slots and slots in any other state),
      * leaving each evaluated item PROCESSED or -- on a caught processing exception -- EXCEPTION_CAUGHT/
      * ERROR_FLAGGED, or -- for a networked consumer that closes the batch by @p policy before the
-     * item came back -- DO_PROCESS (outstanding). It writes into @p reports how long each evaluation
+     * item came back, or any consumer once policy.wait_end is reached -- DO_PROCESS (outstanding).
+     * A consumer starts no evaluation once the wait end is reached, and one that waits for
+     * results returns then. It writes into @p reports how long each evaluation
      * took as it saw it, and for an outstanding slot how long it has been out and its copies. Must
      * not let exceptions escape (a failed evaluation is reported via the item's status, not by
      * throwing).

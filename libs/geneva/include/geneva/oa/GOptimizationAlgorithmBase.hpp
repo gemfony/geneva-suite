@@ -854,7 +854,12 @@ protected:
 
     /**
      * @brief Settles the slots of a submission that hold no evaluated individual (see
-     * Gem::Courtier::GBatchOutcome). If no individual of the submission is evaluated, the algorithm
+     * Gem::Courtier::GBatchOutcome). When the wait was ended by a halt criterion (a stop request,
+     * the termination file, max_duration: GBatchOutcome::wait_ended), the run halts instead: an
+     * algorithm that needs every value drops the iteration and halts with the state before it,
+     * any other fills the open slots as below (with evaluated individuals from outside the
+     * submission if none of it came back) and halts after the iteration; both write their final
+     * checkpoint. Otherwise: if no individual of the submission is evaluated, the algorithm
      * ends early (never the process). An algorithm that needs every value (needsEveryValue_())
      * ends early otherwise, too. Ending early: with a message built from the outcome, handing on its
      * evaluated individuals and the best found so far (keepEvaluatedIndividuals_()). Any other
@@ -1331,6 +1336,14 @@ private:
      * consumer (GConsumerRegistry); the default one is built from Geneva's module if the process was
      * never given one.
      */
+    /**
+     * @brief What ends the wait for a submission besides its policy: the halt criteria that end a
+     * run at once (the termination file; a stop request always) and the end of max_duration once
+     * the run may halt by it
+     * @return The wait end, for the policy of a submission
+     */
+    [[nodiscard]] Gem::Courtier::WaitEnd waitEnd_() const;
+
     Gem::Courtier::GBatchOutcome workOnViaConsumer_(
         std::vector<std::unique_ptr<Genome::GGenome>> &work_items,
         std::size_t start,

@@ -92,6 +92,12 @@ struct GSlotOutcome {
  */
 struct GBatchOutcome {
     std::vector<GSlotOutcome> slots; ///< One entry per slot of the batch
+    /**
+     * Whether the wait for the batch was ended by its producer's wait end (a stop request, a
+     * deadline, a termination file; GSubmissionPolicy::wait_end) while slots were open: the slots
+     * without a result are no sign of trouble with their evaluation
+     */
+    bool wait_ended = false;
 
     /**
      * @brief The number of slots in a state
