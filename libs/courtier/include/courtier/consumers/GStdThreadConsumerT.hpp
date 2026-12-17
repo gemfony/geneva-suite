@@ -41,6 +41,7 @@
 
 // Geneva headers (reused from the common library)
 #include "common/GStopwatch.hpp"
+#include "common/GWaitEnd.hpp"
 #include "common/concurrency/GThreadPool.hpp"
 #include "courtier/GBaseConsumerT.hpp"
 #include "courtier/consumers/GStdThreadConsumerConfig.hpp"
@@ -125,16 +126,18 @@ protected:
         // An item that has not begun when the producer's wait ends is left outstanding; a time
         // limit of the policy has no effect here: an evaluation in this process cannot be left
         // behind
-        const Gem::Courtier::WaitEnd &wait_end = policy.wait_end;
+        // The workers ask before every item; the termination file is looked at once per interval
+        const Gem::Common::GWaitEndSampler wait_end(policy.wait_end);
         this->sayTimeFieldsHaveNoEffect_("thread pool");
         const Gem::Common::GStopwatch waited;
-        std::chrono::milliseconds interval{0};
+        auto intervals = this->lineIntervals_();
+        bool first_call = true;
         const auto still_running = [&](std::size_t open) {
-            if(interval.count() != 0) {
+            if(not first_call) {
                 this->sayStillRunning_("thread pool", items.size(), open, waited.elapsed());
             }
-            interval = this->nextLineInterval(interval);
-            return interval;
+            first_call = false;
+            return std::chrono::duration_cast<std::chrono::milliseconds>(intervals.next());
         };
         pool_.blocking_for_each(
             items,

@@ -198,9 +198,8 @@ protected:
         auto evaluated =
             evaluation_thread_.async_schedule([this, items] { this->evaluateBatch_(items); });
         // A batch that runs long says so, at a growing interval
-        for(std::chrono::milliseconds interval = this->nextLineInterval({});
-            evaluated.wait_for(interval) != std::future_status::ready;
-            interval = this->nextLineInterval(interval)) {
+        auto intervals = this->lineIntervals_();
+        while(evaluated.wait_for(intervals.next()) != std::future_status::ready) {
             this->sayStillRunning_(
                 "batch",
                 items.size(),

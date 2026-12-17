@@ -42,6 +42,7 @@ SET ( COMMONSOURCES
 	GProgramIdentity.cpp
 	GRecordLogTarget.cpp
 	GStopRequest.cpp
+	GWaitEnd.cpp
 	concurrency/GThreadGroup.cpp
 	concurrency/GThreadPool.cpp
 	record/GCsvSink.cpp

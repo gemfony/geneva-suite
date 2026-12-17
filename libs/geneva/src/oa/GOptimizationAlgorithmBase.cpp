@@ -746,11 +746,8 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
     // The time limit of the run starts now
     run_time_limit_ = Gem::Common::GTimeLimit{this->settings().max_duration.value};
 
-    // Initialize a file-clock start time for the touchHalt feature, which compares it against a
-    // termination file's last_write_time() (both are std::filesystem::file_time_type). C++20's
-    // std::chrono::file_clock::now() reads the filesystem clock directly -- no need to create, stat and
-    // remove a marker file, which, with one fixed name in the working directory, would race when
-    // several algorithms start concurrently.
+    // The start of the run on the clock of the file system: a termination file modified after it
+    // ends the run (halt(), waitEnd_())
     file_start_time_ = std::chrono::file_clock::now();
 
     // With a limit on evaluations the first iteration must fit into it (the others are checked by
@@ -1578,13 +1575,13 @@ Gem::Courtier::GBatchOutcome GOptimizationAlgorithmBase::workOnViaConsumer_(
  * What ends the wait for a submission of this run besides its policy (see the header): the
  * termination file, if set, modified after the run started, and the end of max_duration, once the
  * minima of the run (min_iterations after this iteration, min_duration) would let it halt; a stop
- * request always (Gem::Courtier::WaitEnd::reached()).
+ * request always (Gem::Common::WaitEnd::reached()).
  *
  * @return The wait end
  */
-Gem::Courtier::WaitEnd GOptimizationAlgorithmBase::waitEnd_() const {
+Gem::Common::WaitEnd GOptimizationAlgorithmBase::waitEnd_() const {
     const auto &s = this->settings();
-    Gem::Courtier::WaitEnd end;
+    Gem::Common::WaitEnd end;
     end.termination_file = s.termination_file;
     end.since = file_start_time_;
     if(s.max_duration.value.count() != 0 && iteration_ + 1 >= s.min_iterations &&
@@ -2025,36 +2022,6 @@ std::uint64_t GOptimizationAlgorithmBase::announcedEvaluations_(bool first_of_jo
 
 /******************************************************************************/
 /**
- * Triggers termination of the optimization run, when a file with a user-defined
- * name is modified (e.g. "touch'ed") after the optimization run was started. Note
- * that the function will silently return false if the file does not exist, as it
- * is assumed that users may "touch" the file for termination only, so that the
- * possibility exists that the file isn't there until that time.
- *
- * @return true if the termination file was modified after the run started, false otherwise
- */
-bool GOptimizationAlgorithmBase::touchHalt() const {
-    // Without a termination file there is nothing to watch
-    if(not this->settings().termination_file) {
-        return false;
-    }
-    std::filesystem::path const &p = *this->settings().termination_file;
-
-    // Check if the file was modified after the start of the optimization run
-    if(Gem::Common::modifiedAfter(p, file_start_time_)) {
-        if(this->settings().emit_termination_reason) {
-            GEM_LOGGER << "Terminating optimization run because" << '\n'
-                       << p << " was modified after the start of the optimization" << '\n'
-                       << GEM_LOGGING;
-        }
-
-        return true;
-    }
-    return false;
-}
-
-/******************************************************************************/
-/**
  * Custom halt condition
  *
  * @return A boolean indicating whether a custom halt criterion has been reached
@@ -2066,8 +2033,11 @@ bool GOptimizationAlgorithmBase::customHalt_() const {
 /******************************************************************************/
 /**
  * This function checks whether a halt criterion has been reached. A stop request and the termination
- * file end a run at once; every other criterion only once the minimum number of iterations and the
- * minimum duration have passed. A limit set to 0 (a quality threshold not set) is off.
+ * file (modified after the start of the run; a file that does not exist was not) end a run at once;
+ * every other criterion only once the minimum number of iterations and the minimum duration have
+ * passed. A limit set to 0 (a quality threshold not set) is off. The stop request, the file and the
+ * time limit are asked as the wait end of the run (Gem::Common::WaitEnd), as the wait for a
+ * submission asks them.
  *
  * @return A boolean indicating whether a halt criterion has been reached
  */
@@ -2084,7 +2054,23 @@ bool GOptimizationAlgorithmBase::halt() const {
     };
 
     // The criteria the user triggers override all others
-    if(reached(Gem::Common::stopRequested(), " a stop was requested") or touchHalt()) {
+    Gem::Common::WaitEnd run_end;
+    run_end.termination_file = s.termination_file;
+    run_end.since = file_start_time_;
+    if(s.max_duration.value.count() != 0) {
+        run_end.deadline = std::chrono::steady_clock::now() +
+                           std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+                               run_time_limit_.remaining()
+                           );
+    }
+    const Gem::Common::WaitEndCause cause = run_end.cause();
+    if(reached(cause == Gem::Common::WaitEndCause::STOP_REQUEST, " a stop was requested") or
+       reached(
+           cause == Gem::Common::WaitEndCause::TERMINATION_FILE,
+           '\n',
+           s.termination_file.value_or(std::filesystem::path()),
+           " was modified after the start of the optimization"
+       )) {
         return true;
     }
 
@@ -2103,7 +2089,7 @@ bool GOptimizationAlgorithmBase::halt() const {
            ) or
            (maxEvaluationsHaltSet() and evaluationHalt()) or stallHalt() or
            reached(
-               s.max_duration.value.count() != 0 and run_time_limit_.expired(),
+               cause == Gem::Common::WaitEndCause::DEADLINE,
                " maximum time frame has been exceeded."
            ) or
            qualityHalt() or reached(customHalt_(), " custom halt criterion has triggered.");

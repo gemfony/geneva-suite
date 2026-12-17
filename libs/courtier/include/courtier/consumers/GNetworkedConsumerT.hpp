@@ -62,7 +62,9 @@
 #include "common/GLogger.hpp"        // GEM_LOGGER << ... << GEM_WARNING (late-return drop warning)
 #include "common/GMoveOnlyFunctionT.hpp"
 #include "common/GScopeExitT.hpp"
+#include "common/GWaitEnd.hpp"                 // GWaitEndSampler, the wait end of a batch
 #include "common/concurrency/GAgingStoreT.hpp" // the shared aging keyed+FIFO store (late-return facility)
+#include "common/concurrency/GBackoff.hpp"               // the growing interval of the wait lines
 #include "common/concurrency/GMPMCQueueT.hpp"            // the list of parked callers
 #include "common/concurrency/GThreadSafeKeyedStoreT.hpp" // the per-session in-flight store (CheckoutLease)
 #include "courtier/GBaseConsumerT.hpp"
@@ -139,11 +141,12 @@ namespace Gem::Courtier {
  * is overdue, or, without an estimate, after FIRST_LINE_WITHOUT_LIMIT; then at an interval that
  * doubles, so that a long wait writes few lines, each with what it waits for and since when.
  *
- * The wait sleeps until the batch is done, a stop of the server, a result of a batch that may
- * close, or the next time a limit or a log line is due -- and looks at least every
- * WaitEnd::POLL_INTERVAL whether the producer's wait end (a stop request, its deadline, its
- * termination file; GSubmissionPolicy::wait_end) is reached. Then it returns with the open slots
- * outstanding.
+ * The wait sleeps on a condition variable of its own batch until the batch is done, a stop of the
+ * server, a result that lets the batch close, a first estimate of the submitter's return times, or
+ * the next time a limit or a log line is due; each wake-up makes one pass over the batch. It looks
+ * at least every WaitEnd::POLL_INTERVAL whether the producer's wait end (a stop request, its
+ * deadline, its termination file; GSubmissionPolicy::wait_end) is reached, the file through a
+ * GWaitEndSampler and without the lock. Then it returns with the open slots outstanding.
  *
  * @tparam processable_type The work-item type the consumer schedules to remote clients and reconciles
  */
@@ -285,6 +288,7 @@ public:
      */
     std::vector<item_ptr>
     awaitLateReturns(const Gem::Courtier::GSubmissionPolicy &policy, std::size_t n) override {
+        const Gem::Common::GWaitEndSampler wait_end(policy.wait_end);
         std::unique_lock<std::mutex> lk(mtx_);
         if(const auto limit = overdueLimit_locked(policy)) {
             const auto deadline = clock::now() + *limit;
@@ -292,11 +296,16 @@ public:
                 const auto it = late_stores_.find(policy.submitter);
                 return it == late_stores_.end() ? std::size_t{0} : it->second.store.parkedSize();
             };
-            while(kept() < n && not stop_.load() && not policy.wait_end.reached() &&
-                  clock::now() < deadline) {
-                cv_done_.wait_until(
+            while(kept() < n && not stop_.load() && clock::now() < deadline) {
+                lk.unlock();
+                const bool ended = wait_end.reached(); // a file status call: not under the lock
+                lk.lock();
+                if(ended) {
+                    break;
+                }
+                late_returns_cv_.wait_until(
                     lk,
-                    std::min(deadline, clock::now() + Gem::Courtier::WaitEnd::POLL_INTERVAL)
+                    std::min(deadline, clock::now() + Gem::Common::WaitEnd::POLL_INTERVAL)
                 );
             }
         }
@@ -662,7 +671,11 @@ protected:
             window.add(clock::now() - b.first_out_at[slot].value_or(b.checked_out_at[slot]));
             if(not had_estimate && window.estimates()) {
                 // The submitter's batches waited without a limit until now
-                cv_done_.notify_all();
+                for(auto &[key, batch] : batches_) {
+                    if(batch.policy.submitter == b.policy.submitter) {
+                        batch.cv->notify_one();
+                    }
+                }
             }
         }
         completeSlot_locked(b, slot);
@@ -784,9 +797,12 @@ protected:
         {
             std::scoped_lock const lk(mtx_);
             stop_.store(true);
+            for(auto &[key, batch] : batches_) {
+                batch.cv->notify_one();
+            }
+            late_returns_cv_.notify_all();
         }
         announceWork_(parked_.size()); // everyone: nobody is parked once the flag is set
-        cv_done_.notify_all();
     }
 
     /***************************************************************************/
@@ -844,6 +860,7 @@ protected:
             b.started = start;
             b.last_out = start;
             b.next_wait_line = start;
+            b.cv = std::make_unique<std::condition_variable>();
             // Select exactly the DO_PROCESS slots of the span for this batch: tag each with its
             // (batch_id, slot) correlation token (slot == span index) and mark it PENDING. Slots in any
             // other state -- already resolved, or null -- are set to DispatchState NONE and are
@@ -878,6 +895,7 @@ protected:
         // reached, or a batch that may close early closes (see the class comment). Without an
         // estimate of the return times there is no limit; with one it sleeps until the next limit or
         // log line is due, and at most WaitEnd::POLL_INTERVAL.
+        const Gem::Common::GWaitEndSampler wait_end(policy.wait_end);
         {
             std::unique_lock<std::mutex> lk(mtx_);
             BatchState &b =
@@ -891,20 +909,30 @@ protected:
                 batches_.erase(my_it);
             });
             while(true) {
-                if(b.done + b.given_up == b.target || stop_.load() || b.policy.wait_end.reached()) {
+                lk.unlock();
+                const bool wait_ended =
+                    wait_end.reached(); // a file status call: not under the lock
+                lk.lock();
+                if(b.done + b.given_up == b.target || stop_.load() || wait_ended) {
                     break; // the open slots of a batch whose wait has ended are outstanding
                 }
                 const auto now = clock::now();
                 std::optional<clock::time_point> wake_at;
-                if(const auto limit = overdueLimit_locked(b.policy)) {
-                    if(closes_locked(b, now, *limit)) {
+                std::optional<WaitCounts> counted;
+                const auto limit = overdueLimit_locked(b.policy);
+                if(limit) {
+                    // Only a batch that may close early asks when its open items are all overdue
+                    const auto all_overdue_at = b.policy.min_returned_share < 1.
+                                                  ? allOpenOverdueAt_locked(b, *limit)
+                                                  : std::nullopt;
+                    if(closes_locked(b, now, all_overdue_at)) {
                         break;
                     }
-                    const auto [n_copies, next_due] = overdueSweep_locked(b, now, *limit);
+                    const SweepResult sweep = overdueSweep_locked(b, now, *limit, all_overdue_at);
                     if(b.done + b.given_up == b.target) {
                         break; // the last open items were given up
                     }
-                    if(n_copies > 0) {
+                    if(sweep.n_copies > 0) {
                         // Copies were made pending: tell the callers, without the lock. Every
                         // parked caller is woken, not one per copy: the session that holds an
                         // item may not take its copy, and a wake-up spent on it would leave the
@@ -912,22 +940,23 @@ protected:
                         // last check-in may arrive in that window, and its notification would find
                         // nobody waiting -- so look at the batch again instead of going to sleep.
                         lk.unlock();
-                        announceWork_(std::max(n_copies, parked_.size()));
+                        announceWork_(std::max(sweep.n_copies, parked_.size()));
                         lk.lock();
                         continue;
                     }
-                    wake_at = next_due;
+                    wake_at = sweep.next_due;
+                    counted = sweep.counts;
                 }
-                if(const auto line_due = waitLine_locked(b, now, overdueLimit_locked(b.policy))) {
+                if(const auto line_due = waitLine_locked(b, now, limit, counted)) {
                     wake_at = wake_at ? std::min(*wake_at, *line_due) : *line_due;
                 }
                 // A stop request and a file cannot wake the wait: it looks at intervals, and at the
                 // producer's deadline
-                auto look_at = now + Gem::Courtier::WaitEnd::POLL_INTERVAL;
+                auto look_at = now + Gem::Common::WaitEnd::POLL_INTERVAL;
                 if(const auto &deadline = b.policy.wait_end.deadline) {
                     look_at = std::min(look_at, *deadline);
                 }
-                cv_done_.wait_until(lk, wake_at ? std::min(*wake_at, look_at) : look_at);
+                b.cv->wait_until(lk, wake_at ? std::min(*wake_at, look_at) : look_at);
             }
             // Slots are already updated in place by checkin(); slots never reached DONE keep their
             // original DO_PROCESS item (outstanding) for the round loop.
@@ -1127,7 +1156,7 @@ private:
         // Park it for its submitter; an eviction from a full store the park triggers is a drop. A
         // submitter may wait for it (awaitLateReturns())
         recordLateDrop_locked(late->store.park(std::move(p)));
-        cv_done_.notify_all();
+        late_returns_cv_.notify_all();
     }
 
     /**
@@ -1223,9 +1252,30 @@ private:
         clock::time_point started;        ///< When the batch was registered
         clock::time_point last_out;       ///< Its latest hand-out (its registration before one)
         clock::time_point next_wait_line; ///< When the next line about the wait may be written
-        clock::duration wait_line_interval{
-            0
-        }; ///< The interval after the last such line (0: none yet)
+        /// The intervals between the lines about the wait (not set: no line yet)
+        std::optional<Gem::Common::Concurrency::GBackoff> wait_lines;
+        /**
+         * Signalled when the batch is done or may close, at the submitter's first estimate, and at
+         * the stop; its own dispatch_ waits on it. Held by pointer, so that the state can be moved
+         * into the map of batches
+         */
+        std::unique_ptr<std::condition_variable> cv;
+    };
+
+    /** @brief What a pass over the slots of a batch counted, for its wait line */
+    struct WaitCounts {
+        std::size_t open = 0;    ///< Slots pending or in flight
+        std::size_t waiting = 0; ///< Of them, those that wait for a client (no pending copy)
+        std::size_t overdue = 0; ///< In flight longer than the limit
+        std::size_t used_up = 0; ///< Of them, those whose copies are used up
+        std::chrono::duration<double> longest_out{0}; ///< The longest time an open item is out
+    };
+
+    /** @brief What overdueSweep_locked() did and found */
+    struct SweepResult {
+        std::size_t n_copies = 0; ///< Copies made pending (the caller announces that much work)
+        std::optional<clock::time_point> next_due; ///< When the next limit is due (none: none)
+        WaitCounts counts;                         ///< The batch's slots, after the sweep
     };
 
     /***************************************************************************/
@@ -1390,7 +1440,7 @@ private:
         // early now that its share is evaluated (before, a result changes nothing for it)
         if(b.done == b.target || (b.policy.min_returned_share < 1. &&
                                   (b.evaluated >= neededReturns(b) || shareOutOfReach(b)))) {
-            cv_done_.notify_all();
+            b.cv->notify_one();
         }
     }
 
@@ -1521,32 +1571,26 @@ private:
     /**
      * @brief The words of a wait line (waitLine_locked()). Caller holds mtx_.
      * @param b The batch @param now The current time @param limit Its limit, if it has one
-     * @param n_open Its open items @param n_waiting Those that wait for a client (not handed out,
-     *        or put back) @param n_overdue Those overdue @param n_used_up Those overdue with
-     *        their copies used up @param longest_out The longest time an open item is out
+     * @param counts What a pass over its slots counted
      * @return The line
      */
     [[nodiscard]] std::string describeWait_locked(
         const BatchState &b,
         clock::time_point now,
         std::optional<clock::duration> limit,
-        std::size_t n_open,
-        std::size_t n_waiting,
-        std::size_t n_overdue,
-        std::size_t n_used_up,
-        std::chrono::duration<double> longest_out
+        const WaitCounts &counts
     ) const {
         std::ostringstream line;
         line << "A batch of " << b.target << " items still waits after "
              << std::chrono::duration<double>(now - b.started).count() << " s: " << b.evaluated
-             << " evaluated, " << (b.done - b.evaluated) << " with an error, " << n_open
-             << " open (" << n_waiting << " of them wait for a client, the longest out for "
-             << longest_out.count() << " s)";
+             << " evaluated, " << (b.done - b.evaluated) << " with an error, " << counts.open
+             << " open (" << counts.waiting << " of them wait for a client, the longest out for "
+             << counts.longest_out.count() << " s)";
         if(const std::optional<std::size_t> clients = this->connectedClients()) {
             line << ", " << *clients << " client(s) connected";
         }
         if(limit) {
-            line << ", " << n_overdue << " of them overdue (limit "
+            line << ", " << counts.overdue << " of them overdue (limit "
                  << std::chrono::duration<double>(*limit).count() << " s";
             if(const auto it = return_times_.find(b.policy.submitter); it != return_times_.end()) {
                 if(const auto figures = it->second.figures()) {
@@ -1555,7 +1599,7 @@ private:
                          << " s";
                 }
             }
-            line << "), " << n_used_up << " with their copies used up";
+            line << "), " << counts.used_up << " with their copies used up";
             if(b.policy.min_returned_share < 1.) {
                 line << "; " << neededReturns(b) << " evaluated are needed to go on";
             }
@@ -1567,84 +1611,95 @@ private:
     }
 
     /**
+     * @brief Counts slot @p k of batch @p b for its wait line, if it is open. Caller holds mtx_.
+     * @param b The batch @param k The slot @param now The current time
+     * @param limit The batch's limit, if it has one @param counts Where it is counted
+     */
+    static void countSlot_locked(
+        const BatchState &b,
+        std::size_t k,
+        clock::time_point now,
+        std::optional<clock::duration> limit,
+        WaitCounts &counts
+    ) {
+        const auto ds =
+            b.items[k] ? b.items[k]->dispatchState() : Gem::Courtier::DispatchState::NONE;
+        if(ds != Gem::Courtier::DispatchState::PENDING &&
+           ds != Gem::Courtier::DispatchState::IN_FLIGHT) {
+            return;
+        }
+        ++counts.open;
+        counts.waiting +=
+            ds == Gem::Courtier::DispatchState::PENDING && not b.pending_copy[k] ? 1 : 0;
+        if(const auto &first_out = b.first_out_at[k]) {
+            counts.longest_out = std::max<std::chrono::duration<double>>(
+                counts.longest_out,
+                now - first_out.value()
+            );
+        }
+        if(limit && ds == Gem::Courtier::DispatchState::IN_FLIGHT &&
+           now >= b.checked_out_at[k] + *limit) {
+            ++counts.overdue;
+            counts.used_up += b.copies[k] >= b.policy.max_copies ? 1 : 0;
+        }
+    }
+
+    /**
      * @brief Writes the one line of batch @p b about its wait, when one is due: with a limit once
      * an open item is overdue, or once items wait for a client and none of the batch has gone out
      * for one limit (no client takes them: the clients are gone or all busy), without one once the
-     * batch has waited FIRST_LINE_WITHOUT_LIMIT;
-     * then at an interval that doubles from the limit (at least a second), or from
-     * FIRST_LINE_WITHOUT_LIMIT, up to LONGEST_LINE_INTERVAL, so that a long wait writes few lines.
-     * Caller holds mtx_.
+     * batch has waited FIRST_LINE_WITHOUT_LIMIT; then at an interval that doubles from the limit
+     * (at least a second), or from FIRST_LINE_WITHOUT_LIMIT, up to LONGEST_LINE_INTERVAL, so that a
+     * long wait writes few lines. Caller holds mtx_.
      * @param b The batch @param now The current time @param limit The batch's limit, if it has one
+     * @param counted What the pass of the sweep counted (with a limit); without, the slots are
+     *        counted here, only when a line may be due
      * @return When the next line is due, or nothing while no line is due (a limit's next overdue
      *         time wakes the wait)
      */
-    std::optional<clock::time_point>
-    waitLine_locked(BatchState &b, clock::time_point now, std::optional<clock::duration> limit) {
+    std::optional<clock::time_point> waitLine_locked(
+        BatchState &b,
+        clock::time_point now,
+        std::optional<clock::duration> limit,
+        const std::optional<WaitCounts> &counted
+    ) {
         if(now < b.next_wait_line) {
             return b.next_wait_line;
-        }
-        std::size_t n_open = 0;
-        std::size_t n_waiting = 0;
-        std::size_t n_overdue = 0;
-        std::size_t n_used_up = 0;
-        std::chrono::duration<double> longest_out{0};
-        for(std::size_t k = 0; k < b.items.size(); ++k) {
-            const auto ds =
-                b.items[k] ? b.items[k]->dispatchState() : Gem::Courtier::DispatchState::NONE;
-            if(ds != Gem::Courtier::DispatchState::PENDING &&
-               ds != Gem::Courtier::DispatchState::IN_FLIGHT) {
-                continue;
-            }
-            ++n_open;
-            n_waiting +=
-                ds == Gem::Courtier::DispatchState::PENDING && not b.pending_copy[k] ? 1 : 0;
-            if(const auto &first_out = b.first_out_at[k]) {
-                longest_out =
-                    std::max<std::chrono::duration<double>>(longest_out, now - first_out.value());
-            }
-            if(limit && ds == Gem::Courtier::DispatchState::IN_FLIGHT &&
-               now >= b.checked_out_at[k] + *limit) {
-                ++n_overdue;
-                n_used_up += b.copies[k] >= b.policy.max_copies ? 1 : 0;
-            }
         }
         if(not limit && now - b.started < FIRST_LINE_WITHOUT_LIMIT) {
             return b.started + FIRST_LINE_WITHOUT_LIMIT;
         }
-        if(limit && n_overdue == 0) {
+        WaitCounts counts;
+        if(counted) {
+            counts = *counted;
+        }
+        else {
+            for(std::size_t k = 0; k < b.items.size(); ++k) {
+                countSlot_locked(b, k, now, limit, counts);
+            }
+        }
+        if(limit && counts.overdue == 0) {
             // Items that wait for a client while nothing of the batch has gone out for one limit
             const auto idle_at = b.last_out + *limit;
-            if(n_waiting == 0) {
+            if(counts.waiting == 0) {
                 return std::nullopt;
             }
             if(now < idle_at) {
                 return idle_at;
             }
         }
-        GEM_LOGGER << describeWait_locked(
-                          b,
-                          now,
-                          limit,
-                          n_open,
-                          n_waiting,
-                          n_overdue,
-                          n_used_up,
-                          longest_out
-                      )
-                   << '\n'
-                   << GEM_LOGGING;
+        GEM_LOGGER << describeWait_locked(b, now, limit, counts) << '\n' << GEM_LOGGING;
         ++n_wait_logs_;
-        if(b.wait_line_interval != clock::duration::zero()) {
-            b.wait_line_interval =
-                std::min<clock::duration>(2 * b.wait_line_interval, LONGEST_LINE_INTERVAL);
+        if(not b.wait_lines) {
+            const clock::duration first =
+                limit ? std::max<clock::duration>(*limit, std::chrono::seconds(1))
+                      : clock::duration(FIRST_LINE_WITHOUT_LIMIT);
+            b.wait_lines.emplace(
+                std::min<clock::duration>(first, LONGEST_LINE_INTERVAL),
+                LONGEST_LINE_INTERVAL
+            );
         }
-        else if(limit) {
-            b.wait_line_interval = std::max<clock::duration>(*limit, std::chrono::seconds(1));
-        }
-        else {
-            b.wait_line_interval = FIRST_LINE_WITHOUT_LIMIT;
-        }
-        b.next_wait_line = now + b.wait_line_interval;
+        b.next_wait_line = now + std::chrono::duration_cast<clock::duration>(b.wait_lines->next());
         return b.next_wait_line;
     }
 
@@ -1712,40 +1767,46 @@ private:
 
     /**
      * @brief Whether batch @p b closes now: its policy allows a share below 1, that share is
-     * evaluated (or out of reach, shareOutOfReach()) AND every item still open has been handed out and is overdue, counted from its own hand-out.
-     * Caller holds mtx_.
-     * @param b The batch @param now The current time @param limit The batch's time limit
+     * evaluated (or out of reach, shareOutOfReach()) AND every item still open has been handed out
+     * and is overdue, counted from its own hand-out. Caller holds mtx_.
+     * @param b The batch @param now The current time
+     * @param all_overdue_at When every open item is overdue (allOpenOverdueAt_locked()), or nothing
      * @return true if it closes
      */
-    [[nodiscard]] static bool
-    closes_locked(const BatchState &b, clock::time_point now, clock::duration limit) {
+    [[nodiscard]] static bool closes_locked(
+        const BatchState &b,
+        clock::time_point now,
+        std::optional<clock::time_point> all_overdue_at
+    ) {
         // A batch whose share is out of reach (errors) closes like one whose share is back: once
         // every open item is overdue -- it never waits for ever
         if(b.policy.min_returned_share >= 1. ||
            (b.evaluated < neededReturns(b) && not shareOutOfReach(b))) {
             return false;
         }
-        const auto overdue_at = allOpenOverdueAt_locked(b, limit);
-        return overdue_at.has_value() && now >= *overdue_at;
+        return all_overdue_at.has_value() && now >= *all_overdue_at;
     }
 
     /**
-     * @brief Acts on the overdue items of batch @p b: logs each once, sends a copy of it to a free
-     * client (PENDING again) while its copies last and its latest hand-out is overdue, and logs at
-     * intervals what a batch that needs it waits for once they are used up; logs at intervals as
-     * well while a batch that may close waits for its share. Finds when the next limit or log line
-     * is due. Caller holds mtx_; only called with a limit.
+     * @brief Acts on the overdue items of batch @p b in one pass over its slots: counts each once,
+     * sends a copy of it to a free client (PENDING again) while its copies last and its latest
+     * hand-out is overdue, withdraws a copy no other client has taken (sweepCopy_locked()), and
+     * counts the slots for the wait line. Finds when the next limit is due. Caller holds mtx_; only
+     * called with a limit.
      * @param b The batch @param now The current time @param limit The batch's time limit
-     * @return How many copies were made pending (the caller announces that much work), and when the
-     *         next limit or log line is due (none if nothing is in flight)
+     * @param all_overdue_at When every open item is overdue (a batch that may close), or nothing
+     * @return The copies made pending, when the next limit is due, and the counts
      */
-    [[nodiscard]] std::pair<std::size_t, std::optional<clock::time_point>>
-    overdueSweep_locked(BatchState &b, clock::time_point now, clock::duration limit) {
-        std::size_t n_copies = 0;
-        std::optional<clock::time_point> next_due;
-        const auto sooner = [&next_due](clock::time_point t) {
-            if(not next_due || t < *next_due) {
-                next_due = t;
+    [[nodiscard]] SweepResult overdueSweep_locked(
+        BatchState &b,
+        clock::time_point now,
+        clock::duration limit,
+        std::optional<clock::time_point> all_overdue_at
+    ) {
+        SweepResult result;
+        const auto sooner = [&result](clock::time_point t) {
+            if(not result.next_due || t < *result.next_due) {
+                result.next_due = t;
             }
         };
         // A slot that is pending now is handed out later than now, so it is due no earlier than
@@ -1753,68 +1814,68 @@ private:
         if(b.pending > 0) {
             sooner(now + limit);
         }
-        if(const auto t = shareWait_locked(b, now, limit)) {
-            sooner(*t);
+        // A batch that may close, whose open items are not all overdue yet, looks again then;
+        // one whose open items are all overdue without the share evaluated waits for results
+        if(all_overdue_at && *all_overdue_at > now) {
+            sooner(*all_overdue_at);
         }
         for(std::size_t k = 0; k < b.items.size(); ++k) {
-            if(b.items[k] && b.pending_copy[k] &&
-               (b.policy.on_copies_used_up == Gem::Courtier::OnCopiesUsedUp::GIVE_UP ||
-                b.policy.overdue_after)) {
-                // A copy that no other client has taken within one more limit after it could have
-                // (only the holder asks) is withdrawn where the item is to be given up after its
-                // copies: the original is still out, and the item is treated as one whose copy is
-                // used up. It could go out once no item that has not left yet is pending, since
-                // those go first; until then the wait looks again within WaitEnd::POLL_INTERVAL.
-                // Under WAIT the copy stays pending for a client that comes later.
-                if(not b.copy_free_at[k] && total_pending_ == total_pending_copies_) {
-                    b.copy_free_at[k] = now;
+            if(this->sweepCopy_locked(b, k, now, limit, sooner) && not b.gave_up[k]) {
+                const auto [copied, due] = overdueSlot_locked(b, k, now, limit);
+                result.n_copies += copied ? 1 : 0;
+                if(due) {
+                    sooner(*due);
                 }
-                const std::optional<clock::time_point> free_at = b.copy_free_at[k];
-                if(not free_at) {
-                    continue;
-                }
-                const auto withdraw_at = *free_at + limit;
-                if(now < withdraw_at) {
-                    sooner(withdraw_at);
-                    continue;
-                }
-                setPendingCopy_locked(b, k, false);
-                b.items[k]->setDispatchState(Gem::Courtier::DispatchState::IN_FLIGHT);
-                --b.pending;
-                --total_pending_;
             }
-            if(not b.items[k] ||
-               b.items[k]->dispatchState() != Gem::Courtier::DispatchState::IN_FLIGHT ||
-               b.gave_up[k]) {
-                continue;
-            }
-            const auto [copied, due] = overdueSlot_locked(b, k, now, limit);
-            n_copies += copied ? 1 : 0;
-            if(due) {
-                sooner(*due);
-            }
+            countSlot_locked(b, k, now, limit, result.counts);
         }
-        return {n_copies, next_due};
+        return result;
     }
 
     /**
-     * @brief For a batch that may close: when every open item will be overdue. Caller holds mtx_.
-     * @param b The batch @param now The current time @param limit The batch's time limit
-     * @return When the open items are overdue; nothing for a batch that may not close, has an
-     *         item not handed out yet, or whose open items are all overdue already
+     * @brief The part of the sweep for a pending copy (overdueSweep_locked()): where the item is to
+     * be given up after its copies, a copy that no other client has taken within one more limit
+     * after it could have (only the holder asks) is withdrawn -- the original is still out, and the
+     * item is treated as one whose copy is used up. It could go out once no item that has not left
+     * yet is pending, since those go first; until then the wait looks again within
+     * WaitEnd::POLL_INTERVAL. Under WAIT the copy stays pending for a client that comes later.
+     * Caller holds mtx_.
+     * @param b The batch @param k The slot @param now The current time
+     * @param limit The batch's time limit @param sooner Takes the time of the next withdrawal
+     * @return Whether slot @p k is in flight now (the sweep acts on it if so)
      */
-    [[nodiscard]] std::optional<clock::time_point>
-    shareWait_locked(BatchState &b, clock::time_point now, clock::duration limit) {
-        if(b.policy.min_returned_share >= 1.) {
-            return std::nullopt;
+    template <typename sooner_type>
+    bool sweepCopy_locked(
+        BatchState &b,
+        std::size_t k,
+        clock::time_point now,
+        clock::duration limit,
+        const sooner_type &sooner
+    ) {
+        if(not b.items[k]) {
+            return false;
         }
-        const auto overdue_at = allOpenOverdueAt_locked(b, limit);
-        if(not overdue_at) {
-            return std::nullopt;
+        if(b.pending_copy[k] &&
+           (b.policy.on_copies_used_up == Gem::Courtier::OnCopiesUsedUp::GIVE_UP ||
+            b.policy.overdue_after)) {
+            if(not b.copy_free_at[k] && total_pending_ == total_pending_copies_) {
+                b.copy_free_at[k] = now;
+            }
+            const std::optional<clock::time_point> free_at = b.copy_free_at[k];
+            if(not free_at) {
+                return false;
+            }
+            const auto withdraw_at = *free_at + limit;
+            if(now < withdraw_at) {
+                sooner(withdraw_at);
+                return false;
+            }
+            setPendingCopy_locked(b, k, false);
+            b.items[k]->setDispatchState(Gem::Courtier::DispatchState::IN_FLIGHT);
+            --b.pending;
+            --total_pending_;
         }
-        // Every open item is overdue without the share evaluated: the batch waits for results
-        // (the wait line says so, waitLine_locked())
-        return *overdue_at > now ? overdue_at : std::nullopt;
+        return b.items[k]->dispatchState() == Gem::Courtier::DispatchState::IN_FLIGHT;
     }
 
     /**
@@ -1895,7 +1956,8 @@ private:
     }
 
     mutable std::mutex mtx_;
-    std::condition_variable cv_done_; ///< Signalled when a batch's last slot reaches DONE
+    /// Signalled when a late return is kept, and at the stop (awaitLateReturns() waits on it)
+    std::condition_variable late_returns_cv_;
 
     std::map<batch_key_t, BatchState> batches_; ///< All currently-active batches, keyed by batch_id
     batch_key_t next_batch_id_ = 0;             ///< Monotonic batch_id source (masked to 40 bits)

@@ -1280,11 +1280,6 @@ private:
     [[nodiscard]] bool evaluationHalt() const;
 
     /**
-     * @brief Triggers termination of the optimization run when a user-defined file is modified.
-     */
-    [[nodiscard]] bool touchHalt() const;
-
-    /**
      * @brief Custom setting of halt criteria.
      */
     virtual bool customHalt_() const;
@@ -1380,8 +1375,8 @@ private:
      */
     Gem::Common::GTimeLimit run_time_limit_;
     /**
-     * transient: the start time of this run for the touchHalt feature, on the clock of the
-     * file system, against which the termination file's modification time is compared
+     * transient: the start time of this run on the clock of the file system, against which the
+     * termination file's modification time is compared (halt(), waitEnd_())
      */
     mutable std::filesystem::file_time_type file_start_time_;
     std::atomic<bool> halted_{true}; ///< Set to true when halt() has returned "true"
@@ -1405,7 +1400,7 @@ private:
      * the run may halt by it
      * @return The wait end, for the policy of a submission
      */
-    [[nodiscard]] Gem::Courtier::WaitEnd waitEnd_() const;
+    [[nodiscard]] Gem::Common::WaitEnd waitEnd_() const;
 
     Gem::Courtier::GBatchOutcome workOnViaConsumer_(
         std::vector<std::unique_ptr<Genome::GGenome>> &work_items,
