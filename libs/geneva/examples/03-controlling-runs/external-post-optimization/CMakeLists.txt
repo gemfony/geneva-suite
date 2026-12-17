@@ -45,11 +45,12 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EX
 # The adaption file shipped for GFunctionIndividual, beside the program
 GEM_COPY_ADAPTION_FILE ( GFunctionIndividual )
 
-# The directory the post-optimizer links into each run directory (its setting template_directory):
-# the configuration of the external run, this program's with a short evolutionary algorithm
-GEM_MATERIALIZE_CONFIG_VARIANT ( ${EXECUTABLENAME} ${CMAKE_CURRENT_BINARY_DIR}/post-optimization
-	${CMAKE_CURRENT_SOURCE_DIR}/post-optimization/config-overrides.json
-	INSTALL ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/post-optimization )
+# The overrides the post-optimizer applies to the configuration of the process that evaluates for
+# each external run (its setting config_overrides): a short evolutionary algorithm, beside the program
+CONFIGURE_FILE ( ${CMAKE_CURRENT_SOURCE_DIR}/post-optimization.json
+	${CMAKE_CURRENT_BINARY_DIR}/post-optimization.json COPYONLY )
+INSTALL ( FILES ${CMAKE_CURRENT_SOURCE_DIR}/post-optimization.json
+	DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )
 
 # One iteration of a population of 8 for the tests: a first iteration of the parabola scores 2 to 81
 # (example post-processing), and only individuals the external runs improved come below 1e-2

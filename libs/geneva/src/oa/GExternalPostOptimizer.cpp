@@ -40,6 +40,7 @@
 #include "common/GChecks.hpp"
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GFileExchangeRun.hpp"
+#include "common/GJsonIO.hpp"
 #include "geneva/genome/GIndividualFile.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 
@@ -143,6 +144,9 @@ bool GExternalPostOptimizer::raw_processing_(Genome::GGenome &p) {
     spec.arguments.emplace_back("--best_individual");
     spec.arguments.push_back(Gem::Common::runFileArgument("", BEST_FILE));
     spec.inputs.emplace_back(std::string(START_FILE), Genome::individualText(*start));
+    for(auto &[name, text] : this->configFiles_()) {
+        spec.inputs.emplace_back(std::filesystem::path("config") / name, std::move(text));
+    }
     spec.link_from = settings_.template_directory;
     spec.result = std::string(BEST_FILE);
     spec.run_inside = true;
@@ -186,6 +190,39 @@ bool GExternalPostOptimizer::raw_processing_(Genome::GGenome &p) {
 
     p.cannibalize(best);
     return true;
+}
+
+/******************************************************************************/
+/**
+ * The configuration of a run: the files of config_directory as they are now, with the overrides of
+ * config_overrides applied.
+ *
+ * @return File name and text of each file; none without a config_directory
+ * @throws GException if a file cannot be read or an override does not fit
+ */
+std::vector<std::pair<std::filesystem::path, std::string>>
+GExternalPostOptimizer::configFiles_() const {
+    if(settings_.config_directory.empty()) {
+        return {};
+    }
+    Gem::Common::checkThat(
+        std::filesystem::is_directory(settings_.config_directory),
+        "GExternalPostOptimizer: the configuration directory ",
+        settings_.config_directory.string(),
+        " does not exist (the setting config_directory; empty: none)"
+    );
+    boost::json::object overrides;
+    if(not settings_.config_overrides.empty()) {
+        boost::json::value const doc = Gem::Common::parseJsonFile(settings_.config_overrides);
+        Gem::Common::checkThat(
+            doc.is_object(),
+            "GExternalPostOptimizer: the overrides ",
+            settings_.config_overrides.string(),
+            " are not a JSON object of files"
+        );
+        overrides = doc.as_object();
+    }
+    return Gem::Common::configFilesWithOverrides(settings_.config_directory, overrides);
 }
 
 /******************************************************************************/

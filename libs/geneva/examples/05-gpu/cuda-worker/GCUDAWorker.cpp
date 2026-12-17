@@ -292,10 +292,11 @@ struct ProgramOptions {
 
 /**
  * The settings of the post-optimizer of this example: the external program is this program with the
- * problem module, on the device (--consumer batch), started in the working directory of the process
- * that evaluates (on a client: the client's), in a run directory into which the entries of
- * ./post-optimization are linked -- its config/ is this program's with a short evolutionary algorithm
- * and without images, beside the kernels, the pictures and the module.
+ * problem module, on the device (--consumer batch), found in the working directory of the process
+ * that evaluates (on a client: the client's), with that process's configuration and the overrides
+ * of ./post-optimization.json -- a short evolutionary algorithm, no images --, in a run directory
+ * into which the entries of the working directory (the kernels, the pictures, the module) are
+ * linked.
  *
  * @return The settings a missing configuration file is written with
  */
@@ -303,7 +304,8 @@ GExternalPostOptimizerSettings postOptimizationDefaults() {
     GExternalPostOptimizerSettings settings;
     settings.program = "./GCUDAWorker";
     settings.options = "--module ./libGImageIndividual.so --consumer batch";
-    settings.template_directory = "./post-optimization";
+    settings.config_overrides = "./post-optimization.json";
+    settings.template_directory = ".";
     return settings;
 }
 

@@ -69,10 +69,10 @@ struct ProgramOptions {
 };
 
 /**
- * The settings of the post-optimizer in this example: the external program is this program,
- * started in the working directory of the process that evaluates (on a client: the client's), on
- * threads, in a run directory into which the entries of ./post-optimization are linked -- its
- * config/ holds a short evolutionary algorithm.
+ * The settings of the post-optimizer in this example: the external program is this program, found
+ * in the working directory of the process that evaluates (on a client: the client's), on threads,
+ * with that process's configuration and the overrides of ./post-optimization.json -- a short
+ * evolutionary algorithm.
  *
  * @return The settings a missing configuration file is written with
  */
@@ -80,7 +80,7 @@ GExternalPostOptimizerSettings exampleDefaults() {
     GExternalPostOptimizerSettings settings;
     settings.program = "./GExternalPostOptimization";
     settings.options = "--consumer threads";
-    settings.template_directory = "./post-optimization";
+    settings.config_overrides = "./post-optimization.json";
     return settings;
 }
 

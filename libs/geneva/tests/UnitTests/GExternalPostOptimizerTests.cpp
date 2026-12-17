@@ -47,6 +47,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "common/GCommonHelperFunctions.hpp"
+#include "common/GJsonIO.hpp"
 #include "common/GStopRequest.hpp"
 #include "common/testing/GScratchDirectory.hpp"
 #include "geneva/genome/GIndividualFile.hpp"
@@ -80,6 +81,7 @@ GExternalPostOptimizerSettings scriptSettings(const std::string &body) {
     GExternalPostOptimizerSettings settings;
     settings.program = program;
     settings.run_directory = Fs::absolute("runs");
+    settings.config_directory.clear(); // the scripts read no configuration
     return settings;
 }
 
@@ -201,6 +203,7 @@ TEST_CASE(
     auto const from_script = scriptSettings(script);
     settings.program = from_script.program;
     settings.run_directory = from_script.run_directory;
+    settings.config_directory = from_script.config_directory;
 
     // Called directly, and as the post-processor of the individual's processing: there it is an
     // error of the processing, and the individual is reported as failed
@@ -223,11 +226,55 @@ TEST_CASE(
 
 /******************************************************************************/
 
+TEST_CASE(
+    "GExternalPostOptimizer gives each run the configuration directory as it is then and the "
+    "overrides",
+    "[geneva][post-optimizer]"
+) {
+    // Guards against a configuration copied once (at the build): a change of config/ after it must
+    // reach the next run
+    const GScratchDirectory dir("geneva-external-post-optimizer-config");
+    const Fs::path seen = Fs::absolute("seen.json");
+    // The script keeps the configuration of its run and hands back no best
+    auto settings = scriptSettings("cp config/T.json " + seen.string() + "\nexit 1\n");
+    settings.config_directory = "config";
+    settings.config_overrides = "overrides.json";
+    Fs::create_directories("config");
+    std::ofstream("config/T.json") << R"({ "k": { "value": 1 }, "m": { "value": "a" } })";
+    std::ofstream("overrides.json") << R"({ "T.json": { "k": 2 } })";
+    const GExternalPostOptimizer post(settings);
+
+    auto const run = [&post, &seen] {
+        GSphere3 ind = evaluatedAt({3., 3., 3.});
+        CHECK_THROWS(GExternalPostOptimizer(post)(ind));
+        return Gem::Common::parseJsonFile(seen);
+    };
+    auto const first = run();
+    CHECK(first.at("k").at("value").to_number<int>() == 2);
+    CHECK(first.at("m").at("value").as_string() == "a");
+
+    // Changed after the post-optimizer was made: the next run sees it
+    std::ofstream("config/T.json") << R"({ "k": { "value": 1 }, "m": { "value": "b" } })";
+    auto const second = run();
+    CHECK(second.at("k").at("value").to_number<int>() == 2);
+    CHECK(second.at("m").at("value").as_string() == "b");
+
+    // An override of a file the directory does not hold is refused
+    std::ofstream("overrides.json") << R"({ "Nope.json": { "k": 2 } })";
+    GSphere3 ind = evaluatedAt({3., 3., 3.});
+    CHECK_THROWS_WITH(GExternalPostOptimizer(post)(ind), ContainsSubstring("holds no Nope.json"));
+    CHECK(ind.parameterValues<double>() == std::vector<double>{3., 3., 3.});
+}
+
+/******************************************************************************/
+
 TEST_CASE("GExternalPostOptimizer travels with its individual", "[geneva][post-optimizer]") {
     GExternalPostOptimizerSettings settings;
     settings.program = "./GExternalPostOptimization";
     settings.options = "--consumer batch";
-    settings.template_directory = "./post-optimization";
+    settings.config_directory = "./other-config";
+    settings.config_overrides = "./post-optimization.json";
+    settings.template_directory = ".";
     settings.time_limit.value = std::chrono::minutes(5);
     settings.end_on_stop_request = false;
 
@@ -239,6 +286,8 @@ TEST_CASE("GExternalPostOptimizer travels with its individual", "[geneva][post-o
     const auto travelled = post->settings();
     CHECK(travelled.program == settings.program);
     CHECK(travelled.options == settings.options);
+    CHECK(travelled.config_directory == settings.config_directory);
+    CHECK(travelled.config_overrides == settings.config_overrides);
     CHECK(travelled.template_directory == settings.template_directory);
     CHECK(travelled.run_directory == settings.run_directory);
     CHECK(travelled.time_limit == settings.time_limit);

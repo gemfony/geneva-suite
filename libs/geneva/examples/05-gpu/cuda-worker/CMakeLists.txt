@@ -63,9 +63,6 @@ GENEVA_DECLARE_MODULE(GImageIndividual
 	SOURCES GImageIndividual.cpp
 	GLUE    GImageIndividualModule.cpp)
 
-# The file name of the module, for the files that name it beside the program
-SET ( GIMAGE_MODULE_FILE libGImageIndividual${CMAKE_SHARED_MODULE_SUFFIX} )
-
 # (2) The thin program -> loads the problem module at runtime. It names only the flat-genome base and the
 # loaded factory; the image I/O (target load + PNG output via GImageHelperFunctions.cpp) and the host-side
 # render math stay here (a generic optimizer cannot provide the image monitor / target). ENABLE_EXPORTS so a
@@ -113,14 +110,13 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/GCUD
 ADD_CUSTOM_COMMAND ( TARGET ${EXECUTABLENAME} POST_BUILD
 	COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/GImageAdaption.json
 		${CMAKE_CURRENT_BINARY_DIR}/config/GImageAdaption.json )
-# The directory the external post-optimizer links into each run directory (README, "External
-# post-optimization"): the configuration of the external run, this program's with a short
-# evolutionary algorithm and without images (after the adaption file has joined the configuration),
-# and links to the kernels, the pictures and the module beside the program
-GEM_MATERIALIZE_CONFIG_VARIANT ( ${EXECUTABLENAME} ${CMAKE_CURRENT_BINARY_DIR}/post-optimization
-	${CMAKE_CURRENT_SOURCE_DIR}/post-optimization/config-overrides.json
-	INSTALL ${INSTALL_PREFIX_DATA}/examples/GCUDAWorker/post-optimization
-	LINK kernels pictures ${GIMAGE_MODULE_FILE} )
+# The overrides the external post-optimizer applies to the configuration of the process that
+# evaluates for each of its runs (README, "External post-optimization"): a short evolutionary
+# algorithm, no images
+CONFIGURE_FILE ( ${CMAKE_CURRENT_SOURCE_DIR}/post-optimization.json
+	${CMAKE_CURRENT_BINARY_DIR}/post-optimization.json COPYONLY )
+INSTALL ( FILES ${CMAKE_CURRENT_SOURCE_DIR}/post-optimization.json
+	DESTINATION ${INSTALL_PREFIX_DATA}/examples/GCUDAWorker )
 
 # Device-free end-to-end test: the launcher loads the module and optimizes the loaded individual on the CPU
 # (--consumer threads uses the individual's own evaluate()). This exercises the module load (individual +
@@ -155,6 +151,7 @@ GEM_TEST_SIZE(GCUDAWorker_CPU M)
 # the target image by absolute path, so it is written from its template twice: here for the build
 # tree, and at installation for the installed example (the prefix of "cmake --install --prefix" and
 # DESTDIR included).
+SET ( GIMAGE_MODULE_FILE libGImageIndividual${CMAKE_SHARED_MODULE_SUFFIX} )
 SET ( META_SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/meta-optimization )
 SET ( META_CONFIG ${CMAKE_CURRENT_BINARY_DIR}/meta-optimization/config )
 SET ( GCUDAWORKER_DIR ${CMAKE_CURRENT_BINARY_DIR} )

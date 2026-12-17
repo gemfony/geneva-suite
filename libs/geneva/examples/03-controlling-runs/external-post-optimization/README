@@ -14,16 +14,20 @@ individual it
 
   - writes the individual into a run directory of its own below
     ./post-optimization-runs (the setting run_directory), removed afterwards;
-  - links the entries of ./post-optimization (template_directory) into it: its
-    config/ is this program's configuration with a short evolutionary algorithm
-    (10 iterations, post-optimization/config-overrides.json in the sources);
+  - writes the configuration of the run into its config/: the configuration
+    directory of the evaluating process (config_directory, ./config), as it is
+    at that moment, with the overrides of ./post-optimization.json
+    (config_overrides) -- a short evolutionary algorithm of 10 iterations. A
+    change of config/ reaches the next run;
   - starts the external program there, in its own process with its own
-    consumer: this program again (program, a path relative to the working
-    directory of the client), with --consumer threads (options) and the two
-    options with which any Geneva program starts from a given individual and
-    hands back its best,
+    consumer: this program again (program; ./GExternalPostOptimization is
+    found relative to the working directory of the client, a name without a
+    directory would be looked up in PATH), with --consumer threads (options)
+    and the two options with which any Geneva program starts from a given
+    individual and hands back its best,
 
-      --start_individual <file>   the run starts from this individual
+      --start_individual <file>   the run starts from this individual,
+                                  evaluated anew
       --best_individual <file>    the run writes its best individual here
 
   - and gives the individual the parameters and the fitness of the program's
@@ -38,10 +42,19 @@ on a client that ends at a stop request it is not returned at all.
   ./GExternalPostOptimization --external_post_optimization  every evaluated individual is improved
 
 and distributed, a server and its clients, started in this directory (the
-clients find the program and post-optimization/ relative to it):
+clients find the program, config/ and post-optimization.json relative to it):
 
   ./GExternalPostOptimization --consumer websocket --external_post_optimization
-  ./GExternalPostOptimization --consumer websocket --client
+  ./GExternalPostOptimization --consumer websocket --client --parallel_evaluations 1
+
+Each evaluation starts a program of its own: a client that evaluates m items at
+once (--parallel_evaluations) runs m external programs at once, each with its
+own threads (or its own use of a GPU). Give a client that post-optimizes
+externally --parallel_evaluations 1 and let the external program use the
+machine.
+
+A client that ends at the end of the run ends the external programs that still
+run, also with end_on_stop_request false.
 
 At its end the program evaluates its best individuals once more and checks that
 each has the fitness it came back with.

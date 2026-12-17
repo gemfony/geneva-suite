@@ -37,8 +37,11 @@
 #include <ostream>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 // Boost headers go here
+#include <boost/json/object.hpp>
 #include <boost/json/value.hpp>
 
 namespace Gem::Common {
@@ -129,6 +132,22 @@ void writeJsonFile(std::filesystem::path const &path, boost::json::value const &
  *    override fails loudly rather than being silently ignored.
  */
 void applyConfigOverrides(boost::json::value &base, boost::json::value const &overrides);
+
+/******************************************************************************/
+/**
+ * @brief The configuration files of a directory with overrides applied: for a run of a program
+ * with the configuration of another one and a few changes (a user such as Geneva's meta-optimizer
+ * and its external post-optimizer)
+ *
+ * Every *.json file of @p directory is read; where @p overrides names it (a member of the file's
+ * name, in the form of config-overrides.json), the overrides are applied with
+ * applyConfigOverrides(). An override that names a file the directory does not hold is refused.
+ * The result is each file's name and indented JSON text.
+ */
+[[nodiscard]] std::vector<std::pair<std::filesystem::path, std::string>> configFilesWithOverrides(
+    std::filesystem::path const &directory,
+    boost::json::object const &overrides
+);
 
 /******************************************************************************/
 

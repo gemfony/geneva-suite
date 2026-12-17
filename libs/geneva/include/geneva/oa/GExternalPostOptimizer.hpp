@@ -39,6 +39,8 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <utility>
+#include <vector>
 
 // Geneva headers go here
 #include "common/GHmsDuration.hpp"
@@ -63,9 +65,22 @@ struct GExternalPostOptimizerSettings {
     /** @brief Its options, split at whitespace into separate arguments (no shell, no quoting) */
     std::string options;
     /**
-     * @brief Every entry of this directory is linked into the run directory, in which the program
-     * runs (its configuration directory, data it reads); empty: none. A relative path is taken as
-     * the program's
+     * @brief The configuration directory of the program's run: every *.json of this directory, as
+     * it is when the run starts, with config_overrides applied, goes into config/ of the run
+     * directory; empty: none. A relative path is taken relative to the working directory of the
+     * process that post-processes (on a client: the client's), whose own configuration directory
+     * the default names
+     */
+    std::filesystem::path config_directory = "./config";
+    /**
+     * @brief A file of overrides of config_directory, in the form of config-overrides.json
+     * ({ "FILE": { "key": value } }), read when each run starts; empty: none
+     */
+    std::filesystem::path config_overrides;
+    /**
+     * @brief Every entry of this directory but config/ is linked into the run directory, in which
+     * the program runs (data it reads, a module); empty: none. A relative path is taken relative
+     * to the working directory of the process that post-processes
      */
     std::filesystem::path template_directory;
     /** @brief Where each run gets a directory of its own, removed after the run */
@@ -107,11 +122,24 @@ struct GExternalPostOptimizerSettings {
                 "whitespace into separate arguments (no shell, no quoting)"
             ),
             setting(
+                "config_directory",
+                &GExternalPostOptimizerSettings::config_directory,
+                "The configuration directory of the program's run: every *.json in it, as it is\n"
+                "when the run starts, with config_overrides applied, goes into config/ of the run\n"
+                "directory; empty: none. The default is the configuration directory of the\n"
+                "process that evaluates"
+            ),
+            setting(
+                "config_overrides",
+                &GExternalPostOptimizerSettings::config_overrides,
+                "A file of overrides of config_directory, in the form of config-overrides.json\n"
+                "({ \"FILE\": { \"key\": value } }), read when each run starts; empty: none"
+            ),
+            setting(
                 "template_directory",
                 &GExternalPostOptimizerSettings::template_directory,
-                "A directory whose entries (its configuration directory config/, data the\n"
-                "program reads) are linked into the run directory, in which the program runs;\n"
-                "empty: none"
+                "A directory whose entries but config/ (data the program reads, a module) are\n"
+                "linked into the run directory, in which the program runs; empty: none"
             ),
             setting(
                 "run_directory",
@@ -148,7 +176,9 @@ struct GExternalPostOptimizerSettings {
 /**
  * A post-processor that improves an evaluated individual with a run of an external Geneva program:
  * a distributed local optimization when the individual is evaluated on a client. It writes the
- * individual into a run directory of its own (Gem::Common::runWithFileExchange()), starts the program
+ * individual and the configuration of the run -- the configuration directory of the process that
+ * evaluates, with a few overrides, as both are when the run starts -- into a run directory of its
+ * own (Gem::Common::runWithFileExchange()), starts the program
  * there with --start_individual and --best_individual (GOptimizer), in its own process with its own
  * consumer -- e.g. --consumer batch on the client's GPU -- and gives the individual the parameters
  * and the fitness of the program's best. A changed individual travels back to the server whole
@@ -201,6 +231,8 @@ protected:
         return std::make_tuple(
             Gem::Common::makeMember("program_", self.settings_.program),
             Gem::Common::makeMember("options_", self.settings_.options),
+            Gem::Common::makeMember("config_directory_", self.settings_.config_directory),
+            Gem::Common::makeMember("config_overrides_", self.settings_.config_overrides),
             Gem::Common::makeMember("template_directory_", self.settings_.template_directory),
             Gem::Common::makeMember("run_directory_", self.settings_.run_directory),
             Gem::Common::makeMember("time_limit_", self.settings_.time_limit),
@@ -217,6 +249,9 @@ protected:
 private:
     /** @brief The default constructor, for de-serialization only */
     GExternalPostOptimizer();
+
+    /** @brief The configuration files of a run: file name and text */
+    [[nodiscard]] std::vector<std::pair<std::filesystem::path, std::string>> configFiles_() const;
 
     /**************************************************************************/
     // Data

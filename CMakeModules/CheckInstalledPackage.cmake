@@ -198,10 +198,8 @@ ENDFUNCTION()
 
 # 2. Every installed configuration directory ("config") lies beside the program or module that reads
 #    it: its directory holds an ELF file. A meta-optimization/ directory inside a program's directory
-#    holds the configuration of a meta-run over that program (example cuda-worker), a
-#    post-optimization/ directory that of the runs an external post-optimizer starts of it, linked
-#    into run directories below the program's (GEM_MATERIALIZE_CONFIG_VARIANT); they are the other
-#    places.
+#    holds the configuration of a meta-run over that program (example cuda-worker) and is the one
+#    other place.
 FUNCTION(gip_check_configs_beside_programs)
 	FILE(GLOB_RECURSE _dirs LIST_DIRECTORIES TRUE "${GIP_DATADIR}/*")
 	SET(_n 0)
@@ -214,7 +212,7 @@ FUNCTION(gip_check_configs_beside_programs)
 		MATH(EXPR _n "${_n} + 1")
 		GET_FILENAME_COMPONENT(_owner "${_dir}" DIRECTORY)
 		GET_FILENAME_COMPONENT(_owner_name "${_owner}" NAME)
-		IF(_owner_name STREQUAL "meta-optimization" OR _owner_name STREQUAL "post-optimization")
+		IF(_owner_name STREQUAL "meta-optimization")
 			GET_FILENAME_COMPONENT(_owner "${_owner}" DIRECTORY)
 		ENDIF()
 		FILE(GLOB _beside LIST_DIRECTORIES FALSE "${_owner}/*")

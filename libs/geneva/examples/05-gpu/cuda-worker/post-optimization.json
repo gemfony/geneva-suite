@@ -1,0 +1,13 @@
+{
+    // The overrides of the configuration of the process that evaluates, for the run the external
+    // post-optimizer starts from an evaluated candidate on the device: a short evolutionary
+    // algorithm around it, without images
+    "GImageGeneral.json": {
+        "log_images": false
+    },
+    "GEvolutionaryAlgorithm.json": {
+        "max_iterations": 20,
+        "max_stall_iterations": 0,
+        "emit_termination_reason": false
+    }
+}

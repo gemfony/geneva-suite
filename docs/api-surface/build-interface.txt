@@ -1,5 +1,4 @@
 GemConfigMaterialization.cmake: GEM_MATERIALIZE_CONFIGS(2 arguments, more)
-GemConfigMaterialization.cmake: GEM_MATERIALIZE_CONFIG_VARIANT(3 arguments) INSTALL LINK
 GemProgramStamp.cmake: GEM_STAMP_PROGRAM(1 arguments) IDENTITY
 GenevaConfig.cmake: package Geneva
 GenevaConfig.cmake: variable GENEVA_CUDA_BACKEND

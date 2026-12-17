@@ -658,7 +658,7 @@ TEST_CASE(
                 "",
                 true
             ),
-            ContainsSubstring("The base configuration directory ") &&
+            ContainsSubstring("The configuration directory ") &&
                 ContainsSubstring(" holds no Nope.json")
         );
     }
