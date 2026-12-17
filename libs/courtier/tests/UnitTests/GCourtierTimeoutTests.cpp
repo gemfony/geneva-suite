@@ -2016,3 +2016,158 @@ TEST_CASE(
     CHECK(consumer.lateReturnDroppedCount() == 0); // nothing counted as lost
     CHECK(returned != 0);
 }
+
+/******************************************************************************/
+// A batch whose items wait for a client that does not come -- its clients are gone, or busy
+// elsewhere -- says so once nothing of it has gone out for one limit, also before an item is
+// overdue. Guards against the commonest failure, killed clients, looking like a silent hang.
+TEST_CASE(
+    "courtier(timeout): a batch whose items no client takes says so after one limit",
+    "[courtier][timeout][waitline]"
+) {
+    GSimNetConsumer consumer;
+    auto policy = Courtier::GSubmissionPolicy::allValues();
+    policy.overdue_factor = 2.;
+    seedReturnTimes(consumer, policy, 2, 100ms); // the limit is about 200 ms
+    const auto before = consumer.waitLogCount();
+    auto batch = makeBatch(2);
+    std::atomic<bool> done{false};
+    Courtier::GBatchOutcome outcome;
+    auto submitter = submitBatch(consumer, batch, policy, done, outcome);
+    const GStopAtEndT stop_at_end(consumer);
+    CHECK(eventually([&] { return consumer.waitLogCount() > before; }, 3s));
+    CHECK(consumer.overdueCount() == 0); // nothing went out, so nothing is overdue
+    for(std::size_t i = 0; i < 2; ++i) {
+        auto p = checkoutWithin(consumer);
+        REQUIRE(p);
+        evaluateAndCheckIn(consumer, std::move(p));
+    }
+    REQUIRE(eventually([&] { return done.load(); }, 5s));
+    submitter.join();
+    CHECK_FALSE(outcome.anyUnresolved());
+}
+
+/******************************************************************************/
+// The copy of an overdue item that is to be given up after its copies is withdrawn only one limit
+// after another client could have taken it: items that have not left yet go first, and while they
+// wait for clients the copy cannot go out. Guards against a scan point given up with no copy tried,
+// in a batch that needs longer than a limit to be handed out.
+TEST_CASE(
+    "courtier(timeout): a copy is not withdrawn while fresh items keep the clients from it",
+    "[courtier][timeout][copies][giveup]"
+) {
+    GSimNetConsumer consumer;
+    auto policy = Courtier::GSubmissionPolicy::grid();
+    policy.max_copies = 1;
+    policy.overdue_factor = 2.;
+    seedReturnTimes(consumer, policy, 2, 100ms); // the limit is about 200 ms
+    auto batch = makeBatch(3);
+    std::atomic<bool> done{false};
+    Courtier::GBatchOutcome outcome;
+    auto submitter = submitBatch(consumer, batch, policy, done, outcome);
+    const GStopAtEndT stop_at_end(consumer);
+    auto hanging = checkoutWithin(consumer); // the first item, which never returns
+    REQUIRE(hanging);
+    // Its copy waits behind the two items that have not left: no client comes for them
+    REQUIRE(eventually([&] { return consumer.copyCount() == 1; }, 3s));
+    std::this_thread::sleep_for(800ms); // four limits
+    CHECK(consumer.givenUpCount() == 0);
+    for(std::size_t i = 0; i < 3; ++i) { // the two fresh items, then the copy
+        auto p = checkoutWithin(consumer);
+        REQUIRE(p);
+        evaluateAndCheckIn(consumer, std::move(p));
+    }
+    REQUIRE(eventually([&] { return done.load(); }, 5s));
+    submitter.join();
+    CHECK(outcome.count(Courtier::SlotState::EVALUATED) == 3);
+    CHECK(consumer.givenUpCount() == 0);
+}
+
+/******************************************************************************/
+// An outstanding original that cannot be cloned to be kept for its late return is counted as a
+// dropped late return; the batch returns normally and leaves the active batches. Guards against an
+// exception that left a batch registered whose borrowed items later check-ins would write through.
+TEST_CASE(
+    "courtier(timeout): an original that cannot be kept is counted and the batch ends",
+    "[courtier][timeout][late]"
+) {
+    GSimNetConsumer consumer;
+    int clones = 0;
+    consumer.setCloneFunction([&clones](const item_ptr &p) -> item_ptr {
+        if(++clones > 2) {
+            throw std::runtime_error("the clone of a retained original fails");
+        }
+        return std::make_unique<GFaultyContainer>(*p);
+    });
+    auto policy = Courtier::waitForAll();
+    policy.keep_late_returns = true;
+    policy.wait_end.deadline = std::chrono::steady_clock::now() + 300ms;
+    auto batch = makeBatch(2);
+    std::atomic<bool> done{false};
+    Courtier::GBatchOutcome outcome;
+    std::exception_ptr thrown;
+    std::jthread submitter([&] {
+        try {
+            outcome =
+                consumer.processBatch(std::span<item_ptr>(batch.data(), batch.size()), policy);
+        }
+        catch(...) {
+            thrown = std::current_exception();
+        }
+        done.store(true);
+    });
+    const GStopAtEndT stop_at_end(consumer);
+    auto first = checkoutWithin(consumer);
+    auto second = checkoutWithin(consumer); // held: outstanding when the deadline passes
+    REQUIRE(first);
+    REQUIRE(second);
+    evaluateAndCheckIn(consumer, std::move(first));
+    REQUIRE(eventually([&] { return done.load(); }, 5s));
+    submitter.join();
+    REQUIRE_FALSE(thrown);
+    CHECK(outcome.count(Courtier::SlotState::OUTSTANDING) == 1);
+    CHECK(consumer.retainedOriginalCount() == 0);
+    CHECK(consumer.lateReturnDroppedCount() == 1);
+    // The batch has left: its late return finds nothing to be applied to
+    evaluateAndCheckIn(consumer, std::move(second));
+    CHECK(consumer.droppedReturnCount() == 0);
+    CHECK(consumer.lateReturnDroppedCount() == 2);
+}
+
+/******************************************************************************/
+// A result that a client sends once more on a new connection, marked so in its head, counts as a
+// duplicate where its batch has closed, not as a lost late return. Guards against the "was lost"
+// warning and a wrong count for every idle client that reconnects with its last result.
+TEST_CASE(
+    "courtier(routing): a result sent once more after its batch closed is a duplicate",
+    "[courtier][routing][late]"
+) {
+    GSimNetConsumer consumer;
+    auto batch = makeBatch(1);
+    std::atomic<bool> done{false};
+    Courtier::GBatchOutcome outcome;
+    auto submitter = submitBatch(consumer, batch, Courtier::waitForAll(), done, outcome);
+    auto p = checkoutWithin(consumer);
+    REQUIRE(p);
+    p->process();
+    auto again = std::make_unique<GFaultyContainer>(*p);
+    consumer.checkin(std::move(p));
+    REQUIRE(eventually([&] { return done.load(); }, 5s));
+    submitter.join();
+
+    Courtier::GCommandContainerT<GFaultyContainer> frame{Courtier::GFrameKind::RESULT};
+    frame.setOutcome(again->processingOutcome());
+    frame.setItem(std::move(again));
+    const std::string message =
+        Courtier::containerToString(frame, Gem::Common::SerializationMode::BINARY);
+    Courtier::GCommandContainerT<GFaultyContainer> resent{Courtier::GFrameKind::NONE};
+    Courtier::containerFromString(
+        Courtier::resentMessage<GFaultyContainer>(message, Gem::Common::SerializationMode::BINARY),
+        resent,
+        Gem::Common::SerializationMode::BINARY
+    );
+    REQUIRE(resent.resent());
+    consumer.checkin(std::move(resent));
+    CHECK(consumer.lateDuplicateCount() == 1);
+    CHECK(consumer.lateReturnDroppedCount() == 0);
+}

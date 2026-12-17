@@ -861,3 +861,42 @@ TEST_CASE(
     );
     CHECK(log->messagesWith({"cannot"}).empty());
 }
+
+/******************************************************************************/
+/**
+ * A wake-up stands for an item. A parked session that serves nothing any more while its connection
+ * lives on -- its client is of another build and closes the connection itself -- still takes the
+ * item it is woken for and gives it back when it goes, which wakes the next parked session.
+ * Guards against a wake-up swallowed by such a session, which left the item pending while another
+ * session waited for it.
+ */
+TEST_CASE(
+    "GPeerSessionT: a session that serves nothing any more passes its wake-up on",
+    "[courtier][peer][session]"
+) {
+    GFakeConsumer consumer;
+    GIoThreads server;
+    GIoThreads client;
+    const auto first = connect(consumer, server.executor(), client.executor(), nullptr, 1);
+    const auto second = connect(consumer, server.executor(), client.executor(), nullptr, 2);
+    first.client->send(GFrameKind::PULL);
+    REQUIRE(eventually([&] { return consumer.nParked() == 1; }));
+    second.client->send(GFrameKind::PULL);
+    REQUIRE(eventually([&] { return consumer.nParked() == 2; }));
+
+    // The first client is of another build: its session serves nothing more, the client closes
+    GCommandContainerT<GFaultyContainer> hello{GFrameKind::NONE};
+    hello.setHello("0123456789abcdef-other", "", 0ms, "0.0.1-other");
+    first.client->sendBytes(Gem::Courtier::wireEncode(hello, nullptr, BIN));
+    std::this_thread::sleep_for(QUIET);
+
+    // One item: the first session, parked longest, is woken for it
+    consumer.offer({7});
+    first.client->close(GPeerClose::ERROR);
+    REQUIRE(eventually([&] { return second.client->count(GFrameKind::WORK) == 1; }));
+    CHECK(first.client->nFrames() == 0);
+    CHECK(consumer.nPending() == 0);
+
+    second.client->close(GPeerClose::NORMAL);
+    REQUIRE(eventually([&] { return consumer.nSessions() == 0; }));
+}

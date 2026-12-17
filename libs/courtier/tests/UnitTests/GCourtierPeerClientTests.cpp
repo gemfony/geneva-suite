@@ -3089,3 +3089,33 @@ TEST_CASE(
     CHECK(client->connections() == 0);
     CHECK(world.route().nRefused() >= 1);
 }
+
+/******************************************************************************/
+/**
+ * An idle client still holds its last RESULT when its connection is lost (no WORK followed it);
+ * it sends it once more on the next connection, marked so in its head, and the server counts it
+ * as a duplicate of a result it has: its batch has closed. Guards against a "lost" late return
+ * counted, and warned about, for every idle client that reconnects.
+ */
+TEST_CASE(
+    "GPeerClientT: a result sent once more after a loss is a duplicate at the server",
+    "[courtier][peer][client]"
+) {
+    const auto evaluations = std::make_shared<Evaluations>();
+    const auto watch = std::make_shared<GInProcessPeerWatch>();
+    GWorld world;
+    const auto client = world.client(
+        GPeerClientOptions{.name = "idle client", .mode = BIN},
+        evaluations,
+        0ms,
+        watch,
+        AS_IS
+    );
+    auto items = makeBatch(1);
+    REQUIRE(world.runBatch(items));
+    REQUIRE(eventually([&] { return world.shell().parkedCount() == 1; })); // its next PULL waits
+    watch->last()->sever();
+    REQUIRE(eventually([&] { return client->resultsResent() == 1; }));
+    REQUIRE(eventually([&] { return world.shell().lateDuplicateCount() == 1; }));
+    CHECK(world.shell().lateReturnDroppedCount() == 0);
+}

@@ -42,6 +42,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 
 // Boost headers go here
@@ -412,6 +413,13 @@ private:
             const auto executor = peer->executor();
             boost::asio::post(executor, [self = std::move(self), peer = std::move(peer)] {
                 self->parked_ = false;
+                if(self->stopping_ && not self->hooks_.check_server_stopped()) {
+                    // The session serves nothing any more (its connection closes), but the wake-up
+                    // stands for an item: it takes the item, which its lease gives back when the
+                    // session goes, and that wakes the next one
+                    std::ignore = self->hooks_.get_payload_item(self->wake_function_());
+                    return;
+                }
                 self->serve_(*peer);
             });
             return true;

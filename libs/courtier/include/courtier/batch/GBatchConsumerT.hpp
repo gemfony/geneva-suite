@@ -53,6 +53,7 @@
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
 #include "common/GProviderT.hpp"
+#include "common/GScopeExitT.hpp"
 #include "common/GSettings.hpp"
 #include "common/GStopwatch.hpp"              // GStopwatch, the time of a batch
 #include "common/concurrency/GThreadPool.hpp" // the one evaluation thread
@@ -91,7 +92,10 @@ namespace Gem::Courtier::Batch {
  * and number of results (a batch that mixes them is refused); pack(); the problem constants (once
  * if they are static); the backend's evaluate(), timed as one window that every item reports as
  * its processing time, and called once more if it throws; unpack(), where an item the backend
- * wrote a failure for fails alone.
+ * wrote a failure for fails alone. A batch that cannot be evaluated -- its backend cannot be made,
+ * its items do not fit together, or the backend's call fails twice -- fails each of its items with
+ * the reason, as the program backend fails an item: the consumer never throws to its submitter,
+ * whose policy decides about the items.
  *
  * @tparam processable_type The work-item type
  * @tparam scalar_type The element of the parameters and the results (float or double)
@@ -168,8 +172,8 @@ protected:
     /***************************************************************************/
     /**
      * @brief Queues the round's batch to the evaluation thread and waits until it has been
-     * evaluated. Safe to call from several threads at once; an exception thrown while the batch is
-     * evaluated is rethrown here, in the submitter.
+     * evaluated. Safe to call from several threads at once. A batch that cannot be evaluated
+     * comes back with its due items failed (evaluateOrFail_()).
      *
      * @param items The whole round's batch of work items, evaluated in place
      * @param policy The submitter's policy: a batch whose wait end is reached is not begun
@@ -274,7 +278,7 @@ private:
             return;
         }
         if(due_slots_.size() == items.size()) {
-            evaluateDue_(items);
+            evaluateOrFail_(items);
             return;
         }
 
@@ -282,20 +286,42 @@ private:
         for(const std::size_t slot : due_slots_) {
             due_items_.push_back(std::move(items[slot]));
         }
-        const auto move_back = [&] {
+        const Gem::Common::GScopeExitT move_back([&] {
             for(std::size_t k = 0; k < due_slots_.size(); ++k) {
                 items[due_slots_[k]] = std::move(due_items_[k]);
             }
             due_items_.clear();
-        };
+        });
+        evaluateOrFail_(std::span<item_ptr>(due_items_));
+    }
+
+    /***************************************************************************/
+    /**
+     * @brief Evaluates a batch of due items (evaluateDue_()). A batch that cannot be evaluated
+     * fails each of its items that is still due with the reason (failProcessing()), as an item
+     * fails that the backend reports a failure for; the submitter's policy then decides about it,
+     * as about any failed evaluation. Runs on the evaluation thread.
+     *
+     * @param items Non-null DO_PROCESS work items, evaluated in place
+     */
+    void evaluateOrFail_(std::span<item_ptr> items) {
+        const Gem::Common::GStopwatch evaluation;
+        failed_call_.reset(); // what a call of an earlier batch left
         try {
-            evaluateDue_(std::span<item_ptr>(due_items_));
+            evaluateDue_(items);
         }
         catch(...) {
-            move_back();
-            throw;
+            const std::string reason = "The batch could not be evaluated: " +
+                                       Gem::Common::describeException(std::current_exception());
+            for(const item_ptr &item : items) {
+                failProcessing(
+                    *item,
+                    reason,
+                    evaluation.elapsedSeconds(),
+                    failed_call_ ? &*failed_call_ : nullptr
+                );
+            }
         }
-        move_back();
     }
 
     /***************************************************************************/
@@ -359,7 +385,7 @@ private:
         // The batch is evaluated at once, so its time is one window that every item of the batch
         // reports as its processing time. A call that fails as a whole (it throws: a device that
         // was busy, a program that could not start) is made once more with fresh buffers; a second
-        // failure reaches the submitter.
+        // failure fails the items (evaluateOrFail_()).
         const Gem::Common::GStopwatch evaluation;
         try {
             backend_->evaluate(batch);

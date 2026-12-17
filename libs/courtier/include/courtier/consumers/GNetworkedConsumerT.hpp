@@ -61,6 +61,7 @@
 #include "common/GExceptions.hpp"    // GException (a refused time limit)
 #include "common/GLogger.hpp"        // GEM_LOGGER << ... << GEM_WARNING (late-return drop warning)
 #include "common/GMoveOnlyFunctionT.hpp"
+#include "common/GScopeExitT.hpp"
 #include "common/concurrency/GAgingStoreT.hpp" // the shared aging keyed+FIFO store (late-return facility)
 #include "common/concurrency/GMPMCQueueT.hpp"            // the list of parked callers
 #include "common/concurrency/GThreadSafeKeyedStoreT.hpp" // the per-session in-flight store (CheckoutLease)
@@ -616,7 +617,7 @@ protected:
             // served again.
             --b.pending;
             --total_pending_;
-            b.pending_copy[slot] = false;
+            setPendingCopy_locked(b, slot, false);
         }
         b.took[slot] = clock::now() - b.checked_out_at[slot];
 
@@ -839,7 +840,9 @@ protected:
             b.overdue_logged.assign(n, false);
             b.gave_up.assign(n, false);
             b.pending_copy.assign(n, false);
+            b.copy_free_at.assign(n, std::nullopt);
             b.started = start;
+            b.last_out = start;
             b.next_wait_line = start;
             // Select exactly the DO_PROCESS slots of the span for this batch: tag each with its
             // (batch_id, slot) correlation token (slot == span index) and mark it PENDING. Slots in any
@@ -879,6 +882,14 @@ protected:
             std::unique_lock<std::mutex> lk(mtx_);
             BatchState &b =
                 my_it->second; // stable across waits: std::map refs survive other ins/erase
+            // The batch leaves the active ones however this block is left: its borrowed span is
+            // about to leave dispatch_'s scope, and a later check-in must not write through it.
+            // Its still-PENDING slots leave the global counts with it. Runs with mtx_ held.
+            const Gem::Common::GScopeExitT deregister([this, &b, my_it] {
+                total_pending_ -= b.pending;
+                total_pending_copies_ -= b.pending_copies;
+                batches_.erase(my_it);
+            });
             while(true) {
                 if(b.done + b.given_up == b.target || stop_.load() || b.policy.wait_end.reached()) {
                     break; // the open slots of a batch whose wait has ended are outstanding
@@ -919,11 +930,9 @@ protected:
                 cv_done_.wait_until(lk, wake_at ? std::min(*wake_at, look_at) : look_at);
             }
             // Slots are already updated in place by checkin(); slots never reached DONE keep their
-            // original DO_PROCESS item (outstanding) for the round loop. Drop the still-PENDING slots
-            // from the global count and deregister the batch (its borrowed vector is about to leave
-            // dispatch_'s scope), so any very late checkin() for it becomes a no-op.
+            // original DO_PROCESS item (outstanding) for the round loop.
             //
-            // Before deregistering, retain a CLONE of each un-returned (outstanding) original, keyed by
+            // Before the batch is deregistered, retain a CLONE of each un-returned (outstanding) original, keyed by
             // its correlation id, in the store of the batch's submitter, so a slow-but-alive worker's
             // later return still has something to be applied to, and can be taken by that submitter
             // via getLateReturns() instead of dropped. Only when the submitter's policy keeps late
@@ -949,10 +958,7 @@ protected:
                                                : Gem::Courtier::DispatchState::NONE;
                     if(b.items[k] && (ds == Gem::Courtier::DispatchState::PENDING ||
                                       ds == Gem::Courtier::DispatchState::IN_FLIGHT)) {
-                        late->store.retain(
-                            b.items[k]->correlationId(),
-                            this->clone_item_(b.items[k])
-                        );
+                        this->retainOriginal_locked(*late, b.items[k]);
                     }
                 }
             }
@@ -993,9 +999,7 @@ protected:
                     it->second.noteBatchCompleted(b.evaluated);
                 }
             }
-            total_pending_ -= b.pending;
-            batches_.erase(my_it);
-            // A batch of the submitter retired: the store's epoch advances, which bounds its
+            // A batch of the submitter retires: the store's epoch advances, which bounds its
             // retained originals by the cap, the oldest first (nothing ages out: there is no age
             // limit). Parked entries evicted here are genuine drops -> record them.
             if(late != nullptr) {
@@ -1082,9 +1086,10 @@ private:
             }
         }
         if(not orig || late == nullptr) {
-            if(expected_duplicates_.contains(id)) {
-                // Another hand-out of its item returned in time; the item stays remembered, as
-                // more than one copy of it may still come
+            if(expected_duplicates_.contains(id) || frame.resent()) {
+                // Another hand-out of its item returned in time (the item stays remembered, as
+                // more than one copy of it may still come), or a client sent the result once more
+                // on a new connection: its first sending was read
                 ++n_late_duplicates_;
                 return;
             }
@@ -1208,9 +1213,15 @@ private:
         std::vector<bool> overdue_logged;     ///< Per-slot: whether its overdue line was written
         std::vector<bool> gave_up;            ///< Per-slot: whether it was given up
         std::vector<bool> pending_copy;     ///< Per-slot: pending as a copy, its original still out
+        std::size_t pending_copies = 0;     ///< The slots pending as copies
         std::deque<std::size_t> copy_queue; ///< The slots pending as copies, oldest first
-        /// Per-slot: when the next line about the wait for it is due, once its copies are used up
+        /**
+         * Per-slot: since when its pending copy could have gone to another client -- no item that
+         * had not left yet was pending, as those go first (not set: not yet)
+         */
+        std::vector<std::optional<clock::time_point>> copy_free_at;
         clock::time_point started;        ///< When the batch was registered
+        clock::time_point last_out;       ///< Its latest hand-out (its registration before one)
         clock::time_point next_wait_line; ///< When the next line about the wait may be written
         clock::duration wait_line_interval{
             0
@@ -1337,7 +1348,7 @@ private:
         item_ptr clone;
         --b.pending;
         --total_pending_;
-        b.pending_copy[k] = false;
+        setPendingCopy_locked(b, k, false);
         try {
             clone = this->clone_item_(b.items[k]);
         }
@@ -1354,6 +1365,7 @@ private:
         }
         b.items[k]->setDispatchState(Gem::Courtier::DispatchState::IN_FLIGHT);
         b.checked_out_at[k] = clock::now();
+        b.last_out = b.checked_out_at[k];
         if(not b.first_out_at[k]) {
             b.first_out_at[k] = b.checked_out_at[k];
         }
@@ -1415,6 +1427,29 @@ private:
 
     /***************************************************************************/
     /**
+     * @brief Marks slot @p k of batch @p b as pending as a copy, or no longer, and keeps the counts
+     * of pending copies (of the batch and of all batches) with it. A copy that becomes pending has
+     * not been free for another client yet. Caller holds mtx_.
+     * @param b The batch @param k The slot @param pending Whether it is pending as a copy now
+     */
+    void setPendingCopy_locked(BatchState &b, std::size_t k, bool pending) {
+        if(b.pending_copy[k] == pending) {
+            return;
+        }
+        b.pending_copy[k] = pending;
+        if(pending) {
+            ++b.pending_copies;
+            ++total_pending_copies_;
+            b.copy_free_at[k].reset();
+        }
+        else {
+            --b.pending_copies;
+            --total_pending_copies_;
+        }
+    }
+
+    /***************************************************************************/
+    /**
      * @brief Flips a slot IN_FLIGHT -> PENDING (a put-back) within batch @p b and rewinds its cursor
      * so checkout re-finds it. Caller holds mtx_.
      * @param b The batch owning the slot
@@ -1441,7 +1476,7 @@ private:
         ++total_pending_;
         if(as_copy) {
             // Served after the items that have not left yet (checkout_locked())
-            b.pending_copy[slot] = true;
+            setPendingCopy_locked(b, slot, true);
             b.copy_queue.push_back(slot);
             return true;
         }
@@ -1486,8 +1521,9 @@ private:
     /**
      * @brief The words of a wait line (waitLine_locked()). Caller holds mtx_.
      * @param b The batch @param now The current time @param limit Its limit, if it has one
-     * @param n_open Its open items @param n_overdue Those overdue @param n_used_up Those overdue
-     *        with their copies used up @param longest_out The longest time an open item is out
+     * @param n_open Its open items @param n_waiting Those that wait for a client (not handed out,
+     *        or put back) @param n_overdue Those overdue @param n_used_up Those overdue with
+     *        their copies used up @param longest_out The longest time an open item is out
      * @return The line
      */
     [[nodiscard]] std::string describeWait_locked(
@@ -1495,6 +1531,7 @@ private:
         clock::time_point now,
         std::optional<clock::duration> limit,
         std::size_t n_open,
+        std::size_t n_waiting,
         std::size_t n_overdue,
         std::size_t n_used_up,
         std::chrono::duration<double> longest_out
@@ -1503,7 +1540,11 @@ private:
         line << "A batch of " << b.target << " items still waits after "
              << std::chrono::duration<double>(now - b.started).count() << " s: " << b.evaluated
              << " evaluated, " << (b.done - b.evaluated) << " with an error, " << n_open
-             << " open (the longest out for " << longest_out.count() << " s)";
+             << " open (" << n_waiting << " of them wait for a client, the longest out for "
+             << longest_out.count() << " s)";
+        if(const std::optional<std::size_t> clients = this->connectedClients()) {
+            line << ", " << *clients << " client(s) connected";
+        }
         if(limit) {
             line << ", " << n_overdue << " of them overdue (limit "
                  << std::chrono::duration<double>(*limit).count() << " s";
@@ -1527,7 +1568,9 @@ private:
 
     /**
      * @brief Writes the one line of batch @p b about its wait, when one is due: with a limit once
-     * an open item is overdue, without one once the batch has waited FIRST_LINE_WITHOUT_LIMIT;
+     * an open item is overdue, or once items wait for a client and none of the batch has gone out
+     * for one limit (no client takes them: the clients are gone or all busy), without one once the
+     * batch has waited FIRST_LINE_WITHOUT_LIMIT;
      * then at an interval that doubles from the limit (at least a second), or from
      * FIRST_LINE_WITHOUT_LIMIT, up to LONGEST_LINE_INTERVAL, so that a long wait writes few lines.
      * Caller holds mtx_.
@@ -1541,6 +1584,7 @@ private:
             return b.next_wait_line;
         }
         std::size_t n_open = 0;
+        std::size_t n_waiting = 0;
         std::size_t n_overdue = 0;
         std::size_t n_used_up = 0;
         std::chrono::duration<double> longest_out{0};
@@ -1552,6 +1596,8 @@ private:
                 continue;
             }
             ++n_open;
+            n_waiting +=
+                ds == Gem::Courtier::DispatchState::PENDING && not b.pending_copy[k] ? 1 : 0;
             if(const auto &first_out = b.first_out_at[k]) {
                 longest_out =
                     std::max<std::chrono::duration<double>>(longest_out, now - first_out.value());
@@ -1562,10 +1608,29 @@ private:
                 n_used_up += b.copies[k] >= b.policy.max_copies ? 1 : 0;
             }
         }
-        if(limit ? n_overdue == 0 : now - b.started < FIRST_LINE_WITHOUT_LIMIT) {
-            return limit ? std::nullopt : std::optional(b.started + FIRST_LINE_WITHOUT_LIMIT);
+        if(not limit && now - b.started < FIRST_LINE_WITHOUT_LIMIT) {
+            return b.started + FIRST_LINE_WITHOUT_LIMIT;
         }
-        GEM_LOGGER << describeWait_locked(b, now, limit, n_open, n_overdue, n_used_up, longest_out)
+        if(limit && n_overdue == 0) {
+            // Items that wait for a client while nothing of the batch has gone out for one limit
+            const auto idle_at = b.last_out + *limit;
+            if(n_waiting == 0) {
+                return std::nullopt;
+            }
+            if(now < idle_at) {
+                return idle_at;
+            }
+        }
+        GEM_LOGGER << describeWait_locked(
+                          b,
+                          now,
+                          limit,
+                          n_open,
+                          n_waiting,
+                          n_overdue,
+                          n_used_up,
+                          longest_out
+                      )
                    << '\n'
                    << GEM_LOGGING;
         ++n_wait_logs_;
@@ -1695,16 +1760,25 @@ private:
             if(b.items[k] && b.pending_copy[k] &&
                (b.policy.on_copies_used_up == Gem::Courtier::OnCopiesUsedUp::GIVE_UP ||
                 b.policy.overdue_after)) {
-                // A copy that no other client has taken within one more limit (only the holder
-                // asks) is withdrawn where the item is to be given up after its copies: the
-                // original is still out, and the item is treated as one whose copy is used up.
+                // A copy that no other client has taken within one more limit after it could have
+                // (only the holder asks) is withdrawn where the item is to be given up after its
+                // copies: the original is still out, and the item is treated as one whose copy is
+                // used up. It could go out once no item that has not left yet is pending, since
+                // those go first; until then the wait looks again within WaitEnd::POLL_INTERVAL.
                 // Under WAIT the copy stays pending for a client that comes later.
-                const auto withdraw_at = b.checked_out_at[k] + 2 * limit;
+                if(not b.copy_free_at[k] && total_pending_ == total_pending_copies_) {
+                    b.copy_free_at[k] = now;
+                }
+                const std::optional<clock::time_point> free_at = b.copy_free_at[k];
+                if(not free_at) {
+                    continue;
+                }
+                const auto withdraw_at = *free_at + limit;
                 if(now < withdraw_at) {
                     sooner(withdraw_at);
                     continue;
                 }
-                b.pending_copy[k] = false;
+                setPendingCopy_locked(b, k, false);
                 b.items[k]->setDispatchState(Gem::Courtier::DispatchState::IN_FLIGHT);
                 --b.pending;
                 --total_pending_;
@@ -1825,8 +1899,9 @@ private:
 
     std::map<batch_key_t, BatchState> batches_; ///< All currently-active batches, keyed by batch_id
     batch_key_t next_batch_id_ = 0;             ///< Monotonic batch_id source (masked to 40 bits)
-    batch_key_t last_served_batch_ = 0; ///< Round-robin cursor across batches (for fairness)
-    std::size_t total_pending_ = 0;     ///< Slots PENDING across ALL batches (cv predicate)
+    batch_key_t last_served_batch_ = 0;    ///< Round-robin cursor across batches (for fairness)
+    std::size_t total_pending_ = 0;        ///< Slots PENDING across ALL batches (cv predicate)
+    std::size_t total_pending_copies_ = 0; ///< Of those, the slots pending as copies
     /**
      * The callers parked by checkoutOrPark(), each as its wake function. Pushed under mtx_,
      * popped without it (see announceWork_()).
@@ -1849,6 +1924,32 @@ private:
     };
     /// The late returns of each submitter that keeps them
     std::map<Gem::Courtier::SUBMISSION_UUID_TYPE, LateStore> late_stores_;
+
+    /**
+     * @brief Retains a clone of the outstanding original @p item in @p late, keyed by its
+     * correlation id, so that its late return can be applied to it. An original that cannot be
+     * cloned (its clone() throws, or memory runs out) is not retained: its late return will be
+     * dropped, so it is counted as one dropped now and logged; the batch ends normally. Caller
+     * holds mtx_.
+     * @param late The store of the batch's submitter @param item The outstanding original
+     */
+    void retainOriginal_locked(LateStore &late, const item_ptr &item) {
+        item_ptr clone;
+        try {
+            clone = this->clone_item_(item);
+        }
+        catch(...) {
+            GEM_LOGGER << "The outstanding work item with the id " << item->correlationId()
+                       << " could not be cloned to keep for its late return: "
+                       << Gem::Common::describeException(std::current_exception()) << '\n'
+                       << "Its late return will be dropped." << '\n'
+                       << GEM_WARNING;
+            recordLateDrop_locked(1);
+            return;
+        }
+        late.store.retain(item->correlationId(), std::move(clone));
+    }
+
     std::uint64_t late_dropped_count_ =
         0; ///< Total late items dropped (see lateReturnDroppedCount()) -- observable
 

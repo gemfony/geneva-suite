@@ -106,6 +106,9 @@ struct GFrameHead {
             archiveNamed(ar, "tag", tag);
             archiveNamed(ar, "outcome", outcome);
         }
+        if(kind == GFrameKind::RESULT) {
+            archiveNamed(ar, "resent", resent);
+        }
         else if(kind == GFrameKind::HELLO) {
             archiveNamed(ar, "build", build);
             archiveNamed(ar, "program", program);
@@ -122,6 +125,7 @@ struct GFrameHead {
     std::string program;               ///< HELLO: the identity of the server's program ("": none)
     std::uint64_t keep_alive{0};       ///< HELLO: the keep-alive interval in ms (0: none)
     std::string release;               ///< HELLO: the server's Geneva release ("": not named)
+    bool resent{false}; ///< RESULT: sent once more on a new connection (resentMessage())
 };
 
 /******************************************************************************************/
@@ -247,6 +251,15 @@ public:
     /** @brief @return The outcome of a WORK or a RESULT (default-constructed otherwise) */
     [[nodiscard]] const GProcessingOutcome &outcome() const noexcept {
         return head_.outcome;
+    }
+
+    /** @brief Marks a RESULT as sent once more on a new connection (resentMessage()) */
+    void markResent() noexcept {
+        head_.resent = true;
+    }
+    /** @brief @return Whether a RESULT was sent once more on a new connection */
+    [[nodiscard]] bool resent() const noexcept {
+        return head_.resent;
     }
 
     /**
@@ -603,6 +616,34 @@ std::string_view frameHeadFromString(
             << Gem::Common::describeException(std::current_exception()) << '\n'
         );
     }
+}
+
+/******************************************************************************/
+/**
+ * @brief A RESULT message as a client sends it once more on a new connection: its head marked
+ * (GCommandContainerT::resent()), its payload as it was. Only the head is read and written again;
+ * the payload, which may hold a large work item, is copied as bytes. The server counts such a
+ * RESULT that finds no slot and no retained original as a duplicate, since its first sending may
+ * have been read.
+ *
+ * @tparam processable_type The payload type of the command container
+ * @param message A RESULT message
+ * @param ser_mode The serialization format the message was produced with
+ * @return The marked message
+ * @throws GException if the head cannot be read
+ */
+template <typename processable_type>
+std::string resentMessage(std::string_view message, Gem::Common::SerializationMode ser_mode) {
+    GCommandContainerT<processable_type> frame{GFrameKind::NONE};
+    const std::string_view payload = frameHeadFromString(message, frame, ser_mode);
+    frame.markResent();
+    const std::string head = frame.headToString(ser_mode);
+    std::string marked;
+    marked.reserve(4 + head.size() + payload.size());
+    Gem::Weft::appendLittleEndian(marked, Gem::Common::narrow<std::uint32_t>(head.size()));
+    marked += head;
+    marked += payload;
+    return marked;
 }
 
 /******************************************************************************/

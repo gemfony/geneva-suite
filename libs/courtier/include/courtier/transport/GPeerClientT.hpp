@@ -154,7 +154,9 @@ struct GPeerClientOptions {
  * removes the oldest PULL and every RESULT before it. When a connection is lost (a peer that was
  * opened and ends without RUN_ENDED and without a halt), the PULLs leave the list, the client
  * connects again and sends the RESULTs on the list once more after the HELLO. A result that
- * arrives twice is dropped by the server. When the client ends, what is on the list is dropped.
+ * arrives twice is dropped by the server, and one sent once more carries a mark in its head
+ * (resentMessage()), so that the server counts it as a duplicate where its batch has closed. When
+ * the client ends, what is on the list is dropped.
  *
  * Stop request. A stop request (a batch system's warning, Gem::Common::stopRequested()) is the
  * client's own halt (GBaseClientT::halt()): it takes no new work. An evaluation that fails while a
@@ -191,7 +193,7 @@ struct GPeerClientOptions {
  * is longer than the transport carries, is returned as failed in the same way.
  *
  * Threads. The io thread runs the connection's handlers and keeps every book; it neither decodes
- * nor encodes an item. A message is decoded on a strand of the compute pool (one at a time, in
+ * nor encodes an item (it rewrites only the head of a RESULT it sends once more). A message is decoded on a strand of the compute pool (one at a time, in
  * order), an item is evaluated on the pool -- at most m (parallelEvaluations) at a time, the rest
  * held, up to the depth n (prefetchDepth) -- and its RESULT is encoded there and handed back to the
  * io thread. With m below n the pool has one thread more than m, so that an item held ahead is
@@ -283,9 +285,10 @@ private:
 
     /** @brief A message sent and not seen answered (see the class comment) */
     struct Entry {
-        GMessage bytes;    ///< The message, shared with the transport
-        bool pull = false; ///< A PULL; otherwise a RESULT
-        bool sent = false; ///< It has been handed to a connection
+        GMessage bytes;      ///< The message, shared with the transport
+        bool pull = false;   ///< A PULL; otherwise a RESULT
+        bool sent = false;   ///< It has been handed to a connection
+        bool marked = false; ///< A RESULT whose head says that it is sent once more
     };
 
     /** @brief A message as the decode strand hands it to the io thread */
@@ -683,6 +686,14 @@ private:
         for(auto &entry : unanswered_) { // only RESULTs: the PULLs left at the loss
             if(entry.sent) {
                 n_results_resent_.fetch_add(1);
+                if(not entry.marked) {
+                    // The server may have read it on the lost connection: its head says so, and
+                    // the server counts it as a duplicate where it finds nothing to apply it to
+                    entry.bytes = makeMessage(
+                        Gem::Courtier::resentMessage<processable_type>(*entry.bytes, options_.mode)
+                    );
+                    entry.marked = true;
+                }
             }
             this->send_(entry);
         }
