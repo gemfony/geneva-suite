@@ -63,6 +63,9 @@ GENEVA_DECLARE_MODULE(GImageIndividual
 	SOURCES GImageIndividual.cpp
 	GLUE    GImageIndividualModule.cpp)
 
+# The file name of the module, for the files that name it beside the program
+SET ( GIMAGE_MODULE_FILE libGImageIndividual${CMAKE_SHARED_MODULE_SUFFIX} )
+
 # (2) The thin program -> loads the problem module at runtime. It names only the flat-genome base and the
 # loaded factory; the image I/O (target load + PNG output via GImageHelperFunctions.cpp) and the host-side
 # render math stay here (a generic optimizer cannot provide the image monitor / target). ENABLE_EXPORTS so a
@@ -110,6 +113,14 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/GCUD
 ADD_CUSTOM_COMMAND ( TARGET ${EXECUTABLENAME} POST_BUILD
 	COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/GImageAdaption.json
 		${CMAKE_CURRENT_BINARY_DIR}/config/GImageAdaption.json )
+# The directory the external post-optimizer links into each run directory (README, "External
+# post-optimization"): the configuration of the external run, this program's with a short
+# evolutionary algorithm and without images (after the adaption file has joined the configuration),
+# and links to the kernels, the pictures and the module beside the program
+GEM_MATERIALIZE_CONFIG_VARIANT ( ${EXECUTABLENAME} ${CMAKE_CURRENT_BINARY_DIR}/post-optimization
+	${CMAKE_CURRENT_SOURCE_DIR}/post-optimization/config-overrides.json
+	INSTALL ${INSTALL_PREFIX_DATA}/examples/GCUDAWorker/post-optimization
+	LINK kernels pictures ${GIMAGE_MODULE_FILE} )
 
 # Device-free end-to-end test: the launcher loads the module and optimizes the loaded individual on the CPU
 # (--consumer threads uses the individual's own evaluate()). This exercises the module load (individual +
@@ -144,7 +155,6 @@ GEM_TEST_SIZE(GCUDAWorker_CPU M)
 # the target image by absolute path, so it is written from its template twice: here for the build
 # tree, and at installation for the installed example (the prefix of "cmake --install --prefix" and
 # DESTDIR included).
-SET ( GIMAGE_MODULE_FILE libGImageIndividual${CMAKE_SHARED_MODULE_SUFFIX} )
 SET ( META_SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/meta-optimization )
 SET ( META_CONFIG ${CMAKE_CURRENT_BINARY_DIR}/meta-optimization/config )
 SET ( GCUDAWORKER_DIR ${CMAKE_CURRENT_BINARY_DIR} )
@@ -222,6 +232,26 @@ IF ( GEM_MPI_CONSUMER_ENABLED )
 		LABELS "geneva;example" PROCESSORS 4
 		FAIL_REGULAR_EXPRESSION "no target image is loaded;Best fitness: 0[\r\n]" )
 	GEM_TEST_SIZE(GCUDAWorker_NetworkedClient M)
+ENDIF ()
+
+# A networked run with the external post-optimization on the device: a websocket server and one
+# client, processes of their own (libs/courtier/docprograms/runServerAndClients.sh). The client
+# evaluates each candidate on the CPU and improves it by a run of this program with --consumer batch
+# on the device, which hands its best back; the server's run ends with a result. Two candidates in
+# one iteration; registered where this host has a CUDA device.
+IF ( GEM_CUDA_DEVICE_FOUND )
+	FILE ( WRITE ${_test_settings}/ea-post-optimization.json
+		"{ \"max_iterations\": { \"value\": 1 }, \"population\": { \"size\": { \"value\": 2 }, \"n_parents\": { \"value\": 1 } } }\n" )
+	ADD_TEST ( NAME GCUDAWorker_ExternalPostOptimization
+		COMMAND ${PROJECT_SOURCE_DIR}/libs/courtier/docprograms/runServerAndClients.sh
+			$<TARGET_FILE:${EXECUTABLENAME}> websocket 1 - --module $<TARGET_FILE:GImageIndividual>
+			--external_post_optimization
+			-a "ea(settings=${_test_settings}/ea-post-optimization.json, adaption=config/GImageAdaption.json)"
+		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} )
+	SET_TESTS_PROPERTIES ( GCUDAWorker_ExternalPostOptimization PROPERTIES
+		LABELS "geneva;example" PROCESSORS 2 TIMEOUT 600
+		FAIL_REGULAR_EXPRESSION "failed with;ends early;without a result" )
+	GEM_TEST_SIZE ( GCUDAWorker_ExternalPostOptimization L )
 ENDIF ()
 
 INSTALL ( TARGETS ${EXECUTABLENAME} GImageIndividual

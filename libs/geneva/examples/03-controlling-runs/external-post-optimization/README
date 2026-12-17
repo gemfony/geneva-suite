@@ -1,0 +1,55 @@
+This example shows a distributed local optimization: every individual a client
+evaluates is improved there by an optimization of its own, in an external
+Geneva program, and goes back to the server changed. A client that changes the
+individual it was sent returns the whole individual, not only its fitness, so
+the server holds the parameters its results belong to.
+
+The program minimizes the library's GFunctionIndividual (a parabola by default,
+config/GFunctionIndividual.json) with an evolutionary algorithm. With
+--external_post_optimization it registers a GExternalPostOptimizer with the
+individuals' factory, configured in config/GExternalPostOptimizer.json. Like
+every post-processor it travels with its individual, so it runs where the
+individual is evaluated -- on a client in a networked run. For every evaluated
+individual it
+
+  - writes the individual into a run directory of its own below
+    ./post-optimization-runs (the setting run_directory), removed afterwards;
+  - links the entries of ./post-optimization (template_directory) into it: its
+    config/ is this program's configuration with a short evolutionary algorithm
+    (10 iterations, post-optimization/config-overrides.json in the sources);
+  - starts the external program there, in its own process with its own
+    consumer: this program again (program, a path relative to the working
+    directory of the client), with --consumer threads (options) and the two
+    options with which any Geneva program starts from a given individual and
+    hands back its best,
+
+      --start_individual <file>   the run starts from this individual
+      --best_individual <file>    the run writes its best individual here
+
+  - and gives the individual the parameters and the fitness of the program's
+    best.
+
+A program that fails, is ended (the settings time_limit and
+output_silence_limit, a stop request) or hands back no usable best makes the
+evaluation fail: the individual keeps its parameters and is reported as failed;
+on a client that ends at a stop request it is not returned at all.
+
+  ./GExternalPostOptimization                               without post-optimization
+  ./GExternalPostOptimization --external_post_optimization  every evaluated individual is improved
+
+and distributed, a server and its clients, started in this directory (the
+clients find the program and post-optimization/ relative to it):
+
+  ./GExternalPostOptimization --consumer websocket --external_post_optimization
+  ./GExternalPostOptimization --consumer websocket --client
+
+At its end the program evaluates its best individuals once more and checks that
+each has the fitness it came back with.
+
+The external program may be any Geneva program that knows the individual's
+class; with --consumer batch it evaluates on the client's GPU, so that cluster
+nodes with GPUs of their own are used where the individuals are. The example
+cuda-worker (05-gpu) does this for the Mona-Lisa problem
+(GCUDAWorker --external_post_optimization). The example post-processing shows
+the same idea within the process that evaluates, with an evolutionary
+algorithm of its own.

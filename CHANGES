@@ -12,6 +12,11 @@
   keys reclaim_lease, give_up_window and late_return_max_age are gone. A client ends
   client_end_grace after the end of the run (exit code 0, also under MPI); an external program can
   be ended by an output_silence_limit. Details: docs/CHANGES-2.0.md, section 5.
+- A client may return a changed individual: GExternalPostOptimizer improves each evaluated
+  individual by a run of an external Geneva program in its own process and consumer (e.g. the
+  client's GPU), which starts from it (--start_individual) and hands its best back
+  (--best_individual). Example 03-controlling-runs/external-post-optimization; GCUDAWorker
+  --external_post_optimization.
 
 //------------------------------------------------------------------------------------------------------
 * Version 2.0.0-beta1 "Puente de Santiago" - December 15, 2026
