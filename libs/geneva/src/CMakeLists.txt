@@ -40,6 +40,7 @@ SET ( OPTIMIZATIONSOURCES
     oa/GRecordingMonitor.cpp
     oa/GPluggableOptimizationMonitors.cpp
     oa/GPostProcessorT.cpp
+    oa/GExternalPostOptimizer.cpp
     oa/GOptimizationAlgorithmBase.cpp
     oa/GBuiltinAlgorithms.cpp
     oa/GLineSearch.cpp
@@ -67,6 +68,7 @@ SET ( OPTIMIZATIONSOURCES
 	genome/GGenome.cpp
 	genome/GGenomeFixedSizePriorityQueue.cpp
 	genome/GConstraint.cpp
+	genome/GIndividualFile.cpp
 	# A benchmarking / testing individual (its fitness just sleeps, its genome is transport ballast; it owns
 	# its config parsing instead of going through GIndividualFactoryT). It is compiled into the library so that a
 	# program of a user, who finds Geneva with find_package, can measure the overhead of a consumer with it;

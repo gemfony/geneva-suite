@@ -44,6 +44,7 @@
 #include "geneva/GenevaHelperFunctions.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeFixedSizePriorityQueue.hpp"
+#include "geneva/genome/GIndividualFile.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
 #include "geneva/oa/GOAFactoryT.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
@@ -77,6 +78,8 @@ GOptimizer::GOptimizer() = default;
 GOptimizer::GOptimizer(const GOptimizationDescription &description)
   : copy_best_individuals_only_(description.copyBestIndividualsOnly())
   , cp_file_(description.checkpointFile())
+  , start_individual_file_(description.startIndividualFile())
+  , best_individual_file_(description.bestIndividualFile())
   , cl_algorithms_(description.algorithms())
   , cl_algorithms_source_(description.algorithmsSource()) {
     if(const auto individual = description.loadedIndividual()) {
@@ -411,6 +414,11 @@ GOptimizer &GOptimizer::optimize_() {
     std::uint32_t const first_algorithm_offset = this->prepareInitialPopulation();
     this->runAlgorithmChain(first_algorithm_offset);
 
+    // --best_individual: the best of a run with a result, for the program that started this one
+    if(best_individual_file_ and not seeds_.empty()) {
+        Genome::writeIndividualFile(*best_individual_file_, *this->getBestGlobalIndividual_());
+    }
+
     // The final report names every algorithm of the chain that ended early
     if(not early_ends_.empty()) {
         Gem::Common::GErrorStreamer report;
@@ -484,10 +492,13 @@ void GOptimizer::ensureAlgorithmPresent() {
 
 /******************************************************************************/
 /**
- * @brief Loads a checkpoint into the first algorithm, or fills the population from the content creator.
+ * @brief Loads a checkpoint into the first algorithm, or the start individual, or fills the
+ * population from the content creator.
  *
  * A checkpoint brings the whole population: the individuals registered with this object are then
- * dropped, as they belong to the start of a new run.
+ * dropped, as they belong to the start of a new run. The individual of --start_individual comes
+ * first among the start individuals, and the first algorithm fills its population from them: a run
+ * that starts from a given individual searches around it, so the content creator is not asked.
  *
  * Returns the iteration offset for the FIRST algorithm only (0, or the one a checkpoint resume
  * gives); every subsequent algorithm in the chain starts at iteration 0 so it gets its
@@ -498,6 +509,11 @@ void GOptimizer::ensureAlgorithmPresent() {
  *         checkpoint's last iteration when resuming from a checkpoint)
  */
 std::uint32_t GOptimizer::prepareInitialPopulation() {
+    Gem::Common::checkThat(
+        not(cp_file_ and start_individual_file_),
+        "A run starts either from a checkpoint or from an individual (--start_individual), not "
+        "from both"
+    );
     this->validateCheckpointFitsFirstAlgorithm();
 
     // Load the checkpoint file or create individuals from the content creator
@@ -511,7 +527,12 @@ std::uint32_t GOptimizer::prepareInitialPopulation() {
         return algorithms_cnt_[0]->iteration() + 1;
     }
 
-    this->fillPopulationFromContentCreator();
+    if(start_individual_file_) {
+        seeds_.insert(seeds_.begin(), Genome::readIndividualFile(*start_individual_file_));
+    }
+    else {
+        this->fillPopulationFromContentCreator();
+    }
     this->checkIndividualRegistered();
     this->checkIndividualHasParameters();
     return 0;

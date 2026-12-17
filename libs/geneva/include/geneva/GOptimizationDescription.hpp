@@ -114,7 +114,8 @@ parseAlgorithmList(const std::string &value, const std::string &source = "-a");
  *  - what Geneva takes from a module (an individual, optimization algorithms, evaluation
  *    marshallers) and the module of the individual; the consumer modules of GGenome
  *    (consumerModules());
- *  - the options -a, --checkpoint and --gpu_random_numbers;
+ *  - the options -a, --checkpoint, --start_individual, --best_individual and
+ *    --gpu_random_numbers;
  *  - once the role of the process is known: the random number factory, GPU random numbers on the
  *    submitter if they are chosen, and the check that every polymorphic type is archivable.
  *
@@ -144,7 +145,7 @@ public:
     /** @brief Geneva's consumer modules @return consumerModules() */
     [[nodiscard]] std::optional<Gem::Courtier::GConsumerModules> consumerModules() const override;
     /**
-     * @brief -a, --checkpoint and --gpu_random_numbers
+     * @brief -a, --checkpoint, --start_individual, --best_individual and --gpu_random_numbers
      * @param gpb The launcher's parser
      * @throws GException if the module named by --individual carries no individual
      */
@@ -174,6 +175,16 @@ public:
      * @return Its path; not set if none is named
      */
     [[nodiscard]] const std::optional<std::filesystem::path> &checkpointFile() const;
+    /**
+     * @brief The individual the run starts from, named with --start_individual
+     * @return Its file; not set if none is named
+     */
+    [[nodiscard]] const std::optional<std::filesystem::path> &startIndividualFile() const;
+    /**
+     * @brief The file the best individual of the run is written to, named with --best_individual
+     * @return The file; not set if none is named
+     */
+    [[nodiscard]] const std::optional<std::filesystem::path> &bestIndividualFile() const;
     /**
      * @brief Whether only the best individuals pass from one algorithm to the next
      * @return The key copy_best_individuals_only
@@ -210,7 +221,9 @@ private:
     std::optional<std::string> cl_algorithms_; ///< -a, as given
     std::optional<std::string> file_algorithms_;      ///< The key optimization_algorithms, as given
     std::optional<std::filesystem::path> checkpoint_; ///< The key checkpoint, --checkpoint
-    LoadedModule taken_;                              ///< What the modules contributed
+    std::optional<std::filesystem::path> start_individual_; ///< --start_individual
+    std::optional<std::filesystem::path> best_individual_;  ///< --best_individual
+    LoadedModule taken_;                                    ///< What the modules contributed
 };
 
 /******************************************************************************/
