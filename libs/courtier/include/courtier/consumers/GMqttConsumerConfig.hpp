@@ -95,7 +95,7 @@ struct GMqttConsumerConfig : GNetworkedConsumerConfig {
     Gem::Common::GHmsDuration ping_interval{CONSUMER_PING_INTERVAL};
     /// Client: n, how many work items it holds at once (see GWebsocketConsumerConfig)
     std::size_t client_prefetch_depth = 1;
-    /// Client: m, how many of them it evaluates at the same time; from 1 to clientPrefetchDepth
+    /// Client: m, how many of them it evaluates at the same time; from 1 to client_prefetch_depth
     std::size_t client_parallel_evaluations = 1;
     /**
      * Client: seconds it tries to reach a server before its first contact with one (0: for as
@@ -142,7 +142,8 @@ struct GMqttConsumerConfig : GNetworkedConsumerConfig {
                     &config_type::n_threads,
                     "The number of threads the server's sessions run on (0: as many as the "
                     "hardware threads assigned to the process)"
-                ),
+                )
+                    .formerly("nThreads"),
                 setting(
                     "ping_interval",
                     &config_type::ping_interval,
@@ -160,7 +161,8 @@ struct GMqttConsumerConfig : GNetworkedConsumerConfig {
                     "n: how many work items a client holds at once -- the one(s) being evaluated "
                     "and those fetched ahead (how many it evaluates at once: "
                     "--parallel_evaluations)"
-                ),
+                )
+                    .formerly("clientPrefetchDepth"),
                 setting(
                     "parallel_evaluations",
                     &config_type::client_parallel_evaluations,

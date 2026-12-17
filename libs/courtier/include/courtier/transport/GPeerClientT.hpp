@@ -86,7 +86,7 @@ struct GPeerClientOptions {
     std::size_t prefetch_depth = 1;
     /**
      * m: how many of the items it holds the client evaluates at the same time; between 1 and
-     * prefetchDepth, else the client is refused when it is built
+     * prefetch_depth, else the client is refused when it is built
      */
     std::size_t parallel_evaluations = 1;
     /**
@@ -117,7 +117,6 @@ struct GPeerClientOptions {
      * so that the job ends with 0. Empty: nothing.
      */
     std::function<void()> before_leaving_process;
-    // NOLINTEND(readability-identifier-naming)
 };
 
 /******************************************************************************/
@@ -181,8 +180,8 @@ struct GPeerClientOptions {
  * close request) the client waits for its evaluations without end, since their results are still
  * wanted. One timer on the io thread (the halt poll's, which an ending client no longer needs).
  *
- * Limits. A client that has had no contact within GPeerClientOptions::firstContactLimit, or none
- * again within GPeerClientOptions::reconnectLimit of the end of the last connection with contact,
+ * Limits. A client that has had no contact within GPeerClientOptions::first_contact_limit, or none
+ * again within GPeerClientOptions::reconnect_limit of the end of the last connection with contact,
  * gives up (a terminal error); an open connection is not held against them. A connector that cannot
  * connect again (GConnectorI::reconnectable()) gets one attempt and one connection.
  *
@@ -194,8 +193,8 @@ struct GPeerClientOptions {
  *
  * Threads. The io thread runs the connection's handlers and keeps every book; it neither decodes
  * nor encodes an item (it rewrites only the head of a RESULT it sends once more). A message is decoded on a strand of the compute pool (one at a time, in
- * order), an item is evaluated on the pool -- at most m (parallelEvaluations) at a time, the rest
- * held, up to the depth n (prefetchDepth) -- and its RESULT is encoded there and handed back to the
+ * order), an item is evaluated on the pool -- at most m (parallel_evaluations) at a time, the rest
+ * held, up to the depth n (prefetch_depth) -- and its RESULT is encoded there and handed back to the
  * io thread. With m below n the pool has one thread more than m, so that an item held ahead is
  * decoded while m are evaluated. Shared between threads: the halt flags of the base and the two
  * counters losses() and resultsResent().

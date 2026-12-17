@@ -785,7 +785,7 @@ namespace {
 /** @brief One case of slow codec work: which run is slow, and the shape of the server. */
 struct SlowCodecCase {
     CodecRun run;               ///< The codec run of every item that is slow
-    std::size_t server_threads; ///< The server's io threads (nThreads)
+    std::size_t server_threads; ///< The server's io threads (n_threads)
     std::size_t clients;        ///< How many clients take part, each with its own connection
 };
 

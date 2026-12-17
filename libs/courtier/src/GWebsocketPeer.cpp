@@ -214,7 +214,7 @@ void GWebsocketPeer::start(GPeerHandlers handlers) {
  * say) for longer than the idle limit, and an end that read nothing meanwhile would leave the other
  * end's pings unanswered until the other end gives up (GPeerI.hpp, rule 2). Since what is read is
  * delivered, the role is told of the open and of every message read before its close has gone out,
- * also when it asks for the close before onOpen has run (rule 6). A role that asked for the close
+ * also when it asks for the close before on_open has run (rule 6). A role that asked for the close
  * before the open is told nothing but the end (rule 1): no read is started, as what it read could
  * reach no role, and the close goes out (Beast's close operation reads what follows).
  *
@@ -242,7 +242,7 @@ void GWebsocketPeer::handshakeDone_(const error_code &ec) {
         return;
     }
     this->read_();
-    // Posted from here, before any message: onOpen precedes every onMessage on the strand (rule 1)
+    // Posted from here, before any message: on_open precedes every on_message on the strand (rule 1)
     boost::asio::dispatch(handler_strand_, [self = this->shared_from_this()] {
         if(self->handlers_.on_open) {
             self->handlers_.on_open();

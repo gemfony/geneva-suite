@@ -71,14 +71,14 @@ namespace Gem::Courtier {
  * ended in a registry, and ends the run: it tells every client that the run is over and waits for
  * them, bounded (GPeerI.hpp, rule 8).
  *
- * Threads. The shell's io context is the session pool: nThreads threads (getNHardwareThreads()
+ * Threads. The shell's io context is the session pool: n_threads threads (getNHardwareThreads()
  * if 0) that run the sessions' handlers and nothing else. The listener is handed the executor of that pool; the threads that
  * move the bytes, if the transport has any, are the listener's own (rule 2), and a session is made
  * there too (startSession_(), called by the listener's on_peer; GListenerI::start()): while every
  * session thread is busy, a client that connects is still taken on.
  *
  * The peers. A session enters the registry (keyed by the client's id in the blob registry) when its
- * peer has been started, and leaves it in its destructor, through its serverSignOn() hook;
+ * peer has been started, and leaves it in its destructor, through its server_sign_on() hook;
  * nActiveSessions() is the registry's size. The registry holds the peers weakly: it never keeps a
  * connection alive. The order is what keeps rule 2 of GPeerI.hpp: stopServer() closes only peers it
  * finds in the registry, so it never closes a peer before that peer's start(). A session that
@@ -394,7 +394,7 @@ private:
         };
 
         const std::weak_ptr<Consumers::GPeerI> weak_peer = peer;
-        // Whether the session's client has spoken: set by clientSpoke on the session's executor,
+        // Whether the session's client has spoken: set by client_spoke on the session's executor,
         // read by the sign-off in the session's destructor, which follows its last handler
         const auto spoke = std::make_shared<bool>(false);
         const auto session = std::make_shared<session_type>(
@@ -408,7 +408,7 @@ private:
                         lease->add(result.item, result.checkout);
                         return result;
                     },
-                // Only a failing allocation makes checkin() throw (see getPayloadItem): a result
+                // Only a failing allocation makes checkin() throw (see get_payload_item): a result
                 // that cannot be applied fails its slot, and a late one (its batch has ended) that
                 // cannot be applied to its retained original is dropped and counted.
                 .put_payload_item =
@@ -423,7 +423,7 @@ private:
                     },
                 .fail_payload_item =
                     [this, lease](Gem::Courtier::CORRELATION_ID_TYPE id, const std::string &what) {
-                        // Only a failing allocation makes failInFlight() throw (see getPayloadItem)
+                        // Only a failing allocation makes failInFlight() throw (see get_payload_item)
                         if(auto checkout = lease->remove(id)) {
                             this->failInFlight(id, *checkout, what);
                         }

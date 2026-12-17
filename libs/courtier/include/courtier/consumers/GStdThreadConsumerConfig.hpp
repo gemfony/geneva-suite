@@ -70,11 +70,14 @@ struct GStdThreadConsumerConfig {
     static auto keys() {
         using Gem::Common::setting;
         using config_type = GStdThreadConsumerConfig;
-        return std::make_tuple(setting(
-            "n_threads",
-            &config_type::n_threads,
-            "The number of worker threads (0: the hardware threads of the process)"
-        ));
+        return std::make_tuple(
+            setting(
+                "n_threads",
+                &config_type::n_threads,
+                "The number of worker threads (0: the hardware threads of the process)"
+            )
+                .formerly("nThreads")
+        );
     }
 };
 

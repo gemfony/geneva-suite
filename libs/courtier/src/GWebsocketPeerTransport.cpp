@@ -302,7 +302,7 @@ void GWebsocketListener::stop() {
 /**
  * Ends the transport's own work (GPeerI.hpp, rule 7): the I/O threads are stopped and joined and the
  * I/O context is shut down -- its pending operations, and with them the connections that are still
- * open, are destroyed without onClosed. Afterwards nothing here refers to the shell's executor.
+ * open, are destroyed without on_closed. Afterwards nothing here refers to the shell's executor.
  */
 void GWebsocketListener::endWork() {
     stopped_.store(true);

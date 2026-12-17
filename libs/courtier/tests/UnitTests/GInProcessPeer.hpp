@@ -86,7 +86,7 @@ struct GInProcessFaults {
     std::size_t deliver_at_most = std::numeric_limits<std::size_t>::max();
     /// true: a close that arrives at this end is lost (not reported)
     bool ignore_close = false;
-    /// true: start() fails; onClosed (FAILED) is reported, onOpen never
+    /// true: start() fails; on_closed (FAILED) is reported, on_open never
     bool fail_start = false;
     /**
      * The longest message this end carries (maxMessageBytes()); a longer one handed to send()
@@ -103,7 +103,7 @@ struct GInProcessFaults {
  * CLOSED_HERE as soon as its close has gone out (a close proves nothing, GPeerI.hpp rule 6). An end
  * delivers what arrives after close() until its own close has gone out (then it drops what
  * arrives). Messages that arrive before start() has opened the end are kept and delivered after
- * onOpen; an end whose role asked for the close before it was told of the open is told nothing but
+ * on_open; an end whose role asked for the close before it was told of the open is told nothing but
  * its end (GPeerI.hpp, rule 1).
  *
  * While it is open, an end has a wait pending on its strand (a timer that never expires on its
@@ -185,7 +185,7 @@ public:
 
     /**
      * @brief Cuts the connection as a reset would. From any thread. Both ends end with
-     * onClosed (GPeerEnd::FAILED), each on its strand; from now on nothing is delivered to either
+     * on_closed (GPeerEnd::FAILED), each on its strand; from now on nothing is delivered to either
      * end, also what was handed over before and has not been delivered yet, and no close
      * travels.
      */
@@ -257,7 +257,7 @@ public:
     }
 
     /**
-     * @brief Hands a message to the other end; dropped before onOpen and after close(). The
+     * @brief Hands a message to the other end; dropped before on_open and after close(). The
      * other end gets a copy of its own, as from a wire.
      * @param message The complete message
      */
@@ -304,7 +304,7 @@ public:
     }
 
     /**
-     * @brief Tells the other end and ends at once, reporting onClosed inline: CLOSED_HERE,
+     * @brief Tells the other end and ends at once, reporting on_closed inline: CLOSED_HERE,
      * whatever was called before (GPeerI::abort()). Beyond GPeerI's teardown, this test pair also
      * allows it on its strand: the tests lose a connection so.
      */
@@ -410,7 +410,7 @@ private:
     /**
      * @brief Runs on the strand after start(): the end is open. The pending wait that owns it
      * is armed, the role is told (unless it has closed meanwhile: the end opens on its strand,
-     * so a close() before onOpen is a close before the open, GPeerI.hpp rule 1), and what arrived
+     * so a close() before on_open is a close before the open, GPeerI.hpp rule 1), and what arrived
      * before is delivered (also after close(): this end's close has not gone out yet, rule 6).
      */
     void opened_() {
@@ -532,8 +532,8 @@ private:
 
     Gem::Courtier::Consumers::GPeerHandlers handlers_; ///< On the strand; dropped at the end
     State state_ = State::NEW;                         ///< On the strand
-    bool role_open_ = false;    ///< On the strand: the role was told of the open (or had no onOpen)
-    std::deque<Arrival> early_; ///< On the strand: what came before onOpen
+    bool role_open_ = false; ///< On the strand: the role was told of the open (or had no on_open)
+    std::deque<Arrival> early_; ///< On the strand: what came before on_open
 
     std::atomic<bool> close_requested_{false}; ///< close() was called, or the end has ended
     std::atomic<bool> ended_{false};           ///< For the test: the end has ended

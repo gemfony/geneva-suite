@@ -358,9 +358,9 @@ value_type within(std::future<value_type> future) {
 
 /******************************************************************************/
 /**
- * Rule 1: nothing is reported before start(), and onOpen comes before any message. Messages that
+ * Rule 1: nothing is reported before start(), and on_open comes before any message. Messages that
  * reach an end before it is started are kept, not lost. After a close() made before the end opened
- * (on its strand, for these transports) onOpen is not delivered, nor is any message that arrived
+ * (on its strand, for these transports) on_open is not delivered, nor is any message that arrived
  * before (rule 6).
  */
 // NOLINTNEXTLINE(readability-function-cognitive-complexity) -- linear; Catch2 macros count
@@ -371,7 +371,7 @@ TEMPLATE_TEST_CASE(
 ) {
     TestType transport;
 
-    SECTION("onOpen precedes the messages that arrived before start()") {
+    SECTION("on_open precedes the messages that arrived before start()") {
         auto [a, b] = transport.pair();
         const auto role_a = makeRole();
         const auto role_b = makeRole();
@@ -394,7 +394,7 @@ TEMPLATE_TEST_CASE(
     }
 
     SECTION(
-        "after close() onOpen is not delivered, also when close() precedes the open; nor is "
+        "after close() on_open is not delivered, also when close() precedes the open; nor is "
         "any message then"
     ) {
         auto [a, b] = transport.pair();
@@ -451,7 +451,7 @@ TEMPLATE_TEST_CASE(
         REQUIRE(eventually([&] { return role_a->nClosed() == 1 && role_b->nClosed() == 1; }));
         const auto events_a = role_a->events();
         REQUIRE_FALSE(events_a.empty());
-        // Closed right after start(): onOpen only if the open came before the close (rule 6)
+        // Closed right after start(): on_open only if the open came before the close (rule 6)
         CHECK((events_a.front() == "open" || round % 2 == 0));
         CHECK(events_a.back().starts_with("closed:"));
         CHECK(role_a->nNested() == 0);
@@ -461,12 +461,12 @@ TEMPLATE_TEST_CASE(
 
 /******************************************************************************/
 /**
- * Rule 5: onClosed is called exactly once while the executor runs -- when one end closes, when
+ * Rule 5: on_closed is called exactly once while the executor runs -- when one end closes, when
  * both close at once from two threads, and when close() is called twice.
  */
 // NOLINTNEXTLINE(readability-function-cognitive-complexity) -- linear; Catch2 macros count
 TEMPLATE_TEST_CASE(
-    "Peer rules: rule 5 -- onClosed exactly once",
+    "Peer rules: rule 5 -- on_closed exactly once",
     "[courtier][peer]",
     GEM_PEER_RULE_TRANSPORTS
 ) {
@@ -625,7 +625,7 @@ TEMPLATE_TEST_CASE(
     }
 }
 /******************************************************************************/
-/** Rule 1, for the in-process pair: a peer that cannot be opened reports FAILED without onOpen. */
+/** Rule 1, for the in-process pair: a peer that cannot be opened reports FAILED without on_open. */
 TEST_CASE("Peer rules (in-process): rule 1 -- a peer that cannot be opened", "[courtier][peer]") {
     GIoThreads io;
     auto [a, b] = pairOn(io.executor(), GInProcessFaults{.fail_start = true});
@@ -637,7 +637,7 @@ TEST_CASE("Peer rules (in-process): rule 1 -- a peer that cannot be opened", "[c
 
 /******************************************************************************/
 /**
- * Rule 4: the peer owns the role through its handlers and drops them after onClosed (the role,
+ * Rule 4: the peer owns the role through its handlers and drops them after on_closed (the role,
  * which nobody else holds, then goes); the role holds the peer weakly, so the ends go too. And
  * an open end keeps its executor's context running. (Two linear scenarios; the size and the
  * complexity the linter counts come from Catch2's macros and the local stopper class.)

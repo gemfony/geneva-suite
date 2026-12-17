@@ -103,12 +103,12 @@ struct GWebsocketConsumerConfig : GNetworkedConsumerConfig {
      * Client: n, how many work items it holds at once -- the one(s) being evaluated and those
      * fetched ahead, so that the transfer of the next item overlaps the evaluation of the
      * current one (1: it asks for the next item when it returns the current one). How many it
-     * evaluates at the same time is clientParallelEvaluations.
+     * evaluates at the same time is client_parallel_evaluations.
      */
     std::size_t client_prefetch_depth = 1;
     /**
-     * Client: m, how many of the items it holds (clientPrefetchDepth) it evaluates at the same
-     * time; 1 by default, whatever the depth; from 1 to clientPrefetchDepth
+     * Client: m, how many of the items it holds (client_prefetch_depth) it evaluates at the same
+     * time; 1 by default, whatever the depth; from 1 to client_prefetch_depth
      */
     std::size_t client_parallel_evaluations = 1;
     /**
@@ -160,7 +160,8 @@ struct GWebsocketConsumerConfig : GNetworkedConsumerConfig {
                     &config_type::n_threads,
                     "The number of io threads of the server, and of the threads its sessions run "
                     "on (0: as many as the hardware threads assigned to the process)"
-                ),
+                )
+                    .formerly("nThreads"),
                 setting(
                     "ping_interval",
                     &config_type::ping_interval,
@@ -183,7 +184,8 @@ struct GWebsocketConsumerConfig : GNetworkedConsumerConfig {
                     "and those fetched ahead, so that the transfer of the next item overlaps the "
                     "evaluation of the current one (how many it evaluates at once: "
                     "--parallel_evaluations)"
-                ),
+                )
+                    .formerly("clientPrefetchDepth"),
                 setting(
                     "parallel_evaluations",
                     &config_type::client_parallel_evaluations,

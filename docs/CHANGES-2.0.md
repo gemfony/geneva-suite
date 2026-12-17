@@ -743,6 +743,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | an algorithm's `late_return_ttl`, `late_return_cap_factor` | the networked consumer's `late_return_capacity_factor` (late returns no longer age) |
   | `GNetworkedTimeoutConfig`, `applyTimeoutConfig()`, `NETWORKED_CONSUMER_CONFIG_FILE` | `GNetworkedConsumerConfig` (the base of the networked consumers' structs), `applyNetworkedConfig()`, each struct's `CONFIG_FILE` |
   | `GBaseConsumerT::enableLateReturns(cap, ttl_rounds)`, `getLateReturns()` | gone; late returns are kept per submitter by its policy, `getLateReturns(submitter)` |
+  | file keys `nThreads`, `clientPrefetchDepth` | `n_threads`, `prefetch_depth`; a file that holds an old key is refused with the new name |
+  | `GPeerSessionT::SessionHooks` `getPayloadItem`, `putPayloadItem`, `failPayloadItem`, `checkServerStopped`, `serverSignOn`, `clientSpoke` | `get_payload_item`, `put_payload_item`, `fail_payload_item`, `check_server_stopped`, `server_sign_on`, `client_spoke` |
+  | `GPeerHandlers` `onOpen`, `onMessage`, `onClosed` | `on_open`, `on_message`, `on_closed` |
+  | `GPeerClientOptions` `firstContactLimit`, `reconnectLimit`, `prefetchDepth`, `parallelEvaluations`; `GMPIPollTiming` `pauseMin`, `pauseMax` | `first_contact_limit`, `reconnect_limit`, `prefetch_depth`, `parallel_evaluations`; `pause_min`, `pause_max` |
 - **Failing clients: the time limits are the algorithm's.** A lost client is noticed by its
   connection (every transport keeps signs of life), and what it held is handed out again at once.
   For a client that hangs inside an evaluation while its process answers, a networked consumer

@@ -67,12 +67,12 @@ namespace Gem::Courtier::Consumers {
  *    received frame counts as activity, control frames included;
  *  - performs its side of the websocket handshake when it is started: the server's end waits for
  *    the client's handshake, the client's end (constructed with the server's host name) performs
- *    it. onOpen follows the handshake; a handshake that fails is reported as FAILED;
+ *    it. on_open follows the handshake; a handshake that fails is reported as FAILED;
  *  - keeps one read outstanding from the open (the completed handshake) to the end of the
  *    connection, so pings are answered and the idle limit is watched while the role does
  *    something else -- also before the role has been told of the open, which waits for the
  *    role's strand. What is read is delivered: the role is told of the open and of every message
- *    read before its close has gone out, also when it asks for the close before onOpen has run.
+ *    read before its close has gone out, also when it asks for the close before on_open has run.
  *    A role that asked for the close before the open is told nothing but the end (rule 1), and
  *    nothing is read for it;
  *  - sends through a queue, because Beast allows one write at a time;
@@ -89,7 +89,7 @@ namespace Gem::Courtier::Consumers {
  *    after a failed read, which would keep an io context busy). abort() ends at once and may cut.
  *
  * What a close says (GPeerClose) travels as the websocket close code, the same at both ends:
- * NORMAL as 1000, ERROR as 1011, RUN_ENDED as CONSUMER_CLOSE_CODE_RUN_ENDED. onClosed reports the code
+ * NORMAL as 1000, ERROR as 1011, RUN_ENDED as CONSUMER_CLOSE_CODE_RUN_ENDED. on_closed reports the code
  * received from the other end as what it says. An end that began the close reports CLOSED_HERE,
  * however the close handshake ended: a close proves nothing (GPeerI.hpp, rule 6).
  *
@@ -109,8 +109,8 @@ namespace Gem::Courtier::Consumers {
  * Ownership. Pending operations own the peer, and the peer owns the role through its handlers; the
  * role refers to the peer only weakly (rule 4). A peer whose operations are discarded with their io
  * context is therefore destroyed, and its role with it. When the connection ends, the peer drops its
- * handlers right after it has called onClosed. The peer keeps the handler executor's context busy
- * until onClosed has run (or abort() has ended it), so that a role whose only work is this
+ * handlers right after it has called on_closed. The peer keeps the handler executor's context busy
+ * until on_closed has run (or abort() has ended it), so that a role whose only work is this
  * connection does not see its io context run dry while the connection lasts. Whoever owns the two
  * contexts destroys the I/O context's pending handlers before the handler context (see GIoContext).
  */

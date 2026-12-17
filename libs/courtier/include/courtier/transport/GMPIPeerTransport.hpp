@@ -107,7 +107,7 @@
  *    overtake or fall behind.
  *  - The greeting goes out before anything an end on the submitter sends (start() greets before it
  *    hands the ends to the shell); a client's end drops a message of the role that comes before it,
- *    with a warning, and stays open (GPeerI.hpp, rule 1: nothing reaches the role before onOpen).
+ *    with a warning, and stays open (GPeerI.hpp, rule 1: nothing reaches the role before on_open).
  *  - Every way an end ends tells the other rank once (tellOther_()), unless it knows: a client
  *    without a keep-alive would otherwise wait for ever. A new way to end must go through
  *    finish_() after tellOther_(), or through endOfWork() before the poll's shutdown(). After
@@ -212,7 +212,7 @@ public:
 
     /** @brief One message from the other rank, on the strand */
     void received(int, std::string &&) override;
-    /** @brief The poll lets go: the handlers are dropped without onClosed */
+    /** @brief The poll lets go: the handlers are dropped without on_closed */
     void discard() override;
     /** @brief The poll has failed: the end reports GPeerEnd::FAILED */
     void pollFailed(const std::string &) override;

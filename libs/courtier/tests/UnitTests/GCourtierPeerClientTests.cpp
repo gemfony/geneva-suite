@@ -2207,7 +2207,7 @@ public:
       , executor_(inner->executor())
       , late_(std::move(late)) { /* nothing */
     }
-    /** @brief Wraps the client's onMessage @param handlers See GPeerI */
+    /** @brief Wraps the client's on_message @param handlers See GPeerI */
     void start(GPeerHandlers handlers) override {
         const auto inner = inner_.lock();
         if(not inner) {

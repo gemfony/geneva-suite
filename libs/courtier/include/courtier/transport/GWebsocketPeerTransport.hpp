@@ -63,7 +63,7 @@ namespace Gem::Courtier::Consumers {
  * The server side of the websocket transport (a GListenerI): the acceptor, the accept loop with its
  * pause after a failed accept, and the threads that move the bytes.
  *
- * Threads. The listener owns an I/O context with nThreads threads of its own; the accept loop and every connection run on strands of it, and
+ * Threads. The listener owns an I/O context with n_threads threads of its own; the accept loop and every connection run on strands of it, and
  * so do the calls of on_peer, on the accept strand (GListenerI::start()). The peers' handlers --
  * the server's sessions -- run on strands of the executor the shell hands to start() (GPeerI.hpp,
  * rule 2). So a session may take any time over a message without its connection, or another,
@@ -78,7 +78,7 @@ namespace Gem::Courtier::Consumers {
  * client that connects from then on is refused, and waits for that a short time of its own (the
  * shell waits for the clients, GPeerI.hpp rule 8). endWork() stops
  * and joins the I/O threads and shuts the I/O context down (GIoContext::shutdown()): pending
- * operations go, and with them the connections that are still open, without onClosed. The listener,
+ * operations go, and with them the connections that are still open, without on_closed. The listener,
  * and its I/O context with it, is destroyed after the shell's context.
  *
  * Loss of a client: with the keep-alive on (a ping interval above 0) a connection whose client is

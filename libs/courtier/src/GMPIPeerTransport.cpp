@@ -217,7 +217,7 @@ void GMPIPeer::received(int tag, std::string &&bytes) {
 /******************************************************************************/
 /**
  * The poll lets go of this end (its work has ended, GPeerI.hpp rule 7): the handlers, and with
- * them the role, are dropped without onClosed. When no handler runs any more.
+ * them the role, are dropped without on_closed. When no handler runs any more.
  */
 void GMPIPeer::discard() {
     state_ = GState::ENDED;
@@ -678,7 +678,7 @@ void GMPIListener::stop() {
  * every end that has not ended tells its client rank that the run has ended, unless that rank knows
  * (a client is never left waiting for a submitter that has gone); the sends under way get the drain
  * grace to complete; then the poll ends (what has not completed is given up, the peers are let go
- * without onClosed) and its context is shut down. Afterwards nothing here refers to the shell's
+ * without on_closed) and its context is shut down. Afterwards nothing here refers to the shell's
  * executor.
  */
 void GMPIListener::endWork() {

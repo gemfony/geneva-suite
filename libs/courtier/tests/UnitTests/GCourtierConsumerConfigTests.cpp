@@ -447,3 +447,33 @@ TEST_CASE(
     }
                        .check()));
 }
+
+/******************************************************************************/
+// A configuration file that still holds a key of an earlier version is refused with the key's
+// name now. Guards against a renamed key that a user's file holds being taken for a typo.
+TEST_CASE(
+    "Consumer configurations: a key of an earlier version is refused with its new name",
+    "[courtier][config]"
+) {
+    using Catch::Matchers::ContainsSubstring;
+    const auto path = Gem::Common::Testing::processScratchPath("gem_former_keys.json");
+    for(const auto &[former, key] :
+        {std::pair<std::string, std::string>{"nThreads", "n_threads"},
+         std::pair<std::string, std::string>{"clientPrefetchDepth", "prefetch_depth"}}) {
+        INFO(former);
+        std::filesystem::remove(path);
+        std::ofstream(path) << R"({ ")" << former << R"(": { "value": 2 } })";
+        CHECK_THROWS_WITH(
+            Gem::Common::readSettings<Gem::Courtier::GWebsocketConsumerConfig>(path),
+            ContainsSubstring("\"" + former + "\"") &&
+                ContainsSubstring("is called \"" + key + "\" now")
+        );
+    }
+    std::filesystem::remove(path);
+    std::ofstream(path) << R"({ "nThreads": { "value": 2 } })";
+    CHECK_THROWS_WITH(
+        Gem::Common::readSettings<Gem::Courtier::GStdThreadConsumerConfig>(path),
+        ContainsSubstring("is called \"n_threads\" now")
+    );
+    std::filesystem::remove(path);
+}

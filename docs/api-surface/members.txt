@@ -11,6 +11,7 @@ Gem::Common::GReflectiveInterfaceAccess: public static template<typename T> std:
 Gem::Common::GReflectiveInterfaceAccess: public static template<typename T> variable bool HAS_MEMBERS = requires(T&t) { t.localMembers_(); }
 Gem::Common::GReflectiveInterfaceAccess: public static template<typename T> void postLoad(T&)
 Gem::Common::GSettingT: public GSettingT commandLineDefault(value_type) const
+Gem::Common::GSettingT: public GSettingT formerly(std::string) const
 Gem::Common::GSettingT: public GSettingT hidden() const
 Gem::Common::GSettingT: public GSettingT implicitValue(value_type) const
 Gem::Common::GSettingT: public GSettingT secondary() const

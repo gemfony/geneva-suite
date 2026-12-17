@@ -83,12 +83,12 @@ struct MPIConsumerConfig : GNetworkedConsumerConfig {
      * Client: n, how many work items it holds at once -- the one(s) being evaluated and those
      * fetched ahead, so that the transfer of the next item overlaps the evaluation of the
      * current one (1: it asks for the next item when it returns the current one). How many items
-     * it evaluates at the same time is clientParallelEvaluations.
+     * it evaluates at the same time is client_parallel_evaluations.
      */
     std::size_t client_prefetch_depth = 2;
     /**
-     * Client: m, how many of the items it holds (clientPrefetchDepth) it evaluates at the same
-     * time; 1 by default; from 1 to clientPrefetchDepth
+     * Client: m, how many of the items it holds (client_prefetch_depth) it evaluates at the same
+     * time; 1 by default; from 1 to client_prefetch_depth
      */
     std::size_t client_parallel_evaluations = 1;
     /**
@@ -119,7 +119,8 @@ struct MPIConsumerConfig : GNetworkedConsumerConfig {
                     "The number of threads the submitter's sessions run on (0: as many as the "
                     "hardware threads assigned to the process); one more thread polls for every "
                     "client"
-                ),
+                )
+                    .formerly("nThreads"),
                 setting(
                     "prefetch_depth",
                     &config_type::client_prefetch_depth,
@@ -130,7 +131,8 @@ struct MPIConsumerConfig : GNetworkedConsumerConfig {
                     "client evaluates or not: when fewer items become available than requests "
                     "wait (between iterations, say), one sent while evaluating may get an item "
                     "before a newer one of an idle client"
-                ),
+                )
+                    .formerly("clientPrefetchDepth"),
                 setting(
                     "serialization_mode",
                     &config_type::serialization_mode,

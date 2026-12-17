@@ -97,7 +97,6 @@ struct GMPICascadeConfig {
     std::chrono::microseconds pause_min = MPI_PEER_POLL_PAUSE_MIN;
     /// The longest pause of a polled wait of the cascade; the key sub_client_poll_pause_max_us
     std::chrono::microseconds pause_max = MPI_PEER_POLL_PAUSE_MAX;
-    // NOLINTEND(readability-identifier-naming)
 
     /**
      * @brief The keys of the file MPI_CASCADE_CONFIG_FILE, read with Gem::Common::readSettings(),

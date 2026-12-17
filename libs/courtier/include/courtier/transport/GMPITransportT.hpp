@@ -58,7 +58,7 @@ namespace Gem::Courtier::Consumers {
  * on courtier's communicator.
  *
  * It opens when the submitter's consumer has started (its greeting), and waits for that as long as
- * clientFirstContactLimit says (0: as long as it runs; a master that never starts MPI leaves it
+ * client_first_contact_limit says (0: as long as it runs; a master that never starts MPI leaves it
  * waiting until the job ends). It then asks for work; with nothing to do its request waits at the
  * submitter, and the next item reaches it as soon as there is one. With the default depth of 2 it
  * holds the next item while it evaluates the current one.
@@ -85,8 +85,8 @@ public:
      * @brief Builds the client on a process whose role is CLIENT.
      *
      * @param environment The process's MPI environment; must not be null
-     * @param config Reads serializationMode, clientPrefetchDepth (n), clientParallelEvaluations
-     *        (m; between 1 and n, else the client is refused) and clientFirstContactLimit.
+     * @param config Reads serializationMode, client_prefetch_depth (n), client_parallel_evaluations
+     *        (m; between 1 and n, else the client is refused) and client_first_contact_limit.
      *        n_threads is the server's.
      * @throws GException if @p environment is null or the role of this process is not
      *         CLIENT

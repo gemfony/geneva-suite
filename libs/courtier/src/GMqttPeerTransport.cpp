@@ -1321,7 +1321,7 @@ void GMqttListener::stop() {
 /**
  * Ends the transport's own work (GPeerI.hpp, rule 7): the I/O thread is stopped and joined, the MQTT
  * clients that still run are stopped and their operations complete (letClientsGo_()), and the I/O
- * context is shut down. The ends that had not ended go without onClosed and without a DISCONNECT
+ * context is shut down. The ends that had not ended go without on_closed and without a DISCONNECT
  * (their clients hear their wills). Afterwards nothing here refers to the shell's executor.
  */
 void GMqttListener::endWork() {

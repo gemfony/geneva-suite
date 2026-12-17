@@ -340,7 +340,7 @@ TEST_CASE(
         CHECK(listener->workEnded());
     }
     for(const auto &role : roles) {
-        // The server's end has ended; the client's onClosed may still be due.
+        // The server's end has ended; the client's on_closed may still be due.
         CHECK(eventually([&] { return role->closed() == "CLOSED_THERE:RUN_ENDED"; }));
         CHECK(role->nFrames() == 0);
     }

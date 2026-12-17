@@ -226,6 +226,17 @@ public:
         return entry;
     }
     /**
+     * @brief The same entry, whose key an earlier version wrote as @p former: a file that still
+     * holds the former key is refused with the new name (GParserBuilder::registerFormerKey())
+     * @param former The key as an earlier version wrote it
+     * @return The entry
+     */
+    [[nodiscard]] GSettingT formerly(std::string former) const {
+        GSettingT entry = *this;
+        entry.former_ = std::move(former);
+        return entry;
+    }
+    /**
      * @brief The same entry, written to a file only when all of it is written (a secondary
      * parameter, VAR_IS_SECONDARY) @return The entry
      */
@@ -276,6 +287,9 @@ private:
     registerFile(GParserBuilder &gpb, target_type &settings, const target_type &defaults) const {
         auto &member = settings.*member_;
         const auto &def_val = defaults.*member_;
+        if(former_) {
+            gpb.registerFormerKey(*former_, key_);
+        }
         if constexpr(Detail::is_vector_v<value_type>) {
             gpb.registerFileParameter<typename value_type::value_type>(
                 key_,
@@ -407,6 +421,7 @@ private:
     std::optional<value_type> implicit_;   ///< The value of the option given without one, if any
     bool hidden_ = false;                  ///< Whether --help leaves the option out
     bool essential_ = true;                ///< Whether the file entry is essential
+    std::optional<std::string> former_;    ///< The key of an earlier version, if it had another
 };
 
 /******************************************************************************/

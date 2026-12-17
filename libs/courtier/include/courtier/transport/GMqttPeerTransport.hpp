@@ -308,7 +308,7 @@ private:
  * start() connects and subscribes before it returns, and throws, naming the broker, if that fails
  * within the handshake limit. stop() takes no join any more and hands no end out from then on;
  * endWork() joins the thread, stops the MQTT clients that still run and lets their operations
- * complete, and shuts the I/O context down: the ends that are still open go without onClosed, and
+ * complete, and shuts the I/O context down: the ends that are still open go without on_closed, and
  * without a DISCONNECT, so their clients hear their wills. A listener whose own broker connection
  * fails (the broker restarts, say) makes a new MQTT client for the joins after a pause that grows
  * as a client's does, from CLIENT_RECONNECT_PAUSE_MIN to CLIENT_RECONNECT_PAUSE_MAX, until the broker

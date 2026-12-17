@@ -317,7 +317,7 @@ TEST_CASE(
 
 /******************************************************************************/
 /**
- * A client whose role closes before the greeting has arrived ends at once, without onOpen, with
+ * A client whose role closes before the greeting has arrived ends at once, without on_open, with
  * CLOSED_HERE (whether a master is there or not); a master that starts later sees that rank's end
  * closed.
  */
@@ -506,7 +506,7 @@ TEST_CASE("MPI transport: a rank whose session cannot be made is told", "[courti
 /**
  * The listener's stop() returns when every rank's peer has reached the shell (on_peer has
  * returned for each), so that a stop right after the start tells every rank; endWork() lets the
- * peers that have not ended go without onClosed.
+ * peers that have not ended go without on_closed.
  */
 // NOLINTNEXTLINE(readability-function-cognitive-complexity,readability-function-size) -- linear; Catch2 macros count
 TEST_CASE("MPI transport: the listener's stop and end", "[courtier][mpi]") {
