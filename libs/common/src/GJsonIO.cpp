@@ -30,6 +30,7 @@
 #include "common/GJsonIO.hpp"
 
 // Standard library headers used directly in this translation unit
+#include <set>
 #include <sstream>
 #include <system_error>
 
@@ -40,6 +41,7 @@
 #include <boost/json/serialize.hpp>
 
 // Other Geneva headers whose symbols are used directly
+#include "common/GChecks.hpp"
 #include "common/GCommonHelperFunctions.hpp" // loadTextDataFromFile(), replaceFileAtomically()
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
@@ -257,6 +259,46 @@ void applyConfigOverrides(boost::json::value &base, boost::json::value const &ov
             );
         }
     }
+}
+
+/******************************************************************************/
+/**
+ * The configuration files of a directory with overrides applied (see the declaration).
+ *
+ * @param directory The configuration directory
+ * @param overrides File name -> overrides of that file
+ * @return File name and indented JSON text of each file
+ * @throws GException if a file cannot be read, an override does not fit its file, or an override
+ *         names a file the directory does not hold
+ */
+std::vector<std::pair<std::filesystem::path, std::string>> configFilesWithOverrides(
+    std::filesystem::path const &directory,
+    boost::json::object const &overrides
+) {
+    std::vector<std::pair<std::filesystem::path, std::string>> files;
+    std::set<std::string> found;
+    for(auto const &entry : std::filesystem::directory_iterator(directory)) {
+        if(entry.path().extension() != ".json") {
+            continue;
+        }
+        std::string const name = entry.path().filename().string();
+        boost::json::value doc = parseJsonFile(entry.path());
+        if(auto const *const override_doc = overrides.if_contains(name)) {
+            applyConfigOverrides(doc, *override_doc);
+            found.insert(name);
+        }
+        files.emplace_back(name, prettyPrintJson(doc));
+    }
+    for(auto const &member : overrides) {
+        checkThat(
+            found.contains(std::string(member.key())),
+            "The configuration directory ",
+            directory.string(),
+            " holds no ",
+            std::string(member.key())
+        );
+    }
+    return files;
 }
 
 /******************************************************************************/

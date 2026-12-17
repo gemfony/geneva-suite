@@ -99,6 +99,25 @@ Output
 The best candidate of each iteration is rasterised and written to ./results/ as
 <iteration>_<fitness>_bestIndividual.png, so the picture can be watched converging towards the target.
 
+External post-optimization
+--------------------------
+With --external_post_optimization every evaluated candidate is improved by a run of this program
+on the device of the process that evaluated it, and goes back to the server changed (the
+post-optimizer GExternalPostOptimizer; example external-post-optimization in 03-controlling-runs
+explains it). In a networked run the clients evaluate on their CPU and post-optimize on their own
+GPUs, so cluster nodes with GPUs of their own are used where the candidates are:
+
+  ./GCUDAWorker --module ./libGImageIndividual.so --consumer websocket --external_post_optimization
+  ./GCUDAWorker --module ./libGImageIndividual.so --consumer websocket --client --parallel_evaluations 1
+
+started in this directory. config/GExternalPostOptimizer.json says what runs: this program with the
+module and --consumer batch, in a run directory below ./post-optimization-runs into which the
+entries of this directory (the kernels, the pictures, the module) are linked. Its config/ is the
+client's configuration directory as it is when the run starts, with the overrides of
+./post-optimization.json: 20 iterations of the evolutionary algorithm, no images. A client with m
+parallel evaluations runs m such programs on its GPU at once; --parallel_evaluations 1 gives the
+GPU to one.
+
 Meta-optimization
 -----------------
 meta-optimization/ holds a meta-optimization of this example's settings: which mutation rates, step

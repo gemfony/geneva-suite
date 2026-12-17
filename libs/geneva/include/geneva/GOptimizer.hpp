@@ -111,7 +111,8 @@ public:
     /**
      * @brief The driver of a program on the launcher: the algorithms of -a or the key optimization_algorithms
      * (given, they replace every algorithm set in code, see optimize()), the checkpoint of
-     * --checkpoint, the key copy_best_individuals_only, the individual a module contributed (it
+     * --checkpoint, the files of --start_individual and --best_individual, the key
+     * copy_best_individuals_only, the individual a module contributed (it
      * claims the one content-creator slot) and, with the key record_best_fitness, a
      * GFitnessMonitor
      * @param description Geneva's description, after the launcher's parse
@@ -156,6 +157,7 @@ public:
      */
     //! [coding-naming-example#1]
     [[nodiscard]] bool copyBestIndividualsOnly() const;
+    //! [coding-naming-example#1]
 
     /**
      * @brief The algorithms of the last run's chain that ended early, in the order of the chain:
@@ -166,7 +168,6 @@ public:
     [[nodiscard]] const std::vector<GEarlyEnd> &earlyEnds() const noexcept {
         return early_ends_;
     }
-    //! [coding-naming-example#1]
 
     /**
      * @brief Allows to add an optimization algorithm to the chain. An algorithm object that carries
@@ -315,7 +316,8 @@ private:
     /** @brief Adds the Geneva default algorithm if none have been registered */
     void ensureAlgorithmPresent();
     /**
-     * @brief Loads a checkpoint or fills the population from the content creator.
+     * @brief Loads a checkpoint, or the start individual (--start_individual), or fills the
+     * population from the content creator.
      */
     std::uint32_t prepareInitialPopulation();
     /** @brief Throws if a configured checkpoint file does not fit the first algorithm in the chain. */
@@ -373,6 +375,10 @@ private:
     //---------------------------------------------------------------------------
     // Name and path of a checkpoint file, if supplied by the user
     std::optional<std::filesystem::path> cp_file_;
+    /// The file of an individual the run starts from (--start_individual), if one is named
+    std::optional<std::filesystem::path> start_individual_file_;
+    /// The file the best individual is written to at the end of the run (--best_individual)
+    std::optional<std::filesystem::path> best_individual_file_;
 
     //---------------------------------------------------------------------------
     // The list of "chained" optimization algorithms

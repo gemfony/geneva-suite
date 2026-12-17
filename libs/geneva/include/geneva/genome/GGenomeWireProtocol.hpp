@@ -172,7 +172,7 @@ struct GWireProtocolT<Gem::Geneva::Genome::GGenome> {
     /**
      * @brief Server side: writes a returned message onto the live population element it belongs to.
      *
-     * The element is reconciled IN PLACE -- its heap address is load-bearing (a concurrent per-individual
+     * The element is reconciled in place -- its heap address is load-bearing (a concurrent per-individual
      * prefetch may hold a snapshot of population addresses across the submission), so nothing is swapped
      * out. The OA-owned scratch is never re-copied: it is stripped on the wire and the element's own copy
      * is the live one.

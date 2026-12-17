@@ -37,7 +37,6 @@
 #include <filesystem>
 #include <map>
 #include <optional>
-#include <set>
 #include <span>
 #include <sstream>
 #include <string>
@@ -295,32 +294,16 @@ GMetaOptimizerProgramIndividual::configFiles(std::uint32_t meta_iteration) const
     );
     setJsonAt(overrides["GOptimizer.json"], "record_best_fitness", Json::value(true));
 
-    std::vector<std::pair<std::filesystem::path, std::string>> files;
-    std::set<std::string> found;
-    std::filesystem::path const base = tuningStringOf(t, "base_config_directory");
-    for(auto const &entry : std::filesystem::directory_iterator(base)) {
-        std::string const name = entry.path().filename().string();
-        if(entry.path().extension() != ".json") {
-            continue;
-        }
-        Json::value doc = Gem::Common::parseJsonFile(entry.path());
-        if(auto const it = overrides.find(name); it != overrides.end()) {
-            Gem::Common::applyConfigOverrides(doc, it->second);
-            found.insert(name);
-        }
-        files.emplace_back(
-            std::filesystem::path("config") / name,
-            Gem::Common::prettyPrintJson(doc)
-        );
+    Json::object overrides_by_file;
+    for(auto &[name, doc] : overrides) {
+        overrides_by_file[name] = std::move(doc);
     }
-    for(auto const &[name, doc] : overrides) {
-        checkThat(
-            found.contains(name),
-            "The base configuration directory ",
-            base.string(),
-            " holds no ",
-            name
-        );
+    std::vector<std::pair<std::filesystem::path, std::string>> files;
+    for(auto &[name, text] : Gem::Common::configFilesWithOverrides(
+            tuningStringOf(t, "base_config_directory"),
+            overrides_by_file
+        )) {
+        files.emplace_back(std::filesystem::path("config") / name, std::move(text));
     }
     return files;
 }

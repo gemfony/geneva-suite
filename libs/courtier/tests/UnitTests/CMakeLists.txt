@@ -396,6 +396,17 @@ ADD_TEST(NAME GCourtierClientEndGrace_function-child
 			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
 SET_TESTS_PROPERTIES(GCourtierClientEndGrace_function-child PROPERTIES LABELS "courtier")
 GEM_TEST_SIZE(GCourtierClientEndGrace_function-child M)
+# A client that leaves its process after the end of the run ends the external programs of its
+# evaluations first, also one that a stop request does not end: none outlives it
+ADD_TEST(NAME GCourtierClientEndGrace_program-off-child
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=program-off-child"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=whose results are not needed any more still run;the external program ended with the client"
+			-DLIMIT=90
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GCourtierClientEndGrace_program-off-child PROPERTIES LABELS "courtier")
+GEM_TEST_SIZE(GCourtierClientEndGrace_program-off-child M)
 ADD_TEST(NAME GCourtierClientEndGrace_function-lost
 		COMMAND ${CMAKE_COMMAND}
 			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=function-lost"

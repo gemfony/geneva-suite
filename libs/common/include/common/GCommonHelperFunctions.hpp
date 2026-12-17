@@ -179,7 +179,8 @@ struct GProgramResult {
  * a program that starts further programs passes SIGTERM on to them (or replaces itself with exec),
  * otherwise they outlive it. With end_on_stop_request a program that ends while a stop is requested
  * counts as ended by the stop request even if it exited by itself: a batch system's warning may have
- * reached it as well, and what it wrote may be incomplete.
+ * reached it as well, and what it wrote may be incomplete. endExternalProgramsNow() ends every
+ * program it runs, whatever the limits say, and after it no program is started any more.
  */
 GProgramResult runExternalCommand(
     std::filesystem::path const &program,
@@ -187,6 +188,21 @@ GProgramResult runExternalCommand(
     std::filesystem::path const &command_output_file_name,
     GProgramLimits const &limits = {}
 );
+
+/******************************************************************************/
+/**
+ * @brief Ends every program that runExternalCommand() runs in this process now, whatever its limits
+ * say, and lets no further one start: for a process about to leave whose programs' results are not
+ * needed (a user such as courtier's client after the end of the run), so that no program outlives it
+ * and none runs in a directory the process removes as it leaves.
+ *
+ * Each program gets SIGTERM; one still running after @p grace gets SIGKILL. Only the program
+ * runExternalCommand() started is signalled: a program that starts further programs passes SIGTERM
+ * on to them (or replaces itself with exec), otherwise they outlive it. The call returns once every
+ * program has ended, at most about a second after the SIGKILL; from then on runExternalCommand()
+ * refuses to start a program. Several threads may call it; it never throws.
+ */
+void endExternalProgramsNow(std::chrono::seconds grace) noexcept;
 
 /******************************************************************************/
 /**

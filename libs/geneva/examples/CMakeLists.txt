@@ -38,6 +38,7 @@ SET(DEPENDENCIES
 		GDirectSwarm
 		GFunctionMinimizer
 		GPostProcessing
+		GExternalPostOptimization
 		GNeuralNetwork
 		GMetaOptimizer
 		GTournamentAlgorithm

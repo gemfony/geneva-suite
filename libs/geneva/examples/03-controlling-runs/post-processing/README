@@ -13,6 +13,13 @@ improve it before it returns. allowPostProcessingFor("ea") restricts the
 post-processing to runs of the evolutionary algorithm. The post-processor is
 serializable, so it travels with its individual to a client.
 
+In a networked run this is a distributed local optimization: each client
+improves the individuals it evaluates by an optimization of its own and
+returns them changed, parameters and fitness, and the server's population
+holds the changed individuals. The example external-post-optimization runs
+that optimization in an external Geneva program instead, in its own process
+with its own consumer -- e.g. on the GPU of the client.
+
   ./GPostProcessing                        without post-processing
   ./GPostProcessing --use_post_processor   every evaluated individual is refined
 

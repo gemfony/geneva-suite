@@ -129,7 +129,7 @@ struct GWireProtocolT {
      *
      * The frame's GProcessingOutcome has already been applied by the
      * consumer; this call adds whatever the library considers the RESULT of
-     * an evaluation. The slot is reconciled IN place (its heap address is
+     * an evaluation. The slot is reconciled in place (its heap address is
      * load-bearing), so an implementation copies into @p slot rather than
      * replacing it.
      *

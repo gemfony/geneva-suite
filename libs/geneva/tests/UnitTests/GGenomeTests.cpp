@@ -83,6 +83,7 @@
 #include "geneva/GModuleLoader.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GOptimizer.hpp"
+#include "geneva/genome/GConstraint.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeFixedSizePriorityQueue.hpp"
@@ -91,6 +92,7 @@
 #include "geneva/genome/GGenomeMarshallerT.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/genome/GIndividualFactoryT.hpp"
+#include "geneva/genome/GIndividualFile.hpp"
 #include "geneva/genome/GIndividualModule.hpp" // individualManifest
 #include "geneva/individuals/GFunctionIndividual.hpp"
 #include "geneva/oa/GAdaption.hpp"
@@ -4335,6 +4337,95 @@ TEST_CASE("GGenome::modifyForTest changes the genome", "[flat]") {
             Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE
         ),
         Gem::Common::GExpectationViolation
+    );
+}
+
+/******************************************************************************/
+
+namespace {
+/** Whether GArmedConstraint throws; set only by the test below, on its own thread */
+bool g_constraint_armed = false; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+
+/** A constraint that holds, or throws once it is armed */
+class GArmedConstraint final
+  : public Gem::Common::GReflectiveInterfaceT<GArmedConstraint, Genome::GConstraint> {
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "GenomeTestsArmedConstraint";
+
+protected:
+    double check_(const Genome::GGenome *) const override {
+        if(g_constraint_armed) {
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer() << "the armed constraint throws" << '\n'
+            );
+        }
+        return 0.;
+    }
+};
+} // namespace
+
+/******************************************************************************/
+TEST_CASE(
+    "cannibalize changes neither genome when a constraint throws on the new values",
+    "[flat][regression]"
+) {
+    using Catch::Matchers::ContainsSubstring;
+    // The take-over is all or nothing: guards against a genome left with the new parameters and
+    // its old fitness (or none) when a step after the first throws
+    GSphere p(3);
+    p.setParameterValues<double>(std::vector<double>{3., 3., 3.});
+    p.addConstraint(GArmedConstraint{});
+    p.process();
+    GSphere cp(3);
+    cp.setParameterValues<double>(std::vector<double>{0.1, 0.2, 0.3});
+    cp.process();
+    auto const p_layout = p.layout();
+    auto const cp_layout = cp.layout();
+    double const cp_fitness = cp.rawFitness(0);
+
+    g_constraint_armed = true;
+    CHECK_THROWS_WITH(p.cannibalize(cp), ContainsSubstring("the armed constraint throws"));
+    g_constraint_armed = false;
+
+    CHECK(p.parameterValues<double>() == std::vector<double>{3., 3., 3.});
+    CHECK(p.is_processed());
+    CHECK(p.rawFitness(0) == 27.);
+    CHECK(p.layout() == p_layout);
+    CHECK(cp.parameterValues<double>() == std::vector<double>{0.1, 0.2, 0.3});
+    CHECK(cp.rawFitness(0) == cp_fitness);
+    CHECK(cp.layout() == cp_layout);
+
+    // Without the throw it takes the values and the fitness over
+    p.cannibalize(cp);
+    CHECK(p.parameterValues<double>() == std::vector<double>{0.1, 0.2, 0.3});
+    CHECK(p.rawFitness(0) == cp_fitness);
+}
+
+/******************************************************************************/
+TEST_CASE(
+    "checkIndividualFits refuses an individual of another class or layout",
+    "[flat][regression]"
+) {
+    using Catch::Matchers::ContainsSubstring;
+    GSphere three(3);
+    GSphere other_three(3);
+    other_three.setParameterValues<double>(std::vector<double>{1., 2., 3.});
+    CHECK_NOTHROW(Genome::checkIndividualFits(other_three, three, "the individual"));
+    CHECK_THROWS_WITH(
+        Genome::checkIndividualFits(GSphere(2), three, "the individual"),
+        ContainsSubstring("the individual has another layout") &&
+            ContainsSubstring("2 double, 0 float, 0 int32 and 0 bool parameter(s) against 3 double")
+    );
+    CHECK_THROWS_WITH(
+        Genome::checkIndividualFits(Gem::Tests::GFactorySphere(), three, "the individual"),
+        ContainsSubstring("the individual is of the class")
     );
 }
 

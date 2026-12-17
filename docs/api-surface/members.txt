@@ -371,7 +371,9 @@ Gem::Geneva::GOptimizationDescription: public GOptimizationDescription()
 Gem::Geneva::GOptimizationDescription: public bool copyBestIndividualsOnly() const
 Gem::Geneva::GOptimizationDescription: public bool gpuRandomNumbers() const
 Gem::Geneva::GOptimizationDescription: public bool recordBestFitness() const
+Gem::Geneva::GOptimizationDescription: public const std::optional<std::filesystem::path>& bestIndividualFile() const
 Gem::Geneva::GOptimizationDescription: public const std::optional<std::filesystem::path>& checkpointFile() const
+Gem::Geneva::GOptimizationDescription: public const std::optional<std::filesystem::path>& startIndividualFile() const
 Gem::Geneva::GOptimizationDescription: public std::string algorithmsSource() const
 Gem::Geneva::GOptimizationDescription: public std::uint16_t nRandomNumberThreads() const
 Gem::Geneva::GOptimizationDescription: public std::vector<GAlgorithmEntry> algorithms() const

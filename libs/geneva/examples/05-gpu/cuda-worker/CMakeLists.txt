@@ -110,6 +110,13 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/GCUD
 ADD_CUSTOM_COMMAND ( TARGET ${EXECUTABLENAME} POST_BUILD
 	COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/GImageAdaption.json
 		${CMAKE_CURRENT_BINARY_DIR}/config/GImageAdaption.json )
+# The overrides the external post-optimizer applies to the configuration of the process that
+# evaluates for each of its runs (README, "External post-optimization"): a short evolutionary
+# algorithm, no images
+CONFIGURE_FILE ( ${CMAKE_CURRENT_SOURCE_DIR}/post-optimization.json
+	${CMAKE_CURRENT_BINARY_DIR}/post-optimization.json COPYONLY )
+INSTALL ( FILES ${CMAKE_CURRENT_SOURCE_DIR}/post-optimization.json
+	DESTINATION ${INSTALL_PREFIX_DATA}/examples/GCUDAWorker )
 
 # Device-free end-to-end test: the launcher loads the module and optimizes the loaded individual on the CPU
 # (--consumer threads uses the individual's own evaluate()). This exercises the module load (individual +
@@ -222,6 +229,29 @@ IF ( GEM_MPI_CONSUMER_ENABLED )
 		LABELS "geneva;example" PROCESSORS 4
 		FAIL_REGULAR_EXPRESSION "no target image is loaded;Best fitness: 0[\r\n]" )
 	GEM_TEST_SIZE(GCUDAWorker_NetworkedClient M)
+ENDIF ()
+
+# A networked run with the external post-optimization on the device: a websocket server and one
+# client, processes of their own (libs/courtier/docprograms/runServerAndClients.sh). The client
+# evaluates each candidate on the CPU and improves it by a run of this program with --consumer batch
+# on the device, which hands its best back; the server's run ends with a result, and the client's
+# output shows that it took a changed best (CLIENT_LOGS shows it). Two candidates in one
+# iteration; registered where this host has a CUDA device.
+IF ( GEM_CUDA_DEVICE_FOUND )
+	FILE ( WRITE ${_test_settings}/ea-post-optimization.json
+		"{ \"max_iterations\": { \"value\": 1 }, \"population\": { \"size\": { \"value\": 2 }, \"n_parents\": { \"value\": 1 } } }\n" )
+	ADD_TEST ( NAME GCUDAWorker_ExternalPostOptimization
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=${PROJECT_SOURCE_DIR}/libs/courtier/docprograms/runServerAndClients.sh;$<TARGET_FILE:${EXECUTABLENAME}>;websocket;1;-;--module;$<TARGET_FILE:GImageIndividual>;--external_post_optimization;-a;ea(settings=${_test_settings}/ea-post-optimization.json, adaption=config/GImageAdaption.json)"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=cuda-worker finished. Best fitness;the individual takes the program's best"
+			"-DREFUSE=failed with;ends early;without a result"
+			-DLIMIT=500
+			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake
+		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} )
+	SET_TESTS_PROPERTIES ( GCUDAWorker_ExternalPostOptimization PROPERTIES
+		LABELS "geneva;example" PROCESSORS 2 TIMEOUT 600 ENVIRONMENT CLIENT_LOGS=1 )
+	GEM_TEST_SIZE ( GCUDAWorker_ExternalPostOptimization L )
 ENDIF ()
 
 INSTALL ( TARGETS ${EXECUTABLENAME} GImageIndividual

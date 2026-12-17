@@ -41,6 +41,8 @@ General options: -c --consumer value
 General options: -h --help switch
 General options: -i --individual value
 General options: -m --module value
+Optimization options: --best_individual value
 Optimization options: --gpu_random_numbers optional value
+Optimization options: --start_individual value
 Optimization options: -a --optimization_algorithms value
 Optimization options: -f --checkpoint value

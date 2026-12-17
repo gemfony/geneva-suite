@@ -30,6 +30,7 @@
 # algorithm's settings. The order of reading is in README.
 
 ADD_SUBDIRECTORY( post-processing )
+ADD_SUBDIRECTORY( external-post-optimization )
 ADD_SUBDIRECTORY( monitors )
 ADD_SUBDIRECTORY( algorithm-chaining )
 ADD_SUBDIRECTORY( meta-optimizer )

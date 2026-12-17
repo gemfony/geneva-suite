@@ -50,6 +50,10 @@
  *   ./GCUDAWorker --module ./libGImageIndividual.so --consumer batch   (evaluate on the device)
  *   ./GCUDAWorker --module ./libGImageIndividual.so --consumer threads     (CPU cross-check via evaluate())
  *
+ * With --external_post_optimization every evaluated candidate is improved by a run of this program
+ * on the device of the process that evaluates it (GExternalPostOptimizer; README, "External
+ * post-optimization").
+ *
  * The evaluation runs on the GPU via courtier's batch consumer (Gem::Courtier::Batch::GBatchConsumerT)
  * and its CUDA backend: a whole generation is packed and scored in ONE bulk kernel launch
  * (runtime-compiled with NVRTC;
@@ -92,11 +96,15 @@
 #include <vector>
 
 // Geneva headers
+#include "common/GChecks.hpp"
+#include "common/GCommandLineParser.hpp" // registerCLSettings() needs the command-line proxies
 #include "common/GParserBuilder.hpp"
+#include "common/GSettings.hpp"
 #include "courtier/batch/GBatchConsumerT.hpp"
 #include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeFactory.hpp"
+#include "geneva/oa/GExternalPostOptimizer.hpp"
 
 // Example-local headers (host-side rendering + the device marshaller; both header-only, no dependency on
 // the concrete individual, which lives in the runtime module).
@@ -261,6 +269,46 @@ int runParityCheck(const std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>
     return pass ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
+/******************************************************************************/
+/** The post-optimizer's settings: --update_configs writes them, --external_post_optimization reads them */
+constexpr char POST_OPTIMIZER_CONFIG_FILE[] = "./config/GExternalPostOptimizer.json";
+
+/** The program's own options */
+struct ProgramOptions {
+    bool external_post_optimization = false; ///< --external_post_optimization
+
+    /** @brief The options, in the launcher's command line and help text @return The description */
+    static auto keys() {
+        using Gem::Common::setting;
+        return std::make_tuple(setting(
+            "external_post_optimization",
+            &ProgramOptions::external_post_optimization,
+            "Whether every evaluated candidate is improved by a run of this program on the "
+            "device of the process that evaluates it, as config/GExternalPostOptimizer.json "
+            "says (README, \"External post-optimization\")"
+        ));
+    }
+};
+
+/**
+ * The settings of the post-optimizer of this example: the external program is this program with the
+ * problem module, on the device (--consumer batch), found in the working directory of the process
+ * that evaluates (on a client: the client's), with that process's configuration and the overrides
+ * of ./post-optimization.json -- a short evolutionary algorithm, no images --, in a run directory
+ * into which the entries of the working directory (the kernels, the pictures, the module) are
+ * linked.
+ *
+ * @return The settings a missing configuration file is written with
+ */
+GExternalPostOptimizerSettings postOptimizationDefaults() {
+    GExternalPostOptimizerSettings settings;
+    settings.program = "./GCUDAWorker";
+    settings.options = "--module ./libGImageIndividual.so --consumer batch";
+    settings.config_overrides = "./post-optimization.json";
+    settings.template_directory = ".";
+    return settings;
+}
+
 } // anonymous namespace
 
 // NOLINTNEXTLINE(readability-function-size) -- example cuda-worker's main(): the program's linear setup script (config parsing, --update_configs, target-image load, client mode, parity-check dispatch, monitor + adaption-config registration, run); splitting would scatter tightly sequential one-shot setup steps
@@ -336,6 +384,9 @@ int main(int argc, char **argv) {
     );
     gpb.parseConfigFile("./config/GImageGeneral.json");
 
+    // The program's own options, in the launcher's command line and help text
+    ProgramOptions options;
+
     // courtier's launcher reads the command line and GOptimizer.json and loads the --module: the
     // module contributes BOTH the individual (claimed as the optimization problem) AND its
     // evaluation marshaller (registered in the marshaller store of GGenome), so "--consumer batch"
@@ -345,7 +396,10 @@ int main(int argc, char **argv) {
         argc,
         argv,
         //! [monalisa-prepare]
-        {.prepare = [&](Gem::Courtier::ProcessRole) -> std::optional<int> {
+        {.user_options = [&](
+                             Gem::Common::GParserBuilder &gpb_cl
+                         ) { Gem::Common::registerCLSettings(gpb_cl, options); },
+         .prepare = [&](Gem::Courtier::ProcessRole) -> std::optional<int> {
              // ---- load the target image (the canvas resolution and the fitness reference) -----
              // The target is process-wide state shared (via the single RTLD_GLOBAL symbol
              // namespace) by the loaded individual's evaluate() (CPU), the loaded marshaller (GPU),
@@ -370,6 +424,17 @@ int main(int argc, char **argv) {
              // GImageGeneral.json was already refreshed by the parse above; go.optimize() then
              // refreshes GOptimizer's own configs and the loaded individual's config, and ends the
              // process.
+             // The post-optimizer's configuration is written here as well.
+             std::optional<GExternalPostOptimizer> post_optimizer;
+             if(options.external_post_optimization or
+                Gem::Common::GParserBuilder::updateInPlace()) {
+                 post_optimizer.emplace(
+                     Gem::Common::readSettings(
+                         POST_OPTIMIZER_CONFIG_FILE,
+                         postOptimizationDefaults()
+                     )
+                 );
+             }
              if(Gem::Common::GParserBuilder::updateInPlace()) {
                  go.optimize();
              }
@@ -390,6 +455,21 @@ int main(int argc, char **argv) {
              // genomes, print the relative errors + a PASS/FAIL verdict, and return the verdict as the exit code.
              if(parity_check_n > 0) {
                  return runParityCheck(factory, parity_check_n);
+             }
+
+             // ---- --external_post_optimization: every evaluated candidate is improved by a run
+             // of this program on the device of the process that evaluates it, a client's GPU in a
+             // networked run (the post-optimizer travels with the candidate). Only the evolutionary
+             // algorithm takes changed candidates.
+             if(options.external_post_optimization) {
+                 auto const genome_factory =
+                     std::dynamic_pointer_cast<Genome::GGenomeFactory>(factory);
+                 Gem::Common::checkThat(
+                     genome_factory != nullptr,
+                     "The loaded problem's factory takes no post-processor"
+                 );
+                 post_optimizer->allowPostProcessingFor("ea");
+                 genome_factory->registerPostProcessor(*post_optimizer);
              }
 
              // ---- the start individuals of start_population, if its file exists ----------------

@@ -9,10 +9,14 @@ Read them in this order:
 
   1. post-processing     -- serializable post-processing: each work item
                             undergoes a sub-optimization
-  2. monitors            -- pluggable optimization monitors
-  3. algorithm-chaining  -- several algorithms in one run, each handed the best
+  2. external-post-optimization
+                         -- every evaluated individual is improved by a run
+                            of an external Geneva program, on the client that
+                            evaluated it, and returns changed
+  3. monitors            -- pluggable optimization monitors
+  4. algorithm-chaining  -- several algorithms in one run, each handed the best
                             individuals of its predecessor
-  4. meta-optimizer      -- an optimization of an algorithm's own settings
-  5. parent-child-algorithm
+  5. meta-optimizer      -- an optimization of an algorithm's own settings
+  6. parent-child-algorithm
                          -- a program's own algorithm with parents and
                             children, on GParentChildAlgorithm

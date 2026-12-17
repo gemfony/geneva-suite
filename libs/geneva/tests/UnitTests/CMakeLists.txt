@@ -68,6 +68,7 @@ SET ( ${EXECUTABLENAME}_SRCS
 	GIndividualSettingsTests.cpp
 	GSettingDescriptionsTests.cpp
 	GExternalEvaluatorIndividualTests.cpp
+	GExternalPostOptimizerTests.cpp
 	GMetaOptimizerTests.cpp
 	GSelfRegistrationTests.cpp
 	GIndividualKitTests.cpp
@@ -255,7 +256,7 @@ ENDFOREACH()
 # shard that ran one would stop every later case. Their tags begin with a dot, so no shard selects them.
 # An interrupted candidate is reported once, by the meta-EA, not by the pool it ran on.
 FOREACH(_stop_case IN ITEMS meta-stop-in-process meta-stop-meta-ea meta-stop-program
-		meta-stop-first optimizer-stop-unevaluated)
+		meta-stop-first optimizer-stop-unevaluated post-optimizer-stop)
 	ADD_TEST(NAME ${EXECUTABLENAME}-${_stop_case} COMMAND ${EXECUTABLENAME} "[.${_stop_case}]")
 	SET_TESTS_PROPERTIES(${EXECUTABLENAME}-${_stop_case} PROPERTIES LABELS "geneva"
 		FAIL_REGULAR_EXPRESSION "fire-and-forget task ended with an error")
@@ -526,6 +527,11 @@ GEM_USER_MISTAKE(UnknownConsumer none
 	"The consumer \"foo\" is not available;(available: " --consumer foo)
 GEM_USER_MISTAKE(BadOptionValue none
 	"the argument ('x') for option '--wait_for_clients' is not a whole number" --wait_for_clients x)
+GEM_USER_MISTAKE(StartIndividualAndCheckpoint none
+	"A run starts either from a checkpoint or from an individual (--start_individual), not from both"
+	--start_individual start.json --checkpoint checkpoint.json)
+GEM_USER_MISTAKE(MissingStartIndividual none
+	"The file no-such-individual.json does not exist" --start_individual no-such-individual.json)
 GEM_USER_MISTAKE(RemovedLimitOption none
 	"unrecognised option '--eaMaxIterations'" --eaMaxIterations 2)
 SET(_malformed_dir ${CMAKE_CURRENT_BINARY_DIR}/user-mistakes/MalformedConfigFile)
@@ -537,5 +543,58 @@ GEM_USER_MISTAKE(MalformedConfigFile none
 #
 # Take care of other particularities of this test
 #
+
+#
+# The options --start_individual and --best_individual of a run (GStartIndividualExerciser
+# <scenario>): a start individual is evaluated anew, a run without a result leaves no best file of
+# an earlier run, a start individual of another class is refused
+#
+ADD_EXECUTABLE(GStartIndividualExerciser GStartIndividualExerciser.cpp)
+# The default consumer comes from Geneva's module "threads" (see above)
+SET_TARGET_PROPERTIES(GStartIndividualExerciser PROPERTIES ENABLE_EXPORTS ON)
+TARGET_LINK_LIBRARIES(GStartIndividualExerciser ${GENEVA_LIBRARIES} ${Boost_LIBRARIES})
+FOREACH(_case
+		"stored-fitness|zero|the best individual has the fitness of its parameters"
+		"stale-best|zero|the run without a result left no best individual"
+		"foreign-start|1|is of the class FlatSphere<2>, not of the class FlatSphere<3>")
+	STRING(REPLACE "|" ";" _case "${_case}")
+	LIST(GET _case 0 _scenario)
+	LIST(GET _case 1 _exit)
+	LIST(GET _case 2 _expect)
+	SET(_workdir ${CMAKE_CURRENT_BINARY_DIR}/start-individual/${_scenario})
+	FILE(MAKE_DIRECTORY ${_workdir})
+	ADD_TEST(NAME GStartIndividual_${_scenario}
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GStartIndividualExerciser>;${_scenario}"
+			-DEXPECT_EXIT=${_exit} "-DEXPECT=${_expect}" -DLIMIT=60
+			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake
+		WORKING_DIRECTORY ${_workdir})
+	SET_TESTS_PROPERTIES(GStartIndividual_${_scenario} PROPERTIES LABELS "geneva")
+	GENEVA_UNIT_TEST_SIZE(GStartIndividual_${_scenario} S)
+ENDFOREACH()
+
+#
+# A networked run with the external post-optimizer and a deterministic external program
+# (GExternalPostOptimizerNetworkExerciser): a websocket server and two clients, processes of their
+# own (libs/courtier/docprograms/runServerAndClients.sh); every individual is shifted by the
+# program, and the server holds the shifted individuals with the fitness of their parameters
+#
+ADD_EXECUTABLE(GExternalPostOptimizerNetworkExerciser GExternalPostOptimizerNetworkExerciser.cpp)
+# The consumers come from Geneva's modules (see above)
+SET_TARGET_PROPERTIES(GExternalPostOptimizerNetworkExerciser PROPERTIES ENABLE_EXPORTS ON)
+TARGET_LINK_LIBRARIES(GExternalPostOptimizerNetworkExerciser ${GENEVA_LIBRARIES} ${Boost_LIBRARIES})
+SET(_workdir ${CMAKE_CURRENT_BINARY_DIR}/external-post-optimizer-network)
+FILE(WRITE ${_workdir}/ea-one-iteration.json
+	"{ \"max_iterations\": { \"value\": 1 }, \"population\": { \"size\": { \"value\": 4 } } }\n")
+ADD_TEST(NAME GExternalPostOptimizer_websocket
+	COMMAND ${CMAKE_COMMAND}
+		"-DCOMMAND=${PROJECT_SOURCE_DIR}/libs/courtier/docprograms/runServerAndClients.sh;$<TARGET_FILE:GExternalPostOptimizerNetworkExerciser>;websocket;2;-;-a;ea(settings=${_workdir}/ea-one-iteration.json)"
+		-DEXPECT_EXIT=zero
+		"-DEXPECT=every best individual the server holds carries the change of the external program"
+		-DLIMIT=200
+		-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake
+	WORKING_DIRECTORY ${_workdir})
+SET_TESTS_PROPERTIES(GExternalPostOptimizer_websocket PROPERTIES LABELS "geneva" PROCESSORS 3)
+GENEVA_UNIT_TEST_SIZE(GExternalPostOptimizer_websocket M)
 
 GEM_AGGREGATE_TARGET( "tests-geneva-unit" )

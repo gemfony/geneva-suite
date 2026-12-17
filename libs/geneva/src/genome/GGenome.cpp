@@ -335,28 +335,45 @@ void GGenome::crossOverInPlace(GGenome const &other) {
 
 /******************************************************************************/
 /**
- * @brief Retrieves parameters relevant for the evaluation from another GGenome.
- * @param cp The foreign genome (a GGenome) whose evaluation-relevant parameters are absorbed
- *   into this one; it is moved-from and cleared
+ * @brief Takes over the parameter values, the layout and the raw fitness of another GGenome, all or
+ * nothing: if a step throws (a constraint that throws on the new values, say), neither this genome
+ * nor @p cp has changed. The steps that may throw come first, with the new values in place; what
+ * follows only assigns.
+ * @param cp The foreign genome (a GGenome), processed and without errors, whose evaluation-relevant
+ *   parameters are absorbed into this one; on success its values are moved out and cleared
  */
 void GGenome::cannibalize(GGenome &cp) {
     Gem::Common::checkThat(
         not(cp.is_due_for_processing() || cp.has_errors()),
         "cp isn't processed or has errors"
     );
+    std::vector<double> const fitness = cp.rawFitnesses();
 
-    dv_ = std::move(cp.dv_);
-    fv_ = std::move(cp.fv_);
-    iv_ = std::move(cp.iv_);
-    bv_ = std::move(cp.bv_);
-    this->setLayout(cp.layout_);
+    // The new values in place: swaps, which throw nothing and are undone the same way
+    auto const exchange = [this, &cp] noexcept {
+        std::swap(dv_, cp.dv_);
+        std::swap(fv_, cp.fv_);
+        std::swap(iv_, cp.iv_);
+        std::swap(bv_, cp.bv_);
+        std::swap(layout_, cp.layout_);
+    };
+    exchange();
+    PreparedFitness prepared;
+    try {
+        prepared = this->prepareFitness_(fitness);
+    }
+    catch(...) {
+        exchange();
+        throw;
+    }
 
+    // Only assignments from here on
+    cp.layout_ = layout_;
     cp.dv_.clear();
     cp.fv_.clear();
     cp.iv_.clear();
     cp.bv_.clear();
-
-    this->setFitness_(cp.rawFitnesses());
+    this->commitFitness_(prepared);
 }
 
 /******************************************************************************/
@@ -755,6 +772,18 @@ double GGenome::transformed_(double raw) const {
  * @param f_cnt A vector of raw fitness values (size must match the criteria count)
  */
 void GGenome::setFitness_(std::vector<double> const &f_cnt) {
+    this->commitFitness_(this->prepareFitness_(f_cnt));
+}
+
+/******************************************************************************/
+/**
+ * @brief The first step of setFitness_(): the validity level of the current values and, for a
+ * feasible candidate (or the policy SIMPLE), the results of the raw values. Changes nothing.
+ * @param f_cnt The raw values, one per criterion
+ * @return What commitFitness_() assigns
+ * @throws GException if the number of values is wrong; whatever a constraint throws
+ */
+GGenome::PreparedFitness GGenome::prepareFitness_(std::vector<double> const &f_cnt) const {
     checkThat(
         f_cnt.size() == this->numberOfResults(),
         "Invalid size of fitness vector: ",
@@ -763,19 +792,28 @@ void GGenome::setFitness_(std::vector<double> const &f_cnt) {
         this->numberOfResults()
     );
 
-    validity_level_ = this->checkConstraints();
-    if(this->isFeasible() || EvaluationPolicy::SIMPLE == this->settings().eval_policy) {
-        std::vector<GIndividualProcessingResult> processing_results(
-            f_cnt.size(),
-            GIndividualProcessingResult()
-        );
-
-        for(auto &&[p, f] : std::views::zip(processing_results, f_cnt)) {
+    PreparedFitness prepared;
+    prepared.validity_level = this->checkConstraints();
+    if(prepared.validity_level <= 1. || EvaluationPolicy::SIMPLE == this->settings().eval_policy) {
+        prepared.results.assign(f_cnt.size(), GIndividualProcessingResult());
+        for(auto &&[p, f] : std::views::zip(prepared.results, f_cnt)) {
             p.reset(f);
             p.setTransformedFitnessTo(this->transformed_(f));
         }
+    }
+    return prepared;
+}
 
-        this->markAsProcessedWith(processing_results);
+/******************************************************************************/
+/**
+ * @brief The second step of setFitness_(): assigns what prepareFitness_() found -- the validity
+ * level and the results, which mark the candidate PROCESSED, or the invalidity policy's values.
+ * @param prepared What prepareFitness_() returned
+ */
+void GGenome::commitFitness_(PreparedFitness const &prepared) {
+    validity_level_ = prepared.validity_level;
+    if(not prepared.results.empty()) {
+        this->markAsProcessedWith(prepared.results);
     }
     else {
         this->applyInvalidityPolicy_();

@@ -416,7 +416,9 @@ public:
      */
     virtual void crossOverInPlace(GGenome const &other);
 
-    /** @brief Retrieves parameters relevant for the evaluation from another GGenome. */
+    /**
+     * @brief Takes over the parameters and the raw fitness of another GGenome, all or nothing
+     */
     virtual void cannibalize(GGenome &cp);
 
     /**
@@ -1713,6 +1715,17 @@ private:
      * runEvaluation_() and setFitness_().
      */
     void applyInvalidityPolicy_();
+
+    /** @brief What setFitness_() assigns, found before anything is assigned */
+    struct PreparedFitness {
+        double validity_level = 0.; ///< The validity level of the values
+        /// The results of the raw values; empty for an infeasible candidate under a policy for it
+        std::vector<GIndividualProcessingResult> results;
+    };
+    /** @brief The validity level and the results of raw values, changing nothing */
+    [[nodiscard]] PreparedFitness prepareFitness_(std::vector<double> const &f_cnt) const;
+    /** @brief Assigns what prepareFitness_() found */
+    void commitFitness_(PreparedFitness const &prepared);
 
     /** @brief Sets every raw and transformed fitness to the same value. @param val The value */
     void setAllFitnessTo(double val) {
