@@ -20,7 +20,8 @@
 - The parameter-error estimate (HESSE, covariance, MINOS) is an algorithm of its own, "errors",
   run at the end of a chain on the best individual of the algorithm before it (-a ea,cgd,errors);
   its result is in the user's units. Conjugate gradient descent's keys error_estimation and
-  error_definition are refused, naming it. Example 03-controlling-runs/parameter-errors. Details:
+  error_definition are refused, naming it. Example 03-controlling-runs/parameter-errors. Reference
+  tests compare it with fits of known answers (GErrorReferenceTests, label "reference"). Details:
   docs/CHANGES-2.0.md, section 7.
 
 //------------------------------------------------------------------------------------------------------
