@@ -2256,8 +2256,8 @@ TEST_CASE("A line style reaches every backend and the legend", "[plotting][lines
 
     SECTION("gnuplot gives each dataset its dash pattern, which its key takes") {
         const std::string s = render(pad(true), PlotBackend::GNUPLOT);
-        CHECK(s.contains("title \"upper\" dashtype \"-\""));
-        CHECK(s.contains("title \"lower\" dashtype \".\""));
+        CHECK(s.contains("with linespoints dashtype \"-\" title \"upper\""));
+        CHECK(s.contains("with linespoints dashtype \".\" title \"lower\""));
     }
 
     SECTION("matplotlib draws each line and its legend sample in its style") {
@@ -2300,7 +2300,7 @@ TEST_CASE("A line style reaches every backend and the legend", "[plotting][lines
         const std::vector<Series> g{Series{spec, {{1., 0.1, 2., 0.2}, {2., 0.1, 3., 0.2}}}};
         CHECK(render(g, PlotBackend::ROOT).contains("->SetLineStyle(4);"));
         CHECK(
-            render(g, PlotBackend::GNUPLOT).contains("with xyerrorlines notitle dashtype \"-.\"")
+            render(g, PlotBackend::GNUPLOT).contains("with xyerrorlines dashtype \"-.\" notitle")
         );
         CHECK(render(g, PlotBackend::MATPLOTLIB)
                   .contains(R"(fmt="", marker="o", linestyle="-.", label=)"));
@@ -2342,6 +2342,237 @@ TEST_CASE("A line style reaches every backend and the legend", "[plotting][lines
         curve.line_style = LineStyle::DOTTED;
         CHECK(drawStyleOf(curve).line);
         CHECK(drawStyleOf(curve).line_style == LineStyle::STRAIGHT);
+    }
+}
+
+/******************************************************************************/
+// gnuplot refuses an option of a dataset's style that follows its title once the style has an
+// option before it; guards against a scatter plot with a line width that gnuplot cannot read.
+TEST_CASE("gnuplot writes a dataset's title after its style and options", "[plotting]") {
+    Series cloud = labelled(decadesGraph(false, false), "cloud");
+    cloud.spec.plot_mode = GraphPlotMode::SCATTER;
+    cloud.spec.line_width = 2;
+    const std::vector<Series> g{cloud, labelled(decadesGraph(false, false), "curve")};
+    const std::string s = render(g, PlotBackend::GNUPLOT);
+    CHECK(s.contains(R"(with points pointtype 7 linewidth 2 title "cloud")"));
+    CHECK(s.contains(R"(with linespoints title "curve")"));
+}
+
+/******************************************************************************/
+// A series' own line and marker colours reach every backend, its legend sample shows them, and a
+// series without them keeps the colour of its place.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity) -- one section per backend; the count comes from the assertion macros
+TEST_CASE("A colour of a series' own reaches every backend and the legend", "[plotting][colour]") {
+    // An orange curve, and a dark-green curve with violet markers
+    const auto pad = [](bool set) {
+        Series first = labelled(decadesGraph(false, false), "upper");
+        Series second = labelled(decadesGraph(false, false), "lower");
+        if(set) {
+            first.spec.line_colour = Color::ORANGE;
+            second.spec.line_colour = Color::DARK_GREEN;
+            second.spec.marker_colour = Color::VIOLET;
+        }
+        return std::vector<Series>{first, second};
+    };
+
+    SECTION("ROOT colours each graph's line and markers, and the legend copies the graphs") {
+        const std::string s = render(pad(true), PlotBackend::ROOT);
+        CHECK(s.contains("graph_0->SetLineColor(807);\n"));
+        CHECK(s.contains("graph_0->SetMarkerColor(807);\n"));
+        CHECK(s.contains("graph_0_0->SetLineColor(418);\n"));
+        CHECK(s.contains("graph_0_0->SetMarkerColor(882);\n"));
+        CHECK(s.contains(R"(legend->AddEntry(graph_0, "upper", "lp");)"));
+        CHECK(s.contains(R"(legend->AddEntry(graph_0_0, "lower", "lp");)"));
+    }
+
+    SECTION("without colours of their own the graphs keep the colours of their places") {
+        const std::string s = render(pad(false), PlotBackend::ROOT);
+        CHECK(s.contains("graph_0->SetLineColor(4);\n   graph_0->SetMarkerColor(4);\n"));
+        CHECK(s.contains("graph_0_0->SetLineColor(2);\n   graph_0_0->SetMarkerColor(2);\n"));
+        auto first = pad(false);
+        first.front().spec.line_colour = Color::BROWN;
+        const std::string mixed = render(first, PlotBackend::ROOT);
+        CHECK(mixed.contains("graph_0->SetLineColor(803);"));
+        CHECK(mixed.contains("graph_0_0->SetLineColor(2);"));
+    }
+
+    SECTION("a graph alone in its pad takes its own colour, and none without one") {
+        Series alone = decadesGraph(false, false);
+        CHECK_FALSE(render({alone}, PlotBackend::ROOT).contains("SetLineColor"));
+        alone.spec.line_colour = Color::MAGENTA;
+        const std::string s = render({alone}, PlotBackend::ROOT);
+        CHECK(s.contains("graph_0->SetLineColor(6);"));
+        CHECK(s.contains("graph_0->SetMarkerColor(6);"));
+    }
+
+    SECTION("gnuplot draws each dataset, and so its key sample, in the line's colour") {
+        const std::string s = render(pad(true), PlotBackend::GNUPLOT);
+        CHECK(s.contains(R"(with linespoints linecolor rgb "#ff6600" title "upper")"));
+        CHECK(s.contains(R"(with linespoints linecolor rgb "#009900" title "lower")"));
+        CHECK_FALSE(render(pad(false), PlotBackend::GNUPLOT).contains("linecolor"));
+    }
+
+    SECTION("matplotlib draws each line and its markers, and makes their legend samples alike") {
+        const std::string s = render(pad(true), PlotBackend::MATPLOTLIB);
+        CHECK(s.contains(R"(marker="o", color="#ff6600", label="upper")"));
+        CHECK(s.contains(
+            R"(marker="o", color="#009900", markerfacecolor="#6600cc", markeredgecolor="#6600cc", label="lower")"
+        ));
+        // The orange sample takes the colour its series was drawn in; the violet markers are
+        // given to the second sample before the legend is built.
+        CHECK(s.contains(
+            R"(ax.legend(handles=[_legend_sample(_colours[0], "LINE_AND_MARKER", 0, "-"), _sample_1])"
+        ));
+        CHECK(s.contains(
+            "_sample_1 = _legend_sample(_colours[1], \"LINE_AND_MARKER\", 0, \"-\")\n"
+            "_sample_1.set_markerfacecolor(\"#6600cc\")\n"
+            "_sample_1.set_markeredgecolor(\"#6600cc\")\n"
+        ));
+        const std::string plain = render(pad(false), PlotBackend::MATPLOTLIB);
+        CHECK_FALSE(plain.contains("color=\""));
+        CHECK_FALSE(plain.contains("_sample_"));
+    }
+
+    SECTION("Octave draws each line and its markers, and its legend samples, in their colours") {
+        const std::string s = render(pad(true), PlotBackend::OCTAVE);
+        CHECK(s.contains("], '-o', 'Color', [1 0.4 0]);"));
+        CHECK(s.contains("], '-o', 'Color', [0 0.6 0], 'MarkerEdgeColor', [0.4 0 0.8]);"));
+        CHECK(s.contains("'Marker', 'o', 'Color', cs_{1});"));
+        CHECK(s.contains("'Marker', 'o', 'Color', cs_{2}, 'MarkerEdgeColor', [0.4 0 0.8]);"));
+        CHECK_FALSE(render(pad(false), PlotBackend::OCTAVE).contains("MarkerEdgeColor"));
+    }
+
+    SECTION("the data export names the colours of each series") {
+        const auto series =
+            csvManifest(padLog(pad(true), "data").plot(PlotBackend::CSV)).at("series").as_array();
+        REQUIRE(series.size() == 2);
+        CHECK(textOf(series.at(0).at("line_colour")) == "ORANGE");
+        CHECK_FALSE(series.at(0).as_object().contains("marker_colour"));
+        CHECK(textOf(series.at(1).at("line_colour")) == "DARK_GREEN");
+        CHECK(textOf(series.at(1).at("marker_colour")) == "VIOLET");
+    }
+
+    SECTION("a scatter plot takes its marker colour in every backend") {
+        Series cloud = labelled(decadesGraph(false, false), "cloud");
+        cloud.spec.plot_mode = GraphPlotMode::SCATTER;
+        cloud.spec.marker_colour = Color::CYAN;
+        const std::vector<Series> g{cloud, labelled(decadesGraph(false, false), "curve")};
+        const std::string root = render(g, PlotBackend::ROOT);
+        CHECK(root.contains("graph_0->SetLineColor(4);")); // no line drawn: its place's colour
+        CHECK(root.contains("graph_0->SetMarkerColor(7);"));
+        CHECK(render(g, PlotBackend::GNUPLOT)
+                  .contains(R"(with points pointtype 7 linecolor rgb "#00ffff" title "cloud")"));
+        CHECK(render(g, PlotBackend::MATPLOTLIB)
+                  .contains(R"(linestyle="none", color="#00ffff", label="cloud")"));
+        CHECK(render(g, PlotBackend::OCTAVE).contains("], 'o', 'Color', [0 1 1]);"));
+    }
+
+    SECTION("a graph with errors draws its line and its error bars in its colour") {
+        GPlotSpec spec = specOf(PlotKind::GRAPH_2D_ERR);
+        spec.line_colour = Color::RED;
+        const std::vector<Series> g{Series{spec, {{1., 0.1, 2., 0.2}, {2., 0.1, 3., 0.2}}}};
+        CHECK(render(g, PlotBackend::ROOT).contains("graph__0->SetLineColor(2);"));
+        CHECK(render(g, PlotBackend::GNUPLOT)
+                  .contains(R"(with xyerrorlines linecolor rgb "#ff0000" notitle)"));
+        CHECK(render(g, PlotBackend::MATPLOTLIB).contains(R"(fmt="-o", color="#ff0000", label=)"));
+        CHECK(render(g, PlotBackend::OCTAVE).contains("], '-o', 'Color', [1 0 0]);"));
+    }
+
+    SECTION("a 1-d function draws its line in its colour") {
+        GPlotSpec f = specOf(PlotKind::FUNCTION_1D);
+        f.function = "x*x";
+        f.range_x = std::make_tuple(-1., 1.);
+        CHECK_FALSE(render({Series{f, {}}}, PlotBackend::ROOT).contains("SetLineColor"));
+        f.line_colour = Color::BROWN;
+        CHECK(render({Series{f, {}}}, PlotBackend::ROOT).contains("func1D_0->SetLineColor(803);"));
+    }
+
+    SECTION("the colours travel through a GPlotSpec and its JSON") {
+        const GPlotSpec spec = pad(true).back().spec;
+        CHECK(spec.toJson().contains("\"line_colour\": \"DARK_GREEN\""));
+        CHECK(spec.toJson().contains("\"marker_colour\": \"VIOLET\""));
+        CHECK_FALSE(pad(false).back().spec.toJson().contains("colour"));
+        CHECK(drawStyleOf(spec).marker_colour == Color::VIOLET);
+        CHECK(drawStyleOf(pad(true).front().spec).marker_colour == Color::ORANGE);
+    }
+
+    SECTION("a kind without a 2-d line refuses the colours, naming them") {
+        GPlotSpec histogram = histogramOf(PlotKind::HIST_1D, 4);
+        histogram.line_colour = Color::RED;
+        CHECK_THROWS_WITH(
+            render({Series{histogram, {{1.}, {2.}}}}, PlotBackend::ROOT),
+            Catch::Matchers::ContainsSubstring("\"line_colour\"")
+        );
+        GPlotSpec points = specOf(PlotKind::GRAPH_3D);
+        points.marker_colour = Color::RED;
+        CHECK_THROWS_WITH(
+            render({Series{points, {{1., 2., 3.}, {2., 3., 4.}}}}, PlotBackend::ROOT),
+            Catch::Matchers::ContainsSubstring("\"marker_colour\"")
+        );
+    }
+
+    SECTION("every colour has a name and a colour of its own in the script backends") {
+        std::vector<std::string> hexes;
+        for(const auto &[colour, name] : gem_enum_names(Color{})) {
+            CHECK(Gem::Common::enumName(colour) == name);
+            GPlotSpec s = specOf(PlotKind::GRAPH_2D);
+            s.line_colour = colour;
+            const std::string script =
+                render({Series{s, {{1., 2.}, {2., 3.}}}}, PlotBackend::GNUPLOT);
+            const std::string prefix = "linecolor rgb \"";
+            const auto at = script.find(prefix);
+            REQUIRE(at != std::string::npos);
+            hexes.push_back(script.substr(at + prefix.size(), 7));
+        }
+        // guards against a colour that the script backends draw as another one
+        std::ranges::sort(hexes);
+        CHECK(std::ranges::adjacent_find(hexes) == hexes.end());
+    }
+}
+
+/******************************************************************************/
+// A legend outside the frame: every backend puts it right of the frame, which makes room for it.
+TEST_CASE("A legend can lie outside the frame at its right", "[plotting][legend]") {
+    GPlotSpec first = specOf(PlotKind::GRAPH_2D, "first");
+    first.legend = LegendPosition::OUTSIDE_RIGHT;
+    const std::vector<Series> pad{
+        Series{first, {{1., 2.}, {2., 3.}}},
+        Series{specOf(PlotKind::GRAPH_2D, "second"), {{1., 3.}, {2., 4.}}}
+    };
+
+    SECTION("ROOT narrows the frame and puts the legend beside it") {
+        const std::string s = render(pad, PlotBackend::ROOT);
+        const auto [x1, y1, x2, y2] = legendBox(LegendPosition::OUTSIDE_RIGHT, 2);
+        CHECK(x1 > 0.6);
+        CHECK(x2 <= 1.);
+        CHECK(y2 == 0.9);
+        CHECK(s.contains("TLegend *legend = new TLegend(0.66, 0.74, 0.98, 0.9);"));
+        CHECK(s.contains("gPad->SetRightMargin(0.36); // the frame ends left of the legend"));
+        // A long label widens the box towards the frame, which the margin follows
+        CHECK(s.contains("legend->SetX1(TMath::Min(x1, TMath::Max(0.5, x2 - width)));"));
+        CHECK(s.contains("gPad->SetRightMargin(1. - legend->GetX1() + 0.02);"));
+        CHECK(drawnBeforeLegend(s));
+    }
+
+    SECTION("a legend inside the frame leaves the frame as it is") {
+        GPlotSpec corner = first;
+        corner.legend = LegendPosition::TOP_RIGHT;
+        const std::vector<Series> inside{
+            Series{corner, {{1., 2.}, {2., 3.}}},
+            Series{specOf(PlotKind::GRAPH_2D, "second"), {{1., 3.}, {2., 4.}}}
+        };
+        CHECK_FALSE(render(inside, PlotBackend::ROOT).contains("SetRightMargin"));
+    }
+
+    SECTION("the script backends put it outside in their own words") {
+        CHECK(render(pad, PlotBackend::GNUPLOT).contains("set key outside right top"));
+        CHECK(render(pad, PlotBackend::MATPLOTLIB)
+                  .contains(R"(loc="upper left", bbox_to_anchor=(1.02, 1.0), borderaxespad=0.0))"));
+        CHECK(render(pad, PlotBackend::OCTAVE).contains("legend('location', 'northeastoutside');"));
+    }
+
+    SECTION("the place travels through the spec's JSON") {
+        CHECK(first.toJson().contains("\"legend\": \"OUTSIDE_RIGHT\""));
     }
 }
 

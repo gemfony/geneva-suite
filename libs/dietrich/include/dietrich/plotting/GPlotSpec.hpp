@@ -47,7 +47,7 @@
 #include <boost/json/object.hpp>
 
 #include "common/GJsonIO.hpp"               // prettyPrintJson()
-#include "dietrich/plotting/GPlotEnums.hpp" // GraphPlotMode, SurfaceProjection, LegendPosition, LineStyle
+#include "dietrich/plotting/GPlotEnums.hpp" // Color, GraphPlotMode, SurfaceProjection, LegendPosition, LineStyle
 
 namespace Gem::Dietrich {
 
@@ -235,6 +235,15 @@ struct GPlotSpec {
     /// 2-d graphs and 1-d functions: the style of the line (absent: straight, a solid line)
     std::optional<LineStyle> line_style;
 
+    /**
+     * 2-d graphs and 1-d functions: the colour of the line and of the error bars (absent: the colour
+     * of the series' place in its pad, as the backend gives it)
+     */
+    std::optional<Color> line_colour;
+
+    /// 2-d graphs and 1-d functions: the colour of the markers (absent: line_colour, if that is set)
+    std::optional<Color> marker_colour;
+
     std::optional<bool>
         arrows; ///< 2-d graphs: true joins consecutive points by arrows (ROOT alone draws them)
 
@@ -262,8 +271,8 @@ struct GPlotSpec {
      * @brief Describes this spec as a JSON object.
      *
      * The member order is stable (kind, role, name, labels, axis scales, drawing_args, columns,
-     * bins, ranges, then the settings of a function, a 4-d graph, a 3-d graph, a pad and a line, and
-     * the markers), so the output is deterministic. A setting that is absent, or at its rule (a linear axis, no
+     * bins, ranges, then the settings of a function, a 4-d graph, a 3-d graph, a pad and a line (its
+     * width, style and colours), and the markers), so the output is deterministic. A setting that is absent, or at its rule (a linear axis, no
      * arrows, no legend room), is left out, so the object of a plot that does not use a setting does
      * not mention it.
      *
@@ -339,6 +348,12 @@ struct GPlotSpec {
         if(line_style.has_value()) {
             out["line_style"] = Gem::Common::enumName(*line_style);
         }
+        if(line_colour.has_value()) {
+            out["line_colour"] = Gem::Common::enumName(*line_colour);
+        }
+        if(marker_colour.has_value()) {
+            out["marker_colour"] = Gem::Common::enumName(*marker_colour);
+        }
         if(arrows.value_or(false)) {
             out["arrows"] = true;
         }
@@ -405,6 +420,10 @@ struct GLegendEntry {
         0; ///< the width of the series' line, which a line sample takes (0: the backend's default)
     LineStyle line_style =
         LineStyle::STRAIGHT; ///< the style of the series' line, which a line sample takes
+    /// the colour of the series' line, which a line sample takes (absent: the colour of its place)
+    std::optional<Color> line_colour;
+    /// the colour of the series' markers, which a marker sample takes (absent: the colour of its place)
+    std::optional<Color> marker_colour;
 };
 
 /**
@@ -430,6 +449,9 @@ struct GDrawStyle {
     bool arrows = false;          ///< arrows between consecutive points (ROOT alone draws them)
     std::uint32_t line_width = 0; ///< the width of the line (0: the backend's default)
     LineStyle line_style = LineStyle::STRAIGHT; ///< the style of the line
+    std::optional<Color> line_colour; ///< the colour of the line (absent: the colour of its place)
+    std::optional<Color>
+        marker_colour; ///< the colour of the markers (absent: the colour of its place)
 };
 
 /**
@@ -451,7 +473,9 @@ struct GDrawStyle {
  * - a 1-d function: a line.
  *
  * The line of a 2-d graph and of a 1-d function takes the spec's line style; every other line
- * is solid.
+ * is solid. A 2-d graph and a 1-d function take the spec's line colour, and its marker colour or,
+ * where that is absent, the line colour for their markers; every other series is drawn in the
+ * colours its backend gives it.
  *
  * @param spec The series' plot spec
  * @return How the series is drawn
@@ -544,6 +568,11 @@ struct GDrawStyle {
     if(style.line and two_d_line) {
         style.line_style = spec.line_style.value_or(LineStyle::STRAIGHT);
     }
+    if(two_d_line) {
+        style.line_colour = spec.line_colour;
+        style.marker_colour =
+            spec.marker_colour.has_value() ? spec.marker_colour : spec.line_colour;
+    }
     return style;
 }
 
@@ -571,7 +600,9 @@ struct GDrawStyle {
 /**
  * The box a legend placed in a corner takes in a ROOT pad, in coordinates of the pad (0 to 1,
  * inside ROOT's default margins of a tenth), sized to its number of entries. A program that
- * wants to know whether a corner is free of its data can compare its data with it.
+ * wants to know whether a corner is free of its data can compare its data with it. A legend
+ * outside the frame (OUTSIDE_RIGHT) lies at the right of the pad, its top level with the frame's;
+ * the frame ends left of it.
  *
  * @param position The place (AUTO has no box of its own; it gets the lower right's)
  * @param n_series The number of entries
@@ -587,6 +618,9 @@ legendBox(LegendPosition position, std::size_t n_series) {
     const bool left =
         position == LegendPosition::TOP_LEFT or position == LegendPosition::BOTTOM_LEFT;
     const bool top = position == LegendPosition::TOP_LEFT or position == LegendPosition::TOP_RIGHT;
+    if(position == LegendPosition::OUTSIDE_RIGHT) {
+        return {0.98 - WIDTH, 0.9 - height, 0.98, 0.9};
+    }
     const double x1 = left ? 0.12 : 0.88 - WIDTH;
     double y1 = top ? 0.88 - height : 0.13;
     if(position == LegendPosition::CENTER_RIGHT) {

@@ -51,6 +51,7 @@
 #include <format>
 #include <locale>
 #include <memory>
+#include <optional>
 #include <ranges>
 #include <sstream>
 #include <string>
@@ -324,10 +325,35 @@ inline ScriptColour scriptColour(Color c) {
         return {.hex = "#00ff00", .rgb = {0., 1., 0.}};
     case Color::BLUE:
         return {.hex = "#0000ff", .rgb = {0., 0., 1.}};
+    case Color::MAGENTA:
+        return {.hex = "#ff00ff", .rgb = {1., 0., 1.}};
+    case Color::CYAN:
+        return {.hex = "#00ffff", .rgb = {0., 1., 1.}};
     case Color::GREY:
         return {.hex = "#7f7f7f", .rgb = {.5, .5, .5}};
+    case Color::DARK_GREEN:
+        return {.hex = "#009900", .rgb = {0., .6, 0.}};
+    case Color::BROWN:
+        return {.hex = "#663300", .rgb = {.4, .2, 0.}};
+    case Color::ORANGE:
+        return {.hex = "#ff6600", .rgb = {1., .4, 0.}};
+    case Color::VIOLET:
+        return {.hex = "#6600cc", .rgb = {.4, 0., .8}};
     }
     return {.hex = "#000000", .rgb = {0., 0., 0.}};
+}
+
+/**
+ * @brief Whether a series' markers are drawn in a colour of their own, apart from its line's (the
+ * script backends draw a series in one colour otherwise)
+ * @param line_and_markers Whether the series, or its legend sample, shows a line through markers
+ * @param line The colour of its line (absent: the colour of its place)
+ * @param marker The colour of its markers (absent: the colour of its place)
+ * @return true for a line through markers whose marker colour is set and is not the line's
+ */
+inline bool
+ownMarkerColour(bool line_and_markers, std::optional<Color> line, std::optional<Color> marker) {
+    return line_and_markers and marker.has_value() and marker != line;
 }
 
 /**
