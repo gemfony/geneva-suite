@@ -1,0 +1,276 @@
+/********************************************************************************
+ *
+ * This file is part of the Geneva library collection. The following license
+ * applies to this file:
+ *
+ * ------------------------------------------------------------------------------
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ------------------------------------------------------------------------------
+ *
+ * Note that other files in the Geneva library collection may use a different
+ * license. Please see the licensing information in each file.
+ *
+ ********************************************************************************
+ *
+ * See the NOTICE file in the top-level directory of the Geneva library
+ * collection for a list of contributors and copyright information.
+ *
+ ********************************************************************************/
+
+#pragma once
+
+// Global checks, defines and includes needed for all of Geneva
+#include "common/GGlobalDefines.hpp"
+
+// Standard headers go here
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <string_view>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+// Boost headers go here
+
+// Geneva headers go here
+#include "geneva/genome/GGenome.hpp"
+#include "geneva/oa/GHesseError.hpp"
+#include "geneva/oa/GOptimizationAlgorithmBase.hpp"
+#include "geneva/oa/GOptimizationAlgorithmT.hpp"
+#include "geneva/oa/GPositionPersonalityTraits.hpp"
+
+namespace Gem::Geneva::OptimizationAlgorithms {
+
+/******************************************************************************/
+/**
+ * What the error estimate computes, each mode including the one before it
+ */
+enum class ErrorEstimationMode : std::uint8_t {
+    /// Parameter-fixed (parabolic) errors from the diagonal of the Hessian: 2n evaluations
+    DIAGONAL = 0,
+    /// The full Hessian, inverted to the covariance: profiled errors and correlations, 2n^2 evaluations
+    FULL = 1,
+    /// FULL, and the MINOS asymmetric errors: the profiled objective re-minimized per bound
+    MINOS = 2
+};
+
+/** @brief The names of the error-estimation modes, as a configuration file holds them */
+constexpr auto gem_enum_names(ErrorEstimationMode) {
+    return std::to_array<std::pair<ErrorEstimationMode, std::string_view>>(
+        {{ErrorEstimationMode::DIAGONAL, "DIAGONAL"},
+         {ErrorEstimationMode::FULL, "FULL"},
+         {ErrorEstimationMode::MINOS, "MINOS"}}
+    );
+}
+
+/******************************************************************************/
+/**
+ * @brief The settings of the error estimate: the base's, the mode, the error definition, the
+ * curvature step and the dimension up to which the covariance is built
+ */
+//! [errors-settings]
+struct GErrorEstimationSettings : GOptimizationAlgorithmSettings {
+    /// What is computed (DIAGONAL, FULL or MINOS)
+    ErrorEstimationMode mode = ErrorEstimationMode::FULL;
+    double error_definition = 1.; ///< The MINUIT error definition UP (1 = chi^2, 0.5 = -logL; > 0)
+    /// The step of the second differences, per mill of each parameter's value range (]0, 1000])
+    double finite_step = 0.1;
+    /// The dimension above which FULL and MINOS compute only the diagonal (> 0)
+    std::size_t max_full_dimension = 64;
+    /// How slow, missing and failed evaluations are treated (the all-values preset)
+    Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::allValues();
+    //! [errors-settings]
+
+    /**
+     * @brief The description of the settings: the base's and this struct's
+     * @return A tuple of the entries
+     */
+    static auto keys() {
+        using S = GErrorEstimationSettings;
+        using Gem::Common::setting;
+        return std::tuple_cat(
+            GOptimizationAlgorithmSettings::keys(),
+            std::make_tuple(
+                setting(
+                    "mode",
+                    &S::mode,
+                    "What is computed at the best individual handed in:\n"
+                    "DIAGONAL = parameter-fixed (parabolic) errors from the diagonal of the "
+                    "Hessian,\n"
+                    "FULL = the full Hessian -> covariance -> profiled errors and correlations,\n"
+                    "MINOS = FULL and the asymmetric (profiled) MINOS errors"
+                ),
+                setting(
+                    "error_definition",
+                    &S::error_definition,
+                    "The MINUIT error definition UP: the objective increase\n"
+                    "defining one standard deviation (1 = chi^2, 0.5 = -logL)"
+                ),
+                setting(
+                    "finite_step",
+                    &S::finite_step,
+                    "The step of the second differences, in per mill of the allowed or\n"
+                    "expected value range of a parameter"
+                ),
+                setting(
+                    "max_full_dimension",
+                    &S::max_full_dimension,
+                    "The number of parameters above which FULL and MINOS compute\n"
+                    "only the diagonal (a full Hessian costs 2n^2 evaluations)"
+                ),
+                Gem::Common::settingBlock("submission", &S::submission)
+            )
+        );
+    }
+
+    /** @brief Refuses settings that do not fit (the base's check() first) */
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): extends the base's check()
+    void check() const;
+
+    /** @brief Compares two settings @return Whether they are equal */
+    bool operator==(const GErrorEstimationSettings &) const = default;
+
+    /** @brief Serializes the settings, each under its key @param ar The archive */
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned int /* version */) {
+        Gem::Common::serializeSettings(ar, *this);
+    }
+};
+
+/******************************************************************************/
+/**
+ * @brief The MINUIT-style parameter errors at the best individual it is given, as an algorithm of its
+ * own: it runs no search, so it belongs at the end of a chain (-a ea,cgd,errors) or after any other
+ * algorithm, and works on a start population as well.
+ *
+ * @details
+ * Its run is one iteration. The individuals it is given are evaluated where they are due (a hand-over
+ * from another algorithm is evaluated already), the best of them is the centre, and GHesseError
+ * measures the curvature of the minimization-oriented transformed fitness around it by finite
+ * differences: the diagonal of the Hessian always, the full Hessian and its inverse with FULL and
+ * MINOS, and the MINOS bounds with MINOS (see GHesseError). Every probe point is a copy of the centre,
+ * submitted through the process's consumer like any evaluation -- threads, network or GPU -- and
+ * counted in the evaluations of the run.
+ *
+ * The probes are taken in the normalized internal coordinate (each range of width 1, the step
+ * finite_step per mill of it); the result (errorEstimate()) is given in the user's units: the active
+ * floating-point parameters (the double ones first, then the float ones) at the centre, their errors,
+ * the covariance and the MINOS bounds. It is also written to the log at the end of the run. A probe
+ * beyond a bound is folded back into the range like any write, so the error of a parameter at its
+ * bound is not reliable.
+ *
+ * The population is not changed: the bests of the run are the ones handed in, and the probes are not
+ * among them. A probe without a result ends the algorithm early (the estimate is then not made).
+ */
+class GErrorEstimation // NOLINT(cppcoreguidelines-special-member-functions)
+  : public GOptimizationAlgorithmT<GErrorEstimation> {
+    ///////////////////////////////////////////////////////////////////////
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+public:
+    // Identifiers consumed by the GOptimizationAlgorithmT scaffold.
+    static constexpr std::string_view class_name = "GErrorEstimation";
+    static constexpr std::string_view oa_algorithm_name = "Parameter Error Estimation";
+    static constexpr std::string_view oa_mnemonic = "errors";
+    /**
+     * @brief The personality traits getPersonalityTraits_() hands out: an individual only needs to
+     * know its position in the population.
+     */
+    using personality_traits_type = GPositionPersonalityTraits;
+
+private:
+    /** @brief Single declaration of this class's local data members */
+    template <typename self_type>
+    auto localMembers_(this self_type &self) {
+        return std::make_tuple(
+            Gem::Common::makeMember("settings_", self.settings_),
+            Gem::Common::makeMember("estimate_", self.estimate_)
+        );
+    }
+
+    // serialize(), load_(), compare_(), name_() and clone_() are generated by the
+    // Gem::Common::GReflectiveInterfaceT base (via GOptimizationAlgorithmT).
+    ///////////////////////////////////////////////////////////////////////
+
+public:
+    GErrorEstimation() = default;
+    /** @brief A standard copy constructor */
+    GErrorEstimation(const GErrorEstimation &) = default;
+    ~GErrorEstimation() override = default;
+
+    /** @brief The settings struct of this algorithm */
+    using settings_type = GErrorEstimationSettings;
+    /**
+     * @brief The settings of this algorithm; a change takes effect at the start of the next run,
+     * which checks them @return The settings
+     */
+    [[nodiscard]] settings_type &settings() override {
+        return settings_;
+    }
+    /** @brief The settings of this algorithm @return The settings */
+    [[nodiscard]] const settings_type &settings() const override {
+        return settings_;
+    }
+
+    /**
+     * @brief The estimate of the last run, in the user's units; not valid before a run, or when the
+     * run ended early @return The estimate
+     */
+    //! [errors-estimate-accessor]
+    [[nodiscard]] const GHesseErrorResult &errorEstimate() const noexcept {
+        return estimate_;
+    }
+    //! [errors-estimate-accessor]
+
+private:
+    /** @brief A probe without a result ends this algorithm early @return true */
+    [[nodiscard]] bool needsEveryValue_() const override {
+        return true;
+    }
+
+    /** @brief A new run forgets the estimate of the one before */
+    void initRunState_() override;
+
+    /** @brief Evaluates the population and makes the estimate at its best individual */
+    Fitness cycleLogic_() override;
+    /** @brief Evaluates the individuals of the population that are due */
+    void evaluatePopulation_() override;
+    /** @brief The run ends after its one iteration @return true */
+    [[nodiscard]] bool customHalt_() const override {
+        return true;
+    }
+    /**
+     * @brief The evaluations of the iteration: the population and the probes (none stated for MINOS,
+     * whose profiles are not bounded) @return The number, or nothing
+     */
+    [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override;
+    /** @brief Checks the genome and sets the configured population size to the size given */
+    void adjustPopulation_() override;
+
+    /** @brief The options of GHesseError for the settings */
+    [[nodiscard]] GHesseErrorOptions hesseOptions_() const;
+    /** @brief Writes the estimate to the log */
+    void logEstimate_() const;
+
+    /***************************************************************************/
+    // Data
+
+    /// The estimate of the last run, in the user's units (errorEstimate())
+    GHesseErrorResult estimate_;
+    settings_type settings_; ///< The settings of this algorithm
+};
+
+/******************************************************************************/
+
+} /* namespace Gem::Geneva::OptimizationAlgorithms */

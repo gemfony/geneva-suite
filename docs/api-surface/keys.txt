@@ -40,8 +40,6 @@ GConjugateGradientDescent.json: checkpoint.format enum BINARY|JSON
 GConjugateGradientDescent.json: checkpoint.interval integer
 GConjugateGradientDescent.json: checkpoint.overwrite bool
 GConjugateGradientDescent.json: emit_termination_reason bool
-GConjugateGradientDescent.json: error_definition number
-GConjugateGradientDescent.json: error_estimation enum NONE|DIAGONAL|FULL|MINOS
 GConjugateGradientDescent.json: finite_step number
 GConjugateGradientDescent.json: gradient_method enum CONJUGATE_PR_PLUS|STEEPEST_DESCENT|CONJUGATE_FR|CONJUGATE_HS|CONJUGATE_DY|LBFGS
 GConjugateGradientDescent.json: lbfgs_memory integer
@@ -67,6 +65,36 @@ GConjugateGradientDescent.json: submission.overdue_after null
 GConjugateGradientDescent.json: submission.overdue_basis enum LONGEST|MEDIAN|MEAN
 GConjugateGradientDescent.json: submission.overdue_factor number
 GConjugateGradientDescent.json: termination_file null
+GErrorEstimation.json: checkpoint.base_name string
+GErrorEstimation.json: checkpoint.directory string
+GErrorEstimation.json: checkpoint.format enum BINARY|JSON
+GErrorEstimation.json: checkpoint.interval integer
+GErrorEstimation.json: checkpoint.overwrite bool
+GErrorEstimation.json: emit_termination_reason bool
+GErrorEstimation.json: error_definition number
+GErrorEstimation.json: finite_step number
+GErrorEstimation.json: max_duration string
+GErrorEstimation.json: max_evaluations integer
+GErrorEstimation.json: max_full_dimension integer
+GErrorEstimation.json: max_iterations integer
+GErrorEstimation.json: max_stall_iterations integer
+GErrorEstimation.json: min_duration string
+GErrorEstimation.json: min_iterations integer
+GErrorEstimation.json: mode enum DIAGONAL|FULL|MINOS
+GErrorEstimation.json: n_adaption_threads integer
+GErrorEstimation.json: n_record_best_individuals integer
+GErrorEstimation.json: on_unresolved enum END_ALGORITHM|END_RUN
+GErrorEstimation.json: quality_threshold null
+GErrorEstimation.json: report_interval integer
+GErrorEstimation.json: submission.keep_late_returns bool
+GErrorEstimation.json: submission.max_copies integer
+GErrorEstimation.json: submission.max_failed_retries integer
+GErrorEstimation.json: submission.min_returned_share number
+GErrorEstimation.json: submission.on_copies_used_up enum WAIT|GIVE_UP
+GErrorEstimation.json: submission.overdue_after null
+GErrorEstimation.json: submission.overdue_basis enum LONGEST|MEDIAN|MEAN
+GErrorEstimation.json: submission.overdue_factor number
+GErrorEstimation.json: termination_file null
 GEvolutionaryAlgorithm.json: amalgamation_probability number
 GEvolutionaryAlgorithm.json: checkpoint.base_name string
 GEvolutionaryAlgorithm.json: checkpoint.directory string

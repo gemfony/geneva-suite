@@ -40,6 +40,7 @@
 // Boost headers go here
 
 // Geneva headers go here
+#include "weft/GArchive.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 
@@ -80,13 +81,18 @@ struct GHesseErrorOptions {
 
 /******************************************************************************/
 /**
- * The result of a convergence error estimate at a minimum.
+ * The result of a convergence error estimate at a minimum, in the coordinates of the points the
+ * estimate was given (the algorithm GErrorEstimation hands it on in the user's units).
  */
 struct GHesseErrorResult {
     /** @brief Whether a usable estimate was produced (a positive-curvature minimum). */
     bool valid = false;
     /** @brief The error definition UP used. */
     double up = 1.;
+    /** @brief The point the estimate was made at (the minimum handed to estimate()). */
+    std::vector<double> parameters;
+    /** @brief The objective at that point. */
+    double f_min = 0.;
     /**
      * @brief Per-parameter one-sigma errors. With full_covariance these are the profiled errors
      * sqrt(UP * 2 * (H^-1)_jj); otherwise the parameter-fixed parabolic errors sqrt(2 * UP / H_jj),
@@ -120,7 +126,30 @@ struct GHesseErrorResult {
     bool minos_valid = false;
     /** @brief The number of objective evaluations consumed. */
     std::size_t n_evaluations = 0;
+
+    /** @brief Two results with equal fields are equal @return Whether they are */
+    bool operator==(const GHesseErrorResult &) const = default;
 };
+
+/**
+ * @brief Writes a result to an archive, or reads it from one (found by argument-dependent lookup)
+ * @param ar The archive. @param r The result
+ */
+template <typename archive_type>
+void gem_archive_serialize(archive_type &ar, GHesseErrorResult &r) {
+    ar &Gem::Weft::makeNvp("valid", r.valid);
+    ar &Gem::Weft::makeNvp("up", r.up);
+    ar &Gem::Weft::makeNvp("parameters", r.parameters);
+    ar &Gem::Weft::makeNvp("f_min", r.f_min);
+    ar &Gem::Weft::makeNvp("parameter_errors", r.parameter_errors);
+    ar &Gem::Weft::makeNvp("covariance", r.covariance);
+    ar &Gem::Weft::makeNvp("covariance_valid", r.covariance_valid);
+    ar &Gem::Weft::makeNvp("condition_number", r.condition_number);
+    ar &Gem::Weft::makeNvp("minos_low", r.minos_low);
+    ar &Gem::Weft::makeNvp("minos_high", r.minos_high);
+    ar &Gem::Weft::makeNvp("minos_valid", r.minos_valid);
+    ar &Gem::Weft::makeNvp("n_evaluations", r.n_evaluations);
+}
 
 /******************************************************************************/
 /**
@@ -142,6 +171,8 @@ struct GHesseErrorResult {
  *
  * The objective is supplied as a batch eval_fn(points) -> values, so the curvature probes are
  * evaluated through whatever consumer the calling algorithm uses (the estimator is consumer-agnostic).
+ * The optimization algorithm GErrorEstimation (mnemonic "errors") runs it at the best individual it is
+ * given, for example at the end of a chain of algorithms.
  */
 // clang-format off
 //! [hesse-estimate#1]

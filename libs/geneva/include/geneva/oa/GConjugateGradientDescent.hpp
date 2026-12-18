@@ -47,7 +47,6 @@
 #include "common/GExceptions.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GGenome.hpp"
-#include "geneva/oa/GHesseError.hpp"
 #include "geneva/oa/GLineSearch.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
@@ -87,36 +86,13 @@ constexpr auto gem_enum_names(GradientMethod) {
     );
 }
 
-/**
- * Selects whether (and how thoroughly) a MINUIT-style parameter-error estimate is computed at the
- * minimum once the descent has converged. Opt-in (off by default).
- */
-enum class ErrorEstimationMode : std::uint8_t {
-    NONE = 0, ///< No error estimate (the default)
-    DIAGONAL =
-        1, ///< Cheap, always-affordable parameter-fixed (parabolic) errors from the Hessian diagonal
-    FULL = 2, ///< Full Hessian -> covariance -> correlation-aware errors (small dimension only)
-    MINOS =
-        3 ///< MINOS asymmetric errors: profiled (re-minimised) UP-contour bounds, low dimension only
-};
-
-/** @brief The names of the error-estimation modes, as a configuration file holds them */
-constexpr auto gem_enum_names(ErrorEstimationMode) {
-    return std::to_array<std::pair<ErrorEstimationMode, std::string_view>>(
-        {{ErrorEstimationMode::NONE, "NONE"},
-         {ErrorEstimationMode::DIAGONAL, "DIAGONAL"},
-         {ErrorEstimationMode::FULL, "FULL"},
-         {ErrorEstimationMode::MINOS, "MINOS"}}
-    );
-}
-
 // The operator re-export for Gem::Geneva::OptimizationAlgorithms lives in
 // GOptimizationAlgorithmBase.hpp (included above).
 
 /******************************************************************************/
 /**
- * @brief The settings of conjugate gradient descent: the base's, the starting points, the steps,
- * the search-direction rule and the error estimate at convergence.
+ * @brief The settings of conjugate gradient descent: the base's, the starting points, the steps and
+ * the search-direction rule.
  */
 struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
     /// The number of simultaneous, independent descents (> 0)
@@ -130,9 +106,6 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
     /// The L-BFGS history size m (LBFGS only; > 0)
     std::size_t lbfgs_memory = 10;
     bool central_differences = false; ///< O(h^2) central differences instead of O(h) forward ones
-    /// The parameter-error estimate at convergence
-    ErrorEstimationMode error_estimation = ErrorEstimationMode::NONE;
-    double error_definition = 1.; ///< The MINUIT error definition UP (1 = chi^2, 0.5 = -logL; > 0)
     /// How slow, missing and failed evaluations are treated (the all-values preset)
     Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::allValues();
 
@@ -190,20 +163,6 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
                     "direction)\n"
                     "instead of the default O(h) forward difference (one probe). More accurate,\n"
                     "but doubles the per-iteration evaluation cost"
-                ),
-                setting(
-                    "error_estimation",
-                    &S::error_estimation,
-                    "MINUIT-style parameter-error estimate at convergence:\n"
-                    "NONE (default), DIAGONAL = diagonal (parabolic) errors,\n"
-                    "FULL = full Hessian -> covariance (small dimension only),\n"
-                    "MINOS = asymmetric (profiled) errors (small dimension only)"
-                ),
-                setting(
-                    "error_definition",
-                    &S::error_definition,
-                    "The MINUIT error definition UP: the objective increase\n"
-                    "defining one standard deviation (1 = chi^2, 0.5 = -logL)"
                 ),
                 Gem::Common::settingBlock("submission", &S::submission)
             )
@@ -284,8 +243,8 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
  * evaluates several shorter trial steps at once, as one batch through the algorithm's consumer, which
  * fits Geneva's batch evaluation model. A starting point for which no trial step decreases the
  * objective enough stays where it is. Only difference quotients of the objective are used; no analytic
- * gradient is required. Optional post-run parameter-error estimates (ErrorEstimationMode: DIAGONAL /
- * FULL / MINOS) can be computed from the Hessian but do not influence the optimization itself.
+ * gradient is required. The parameter errors at the minimum are the work of the algorithm
+ * GErrorEstimation (mnemonic "errors"), run after this one.
  */
 class GConjugateGradientDescent // NOLINT(cppcoreguidelines-special-member-functions)
   : public GOptimizationAlgorithmT<GConjugateGradientDescent> {
@@ -346,11 +305,6 @@ public:
         return settings_;
     }
 
-    /**
-     * @brief Retrieves the most recent convergence error estimate (valid only if one was requested).
-     */
-    GHesseErrorResult lastErrorEstimate() const;
-
 protected:
     /***************************************************************************/
     // Virtual or overridden protected functions
@@ -371,8 +325,11 @@ protected:
     void init() override;
     /** @brief Builds the run state of a new run: starting points, children, conjugate-gradient memory */
     void initRunState_() override;
-    /** @brief Does any necessary finalization work */
-    void finalize() override;
+    /**
+     * @brief Registers the settings in the configuration file, and the keys of the algorithm
+     * "errors" that a file of this algorithm may still hold, so that such a file is refused naming it
+     */
+    void addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) override;
 
     /** @brief Rebuilds the difference-quotient children of the starting points that moved */
     void updateChildParameters();
@@ -450,22 +407,12 @@ private:
     void resetCGState();
     /** @brief Installs the zeroed conjugate-gradient / L-BFGS scratch blocks on a central slot's store */
     void installGradientScratch_(Genome::GAuxiliaryStore &cg_scratch) const;
-    /**
-     * @brief Evaluates a batch of trial parameter vectors (line-search probes) as clones of the
-     * given starting point, submitted through the same consumer the algorithm uses, and returns one
-     * min-only fitness per probe.
-     */
-    std::vector<double>
-    evaluateProbes(std::size_t starting_point, std::vector<std::vector<double>> const &points);
 
     /***************************************************************************/
     // Data
 
     std::size_t n_fp_parms_first_ =
         0; ///< The amount of active floating point values per individual
-
-    /// transient: the most recent error estimate, a result of the run for the caller
-    GHesseErrorResult last_error_estimate_;
 
     // The per-starting-point conjugate-gradient memory (g_{k-1} / d_{k-1} / history-valid flag)
     // lives on the OA scratch of each starting point's central individual slot, as POD blocks keyed

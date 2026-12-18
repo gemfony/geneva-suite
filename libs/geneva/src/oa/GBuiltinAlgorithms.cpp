@@ -46,6 +46,7 @@
 
 #include "geneva/oa/GAntColonyOptimization.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
+#include "geneva/oa/GErrorEstimation.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
 #include "geneva/oa/GNelderMead.hpp"
@@ -70,6 +71,7 @@ const GInitializerT<GOptimizationAlgorithmFactoryT<GAntColonyOptimization>>
     g_aco_registrant;
 const GInitializerT<GOptimizationAlgorithmFactoryT<GConjugateGradientDescent>>
     g_cgd_registrant;
+const GInitializerT<GOptimizationAlgorithmFactoryT<GErrorEstimation>> g_errors_registrant;
 //! [geneva.oa.registration#2]
 const GInitializerT<GOptimizationAlgorithmFactoryT<GEvolutionaryAlgorithm>>
     g_ea_registrant;

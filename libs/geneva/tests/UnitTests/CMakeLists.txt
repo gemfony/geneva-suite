@@ -35,6 +35,7 @@ SET ( ${EXECUTABLENAME}_SRCS
 	GAlgorithmSettingsTests.cpp
 	GLineSearchTests.cpp
 	GHesseErrorTests.cpp
+	GErrorEstimationTests.cpp
 	GAuxiliaryStoreTests.cpp
 	GAdaptionKernelTests.cpp
 	GGenomeTests.cpp
@@ -301,7 +302,7 @@ SET_TARGET_PROPERTIES(GFailedEvaluationExerciser PROPERTIES ENABLE_EXPORTS ON)
 TARGET_LINK_LIBRARIES(GFailedEvaluationExerciser ${GENEVA_LIBRARIES} ${Boost_LIBRARIES})
 INSTALL(TARGETS GFailedEvaluationExerciser DESTINATION ${INSTALL_PREFIX_DATA}/tests/geneva/UnitTests)
 
-FOREACH(_algorithm nm cgd ps)
+FOREACH(_algorithm nm cgd ps errors)
 	# A retried evaluation lets the run end normally: the exit code is checked as well as the text
 	ADD_TEST(NAME GFailedEvaluation_${_algorithm}_retried
 			COMMAND ${CMAKE_COMMAND}
@@ -311,7 +312,7 @@ FOREACH(_algorithm nm cgd ps)
 	SET_TESTS_PROPERTIES(GFailedEvaluation_${_algorithm}_retried PROPERTIES LABELS "geneva")
 	GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_${_algorithm}_retried S)
 ENDFOREACH()
-FOREACH(_algorithm nm cgd)
+FOREACH(_algorithm nm cgd errors)
 	ADD_TEST(NAME GFailedEvaluation_${_algorithm}_ends
 			COMMAND ${CMAKE_COMMAND}
 				"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=${_algorithm};--retries=0"
@@ -355,17 +356,17 @@ ADD_TEST(NAME GFailedEvaluation_ea-all_reported-once
 SET_TESTS_PROPERTIES(GFailedEvaluation_ea-all_reported-once PROPERTIES LABELS "geneva")
 GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_ea-all_reported-once S)
 
-# A CGD whose error estimate (its final work) cannot be evaluated in full ends that work and the run
-# completes; a CGD that ends early skips its error estimate
-ADD_TEST(NAME GFailedEvaluation_cgd-estimate-fails
+# An evaluation an algorithm submits in its finalize() that cannot be evaluated in full ends that work,
+# and the run completes
+ADD_TEST(NAME GFailedEvaluation_final-work-fails
 		COMMAND ${CMAKE_COMMAND}
-			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=cgd-estimate-fails"
+			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=final-work-fails"
 			-DEXPECT_EXIT=zero
 			"-DEXPECT=The final work of the algorithm;The run completed after one failed evaluation"
 			-DLIMIT=60
 			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
-SET_TESTS_PROPERTIES(GFailedEvaluation_cgd-estimate-fails PROPERTIES LABELS "geneva")
-GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_cgd-estimate-fails S)
+SET_TESTS_PROPERTIES(GFailedEvaluation_final-work-fails PROPERTIES LABELS "geneva")
+GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_final-work-fails S)
 # A stop request that ends evaluations of an iteration is a halt: the iteration is dropped, the
 # final checkpoint holds the state before it, and a run resumed from it goes on
 ADD_TEST(NAME GFailedEvaluation_cgd-stop
@@ -423,15 +424,16 @@ ADD_TEST(NAME GFailedEvaluation_chain
 			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
 SET_TESTS_PROPERTIES(GFailedEvaluation_chain PROPERTIES LABELS "geneva")
 GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_chain S)
-ADD_TEST(NAME GFailedEvaluation_cgd-ends-then-finalize
+# A probe of the error estimation without a result ends it early, without an estimate
+ADD_TEST(NAME GFailedEvaluation_errors-probe-fails
 		COMMAND ${CMAKE_COMMAND}
-			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=cgd-ends-then-finalize"
+			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=errors-probe-fails"
 			-DEXPECT_EXIT=zero
-			"-DEXPECT=ends early in iteration 0;parameter-error estimate is skipped;The run completed after one failed evaluation"
+			"-DEXPECT=ends early in iteration 0;the estimate is not made;The run completed after one failed evaluation"
 			-DLIMIT=60
 			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
-SET_TESTS_PROPERTIES(GFailedEvaluation_cgd-ends-then-finalize PROPERTIES LABELS "geneva")
-GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_cgd-ends-then-finalize S)
+SET_TESTS_PROPERTIES(GFailedEvaluation_errors-probe-fails PROPERTIES LABELS "geneva")
+GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_errors-probe-fails S)
 
 #
 # Where the random numbers come from (the key gpu_random_numbers and --gpu_random_numbers), by the role

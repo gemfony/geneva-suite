@@ -470,7 +470,21 @@ void GParserBuilder::loadFromDocument(
  * @param key The key now
  */
 void GParserBuilder::registerFormerKey(std::string former, std::string key) {
-    former_keys_.insert_or_assign(std::move(former), std::move(key));
+    former_keys_.insert_or_assign(
+        std::move(former),
+        std::format("The key is called \"{}\" now.", key)
+    );
+}
+
+/******************************************************************************/
+/**
+ * Records that a configuration-file key is gone and what took its place (see the header).
+ *
+ * @param key The key as an earlier version wrote it
+ * @param where_now What took its place, a sentence
+ */
+void GParserBuilder::registerRetiredKey(std::string key, std::string where_now) {
+    former_keys_.insert_or_assign(std::move(key), std::move(where_now));
 }
 
 /******************************************************************************/
@@ -521,7 +535,7 @@ void GParserBuilder::checkUnknownKeys_(
         std::string proposal =
             nearest ? std::format("Did you mean \"{}\"?", *nearest) : "No known key is similar.";
         if(const auto former = former_keys_.find(key); former != former_keys_.end()) {
-            proposal = std::format("The key is called \"{}\" now.", former->second);
+            proposal = former->second;
         }
         if(unknown_key_is_error_) {
             throw GException(

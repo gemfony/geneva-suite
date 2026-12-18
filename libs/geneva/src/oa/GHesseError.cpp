@@ -289,6 +289,8 @@ GHesseErrorResult GHesseError::estimate(
 ) {
     GHesseErrorResult result;
     result.up = opts.up;
+    result.parameters = x_min;
+    result.f_min = f_min;
 
     const std::size_t n = x_min.size();
     if(n == 0 || step_sizes.size() != n) {

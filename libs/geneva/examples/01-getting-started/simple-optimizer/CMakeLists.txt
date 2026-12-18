@@ -156,6 +156,10 @@ FOREACH ( _entry IN LISTS CHECKPOINT_RESUME_ALGORITHMS )
 		LABELS "geneva;example" TIMEOUT 120 )
 	GEM_TEST_SIZE ( ${EXECUTABLENAME}CheckpointResume-${_mnemonic} S )
 ENDFOREACH ()
+# The error estimation (errors) is one iteration that searches nothing: a run resumed from its final
+# checkpoint has no iteration left, so this test has nothing to compare for it. That its checkpoint holds
+# the estimate is checked by GenevaStandardTests ("The error estimation ... checkpoint").
+LIST ( APPEND _resumed_mnemonics errors )
 ADD_TEST ( NAME ${EXECUTABLENAME}CheckpointResumeCoversAll
 	COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:${EXECUTABLENAME}>
 		"-DLISTED=${_resumed_mnemonics}" "-DTESTS=checkpoint-resume tests"

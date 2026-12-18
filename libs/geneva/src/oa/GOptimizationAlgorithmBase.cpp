@@ -873,8 +873,9 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
     //! [geneva.oa.cycle]
 
     // Give derived classes the opportunity to perform any remaining clean-up work. A submission
-    // there (an error estimate at the minimum) that cannot be evaluated in full ends that work only:
-    // the population is the one of the last iteration, and the base's clean-up still runs.
+    // there (an evaluation an algorithm makes after its last iteration) that cannot be evaluated in
+    // full ends that work only: the population is the one of the last iteration, and the base's
+    // clean-up still runs.
     try {
         finalize();
     }
@@ -1521,6 +1522,39 @@ void GOptimizationAlgorithmBase::keepEvaluatedIndividuals_() {
 Gem::Courtier::GBatchOutcome
 GOptimizationAlgorithmBase::workOnPopulation(std::size_t start, std::size_t end) {
     return this->workOn(population_, start, end);
+}
+
+/******************************************************************************/
+/**
+ * @brief Evaluates points as copies of the individual at a position of the population (the probes of
+ * a line search or of a curvature): each copy takes the active floating-point values of one point,
+ * and all of them are submitted at once through workOn(), so that they are evaluated on whatever
+ * consumer the process uses -- serial, threads, network or GPU.
+ *
+ * @param position The position of the individual that is copied for each point
+ * @param points The points, each the active floating-point values in the normalized internal coordinate
+ * @return One min-only transformed fitness per point, in the order of the points
+ */
+std::vector<double> GOptimizationAlgorithmBase::evaluateProbes_(
+    std::size_t position,
+    std::vector<std::vector<double>> const &points
+) {
+    std::vector<std::unique_ptr<Genome::GGenome>> probes;
+    probes.reserve(points.size());
+    for(auto const &point : points) {
+        auto probe = population_.at(position)->clone();
+        probe->setInternalFpValues(point, ActivityMode::ADAPTED);
+        probes.push_back(std::move(probe));
+    }
+
+    this->workOn(probes, 0, probes.size());
+
+    std::vector<double> values;
+    values.reserve(probes.size());
+    for(auto const &probe : probes) {
+        values.push_back(minOnlyTransformedFitness(*probe));
+    }
+    return values;
 }
 
 /******************************************************************************/

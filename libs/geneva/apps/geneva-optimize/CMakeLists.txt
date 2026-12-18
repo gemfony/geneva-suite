@@ -81,14 +81,15 @@ IF ( GEM_BUILD_TESTS )
 	GEM_TEST_SIZE ( GenevaOptimizeInt32OnlyProblem S )
 
 	# --update_configs without a problem writes the files of the program (those of the algorithms
-	# among them) and ends with 0, without an error text
+	# among them) and ends with 0, without an error text: neither the fatal report ("Error: ") nor the
+	# logger's error banner ("ERROR (") -- the name of a file, GErrorEstimation.json, holds "Error"
 	ADD_TEST ( NAME GenevaOptimizeUpdateConfigsWithoutProblem
 		COMMAND ${CMAKE_COMMAND}
 			-DPROGRAM=$<TARGET_FILE:geneva-optimize>
 			-DWORKDIR=${CMAKE_CURRENT_BINARY_DIR}/update-configs-run
 			-DARGS=--update_configs
-			"-DEXPECT_FILES=config/GOptimizer.json;config/GEvolutionaryAlgorithm.json;config/GGeneralizedSimulatedAnnealing.json"
-			"-DFORBIDDEN_TEXTS=No optimization problem;Error"
+			"-DEXPECT_FILES=config/GOptimizer.json;config/GEvolutionaryAlgorithm.json;config/GGeneralizedSimulatedAnnealing.json;config/GErrorEstimation.json"
+			"-DFORBIDDEN_TEXTS=No optimization problem;Error: ;ERROR ("
 			-P ${CMAKE_CURRENT_SOURCE_DIR}/RunInEmptyDirectory.cmake )
 	SET_TESTS_PROPERTIES ( GenevaOptimizeUpdateConfigsWithoutProblem PROPERTIES
 		LABELS "geneva;apps" TIMEOUT 120 )

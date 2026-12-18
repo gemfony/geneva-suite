@@ -1512,6 +1512,12 @@ public:
      */
     void registerFormerKey(std::string former, std::string key);
     /**
+     * @brief Records that the configuration-file key @p key is gone and what took its place
+     * (@p where_now, a sentence): a file that still holds the key is refused (or, with unknown keys
+     * allowed, warned about) with that sentence
+     */
+    void registerRetiredKey(std::string key, std::string where_now);
+    /**
      * @brief Starts a section of the help text: the command-line options registered from now on
      * are listed under @p caption, the hidden ones (--show_all) under @p hidden_caption if given
      */
@@ -2164,7 +2170,10 @@ private:
         bool do_rewrite,
         std::string const &rewrite_header = ""
     );
-    /// The keys of earlier versions, each with its name now (registerFormerKey())
+    /**
+     * The keys of earlier versions, each with what a message about it says: its name now
+     * (registerFormerKey()) or what took its place (registerRetiredKey())
+     */
     std::map<std::string, std::string> former_keys_;
     /** @brief The top-level keys the registered parameters occupy, each with the keys of its group */
     [[nodiscard]] std::map<std::string, std::vector<std::string>> knownConfigKeys_() const;

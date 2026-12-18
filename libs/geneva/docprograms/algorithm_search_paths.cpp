@@ -34,11 +34,11 @@
 /**
  * How each optimization algorithm searches, drawn by dietrich.
  *
- * Each of the ten registered algorithms is run on a two-dimensional test function chosen to show
- * what that algorithm is good at, and watched by a monitor. One figure per algorithm: the
- * landscape as a colour map seen from above, every individual the algorithm held after each of
- * its iterations as a marker on top of it, and the position of the best individual known so far
- * as a line -- the path the search took.
+ * Each of the nine registered search algorithms (the error estimation searches nothing) is run on a
+ * two-dimensional test function chosen to show what that algorithm is good at, and watched by a
+ * monitor. One figure per algorithm: the landscape as a colour map seen from above, every
+ * individual the algorithm held after each of its iterations as a marker on top of it, and the
+ * position of the best individual known so far as a line -- the path the search took.
  *
  * The programme writes ROOT macros, search-<mnemonic>.C; the manual's `make figures` target
  * renders them. It is registered as a test, because a documentation programme that no longer

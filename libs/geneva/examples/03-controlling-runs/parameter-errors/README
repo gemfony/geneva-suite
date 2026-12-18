@@ -1,0 +1,33 @@
+GParameterErrors
+================
+
+This example fits a model to measured data and asks for the errors of the fitted
+parameters. The model is an exponential decay A exp(-t / tau); twenty measurements
+of it, each with an error of 0.3, are drawn once with a fixed seed. The fitness of
+an individual is chi^2.
+
+The chain of the run ends in the error estimation:
+
+    go.addAlgorithm("ea");
+    go.addAlgorithm("cgd");
+    go.addAlgorithm("errors");
+
+The evolutionary algorithm searches, the conjugate gradient descent refines, and the
+error estimation ("errors") searches nothing: it measures the curvature of chi^2
+around the best individual it is handed and gives the MINUIT-style errors (HESSE),
+the covariance and, if asked for, the asymmetric MINOS errors, in the units of the
+parameters. Its probes are evaluated through the consumer of the run, like any
+evaluation. The result is written to the log, and the program reads it from the
+algorithm after the run (errorEstimate()) and prints it.
+
+Its settings are in ./config/GErrorEstimation.json: mode (DIAGONAL, FULL, MINOS),
+error_definition (1 for a chi^2 as here, 0.5 for a negative log-likelihood),
+finite_step and max_full_dimension.
+
+Run it with
+
+    ./GParameterErrors
+
+or with another chain, as long as it ends in the error estimation:
+
+    ./GParameterErrors -a "nm,errors"
