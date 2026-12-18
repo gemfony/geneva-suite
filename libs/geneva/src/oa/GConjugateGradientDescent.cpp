@@ -28,22 +28,19 @@
  ********************************************************************************/
 
 #include "geneva/oa/GConjugateGradientDescent.hpp"
+#include "geneva/oa/GErrorEstimation.hpp" // the names of the algorithm the refused keys belong to
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 
 #include <algorithm>
 #include <cmath>
 #include <functional>
-#include <istream>
 #include <limits>
-#include <ostream>
-#include <sstream>
 
 #include "common/GChecks.hpp"
 #include "common/GCommonInterfaceT.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
-#include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GPersonalityTraits.hpp"
@@ -54,6 +51,7 @@
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <memory>
 #include <numeric>
 #include <ranges>
@@ -108,7 +106,7 @@ constexpr Gem::Geneva::Genome::AuxKey AUX_KEY_CGD_LBFGS_COUNT =
 /******************************************************************************/
 /**
  * @brief Refuses settings that do not fit: the base's, no starting points, a finite step or a step
- * size outside ]0, 1000], no L-BFGS history and an error definition that is not positive.
+ * size outside ]0, 1000] and no L-BFGS history.
  */
 void GConjugateGradientDescentSettings::check() const {
     GOptimizationAlgorithmSettings::check();
@@ -133,17 +131,31 @@ void GConjugateGradientDescentSettings::check() const {
         "; it must lie in ]0, 1000]"
     );
     checkThat(lbfgs_memory > 0, "lbfgs_memory is ", lbfgs_memory, "; it must be at least 1");
-    checkThat(error_definition > 0., "error_definition is ", error_definition, "; it must be > 0");
 }
 
 /******************************************************************************/
 /**
- * @brief Retrieves the most recent convergence error estimate.
+ * @brief Registers the settings in the configuration file (GOptimizationAlgorithmT), and the keys
+ * error_estimation and error_definition, which belong to the algorithm "errors": a file that holds one
+ * is refused (or, with unknown keys allowed, warned about) with where they belong.
  *
- * @return The error estimate produced by the last finalize() pass (its validity flags indicate whether it is usable)
+ * @param gpb The GParserBuilder object to which the configuration options are added
  */
-GHesseErrorResult GConjugateGradientDescent::lastErrorEstimate() const {
-    return last_error_estimate_;
+void GConjugateGradientDescent::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
+    GOptimizationAlgorithmT<GConjugateGradientDescent>::addConfigurationOptions_(gpb);
+    for(const char *const key : {"error_estimation", "error_definition"}) {
+        gpb.registerRetiredKey(
+            key,
+            std::format(
+                "The parameter-error estimate is the algorithm \"{}\" now: run it after this "
+                "one (e.g. -a cgd,{}) and set its keys \"mode\" and \"error_definition\" in "
+                "{}.json.",
+                GErrorEstimation::oa_mnemonic,
+                GErrorEstimation::oa_mnemonic,
+                GErrorEstimation::class_name
+            )
+        );
+    }
 }
 
 /******************************************************************************/
@@ -328,7 +340,7 @@ void GConjugateGradientDescent::updateParentIndividuals() {
         opts.alpha_init = settings_.step_size / 1000.;
         const GLineSearchResult lr = GLineSearch::search(
             [this, i](std::vector<std::vector<double>> const &points) {
-                return this->evaluateProbes(i, points);
+                return this->evaluateProbes_(i, points);
             },
             parm_vec,
             direction,
@@ -659,40 +671,6 @@ std::vector<double> GConjugateGradientDescent::conjugateDirection_(
 
 /******************************************************************************/
 /**
- * @brief Evaluates a batch of trial parameter vectors (the line-search probes) by cloning the given starting
- * point, assigning each probe's floating point values, and submitting the lot through the same
- * span+policy consumer path the main algorithm uses (this->workOn). Because submission goes through the
- * process consumer, the probes are evaluated on whatever consumer is active -- serial, multi-threaded, GPU
- * or networked -- so the line search is fully decoupled from where evaluation happens.
- *
- * @param starting_point The population position of the starting-point individual to clone for each probe
- * @param points The trial parameter vectors to evaluate (each is one set of active floating point values)
- * @return One min-only transformed fitness per probe, in the same order as points
- */
-std::vector<double> GConjugateGradientDescent::evaluateProbes(
-    std::size_t starting_point,
-    std::vector<std::vector<double>> const &points
-) {
-    std::vector<std::unique_ptr<Genome::GGenome>> probes;
-    probes.reserve(points.size());
-    for(auto const &pt : points) {
-        auto probe = population().at(starting_point)->clone();
-        probe->setInternalFpValues(pt, ActivityMode::ADAPTED);
-        probes.push_back(std::move(probe));
-    }
-
-    this->workOn(probes, 0, probes.size());
-
-    std::vector<double> values;
-    values.reserve(probes.size());
-    for(auto const &probe : probes) {
-        values.push_back(minOnlyTransformedFitness(*probe));
-    }
-    return values;
-}
-
-/******************************************************************************/
-/**
  * @brief Triggers fitness calculation of all individuals through the process consumer.
  */
 void GConjugateGradientDescent::evaluatePopulation_() {
@@ -712,17 +690,6 @@ void GConjugateGradientDescent::evaluatePopulation_() {
 void GConjugateGradientDescent::init() {
     // To be performed before any other action
     GOptimizationAlgorithmBase::init();
-
-    // The error estimate evaluates after the last iteration, outside every iteration the limit on
-    // evaluations looks ahead to, and its number of evaluations (MINOS profiles) is not bounded
-    checkThat(
-        0 == this->settings().max_evaluations ||
-            ErrorEstimationMode::NONE == settings_.error_estimation,
-        "The limit max_evaluations (",
-        this->settings().max_evaluations,
-        ") cannot be kept with an error estimation, which evaluates after the run;",
-        " set one of the two to 0 / NONE"
-    );
 
     checkThat(
         this->size() == this->configuredPopulationSize(),
@@ -791,90 +758,6 @@ std::optional<std::uint64_t> GConjugateGradientDescent::nextIterationEvaluations
         bound += static_cast<std::uint64_t>(settings_.n_starting_points * per_search);
     }
     return bound;
-}
-
-/******************************************************************************/
-/**
- * @brief Does any necessary finalization work
- *
- * When error estimation is enabled, computes an optional MINUIT-style parameter-error estimate at the
- * best (converged) starting point and logs it, then delegates to the base class.
- */
-void GConjugateGradientDescent::finalize() {
-    // Optional MINUIT-style parameter-error estimate at the converged minimum (opt-in). The curvature
-    // probes are evaluated through the same consumer the algorithm uses, exactly like the line search.
-    if(settings_.error_estimation != ErrorEstimationMode::NONE && this->endedEarly()) {
-        // The population is no longer the starting points of the descent: no estimate is made
-        GEM_LOGGER
-            << "GConjugateGradientDescent: the algorithm ended early, so its parameter-error "
-               "estimate is skipped"
-            << '\n'
-            << GEM_WARNING;
-    }
-    else if(settings_.error_estimation != ErrorEstimationMode::NONE) {
-        // Pick the best starting point (the lowest min-only fitness).
-        const auto starting_points =
-            std::span(population())
-                .first(std::min<std::size_t>(settings_.n_starting_points, population().size()));
-        const auto best_it = std::ranges::min_element(starting_points, {}, [](const auto &p) {
-            return minOnlyTransformedFitness(*p);
-        });
-        const auto best = static_cast<std::size_t>(best_it - starting_points.begin());
-        const double best_fitness = minOnlyTransformedFitness(**best_it);
-
-        auto const x_min = population().at(best)->internalFpValues(ActivityMode::ADAPTED);
-
-        GHesseErrorOptions opts;
-        opts.up = settings_.error_definition;
-        // FULL and MINOS both build the covariance (MINOS seeds its profile brackets from the
-        // correlation-aware sigma); MINOS additionally computes the asymmetric profiled bounds.
-        opts.full_covariance =
-            (settings_.error_estimation == ErrorEstimationMode::FULL ||
-             settings_.error_estimation == ErrorEstimationMode::MINOS);
-        opts.minos = (settings_.error_estimation == ErrorEstimationMode::MINOS);
-
-        // The difference-quotient step is uniform across parameters; the Hesse estimator takes a
-        // per-parameter step vector, so expand the scalar to x_min's dimension.
-        const std::vector<double> hesse_step(x_min.size(), finiteStep());
-        last_error_estimate_ = GHesseError::estimate(
-            [this, best](std::vector<std::vector<double>> const &points) {
-                return this->evaluateProbes(best, points);
-            },
-            x_min,
-            best_fitness,
-            hesse_step,
-            opts
-        );
-
-        if(last_error_estimate_.valid) {
-            std::ostringstream oss;
-            oss << "GConjugateGradientDescent: parameter-error estimate at the minimum (UP = "
-                << settings_.error_definition << ", "
-                << (last_error_estimate_.covariance_valid ? "profiled" : "parameter-fixed")
-                << "):\n";
-            const std::size_t shown =
-                std::min<std::size_t>(last_error_estimate_.parameter_errors.size(), 20u);
-            for(std::size_t j = 0; j < shown; ++j) {
-                oss << "  parameter[" << j << "] +/- " << last_error_estimate_.parameter_errors[j]
-                    << '\n';
-            }
-            if(last_error_estimate_.parameter_errors.size() > shown) {
-                oss << "  ... (" << (last_error_estimate_.parameter_errors.size() - shown)
-                    << " more parameters)\n";
-            }
-            oss << "  curvature condition number = " << last_error_estimate_.condition_number
-                << " (a large value flags a flat / ill-conditioned minimum)";
-            GEM_LOGGER << oss.str() << '\n' << GEM_LOGGING;
-        }
-        else {
-            GEM_LOGGER << "GConjugateGradientDescent: no usable error estimate "
-                          "(no positive curvature at the stopping point)."
-                       << '\n'
-                       << GEM_LOGGING;
-        }
-    }
-
-    GOptimizationAlgorithmBase::finalize();
 }
 
 /******************************************************************************/

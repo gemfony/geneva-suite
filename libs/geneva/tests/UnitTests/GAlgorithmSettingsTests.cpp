@@ -58,6 +58,7 @@
 #include "geneva/individuals/GLineFitIndividual.hpp"
 #include "geneva/oa/GAntColonyOptimization.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
+#include "geneva/oa/GErrorEstimation.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
@@ -91,6 +92,10 @@ void changeOwn(OA::GAntColonyOptimizationSettings &s) {
 /** @copydoc changeOwn(OA::GEvolutionaryAlgorithmSettings &) */
 void changeOwn(OA::GConjugateGradientDescentSettings &s) {
     s.gradient_method = OA::GradientMethod::LBFGS;
+}
+/** @copydoc changeOwn(OA::GEvolutionaryAlgorithmSettings &) */
+void changeOwn(OA::GErrorEstimationSettings &s) {
+    s.mode = OA::ErrorEstimationMode::MINOS;
 }
 /** @copydoc changeOwn(OA::GEvolutionaryAlgorithmSettings &) */
 void changeOwn(OA::GGeneralizedSimulatedAnnealingSettings &s) {
@@ -140,6 +145,7 @@ TEMPLATE_TEST_CASE(
     OA::GEvolutionaryAlgorithm,
     OA::GAntColonyOptimization,
     OA::GConjugateGradientDescent,
+    OA::GErrorEstimation,
     OA::GGeneralizedSimulatedAnnealing,
     OA::GNelderMead,
     OA::GParameterScan,
@@ -384,10 +390,30 @@ TEST_CASE(
         );
         refused(S{}, [](S &s) { s.step_size = -1.; }, "step_size is -1; it must lie in ]0, 1000]");
         refused(S{}, [](S &s) { s.lbfgs_memory = 0; }, "lbfgs_memory is 0; it must be at least 1");
+    }
+    SECTION("error estimation") {
+        using S = OA::GErrorEstimationSettings;
+        refused(
+            S{},
+            [](S &s) { s.finite_step = 0.; },
+            "finite_step is 0; it must lie in ]0, 1000]"
+        );
         refused(
             S{},
             [](S &s) { s.error_definition = 0.; },
             "error_definition is 0; it must be > 0"
+        );
+        refused(
+            S{},
+            [](S &s) { s.max_full_dimension = 0; },
+            "max_full_dimension is 0; it must be at least 1"
+        );
+        // The estimate is one iteration; a minimum of more would repeat it
+        refused(S{}, [](S &s) { s.min_iterations = 2; }, "min_iterations (2) must be at most 1");
+        refused(
+            S{},
+            [](S &s) { s.min_duration = GHmsDuration{std::chrono::seconds(1)}; },
+            "min_duration 0"
         );
     }
     SECTION("generalized simulated annealing") {

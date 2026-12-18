@@ -897,6 +897,25 @@ protected:
     );
 
     /**
+     * @brief Evaluates points as copies of the individual at a position of the population: each copy
+     *  takes the active floating-point values of one point (in the normalized internal coordinate,
+     *  internalFpValues()), and the copies are submitted together through workOn(), so they are
+     *  evaluated wherever the process's consumer evaluates. The population is not changed. A copy
+     *  without a result is settled as workOn() settles it (an algorithm that needs every value ends
+     *  early).
+     * @return One min-only transformed fitness per point, in the order of the points
+     */
+    std::vector<double>
+    evaluateProbes_(std::size_t position, std::vector<std::vector<double>> const &points);
+    /**
+     * @brief As evaluateProbes_(), but hands out the evaluated copies, for an algorithm that reads
+     *  more of them than the min-only transformed fitness
+     * @return The evaluated copies, in the order of the points
+     */
+    std::vector<std::unique_ptr<Genome::GGenome>>
+    evaluateCopies_(std::size_t position, std::vector<std::vector<double>> const &points);
+
+    /**
      * @brief Submits the population's [start, end) range for evaluation. The population element IS the
      * work item (carrying its own OA scratch), so the population vector is the submission vector:
      * workOn() submits a span over the live sub-range and evaluates it in place, the scratch of each

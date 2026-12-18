@@ -33,13 +33,19 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers go here
+#include <array>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
+#include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 // Boost headers go here
 
 // Geneva headers go here
+#include "weft/GArchive.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 
@@ -71,22 +77,65 @@ struct GHesseErrorOptions {
      * @brief When true (and dimension <= max_full_dim), compute MINUIT-style MINOS
      * asymmetric errors: per parameter, the points where the PROFILE of the objective
      * (re-minimised over all other parameters) rises by UP above the minimum. Captures
-     * non-parabolic / correlated minima. Opt-in and expensive -- each bound costs
-     * repeated re-minimisations.
+     * non-parabolic / correlated minima. Implies the full Hessian, whose Newton steps
+     * re-minimise the profile. Opt-in and expensive.
      */
     bool minos = false;
+    /**
+     * @brief The rise of the objective, as a fraction of UP, that the step of each
+     * parameter is adapted to: the second difference f(x+h) + f(x-h) - 2 f(x) is measured
+     * with a step h for which the rise lies within a factor 4 of this target (at most
+     * MAX_STEP_ROUNDS rounds, from the step handed to estimate())
+     */
+    double step_target = 0.01;
+    /**
+     * @brief The range of each parameter, in the coordinates of the points (empty: none).
+     * No point the estimate evaluates leaves it: a parameter whose probe would is measured
+     * one-sided and marked (at_bound), a MINOS bound that reaches it is reported as such.
+     */
+    std::vector<double> lower;
+    /** @brief The upper ends of the ranges, as lower (empty: none) */
+    std::vector<double> upper;
 };
 //! [hesse-options]
 
 /******************************************************************************/
 /**
- * The result of a convergence error estimate at a minimum.
+ * @brief How one side of a MINOS interval ended
+ */
+enum class MinosStatus : std::uint8_t {
+    NOT_COMPUTED = 0, ///< not asked for, or no covariance to start from
+    CROSSED = 1,      ///< the profile crosses f_min + UP: the bound is valid
+    AT_LIMIT = 2, ///< the range of the parameter ends before the crossing: the bound is the limit
+    NOT_BRACKETED = 3, ///< the profile does not rise by UP within the search
+    NOT_CONVERGED = 4  ///< a point of the profile could not be re-minimised to its tolerance
+};
+
+/** @brief The names of the MINOS states, as a result file holds them */
+constexpr auto gem_enum_names(MinosStatus) {
+    return std::to_array<std::pair<MinosStatus, std::string_view>>(
+        {{MinosStatus::NOT_COMPUTED, "NOT_COMPUTED"},
+         {MinosStatus::CROSSED, "CROSSED"},
+         {MinosStatus::AT_LIMIT, "AT_LIMIT"},
+         {MinosStatus::NOT_BRACKETED, "NOT_BRACKETED"},
+         {MinosStatus::NOT_CONVERGED, "NOT_CONVERGED"}}
+    );
+}
+
+/******************************************************************************/
+/**
+ * The result of a convergence error estimate at a minimum, in the coordinates of the points the
+ * estimate was given (the algorithm GErrorEstimation hands it on in the user's units).
  */
 struct GHesseErrorResult {
     /** @brief Whether a usable estimate was produced (a positive-curvature minimum). */
     bool valid = false;
     /** @brief The error definition UP used. */
     double up = 1.;
+    /** @brief The point the estimate was made at (the minimum handed to estimate()). */
+    std::vector<double> parameters;
+    /** @brief The objective at that point. */
+    double f_min = 0.;
     /**
      * @brief Per-parameter one-sigma errors. With full_covariance these are the profiled errors
      * sqrt(UP * 2 * (H^-1)_jj); otherwise the parameter-fixed parabolic errors sqrt(2 * UP / H_jj),
@@ -98,10 +147,25 @@ struct GHesseErrorResult {
     /** @brief Whether covariance/profiled errors were produced (vs. the diagonal estimate only). */
     bool covariance_valid = false;
     /**
-     * @brief A conditioning proxy: the ratio of the largest to the smallest diagonal Hessian entry.
-     * A large value flags an ill-conditioned (flat-direction) minimum.
+     * @brief With a full Hessian (condition_from_eigenvalues): the ratio of its largest to its
+     * smallest eigenvalue, 0 if it is not positive definite. Otherwise the ratio of the largest to the
+     * smallest positive diagonal entry, a proxy that does not see correlations. A large value flags a
+     * flat direction.
      */
     double condition_number = 0.;
+    /** @brief Whether condition_number comes from the eigenvalues of the full Hessian */
+    bool condition_from_eigenvalues = false;
+    /**
+     * @brief Why the covariance (or the whole estimate) is not valid, in words: a Hessian that is
+     * not positive definite (a saddle) or singular (a flat direction); empty if nothing is wrong
+     */
+    std::string problem;
+    /**
+     * @brief Per parameter: a probe of a central second difference would have left the range, so the
+     * parameter was measured one-sided. Its minimum may lie at or beyond the bound, where an error is
+     * no confidence interval.
+     */
+    std::vector<bool> at_bound;
     /**
      * @brief MINOS asymmetric errors. Only meaningful when minos_valid is true: minos_low[j] /
      * minos_high[j] are then the POSITIVE distances from x_min[j] to where the profiled objective rises
@@ -111,6 +175,10 @@ struct GHesseErrorResult {
      */
     std::vector<double> minos_low;
     std::vector<double> minos_high;
+    /** @brief Per parameter: how the low side of its MINOS interval ended */
+    std::vector<MinosStatus> minos_low_status;
+    /** @brief Per parameter: how the high side of its MINOS interval ended */
+    std::vector<MinosStatus> minos_high_status;
     /**
      * @brief Whether usable MINOS asymmetric errors were produced -- true only if EVERY parameter was
      * attempted (positive curvature) AND every attempted bound bracketed the UP crossing on both sides.
@@ -120,7 +188,54 @@ struct GHesseErrorResult {
     bool minos_valid = false;
     /** @brief The number of objective evaluations consumed. */
     std::size_t n_evaluations = 0;
+    /**
+     * @brief Whether a point the estimate evaluated (a curvature probe or a point of a MINOS profile)
+     * is better than the point of the estimate by more than MINIMUM_TOLERANCE: the point is then not
+     * the minimum, and the errors are those of the curvature there, not at the minimum
+     */
+    bool minimum_not_reached = false;
+    /** @brief With minimum_not_reached: the best point evaluated (empty otherwise) */
+    std::vector<double> better_point;
+    /** @brief With minimum_not_reached: the objective there (f_min otherwise) */
+    double better_value = 0.;
+    /**
+     * @brief Whether the objective is maximized: f_min and better_value are then the user's
+     * (maximized) values, the estimate was made on their negation (set by GErrorEstimation)
+     */
+    bool maximized = false;
+
+    /** @brief Two results with equal fields are equal @return Whether they are */
+    bool operator==(const GHesseErrorResult &) const = default;
 };
+
+/**
+ * @brief Writes a result to an archive, or reads it from one (found by argument-dependent lookup)
+ * @param ar The archive. @param r The result
+ */
+template <typename archive_type>
+void gem_archive_serialize(archive_type &ar, GHesseErrorResult &r) {
+    ar &Gem::Weft::makeNvp("valid", r.valid);
+    ar &Gem::Weft::makeNvp("up", r.up);
+    ar &Gem::Weft::makeNvp("parameters", r.parameters);
+    ar &Gem::Weft::makeNvp("f_min", r.f_min);
+    ar &Gem::Weft::makeNvp("parameter_errors", r.parameter_errors);
+    ar &Gem::Weft::makeNvp("covariance", r.covariance);
+    ar &Gem::Weft::makeNvp("covariance_valid", r.covariance_valid);
+    ar &Gem::Weft::makeNvp("condition_number", r.condition_number);
+    ar &Gem::Weft::makeNvp("minos_low", r.minos_low);
+    ar &Gem::Weft::makeNvp("minos_high", r.minos_high);
+    ar &Gem::Weft::makeNvp("minos_valid", r.minos_valid);
+    ar &Gem::Weft::makeNvp("n_evaluations", r.n_evaluations);
+    ar &Gem::Weft::makeNvp("minimum_not_reached", r.minimum_not_reached);
+    ar &Gem::Weft::makeNvp("better_point", r.better_point);
+    ar &Gem::Weft::makeNvp("better_value", r.better_value);
+    ar &Gem::Weft::makeNvp("condition_from_eigenvalues", r.condition_from_eigenvalues);
+    ar &Gem::Weft::makeNvp("problem", r.problem);
+    ar &Gem::Weft::makeNvp("at_bound", r.at_bound);
+    ar &Gem::Weft::makeNvp("minos_low_status", r.minos_low_status);
+    ar &Gem::Weft::makeNvp("minos_high_status", r.minos_high_status);
+    ar &Gem::Weft::makeNvp("maximized", r.maximized);
+}
 
 /******************************************************************************/
 /**
@@ -142,6 +257,8 @@ struct GHesseErrorResult {
  *
  * The objective is supplied as a batch eval_fn(points) -> values, so the curvature probes are
  * evaluated through whatever consumer the calling algorithm uses (the estimator is consumer-agnostic).
+ * The optimization algorithm GErrorEstimation (mnemonic "errors") runs it at the best individual it is
+ * given, for example at the end of a chain of algorithms.
  */
 // clang-format off
 //! [hesse-estimate#1]
@@ -152,6 +269,19 @@ public:
         std::function<std::vector<double>(const std::vector<std::vector<double>> &)>;
 //! [hesse-estimate#1]
     // clang-format on
+
+    /**
+     * @brief How much better than the point of the estimate a point it evaluates must be to show
+     * that the point is not the minimum: this fraction of UP, plus the rounding of the objective
+     * (ROUNDING_FACTOR machine epsilons of |f_min|). A profile that falls by d below the point is an
+     * offset of about sqrt(d / UP) errors, a probe at a step of a tenth of an error that falls by d an
+     * offset of about 5 d / UP errors: 1e-3 UP flags a point a few hundredths of an error off.
+     */
+    static constexpr double MINIMUM_TOLERANCE = 1e-3;
+    /// The machine epsilons of |f_min| that the rounding of the objective may move a value by
+    static constexpr double ROUNDING_FACTOR = 64.;
+    /// The rounds of the step adaption of the diagonal at most (GHesseErrorOptions::step_target)
+    static constexpr std::size_t MAX_STEP_ROUNDS = 6;
 
     /***************************************************************************/
     /**
@@ -173,52 +303,41 @@ public:
 
 private:
     /**
-     * @brief estimate() phase 1 (always): the diagonal Hessian, parameter-fixed errors, curvature
-     * validity and condition number. Fills @p result and the diagonal curvatures @p hessian_diag.
+     * @brief estimate() phase 1 (always): the diagonal Hessian with adapted steps, the
+     * parameter-fixed errors, the curvature validity and the diagonal condition number
      */
     static void computeDiagonalHessian(
         GHesseErrorResult &result,
         eval_fn_t const &eval_fn,
         std::vector<double> const &x_min,
         double f_min,
-        std::vector<double> const &step_sizes,
         GHesseErrorOptions const &opts,
+        std::vector<double> &steps,
         std::vector<double> &hessian_diag
     );
     /**
-     * @brief estimate() phase 2 (opt-in, low dimension): the off-diagonal Hessian, its inverse ->
-     * covariance, and the profiled (correlation-aware) errors.
+     * @brief estimate() phase 2 (opt-in, low dimension): the full Hessian, its eigenvalues, and for a
+     * positive definite one the covariance and the profiled errors
+     * @return The full Hessian
      */
-    static void computeCovariance(
+    static std::vector<std::vector<double>> computeCovariance(
         GHesseErrorResult &result,
         eval_fn_t const &eval_fn,
         std::vector<double> const &x_min,
-        std::vector<double> const &step_sizes,
+        double f_min,
         GHesseErrorOptions const &opts,
+        std::vector<double> const &steps,
         std::vector<double> const &hessian_diag
     );
-    /** @brief computeCovariance() step 1: the full symmetric Hessian (diagonal + evaluated off-diagonal). */
-    [[nodiscard]] static std::vector<std::vector<double>> buildFullHessian(
-        GHesseErrorResult &result,
-        eval_fn_t const &eval_fn,
-        std::vector<double> const &x_min,
-        std::vector<double> const &step_sizes,
-        std::vector<double> const &hessian_diag
-    );
-    /** @brief computeCovariance() step 2: covariance = 2*UP*H^-1 and the profiled errors from its diagonal. */
-    static void fillCovarianceFromHessian(
-        GHesseErrorResult &result,
-        std::vector<std::vector<double>> const &hessian,
-        GHesseErrorOptions const &opts
-    );
-    /** @brief estimate() phase 3 (opt-in, low dimension): the MINOS asymmetric profiled bounds. */
+    /** @brief estimate() phase 3 (opt-in, low dimension): the MINOS bounds */
     static void computeMinos(
         GHesseErrorResult &result,
         eval_fn_t const &eval_fn,
         std::vector<double> const &x_min,
         double f_min,
-        std::vector<double> const &step_sizes,
-        GHesseErrorOptions const &opts
+        GHesseErrorOptions const &opts,
+        std::vector<double> const &steps,
+        std::vector<std::vector<double>> const &hessian
     );
 };
 

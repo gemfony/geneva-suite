@@ -6783,17 +6783,6 @@ TEST_CASE("a limit on evaluations that cannot be kept is refused at the start", 
         unstated->optimize(),
         Catch::Matchers::ContainsSubstring("does not support the limit max_evaluations")
     );
-
-    // Gradient descent's error estimate evaluates after the run, outside the limit's look-ahead
-    auto const cgd = std::make_shared<OA::GConjugateGradientDescent>();
-    cgd->settings().max_evaluations = 1000;
-    cgd->settings().error_estimation = OA::ErrorEstimationMode::DIAGONAL;
-    cgd->settings().report_interval = 0;
-    cgd->push_back(GSphereWideOA().clone());
-    CHECK_THROWS_WITH(
-        cgd->optimize(),
-        Catch::Matchers::ContainsSubstring("cannot be kept with an error estimation")
-    );
 }
 
 /******************************************************************************/
@@ -7010,8 +6999,7 @@ TEST_CASE("a resumed run goes on with the evaluations of its checkpoint", "[oa]"
 /******************************************************************************/
 
 TEST_CASE(
-    "A configuration file refuses step_control and gradient_method and error_estimation "
-    "outside their enumerations",
+    "A configuration file refuses step_control and gradient_method outside their enumerations",
     "[oa][config]"
 ) {
     // Each is read as a name or a number of its enumeration and refused otherwise. Guards against
@@ -7027,22 +7015,14 @@ TEST_CASE(
         load(cgd, R"({ "gradient_method": { "value": 7 } })"),
         Catch::Matchers::ContainsSubstring(R"("gradient_method")")
     );
-    CHECK_THROWS_WITH(
-        load(cgd, R"({ "error_estimation": { "value": 9 } })"),
-        Catch::Matchers::ContainsSubstring(R"("error_estimation")")
-    );
     OA::GEvolutionaryAlgorithm ea;
     CHECK_THROWS_WITH(
         load(ea, R"({ "step_control": { "value": 9 } })"),
         Catch::Matchers::ContainsSubstring(R"("step_control")")
     );
 
-    load(
-        cgd,
-        R"({ "gradient_method": { "value": "LBFGS" }, "error_estimation": { "value": "FULL" } })"
-    );
+    load(cgd, R"({ "gradient_method": { "value": "LBFGS" } })");
     CHECK(cgd.settings().gradient_method == OA::GradientMethod::LBFGS);
-    CHECK(cgd.settings().error_estimation == OA::ErrorEstimationMode::FULL);
     load(ea, R"({ "step_control": { "value": "CSA" } })");
     CHECK(ea.settings().step_control == OA::StepControl::CSA);
     load(ea, R"({ "step_control": { "value": 0 } })"); // a number: the numeric form
@@ -7627,8 +7607,8 @@ TEST_CASE("GOptimizer reports its monitors and what it carries over", "[oa][gopt
 
 /******************************************************************************/
 // What the algorithms do in the situations a short run on a sphere does not reach: failed
-// evaluations in the first iteration of a swarm, a growing population, the error estimate of the
-// gradient descent, and the halts by quality and by time
+// evaluations in the first iteration of a swarm, a growing population, and the halts by quality and
+// by time
 
 namespace {
 /** @brief Fails the first @p n evaluations of one swarm neighborhood in the first iteration */
@@ -7749,57 +7729,6 @@ TEST_CASE("EA: a growth rate grows the population each iteration up to its maxim
     CHECK(population_sizes == std::vector<std::size_t>{6, 8, 10, 10, 10, 10});
     CHECK(pop->settings().population_size == 10);
     CHECK(pop->size() == 10);
-}
-
-/******************************************************************************/
-
-TEST_CASE(
-    "Conjugate gradient descent estimates the errors of its parameters at the minimum",
-    "[flat][oa]"
-) {
-    // At the minimum of the sphere f = sum x_k^2 the curvature is 2 in every direction, so the
-    // error with the definition UP is sqrt(UP), the same for every parameter: f rises by UP at
-    // x = +-sqrt(UP). The estimate is given in the normalized internal coordinate, in which the
-    // range of 50 of each parameter has width 1: sqrt(UP) / 50. FULL builds the covariance as well;
-    // MINOS adds the asymmetric bounds, which on a parabola equal the symmetric error. A red means
-    // that the estimate is not made, or that its numbers are not the curvature's.
-    using EM = OA::ErrorEstimationMode;
-    constexpr double RANGE = 50.; // GSphereWideOA: [-25, 25)
-    auto const estimate = [](EM mode, double up) {
-        auto const pop = std::make_shared<OA::GConjugateGradientDescent>();
-        pop->settings().n_starting_points = 1;
-        pop->settings().max_iterations = 200;
-        pop->settings().report_interval = 100000;
-        pop->settings().error_estimation = mode;
-        pop->settings().error_definition = up;
-        pop->push_back(GSphereWideOA().clone());
-        pop->optimize();
-        return pop->lastErrorEstimate();
-    };
-
-    for(EM const mode : {EM::DIAGONAL, EM::FULL, EM::MINOS}) {
-        CAPTURE(mode);
-        auto const e1 = estimate(mode, 1.);
-        auto const e4 = estimate(mode, 4.);
-        REQUIRE(e1.valid);
-        REQUIRE(e4.valid);
-        REQUIRE(e1.parameter_errors.size() == N_DIM);
-        for(std::size_t j = 0; j < N_DIM; ++j) {
-            CAPTURE(j);
-            CHECK(std::abs(e1.parameter_errors[j] / (1. / RANGE) - 1.) < 0.05);
-            CHECK(std::abs(e4.parameter_errors[j] / e1.parameter_errors[j] - 2.) < 0.05);
-        }
-        CHECK(e1.covariance_valid == (mode != EM::DIAGONAL));
-        if(mode == EM::MINOS) {
-            REQUIRE(e1.minos_valid);
-            for(std::size_t j = 0; j < N_DIM; ++j) {
-                CAPTURE(j);
-                CHECK(std::abs(e1.minos_low[j] / e1.parameter_errors[j] - 1.) < 0.05);
-                CHECK(std::abs(e1.minos_high[j] / e1.parameter_errors[j] - 1.) < 0.05);
-            }
-        }
-    }
-    CHECK_FALSE(estimate(EM::NONE, 1.).valid);
 }
 
 /******************************************************************************/

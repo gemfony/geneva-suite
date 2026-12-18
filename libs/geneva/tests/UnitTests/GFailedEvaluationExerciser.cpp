@@ -34,17 +34,19 @@
  * runs as a subprocess, so that a process that ended all the same is seen, and CTest matches its
  * output and exit status (see the CMakeLists). Usage:
  *
- *   GFailedEvaluationExerciser --algorithm=<nm | cgd | ps | ea-parent | ea-all |
- *                              cgd-estimate-fails | cgd-ends-then-finalize> --retries=<n>
+ *   GFailedEvaluationExerciser --algorithm=<nm | cgd | ps | errors | ea-parent | ea-all |
+ *                              errors-probe-fails | final-work-fails> --retries=<n>
  *
  * The first evaluation fails once (for ea-parent: the first evaluation of a parent). With
  * max_failed_retries >= 1 it is evaluated again and the run completes; with 0 the algorithm ends
  * early. The evolutionary algorithm has no such setting: its parent may not be substituted, so the
  * algorithm ends early. For ea-all every evaluation fails the same way (one mistake in evaluate()):
- * the consumer reports the message once with the number of items, and the algorithm ends early, naming the message (never the process). cgd-estimate-fails fails
- * the first probe of CGD's error estimate in its final work; cgd-ends-then-finalize ends a CGD early
- * whose error estimate is then skipped. cgd-stop and ea-stop end an iteration by a stop request
- * and resume from the final checkpoint (cgd-resume, ea-resume).
+ * the consumer reports the message once with the number of items, and the algorithm ends early,
+ * naming the message (never the process). errors-probe-fails fails the first probe of the error
+ * estimation, which then ends early without an estimate; final-work-fails fails an evaluation that a
+ * Nelder-Mead submits in its finalize(), which ends that work, and the run completes. cgd-stop and
+ * ea-stop end an iteration by a stop request and resume from the final checkpoint (cgd-resume,
+ * ea-resume).
  */
 
 #include <atomic>
@@ -74,6 +76,7 @@
 #include "geneva/oa/GAdaption.hpp" // makeAdaptionConfig
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
+#include "geneva/oa/GErrorEstimation.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GNelderMead.hpp"
 #include "geneva/oa/GParameterScan.hpp"
@@ -243,6 +246,11 @@ makeAlgorithm(const std::string &algorithm, std::size_t retries) {
         cgd->settings().submission.max_failed_retries = retries;
         return cgd;
     }
+    if(algorithm == "errors") {
+        auto errors = std::make_shared<OA::GErrorEstimation>();
+        errors->settings().submission.max_failed_retries = retries;
+        return errors;
+    }
     if(algorithm == "ps") {
         auto ps = std::make_shared<OA::GParameterScan>();
         ps->settings().parameter_options = "d(0, -5., 5., 3), d(1, -5., 5., 3)";
@@ -269,34 +277,60 @@ makeAlgorithm(const std::string &algorithm, std::size_t retries) {
 
 /******************************************************************************/
 /**
- * A CGD with an error estimate at the minimum. With @p fail_estimate the first probe of the estimate
- * (in finalize()) fails; else the first probe of the first gradient fails, so that the algorithm
- * ends early and its estimate is skipped.
- * @param fail_estimate Which of the two
+ * A Nelder-Mead that submits one more evaluation in its finalize(), after its last iteration: a copy
+ * of its first vertex
+ */
+class GFinalWorkNelderMead : public OA::GNelderMead {
+protected:
+    /** @brief Submits the copy, then the base's clean-up */
+    void finalize() override {
+        this->evaluateProbes_(0, {population().at(0)->internalFpValues(ActivityMode::ADAPTED)});
+        OA::GNelderMead::finalize();
+    }
+};
+
+/******************************************************************************/
+/**
+ * With @p probe the first probe of an error estimation fails (its start individual is the first
+ * evaluation): it ends early in its one iteration and has no estimate. Without, the evaluation a
+ * Nelder-Mead submits in its finalize() fails: that work ends, and the run completes.
+ * @param probe Which of the two
  * @return The exit code
  */
-int runCgdEstimate(bool fail_estimate) {
-    const auto run = [](std::size_t fail_at, bool estimate) {
-        const auto cgd = std::make_shared<OA::GConjugateGradientDescent>();
-        cgd->settings().n_starting_points = 1;
-        cgd->settings().max_iterations = 2;
-        cgd->settings().max_stall_iterations = 0;
-        cgd->settings().report_interval = 100000;
-        cgd->settings().emit_termination_reason = false;
-        cgd->settings().error_estimation =
-            estimate ? OA::ErrorEstimationMode::DIAGONAL : OA::ErrorEstimationMode::NONE;
-        cgd->push_back(GFailedEvaluationSphere().clone());
-        auto injector = std::make_unique<GFailNth>(fail_at);
-        const GFailNth *const watch = injector.get();
-        GFaultInjectorRegistry::set(std::move(injector));
-        cgd->optimize();
-        const std::size_t count = watch->count();
+int runFinalWork(bool probe) {
+    if(probe) {
+        const auto errors = std::make_shared<OA::GErrorEstimation>();
+        errors->settings().report_interval = 100000;
+        errors->settings().emit_termination_reason = false;
+        errors->push_back(GFailedEvaluationSphere().clone());
+        GFaultInjectorRegistry::set(std::make_unique<GFailNth>(2));
+        errors->optimize();
         GFaultInjectorRegistry::clear();
-        return count;
-    };
-    // The evaluations of a run without the estimate tell the number of the estimate's first probe
-    const std::size_t fail_at = fail_estimate ? run(0, false) + 1 : std::size_t{2};
-    static_cast<void>(run(fail_at, true));
+        std::cout
+            << (errors->errorEstimate().valid ? "FAIL: an estimate was made\n"
+                                              : "the estimate is not made\n");
+    }
+    else {
+        const auto make = [] {
+            const auto nm = std::make_shared<GFinalWorkNelderMead>();
+            nm->settings().max_iterations = 2;
+            nm->settings().max_stall_iterations = 0;
+            nm->settings().report_interval = 100000;
+            nm->settings().emit_termination_reason = false;
+            nm->push_back(GFailedEvaluationSphere().clone());
+            return nm;
+        };
+        // The evaluations of the two iterations: the next one is the one of finalize()
+        auto counter = std::make_unique<GFailNth>(0);
+        const GFailNth *const watch = counter.get();
+        GFaultInjectorRegistry::set(std::move(counter));
+        make()->optimize();
+        const std::size_t fail_at = watch->count();
+        GFaultInjectorRegistry::clear();
+        GFaultInjectorRegistry::set(std::make_unique<GFailNth>(fail_at));
+        make()->optimize();
+        GFaultInjectorRegistry::clear();
+    }
     std::cout << "The run completed after one failed evaluation.\n";
     return 0;
 }
@@ -650,8 +684,8 @@ std::optional<int> runOwnScenario(
     if(algorithm == "ea-resume") {
         return runEaResume(checkpoint);
     }
-    if(algorithm == "cgd-estimate-fails" || algorithm == "cgd-ends-then-finalize") {
-        return runCgdEstimate(algorithm == "cgd-estimate-fails");
+    if(algorithm == "errors-probe-fails" || algorithm == "final-work-fails") {
+        return runFinalWork(algorithm == "errors-probe-fails");
     }
     return std::nullopt;
 }
@@ -672,13 +706,13 @@ int main(int argc, char **argv) {
         "algorithm",
         algorithm,
         std::string(""),
-        "the algorithm to run: nm | cgd | ps | ea-parent | ea-all"
+        "the algorithm to run: nm | cgd | ps | errors | ea-parent | ea-all"
     );
     gpb.registerCLParameter(
         "retries",
         retries,
         static_cast<std::size_t>(0),
-        "max_failed_retries of nm, cgd and ps"
+        "max_failed_retries of nm, cgd, ps and errors"
     );
     if(gpb.parseCommandLine(argc, argv) == Gem::Common::GCL_HELP_REQUESTED) {
         return 0;
@@ -689,7 +723,8 @@ int main(int argc, char **argv) {
 
     auto const algo = makeAlgorithm(algorithm, retries);
     if(not algo) {
-        std::cerr << "Unknown or missing --algorithm (nm | cgd | ps | ea-parent | ea-all)\n";
+        std::cerr
+            << "Unknown or missing --algorithm (nm | cgd | ps | errors | ea-parent | ea-all)\n";
         return 2;
     }
     algo->settings().max_iterations = 2;

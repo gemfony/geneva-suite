@@ -58,6 +58,7 @@
 #include "geneva/individuals/GLineFitIndividual.hpp"
 #include "geneva/oa/GAntColonyOptimization.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
+#include "geneva/oa/GErrorEstimation.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
 #include "geneva/oa/GNelderMead.hpp"
@@ -730,6 +731,7 @@ TEST_CASE("Every algorithm holds its submission policy preset by its kind", "[oa
     CHECK(OA::GSwarmAlgorithm().settings().submission == GSubmissionPolicy::population());
     CHECK(OA::GParameterScan().settings().submission == GSubmissionPolicy::grid());
     CHECK(OA::GConjugateGradientDescent().settings().submission == GSubmissionPolicy::allValues());
+    CHECK(OA::GErrorEstimation().settings().submission == GSubmissionPolicy::allValues());
     CHECK(OA::GNelderMead().settings().submission == GSubmissionPolicy::allValues());
     CHECK(
         OA::GGeneralizedSimulatedAnnealing().settings().submission == GSubmissionPolicy::allValues()

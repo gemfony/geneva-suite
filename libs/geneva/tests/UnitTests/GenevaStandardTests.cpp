@@ -59,6 +59,7 @@
 // Optimization algorithms (each names its personality traits) and the store they register in
 #include "geneva/oa/GAntColonyOptimization.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
+#include "geneva/oa/GErrorEstimation.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
 #include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
@@ -137,6 +138,7 @@ namespace {
 using registered_algorithm_types = std::tuple<
     OA::GAntColonyOptimization,
     OA::GConjugateGradientDescent,
+    OA::GErrorEstimation,
     OA::GEvolutionaryAlgorithm,
     OA::GGeneralizedSimulatedAnnealing,
     OA::GNelderMead,

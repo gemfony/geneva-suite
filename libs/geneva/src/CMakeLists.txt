@@ -45,6 +45,7 @@ SET ( OPTIMIZATIONSOURCES
     oa/GBuiltinAlgorithms.cpp
     oa/GLineSearch.cpp
     oa/GHesseError.cpp
+    oa/GErrorEstimation.cpp
     oa/GEvolutionaryAlgorithm.cpp
     oa/GMetaEvolutionaryAlgorithm.cpp
     oa/GMetaOptimizationMonitor.cpp

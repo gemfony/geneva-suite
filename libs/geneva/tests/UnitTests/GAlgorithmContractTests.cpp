@@ -36,7 +36,9 @@
  * converges; where a result is checked against the known optimum, the best of a few runs counts,
  * because every search is stochastic. The same holds for the configuration file the tree ships for
  * each algorithm (the generated reference of the defaults): with it, every algorithm optimizes a
- * parabola of four dimensions within a short budget.
+ * parabola of four dimensions within a short budget. The error estimation searches nothing: it hands
+ * the start on unchanged, and its contract is the estimate at the start (the curvature of the bowl
+ * and of the parabola is 2 in every direction, so every error is 1 with the error definition 1).
  */
 
 #include <catch2/catch_test_macros.hpp>
@@ -52,6 +54,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "GOptimizationAlgorithmBaseTestAccess.hpp"
@@ -60,6 +63,7 @@
 #include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
+#include "geneva/oa/GErrorEstimation.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
 #include "geneva/oa/GOAFactoryT.hpp"
 #include "geneva/oa/GStandardPSO2011.hpp"
@@ -102,7 +106,26 @@ struct ContractResult {
     double x = 0.;
     double y = 0.;
     double f = 0.;
+    /// The parameter errors, if the algorithm was the error estimation
+    std::vector<double> errors;
 };
+
+/**
+ * @brief The parameter errors the algorithm of a chain's first place estimated, if it is the error
+ * estimation, with every error valid
+ * @param go The optimizer after its run
+ * @return The errors; empty for another algorithm
+ */
+std::vector<double> estimatedErrors(Gem::Geneva::GOptimizer &go) {
+    const auto errors =
+        std::dynamic_pointer_cast<OA::GErrorEstimation>(go.getRegisteredAlgorithms().at(0));
+    if(not errors) {
+        return {};
+    }
+    REQUIRE(errors->errorEstimate().valid);
+    REQUIRE(errors->errorEstimate().covariance_valid);
+    return errors->errorEstimate().parameter_errors;
+}
 
 /**
  * One run of the algorithm with this mnemonic, through GOptimizer as a user starts it: its
@@ -126,7 +149,7 @@ ContractResult runByMnemonic(std::string const &mnemonic, Gem::Geneva::MaxMode m
     REQUIRE(best);
     REQUIRE_FALSE(best->hasMultipleFitnessCriteria());
     auto const [x, y] = best->parameterValues<double, 2>();
-    return {.x = x, .y = y, .f = best->rawFitness(0)};
+    return {.x = x, .y = y, .f = best->rawFitness(0), .errors = estimatedErrors(go)};
 }
 
 /**
@@ -161,9 +184,9 @@ protected:
  * tree ships for it (docs/config-reference/config/, the defaults a user's program writes), its
  * iterations capped for a short run (a conjugate-gradient descent with its shipped step needs a few
  * hundred iterations on this parabola: its line search starts from a short step and only shortens it)
- * @return The best value of the parabola found
+ * @return The best value of the parabola found and, for the error estimation, its errors
  */
-double runShippedDefaults(
+std::pair<double, std::vector<double>> runShippedDefaults(
     std::string const &mnemonic,
     std::filesystem::path const &shipped,
     std::uint32_t iterations
@@ -181,7 +204,20 @@ double runShippedDefaults(
 
     auto const best = go.optimize().getBestGlobalIndividual<GContractParabola>();
     REQUIRE(best);
-    return best->rawFitness(0);
+    return {best->rawFitness(0), estimatedErrors(go)};
+}
+
+/**
+ * @brief Checks that every error is 1 (curvature 2, error definition 1), within the error of the
+ * second differences
+ * @param errors The errors
+ * @param n The number of parameters
+ */
+void checkUnitErrors(const std::vector<double> &errors, std::size_t n) {
+    REQUIRE(errors.size() == n);
+    for(double const e : errors) {
+        CHECK(std::abs(e - 1.) < 1e-4);
+    }
 }
 
 } /* anonymous namespace */
@@ -210,6 +246,15 @@ TEST_CASE(
         for(MaxMode const mode : {MaxMode::MINIMIZE, MaxMode::MAXIMIZE}) {
             CAPTURE(mnemonic, mode == MaxMode::MAXIMIZE);
             double const sign = mode == MaxMode::MAXIMIZE ? -1. : 1.;
+            if(mnemonic == OA::GErrorEstimation::oa_mnemonic) {
+                // The start (4, 4) is handed on unchanged, with the errors of the bowl there
+                ContractResult const r = runByMnemonic(mnemonic, mode);
+                CHECK(std::abs(r.x - 4.) < 1e-12);
+                CHECK(std::abs(r.y - 4.) < 1e-12);
+                CHECK(std::abs(r.f - (sign * 45.)) < 1e-9);
+                checkUnitErrors(r.errors, 2);
+                continue;
+            }
 
             bool near_optimum = false;
             for(std::size_t attempt = 0; attempt < 3 and not near_optimum; ++attempt) {
@@ -282,9 +327,16 @@ TEST_CASE(
         // bounds and does not search beyond them; the best of 10000 points in four dimensions lies
         // at a value of a few tenths. Every other algorithm searches and comes close to the optimum.
         double const band = mnemonic == "ps" ? 1. : 1e-2;
+        if(mnemonic == OA::GErrorEstimation::oa_mnemonic) {
+            // The start (f = 82.25) is handed on unchanged, with the errors of the parabola there
+            auto const [start, errors] = runShippedDefaults(mnemonic, shipped, 400);
+            CHECK(std::abs(start - 82.25) < 1e-9);
+            checkUnitErrors(errors, GContractParabola::OPTIMUM.size());
+            continue;
+        }
         double best = std::numeric_limits<double>::max();
         for(std::size_t attempt = 0; attempt < 3 and not(best < band); ++attempt) {
-            best = std::min(best, runShippedDefaults(mnemonic, shipped, 400));
+            best = std::min(best, runShippedDefaults(mnemonic, shipped, 400).first);
         }
         CAPTURE(best, band);
         CHECK(best < band);

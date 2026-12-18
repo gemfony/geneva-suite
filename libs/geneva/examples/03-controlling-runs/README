@@ -16,7 +16,9 @@ Read them in this order:
   3. monitors            -- pluggable optimization monitors
   4. algorithm-chaining  -- several algorithms in one run, each handed the best
                             individuals of its predecessor
-  5. meta-optimizer      -- an optimization of an algorithm's own settings
-  6. parent-child-algorithm
+  5. parameter-errors    -- a fit whose chain ends in the error estimation: the
+                            errors and the correlation of the fitted parameters
+  6. meta-optimizer      -- an optimization of an algorithm's own settings
+  7. parent-child-algorithm
                          -- a program's own algorithm with parents and
                             children, on GParentChildAlgorithm

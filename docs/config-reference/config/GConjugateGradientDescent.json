@@ -231,30 +231,6 @@
         "default": false,
         "value": false
     },
-    "error_estimation": {
-        "comment": [
-            "MINUIT-style parameter-error estimate at convergence:",
-            "NONE (default), DIAGONAL = diagonal (parabolic) errors,",
-            "FULL = full Hessian -> covariance (small dimension only),",
-            "MINOS = asymmetric (profiled) errors (small dimension only)"
-        ],
-        "names": [
-            "NONE",
-            "DIAGONAL",
-            "FULL",
-            "MINOS"
-        ],
-        "default": "NONE",
-        "value": "NONE"
-    },
-    "error_definition": {
-        "comment": [
-            "The MINUIT error definition UP: the objective increase",
-            "defining one standard deviation (1 = chi^2, 0.5 = -logL)"
-        ],
-        "default": 1E0,
-        "value": 1E0
-    },
     "submission": {
         "min_returned_share": {
             "comment": [

@@ -41,6 +41,25 @@ noisy_parabola_scan   Scans the two-dimensional Berlich noisy parabola on a
                       DEVELOPMENT-INVARIANTS.md, Invariant 18), so a rerun draws
                       a different but equivalent path.
 
+algorithm_search_paths
+                      Runs each of the nine search algorithms on a two-
+                      dimensional test function that suits it and draws its
+                      search over the landscape seen from above:
+                        search-{ea,sepcma,gsa,swarm,spso2011,acor,cgd,nm,ps}.C
+                      The searches are stochastic (Invariant 18).
+
+parameter_errors_2d   Fits a decay A exp(-t / tau) to eight measurements
+                      drawn with a fixed seed (chain cgd, errors in the mode
+                      MINOS) and draws, in the plane of the two parameters,
+                      the contours chi^2 = chi^2_min + k UP for k = 1 (the
+                      true contour), 4 and 9 (bisection along rays from the
+                      best fit), the HESSE error ellipse of the covariance,
+                      the MINOS intervals as lines through the best fit and
+                      the best fit:
+                        parameter-errors-2d.C
+                      It checks that the MINOS bounds of A are the extremes
+                      of the contour along A. The data are deterministic.
+
 benchmark_function_plots
                       Draws the benchmark functions of the manual's appendix
                       from GBenchmarkFunctions.hpp, the code the optimizers

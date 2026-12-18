@@ -286,13 +286,13 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   as the number 5, but refuses it with a message that names the key and what is expected.
 - **Enumerations are written and read by name**: `"sorting_mode": "MU_COMMA_NU_SINGLE"`,
   `"cp_serialization_mode": "JSON"`, `"max_mode": "MINIMIZE"`, and so for every enumeration key
-  (`recombination_method`, `step_control`, `gradient_method`, `error_estimation`, `update_rule`,
+  (`recombination_method`, `step_control`, `gradient_method`, the error estimation's `mode`, `update_rule`,
   `eval_policy`, `parameter_type`, `demo_function`, `transfer_function`, `target_function`,
   `meta_optimization_target`). The number of a value, without quotes,
   is still read, so files of earlier runs work and `--update_configs` rewrites them with names; a
   number in quotes is no name and is refused. A wrong name is refused with the list of names and
-  the nearest one. The comments of these keys name the values. `step_control`, `gradient_method`
-  and `error_estimation` were read as plain integers and cast unchecked, so that a value outside
+  the nearest one. The comments of these keys name the values. `step_control` and `gradient_method`
+  were read as plain integers and cast unchecked, so that a value outside
   the enumeration ran with a mode that does not exist; it is refused now. An enumeration option on
   the command line (`--sorting_scheme`, `--serialization_mode`, ...) takes a name or a number as
   well, its help shows the default by name and lists the names. A program's own enumeration in a
@@ -412,7 +412,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   count (`nEvaluations()`) holds every individual that is evaluated (an unchanged one is not),
   whatever the consumer; a consumer's resubmission of one is not counted again. It is kept in
   the checkpoint, and the limit is that of the resuming job. A limit that leaves no room for the
-  first iteration, a limit together with gradient descent's error estimation, and a limit on an
+  first iteration, a limit together with the MINOS mode of the error estimation, and a limit on an
   algorithm of one's own that does not state its count (`nextIterationEvaluations_()`) are
   refused at the start. In a chain each algorithm has its own limit.
 - **A parameter entry of the wrong form is refused.** Each parameter is an object with a
@@ -1462,6 +1462,33 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   moved under `geneva/oa/`.
 - **The vestigial "Flat" qualifier was dropped from the genome layer** (source-breaking;
   update any references to the old `*Flat*` names).
+- **The parameter-error estimate is an algorithm of its own: `errors` (`GErrorEstimation`).** It
+  searches nothing: it takes the best individual of the algorithm before it in a chain (or of the
+  start population), measures the curvature there through the process's consumer and gives the
+  MINUIT-style HESSE errors, the covariance and the MINOS bounds in the user's units
+  (`errorEstimate()` after the run, a `GHesseErrorResult`; in a chain the algorithm is reached through
+  `GOptimizer::getRegisteredAlgorithms()`), and writes them to the log and to a JSON file
+  (`result_file`, by default `./records/errors.json`). Run it after any algorithm: `-a ea,cgd,errors`.
+  If a point it evaluates -- a probe, a point of a MINOS profile -- is better than the best individual
+  by more than 1e-3 UP, that individual is not the minimum: the result says so (`minimum_not_reached`,
+  `better_point`, `better_value`), the log warns, and the minimizer should run again from that point.
+  It measures the raw value of the main criterion (never a sigmoid of it; a probe that violates a
+  constraint under a policy other than `SIMPLE` ends the estimate with the reason), adapts each step
+  until f rises by about 0.01 UP, measures a parameter at a bound one-sided (`at_bound`) and reports a
+  MINOS bound that reaches the end of the range as `AT_LIMIT` (`minos_low_status`,
+  `minos_high_status`); MINOS re-minimises its profiles by Newton steps and reports one that does not
+  converge. A Hessian that is not positive definite (a saddle, a flat combination such as a + b) gives
+  no covariance, with the reason in `problem`; each error says whether it is profiled or
+  parameter-fixed; the condition number is the eigenvalue ratio with a full Hessian. A maximized
+  objective is reported in the user's sign (`maximized`). Its configuration file
+  `GErrorEstimation.json` holds `mode` (`DIAGONAL`, `FULL` -- the default --, `MINOS`),
+  `error_definition` (UP), `finite_step` (the first curvature step, 0.1 per mill of the range),
+  `max_full_dimension` and `result_file` (two runs in one directory share the default file). *Migration (from 2.0.0-beta1)*: conjugate gradient descent
+  has no error estimate any more -- its keys `error_estimation` and `error_definition` are refused with
+  a message that names `errors` (`registerRetiredKey()` of `GParserBuilder` is how a key that went
+  elsewhere is refused), `lastErrorEstimate()` and `ErrorEstimationMode::NONE` are gone, and
+  `ErrorEstimationMode` lives in `geneva/oa/GErrorEstimation.hpp`. Add `errors` after `cgd`; the
+  result was in the normalized coordinates, it is in the user's units now.
 - **The standalone gradient descent ("gd") is gone.** Plain gradient descent survives as
   the steepest-descent (β = 0) mode of the conjugate gradient descent (`cgd`);
   `GGradientDescent_PersonalityTraits` was removed with it.
@@ -2060,7 +2087,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | the constants `DEFAULTSIGMA`, `GCONSUMERDEFAULTPORT`, `DEFAULTPOPULATIONSIZE`, ... | a default is the number in its settings struct, a constant with one use is written at its use, the others are `inline constexpr` with separated words and no library letter (`CONSUMER_DEFAULT_PORT`); the general population size is `OA::DEFAULT_POPULATION_SIZE` |
   | `gem_exception`, `GGPUEvaluableI`, `GGPUDeviceBackendI` | `GException`, `GGPUEvaluableIT`, `GGPUDeviceBackendIT` (the headers follow) |
   | every `class` without a G (test, example and benchmark classes too), class templates without a T, and the names that carried a "frozen public name" marker: `g_error_streamer`, `g_ptr_conversion`, `identity`, `ea_tunable`, weft's `nvp`, `make_nvp`, `access`, hap's `g_normal_distribution` | `GErrorStreamer`, `ptrConversion`, `Identity`, `EaTunable`, `Nvp`, `makeNvp`, `GAccess`, `GNormalDistributionT`; public members of settings structs are snake_case; clang-tidy checks the G, the tests `ClassTemplatesEndInT` and `EnumeratorsNotRepeatingType` the rest |
-  | member `error_up` of conjugate gradient descent | `error_definition` (as the key) |
+  | member `error_up` of conjugate gradient descent | `error_definition` of the error estimation (`errors`, as the key) |
   | `max_iteration`, `min_iteration`, `max_stall_iteration`, `report_iteration` (keys and members) | `max_iterations`, `min_iterations`, `max_stall_iterations`, `report_interval` |
   | member `default_population_size` of the settings of evolutionary algorithms and the parameter scan | `population_size` (the keys `population/size` and the scan's `size` stay) |
   | the swarm's group `swarm_size` with `n_neighborhoods` and `n_neighborhood_members`; member `default_n_neighborhood_members` | the group `neighborhoods` with `count` and `members`; member `n_neighborhood_members` (spso2011 keeps its number `swarm_size`) |
