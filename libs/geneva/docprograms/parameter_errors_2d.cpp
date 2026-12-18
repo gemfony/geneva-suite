@@ -224,7 +224,7 @@ int main() {
         spec.line_width = width;
         return spec;
     };
-    GPlotSpec outer = curve("#Delta#chi^{2} = 9", Color::GREY, LineStyle::STRAIGHT, 1);
+    GPlotSpec outer = curve("#Delta#chi^{2} = 9", Color::GREY, LineStyle::LONG_DASHED, 2);
     outer.drawing_args = "AL"; // a line without markers, as the overlays
     outer.pad_title = title;
     outer.x_label = "A";
@@ -247,7 +247,7 @@ int main() {
         return log.overlaySeries(outer_id, std::move(spec));
     };
     const auto middle_id =
-        overlay(curve("#Delta#chi^{2} = 4", Color::GREY, LineStyle::STRAIGHT, 1));
+        overlay(curve("#Delta#chi^{2} = 4", Color::GREY, LineStyle::STRAIGHT, 2));
     const auto contour_id = overlay(
         curve("#Delta#chi^{2} = UP: the true contour", Color::DARK_GREEN, LineStyle::STRAIGHT, 3)
     );
