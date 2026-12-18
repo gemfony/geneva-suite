@@ -826,14 +826,16 @@ IF (GEM_BUILD_TESTS)
 		# (Registered as an MPI test: the delay probe runs an MPI job under the build's launcher.)
 		GEM_ADD_MPI_TEST(
 			NAME GenevaInstalledPackageProbes
-			TIMEOUT 180
+			TIMEOUT 600
 			COMMAND ${CMAKE_COMMAND} ${_gem_installed_probe_args}
 				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckInstalledPackage.cmake
 		)
 		# The timeout guards against a hang only; how long the test may take is said by its size
-		# label. The test takes about 10 s on an idle host (gcc Release and clang Debug alike), up
-		# to 25 s under the load of a full "ctest -j16", and once reached 52 s on a host loaded by
-		# other compilations; 180 s leave room for such load without letting a hang wait long.
+		# label. Most of its time is the compilation of the probes, in the build type of the tree:
+		# about 20 s on an idle host in a clang Debug build, about 75 s in a gcc RelWithDebInfo
+		# build, and up to 105 s under the load of a full "ctest -j10" in a Release build; on a host
+		# of 20 cores that ran two such test suites at once it went past 180 s. 600 s leave room for
+		# that load without letting a hang wait long.
 		SET_TESTS_PROPERTIES(GenevaInstalledPackageProbes PROPERTIES LABELS "install")
 		GEM_TEST_SIZE(GenevaInstalledPackageProbes L)
 
