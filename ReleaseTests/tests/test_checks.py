@@ -138,6 +138,21 @@ class ReleaseMatrix(unittest.TestCase):
         self.assertEqual(sorted(j.slug for j in rest + gpu), sorted(j.slug for j in jobs))
 
 
+class SanitizeCell(unittest.TestCase):
+    """Every command of the Sanitize cell runs without ASLR and reads the tree's TSan suppressions."""
+
+    def test_commands_read_the_suppressions_of_the_tree(self) -> None:
+        backend = FakeBackend([(0, "All tests passed (1 assertion in 1 test case)\n")])
+        with tempfile.TemporaryDirectory(prefix="geneva-harness-checks-") as name:
+            spec = BuildSpec(build_type=BuildType.SANITIZE, compiler=Compiler.CLANG)
+            ctest.run_standard_tests(context(backend, Path(name), spec))
+        argv = backend.commands[0]
+        self.assertEqual(argv[:3], ["setarch", "-R", "env"])
+        self.assertEqual(argv[3], "TSAN_OPTIONS=suppressions=/work/src/CMakeModules/TsanSuppressions.txt")
+        source = Path(__file__).resolve().parents[2] / "CMakeModules" / "TsanSuppressions.txt"
+        self.assertTrue(source.is_file())
+
+
 def _entry(name: str, labels: list[str], **props) -> dict:
     """A test of a ``ctest --show-only=json-v1`` listing."""
     properties = [{"name": "LABELS", "value": labels},

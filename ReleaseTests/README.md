@@ -109,7 +109,12 @@ cell runs only where its container sees a GPU; otherwise it is refused, and the
 report says why (see "GPU / CUDA passthrough"). `--full` also adds one Sanitize cell
 (Debug with ThreadSanitizer), built with clang only. gcc's ThreadSanitizer reports a race inside
 Boost.Asio's reference counting, whose atomic fence it does not support (gcc warns so itself with
-`-Wtsan`), so its Sanitize cell would fail on a false report of the tool.
+`-Wtsan`), so its Sanitize cell would fail on a false report of the tool. clang's ThreadSanitizer
+does not model that fence either and reports the same race now and then; the Boost of Ubuntu 26.10
+(1.90) does not yet tell it about the fence, as newer Boost releases do. Every command of the
+Sanitize cell, and every test of a ThreadSanitizer build of the tree, therefore reads the
+suppressions of `CMakeModules/TsanSuppressions.txt` (`TSAN_OPTIONS`), which names only that
+function of Boost.Asio and says why.
 
 **Every build is a clean build.** `build.sh --clean` is always invoked
 (in both `--quick` and `--full`), so each matrix cell compiles from a pristine
