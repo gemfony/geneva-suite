@@ -29,6 +29,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <ranges>
@@ -461,4 +462,63 @@ TEST_CASE(
     REQUIRE(n.covariance_valid);
     CHECK(n.condition_from_eigenvalues);
     CHECK(std::abs(n.condition_number / 1e6 - 1.) < 1e-2);
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "GHesseError(MINOS): profiles of a correlated non-parabolic objective converge",
+    "[geneva][hesse][minos]"
+) {
+    // f(a, b) = 50 (a - b)^2 + 2 (e^a - 1 - a): a and b strongly correlated along a skewed valley.
+    // The profile of a re-minimises b to b = a, so it is 2 (e^a - 1 - a) and its crossings of UP 1
+    // solve e^a - 1 - a = 1/2 -- found here by bisection. The profile of b is found here by a
+    // golden-section minimisation over a at each b, and its crossings by bisection. MINOS must find
+    // all four within 1e-5 of the error. A red means a profile whose Newton steps stop at the
+    // accuracy of their differences and are taken for unconverged, or for converged too early.
+    auto const f = [](std::vector<double> const &x) {
+        return (50. * (x[0] - x[1]) * (x[0] - x[1])) + (2. * (std::exp(x[0]) - 1. - x[0]));
+    };
+    const auto bisect = [](auto g, double inside, double outside) {
+        for(std::size_t it = 0; it < 200; ++it) {
+            const double mid = 0.5 * (inside + outside);
+            (g(mid) < 0. ? inside : outside) = mid;
+        }
+        return 0.5 * (inside + outside);
+    };
+    const auto profile_b = [&f](double b) {
+        double lo = b - 3.;
+        double hi = b + 3.;
+        const double r = (std::sqrt(5.) - 1.) / 2.;
+        for(std::size_t it = 0; it < 200; ++it) {
+            const double m1 = hi - (r * (hi - lo));
+            const double m2 = lo + (r * (hi - lo));
+            (f({m1, b}) < f({m2, b}) ? hi : lo) = (f({m1, b}) < f({m2, b}) ? m2 : m1);
+        }
+        return f({0.5 * (lo + hi), b});
+    };
+    const auto profile_a = [](double a) { return 2. * (std::exp(a) - 1. - a); };
+    const std::array<double, 2> ref_a{
+        -bisect([&](double a) { return profile_a(a) - 1.; }, 0., -10.),
+        bisect([&](double a) { return profile_a(a) - 1.; }, 0., 10.)
+    };
+    const std::array<double, 2> ref_b{
+        -bisect([&](double b) { return profile_b(b) - 1.; }, 0., -10.),
+        bisect([&](double b) { return profile_b(b) - 1.; }, 0., 10.)
+    };
+    REQUIRE(ref_a[0] > ref_a[1] * 1.1); // the reference itself is skewed
+
+    GHesseErrorOptions opts;
+    opts.minos = true;
+    const auto r = GHesseError::estimate(batchOf(f), {0., 0.}, 0., {1e-2, 1e-2}, opts);
+    REQUIRE(r.covariance_valid);
+    CHECK(r.minos_low_status[0] == MinosStatus::CROSSED);
+    CHECK(r.minos_high_status[0] == MinosStatus::CROSSED);
+    CHECK(r.minos_low_status[1] == MinosStatus::CROSSED);
+    CHECK(r.minos_high_status[1] == MinosStatus::CROSSED);
+    REQUIRE(r.minos_valid);
+    CHECK(std::abs(r.minos_low[0] - ref_a[0]) < 1e-5 * r.parameter_errors[0]);
+    CHECK(std::abs(r.minos_high[0] - ref_a[1]) < 1e-5 * r.parameter_errors[0]);
+    CHECK(std::abs(r.minos_low[1] - ref_b[0]) < 1e-5 * r.parameter_errors[1]);
+    CHECK(std::abs(r.minos_high[1] - ref_b[1]) < 1e-5 * r.parameter_errors[1]);
 }

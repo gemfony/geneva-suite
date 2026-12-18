@@ -54,6 +54,15 @@ using Matrix = std::vector<std::vector<double>>;
 constexpr double FLAT_FRACTION = 1e-8;
 /// A profile is re-minimised until its predicted further decrease is below this fraction of UP
 constexpr double PROFILE_TOLERANCE = 1e-7;
+/**
+ * A point of a profile where no step along the Newton direction decreases the objective any more is a
+ * minimum if the predicted decrease is below this fraction of UP: then the finite differences of the
+ * gradient, not the point, limit the descent, and the profile is at most this far above its minimum
+ * (a MINOS bound moves by less than a ten-thousandth of an error)
+ */
+constexpr double PROFILE_ACCEPTANCE = 1e-4;
+/// The steps of the profile's gradient, as a fraction of the steps of the curvature
+constexpr double GRADIENT_STEP_FRACTION = 0.1;
 /// The Newton iterations of one point of a profile at most
 constexpr std::size_t MAX_PROFILE_ITERATIONS = 50;
 /// The expansions of a MINOS bracket at most, each by EXPANSION
@@ -299,6 +308,7 @@ struct ProfileContext {
     Matrix const &hessian;                 ///< The Hessian
     Matrix const &covariance;              ///< Its inverse times 2 UP
     double tolerance = 0.;                 ///< The predicted decrease that counts as a minimum
+    double acceptance = 0.; ///< The one below which a point where no step descends counts as one
 };
 
 /**
@@ -380,7 +390,8 @@ private:
      * @brief One Newton step over the free parameters from x, with a backtracking search along it
      * whose trial steps are evaluated as one batch
      * @param x The point, moved by the step @param f The objective there, updated
-     * @return true if x is a minimum (nothing moved), false if it moved, nothing if no trial step
+     * @return true if x is a minimum (nothing moved: the predicted decrease is below the tolerance,
+     * or no trial step descends and it is below the acceptance), false if it moved, nothing if no trial step
      * decreased the objective
      */
     std::optional<bool> newtonStep_(std::vector<double> &x, double &f) const {
@@ -393,7 +404,8 @@ private:
             }
             g_dot_d += g[a] * d[a];
         }
-        if(-0.5 * g_dot_d < c_.tolerance) {
+        const double predicted = -0.5 * g_dot_d;
+        if(predicted < c_.tolerance) {
             return true;
         }
         constexpr std::array<double, 4> ALPHAS{1., 0.5, 0.25, 0.125};
@@ -414,6 +426,9 @@ private:
                 return false;
             }
         }
+        if(predicted < c_.acceptance) {
+            return true;
+        }
         return std::nullopt;
     }
 
@@ -426,7 +441,7 @@ private:
         std::vector<std::vector<double>> points;
         std::vector<Stencil> stencils;
         for(const std::size_t k : free_) {
-            const Stencil st = stencilOf(c_.ranges, k, x[k], c_.steps[k]);
+            const Stencil st = stencilOf(c_.ranges, k, x[k], GRADIENT_STEP_FRACTION * c_.steps[k]);
             stencils.push_back(st);
             if(st.sign == 0) {
                 points.push_back(perturb1(x, k, st.h));
@@ -916,7 +931,8 @@ void GHesseError::computeMinos(
         .hessian = hessian,
         .covariance = result.covariance,
         .tolerance = (PROFILE_TOLERANCE * opts.up) +
-                     (ROUNDING_FACTOR * std::numeric_limits<double>::epsilon() * std::abs(f_min))
+                     (ROUNDING_FACTOR * std::numeric_limits<double>::epsilon() * std::abs(f_min)),
+        .acceptance = PROFILE_ACCEPTANCE * opts.up
     };
 
     result.minos_low.assign(n, 0.);

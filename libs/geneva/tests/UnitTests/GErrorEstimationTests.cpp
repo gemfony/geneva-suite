@@ -44,6 +44,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <random>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -301,6 +302,52 @@ protected:
     [[nodiscard]] std::vector<double> evaluate() const override {
         const auto [x, y] = this->parameterValues<double, 2>();
         return {((x + 1.) * (x + 1.)) + (y * y)};
+    }
+};
+
+/**
+ * @brief chi^2 of a decay A exp(-t / tau) to eight measurements (A = 10, tau = 2, t = 0.5..4, error
+ * 0.6, drawn once with a fixed seed): two correlated parameters, a chi^2 that is not a parabola
+ * @param amplitude A @param tau tau @return chi^2
+ */
+double decayChi2(double amplitude, double tau) {
+    static const std::vector<std::pair<double, double>> POINTS = [] {
+        // The same data in every run: a fixed seed
+        // NOLINTNEXTLINE(bugprone-random-generator-seed)
+        std::mt19937 engine(7);
+        std::normal_distribution<double> noise(0., 0.6);
+        std::vector<std::pair<double, double>> v;
+        for(std::size_t i = 1; i <= 8; ++i) {
+            const double t = 0.5 * static_cast<double>(i);
+            v.emplace_back(t, (10. * std::exp(-t / 2.)) + noise(engine));
+        }
+        return v;
+    }();
+    double sum = 0.;
+    for(const auto &[t, y] : POINTS) {
+        const double r = (y - (amplitude * std::exp(-t / tau))) / 0.6;
+        sum += r * r;
+    }
+    return sum;
+}
+
+/** The fit of decayChi2(): A in [1, 20), tau in [0.5, 6), started at (5, 1) */
+class GDecayFit final : public Genome::GGenomeT<GDecayFit> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "GErrorTestsDecayFit";
+
+    GDecayFit() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(1, Genome::Bounds{1., 20.}).init(5.);
+        b.add<double>(1, Genome::Bounds{0.5, 6.}).init(1.);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        const auto [amplitude, tau] = this->parameterValues<double, 2>();
+        return {decayChi2(amplitude, tau)};
     }
 };
 
@@ -756,4 +803,71 @@ TEST_CASE(
     CHECK(e.minos_low[0] == 0.);
     CHECK_FALSE(e.minos_valid);
     CHECK(log->messagesWith({"one-sided at a bound", "the limit of the range"}).size() == 1);
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "MINOS converges on the profiles of a non-parabolic fit and finds their crossings",
+    "[oa][errors]"
+) {
+    // The decay fit after a gradient descent, MINOS with UP 1. The reference profile of each
+    // parameter is chi^2 minimised over the other by a golden-section search at each value; its
+    // crossings of chi^2_min + UP, found by bisection from the point of the estimate, must be the
+    // MINOS bounds within 1e-4 of the error. A red means a profile whose Newton steps reach the
+    // accuracy of their differences and are reported as not converged, or a bound that is short.
+    auto const errors = errorsOf(OA::ErrorEstimationMode::MINOS);
+    auto const cgd = sphereCGD();
+    cgd->settings().max_iterations = 2000;
+    Gem::Geneva::GOptimizer go;
+    go.push_back(std::make_shared<GDecayFit>());
+    go.addAlgorithm(cgd);
+    go.addAlgorithm(errors);
+    go.optimize();
+    const auto &e = errors->errorEstimate();
+    REQUIRE(e.covariance_valid);
+    CHECK_FALSE(e.minimum_not_reached);
+    for(std::size_t j = 0; j < 2; ++j) {
+        CAPTURE(j);
+        CHECK(e.minos_low_status[j] == OA::MinosStatus::CROSSED);
+        CHECK(e.minos_high_status[j] == OA::MinosStatus::CROSSED);
+    }
+    REQUIRE(e.minos_valid);
+
+    const auto profile = [](std::size_t j, double value) {
+        const std::size_t k = 1 - j;
+        double lo = k == 0 ? 1. : 0.5;
+        double hi = k == 0 ? 20. : 6.;
+        const auto at = [&](double other) {
+            return j == 0 ? decayChi2(value, other) : decayChi2(other, value);
+        };
+        const double r = (std::sqrt(5.) - 1.) / 2.;
+        for(std::size_t it = 0; it < 200; ++it) {
+            const double m1 = hi - (r * (hi - lo));
+            const double m2 = lo + (r * (hi - lo));
+            if(at(m1) < at(m2)) {
+                hi = m2;
+            }
+            else {
+                lo = m1;
+            }
+        }
+        return at(0.5 * (lo + hi));
+    };
+    const double target = e.f_min + 1.;
+    for(std::size_t j = 0; j < 2; ++j) {
+        CAPTURE(j);
+        const double x0 = e.parameters[j];
+        const auto crossing = [&](double outside) {
+            double inside = x0;
+            for(std::size_t it = 0; it < 100; ++it) {
+                const double mid = 0.5 * (inside + outside);
+                (profile(j, mid) < target ? inside : outside) = mid;
+            }
+            return 0.5 * (inside + outside);
+        };
+        const double sigma = e.parameter_errors[j];
+        CHECK(std::abs(e.minos_low[j] - (x0 - crossing(x0 - (5. * sigma)))) < 1e-4 * sigma);
+        CHECK(std::abs(e.minos_high[j] - (crossing(x0 + (5. * sigma)) - x0)) < 1e-4 * sigma);
+    }
 }
