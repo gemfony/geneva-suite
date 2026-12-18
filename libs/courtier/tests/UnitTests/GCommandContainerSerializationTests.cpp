@@ -47,6 +47,7 @@
 using namespace Gem::Courtier;
 using Gem::Weft::Testing::allocationControl;
 using Gem::Weft::Testing::GAllocationControl;
+using Gem::Weft::Testing::setAllocationControl;
 
 namespace {
 
@@ -346,10 +347,10 @@ TEST_CASE("A binary message is built without copying its payload", "[courtier][s
     const std::size_t payload_size = sent.payloadToString(BIN).size();
     REQUIRE(payload_size > 100000 * sizeof(double));
 
-    allocationControl() = GAllocationControl{.counting = true, .min_size = payload_size};
+    setAllocationControl(GAllocationControl{.counting = true, .min_size = payload_size});
     const std::string message = containerToString(sent, BIN);
     const std::size_t counted = allocationControl().counted;
-    allocationControl() = GAllocationControl{};
+    setAllocationControl(GAllocationControl{});
 
     CHECK(counted == 1);
     const std::size_t head_size = sent.headToString(BIN).size();

@@ -49,6 +49,11 @@ class ImagesFollowInstall(unittest.TestCase):
         self.assertIn(f"SET(GEM_MIN_BOOST_VERSION {written})", requirements)
         self.assertIn(f'-lt {code} ]', self.image)
 
+    def test_sanitizer_reports_are_symbolized(self) -> None:
+        """A sanitizer report names functions and lines only with llvm-symbolizer on the PATH."""
+        self.assertIn("/usr/local/bin/llvm-symbolizer", self.image)
+        self.assertIn("llvm-symbolizer --version", self.image)
+
     def test_mpi_only_in_the_mpi_variant(self) -> None:
         self.assertNotIn("openmpi", self.image)
         self.assertIn("libopenmpi-dev", containerfile(GuestOS("g", "i"), with_mpi=True))

@@ -69,6 +69,7 @@
 
 using Catch::Approx;
 using Gem::Weft::Testing::allocationControl;
+using Gem::Weft::Testing::setAllocationCounting;
 
 // Minimal class hierarchy used across pointer-related tests.
 
@@ -231,12 +232,12 @@ TEST_CASE(
     const TBase *const_base_ptr = &d;
 
     const std::size_t before = allocationControl().counted;
-    allocationControl().counting = true;
+    setAllocationCounting(true);
     TDerived *raw = Gem::Common::ptrConversion<TBase, TDerived>(base_ptr);
     const TDerived *const_raw = Gem::Common::ptrConversion<TBase, TDerived>(const_base_ptr);
     auto const shared_derived = Gem::Common::ptrConversion<TBase, TDerived>(shared_base);
     auto unique_derived = Gem::Common::ptrConversion<TBase, TDerived>(std::move(unique_base));
-    allocationControl().counting = false;
+    setAllocationCounting(false);
 
     CHECK(allocationControl().counted - before == 0);
     CHECK(raw == &d);

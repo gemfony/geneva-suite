@@ -57,6 +57,9 @@
 using Gem::Common::Concurrency::GThreadPool;
 using namespace std::chrono_literals;
 using Gem::Weft::Testing::allocationControl;
+using Gem::Weft::Testing::GAllocationControl;
+using Gem::Weft::Testing::setAllocationControl;
+using Gem::Weft::Testing::setAllocationCounting;
 
 // A seam for one test: this executable replaces the global allocation functions (the allocation
 // hook), so that a thread can count its allocations and make one of them fail.
@@ -666,16 +669,13 @@ TEST_CASE(
     };
 
     std::vector<int> one(1, 0);
-    allocationControl().counted = 0;
-    allocationControl().counting = true;
+    setAllocationControl(GAllocationControl{.counting = true});
     pool.blocking_for_each(std::span<int>(one), per_item);
-    allocationControl().counting = false;
+    setAllocationCounting(false);
     const std::size_t for_one = allocationControl().counted;
 
     std::vector<int> data(64, 0);
-    allocationControl().counted = 0;
-    allocationControl().failing = for_one + 1;
-    allocationControl().counting = true;
+    setAllocationControl(GAllocationControl{.counting = true, .failing = for_one + 1});
     bool threw = false;
     int running_at_exit = -1;
     try {
@@ -685,8 +685,7 @@ TEST_CASE(
         threw = true;
         running_at_exit = started.load() - finished.load();
     }
-    allocationControl().counting = false;
-    allocationControl().failing = 0;
+    setAllocationControl(GAllocationControl{});
     CHECK(threw);
     CHECK(running_at_exit == 0); // no task of the call ran on after it had left
     pool.wait();

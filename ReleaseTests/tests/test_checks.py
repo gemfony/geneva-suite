@@ -63,7 +63,8 @@ class AlgorithmsFromTheProgram(unittest.TestCase):
         self.assertEqual([r.check for r in results],
                          ["algorithm/list", "algorithm/ea", "algorithm/nm", "algorithm/spso2011"])
         self.assertTrue(all(r.status is Status.PASS for r in results))
-        self.assertIn('-a "nm(', backend.commands[2][-1])
+        # The program takes an algorithm's settings file only by its name (settings=<file>)
+        self.assertIn('-a "nm(settings=', backend.commands[2][-1])
 
     def test_an_empty_listing_fails(self) -> None:
         results = algorithms.run_all_algorithms(context(FakeBackend([(0, "")]), self.logs))
@@ -125,6 +126,31 @@ class ReleaseMatrix(unittest.TestCase):
         self.assertEqual(sanitize, [Compiler.CLANG])
         only = matrix.expand(cfg, full=True, only_build_types={BuildType.SANITIZE})
         self.assertEqual([j.spec.compiler for j in only], [Compiler.CLANG])
+
+    def test_a_filter_with_alternatives_splits_the_matrix(self) -> None:
+        """The cells of a full run split between two hosts by label: none lost, none twice."""
+        cfg = config.load(Path(__file__).resolve().parent.parent / "config.yaml")
+        jobs = matrix.expand(cfg, full=True)
+        rest = matrix.apply_filter(jobs, "label=base|minimal|full")
+        gpu = matrix.apply_filter(jobs, "label=cuda")
+        self.assertTrue(rest and gpu)
+        self.assertFalse(any(j.spec.with_cuda for j in rest))
+        self.assertEqual(sorted(j.slug for j in rest + gpu), sorted(j.slug for j in jobs))
+
+
+class SanitizeCell(unittest.TestCase):
+    """Every command of the Sanitize cell runs without ASLR and reads the tree's TSan suppressions."""
+
+    def test_commands_read_the_suppressions_of_the_tree(self) -> None:
+        backend = FakeBackend([(0, "All tests passed (1 assertion in 1 test case)\n")])
+        with tempfile.TemporaryDirectory(prefix="geneva-harness-checks-") as name:
+            spec = BuildSpec(build_type=BuildType.SANITIZE, compiler=Compiler.CLANG)
+            ctest.run_standard_tests(context(backend, Path(name), spec))
+        argv = backend.commands[0]
+        self.assertEqual(argv[:3], ["setarch", "-R", "env"])
+        self.assertEqual(argv[3], "TSAN_OPTIONS=suppressions=/work/src/CMakeModules/TsanSuppressions.txt")
+        source = Path(__file__).resolve().parents[2] / "CMakeModules" / "TsanSuppressions.txt"
+        self.assertTrue(source.is_file())
 
 
 def _entry(name: str, labels: list[str], **props) -> dict:

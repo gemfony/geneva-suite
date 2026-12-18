@@ -259,9 +259,11 @@ TEST_CASE(
     auto const parent = freshParent("interrupted");
     // The stop flag cannot be cleared: the run takes place in a child process. The program writes its
     // result, then asks for the stop (as a batch system's warning would reach it too) and exits with 0.
+    // It ignores the SIGTERM with which the run asks it to end once it has seen the stop request, so
+    // that it ends with 0 also when that request comes before its exit (on a busy host).
     CHECK(passed(inChild([&parent] {
         installStopHandlers();
-        auto spec = shInside("echo truncated > result.txt; kill -USR1 $PPID; exit 0");
+        auto spec = shInside("trap '' TERM; echo truncated > result.txt; kill -USR1 $PPID; exit 0");
         spec.result = "result.txt";
         spec.limits.end_on_stop_request = true;
         auto const run = runWithFileExchange(spec, parent);

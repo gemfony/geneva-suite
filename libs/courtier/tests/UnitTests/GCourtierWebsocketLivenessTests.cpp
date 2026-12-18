@@ -439,7 +439,11 @@ TEST_CASE(
     });
 
     // With a limit on the message size the client fails to read the item and the batch never ends.
-    const bool done = batch.wait_for(4 * PATIENCE) == std::future_status::ready;
+    // The round trip of the item takes about 3 s in a Debug build and 15 s under ThreadSanitizer,
+    // and more than 32 s there on a host that runs a second test suite at the same time; the
+    // limit only ends a batch that would wait for ever.
+    constexpr auto LARGE_ITEM_PATIENCE = 120s;
+    const bool done = batch.wait_for(LARGE_ITEM_PATIENCE) == std::future_status::ready;
     CHECK(done);
     if(done) {
         CHECK(items.front()->is_processed());
