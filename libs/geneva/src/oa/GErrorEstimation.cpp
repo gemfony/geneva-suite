@@ -31,6 +31,7 @@
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -43,6 +44,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 #include <boost/json/array.hpp>
@@ -91,6 +93,97 @@ std::string_view conditionMeaning(const GHesseErrorResult &e) {
     return e.covariance_valid ? "the ratio of the eigenvalues of the Hessian"
                               : "0: the Hessian is not positive definite";
 }
+/**
+ * @brief The lines of the log for the ellipse check: which axes, the largest deviation and whether the
+ * model holds, and per axis the rise at both ends (empty without a check)
+ * @param e The estimate @param tolerance The tolerance of the check @return The lines
+ */
+std::string ellipseLines(const GHesseErrorResult &e, double tolerance) {
+    if(e.ellipse_axes.empty()) {
+        return {};
+    }
+    std::string text = std::format(
+        "  ellipse check along {}: largest deviation of a rise from UP {:.3g} (tolerance {:.3g}): "
+        "{}\n",
+        e.ellipse_from_covariance ? "the principal axes of the covariance" : "the parameter axes",
+        e.ellipse_max_deviation,
+        tolerance,
+        e.ellipse_holds ? "the quadratic model holds" : "THE QUADRATIC MODEL DOES NOT HOLD"
+    );
+    const auto end = [](EllipseEndStatus status, double rise) {
+        switch(status) {
+        case EllipseEndStatus::MEASURED:
+            return std::format("{:.4g} UP", rise);
+        case EllipseEndStatus::OUT_OF_RANGE:
+            return std::string("outside the range");
+        default:
+            return std::string("no axis");
+        }
+    };
+    for(std::size_t a = 0; a < e.ellipse_axes.size(); ++a) {
+        const EllipseAxis &axis = e.ellipse_axes[a];
+        text += std::format(
+            "   axis {}: rise at - {}, at + {}\n",
+            a,
+            end(axis.status_low, axis.rise_low),
+            end(axis.status_high, axis.rise_high)
+        );
+    }
+    return text;
+}
+
+/**
+ * @brief The lines of the log for the contours: per contour its pair, level and points, with the
+ * points cut at a range's end and those not found
+ * @param e The estimate @return The lines
+ */
+std::string contourLines(const GHesseErrorResult &e) {
+    std::string text;
+    for(const ParameterContour &c : e.contours) {
+        const auto count = [&c](MinosStatus status) {
+            return std::ranges::count(c.status, status);
+        };
+        const auto cut = count(MinosStatus::AT_LIMIT);
+        const auto lost =
+            static_cast<std::ptrdiff_t>(c.status.size()) - cut - count(MinosStatus::CROSSED);
+        text += std::format(
+            "  contour of parameters {} and {} at {:.4g} UP: {} points (closed){}{}\n",
+            c.first,
+            c.second,
+            c.level,
+            c.status.size(),
+            cut > 0 ? std::format(", {} cut at the end of a range", cut) : "",
+            lost > 0 ? std::format(", {} NOT FOUND (see the result file)", lost) : ""
+        );
+    }
+    return text;
+}
+/**
+ * @brief Converts the points away from the centre -- the axes of the ellipse check and the contours --
+ * from the normalized coordinate to the user's units: an axis is a step, scaled; a point of a contour
+ * goes through the whole map anchor + u * scale
+ * @param estimate The estimate, changed in place @param anchor The user's values at u = 0
+ * @param scale The user's units per unit of u
+ */
+void awayFromCentreToUserUnits(
+    GHesseErrorResult &estimate,
+    const std::vector<double> &anchor,
+    const std::vector<double> &scale
+) {
+    for(auto &axis : estimate.ellipse_axes) {
+        for(std::size_t j = 0; j < axis.displacement.size(); ++j) {
+            axis.displacement[j] *= scale[j];
+        }
+    }
+    for(auto &contour : estimate.contours) {
+        for(double &x : contour.first_values) {
+            x = anchor[contour.first] + (x * scale[contour.first]);
+        }
+        for(double &y : contour.second_values) {
+            y = anchor[contour.second] + (y * scale[contour.second]);
+        }
+    }
+}
 } /* namespace */
 
 /******************************************************************************/
@@ -116,6 +209,68 @@ void GErrorEstimationSettings::check() const {
         min_iterations,
         ") must be at most 1 and min_duration 0"
     );
+    checkThat(
+        ellipse_tolerance > 0.,
+        "ellipse_tolerance is ",
+        ellipse_tolerance,
+        "; it must be > 0"
+    );
+    checkThat(contour_points >= 4, "contour_points is ", contour_points, "; it must be at least 4");
+    for(const double level : contour_levels) {
+        checkThat(level > 0., "a level of contour_levels is ", level, "; each must be > 0");
+    }
+    checkThat(
+        contourIndexPairs().empty() || mode != ErrorEstimationMode::DIAGONAL,
+        "contour_pairs needs the full Hessian, whose profiles the contours follow; the mode "
+        "DIAGONAL does not measure it (use FULL or MINOS)"
+    );
+}
+
+/******************************************************************************/
+/**
+ * @brief The pairs of contour_pairs as indices: each entry is "i,j" (blanks allowed around the
+ * numbers), two different indices of the parameters as the result lists them.
+ *
+ * @return The pairs, in the order given
+ */
+std::vector<std::pair<std::size_t, std::size_t>>
+GErrorEstimationSettings::contourIndexPairs() const {
+    std::vector<std::pair<std::size_t, std::size_t>> pairs;
+    for(const std::string &entry : contour_pairs) {
+        const auto comma = entry.find(',');
+        const auto index = [&entry](std::string_view text) -> std::optional<std::size_t> {
+            const auto first = text.find_first_not_of(' ');
+            const auto last = text.find_last_not_of(' ');
+            if(first == std::string_view::npos) {
+                return std::nullopt;
+            }
+            text = text.substr(first, last - first + 1);
+            std::size_t value = 0;
+            const auto [end, error] =
+                std::from_chars(text.data(), text.data() + text.size(), value);
+            if(error != std::errc{} || end != text.data() + text.size()) {
+                return std::nullopt;
+            }
+            return value;
+        };
+        const std::optional<std::size_t> i = comma == std::string::npos
+                                               ? std::nullopt
+                                               : index(std::string_view(entry).substr(0, comma));
+        const std::optional<std::size_t> j = comma == std::string::npos
+                                               ? std::nullopt
+                                               : index(std::string_view(entry).substr(comma + 1));
+        const bool distinct = i && j && *i != *j;
+        checkThat(
+            distinct,
+            R"(contour_pairs holds ")",
+            entry,
+            R"("; each entry must be "i,j" with two different parameter indices)"
+        );
+        if(i && j) {
+            pairs.emplace_back(*i, *j);
+        }
+    }
+    return pairs;
 }
 
 /******************************************************************************/
@@ -141,12 +296,25 @@ void GErrorEstimation::initRunState_() {
 
 /******************************************************************************/
 /**
- * @brief Checks that the individuals have floating-point parameters, and keeps the population as it
- * was given: its size is the configured size.
+ * @brief Checks that the individuals have floating-point parameters and that the pairs of
+ * contour_pairs name them, and keeps the population as it was given: its size is the configured size.
  */
 void GErrorEstimation::adjustPopulation_() {
     static_cast<void>(this->requireFloatingPointGenome_("The error estimation"));
     this->setConfiguredPopulationSize(this->size());
+    const std::size_t n = population().front()->countFpParameters(ActivityMode::ADAPTED);
+    for(const auto &[i, j] : settings_.contourIndexPairs()) {
+        checkThat(
+            i < n && j < n,
+            "The error estimation: contour_pairs names the parameters ",
+            i,
+            " and ",
+            j,
+            ", but the individuals have ",
+            n,
+            " active floating-point parameters (indices from 0)"
+        );
+    }
 }
 
 /******************************************************************************/
@@ -160,7 +328,8 @@ void GErrorEstimation::evaluatePopulation_() {
 /******************************************************************************/
 /**
  * @brief The options of GHesseError: the error definition, the covariance for FULL and MINOS, the
- * MINOS bounds for MINOS, the dimension up to which both are computed, and the ranges of the
+ * MINOS bounds for MINOS, the dimension up to which both are computed, the ellipse check, the
+ * contours, and the ranges of the
  * parameters in the normalized coordinate: [-0.5, 0.5) for a bounded one (its upper end excluded, as
  * the genome excludes it), none for an unbounded one.
  *
@@ -173,6 +342,11 @@ GHesseErrorOptions GErrorEstimation::hesseOptions_(const Genome::GGenome &centre
     opts.full_covariance = settings_.mode != ErrorEstimationMode::DIAGONAL;
     opts.minos = settings_.mode == ErrorEstimationMode::MINOS;
     opts.max_full_dim = settings_.max_full_dimension;
+    opts.ellipse_check = settings_.ellipse_check;
+    opts.ellipse_tolerance = settings_.ellipse_tolerance;
+    opts.contour_pairs = settings_.contourIndexPairs();
+    opts.contour_levels = settings_.contour_levels;
+    opts.contour_points = settings_.contour_points;
     constexpr double INF = std::numeric_limits<double>::infinity();
     for(const auto &bounds : centre.fpBounds(ActivityMode::ADAPTED)) {
         opts.lower.push_back(bounds ? -0.5 : -INF);
@@ -184,21 +358,22 @@ GHesseErrorOptions GErrorEstimation::hesseOptions_(const Genome::GGenome &centre
 /******************************************************************************/
 /**
  * @brief The evaluations of the iteration, an upper bound: the population (only the individuals that
- * are due are evaluated), 2n probes for each round of the diagonal's step adaption and 2n(n-1) for the
- * rest of the Hessian. MINOS
- * states nothing: its profiles re-minimize until they converge, so a limit on evaluations is refused
- * with it.
+ * are due are evaluated), 2n probes for each round of the diagonal's step adaption, 2n(n-1) for the
+ * rest of the Hessian and 2n for the ellipse check. MINOS and contours state nothing: their profiles
+ * re-minimize until they converge, so a limit on evaluations is refused with them.
  *
- * @return The number of evaluations, or nothing for MINOS
+ * @return The number of evaluations, or nothing for MINOS and contours
  */
 std::optional<std::uint64_t> GErrorEstimation::nextIterationEvaluations_() const {
     const std::uint64_t n = population().front()->countFpParameters(ActivityMode::ADAPTED);
     const bool full =
         settings_.mode != ErrorEstimationMode::DIAGONAL && n <= settings_.max_full_dimension;
-    if(full && settings_.mode == ErrorEstimationMode::MINOS) {
+    if(full &&
+       (settings_.mode == ErrorEstimationMode::MINOS || not settings_.contour_pairs.empty())) {
         return std::nullopt;
     }
-    return this->size() + (2 * n * GHesseError::MAX_STEP_ROUNDS) + (full ? 2 * n * (n - 1) : 0);
+    return this->size() + (2 * n * GHesseError::MAX_STEP_ROUNDS) + (full ? 2 * n * (n - 1) : 0) +
+           (settings_.ellipse_check ? 2 * n : 0);
 }
 
 /******************************************************************************/
@@ -282,8 +457,9 @@ Fitness GErrorEstimation::cycleLogic_() {
  *
  * The internal coordinate maps to the user's value affinely, x = anchor + u * scale; the anchor and the
  * scale of each parameter are read off a copy of the centre at the internal points 0 and 1/4. The
- * errors, the covariance and the MINOS bounds are multiplied with the scale, a better point goes through
- * the whole map, and the point of the estimate is the centre's own values. The condition number stays
+ * errors, the covariance, the MINOS bounds and the axes of the ellipse check are multiplied with the
+ * scale, a better point and the points of the contours go through the whole map, and the point of the
+ * estimate is the centre's own values. The condition number stays
  * that of the normalized coordinate, where it compares the curvatures relative to the ranges.
  *
  * @param estimate The estimate, changed in place
@@ -318,6 +494,7 @@ void GErrorEstimation::toUserUnits_(GHesseErrorResult &estimate, const Genome::G
     for(std::size_t j = 0; j < estimate.better_point.size(); ++j) {
         estimate.better_point[j] = at_zero[j] + (estimate.better_point[j] * scale[j]);
     }
+    awayFromCentreToUserUnits(estimate, at_zero, scale);
 }
 
 /******************************************************************************/
@@ -326,8 +503,10 @@ void GErrorEstimation::toUserUnits_(GHesseErrorResult &estimate, const Genome::G
  * maximized one says so), the error definition and the mode; why something is not valid; one line per
  * parameter with its value, its error and the kind of the error (errorKind()), a mark for a parameter
  * measured at a bound and the MINOS bounds with how each side ended; the correlation matrix of two to
- * MAX_LOGGED_CORRELATIONS parameters with a valid covariance; the condition number and what it is;
- * the evaluations. A centre that is not the minimum is warned about with the better point.
+ * MAX_LOGGED_CORRELATIONS parameters with a valid covariance; the ellipse check and the contours (their
+ * points are in the result file); the condition number and what it is; the evaluations. A centre that
+ * is not the minimum is warned about with the better point, an ellipse check that fails with the advice
+ * to use MINOS and the contours.
  */
 // NOLINTNEXTLINE(readability-function-size) -- one table, written line by line
 void GErrorEstimation::logEstimate_() const {
@@ -393,6 +572,11 @@ void GErrorEstimation::logEstimate_() const {
             text += '\n';
         }
     }
+    text += ellipseLines(e, settings_.ellipse_tolerance);
+    text += contourLines(e);
+    if(not settings_.contour_pairs.empty() && e.contours.empty()) {
+        text += "  no contours: they need a valid covariance\n";
+    }
     text += std::format(
         "  condition number {:.4g} ({}; normalized coordinates, a large value flags a flat "
         "direction), {} evaluations",
@@ -419,6 +603,26 @@ void GErrorEstimation::logEstimate_() const {
                    << '\n'
                    << GEM_WARNING;
     }
+    if(not e.ellipse_axes.empty() && not e.ellipse_holds) {
+        // Away from the minimum the slope of the objective alone moves the rises at the two ends of
+        // an axis apart, by the same amount up and down
+        GEM_LOGGER << std::format(
+                          "The ellipse check finds the objective not quadratic within the errors "
+                          "(largest deviation of a rise from UP: {:.3g} of UP, tolerance {:.3g}): "
+                          "the HESSE errors are not to be trusted. MINOS (mode MINOS) measures the "
+                          "interval of each parameter on the objective itself, the contours "
+                          "(contour_pairs) its shape in two parameters.{}",
+                          e.ellipse_max_deviation,
+                          settings_.ellipse_tolerance,
+                          e.minimum_not_reached
+                              ? " The best individual is not the minimum, though: its slope alone "
+                                "raises one end of an axis and lowers the other. Check again at "
+                                "the minimum."
+                              : ""
+                      )
+                   << '\n'
+                   << GEM_WARNING;
+    }
 }
 
 /******************************************************************************/
@@ -427,8 +631,10 @@ void GErrorEstimation::logEstimate_() const {
  * directory is created, the file replaced as a whole): the fields of GHesseErrorResult in the user's
  * units, the enumerations by name, the kind of each error (error_kinds: profiled, parameter-fixed,
  * none), what the condition number is (condition_number_of) and the correlations of a valid
- * covariance (empty otherwise, as the covariance). A number that is not finite is written as null. A
- * file that cannot be written is warned about: the estimate is in the log and in errorEstimate().
+ * covariance (empty otherwise, as the covariance), the axes of the ellipse check (a rise that was not
+ * measured is null) and the contours. A number that is not finite is written as null (so is a point
+ * of a contour that was not found). A file that cannot be written is warned about: the estimate is in
+ * the log and in errorEstimate().
  */
 // NOLINTNEXTLINE(readability-function-size) -- one document, field by field
 void GErrorEstimation::writeResultFile_() const {
@@ -470,6 +676,34 @@ void GErrorEstimation::writeResultFile_() const {
             }
         }
     }
+    boost::json::array ellipse_axes;
+    for(const EllipseAxis &axis : e.ellipse_axes) {
+        const auto rise = [&number](EllipseEndStatus status, double r) {
+            return status == EllipseEndStatus::MEASURED ? number(r) : boost::json::value(nullptr);
+        };
+        ellipse_axes.emplace_back(
+            boost::json::object{
+                {"displacement", array(axis.displacement)},
+                {"rise_low", rise(axis.status_low, axis.rise_low)},
+                {"rise_high", rise(axis.status_high, axis.rise_high)},
+                {"status_low", Gem::Common::enumName(axis.status_low)},
+                {"status_high", Gem::Common::enumName(axis.status_high)}
+            }
+        );
+    }
+    boost::json::array contours;
+    for(const ParameterContour &c : e.contours) {
+        contours.emplace_back(
+            boost::json::object{
+                {"first", c.first},
+                {"second", c.second},
+                {"level", number(c.level)},
+                {"first_values", array(c.first_values)},
+                {"second_values", array(c.second_values)},
+                {"status", statuses(c.status)}
+            }
+        );
+    }
     boost::json::array kinds;
     boost::json::array at_bound;
     for(std::size_t j = 0; j < e.parameter_errors.size(); ++j) {
@@ -499,7 +733,12 @@ void GErrorEstimation::writeResultFile_() const {
         {"n_evaluations", e.n_evaluations},
         {"minimum_not_reached", e.minimum_not_reached},
         {"better_point", array(e.better_point)},
-        {"better_value", number(e.better_value)}
+        {"better_value", number(e.better_value)},
+        {"ellipse_axes", ellipse_axes},
+        {"ellipse_from_covariance", e.ellipse_from_covariance},
+        {"ellipse_max_deviation", number(e.ellipse_max_deviation)},
+        {"ellipse_holds", e.ellipse_holds},
+        {"contours", contours}
     };
     const std::filesystem::path &file = *settings_.result_file;
     try {

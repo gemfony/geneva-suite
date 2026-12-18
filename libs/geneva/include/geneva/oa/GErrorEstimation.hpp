@@ -37,6 +37,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <tuple>
 #include <utility>
@@ -78,7 +79,8 @@ constexpr auto gem_enum_names(ErrorEstimationMode) {
 /******************************************************************************/
 /**
  * @brief The settings of the error estimate: the base's, the mode, the error definition, the
- * curvature step and the dimension up to which the covariance is built
+ * curvature step, the dimension up to which the covariance is built, the result file, the check of the
+ * quadratic model and the profile contours
  */
 //! [errors-settings]
 struct GErrorEstimationSettings : GOptimizationAlgorithmSettings {
@@ -91,6 +93,16 @@ struct GErrorEstimationSettings : GOptimizationAlgorithmSettings {
     std::size_t max_full_dimension = 64;
     /// The JSON file the estimate is written to (not set: none)
     std::optional<std::filesystem::path> result_file = "./records/errors.json";
+    /// Whether the quadratic model is checked at the ends of the axes of the error ellipsoid
+    bool ellipse_check = false;
+    /// The largest deviation of a rise from UP, as a fraction of UP, for which it holds (> 0)
+    double ellipse_tolerance = 0.1;
+    /// The pairs of parameters whose profile contours are computed, each "i,j" (empty: none)
+    std::vector<std::string> contour_pairs;
+    /// The levels of the contours, as multiples of UP (each > 0)
+    std::vector<double> contour_levels{1.};
+    /// The points of each contour (at least 4)
+    std::size_t contour_points = 36;
     /// How slow, missing and failed evaluations are treated (the all-values preset)
     Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::allValues();
     //! [errors-settings]
@@ -142,6 +154,39 @@ struct GErrorEstimationSettings : GOptimizationAlgorithmSettings {
                     "point better than the best individual was found (minimum_not_reached).\n"
                     "Two runs in one directory share the default file: the later replaces it"
                 ),
+                setting(
+                    "ellipse_check",
+                    &S::ellipse_check,
+                    "Whether the quadratic model behind the errors is checked: at both ends of\n"
+                    "each axis of the error ellipsoid, where the model predicts a rise of UP,\n"
+                    "the objective is evaluated (2n evaluations; an end outside a range is not)"
+                ),
+                setting(
+                    "ellipse_tolerance",
+                    &S::ellipse_tolerance,
+                    "The largest deviation of a measured rise from UP, as a fraction of UP, for\n"
+                    "which the quadratic model holds (along an axis the error scales with\n"
+                    "1/sqrt(rise): 0.1 moves it by at most about 5 %)"
+                ),
+                setting(
+                    "contour_pairs",
+                    &S::contour_pairs,
+                    "The pairs of parameters whose profile contours are computed, each \"i,j\"\n"
+                    "with the indices of the parameters as the result lists them (FULL or\n"
+                    "MINOS). Each point re-minimizes all other parameters: a contour costs its\n"
+                    "points times about 40 such minimizations"
+                ),
+                setting(
+                    "contour_levels",
+                    &S::contour_levels,
+                    "The levels of the contours, as multiples of UP (1, 4, 9: one, two and\n"
+                    "three errors of a single parameter)"
+                ),
+                setting(
+                    "contour_points",
+                    &S::contour_points,
+                    "The points of each contour, at equal angles of the error ellipse"
+                ),
                 Gem::Common::settingBlock("submission", &S::submission)
             )
         );
@@ -150,6 +195,9 @@ struct GErrorEstimationSettings : GOptimizationAlgorithmSettings {
     /** @brief Refuses settings that do not fit (the base's check() first) */
     // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): extends the base's check()
     void check() const;
+
+    /** @brief The pairs of contour_pairs as indices; refuses an entry that is not "i,j" */
+    [[nodiscard]] std::vector<std::pair<std::size_t, std::size_t>> contourIndexPairs() const;
 
     /** @brief Compares two settings @return Whether they are equal */
     bool operator==(const GErrorEstimationSettings &) const = default;
@@ -196,6 +244,18 @@ struct GErrorEstimationSettings : GOptimizationAlgorithmSettings {
  * valid at the minimum. The centre is not moved: run the minimizer again from that point (in code,
  * with an individual set to it; on the command line, for example, -a cgd,errors with
  * --start_individual) and estimate again.
+ *
+ * Two options, off by default, look at the objective beyond the curvature at the centre. With
+ * ellipse_check the quadratic model is checked: along each principal axis of the error ellipsoid (the
+ * parameter axes in the mode DIAGONAL, or without a valid covariance) the objective is evaluated at
+ * both ends, where the model predicts a rise of UP; the result reports the measured rises, the largest
+ * deviation from UP, and whether it lies within ellipse_tolerance (ellipse_holds). An end outside a
+ * parameter's range is not evaluated. When the model does not hold, the log warns that the HESSE errors
+ * are not to be trusted. With contour_pairs (FULL or MINOS) the profile contour of each named pair of
+ * parameters is computed at each level of contour_levels, as MINUIT's MNCONTOUR does: contour_points
+ * points, at each of which all other parameters are minimized again (the profiles of MINOS); a contour
+ * that reaches the end of a parameter's range is cut there. Both are in errorEstimate() and the result
+ * file.
  *
  * With the setting result_file (by default ./records/errors.json) the estimate is also written as
  * JSON (writeResultFile_()); a new run removes the file of the run before it first, so that a run

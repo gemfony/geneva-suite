@@ -871,3 +871,161 @@ TEST_CASE(
         CHECK(std::abs(e.minos_high[j] - (crossing(x0 + (5. * sigma)) - x0)) < 1e-4 * sigma);
     }
 }
+
+/******************************************************************************/
+
+TEST_CASE(
+    "The error estimation checks its ellipse and draws contours in the user's units",
+    "[oa][errors][ellipse][contour]"
+) {
+    // The sphere f = sum x_k^2 is quadratic, its errors sqrt(UP) in every direction: each end of an
+    // axis of the ellipse check rises by UP, and the contour of each pair at level k is the circle of
+    // radius sqrt(k UP + f_min - f_rest) around the profile's minimum (the other parameter re-minimized
+    // to 0) -- in the user's units, whatever the normalized coordinate the estimate works in. The
+    // result file holds both, field by field. A pair that names a parameter the individuals do not have
+    // is refused at the start of the run. A red means a check or a contour in the wrong units, or a
+    // result file that differs from errorEstimate().
+    namespace Fs = std::filesystem;
+    const Fs::path file =
+        Gem::Common::Testing::processScratchPath("geneva-errors-contours") / "errors.json";
+    Fs::remove_all(file.parent_path());
+    auto const errors = errorsOf(OA::ErrorEstimationMode::FULL, 0.5);
+    errors->settings().ellipse_check = true;
+    errors->settings().contour_pairs = {"0,1", "2,0"};
+    errors->settings().contour_levels = {1., 4.};
+    errors->settings().contour_points = 8;
+    errors->settings().result_file = file;
+    REQUIRE(runChain(sphereCGD(), errors));
+    const auto &e = errors->errorEstimate();
+    REQUIRE(e.covariance_valid);
+
+    REQUIRE(e.ellipse_axes.size() == N_SPHERE);
+    CHECK(e.ellipse_from_covariance);
+    for(const auto &axis : e.ellipse_axes) {
+        double length = 0.;
+        for(const double d : axis.displacement) {
+            length += d * d;
+        }
+        CHECK(std::abs(std::sqrt(length) - std::sqrt(0.5)) < 1e-6);
+        CHECK(std::abs(axis.rise_low - 1.) < 1e-4);
+        CHECK(std::abs(axis.rise_high - 1.) < 1e-4);
+    }
+    CHECK(e.ellipse_holds);
+
+    REQUIRE(e.contours.size() == 4);
+    for(const auto &c : e.contours) {
+        CAPTURE(c.first, c.second, c.level);
+        REQUIRE(c.status.size() == 9);
+        double rest = 0.; // f of the parameters that are not on the contour, re-minimized to 0
+        for(std::size_t k = 0; k < N_SPHERE; ++k) {
+            if(k != c.first && k != c.second) {
+                rest += e.parameters[k] * e.parameters[k];
+            }
+        }
+        for(std::size_t m = 0; m < c.status.size(); ++m) {
+            CHECK(c.status[m] == OA::MinosStatus::CROSSED);
+            const double r2 =
+                (c.first_values[m] * c.first_values[m]) + (c.second_values[m] * c.second_values[m]);
+            CHECK(std::abs(r2 - (e.f_min - rest + (c.level * 0.5))) < 1e-6);
+        }
+    }
+    CHECK(e.contours[2].first == 2);
+    CHECK(e.contours[2].second == 0);
+
+    const auto doc = Gem::Common::parseJsonFile(file).as_object();
+    const auto vector = [](const boost::json::value &v) {
+        std::vector<double> out;
+        for(const auto &x : v.as_array()) {
+            out.push_back(x.to_number<double>());
+        }
+        return out;
+    };
+    CHECK(doc.at("ellipse_from_covariance").as_bool() == e.ellipse_from_covariance);
+    CHECK(doc.at("ellipse_holds").as_bool() == e.ellipse_holds);
+    CHECK(doc.at("ellipse_max_deviation").to_number<double>() == e.ellipse_max_deviation);
+    const auto &axes = doc.at("ellipse_axes").as_array();
+    REQUIRE(axes.size() == e.ellipse_axes.size());
+    for(std::size_t a = 0; a < axes.size(); ++a) {
+        const auto &axis = axes[a].as_object();
+        CHECK(vector(axis.at("displacement")) == e.ellipse_axes[a].displacement);
+        CHECK(axis.at("rise_low").to_number<double>() == e.ellipse_axes[a].rise_low);
+        CHECK(axis.at("rise_high").to_number<double>() == e.ellipse_axes[a].rise_high);
+        CHECK(axis.at("status_low").as_string() == "MEASURED");
+        CHECK(axis.at("status_high").as_string() == "MEASURED");
+    }
+    const auto &contours = doc.at("contours").as_array();
+    REQUIRE(contours.size() == e.contours.size());
+    for(std::size_t k = 0; k < contours.size(); ++k) {
+        const auto &c = contours[k].as_object();
+        CHECK(c.at("first").to_number<std::size_t>() == e.contours[k].first);
+        CHECK(c.at("second").to_number<std::size_t>() == e.contours[k].second);
+        CHECK(c.at("level").to_number<double>() == e.contours[k].level);
+        CHECK(vector(c.at("first_values")) == e.contours[k].first_values);
+        CHECK(vector(c.at("second_values")) == e.contours[k].second_values);
+        for(const auto &status : c.at("status").as_array()) {
+            CHECK(status.as_string() == "CROSSED");
+        }
+    }
+    Fs::remove_all(file.parent_path());
+
+    // Without the options the result holds neither
+    auto const plain = errorsOf(OA::ErrorEstimationMode::FULL);
+    REQUIRE(runChain(sphereCGD(), plain));
+    CHECK(plain->errorEstimate().ellipse_axes.empty());
+    CHECK(plain->errorEstimate().contours.empty());
+
+    // The sphere has three parameters, 0 to 2
+    auto const wrong = errorsOf(OA::ErrorEstimationMode::FULL);
+    wrong->settings().contour_pairs = {"0,3"};
+    CHECK_THROWS_WITH(
+        runChain(sphereCGD(), wrong),
+        ContainsSubstring("contour_pairs names the parameters 0 and 3")
+    );
+}
+
+/******************************************************************************/
+
+namespace {
+/** @brief f = x^2 + y^2 + x^4 at the start (0, 0), its minimum: not quadratic within its errors */
+class GQuarticBowl final : public Genome::GGenomeT<GQuarticBowl> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "GQuarticBowl";
+
+    GQuarticBowl() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(2, Genome::Bounds{-25., 25.}).init(0.);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        const auto [x, y] = this->parameterValues<double, 2>();
+        return {(x * x) + (y * y) + (x * x * x * x)};
+    }
+};
+} /* anonymous namespace */
+
+TEST_CASE("The error estimation warns when its ellipse check fails", "[oa][errors][ellipse]") {
+    // f = x^2 + y^2 + x^4 is not quadratic within the errors: the check fails, the log says that the
+    // HESSE errors are not to be trusted and names MINOS and the contours, and the table says that the
+    // model does not hold. A red means a failed check that a command-line user is not told about.
+    auto const errors = errorsOf(OA::ErrorEstimationMode::FULL);
+    errors->settings().ellipse_check = true;
+    errors->push_back(std::make_unique<GQuarticBowl>());
+    const auto log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    errors->optimize();
+    GEM_LOGGER.resetLogTargets();
+    const auto &e = errors->errorEstimate();
+    REQUIRE(e.covariance_valid);
+    CHECK_FALSE(e.ellipse_holds);
+    CHECK(e.ellipse_max_deviation > 0.5);
+    CHECK(log->messagesWith({"THE QUADRATIC MODEL DOES NOT HOLD"}).size() == 1);
+    CHECK(
+        log->messagesWith(
+               {"the HESSE errors are not to be trusted", "MINOS (mode MINOS)", "contours"}
+        )
+            .size() == 1
+    );
+}

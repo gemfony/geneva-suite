@@ -96,18 +96,36 @@ struct GHesseErrorOptions {
     std::vector<double> lower;
     /** @brief The upper ends of the ranges, as lower (empty: none) */
     std::vector<double> upper;
+    /**
+     * @brief When true, the quadratic model is checked: at both ends of each principal axis of the
+     * error ellipsoid, where the model predicts f_min + UP, the objective is evaluated (at most 2n
+     * evaluations; see GHesseErrorResult::ellipse_axes)
+     */
+    bool ellipse_check = false;
+    /** @brief The largest |rise / UP - 1| at an end of an axis for which the model holds */
+    double ellipse_tolerance = 0.1;
+    /**
+     * @brief The pairs of parameters (indices of the points) whose profile contours are computed;
+     * implies the full Hessian, as minos does (see GHesseErrorResult::contours)
+     */
+    std::vector<std::pair<std::size_t, std::size_t>> contour_pairs;
+    /** @brief The levels of the contours, as multiples of UP */
+    std::vector<double> contour_levels{1.};
+    /** @brief The points of each contour (rays from the minimum) */
+    std::size_t contour_points = 36;
 };
 //! [hesse-options]
 
 /******************************************************************************/
 /**
- * @brief How one side of a MINOS interval ended
+ * @brief How the search for the crossing of a profile with its level ended: one side of a MINOS
+ * interval (level f_min + UP), or one point of a contour (GHesseErrorResult::contours)
  */
 enum class MinosStatus : std::uint8_t {
     NOT_COMPUTED = 0, ///< not asked for, or no covariance to start from
-    CROSSED = 1,      ///< the profile crosses f_min + UP: the bound is valid
-    AT_LIMIT = 2, ///< the range of the parameter ends before the crossing: the bound is the limit
-    NOT_BRACKETED = 3, ///< the profile does not rise by UP within the search
+    CROSSED = 1,      ///< the profile crosses its level: the bound (the point) is valid
+    AT_LIMIT = 2, ///< a range ends before the crossing: the bound (the point) is at the range's end
+    NOT_BRACKETED = 3, ///< the profile does not reach its level within the search
     NOT_CONVERGED = 4  ///< a point of the profile could not be re-minimised to its tolerance
 };
 
@@ -120,6 +138,86 @@ constexpr auto gem_enum_names(MinosStatus) {
          {MinosStatus::NOT_BRACKETED, "NOT_BRACKETED"},
          {MinosStatus::NOT_CONVERGED, "NOT_CONVERGED"}}
     );
+}
+
+/******************************************************************************/
+/**
+ * @brief How one end of an axis of the ellipse check ended
+ */
+enum class EllipseEndStatus : std::uint8_t {
+    NOT_COMPUTED = 0, ///< not asked for, or the axis has no length (no positive curvature)
+    MEASURED = 1,     ///< the objective was evaluated there
+    OUT_OF_RANGE = 2  ///< the end lies outside the range of a parameter: not evaluated
+};
+
+/** @brief The names of the states of an end of an axis, as a result file holds them */
+constexpr auto gem_enum_names(EllipseEndStatus) {
+    return std::to_array<std::pair<EllipseEndStatus, std::string_view>>(
+        {{EllipseEndStatus::NOT_COMPUTED, "NOT_COMPUTED"},
+         {EllipseEndStatus::MEASURED, "MEASURED"},
+         {EllipseEndStatus::OUT_OF_RANGE, "OUT_OF_RANGE"}}
+    );
+}
+
+/**
+ * @brief One axis of the ellipse check: the step from the minimum to its end on the + side (the
+ * - end is the opposite step), and at both ends the rise of the objective over f_min in units of UP,
+ * which the quadratic model predicts to be 1
+ */
+struct EllipseAxis {
+    std::vector<double> displacement; ///< From the minimum to the + end
+    double rise_low = 0.;             ///< (f - f_min) / UP at the - end (when MEASURED)
+    double rise_high = 0.;            ///< (f - f_min) / UP at the + end (when MEASURED)
+    EllipseEndStatus status_low = EllipseEndStatus::NOT_COMPUTED;  ///< How the - end ended
+    EllipseEndStatus status_high = EllipseEndStatus::NOT_COMPUTED; ///< How the + end ended
+
+    /** @brief Two axes with equal fields are equal @return Whether they are */
+    bool operator==(const EllipseAxis &) const = default;
+};
+
+/**
+ * @brief Writes an axis to an archive, or reads it from one (found by argument-dependent lookup)
+ * @param ar The archive. @param a The axis
+ */
+template <typename archive_type>
+void gem_archive_serialize(archive_type &ar, EllipseAxis &a) {
+    ar &Gem::Weft::makeNvp("displacement", a.displacement);
+    ar &Gem::Weft::makeNvp("rise_low", a.rise_low);
+    ar &Gem::Weft::makeNvp("rise_high", a.rise_high);
+    ar &Gem::Weft::makeNvp("status_low", a.status_low);
+    ar &Gem::Weft::makeNvp("status_high", a.status_high);
+}
+
+/**
+ * @brief The profile contour of two parameters at one level: the points where the objective,
+ * minimized over all other parameters, reaches f_min + level UP, ordered by their angle around the
+ * minimum and closed (the last point is the first one again)
+ */
+struct ParameterContour {
+    std::size_t first = 0;             ///< The index of the parameter of the first coordinate
+    std::size_t second = 0;            ///< The index of the parameter of the second coordinate
+    double level = 1.;                 ///< The level, a multiple of UP
+    std::vector<double> first_values;  ///< The first coordinate of each point (NaN: not found)
+    std::vector<double> second_values; ///< The second coordinate of each point (NaN: not found)
+    /** @brief How each point ended (AT_LIMIT: the contour is cut at a range's end there) */
+    std::vector<MinosStatus> status;
+
+    /** @brief Two contours with equal fields are equal @return Whether they are */
+    bool operator==(const ParameterContour &) const = default;
+};
+
+/**
+ * @brief Writes a contour to an archive, or reads it from one (found by argument-dependent lookup)
+ * @param ar The archive. @param c The contour
+ */
+template <typename archive_type>
+void gem_archive_serialize(archive_type &ar, ParameterContour &c) {
+    ar &Gem::Weft::makeNvp("first", c.first);
+    ar &Gem::Weft::makeNvp("second", c.second);
+    ar &Gem::Weft::makeNvp("level", c.level);
+    ar &Gem::Weft::makeNvp("first_values", c.first_values);
+    ar &Gem::Weft::makeNvp("second_values", c.second_values);
+    ar &Gem::Weft::makeNvp("status", c.status);
 }
 
 /******************************************************************************/
@@ -203,6 +301,24 @@ struct GHesseErrorResult {
      * (maximized) values, the estimate was made on their negation (set by GErrorEstimation)
      */
     bool maximized = false;
+    /**
+     * @brief With ellipse_check: the axes of the error ellipsoid, from the longest -- the
+     * eigenvectors of the Hessian with a valid covariance, else the parameter axes with the
+     * parameter-fixed errors (empty: not checked)
+     */
+    std::vector<EllipseAxis> ellipse_axes;
+    /** @brief Whether the axes are those of the covariance (else the parameter axes) */
+    bool ellipse_from_covariance = false;
+    /** @brief The largest |rise - 1| over the measured ends of the axes */
+    double ellipse_max_deviation = 0.;
+    /**
+     * @brief Whether the quadratic model holds: at least one end measured, and every measured end
+     * within the tolerance. When false, the errors are not to be trusted: MINOS and the contours
+     * measure the objective itself
+     */
+    bool ellipse_holds = false;
+    /** @brief The profile contours, per pair in the order given, per level within a pair */
+    std::vector<ParameterContour> contours;
 
     /** @brief Two results with equal fields are equal @return Whether they are */
     bool operator==(const GHesseErrorResult &) const = default;
@@ -235,6 +351,11 @@ void gem_archive_serialize(archive_type &ar, GHesseErrorResult &r) {
     ar &Gem::Weft::makeNvp("minos_low_status", r.minos_low_status);
     ar &Gem::Weft::makeNvp("minos_high_status", r.minos_high_status);
     ar &Gem::Weft::makeNvp("maximized", r.maximized);
+    ar &Gem::Weft::makeNvp("ellipse_axes", r.ellipse_axes);
+    ar &Gem::Weft::makeNvp("ellipse_from_covariance", r.ellipse_from_covariance);
+    ar &Gem::Weft::makeNvp("ellipse_max_deviation", r.ellipse_max_deviation);
+    ar &Gem::Weft::makeNvp("ellipse_holds", r.ellipse_holds);
+    ar &Gem::Weft::makeNvp("contours", r.contours);
 }
 
 /******************************************************************************/
@@ -245,7 +366,10 @@ void gem_archive_serialize(archive_type &ar, GHesseErrorResult &r) {
  *   - the diagonal of the Hessian H_jj = (f(x + h_j e_j) - 2 f(x) + f(x - h_j e_j)) / h_j^2 gives the
  *     cheap, always-affordable parameter-fixed (parabolic) error sigma_j = sqrt(2 * UP / H_jj);
  *   - optionally, for small dimension, the full finite-difference Hessian is inverted to the covariance
- *     matrix V = 2 * UP * H^-1, whose diagonal gives correlation-aware (profiled) errors.
+ *     matrix V = 2 * UP * H^-1, whose diagonal gives correlation-aware (profiled) errors;
+ *   - optionally, the MINOS bounds, the check of the quadratic model at the ends of the axes of the
+ *     error ellipsoid, and the profile contours of pairs of parameters (MINUIT's MNCONTOUR), all of
+ *     which evaluate the objective itself away from the minimum.
  *
  * UP is the error definition (the increase of the objective defining one standard deviation: 1 for a
  * chi^2-like objective, 0.5 for a negative log-likelihood), exposed exactly as in MINUIT.
@@ -329,8 +453,30 @@ private:
         std::vector<double> const &steps,
         std::vector<double> const &hessian_diag
     );
-    /** @brief estimate() phase 3 (opt-in, low dimension): the MINOS bounds */
+    /**
+     * @brief estimate() phase 3 (opt-in): the check of the quadratic model at the ends of the axes of
+     * the error ellipsoid
+     */
+    static void checkEllipse(
+        GHesseErrorResult &result,
+        eval_fn_t const &eval_fn,
+        std::vector<double> const &x_min,
+        double f_min,
+        GHesseErrorOptions const &opts,
+        std::vector<std::vector<double>> const &hessian
+    );
+    /** @brief estimate() phase 4 (opt-in, low dimension): the MINOS bounds */
     static void computeMinos(
+        GHesseErrorResult &result,
+        eval_fn_t const &eval_fn,
+        std::vector<double> const &x_min,
+        double f_min,
+        GHesseErrorOptions const &opts,
+        std::vector<double> const &steps,
+        std::vector<std::vector<double>> const &hessian
+    );
+    /** @brief estimate() phase 5 (opt-in, low dimension): the profile contours */
+    static void computeContours(
         GHesseErrorResult &result,
         eval_fn_t const &eval_fn,
         std::vector<double> const &x_min,

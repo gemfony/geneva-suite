@@ -46,6 +46,7 @@
 #include <fstream>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "GAdaptionFiles.hpp"
@@ -96,6 +97,11 @@ void changeOwn(OA::GConjugateGradientDescentSettings &s) {
 /** @copydoc changeOwn(OA::GEvolutionaryAlgorithmSettings &) */
 void changeOwn(OA::GErrorEstimationSettings &s) {
     s.mode = OA::ErrorEstimationMode::MINOS;
+    s.ellipse_check = true;
+    s.ellipse_tolerance = 0.2;
+    s.contour_pairs = {"0,1", " 2 , 0 "}; // lists of strings and numbers
+    s.contour_levels = {1., 4., 9.};
+    s.contour_points = 12;
 }
 /** @copydoc changeOwn(OA::GEvolutionaryAlgorithmSettings &) */
 void changeOwn(OA::GGeneralizedSimulatedAnnealingSettings &s) {
@@ -414,6 +420,44 @@ TEST_CASE(
             S{},
             [](S &s) { s.min_duration = GHmsDuration{std::chrono::seconds(1)}; },
             "min_duration 0"
+        );
+        refused(
+            S{},
+            [](S &s) { s.ellipse_tolerance = 0.; },
+            "ellipse_tolerance is 0; it must be > 0"
+        );
+        refused(
+            S{},
+            [](S &s) { s.contour_points = 3; },
+            "contour_points is 3; it must be at least 4"
+        );
+        refused(
+            S{},
+            [](S &s) { s.contour_levels = {1., 0.}; },
+            "a level of contour_levels is 0; each must be > 0"
+        );
+        // A pair is two different indices separated by a comma
+        for(const char *entry : {"0", "0,0", "a,1", "0,1,2", "-1,2", ","}) {
+            CAPTURE(entry);
+            refused(
+                S{},
+                [entry](S &s) { s.contour_pairs = {"0,1", entry}; },
+                "each entry must be \"i,j\" with two different parameter indices"
+            );
+        }
+        refused(
+            S{},
+            [](S &s) {
+                s.contour_pairs = {"0,1"};
+                s.mode = OA::ErrorEstimationMode::DIAGONAL;
+            },
+            "contour_pairs needs the full Hessian"
+        );
+        S pairs;
+        pairs.contour_pairs = {"0,1", " 3 ,2"};
+        CHECK(
+            pairs.contourIndexPairs() ==
+            std::vector<std::pair<std::size_t, std::size_t>>{{0, 1}, {3, 2}}
         );
     }
     SECTION("generalized simulated annealing") {
