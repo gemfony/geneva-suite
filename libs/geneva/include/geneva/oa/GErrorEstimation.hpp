@@ -85,7 +85,7 @@ struct GErrorEstimationSettings : GOptimizationAlgorithmSettings {
     /// What is computed (DIAGONAL, FULL or MINOS)
     ErrorEstimationMode mode = ErrorEstimationMode::FULL;
     double error_definition = 1.; ///< The MINUIT error definition UP (1 = chi^2, 0.5 = -logL; > 0)
-    /// The step of the second differences, per mill of each parameter's value range (]0, 1000])
+    /// The first step of the second differences, per mill of each value range (]0, 1000])
     double finite_step = 0.1;
     /// The dimension above which FULL and MINOS compute only the diagonal (> 0)
     std::size_t max_full_dimension = 64;
@@ -123,8 +123,9 @@ struct GErrorEstimationSettings : GOptimizationAlgorithmSettings {
                 setting(
                     "finite_step",
                     &S::finite_step,
-                    "The step of the second differences, in per mill of the allowed or\n"
-                    "expected value range of a parameter"
+                    "The first step of the second differences, in per mill of the allowed\n"
+                    "or expected value range of a parameter; each parameter's step is then\n"
+                    "adapted until f(x+-h) rises by about 0.01 UP"
                 ),
                 setting(
                     "max_full_dimension",
@@ -138,7 +139,8 @@ struct GErrorEstimationSettings : GOptimizationAlgorithmSettings {
                     "null: none. The JSON file the estimate is written to (its directory is\n"
                     "created): the parameters, their errors and MINOS bounds, the covariance and\n"
                     "correlation matrices, the condition number, the evaluations, and whether a\n"
-                    "point better than the best individual was found (minimum_not_reached)"
+                    "point better than the best individual was found (minimum_not_reached).\n"
+                    "Two runs in one directory share the default file: the later replaces it"
                 ),
                 Gem::Common::settingBlock("submission", &S::submission)
             )
@@ -168,18 +170,21 @@ struct GErrorEstimationSettings : GOptimizationAlgorithmSettings {
  * @details
  * Its run is one iteration. The individuals it is given are evaluated where they are due (a hand-over
  * from another algorithm is evaluated already), the best of them is the centre, and GHesseError
- * measures the curvature of the minimization-oriented transformed fitness around it by finite
- * differences: the diagonal of the Hessian always, the full Hessian and its inverse with FULL and
+ * measures the curvature of the raw value of the main criterion (negated for a maximized one; never
+ * what an evaluation policy made of it) around it by finite differences: the diagonal of the Hessian always, the full Hessian and its inverse with FULL and
  * MINOS, and the MINOS bounds with MINOS (see GHesseError). Every probe point is a copy of the centre,
  * submitted through the process's consumer like any evaluation -- threads, network or GPU -- and
  * counted in the evaluations of the run.
  *
- * The probes are taken in the normalized internal coordinate (each range of width 1, the step
- * finite_step per mill of it); the result (errorEstimate()) is given in the user's units: the active
- * floating-point parameters (the double ones first, then the float ones) at the centre, their errors,
- * the covariance and the MINOS bounds. It is also written to the log at the end of the run. A probe
- * beyond a bound is folded back into the range like any write, so the error of a parameter at its
- * bound is not reliable.
+ * The probes are taken in the normalized internal coordinate (each range of width 1, the first step
+ * finite_step per mill of it, then adapted per parameter); the result (errorEstimate()) is given in
+ * the user's units: the active floating-point parameters (the double ones first, then the float ones)
+ * at the centre, their errors, the covariance and the MINOS bounds. It is also written to the log at
+ * the end of the run, each error with its kind (profiled or parameter-fixed). No probe leaves the
+ * range of a bounded parameter: one that would is measured one-sided and marked (at_bound), and a
+ * MINOS bound that reaches the range's end says so (MinosStatus::AT_LIMIT). A probe that violates a
+ * constraint under an evaluation policy other than SIMPLE has no value: the estimate then ends
+ * without a result, saying why.
  *
  * The population is not changed: the bests of the run are the ones handed in, and the probes are not
  * among them. A probe without a result ends the algorithm early (the estimate is then not made).
@@ -194,7 +199,8 @@ struct GErrorEstimationSettings : GOptimizationAlgorithmSettings {
  *
  * With the setting result_file (by default ./records/errors.json) the estimate is also written as
  * JSON (writeResultFile_()); a new run removes the file of the run before it first, so that a run
- * without an estimate leaves none.
+ * without an estimate leaves none. Two runs in one working directory share the default file. A file
+ * that cannot be removed or written is warned about, the run goes on.
  */
 class GErrorEstimation // NOLINT(cppcoreguidelines-special-member-functions)
   : public GOptimizationAlgorithmT<GErrorEstimation> {
@@ -281,8 +287,8 @@ private:
     /** @brief Checks the genome and sets the configured population size to the size given */
     void adjustPopulation_() override;
 
-    /** @brief The options of GHesseError for the settings */
-    [[nodiscard]] GHesseErrorOptions hesseOptions_() const;
+    /** @brief The options of GHesseError for the settings and the ranges of the centre */
+    [[nodiscard]] GHesseErrorOptions hesseOptions_(const Genome::GGenome &centre) const;
     /** @brief Converts an estimate made in the normalized coordinate to the user's units */
     static void toUserUnits_(GHesseErrorResult &estimate, const Genome::GGenome &centre);
     /** @brief Writes the estimate to the log */

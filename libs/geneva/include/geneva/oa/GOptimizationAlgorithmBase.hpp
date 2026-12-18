@@ -907,6 +907,13 @@ protected:
      */
     std::vector<double>
     evaluateProbes_(std::size_t position, std::vector<std::vector<double>> const &points);
+    /**
+     * @brief As evaluateProbes_(), but hands out the evaluated copies, for an algorithm that reads
+     *  more of them than the min-only transformed fitness
+     * @return The evaluated copies, in the order of the points
+     */
+    std::vector<std::unique_ptr<Genome::GGenome>>
+    evaluateCopies_(std::size_t position, std::vector<std::vector<double>> const &points);
 
     /**
      * @brief Submits the population's [start, end) range for evaluation. The population element IS the

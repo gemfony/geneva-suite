@@ -40,8 +40,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -49,13 +51,16 @@
 
 #include <boost/json/parse.hpp>
 
+#include "common/GCommonHelperFunctions.hpp"
 #include "common/GJsonIO.hpp"
 #include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
+#include "common/GReflectiveInterfaceT.hpp"
 #include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GTestSupport.hpp"
 #include "geneva/GFaultInjector.hpp"
 #include "geneva/GOptimizer.hpp"
+#include "geneva/genome/GConstraint.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GAdaption.hpp"
@@ -193,6 +198,129 @@ void checkSphereEstimate(
     }
 }
 
+/**
+ * The sphere of N_SPHERE doubles in [-25, 25), started at 3, with an evaluation policy, an optimization
+ * direction (maximized: its negation) and optionally the constraint x0 >= 0, started at x0 = 0
+ */
+class GPolicySphere final : public Genome::GGenomeT<GPolicySphere> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "GPolicySphere";
+
+    /**
+     * @param policy The evaluation policy @param mode The direction
+     * @param constrained Whether x0 >= 0 is a constraint (and x0 starts at it)
+     */
+    explicit GPolicySphere(
+        Gem::Geneva::EvaluationPolicy policy = Gem::Geneva::EvaluationPolicy::SIMPLE,
+        Gem::Geneva::MaxMode mode = Gem::Geneva::MaxMode::MINIMIZE,
+        bool constrained = false
+    )
+      : sign_(mode == Gem::Geneva::MaxMode::MAXIMIZE ? -1. : 1.) {
+        Genome::GGenomeBuilder b;
+        b.add<double>(N_SPHERE, Genome::Bounds{-25., 25.}).init(constrained ? 0. : 3.);
+        this->setGenome(b.build());
+        this->settings().eval_policy = policy;
+        this->settings().max_mode = mode;
+        if(constrained) {
+            this->addConstraint(GNonNegativeFirst());
+        }
+    }
+
+    /** @brief x0 >= 0 */
+    class GNonNegativeFirst final
+      : public Gem::Common::GReflectiveInterfaceT<GNonNegativeFirst, Genome::GConstraint> {
+        friend struct Gem::Common::GReflectiveInterfaceAccess;
+        template <typename self_type>
+        auto localMembers_(this self_type & /* self */) {
+            return std::make_tuple();
+        }
+
+    public:
+        static constexpr std::string_view class_name = "GErrorTestsNonNegativeFirst";
+
+    protected:
+        [[nodiscard]] double check_(const Genome::GGenome *cp) const override {
+            return cp->parameterValues<double>().at(0) < 0. ? 2. : 0.;
+        }
+    };
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        double s = 0.;
+        for(double const x : this->parameterValues<double>()) {
+            s += x * x;
+        }
+        return {sign_ * s};
+    }
+
+private:
+    double sign_; // the direction of the test, not part of a checkpoint
+};
+
+/**
+ * The flat sum: f = (a + b)^2 of two doubles in [-5, 5), started at 1 and 2 -- the objective determines
+ * a + b only
+ */
+class GFlatSum final : public Genome::GGenomeT<GFlatSum> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "GFlatSum";
+
+    GFlatSum() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(1, Genome::Bounds{-5., 5.}).init(1.);
+        b.add<double>(1, Genome::Bounds{-5., 5.}).init(2.);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        const auto [a, b] = this->parameterValues<double, 2>();
+        return {(a + b) * (a + b)};
+    }
+};
+
+/**
+ * f = (x + 1)^2 + y^2 with x in [0, 5) and y in [-5, 5), started at (0, 0): the minimum of x lies
+ * beyond its bound, the best point is at the bound
+ */
+class GBoundedMinimum final : public Genome::GGenomeT<GBoundedMinimum> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "GBoundedMinimum";
+
+    GBoundedMinimum() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(1, Genome::Bounds{0., 5.}).init(0.);
+        b.add<double>(1, Genome::Bounds{-5., 5.}).init(0.);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        const auto [x, y] = this->parameterValues<double, 2>();
+        return {((x + 1.) * (x + 1.)) + (y * y)};
+    }
+};
+
+/**
+ * @brief The estimate of the error estimation on one individual, its start, without a search
+ * @param individual The individual @param mode The mode @param file The result file, if any
+ * @return The algorithm after its run
+ */
+std::shared_ptr<OA::GErrorEstimation> estimateAt(
+    std::unique_ptr<Genome::GGenome> individual,
+    OA::ErrorEstimationMode mode,
+    std::optional<std::filesystem::path> file = std::nullopt
+) {
+    auto errors = errorsOf(mode);
+    errors->settings().result_file = std::move(file);
+    errors->push_back(std::move(individual));
+    errors->optimize();
+    return errors;
+}
+
 } /* anonymous namespace */
 
 /******************************************************************************/
@@ -225,12 +353,16 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE("The error estimation counts its evaluations and keeps a limit on them", "[oa][errors]") {
-    // One unevaluated start individual and n = 3 parameters: 1 + 2n evaluations for the diagonal,
-    // 2n(n-1) more for the full Hessian, which the iteration announces exactly. A limit one below
-    // leaves no room for the one iteration; MINOS, whose profiles are not bounded, refuses a limit.
-    // Above max_full_dimension FULL computes the diagonal only. A red means that the count or the
-    // announcement is wrong.
+    // One unevaluated start individual and n = 3 parameters: the iteration announces an upper bound,
+    // 1 + 2n per round of the step adaption (at most MAX_STEP_ROUNDS) and 2n(n-1) more for the full
+    // Hessian. With the limit set to that bound the run counts the start and every probe; a limit
+    // below it leaves no room for the one iteration; MINOS, whose profiles are not bounded, refuses a
+    // limit. Above max_full_dimension FULL computes the diagonal only. A red means that the count or
+    // the announcement is wrong.
     using EM = OA::ErrorEstimationMode;
+    constexpr std::uint64_t N = N_SPHERE;
+    constexpr std::uint64_t DIAGONAL_BOUND = 1 + (2 * N * OA::GHesseError::MAX_STEP_ROUNDS);
+    constexpr std::uint64_t FULL_BOUND = DIAGONAL_BOUND + (2 * N * (N - 1));
     const auto run = [](EM mode, std::uint64_t limit, std::size_t max_full_dimension = 64) {
         auto errors = errorsOf(mode);
         errors->settings().max_evaluations = limit;
@@ -239,24 +371,23 @@ TEST_CASE("The error estimation counts its evaluations and keeps a limit on them
         errors->optimize();
         return errors;
     };
-    const auto diagonal = run(EM::DIAGONAL, 7);
-    CHECK(diagonal->nEvaluations() == 7);
-    CHECK(diagonal->errorEstimate().n_evaluations == 6);
+    const auto diagonal = run(EM::DIAGONAL, DIAGONAL_BOUND);
+    CHECK(diagonal->nEvaluations() <= DIAGONAL_BOUND);
+    CHECK(diagonal->nEvaluations() == diagonal->errorEstimate().n_evaluations + 1);
     CHECK(diagonal->iteration() == 1);
 
-    const auto full = run(EM::FULL, 19);
-    CHECK(full->nEvaluations() == 19);
-    CHECK(full->errorEstimate().n_evaluations == 18);
+    const auto full = run(EM::FULL, FULL_BOUND);
+    CHECK(full->nEvaluations() <= FULL_BOUND);
+    CHECK(full->nEvaluations() == full->errorEstimate().n_evaluations + 1);
     CHECK(full->errorEstimate().covariance_valid);
 
-    CHECK_THROWS_WITH(run(EM::FULL, 18), ContainsSubstring("leaves no room"));
+    CHECK_THROWS_WITH(run(EM::FULL, FULL_BOUND - 1), ContainsSubstring("leaves no room"));
     CHECK_THROWS_WITH(
         run(EM::MINOS, 1000),
         ContainsSubstring("does not support the limit max_evaluations")
     );
 
-    const auto above = run(EM::FULL, 7, 2);
-    CHECK(above->nEvaluations() == 7);
+    const auto above = run(EM::FULL, DIAGONAL_BOUND, 2);
     CHECK(above->errorEstimate().valid);
     CHECK_FALSE(above->errorEstimate().covariance_valid);
     CHECK(above->errorEstimate().covariance.empty());
@@ -452,4 +583,177 @@ TEST_CASE("The error estimation writes its estimate to its result file", "[oa][e
     CHECK_FALSE(failing->errorEstimate().valid);
     CHECK_FALSE(Fs::exists(file));
     Fs::remove_all(file.parent_path().parent_path());
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "The error estimation measures the raw objective whatever the evaluation policy",
+    "[oa][errors]"
+) {
+    // Under SIGMOID the fitness the algorithms rank by is a sigmoid of the raw value; the errors are
+    // those of the raw objective (sqrt(UP) for the sphere). A probe that violates a constraint has
+    // a value under SIMPLE only: under WORST_CASE_FOR_INVALID and SIGMOID the estimate at a
+    // constraint ends without a result and says why. A red means errors of a transformed or a
+    // worst-case value.
+    using EP = Gem::Geneva::EvaluationPolicy;
+    using EM = OA::ErrorEstimationMode;
+    const auto sigmoid = estimateAt(std::make_unique<GPolicySphere>(EP::SIGMOID), EM::FULL);
+    REQUIRE(sigmoid->errorEstimate().covariance_valid);
+    for(double const e : sigmoid->errorEstimate().parameter_errors) {
+        CHECK(std::abs(e - 1.) < 1e-6);
+    }
+    CHECK(sigmoid->errorEstimate().f_min == 27.);
+
+    for(EP const policy : {EP::WORST_CASE_FOR_INVALID, EP::SIGMOID}) {
+        CAPTURE(policy);
+        const auto at_constraint = estimateAt(
+            std::make_unique<GPolicySphere>(policy, Gem::Geneva::MaxMode::MINIMIZE, true),
+            EM::FULL
+        );
+        CHECK_FALSE(at_constraint->errorEstimate().valid);
+        CHECK(at_constraint->errorEstimate().problem.contains("violates a constraint"));
+    }
+    const auto simple = estimateAt(
+        std::make_unique<GPolicySphere>(EP::SIMPLE, Gem::Geneva::MaxMode::MINIMIZE, true),
+        EM::FULL
+    );
+    REQUIRE(simple->errorEstimate().covariance_valid);
+    CHECK(std::abs(simple->errorEstimate().parameter_errors[0] - 1.) < 1e-6);
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "The error estimation reports a maximized objective in the user's sign",
+    "[oa][errors][config]"
+) {
+    // The negated sphere maximized: the estimate is made on its negation (errors 1), f_min is the
+    // user's value -27, and the log and the file say that the objective is maximized. A red means
+    // a value of the wrong sign without a word.
+    namespace Fs = std::filesystem;
+    const Fs::path file = Gem::Common::Testing::processScratchPath("geneva-errors-max") / "e.json";
+    const auto log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    const auto max = estimateAt(
+        std::make_unique<GPolicySphere>(
+            Gem::Geneva::EvaluationPolicy::SIMPLE,
+            Gem::Geneva::MaxMode::MAXIMIZE
+        ),
+        OA::ErrorEstimationMode::FULL,
+        file
+    );
+    GEM_LOGGER.resetLogTargets();
+    const auto &e = max->errorEstimate();
+    REQUIRE(e.covariance_valid);
+    CHECK(e.maximized);
+    CHECK(e.f_min == -27.);
+    CHECK(std::abs(e.parameter_errors[0] - 1.) < 1e-6);
+    CHECK(log->messagesWith({"maximized: the estimate is made on its negation"}).size() == 1);
+    const auto doc = Gem::Common::parseJsonFile(file).as_object();
+    CHECK(doc.at("maximized").as_bool());
+    CHECK(doc.at("f_min").to_number<double>() == -27.);
+    Fs::remove_all(file.parent_path());
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "The result file names the kind of each error and has no correlations without a covariance",
+    "[oa][errors][config]"
+) {
+    // f = (a + b)^2 has a singular Hessian: no covariance, the errors parameter-fixed, said per
+    // parameter in the log and the file; the file holds no correlations (an empty matrix, never a
+    // NaN or null) and says what its condition number is. A valid covariance makes every error
+    // profiled. A red means an error whose kind a reader cannot tell, or a correlation of nothing.
+    namespace Fs = std::filesystem;
+    const Fs::path file =
+        Gem::Common::Testing::processScratchPath("geneva-errors-kinds") / "e.json";
+    const auto log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    const auto flat = estimateAt(std::make_unique<GFlatSum>(), OA::ErrorEstimationMode::FULL, file);
+    GEM_LOGGER.resetLogTargets();
+    REQUIRE(flat->errorEstimate().valid);
+    CHECK_FALSE(flat->errorEstimate().covariance_valid);
+    CHECK(
+        log->messagesWith({"(parameter-fixed)", "NOT VALID AS A COVARIANCE", "singular"}).size() ==
+        1
+    );
+    const std::string text = Gem::Common::loadTextDataFromFile(file);
+    CHECK_FALSE(text.contains("null"));
+    CHECK_FALSE(text.contains("nan"));
+    const auto doc = Gem::Common::parseJsonFile(file).as_object();
+    CHECK(doc.at("correlations").as_array().empty());
+    CHECK(doc.at("covariance").as_array().empty());
+    for(const auto &kind : doc.at("error_kinds").as_array()) {
+        CHECK(kind.as_string() == "parameter-fixed");
+    }
+    CHECK(doc.at("problem").as_string().subview().contains("singular"));
+    CHECK(doc.at("condition_number_of").as_string().subview().contains("not positive definite"));
+
+    const auto sphere =
+        estimateAt(std::make_unique<GErrorSphere>(), OA::ErrorEstimationMode::FULL, file);
+    const auto doc2 = Gem::Common::parseJsonFile(file).as_object();
+    for(const auto &kind : doc2.at("error_kinds").as_array()) {
+        CHECK(kind.as_string() == "profiled");
+    }
+    CHECK(doc2.at("correlations").as_array().size() == N_SPHERE);
+    CHECK(doc2.at("condition_number_of").as_string().subview().contains("eigenvalues"));
+    Fs::remove_all(file.parent_path());
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "A result file that cannot be removed or written is warned about and the run goes on",
+    "[oa][errors]"
+) {
+    // The path of the result file is a directory with a file in it: it can be neither removed nor
+    // replaced. The run ends normally with its estimate and two warnings. A red means a run that
+    // throws away its estimate for a file.
+    namespace Fs = std::filesystem;
+    const Fs::path dir =
+        Gem::Common::Testing::processScratchPath("geneva-errors-blocked") / "e.json";
+    Fs::create_directories(dir);
+    std::ofstream(dir / "occupied") << "x";
+    const auto log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    std::shared_ptr<OA::GErrorEstimation> errors;
+    REQUIRE_NOTHROW(
+        errors = estimateAt(std::make_unique<GErrorSphere>(), OA::ErrorEstimationMode::FULL, dir)
+    );
+    GEM_LOGGER.resetLogTargets();
+    CHECK(errors->errorEstimate().covariance_valid);
+    CHECK(log->messagesWith({"could not remove the result file"}).size() == 1);
+    CHECK(log->messagesWith({"could not write its result file"}).size() == 1);
+    Fs::remove_all(dir.parent_path());
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "The error estimation does not fold its probes at a bound and marks the parameter",
+    "[oa][errors]"
+) {
+    // The best point at the bound x = 0 of a minimum beyond it: a probe below 0 would be folded back
+    // into the range, and its second difference would be the slope, not the curvature -- a tiny
+    // error. The estimate measures x one-sided (error 1 with the curvature 2 and UP 1), marks it, and
+    // the log says so; MINOS reports the limit on the low side. A red means a tiny error reported at
+    // a bound as if valid.
+    const auto log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    const auto errors =
+        estimateAt(std::make_unique<GBoundedMinimum>(), OA::ErrorEstimationMode::MINOS);
+    GEM_LOGGER.resetLogTargets();
+    const auto &e = errors->errorEstimate();
+    REQUIRE(e.covariance_valid);
+    REQUIRE(e.at_bound.size() == 2);
+    CHECK(e.at_bound[0]);
+    CHECK_FALSE(e.at_bound[1]);
+    CHECK(std::abs(e.parameter_errors[0] - 1.) < 1e-6);
+    CHECK(std::abs(e.parameter_errors[1] - 1.) < 1e-6);
+    CHECK(e.minos_low_status[0] == OA::MinosStatus::AT_LIMIT);
+    CHECK(e.minos_low[0] == 0.);
+    CHECK_FALSE(e.minos_valid);
+    CHECK(log->messagesWith({"one-sided at a bound", "the limit of the range"}).size() == 1);
 }

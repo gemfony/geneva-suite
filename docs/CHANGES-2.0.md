@@ -1469,12 +1469,21 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   (`errorEstimate()` after the run, a `GHesseErrorResult`; in a chain the algorithm is reached through
   `GOptimizer::getRegisteredAlgorithms()`), and writes them to the log and to a JSON file
   (`result_file`, by default `./records/errors.json`). Run it after any algorithm: `-a ea,cgd,errors`.
-  If a point it evaluates -- a probe, a point of a MINOS profile -- is better than the best individual,
-  that individual is not the minimum: the result says so (`minimum_not_reached`, `better_point`,
-  `better_value`), the log warns, and the minimizer should run again from that point. Its
-  configuration file `GErrorEstimation.json` holds `mode` (`DIAGONAL`, `FULL` -- the default --,
-  `MINOS`), `error_definition` (UP), `finite_step` (the curvature step, 0.1 per mill of the range),
-  `max_full_dimension` and `result_file`. *Migration (from 2.0.0-beta1)*: conjugate gradient descent
+  If a point it evaluates -- a probe, a point of a MINOS profile -- is better than the best individual
+  by more than 1e-3 UP, that individual is not the minimum: the result says so (`minimum_not_reached`,
+  `better_point`, `better_value`), the log warns, and the minimizer should run again from that point.
+  It measures the raw value of the main criterion (never a sigmoid of it; a probe that violates a
+  constraint under a policy other than `SIMPLE` ends the estimate with the reason), adapts each step
+  until f rises by about 0.01 UP, measures a parameter at a bound one-sided (`at_bound`) and reports a
+  MINOS bound that reaches the end of the range as `AT_LIMIT` (`minos_low_status`,
+  `minos_high_status`); MINOS re-minimises its profiles by Newton steps and reports one that does not
+  converge. A Hessian that is not positive definite (a saddle, a flat combination such as a + b) gives
+  no covariance, with the reason in `problem`; each error says whether it is profiled or
+  parameter-fixed; the condition number is the eigenvalue ratio with a full Hessian. A maximized
+  objective is reported in the user's sign (`maximized`). Its configuration file
+  `GErrorEstimation.json` holds `mode` (`DIAGONAL`, `FULL` -- the default --, `MINOS`),
+  `error_definition` (UP), `finite_step` (the first curvature step, 0.1 per mill of the range),
+  `max_full_dimension` and `result_file` (two runs in one directory share the default file). *Migration (from 2.0.0-beta1)*: conjugate gradient descent
   has no error estimate any more -- its keys `error_estimation` and `error_definition` are refused with
   a message that names `errors` (`registerRetiredKey()` of `GParserBuilder` is how a key that went
   elsewhere is refused), `lastErrorEstimate()` and `ErrorEstimationMode::NONE` are gone, and

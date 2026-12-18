@@ -1526,6 +1526,30 @@ GOptimizationAlgorithmBase::workOnPopulation(std::size_t start, std::size_t end)
 
 /******************************************************************************/
 /**
+ * @brief Evaluates points as copies of the individual at a position of the population, each copy
+ * with the active floating-point values of one point, submitted at once through workOn()
+ *
+ * @param position The position of the individual that is copied for each point
+ * @param points The points, each the active floating-point values in the normalized internal coordinate
+ * @return The evaluated copies, in the order of the points
+ */
+std::vector<std::unique_ptr<Genome::GGenome>> GOptimizationAlgorithmBase::evaluateCopies_(
+    std::size_t position,
+    std::vector<std::vector<double>> const &points
+) {
+    std::vector<std::unique_ptr<Genome::GGenome>> probes;
+    probes.reserve(points.size());
+    for(auto const &point : points) {
+        auto probe = population_.at(position)->clone();
+        probe->setInternalFpValues(point, ActivityMode::ADAPTED);
+        probes.push_back(std::move(probe));
+    }
+    this->workOn(probes, 0, probes.size());
+    return probes;
+}
+
+/******************************************************************************/
+/**
  * @brief Evaluates points as copies of the individual at a position of the population (the probes of
  * a line search or of a curvature): each copy takes the active floating-point values of one point,
  * and all of them are submitted at once through workOn(), so that they are evaluated on whatever
@@ -1539,16 +1563,8 @@ std::vector<double> GOptimizationAlgorithmBase::evaluateProbes_(
     std::size_t position,
     std::vector<std::vector<double>> const &points
 ) {
-    std::vector<std::unique_ptr<Genome::GGenome>> probes;
-    probes.reserve(points.size());
-    for(auto const &point : points) {
-        auto probe = population_.at(position)->clone();
-        probe->setInternalFpValues(point, ActivityMode::ADAPTED);
-        probes.push_back(std::move(probe));
-    }
-
-    this->workOn(probes, 0, probes.size());
-
+    const std::vector<std::unique_ptr<Genome::GGenome>> probes =
+        this->evaluateCopies_(position, points);
     std::vector<double> values;
     values.reserve(probes.size());
     for(auto const &probe : probes) {

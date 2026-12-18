@@ -149,24 +149,49 @@ struct PointData {
     std::vector<double> sigma; ///< Their errors
 };
 
-/** @brief The points of the line: a = 1.5, b = 0.8, x = 0..9, sigma = 0.5 + 0.1 x @return They */
+/**
+ * @brief Ten points of the line a = 1.5, b = 0.8 at x = x0, x0 + 1, ..., with errors 0.5 + 0.1 i
+ * @param seed The seed of their noise @param x0 The first abscissa @return The points
+ */
+PointData linePoints(std::uint32_t seed, double x0) {
+    // The same data in every run: a fixed seed
+    // NOLINTNEXTLINE(bugprone-random-generator-seed)
+    std::mt19937 engine(seed);
+    std::normal_distribution<double> noise(0., 1.);
+    PointData d;
+    for(std::size_t i = 0; i < 10; ++i) {
+        const double x = x0 + static_cast<double>(i);
+        const double sigma = 0.5 + (0.1 * static_cast<double>(i));
+        d.x.push_back(x);
+        d.sigma.push_back(sigma);
+        d.y.push_back(1.5 + (0.8 * x) + (sigma * noise(engine)));
+    }
+    return d;
+}
+
+/** @brief The points of the line at x = 0..9 @return They */
 const PointData &lineData() {
-    static const PointData DATA = [] {
-        // The same data in every run: a fixed seed
-        // NOLINTNEXTLINE(bugprone-random-generator-seed)
-        std::mt19937 engine(SEED);
-        std::normal_distribution<double> noise(0., 1.);
-        PointData d;
-        for(std::size_t i = 0; i < 10; ++i) {
-            const auto x = static_cast<double>(i);
-            const double sigma = 0.5 + (0.1 * x);
-            d.x.push_back(x);
-            d.sigma.push_back(sigma);
-            d.y.push_back(1.5 + (0.8 * x) + (sigma * noise(engine)));
-        }
-        return d;
-    }();
+    static const PointData DATA = linePoints(SEED, 0.);
     return DATA;
+}
+
+/**
+ * @brief The points of the line at x = 100..109: far from x = 0, a and b are correlated by about
+ * -0.9995 @return They
+ */
+const PointData &farLineData() {
+    static const PointData DATA = linePoints(SEED + 4, 100.);
+    return DATA;
+}
+
+/** @brief chi^2 of the line (a, b) through points @param d The points @return chi^2 */
+double lineChi2(const PointData &d, double a, double b) {
+    double chi2 = 0.;
+    for(std::size_t i = 0; i < d.x.size(); ++i) {
+        const double r = (d.y[i] - a - (b * d.x[i])) / d.sigma[i];
+        chi2 += r * r;
+    }
+    return chi2;
 }
 
 /** @brief chi^2 of a straight line through the points, in (a, b) on [-10, 10) x [-5, 5) */
@@ -185,19 +210,35 @@ public:
 protected:
     [[nodiscard]] std::vector<double> evaluate() const override {
         const auto [a, b] = this->parameterValues<double, 2>();
-        const PointData &d = lineData();
-        double chi2 = 0.;
-        for(std::size_t i = 0; i < d.x.size(); ++i) {
-            const double r = (d.y[i] - a - (b * d.x[i])) / d.sigma[i];
-            chi2 += r * r;
-        }
-        return {chi2};
+        return {lineChi2(lineData(), a, b)};
     }
 };
 
-/** @brief The weighted least-squares solution of the line @return (a, b) and the covariance */
-std::pair<std::vector<double>, Matrix2> lineSolution() {
-    const PointData &d = lineData();
+/** @brief chi^2 of the far line in (a, b) on [-100, 100) x [-5, 5) */
+class GReferenceFarLineFit final : public Genome::GGenomeT<GReferenceFarLineFit> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "GReferenceFarLineFit";
+
+    GReferenceFarLineFit() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(1, Genome::Bounds{-100., 100.}).init(0.);
+        b.add<double>(1, Genome::Bounds{-5., 5.}).init(0.);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        const auto [a, b] = this->parameterValues<double, 2>();
+        return {lineChi2(farLineData(), a, b)};
+    }
+};
+
+/**
+ * @brief The weighted least-squares solution of a line
+ * @param d The points @return (a, b) and the covariance
+ */
+std::pair<std::vector<double>, Matrix2> lineSolution(const PointData &d) {
     double s = 0.;
     double sx = 0.;
     double sxx = 0.;
@@ -502,7 +543,7 @@ TEST_CASE(
     // (X^T W X)^-1 wherever the search ended (tolerance 1e-6, the rounding of the second
     // differences), and the point lies near the least-squares solution. A red means wrong
     // errors, a wrong correlation, or a covariance that is not in the user's units.
-    const auto [solution, covariance] = lineSolution();
+    const auto [solution, covariance] = lineSolution(lineData());
     for(const auto first : FIRST_ALGORITHMS) {
         CAPTURE(std::string(first));
         const auto e = estimateAfter<GReferenceLineFit>(first, OA::ErrorEstimationMode::FULL, 1.);
@@ -520,7 +561,8 @@ TEST_CASE(
 
 TEST_CASE("Reference: a chi2 fit of an exponential decay with UP 1", "[reference]") {
     // At the point of the estimate its covariance is 2 H^-1 of the analytic Hessian there
-    // (tolerance 1e-5, the second differences of a non-quadratic chi^2); the point lies near the
+    // (tolerance 1e-4: the second differences of a non-quadratic chi^2 over steps of about a tenth of
+    // an error); the point lies near the
     // Newton minimum, and the errors there agree to 1 % with those of the minimum. A red means
     // that the curvature or the correlation of a non-linear fit is measured wrongly.
     const std::vector<double> minimum = decayMinimum();
@@ -532,7 +574,7 @@ TEST_CASE("Reference: a chi2 fit of an exponential decay with UP 1", "[reference
         checkCovariance(
             e,
             covarianceOf(decayChi2(e.parameters[0], e.parameters[1]).hessian, 1.),
-            1e-5
+            1e-4
         );
         checkNearMinimum(
             e,
@@ -548,7 +590,7 @@ TEST_CASE("Reference: a chi2 fit of an exponential decay with UP 1", "[reference
 
 TEST_CASE("Reference: an unbinned Gaussian likelihood fit with UP 0.5", "[reference]") {
     // -ln L with UP 0.5: at the point of the estimate its covariance is H^-1 of the analytic
-    // Hessian there (tolerance 1e-5); at the exact minimum (mu = mean, sigma^2 = the mean squared
+    // Hessian there (tolerance 1e-4, as above); at the exact minimum (mu = mean, sigma^2 = the mean squared
     // deviation) the errors are sigma / sqrt(n) and sigma / sqrt(2 n), uncorrelated (1 %). A red
     // means that UP does not scale the errors of a likelihood as it must.
     const std::vector<double> &x = gaussianSample();
@@ -571,7 +613,7 @@ TEST_CASE("Reference: an unbinned Gaussian likelihood fit with UP 0.5", "[refere
         checkCovariance(
             e,
             covarianceOf(gaussianNllHessian(e.parameters[0], e.parameters[1]), 0.5),
-            1e-5
+            1e-4
         );
         checkNearMinimum(
             e,
@@ -627,5 +669,41 @@ TEST_CASE(
         CHECK(e.minos_high[0] > e.minos_low[0] * 1.1);
         checkNearMinimum(e, {mean}, {hesse}, MINIMUM_BAND);
         CHECK(std::abs(e.parameter_errors[0] / hesse - 1.) < 1e-2);
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Reference: MINOS on a line fit whose parameters are correlated by -0.9995",
+    "[reference]"
+) {
+    // Ten points at x = 100..109: a and b are correlated by about -0.9995, so the profile of one
+    // re-minimises the other along a narrow valley. chi^2 of a line is a parabola: its profile in a
+    // reaches f(centre) + UP where (a - a_hat)^2 = V_aa (f(centre) - chi^2_min + UP) / UP, which gives
+    // both MINOS bounds measured from the centre (tolerance 1e-6 of the error), and the covariance
+    // is (X^T W X)^-1 (1e-6). A red means a profile that stops short in a correlated fit.
+    const auto [solution, covariance] = lineSolution(farLineData());
+    const double chi2_min = lineChi2(farLineData(), solution[0], solution[1]);
+    const double rho = covariance[0][1] / std::sqrt(covariance[0][0] * covariance[1][1]);
+    REQUIRE(rho < -0.999);
+    for(const auto first : FIRST_ALGORITHMS) {
+        CAPTURE(std::string(first));
+        const auto e =
+            estimateAfter<GReferenceFarLineFit>(first, OA::ErrorEstimationMode::MINOS, 1.);
+        checkCovariance(e, covariance, 1e-6);
+        REQUIRE(e.minos_valid);
+        const double excess = lineChi2(farLineData(), e.parameters[0], e.parameters[1]) - chi2_min;
+        for(std::size_t j = 0; j < 2; ++j) {
+            CAPTURE(j, excess);
+            const double reach = std::sqrt(covariance[j][j] * (excess + 1.));
+            const double sigma = std::sqrt(covariance[j][j]);
+            CHECK(
+                std::abs(e.minos_high[j] - (solution[j] + reach - e.parameters[j])) < 1e-6 * sigma
+            );
+            CHECK(
+                std::abs(e.minos_low[j] - (e.parameters[j] - (solution[j] - reach))) < 1e-6 * sigma
+            );
+        }
     }
 }

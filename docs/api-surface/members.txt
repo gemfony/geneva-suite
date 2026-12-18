@@ -1215,6 +1215,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::size_t requireFloatingPointGenome_(const std::string&) const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::vector<double> evaluateProbes_(std::size_t, std::vector<std::vector<double>> const&)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::vector<std::unique_ptr<Genome::GGenome>> awaitOldWorkItems_(std::size_t) const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::vector<std::unique_ptr<Genome::GGenome>> evaluateCopies_(std::size_t, std::vector<std::vector<double>> const&)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::vector<std::unique_ptr<Genome::GGenome>> getOldWorkItems() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::vector<std::unique_ptr<Genome::GGenome>> integrableLateReturns_(std::vector<std::unique_ptr<Genome::GGenome>>) const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::vector<std::unique_ptr<Genome::GGenome>>& population() noexcept

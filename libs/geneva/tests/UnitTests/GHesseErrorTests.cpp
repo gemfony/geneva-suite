@@ -30,7 +30,9 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
+#include <cstddef>
 #include <ranges>
+#include <utility>
 #include <vector>
 
 #include "geneva/oa/GHesseError.hpp"
@@ -40,7 +42,7 @@ using namespace Gem::Geneva::OptimizationAlgorithms;
 namespace {
 
 template <typename F>
-GHesseError::eval_fn_t batchOf(F f) {
+GHesseError::eval_fn_t batchOf(const F &f) {
     return [f](std::vector<std::vector<double>> const &points) {
         return points | std::views::transform(f) | std::ranges::to<std::vector<double>>();
     };
@@ -258,4 +260,205 @@ TEST_CASE(
     CHECK_FALSE(r.minos_valid);  // ... but the UP crossing is unbracketable -> MINOS is not usable
     CHECK(r.minos_low[0] == 0.); // a failed side is left at the 0 sentinel, not a fabricated bound
     CHECK(r.minos_high[0] == 0.);
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "GHesseError: a centre a few errors off is flagged also on a large objective",
+    "[geneva][hesse]"
+) {
+    // -ln L of 1e6 plus a parabola with the error 1 (UP 0.5), the centre 3 errors from the minimum:
+    // a probe is better by about 0.3, far above the tolerance, which is a fraction of UP plus the
+    // rounding of 1e6 -- not a fraction of |f_min|. A red means that a large objective hides a centre
+    // that is not the minimum.
+    auto const f = [](std::vector<double> const &x) { return 1e6 + (0.5 * x[0] * x[0]); };
+    GHesseErrorOptions opts;
+    opts.up = 0.5;
+    const auto r = GHesseError::estimate(batchOf(f), {3.}, f({3.}), {1e-2}, opts);
+    REQUIRE(r.valid);
+    CHECK(r.minimum_not_reached);
+    CHECK(r.better_value < r.f_min - 0.1);
+    REQUIRE(r.better_point.size() == 1);
+    CHECK(r.better_point[0] < 3.);
+
+    // At the minimum nothing is flagged, although the rounding of 1e6 moves every probe
+    const auto at_min = GHesseError::estimate(batchOf(f), {0.}, f({0.}), {1e-2}, opts);
+    CHECK_FALSE(at_min.minimum_not_reached);
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "GHesseError: the step of each parameter is adapted to the objective",
+    "[geneva][hesse]"
+) {
+    // f = sqrt(1 + (x/s)^2) - 1 is a parabola of curvature 1/s^2 near 0 and linear beyond s. With
+    // UP 0.5 its error is s. A first step far beyond s (2, as a fixed fraction of a range of 2e4
+    // would give, s = 1e-3) and one far below it (4e-4 for s = 1) are both adapted until f rises by
+    // about step_target UP, where the second difference is the curvature to about 1 %. A red means
+    // that the error depends on the width of the range instead of on the objective.
+    for(auto const &[s, first_step] : {std::pair{1e-3, 2.}, std::pair{1., 4e-4}}) {
+        CAPTURE(s, first_step);
+        auto const f = [s](std::vector<double> const &x) {
+            return std::sqrt(1. + ((x[0] / s) * (x[0] / s))) - 1.;
+        };
+        GHesseErrorOptions opts;
+        opts.up = 0.5;
+        opts.lower = {-2. * s};
+        opts.upper = {2. * s};
+        if(s == 1e-3) {
+            opts.lower = {-1e4};
+            opts.upper = {1e4};
+        }
+        const auto r = GHesseError::estimate(batchOf(f), {0.}, 0., {first_step}, opts);
+        REQUIRE(r.valid);
+        CHECK(std::abs(r.parameter_errors[0] / s - 1.) < 0.03);
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "GHesseError: a parameter at a bound is measured one-sided and marked; MINOS stops at the "
+    "limit",
+    "[geneva][hesse]"
+) {
+    // f = (x + 1)^2 on [0, 5], the centre at the bound 0: no probe leaves the range, the curvature
+    // 2 is measured one-sided (error 1 with UP 1, not the tiny error of a probe folded back into the
+    // range), and the parameter is marked. f = x^2 on [-0.5, 5]: the low MINOS bound reaches the
+    // limit before the crossing at -1 and says so; the high one crosses at 1. A red means a bound
+    // turned into a wrong error, or a limit into a crossing.
+    auto const shifted = [](std::vector<double> const &x) { return (x[0] + 1.) * (x[0] + 1.); };
+    GHesseErrorOptions opts;
+    opts.lower = {0.};
+    opts.upper = {5.};
+    const auto r = GHesseError::estimate(batchOf(shifted), {0.}, 1., {1e-2}, opts);
+    REQUIRE(r.valid);
+    REQUIRE(r.at_bound.size() == 1);
+    CHECK(r.at_bound[0]);
+    CHECK(std::abs(r.parameter_errors[0] - 1.) < 1e-6);
+
+    auto const parabola = [](std::vector<double> const &x) { return x[0] * x[0]; };
+    GHesseErrorOptions minos;
+    minos.minos = true;
+    minos.lower = {-0.5};
+    minos.upper = {5.};
+    const auto m = GHesseError::estimate(batchOf(parabola), {0.}, 0., {1e-2}, minos);
+    REQUIRE(m.valid);
+    CHECK_FALSE(m.at_bound[0]);
+    CHECK(m.minos_low_status[0] == MinosStatus::AT_LIMIT);
+    CHECK(std::abs(m.minos_low[0] - 0.5) < 1e-12);
+    CHECK(m.minos_high_status[0] == MinosStatus::CROSSED);
+    CHECK(std::abs(m.minos_high[0] - 1.) < 1e-6);
+    CHECK_FALSE(m.minos_valid);
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "GHesseError(MINOS): profiles of strongly correlated parameters converge",
+    "[geneva][hesse][minos]"
+) {
+    // f = 1/2 x^T C^-1 x with C = [[1, rho], [rho, 1]], rho = 0.999 and UP 0.5: the covariance is C,
+    // and the profile of a parabola is a parabola, so every MINOS bound is sqrt(C_jj) = 1. The profile
+    // has to re-minimise along a valley 45 times longer than wide. A red means a profile that stops
+    // short of its minimum and so a bound that is too short.
+    constexpr double RHO = 0.999;
+    const double det = 1. - (RHO * RHO);
+    auto const f = [det](std::vector<double> const &x) {
+        return 0.5 * ((x[0] * x[0]) - (2. * RHO * x[0] * x[1]) + (x[1] * x[1])) / det;
+    };
+    GHesseErrorOptions opts;
+    opts.up = 0.5;
+    opts.minos = true;
+    const auto r = GHesseError::estimate(batchOf(f), {0., 0.}, 0., {1e-2, 1e-2}, opts);
+    REQUIRE(r.covariance_valid);
+    CHECK(
+        std::abs((r.covariance[0][1] / (r.parameter_errors[0] * r.parameter_errors[1])) - RHO) <
+        1e-6
+    );
+    REQUIRE(r.minos_valid);
+    for(std::size_t j = 0; j < 2; ++j) {
+        CAPTURE(j);
+        CHECK(std::abs(r.minos_low[j] - 1.) < 1e-6);
+        CHECK(std::abs(r.minos_high[j] - 1.) < 1e-6);
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "GHesseError: a Hessian that is not positive definite gives no covariance",
+    "[geneva][hesse]"
+) {
+    // 1/2 x^T H x with H^-1 = [[1, 2, 0], [2, 1, 0], [0, 0, 1]]: the inverse has a positive diagonal,
+    // but H is indefinite (a saddle). So is [[1, 2], [2, 1]], whose diagonal is positive. Neither may
+    // yield a covariance or profiled errors; the reason is stated. A red means a saddle reported
+    // with valid-looking errors.
+    const auto quadratic = [](const std::vector<std::vector<double>> &h) {
+        return [h](std::vector<double> const &x) {
+            double s = 0.;
+            for(std::size_t i = 0; i < x.size(); ++i) {
+                for(std::size_t j = 0; j < x.size(); ++j) {
+                    s += 0.5 * x[i] * h[i][j] * x[j];
+                }
+            }
+            return s;
+        };
+    };
+    GHesseErrorOptions opts;
+    opts.full_covariance = true;
+    // H = inverse of [[1, 2, 0], [2, 1, 0], [0, 0, 1]]
+    const auto reviewer = GHesseError::estimate(
+        batchOf(quadratic({{-1. / 3., 2. / 3., 0.}, {2. / 3., -1. / 3., 0.}, {0., 0., 1.}})),
+        {0., 0., 0.},
+        0.,
+        {1e-2, 1e-2, 1e-2},
+        opts
+    );
+    CHECK_FALSE(reviewer.covariance_valid);
+    CHECK(reviewer.covariance.empty());
+    CHECK(reviewer.problem.contains("not positive definite"));
+    CHECK(reviewer.parameter_errors[0] == 0.); // negative curvature: no error
+    CHECK(std::abs(reviewer.parameter_errors[2] - std::sqrt(2.)) < 1e-6); // parameter-fixed
+
+    const auto saddle = GHesseError::estimate(
+        batchOf(quadratic({{1., 2.}, {2., 1.}})),
+        {0., 0.},
+        0.,
+        {1e-2, 1e-2},
+        opts
+    );
+    CHECK_FALSE(saddle.covariance_valid);
+    CHECK(saddle.problem.contains("not positive definite"));
+    CHECK(saddle.condition_from_eigenvalues);
+    CHECK(saddle.condition_number == 0.);
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "GHesseError: a flat combination of parameters is found by the eigenvalues",
+    "[geneva][hesse]"
+) {
+    // f = (a + b)^2 determines a + b only: the diagonal curvatures are equal (their ratio 1 looks
+    // perfectly conditioned) but the Hessian is singular -- no covariance, the reason stated. With
+    // 1e-6 (a - b)^2 added the condition number is the ratio of the eigenvalues, 4 / 4e-6. A red means
+    // that a degenerate fit is reported as well conditioned.
+    GHesseErrorOptions opts;
+    opts.full_covariance = true;
+    auto const flat = [](std::vector<double> const &x) { return (x[0] + x[1]) * (x[0] + x[1]); };
+    const auto r = GHesseError::estimate(batchOf(flat), {0., 0.}, 0., {1e-2, 1e-2}, opts);
+    CHECK_FALSE(r.covariance_valid);
+    CHECK(r.problem.contains("singular"));
+    CHECK(r.condition_number == 0.);
+
+    auto const nearly = [](std::vector<double> const &x) {
+        return ((x[0] + x[1]) * (x[0] + x[1])) + (1e-6 * (x[0] - x[1]) * (x[0] - x[1]));
+    };
+    const auto n = GHesseError::estimate(batchOf(nearly), {0., 0.}, 0., {1e-2, 1e-2}, opts);
+    REQUIRE(n.covariance_valid);
+    CHECK(n.condition_from_eigenvalues);
+    CHECK(std::abs(n.condition_number / 1e6 - 1.) < 1e-2);
 }
