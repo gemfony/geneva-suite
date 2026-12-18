@@ -137,7 +137,9 @@ emitRoot(const PlotDocument &document, const std::filesystem::path &plot_name);
  * gnuplot draws a key sample from its dataset's own style, not from a sample of its own -- so it
  * shows the draw style as far as gnuplot draws it: a 3-d graph with ROOT's colour-map arguments is
  * drawn as points (gnuplot's pm3d needs gridded data, which a projection gives), and a projected
- * surface or map shows gnuplot's own pm3d sample.
+ * surface or map shows gnuplot's own pm3d sample. A dataset has one colour, so a line through
+ * markers draws its markers in the line's colour, also where the series names a marker colour of
+ * its own.
  *
  * @param document The document
  * @return The script

@@ -119,21 +119,39 @@ int rootSeriesColour(std::size_t series) {
 
 /******************************************************************************/
 /**
- * Emits the two ROOT lines that give a graph the colour of its series (line and marker).
+ * Emits the ROOT lines that give an object the colours of its series: its line's and its markers'
+ * own colours where the series has them (GDrawStyle::line_colour, GDrawStyle::marker_colour), else,
+ * in a pad that holds several series, the colour of the series' place; an object alone in its pad
+ * without colours of its own keeps ROOT's.
  *
  * @param s The stream the ROOT macro lines are written to
  * @param indent The indentation prefix of the emitted lines
  * @param obj The ROOT object variable name
- * @param series The position of the series in its pad
+ * @param style How the series is drawn
+ * @param place The position of the series in its pad, if the pad holds several series
  */
 void emitRootSeriesColour(
     std::ostream &s,
     const std::string &indent,
     const std::string &obj,
-    std::size_t series
+    const GDrawStyle &style,
+    std::optional<std::size_t> place
 ) {
-    s << indent << obj << "->SetLineColor(" << rootSeriesColour(series) << ");" << '\n'
-      << indent << obj << "->SetMarkerColor(" << rootSeriesColour(series) << ");" << '\n';
+    const auto colour_of = [&place](std::optional<Color> own) -> std::optional<int> {
+        if(own.has_value()) {
+            return std::to_underlying(*own);
+        }
+        if(place.has_value()) {
+            return rootSeriesColour(*place);
+        }
+        return std::nullopt;
+    };
+    if(const auto line = colour_of(style.line_colour); line.has_value()) {
+        s << indent << obj << "->SetLineColor(" << *line << ");" << '\n';
+    }
+    if(const auto marker = colour_of(style.marker_colour); marker.has_value()) {
+        s << indent << obj << "->SetMarkerColor(" << *marker << ");" << '\n';
+    }
 }
 
 /******************************************************************************/
@@ -156,6 +174,15 @@ void emitRootLineStyle(
         s << indent << obj << "->SetLineStyle(" << static_cast<int>(line_style) << ");" << '\n';
     }
 }
+
+/******************************************************************************/
+/** The gap between the frame and a legend outside it (OUTSIDE_RIGHT), in coordinates of the pad */
+constexpr double OUTSIDE_LEGEND_GAP = 0.02;
+/**
+ * The leftmost a legend outside the frame (OUTSIDE_RIGHT) reaches when a long label widens it, in
+ * coordinates of the pad: the frame keeps at least the left half of the pad
+ */
+constexpr double OUTSIDE_LEGEND_MIN_X1 = 0.5;
 
 /******************************************************************************/
 /**
@@ -203,7 +230,9 @@ std::string_view rootLegendOption(LegendSample sample) {
  * from the data). On a 3-d
  * pad ROOT's placement sees only the pad's 2-d grid and put the box over the front-left axis;
  * there AUTO is the band at the top left (legendBox3D()). A corner puts the box of legendBox()
- * there.
+ * there. OUTSIDE_RIGHT puts legendBox()'s box right of the frame, and widens the pad's right margin
+ * so that the frame ends left of the box, also where a long label widens the box; the pad is
+ * painted once, with its final margin.
  *
  * Every box but ROOT's own has a fixed text size, so that pads of one size show their legends
  * alike: LEGEND_TEXT_SIZE in a corner, legendTextSize3D() in the 3-d band. A label too long for the
@@ -256,6 +285,13 @@ void emitRootLegend(
         s << indent << "   TLegend *legend = " << box.str()
           << (band ? " // a 3-d pad: the band at the top left" : "") << '\n'
           << indent << "   legend->SetTextSize(" << text_size.str() << ");" << '\n';
+        if(position == LegendPosition::OUTSIDE_RIGHT) {
+            std::ostringstream margin;
+            margin.imbue(std::locale::classic());
+            margin << (1. - x1) + OUTSIDE_LEGEND_GAP;
+            s << indent << "   gPad->SetRightMargin(" << margin.str()
+              << "); // the frame ends left of the legend" << '\n';
+        }
     }
     for(const auto &e : entries | std::views::take(listed)) {
         const std::string label = "\"" + rootEscape(e.label) + "\"";
@@ -289,9 +325,10 @@ void emitRootLegend(
     if(not roots_own) {
         // The room of a label is the box less the margin of the samples, and a little air. The
         // box is written out: the legend knows its coordinates in the pad only once it is painted.
+        const bool outside = position == LegendPosition::OUTSIDE_RIGHT;
         const bool grows_left = position == LegendPosition::TOP_RIGHT or
                                 position == LegendPosition::BOTTOM_RIGHT or
-                                position == LegendPosition::CENTER_RIGHT;
+                                position == LegendPosition::CENTER_RIGHT or outside;
         std::ostringstream box;
         box.imbue(std::locale::classic());
         box << "const double x1 = " << box_x1 << ", x2 = " << box_x2
@@ -334,7 +371,22 @@ void emitRootLegend(
              "samples keep their width"
           << '\n'
           << indent << "         const double width = (widest / 0.95) + sample_width;" << '\n';
-        if(grows_left) {
+        if(outside) {
+            std::ostringstream limits;
+            limits.imbue(std::locale::classic());
+            limits << "legend->SetX1(TMath::Min(x1, TMath::Max(" << OUTSIDE_LEGEND_MIN_X1
+                   << ", x2 - width)));";
+            std::ostringstream margin;
+            margin.imbue(std::locale::classic());
+            margin << "gPad->SetRightMargin(1. - legend->GetX1() + " << OUTSIDE_LEGEND_GAP << ");";
+            s << indent << "         // at most to the middle of the pad; the frame ends left of it"
+              << '\n'
+              << indent << "         " << limits.str() << '\n'
+              << indent << "         legend->SetMargin(sample_width / (x2 - legend->GetX1()));"
+              << '\n'
+              << indent << "         " << margin.str() << '\n';
+        }
+        else if(grows_left) {
             s << indent << "         // at most to the frame's left edge" << '\n'
               << indent
               << "         legend->SetX1(TMath::Max(TMath::Min(x1, gPad->GetLeftMargin() + 0.01), "
@@ -848,8 +900,20 @@ std::string graphBody(const RootSeries &s, const std::string &indent) {
 }
 
 /**
- * The axis titles, the plot title, the colour of the series in a shared pad, and the width and
- * style of its line.
+ * @param s A series
+ * @return Its place in its pad (the primary 0, an overlay its place among the overlays plus one), if
+ *         the pad holds several series
+ */
+std::optional<std::size_t> placeOf(const RootSeries &s) {
+    if(not s.shares_pad) {
+        return std::nullopt;
+    }
+    return s.secondary ? s.own_id + 1 : 0;
+}
+
+/**
+ * The axis titles, the plot title, the colours of the series (its own, or in a shared pad its
+ * place's), and the width and style of its line.
  *
  * @param out The macro text
  * @param s A 2-d graph
@@ -867,14 +931,13 @@ void graph2DLook(
         << indent << graph << "->GetYaxis()->SetTitle(\"" << rootEscape(s.spec.y_label) << "\");"
         << '\n';
     emitRootTitle(out, indent, graph, s.spec.name);
-    // In a pad that holds several graphs each one gets a colour of its own.
-    if(s.shares_pad) {
-        emitRootSeriesColour(out, indent, graph, s.secondary ? s.own_id + 1 : 0);
-    }
+    // In a pad that holds several graphs each one gets a colour of its own: the series' own, or
+    // that of its place.
+    const GDrawStyle style = s.series->style;
+    emitRootSeriesColour(out, indent, graph, style, placeOf(s));
     if(s.spec.line_width.has_value()) {
         out << indent << graph << "->SetLineWidth(" << *s.spec.line_width << ");" << '\n';
     }
-    const GDrawStyle style = s.series->style;
     emitRootLineStyle(out, indent, graph, style.line_style);
     // The points of a scatter plot are small filled circles. ROOT's own default marker is a dot of
     // one pixel: a cloud of points came out faint and its legend sample invisible. A draw option of
@@ -1525,6 +1588,8 @@ std::string functionFooter(const RootSeries &s, const std::string &indent) {
             << ");" << '\n';
     }
     emitRootLineStyle(out, indent, function, s.series->style.line_style);
+    // A function takes colours of its own only; ROOT draws it in its own colour otherwise.
+    emitRootSeriesColour(out, indent, function, s.series->style, std::nullopt);
     emitRootTitle(out, indent, function, s.spec.name);
     out << indent << function << "->Draw(\"" << drawOptionOf(s) << "\");" << '\n' << '\n';
     return out.str();
