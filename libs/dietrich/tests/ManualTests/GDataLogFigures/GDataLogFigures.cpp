@@ -219,6 +219,38 @@ SeriesId declareProjectedSurface(
 
 /******************************************************************************/
 /**
+ * Three series in colours of their own, with a legend outside the frame, at its right: orange
+ * points of a line width (which gnuplot reads only after their style), a dark-green curve with
+ * violet markers, and a dashed brown curve.
+ *
+ * @param log The log the graphs are declared in
+ * @param tool The name of the backend, appended to the pad's title
+ */
+void declareOwnColours(GDataLog &log, const std::string &tool) {
+    GPlotSpec points_spec = scatterOf("points");
+    points_spec.pad_title = "colours of their own, a legend outside, " + tool;
+    points_spec.marker_colour = Color::ORANGE;
+    points_spec.line_width = 2;
+    points_spec.legend = LegendPosition::OUTSIDE_RIGHT;
+    const SeriesId points = log.declareSeries(points_spec);
+    GPlotSpec curve_spec = specOf(PlotKind::GRAPH_2D, "a curve with violet markers");
+    curve_spec.line_colour = Color::DARK_GREEN;
+    curve_spec.marker_colour = Color::VIOLET;
+    const SeriesId curve = log.overlaySeries(points, curve_spec);
+    GPlotSpec dashed_spec = specOf(PlotKind::GRAPH_2D, "a dashed curve");
+    dashed_spec.line_colour = Color::BROWN;
+    dashed_spec.line_style = LineStyle::SHORT_DASHED;
+    const SeriesId dashed = log.overlaySeries(points, dashed_spec);
+    for(int i = 0; i <= 10; ++i) {
+        const double x = 0.1 * static_cast<double>(i);
+        log.append(points, x, 1. - x);
+        log.append(curve, x, x * x);
+        log.append(dashed, x, 0.5);
+    }
+}
+
+/******************************************************************************/
+/**
  * A 2-d graph of a sine and one of a cosine over [-pi, pi), 200 points each, as the script
  * backends' figures show them: the sine with the cosine laid over it, and a helix.
  *
@@ -311,13 +343,13 @@ GDataLog dataLog(const std::string &label) {
 /**
  * Every kind ROOT draws, on one canvas -> result.C.
  */
-// NOLINTNEXTLINE(readability-function-size) -- one figure of fifteen pads, declared in their order
+// NOLINTNEXTLINE(readability-function-size) -- one figure of sixteen pads, declared in their order
 void writeRootFigure() {
     std::tuple<double, double> const min_max_x(-std::numbers::pi, std::numbers::pi);
     std::tuple<double, double> const min_max_y(-std::numbers::pi, std::numbers::pi);
 
-    GDataLog log("Sine and cosine and 2D-functions", 3, 5);
-    log.setCanvasDimensions(1200, 2200);
+    GDataLog log("Sine and cosine and 2D-functions", 3, 6);
+    log.setCanvasDimensions(1200, 2640);
 
     GPlotSpec sine_spec =
         scatterOf("Sine and cosine functions, plotted through TGraph", "x", "sin(x) vs. cos(x)");
@@ -428,6 +460,7 @@ void writeRootFigure() {
             log.append(member, 0.1 * k, 0.1 * i, 0.05 * (i + k));
         }
     }
+    declareOwnColours(log, "ROOT");
 
     log.writeToFile("result.C");
 }
@@ -436,7 +469,7 @@ void writeRootFigure() {
  * The graphs gnuplot draws -> result.gp.
  */
 void writeGnuplotFigure() {
-    GDataLog log("Graphs through gnuplot", 2, 3);
+    GDataLog log("Graphs through gnuplot", 2, 4);
     const SeriesId cosine = declareSineCosineHelix(log, "gnuplot");
     declareProjectedSurface(
         log,
@@ -454,6 +487,7 @@ void writeGnuplotFigure() {
     for(const auto &row : log.rows(cosine)) {
         log.append(cosine_alone, row);
     }
+    declareOwnColours(log, "gnuplot");
     log.writeToFile("result.gp", PlotBackend::GNUPLOT);
 }
 
@@ -470,6 +504,7 @@ void writeMatplotlibFigure() {
         "a surface, its map on the floor, matplotlib"
     );
     declareDecades(log, "a power law with logarithmic axes, matplotlib");
+    declareOwnColours(log, "matplotlib");
     log.writeToFile("result.py", PlotBackend::MATPLOTLIB);
 }
 
@@ -478,7 +513,7 @@ void writeMatplotlibFigure() {
  * result.m.
  */
 void writeOctaveFigure() {
-    GDataLog log("Graphs and histograms through Octave", 2, 4);
+    GDataLog log("Graphs and histograms through Octave", 2, 5);
     declareSineCosineHelix(log, "octave");
     declareHistograms(log, "octave");
     declareProjectedSurface(
@@ -492,6 +527,7 @@ void writeOctaveFigure() {
     const SeriesId map =
         declareProjectedSurface(log, SurfaceProjection::FLOOR, "a map, Octave", "");
     log.spec(map).surface = false;
+    declareOwnColours(log, "Octave");
     log.writeToFile("result.m", PlotBackend::OCTAVE);
 }
 

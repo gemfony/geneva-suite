@@ -92,7 +92,9 @@ std::string_view gnuplotDashType(LineStyle line_style) {
  * datablock -- is prepended by the caller). gnuplot cannot read inline `'-'` data inside a
  * `set multiplot` block, so each dataset is emitted as a `$Dn` datablock and referenced here.
  * @p title is the dataset's key clause: `title "..."` for a series the pad's legend lists,
- * `notitle` for any other (see keyClause()).
+ * `notitle` for any other (see keyClause()). It comes last, after the style and its options:
+ * gnuplot refuses an option of the style that follows the title once the style has an option
+ * before it ("with points pointtype 7 title ... linewidth 2").
  */
 std::string datasetSpec(const PadSeries &p, PlotKind k, const std::string &title) {
     GClassicStream spec;
@@ -106,18 +108,18 @@ std::string datasetSpec(const PadSeries &p, PlotKind k, const std::string &title
     }();
     switch(k) {
     case PlotKind::GRAPH_2D:
-        spec << "with " << (style.fill ? "filledcurves y1=0" : lines_points) << " " << title;
+        spec << "with " << (style.fill ? "filledcurves y1=0" : lines_points);
         break;
     case PlotKind::GRAPH_2D_ERR:
-        spec << "with " << (style.line ? "xyerrorlines" : "xyerrorbars") << " " << title;
+        spec << "with " << (style.line ? "xyerrorlines" : "xyerrorbars");
         break;
     case PlotKind::GRAPH_3D:
         // A colour map of the graph's own drawing arguments is drawn as its points: gnuplot's
         // pm3d needs gridded data (a projection gives it).
-        spec << "with " << (style.colour_map ? "points pointtype 7" : lines_points) << " " << title;
+        spec << "with " << (style.colour_map ? "points pointtype 7" : lines_points);
         break;
     case PlotKind::GRAPH_4D:
-        spec << "using 1:2:3:4 with points palette pointtype 7 " << title;
+        spec << "using 1:2:3:4 with points palette pointtype 7";
         break;
     default: // unreachable: validateScriptPads rejected the histogram kinds up front
         break;
@@ -129,6 +131,13 @@ std::string datasetSpec(const PadSeries &p, PlotKind k, const std::string &title
     if(const auto dashes = gnuplotDashType(style.line_style); not dashes.empty()) {
         spec << " dashtype \"" << dashes << "\"";
     }
+    // A colour of the series' own; gnuplot draws a dataset's line and points in one colour, so a
+    // line through markers takes the line's.
+    if(const auto colour = style.line ? style.line_colour : style.marker_colour;
+       colour.has_value()) {
+        spec << " linecolor rgb \"" << scriptColour(*colour).hex << "\"";
+    }
+    spec << " " << title;
     return spec.str();
 }
 
@@ -159,6 +168,8 @@ std::string_view gnuplotKeyPosition(LegendPosition position) {
         return "bottom right";
     case LegendPosition::CENTER_RIGHT:
         return "right center";
+    case LegendPosition::OUTSIDE_RIGHT:
+        return "outside right top";
     case LegendPosition::AUTO:
     case LegendPosition::FREEST: // FREEST is resolved before (PlotPad::legend_place)
         break;

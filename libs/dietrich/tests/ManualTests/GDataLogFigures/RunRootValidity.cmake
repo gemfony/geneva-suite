@@ -59,8 +59,14 @@ set(_legend_probe [=[
                else seen.Add(e->GetObject());
                if(e->GetObject()) printf("FIG-ENTRY %s %s\n", e->GetOption(), e->GetObject()->GetName());
             }
-            // A legend that grew for a long label stays within the frame's width, left of a palette.
-            if(l->GetX2NDC() > 1. - p2->GetRightMargin() + 1e-9) printf("FIG-LEGEND-OUTSIDE %g\n", l->GetX2NDC());
+            // A legend that grew for a long label stays within the frame's width, left of a palette;
+            // a legend outside the frame (in the pad's right margin) lies wholly right of the frame,
+            // within the pad.
+            if(l->GetX1NDC() >= 1. - p2->GetRightMargin() - 1e-9) {
+               if(l->GetX2NDC() > 1. + 1e-9) printf("FIG-LEGEND-OUTSIDE %g\n", l->GetX2NDC());
+               printf("FIG-LEGEND-BESIDE-FRAME\n");
+            }
+            else if(l->GetX2NDC() > 1. - p2->GetRightMargin() + 1e-9) printf("FIG-LEGEND-OUTSIDE %g\n", l->GetX2NDC());
             { // the points of the pad's graphs under the legend's box (and along their lines)
                p2->cd();
                const double ux1 = p2->GetX1() + l->GetX1NDC() * (p2->GetX2() - p2->GetX1());
@@ -244,6 +250,10 @@ if(NOT _entries_wanted STREQUAL _entries_drawn)
 endif()
 if(_out MATCHES "FIG-LEGEND-OUTSIDE")
 	message(FATAL_ERROR "A legend reaches beyond the pad's frame (over a palette).\nstdout:\n${_out}")
+endif()
+# The generator places one legend outside the frame: ROOT must draw it right of the narrowed frame.
+if(NOT _out MATCHES "FIG-LEGEND-BESIDE-FRAME")
+	message(FATAL_ERROR "No legend lies right of its pad's frame, but the generator places one there.\nstdout:\n${_out}")
 endif()
 if(_out MATCHES "FIG-LEGEND-BAD")
 	message(FATAL_ERROR "A legend has a bad entry.\nstdout:\n${_out}")
