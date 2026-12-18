@@ -210,6 +210,16 @@
         "default": 64,
         "value": 64
     },
+    "result_file": {
+        "comment": [
+            "null: none. The JSON file the estimate is written to (its directory is",
+            "created): the parameters, their errors and MINOS bounds, the covariance and",
+            "correlation matrices, the condition number, the evaluations, and whether a",
+            "point better than the best individual was found (minimum_not_reached)"
+        ],
+        "default": "./records/errors.json",
+        "value": "./records/errors.json"
+    },
     "submission": {
         "min_returned_share": {
             "comment": [

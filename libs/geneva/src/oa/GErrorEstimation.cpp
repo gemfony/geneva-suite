@@ -34,13 +34,18 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <format>
 #include <iterator>
 #include <optional>
 #include <string>
 #include <vector>
 
+#include <boost/json/array.hpp>
+#include <boost/json/object.hpp>
+
 #include "common/GChecks.hpp"
+#include "common/GJsonIO.hpp"
 #include "common/GLogger.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
@@ -85,12 +90,15 @@ void GErrorEstimationSettings::check() const {
 
 /******************************************************************************/
 /**
- * @brief A new run forgets the estimate of the run before it, so that a run that ends early holds no
- * estimate.
+ * @brief A new run forgets the estimate of the run before it and removes its result file, so that a
+ * run that ends early holds no estimate and leaves no file that would pass for one.
  */
 void GErrorEstimation::initRunState_() {
     GOptimizationAlgorithmBase::initRunState_();
     estimate_ = GHesseErrorResult{};
+    if(settings_.result_file) {
+        std::filesystem::remove(*settings_.result_file);
+    }
 }
 
 /******************************************************************************/
@@ -149,15 +157,12 @@ std::optional<std::uint64_t> GErrorEstimation::nextIterationEvaluations_() const
 /******************************************************************************/
 /**
  * @brief The one iteration: the population is evaluated where it is due, the estimate is made at its
- * best individual (the centre) and converted to the user's units, and written to the log.
+ * best individual (the centre), converted to the user's units (toUserUnits_()), written to the log and
+ * to the result file.
  *
  * The probes are taken in the normalized internal coordinate, in which each parameter's range has
  * width 1, so that one step (finite_step per mill) fits all of them and the MINOS profiles descend on
- * a well-scaled objective. The internal coordinate maps to the user's value affinely, x = anchor + u *
- * scale; the scale of each parameter is read off a copy of the centre at the internal points 0 and
- * 1/4, and the errors, the covariance and the MINOS bounds are multiplied with it. The condition
- * number stays that of the normalized coordinate, where it compares the curvatures relative to the
- * ranges.
+ * a well-scaled objective.
  *
  * @return The best fitness of the population (the centre's)
  */
@@ -169,8 +174,7 @@ Fitness GErrorEstimation::cycleLogic_() {
     const Genome::GGenome &centre_ind = *population().at(centre);
 
     const std::vector<double> x_internal = centre_ind.internalFpValues(ActivityMode::ADAPTED);
-    const std::size_t n = x_internal.size();
-    const std::vector<double> steps(n, settings_.finite_step / 1000.);
+    const std::vector<double> steps(x_internal.size(), settings_.finite_step / 1000.);
     GHesseErrorResult estimate = GHesseError::estimate(
         [this, centre](std::vector<std::vector<double>> const &points) {
             return this->evaluateProbes_(centre, points);
@@ -180,10 +184,31 @@ Fitness GErrorEstimation::cycleLogic_() {
         steps,
         hesseOptions_()
     );
+    toUserUnits_(estimate, centre_ind);
+    estimate_ = std::move(estimate);
 
-    // The scale of the affine map of each parameter, from the user's values at two internal points
+    this->logEstimate_();
+    this->writeResultFile_();
+    return bestFitness(population());
+}
+
+/******************************************************************************/
+/**
+ * @brief Converts an estimate made in the normalized internal coordinate to the user's units.
+ *
+ * The internal coordinate maps to the user's value affinely, x = anchor + u * scale; the anchor and the
+ * scale of each parameter are read off a copy of the centre at the internal points 0 and 1/4. The
+ * errors, the covariance and the MINOS bounds are multiplied with the scale, a better point goes through
+ * the whole map, and the point of the estimate is the centre's own values. The condition number stays
+ * that of the normalized coordinate, where it compares the curvatures relative to the ranges.
+ *
+ * @param estimate The estimate, changed in place
+ * @param centre The individual the estimate was made at
+ */
+void GErrorEstimation::toUserUnits_(GHesseErrorResult &estimate, const Genome::GGenome &centre) {
+    const std::size_t n = estimate.parameter_errors.size();
     constexpr double QUARTER = 0.25;
-    const auto probe = centre_ind.clone();
+    const auto probe = centre.clone();
     probe->setInternalFpValues(std::vector<double>(n, 0.), ActivityMode::ADAPTED);
     const std::vector<double> at_zero = probe->fpParameterValues(ActivityMode::ADAPTED);
     probe->setInternalFpValues(std::vector<double>(n, QUARTER), ActivityMode::ADAPTED);
@@ -193,7 +218,7 @@ Fitness GErrorEstimation::cycleLogic_() {
         scale[j] = (at_quarter[j] - at_zero[j]) / QUARTER;
     }
 
-    estimate.parameters = centre_ind.fpParameterValues(ActivityMode::ADAPTED);
+    estimate.parameters = centre.fpParameterValues(ActivityMode::ADAPTED);
     for(std::size_t j = 0; j < n; ++j) {
         estimate.parameter_errors[j] *= scale[j];
     }
@@ -206,10 +231,9 @@ Fitness GErrorEstimation::cycleLogic_() {
         estimate.minos_low[j] *= scale[j];
         estimate.minos_high[j] *= scale[j];
     }
-    estimate_ = std::move(estimate);
-
-    this->logEstimate_();
-    return bestFitness(population());
+    for(std::size_t j = 0; j < estimate.better_point.size(); ++j) {
+        estimate.better_point[j] = at_zero[j] + (estimate.better_point[j] * scale[j]);
+    }
 }
 
 /******************************************************************************/
@@ -239,12 +263,17 @@ void GErrorEstimation::logEstimate_() const {
             ? std::format(" (only the diagonal: {} parameters > max_full_dimension)", n)
             : std::string()
     );
+    if(e.minimum_not_reached) {
+        text += "  NOT VALID AT THE MINIMUM: the best individual is not the minimum (see the "
+                "warning)\n";
+    }
     for(std::size_t j = 0; j < n; ++j) {
         text += std::format(
-            "  parameter {}: {:.8g} +/- {:.6g}",
+            "  parameter {}: {:.8g} +/- {:.6g}{}",
             j,
             e.parameters[j],
-            e.parameter_errors[j]
+            e.parameter_errors[j],
+            e.minimum_not_reached ? " (not at the minimum)" : ""
         );
         if(e.minos_valid) {
             text += std::format(" (MINOS -{:.6g} +{:.6g})", e.minos_low[j], e.minos_high[j]);
@@ -275,6 +304,82 @@ void GErrorEstimation::logEstimate_() const {
         e.n_evaluations
     );
     GEM_LOGGER << text << '\n' << GEM_LOGGING;
+
+    if(e.minimum_not_reached) {
+        std::string point;
+        for(const double x : e.better_point) {
+            point += std::format("{}{:.8g}", point.empty() ? "" : ", ", x);
+        }
+        GEM_LOGGER
+            << std::format(
+                   "The error estimation evaluated a point better than the best individual "
+                   "(fitness {:.10g} against {:.10g}, by {:.4g}):\n  ({})\nThe best individual "
+                   "is not the minimum, and its errors are not those of the minimum. Run the "
+                   "minimizer again from that point and estimate there.",
+                   e.better_value,
+                   e.f_min,
+                   e.f_min - e.better_value,
+                   point
+               )
+            << '\n'
+            << GEM_WARNING;
+    }
+}
+
+/******************************************************************************/
+/**
+ * @brief Writes the estimate to the file of the setting result_file as one JSON object (the
+ * directory is created, the file replaced as a whole): valid, up, f_min, parameters,
+ * parameter_errors, covariance_valid, covariance, correlations (empty without a covariance),
+ * condition_number, minos_valid, minos_low, minos_high, n_evaluations, minimum_not_reached,
+ * better_point and better_value -- the fields of GHesseErrorResult, in the user's units, and the
+ * correlation matrix computed from the covariance.
+ */
+void GErrorEstimation::writeResultFile_() const {
+    if(not settings_.result_file) {
+        return;
+    }
+    const GHesseErrorResult &e = estimate_;
+    const auto array = [](const std::vector<double> &v) {
+        return boost::json::array(v.begin(), v.end());
+    };
+    const auto matrix = [&array](const std::vector<std::vector<double>> &m) {
+        boost::json::array rows;
+        for(const auto &row : m) {
+            rows.emplace_back(array(row));
+        }
+        return rows;
+    };
+    std::vector<std::vector<double>> correlations = e.covariance;
+    for(std::size_t i = 0; i < correlations.size(); ++i) {
+        for(std::size_t j = 0; j < correlations[i].size(); ++j) {
+            correlations[i][j] =
+                e.covariance[i][j] / std::sqrt(e.covariance[i][i] * e.covariance[j][j]);
+        }
+    }
+    const boost::json::object document{
+        {"valid", e.valid},
+        {"up", e.up},
+        {"f_min", e.f_min},
+        {"parameters", array(e.parameters)},
+        {"parameter_errors", array(e.parameter_errors)},
+        {"covariance_valid", e.covariance_valid},
+        {"covariance", matrix(e.covariance)},
+        {"correlations", matrix(correlations)},
+        {"condition_number", e.condition_number},
+        {"minos_valid", e.minos_valid},
+        {"minos_low", array(e.minos_low)},
+        {"minos_high", array(e.minos_high)},
+        {"n_evaluations", e.n_evaluations},
+        {"minimum_not_reached", e.minimum_not_reached},
+        {"better_point", array(e.better_point)},
+        {"better_value", e.better_value}
+    };
+    const std::filesystem::path &file = *settings_.result_file;
+    if(file.has_parent_path()) {
+        std::filesystem::create_directories(file.parent_path());
+    }
+    Gem::Common::writeJsonFile(file, document);
 }
 
 /******************************************************************************/

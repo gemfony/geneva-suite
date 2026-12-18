@@ -35,6 +35,7 @@
 // Standard headers go here
 #include <array>
 #include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <string_view>
 #include <tuple>
@@ -88,6 +89,8 @@ struct GErrorEstimationSettings : GOptimizationAlgorithmSettings {
     double finite_step = 0.1;
     /// The dimension above which FULL and MINOS compute only the diagonal (> 0)
     std::size_t max_full_dimension = 64;
+    /// The JSON file the estimate is written to (not set: none)
+    std::optional<std::filesystem::path> result_file = "./records/errors.json";
     /// How slow, missing and failed evaluations are treated (the all-values preset)
     Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::allValues();
     //! [errors-settings]
@@ -128,6 +131,14 @@ struct GErrorEstimationSettings : GOptimizationAlgorithmSettings {
                     &S::max_full_dimension,
                     "The number of parameters above which FULL and MINOS compute\n"
                     "only the diagonal (a full Hessian costs 2n^2 evaluations)"
+                ),
+                setting(
+                    "result_file",
+                    &S::result_file,
+                    "null: none. The JSON file the estimate is written to (its directory is\n"
+                    "created): the parameters, their errors and MINOS bounds, the covariance and\n"
+                    "correlation matrices, the condition number, the evaluations, and whether a\n"
+                    "point better than the best individual was found (minimum_not_reached)"
                 ),
                 Gem::Common::settingBlock("submission", &S::submission)
             )
@@ -172,6 +183,18 @@ struct GErrorEstimationSettings : GOptimizationAlgorithmSettings {
  *
  * The population is not changed: the bests of the run are the ones handed in, and the probes are not
  * among them. A probe without a result ends the algorithm early (the estimate is then not made).
+ *
+ * The estimate is made at the best individual, wherever the algorithm before it stopped. If a point
+ * the estimate evaluates -- a probe, or a point of a MINOS profile -- is better than it beyond
+ * GHesseError::MINIMUM_TOLERANCE, the best individual is not the minimum: the result says so
+ * (minimum_not_reached, with that point and its value), the log warns and marks the errors as not
+ * valid at the minimum. The centre is not moved: run the minimizer again from that point (in code,
+ * with an individual set to it; on the command line, for example, -a cgd,errors with
+ * --start_individual) and estimate again.
+ *
+ * With the setting result_file (by default ./records/errors.json) the estimate is also written as
+ * JSON (writeResultFile_()); a new run removes the file of the run before it first, so that a run
+ * without an estimate leaves none.
  */
 class GErrorEstimation // NOLINT(cppcoreguidelines-special-member-functions)
   : public GOptimizationAlgorithmT<GErrorEstimation> {
@@ -260,8 +283,12 @@ private:
 
     /** @brief The options of GHesseError for the settings */
     [[nodiscard]] GHesseErrorOptions hesseOptions_() const;
+    /** @brief Converts an estimate made in the normalized coordinate to the user's units */
+    static void toUserUnits_(GHesseErrorResult &estimate, const Genome::GGenome &centre);
     /** @brief Writes the estimate to the log */
     void logEstimate_() const;
+    /** @brief Writes the estimate to the file of the setting result_file, if one is set */
+    void writeResultFile_() const;
 
     /***************************************************************************/
     // Data

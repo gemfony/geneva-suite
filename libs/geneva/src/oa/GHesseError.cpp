@@ -278,7 +278,8 @@ bool invertMatrix(
  *   (typically the algorithm's difference-quotient step)
  * @param opts Options controlling UP, full-covariance / MINOS computation and dimension limits
  * @return A GHesseErrorResult holding parameter errors, optional covariance and MINOS bounds,
- *         validity flags, condition number and the total number of evaluations performed
+ *         validity flags, condition number, the total number of evaluations performed, and whether
+ *         an evaluated point was better than @p x_min (minimum_not_reached)
  */
 GHesseErrorResult GHesseError::estimate(
     eval_fn_t const &eval_fn,
@@ -297,20 +298,40 @@ GHesseErrorResult GHesseError::estimate(
         return result; // invalid input
     }
 
+    // Every point the phases evaluate is compared with the point of the estimate: the best one shows
+    // whether that point is the minimum
+    result.better_value = f_min;
+    const eval_fn_t tracked = [&eval_fn, &result](std::vector<std::vector<double>> const &points) {
+        std::vector<double> values = eval_fn(points);
+        for(std::size_t k = 0; k < values.size() && k < points.size(); ++k) {
+            if(values[k] < result.better_value) {
+                result.better_value = values[k];
+                result.better_point = points[k];
+            }
+        }
+        return values;
+    };
+
     // --- diagonal of the Hessian (always; O(n) evaluations) -----------------------------------------
     std::vector<double> hessian_diag(n, 0.);
-    computeDiagonalHessian(result, eval_fn, x_min, f_min, step_sizes, opts, hessian_diag);
+    computeDiagonalHessian(result, tracked, x_min, f_min, step_sizes, opts, hessian_diag);
 
     // --- optional full Hessian -> covariance (small dimension only) ---------------------------------
     if(opts.full_covariance && n <= opts.max_full_dim && result.valid) {
-        computeCovariance(result, eval_fn, x_min, step_sizes, opts, hessian_diag);
+        computeCovariance(result, tracked, x_min, step_sizes, opts, hessian_diag);
     }
 
     // --- optional MINOS asymmetric errors (profiled, low dimension only) ----------------------------
     if(opts.minos && result.valid && n <= opts.max_full_dim) {
-        computeMinos(result, eval_fn, x_min, f_min, step_sizes, opts);
+        computeMinos(result, tracked, x_min, f_min, step_sizes, opts);
     }
 
+    const double tolerance = MINIMUM_TOLERANCE * std::max(std::abs(f_min), opts.up);
+    result.minimum_not_reached = f_min - result.better_value > tolerance;
+    if(not result.minimum_not_reached) {
+        result.better_point.clear();
+        result.better_value = f_min;
+    }
     return result;
 }
 

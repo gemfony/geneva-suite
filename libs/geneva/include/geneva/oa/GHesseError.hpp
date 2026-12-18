@@ -126,6 +126,16 @@ struct GHesseErrorResult {
     bool minos_valid = false;
     /** @brief The number of objective evaluations consumed. */
     std::size_t n_evaluations = 0;
+    /**
+     * @brief Whether a point the estimate evaluated (a curvature probe or a point of a MINOS profile)
+     * is better than the point of the estimate by more than MINIMUM_TOLERANCE: the point is then not
+     * the minimum, and the errors are those of the curvature there, not at the minimum
+     */
+    bool minimum_not_reached = false;
+    /** @brief With minimum_not_reached: the best point evaluated (empty otherwise) */
+    std::vector<double> better_point;
+    /** @brief With minimum_not_reached: the objective there (f_min otherwise) */
+    double better_value = 0.;
 
     /** @brief Two results with equal fields are equal @return Whether they are */
     bool operator==(const GHesseErrorResult &) const = default;
@@ -149,6 +159,9 @@ void gem_archive_serialize(archive_type &ar, GHesseErrorResult &r) {
     ar &Gem::Weft::makeNvp("minos_high", r.minos_high);
     ar &Gem::Weft::makeNvp("minos_valid", r.minos_valid);
     ar &Gem::Weft::makeNvp("n_evaluations", r.n_evaluations);
+    ar &Gem::Weft::makeNvp("minimum_not_reached", r.minimum_not_reached);
+    ar &Gem::Weft::makeNvp("better_point", r.better_point);
+    ar &Gem::Weft::makeNvp("better_value", r.better_value);
 }
 
 /******************************************************************************/
@@ -183,6 +196,15 @@ public:
         std::function<std::vector<double>(const std::vector<std::vector<double>> &)>;
 //! [hesse-estimate#1]
     // clang-format on
+
+    /**
+     * @brief How much better than the point of the estimate a point it evaluates must be to show
+     * that the point is not the minimum: this fraction of the larger of |f_min| and UP. A drop of d
+     * below the minimum's value is an offset of about sqrt(2 d / UP) errors, so 1e-6 UP is a
+     * thousandth of an error -- below it the errors do not change; the part of |f_min| keeps the
+     * rounding of a large objective from counting.
+     */
+    static constexpr double MINIMUM_TOLERANCE = 1e-6;
 
     /***************************************************************************/
     /**

@@ -86,6 +86,7 @@ GErrorEstimation.json: n_record_best_individuals integer
 GErrorEstimation.json: on_unresolved enum END_ALGORITHM|END_RUN
 GErrorEstimation.json: quality_threshold null
 GErrorEstimation.json: report_interval integer
+GErrorEstimation.json: result_file string
 GErrorEstimation.json: submission.keep_late_returns bool
 GErrorEstimation.json: submission.max_copies integer
 GErrorEstimation.json: submission.max_failed_retries integer

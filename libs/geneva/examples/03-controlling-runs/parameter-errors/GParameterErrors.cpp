@@ -138,6 +138,12 @@ int optimize(GOptimizer &go) {
             std::cout << "No covariance could be estimated\n";
             return 1;
         }
+        if(e.minimum_not_reached) {
+            // The errors are those of a point beside the minimum: run the minimizer again from
+            // e.better_point and estimate there
+            std::cout << "The best individual is not the minimum\n";
+            return 1;
+        }
         const double rho = e.covariance[0][1] / (e.parameter_errors[0] * e.parameter_errors[1]);
         std::cout << std::format(
             "A   = {:.4f} +/- {:.4f}\ntau = {:.4f} +/- {:.4f}\ncorrelation {:.3f}, chi^2 {:.2f}\n",

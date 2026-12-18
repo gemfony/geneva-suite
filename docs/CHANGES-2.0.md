@@ -1467,10 +1467,14 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   start population), measures the curvature there through the process's consumer and gives the
   MINUIT-style HESSE errors, the covariance and the MINOS bounds in the user's units
   (`errorEstimate()` after the run, a `GHesseErrorResult`; in a chain the algorithm is reached through
-  `GOptimizer::getRegisteredAlgorithms()`), and writes them to the log. Run it after any algorithm:
-  `-a ea,cgd,errors`. Its configuration file `GErrorEstimation.json` holds `mode` (`DIAGONAL`, `FULL`
-  -- the default --, `MINOS`), `error_definition` (UP), `finite_step` (the curvature step, 0.1 per mill
-  of the range) and `max_full_dimension`. *Migration (from 2.0.0-beta1)*: conjugate gradient descent
+  `GOptimizer::getRegisteredAlgorithms()`), and writes them to the log and to a JSON file
+  (`result_file`, by default `./records/errors.json`). Run it after any algorithm: `-a ea,cgd,errors`.
+  If a point it evaluates -- a probe, a point of a MINOS profile -- is better than the best individual,
+  that individual is not the minimum: the result says so (`minimum_not_reached`, `better_point`,
+  `better_value`), the log warns, and the minimizer should run again from that point. Its
+  configuration file `GErrorEstimation.json` holds `mode` (`DIAGONAL`, `FULL` -- the default --,
+  `MINOS`), `error_definition` (UP), `finite_step` (the curvature step, 0.1 per mill of the range),
+  `max_full_dimension` and `result_file`. *Migration (from 2.0.0-beta1)*: conjugate gradient descent
   has no error estimate any more -- its keys `error_estimation` and `error_definition` are refused with
   a message that names `errors` (`registerRetiredKey()` of `GParserBuilder` is how a key that went
   elsewhere is refused), `lastErrorEstimate()` and `ErrorEstimationMode::NONE` are gone, and

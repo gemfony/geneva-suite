@@ -49,8 +49,12 @@
 
 #include <boost/json/parse.hpp>
 
+#include "common/GJsonIO.hpp"
+#include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
+#include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GTestSupport.hpp"
+#include "geneva/GFaultInjector.hpp"
 #include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
@@ -100,6 +104,7 @@ std::shared_ptr<OA::GErrorEstimation> errorsOf(OA::ErrorEstimationMode mode, dou
     errors->settings().mode = mode;
     errors->settings().error_definition = up;
     errors->settings().report_interval = 0;
+    errors->settings().result_file.reset(); // the shards of the suite share a working directory
     return errors;
 }
 
@@ -321,4 +326,130 @@ TEST_CASE("The checkpoint of the error estimation holds its estimate", "[oa][err
     resumed.optimize(resumed.iteration() + 1);
     CHECK(resumed.errorEstimate() == errors->errorEstimate());
     Fs::remove_all(directory);
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "The error estimation says when the best individual it is given is not the minimum",
+    "[oa][errors]"
+) {
+    // After a short evolutionary algorithm the best individual lies beside the minimum of the
+    // sphere: a probe of the full Hessian is better, and the result names it, with its value (the
+    // sphere there), and the log warns. After a converged gradient descent no probe and no point of a
+    // MINOS profile is better beyond the tolerance. A red means that an estimate at a point that is
+    // not the minimum is given as if it were.
+    using EM = OA::ErrorEstimationMode;
+    const auto log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    auto const short_ea = sphereEA();
+    short_ea->settings().max_iterations = 3;
+    auto const after_ea = errorsOf(EM::FULL);
+    REQUIRE(runChain(short_ea, after_ea));
+    GEM_LOGGER.resetLogTargets();
+    const auto &e = after_ea->errorEstimate();
+    REQUIRE(e.valid);
+    CHECK(e.minimum_not_reached);
+    REQUIRE(e.better_point.size() == N_SPHERE);
+    CHECK(e.better_value < e.f_min);
+    double sphere = 0.;
+    for(double const x : e.better_point) {
+        sphere += x * x;
+    }
+    CHECK(std::abs(sphere - e.better_value) < 1e-9 * (1. + e.better_value));
+    CHECK(log->messagesWith({"evaluated a point better than the best individual"}).size() == 1);
+    CHECK(log->messagesWith({"NOT VALID AT THE MINIMUM"}).size() == 1);
+
+    for(EM const mode : {EM::FULL, EM::MINOS}) {
+        CAPTURE(mode);
+        auto const after_cgd = errorsOf(mode);
+        REQUIRE(runChain(sphereCGD(), after_cgd));
+        CHECK_FALSE(after_cgd->errorEstimate().minimum_not_reached);
+        CHECK(after_cgd->errorEstimate().better_point.empty());
+        CHECK(after_cgd->errorEstimate().better_value == after_cgd->errorEstimate().f_min);
+    }
+}
+
+/******************************************************************************/
+
+namespace {
+/** @brief Fails every evaluation */
+class GFailEvery final : public Gem::Geneva::GFaultInjector {
+public:
+    Fault evaluate(const Genome::GGenome & /*item*/, Gem::Hap::GRandomBase & /*gr*/) override {
+        return Fault::FLAG_ERROR;
+    }
+};
+} /* anonymous namespace */
+
+TEST_CASE("The error estimation writes its estimate to its result file", "[oa][errors]") {
+    // The file holds every field of the estimate and reads back to it, with the correlations of
+    // the covariance; a run without an estimate removes the file of the run before. A red means
+    // that a command-line user reads other numbers than a program, or an old estimate.
+    namespace Fs = std::filesystem;
+    const Fs::path file =
+        Gem::Common::Testing::processScratchPath("geneva-errors-result") / "out" / "errors.json";
+    Fs::remove_all(file.parent_path());
+    auto const errors = errorsOf(OA::ErrorEstimationMode::MINOS);
+    errors->settings().result_file = file;
+    REQUIRE(runChain(sphereEA(), errors));
+    const auto &e = errors->errorEstimate();
+    REQUIRE(Fs::exists(file));
+
+    const auto doc = Gem::Common::parseJsonFile(file).as_object();
+    const auto vector = [&doc](const char *key) {
+        std::vector<double> v;
+        for(const auto &x : doc.at(key).as_array()) {
+            v.push_back(x.to_number<double>());
+        }
+        return v;
+    };
+    const auto matrix = [&doc](const char *key) {
+        std::vector<std::vector<double>> m;
+        for(const auto &row : doc.at(key).as_array()) {
+            m.emplace_back();
+            for(const auto &x : row.as_array()) {
+                m.back().push_back(x.to_number<double>());
+            }
+        }
+        return m;
+    };
+    CHECK(doc.at("valid").as_bool() == e.valid);
+    CHECK(doc.at("up").to_number<double>() == e.up);
+    CHECK(doc.at("f_min").to_number<double>() == e.f_min);
+    CHECK(vector("parameters") == e.parameters);
+    CHECK(vector("parameter_errors") == e.parameter_errors);
+    CHECK(doc.at("covariance_valid").as_bool() == e.covariance_valid);
+    CHECK(matrix("covariance") == e.covariance);
+    CHECK(doc.at("condition_number").to_number<double>() == e.condition_number);
+    CHECK(doc.at("minos_valid").as_bool() == e.minos_valid);
+    CHECK(vector("minos_low") == e.minos_low);
+    CHECK(vector("minos_high") == e.minos_high);
+    CHECK(doc.at("n_evaluations").to_number<std::size_t>() == e.n_evaluations);
+    CHECK(doc.at("minimum_not_reached").as_bool() == e.minimum_not_reached);
+    CHECK(vector("better_point") == e.better_point);
+    CHECK(doc.at("better_value").to_number<double>() == e.better_value);
+    const auto correlations = matrix("correlations");
+    REQUIRE(correlations.size() == N_SPHERE);
+    for(std::size_t i = 0; i < N_SPHERE; ++i) {
+        for(std::size_t j = 0; j < N_SPHERE; ++j) {
+            CHECK(
+                std::abs(
+                    correlations[i][j] -
+                    e.covariance[i][j] / std::sqrt(e.covariance[i][i] * e.covariance[j][j])
+                ) < 1e-15
+            );
+        }
+    }
+
+    // Every evaluation fails: the run ends early without an estimate, and the old file is gone
+    auto const failing = errorsOf(OA::ErrorEstimationMode::DIAGONAL);
+    failing->settings().result_file = file;
+    failing->push_back(std::make_unique<GErrorSphere>());
+    Gem::Geneva::GFaultInjectorRegistry::set(std::make_unique<GFailEvery>());
+    failing->optimize();
+    Gem::Geneva::GFaultInjectorRegistry::clear();
+    CHECK_FALSE(failing->errorEstimate().valid);
+    CHECK_FALSE(Fs::exists(file));
+    Fs::remove_all(file.parent_path().parent_path());
 }

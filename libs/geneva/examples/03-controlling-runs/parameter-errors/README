@@ -17,12 +17,17 @@ error estimation ("errors") searches nothing: it measures the curvature of chi^2
 around the best individual it is handed and gives the MINUIT-style errors (HESSE),
 the covariance and, if asked for, the asymmetric MINOS errors, in the units of the
 parameters. Its probes are evaluated through the consumer of the run, like any
-evaluation. The result is written to the log, and the program reads it from the
-algorithm after the run (errorEstimate()) and prints it.
+evaluation. The result is written to the log and to ./records/errors.json, and the
+program reads it from the algorithm after the run (errorEstimate()) and prints it.
+
+If a point the estimate evaluates is better than the best individual it was handed,
+that individual is not the minimum: the result says so (minimum_not_reached, with
+the better point and its value), the log warns, and the errors are not those of the
+minimum. Run the minimizer again from that point and estimate there.
 
 Its settings are in ./config/GErrorEstimation.json: mode (DIAGONAL, FULL, MINOS),
 error_definition (1 for a chi^2 as here, 0.5 for a negative log-likelihood),
-finite_step and max_full_dimension.
+finite_step, max_full_dimension and result_file (null: no file).
 
 Run it with
 
