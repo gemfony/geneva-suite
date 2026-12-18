@@ -7691,9 +7691,10 @@ TEST_CASE(
     pop->settings().emit_termination_reason = false;
     pop->push_back(GSphereOA().clone());
     CHECK_NOTHROW(pop->optimize());
+    const std::size_t n_failed = watch->nFailed(); // read before clearing: the registry owns it
     Gem::Geneva::GFaultInjectorRegistry::clear();
 
-    CHECK(watch->nFailed() == 2); // the case was really met
+    CHECK(n_failed == 2); // the case was really met
     CHECK(pop->size() == 12);
     for(std::size_t n = 0; n < 3; ++n) {
         CAPTURE(n);

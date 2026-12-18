@@ -63,6 +63,7 @@
 
 using namespace Gem::Common;
 using Gem::Weft::Testing::allocationControl;
+using Gem::Weft::Testing::setAllocationCounting;
 
 // ---------------------------------------------------------------------------
 // Concrete Geneva-style class. Inherits from GCommonInterfaceT<Self> (CRTP)
@@ -177,15 +178,15 @@ TEST_CASE(
     GTestObj const src(5);
 
     std::size_t before = allocationControl().counted;
-    allocationControl().counting = true;
+    setAllocationCounting(true);
     auto plain = src.clone();
-    allocationControl().counting = false;
+    setAllocationCounting(false);
     const std::size_t of_clone = allocationControl().counted - before;
 
     before = allocationControl().counted;
-    allocationControl().counting = true;
+    setAllocationCounting(true);
     auto converted = src.clone<GTestObj>();
-    allocationControl().counting = false;
+    setAllocationCounting(false);
     const std::size_t of_converting_clone = allocationControl().counted - before;
 
     REQUIRE(plain);

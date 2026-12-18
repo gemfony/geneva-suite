@@ -61,6 +61,7 @@
 using namespace Gem::Common;
 using Gem::Weft::Testing::allocationControl;
 using Gem::Weft::Testing::GAllocationControl;
+using Gem::Weft::Testing::setAllocationControl;
 
 // ---------------------------------------------------------------------------
 // Tiny GArchive-serializable payload type used to exercise the
@@ -255,10 +256,10 @@ TEST_CASE(
     const std::size_t size = archiveToString("payload", large, SerializationMode::BINARY).size();
     REQUIRE(size > 100000 * sizeof(double));
 
-    allocationControl() = GAllocationControl{.counting = true, .min_size = size};
+    setAllocationControl(GAllocationControl{.counting = true, .min_size = size});
     const std::string text = archiveToString("payload", large, SerializationMode::BINARY);
     const std::size_t counted = allocationControl().counted;
-    allocationControl() = GAllocationControl{};
+    setAllocationControl(GAllocationControl{});
 
     CHECK(text.size() == size);
     CHECK(counted == 1);
