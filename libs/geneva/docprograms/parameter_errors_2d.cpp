@@ -33,17 +33,20 @@
  * A decay A exp(-t / tau) is fitted to eight measurements drawn once with a fixed seed: its chi^2 is
  * the objective, its two parameters are correlated, and with so few points chi^2 is not quite a
  * parabola. A conjugate gradient descent finds the minimum, and the error estimation ("errors", in
- * the mode MINOS) measures the errors there. One figure shows, in the plane of the two parameters:
+ * the mode MINOS) measures the errors there, checks its quadratic model along the axes of the error
+ * ellipse and computes the profile contours of the two parameters. One figure shows, in the plane of
+ * the two parameters:
  *
  *   - the landscape by its contours chi^2 = chi^2_min + k UP, k = 4 and 9,
  *   - the best fit as a black star,
+ *   - the true contour chi^2 = chi^2_min + UP,
  *   - the HESSE error ellipse: where the parabola of the measured covariance rises by UP,
- *   - the true contour chi^2 = chi^2_min + UP; every contour is found from values of chi^2 by
- *     bisection along rays from the best fit,
  *   - the MINOS intervals of A and of tau as lines through the best fit.
  *
- * The ellipse and the contour differ where chi^2 is not a parabola; the MINOS bounds are the extremes
- * of the contour along each axis, which the program checks for A.
+ * All three contours are the algorithm's (contour_pairs, levels 1, 4 and 9). The ellipse and the true
+ * contour differ where chi^2 is not a parabola; the MINOS bounds are the extremes of the true contour
+ * along each axis, and the ellipse check passes or fails as chi^2 at the ends of its axes says: the
+ * program checks both.
  *
  * The programme writes a ROOT macro, parameter-errors-2d.C; the manual's `make figures` target
  * renders it. It is registered as a test.
@@ -54,7 +57,6 @@
  */
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -86,8 +88,12 @@ namespace {
 
 /// The error definition: chi^2 rises by 1 at one standard deviation
 constexpr double UP = 1.;
-/// The points of the ellipse and the rays of the contours
-constexpr std::size_t N_ANGLES = 1440;
+/**
+ * The points of each contour of the algorithm and of the drawn HESSE ellipse: every five degrees of the
+ * ellipse. Not more: ROOT's PNG output starts the pattern of a dashed line anew on every segment, so a
+ * dashed curve of many short segments looks solid there (its PDF output keeps the pattern)
+ */
+constexpr std::size_t N_ANGLES = 72;
 
 /**
  * @brief Eight measurements of A exp(-t / tau) with A = 10, tau = 2 at t = 0.5, 1, ..., 4, each with
@@ -142,35 +148,6 @@ protected:
     }
 };
 
-/**
- * @brief The point along a direction from the best fit at which chi^2 reaches chi^2_min + rise, by
- * bisection of chi^2 itself
- * @param e The estimate @param dir The direction (unit length in units of the errors)
- * @param rise The rise of chi^2 above its minimum
- * @return The point of the contour
- */
-std::array<double, 2>
-contourPoint(const OA::GHesseErrorResult &e, const std::array<double, 2> &dir, double rise) {
-    const double target = e.f_min + rise;
-    const auto at = [&](double r) {
-        return std::array<double, 2>{
-            e.parameters[0] + (r * dir[0] * e.parameter_errors[0]),
-            e.parameters[1] + (r * dir[1] * e.parameter_errors[1])
-        };
-    };
-    double inside = 0.;
-    double outside = 1.;
-    while(chi2(at(outside)[0], at(outside)[1]) < target) {
-        inside = outside;
-        outside *= 2.;
-    }
-    for(std::size_t it = 0; it < 60; ++it) {
-        const double mid = 0.5 * (inside + outside);
-        (chi2(at(mid)[0], at(mid)[1]) < target ? inside : outside) = mid;
-    }
-    return at(0.5 * (inside + outside));
-}
-
 } // anonymous namespace
 
 /******************************************************************************/
@@ -194,6 +171,11 @@ int main() {
     auto const errors = std::make_shared<OA::GErrorEstimation>();
     errors->settings().mode = OA::ErrorEstimationMode::MINOS;
     errors->settings().error_definition = UP;
+    // The quadratic model is checked; the profile contours of (A, tau) at 1, 4 and 9 UP computed
+    errors->settings().ellipse_check = true;
+    errors->settings().contour_pairs = {"0,1"};
+    errors->settings().contour_levels = {1., 4., 9.};
+    errors->settings().contour_points = N_ANGLES;
     errors->settings().report_interval = 0;
     errors->settings().result_file.reset(); // the figure is the output here
 
@@ -204,9 +186,19 @@ int main() {
     go.optimize();
     const OA::GHesseErrorResult &e = errors->errorEstimate();
     //! [errors-2d-chain]
-    if(not e.covariance_valid || not e.minos_valid || e.minimum_not_reached) {
+    if(not e.covariance_valid || not e.minos_valid || e.minimum_not_reached ||
+       e.contours.size() != 3) {
         std::cerr << "parameter_errors_2d: the estimate is not valid: " << e.problem << '\n';
         return 1;
+    }
+    for(const auto &c : e.contours) {
+        for(const auto status : c.status) {
+            if(status != OA::MinosStatus::CROSSED && status != OA::MinosStatus::AT_LIMIT) {
+                std::cerr << "parameter_errors_2d: a point of the contour at " << c.level
+                          << " UP was not found\n";
+                return 1;
+            }
+        }
     }
     const double a = e.parameters[0];
     const double tau = e.parameters[1];
@@ -214,35 +206,33 @@ int main() {
     const double st = e.parameter_errors[1];
 
     // ---------------------------------------------------------------------------------------
-    // The figure: one pad in the plane of the two parameters. The landscape is drawn by its
-    // contours chi^2 = chi^2_min + k UP for k = 1, 4 and 9 (one, two and three errors of a single
-    // parameter), the outermost framing the pad; onto them go the HESSE ellipse, the MINOS intervals
-    // and the best fit.
+    // The figure: one pad in the plane of the two parameters. The landscape is drawn by the
+    // algorithm's contours chi^2 = chi^2_min + k UP for k = 4 and 9 (two and three errors of a single
+    // parameter), the outermost framing the pad; onto them go the true contour at UP, the HESSE
+    // ellipse, the MINOS intervals and the best fit.
     const std::string title = "Errors of a fit: HESSE ellipse, contours, MINOS intervals";
     GDataLog log(title, 1, 1);
     log.setShowCanvasLabel(false);
 
     //! [errors-2d-figure]
-    // A pad gives its graphs the colours of their places (blue, red, green, magenta, cyan, dark
-    // blue): the places are chosen so that the two MINOS lines and the contour of the errors stand
-    // apart from the contours of the landscape.
-    const auto curve = [](std::string name, LineStyle style, std::uint32_t width) {
+    // Each curve has a colour of its own; the series are declared in the order of the legend
+    const auto curve = [](std::string name, Color colour, LineStyle style, std::uint32_t width) {
         GPlotSpec spec(PlotKind::GRAPH_2D);
         spec.name = std::move(name);
         spec.columns = {"x", "y"};
         spec.plot_mode = GraphPlotMode::CURVE;
+        spec.line_colour = colour;
         spec.line_style = style;
         spec.line_width = width;
         return spec;
     };
-    GPlotSpec outer = curve("#Delta#chi^{2} = 9", LineStyle::STRAIGHT, 1);
+    GPlotSpec outer = curve("#Delta#chi^{2} = 9", Color::GREY, LineStyle::LONG_DASHED, 2);
+    outer.drawing_args = "AL"; // a line without markers, as the overlays
     outer.pad_title = title;
     outer.x_label = "A";
     outer.y_label = "#tau";
-    // The contours run from the top left to the bottom right and leave no corner free: the legend
-    // gets a band of its own above them
-    outer.legend = LegendPosition::TOP_RIGHT;
-    outer.legend_room = true;
+    // The contours leave no corner of the frame free: the legend lies beside it
+    outer.legend = LegendPosition::OUTSIDE_RIGHT;
     // The best fit: a black star on the pad
     outer.markers.push_back(
         PlotMarker{
@@ -258,24 +248,32 @@ int main() {
         spec.drawing_args = "L,same";
         return log.overlaySeries(outer_id, std::move(spec));
     };
-    const auto minos_a_id = overlay(curve("MINOS interval of A", LineStyle::STRAIGHT, 4));
-    const auto contour_id =
-        overlay(curve("#Delta#chi^{2} = UP: the true contour", LineStyle::STRAIGHT, 3));
-    const auto minos_tau_id = overlay(curve("MINOS interval of #tau", LineStyle::STRAIGHT, 4));
+    const auto middle_id =
+        overlay(curve("#Delta#chi^{2} = 4", Color::GREY, LineStyle::STRAIGHT, 2));
+    const auto contour_id = overlay(
+        curve("#Delta#chi^{2} = UP: the true contour", Color::DARK_GREEN, LineStyle::STRAIGHT, 3)
+    );
     const auto ellipse_id =
-        overlay(curve("HESSE: the covariance ellipse", LineStyle::SHORT_DASHED, 3));
-    const auto middle_id = overlay(curve("#Delta#chi^{2} = 4", LineStyle::STRAIGHT, 1));
+        overlay(curve("HESSE: the covariance ellipse", Color::ORANGE, LineStyle::SHORT_DASHED, 3));
+    const auto minos_a_id =
+        overlay(curve("MINOS interval of A", Color::RED, LineStyle::STRAIGHT, 4));
+    const auto minos_tau_id =
+        overlay(curve("MINOS interval of #tau", Color::BLUE, LineStyle::STRAIGHT, 4));
     //! [errors-2d-figure]
 
-    for(std::size_t k = 0; k <= N_ANGLES; ++k) {
-        const double phi =
-            2. * std::numbers::pi * static_cast<double>(k) / static_cast<double>(N_ANGLES);
-        const std::array<double, 2> dir{std::cos(phi), std::sin(phi)};
-        const auto p9 = contourPoint(e, dir, 9. * UP);
-        const auto p4 = contourPoint(e, dir, 4. * UP);
-        log.append(outer_id, p9[0], p9[1]);
-        log.append(middle_id, p4[0], p4[1]);
-    }
+    //! [errors-2d-contour]
+    // The contours of the algorithm, in the order of their levels (1, 4, 9 UP), each closed: at
+    // every point the other parameters are minimized again (with two parameters, there are none)
+    const auto draw = [&log](const OA::ParameterContour &c, auto id) {
+        for(std::size_t k = 0; k < c.first_values.size(); ++k) {
+            log.append(id, c.first_values[k], c.second_values[k]);
+        }
+    };
+    const OA::ParameterContour &contour = e.contours[0];
+    draw(contour, contour_id);
+    draw(e.contours[1], middle_id);
+    draw(e.contours[2], outer_id);
+    //! [errors-2d-contour]
 
     //! [errors-2d-ellipse]
     // The HESSE ellipse: the points x with (x - x_min)^T V^-1 (x - x_min) = 1, i.e. x_min + L c
@@ -296,20 +294,6 @@ int main() {
     }
     //! [errors-2d-ellipse]
 
-    //! [errors-2d-contour]
-    // The true contour: along each ray from the best fit, where chi^2 itself reaches chi^2_min + UP
-    double contour_max_a = a;
-    double contour_min_a = a;
-    for(std::size_t k = 0; k <= N_ANGLES; ++k) {
-        const double phi =
-            2. * std::numbers::pi * static_cast<double>(k) / static_cast<double>(N_ANGLES);
-        const auto p = contourPoint(e, {std::cos(phi), std::sin(phi)}, UP);
-        log.append(contour_id, p[0], p[1]);
-        contour_max_a = std::max(contour_max_a, p[0]);
-        contour_min_a = std::min(contour_min_a, p[0]);
-    }
-    //! [errors-2d-contour]
-
     //! [errors-2d-minos]
     // The MINOS intervals: from the best fit down by minos_low and up by minos_high, along an axis
     log.append(minos_a_id, a - e.minos_low[0], tau);
@@ -326,15 +310,36 @@ int main() {
               << '\n'
               << "parameter_errors_2d: wrote parameter-errors-2d.C\n";
 
-    // The MINOS bounds of A are the extremes of the contour along A (the profile of A reaches UP
-    // where the contour is tangent to a line of constant A); the rays sample the contour every quarter degree,
-    // so they find its extremes to a small part of an error.
+    // The MINOS bounds of A are the extremes of the true contour along A (the profile of A reaches
+    // UP where the contour is tangent to a line of constant A); its points lie every five degrees of
+    // the ellipse, so they find its extremes to about a thousandth of an error.
+    const auto [contour_min_a, contour_max_a] = std::ranges::minmax(contour.first_values);
     const bool high_ok = std::abs(contour_max_a - (a + e.minos_high[0])) < 0.01 * sa;
     const bool low_ok = std::abs(contour_min_a - (a - e.minos_low[0])) < 0.01 * sa;
     if(not high_ok || not low_ok) {
         std::cerr
             << "parameter_errors_2d: the MINOS bounds of A are not the extremes of the contour ("
             << contour_min_a << ", " << contour_max_a << ")\n";
+        return 1;
+    }
+
+    // The ellipse check passes exactly when chi^2 itself, at the ends of the axes it reports, rises
+    // by UP within its tolerance
+    double deviation = 0.;
+    for(const auto &axis : e.ellipse_axes) {
+        const auto &d = axis.displacement;
+        for(const double sign : {-1., 1.}) {
+            const double rise = (chi2(a + (sign * d[0]), tau + (sign * d[1])) - e.f_min) / UP;
+            deviation = std::max(deviation, std::abs(rise - 1.));
+        }
+    }
+    std::cout << "parameter_errors_2d: the ellipse check "
+              << (e.ellipse_holds ? "holds" : "does not hold") << ", largest deviation "
+              << e.ellipse_max_deviation << " of UP\n";
+    if(e.ellipse_axes.size() != 2 || std::abs(deviation - e.ellipse_max_deviation) > 1e-9 ||
+       e.ellipse_holds != (deviation <= errors->settings().ellipse_tolerance)) {
+        std::cerr << "parameter_errors_2d: the ellipse check (" << e.ellipse_max_deviation
+                  << ") disagrees with chi^2 at the ends of its axes (" << deviation << ")\n";
         return 1;
     }
     return 0;

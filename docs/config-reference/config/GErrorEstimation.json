@@ -222,6 +222,53 @@
         "default": "./records/errors.json",
         "value": "./records/errors.json"
     },
+    "ellipse_check": {
+        "comment": [
+            "Whether the quadratic model behind the errors is checked: at both ends of",
+            "each axis of the error ellipsoid, where the model predicts a rise of UP,",
+            "the objective is evaluated (2n evaluations; an end outside a range is not)"
+        ],
+        "default": false,
+        "value": false
+    },
+    "ellipse_tolerance": {
+        "comment": [
+            "The largest deviation of a measured rise from UP, as a fraction of UP, for",
+            "which the quadratic model holds (along an axis the error scales with",
+            "1/sqrt(rise): 0.1 moves it by at most about 5 %)"
+        ],
+        "default": 1E-1,
+        "value": 1E-1
+    },
+    "contour_pairs": {
+        "comment": [
+            "The pairs of parameters whose profile contours are computed, each \"i,j\"",
+            "with the indices of the parameters as the result lists them (FULL or",
+            "MINOS). Each point re-minimizes all other parameters: a contour costs its",
+            "points times about 40 such minimizations"
+        ],
+        "default": [],
+        "value": []
+    },
+    "contour_levels": {
+        "comment": [
+            "The levels of the contours, as multiples of UP (1, 4, 9: one, two and",
+            "three errors of a single parameter)"
+        ],
+        "default": [
+            1E0
+        ],
+        "value": [
+            1E0
+        ]
+    },
+    "contour_points": {
+        "comment": [
+            "The points of each contour, at equal angles of the error ellipse"
+        ],
+        "default": 36,
+        "value": 36
+    },
     "submission": {
         "min_returned_share": {
             "comment": [

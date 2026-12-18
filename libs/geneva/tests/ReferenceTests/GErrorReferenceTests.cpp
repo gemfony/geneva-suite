@@ -54,6 +54,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -472,6 +473,158 @@ protected:
 };
 
 /******************************************************************************/
+// (c) The line of (a) with the range of a ending half an error above its least-squares value
+
+/** @brief The upper end of the range of a: the least-squares a plus half its error @return It */
+double cutLineLimit() {
+    const auto [solution, covariance] = lineSolution(lineData());
+    return solution[0] + (0.5 * std::sqrt(covariance[0][0]));
+}
+
+/** @brief chi^2 of the line of (a) in (a, b) on [-10, cutLineLimit()) x [-5, 5) */
+class GReferenceCutLineFit final : public Genome::GGenomeT<GReferenceCutLineFit> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "GReferenceCutLineFit";
+
+    GReferenceCutLineFit() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(1, Genome::Bounds{-10., cutLineLimit()}).init(0.);
+        b.add<double>(1, Genome::Bounds{-5., 5.}).init(0.);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        const auto [a, b] = this->parameterValues<double, 2>();
+        return {lineChi2(lineData(), a, b)};
+    }
+};
+
+/******************************************************************************/
+// (e) chi^2 of a decay on a background, A exp(-t / tau) + B, three parameters
+
+/** @brief chi^2 of the decay of (b) on a background B: its data plus 1 @return chi^2 */
+double backgroundChi2(double amplitude, double tau, double background) {
+    const PointData &d = decayData();
+    double chi2 = 0.;
+    for(std::size_t i = 0; i < d.x.size(); ++i) {
+        const double r =
+            (d.y[i] + 1. - (amplitude * std::exp(-d.x[i] / tau)) - background) / d.sigma[i];
+        chi2 += r * r;
+    }
+    return chi2;
+}
+
+/**
+ * @brief The profile of backgroundChi2() in (A, B): its minimum over tau, by golden section on
+ * [0.5, 10] (chi^2 is unimodal in tau there for the values of a contour)
+ * @return The minimum
+ */
+double backgroundProfile(double amplitude, double background) {
+    double lo = 0.5;
+    double hi = 10.;
+    const double ratio = (std::sqrt(5.) - 1.) / 2.;
+    for(std::size_t it = 0; it < 200; ++it) {
+        const double m1 = hi - (ratio * (hi - lo));
+        const double m2 = lo + (ratio * (hi - lo));
+        if(backgroundChi2(amplitude, m1, background) < backgroundChi2(amplitude, m2, background)) {
+            hi = m2;
+        }
+        else {
+            lo = m1;
+        }
+    }
+    return backgroundChi2(amplitude, 0.5 * (lo + hi), background);
+}
+
+/** @brief chi^2 of the decay on a background in (A, tau, B) on [0.5, 30) x [0.5, 10) x [-5, 5) */
+class GReferenceBackgroundFit final : public Genome::GGenomeT<GReferenceBackgroundFit> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "GReferenceBackgroundFit";
+
+    GReferenceBackgroundFit() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(1, Genome::Bounds{0.5, 30.}).init(5.);
+        b.add<double>(1, Genome::Bounds{0.5, 10.}).init(1.);
+        b.add<double>(1, Genome::Bounds{-5., 5.}).init(0.);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        const auto [amplitude, tau, background] = this->parameterValues<double, 3>();
+        return {backgroundChi2(amplitude, tau, background)};
+    }
+};
+
+/******************************************************************************/
+// The checks of the ellipse check and of the contours
+
+/**
+ * @brief Checks the ellipse check of an estimate of two parameters against the objective: each end of
+ * an axis lies on the ellipse of the estimate's covariance (d^T V^-1 d = 1), and its rise is the
+ * objective's there
+ * @param e The estimate @param f The objective @param tolerance The tolerance of the rise
+ */
+void checkEllipseAgainst(
+    const OA::GHesseErrorResult &e,
+    const std::function<double(double, double)> &f,
+    double tolerance
+) {
+    REQUIRE(e.ellipse_from_covariance);
+    REQUIRE(e.ellipse_axes.size() == 2);
+    const Matrix2 v_inv = inverse(
+        {{{e.covariance[0][0], e.covariance[0][1]}, {e.covariance[1][0], e.covariance[1][1]}}}
+    );
+    double deviation = 0.;
+    for(const auto &axis : e.ellipse_axes) {
+        const auto &d = axis.displacement;
+        const double q = (d[0] * v_inv[0][0] * d[0]) + (2. * d[0] * v_inv[0][1] * d[1]) +
+                         (d[1] * v_inv[1][1] * d[1]);
+        CHECK(std::abs(q - 1.) < 1e-9);
+        for(const bool high : {false, true}) {
+            const double sign = high ? 1. : -1.;
+            REQUIRE((high ? axis.status_high : axis.status_low) == OA::EllipseEndStatus::MEASURED);
+            const double rise = high ? axis.rise_high : axis.rise_low;
+            const double expected =
+                (f(e.parameters[0] + (sign * d[0]), e.parameters[1] + (sign * d[1])) - e.f_min) /
+                e.up;
+            CAPTURE(rise, expected);
+            CHECK(std::abs(rise - expected) < tolerance);
+            deviation = std::max(deviation, std::abs(rise - 1.));
+        }
+    }
+    CHECK(std::abs(e.ellipse_max_deviation - deviation) < 1e-12);
+}
+
+/**
+ * @brief Checks that the extremes of a contour of the parameters (0, 1) at level 1 are the MINOS
+ * bounds: the profile of a parameter reaches UP where the contour is tangent to a line on which it is
+ * constant
+ * @param e The estimate @param c The contour @param tolerance In errors of each parameter
+ */
+void checkExtremesAreMinos(
+    const OA::GHesseErrorResult &e,
+    const OA::ParameterContour &c,
+    double tolerance
+) {
+    REQUIRE(e.minos_valid);
+    const auto [low0, high0] = std::ranges::minmax(c.first_values);
+    const auto [low1, high1] = std::ranges::minmax(c.second_values);
+    CAPTURE(low0, high0, low1, high1, e.minos_low, e.minos_high);
+    CHECK(
+        std::abs(high0 - (e.parameters[0] + e.minos_high[0])) < tolerance * e.parameter_errors[0]
+    );
+    CHECK(std::abs(low0 - (e.parameters[0] - e.minos_low[0])) < tolerance * e.parameter_errors[0]);
+    CHECK(
+        std::abs(high1 - (e.parameters[1] + e.minos_high[1])) < tolerance * e.parameter_errors[1]
+    );
+    CHECK(std::abs(low1 - (e.parameters[1] - e.minos_low[1])) < tolerance * e.parameter_errors[1]);
+}
+
+/******************************************************************************/
 // The chain: an algorithm that finds the minimum, then the error estimate
 
 /// The algorithms that find the minimum before the estimate
@@ -511,15 +664,24 @@ std::shared_ptr<OA::GOptimizationAlgorithmBase> firstAlgorithm(std::string_view 
 
 /**
  * @brief Runs @p first, then the error estimate with @p mode and @p up, on @p individual_type
+ * @param configure Sets further settings of the estimate (the ellipse check, the contours)
  * @return The estimate
  */
 template <typename individual_type>
-OA::GHesseErrorResult
-estimateAfter(std::string_view first, OA::ErrorEstimationMode mode, double up) {
+OA::GHesseErrorResult estimateAfter(
+    std::string_view first,
+    OA::ErrorEstimationMode mode,
+    double up,
+    const std::function<void(OA::GErrorEstimationSettings &)> &configure = {}
+) {
     auto const errors = std::make_shared<OA::GErrorEstimation>();
     errors->settings().mode = mode;
     errors->settings().error_definition = up;
     errors->settings().report_interval = 0;
+    errors->settings().result_file.reset(); // the result is read from the algorithm
+    if(configure) {
+        configure(errors->settings());
+    }
     Gem::Geneva::GOptimizer go;
     go.push_back(std::make_shared<individual_type>());
     go.addAlgorithm(firstAlgorithm<individual_type>(first));
@@ -705,5 +867,231 @@ TEST_CASE(
                 std::abs(e.minos_low[j] - (e.parameters[j] - (solution[j] - reach))) < 1e-6 * sigma
             );
         }
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Reference: on a quadratic chi2 the ellipse check rises by UP and the contour is the ellipse",
+    "[reference][ellipse][contour]"
+) {
+    // chi^2 of a line is exactly quadratic: at the ends of the axes of the covariance ellipse it
+    // rises by UP plus the slope of chi^2 at the centre times the step (the search ends beside the
+    // minimum; both ends together rise by exactly 2 UP), and the profile contour at level k is the
+    // ellipse (p - p_hat)^T V^-1 (p - p_hat) = k + (chi^2(centre) - chi^2_min) / UP of the covariance
+    // of the normal equations around the least-squares solution (tolerance 1e-6). A red means a check
+    // that misjudges a parabola, or a contour that is not one.
+    const auto [solution, covariance] = lineSolution(lineData());
+    const Matrix2 v_inv = inverse(covariance);
+    const auto chi2 = [](double a, double b) { return lineChi2(lineData(), a, b); };
+    const double chi2_min = chi2(solution[0], solution[1]);
+    for(const auto first : FIRST_ALGORITHMS) {
+        CAPTURE(std::string(first));
+        const auto e = estimateAfter<GReferenceLineFit>(
+            first,
+            OA::ErrorEstimationMode::FULL,
+            1.,
+            [](OA::GErrorEstimationSettings &s) {
+                s.ellipse_check = true;
+                s.contour_pairs = {"0,1"};
+                s.contour_levels = {1., 4.};
+            }
+        );
+        checkCovariance(e, covariance, 1e-6);
+        checkEllipseAgainst(e, chi2, 1e-6);
+        for(const auto &axis : e.ellipse_axes) {
+            CHECK(std::abs(((axis.rise_low + axis.rise_high) / 2.) - 1.) < 1e-6);
+        }
+        CHECK(e.ellipse_holds);
+        REQUIRE(e.contours.size() == 2);
+        const double excess = chi2(e.parameters[0], e.parameters[1]) - chi2_min;
+        for(const auto &c : e.contours) {
+            CAPTURE(c.level);
+            REQUIRE(c.status.size() == 37);
+            for(std::size_t m = 0; m < c.status.size(); ++m) {
+                CHECK(c.status[m] == OA::MinosStatus::CROSSED);
+                const double da = c.first_values[m] - solution[0];
+                const double db = c.second_values[m] - solution[1];
+                const double q = (da * v_inv[0][0] * da) + (2. * da * v_inv[0][1] * db) +
+                                 (db * v_inv[1][1] * db);
+                CHECK(std::abs(q - (c.level + excess)) < 1e-6 * c.level);
+            }
+        }
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Reference: on a non-parabolic chi2 the ellipse check measures the deviation and the contour "
+    "touches the MINOS bounds",
+    "[reference][ellipse][contour]"
+) {
+    // The decay fit of (b): each rise the ellipse check reports is chi^2 at the end of its axis, on
+    // the covariance ellipse, and the largest deviation from UP is the largest of them (it is not 0:
+    // chi^2 of the decay is not a parabola). The profile contour at UP reaches chi^2_min + UP at every
+    // point, and its extremes along A and tau are the MINOS bounds (to a thousandth of an error: 720
+    // points). A red means a check that reports another number than the objective's, or a contour
+    // that is not the profile MINOS follows.
+    const auto chi2 = [](double a, double tau) { return decayChi2(a, tau).value; };
+    for(const auto first : FIRST_ALGORITHMS) {
+        CAPTURE(std::string(first));
+        const auto e = estimateAfter<GReferenceDecayFit>(
+            first,
+            OA::ErrorEstimationMode::MINOS,
+            1.,
+            [](OA::GErrorEstimationSettings &s) {
+                s.ellipse_check = true;
+                s.contour_pairs = {"0,1"};
+                s.contour_points = 720;
+            }
+        );
+        REQUIRE(e.covariance_valid);
+        checkEllipseAgainst(e, chi2, 1e-9);
+        CHECK(e.ellipse_max_deviation > 1e-3);
+        CHECK(e.ellipse_holds == (e.ellipse_max_deviation <= 0.1));
+        REQUIRE(e.contours.size() == 1);
+        const auto &c = e.contours.front();
+        for(std::size_t m = 0; m < c.status.size(); ++m) {
+            CHECK(c.status[m] == OA::MinosStatus::CROSSED);
+            CHECK(std::abs(chi2(c.first_values[m], c.second_values[m]) - (e.f_min + 1.)) < 1e-6);
+        }
+        checkExtremesAreMinos(e, c, 1e-3);
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Reference: a contour that reaches the end of a range is cut there",
+    "[reference][ellipse][contour]"
+) {
+    // The line of (a) with the range of a ending half an error above its least-squares value: the
+    // ends of the long axis of the covariance ellipse on the side of the limit lie outside the range
+    // and are not evaluated; the contours at 1 and 4 UP run into the limit and are cut there -- their
+    // points beyond lie on the limit (AT_LIMIT), with chi^2 below the level; the other points reach
+    // the level; no point lies outside the range. A red means a point outside a range, or a contour
+    // continued along a range's end as if it were the contour.
+    const double limit = cutLineLimit();
+    const auto chi2 = [](double a, double b) { return lineChi2(lineData(), a, b); };
+    for(const auto first : FIRST_ALGORITHMS) {
+        CAPTURE(std::string(first));
+        const auto e = estimateAfter<GReferenceCutLineFit>(
+            first,
+            OA::ErrorEstimationMode::FULL,
+            1.,
+            [](OA::GErrorEstimationSettings &s) {
+                s.ellipse_check = true;
+                s.contour_pairs = {"0,1"};
+                s.contour_levels = {1., 4.};
+            }
+        );
+        REQUIRE(e.covariance_valid);
+        std::size_t outside = 0;
+        for(const auto &axis : e.ellipse_axes) {
+            for(const auto status : {axis.status_low, axis.status_high}) {
+                outside += status == OA::EllipseEndStatus::OUT_OF_RANGE ? 1 : 0;
+            }
+        }
+        CHECK(outside > 0);
+        REQUIRE(e.contours.size() == 2);
+        for(const auto &c : e.contours) {
+            CAPTURE(c.level);
+            std::size_t cut = 0;
+            for(std::size_t m = 0; m < c.status.size(); ++m) {
+                const double value = chi2(c.first_values[m], c.second_values[m]);
+                CHECK(c.first_values[m] < limit);
+                if(c.status[m] == OA::MinosStatus::AT_LIMIT) {
+                    ++cut;
+                    CHECK(std::abs(c.first_values[m] - limit) < 1e-9 * std::abs(limit));
+                    CHECK(value <= e.f_min + c.level + 1e-9);
+                }
+                else {
+                    CHECK(c.status[m] == OA::MinosStatus::CROSSED);
+                    CHECK(std::abs(value - (e.f_min + c.level)) < 1e-6 * c.level);
+                }
+            }
+            CHECK(cut > 0);
+        }
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Reference: the contour of two parameters correlated by -0.9995 follows the narrow valley",
+    "[reference][ellipse][contour]"
+) {
+    // The far line of the MINOS test: the covariance ellipse is a thin needle. Its axes still rise by
+    // UP (both ends together by 2 UP: chi^2 is quadratic), the contour at UP reaches chi^2(centre) +
+    // UP at every point, and its extremes are the MINOS bounds. A red means rays that miss the needle
+    // or profiles that stop short in it.
+    const auto chi2 = [](double a, double b) { return lineChi2(farLineData(), a, b); };
+    for(const auto first : FIRST_ALGORITHMS) {
+        CAPTURE(std::string(first));
+        const auto e = estimateAfter<GReferenceFarLineFit>(
+            first,
+            OA::ErrorEstimationMode::MINOS,
+            1.,
+            [](OA::GErrorEstimationSettings &s) {
+                s.ellipse_check = true;
+                s.contour_pairs = {"0,1"};
+                s.contour_points = 720;
+            }
+        );
+        REQUIRE(e.covariance_valid);
+        checkEllipseAgainst(e, chi2, 1e-6);
+        for(const auto &axis : e.ellipse_axes) {
+            CHECK(std::abs(((axis.rise_low + axis.rise_high) / 2.) - 1.) < 1e-6);
+        }
+        REQUIRE(e.contours.size() == 1);
+        const auto &c = e.contours.front();
+        for(std::size_t m = 0; m < c.status.size(); ++m) {
+            CHECK(c.status[m] == OA::MinosStatus::CROSSED);
+            CHECK(std::abs(chi2(c.first_values[m], c.second_values[m]) - (e.f_min + 1.)) < 1e-6);
+        }
+        checkExtremesAreMinos(e, c, 1e-3);
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Reference: the contour of two of three parameters profiles the third",
+    "[reference][contour]"
+) {
+    // A decay on a background, chi^2 in (A, tau, B): the contour of (A, B) at UP re-minimizes tau at
+    // every point. Each point must lie where the profile -- here minimized over tau by golden section,
+    // independently of the estimator -- reaches chi^2(centre) + UP (tolerance 1e-3 UP: the estimator's
+    // profile stops within 1e-4 UP of its minimum), and the profile at the HESSE ellipse of (A, B) must
+    // differ from it measurably (else the test would not see a missing profile). A red means a contour
+    // that holds the third parameter at the centre instead of minimizing it.
+    for(const auto first : FIRST_ALGORITHMS) {
+        CAPTURE(std::string(first));
+        const auto e = estimateAfter<GReferenceBackgroundFit>(
+            first,
+            OA::ErrorEstimationMode::FULL,
+            1.,
+            [](OA::GErrorEstimationSettings &s) {
+                s.contour_pairs = {"0,2"};
+                s.contour_points = 24;
+            }
+        );
+        REQUIRE(e.covariance_valid);
+        REQUIRE(e.contours.size() == 1);
+        const auto &c = e.contours.front();
+        CHECK(c.first == 0);
+        CHECK(c.second == 2);
+        double held = 0.; // the largest rise of chi^2 with tau held at the centre, above the level
+        for(std::size_t m = 0; m < c.status.size(); ++m) {
+            CHECK(c.status[m] == OA::MinosStatus::CROSSED);
+            const double a = c.first_values[m];
+            const double b = c.second_values[m];
+            CAPTURE(m, a, b);
+            CHECK(std::abs(backgroundProfile(a, b) - (e.f_min + 1.)) < 1e-3);
+            held = std::max(held, backgroundChi2(a, e.parameters[1], b) - (e.f_min + 1.));
+        }
+        CHECK(held > 0.1);
     }
 }

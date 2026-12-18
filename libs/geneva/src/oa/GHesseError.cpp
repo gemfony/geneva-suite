@@ -35,6 +35,7 @@
 #include <cstddef>
 #include <format>
 #include <limits>
+#include <numbers>
 #include <numeric>
 #include <optional>
 #include <string>
@@ -114,6 +115,18 @@ struct Ranges {
      */
     [[nodiscard]] bool contains(std::size_t j, double x) const {
         return x >= lower[j] && x <= upper[j];
+    }
+    /**
+     * @brief Whether every coordinate of p lies in its range
+     * @param p The point @return Whether it does
+     */
+    [[nodiscard]] bool containsPoint(std::vector<double> const &p) const {
+        for(std::size_t k = 0; k < p.size(); ++k) {
+            if(not contains(k, p[k])) {
+                return false;
+            }
+        }
+        return true;
     }
     /**
      * @brief x clamped into the range of parameter j
@@ -237,16 +250,36 @@ bool invertMatrix(Matrix const &m, Matrix &inv) {
     return true;
 }
 
+/** @brief The eigenvalues of a symmetric matrix and its eigenvectors */
+struct EigenSystem {
+    std::vector<double> values; ///< The eigenvalues, ascending
+    Matrix vectors;             ///< vectors[a]: the unit eigenvector of values[a]
+};
+
 /**
- * @brief The eigenvalues of a symmetric matrix by the cyclic Jacobi method (rotations that zero
- * the off-diagonal entries one by one until they vanish). Original, self-contained implementation.
+ * @brief The eigenvalues and eigenvectors of a symmetric matrix by the cyclic Jacobi method (rotations
+ * that zero the off-diagonal entries one by one until they vanish; their product holds the
+ * eigenvectors in its columns). Original, self-contained implementation.
  *
  * @param m The symmetric matrix (taken by value: it is rotated in place)
- * @return The eigenvalues, ascending
+ * @return The eigenvalues, ascending, with their eigenvectors
  */
-// NOLINTNEXTLINE(readability-function-size) -- single coherent numeric kernel: the sweeps of the Jacobi rotations share the rotated matrix
-std::vector<double> eigenvalues(Matrix m) {
+// NOLINTNEXTLINE(readability-function-size) -- single coherent numeric kernel: the sweeps of the Jacobi rotations share the rotated matrix and the product of the rotations
+EigenSystem eigenSystem(Matrix m) {
     const std::size_t n = m.size();
+    Matrix rotations(n, std::vector<double>(n, 0.));
+    for(std::size_t i = 0; i < n; ++i) {
+        rotations[i][i] = 1.;
+    }
+    // The columns p and q of a matrix, rotated by (c, s)
+    const auto rotate_columns = [n](Matrix &a, std::size_t p, std::size_t q, double c, double s) {
+        for(std::size_t k = 0; k < n; ++k) {
+            const double akp = a[k][p];
+            const double akq = a[k][q];
+            a[k][p] = (c * akp) - (s * akq);
+            a[k][q] = (s * akp) + (c * akq);
+        }
+    };
     for(std::size_t sweep = 0; sweep < 100; ++sweep) {
         double off = 0.;
         double total = 0.;
@@ -272,27 +305,29 @@ std::vector<double> eigenvalues(Matrix m) {
                     std::copysign(1., theta) / (std::abs(theta) + std::sqrt((theta * theta) + 1.));
                 const double c = 1. / std::sqrt((t * t) + 1.);
                 const double s = t * c;
-                for(std::size_t k = 0; k < n; ++k) {
-                    const double mkp = m[k][p];
-                    const double mkq = m[k][q];
-                    m[k][p] = (c * mkp) - (s * mkq);
-                    m[k][q] = (s * mkp) + (c * mkq);
-                }
+                rotate_columns(m, p, q, c, s);
                 for(std::size_t k = 0; k < n; ++k) {
                     const double mpk = m[p][k];
                     const double mqk = m[q][k];
                     m[p][k] = (c * mpk) - (s * mqk);
                     m[q][k] = (s * mpk) + (c * mqk);
                 }
+                rotate_columns(rotations, p, q, c, s);
             }
         }
     }
-    std::vector<double> lambda(n);
-    for(std::size_t i = 0; i < n; ++i) {
-        lambda[i] = m[i][i];
+    std::vector<std::size_t> order(n);
+    std::ranges::iota(order, std::size_t{0});
+    std::ranges::sort(order, [&m](std::size_t a, std::size_t b) { return m[a][a] < m[b][b]; });
+    EigenSystem e;
+    for(const std::size_t a : order) {
+        e.values.push_back(m[a][a]);
+        e.vectors.emplace_back(n);
+        for(std::size_t k = 0; k < n; ++k) {
+            e.vectors.back()[k] = rotations[k][a];
+        }
     }
-    std::ranges::sort(lambda);
-    return lambda;
+    return e;
 }
 
 /**
@@ -312,6 +347,37 @@ struct ProfileContext {
 };
 
 /**
+ * @brief The context of the profiles of one estimate (the arguments are kept by reference)
+ * @param eval_fn The objective @param x_min The point of the estimate @param ranges The ranges
+ * @param steps The steps of the curvature @param hessian The Hessian @param covariance Its inverse
+ * times 2 UP @param up UP @param f_min The objective at x_min
+ * @return The context, with the tolerances of a profile's minimum
+ */
+ProfileContext profileContext(
+    GHesseError::eval_fn_t const &eval_fn,
+    std::vector<double> const &x_min,
+    Ranges const &ranges,
+    std::vector<double> const &steps,
+    Matrix const &hessian,
+    Matrix const &covariance,
+    double up,
+    double f_min
+) {
+    return ProfileContext{
+        .eval_fn = eval_fn,
+        .x_min = x_min,
+        .ranges = ranges,
+        .steps = steps,
+        .hessian = hessian,
+        .covariance = covariance,
+        .tolerance =
+            (PROFILE_TOLERANCE * up) + (GHesseError::ROUNDING_FACTOR *
+                                        std::numeric_limits<double>::epsilon() * std::abs(f_min)),
+        .acceptance = PROFILE_ACCEPTANCE * up
+    };
+}
+
+/**
  * @brief The inverse of a matrix restricted to some rows and columns
  * @param m The matrix @param keep The rows and columns kept
  * @return The inverse (a positive definite matrix has positive definite principal sub-matrices)
@@ -329,45 +395,59 @@ Matrix restrictedInverse(Matrix const &m, std::vector<std::size_t> const &keep) 
 }
 
 /**
- * @brief The profile of the objective along one parameter j: its minimum over the other parameters
- * with x_j held at a value, found by Newton steps with the measured Hessian restricted to the other
- * parameters and a backtracking search along them, each started from the point of the profile
- * computed before (moved along the covariance's regression line, exact for a parabola). A point counts
- * as found when the decrease the Newton step predicts is below the tolerance of the context; one that
- * is not found within MAX_PROFILE_ITERATIONS is reported as such, never as a minimum.
+ * @brief The profile of the objective over some held parameters: its minimum over the other (free)
+ * parameters with the held ones at given values, found by Newton steps with the measured Hessian
+ * restricted to the free parameters and a backtracking search along them, each started from the point
+ * of the profile computed before (moved along the covariance's regression of the free parameters on
+ * the held ones, V_fh V_hh^-1, exact for a parabola). A point counts as found when the decrease the
+ * Newton step predicts is below the tolerance of the context; one that is not found within
+ * MAX_PROFILE_ITERATIONS is reported as such, never as a minimum. MINOS holds one parameter, a contour
+ * two.
  */
 class GProfile {
 public:
     /**
-     * @brief The profile of parameter @p j
-     * @param context What the profiles of the estimate share @param j The parameter held
+     * @brief The profile over the parameters @p held
+     * @param context What the profiles of the estimate share @param held The parameters held
      */
-    GProfile(ProfileContext const &context, std::size_t j)
+    GProfile(ProfileContext const &context, std::vector<std::size_t> held)
       : c_(context)
-      , j_(j)
+      , held_(std::move(held))
       , last_(context.x_min) {
         for(std::size_t k = 0; k < context.x_min.size(); ++k) {
-            if(k != j) {
+            if(std::ranges::find(held_, k) == held_.end()) {
                 free_.push_back(k);
             }
         }
         h_free_inv_ = restrictedInverse(context.hessian, free_);
+        const Matrix v_held_inv = restrictedInverse(context.covariance, held_);
+        regression_.assign(free_.size(), std::vector<double>(held_.size(), 0.));
+        for(std::size_t a = 0; a < free_.size(); ++a) {
+            for(std::size_t b = 0; b < held_.size(); ++b) {
+                for(std::size_t c = 0; c < held_.size(); ++c) {
+                    regression_[a][b] += context.covariance[free_[a]][held_[c]] * v_held_inv[c][b];
+                }
+            }
+        }
     }
 
     /**
-     * @brief The profile at x_j = @p t
-     * @param t The value of parameter j @return The minimum over the others, or nothing if it was
-     * not found
+     * @brief The profile with the held parameters at @p t
+     * @param t The values of the held parameters, in their order @return The minimum over the
+     * others, or nothing if it was not found
      */
-    std::optional<double> operator()(double t) {
+    std::optional<double> operator()(std::vector<double> const &t) {
         std::vector<double> x = last_;
-        for(const std::size_t k : free_) {
-            x[k] = c_.ranges.clamp(
-                k,
-                x[k] + (c_.covariance[k][j_] / c_.covariance[j_][j_] * (t - last_[j_]))
-            );
+        for(std::size_t a = 0; a < free_.size(); ++a) {
+            double shift = 0.;
+            for(std::size_t b = 0; b < held_.size(); ++b) {
+                shift += regression_[a][b] * (t[b] - last_[held_[b]]);
+            }
+            x[free_[a]] = c_.ranges.clamp(free_[a], x[free_[a]] + shift);
         }
-        x[j_] = t;
+        for(std::size_t b = 0; b < held_.size(); ++b) {
+            x[held_[b]] = t[b];
+        }
         double f = c_.eval_fn({x})[0];
         if(free_.empty()) {
             return f;
@@ -466,23 +546,26 @@ private:
     }
 
     ProfileContext const &c_;       ///< What the profiles of the estimate share
-    std::size_t j_;                 ///< The parameter held
+    std::vector<std::size_t> held_; ///< The parameters held
     std::vector<std::size_t> free_; ///< The other parameters
     Matrix h_free_inv_;             ///< The inverse of the Hessian over them
+    Matrix regression_;             ///< V_fh V_hh^-1: how the free ones follow the held ones
     std::vector<double> last_;      ///< The last point found
 };
 
 /**
- * @brief One side of the MINOS interval of parameter j: brackets the crossing of the profile with
- * target, starting at the symmetric error, expanding by EXPANSION, and stopping at the end of the
- * range; then bisects.
- * @param profile The profile of parameter j @param x0 The value of j at the point of the estimate
- * @param sigma The symmetric error @param limit The end of the range on this side
- * @param target f_min + UP
- * @return The state of the side and the distance from x0 (to the crossing, or to the limit)
+ * @brief The crossing of a profile with a level along a line, t from x0 towards limit: bracketed
+ * starting at x0 +- sigma, expanding by EXPANSION, and stopping at the end of the range; then bisected.
+ * One side of a MINOS interval (t: the value of the parameter, sigma: its error) or one ray of a
+ * contour (t: the radius in units of the HESSE ellipse).
+ * @param profile The profile as a function of t @param x0 Where the line starts (the minimum)
+ * @param sigma The first step @param limit The end of the range on this side
+ * @param target The level
+ * @return The state of the search and the distance from x0 (to the crossing, or to the limit)
  */
+template <typename profile_type>
 std::pair<MinosStatus, double>
-minosSide(GProfile &profile, double x0, double sigma, double limit, double target) {
+profileCrossing(const profile_type &profile, double x0, double sigma, double limit, double target) {
     const double sign = limit > x0 ? 1. : -1.;
     const auto beyond = [&](double t) { return sign * (t - limit) > 0.; };
     double a = x0;
@@ -598,7 +681,7 @@ void fillParameterFixedErrors(
  * @param result The result @param hessian The Hessian @return Whether it is positive definite
  */
 bool judgeHessian(GHesseErrorResult &result, Matrix const &hessian) {
-    const std::vector<double> lambda = eigenvalues(hessian);
+    const std::vector<double> lambda = eigenSystem(hessian).values;
     const double lambda_max = std::max(std::abs(lambda.front()), std::abs(lambda.back()));
     result.condition_from_eigenvalues = true;
     result.condition_number = 0.;
@@ -646,6 +729,37 @@ void fillCovariance(GHesseErrorResult &result, Matrix const &hessian, double up)
         result.parameter_errors[j] = std::sqrt(result.covariance[j][j]);
     }
     result.covariance_valid = true;
+}
+
+/**
+ * @brief The axes of the ellipse check, without their ends measured: with a valid covariance the
+ * eigenvectors v of the Hessian scaled to sqrt(2 UP / lambda), otherwise the parameter axes scaled to
+ * the parameter-fixed errors; from the longest
+ * @param result The result, whose axes are set @param hessian The Hessian @param up UP
+ */
+void fillEllipseAxes(GHesseErrorResult &result, Matrix const &hessian, double up) {
+    const std::size_t n = result.parameter_errors.size();
+    result.ellipse_from_covariance = result.covariance_valid;
+    result.ellipse_axes.assign(n, EllipseAxis{});
+    if(result.covariance_valid) {
+        const EigenSystem eigen = eigenSystem(hessian);
+        for(std::size_t a = 0; a < n; ++a) {
+            const double length = std::sqrt(2. * up / eigen.values[a]);
+            for(const double v : eigen.vectors[a]) {
+                result.ellipse_axes[a].displacement.push_back(length * v);
+            }
+        }
+        return;
+    }
+    std::vector<std::size_t> order(n);
+    std::ranges::iota(order, std::size_t{0});
+    std::ranges::stable_sort(order, [&result](std::size_t a, std::size_t b) {
+        return result.parameter_errors[a] > result.parameter_errors[b];
+    });
+    for(std::size_t a = 0; a < n; ++a) {
+        result.ellipse_axes[a].displacement.assign(n, 0.);
+        result.ellipse_axes[a].displacement[order[a]] = result.parameter_errors[order[a]];
+    }
 }
 
 } /* anonymous namespace */
@@ -703,11 +817,17 @@ GHesseErrorResult GHesseError::estimate(
     std::vector<double> hessian_diag(n, 0.);
     computeDiagonalHessian(result, tracked, x_min, f_min, local, steps, hessian_diag);
 
-    // --- full Hessian -> covariance (FULL or MINOS, small dimension only) ---------------------------
-    const bool full = (opts.full_covariance || opts.minos) && n <= opts.max_full_dim;
+    // --- full Hessian -> covariance (FULL, MINOS or contours, small dimension only) ----------------
+    const bool full = (opts.full_covariance || opts.minos || not opts.contour_pairs.empty()) &&
+                      n <= opts.max_full_dim;
     Matrix hessian;
     if(full && result.valid) {
         hessian = computeCovariance(result, tracked, x_min, f_min, local, steps, hessian_diag);
+    }
+
+    // --- the check of the quadratic model along the axes of the error ellipsoid ----------------------
+    if(opts.ellipse_check && result.valid) {
+        checkEllipse(result, tracked, x_min, f_min, local, hessian);
     }
 
     // --- MINOS asymmetric errors (profiled, low dimension only) -------------------------------------
@@ -715,6 +835,11 @@ GHesseErrorResult GHesseError::estimate(
     result.minos_high_status.assign(n, MinosStatus::NOT_COMPUTED);
     if(opts.minos && full && result.covariance_valid) {
         computeMinos(result, tracked, x_min, f_min, local, steps, hessian);
+    }
+
+    // --- profile contours of pairs of parameters (low dimension only) -------------------------------
+    if(full && result.covariance_valid) {
+        computeContours(result, tracked, x_min, f_min, local, steps, hessian);
     }
 
     const double tolerance =
@@ -905,9 +1030,9 @@ Matrix GHesseError::computeCovariance(
 
 /******************************************************************************/
 /**
- * @brief estimate() phase 3: the MINOS bounds. For each parameter j and each side, the distance from
+ * @brief estimate() phase 4: the MINOS bounds. For each parameter j and each side, the distance from
  * x_min[j] to where the profile of the objective (minimised over all other parameters, GProfile)
- * reaches f_min + UP, bracketed from the profiled error outwards and bisected (minosSide()). A side
+ * reaches f_min + UP, bracketed from the profiled error outwards and bisected (profileCrossing()). A side
  * whose range ends first is AT_LIMIT with the distance to the limit; one whose profile could not be
  * re-minimised is NOT_CONVERGED; neither is a valid bound. minos_valid only if every side CROSSED.
  */
@@ -923,17 +1048,8 @@ void GHesseError::computeMinos(
     const std::size_t n = x_min.size();
     const Ranges ranges{.lower = opts.lower, .upper = opts.upper};
     const double target = f_min + opts.up;
-    const ProfileContext context{
-        .eval_fn = eval_fn,
-        .x_min = x_min,
-        .ranges = ranges,
-        .steps = steps,
-        .hessian = hessian,
-        .covariance = result.covariance,
-        .tolerance = (PROFILE_TOLERANCE * opts.up) +
-                     (ROUNDING_FACTOR * std::numeric_limits<double>::epsilon() * std::abs(f_min)),
-        .acceptance = PROFILE_ACCEPTANCE * opts.up
-    };
+    const ProfileContext context =
+        profileContext(eval_fn, x_min, ranges, steps, hessian, result.covariance, opts.up, f_min);
 
     result.minos_low.assign(n, 0.);
     result.minos_high.assign(n, 0.);
@@ -941,9 +1057,9 @@ void GHesseError::computeMinos(
     for(std::size_t j = 0; j < n; ++j) {
         const double sigma = result.parameter_errors[j];
         for(const bool high : {false, true}) {
-            GProfile profile(context, j);
-            const auto [status, distance] = minosSide(
-                profile,
+            GProfile profile(context, {j});
+            const auto [status, distance] = profileCrossing(
+                [&profile](double t) { return profile({t}); },
                 x_min[j],
                 sigma,
                 high ? ranges.upper[j] : ranges.lower[j],
@@ -955,6 +1071,172 @@ void GHesseError::computeMinos(
         }
     }
     result.minos_valid = all_crossed;
+}
+
+/******************************************************************************/
+/**
+ * @brief estimate() phase 3: the check of the quadratic model F ~ f_min + 1/2 dx^T H dx along the axes
+ * of the error ellipsoid, where it predicts f_min + UP.
+ *
+ * With a valid covariance the axes are the eigenvectors v of the Hessian, each end at
+ * x_min +- sqrt(2 UP / lambda) v; otherwise the parameter axes, each end at x_min +- the
+ * parameter-fixed error (a parameter without positive curvature has no axis, its ends are
+ * NOT_COMPUTED). The axes are ordered from the longest. Every end within the ranges is evaluated, in
+ * one batch, and its rise (f - f_min) / UP recorded; an end outside a range is not evaluated
+ * (OUT_OF_RANGE). The largest |rise - 1| over the measured ends decides whether the model holds within
+ * opts.ellipse_tolerance.
+ *
+ * @param hessian The full Hessian (used only with a valid covariance)
+ */
+void GHesseError::checkEllipse(
+    GHesseErrorResult &result,
+    eval_fn_t const &eval_fn,
+    std::vector<double> const &x_min,
+    double f_min,
+    GHesseErrorOptions const &opts,
+    Matrix const &hessian
+) {
+    const std::size_t n = x_min.size();
+    const Ranges ranges{.lower = opts.lower, .upper = opts.upper};
+    fillEllipseAxes(result, hessian, opts.up);
+
+    // The ends of each axis with a length, those in the ranges evaluated as one batch
+    std::vector<std::vector<double>> points;
+    std::vector<std::pair<std::size_t, bool>> ends; // (axis, + end) of each point
+    for(std::size_t a = 0; a < n; ++a) {
+        EllipseAxis &axis = result.ellipse_axes[a];
+        if(std::ranges::all_of(axis.displacement, [](double d) { return d == 0.; })) {
+            continue;
+        }
+        for(const bool high : {false, true}) {
+            std::vector<double> p = x_min;
+            for(std::size_t k = 0; k < n; ++k) {
+                p[k] += (high ? 1. : -1.) * axis.displacement[k];
+            }
+            if(ranges.containsPoint(p)) {
+                points.push_back(std::move(p));
+                ends.emplace_back(a, high);
+            }
+            else {
+                (high ? axis.status_high : axis.status_low) = EllipseEndStatus::OUT_OF_RANGE;
+            }
+        }
+    }
+    const std::vector<double> values = points.empty() ? std::vector<double>{} : eval_fn(points);
+    result.ellipse_max_deviation = 0.;
+    for(std::size_t k = 0; k < ends.size(); ++k) {
+        const auto [a, high] = ends[k];
+        EllipseAxis &axis = result.ellipse_axes[a];
+        const double rise = (values[k] - f_min) / opts.up;
+        (high ? axis.rise_high : axis.rise_low) = rise;
+        (high ? axis.status_high : axis.status_low) = EllipseEndStatus::MEASURED;
+        const double deviation = std::abs(rise - 1.);
+        result.ellipse_max_deviation = std::isfinite(deviation)
+                                         ? std::max(result.ellipse_max_deviation, deviation)
+                                         : std::numeric_limits<double>::infinity();
+    }
+    result.ellipse_holds =
+        not ends.empty() && result.ellipse_max_deviation <= opts.ellipse_tolerance;
+}
+
+/******************************************************************************/
+/**
+ * @brief estimate() phase 5: the profile contours of the pairs of opts.contour_pairs at each level
+ * of opts.contour_levels.
+ *
+ * A contour of (i, j) at level k: opts.contour_points rays from x_min in the plane of i and j, in the
+ * directions d = L (cos phi, sin phi) for phi = 2 pi m / N, where L is the Cholesky factor of the 2x2
+ * block of the covariance of i and j (radius 1 is the HESSE ellipse of the pair, the profile of a
+ * parabola reaches level k at radius sqrt(k)). Along each ray the profile -- the objective minimized
+ * over all other parameters (GProfile, with i and j held) -- is followed to where it reaches
+ * f_min + k UP (profileCrossing(), from radius sqrt(k)). A ray that reaches the end of the range of i or
+ * j first ends there (AT_LIMIT: the contour is cut at that end, never continued outside it); a point
+ * not found is NaN with its state. The points are ordered by phi and closed by the first one.
+ *
+ * @param hessian The full Hessian (positive definite: the covariance is valid)
+ */
+// NOLINTNEXTLINE(readability-function-size) -- one loop over pairs, levels and rays, sharing the profile context
+void GHesseError::computeContours(
+    GHesseErrorResult &result,
+    eval_fn_t const &eval_fn,
+    std::vector<double> const &x_min,
+    double f_min,
+    GHesseErrorOptions const &opts,
+    std::vector<double> const &steps,
+    Matrix const &hessian
+) {
+    const Ranges ranges{.lower = opts.lower, .upper = opts.upper};
+    const ProfileContext context =
+        profileContext(eval_fn, x_min, ranges, steps, hessian, result.covariance, opts.up, f_min);
+    const Matrix &v = result.covariance;
+    constexpr double NOT_FOUND = std::numeric_limits<double>::quiet_NaN();
+
+    for(const auto &[i, j] : opts.contour_pairs) {
+        Gem::Common::checkThat(
+            i < x_min.size() && j < x_min.size() && i != j,
+            "GHesseError: a contour needs two different parameters of the ",
+            x_min.size(),
+            "; given ",
+            i,
+            " and ",
+            j
+        );
+        // The Cholesky factor of the covariance of the pair, V_pair = L L^T
+        const double l00 = std::sqrt(v[i][i]);
+        const double l10 = v[i][j] / l00;
+        const double l11 = std::sqrt(std::max(v[j][j] - (l10 * l10), 0.));
+        for(const double level : opts.contour_levels) {
+            ParameterContour contour;
+            contour.first = i;
+            contour.second = j;
+            contour.level = level;
+            for(std::size_t m = 0; m < opts.contour_points; ++m) {
+                const double phi = 2. * std::numbers::pi * static_cast<double>(m) /
+                                   static_cast<double>(opts.contour_points);
+                const double di = l00 * std::cos(phi);
+                const double dj = (l10 * std::cos(phi)) + (l11 * std::sin(phi));
+                // The radius at which the ray leaves the range of i or j
+                double limit = std::numeric_limits<double>::infinity();
+                for(const auto &[k, d] : {std::pair{i, di}, std::pair{j, dj}}) {
+                    if(d > 0.) {
+                        limit = std::min(limit, (ranges.upper[k] - x_min[k]) / d);
+                    }
+                    else if(d < 0.) {
+                        limit = std::min(limit, (ranges.lower[k] - x_min[k]) / d);
+                    }
+                }
+                GProfile profile(context, {i, j});
+                const auto [status, r] = profileCrossing(
+                    [&](double radius) {
+                        // The end of a range is reached by the radius limit up to rounding
+                        return profile(
+                            {ranges.clamp(i, x_min[i] + (radius * di)),
+                             ranges.clamp(j, x_min[j] + (radius * dj))}
+                        );
+                    },
+                    0.,
+                    std::sqrt(level),
+                    limit,
+                    f_min + (level * opts.up)
+                );
+                const bool found =
+                    status == MinosStatus::CROSSED || status == MinosStatus::AT_LIMIT;
+                contour.first_values.push_back(
+                    found ? ranges.clamp(i, x_min[i] + (r * di)) : NOT_FOUND
+                );
+                contour.second_values.push_back(
+                    found ? ranges.clamp(j, x_min[j] + (r * dj)) : NOT_FOUND
+                );
+                contour.status.push_back(status);
+            }
+            if(not contour.status.empty()) {
+                contour.first_values.push_back(contour.first_values.front());
+                contour.second_values.push_back(contour.second_values.front());
+                contour.status.push_back(contour.status.front());
+            }
+            result.contours.push_back(std::move(contour));
+        }
+    }
 }
 
 /******************************************************************************/

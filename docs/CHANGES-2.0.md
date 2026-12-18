@@ -1483,7 +1483,15 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   objective is reported in the user's sign (`maximized`). Its configuration file
   `GErrorEstimation.json` holds `mode` (`DIAGONAL`, `FULL` -- the default --, `MINOS`),
   `error_definition` (UP), `finite_step` (the first curvature step, 0.1 per mill of the range),
-  `max_full_dimension` and `result_file` (two runs in one directory share the default file). *Migration (from 2.0.0-beta1)*: conjugate gradient descent
+  `max_full_dimension` and `result_file` (two runs in one directory share the default file), and two
+  options, off by default, that evaluate the objective away from the minimum: `ellipse_check` checks
+  the quadratic model at both ends of each principal axis of the error ellipsoid, where it predicts a
+  rise of UP, and reports the measured rises, the largest deviation and whether it lies within
+  `ellipse_tolerance` (`ellipse_axes`, `ellipse_max_deviation`, `ellipse_holds`; an end outside a
+  range is not evaluated, a failed check is warned about); `contour_pairs` (pairs `"i,j"`, with
+  `contour_levels` in units of UP and `contour_points`) computes MINUIT-style profile contours, all
+  other parameters minimized again at every point (`contours`; a contour that reaches the end of a
+  range is cut there, `AT_LIMIT`), at a cost of about 40 profile minimizations per point. *Migration (from 2.0.0-beta1)*: conjugate gradient descent
   has no error estimate any more -- its keys `error_estimation` and `error_definition` are refused with
   a message that names `errors` (`registerRetiredKey()` of `GParserBuilder` is how a key that went
   elsewhere is refused), `lastErrorEstimate()` and `ErrorEstimationMode::NONE` are gone, and

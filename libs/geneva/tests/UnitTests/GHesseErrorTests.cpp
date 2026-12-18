@@ -32,6 +32,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <numbers>
 #include <ranges>
 #include <utility>
 #include <vector>
@@ -521,4 +522,178 @@ TEST_CASE(
     CHECK(std::abs(r.minos_high[0] - ref_a[1]) < 1e-5 * r.parameter_errors[0]);
     CHECK(std::abs(r.minos_low[1] - ref_b[0]) < 1e-5 * r.parameter_errors[1]);
     CHECK(std::abs(r.minos_high[1] - ref_b[1]) < 1e-5 * r.parameter_errors[1]);
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "GHesseError(ellipse): a quadratic rises by UP at the ends of every principal axis",
+    "[geneva][hesse][ellipse]"
+) {
+    // f = 1/2 x^T H x with H = [[4, 2], [2, 3]]: the ends of the principal axes lie on x^T H x = 2 UP,
+    // where f rises by exactly UP; the axes are the eigenvectors of H, the longer first (the smaller
+    // eigenvalue). With UP 0.5 the same holds in units of UP. A red means axes that are not those of
+    // the covariance, or a rise not measured relative to UP.
+    auto const f = [](std::vector<double> const &x) {
+        return 0.5 * ((4. * x[0] * x[0]) + (4. * x[0] * x[1]) + (3. * x[1] * x[1]));
+    };
+    for(const double up : {1., 0.5}) {
+        CAPTURE(up);
+        GHesseErrorOptions opts;
+        opts.full_covariance = true;
+        opts.ellipse_check = true;
+        opts.up = up;
+        const auto r = GHesseError::estimate(batchOf(f), {0., 0.}, 0., {1e-2, 1e-2}, opts);
+        REQUIRE(r.covariance_valid);
+        CHECK(r.ellipse_from_covariance);
+        REQUIRE(r.ellipse_axes.size() == 2);
+        for(const auto &axis : r.ellipse_axes) {
+            CHECK(axis.status_low == EllipseEndStatus::MEASURED);
+            CHECK(axis.status_high == EllipseEndStatus::MEASURED);
+            CHECK(std::abs(axis.rise_low - 1.) < 1e-9);
+            CHECK(std::abs(axis.rise_high - 1.) < 1e-9);
+            CHECK(std::abs(f(axis.displacement) - up) < 1e-9 * up);
+        }
+        const auto length = [](const std::vector<double> &d) { return std::hypot(d[0], d[1]); };
+        CHECK(length(r.ellipse_axes[0].displacement) > length(r.ellipse_axes[1].displacement));
+        // The axes are orthogonal: eigenvectors of a symmetric matrix
+        const auto &d0 = r.ellipse_axes[0].displacement;
+        const auto &d1 = r.ellipse_axes[1].displacement;
+        CHECK(std::abs((d0[0] * d1[0]) + (d0[1] * d1[1])) < 1e-9);
+        CHECK(r.ellipse_max_deviation < 1e-9);
+        CHECK(r.ellipse_holds);
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "GHesseError(ellipse): a quartic fails the check on the parameter axes without a covariance",
+    "[geneva][hesse][ellipse]"
+) {
+    // f = x0^2 + x1^2 + x0^4: along x0 the rise at the parameter-fixed error (about 1) exceeds UP by
+    // about x0^4, nearly 1; along x1 it is UP. Without a full Hessian the axes are the parameter axes,
+    // ends at +- the parameter-fixed errors, the longest first: x1 (the quartic adds to the curvature
+    // of x0 over the step of its differences), and each rise is f there. An end outside a range is
+    // not evaluated. A red means a check that passes a model that does not hold, measures elsewhere
+    // than at the ends of the axes, or evaluates outside a range.
+    auto const f = [](std::vector<double> const &x) {
+        return (x[0] * x[0]) + (x[1] * x[1]) + (x[0] * x[0] * x[0] * x[0]);
+    };
+    GHesseErrorOptions opts;
+    opts.ellipse_check = true;
+    const auto r = GHesseError::estimate(batchOf(f), {0., 0.}, 0., {1e-3, 1e-3}, opts);
+    REQUIRE(r.valid);
+    CHECK_FALSE(r.ellipse_from_covariance);
+    REQUIRE(r.ellipse_axes.size() == 2);
+    REQUIRE(r.parameter_errors[1] > r.parameter_errors[0]);
+    for(std::size_t a = 0; a < 2; ++a) {
+        CAPTURE(a);
+        const std::size_t p = 1 - a; // the parameter of the axis
+        const auto &d = r.ellipse_axes[a].displacement;
+        CHECK(d[p] == r.parameter_errors[p]);
+        CHECK(d[a] == 0.);
+        CHECK(std::abs(r.ellipse_axes[a].rise_high - f(d)) < 1e-12);
+        CHECK(std::abs(r.ellipse_axes[a].rise_low - f({-d[0], -d[1]})) < 1e-12);
+    }
+    CHECK(std::abs(r.ellipse_axes[0].rise_high - 1.) < 1e-6);
+    CHECK(r.ellipse_axes[1].rise_high > 1.8);
+    CHECK(std::abs(r.ellipse_max_deviation - (r.ellipse_axes[1].rise_high - 1.)) < 1e-12);
+    CHECK_FALSE(r.ellipse_holds);
+
+    // x0 limited to [-0.5, 0.5]: both ends of its axis lie outside and are not evaluated
+    opts.lower = {-0.5, -10.};
+    opts.upper = {0.5, 10.};
+    const auto cut = GHesseError::estimate(batchOf(f), {0., 0.}, 0., {1e-3, 1e-3}, opts);
+    REQUIRE(cut.ellipse_axes.size() == 2);
+    CHECK(cut.ellipse_axes[1].status_low == EllipseEndStatus::OUT_OF_RANGE);
+    CHECK(cut.ellipse_axes[1].status_high == EllipseEndStatus::OUT_OF_RANGE);
+    CHECK(cut.ellipse_axes[0].status_high == EllipseEndStatus::MEASURED);
+    CHECK(cut.ellipse_max_deviation < 1e-6);
+    CHECK(cut.ellipse_holds); // only the measured ends count
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "GHesseError(contour): the contour of a quadratic is its covariance ellipse closed and cut at "
+    "a limit",
+    "[geneva][hesse][contour]"
+) {
+    // f = 1/2 x^T H x of three parameters: the profile of (x0, x1), x2 minimized, is a quadratic with
+    // the inverse of the 2x2 block of the covariance, so each point of the contour at level k lies on
+    // p^T V_01^-1 p = k. The points run around the minimum in one direction, and the last one closes the
+    // contour. With x0 limited above, the points beyond are cut at the limit (AT_LIMIT), none outside.
+    // A red means a contour that is not the profile, leaves a range, or is not ordered.
+    const std::array<std::array<double, 3>, 3> h{{{4., 2., 1.}, {2., 3., 0.5}, {1., 0.5, 2.}}};
+    auto const f = [&h](std::vector<double> const &x) {
+        double s = 0.;
+        for(std::size_t i = 0; i < 3; ++i) {
+            for(std::size_t j = 0; j < 3; ++j) {
+                s += 0.5 * x[i] * h[i][j] * x[j];
+            }
+        }
+        return s;
+    };
+    GHesseErrorOptions opts;
+    opts.full_covariance = true;
+    opts.contour_pairs = {{0, 1}};
+    opts.contour_levels = {1., 4.};
+    opts.contour_points = 24;
+    const auto r = GHesseError::estimate(batchOf(f), {0., 0., 0.}, 0., {1e-2, 1e-2, 1e-2}, opts);
+    REQUIRE(r.covariance_valid);
+    REQUIRE(r.contours.size() == 2);
+    const auto &v = r.covariance;
+    const double det = (v[0][0] * v[1][1]) - (v[0][1] * v[0][1]);
+    for(const auto &c : r.contours) {
+        CAPTURE(c.level);
+        CHECK(c.first == 0);
+        CHECK(c.second == 1);
+        REQUIRE(c.status.size() == 25);
+        CHECK(c.first_values.front() == c.first_values.back());
+        CHECK(c.second_values.front() == c.second_values.back());
+        double turned = 0.;
+        for(std::size_t m = 0; m < c.status.size(); ++m) {
+            CHECK(c.status[m] == MinosStatus::CROSSED);
+            const double x = c.first_values[m];
+            const double y = c.second_values[m];
+            const double q = ((v[1][1] * x * x) - (2. * v[0][1] * x * y) + (v[0][0] * y * y)) / det;
+            CHECK(std::abs(q - c.level) < 1e-6 * c.level);
+            if(m > 0) {
+                const double step = std::remainder(
+                    std::atan2(y, x) - std::atan2(c.second_values[m - 1], c.first_values[m - 1]),
+                    2. * std::numbers::pi
+                );
+                CHECK(step > 0.); // counter-clockwise, point after point
+                turned += step;
+            }
+        }
+        CHECK(std::abs(turned - (2. * std::numbers::pi)) < 1e-9);
+    }
+
+    // x0 at most 0.5 sigma_0 above the minimum: the points beyond are on the limit
+    const double limit = 0.5 * std::sqrt(v[0][0]);
+    opts.lower = {-10., -10., -10.};
+    opts.upper = {limit, 10., 10.};
+    opts.contour_levels = {1.};
+    const auto cut = GHesseError::estimate(batchOf(f), {0., 0., 0.}, 0., {1e-2, 1e-2, 1e-2}, opts);
+    REQUIRE(cut.contours.size() == 1);
+    const auto &c = cut.contours.front();
+    std::size_t at_limit = 0;
+    for(std::size_t m = 0; m < c.status.size(); ++m) {
+        CHECK(c.first_values[m] <= limit);
+        if(c.status[m] == MinosStatus::AT_LIMIT) {
+            ++at_limit;
+            CHECK(std::abs(c.first_values[m] - limit) < 1e-12);
+            const double x = c.first_values[m];
+            const double y = c.second_values[m];
+            const double q = ((v[1][1] * x * x) - (2. * v[0][1] * x * y) + (v[0][0] * y * y)) / det;
+            CHECK(q <= 1. + 1e-9); // the profile at the limit is still below the level
+        }
+        else {
+            CHECK(c.status[m] == MinosStatus::CROSSED);
+        }
+    }
+    CHECK(at_limit > 0);
+    CHECK(at_limit < c.status.size() / 2);
 }
