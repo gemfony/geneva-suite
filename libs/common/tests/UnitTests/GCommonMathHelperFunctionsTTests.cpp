@@ -55,6 +55,7 @@
 
 using Catch::Approx;
 using Gem::Weft::Testing::allocationControl;
+using Gem::Weft::Testing::setAllocationCounting;
 
 // --- rationalSigmoid ---------------------------------------------------
 
@@ -582,7 +583,7 @@ TEST_CASE(
     bool complies = false;
 
     const std::size_t before = allocationControl().counted;
-    allocationControl().counting = true;
+    setAllocationCounting(true);
     Gem::Common::enforceRangeConstraint(d, 0., 1., CALLER);
     Gem::Common::enforceRangeConstraint(f, 0.F, 1.F, CALLER, true);
     complies = Gem::Common::checkRangeCompliance(0.5, 0., 1., CALLER);
@@ -590,7 +591,7 @@ TEST_CASE(
     // One allocation that must be counted: without it, a hook that counts nothing would pass. An
     // explicit call of the allocation function is never elided by the compiler.
     ::operator delete(::operator new(1));
-    allocationControl().counting = false;
+    setAllocationCounting(false);
 
     CHECK(allocationControl().counted - before == 1);
     CHECK(complies);

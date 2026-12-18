@@ -60,6 +60,9 @@
 
 using namespace Gem::Geneva::Genome;
 using Gem::Weft::Testing::allocationControl;
+using Gem::Weft::Testing::GAllocationControl;
+using Gem::Weft::Testing::setAllocationControl;
+using Gem::Weft::Testing::setAllocationCounting;
 
 namespace {
 
@@ -368,10 +371,9 @@ TEST_CASE("Individual scratch: a load into a same-shaped store keeps its storage
         const auto *const store_before = &dst.scratch();
         const auto *const personality_before = dst.scratch().personalityRef().get();
 
-        allocationControl().counted = 0;
-        allocationControl().counting = true;
+        setAllocationControl(GAllocationControl{.counting = true});
         dst.load(src);
-        allocationControl().counting = false;
+        setAllocationCounting(false);
 
         CHECK(&dst.scratch() == store_before);                             // the store stays
         CHECK(dst.scratch().personalityRef().get() == personality_before); // the personality stays
@@ -405,10 +407,9 @@ TEST_CASE("Swarm: a personal best is registered for less than a clone of the par
     const auto *const stored = traits.personalBest().get();
 
     const auto allocations_of = [](auto &&f) {
-        allocationControl().counted = 0;
-        allocationControl().counting = true;
+        setAllocationControl(GAllocationControl{.counting = true});
         f();
-        allocationControl().counting = false;
+        setAllocationCounting(false);
         return allocationControl().counted;
     };
     const std::size_t clone = allocations_of([&particle] {

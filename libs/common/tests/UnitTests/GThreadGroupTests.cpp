@@ -54,8 +54,8 @@
 using namespace Gem::Common;
 using namespace Gem::Common::Concurrency;
 using namespace std::chrono_literals;
-using Gem::Weft::Testing::allocationControl;
 using Gem::Weft::Testing::GAllocationControl;
+using Gem::Weft::Testing::setAllocationControl;
 
 // ---------------------------------------------------------------------------
 // Empty group
@@ -234,13 +234,14 @@ TEST_CASE(
     std::atomic<bool> started{false};
     const std::array<char, 512> ballast{};
     constexpr std::size_t GROWTH = 8 * sizeof(std::shared_ptr<std::jthread>);
-    allocationControl() =
-        GAllocationControl{.counting = true, .min_size = GROWTH, .max_size = GROWTH, .failing = 1};
+    setAllocationControl(
+        GAllocationControl{.counting = true, .min_size = GROWTH, .max_size = GROWTH, .failing = 1}
+    );
     CHECK_THROWS_AS(
         g.create_thread([&started, ballast] { started.store(not ballast.empty()); }),
         std::bad_alloc
     );
-    allocationControl() = GAllocationControl{};
+    setAllocationControl(GAllocationControl{});
 
     std::this_thread::sleep_for(50ms);
     CHECK_FALSE(started.load());

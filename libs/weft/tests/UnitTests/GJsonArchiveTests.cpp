@@ -62,6 +62,7 @@ using Gem::Weft::GJsonIArchive;
 using Gem::Weft::GJsonOArchive;
 using Gem::Weft::Testing::allocationControl;
 using Gem::Weft::Testing::GDecimalCommaLocale;
+using Gem::Weft::Testing::setAllocationCounting;
 using Gem::Weft::Tests::roundTrip;
 
 namespace {
@@ -519,9 +520,9 @@ std::size_t allocationsToRead(std::size_t n) {
     std::vector<fp_type> values;
 
     const std::size_t before = allocationControl().counted;
-    allocationControl().counting = true;
+    setAllocationCounting(true);
     ia & values;
-    allocationControl().counting = false;
+    setAllocationCounting(false);
     const std::size_t made = allocationControl().counted - before;
 
     REQUIRE(values == written);
@@ -590,9 +591,9 @@ std::size_t allocationsToWrite(const values_type &values) {
     GJsonOArchive oa;
 
     const std::size_t before = allocationControl().counted;
-    allocationControl().counting = true;
+    setAllocationCounting(true);
     oa & values;
-    allocationControl().counting = false;
+    setAllocationCounting(false);
     return allocationControl().counted - before;
 }
 

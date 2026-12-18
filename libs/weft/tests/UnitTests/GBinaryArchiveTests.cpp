@@ -55,6 +55,9 @@ using Gem::Weft::GBinaryIArchive;
 using Gem::Weft::GBinaryOArchive;
 using Gem::Weft::makeArray;
 using Gem::Weft::Testing::allocationControl;
+using Gem::Weft::Testing::GAllocationControl;
+using Gem::Weft::Testing::setAllocationControl;
+using Gem::Weft::Testing::setAllocationCounting;
 using Gem::Weft::Tests::roundTrip;
 
 TEST_CASE("GBinaryArchive: natural width is honoured on the wire", "[weft][archive][binary]") {
@@ -176,14 +179,11 @@ std::size_t largeAllocationsForForgedCount(std::uint64_t n) {
     const std::string bytes = forgedPrefix(n);
     GBinaryIArchive ia(bytes);
     T out{};
-    auto &control = allocationControl();
-    control = {};
-    control.min_size = std::size_t{1} << 20;
-    control.counting = true;
+    setAllocationControl(GAllocationControl{.counting = true, .min_size = std::size_t{1} << 20});
     CHECK_THROWS_AS(ia & out, Gem::Weft::GWeftException);
-    control.counting = false;
-    const std::size_t counted = control.counted;
-    control = {};
+    setAllocationCounting(false);
+    const std::size_t counted = allocationControl().counted;
+    setAllocationControl(GAllocationControl{});
     return counted;
 }
 
