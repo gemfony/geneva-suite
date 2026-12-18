@@ -213,7 +213,8 @@ python3 release_test.py report
 Useful flags: `--backend {podman,auto}`, `--workdir PATH`,
 `--config PATH`, `--build-type TYPE[,TYPE...]` (restrict to e.g. only `Release`
 or only `Debug`), `--filter key=value[,...]` (keys: `os`, `compiler`,
-`buildtype`, `label`), `--verbose`.
+`buildtype`, `label`; a value may name alternatives separated by `|`, e.g.
+`--filter "label=base|minimal|full"` for every cell but the CUDA ones), `--verbose`.
 
 Configuration lives in `config.yaml`; every key has a built-in default, so the
 file is optional. On a shared host, `jobs` (cells at once) times
