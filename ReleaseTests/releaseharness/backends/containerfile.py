@@ -95,10 +95,15 @@ RUN boost=$(sed -n 's/^#define BOOST_VERSION \\([0-9]*\\).*/\\1/p' /usr/include/
 # --- Clang compiler-rt sanitizer runtimes (for the Sanitize build type) -----
 # The distro `clang` package does not pull in libclang_rt.tsan/asan/etc., so a
 # Clang Sanitize build fails at link ("cannot find libclang_rt.tsan-*.a").
-# Install the runtime package matching the installed Clang major version.
+# Install the runtime package matching the installed Clang major version, and
+# the llvm-symbolizer of that version, which a sanitizer report needs to name
+# the functions and lines of its stacks: the runtime looks for it on the PATH,
+# where the package does not put it.
 RUN CLANG_MAJOR="$(clang --version | sed -nE 's/.*version ([0-9]+).*/\\1/p' | head -1)" \\
  && apt-get update \\
- && apt-get install -y --no-install-recommends "libclang-rt-${{CLANG_MAJOR}}-dev" \\
+ && apt-get install -y --no-install-recommends "libclang-rt-${{CLANG_MAJOR}}-dev" "llvm-${{CLANG_MAJOR}}" \\
+ && ln -s "/usr/lib/llvm-${{CLANG_MAJOR}}/bin/llvm-symbolizer" /usr/local/bin/llvm-symbolizer \\
+ && llvm-symbolizer --version \\
  && rm -rf /var/lib/apt/lists/*
 
 # The jobs run as root inside the container, which Open MPI refuses unless told
