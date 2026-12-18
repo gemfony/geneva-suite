@@ -60,7 +60,10 @@ using Gem::Common::ENUMBASETYPE;
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
- * An enum for some basic colors (to be extended over time)
+ * The colours a marker (PlotMarker::colour) or a series (GPlotSpec::line_colour,
+ * GPlotSpec::marker_colour) can be drawn in. The values are ROOT's colour indices (TColor); the
+ * other backends draw the same red, green and blue. Beside black they are enough to tell up to
+ * eight series of a figure apart, also in print.
  */
 enum class Color : ENUMBASETYPE {
     WHITE = 0,
@@ -68,7 +71,13 @@ enum class Color : ENUMBASETYPE {
     RED = 2,
     GREEN = 3,
     BLUE = 4,
-    GREY = 14 // note the id of this color, compared to preceding values
+    MAGENTA = 6,
+    CYAN = 7,
+    GREY = 14,
+    DARK_GREEN = 418, ///< ROOT's kGreen + 2
+    BROWN = 803,      ///< ROOT's kOrange + 3
+    ORANGE = 807,     ///< ROOT's kOrange + 7
+    VIOLET = 882      ///< ROOT's kViolet + 2
 };
 
 /** @brief The names of the colors */
@@ -79,7 +88,13 @@ constexpr auto gem_enum_names(Color) {
          {Color::RED, "RED"},
          {Color::GREEN, "GREEN"},
          {Color::BLUE, "BLUE"},
-         {Color::GREY, "GREY"}}
+         {Color::MAGENTA, "MAGENTA"},
+         {Color::CYAN, "CYAN"},
+         {Color::GREY, "GREY"},
+         {Color::DARK_GREEN, "DARK_GREEN"},
+         {Color::BROWN, "BROWN"},
+         {Color::ORANGE, "ORANGE"},
+         {Color::VIOLET, "VIOLET"}}
     );
 }
 
@@ -197,6 +212,8 @@ constexpr auto gem_enum_names(SurfaceProjection) {
  * - A corner, or the middle of the right side, puts it there; in ROOT with the same text size in
  *   every pad unless a label is too long for the box. With GPlotSpec::legend_room the frame
  *   leaves a corner legend a band of its own.
+ * - OUTSIDE_RIGHT puts it beside the frame, at the right and level with the frame's top: the frame
+ *   is narrowed to make room, so that the legend covers no data whatever they are.
  */
 enum class LegendPosition : ENUMBASETYPE {
     AUTO = 0,
@@ -205,7 +222,8 @@ enum class LegendPosition : ENUMBASETYPE {
     BOTTOM_LEFT = 3,
     BOTTOM_RIGHT = 4,
     CENTER_RIGHT = 5, ///< at the right, halfway up
-    FREEST = 6        ///< the corner the pad's data leave most free (2-d; see freestLegendCorner())
+    FREEST = 6,       ///< the corner the pad's data leave most free (2-d; see freestLegendCorner())
+    OUTSIDE_RIGHT = 7 ///< right of the frame, which is narrowed to make room
 };
 
 /** @brief The names of the values, as a plot spec's JSON and the data export carry them */
@@ -217,7 +235,8 @@ constexpr auto gem_enum_names(LegendPosition) {
          {LegendPosition::BOTTOM_LEFT, "BOTTOM_LEFT"},
          {LegendPosition::BOTTOM_RIGHT, "BOTTOM_RIGHT"},
          {LegendPosition::CENTER_RIGHT, "CENTER_RIGHT"},
-         {LegendPosition::FREEST, "FREEST"}}
+         {LegendPosition::FREEST, "FREEST"},
+         {LegendPosition::OUTSIDE_RIGHT, "OUTSIDE_RIGHT"}}
     );
 }
 

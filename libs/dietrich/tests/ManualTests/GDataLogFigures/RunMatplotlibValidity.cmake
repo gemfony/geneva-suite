@@ -27,13 +27,14 @@ figure_run_generator(result.py)
 file(READ "${WORKDIR}/result.py" _script)
 #    Before the savefig, a probe counts for every axes of the figure the artists that carry data
 #    (lines, collections, patches, images): a backend that draws the frames and titles but drops
-#    the data calls still renders a large PNG without an error. The generator declares seven
-#    pads, and so the figure must hold seven plot axes (a colour bar has an axes of its own,
-#    labelled "<colorbar>", and is not counted), each with data.
+#    the data calls still renders a large PNG without an error. The generator declares eight
+#    pads, and so the figure must hold eight plot axes (a colour bar has an axes of its own,
+#    labelled "<colorbar>", and is not counted), each with data. One pad places its legend
+#    outside its axes, at their right: the probe finds that legend wholly right of them.
 set(_probe [=[
 
 _axes = [_a for _a in fig.get_axes() if _a.get_label() != '<colorbar>']
-assert len(_axes) == 7, 'expected 7 plot axes, found ' + str(len(_axes))
+assert len(_axes) == 8, 'expected 8 plot axes, found ' + str(len(_axes))
 for _i, _ax in enumerate(_axes):
     _artists = len(_ax.lines) + len(_ax.collections) + len(_ax.patches) + len(_ax.images)
     assert _artists > 0, 'axes ' + str(_i) + ' holds no data artist'
@@ -46,6 +47,12 @@ _labels = sum(1 for _ax in _axes for _t in _ax.texts
 assert _stars == 2, 'expected 2 marked stars, found ' + str(_stars)
 assert _labels == 2, 'expected 2 marker labels, found ' + str(_labels)
 print('FIG-MPL-MARKERS', _stars, _labels)
+fig.canvas.draw()
+_renderer = fig.canvas.get_renderer()
+_beside = sum(1 for _ax in _axes if _ax.get_legend() is not None
+              and _ax.get_legend().get_window_extent(_renderer).x0 >= _ax.get_window_extent(_renderer).x1)
+assert _beside == 1, 'expected 1 legend right of its axes, found ' + str(_beside)
+print('FIG-MPL-LEGEND-BESIDE', _beside)
 ]=])
 file(WRITE "${WORKDIR}/figure_mpl_validate.py"
 	"${_script}\n${_probe}\nfig.savefig('figure_mpl.png')\n")

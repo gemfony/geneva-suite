@@ -75,9 +75,10 @@ void checkSettingsOfKind(const GPlotSpec &in) {
     const bool histogram = kind == HIST_1D or kind == HIST_1I or kind == HIST_2D;
     const bool function = kind == FUNCTION_1D or kind == FUNCTION_2D;
     const bool two_axes = kind == HIST_2D or kind == FUNCTION_2D;
+    const bool two_d_line = graph_2d or kind == FUNCTION_1D;
 
     // Per setting: its member of GPlotSpec, whether the spec sets it, whether its kind uses it
-    const std::array<std::tuple<std::string_view, bool, bool>, 13> settings{{
+    const std::array<std::tuple<std::string_view, bool, bool>, 15> settings{{
         {"plot_mode", in.plot_mode.has_value(), graph_2d or kind == GRAPH_3D},
         {"arrows", in.arrows.has_value(), kind == GRAPH_2D},
         {"n_bins_x", in.n_bins_x.has_value(), histogram or function or kind == GRAPH_3D},
@@ -91,6 +92,8 @@ void checkSettingsOfKind(const GPlotSpec &in) {
         {"projection", in.projection.has_value(), kind == GRAPH_3D},
         {"surface", in.surface.has_value(), kind == GRAPH_3D},
         {"floor_shadow", in.floor_shadow.has_value(), kind == GRAPH_3D},
+        {"line_colour", in.line_colour.has_value(), two_d_line},
+        {"marker_colour", in.marker_colour.has_value(), two_d_line},
     }};
     for(const auto &[name, given, used] : settings) {
         Gem::Common::checkThat(
@@ -167,6 +170,8 @@ GPlotSpec resolvedSpec(const GPlotSpec &in) {
     if(in.legend_room.value_or(false)) {
         s.legend_room = true;
     }
+    s.line_colour = in.line_colour;
+    s.marker_colour = in.marker_colour;
 
     const bool projected =
         in.projection.value_or(SurfaceProjection::NONE) != SurfaceProjection::NONE;
@@ -344,7 +349,9 @@ std::vector<GLegendEntry> legendOf(const std::vector<PadSeries> &series) {
                  .label = s.spec.name,
                  .sample = legendSampleOf(s.style),
                  .line_width = s.style.line_width,
-                 .line_style = s.style.line_style}
+                 .line_style = s.style.line_style,
+                 .line_colour = s.style.line_colour,
+                 .marker_colour = s.style.marker_colour}
             );
         }
     }

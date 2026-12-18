@@ -31,6 +31,7 @@
 #include "common/GClassicStream.hpp"
 #include "common/GCommonEnums.hpp"
 #include "common/GEnumerate.hpp"
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -195,6 +196,25 @@ std::string mplLineAndMarker(const GDrawStyle &style) {
     return args;
 }
 
+/**
+ * @brief The keyword arguments of a series' colours of its own: the line's colour (or, without a
+ * line, the markers') as the series' colour, and the markers' where they differ from the line's;
+ * empty for a series drawn in the colour matplotlib gives it
+ */
+std::string mplColourArguments(const GDrawStyle &style) {
+    std::string args;
+    if(const auto colour = style.line ? style.line_colour : style.marker_colour;
+       colour.has_value()) {
+        args += std::format(R"(, color="{}")", scriptColour(*colour).hex);
+    }
+    if(ownMarkerColour(style.line and style.markers, style.line_colour, style.marker_colour)) {
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access) -- ownMarkerColour() checked it
+        const std::string_view marker = scriptColour(*style.marker_colour).hex;
+        args += std::format(R"(, markerfacecolor="{}", markeredgecolor="{}")", marker, marker);
+    }
+    return args;
+}
+
 /** @brief matplotlib's format string of a style: "-o", "o", "-", or "none" */
 std::string_view mplFormat(const GDrawStyle &style) {
     if(style.line and style.markers) {
@@ -219,11 +239,78 @@ std::string_view matplotlibLegendLocation(LegendPosition position) {
         return "lower right";
     case LegendPosition::CENTER_RIGHT:
         return "center right";
+    case LegendPosition::OUTSIDE_RIGHT: // anchored beside the Axes (see emitMatplotlib())
+        return "upper left";
     case LegendPosition::AUTO:
     case LegendPosition::FREEST: // FREEST is resolved before (PlotPad::legend_place)
         break;
     }
     return {};
+}
+
+/**
+ * @brief The legend of a pad as the description lists it (scriptLegendEntries()), with samples made
+ * from it: no artist that is not listed can enter, and a series whose artist cannot carry a legend
+ * entry (a filled contour map) is listed all the same. Empty for a pad without a legend.
+ * @param plot_pad The pad
+ * @param three_d Whether its Axes are 3-d
+ * @return The statements, which use the colours its series were drawn in (`_colours`)
+ */
+std::string mplLegend(const PlotPad &plot_pad, bool three_d) {
+    GClassicStream result;
+    if(const auto entries = scriptLegendEntries(plot_pad); not entries.empty()) {
+        // The sample of a series whose markers have a colour apart from its line's is made
+        // first, and its markers given their colour.
+        const auto sample = [](const GLegendEntry &e) {
+            return std::format(
+                R"(_legend_sample(_colours[{}], "{}", {}, {}))",
+                e.series,
+                Gem::Common::enumName(e.sample),
+                e.line_width,
+                mplLineStyle(e.line_style)
+            );
+        };
+        const auto own_marker = [](const GLegendEntry &e) {
+            return ownMarkerColour(
+                e.sample == LegendSample::LINE_AND_MARKER,
+                e.line_colour,
+                e.marker_colour
+            );
+        };
+        for(const auto &e : entries | std::views::filter(own_marker)) {
+            // NOLINTNEXTLINE(bugprone-unchecked-optional-access) -- own_marker checked it
+            const std::string_view marker = scriptColour(*e.marker_colour).hex;
+            result << "_sample_" << e.series << " = " << sample(e) << '\n'
+                   << "_sample_" << e.series << ".set_markerfacecolor(\"" << marker << "\")" << '\n'
+                   << "_sample_" << e.series << ".set_markeredgecolor(\"" << marker << "\")"
+                   << '\n';
+        }
+        result << "ax.legend(handles=[";
+        for(const auto &[i, e] : Gem::Common::enumerate(entries)) {
+            result << (i == 0 ? "" : ", ")
+                   << (own_marker(e) ? "_sample_" + std::to_string(e.series) : sample(e));
+        }
+        result << "], labels=[";
+        for(const auto &[i, e] : Gem::Common::enumerate(entries)) {
+            result << (i == 0 ? "" : ", ") << "\"" << backslashEscape(e.label) << "\"";
+        }
+        result << "]";
+        // AUTO on a 3-d Axes is the upper left: matplotlib's "best" place is computed in the
+        // flat projection and put the legend over the box and the axis labels.
+        std::string location{matplotlibLegendLocation(plot_pad.legend_place)};
+        if(location.empty() and three_d) {
+            location = "upper left";
+        }
+        if(not location.empty()) {
+            result << ", loc=\"" << location << "\"";
+        }
+        if(plot_pad.legend_place == LegendPosition::OUTSIDE_RIGHT) {
+            // Beside the Axes, its top level with theirs; tight_layout() narrows the Axes.
+            result << ", bbox_to_anchor=(1.02, 1.0), borderaxespad=0.0";
+        }
+        result << ")" << '\n';
+    }
+    return result.str();
 }
 
 /**
@@ -263,8 +350,8 @@ mplPlotCall(
         }
         else {
             call << "_a = " << ax << ".plot(" << column(0) << ", " << column(1)
-                 << mplLineAndMarker(style) << ", label=\"" << label << "\"" << lineWidthArgument(p)
-                 << ")" << '\n'
+                 << mplLineAndMarker(style) << mplColourArguments(style) << ", label=\"" << label
+                 << "\"" << lineWidthArgument(p) << ")" << '\n'
                  << "_c = _a[0].get_color()" << '\n';
         }
     } break;
@@ -276,7 +363,8 @@ mplPlotCall(
                                      : "\"" + std::string(mplFormat(style)) + "\"";
         call << "_a = " << ax << ".errorbar(" << column(0) << ", " << column(2)
              << ", xerr=" << column(1) << ", yerr=" << column(3) << ", fmt=" << format
-             << ", label=\"" << label << "\"" << lineWidthArgument(p) << ")" << '\n'
+             << mplColourArguments(style) << ", label=\"" << label << "\"" << lineWidthArgument(p)
+             << ")" << '\n'
              << "_c = _a[0].get_color()" << '\n';
     } break;
     case PlotKind::GRAPH_3D: {
@@ -395,6 +483,13 @@ std::string emitMatplotlib(const PlotDocument &document, ScriptData data) {
     // NOTE: Python is whitespace-sensitive, so every statement below is emitted at column 0 (the
     // canvas's indentation does not apply to a Python script).
 
+    // A pad is five inches wide, half as much again where a legend lies beside an Axes: there
+    // tight_layout() narrows the Axes by the legend's width.
+    const bool legend_beside = std::ranges::any_of(document.pads, [](const PlotPad &pad) {
+        return pad.legend_place == LegendPosition::OUTSIDE_RIGHT and not pad.legend.empty();
+    });
+    const double pad_width = legend_beside ? 7.5 : 5.;
+
     // Script preamble: select the headless Agg backend BEFORE importing pyplot, then create the
     // figure. Pads are added individually via fig.add_subplot(rows, cols, idx[, projection='3d']) so a
     // 3-d pad gets an mplot3d Axes while 2-d pads stay flat -- a single plt.subplots() grid cannot mix
@@ -418,7 +513,7 @@ std::string emitMatplotlib(const PlotDocument &document, ScriptData data) {
            << R"(    return Line2D([], [], color=colour, linestyle=style if line else "none",)"
            << R"( marker="o" if marker else "none", **extra))" << '\n'
            << '\n'
-           << "fig = plt.figure(figsize=(" << (cols == 0 ? 1 : cols) * 5 << ", "
+           << "fig = plt.figure(figsize=(" << (cols == 0 ? 1 : cols) * pad_width << ", "
            << (rows == 0 ? 1 : rows) * 4 << "))" << '\n';
     if(document.canvas.show_canvas_label) {
         result << "fig.suptitle(\"" << backslashEscape(document.canvas.label) << "\")" << '\n';
@@ -470,32 +565,7 @@ std::string emitMatplotlib(const PlotDocument &document, ScriptData data) {
                    << "_colours.append(_c)" << '\n';
         }
         result << mplMarkers(plot_pad, three_d);
-        // The legend the description lists (PlotPad::legend), with samples made from
-        // it: no artist that is not listed can enter, and a series whose artist cannot carry a
-        // legend entry (a filled contour map) is listed all the same.
-        if(const auto entries = scriptLegendEntries(plot_pad); not entries.empty()) {
-            result << "ax.legend(handles=[";
-            for(const auto &[i, e] : Gem::Common::enumerate(entries)) {
-                result << (i == 0 ? "" : ", ") << "_legend_sample(_colours[" << e.series << "], \""
-                       << Gem::Common::enumName(e.sample) << "\", " << e.line_width << ", "
-                       << mplLineStyle(e.line_style) << ")";
-            }
-            result << "], labels=[";
-            for(const auto &[i, e] : Gem::Common::enumerate(entries)) {
-                result << (i == 0 ? "" : ", ") << "\"" << backslashEscape(e.label) << "\"";
-            }
-            result << "]";
-            // AUTO on a 3-d Axes is the upper left: matplotlib's "best" place is computed in the
-            // flat projection and put the legend over the box and the axis labels.
-            std::string location{matplotlibLegendLocation(plot_pad.legend_place)};
-            if(location.empty() and three_d) {
-                location = "upper left";
-            }
-            if(not location.empty()) {
-                result << ", loc=\"" << location << "\"";
-            }
-            result << ")" << '\n';
-        }
+        result << mplLegend(plot_pad, three_d);
         result << '\n';
     }
 

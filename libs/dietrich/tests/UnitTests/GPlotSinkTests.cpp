@@ -362,7 +362,22 @@ TEST_CASE("dietrich's enums: every value has its name", "[dietrich][names]") {
          {LegendPosition::BOTTOM_LEFT, "BOTTOM_LEFT"},
          {LegendPosition::BOTTOM_RIGHT, "BOTTOM_RIGHT"},
          {LegendPosition::CENTER_RIGHT, "CENTER_RIGHT"},
-         {LegendPosition::FREEST, "FREEST"}}
+         {LegendPosition::FREEST, "FREEST"},
+         {LegendPosition::OUTSIDE_RIGHT, "OUTSIDE_RIGHT"}}
+    );
+    checkEnumNames<Color>(
+        {{Color::WHITE, "WHITE"},
+         {Color::BLACK, "BLACK"},
+         {Color::RED, "RED"},
+         {Color::GREEN, "GREEN"},
+         {Color::BLUE, "BLUE"},
+         {Color::MAGENTA, "MAGENTA"},
+         {Color::CYAN, "CYAN"},
+         {Color::GREY, "GREY"},
+         {Color::DARK_GREEN, "DARK_GREEN"},
+         {Color::BROWN, "BROWN"},
+         {Color::ORANGE, "ORANGE"},
+         {Color::VIOLET, "VIOLET"}}
     );
     checkEnumNames<PlotBackend>(
         {{PlotBackend::ROOT, "ROOT"},
