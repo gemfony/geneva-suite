@@ -36,7 +36,7 @@
  * the mode MINOS) measures the errors there. One figure shows, in the plane of the two parameters:
  *
  *   - the landscape by its contours chi^2 = chi^2_min + k UP, k = 4 and 9,
- *   - the best fit as a marker,
+ *   - the best fit as a black star,
  *   - the HESSE error ellipse: where the parabola of the measured covariance rises by UP,
  *   - the true contour chi^2 = chi^2_min + UP; every contour is found from values of chi^2 by
  *     bisection along rays from the best fit,
@@ -87,7 +87,7 @@ namespace {
 /// The error definition: chi^2 rises by 1 at one standard deviation
 constexpr double UP = 1.;
 /// The points of the ellipse and the rays of the contours
-constexpr std::size_t N_ANGLES = 360;
+constexpr std::size_t N_ANGLES = 1440;
 
 /**
  * @brief Eight measurements of A exp(-t / tau) with A = 10, tau = 2 at t = 0.5, 1, ..., 4, each with
@@ -223,38 +223,48 @@ int main() {
     log.setShowCanvasLabel(false);
 
     //! [errors-2d-figure]
-    const auto curve = [](std::string name, LineStyle style) {
+    // A pad gives its graphs the colours of their places (blue, red, green, magenta, cyan, dark
+    // blue): the places are chosen so that the two MINOS lines and the contour of the errors stand
+    // apart from the contours of the landscape.
+    const auto curve = [](std::string name, LineStyle style, std::uint32_t width) {
         GPlotSpec spec(PlotKind::GRAPH_2D);
         spec.name = std::move(name);
         spec.columns = {"x", "y"};
         spec.plot_mode = GraphPlotMode::CURVE;
         spec.line_style = style;
-        spec.line_width = 2;
+        spec.line_width = width;
         return spec;
     };
-    GPlotSpec outer = curve("#Delta#chi^{2} = 9", LineStyle::DOTTED);
+    GPlotSpec outer = curve("#Delta#chi^{2} = 9", LineStyle::STRAIGHT, 1);
     outer.pad_title = title;
     outer.x_label = "A";
     outer.y_label = "#tau";
+    // The contours run from the top left to the bottom right and leave no corner free: the legend
+    // gets a band of its own above them
     outer.legend = LegendPosition::TOP_RIGHT;
-    outer.legend_room = true; // the legend gets a band of its own above the contours
+    outer.legend_room = true;
+    // The best fit: a black star on the pad
+    outer.markers.push_back(
+        PlotMarker{
+            .x = a,
+            .y = tau,
+            .shape = Marker::CLOSED_STAR,
+            .colour = Color::BLACK,
+            .size = 2.5
+        }
+    );
     const auto outer_id = log.declareSeries(outer);
     const auto overlay = [&log, outer_id](GPlotSpec spec) {
-        spec.drawing_args = spec.plot_mode == GraphPlotMode::CURVE ? "L,same" : "P,same";
+        spec.drawing_args = "L,same";
         return log.overlaySeries(outer_id, std::move(spec));
     };
-    const auto middle_id = overlay(curve("#Delta#chi^{2} = 4", LineStyle::SHORT_DASHED));
+    const auto minos_a_id = overlay(curve("MINOS interval of A", LineStyle::STRAIGHT, 4));
     const auto contour_id =
-        overlay(curve("#Delta#chi^{2} = UP: the true contour", LineStyle::STRAIGHT));
+        overlay(curve("#Delta#chi^{2} = UP: the true contour", LineStyle::STRAIGHT, 3));
+    const auto minos_tau_id = overlay(curve("MINOS interval of #tau", LineStyle::STRAIGHT, 4));
     const auto ellipse_id =
-        overlay(curve("HESSE: the covariance ellipse", LineStyle::LONG_DASH_DOT));
-    const auto minos_a_id = overlay(curve("MINOS interval of A", LineStyle::STRAIGHT));
-    const auto minos_tau_id = overlay(curve("MINOS interval of #tau", LineStyle::STRAIGHT));
-    GPlotSpec best(PlotKind::GRAPH_2D);
-    best.name = "best fit";
-    best.columns = {"x", "y"};
-    best.plot_mode = GraphPlotMode::SCATTER;
-    const auto best_id = overlay(best);
+        overlay(curve("HESSE: the covariance ellipse", LineStyle::SHORT_DASHED, 3));
+    const auto middle_id = overlay(curve("#Delta#chi^{2} = 4", LineStyle::STRAIGHT, 1));
     //! [errors-2d-figure]
 
     for(std::size_t k = 0; k <= N_ANGLES; ++k) {
@@ -266,7 +276,6 @@ int main() {
         log.append(outer_id, p9[0], p9[1]);
         log.append(middle_id, p4[0], p4[1]);
     }
-    log.append(best_id, a, tau);
 
     //! [errors-2d-ellipse]
     // The HESSE ellipse: the points x with (x - x_min)^T V^-1 (x - x_min) = 1, i.e. x_min + L c
@@ -318,7 +327,7 @@ int main() {
               << "parameter_errors_2d: wrote parameter-errors-2d.C\n";
 
     // The MINOS bounds of A are the extremes of the contour along A (the profile of A reaches UP
-    // where the contour is tangent to a line of constant A); the rays sample the contour at 1 degree,
+    // where the contour is tangent to a line of constant A); the rays sample the contour every quarter degree,
     // so they find its extremes to a small part of an error.
     const bool high_ok = std::abs(contour_max_a - (a + e.minos_high[0])) < 0.01 * sa;
     const bool low_ok = std::abs(contour_min_a - (a - e.minos_low[0])) < 0.01 * sa;
