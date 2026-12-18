@@ -576,11 +576,13 @@ void GType::installStepController() {
  * state and is recombined / log-normally self-adapted by the kernels).
  *
  * - ONE_FIFTH: estimate the success rate as the fraction of children at least as good as their own parent
- *   and apply the Rechenberg rule (sigma *= exp((p_success - 1/5) / d) with a damping d ~ 1/3). Since the
- *   number of trials per generation is large, this is a stable, well-behaved global step controller.
- * - CSA: a scalar evolution-path proxy accumulates the SIGN of the generation's improvement; sigma is
- *   then driven up when the path is consistently positive (improving) and down otherwise. This is the
- *   O(1) scalar analogue of the vector CSA evolution path, sufficient for an isotropic global sigma.
+ *   and apply the 1/5 success rule (sigma *= exp((p_success - 1/5) / (1 + d)) with a damping
+ *   d = 0.2). Since the number of trials per generation is large, this is a stable, well-behaved
+ *   global step controller.
+ * - CSA: a scalar evolution-path proxy accumulates the normalized deviation of the success rate
+ *   from 1/5, (p_success - 1/5) / (1 - 1/5); sigma is then driven up when the path is consistently
+ *   positive and down otherwise (sigma *= exp(0.3 * p_sigma)). This is the O(1) scalar analogue of
+ *   the vector CSA evolution path, sufficient for an isotropic global sigma.
  *
  * The updated global sigma is clamped to a sane range and pushed into every slot's scratch so the next
  * generation's adaption (and the children cloned from these parents) uses it.

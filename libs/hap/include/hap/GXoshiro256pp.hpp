@@ -31,7 +31,7 @@
  *
  * GXoshiro256pp.hpp — local xoshiro256++ pseudo-random generator for Hap.
  *
- * xoshiro256++ 1.0 by David Blackman and Sebastiano Vigna (2018), state-of-the-
+ * xoshiro256++ 1.0 by David Blackman and Sebastiano Vigna (2019), state-of-the-
  * art for non-cryptographic Monte-Carlo work: 256-bit state, passes BigCrush,
  * ~no failures. The reference implementation is released into the PUBLIC DOMAIN
  * (CC0): http://prng.di.unimi.it/xoshiro256plusplus.c . This file is an

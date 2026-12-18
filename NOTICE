@@ -41,13 +41,14 @@ software. Except where noted, Geneva ships no third-party source code; the
 relevant files (under Apache v2) are independent re-implementations or merely call
 an external library's public interface.
 
-* xoshiro256++ (and the splitmix64 seeding routine), by David Blackman and
-  Sebastiano Vigna. Geneva's scalar and SIMD (AVX2 / NEON) CPU pseudo-random
-  generators implement this algorithm. The reference implementations are released
-  into the public domain under the Creative Commons CC0 1.0 dedication
-  (http://prng.di.unimi.it/). Geneva's versions (hap/include/hap/GXoshiro256pp.hpp
-  and hap/src/GXoshiro256ppSIMD.hpp) are independent C++ re-implementations
-  with no vendored code; the Geneva wrappers themselves are licensed under Apache v2.
+* xoshiro256++, by David Blackman and Sebastiano Vigna, and the splitmix64 seeding
+  routine, by Sebastiano Vigna (after Steele, Lea and Flood). Geneva's scalar and
+  SIMD (AVX2 / NEON) CPU pseudo-random generators implement this algorithm. The
+  reference implementations are released into the public domain under the Creative
+  Commons CC0 1.0 dedication (http://prng.di.unimi.it/). Geneva's versions
+  (hap/include/hap/GXoshiro256pp.hpp and hap/src/GXoshiro256ppSIMD.hpp) are
+  independent C++ re-implementations with no vendored code; the Geneva wrappers
+  themselves are licensed under Apache v2.
 
 * NVIDIA cuRAND, part of the NVIDIA CUDA Toolkit. When Geneva is built with the
   optional CUDA random-number backend, the Hap library calls the cuRAND host API

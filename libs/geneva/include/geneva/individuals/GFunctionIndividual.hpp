@@ -107,7 +107,7 @@ enum class SolverFunction : Gem::Common::ENUMBASETYPE {
 	 * Requires n ≥ 2. Non-separable, multimodal.
 	 * NOTE: This is NOT the canonical Ackley function. It accumulates n-1 pairwise
 	 * terms and has a different, numerically approximated global minimum location.
-	 * For the standard formulation (a basic function of the CEC suites), use ACKLEY_CANONICAL (8).
+	 * For the standard formulation, use ACKLEY_CANONICAL (8).
 	 */
     ACKLEY = 3,
 
@@ -161,7 +161,7 @@ enum class SolverFunction : Gem::Common::ENUMBASETYPE {
 	 * (nearly zero gradient for large ‖x‖), suddenly dropping into a narrow global
 	 * basin at the origin. Gradient-based methods stall on the plateau; stochastic
 	 * and population-based methods are generally more effective. The canonical
-	 * formulation, a basic function of the CEC competition suites (not of BBOB).
+	 * formulation.
 	 */
     ACKLEY_CANONICAL = 8,
 
@@ -187,7 +187,7 @@ enum class SolverFunction : Gem::Common::ENUMBASETYPE {
 	 * each dimension's valley. Tests fine-grained
 	 * local search precision: the algorithm must resolve the global minimum from its
 	 * immediate neighbours, which become progressively closer in value as dimension
-	 * grows. Widely used in the IEEE CEC benchmark suite.
+	 * grows.
 	 */
     LEVY = 10,
 

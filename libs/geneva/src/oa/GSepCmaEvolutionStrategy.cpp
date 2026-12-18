@@ -143,10 +143,13 @@ void GSepCmaEvolutionStrategy::determineDimension() {
  * Derives lambda, mu, the recombination weights and all dimension-scaled strategy constants once the
  * dimension n_ is known.
  *
- * Constant choices follow Hansen, "The CMA Evolution Strategy: A Tutorial" (2016) with the separable
- * (diagonal) modification of Ros & Hansen (PPSN 2008), which scales the rank-1/rank-mu learning rates by
- * the sep-CMA factor (n+2)/3 so that the whole update is O(n). These are the canonical defaults; they
- * carry the 1/n and 1/sqrt(n) dimension scalings the stock self-adaptive ES lacks.
+ * Constant choices follow Hansen, "The CMA Evolution Strategy: A Tutorial" (arXiv:1604.00772v1,
+ * 2016; version 2 of 2023 changes the rank-mu rate), except c_c = 4/(n+4), which is that of Ros &
+ * Hansen (PPSN 2008), and the weights ln(mu + 1/2) - ln i, which equal the tutorial's
+ * ln((lambda+1)/2) - ln i for mu = lambda/2 and an even lambda. The separable (diagonal)
+ * modification of Ros & Hansen scales the rank-1/rank-mu learning rates by the sep-CMA factor
+ * (n+2)/3 so that the whole update is O(n). These are the canonical defaults; they carry the 1/n
+ * and 1/sqrt(n) dimension scalings the stock self-adaptive ES lacks.
  */
 void GSepCmaEvolutionStrategy::setUpStrategyParameters() {
     const auto n = static_cast<double>(n_);
@@ -274,9 +277,9 @@ void GSepCmaEvolutionStrategy::sampleOffspring() {
     std::vector<double> z(n_, 0.); // current standard-normal draw; mirrored on the odd offspring
 
     for(std::size_t k = 0; k < this->size(); ++k) {
-        // Mirrored sampling (Brockhoff et al. 2010): offspring come in antithetic pairs
-        // x = m +/- sigma*sqrt(C)*z, which cancels the first-order sampling noise of the weighted
-        // recombination and yields steadier, faster progress per generation at no extra cost.
+        // Mirrored sampling (Brockhoff et al. 2010; with weighted recombination Auger et al. 2011):
+        // offspring come in antithetic pairs x = m +/- sigma*sqrt(C)*z. Every pair is mirrored; the
+        // pairwise selection of Auger et al. is not applied (see the class documentation).
         if(k % 2 == 0) {
             for(std::size_t i = 0; i < n_; ++i) {
                 z[i] = norm(gr_);

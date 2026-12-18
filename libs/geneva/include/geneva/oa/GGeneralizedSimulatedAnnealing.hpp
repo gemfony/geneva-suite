@@ -90,9 +90,11 @@ constexpr auto gem_enum_names(CoolingSchedule) {
  */
 struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
     std::size_t n_chains = 4; ///< The number of independent Markov chains (> 0)
-    double qv = 2.62;         ///< The visiting (distribution) parameter q_v, in [1,3[ (1: Gaussian)
-    double qa = -5.0;         ///< The acceptance parameter q_a (1: Metropolis acceptance)
-    double t0 = 0.;           ///< The initial visiting temperature (0: derived from the ranges)
+    /// The visiting (distribution) parameter q_v, in [1,3[ (1: Gaussian; 2.62: GenSA's default)
+    double qv = 2.62;
+    /// The acceptance parameter q_a (1: Metropolis acceptance; -5: GenSA's default)
+    double qa = -5.0;
+    double t0 = 0.; ///< The initial visiting temperature (0: derived from the ranges)
     /// The per-chain stall steps before a cooling-clock restart (0: none)
     std::uint32_t reannealing_steps = 0;
     /// Divides the step counter of the schedule (1: strict Tsallis; larger cools slower; >= 1)
@@ -229,7 +231,7 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
  * \f$T(t)=\alpha^t T(0)\f$ of the classical algorithm, so long exploratory
  * jumps remain possible for many more steps; at \f$q_v = 1\f$ it is the
  * logarithmic limit above. The acceptance temperature is
- * coupled to it by
+ * coupled to it (Xiang, Sun & Gong 2000; Tsallis & Stariolo set \f$T_{q_a} = T_{q_v}\f$) by
  * \f[
  *   T_{q_a}(t) \;=\; \frac{T_{q_v}(t)}{t}
  * \f]
@@ -360,6 +362,12 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
  * - Y. Xiang, D. Y. Sun, W. Fan and X. G. Gong, "Generalized simulated annealing
  *   algorithm and its application to the Thomson model", Physics Letters A,
  *   233(3):216-220, 1997.
+ * - Y. Xiang, D. Y. Sun and X. G. Gong, "Generalized simulated annealing studies on
+ *   structures and properties of Ni_n (n = 2-55) clusters", J. Phys. Chem. A,
+ *   104(12):2746-2751, 2000 (the acceptance temperature \f$T_{q_a} = T_{q_v}/t\f$).
+ * - Y. Xiang, S. Gubian, B. Suomela and J. Hoeng, "Generalized Simulated Annealing for
+ *   Global Optimization: The GenSA Package", The R Journal, 5(1):13-28, 2013 (the defaults
+ *   \f$q_v = 2.62\f$, \f$q_a = -5\f$).
  */
 class GGeneralizedSimulatedAnnealing // NOLINT(cppcoreguidelines-special-member-functions)
   : public GOptimizationAlgorithmT<GGeneralizedSimulatedAnnealing> {
