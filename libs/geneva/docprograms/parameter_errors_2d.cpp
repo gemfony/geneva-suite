@@ -88,10 +88,12 @@ namespace {
 
 /// The error definition: chi^2 rises by 1 at one standard deviation
 constexpr double UP = 1.;
-/// The points of the drawn HESSE ellipse
-constexpr std::size_t N_ANGLES = 1440;
-/// The points of each contour of the algorithm (every degree of the ellipse)
-constexpr std::size_t N_CONTOUR_POINTS = 360;
+/**
+ * The points of each contour of the algorithm and of the drawn HESSE ellipse: every five degrees of the
+ * ellipse. Not more: ROOT's PNG output starts the pattern of a dashed line anew on every segment, so a
+ * dashed curve of many short segments looks solid there (its PDF output keeps the pattern)
+ */
+constexpr std::size_t N_ANGLES = 72;
 
 /**
  * @brief Eight measurements of A exp(-t / tau) with A = 10, tau = 2 at t = 0.5, 1, ..., 4, each with
@@ -173,7 +175,7 @@ int main() {
     errors->settings().ellipse_check = true;
     errors->settings().contour_pairs = {"0,1"};
     errors->settings().contour_levels = {1., 4., 9.};
-    errors->settings().contour_points = N_CONTOUR_POINTS;
+    errors->settings().contour_points = N_ANGLES;
     errors->settings().report_interval = 0;
     errors->settings().result_file.reset(); // the figure is the output here
 
@@ -309,8 +311,8 @@ int main() {
               << "parameter_errors_2d: wrote parameter-errors-2d.C\n";
 
     // The MINOS bounds of A are the extremes of the true contour along A (the profile of A reaches
-    // UP where the contour is tangent to a line of constant A); its points lie every degree of the
-    // ellipse, so they find its extremes to a small part of an error.
+    // UP where the contour is tangent to a line of constant A); its points lie every five degrees of
+    // the ellipse, so they find its extremes to about a thousandth of an error.
     const auto [contour_min_a, contour_max_a] = std::ranges::minmax(contour.first_values);
     const bool high_ok = std::abs(contour_max_a - (a + e.minos_high[0])) < 0.01 * sa;
     const bool low_ok = std::abs(contour_min_a - (a - e.minos_low[0])) < 0.01 * sa;
