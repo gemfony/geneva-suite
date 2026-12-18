@@ -82,8 +82,8 @@ def run_all_algorithms(ctx: JobContext) -> list[CheckResult]:
 def goptimizer_config_roundtrip(ctx: JobContext) -> CheckResult:
     """Wipe config, let Geneva regenerate defaults, then re-run consuming them.
 
-    GParserBuilder auto-writes a default config file when one is missing (see
-    src/common/GParserBuilder.cpp around line 443). The round-trip is therefore:
+    GParserBuilder writes a default configuration file when one is missing
+    (GParserBuilder::parseConfigFile() in libs/common/src/GParserBuilder.cpp). The round-trip is therefore:
     delete the example's config/ directory, run once (which triggers default
     generation and an immediate optimization run on those defaults), confirm
     the expected JSON files were written, run a second time (which now consumes
@@ -124,12 +124,11 @@ def checkpoint_identity(ctx: JobContext) -> CheckResult:
     checkpoint/interval to 1 in the EA config so a checkpoint is written every iteration,
     (3) runs the example so checkpoint files accumulate under ./checkpoints/, (4)
     picks the most recent one, (5) re-runs with ``-f <checkpoint file>`` which makes GOptimizer
-    load that checkpoint before the run (see GOptimizer::cp_personality_fits +
-    loadCheckpoint in geneva/src/GOptimizer.cpp). PASS requires both runs to exit 0 and
-    the restore-side run NOT to print Geneva's "Checkpoint file ... does not fit"
-    rejection -- i.e. the serialised state actually round-tripped through
-    save/load. This is a high-value smoke for the recent
-    serialise/load/localMembers_() refactor.
+    load that checkpoint before the run (GOptimizer::validateCheckpointFitsFirstAlgorithm() in
+    libs/geneva/src/GOptimizer.cpp refuses one that the first algorithm did not write, and the
+    program then ends with an error). PASS requires both runs to exit 0 and the restore-side
+    run not to report that the checkpoint does not fit -- i.e. the serialised state actually
+    round-tripped through save/load.
     """
     tier = Tier.SHORT
     if not ctx.job.spec.build_examples:
