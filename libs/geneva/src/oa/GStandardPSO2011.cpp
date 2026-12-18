@@ -161,8 +161,8 @@ void GStandardPSO2011::init() {
 /******************************************************************************/
 /**
  * Builds the run state of a new run: randomly initializes all particles (keeping particle 0 as the
- * registered start individual), seeds the velocities via the SPSO-2011 half-diff rule, and sets each
- * personal best to the start position.
+ * registered start individual), draws each velocity component uniformly from [-0.5 - x_d, 0.5 - x_d]
+ * (SPSO 2011), and sets each personal best to the start position.
  */
 void GStandardPSO2011::initRunState_() {
     GOptimizationAlgorithmT<GStandardPSO2011>::initRunState_();
@@ -187,13 +187,13 @@ void GStandardPSO2011::initRunState_() {
             population().at(i)->setInternalFpValues(pos, ActivityMode::ADAPTED);
         }
 
-        // Half-diff velocity initialization: v_d = (U(-0.5, 0.5) - x_d) / 2 (SPSO-2011, normalized box).
+        // Velocity initialization of SPSO 2011 (Clerc, eq. 3.4) in the normalized box:
+        // v_d = U(-0.5 - x_d, 0.5 - x_d), so that the first move x + v lands inside the box.
         for(std::size_t d = 0; d < n_fp_parms_; ++d) {
-            const double sample = uniform_real_distribution_(
+            velocities_[i][d] = uniform_real_distribution_(
                 gr_,
-                std::uniform_real_distribution<double>::param_type(-0.5, 0.5)
+                std::uniform_real_distribution<double>::param_type(-0.5 - pos[d], 0.5 - pos[d])
             );
-            velocities_[i][d] = 0.5 * (sample - pos[d]);
         }
 
         // Personal best initialized to the start position.
@@ -266,7 +266,7 @@ const std::vector<double> &GStandardPSO2011::localBest(std::size_t particle) con
 
 /******************************************************************************/
 /**
- * Updates the velocity and position of every particle using the SPSO-2011 hypersphere rule. Positions are
+ * Updates the velocity and position of every particle using the SPSO 2011 hypersphere rule. Positions are
  * contained by the genome's write-fold on assignment (no explicit boundary clamping).
  */
 // NOLINTNEXTLINE(readability-function-size) -- single coherent numeric kernel: the SPSO-2011 hypersphere update per particle (center-of-gravity G, sampling radius, uniform direction draw, in-ball sample x', velocity clamp/position update), each step consuming the previous step's output; splitting would scatter one textbook algorithm
@@ -317,12 +317,13 @@ void GStandardPSO2011::updatePositions() {
         }
         const double norm = std::sqrt(norm2);
 
-        // Uniform radius factor inside the ball: U(0,1)^(1/n) .
-        const double u = uniform_real_distribution_(
+        // The radius factor of the SPSO 2011 default, a uniform radius U(0,1): the draw is denser near G
+        // than a uniform draw from the ball would be (that one needs U(0,1)^(1/n), whose radius tends to
+        // the full radius in high dimension and stops the swarm from contracting).
+        const double radius_factor = uniform_real_distribution_(
             gr_,
             std::uniform_real_distribution<double>::param_type(0., 1.)
         );
-        const double radius_factor = std::pow(u, 1. / static_cast<double>(n_fp_parms_));
 
         // Sample x' inside the ball around G of radius r.
         std::vector<double> x_prime(n_fp_parms_, 0.);
@@ -336,12 +337,9 @@ void GStandardPSO2011::updatePositions() {
             x_prime = g_center;
         }
 
-        // Velocity and position update, with per-dimension velocity clamping (Vmax). Strict SPSO-2011
-        // omits Vmax and relies on the constriction (w<1) to contract, but in HIGH dimension the
-        // hypersphere radius factor U^(1/n) -> 1, so the trial point sits at distance ~||G-x|| from G
-        // every step: the velocity never decays, the swarm cannot contract, and coordinates get pinned to
-        // the box walls (it stagnates). Clamping the velocity to a fraction of the parameter range lets
-        // the swarm settle and refine.
+        // Velocity and position update, with per-dimension velocity clamping (Vmax), which SPSO 2011
+        // does not have. The swarm contracts without it; with it, the results on the sphere, Rastrigin
+        // and Rosenbrock functions are as good or slightly better (see the class documentation).
         std::vector<double> &v = velocities_[i];
         for(std::size_t d = 0; d < n_fp_parms_; ++d) {
             v[d] = ((1. / (2. * std::numbers::ln2)) * v[d]) + (x_prime[d] - x[d]);

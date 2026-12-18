@@ -51,8 +51,8 @@ using Gem::Geneva::Tests::GFlatSphereT;
 
 TEST_CASE("Standard PSO 2011 optimizes a 5-dim flat sphere", "[spso2011]") {
     // The swarm converges: from the f = 5 * 9 = 45 start below 0.01. A red means that the sampling
-    // around the centres of gravity no longer refines. One run counts: measured over 60 runs the
-    // largest result was 1.2e-6; the run takes about 0.1 s in a Debug build and stays in the
+    // around the centres of gravity no longer refines. One run counts: measured over 20 runs the
+    // largest result was 2.5e-23; the run takes about 0.1 s in a Debug build and stays in the
     // per-commit tests.
     auto const pop = std::make_shared<OA::GStandardPSO2011>();
     pop->settings().swarm_size = 40;
@@ -71,8 +71,8 @@ TEST_CASE("Standard PSO 2011 optimizes a 5-dim flat sphere", "[spso2011]") {
 /******************************************************************************/
 
 TEST_CASE("Standard PSO 2011 optimizes a 10-dim flat sphere", "[spso2011]") {
-    // As above in ten dimensions (start f = 90, bar 1): measured over 60 runs the largest result
-    // was 0.023; about 0.25 s in a Debug build.
+    // As above in ten dimensions (start f = 90, bar 1): measured over 20 runs the largest result
+    // was 1.6e-35; about 0.25 s in a Debug build.
     auto const pop = std::make_shared<OA::GStandardPSO2011>();
     pop->settings().swarm_size = 40;
     pop->settings().max_iterations = 600;
@@ -85,6 +85,29 @@ TEST_CASE("Standard PSO 2011 optimizes a 10-dim flat sphere", "[spso2011]") {
     auto best = pop->getBestGlobalIndividual<GFlatSphereT<10>>();
     REQUIRE(best);
     CHECK(bestSphere(*best) < 1.0);
+}
+
+/******************************************************************************/
+
+TEST_CASE("Standard PSO 2011 contracts the swarm in 30 dimensions", "[spso2011]") {
+    // The trial point of a particle is drawn with the uniform radius of the specification, which
+    // places it nearer the centre of gravity than the full radius, and the first velocities keep the
+    // particles inside the box; together they let the swarm contract also in higher dimension. From
+    // the f = 30 * 9 = 270 start the run ends below 1e-6: measured over 10 runs the largest result
+    // was 7.8e-26. Guards against the swarm stalling far from the optimum, as it does when every
+    // trial point sits at about the full radius (10 such runs ended
+    // between f = 18 and f = 26).
+    constexpr std::size_t N = 30;
+    auto const pop = std::make_shared<OA::GStandardPSO2011>();
+    pop->settings().swarm_size = 40;
+    pop->settings().max_iterations = 1000;
+    pop->settings().max_stall_iterations = 0;
+    pop->settings().report_interval = 100000;
+    pop->push_back(GFlatSphereT<N>().clone());
+    pop->optimize();
+
+    INFO("best f " << pop->bestGlobalFitness().raw);
+    CHECK(pop->bestGlobalFitness().raw < 1.e-6);
 }
 
 /******************************************************************************/

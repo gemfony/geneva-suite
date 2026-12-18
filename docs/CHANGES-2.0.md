@@ -1388,6 +1388,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   the newest of tied worst vertices is reflected next and an old best stays the best (Lagarias et al.
   1998); the lower index decided before. The crowding distance and the order by it keep members of
   equal value in their order, so the ranking no longer depends on the library's sort.
+- **SPSO 2011 follows its specification in two rules** (behaviour change): the first velocity is drawn
+  from U(min - x, max - x) (Clerc, equation 3.4; it was SPSO 2006's half-diff rule) and the trial point
+  lies at the uniform radius U(0, r) of the specification's default (it was U(0,1)^(1/n) r, which
+  stopped the swarm from contracting in high dimension: 100-dimensional sphere, 1000 iterations,
+  median 197 before, 3e-7 now).
 - **One choice of a parent in `GParentChildAlgorithm`** (source-breaking for derived classes): the
   protected `randomRecombine()` and `valueRecombine()` are removed; the serial and the parallel recombination
   draw every child's parent through the one private choice by the recombination scheme.

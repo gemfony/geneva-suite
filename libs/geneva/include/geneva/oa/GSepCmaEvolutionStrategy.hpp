@@ -146,14 +146,17 @@ struct GSepCmaEvolutionStrategySettings : GOptimizationAlgorithmSettings {
  *
  * @par Sampling and recombination
  * Each generation draws \f$\lambda\f$ offspring (\f$\odot\f$ is the element-wise product) using
- * @b mirrored @b sampling (Brockhoff et al. 2010) — antithetic pairs that share one Gaussian draw,
+ * @b mirrored @b sampling (Brockhoff et al. 2010; with weighted recombination Auger et al. 2011) —
+ * antithetic pairs that share one Gaussian draw,
  * \f[
  *   \mathbf{x}_{2k-1}=\mathbf{m}+\sigma\,\sqrt{\mathbf{C}}\odot\mathbf{z}_{k},\qquad
  *   \mathbf{x}_{2k}=\mathbf{m}-\sigma\,\sqrt{\mathbf{C}}\odot\mathbf{z}_{k},\qquad
  *   \mathbf{z}_{k}\sim\mathcal{N}(\mathbf{0},\mathbf{I}),
  * \f]
- * which cancels the first-order sampling noise of the weighted recombination (steadier, faster progress
- * at no extra cost). It then
+ * Every pair is mirrored and no pairwise selection is applied (Auger et al. select at most one
+ * member of a pair, against a bias of the step size). On the sphere and on an ellipsoid the
+ * mirrored pairs converge faster than independent draws, and the step follows the distance to the
+ * optimum. It then
  * evaluates them through the single process consumer (transport-agnostic, mirroring the stock EA's
  * submission path), ranks them, and recombines the best \f$\mu\f$ with positive logarithmic weights
  * \f[
@@ -214,13 +217,17 @@ struct GSepCmaEvolutionStrategySettings : GOptimizationAlgorithmSettings {
  * @par References
  * - N. Hansen, A. Ostermeier, "Completely Derandomized Self-Adaptation in Evolution Strategies",
  *   Evolutionary Computation 9(2):159-195, 2001.
- * - N. Hansen, "The CMA Evolution Strategy: A Tutorial", arXiv:1604.00772, 2016.
+ * - N. Hansen, "The CMA Evolution Strategy: A Tutorial", arXiv:1604.00772v1, 2016 (the constants
+ *   except c_c, which is that of Ros & Hansen 2008).
  * - R. Ros, N. Hansen, "A Simple Modification in CMA-ES Achieving Linear Time and Space Complexity",
  *   Parallel Problem Solving from Nature (PPSN X), LNCS 5199:296-305, 2008.
  * - K. Deb, A. Pratap, S. Agarwal, T. Meyarivan, "A Fast and Elitist Multiobjective Genetic Algorithm:
  *   NSGA-II", IEEE Trans. Evolutionary Computation 6(2):182-197, 2002.
  * - D. Brockhoff, A. Auger, N. Hansen, D. V. Arnold, T. Hohm, "Mirrored Sampling and Sequential
- *   Selection for Evolution Strategies", Parallel Problem Solving from Nature (PPSN XI), 2010.
+ *   Selection for Evolution Strategies", Parallel Problem Solving from Nature (PPSN XI), LNCS
+ *   6238:11-21, 2010.
+ * - A. Auger, D. Brockhoff, N. Hansen, "Mirrored Sampling in Evolution Strategies With Weighted
+ *   Recombination", GECCO 2011, pp. 861-868.
  */
 class GSepCmaEvolutionStrategy // NOLINT(cppcoreguidelines-special-member-functions)
   : public GOptimizationAlgorithmT<GSepCmaEvolutionStrategy> {
