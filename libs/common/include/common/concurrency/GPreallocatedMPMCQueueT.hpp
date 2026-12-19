@@ -33,7 +33,6 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers go here
-#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
@@ -70,14 +69,10 @@ namespace Gem::Common::Concurrency {
  * (a producer acquires one before writing) and `items_` counts filled slots (a consumer acquires one
  * before reading). Semaphores carry a count, so a release is never "lost" the way a
  * condition-variable notification can be if it races the waiter's unlock-and-block window -- which is
- * the bug that a naive two-lock-with-condition-variables design is prone to. A wake-up can still be
- * lost inside the standard library: in libstdc++ before GCC 16, a thread whose attempt to take a
- * permit fails only because another thread changed the count at the same moment waits for the count
- * to change again instead of trying once more; if it never changes, the thread sleeps beside a free
- * permit for good (a release from a count above zero wakes nobody). Every wait therefore sleeps at
- * most WAKE_BOUND before it looks at the count again. By construction the number of `items_` permits
- * always equals the number of live items, so a successful `items_` acquire guarantees there is an
- * item to take (no separate emptiness re-check is needed on the hot path).
+ * the bug that a naive two-lock-with-condition-variables design is prone to (but see "The libstdc++
+ * of GCC 15" below for a semaphore that loses wake-ups itself). By construction the
+ * number of `items_` permits always equals the number of live items, so a successful `items_` acquire
+ * guarantees there is an item to take (no separate emptiness re-check is needed on the hot path).
  *
  * Shutdown. close() sets a flag under the tail mutex, and a producer re-checks it under the same
  * mutex before it stores: an item is either stored and published before close() returns, and then
@@ -86,11 +81,39 @@ namespace Gem::Common::Concurrency {
  * finds the queue closed gives its free_ permit back, and a consumer that finds no item left (the
  * permits outnumber the items only after close()) gives its items_ permit back. So from close() on
  * each semaphore always holds a permit for a thread that waits, every blocked producer and consumer
- * is woken at once, one after the other. The live-item count, read under the head mutex, tells a
- * consumer whether its permit stands for an item.
+ * is woken at once, one after the other, and the waits need no timeout. The live-item count, read
+ * under the head mutex, tells a consumer whether its permit stands for an item.
  *
  * `CAP` is the fixed capacity and must be > 0 (this queue is bounded by construction; use the deque
  * backend for the unbounded case). Items are pushed at the tail and popped from the head (FIFO).
+ *
+ * The libstdc++ of GCC 15: not to be used there. The std::counting_semaphore of libstdc++ before
+ * GCC 16 can lose a wake-up (GCC PR libstdc++/104928): a thread whose compare-exchange on the count
+ * fails only because another thread changed the count at the same moment waits for the count to
+ * change again instead of trying once more, and if it does not change, the thread sleeps for good
+ * beside a free permit -- a blocked push() or pop() hangs. GCC 15.1 to 15.3 are affected; the fix
+ * ("libstdc++: Fix std::counting_semaphore::acquire deadlock [PR104928]", commit 7be4913b8f8b of
+ * 2025-06-04) is in GCC 16.1 and was not backported to GCC 15. The timed waits had the same defect
+ * but end at their timeout; GCC 16.1 also has the later fix of a timed wait that could wait past its
+ * timeout (PR libstdc++/122878). std::atomic::wait of the affected libstdc++ runs on the same
+ * waiting code (bits/atomic_wait.h), which GCC 16 rewrote together with the fix, so building the
+ * waits on it is no way out. libc++ is not affected: its semaphore (read in release 22) retries the
+ * compare-exchange as long as the count is above zero and waits only on a count of zero. Where the
+ * library is affected (GEM_PREALLOCATED_QUEUE_LOSES_WAKEUPS, common/concurrency/GQueueCommon.hpp),
+ * selecting this backend or naming this class gives a compiler warning.
+ *
+ * The defect is deliberately not worked around here -- no polling and no semaphore of the
+ * collection's own: this backend is experimental and no part of the collection selects it, so it
+ * waits until GCC 16 can be the minimum compiler of the collection; then the warning goes. A change
+ * to that reads this reason first.
+ *
+ * Measured with GCC 16.2 (a Release build in a container on a host of 20 cores): the short form of
+ * GMPMCQueueBackendBenchmark, 20 copies at once, ended in all 600 runs (the same loop with GCC 15.3:
+ * 4 of 600 hung), and the queue conformance and shutdown stress tests, those that block in several
+ * threads included, passed 1000 runs each, 20 copies at once. The throughput of this ring against
+ * the deque backend in that benchmark: 0.54 at one producer and one consumer, falling to 0.07 at 16
+ * of each; 1.7 to 2.0 with one producer and 4 to 16 consumers, 1.0 to 1.3 with as many producers
+ * and one consumer; 0.85 to 1.0 with packages and up to 8 consumers, 0.17 to 0.43 with 32.
  *
  * @tparam T The element type stored in the queue (must be move-constructible)
  * @tparam CAP The fixed ring-buffer capacity in slots (must be > 0)
@@ -129,16 +152,6 @@ class GEM_PREALLOCATED_QUEUE_WARNING GPreallocatedMPMCQueueT final {
      * close() releases and the waiters pass on), so CAP + 1 is a sufficient LeastMaxValue.
      */
     static constexpr std::ptrdiff_t SEM_MAX = static_cast<std::ptrdiff_t>(CAP) + 1;
-
-    /**
-     * The longest a waiting thread sleeps before it looks at its semaphore again. A release wakes it
-     * at once; the bound only limits what a wake-up lost inside the standard library costs (see the
-     * class comment): a blocked push() or pop() would otherwise sleep forever beside a free permit.
-     * Upstream this is GCC PR libstdc++/104928, fixed for GCC 16 by "libstdc++: Fix
-     * std::counting_semaphore::acquire deadlock [PR104928]"; the GCC 15 branch, the compiler floor,
-     * still has the old code.
-     */
-    static constexpr std::chrono::milliseconds WAKE_BOUND{10};
 
 public:
     using value_type = T;
@@ -215,7 +228,7 @@ public:
         if(closed_.load(std::memory_order_acquire)) {
             return false;
         }
-        acquire_(free_); // a free slot, or the permit of close(), which store_at_tail_() passes on
+        free_.acquire(); // a free slot, or the permit of close(), which store_at_tail_() passes on
         return store_at_tail_(std::forward<U>(item));
     }
 
@@ -238,7 +251,7 @@ public:
         if(closed_.load(std::memory_order_acquire)) {
             return false;
         }
-        if(not acquire_for_(free_, timeout)) {
+        if(not free_.try_acquire_for(timeout)) {
             return false; // timed out with no space
         }
         return store_at_tail_(std::forward<U>(item));
@@ -265,7 +278,7 @@ public:
      */
     [[nodiscard]] std::optional<T> pop() {
         // An item, or after close() the permit that take_after_permit_() passes on
-        acquire_(items_);
+        items_.acquire();
         return take_after_permit_();
     }
 
@@ -282,7 +295,7 @@ public:
     template <typename rep_type, typename period_type>
     [[nodiscard]] std::optional<T>
     pop_wait(std::chrono::duration<rep_type, period_type> const &timeout) {
-        if(acquire_for_(items_, timeout)) {
+        if(items_.try_acquire_for(timeout)) {
             return take_after_permit_();
         }
         return std::nullopt; // timed out with no item
@@ -353,46 +366,6 @@ private:
      */
     [[nodiscard]] static constexpr std::size_t next_index(std::size_t i) noexcept {
         return (i + 1) % CAP;
-    }
-
-    /*************************************************************************/
-    /**
-     * @brief Takes a permit of @p sem, waiting as long as it takes, but never asleep for longer than
-     *  WAKE_BOUND at a time (see the class comment)
-     * @param sem The semaphore to take a permit of
-     */
-    static void acquire_(std::counting_semaphore<SEM_MAX> &sem) {
-        while(not sem.try_acquire_for(WAKE_BOUND)) {
-            // asleep for at most WAKE_BOUND, then the count is read afresh
-        }
-    }
-
-    /*************************************************************************/
-    /**
-     * @brief Takes a permit of @p sem if one comes within @p timeout, never asleep for longer than
-     *  WAKE_BOUND at a time (see the class comment)
-     * @tparam rep_type The std::chrono::duration tick representation of the timeout
-     * @tparam period_type The std::chrono::duration period of the timeout
-     * @param sem The semaphore to take a permit of
-     * @param timeout The longest time to wait
-     * @return true if a permit was taken, false if none came within @p timeout
-     */
-    template <typename rep_type, typename period_type>
-    [[nodiscard]] static bool acquire_for_(
-        std::counting_semaphore<SEM_MAX> &sem,
-        std::chrono::duration<rep_type, period_type> const &timeout
-    ) {
-        const auto deadline = std::chrono::steady_clock::now() + timeout;
-        for(;;) {
-            const auto now = std::chrono::steady_clock::now();
-            if(now >= deadline) {
-                return sem.try_acquire(); // a last look, with the count read afresh
-            }
-            const auto left = std::chrono::duration_cast<std::chrono::nanoseconds>(deadline - now);
-            if(sem.try_acquire_for(std::min<std::chrono::nanoseconds>(left, WAKE_BOUND))) {
-                return true;
-            }
-        }
     }
 
     /*************************************************************************/
