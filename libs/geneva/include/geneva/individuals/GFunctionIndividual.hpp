@@ -645,8 +645,8 @@ using GFunctionIndividualFactory = Gem::Geneva::Genome::GIndividualFactoryT<GFun
 /******************************************************************************/
 /**
  * A simple constraint checker searching for valid solutions that fulfill
- * a given constraint. Here, the sum of all double variables needs to be smaller
- * than a given constant.
+ * a given constraint. Here, the sum of all double variables must not exceed a
+ * given constant (a sum equal to it is valid).
  */
 // clang-format off
 //! [constraints:declaration#1]
@@ -690,7 +690,7 @@ protected:
 
     //! [constraints:declaration#4]
     /**
-     * @brief Checks the constraint: the sum of parameters stays below the constant.
+     * @brief Checks the constraint: the sum of parameters does not exceed the constant.
      */
     double check_(const Genome::GGenome *p) const override;
     //! [constraints:declaration#4]
