@@ -763,13 +763,14 @@ void GSwarmAlgorithm::sortNeighborhoodsAndUpdateBests(MaxMode mode) {
         // A neighborhood all of whose members failed or are missing (their slots hold substitutes
         // from other neighborhoods) has nothing to sort and offers no candidate for its best: the
         // element at first_counter would be the first member of the next neighborhood, or lie behind
-        // the population. adjustNeighborhoods() refills it afterwards.
+        // the population. adjustNeighborhoods() refills it afterwards from the neighborhood's
+        // best; in the first iteration there is none yet, and the swarm ends early, as an
+        // algorithm does whose submission cannot be evaluated in full.
         if(first_counter == last_counter) {
             if(inFirstIteration()) {
-                throw Gem::Common::GException(
-                    Gem::Common::GErrorStreamer()
-                    << "No item of neighborhood " << n
-                    << " returned in the first iteration; cannot seed its best." << '\n'
+                endEarly_(
+                    "No item of neighborhood " + std::to_string(n) +
+                    " returned in the first iteration; cannot seed its best.\n"
                 );
             }
             continue;

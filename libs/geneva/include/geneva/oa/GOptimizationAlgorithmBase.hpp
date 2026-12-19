@@ -939,12 +939,12 @@ protected:
      * algorithm that needs every value drops the iteration and halts with the state before it,
      * any other fills the open slots as below (with evaluated individuals from outside the
      * submission if none of it came back) and halts after the iteration; both write their final
-     * checkpoint. Otherwise: if no individual of the submission is evaluated, the algorithm
-     * ends early (never the process). An algorithm that needs every value (needsEveryValue_())
+     * checkpoint. Otherwise: if no individual that was due in the submission is evaluated, the
+     * algorithm ends early (never the process). An algorithm that needs every value (needsEveryValue_())
      * ends early otherwise, too. Ending early: with a message built from the outcome, handing on its
      * evaluated individuals and the best found so far (keepEvaluatedIndividuals_()). Any other
      * algorithm fills each slot without a result -- outstanding or error reported -- with a copy of
-     * an evaluated individual of the same submission, marked as a substitute
+     * an individual of the same submission that was due and is evaluated, marked as a substitute
      * (GProcessable::isSubstitute()); the evaluated individuals are taken in turn. A slot whose
      * individual may not be substituted (GProcessable::setSubstitutable()) and that reported an
      * error ends the algorithm early as well; one that is only outstanding is filled, its result
@@ -954,11 +954,26 @@ protected:
      * @param work_items The work items the outcome belongs to
      * @param start The position of the first slot of the outcome in @p work_items
      * @param outcome The outcome of the submission
+     * @param due For each slot of the outcome, whether its individual was due for evaluation in
+     * the submission (dueSlots_(), read before it); one that was not kept an earlier result and is
+     * neither a source of copies nor counted as evaluated in this submission
      */
     void settleOutcome_(
         std::vector<std::unique_ptr<Genome::GGenome>> &work_items,
         std::size_t start,
-        const Gem::Courtier::GBatchOutcome &outcome
+        const Gem::Courtier::GBatchOutcome &outcome,
+        const std::vector<bool> &due
+    );
+
+    /**
+     * @brief Which individuals of the range [start, end) of @p work_items are due for evaluation,
+     * read before they are submitted (settleOutcome_())
+     * @return For each position of the range, whether its individual is due
+     */
+    [[nodiscard]] static std::vector<bool> dueSlots_(
+        const std::vector<std::unique_ptr<Genome::GGenome>> &work_items,
+        std::size_t start,
+        std::size_t end
     );
 
     /**
@@ -979,6 +994,14 @@ protected:
 
     /** @brief Ends the run instead of the algorithm if on_unresolved says END_RUN */
     void endRunIfAsked_(const std::string &reason) const;
+
+    /**
+     * @brief Ends the algorithm early from within its iteration, for a reason found in what its
+     * submissions returned, as a submission that cannot be evaluated in full does
+     * (settleOutcome_()): the run loop hands the best on, and on_unresolved decides whether the
+     * run goes on (a chain with its next algorithm) or ends. Never returns.
+     */
+    [[noreturn]] static void endEarly_(std::string reason);
 
     /**
      * @brief Whether this run ended early, since a submission could not be evaluated in full

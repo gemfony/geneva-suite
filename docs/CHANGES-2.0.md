@@ -946,6 +946,17 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   (`lateDuplicateCount()`) from those that are lost. The algorithms' own code for failed items is
   gone (`requireCompleteEvaluation_()`, `discardUnusableItems_()`, the failed-vertex case of
   Nelder-Mead).
+- **Only what a submission evaluated counts as evaluated in it.** The copies for failed slots come
+  from the individuals that were due in the submission, and a submission none of whose due
+  individuals could be evaluated ends the algorithm early; an individual that kept an earlier
+  result (a chain's current state in the simulated annealing, a vertex of Nelder-Mead) is neither.
+  A substitute is no sample of its own: the EA's success rate (`ONE_FIFTH`, `CSA`) leaves it out,
+  as it leaves out a child made by cross-over, and sep-CMA-ES ranks it behind every evaluated
+  offspring, so that it takes no weight while mu of them are evaluated; the selection of the EA and
+  the archive of ACO keep it as any individual. A swarm one of whose neighborhoods returns nothing
+  in the first iteration (nothing seeds its best) ends early with that reason instead of ending the
+  run, so that `on_unresolved` decides and a chain goes on; an algorithm signals such an end with
+  `endEarly_()`.
 - **Several submitters may use the batch consumer at once**; their batches are queued to one
   evaluation thread.
 - **The batch path keeps the processing contract of a CPU consumer.** A marshaller begins each

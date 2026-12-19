@@ -316,21 +316,26 @@ void GSepCmaEvolutionStrategy::evaluatePopulation_() {
 
 /******************************************************************************/
 /**
- * Returns the indices of the population sorted best-first for selection.
+ * Returns the indices of the population sorted best-first for selection. A substitute -- a copy of
+ * another offspring in the slot of a failed evaluation (GProcessable::isSubstitute()) -- is ranked
+ * behind every offspring that was evaluated, in its order otherwise: it is no sample of the
+ * distribution, and as a copy it would take a second weight for the point it copies.
  */
 std::vector<std::size_t> GSepCmaEvolutionStrategy::rankPopulation() const {
+    std::vector<std::size_t> idx;
     if(settings_.pareto_mode) {
-        return rankPopulationPareto();
+        idx = rankPopulationPareto();
     }
-
-    const std::size_t sz = this->size();
-    std::vector<std::size_t> idx(sz);
-    std::ranges::iota(idx, 0);
-
-    std::ranges::stable_sort(idx, GBestFirst{}, [this](std::size_t i) {
-        return population().at(i).get();
+    else {
+        idx.resize(this->size());
+        std::ranges::iota(idx, 0);
+        std::ranges::stable_sort(idx, GBestFirst{}, [this](std::size_t i) {
+            return population().at(i).get();
+        });
+    }
+    std::ranges::stable_partition(idx, [this](std::size_t i) {
+        return not population().at(i)->isSubstitute();
     });
-
     return idx;
 }
 

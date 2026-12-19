@@ -1314,6 +1314,29 @@ bool GOptimizationAlgorithmBase::checkpointFits(const std::filesystem::path &p) 
 
 /******************************************************************************/
 /**
+ * Which individuals of a range are due for evaluation, read before they are submitted: after the
+ * evaluation an individual evaluated in it cannot be told from one that kept an earlier result.
+ *
+ * @param work_items The work items
+ * @param start The first position of the range
+ * @param end One past its last position
+ * @return For each position of the range, whether its individual is due
+ */
+std::vector<bool> GOptimizationAlgorithmBase::dueSlots_(
+    const std::vector<std::unique_ptr<Genome::GGenome>> &work_items,
+    std::size_t start,
+    std::size_t end
+) {
+    std::vector<bool> due;
+    due.reserve(end > start ? end - start : 0);
+    for(std::size_t k = start; k < end; ++k) {
+        due.push_back(work_items.at(k) && work_items.at(k)->is_due_for_processing());
+    }
+    return due;
+}
+
+/******************************************************************************/
+/**
  * The outcome of a range evaluated in this process (see the header).
  *
  * @param start The first position of the range
@@ -1334,11 +1357,19 @@ GOptimizationAlgorithmBase::evaluatedOutcome_(std::size_t start, std::size_t end
 void GOptimizationAlgorithmBase::settleOutcome_(
     std::vector<std::unique_ptr<Genome::GGenome>> &work_items,
     std::size_t start,
-    const Gem::Courtier::GBatchOutcome &outcome
+    const Gem::Courtier::GBatchOutcome &outcome,
+    const std::vector<bool> &due
 ) {
     if(not outcome.anyUnresolved()) {
         return;
     }
+    checkThat(
+        due.size() == outcome.slots.size(),
+        "settleOutcome_(): ",
+        due.size(),
+        " slots marked as due or not, the outcome has ",
+        outcome.slots.size()
+    );
     // The wait was ended by a halt criterion (a stop request -- an external program ends at one --,
     // the termination file, the run's time limit): the run halts, it does not end early. An
     // algorithm that needs every value goes back to the state before the iteration (optimize());
@@ -1354,9 +1385,13 @@ void GOptimizationAlgorithmBase::settleOutcome_(
         "settleOutcome_(): the outcome reaches past the work items"
     );
 
-    // The sources of the copies: the evaluated individuals of the same submission, taken in turn,
-    // so that the slots without a result do not all hold copies of one individual
+    // The sources of the copies: the individuals of the same submission that were due and are
+    // evaluated now, taken in turn, so that the slots without a result do not all hold copies of one
+    // individual. An individual that was not due (a current state, a vertex) kept the result of an
+    // earlier submission: it says nothing about this one, and a copy of it would make a failed
+    // proposal look like a step back to where the search already was.
     std::vector<std::size_t> sources = evaluatedPositions(work_items, start, end);
+    std::erase_if(sources, [&due, start](std::size_t pos) { return not due[pos - start]; });
     if(sources.empty() && halting) {
         // Halting, nothing of the submission came back: the evaluated individuals outside it (an
         // EA's parents) fill it, so that the iteration ends with a complete population
@@ -1476,6 +1511,18 @@ void GOptimizationAlgorithmBase::endRunIfAsked_(const std::string &reason) const
             << reason
         );
     }
+}
+
+/******************************************************************************/
+/**
+ * Ends the algorithm early (see the header): the signal settleOutcome_() gives, taken by the run
+ * loop of optimize().
+ *
+ * @param reason What could not be evaluated, in words; the early end records it
+ */
+void GOptimizationAlgorithmBase::endEarly_(std::string reason) {
+    // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal to optimize(), see the type
+    throw GAlgorithmEndsEarly{.reason = std::move(reason)};
 }
 
 /******************************************************************************/
@@ -1601,17 +1648,14 @@ Gem::Courtier::GBatchOutcome GOptimizationAlgorithmBase::workOn(
 
     std::span<std::unique_ptr<Genome::GGenome>> const sp(work_items.data() + start, end - start);
     // Only the individuals that are due are evaluated; an unchanged one keeps its result
-    this->countEvaluations_(
-        static_cast<std::uint64_t>(std::ranges::count_if(sp, [](const auto &it) {
-            return it && it->is_due_for_processing();
-        }))
-    );
+    const std::vector<bool> due = dueSlots_(work_items, start, end);
+    this->countEvaluations_(static_cast<std::uint64_t>(std::ranges::count(due, true)));
     const auto consumer = this->consumerForSubmission_();
     Gem::Courtier::GSubmissionPolicy policy = this->submissionPolicy_();
     policy.submitter = submitter_;
     policy.wait_end = this->waitEnd_();
     Gem::Courtier::GBatchOutcome outcome = consumer->processBatch(sp, policy);
-    this->settleOutcome_(work_items, start, outcome);
+    this->settleOutcome_(work_items, start, outcome, due);
     return outcome;
 }
 

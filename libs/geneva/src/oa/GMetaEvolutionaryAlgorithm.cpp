@@ -116,6 +116,10 @@ GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::siz
         orchestration_pool_ = std::make_unique<Gem::Common::Concurrency::GThreadPool>(n_threads);
     }
 
+    // Which umbrellas are due, read before they are evaluated (settleOutcome_() takes copies of
+    // these only)
+    const std::vector<bool> due = dueSlots_(population(), start, end);
+
     //! [meta.orchestrationpool]
     // Run the process() of each umbrella-individual that is due (as a consumer does) on the
     // orchestration pool. process() records a failure in the item's status (EXCEPTION_CAUGHT) and
@@ -174,7 +178,7 @@ GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::siz
     // The slots without a result are settled as every population algorithm's, which says what
     // became of them: filled with copies of an evaluated candidate (an EA's selection decides about
     // them), or the algorithm ends early (a parent may not be replaced)
-    this->settleOutcome_(population(), start, outcome);
+    this->settleOutcome_(population(), start, outcome, due);
     return outcome;
 }
 
