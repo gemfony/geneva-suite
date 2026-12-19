@@ -96,7 +96,7 @@ namespace Gem::Common::Concurrency {
  * @tparam CAP The fixed ring-buffer capacity in slots (must be > 0)
  */
 template <typename T, std::size_t CAP>
-class GPreallocatedMPMCQueueT final {
+class GEM_PREALLOCATED_QUEUE_WARNING GPreallocatedMPMCQueueT final {
     static_assert(
         CAP > 0,
         "GPreallocatedMPMCQueueT<T, CAP>: CAP must be > 0 (this queue is bounded)"

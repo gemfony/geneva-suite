@@ -134,7 +134,7 @@ struct Held {
 TEMPLATE_TEST_CASE(
     "GMPMCQueueT shutdown: close wakes all blocked producers",
     "[GMPMCQueueT][shutdown]",
-    MPMC_BACKENDS
+    MPMC_THREADED_BACKENDS
 ) {
     constexpr int N_PRODUCERS = 16;
     typename TestType::template queue<int, 4> q;
@@ -172,7 +172,7 @@ TEMPLATE_TEST_CASE(
 TEMPLATE_TEST_CASE(
     "GMPMCQueueT shutdown: close wakes all blocked consumers",
     "[GMPMCQueueT][shutdown]",
-    MPMC_BACKENDS
+    MPMC_THREADED_BACKENDS
 ) {
     constexpr int N_CONSUMERS = 16;
     typename TestType::template queue<int, 8> q;
@@ -203,7 +203,7 @@ TEMPLATE_TEST_CASE(
 TEMPLATE_TEST_CASE(
     "GMPMCQueueT shutdown: mid-stream close conserves accepted items",
     "[GMPMCQueueT][shutdown]",
-    MPMC_BACKENDS
+    MPMC_THREADED_BACKENDS
 ) {
     constexpr int N_PRODUCERS = 6;
     constexpr int N_CONSUMERS = 6;
@@ -290,7 +290,7 @@ TEMPLATE_TEST_CASE(
 TEMPLATE_TEST_CASE(
     "GMPMCQueueT shutdown: an item accepted before close is consumed",
     "[GMPMCQueueT][shutdown]",
-    MPMC_BACKENDS
+    MPMC_THREADED_BACKENDS
 ) {
     // close() does not pass a producer that has been accepted, and a consumer that sees the closed
     // flag does not end before the item is stored.
@@ -369,7 +369,7 @@ TEMPLATE_TEST_CASE(
 TEMPLATE_TEST_CASE(
     "GMPMCQueueT shutdown: rapid lifecycle churn",
     "[GMPMCQueueT][shutdown]",
-    MPMC_BACKENDS
+    MPMC_THREADED_BACKENDS
 ) {
     Counted::alive.store(0);
     int rounds_with_lost_items = 0;

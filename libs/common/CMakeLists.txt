@@ -46,6 +46,26 @@
 # include directory of the library in the build tree (src/CMakeLists.txt)
 SET ( GEM_COMMON_GENERATED_INCLUDES ${CMAKE_CURRENT_BINARY_DIR}/generated )
 ADD_SUBDIRECTORY ( include/common )
+
+# Whether the standard library's std::counting_semaphore can lose a wake-up, so that a thread blocked
+# in the experimental preallocated queue backend (QueueBackend::PREALLOCATED) may sleep for good: the
+# header that states it (common/concurrency/GQueueCommon.hpp, GEM_PREALLOCATED_QUEUE_LOSES_WAKEUPS)
+# is compiled here once, so that the configure step says what the tests leave out.
+INCLUDE ( CheckCXXSourceCompiles )
+SET ( CMAKE_REQUIRED_INCLUDES ${PROJECT_SOURCE_DIR}/libs/weft/include ${PROJECT_SOURCE_DIR}/libs/common/include
+	${GEM_COMMON_GENERATED_INCLUDES} ${Boost_INCLUDE_DIRS} )
+CHECK_CXX_SOURCE_COMPILES ( "#include \"common/concurrency/GQueueCommon.hpp\"
+#ifdef GEM_PREALLOCATED_QUEUE_LOSES_WAKEUPS
+#error the semaphore can lose a wake-up
+#endif
+int main() {}" GEM_PREALLOCATED_QUEUE_RELIABLE )
+UNSET ( CMAKE_REQUIRED_INCLUDES )
+IF ( NOT GEM_PREALLOCATED_QUEUE_RELIABLE )
+	MESSAGE ( STATUS "The standard library's std::counting_semaphore can lose a wake-up (libstdc++ before GCC 16, "
+		"GCC PR libstdc++/104928): the experimental preallocated queue backend warns where it is selected, its "
+		"tests in which threads block run on the deque backend only, and GMPMCQueueBackendBenchmark does not "
+		"measure it" )
+ENDIF ()
 ADD_SUBDIRECTORY ( src )
 # Core build-time tooling (the config-overlay helper), built unconditionally after the library it links.
 ADD_SUBDIRECTORY ( tools )
