@@ -33,9 +33,16 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <pthread.h>
 #include <sys/wait.h>
+#include <unistd.h>
 
+#include <chrono>
+#include <condition_variable>
 #include <csignal>
+#include <functional>
+#include <mutex>
+#include <thread>
 #include <tuple>
 
 #include "common/GStopRequest.hpp"
@@ -67,6 +74,30 @@ int raiseAfterInstall(int signum) {
         return CHILD_FAILED;
     }
     return stopRequested() ? CHILD_PASSED : CHILD_FAILED;
+}
+
+/**
+ * @brief Whether a thread that waits on stopToken() ends its wait soon after @p ask_for_stop:
+ * within a second, where the wait without a stop would last ten
+ */
+bool tokenWaitEndsAfter(std::function<void()> const &ask_for_stop) {
+    std::mutex mutex;
+    std::condition_variable_any wake;
+    std::chrono::steady_clock::duration waited{};
+    bool woken_by_stop = false;
+    std::jthread waiter([&] {
+        std::unique_lock lock(mutex);
+        const auto start = std::chrono::steady_clock::now();
+        std::ignore = wake.wait_until(lock, stopToken(), start + std::chrono::seconds(10), [] {
+            return false;
+        });
+        waited = std::chrono::steady_clock::now() - start;
+        woken_by_stop = stopToken().stop_requested();
+    });
+    std::this_thread::sleep_for(std::chrono::milliseconds(50)); // the waiter is waiting
+    ask_for_stop();
+    waiter.join();
+    return woken_by_stop && waited < std::chrono::seconds(1);
 }
 
 } // namespace
@@ -124,5 +155,46 @@ TEST_CASE("stopRequested(): no stop is requested without a signal", "[common][st
     CHECK(passed(inChild([] {
         installStopHandlers();
         return stopRequested() ? CHILD_FAILED : CHILD_PASSED;
+    })));
+}
+
+TEST_CASE("stopToken(): a stop signal ends a wait on the token at once", "[common][stop-request]") {
+    CHECK(passed(inChild([] {
+        installStopHandlers();
+        const bool ended = tokenWaitEndsAfter([] { std::ignore = ::kill(::getpid(), SIGUSR1); });
+        return ended && stopRequested() ? CHILD_PASSED : CHILD_FAILED;
+    })));
+}
+
+TEST_CASE(
+    "stopToken(): a signal raised on a thread ends a wait on the token",
+    "[common][stop-request]"
+) {
+    CHECK(passed(inChild([] {
+        installStopHandlers();
+        return tokenWaitEndsAfter([] { std::ignore = std::raise(SIGHUP); }) ? CHILD_PASSED
+                                                                            : CHILD_FAILED;
+    })));
+}
+
+TEST_CASE("stopToken(): requestStop() ends a wait on the token at once", "[common][stop-request]") {
+    CHECK(passed(inChild([] {
+        return tokenWaitEndsAfter([] { requestStop(); }) && stopRequested() ? CHILD_PASSED
+                                                                            : CHILD_FAILED;
+    })));
+}
+
+TEST_CASE(
+    "installStopHandlers(): the signals stay unblocked in the calling thread",
+    "[common][stop-request]"
+) {
+    // An external program inherits the mask of the thread that starts it: it must still receive a
+    // batch system's warning
+    CHECK(passed(inChild([] {
+        installStopHandlers();
+        sigset_t mask;
+        ::pthread_sigmask(SIG_BLOCK, nullptr, &mask);
+        return sigismember(&mask, SIGUSR1) == 0 && sigismember(&mask, SIGHUP) == 0 ? CHILD_PASSED
+                                                                                   : CHILD_FAILED;
     })));
 }

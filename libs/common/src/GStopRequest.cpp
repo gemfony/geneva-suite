@@ -32,38 +32,100 @@
 // Standard header files go here
 #include <atomic>
 #include <csignal>
+#include <mutex>
+
+#include <pthread.h> // pthread_kill(), pthread_sigmask()
 
 // Geneva header files go here
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
+#include "common/concurrency/GThreadGroup.hpp"
 
 namespace Gem::Common {
 
 /******************************************************************************/
 namespace {
 
-// The one state a signal handler can share with the program: set by the handler, read by other
-// threads; an atomic without a lock is safe in both (false until a signal arrives)
-std::atomic<bool> stop_flag; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+// What a signal handler can share with the program: lock-free atomics, set by the handler and read
+// by other threads. The first notes that a stop signal has arrived (false until one has); the
+// second names the thread that waits for the signals (set before any handler is installed).
+std::atomic<bool> signal_arrived;     // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+std::atomic<pthread_t> signal_waiter; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 static_assert(
-    std::atomic<bool>::is_always_lock_free,
+    std::atomic<bool>::is_always_lock_free && std::atomic<pthread_t>::is_always_lock_free,
     "a signal handler may only use lock-free atomics"
 );
 
-// Notes the request and nothing else (async-signal safety)
-void onStopSignal(int /* signum */) {
-    stop_flag.store(true);
+/**
+ * @brief The stop source of the process
+ * @return The source, built once and never destroyed: the waiting thread may request a stop while
+ *         the process ends
+ */
+std::stop_source &stopSource() {
+    // NOLINTNEXTLINE(cppcoreguidelines-owning-memory,readability-identifier-naming)
+    static auto *const source = new std::stop_source();
+    return *source;
 }
 
-} // namespace
+/** @brief The signals that request a stop @return SIGHUP and SIGUSR1 */
+sigset_t stopSignals() {
+    sigset_t signals;
+    sigemptyset(&signals);
+    sigaddset(&signals, SIGHUP);
+    sigaddset(&signals, SIGUSR1);
+    return signals;
+}
 
-/******************************************************************************/
 /**
- * @brief Installs the handlers of a stop request (see the header)
- *
- * @throws GException if a handler cannot be installed
+ * @brief Notes the signal and hands it on to the waiting thread, which blocks it and takes it with
+ * sigwait(); nothing else, so that it stays async-signal-safe
+ * @param signum The signal
  */
-void installStopHandlers() {
+void onStopSignal(int signum) {
+    signal_arrived.store(true);
+    ::pthread_kill(signal_waiter.load(), signum);
+}
+
+/**
+ * @brief The body of the waiting thread: takes the stop signals, which it blocks from its start,
+ * and requests the stop for each. Never returns; the thread ends with the process.
+ */
+[[noreturn]] void waitForStopSignals() {
+    const sigset_t signals = stopSignals();
+    for(;;) {
+        int signum = 0;
+        if(::sigwait(&signals, &signum) == 0) {
+            stopSource().request_stop();
+        }
+    }
+}
+
+/**
+ * @brief Starts the waiting thread with the stop signals blocked (it inherits the mask of the
+ * calling thread, which is restored afterwards) and installs the handlers
+ * @throws GException if the thread cannot be started or a handler cannot be installed
+ */
+void startStopSignalWaiter() {
+    const sigset_t signals = stopSignals();
+    sigset_t previous;
+    if(::pthread_sigmask(SIG_BLOCK, &signals, &previous) != 0) {
+        throw GException(
+            GErrorStreamer() << "The signals of a stop request could not be blocked" << '\n'
+        );
+    }
+    try {
+        // The thread runs as long as the process; its group is never destroyed, so that nothing
+        // waits for it at the end of the process
+        // NOLINTNEXTLINE(cppcoreguidelines-owning-memory,readability-identifier-naming)
+        static auto *const waiter = new Concurrency::GThreadGroup();
+        signal_waiter.store(waiter->create_thread(waitForStopSignals)->native_handle());
+    }
+    catch(...) {
+        ::pthread_sigmask(SIG_SETMASK, &previous, nullptr);
+        throw;
+    }
+    ::pthread_sigmask(SIG_SETMASK, &previous, nullptr);
+
     struct sigaction action{};
     action.sa_handler = onStopSignal;
     sigemptyset(&action.sa_mask);
@@ -79,22 +141,46 @@ void installStopHandlers() {
     }
 }
 
+} // namespace
+
+/******************************************************************************/
+/**
+ * @brief Installs the handlers of a stop request and starts the thread that waits for its
+ * signals, once (see the header)
+ *
+ * @throws GException if a handler cannot be installed or the thread cannot be started
+ */
+void installStopHandlers() {
+    static std::once_flag once; // a call that throws leaves it unset: the next call tries again
+    std::call_once(once, startStopSignalWaiter);
+}
+
 /******************************************************************************/
 /**
  * Requests a stop from within the program (see the header).
  */
 void requestStop() noexcept {
-    stop_flag.store(true);
+    stopSource().request_stop();
 }
 
 /******************************************************************************/
 /**
- * @brief Whether a stop was requested since installStopHandlers()
+ * @brief Whether a stop was requested (see the header): a signal counts from the moment its
+ * handler has run, before the waiting thread has passed it on to the stop source
  *
- * @return true once one of its signals has arrived
+ * @return true once a stop was requested
  */
 bool stopRequested() {
-    return stop_flag.load();
+    return signal_arrived.load() || stopSource().stop_requested();
+}
+
+/******************************************************************************/
+/**
+ * @brief The stop token of the process (see the header)
+ * @return The token of the stop source
+ */
+std::stop_token stopToken() noexcept {
+    return stopSource().get_token();
 }
 
 /******************************************************************************/
