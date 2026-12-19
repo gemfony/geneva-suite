@@ -685,9 +685,10 @@ public:
     [[nodiscard]] bool halted() const;
 
     /**
-     * @brief Why the last run of this algorithm ended early -- a submission it could not go on
-     * with (see the setting on_unresolved), or a halt criterion that ended the wait before an
-     * iteration could be kept -- in the words of the outcome
+     * @brief Why the last run of this algorithm ended early -- a submission, in an iteration or in
+     * the work after the last one, that it could not go on with (see the setting on_unresolved) --
+     * in the words of the outcome. A halt criterion that ends the wait for evaluations is a halt,
+     * not an early end.
      * @return The reason; not set if the run did not end early
      */
     [[nodiscard]] std::optional<std::string> earlyEnd() const {
