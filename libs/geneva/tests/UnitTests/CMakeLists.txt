@@ -414,6 +414,30 @@ ADD_TEST(NAME GFailedEvaluation_ea-stop-parent
 			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
 SET_TESTS_PROPERTIES(GFailedEvaluation_ea-stop-parent PROPERTIES LABELS "geneva")
 GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_ea-stop-parent S)
+# A stop request that ends an evaluation of a Nelder-Mead without checkpoints is a halt: the run ends
+# with what was evaluated, without an early end
+ADD_TEST(NAME GFailedEvaluation_nm-stop
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=nm-stop"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=it ends with what was evaluated;the run halted without an early end"
+			"-DREFUSE=ends early"
+			-DLIMIT=60
+			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GFailedEvaluation_nm-stop PROPERTIES LABELS "geneva")
+GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_nm-stop S)
+# A stop request that ends the one child of an EA's iteration leaves nothing of the submission: the
+# parent's copy fills the slot, and the run halts after the iteration, without an early end
+ADD_TEST(NAME GFailedEvaluation_ea-stop-child
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=ea-stop-child"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=ended at a halt criterion;1 of 1 individuals have no result;the run halted without an early end"
+			"-DREFUSE=ends early;No individual of the submission"
+			-DLIMIT=60
+			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GFailedEvaluation_ea-stop-child PROPERTIES LABELS "geneva")
+GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_ea-stop-child S)
 # An algorithm of a chain that ends early is recorded in GOptimizer's result and final report
 ADD_TEST(NAME GFailedEvaluation_chain
 		COMMAND ${CMAKE_COMMAND}
