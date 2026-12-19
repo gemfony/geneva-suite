@@ -248,6 +248,16 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `registerDefaultAlgorithm()` (they were moved into GOptimizer silently), and the content creator
   of the algorithm factory (`GOAFactoryT::registerContentCreator()` and the factories' constructors
   with a content creator) is removed.
+- **`setParameterValues<std::int32_t>()` refuses a value outside the bounds of its parameter** (a
+  behaviour change), as the floating-point channels did; both bounds of an integer are values it may
+  take. Before, the value was stored and folded into the range when read.
+- **The swarm refuses a genome without floating-point parameters**, as the other algorithms that move
+  floating-point parameters only do; integer and boolean parameters beside them are noted in the log
+  and left unchanged.
+- **Faster hot loops:** the sep-CMA evolution strategy, PSO 2011, simulated annealing and the ant
+  colony draw their normal deviates through hap's `GNormalDistributionT`, the Pareto ranking reads the
+  fitness values once and tests each pair of individuals once, and an archive replaced in every
+  iteration reuses its entries; results and settings are unchanged.
 
 ## 3. Normalized coordinates and dimensionless mutation
 
