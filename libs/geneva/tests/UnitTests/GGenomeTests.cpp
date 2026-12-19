@@ -2083,6 +2083,62 @@ TEST_CASE("Wire send-once: an unresolvable id-only reference throws", "[flat][wi
 }
 
 /******************************************************************************/
+/**
+ * Id-only items of one layout share one decoded layout instead of decoding the blob for every item,
+ * and the decoded layout is used only while the loading endpoint's registry holds the id: an endpoint
+ * without the blob still fails, although the process decoded that layout before.
+ */
+TEST_CASE(
+    "Wire send-once: id-only loads share one decoded layout while the registry holds it",
+    "[flat][wire]"
+) {
+    using mode = Gem::Common::SerializationMode;
+
+    GManyGroups a(24);
+    a.randomInit(ActivityMode::ALL);
+    GWireBlobRegistry server_reg;
+    GWireSerializationContext server_ctx;
+    server_ctx.enabled = true;
+    server_ctx.peer = 1;
+    server_ctx.registry = &server_reg;
+    std::string s_full;
+    std::string s_idonly;
+    {
+        GWireSerializationScope const scope(&server_ctx);
+        s_full = a.toString(mode::BINARY);
+        s_idonly = a.toString(mode::BINARY);
+    }
+
+    GWireBlobRegistry worker_reg;
+    GWireSerializationContext worker_ctx;
+    worker_ctx.enabled = true;
+    worker_ctx.registry = &worker_reg;
+    GManyGroups r0;
+    GManyGroups r1;
+    GManyGroups r2;
+    {
+        GWireSerializationScope const scope(&worker_ctx);
+        r0.fromString(s_full, mode::BINARY);
+        r1.fromString(s_idonly, mode::BINARY);
+        r2.fromString(s_idonly, mode::BINARY);
+    }
+    REQUIRE(r1.layout());
+    CHECK(r1.layout().get() == r2.layout().get());
+    CHECK(r1.layout()->sameStructure(*a.layout()));
+    CHECK(valuesOf(r2) == valuesOf(a));
+
+    GWireBlobRegistry other_reg;
+    GWireSerializationContext other_ctx;
+    other_ctx.enabled = true;
+    other_ctx.registry = &other_reg;
+    GManyGroups r3;
+    {
+        GWireSerializationScope const scope(&other_ctx);
+        CHECK_THROWS(r3.fromString(s_idonly, mode::BINARY));
+    }
+}
+
+/******************************************************************************/
 TEST_CASE(
     "Wire send-once: default-off encoding is self-contained and interoperable",
     "[flat][wire]"

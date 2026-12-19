@@ -43,6 +43,7 @@
 // Geneva headers go here
 #include "common/GMemberReflectionT.hpp" // Gem::Common::archiveNamed (named-member emitter)
 #include "common/GSerializationHelperFunctionsT.hpp" // archiveToString() -- the wire blob
+#include "courtier/GWireSerializationContext.hpp" // the content id and registry of a send-once blob
 #include "geneva/genome/GAdaptionKernels.hpp"
 #include "geneva/genome/GGenomeLayout.hpp"
 
@@ -201,5 +202,16 @@ inline std::shared_ptr<const GGenomeLayout> layoutFromWireBlob(const std::string
     Gem::Common::archiveFromString("layout", *layout, blob, BINARY);
     return layout;
 }
+
+namespace Detail {
+/**
+ * @brief The layout of the blob that @p registry holds under a send-once content id, decoded once
+ * per process for each blob (nullptr if @p registry does not hold the id)
+ */
+std::shared_ptr<const GGenomeLayout> heldWireLayout(
+    const Gem::Courtier::GWireBlobId &id,
+    const Gem::Courtier::GWireBlobRegistry &registry
+);
+} /* namespace Detail */
 
 } /* namespace Gem::Geneva::Genome */
