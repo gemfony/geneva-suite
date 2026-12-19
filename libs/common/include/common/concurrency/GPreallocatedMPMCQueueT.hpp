@@ -71,13 +71,13 @@ namespace Gem::Common::Concurrency {
  * before reading). Semaphores carry a count, so a release is never "lost" the way a
  * condition-variable notification can be if it races the waiter's unlock-and-block window -- which is
  * the bug that a naive two-lock-with-condition-variables design is prone to. A wake-up can still be
- * lost inside the standard library: the std::counting_semaphore of libstdc++ 15 reads the count,
- * spins, and then sleeps until the count differs from what it read before the spin; a permit taken
- * and given back in between leaves the same count, so the thread sleeps beside a free permit, and a
- * release from a count above zero wakes nobody. Every wait therefore sleeps at most WAKE_BOUND before
- * it looks at the count again. By construction the number of `items_` permits always equals the
- * number of live items, so a successful `items_` acquire guarantees there is an item to take (no
- * separate emptiness re-check is needed on the hot path).
+ * lost inside the standard library: in libstdc++ before GCC 16, a thread whose attempt to take a
+ * permit fails only because another thread changed the count at the same moment waits for the count
+ * to change again instead of trying once more; if it never changes, the thread sleeps beside a free
+ * permit for good (a release from a count above zero wakes nobody). Every wait therefore sleeps at
+ * most WAKE_BOUND before it looks at the count again. By construction the number of `items_` permits
+ * always equals the number of live items, so a successful `items_` acquire guarantees there is an
+ * item to take (no separate emptiness re-check is needed on the hot path).
  *
  * Shutdown. close() sets a flag under the tail mutex, and a producer re-checks it under the same
  * mutex before it stores: an item is either stored and published before close() returns, and then
@@ -134,6 +134,9 @@ class GPreallocatedMPMCQueueT final {
      * The longest a waiting thread sleeps before it looks at its semaphore again. A release wakes it
      * at once; the bound only limits what a wake-up lost inside the standard library costs (see the
      * class comment): a blocked push() or pop() would otherwise sleep forever beside a free permit.
+     * Upstream this is GCC PR libstdc++/104928, fixed for GCC 16 by "libstdc++: Fix
+     * std::counting_semaphore::acquire deadlock [PR104928]"; the GCC 15 branch, the compiler floor,
+     * still has the old code.
      */
     static constexpr std::chrono::milliseconds WAKE_BOUND{10};
 
