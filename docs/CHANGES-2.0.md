@@ -946,6 +946,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   (`lateDuplicateCount()`) from those that are lost. The algorithms' own code for failed items is
   gone (`requireCompleteEvaluation_()`, `discardUnusableItems_()`, the failed-vertex case of
   Nelder-Mead).
+- **Only what a submission evaluated counts as evaluated in it.** The copies for failed slots come
+  from the individuals that were due in the submission, and a submission none of whose due
+  individuals could be evaluated ends the algorithm early; an individual that kept an earlier
+  result (a chain's current state in the simulated annealing, a vertex of Nelder-Mead) is neither.
 - **Several submitters may use the batch consumer at once**; their batches are queued to one
   evaluation thread.
 - **The batch path keeps the processing contract of a CPU consumer.** A marshaller begins each

@@ -578,11 +578,17 @@ protected:
     [[nodiscard]] std::vector<double> evaluate() const override {
         auto &s = state();
         const std::size_t n = s.count.fetch_add(1) + 1;
-        const bool fails = s.parents_only.load()
-                             ? (not this->isSubstitutable() && s.failed.load() == 0)
-                             : (s.first.load() != 0 && n >= s.first.load() && n <= s.last.load());
-        if(fails) {
+        bool fails = false;
+        if(s.parents_only.load()) {
+            // Only the first: two parents evaluated at once must not both see no failure yet
+            std::size_t none = 0;
+            fails = not this->isSubstitutable() && s.failed.compare_exchange_strong(none, 1);
+        }
+        else if(s.first.load() != 0 && n >= s.first.load() && n <= s.last.load()) {
+            fails = true;
             s.failed.fetch_add(1);
+        }
+        if(fails) {
             if(s.failure.load() == Failure::EXCEPTION) {
                 throw std::runtime_error("FIFailingSphere: the planned failure");
             }
@@ -825,11 +831,11 @@ TEST_CASE(
     // Every evaluation from the second iteration on fails: no individual of the submission could
     // be evaluated, so the algorithm ends early in iteration 1 with that reason, and hands on
     // evaluated individuals only, the best of the first iteration among them. Guards against a
-    // population filled with failed individuals, and against a step computed from no value.
-    // The generalized simulated annealing is not among them: its submission holds the evaluated
-    // current states of its chains beside the proposals, which fill the proposals' slots.
+    // population filled with failed individuals, and against a step computed from no value. The
+    // individuals of a submission that were not due (the current states of the simulated
+    // annealing's chains, the vertices of Nelder-Mead) do not count as evaluated in it: they
+    // would otherwise fill the failed slots and keep a run going whose evaluations all fail.
     std::vector<std::string> names = POPULATION_ALGORITHMS;
-    std::erase(names, "gsa");
     names.emplace_back("nm");
     names.emplace_back("cgd");
     for(const auto &name : names) {
@@ -849,15 +855,12 @@ TEST_CASE(
             reason,
             Catch::Matchers::ContainsSubstring("in iteration 1 could not be evaluated in full")
         );
-        // A Nelder-Mead submits its evaluated vertices beside the new points: they are evaluated
-        if(name != "nm") {
-            CHECK_THAT(
-                reason,
-                Catch::Matchers::ContainsSubstring(
-                    "No individual of the submission could be evaluated at all"
-                )
-            );
-        }
+        CHECK_THAT(
+            reason,
+            Catch::Matchers::ContainsSubstring(
+                "No individual of the submission could be evaluated at all"
+            )
+        );
         CHECK_FALSE(captured.log->messagesWith({"ends early in iteration 1"}).empty());
         REQUIRE_FALSE(alg->empty());
         for(const auto &ind : *alg) {
