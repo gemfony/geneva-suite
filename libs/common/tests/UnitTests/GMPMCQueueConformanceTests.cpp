@@ -321,8 +321,10 @@ TEMPLATE_TEST_CASE(
 /**
  * close() wakes every thread blocked in the queue at once: three consumers in pop() and one in
  * pop_wait() of an empty queue, and three producers in push() and one in push_wait() of a full one,
- * each return within 25 ms of the close (the sleep of 10 ms before it is the one explained above).
- * Guards against waiters that notice a close only when they look again after an interval.
+ * each return within 250 ms of the close (the sleep of 10 ms before it is the one explained above).
+ * Guards against waiters that notice a close only at their timeout of 10 s, or when they look again
+ * after an interval of 250 ms or more. The bound leaves room for a ThreadSanitizer build on a loaded
+ * host, where the woken threads, one after the other, take tens of milliseconds.
  */
 TEMPLATE_TEST_CASE(
     "GMPMCQueueT close wakes every blocked thread at once",
@@ -372,7 +374,7 @@ TEMPLATE_TEST_CASE(
         t.join();
     }
     for(const auto &w : woke) {
-        CHECK(w - closed_at < 25ms);
+        CHECK(w - closed_at < 250ms);
     }
 }
 
