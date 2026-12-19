@@ -93,6 +93,7 @@ protected:
     void load_(GTestItem const *cp) override {
         if(cp != nullptr) {
             value_ = cp->value_;
+            ++n_loads;
         }
     }
 
@@ -106,6 +107,9 @@ protected:
 public:
     /** @brief The number of clones made of any GTestItem, so a test can count what an insertion cloned */
     inline static std::size_t n_clones =
+        0; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+    /** @brief The number of loads into a GTestItem, so a test can count what an insertion copied in place */
+    inline static std::size_t n_loads =
         0; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
     /** @brief The number of clones that succeed before every further one throws */
     inline static std::size_t
@@ -1169,11 +1173,18 @@ TEST_CASE(
 // Admission is decided before an item is cloned: an archive clones only what it keeps
 
 TEMPLATE_TEST_CASE(
-    "GFixedSizePriorityQueueT: a bulk insertion clones only the items it keeps",
+    "GFixedSizePriorityQueueT: a bulk insertion copies only the items it keeps",
     "[common][priority-queue]",
     GSharedPQ,
     GUniquePQ
 ) {
+    // A copy is a clone, or for sole ownership a load into an entry the queue dropped before
+    auto const copies = [] { return GTestItem::n_clones + GTestItem::n_loads; };
+    auto const reset = [] {
+        GTestItem::n_clones = 0;
+        GTestItem::n_loads = 0;
+    };
+
     // 100 items, worst first, so that every item would beat the bar of the moment
     typename TestType::ContainerType items;
     for(int i = 100; i > 0; --i) {
@@ -1181,9 +1192,9 @@ TEMPLATE_TEST_CASE(
     }
 
     TestType pq(10);
-    GTestItem::n_clones = 0;
+    reset();
     pq.addClone(items, /*replace=*/false);
-    CHECK(GTestItem::n_clones == 10);
+    CHECK(copies() == 10);
     REQUIRE(pq.size() == 10);
     CHECK(pq.best().value() == 1.0);
     CHECK(pq.worst().value() == 10.0);
@@ -1193,32 +1204,62 @@ TEMPLATE_TEST_CASE(
     for(int i = 100; i > 10; --i) {
         worse.push_back(item<TestType>(static_cast<double>(i)));
     }
-    GTestItem::n_clones = 0;
+    reset();
     pq.addClone(worse, /*replace=*/false);
-    CHECK(GTestItem::n_clones == 0);
+    CHECK(copies() == 0);
     typename TestType::ContainerType better;
     better.push_back(item<TestType>(0.5));
     better.push_back(item<TestType>(50.0));
     better.push_back(item<TestType>(0.25));
-    GTestItem::n_clones = 0;
+    reset();
     pq.addClone(better, /*replace=*/false);
-    CHECK(GTestItem::n_clones == 2);
+    CHECK(copies() == 2);
     CHECK(pq.best().value() == 0.25);
     CHECK(pq.worst().value() == 8.0);
 
     // A replacing insertion clones at most the capacity
-    GTestItem::n_clones = 0;
+    reset();
     pq.addClone(items, /*replace=*/true);
-    CHECK(GTestItem::n_clones == 10);
+    CHECK(copies() == 10);
     CHECK(pq.best().value() == 1.0);
 
     // A single item that does not beat the worst of a full queue is not cloned
-    GTestItem::n_clones = 0;
+    reset();
     pq.addClone(item<TestType>(11.0));
-    CHECK(GTestItem::n_clones == 0);
+    CHECK(copies() == 0);
     pq.addClone(item<TestType>(0.0));
-    CHECK(GTestItem::n_clones == 1);
+    CHECK(copies() == 1);
     CHECK(pq.best().value() == 0.0);
+}
+
+TEST_CASE(
+    "GFixedSizePriorityQueueT: a solely owned queue replaced in every round copies into the "
+    "entries "
+    "it dropped",
+    "[common][priority-queue][unique]"
+) {
+    // An archive replaced in every iteration allocates its entries in the first two rounds only:
+    // from the third on, a round loads the new items into the entries the round before dropped
+    // (the first round drops nothing). The entries are still independent copies: a change of the
+    // caller's item does not reach the queue.
+    GValueUniquePQ pq(3);
+    for(int round = 0; round < 4; ++round) {
+        std::vector<std::unique_ptr<GTestItem>> batch;
+        for(double const v : {5.0, 1.0, 4.0, 2.0}) {
+            batch.push_back(std::make_unique<GTestItem>(v + round));
+        }
+        GTestItem::n_clones = 0;
+        GTestItem::n_loads = 0;
+        pq.addClone(batch, /*replace=*/true);
+        CHECK(GTestItem::n_clones == (round < 2 ? 3U : 0U));
+        CHECK(GTestItem::n_loads == (round < 2 ? 0U : 3U));
+        REQUIRE(pq.size() == 3);
+        CHECK(pq.at(0).value() == 1.0 + round);
+        CHECK(pq.at(1).value() == 2.0 + round);
+        CHECK(pq.at(2).value() == 4.0 + round);
+        batch[1]->setValue(-1.0);
+        CHECK(pq.best().value() == 1.0 + round);
+    }
 }
 
 TEST_CASE(

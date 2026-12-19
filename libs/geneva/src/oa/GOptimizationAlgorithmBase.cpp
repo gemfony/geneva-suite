@@ -1706,6 +1706,10 @@ GOptimizationAlgorithmBase::awaitOldWorkItems_(std::size_t n) const {
 std::vector<std::unique_ptr<Genome::GGenome>> GOptimizationAlgorithmBase::integrableLateReturns_(
     std::vector<std::unique_ptr<Genome::GGenome>> items
 ) const {
+    // Nothing to filter (a local consumer has no late returns): no set of the population's ids
+    if(items.empty()) {
+        return items;
+    }
     // Pre-load the de-dup set with the UUIDs already represented in the LIVE population, so a late
     // return whose lineage is still present (a copy of an individual whose other hand-out already
     // returned) is rejected. retainIntegrableLateReturns() then drops invalid and duplicate returns.
