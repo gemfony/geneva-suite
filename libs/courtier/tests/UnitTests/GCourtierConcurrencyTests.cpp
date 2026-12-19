@@ -57,12 +57,15 @@
 #include <semaphore>
 #include <span>
 #include <thread>
+#include <tuple>
 #include <utility>
 #include <vector>
 
 #include "GDemoProcessingContainers.hpp"
 #include "GSimNetTestSupport.hpp"
 #include "common/GEnumerate.hpp"
+#include "common/GStopRequest.hpp"
+#include "common/testing/GChildProcess.hpp"
 #include "common/testing/GTestSupport.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/consumers/GNetworkedConsumerT.hpp"
@@ -405,6 +408,37 @@ TEST_CASE("courtier(park): a caller that is gone does not use up a wake-up", "[c
     submitter.join();
     CHECK(countProcessed(batch) == ITEMS);
     CHECK(live_woken.load() == static_cast<int>(ITEMS));
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "courtier(stop): a stop request of the process ends a batch's wait at once",
+    "[courtier][stop-request]"
+) {
+    // The wait looks at its wait end every WaitEnd::POLL_INTERVAL; a stop request wakes it instead.
+    // The stop request cannot be cleared, so the case runs in a child process.
+    namespace Testing = Gem::Common::Testing;
+    CHECK(Testing::passed(Testing::inChild([] {
+        GSimNetConsumer consumer;
+        auto batch = makeBatch(1, tag(0, 0)); // no client takes it
+        std::atomic<bool> done{false};
+        std::chrono::steady_clock::time_point returned_at;
+        std::jthread submitter([&] {
+            std::ignore = consumer.processBatch(
+                std::span<item_ptr>(batch.data(), batch.size()),
+                Courtier::waitForAll()
+            );
+            returned_at = std::chrono::steady_clock::now();
+            done.store(true);
+        });
+        std::this_thread::sleep_for(100ms); // the batch waits (its look ends it, if nothing else)
+        const auto requested_at = std::chrono::steady_clock::now();
+        Gem::Common::requestStop();
+        submitter.join();
+        return done.load() && returned_at - requested_at < 250ms ? Testing::CHILD_PASSED
+                                                                 : Testing::CHILD_FAILED;
+    })));
 }
 
 /******************************************************************************/

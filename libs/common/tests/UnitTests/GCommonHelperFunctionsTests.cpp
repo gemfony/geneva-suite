@@ -68,12 +68,12 @@
 #include "common/GLogger.hpp"
 #include "common/GStopRequest.hpp"
 
-#include "GChildProcess.hpp"
+#include "common/testing/GChildProcess.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "common/testing/GTestSupport.hpp"
 
 using namespace Gem::Common;
-using namespace Gem::Common::Tests;
+using namespace Gem::Common::Testing;
 
 // Each filesystem TEST_CASE uses a path of its own in the scratch directory of this process, so
 // concurrent runs do not collide.

@@ -71,9 +71,9 @@ constexpr auto gem_enum_names(WaitEndCause) {
  * @brief What ends a wait, or a run, besides its own condition: a stop request
  * (stopRequested()), always; a file whose modification after a time ends it (the termination
  * file of a user such as Geneva's optimization algorithms); a deadline, such as the rest of a
- * time limit. Neither a stop request nor a file can wake a waiting thread, so one that waits
- * looks at least every POLL_INTERVAL. Where several threads ask often, a GWaitEndSampler asks
- * for them.
+ * time limit. A file cannot wake a waiting thread, so one that waits looks at least every
+ * POLL_INTERVAL; a stop request can: a wait that is to end at once at one is woken through
+ * stopToken() as well. Where several threads ask often, a GWaitEndSampler asks for them.
  */
 struct WaitEnd {
     /// How often a waiting thread looks whether the wait ends

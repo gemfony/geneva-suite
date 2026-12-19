@@ -47,11 +47,11 @@
 #include "common/GFileExchangeRun.hpp"
 #include "common/GStopRequest.hpp"
 
-#include "GChildProcess.hpp"
+#include "common/testing/GChildProcess.hpp"
 #include "common/testing/GStandardTests.hpp"
 
 using namespace Gem::Common;
-using namespace Gem::Common::Tests;
+using namespace Gem::Common::Testing;
 
 namespace {
 
