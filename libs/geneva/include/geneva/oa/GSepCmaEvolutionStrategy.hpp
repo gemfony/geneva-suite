@@ -343,7 +343,10 @@ private:
     void setUpStrategyParameters();
     /** @brief Samples lambda offspring from the current distribution into the population */
     void sampleOffspring();
-    /** @brief Returns the indices of the population sorted best-first for selection */
+    /**
+     * @brief Returns the indices of the population sorted best-first for selection, the
+     * substitutes last
+     */
     std::vector<std::size_t> rankPopulation() const;
     /**
      * @brief Computes the NSGA-II crowding/non-dominated ranking order (best-first) via the shared

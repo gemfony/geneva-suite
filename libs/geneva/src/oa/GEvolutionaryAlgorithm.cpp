@@ -612,6 +612,11 @@ void GType::measureOffspringSuccess_() {
         if(not traits.parentIdSet()) {
             continue; // no recorded lineage (e.g. a cross-over child) -- leave it out of the estimate
         }
+        if(population().at(ci)->isSubstitute()) {
+            // A copy of another child, standing in a slot whose evaluation failed: no trial of
+            // its own, and its lineage is that of the child it copies
+            continue;
+        }
         const std::size_t parent_id = traits.parentId();
         if(parent_id >= np) {
             continue; // defensive: a stale/out-of-range id cannot be scored against a current parent
