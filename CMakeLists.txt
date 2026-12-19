@@ -1363,15 +1363,16 @@ IF (GEM_BUILD_TESTS)
 		SET_TESTS_PROPERTIES(ApiSurfaceDriverTests PROPERTIES LABELS "conventions" TIMEOUT 60)
 		GEM_TEST_SIZE(ApiSurfaceDriverTests S)
 		# The public members of the classes a program names are read from Doxygen's XML of the headers
-		# (courtier's for the members a problem inherits from it), with the configuration of doc-geneva. Without Doxygen this part is neither compared nor
-		# rewritten.
+		# (courtier's for the members a problem inherits from it, weft's for the hooks a codec of a
+		# user may offer), with the configuration of doc-geneva. Without Doxygen this part is neither
+		# compared nor rewritten.
 		SET(_api_members "")
 		IF (DOXYGEN_FOUND)
 			SET(_api_members --doxygen ${DOXYGEN_EXECUTABLE}
 				--doxyfile ${CMAKE_BINARY_DIR}/libs/geneva/doc/Doxyfile
 				--doxygen-input
-				${PROJECT_SOURCE_DIR}/libs/common/include ${PROJECT_SOURCE_DIR}/libs/courtier/include
-				${PROJECT_SOURCE_DIR}/libs/geneva/include)
+				${PROJECT_SOURCE_DIR}/libs/weft/include ${PROJECT_SOURCE_DIR}/libs/common/include
+				${PROJECT_SOURCE_DIR}/libs/courtier/include ${PROJECT_SOURCE_DIR}/libs/geneva/include)
 			ADD_TEST(NAME ApiSurfaceMembersUnchanged COMMAND ${_api_surface} ${_api_members}
 				--mode check --work ${CMAKE_BINARY_DIR}/ApiSurfaceMembersUnchanged)
 			SET_TESTS_PROPERTIES(ApiSurfaceMembersUnchanged PROPERTIES LABELS "conventions" TIMEOUT 120)

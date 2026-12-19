@@ -271,6 +271,9 @@ ENTRIES = {
     **{f"{GENEVA}::{m}": None for m in MONITORS},
     f"{GENOME}::GConstraint": None, f"{GENOME}::GConstraintCombiner": None,
     "Gem::Courtier::GLauncherT": None,
+    # The hooks of weft's codec bases that a codec of a user may offer (the rest of a codec's hooks
+    # are listed in the class comments of the two bases)
+    "Gem::Weft::GOArchiveT": ("put_array",), "Gem::Weft::GIArchiveT": ("get_array",),
     **{f"{OA}::{a}": ALGORITHM for a in ALGORITHMS},
     **{f"{OA}::{a}Settings": None for a in ALGORITHMS},
 }

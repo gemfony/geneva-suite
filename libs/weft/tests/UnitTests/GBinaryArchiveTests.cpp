@@ -43,6 +43,7 @@
 #include <numbers>
 #include <string>
 #include <tuple>
+#include <type_traits>
 #include <vector>
 
 #include "weft/GBinaryArchive.hpp"
@@ -217,4 +218,71 @@ TEST_CASE(
     CHECK(largeAllocationsForForgedCount<std::vector<std::int32_t>>(SATISFIABLE) == 0);
     CHECK(largeAllocationsForForgedCount<std::vector<bool>>(SATISFIABLE) == 0);
     CHECK(largeAllocationsForForgedCount<std::string>(SATISFIABLE) == 0);
+}
+
+/******************************************************************************/
+// A std::vector of numbers goes to the codec whole (put_array / get_array). The binary codec writes
+// it in one step where the numbers are stored as their own bytes; the stream is the one the element
+// by element walk writes, so that both ends read each other's archives.
+
+namespace {
+/**
+ * @brief The stream of a vector written element by element through the codec's scalar hooks
+ * @param values The elements @return The bytes
+ */
+template <typename T>
+std::string elementByElement(const std::vector<T> &values) {
+    GBinaryOArchive oa;
+    oa.begin_seq(values.size());
+    for(const T v : values) {
+        if constexpr(std::is_floating_point_v<T>) {
+            oa.put_fp(v);
+        }
+        else {
+            oa.put_scalar(v);
+        }
+    }
+    oa.end_seq();
+    return oa.str();
+}
+
+/**
+ * @brief Checks that a vector is written as the element-by-element stream and read back from it
+ * @param values The elements
+ */
+template <typename T>
+void checkSameStreamAsElementByElement(const std::vector<T> &values) {
+    GBinaryOArchive oa;
+    oa & values;
+    CHECK(oa.str() == elementByElement(values));
+    const std::string bytes = elementByElement(values);
+    GBinaryIArchive ia(bytes);
+    std::vector<T> back{T{1}};
+    ia & back;
+    CHECK(back == values);
+    CHECK(ia.exhausted());
+}
+} // namespace
+
+TEST_CASE(
+    "GBinaryArchive: a vector of numbers is the same stream as its elements one by one",
+    "[weft][archive][binary]"
+) {
+    checkSameStreamAsElementByElement(std::vector<double>{0.5, -1.25, 3e300, -0.0});
+    checkSameStreamAsElementByElement(std::vector<float>{0.5F, -1.25F});
+    checkSameStreamAsElementByElement(std::vector<std::int32_t>{-7, 0, 1 << 30});
+    checkSameStreamAsElementByElement(std::vector<std::uint8_t>{0, 255, 17});
+    checkSameStreamAsElementByElement(std::vector<std::int64_t>{-4'611'686'018'427'387'904, 5});
+    checkSameStreamAsElementByElement(std::vector<long double>{1.5L, -2.25L});
+    checkSameStreamAsElementByElement(std::vector<double>{});
+}
+
+TEST_CASE(
+    "GBinaryArchive: a forged count of a vector of numbers does not wrap the bounds check",
+    "[weft][archive][binary]"
+) {
+    // Eight bytes per element: this count times eight is 2^64, which wraps to 0
+    checkForgedPrefixThrows<std::vector<double>>(std::uint64_t{1} << 61);
+    checkForgedPrefixThrows<std::vector<std::uint16_t>>(std::uint64_t{1} << 63);
+    CHECK(largeAllocationsForForgedCount<std::vector<double>>(std::uint64_t{1} << 26) == 0);
 }
