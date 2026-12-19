@@ -73,6 +73,7 @@ std::shared_ptr<GGenome> individualFromText(const std::string &text, const std::
         individual =
             Gem::Common::sharedPtrFromString<GGenome>(text, Gem::Common::SerializationMode::JSON);
     }
+    //! [common-raise]
     catch(...) {
         throw Gem::Common::GException(
             Gem::Common::GErrorStreamer()
@@ -80,6 +81,7 @@ std::shared_ptr<GGenome> individualFromText(const std::string &text, const std::
             << Gem::Common::describeException(std::current_exception()) << '\n'
         );
     }
+    //! [common-raise]
     Gem::Common::checkThat(individual != nullptr, source, " holds no individual");
     return individual;
 }
