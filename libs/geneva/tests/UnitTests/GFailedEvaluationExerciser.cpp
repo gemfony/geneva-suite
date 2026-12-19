@@ -46,7 +46,8 @@
  * estimation, which then ends early without an estimate; final-work-fails fails an evaluation that a
  * Nelder-Mead submits in its finalize(), which ends that work, and the run completes. cgd-stop and
  * ea-stop end an iteration by a stop request and resume from the final checkpoint (cgd-resume,
- * ea-resume).
+ * ea-resume); nm-stop and ea-stop-child end an evaluation of the second iteration by a stop request,
+ * without checkpoints.
  */
 
 #include <atomic>
@@ -616,6 +617,84 @@ int runEaStopParent() {
 
 /******************************************************************************/
 /**
+ * The number of evaluations of the first iteration of @p make's algorithm, counted in a run of one
+ * iteration
+ * @param make Builds the algorithm
+ * @return The count
+ */
+std::size_t firstIterationEvaluations(
+    const std::function<std::shared_ptr<OA::GOptimizationAlgorithmBase>()> &make
+) {
+    auto counter = std::make_unique<GFailNth>(0);
+    const GFailNth *const watch = counter.get();
+    GFaultInjectorRegistry::set(std::move(counter));
+    const auto dry = make();
+    dry->settings().max_iterations = 1;
+    dry->optimize();
+    const std::size_t n = watch->count();
+    GFaultInjectorRegistry::clear();
+    return n;
+}
+
+/******************************************************************************/
+/**
+ * A stop request that ends an evaluation of the second iteration, without checkpoints. With @p nm a
+ * Nelder-Mead, whose first evaluation of its second iteration the stop ends: it halts with what was
+ * evaluated. Otherwise an evolutionary algorithm of 2 (1 parent) whose one child of its second
+ * iteration the stop ends: nothing of the submission came back, so the parent's copy fills the
+ * child's slot, and the run halts after the iteration. Neither is an early end.
+ * @param nm Which of the two
+ * @return The exit code
+ */
+int runLoneStop(bool nm) {
+    const auto make = [nm] -> std::shared_ptr<OA::GOptimizationAlgorithmBase> {
+        std::shared_ptr<OA::GOptimizationAlgorithmBase> alg;
+        if(nm) {
+            alg = std::make_shared<OA::GNelderMead>();
+        }
+        else {
+            const auto ea = std::dynamic_pointer_cast<OA::GEvolutionaryAlgorithm>(
+                makeAlgorithm("ea-parent", 0)
+            );
+            ea->settings().population_size = 2;
+            ea->settings().n_parents = 1;
+            alg = ea;
+        }
+        alg->settings().max_iterations = 4;
+        alg->settings().max_stall_iterations = 0;
+        alg->settings().report_interval = 100000;
+        alg->settings().emit_termination_reason = false;
+        alg->push_back(GFailedEvaluationSphere().clone());
+        return alg;
+    };
+    const std::size_t stop_at = firstIterationEvaluations(make) + 1;
+    const auto alg = make();
+    GFaultInjectorRegistry::set(std::make_unique<GStopAtNth>(stop_at));
+    alg->optimize();
+    GFaultInjectorRegistry::clear();
+    if(alg->earlyEnd()) {
+        std::cout << "FAIL: the halt was recorded as an early end\n";
+        return 1;
+    }
+    std::size_t substitutes = 0;
+    for(const auto &ind : *alg) {
+        if(not ind->is_processed()) {
+            std::cout << "FAIL: the run ends with an individual without a result\n";
+            return 1;
+        }
+        substitutes += ind->isSubstitute() ? 1 : 0;
+    }
+    if(not nm && (alg->size() != 2 || substitutes != 1)) {
+        std::cout << "FAIL: the child's slot does not hold the parent's copy (" << alg->size()
+                  << " individuals, " << substitutes << " substitutes)\n";
+        return 1;
+    }
+    std::cout << "the run halted without an early end\n";
+    return 0;
+}
+
+/******************************************************************************/
+/**
  * A chain of a CGD whose first evaluation fails (it ends early and hands its best on) and an
  * evolutionary algorithm: GOptimizer records the early end in its result and names it in its final
  * report
@@ -680,6 +759,9 @@ std::optional<int> runOwnScenario(
     }
     if(algorithm == "ea-stop-parent") {
         return runEaStopParent();
+    }
+    if(algorithm == "nm-stop" || algorithm == "ea-stop-child") {
+        return runLoneStop(algorithm == "nm-stop");
     }
     if(algorithm == "ea-resume") {
         return runEaResume(checkpoint);

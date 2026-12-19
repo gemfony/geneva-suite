@@ -45,7 +45,10 @@
 #include <functional>
 #include <limits>
 #include <memory>
+#include <mutex>
 #include <ranges>
+#include <stdexcept>
+#include <string>
 #include <string_view>
 #include <tuple>
 #include <vector>
@@ -53,19 +56,28 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include "common/GLogger.hpp"
 #include "common/GReflectiveInterfaceT.hpp"
 #include "common/GScopeExitT.hpp"
+#include "common/testing/GCapturedLog.hpp"
 #include "courtier/GCourtierEnums.hpp" // ProcessingStatus
 #include "geneva/GFaultInjector.hpp"
 #include "geneva/GOptimizationEnums.hpp"
+#include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GAdaption.hpp" // makeAdaptionConfig
 #include "geneva/oa/GAdaptionConfig.hpp"
+#include "geneva/oa/GAntColonyOptimization.hpp"
+#include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
+#include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
+#include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GMonitorBase.hpp"
+#include "geneva/oa/GNelderMead.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
+#include "geneva/oa/GStandardPSO2011.hpp"
 #include "geneva/oa/GSwarmAlgorithm.hpp"
 #include "geneva/oa/GSwarmAlgorithmPersonalityTraits.hpp"
 #include "hap/GRandomLeasePool.hpp"
@@ -361,8 +373,8 @@ TEST_CASE("fault injector: clearing restores the zero-cost default", "[faultinj]
 // Algorithms under failing evaluations
 
 TEST_CASE("sep-CMA-ES keeps its lambda offspring when evaluations fail", "[faultinj][oa]") {
-    // The consumer replaces a failed offspring by a clone of a successful one (the submission policy
-    // of the tolerant algorithms), so the population keeps its lambda members and the run its
+    // The algorithm fills the slot of a failed offspring with a copy of a successful one of the same
+    // submission, so the population keeps its lambda members and the run its
     // progress although a third of all evaluations fail: from the start (1, 1), f = 2, the best gets
     // below 1e-3 in 30 iterations (30 runs measured: all below 1e-5). A run without progress, which
     // only samples around its start with the initial step size, hits that bar with about one of its
@@ -507,4 +519,500 @@ TEST_CASE("the EA forbids a substitute for its parents only", "[faultinj][oa]") 
     CHECK(watch->evaluated(1) == 6);
     CHECK(watch->notSubstitutable(1) == 0);
     GFaultInjectorRegistry::clear();
+}
+
+/******************************************************************************/
+// The ways a failed evaluation is settled, algorithm by algorithm
+
+namespace Gem::Tests {
+
+namespace OA = Gem::Geneva::OptimizationAlgorithms;
+
+/**
+ * A sphere over two doubles in [-5, 5), started at (1, 1), whose evaluations fail as a plan says:
+ * by an exception or by a result that is not a number. It counts the evaluations of the process.
+ */
+class GFIFailingSphere : public GGenomeT<GFIFailingSphere> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "FIFailingSphere";
+
+    /** @brief How an evaluation fails */
+    enum class Failure : std::uint8_t {
+        EXCEPTION,   ///< evaluate() throws
+        NOT_A_NUMBER ///< evaluate() returns NaN
+    };
+
+    GFIFailingSphere() {
+        GGenomeBuilder b;
+        b.add<double>(2, Genome::Bounds{-5., 5.}).init(1.0);
+        this->setGenome(b.build());
+    }
+
+    /**
+     * @brief Counts from 0 again and fails the evaluations with the numbers [first, last] (1: the
+     * first of the process from now on; 0: none); with @p parents_only instead the first
+     * evaluation of an individual that may not be substituted
+     */
+    static void
+    plan(std::size_t first, std::size_t last, Failure failure, bool parents_only = false) {
+        auto &s = state();
+        s.count.store(0);
+        s.failed.store(0);
+        s.first.store(first);
+        s.last.store(last);
+        s.failure.store(failure);
+        s.parents_only.store(parents_only);
+    }
+    /** @return The evaluations since the last plan() */
+    static std::size_t evaluations() {
+        return state().count.load();
+    }
+    /** @return The evaluations that failed since the last plan() */
+    static std::size_t failures() {
+        return state().failed.load();
+    }
+
+protected:
+    /** @brief The sphere, or the failure the plan asks for @return Its value */
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        auto &s = state();
+        const std::size_t n = s.count.fetch_add(1) + 1;
+        const bool fails = s.parents_only.load()
+                             ? (not this->isSubstitutable() && s.failed.load() == 0)
+                             : (s.first.load() != 0 && n >= s.first.load() && n <= s.last.load());
+        if(fails) {
+            s.failed.fetch_add(1);
+            if(s.failure.load() == Failure::EXCEPTION) {
+                throw std::runtime_error("FIFailingSphere: the planned failure");
+            }
+            return {std::numeric_limits<double>::quiet_NaN()};
+        }
+        auto const v = this->parameterValues<double>();
+        return {(v.at(0) * v.at(0)) + (v.at(1) * v.at(1))};
+    }
+
+private:
+    /** @brief The plan and the counts, shared by every copy */
+    struct State {
+        std::atomic<std::size_t> count{0};
+        std::atomic<std::size_t> failed{0};
+        std::atomic<std::size_t> first{0};
+        std::atomic<std::size_t> last{0};
+        std::atomic<Failure> failure{Failure::EXCEPTION};
+        std::atomic<bool> parents_only{false};
+    };
+    /** @return The state of the process */
+    static State &state() {
+        static State s;
+        return s;
+    }
+};
+
+/**
+ * @brief An evolutionary algorithm of 8 (2 parents), or with @p meta the meta-EA, with a Gauss
+ * adaption
+ * @param meta Whether the meta-EA @return The algorithm
+ */
+std::shared_ptr<OA::GOptimizationAlgorithmBase> makeEa(bool meta) {
+    auto cfg = OA::makeAdaptionConfig(GFIFailingSphere());
+    cfg.groupDouble(0).gauss(
+        {.sigma = 0.5,
+         .sigma_sigma = 0.8,
+         .min_sigma = 1e-3,
+         .max_sigma = 2.,
+         .adaption_probability = 1.}
+    );
+    const std::shared_ptr<OA::GEvolutionaryAlgorithm> ea =
+        meta ? std::make_shared<OA::GMetaEvolutionaryAlgorithm>()
+             : std::make_shared<OA::GEvolutionaryAlgorithm>();
+    ea->settings().population_size = 8;
+    ea->settings().n_parents = 2;
+    ea->setAdaptionConfig(cfg);
+    if(const auto metaea = std::dynamic_pointer_cast<OA::GMetaEvolutionaryAlgorithm>(ea)) {
+        metaea->setNOrchestrationThreads(2);
+    }
+    return ea;
+}
+
+/**
+ * @brief An algorithm other than the EA and the meta-EA, small
+ * @param name Its mnemonic @return The algorithm; empty for an unknown name
+ */
+std::shared_ptr<OA::GOptimizationAlgorithmBase> makeOther(const std::string &name) {
+    if(name == "swarm") {
+        const auto swarm = std::make_shared<OA::GSwarmAlgorithm>();
+        swarm->settings().n_neighborhoods = 2;
+        swarm->settings().n_neighborhood_members = 4;
+        return swarm;
+    }
+    if(name == "spso2011") {
+        const auto pso = std::make_shared<OA::GStandardPSO2011>();
+        pso->settings().swarm_size = 8;
+        return pso;
+    }
+    if(name == "sepcma") {
+        const auto cma = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+        cma->settings().lambda = 8;
+        return cma;
+    }
+    if(name == "acor") {
+        const auto aco = std::make_shared<OA::GAntColonyOptimization>();
+        aco->settings().archive_size = 8;
+        aco->settings().n_ants = 4;
+        return aco;
+    }
+    if(name == "gsa") {
+        const auto gsa = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
+        gsa->settings().n_chains = 4;
+        return gsa;
+    }
+    if(name == "nm") {
+        return std::make_shared<OA::GNelderMead>();
+    }
+    if(name == "cgd") {
+        const auto cgd = std::make_shared<OA::GConjugateGradientDescent>();
+        cgd->settings().n_starting_points = 1;
+        return cgd;
+    }
+    return {};
+}
+
+/**
+ * @brief A short run of the algorithm with the mnemonic @p name ("meta-ea" for the meta-EA),
+ * holding one GFIFailingSphere
+ * @param name The algorithm @param iterations Its max_iterations
+ * @return The algorithm
+ */
+std::shared_ptr<OA::GOptimizationAlgorithmBase>
+shortRun(const std::string &name, std::uint32_t iterations) {
+    const auto alg =
+        (name == "ea" || name == "meta-ea") ? makeEa(name == "meta-ea") : makeOther(name);
+    REQUIRE(alg);
+    alg->settings().max_iterations = iterations;
+    alg->settings().max_stall_iterations = 0;
+    alg->settings().report_interval = 100000;
+    alg->settings().emit_termination_reason = false;
+    alg->push_back(GFIFailingSphere().clone());
+    return alg;
+}
+
+/**
+ * @brief The evaluations the first iteration of @p name makes, counted in a run of one iteration
+ * @param name The algorithm @return The count
+ */
+std::size_t firstIterationEvaluations(const std::string &name) {
+    GFIFailingSphere::plan(0, 0, GFIFailingSphere::Failure::EXCEPTION);
+    shortRun(name, 1)->optimize();
+    return GFIFailingSphere::evaluations();
+}
+
+/** @brief Captures the log while it lives */
+struct GFICapturedLog {
+    GFICapturedLog() {
+        GEM_LOGGER.addLogTarget(log);
+    }
+    GFICapturedLog(const GFICapturedLog &) = delete;
+    GFICapturedLog(GFICapturedLog &&) = delete;
+    GFICapturedLog &operator=(const GFICapturedLog &) = delete;
+    GFICapturedLog &operator=(GFICapturedLog &&) = delete;
+    ~GFICapturedLog() {
+        GEM_LOGGER.resetLogTargets();
+    }
+    std::shared_ptr<Gem::Common::Testing::GCapturedLog> log =
+        std::make_shared<Gem::Common::Testing::GCapturedLog>();
+};
+
+/** What GFIChainRecorder saw: the best of every iteration of the CGD, the population the EA starts with */
+struct GFIChainRecord {
+    std::vector<std::vector<double>> cgd_bests; ///< The CGD's best after each iteration
+    std::vector<std::vector<double>> ea_start;  ///< The parameters of the EA's individuals
+    std::vector<bool> ea_start_processed;       ///< Whether each of them is evaluated
+    bool ea_started = false;                    ///< Whether the EA started
+};
+/// What the recorder of the running chain saw (the chain runs a clone of the monitor)
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
+GFIChainRecord chain_record;
+/// Guards chain_record
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
+std::mutex chain_record_mutex;
+
+/** A monitor that records the CGD's bests and the EA's start population into chain_record */
+class GFIChainRecorder final
+  : public Gem::Common::GReflectiveInterfaceT<GFIChainRecorder, OA::GMonitorBase> {
+    friend struct Gem::Weft::GAccess;
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "FaultInjectorChainRecorder";
+
+private:
+    void
+    observe_(Gem::Geneva::InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override {
+        const std::scoped_lock lock(chain_record_mutex);
+        if(algorithm.algorithmMnemonic() == "cgd" && when == Gem::Geneva::InfoMode::ITERATION) {
+            algorithm.visitBestGlobalIndividuals([](const GGenome &best) {
+                chain_record.cgd_bests.push_back(best.parameterValues<double>());
+                return false;
+            });
+        }
+        if(algorithm.algorithmMnemonic() == "ea" && when == Gem::Geneva::InfoMode::INIT) {
+            chain_record.ea_started = true;
+            for(const auto &ind : algorithm) {
+                chain_record.ea_start.push_back(ind->parameterValues<double>());
+                chain_record.ea_start_processed.push_back(ind->is_processed());
+            }
+        }
+    }
+};
+
+} // namespace Gem::Tests
+
+GEM_REGISTER_ARCHIVABLE(Gem::Tests::GFIChainRecorder) // NOLINT
+
+namespace {
+/// The population algorithms: a slot without a result is filled with a copy of an evaluated one
+const std::vector<std::string>
+    POPULATION_ALGORITHMS{"ea", "meta-ea", "swarm", "spso2011", "sepcma", "acor", "gsa"};
+} // namespace
+
+/******************************************************************************/
+TEST_CASE(
+    "every population algorithm fills a failed slot with a substitute and goes on",
+    "[faultinj][oa][settle]"
+) {
+    // One evaluation of the second iteration fails, by an exception or by a NaN result: its slot
+    // holds a copy of an evaluated individual of the submission, the warning names the slot as one
+    // that reported an error, and the run completes its iterations without an early end. Guards
+    // against an algorithm that ends, or ends the run, at a single failed evaluation.
+    for(const auto failure :
+        {GFIFailingSphere::Failure::EXCEPTION, GFIFailingSphere::Failure::NOT_A_NUMBER}) {
+        for(const auto &name : POPULATION_ALGORITHMS) {
+            CAPTURE(name, failure == GFIFailingSphere::Failure::EXCEPTION ? "exception" : "NaN");
+            const std::size_t first = firstIterationEvaluations(name);
+            const GFICapturedLog captured;
+            const auto alg = shortRun(name, 3);
+            GFIFailingSphere::plan(first + 1, first + 1, failure);
+            CHECK_NOTHROW(alg->optimize());
+            CHECK(GFIFailingSphere::failures() == 1); // the case was really met
+            CHECK_FALSE(alg->earlyEnd().has_value());
+            CHECK(alg->iteration() == 3);
+            CHECK_FALSE(
+                captured.log
+                    ->messagesWith(
+                        {"have no result (1 reported an error, 0 did not come back in time)",
+                         "their slots hold copies of an evaluated one"}
+                    )
+                    .empty()
+            );
+            const auto best = alg->getBestGlobalIndividual<GFIFailingSphere>();
+            REQUIRE(best);
+            CHECK(std::isfinite(best->rawFitness(0)));
+        }
+    }
+}
+
+/******************************************************************************/
+TEST_CASE(
+    "an algorithm of which a later submission fails as a whole ends early with its best",
+    "[faultinj][oa][settle]"
+) {
+    // Every evaluation from the second iteration on fails: no individual of the submission could
+    // be evaluated, so the algorithm ends early in iteration 1 with that reason, and hands on
+    // evaluated individuals only, the best of the first iteration among them. Guards against a
+    // population filled with failed individuals, and against a step computed from no value.
+    // The generalized simulated annealing is not among them: its submission holds the evaluated
+    // current states of its chains beside the proposals, which fill the proposals' slots.
+    std::vector<std::string> names = POPULATION_ALGORITHMS;
+    std::erase(names, "gsa");
+    names.emplace_back("nm");
+    names.emplace_back("cgd");
+    for(const auto &name : names) {
+        CAPTURE(name);
+        const std::size_t first = firstIterationEvaluations(name);
+        const GFICapturedLog captured;
+        const auto alg = shortRun(name, 3);
+        GFIFailingSphere::plan(
+            first + 1,
+            std::numeric_limits<std::size_t>::max(),
+            GFIFailingSphere::Failure::EXCEPTION
+        );
+        CHECK_NOTHROW(alg->optimize());
+        const std::string reason = alg->earlyEnd().value_or("");
+        REQUIRE_FALSE(reason.empty());
+        CHECK_THAT(
+            reason,
+            Catch::Matchers::ContainsSubstring("in iteration 1 could not be evaluated in full")
+        );
+        // A Nelder-Mead submits its evaluated vertices beside the new points: they are evaluated
+        if(name != "nm") {
+            CHECK_THAT(
+                reason,
+                Catch::Matchers::ContainsSubstring(
+                    "No individual of the submission could be evaluated at all"
+                )
+            );
+        }
+        CHECK_FALSE(captured.log->messagesWith({"ends early in iteration 1"}).empty());
+        REQUIRE_FALSE(alg->empty());
+        for(const auto &ind : *alg) {
+            CHECK(ind->is_processed());
+            CHECK_FALSE(ind->has_errors());
+        }
+        const auto best = alg->getBestGlobalIndividual<GFIFailingSphere>();
+        REQUIRE(best);
+        CHECK(std::isfinite(best->rawFitness(0)));
+    }
+}
+
+/******************************************************************************/
+TEST_CASE(
+    "a value missing in a later iteration ends Nelder-Mead and CGD early with the slot named",
+    "[faultinj][oa][settle]"
+) {
+    // One evaluation of the second iteration fails while its siblings are evaluated: an algorithm
+    // that needs every value cannot fill it, ends early in iteration 1 and names the slot; it hands
+    // on evaluated individuals only. Guards against a step computed from a copy of another value.
+    for(const std::string name : {"nm", "cgd"}) {
+        CAPTURE(name);
+        const std::size_t first = firstIterationEvaluations(name);
+        const auto alg = shortRun(name, 3);
+        GFIFailingSphere::plan(first + 1, first + 1, GFIFailingSphere::Failure::NOT_A_NUMBER);
+        CHECK_NOTHROW(alg->optimize());
+        CHECK(GFIFailingSphere::failures() == 1);
+        const std::string reason = alg->earlyEnd().value_or("");
+        REQUIRE_FALSE(reason.empty());
+        CHECK_THAT(
+            reason,
+            Catch::Matchers::ContainsSubstring("in iteration 1") &&
+                Catch::Matchers::ContainsSubstring(
+                    "an error was reported in each of 1 attempt(s)"
+                ) &&
+                Catch::Matchers::ContainsSubstring("not a number")
+        );
+        CHECK(alg->iteration() == 1);
+        for(const auto &ind : *alg) {
+            CHECK(ind->is_processed());
+            CHECK_FALSE(ind->isSubstitute());
+        }
+    }
+}
+
+/******************************************************************************/
+TEST_CASE(
+    "a parent that reports an error ends the EA or the meta-EA early or ends the run",
+    "[faultinj][oa][settle]"
+) {
+    // A parent may not be replaced by a copy: its error ends the algorithm early with that reason
+    // (never with a copy in its slot), and with on_unresolved END_RUN it ends the run. Guards
+    // against a parent silently replaced by a sibling, and against the user's rule having no effect.
+    for(const std::string name : {"ea", "meta-ea"}) {
+        CAPTURE(name);
+        {
+            const GFICapturedLog captured;
+            const auto alg = shortRun(name, 2);
+            GFIFailingSphere::plan(0, 0, GFIFailingSphere::Failure::EXCEPTION, true);
+            CHECK_NOTHROW(alg->optimize());
+            CHECK(GFIFailingSphere::failures() == 1);
+            const std::string reason = alg->earlyEnd().value_or("");
+            REQUIRE_FALSE(reason.empty());
+            CHECK_THAT(reason, Catch::Matchers::ContainsSubstring("may not be replaced by a copy"));
+            // No line says that the parent's slot holds a copy
+            CHECK(captured.log->messagesWith({"holds a copy"}).empty());
+            CHECK(captured.log->messagesWith({"hold copies"}).empty());
+        }
+        const auto alg = shortRun(name, 2);
+        alg->settings().on_unresolved = OA::OnUnresolved::END_RUN;
+        GFIFailingSphere::plan(0, 0, GFIFailingSphere::Failure::EXCEPTION, true);
+        CHECK_THROWS_WITH(
+            alg->optimize(),
+            Catch::Matchers::ContainsSubstring("on_unresolved END_RUN") &&
+                Catch::Matchers::ContainsSubstring("may not be replaced by a copy")
+        );
+    }
+}
+
+/******************************************************************************/
+TEST_CASE(
+    "a parent's transient error is evaluated again and the EA goes on",
+    "[faultinj][oa][settle]"
+) {
+    // With max_failed_retries 1 the first evaluation of a parent fails (a NaN result) and is
+    // evaluated again with success: the failure is reported, but no slot is left without a result,
+    // and the run completes. Guards against a retry that does not reach an algorithm's evaluations.
+    const GFICapturedLog captured;
+    const auto alg = std::dynamic_pointer_cast<OA::GEvolutionaryAlgorithm>(shortRun("ea", 2));
+    REQUIRE(alg);
+    alg->settings().submission.max_failed_retries = 1;
+    GFIFailingSphere::plan(0, 0, GFIFailingSphere::Failure::NOT_A_NUMBER, true);
+    CHECK_NOTHROW(alg->optimize());
+    CHECK(GFIFailingSphere::failures() == 1);
+    CHECK_FALSE(alg->earlyEnd().has_value());
+    CHECK(alg->iteration() == 2);
+    CHECK_FALSE(
+        captured.log->messagesWith({"work item(s) of a batch failed with", "not a number"}).empty()
+    );
+    CHECK(captured.log->messagesWith({"have no result"}).empty());
+}
+
+/******************************************************************************/
+TEST_CASE(
+    "a chain goes on with the best of an algorithm that ended early; END_RUN ends it",
+    "[faultinj][oa][settle]"
+) {
+    // A CGD followed by an EA; the first evaluation of the CGD's second iteration fails. By default
+    // the CGD ends early, the result records it, and the EA starts with the CGD's best, evaluated.
+    // With on_unresolved END_RUN the run ends there and the EA never starts. Guards against a chain
+    // that loses the best of an algorithm that ended early, and against END_RUN that ends one
+    // algorithm only.
+    const std::size_t first = firstIterationEvaluations("cgd");
+    const auto run = [first](OA::OnUnresolved on_unresolved) {
+        {
+            const std::scoped_lock lock(chain_record_mutex);
+            chain_record = GFIChainRecord{};
+        }
+        auto go = std::make_shared<Gem::Geneva::GOptimizer>();
+        const auto cgd = shortRun("cgd", 3);
+        cgd->settings().report_interval = 1;
+        cgd->settings().on_unresolved = on_unresolved;
+        const auto ea = shortRun("ea", 2);
+        cgd->clear(); // the chain hands the individuals on
+        ea->clear();
+        go->addAlgorithm(cgd);
+        go->addAlgorithm(ea);
+        go->registerMonitor(std::make_shared<GFIChainRecorder>());
+        go->push_back(std::make_shared<GFIFailingSphere>());
+        GFIFailingSphere::plan(first + 1, first + 1, GFIFailingSphere::Failure::EXCEPTION);
+        go->optimize();
+        return go;
+    };
+
+    const auto go = run(OA::OnUnresolved::END_ALGORITHM);
+    REQUIRE(go->earlyEnds().size() == 1);
+    CHECK(go->earlyEnds().front().algorithm == "cgd");
+    {
+        const std::scoped_lock lock(chain_record_mutex);
+        REQUIRE(chain_record.cgd_bests.size() == 1); // the CGD's first iteration
+        REQUIRE(chain_record.ea_started);
+        bool found = false;
+        for(std::size_t k = 0; k < chain_record.ea_start.size(); ++k) {
+            if(chain_record.ea_start[k] == chain_record.cgd_bests.back()) {
+                found = true;
+                CHECK(chain_record.ea_start_processed[k]);
+            }
+        }
+        CHECK(found);
+    }
+
+    CHECK_THROWS_WITH(
+        run(OA::OnUnresolved::END_RUN),
+        Catch::Matchers::ContainsSubstring("on_unresolved END_RUN")
+    );
+    const std::scoped_lock lock(chain_record_mutex);
+    CHECK_FALSE(chain_record.ea_started);
 }
