@@ -92,6 +92,23 @@ ADD_TEST ( ${EXECUTABLENAME} ${EXECUTABLENAME} )
 SET_TESTS_PROPERTIES ( ${EXECUTABLENAME} PROPERTIES LABELS "geneva;benchmark" TIMEOUT 4500 )
 GEM_TEST_SIZE(${EXECUTABLENAME} XL)
 
+# The check of the runner's result: a short run on the default (CPU) consumer, no GPU needed.
+IF (GEM_BUILD_TESTS)
+	ADD_EXECUTABLE(GAlgorithmBenchmarkRunnerTests
+		GAlgorithmBenchmarkRunnerTests.cpp
+		GAlgorithmBenchmarkRunner.cpp
+	)
+	TARGET_INCLUDE_DIRECTORIES(GAlgorithmBenchmarkRunnerTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+	TARGET_LINK_LIBRARIES(GAlgorithmBenchmarkRunnerTests PRIVATE
+		${LIBRARIES_TO_LINK} Catch2::Catch2WithMain)
+	FILE(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/check-runner)
+	ADD_TEST(NAME GAlgorithmBenchmarkRunnerTests COMMAND GAlgorithmBenchmarkRunnerTests
+		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/check-runner)
+	SET_TESTS_PROPERTIES(GAlgorithmBenchmarkRunnerTests PROPERTIES
+		LABELS "geneva;benchmark" TIMEOUT 120)
+	GEM_TEST_SIZE(GAlgorithmBenchmarkRunnerTests S)
+ENDIF ()
+
 INSTALL ( TARGETS ${EXECUTABLENAME}
 	DESTINATION ${INSTALL_PREFIX_DATA}/benchmarks/${EXECUTABLENAME} )
 INSTALL ( DIRECTORY kernels

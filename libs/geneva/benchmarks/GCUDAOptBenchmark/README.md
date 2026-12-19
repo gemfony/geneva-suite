@@ -18,8 +18,8 @@ For each configured algorithm entry and each repetition the benchmark:
    courtier batch consumer (`Gem::Courtier::Batch::GBatchConsumerT`, the SAME one example cuda-worker
    uses), which evaluates all individuals in one bulk, runtime-compiled kernel launch and returns
    the fitness values to the algorithm without invoking the CPU-side `evaluate()`.
-4. A pluggable monitor (`GBenchmarkTerminationMonitor`) records the final fitness,
-   iteration count, wall-clock time, and termination reason at the end of each run.
+4. The runner reads the final fitness, the iteration count and the termination reason from the
+   algorithm after each run, and times the run's `optimize()`.
 5. After all repetitions of one algorithm tag, mean and standard deviation are computed
    with `Gem::Common::standardDeviation`.
 6. Results are written to CSV files (see [Output](#output)).
@@ -239,8 +239,6 @@ kernels/benchmark_eval.cu
            of GBenchmarkFunctions.hpp (funcId 0..14). Edit the kernel + rerun — no rebuild needed.
 
 GAlgorithmBenchmarkRunner.hpp/.cpp   (C++23, CUDA-agnostic)
-  GBenchmarkTerminationMonitor — GMonitorBase subclass; captures
-           termination reason, final fitness, and iteration count at END.
   GAlgorithmBenchmarkRunner — drives the nested run loop; creates algorithms
            via Geneva factories (not GOptimizer, to avoid repeated consumer teardown);
            parses the benchmark-function name (or id) and calls standardDeviation
