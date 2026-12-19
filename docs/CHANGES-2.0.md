@@ -953,7 +953,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   A substitute is no sample of its own: the EA's success rate (`ONE_FIFTH`, `CSA`) leaves it out,
   as it leaves out a child made by cross-over, and sep-CMA-ES ranks it behind every evaluated
   offspring, so that it takes no weight while mu of them are evaluated; the selection of the EA and
-  the archive of ACO keep it as any individual.
+  the archive of ACO keep it as any individual. A swarm one of whose neighborhoods returns nothing
+  in the first iteration (nothing seeds its best) ends early with that reason instead of ending the
+  run, so that `on_unresolved` decides and a chain goes on; an algorithm signals such an end with
+  `endEarly_()`.
 - **Several submitters may use the batch consumer at once**; their batches are queued to one
   evaluation thread.
 - **The batch path keeps the processing contract of a CPU consumer.** A marshaller begins each

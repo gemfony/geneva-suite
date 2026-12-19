@@ -1515,6 +1515,18 @@ void GOptimizationAlgorithmBase::endRunIfAsked_(const std::string &reason) const
 
 /******************************************************************************/
 /**
+ * Ends the algorithm early (see the header): the signal settleOutcome_() gives, taken by the run
+ * loop of optimize().
+ *
+ * @param reason What could not be evaluated, in words; the early end records it
+ */
+void GOptimizationAlgorithmBase::endEarly_(std::string reason) {
+    // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal to optimize(), see the type
+    throw GAlgorithmEndsEarly{.reason = std::move(reason)};
+}
+
+/******************************************************************************/
+/**
  * @brief The population an algorithm that ends early hands on: its evaluated individuals and the
  * best individual found so far, so that the best is never lost. If there is neither, nothing has
  * been evaluated in this run: the individuals are handed on unevaluated, due for processing, for

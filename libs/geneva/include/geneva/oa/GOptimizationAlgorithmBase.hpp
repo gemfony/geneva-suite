@@ -996,6 +996,14 @@ protected:
     void endRunIfAsked_(const std::string &reason) const;
 
     /**
+     * @brief Ends the algorithm early from within its iteration, for a reason found in what its
+     * submissions returned, as a submission that cannot be evaluated in full does
+     * (settleOutcome_()): the run loop hands the best on, and on_unresolved decides whether the
+     * run goes on (a chain with its next algorithm) or ends. Never returns.
+     */
+    [[noreturn]] static void endEarly_(std::string reason);
+
+    /**
      * @brief Whether this run ended early, since a submission could not be evaluated in full
      * (settleOutcome_()); a derived class's finalize() skips work that needs the full population
      * @return true if it ended early
