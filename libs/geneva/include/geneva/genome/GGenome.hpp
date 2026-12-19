@@ -270,13 +270,10 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
         auto held = (ctx != nullptr && ctx->registry != nullptr)
                       ? Detail::heldWireLayout(wid, *ctx->registry)
                       : nullptr;
-        if(not held) {
-            throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer()
-                << "An id-only layout reference could not be resolved: the layout is not held here."
-                << '\n'
-            );
-        }
+        Gem::Common::checkThat(
+            held != nullptr,
+            "An id-only layout reference could not be resolved: the layout is not held here."
+        );
         this->setLayout(std::move(held));
     }
 
