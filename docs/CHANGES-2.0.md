@@ -1015,6 +1015,13 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   reported as accepted, but a consumer could see the end of the stream before the item was
   stored, and the item stayed behind. Now an item is either stored before `close()` returns and
   then consumed, or refused, as with the default backend.
+- **The experimental preallocated queue warns under GCC 15's standard library.** Selecting
+  `QueueBackend::PREALLOCATED` (or naming `GPreallocatedMPMCQueueT`) with libstdc++ before
+  GCC 16 gives a compiler warning: `std::counting_semaphore` there can lose a wake-up (GCC PR
+  libstdc++/104928, fixed in GCC 16.1), so a blocked `push()` or `pop()` may never wake. The
+  queue is not worked around; use the default backend, or GCC 16. On such a library the build
+  registers the blocking tests of this backend only for the default one and says so at
+  configure time.
 
 ## 6. Packaging: libraries and runtime-loadable modules
 
