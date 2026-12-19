@@ -415,7 +415,8 @@ void GGeneralizedSimulatedAnnealing::applyAcceptance() {
  */
 void GGeneralizedSimulatedAnnealing::evaluatePopulation_() {
     // Only the proposals changed, so only they are evaluated; a current point keeps its result. A
-    // failed evaluation comes back refilled with a marked substitute.
+    // failed proposal comes back refilled with a marked substitute, a copy of another proposal;
+    // when every proposal fails, the algorithm ends early.
     this->workOnPopulation(0, this->size());
 }
 

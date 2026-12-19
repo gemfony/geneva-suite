@@ -1211,6 +1211,8 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected opera
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected operator= (from Gem::Common::GReflectiveInterfaceBaseT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected postLoad_ (from Gem::Common::GReflectiveInterfaceBaseT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected static Gem::Courtier::GBatchOutcome evaluatedOutcome_(std::size_t, std::size_t)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected static std::vector<bool> dueSlots_(const std::vector<std::unique_ptr<Genome::GGenome>>&, std::size_t, std::size_t)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected static void endEarly_(std::string)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::shared_ptr<GPersonalityTraits> makePersonalityTraits() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::size_t requireFloatingPointGenome_(const std::string&) const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::vector<double> evaluateProbes_(std::size_t, std::vector<std::vector<double>> const&)
@@ -1239,7 +1241,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void 
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void resizePopulation_(std::size_t, SlotFill)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void setConfiguredPopulationSize(std::size_t)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void setIndividualPersonalities()
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void settleOutcome_(std::vector<std::unique_ptr<Genome::GGenome>>&, std::size_t, const Gem::Courtier::GBatchOutcome&)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void settleOutcome_(std::vector<std::unique_ptr<Genome::GGenome>>&, std::size_t, const Gem::Courtier::GBatchOutcome&, const std::vector<bool>&)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected ~GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected ~GConfigurableI (from Gem::Common::GConfigurableI)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected ~GOptimizerIT (from Gem::Geneva::Interface::GOptimizerIT)

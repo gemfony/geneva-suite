@@ -242,6 +242,22 @@ struct GSepCmaEvolutionStrategyTestAccess {
     static std::vector<std::size_t> rank(GSepCmaEvolutionStrategy const &cma) {
         return cma.rankPopulation();
     }
+    /**
+     * @brief Sets the strategy up for the population @p cma holds (lambda its size, a mean at the
+     * centre of the range), makes one update of the distribution from it and returns the new mean
+     */
+    static std::vector<double> meanAfterUpdate(GSepCmaEvolutionStrategy &cma) {
+        cma.settings_.lambda = cma.size();
+        cma.determineDimension();
+        cma.setUpStrategyParameters();
+        cma.m_.assign(cma.n_, 0.5);
+        cma.sigma_ = cma.settings_.initial_sigma;
+        cma.c_diag_.assign(cma.n_, 1.);
+        cma.p_sigma_.assign(cma.n_, 0.);
+        cma.p_c_.assign(cma.n_, 0.);
+        cma.updateDistribution(cma.rankPopulation());
+        return cma.m_;
+    }
 };
 
 /** Runs the sort of the neighborhoods of a swarm with one neighborhood that holds its population */
@@ -615,6 +631,32 @@ TEST_CASE("the one-fifth rule leaves a child made by cross-over out", "[oa][popu
     CHECK(OA::GEvolutionaryAlgorithmTestAccess::offspringSuccess(ea) == 0.);
 }
 
+TEST_CASE("the one-fifth rule leaves a substitute out", "[oa][population]") {
+    // A substitute is a copy of another child in the slot of a failed evaluation: it is no trial of
+    // its own. Guards against a copy of a successful child counted as a second success.
+    for(bool const substitute : {false, true}) {
+        CAPTURE(substitute);
+        OA::GEvolutionaryAlgorithm ea;
+        ea.settings().step_control = OA::StepControl::ONE_FIFTH;
+        // Parents of fitness 1 and 2; children (fitness, parent): (0, 0) better, (3, 1) worse, and a
+        // copy of the first child, in the slot of a failed evaluation when it is a substitute
+        fill(ea, {1., 2.}, {0., 3., 0.});
+        std::vector<std::size_t> const parent_of{0, 1, 0};
+        for(std::size_t c = 0; c < parent_of.size(); ++c) {
+            auto const traits = std::make_shared<OA::GParentChildPersonalityTraits>();
+            traits->setParentId(parent_of[c]);
+            populationOf(ea).at(2 + c)->setPersonality(traits);
+        }
+        Gem::Courtier::markAsSubstitute(*populationOf(ea).at(4), substitute);
+        OA::GOptimizationAlgorithmBaseTestAccess::setIteration(ea, 1);
+        // A fresh evaluation of the same value is a second success
+        CHECK(
+            OA::GEvolutionaryAlgorithmTestAccess::offspringSuccess(ea) ==
+            (substitute ? 0.5 : 2. / 3.)
+        );
+    }
+}
+
 TEST_CASE("the quality threshold ends a run when the best fitness reaches it", "[oa][population]") {
     // Guards against a threshold set to a known optimum that a run finds exactly but never ends on
     for(auto const mode : {MaxMode::MINIMIZE, MaxMode::MAXIMIZE}) {
@@ -713,6 +755,43 @@ TEST_CASE(
             CHECK(ranked == std::vector<std::size_t>{2, 0, 4, 1, 3});
         }
     }
+}
+
+TEST_CASE("sep-CMA-ES ranks a substitute behind every evaluated offspring", "[oa][population]") {
+    // Pins the ranking of a substitute in both selection modes: it is the best by its value, but a
+    // copy of another offspring, and comes last; the others keep their order
+    for(bool const pareto : {false, true}) {
+        CAPTURE(pareto);
+        OA::GSepCmaEvolutionStrategy cma;
+        cma.settings().pareto_mode = pareto;
+        for(auto &p : population({2., 1., 3., 0.5, 2.})) {
+            cma.push_back(std::move(p));
+        }
+        Gem::Courtier::markAsSubstitute(*populationOf(cma).at(3), true);
+        auto const ranked = OA::GSepCmaEvolutionStrategyTestAccess::rank(cma);
+        REQUIRE(ranked.size() == 5);
+        CHECK(ranked.back() == 3);
+        CHECK(ranked.front() == 1);
+    }
+}
+
+TEST_CASE("sep-CMA-ES gives a substitute no weight in its update", "[oa][population]") {
+    // A substitute in the best slot moves the mean as if its slot were the worst of the population;
+    // a fresh evaluation of the same value pulls the mean towards it. Guards against a copy taking
+    // a second share of the recombination weights for the point it copies.
+    const auto mean = [](double fourth, bool substitute) {
+        OA::GSepCmaEvolutionStrategy cma;
+        cma.settings().mu = 2;
+        auto pop = population({2., 1., 3., fourth});
+        for(auto &p : pop) {
+            cma.push_back(std::move(p));
+        }
+        Gem::Courtier::markAsSubstitute(*populationOf(cma).at(3), substitute);
+        return OA::GSepCmaEvolutionStrategyTestAccess::meanAfterUpdate(cma);
+    };
+    const std::vector<double> with_substitute = mean(0.5, true);
+    CHECK(with_substitute == mean(9., false));  // the slot as the worst: no weight
+    CHECK(with_substitute != mean(0.5, false)); // a fresh evaluation takes the first weight
 }
 
 /******************************************************************************/

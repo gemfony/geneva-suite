@@ -114,14 +114,21 @@ struct GOptimizationAlgorithmBaseTestAccess {
     static void keepEvaluatedIndividuals(GOptimizationAlgorithmBase &alg) {
         alg.keepEvaluatedIndividuals_();
     }
-    /** @brief Settles the slots of @p outcome in @p items, from @p start, as a submission of @p alg does */
+    /**
+     * @brief Settles the slots of @p outcome in @p items, from @p start, as a submission of @p alg
+     * does; @p due says which slots were due in it (empty: every one)
+     */
     static void settleOutcome(
         GOptimizationAlgorithmBase &alg,
         std::vector<std::unique_ptr<Genome::GGenome>> &items,
         std::size_t start,
-        const Gem::Courtier::GBatchOutcome &outcome
+        const Gem::Courtier::GBatchOutcome &outcome,
+        std::vector<bool> due = {}
     ) {
-        alg.settleOutcome_(items, start, outcome);
+        if(due.empty()) {
+            due.assign(outcome.slots.size(), true);
+        }
+        alg.settleOutcome_(items, start, outcome, due);
     }
     /** @return The identity of @p alg as a submitter */
     static Gem::Courtier::SUBMISSION_UUID_TYPE submitter(const GOptimizationAlgorithmBase &alg) {
