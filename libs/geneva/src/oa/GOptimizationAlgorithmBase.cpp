@@ -333,7 +333,9 @@ void readCheckpointFile(
             << "Underlying error: " << e.what() << '\n'
             << (cp.mnemonic.empty()
                     ? "The file does not begin with the algorithm that wrote it: it is no "
-                      "checkpoint of this Geneva, or it is damaged.\n"
+                      "checkpoint of this Geneva, it is damaged, or it was written in another "
+                      "format than the setting checkpoint_format names (" +
+                          std::string(Gem::Common::enumName(ser_mode)) + ").\n"
                     : "Either the file is incomplete or damaged, or the individual "
                       "(optimization-problem)\n"
                       "type stored in it is not available. In the second case resume with the "
