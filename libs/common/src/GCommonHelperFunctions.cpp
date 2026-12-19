@@ -51,6 +51,7 @@
 #include <optional>
 #include <random>
 #include <sstream>
+#include <stop_token>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -74,6 +75,7 @@
 // Boost.Process v2: BOOST_PROCESS_USE_STD_FS is set for this library in its CMakeLists.txt, so the
 // process paths are std::filesystem paths, whichever filesystem the Boost.Process library uses
 #include <boost/asio/io_context.hpp>
+#include <boost/asio/post.hpp>
 #include <boost/asio/steady_timer.hpp>
 #include <boost/process/v2/environment.hpp>
 #include <boost/process/v2/process.hpp>
@@ -751,12 +753,22 @@ GProgramResult runExternalCommand(
                     child.terminate(ignored); // also reaps it; the wait above then completes
                     return;
                 }
-                timer.expires_after(std::chrono::milliseconds(100));
-                timer.async_wait(watch);
+                // A time cannot wake the watch: it looks every 100 ms while a limit or the grace
+                // runs. A stop request wakes it (on_stop below), so it needs no look of its own.
+                if(ended_by or limits.time_limit.count() > 0 or
+                   limits.output_silence_limit.count() > 0) {
+                    timer.expires_after(std::chrono::milliseconds(100));
+                    timer.async_wait(watch);
+                }
             };
-        if(limits.end_on_stop_request or limits.time_limit.count() > 0 or
-           limits.output_silence_limit.count() > 0) {
+        if(limits.time_limit.count() > 0 or limits.output_silence_limit.count() > 0) {
             watch({});
+        }
+        // A stop request looks at once, on the thread of this call; a look posted after run() has
+        // returned is not run. A look re-arms the timer, which cancels the wait of the one before.
+        std::optional<std::stop_callback<std::function<void()>>> on_stop;
+        if(limits.end_on_stop_request) {
+            on_stop.emplace(stopToken(), [&] { boost::asio::post(context, [&] { watch({}); }); });
         }
 
         context.run();

@@ -51,6 +51,7 @@
 #include <set>
 #include <span>
 #include <sstream>
+#include <stop_token>
 #include <string>
 #include <utility>
 #include <vector>
@@ -62,6 +63,7 @@
 #include "common/GLogger.hpp" // GEM_LOGGER << ... << GEM_WARNING (late-return drop warning)
 #include "common/GMoveOnlyFunctionT.hpp"
 #include "common/GScopeExitT.hpp"
+#include "common/GStopRequest.hpp"             // stopToken(): a stop request wakes the waits
 #include "common/GWaitEnd.hpp"                 // GWaitEndSampler, the wait end of a batch
 #include "common/concurrency/GAgingStoreT.hpp" // the shared aging keyed+FIFO store (late-return facility)
 #include "common/concurrency/GBackoff.hpp"               // the growing interval of the wait lines
@@ -142,11 +144,12 @@ namespace Gem::Courtier {
  * doubles, so that a long wait writes few lines, each with what it waits for and since when.
  *
  * The wait sleeps on a condition variable of its own batch until the batch is done, a stop of the
- * server, a result that lets the batch close, a first estimate of the submitter's return times, or
- * the next time a limit or a log line is due; each wake-up makes one pass over the batch. It looks
- * at least every WaitEnd::POLL_INTERVAL whether the producer's wait end (a stop request, its
- * deadline, its termination file; GSubmissionPolicy::wait_end) is reached, the file through a
- * GWaitEndSampler and without the lock. Then it returns with the open slots outstanding.
+ * server, a stop request of the process (Gem::Common::stopToken()), a result that lets the batch
+ * close, a first estimate of the submitter's return times, or the next time a limit or a log line
+ * is due; each wake-up makes one pass over the batch. A file cannot wake it, so it looks at least
+ * every WaitEnd::POLL_INTERVAL whether the producer's wait end (a stop request, its deadline, its
+ * termination file; GSubmissionPolicy::wait_end) is reached, the file through a GWaitEndSampler and
+ * without the lock. Then it returns with the open slots outstanding.
  *
  * @tparam processable_type The work-item type the consumer schedules to remote clients and reconciles
  */
@@ -300,7 +303,9 @@ public:
                 lk.unlock();
                 const bool ended = wait_end.reached(); // a file status call: not under the lock
                 lk.lock();
-                if(ended) {
+                // A stop request asked for meanwhile is seen here, or its wake-up (stop_wake_)
+                // comes after this thread waits: the request is marked before the wake-up runs
+                if(ended || Gem::Common::stopRequested()) {
                     break;
                 }
                 late_returns_cv_.wait_until(
@@ -797,10 +802,7 @@ protected:
         {
             std::scoped_lock const lk(mtx_);
             stop_.store(true);
-            for(auto &[key, batch] : batches_) {
-                batch.cv->notify_one();
-            }
-            late_returns_cv_.notify_all();
+            this->wakeWaits_locked();
         }
         announceWork_(parked_.size()); // everyone: nobody is parked once the flag is set
     }
@@ -913,7 +915,10 @@ protected:
                 const bool wait_ended =
                     wait_end.reached(); // a file status call: not under the lock
                 lk.lock();
-                if(b.done + b.given_up == b.target || stop_.load() || wait_ended) {
+                // A stop request asked for meanwhile is seen here, or its wake-up (stop_wake_)
+                // comes after this thread waits: the request is marked before the wake-up runs
+                if(b.done + b.given_up == b.target || stop_.load() || wait_ended ||
+                   Gem::Common::stopRequested()) {
                     break; // the open slots of a batch whose wait has ended are outstanding
                 }
                 const auto now = clock::now();
@@ -950,8 +955,8 @@ protected:
                 if(const auto line_due = waitLine_locked(b, now, limit, counted)) {
                     wake_at = wake_at ? std::min(*wake_at, *line_due) : *line_due;
                 }
-                // A stop request and a file cannot wake the wait: it looks at intervals, and at the
-                // producer's deadline
+                // A file cannot wake the wait: it looks at intervals, and at the producer's deadline
+                // (a stop request of the process wakes it: stop_wake_)
                 auto look_at = now + Gem::Common::WaitEnd::POLL_INTERVAL;
                 if(const auto &deadline = b.policy.wait_end.deadline) {
                     look_at = std::min(look_at, *deadline);
@@ -1956,6 +1961,17 @@ private:
         }
     }
 
+    /**
+     * @brief Wakes the wait of every batch and every wait for late returns, which then look at
+     * their wait ends and at the stop; with mtx_ held
+     */
+    void wakeWaits_locked() noexcept {
+        for(auto &[key, batch] : batches_) {
+            batch.cv->notify_one();
+        }
+        late_returns_cv_.notify_all();
+    }
+
     mutable std::mutex mtx_;
     /// Signalled when a late return is kept, and at the stop (awaitLateReturns() waits on it)
     std::condition_variable late_returns_cv_;
@@ -2046,6 +2062,16 @@ private:
     // --- the user's settings (applyNetworkedConfig()) ---
     /// The late returns kept per member of the reaping population (late_return_capacity_factor)
     double late_return_capacity_factor_ = GNetworkedConsumerConfig{}.late_return_capacity_factor;
+
+    /**
+     * transient: wakes the waits at a stop request of the process, whose wait ends they ask, so
+     * that they end at once instead of at their next look. It runs on the thread that requests the
+     * stop. Declared last: it is removed, and a call under way waited for, before what it touches.
+     */
+    std::stop_callback<std::function<void()>> stop_wake_{Gem::Common::stopToken(), [this] {
+                                                             std::scoped_lock const lk(mtx_);
+                                                             this->wakeWaits_locked();
+                                                         }};
 };
 
 /******************************************************************************/

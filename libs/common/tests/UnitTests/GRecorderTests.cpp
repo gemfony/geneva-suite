@@ -74,7 +74,7 @@
 #include "common/testing/GStandardTests.hpp"
 #include "common/testing/GTestSupport.hpp"
 
-#include "GChildProcess.hpp"
+#include "common/testing/GChildProcess.hpp"
 
 using namespace Gem::Common::Record;
 
@@ -1225,7 +1225,7 @@ TEST_CASE("a file sink refuses a directory that cannot be created", "[common][re
 
 TEST_CASE("a file sink reports a write the disk does not take", "[common][record]") {
     GRecordScratch const dir("gem_record_tests", "disk_full");
-    int const status = Gem::Common::Tests::inChild([] {
+    int const status = Gem::Common::Testing::inChild([] {
         // The writes beyond 4 KiB fail with EFBIG instead of ending the process with SIGXFSZ
         if(std::signal(SIGXFSZ, SIG_IGN) == SIG_ERR) {
             return 97;
@@ -1246,5 +1246,5 @@ TEST_CASE("a file sink reports a write the disk does not take", "[common][record
         }
         return 1; // every write was taken
     });
-    CHECK(Gem::Common::Tests::passed(status));
+    CHECK(Gem::Common::Testing::passed(status));
 }

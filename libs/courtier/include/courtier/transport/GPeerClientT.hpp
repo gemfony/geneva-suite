@@ -47,6 +47,7 @@
 #include <limits>
 #include <memory>
 #include <random>
+#include <stop_token>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -306,6 +307,15 @@ private:
     /** @brief The main loop: the first attempt, then the io context until no work remains. */
     void run_() override {
         run_started_at_ = clock::now();
+        // A stop request is a halt (GBaseClientT::halt()): the client looks at once, not at the
+        // next halt poll. The look runs on the io thread; one posted after run() is not run.
+        const std::stop_callback look_at_stop(Gem::Common::stopToken(), [this] {
+            boost::asio::post(io_context_, [this] {
+                if(state_ != LinkState::ENDING && this->halt()) {
+                    this->beginEnding_(GPeerClose::NORMAL);
+                }
+            });
+        });
         this->armHaltTimer_();
         this->attempt_();
         io_context_.run();
