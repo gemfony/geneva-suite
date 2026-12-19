@@ -2848,6 +2848,23 @@ TEST_CASE("Swarm optimization optimizes a flat individual", "[flat][oa]") {
 
 /******************************************************************************/
 
+TEST_CASE("Swarm optimization refuses a genome without floating-point parameters", "[flat][oa]") {
+    // The swarm moves floating-point parameters only, as the other algorithms that refuse such a
+    // genome; guards against a run that silently leaves every parameter where it started.
+    auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
+    pop->settings().n_neighborhoods = 2;
+    pop->settings().n_neighborhood_members = 2;
+    pop->settings().max_iterations = 2;
+    pop->settings().report_interval = 0;
+    pop->push_back(GScanIntProbe().clone());
+    CHECK_THROWS_WITH(
+        pop->optimize(),
+        Catch::Matchers::ContainsSubstring("exposes no floating point parameters")
+    );
+}
+
+/******************************************************************************/
+
 TEST_CASE(
     "Swarm neighborhood-best accessor hands out a sole-owned copy and not the stored best",
     "[flat][oa]"
