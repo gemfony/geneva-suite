@@ -79,12 +79,12 @@ descriptions live beside them and are linked, not repeated.
 ## AI-8. When work grows beyond its plan, the maintainer decides whether it goes on
 
 Every package states beforehand what it may cost: the code lines expected to be added and removed, and the
-shared state it adds (atomics, locks, threads, kinds of messages, options, callbacks). The work stops and
-the maintainer is asked as soon as:
+shared state it adds (atomics, locks, threads, kinds of messages, options, callbacks). Its ledger records the
+size it reached; a package larger than planned does not stop for that alone (maintainer decision,
+2026-12-19). The work stops and the maintainer is asked as soon as:
 
 - a defect the same work introduced can only be fixed by a new mechanism;
 - a fix needs a fix (the second round at the same place);
-- the package exceeds its stated size by more than half, or takes more than twice its estimated time;
 - a library gets more shared state than the package stated.
 
 The question is a single question with the numbers: what was planned, what it has become, and the ways on
