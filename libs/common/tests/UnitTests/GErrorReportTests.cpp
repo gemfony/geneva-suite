@@ -68,7 +68,7 @@
 #include "common/testing/GScratchDirectory.hpp"
 #include "common/testing/GStandardTests.hpp"
 
-#include "GChildProcess.hpp"
+#include "common/testing/GChildProcess.hpp"
 
 using namespace Gem::Common;
 using Gem::Common::Testing::GScratchDirectory;
@@ -169,7 +169,7 @@ TEST_CASE(
 ) {
     GScratchDirectory const directory("gem_error_report_fatal");
 
-    int const status = Gem::Common::Tests::inChild([] {
+    int const status = Gem::Common::Testing::inChild([] {
         // The child: its stderr to a file, the fatal report as its terminate handler, and an
         // error that is caught, wrapped and rethrown before nobody handles it. An exception that
         // leaves the function of a thread ends the program (std::terminate()).
@@ -277,7 +277,7 @@ TEST_CASE(
 ) {
     GScratchDirectory const directory("gem_error_report_termination");
 
-    int const status = Gem::Common::Tests::inChild([] {
+    int const status = Gem::Common::Testing::inChild([] {
         // The deliberate abort: no core file, and not the test framework's handler of SIGABRT
         const rlimit no_core{0, 0};
         ::setrlimit(RLIMIT_CORE, &no_core);
@@ -304,7 +304,7 @@ TEST_CASE(
 ) {
     GScratchDirectory const directory("gem_error_report_terminate_application");
 
-    int const status = Gem::Common::Tests::inChild([] {
+    int const status = Gem::Common::Testing::inChild([] {
         const rlimit no_core{0, 0};
         ::setrlimit(RLIMIT_CORE, &no_core);
         if(std::signal(SIGABRT, SIG_DFL) == SIG_ERR) {
@@ -352,7 +352,7 @@ TEST_CASE(
 ) {
     GScratchDirectory const directory("gem_error_report_logexit");
 
-    int const status = Gem::Common::Tests::inChild([] {
+    int const status = Gem::Common::Testing::inChild([] {
         if(std::freopen("stderr.txt", "w", stderr) == nullptr) {
             std::_Exit(98);
         }
@@ -379,7 +379,7 @@ TEST_CASE(
 ) {
     GScratchDirectory const directory("gem_error_report_exit_application");
 
-    int const status = Gem::Common::Tests::inChild([] {
+    int const status = Gem::Common::Testing::inChild([] {
         if(std::freopen("stderr.txt", "w", stderr) == nullptr) {
             std::_Exit(98);
         }
@@ -400,14 +400,14 @@ TEST_CASE(
     "installFatalReport() installs once: a terminate handler set afterwards stays",
     "[common][error-report][fatal]"
 ) {
-    int const status = Gem::Common::Tests::inChild([] {
+    int const status = Gem::Common::Testing::inChild([] {
         installFatalReport();
         const std::terminate_handler fatal_report = std::get_terminate();
         const std::terminate_handler own = [] { std::_Exit(7); };
         std::set_terminate(own);
         installFatalReport();
         const bool kept = std::get_terminate() == own && fatal_report != own;
-        return kept ? Gem::Common::Tests::CHILD_PASSED : Gem::Common::Tests::CHILD_FAILED;
+        return kept ? Gem::Common::Testing::CHILD_PASSED : Gem::Common::Testing::CHILD_FAILED;
     });
     REQUIRE(WIFEXITED(status));
     CHECK(WEXITSTATUS(status) == 0);

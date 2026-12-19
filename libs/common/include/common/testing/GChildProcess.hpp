@@ -29,22 +29,27 @@
 
 #pragma once
 
-#include <catch2/catch_test_macros.hpp>
+// Global checks, defines and includes needed for all of Geneva
+#include "common/GGlobalDefines.hpp"
 
-#include <sys/wait.h>
-#include <unistd.h>
-
+// Standard header files go here
 #include <cstdlib>
+
+#include <sys/wait.h> // waitpid()
+#include <unistd.h>   // fork()
+
+// Catch2 headers go here
+#include <catch2/catch_test_macros.hpp>
 
 /******************************************************************************/
 /**
  * @file
  * Runs a part of a test in a child process of its own, for the tests whose state cannot be undone
  * in the test process -- the stop request of common/GStopRequest.hpp cannot be cleared. The child
- * reports through its exit code.
+ * reports through its exit code. For the tests of every library.
  */
 
-namespace Gem::Common::Tests {
+namespace Gem::Common::Testing {
 
 /** @brief The exit code of a child whose checks all held */
 inline constexpr int CHILD_PASSED = 0;
@@ -80,4 +85,4 @@ inline bool passed(int status) {
     return WIFEXITED(status) && WEXITSTATUS(status) == CHILD_PASSED;
 }
 
-} /* namespace Gem::Common::Tests */
+} /* namespace Gem::Common::Testing */

@@ -213,7 +213,7 @@ inline constexpr std::chrono::milliseconds MQTT_CONSUMER_STOP_GRACE{10'000};
  */
 /**
  * How often a networked client looks at its halt conditions (maximum run time, a close request)
- * and at its limits without a server.
+ * and at its limits without a server. A stop request needs no look: the client looks at once.
  */
 inline constexpr std::chrono::seconds CLIENT_HALT_POLL_INTERVAL{1};
 /**

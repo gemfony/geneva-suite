@@ -69,8 +69,10 @@
 #include "common/GModuleManifest.hpp"
 #include "common/GMoveOnlyFunctionT.hpp"
 #include "common/GScopeExitT.hpp"
+#include "common/GStopRequest.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
 #include "common/testing/GCapturedLog.hpp"
+#include "common/testing/GChildProcess.hpp"
 #include "common/testing/GTestSupport.hpp"
 #include "courtier/GCommandContainerT.hpp"
 #include "courtier/GProcessingContainerT.hpp"
@@ -2587,6 +2589,35 @@ TEST_CASE(
     CHECK(got.build() == Gem::Common::gemCommit());
     CHECK(got.release() == GEM_VERSION_STRING);
     CHECK(Gem::Courtier::helloMismatch(got).empty());
+}
+
+// A stop request is the client's halt; the client looks at it at once, not at its next halt poll
+// (CLIENT_HALT_POLL_INTERVAL). The stop request cannot be cleared, so the case runs in a child.
+TEST_CASE(
+    "GPeerClientT: a stop request ends the client at once",
+    "[courtier][peer][client][stop-request]"
+) {
+    namespace Testing = Gem::Common::Testing;
+    CHECK(Testing::passed(Testing::inChild([] {
+        const auto evaluations = std::make_shared<Evaluations>();
+        GWorld world;
+        world.client(
+            GPeerClientOptions{.name = "client", .mode = BIN},
+            evaluations,
+            1ms,
+            nullptr,
+            AS_IS
+        );
+        std::this_thread::sleep_for(200ms); // the client runs, and its halt poll is far off
+        const auto requested_at = std::chrono::steady_clock::now();
+        Gem::Common::requestStop();
+        const bool ended = eventually([&] { return world.clientsDone(); }, 5s);
+        const auto took = std::chrono::steady_clock::now() - requested_at;
+        return ended && took <
+                            std::chrono::milliseconds(Gem::Courtier::CLIENT_HALT_POLL_INTERVAL) / 2
+                 ? Testing::CHILD_PASSED
+                 : Testing::CHILD_FAILED;
+    })));
 }
 
 TEST_CASE("GPeerClientT: a server of another build ends the client", "[courtier][peer][client]") {

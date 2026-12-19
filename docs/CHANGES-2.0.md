@@ -2316,6 +2316,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **SIGHUP and SIGUSR1 end a run cleanly** (Slurm: `--signal=USR1@<s>`): after the current
   iteration, with its final checkpoint; SIGTERM still ends it at once. The launcher installs the
   handlers in every process (`common/GStopRequest.hpp`); a program no longer registers one itself.
+  The stop is one `std::stop_source` of the process: `requestStop()` and the signals request it,
+  `stopRequested()` asks it, and `stopToken()` (new) lets a wait end at once, so that a consumer's
+  wait for its batch, a client's halt and an external program's end no longer wait for their next
+  look. A thread of its own takes the signals; a program that installs its own handler for SIGHUP
+  or SIGUSR1 afterwards no longer gets the stop from that signal.
   A run that a stop request ends before anything was evaluated ends regularly without a result:
   GOptimizer copies no bests back and holds no individual (`empty()`), and says so once.
   An external evaluation program (the program backend, `GExternalEvaluatorIndividual`) is ended by
