@@ -180,8 +180,8 @@ struct GSubmissionPolicy {
 
     /***************************************************************************/
     /**
-     * @brief For a producer that goes on with most of a population (an evolutionary algorithm,
-     * simulated annealing, a swarm): the batch closes when everything is back, or when its time
+     * @brief For a producer that goes on with most of a population (a user such as Geneva's
+     * evolutionary algorithm or swarm): the batch closes when everything is back, or when its time
      * limit (overdue_factor times the median recent return time) has passed and
      * min_returned_share of it is back. No copies are made; results that come later are kept for
      * the submitter, whose selection decides about them.

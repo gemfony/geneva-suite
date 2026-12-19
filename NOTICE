@@ -57,6 +57,25 @@ an external library's public interface.
   license terms; it is dynamically linked and is not distributed with Geneva. The
   backend is optional -- builds without CUDA do not use or require it.
 
+The libraries of the collection call the following third-party libraries through
+their public interfaces; none of their source code is shipped with Geneva.
+
+* Boost (Boost Software License 1.0, https://www.boost.org): the compiled
+  components json and program_options (every program) and process (the common
+  library), and the header-only Asio, Beast and MQTT5 (the networked consumers)
+  and DLL (the module loader).
+* An MPI implementation, such as Open MPI, for the optional mpi consumer.
+* The NVIDIA CUDA Toolkit, under NVIDIA's license terms, for the optional CUDA
+  parts: NVRTC and the driver library (loaded at run time) for the CUDA backend
+  of the batch consumer, the CUDA runtime and cuRAND (above) for the CUDA
+  random-number backend.
+* libpng, for the example cuda-worker only.
+* Catch2 (Boost Software License 1.0, https://github.com/catchorg/Catch2), for
+  the unit tests only; a build without tests does not need it.
+
+The plotting library writes scripts for ROOT, gnuplot, matplotlib and Octave;
+these programs are not called by the libraries and are not build prerequisites.
+
 
 
 Credits
