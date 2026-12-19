@@ -48,6 +48,7 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -371,6 +372,14 @@ struct is_sequence<std::unordered_multiset<T, R...>> : std::true_type {};
 template <typename T>
 inline constexpr bool is_vector_bool_v = std::is_same_v<T, std::vector<bool>>;
 
+// A std::vector of numbers -- of an arithmetic element type other than bool -- is handed to the
+// codec whole, through put_array() / get_array(), so that a codec can write and read it in one step.
+template <typename T>
+struct is_number_vector : std::false_type {};
+template <typename T, typename allocator_type>
+struct is_number_vector<std::vector<T, allocator_type>>
+  : std::bool_constant<std::is_arithmetic_v<T> && not std::is_same_v<T, bool>> {};
+
 template <typename T>
 struct is_optional : std::false_type {};
 template <typename T>
@@ -475,6 +484,9 @@ concept SerializableClass =
  *   - @c begin_object() / @c end_object() / @c member(const char*)
  *   - @c begin_seq(std::size_t) / @c end_seq() / @c begin_elem() / @c end_elem()
  *
+ * It may provide @c put_array(std::span<const T>) for a std::vector of numbers; without it the
+ * default below writes the vector as any other sequence (see @ref put_array).
+ *
  * @tparam derived_type The concrete saving codec (CRTP).
  */
 template <typename derived_type>
@@ -536,6 +548,32 @@ public:
     template <typename T>
     derived_type &operator<<(const T &v) {
         return *this & v;
+    }
+
+    /**
+     * @brief The hook for a sequence of numbers: writes the elements of a std::vector whose element
+     * type is arithmetic and not bool.
+     *
+     * This default writes them as any other sequence, one element at a time: @c begin_seq(n), then
+     * for each element @c begin_elem(), @c put_scalar() or @c put_fp() and @c end_elem(), then
+     * @c end_seq(). So a codec that does not offer the hook writes such a vector as it writes every
+     * sequence. A codec may offer its own @c put_array() with this signature, which hides this one,
+     * to write the same stream faster (the binary codec appends all elements in one step); it then
+     * offers the loading counterpart, @ref GIArchiveT::get_array, as well. Its own version may call
+     * this one (@c GOArchiveT<derived_type>::put_array) for the element types it does not handle.
+     *
+     * @tparam T The element type (arithmetic, not bool)
+     * @param values The elements, in order
+     */
+    template <typename T>
+    void put_array(std::span<const T> values) {
+        d().begin_seq(values.size());
+        for(const T &e : values) {
+            d().begin_elem();
+            process(e);
+            d().end_elem();
+        }
+        d().end_seq();
     }
 
 private:
@@ -678,6 +716,9 @@ private:
             }
             d().end_seq();
         }
+        else if constexpr(Detail::is_number_vector<U>::value) {
+            d().put_array(std::span<const typename U::value_type>(v));
+        }
         else if constexpr(
             Detail::is_sequence<U>::value || Detail::is_std_array<U>::value ||
             Detail::is_forward_list<U>::value
@@ -751,6 +792,9 @@ private:
  *   - @c enter_object() / @c leave_object() / @c member(const char*)
  *   - @c begin_seq() -> std::size_t / @c end_seq() / @c begin_elem() / @c end_elem()
  *
+ * It may provide @c get_array(std::vector<T, allocator_type>&) for a std::vector of numbers; without
+ * it the default below reads the vector as any other sequence (see @ref get_array).
+ *
  * @tparam derived_type The concrete loading codec (CRTP).
  */
 template <typename derived_type>
@@ -812,6 +856,36 @@ public:
     template <typename T>
     derived_type &operator>>(T &v) {
         return *this & v;
+    }
+
+    /**
+     * @brief The hook for a sequence of numbers: reads the elements of a std::vector whose element
+     * type is arithmetic and not bool, replacing its content.
+     *
+     * This default reads them as any other sequence, one element at a time: @c begin_seq() for the
+     * count, then for each element @c begin_elem(), @c get_scalar() or @c get_fp() and
+     * @c end_elem(), then @c end_seq(). The vector grows only by elements actually read, so a count
+     * larger than the input ends in the codec's own exception, not in a huge allocation. A codec
+     * that writes such a vector with its own @ref GOArchiveT::put_array reads it with its own
+     * @c get_array() of this signature, which hides this one; it must check that the input holds
+     * the elements before it allocates room for them.
+     *
+     * @tparam T The element type (arithmetic, not bool)
+     * @tparam allocator_type The allocator of the vector
+     * @param values The vector to fill
+     */
+    template <typename T, typename allocator_type>
+    void get_array(std::vector<T, allocator_type> &values) {
+        const std::size_t n = d().begin_seq();
+        values.clear();
+        for(std::size_t i = 0; i < n; ++i) {
+            d().begin_elem();
+            T elem{};
+            process(elem);
+            d().end_elem();
+            values.push_back(elem);
+        }
+        d().end_seq();
     }
 
 private:
@@ -1017,6 +1091,9 @@ private:
                 v.emplace(std::move(key), std::move(mapped));
             }
             d().end_seq();
+        }
+        else if constexpr(Detail::is_number_vector<U>::value) {
+            d().get_array(v);
         }
         else if constexpr(Detail::is_sequence<U>::value) {
             // Serves std::vector<bool> as well: each element is built as a value, never bound to a

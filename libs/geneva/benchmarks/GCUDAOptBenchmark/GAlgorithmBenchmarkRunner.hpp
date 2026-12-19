@@ -43,7 +43,6 @@
 // Geneva headers
 #include "common/GCommonEnums.hpp"
 #include "common/GLogger.hpp"
-#include "common/GReflectiveInterfaceT.hpp"
 #include "geneva/GGenevaInitializer.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/individuals/GFunctionIndividual.hpp"
@@ -86,77 +85,6 @@ struct BenchmarkConfig {
 
 /******************************************************************************/
 /**
- * @brief Minimal pluggable monitor that captures termination reason and result.
- *
- * Registered per optimization run via algorithm->registerMonitor().
- * At END, extracts the algorithm's final state into public members.
- */
-class GBenchmarkTerminationMonitor final
-  : public Gem::Common::GReflectiveInterfaceT<GBenchmarkTerminationMonitor, OA::GMonitorBase> {
-    friend struct Gem::Common::GReflectiveInterfaceAccess;
-
-    /**
-     * @brief The results, from which serialize(), load_() and compare_() are generated
-     * @param self This object (deduced as const or non-const) @return The member descriptors
-     */
-    template <typename self_type>
-    auto localMembers_(this self_type &self) {
-        return std::make_tuple(
-            Gem::Common::makeMember("final_fitness", self.final_fitness),
-            Gem::Common::makeMember("final_iteration", self.final_iteration),
-            Gem::Common::makeMember("termination_reason", self.termination_reason),
-            Gem::Common::makeMember("target_reached", self.target_reached)
-        );
-    }
-
-public:
-    /** @brief The class name, for the generated name_() and compare token */
-    static constexpr std::string_view class_name = "GBenchmarkTerminationMonitor";
-
-    GBenchmarkTerminationMonitor() = default;
-
-    // Results populated at END
-    double final_fitness{0.0};
-    std::uint32_t final_iteration{0};
-    TerminationReason termination_reason{TerminationReason::UNKNOWN};
-    bool target_reached{false};
-
-private:
-    void observe_(InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override {
-        if(when != InfoMode::END) {
-            return;
-        }
-
-        final_iteration = algorithm.iteration();
-        final_fitness = algorithm.bestGlobalFitness().raw;
-
-        // stallHalt() is private; replicate with public API:
-        // settings().max_stall_iterations != 0 guards whether the criterion is active, and the run
-        // halts as soon as the counter reaches the maximum. (No unit test: this monitor belongs to the
-        // GPU benchmark program, which has no unit-test target and runs only with a GPU.)
-        const bool stall_exceeded =
-            (algorithm.settings().max_stall_iterations != 0u) &&
-            (algorithm.stallCounter() >= algorithm.settings().max_stall_iterations);
-
-        if(stall_exceeded) {
-            termination_reason = TerminationReason::STALL_THRESHOLD;
-        }
-        else if(
-            algorithm.settings().quality_threshold.has_value() &&
-            algorithm.iteration() < algorithm.settings().max_iterations
-        ) {
-            // Ended early with quality threshold active → target was reached
-            termination_reason = TerminationReason::QUALITY_THRESHOLD;
-            target_reached = true;
-        }
-        else {
-            termination_reason = TerminationReason::MAX_ITERATIONS;
-        }
-    }
-};
-
-/******************************************************************************/
-/**
  * @brief Runs sequential multi-algorithm benchmarks using a pre-enrolled consumer.
  *
  * The caller is responsible for:
@@ -170,7 +98,8 @@ private:
  *
  * For each algorithm entry and each run, the algorithm is created fresh via the
  * appropriate factory, a GFunctionIndividual is added, and optimize() is called.
- * Results are captured by GBenchmarkTerminationMonitor.
+ * The result of a run is read from the algorithm after optimize() has returned, so it does not
+ * depend on the algorithm's report_interval (which also decides whether its monitors are called).
  */
 class GAlgorithmBenchmarkRunner {
 public:
@@ -206,6 +135,8 @@ private:
 
     static std::unique_ptr<OA::GOptimizationAlgorithmBase>
     makeAlgorithm(const AlgorithmEntry &entry);
+
+    static TerminationReason terminationReason(OA::GOptimizationAlgorithmBase const &algorithm);
 
     static GAlgorithmBenchmarkResult aggregate(
         const std::string &tag,

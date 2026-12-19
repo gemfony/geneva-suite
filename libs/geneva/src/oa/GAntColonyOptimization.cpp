@@ -28,6 +28,8 @@
  ********************************************************************************/
 
 #include "geneva/oa/GAntColonyOptimization.hpp"
+
+#include "hap/GRandomDistributionsT.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 
 #include <algorithm>
@@ -243,11 +245,12 @@ void GAntColonyOptimization::computeSelectionProbabilities() {
  * slots. Each ant is built dimension by dimension and independently: a guiding archive member is chosen
  * by roulette wheel, its xi-scaled mean-distance bandwidth is computed, and the new coordinate is
  * sampled from a Gaussian kernel. This is an ES-style mutation that reuses the inherited RNG (gr_) and
- * std::normal_distribution, exactly as GSepCmaEvolutionStrategy / GStandardPSO2011 do.
+ * hap's normal distribution, exactly as GSepCmaEvolutionStrategy / GStandardPSO2011 do.
  */
 // clang-format off
 //! [acor-construct-ants]
 void GAntColonyOptimization::constructAnts() {
+    Gem::Hap::GNormalDistributionT<double> gauss;
     for(std::size_t a = 0; a < settings_.n_ants; ++a) {
         std::vector<double> x_new(n_fp_parms_, 0.);
 
@@ -274,8 +277,7 @@ void GAntColonyOptimization::constructAnts() {
             );
 
             // 3. Sample the new coordinate ~ N(mu, sigma).
-            std::normal_distribution<double> gauss(mu, sigma);
-            x_new[i] = gauss(gr_);
+            x_new[i] = gauss(gr_, decltype(gauss)::param_type(mu, sigma));
         }
 
         // Write the sampled vector through the genome; the constrained parameter

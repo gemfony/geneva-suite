@@ -41,6 +41,7 @@
 #include <chrono>
 #include <cmath>
 #include <complex>
+#include <cstddef>
 #include <cstdint>
 #include <deque>
 #include <filesystem>
@@ -52,6 +53,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <unordered_map>
 #include <unordered_set>
@@ -638,4 +640,113 @@ TEST_CASE(
     PublicMember back;
     ia & back;
     CHECK(back == in);
+}
+
+/******************************************************************************/
+// A codec that offers no put_array() / get_array() of its own: the defaults of the dispatch bases
+// hand a vector of numbers to its scalar hooks one element at a time, so a codec written before the
+// hooks existed keeps working.
+
+namespace {
+/** A saving codec with only the required hooks; it records the numbers it is given */
+class GRecordingOArchive : public Gem::Weft::GOArchiveT<GRecordingOArchive> {
+public:
+    std::vector<double> numbers; ///< The numbers in the order the hooks received them
+    std::size_t sequences = 0;   ///< The number of begin_seq() calls
+    std::size_t elements = 0;    ///< The number of begin_elem() calls
+
+    void put_bool(bool b) {
+        numbers.push_back(b ? 1. : 0.);
+    }
+    template <typename int_type>
+    void put_scalar(int_type v) {
+        numbers.push_back(static_cast<double>(v));
+    }
+    template <typename float_type>
+    void put_fp(float_type v) {
+        numbers.push_back(static_cast<double>(v));
+    }
+    void put_string(std::string_view /* s */) {
+    }
+    void begin_object() {
+    }
+    void end_object() {
+    }
+    void member(const char * /* name */) {
+    }
+    void begin_seq(std::size_t n) {
+        ++sequences;
+        numbers.push_back(static_cast<double>(n));
+    }
+    void end_seq() {
+    }
+    void begin_elem() {
+        ++elements;
+    }
+    void end_elem() {
+    }
+};
+
+/** A loading codec with only the required hooks; it hands out the numbers it holds, in order */
+class GReplayingIArchive : public Gem::Weft::GIArchiveT<GReplayingIArchive> {
+public:
+    /** @brief Replays @p numbers @param numbers The numbers to hand out */
+    explicit GReplayingIArchive(std::vector<double> numbers)
+      : numbers_(std::move(numbers)) {
+    }
+
+    void get_bool(bool &b) {
+        b = next() != 0.;
+    }
+    template <typename int_type>
+    void get_scalar(int_type &v) {
+        v = static_cast<int_type>(next());
+    }
+    template <typename float_type>
+    void get_fp(float_type &v) {
+        v = static_cast<float_type>(next());
+    }
+    void get_string(std::string &s) {
+        s.clear();
+    }
+    void enter_object() {
+    }
+    void leave_object() {
+    }
+    void member(const char * /* name */) {
+    }
+    std::size_t begin_seq() {
+        return static_cast<std::size_t>(next());
+    }
+    void end_seq() {
+    }
+    void begin_elem() {
+    }
+    void end_elem() {
+    }
+
+private:
+    double next() {
+        return numbers_.at(pos_++);
+    }
+    std::vector<double> numbers_;
+    std::size_t pos_ = 0;
+};
+} // namespace
+
+TEST_CASE(
+    "Weft codec without array hooks: a vector of numbers goes through its scalar hooks",
+    "[weft][archive]"
+) {
+    GRecordingOArchive oa;
+    const std::vector<std::int32_t> ints{4, -5, 6};
+    oa & ints;
+    CHECK(oa.numbers == std::vector<double>{3., 4., -5., 6.});
+    CHECK(oa.sequences == 1);
+    CHECK(oa.elements == 3);
+
+    GReplayingIArchive ia(oa.numbers);
+    std::vector<std::int32_t> back{9};
+    ia & back;
+    CHECK(back == ints);
 }

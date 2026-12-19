@@ -162,20 +162,15 @@ void GType::extractCurrentParetoIndividuals(
 ) {
     pareto_inds.clear();
     // An individual is on the (first) Pareto front iff no other individual strictly dominates it. Computed
-    // directly here via the shared paretoDominates(), so the best-archive does not depend on any
+    // directly here with the shared dominance test, so the best-archive does not depend on any
     // selection-time tagging.
-    const std::size_t sz = this->size();
-    for(std::size_t i = 0; i < sz; ++i) {
-        bool dominated = false;
-        for(std::size_t j = 0; j < sz; ++j) {
-            if(i != j && paretoDominates((*population().at(j)), (*population().at(i)))) {
-                dominated = true;
-                break;
-            }
-        }
-        if(not dominated) {
-            pareto_inds.push_back(population().at(i)->clone<Genome::GGenome>());
-        }
+    std::vector<const Genome::GGenome *> members;
+    members.reserve(this->size());
+    for(const auto &ind : population()) {
+        members.push_back(ind.get());
+    }
+    for(std::size_t const i : Detail::firstParetoFront(members)) {
+        pareto_inds.push_back(population().at(i)->clone<Genome::GGenome>());
     }
 }
 

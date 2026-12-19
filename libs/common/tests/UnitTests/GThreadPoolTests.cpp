@@ -38,6 +38,7 @@
 #include <future>
 #include <memory>
 #include <new>
+#include <numeric>
 #include <span>
 #include <stdexcept>
 #include <thread>
@@ -382,6 +383,49 @@ TEST_CASE(
     CHECK(empty.empty());
 }
 
+/**
+ * The elements of a batch go to whichever worker is free: while one element holds a worker, the
+ * other workers run all the rest. Guards against a batch split into fixed shares per worker, where
+ * the elements behind a slow one would wait for it.
+ */
+TEST_CASE(
+    "GThreadPool::blocking_for_each lets free workers take the elements behind a slow one",
+    "[common][thread-pool]"
+) {
+    GThreadPool pool(3);
+    constexpr int N = 60;
+    std::vector<int> data(N, 0);
+    std::ranges::iota(data, 0);
+    std::atomic<int> others_done{0};
+    int seen_by_slow = -1;
+    pool.blocking_for_each(std::span<int>(data), [&](int &x) {
+        if(x == 0) {
+            const auto limit = std::chrono::steady_clock::now() + 10s;
+            while(others_done.load() < N - 1 && std::chrono::steady_clock::now() < limit) {
+                std::this_thread::sleep_for(1ms);
+            }
+            seen_by_slow = others_done.load();
+        }
+        else {
+            others_done.fetch_add(1);
+        }
+    });
+    CHECK(seen_by_slow == N - 1);
+}
+
+/** A pool of one thread runs the elements of a batch one after the other, in their order. */
+TEST_CASE(
+    "GThreadPool::blocking_for_each on one thread runs the elements in order",
+    "[common][thread-pool]"
+) {
+    GThreadPool pool(1);
+    std::vector<int> data(100, 0);
+    std::ranges::iota(data, 0);
+    std::vector<int> order;
+    pool.blocking_for_each(std::span<int>(data), [&order](int &x) { order.push_back(x); });
+    CHECK(order == data);
+}
+
 /******************************************************************************/
 // Calls from a task of the same pool, and the pool's own-worker mark.
 
@@ -651,14 +695,15 @@ TEST_CASE(
  * When a submission of blocking_for_each() throws (out of memory), the tasks already queued, which
  * run on pointers into the caller's items and on its per_item, are waited for before the exception
  * leaves the call. One allocation of the calling thread during the
- * submissions fails (the seam above); the number of the first allocation of the second element's
- * submission is taken from a run with one element.
+ * submissions fails (the seam above): the first allocation beyond those of a run with one element,
+ * which submits one task. A batch of 64 on eight threads submits eight tasks, each of which
+ * allocates, so that allocation falls into a later submission.
  */
 TEST_CASE(
     "GThreadPool::blocking_for_each waits for its queued tasks before a failed submission leaves",
     "[common][thread-pool]"
 ) {
-    GThreadPool pool(2);
+    GThreadPool pool(8);
     std::atomic<int> started{0};
     std::atomic<int> finished{0};
     auto const per_item = [&started, &finished](int &x) {

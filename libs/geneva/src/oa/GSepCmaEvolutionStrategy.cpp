@@ -28,6 +28,8 @@
  ********************************************************************************/
 
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
+
+#include "hap/GRandomDistributionsT.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 
 #include <algorithm>
@@ -273,7 +275,7 @@ void GSepCmaEvolutionStrategy::initRunState_() {
  *   x_k = m + sigma * sqrt(C) o N(0,I)
  */
 void GSepCmaEvolutionStrategy::sampleOffspring() {
-    std::normal_distribution<double> norm(0., 1.);
+    Gem::Hap::GNormalDistributionT<double> norm(0., 1.);
     std::vector<double> z(n_, 0.); // current standard-normal draw; mirrored on the odd offspring
 
     for(std::size_t k = 0; k < this->size(); ++k) {

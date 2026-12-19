@@ -267,17 +267,17 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
 
         // A layout this endpoint does not hold cannot be loaded: the load fails, and a client returns
         // the item as failed (the server then sends it every blob in full again).
-        std::string blob;
-        const bool have =
-            (ctx != nullptr) && (ctx->registry != nullptr) && ctx->registry->get(wid, blob);
-        if(not have || blob.empty()) {
+        auto held = (ctx != nullptr && ctx->registry != nullptr)
+                      ? Detail::heldWireLayout(wid, *ctx->registry)
+                      : nullptr;
+        if(not held) {
             throw Gem::Common::GException(
                 Gem::Common::GErrorStreamer()
                 << "An id-only layout reference could not be resolved: the layout is not held here."
                 << '\n'
             );
         }
-        this->setLayout(layoutFromWireBlob(blob));
+        this->setLayout(std::move(held));
     }
 
     /**
@@ -697,6 +697,18 @@ private:
                 store[k] = externalToInternalChecked<T>(ch, in[pos], k);
             }
             else {
+                // An integer's bounds are both included
+                Gem::Common::checkThat(
+                    not ch.fold[k] || (in[pos] >= ch.lower[k] && in[pos] <= ch.upper[k]),
+                    "External value ",
+                    in[pos],
+                    " is outside the range [",
+                    ch.lower[k],
+                    ", ",
+                    ch.upper[k],
+                    "] of bounded parameter ",
+                    k
+                );
                 store[k] = in[pos];
             }
         });

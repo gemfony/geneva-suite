@@ -95,8 +95,9 @@
 #define GEM_STDLIB_FAMILY_LIBCXX    2u
 
 /*
- * abi_flags bitfield -- build-mode ABI switches. _GLIBCXX_DEBUG / _GLIBCXX_ASSERTIONS change standard
- * container layout outright; ASan / TSan instrumentation is not link-compatible with an uninstrumented
+ * abi_flags bitfield -- build-mode ABI switches. _GLIBCXX_DEBUG changes the layout of the standard
+ * containers outright; _GLIBCXX_ASSERTIONS leaves it as it is and only adds checks, so its bit is
+ * conservative; ASan / TSan instrumentation is not link-compatible with an uninstrumented
  * peer. UBSan stays link-compatible, so its bit is conservative and only ever set via the CMake -D path
  * (there is no predefined UBSan macro on GCC or Clang).
  */

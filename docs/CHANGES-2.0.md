@@ -248,6 +248,16 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `registerDefaultAlgorithm()` (they were moved into GOptimizer silently), and the content creator
   of the algorithm factory (`GOAFactoryT::registerContentCreator()` and the factories' constructors
   with a content creator) is removed.
+- **`setParameterValues<std::int32_t>()` refuses a value outside the bounds of its parameter** (a
+  behaviour change), as the floating-point channels did; both bounds of an integer are values it may
+  take. Before, the value was stored and folded into the range when read.
+- **The swarm refuses a genome without floating-point parameters**, as the other algorithms that move
+  floating-point parameters only do; integer and boolean parameters beside them are noted in the log
+  and left unchanged.
+- **Faster hot loops:** the sep-CMA evolution strategy, PSO 2011, simulated annealing and the ant
+  colony draw their normal deviates through hap's `GNormalDistributionT`, the Pareto ranking reads the
+  fitness values once and tests each pair of individuals once, and an archive replaced in every
+  iteration reuses its entries; results and settings are unchanged.
 
 ## 3. Normalized coordinates and dimensionless mutation
 
@@ -1961,6 +1971,16 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   its numbers with them, and so do courtier's frame length and dietrich's `.npz` writer. The
   numbers of a `.npy` member are now little-endian on every host, as its `<f8` / `<i4` header
   says; they were written in the byte order of the machine.
+- **weft: a codec may write and read a vector of numbers in one step (`put_array` / `get_array`).**
+  A `std::vector` of an arithmetic type other than `bool` is handed to the codec whole: the saving
+  base `GOArchiveT` calls `put_array(std::span<const T>)`, the loading base `GIArchiveT` calls
+  `get_array(std::vector<T, A>&)`. Both bases supply a default that walks the elements through the
+  scalar hooks as before, so a codec of a user keeps working unchanged and writes the same stream.
+  The binary codec appends and copies the bytes in one step where a number is stored as its own
+  bytes (integers, `float`, `double` on a little-endian host; the stream is unchanged), and checks
+  that the input holds a forged count's elements before it allocates; the JSON codec builds the
+  array in one piece. A round trip of a `std::vector<double>` of 512 elements through the binary
+  codec takes 76 ns instead of 1.9 us. *Migration*: none; a codec may offer both hooks for speed.
 - **weft: `Gem::Weft::version()` returns `std::string_view`** (`weft/GWeft.hpp`), a view of the
   version literal stamped in at build time, valid for the whole run of the program. *Migration*
   (source-breaking where a `std::string` is needed): `std::string{Gem::Weft::version()}`.

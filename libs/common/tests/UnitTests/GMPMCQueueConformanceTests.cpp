@@ -302,6 +302,64 @@ TEMPLATE_TEST_CASE("GMPMCQueueT close wakes a blocked producer", "[GMPMCQueueT]"
     REQUIRE(push_failed.load());
 }
 
+/**
+ * close() wakes every thread blocked in the queue at once: three consumers in pop() and one in
+ * pop_wait() of an empty queue, and three producers in push() and one in push_wait() of a full one,
+ * each return within 25 ms of the close (the sleep of 10 ms before it is the one explained above).
+ * Guards against waiters that notice a close only when they look again after an interval.
+ */
+TEMPLATE_TEST_CASE(
+    "GMPMCQueueT close wakes every blocked thread at once",
+    "[GMPMCQueueT]",
+    MPMC_BACKENDS
+) {
+    using clock = std::chrono::steady_clock;
+    typename TestType::template queue<int, 1> empty_q;
+    typename TestType::template queue<int, 1> full_q;
+    REQUIRE(full_q.try_push(0));
+
+    constexpr std::size_t N = 8;
+    std::atomic<std::size_t> started{0};
+    std::vector<clock::time_point> woke(N);
+    std::vector<std::thread> threads;
+    threads.reserve(N);
+    for(std::size_t k = 0; k < N; ++k) {
+        threads.emplace_back([&, k] {
+            started.fetch_add(1);
+            switch(k) {
+            case 3:
+                (void)empty_q.pop_wait(10s);
+                break;
+            case 7:
+                (void)full_q.push_wait(1, 10s);
+                break;
+            default:
+                if(k < 3) {
+                    (void)empty_q.pop();
+                }
+                else {
+                    (void)full_q.push(1);
+                }
+                break;
+            }
+            woke[k] = clock::now();
+        });
+    }
+    while(started.load() < N) {
+        std::this_thread::yield();
+    }
+    std::this_thread::sleep_for(10ms);
+    const auto closed_at = clock::now();
+    empty_q.close();
+    full_q.close();
+    for(auto &t : threads) {
+        t.join();
+    }
+    for(const auto &w : woke) {
+        CHECK(w - closed_at < 25ms);
+    }
+}
+
 TEMPLATE_TEST_CASE("GMPMCQueueT close is idempotent", "[GMPMCQueueT]", MPMC_BACKENDS) {
     typename TestType::template queue<int, 4> q;
     q.close();

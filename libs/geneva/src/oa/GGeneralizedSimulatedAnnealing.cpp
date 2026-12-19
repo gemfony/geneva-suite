@@ -28,6 +28,8 @@
  ********************************************************************************/
 
 #include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
+
+#include "hap/GRandomDistributionsT.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 
 #include <algorithm>
@@ -260,11 +262,11 @@ double GGeneralizedSimulatedAnnealing::visitingTemperature(std::uint32_t t) cons
  * ranges when t0 is given; tau(t) decays exactly with the visiting temperature. The unit-Gaussian vector g
  * supplies a well-behaved core; the shared random scalar divisor |z|^{-(qv-1)/2} injects the heavy tail
  * (heavier as qv -> 3, absent at qv = 1, where the jump is Gaussian). The whole jump scales with tau,
- * so it shrinks as the temperature cools. Reuses the algorithm's inherited RNG (gr_) and std::normal_distribution, exactly as
+ * so it shrinks as the temperature cools. Reuses the algorithm's inherited RNG (gr_) and hap's normal distribution, exactly as
  * the sibling strategies draw their randomness.
  */
 std::vector<double> GGeneralizedSimulatedAnnealing::drawVisitingJump(double tqv) {
-    std::normal_distribution<double> gauss(0., 1.);
+    Gem::Hap::GNormalDistributionT<double> gauss(0., 1.);
 
     // The scale is the visiting temperature: tau(1) == T_qv(1), and tau decays polynomially with the
     // power-law cooling.

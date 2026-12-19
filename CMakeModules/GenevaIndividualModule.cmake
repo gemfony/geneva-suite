@@ -100,7 +100,8 @@ ENDFUNCTION()
 #                    registration) are pulled in and never stripped.
 #   MODE load     -> a shared MODULE lib<name>.so built from SOURCES (if any) + the GLUE TU. It links NONE of
 #                    the Geneva libraries (their symbols resolve from the host process at load via
-#                    RTLD_GLOBAL; only their headers are needed) and is loaded at runtime via --individual.
+#                    RTLD_GLOBAL; only their headers are needed) and is loaded at run time: an individual
+#                    module with --individual, any module with --module or the configuration key modules.
 #   MODE both     -> both of the above; the module reuses the object library's compiled objects
 #                    ($<TARGET_OBJECTS:...>) rather than recompiling SOURCES.
 #

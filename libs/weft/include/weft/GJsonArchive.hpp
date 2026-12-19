@@ -184,6 +184,30 @@ public:
         place(boost::json::value(s));
     }
 
+    /**
+     * @brief Stores a sequence of numbers as one array, built in one piece: each element as
+     * put_scalar() or put_fp() stores it, so the text is the one the element by element walk writes.
+     * @param values The elements
+     */
+    template <typename T>
+    void put_array(std::span<const T> values) {
+        boost::json::array a;
+        a.reserve(values.size());
+        for(const T v : values) {
+            if constexpr(std::is_floating_point_v<T>) {
+                fp_buffer_t buf{};
+                a.emplace_back(fp_to_chars(v, buf));
+            }
+            else if constexpr(std::is_signed_v<T>) {
+                a.emplace_back(static_cast<std::int64_t>(v));
+            }
+            else {
+                a.emplace_back(static_cast<std::uint64_t>(v));
+            }
+        }
+        place(boost::json::value(std::move(a)));
+    }
+
     // --- framing hooks ----------------------------------------------------
 
     void begin_object() {
@@ -417,6 +441,28 @@ public:
     /** @brief Reads a container's element count. @return The number of elements. */
     std::size_t begin_seq() {
         return enter(true).get_array().size();
+    }
+    /**
+     * @brief Reads a sequence of numbers as put_array() stored it, replacing the content of
+     * @p values. The count is that of an array already parsed, not a number taken from the text, so
+     * the room for the elements is made at once. @param values The vector to fill
+     */
+    template <typename T, typename allocator_type>
+    void get_array(std::vector<T, allocator_type> &values) {
+        const std::size_t n = begin_seq();
+        values.clear();
+        values.reserve(n);
+        for(std::size_t i = 0; i < n; ++i) {
+            T e{};
+            if constexpr(std::is_floating_point_v<T>) {
+                get_fp(e);
+            }
+            else {
+                get_scalar(e);
+            }
+            values.push_back(e);
+        }
+        end_seq();
     }
     void end_seq() {
         leave_array();

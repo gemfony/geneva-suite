@@ -28,6 +28,12 @@
   docs/CHANGES-2.0.md, section 7.
 - SPSO 2011 draws its first velocities and its trial points as its specification says, and converges
   in high dimension. Details: docs/CHANGES-2.0.md, section 7.
+- A stop request is a std::stop_source (Gem::Common::stopToken()); SIGHUP and SIGUSR1 reach it
+  through one waiting thread, and the waits of consumers, clients and external programs end on it
+  at once instead of at their next look.
+- Faster inner loops: a thread-pool batch costs one task per worker, normal deviates come from hap,
+  the Pareto ranking reads each fitness once, a client decodes a layout once, and a weft codec may
+  read and write whole arrays (put_array/get_array). Details: docs/CHANGES-2.0.md, section 7.
 
 //------------------------------------------------------------------------------------------------------
 * Version 2.0.0-beta1 "Puente de Santiago" - December 15, 2026

@@ -176,10 +176,6 @@ GBenchmarkRunResult GAlgorithmBenchmarkRunner::runOne(
     // The algorithm submits its populations through the process consumer (the batch consumer the
     // caller registered before run()).
 
-    // Attach termination monitor
-    auto const monitor = std::make_shared<GBenchmarkTerminationMonitor>();
-    alg->registerMonitor(monitor);
-
     // Build a fresh individual fully configured the way the factory's get_as<>() would be (base options
     // from the config file), with the benchmark's genome dimension, then set its demo function.
     // benchmarkFunction overrides whatever GFunctionIndividual.json specifies;
@@ -208,12 +204,38 @@ GBenchmarkRunResult GAlgorithmBenchmarkRunner::runOne(
     result.function_name = cfg_.function_name;
     result.n_dimensions = cfg_.n_dimensions;
     result.run_index = run_idx;
-    result.final_fitness = monitor->final_fitness;
-    result.iterations_consumed = monitor->final_iteration;
+    // The final state is read from the finished algorithm: a monitor would see it only when the
+    // algorithm's report_interval is not 0
+    result.final_fitness = alg->bestGlobalFitness().raw;
+    result.iterations_consumed = alg->iteration();
     result.wall_time_seconds = std::chrono::duration<double>(t1 - t0).count();
-    result.termination_reason = monitor->termination_reason;
-    result.target_reached = monitor->target_reached;
+    result.termination_reason = terminationReason(*alg);
+    result.target_reached = (result.termination_reason == TerminationReason::QUALITY_THRESHOLD);
     return result;
+}
+
+/******************************************************************************/
+/**
+ * @brief Tells why a finished run ended, from the public state of its algorithm.
+ *
+ * The stall criterion is active when max_stall_iterations is not 0, and the run halts as soon as the
+ * stall counter reaches it. A run with a quality threshold that ended before its iteration limit
+ * reached the threshold; every other run is counted as ended by its iteration limit.
+ *
+ * @param algorithm The algorithm after optimize() has returned
+ * @return The reason the run ended
+ */
+TerminationReason
+GAlgorithmBenchmarkRunner::terminationReason(OA::GOptimizationAlgorithmBase const &algorithm) {
+    auto const &settings = algorithm.settings();
+    if(settings.max_stall_iterations != 0u &&
+       algorithm.stallCounter() >= settings.max_stall_iterations) {
+        return TerminationReason::STALL_THRESHOLD;
+    }
+    if(settings.quality_threshold.has_value() && algorithm.iteration() < settings.max_iterations) {
+        return TerminationReason::QUALITY_THRESHOLD;
+    }
+    return TerminationReason::MAX_ITERATIONS;
 }
 
 /******************************************************************************/

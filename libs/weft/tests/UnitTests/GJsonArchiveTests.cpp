@@ -43,6 +43,7 @@
 #include <limits>
 #include <map>
 #include <numbers>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -723,4 +724,36 @@ TEST_CASE(
     const std::size_t short_keys =
         growth([](std::size_t n) { return std::vector<ShortKeyInner>(n, ShortKeyInner{.v = 1}); });
     CHECK(long_keys <= short_keys + 16);
+}
+
+/******************************************************************************/
+/**
+ * The JSON codec builds a vector of numbers as one array (its own put_array()); the text is the one
+ * the element by element default of the dispatch base writes, and it reads back.
+ */
+TEST_CASE(
+    "GJsonArchive: a vector of numbers is the same text as its elements one by one",
+    "[weft][archive][json]"
+) {
+    const std::vector<double> doubles{0.1, -2.5, 9.10938e-31, -0.0};
+    const std::vector<std::int32_t> ints{-7, 0, 1 << 30};
+    const std::vector<std::uint8_t> bytes{0, 255};
+
+    GJsonOArchive whole;
+    whole.put_array(std::span<const double>(doubles));
+    GJsonOArchive one_by_one;
+    one_by_one.Gem::Weft::GOArchiveT<GJsonOArchive>::put_array(std::span<const double>(doubles));
+    CHECK(whole.str() == one_by_one.str());
+
+    GJsonOArchive whole_ints;
+    whole_ints.put_array(std::span<const std::int32_t>(ints));
+    GJsonOArchive one_by_one_ints;
+    one_by_one_ints.Gem::Weft::GOArchiveT<GJsonOArchive>::put_array(
+        std::span<const std::int32_t>(ints)
+    );
+    CHECK(whole_ints.str() == one_by_one_ints.str());
+
+    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, std::vector<double>>(doubles) == doubles);
+    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, std::vector<std::int32_t>>(ints) == ints);
+    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, std::vector<std::uint8_t>>(bytes) == bytes);
 }

@@ -1176,6 +1176,35 @@ TEST_CASE("GGenome: setParameterValues with the wrong number of values throws", 
 }
 
 /******************************************************************************/
+// A value outside the bounds of its parameter is refused for every parameter type, an integer's
+// bounds included; guards against an out-of-range integer being stored without a word.
+TEST_CASE("GGenome: setParameterValues refuses a value outside its bounds", "[flat]") {
+    GGenomeBuilder b;
+    b.add<double>(1, Genome::Bounds{-10., 10.});
+    b.add<std::int32_t>(2, Genome::Bounds{-5, 5});
+    b.add<std::int32_t>(1, Genome::Unbounded<std::int32_t>{.init_range = {0, 3}});
+    GSphere ind;
+    ind.setGenome(b.build());
+
+    CHECK_THROWS_AS(
+        ind.setParameterValues<double>(std::vector<double>{10.5}),
+        Gem::Common::GException
+    );
+
+    // Both bounds of an integer are values it may take
+    ind.setParameterValues<std::int32_t>(std::vector<std::int32_t>{-5, 5, 1000});
+    CHECK(ind.parameterValues<std::int32_t>() == std::vector<std::int32_t>{-5, 5, 1000});
+    CHECK_THROWS_AS(
+        ind.setParameterValues<std::int32_t>(std::vector<std::int32_t>{6, 0, 0}),
+        Gem::Common::GException
+    );
+    CHECK_THROWS_AS(
+        ind.setParameterValues<std::int32_t>(std::vector<std::int32_t>{0, -6, 0}),
+        Gem::Common::GException
+    );
+}
+
+/******************************************************************************/
 // The size check counts the parameters of the activity mode written: the values of the active
 // parameters alone are accepted, not refused as the wrong number of values.
 TEST_CASE("GGenome: setParameterValues writes the parameters of its activity mode", "[flat]") {
@@ -2079,6 +2108,62 @@ TEST_CASE("Wire send-once: an unresolvable id-only reference throws", "[flat][wi
     {
         GWireSerializationScope const scope(&worker_ctx);
         CHECK_THROWS(r.fromString(s_idonly, mode::BINARY));
+    }
+}
+
+/******************************************************************************/
+/**
+ * Id-only items of one layout share one decoded layout instead of decoding the blob for every item,
+ * and the decoded layout is used only while the loading endpoint's registry holds the id: an endpoint
+ * without the blob still fails, although the process decoded that layout before.
+ */
+TEST_CASE(
+    "Wire send-once: id-only loads share one decoded layout while the registry holds it",
+    "[flat][wire]"
+) {
+    using mode = Gem::Common::SerializationMode;
+
+    GManyGroups a(24);
+    a.randomInit(ActivityMode::ALL);
+    GWireBlobRegistry server_reg;
+    GWireSerializationContext server_ctx;
+    server_ctx.enabled = true;
+    server_ctx.peer = 1;
+    server_ctx.registry = &server_reg;
+    std::string s_full;
+    std::string s_idonly;
+    {
+        GWireSerializationScope const scope(&server_ctx);
+        s_full = a.toString(mode::BINARY);
+        s_idonly = a.toString(mode::BINARY);
+    }
+
+    GWireBlobRegistry worker_reg;
+    GWireSerializationContext worker_ctx;
+    worker_ctx.enabled = true;
+    worker_ctx.registry = &worker_reg;
+    GManyGroups r0;
+    GManyGroups r1;
+    GManyGroups r2;
+    {
+        GWireSerializationScope const scope(&worker_ctx);
+        r0.fromString(s_full, mode::BINARY);
+        r1.fromString(s_idonly, mode::BINARY);
+        r2.fromString(s_idonly, mode::BINARY);
+    }
+    REQUIRE(r1.layout());
+    CHECK(r1.layout().get() == r2.layout().get());
+    CHECK(r1.layout()->sameStructure(*a.layout()));
+    CHECK(valuesOf(r2) == valuesOf(a));
+
+    GWireBlobRegistry other_reg;
+    GWireSerializationContext other_ctx;
+    other_ctx.enabled = true;
+    other_ctx.registry = &other_reg;
+    GManyGroups r3;
+    {
+        GWireSerializationScope const scope(&other_ctx);
+        CHECK_THROWS(r3.fromString(s_idonly, mode::BINARY));
     }
 }
 

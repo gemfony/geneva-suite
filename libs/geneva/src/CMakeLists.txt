@@ -67,6 +67,7 @@ SET ( OPTIMIZATIONSOURCES
 	genome/GIndividualProcessingResult.cpp
 	genome/GProblemPolicy.cpp
 	genome/GGenome.cpp
+	genome/GGenomeLayoutSerialization.cpp
 	genome/GGenomeFixedSizePriorityQueue.cpp
 	genome/GConstraint.cpp
 	genome/GIndividualFile.cpp

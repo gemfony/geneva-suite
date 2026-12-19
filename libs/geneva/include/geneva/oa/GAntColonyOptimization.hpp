@@ -327,7 +327,7 @@ struct GAntColonyOptimizationSettings : GOptimizationAlgorithmSettings {
  *       so that maximisation problems are handled transparently;</li>
  *   <li>the per-dimension Gaussian kernel sampling is an ES-style mutation; it
  *       reuses the algorithm's inherited random-number generator
- *       (GOptimizationAlgorithmBase::gr_) together with std::normal_distribution
+ *       (GOptimizationAlgorithmBase::gr_) together with hap's normal distribution
  *       and the inherited uniform_real_distribution_ (the latter for the roulette
  *       wheel), exactly as the swarm and sep-CMA-ES strategies draw their
  *       randomness;</li>

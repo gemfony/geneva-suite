@@ -33,7 +33,6 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers go here
-#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
@@ -76,14 +75,13 @@ namespace Gem::Common::Concurrency {
  *
  * Shutdown. close() sets a flag under the tail mutex, and a producer re-checks it under the same
  * mutex before it stores: an item is either stored and published before close() returns, and then
- * consumed, or refused -- as in the deque backend. A semaphore has no broadcast, so blocked
- * producers/consumers are woken by a short poll backstop: the blocking waits use try_acquire_for()
- * and re-check the flag on timeout. This keeps close() simple and avoids injecting "fake" permits (which would
- * desynchronise the permit==item invariant). Work arrival still wakes a waiter IMMEDIATELY via the
- * normal semaphore release; the poll only fires while a thread would otherwise be blocked anyway
- * (queue genuinely full/empty AND no close yet), so its only cost is a few wake-ups per second on an
- * idle, blocked thread, and a close() is noticed within one poll interval. A wake-free shutdown
- * (waiter-count broadcast) is a possible future refinement; the public interface would not change.
+ * consumed, or refused -- as in the deque backend. A semaphore has no broadcast, so close() releases
+ * one extra permit on each semaphore, and every thread that takes it passes it on: a producer that
+ * finds the queue closed gives its free_ permit back, and a consumer that finds no item left (the
+ * permits outnumber the items only after close()) gives its items_ permit back. So from close() on
+ * each semaphore always holds a permit for a thread that waits, every blocked producer and consumer
+ * is woken at once, one after the other, and the waits need no timeout. The live-item count, read
+ * under the head mutex, tells a consumer whether its permit stands for an item.
  *
  * `CAP` is the fixed capacity and must be > 0 (this queue is bounded by construction; use the deque
  * backend for the unbounded case). Items are pushed at the tail and popped from the head (FIFO).
@@ -121,17 +119,10 @@ class GPreallocatedMPMCQueueT final {
     };
 
     /**
-     * The semaphores never exceed CAP permits (free_ starts at CAP; items_ tops out at CAP), so CAP
-     * is a sufficient -- and tight -- LeastMaxValue.
+     * A semaphore holds at most CAP permits until close() and at most one more after it (the permit
+     * close() releases and the waiters pass on), so CAP + 1 is a sufficient LeastMaxValue.
      */
-    static constexpr std::ptrdiff_t SEM_MAX = static_cast<std::ptrdiff_t>(CAP);
-
-    /**
-     * How long a blocked producer/consumer sleeps before waking to re-check close(). Work arrival
-     * wakes it sooner (via a semaphore release); this only bounds how long a *full/empty* wait runs
-     * before noticing a shutdown.
-     */
-    static constexpr std::chrono::milliseconds CLOSE_POLL{50};
+    static constexpr std::ptrdiff_t SEM_MAX = static_cast<std::ptrdiff_t>(CAP) + 1;
 
 public:
     using value_type = T;
@@ -205,14 +196,10 @@ public:
     template <typename U>
         requires std::constructible_from<T, U &&>
     [[nodiscard]] bool push(U &&item) {
-        for(;;) {
-            if(closed_.load(std::memory_order_acquire)) {
-                return false;
-            }
-            if(free_.try_acquire_for(CLOSE_POLL)) {
-                break; // got a free slot
-            }
+        if(closed_.load(std::memory_order_acquire)) {
+            return false;
         }
+        free_.acquire(); // a free slot, or the permit of close(), which store_at_tail_() passes on
         return store_at_tail_(std::forward<U>(item));
     }
 
@@ -232,18 +219,11 @@ public:
         requires std::constructible_from<T, U &&>
     [[nodiscard]] bool
     push_wait(U &&item, std::chrono::duration<rep_type, period_type> const &timeout) {
-        const auto deadline = std::chrono::steady_clock::now() + timeout;
-        for(;;) {
-            if(closed_.load(std::memory_order_acquire)) {
-                return false;
-            }
-            const auto now = std::chrono::steady_clock::now();
-            if(now >= deadline) {
-                return false; // timed out with no space
-            }
-            if(free_.try_acquire_for(poll_slice_(deadline - now))) {
-                break;
-            }
+        if(closed_.load(std::memory_order_acquire)) {
+            return false;
+        }
+        if(not free_.try_acquire_for(timeout)) {
+            return false; // timed out with no space
         }
         return store_at_tail_(std::forward<U>(item));
     }
@@ -268,18 +248,9 @@ public:
      * @return The head item, or std::nullopt if the queue is closed and empty
      */
     [[nodiscard]] std::optional<T> pop() {
-        for(;;) {
-            if(items_.try_acquire_for(CLOSE_POLL)) {
-                return take_after_permit_();
-            }
-            if(closed_.load(std::memory_order_acquire)) {
-                // Closed: drain anything that arrived right at close, else end-of-stream.
-                if(items_.try_acquire()) {
-                    return take_after_permit_();
-                }
-                return std::nullopt;
-            }
-        }
+        // An item, or after close() the permit that take_after_permit_() passes on
+        items_.acquire();
+        return take_after_permit_();
     }
 
     /*************************************************************************/
@@ -295,35 +266,29 @@ public:
     template <typename rep_type, typename period_type>
     [[nodiscard]] std::optional<T>
     pop_wait(std::chrono::duration<rep_type, period_type> const &timeout) {
-        const auto deadline = std::chrono::steady_clock::now() + timeout;
-        for(;;) {
-            if(closed_.load(std::memory_order_acquire)) {
-                if(items_.try_acquire()) {
-                    return take_after_permit_();
-                }
-                return std::nullopt;
-            }
-            const auto now = std::chrono::steady_clock::now();
-            if(now >= deadline) {
-                return std::nullopt; // timed out with no item
-            }
-            if(items_.try_acquire_for(poll_slice_(deadline - now))) {
-                return take_after_permit_();
-            }
+        if(items_.try_acquire_for(timeout)) {
+            return take_after_permit_();
         }
+        return std::nullopt; // timed out with no item
     }
 
     /*************************************************************************/
     /**
      * Closes the queue. Subsequent and blocked producers return false; consumers drain the remaining
-     * items (each still has its items_ permit) and then see std::nullopt. Blocked waiters notice this
-     * within one poll interval. Terminal and idempotent. The flag is set under the tail mutex, so a
-     * producer that is storing an item finishes and publishes it first, and every later store is
+     * items (each still has its items_ permit) and then see std::nullopt. Blocked waiters are woken
+     * at once (see the class comment). Terminal and idempotent. The flag is set under the tail mutex,
+     * so a producer that is storing an item finishes and publishes it first, and every later store is
      * refused.
      */
     void close() {
-        std::scoped_lock const lock(tail_mtx_);
-        closed_.store(true, std::memory_order_release);
+        {
+            std::scoped_lock const lock(tail_mtx_);
+            if(closed_.exchange(true, std::memory_order_acq_rel)) {
+                return; // closed before: its permits are already passed on
+            }
+        }
+        free_.release();  // wakes a blocked producer, which passes the permit on
+        items_.release(); // wakes a blocked consumer, which passes the permit on
     }
 
     /*************************************************************************/
@@ -376,21 +341,6 @@ private:
 
     /*************************************************************************/
     /**
-     * @brief Clamps a remaining-time slice to the poll interval, so a blocking wait still wakes to
-     *  re-check close() at least every CLOSE_POLL.
-     * @tparam duration_type The std::chrono::duration type of the remaining-time argument
-     * @param remaining The time left until the caller's deadline
-     * @return The smaller of @p remaining and CLOSE_POLL, expressed in nanoseconds
-     */
-    template <typename duration_type>
-    [[nodiscard]] static std::chrono::nanoseconds poll_slice_(duration_type const &remaining) {
-        const auto r = std::chrono::duration_cast<std::chrono::nanoseconds>(remaining);
-        const auto p = std::chrono::duration_cast<std::chrono::nanoseconds>(CLOSE_POLL);
-        return std::min(r, p);
-    }
-
-    /*************************************************************************/
-    /**
      * @brief Constructs an item into the tail slot (caller already holds a free_ permit), then
      *  publishes it by releasing an items_ permit -- or refuses it if the queue has been closed.
      *
@@ -425,7 +375,7 @@ private:
             throw;
         }
         tail_ = next_index(tail_);
-        count_.fetch_add(1, std::memory_order_relaxed); // observers only
+        count_.fetch_add(1, std::memory_order_relaxed); // published with the permit below
         items_.release();                               // publish, before close() can set the flag
         return true;
     }
@@ -433,22 +383,28 @@ private:
     /*************************************************************************/
     /**
      * @brief Moves out and destroys the head item. Precondition: the caller has already acquired one
-     *  items_ permit, which guarantees a live item exists at the head (permits == live items).
-     * @return The moved-out head item (always engaged given the precondition)
+     *  items_ permit. Until close() a permit stands for a live item at the head (permits == live
+     *  items); after it, a permit may be the one close() released, and when no item is left the
+     *  permit is passed on to the next waiting consumer and the queue reports its end.
+     * @return The moved-out head item, or std::nullopt if the queue is closed and empty
      */
     [[nodiscard]] std::optional<T> take_after_permit_() {
         std::optional<T> result;
         {
             std::scoped_lock const lock(head_mtx_);
+            if(count_.load(std::memory_order_relaxed) == 0) { // only after close(): no item left
+                items_.release();
+                return std::nullopt;
+            }
             // NOLINTNEXTLINE(cppcoreguidelines-pro-type-union-access): the slot's element is managed by hand
             T &slot = ring_[head_].value;
             result.emplace(std::move(slot));
             // NOLINTNEXTLINE(bugprone-use-after-move): the moved-from element is destroyed, as it must be
             slot.~T();
             head_ = next_index(head_);
+            count_.fetch_sub(1, std::memory_order_relaxed);
         }
-        count_.fetch_sub(1, std::memory_order_relaxed); // observers only
-        free_.release();                                // a slot is now free for a producer
+        free_.release(); // a slot is now free for a producer
         return result;
     }
 
@@ -465,8 +421,12 @@ private:
     }; ///< Empty-slot permits
     std::counting_semaphore<SEM_MAX> items_{0}; ///< Filled-slot permits
 
-    std::atomic<std::size_t> count_{0}; ///< Live item count, for observers only (not correctness)
-    std::atomic<bool> closed_{false};   ///< Set by close(); terminal
+    /**
+     * The live item count: raised by a store before it publishes, lowered by a take under the head
+     * mutex, where it tells a consumer whether its permit stands for an item (see take_after_permit_())
+     */
+    std::atomic<std::size_t> count_{0};
+    std::atomic<bool> closed_{false}; ///< Set by close(); terminal
 };
 
 /******************************************************************************/

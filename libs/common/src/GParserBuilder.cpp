@@ -900,8 +900,8 @@ void GParserBuilder::createConfigFile_(
         // Make sure the target directory exists, creating it if necessary. We auto-create a
         // missing config FILE here (this is the "does not exist" path of parseConfigFile), so we
         // must also create a missing config DIRECTORY -- otherwise, on a fresh run directory with
-        // no config/ folder, writing the very first config would fail and
-        // abort the whole program via GEM_TERMINATION before any config could be created.
+        // no config/ folder, writing the very first config would fail before any config could be
+        // created.
         // The parent, not remove_filename(): that keeps a trailing separator, and a regular file
         // tested with one does not exist, so it would never be found to be no directory
         const std::filesystem::path target_dir = config_file.parent_path();

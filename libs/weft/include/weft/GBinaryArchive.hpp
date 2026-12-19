@@ -38,10 +38,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <span>
 #include <string>
 #include <string_view>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 // Boost headers go here
 
@@ -105,6 +107,17 @@ inline long double le128ToLongDouble(std::array<std::byte, 16> raw) noexcept {
     return static_cast<long double>(std::bit_cast<__float128>(raw));
 }
 #endif
+
+/**
+ * @brief Whether a number of type @p T is stored as its own bytes: an integer, a float or a double on
+ * a little-endian host, where the canonical little-endian encoding is the value's representation.
+ * Then a whole array of them is stored as one block of bytes.
+ */
+template <typename T>
+inline constexpr bool STORED_AS_IS =
+    std::endian::native == std::endian::little &&
+    (std::is_integral_v<T> || std::is_same_v<T, float> || std::is_same_v<T, double>) &&
+    not std::is_same_v<T, bool>;
 
 } // namespace Detail
 
@@ -174,6 +187,23 @@ public:
     void put_string(std::string_view s) {
         put_scalar(static_cast<std::uint64_t>(s.size()));
         buffer_.append(s.data(), s.size());
+    }
+
+    /**
+     * @brief Writes a sequence of numbers: the 64-bit count, then the elements. Where the numbers
+     * are stored as their own bytes (Detail::STORED_AS_IS) all elements are appended in one step;
+     * otherwise (a long double, a big-endian host) they are written one by one. The bytes are the
+     * same either way. @param values The elements
+     */
+    template <typename T>
+    void put_array(std::span<const T> values) {
+        if constexpr(Detail::STORED_AS_IS<T>) {
+            begin_seq(values.size());
+            put_bytes(values.data(), values.size_bytes());
+        }
+        else {
+            GOArchiveT<GBinaryOArchive>::put_array(values);
+        }
     }
 
     // --- framing hooks (structure is implicit in binary -> mostly no-ops) --
@@ -261,6 +291,36 @@ public:
 #else
             get_bytes(&v, sizeof(v));
 #endif
+        }
+    }
+
+    /**
+     * @brief Reads a sequence of numbers as put_array() wrote it, replacing the content of
+     * @p values. The count comes from the stream, so the elements must be there before room is
+     * made for them: a count beyond the input throws before anything is allocated.
+     * @param values The vector to fill
+     */
+    template <typename T, typename allocator_type>
+    void get_array(std::vector<T, allocator_type> &values) {
+        if constexpr(Detail::STORED_AS_IS<T>) {
+            const std::size_t n = begin_seq();
+            const std::size_t remaining = data_.size() - pos_;
+            if(n > remaining / sizeof(T)) {
+                throw GWeftException(
+                    GWeftErrorStreamer()
+                    << "In GBinaryIArchive: attempt to read " << n << " element(s) of " << sizeof(T)
+                    << " byte(s) with only " << remaining << " byte(s) left in a " << data_.size()
+                    << "-byte stream (cursor at " << pos_ << "). Truncated or malformed archive."
+                    << '\n'
+                );
+            }
+            values.resize(n);
+            if(n > 0) {
+                get_bytes(values.data(), n * sizeof(T));
+            }
+        }
+        else {
+            GIArchiveT<GBinaryIArchive>::get_array(values);
         }
     }
 
