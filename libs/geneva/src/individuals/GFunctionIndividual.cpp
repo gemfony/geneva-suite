@@ -88,11 +88,12 @@ GDoubleSumConstraint::GDoubleSumConstraint(const double &c)
 
 /******************************************************************************/
 /**
- * @brief Checks whether a given individual is valid (its parameter sum is below the target constant).
+ * @brief Checks whether a given individual is valid (its parameter sum is at most the target constant).
  *
  * @param p A pointer to the individual whose floating-point parameters are summed and checked
  * @return 0 if the parameter sum is below the constant c_; otherwise the penalty 1 + (sum - c_) / s,
- * with s = |c_| (1 for c_ = 0), which is at least 1 and so counts as a violation for every c_
+ * with s = |c_| (1 for c_ = 0): exactly 1 at sum == c_, which GConstraint::check() counts as valid (the
+ * boundary belongs to the valid region), and above 1, a violation, for every sum above c_ and every c_
  */
 //! [constraints:sum-check]
 double GDoubleSumConstraint::check_(const Genome::GGenome *p) const {

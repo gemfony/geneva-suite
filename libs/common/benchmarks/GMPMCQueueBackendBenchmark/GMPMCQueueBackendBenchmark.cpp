@@ -96,6 +96,7 @@ struct RunResult {
     long long checksum = 0;
     long long expected = 0;
     bool conserved = false;
+    bool measured = true; ///< false for a backend this build does not run (see preallocWords())
 };
 
 /**
@@ -221,9 +222,61 @@ double perSecond(const RunResult &r, double unit) {
     return (r.seconds > 0.0) ? (static_cast<double>(r.consumed) / r.seconds / unit) : 0.0;
 }
 
+/**
+ * @brief One run of the preallocated backend with small items, as runWords(). Where the standard
+ * library's semaphore can lose a wake-up (GEM_PREALLOCATED_QUEUE_LOSES_WAKEUPS, GCC PR
+ * libstdc++/104928) a run of it can hang, so it is not made there and the row says "n/a".
+ * @param producers The producers @param consumers The consumers @param total_items The items
+ * @return The result, or one with measured == false
+ */
+RunResult preallocWords(
+    [[maybe_unused]] int producers,
+    [[maybe_unused]] int consumers,
+    [[maybe_unused]] long long total_items
+) {
+#ifdef GEM_PREALLOCATED_QUEUE_LOSES_WAKEUPS
+    RunResult none;
+    none.measured = false;
+    return none;
+#else
+    return runWords<QueueBackend::PREALLOCATED>(producers, consumers, total_items);
+#endif
+}
+
+/**
+ * @brief One run of the preallocated backend with packages, as runPackages(); not made where
+ * preallocWords() makes none
+ * @param producers The producers @param consumers The consumers @param total_packages The packages
+ * @return The result, or one with measured == false
+ */
+RunResult preallocPackages(
+    [[maybe_unused]] int producers,
+    [[maybe_unused]] int consumers,
+    [[maybe_unused]] long long total_packages
+) {
+#ifdef GEM_PREALLOCATED_QUEUE_LOSES_WAKEUPS
+    RunResult none;
+    none.measured = false;
+    return none;
+#else
+    return runPackages<QueueBackend::PREALLOCATED>(producers, consumers, total_packages);
+#endif
+}
+
 /** @brief Prints one row: the throughput of both backends and their ratio */
 void printRow(std::string const &label, RunResult const &d, RunResult const &p, double unit) {
     const double dm = perSecond(d, unit);
+    if(not p.measured) {
+        std::println(
+            "{:<10} | {:14.2f} | {:>14} | {:>8} | {}",
+            label,
+            dm,
+            "n/a",
+            "n/a",
+            d.conserved ? "OK" : "*** FAIL ***"
+        );
+        return;
+    }
     const double pm = perSecond(p, unit);
     std::println(
         "{:<10} | {:14.2f} | {:14.2f} | {:8.2f} | {}",
@@ -289,12 +342,20 @@ int main(int argc, char *const *argv) {
         quick ? " (quick)" : ""
     );
 
+#ifdef GEM_PREALLOCATED_QUEUE_LOSES_WAKEUPS
+    std::println(
+        "The preallocated backend is not measured: with this standard library a thread blocked in "
+        "it "
+        "can hang (GCC PR libstdc++/104928, fixed in GCC 16)."
+    );
+#endif
+
     printHeader("1. N producers and N consumers, small items", "Mit/s");
     for(int n = 1; n <= max_n; ++n) {
         printRow(
             std::format("{} x {}", n, n),
             runWords<QueueBackend::DEQUE>(n, n, items),
-            runWords<QueueBackend::PREALLOCATED>(n, n, items),
+            preallocWords(n, n, items),
             1e6
         );
     }
@@ -307,13 +368,13 @@ int main(int argc, char *const *argv) {
         printRow(
             std::format("1 x {}", n),
             runWords<QueueBackend::DEQUE>(1, n, items),
-            runWords<QueueBackend::PREALLOCATED>(1, n, items),
+            preallocWords(1, n, items),
             1e6
         );
         printRow(
             std::format("{} x 1", n),
             runWords<QueueBackend::DEQUE>(n, 1, items),
-            runWords<QueueBackend::PREALLOCATED>(n, 1, items),
+            preallocWords(n, 1, items),
             1e6
         );
     }
@@ -324,7 +385,7 @@ int main(int argc, char *const *argv) {
             printRow(
                 std::format("{} x {}", p, c),
                 runPackages<QueueBackend::DEQUE>(p, c, packages),
-                runPackages<QueueBackend::PREALLOCATED>(p, c, packages),
+                preallocPackages(p, c, packages),
                 1e3
             );
         }

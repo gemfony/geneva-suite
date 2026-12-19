@@ -503,13 +503,12 @@ GOptimizationAlgorithmBase::requireFloatingPointGenome_(const std::string &algor
 
     const std::size_t n_fp_parms = population_.at(0)->countFpParameters(ActivityMode::ADAPTED);
 
-    if(n_fp_parms == 0) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "The individual exposes no floating point parameters; " << algorithm_name << '\n'
-            << "requires a continuous (double / float) genome." << '\n'
-        );
-    }
+    checkThat(
+        n_fp_parms != 0,
+        "The individual exposes no floating point parameters; ",
+        algorithm_name,
+        "\nrequires a continuous (double / float) genome."
+    );
 
     // A floating-point-only algorithm leaves any integer / boolean parameters unchanged -- this is
     // normal, user-expected behaviour, so it is merely logged (not warned about).

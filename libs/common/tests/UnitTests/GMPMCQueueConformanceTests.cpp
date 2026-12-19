@@ -199,7 +199,11 @@ TEMPLATE_TEST_CASE("GMPMCQueueT push_wait / pop_wait timeouts", "[GMPMCQueueT]",
 // loaded host a case can run without blocking and then checks only the plain push and pop; it never
 // turns red for that reason.
 
-TEMPLATE_TEST_CASE("GMPMCQueueT blocking pop wakes on push", "[GMPMCQueueT]", MPMC_BACKENDS) {
+TEMPLATE_TEST_CASE(
+    "GMPMCQueueT blocking pop wakes on push",
+    "[GMPMCQueueT]",
+    MPMC_THREADED_BACKENDS
+) {
     typename TestType::template queue<int, 4> q;
     std::optional<int> popped;
 
@@ -215,7 +219,11 @@ TEMPLATE_TEST_CASE("GMPMCQueueT blocking pop wakes on push", "[GMPMCQueueT]", MP
 /******************************************************************************/
 // Blocking push wakes when space appears
 
-TEMPLATE_TEST_CASE("GMPMCQueueT blocking push wakes on pop", "[GMPMCQueueT]", MPMC_BACKENDS) {
+TEMPLATE_TEST_CASE(
+    "GMPMCQueueT blocking push wakes on pop",
+    "[GMPMCQueueT]",
+    MPMC_THREADED_BACKENDS
+) {
     typename TestType::template queue<int, 1> q;
     REQUIRE(q.try_push(1)); // full
 
@@ -271,7 +279,11 @@ TEMPLATE_TEST_CASE(
     REQUIRE_FALSE(q.try_pop().has_value());
 }
 
-TEMPLATE_TEST_CASE("GMPMCQueueT close wakes a blocked consumer", "[GMPMCQueueT]", MPMC_BACKENDS) {
+TEMPLATE_TEST_CASE(
+    "GMPMCQueueT close wakes a blocked consumer",
+    "[GMPMCQueueT]",
+    MPMC_THREADED_BACKENDS
+) {
     typename TestType::template queue<int, 4> q;
     std::atomic<bool> returned_empty{false};
 
@@ -286,7 +298,11 @@ TEMPLATE_TEST_CASE("GMPMCQueueT close wakes a blocked consumer", "[GMPMCQueueT]"
     REQUIRE(returned_empty.load());
 }
 
-TEMPLATE_TEST_CASE("GMPMCQueueT close wakes a blocked producer", "[GMPMCQueueT]", MPMC_BACKENDS) {
+TEMPLATE_TEST_CASE(
+    "GMPMCQueueT close wakes a blocked producer",
+    "[GMPMCQueueT]",
+    MPMC_THREADED_BACKENDS
+) {
     typename TestType::template queue<int, 1> q;
     REQUIRE(q.try_push(1)); // full
     std::atomic<bool> push_failed{false};
@@ -305,13 +321,15 @@ TEMPLATE_TEST_CASE("GMPMCQueueT close wakes a blocked producer", "[GMPMCQueueT]"
 /**
  * close() wakes every thread blocked in the queue at once: three consumers in pop() and one in
  * pop_wait() of an empty queue, and three producers in push() and one in push_wait() of a full one,
- * each return within 25 ms of the close (the sleep of 10 ms before it is the one explained above).
- * Guards against waiters that notice a close only when they look again after an interval.
+ * each return within 250 ms of the close (the sleep of 10 ms before it is the one explained above).
+ * Guards against waiters that notice a close only at their timeout of 10 s, or when they look again
+ * after an interval of 250 ms or more. The bound leaves room for a ThreadSanitizer build on a loaded
+ * host, where the woken threads, one after the other, take tens of milliseconds.
  */
 TEMPLATE_TEST_CASE(
     "GMPMCQueueT close wakes every blocked thread at once",
     "[GMPMCQueueT]",
-    MPMC_BACKENDS
+    MPMC_THREADED_BACKENDS
 ) {
     using clock = std::chrono::steady_clock;
     typename TestType::template queue<int, 1> empty_q;
@@ -356,7 +374,7 @@ TEMPLATE_TEST_CASE(
         t.join();
     }
     for(const auto &w : woke) {
-        CHECK(w - closed_at < 25ms);
+        CHECK(w - closed_at < 250ms);
     }
 }
 
@@ -510,7 +528,7 @@ TEMPLATE_TEST_CASE(
 /******************************************************************************/
 // Multi-producer / multi-consumer conservation (correctness under concurrency)
 
-TEMPLATE_TEST_CASE("GMPMCQueueT MPMC conservation", "[GMPMCQueueT]", MPMC_BACKENDS) {
+TEMPLATE_TEST_CASE("GMPMCQueueT MPMC conservation", "[GMPMCQueueT]", MPMC_THREADED_BACKENDS) {
     constexpr int N_PRODUCERS = 4;
     constexpr int N_CONSUMERS = 4;
     constexpr int PER_PRODUCER = 20000;

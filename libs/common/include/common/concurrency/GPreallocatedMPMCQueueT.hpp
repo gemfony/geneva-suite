@@ -67,9 +67,10 @@ namespace Gem::Common::Concurrency {
  * pop -- so a push and a pop can proceed at the same time (unlike the single-mutex deque queue).
  * Counting is done with two semaphores rather than condition variables: `free_` counts empty slots
  * (a producer acquires one before writing) and `items_` counts filled slots (a consumer acquires one
- * before reading). Semaphores carry a count, so a release can never be "lost" the way a
- * condition-variable notification can if it races the waiter's unlock-and-block window -- which is
- * the bug that a naive two-lock-with-condition-variables design is prone to. By construction the
+ * before reading). Semaphores carry a count, so a release is never "lost" the way a
+ * condition-variable notification can be if it races the waiter's unlock-and-block window -- which is
+ * the bug that a naive two-lock-with-condition-variables design is prone to (but see "The libstdc++
+ * of GCC 15" below for a semaphore that loses wake-ups itself). By construction the
  * number of `items_` permits always equals the number of live items, so a successful `items_` acquire
  * guarantees there is an item to take (no separate emptiness re-check is needed on the hot path).
  *
@@ -86,11 +87,39 @@ namespace Gem::Common::Concurrency {
  * `CAP` is the fixed capacity and must be > 0 (this queue is bounded by construction; use the deque
  * backend for the unbounded case). Items are pushed at the tail and popped from the head (FIFO).
  *
+ * The libstdc++ of GCC 15: not to be used there. The std::counting_semaphore of libstdc++ before
+ * GCC 16 can lose a wake-up (GCC PR libstdc++/104928): a thread whose compare-exchange on the count
+ * fails only because another thread changed the count at the same moment waits for the count to
+ * change again instead of trying once more, and if it does not change, the thread sleeps for good
+ * beside a free permit -- a blocked push() or pop() hangs. GCC 15.1 to 15.3 are affected; the fix
+ * ("libstdc++: Fix std::counting_semaphore::acquire deadlock [PR104928]", commit 7be4913b8f8b of
+ * 2025-06-04) is in GCC 16.1 and was not backported to GCC 15. The timed waits had the same defect
+ * but end at their timeout; GCC 16.1 also has the later fix of a timed wait that could wait past its
+ * timeout (PR libstdc++/122878). std::atomic::wait of the affected libstdc++ runs on the same
+ * waiting code (bits/atomic_wait.h), which GCC 16 rewrote together with the fix, so building the
+ * waits on it is no way out. libc++ is not affected: its semaphore (read in release 22) retries the
+ * compare-exchange as long as the count is above zero and waits only on a count of zero. Where the
+ * library is affected (GEM_PREALLOCATED_QUEUE_LOSES_WAKEUPS, common/concurrency/GQueueCommon.hpp),
+ * selecting this backend or naming this class gives a compiler warning.
+ *
+ * The defect is deliberately not worked around here -- no polling and no semaphore of the
+ * collection's own: this backend is experimental and no part of the collection selects it, so it
+ * waits until GCC 16 can be the minimum compiler of the collection; then the warning goes. A change
+ * to that reads this reason first.
+ *
+ * Measured with GCC 16.2 (a Release build in a container on a host of 20 cores): the short form of
+ * GMPMCQueueBackendBenchmark, 20 copies at once, ended in all 600 runs (the same loop with GCC 15.3:
+ * 4 of 600 hung), and the queue conformance and shutdown stress tests, those that block in several
+ * threads included, passed 1000 runs each, 20 copies at once. The throughput of this ring against
+ * the deque backend in that benchmark: 0.54 at one producer and one consumer, falling to 0.07 at 16
+ * of each; 1.7 to 2.0 with one producer and 4 to 16 consumers, 1.0 to 1.3 with as many producers
+ * and one consumer; 0.85 to 1.0 with packages and up to 8 consumers, 0.17 to 0.43 with 32.
+ *
  * @tparam T The element type stored in the queue (must be move-constructible)
  * @tparam CAP The fixed ring-buffer capacity in slots (must be > 0)
  */
 template <typename T, std::size_t CAP>
-class GPreallocatedMPMCQueueT final {
+class GEM_PREALLOCATED_QUEUE_WARNING GPreallocatedMPMCQueueT final {
     static_assert(
         CAP > 0,
         "GPreallocatedMPMCQueueT<T, CAP>: CAP must be > 0 (this queue is bounded)"

@@ -193,6 +193,13 @@ TEST_CASE(
     CHECK(level == 8.);
     CHECK(GDoubleSumGapConstraint(0., 1.).isInvalid(&point, level));
     CHECK(level == 8.);
+
+    // The boundary sum == c belongs to the valid region, for every sign of c
+    CHECK(GDoubleSumConstraint(7.).isValid(&point, level));
+    CHECK(GDoubleSumConstraint(-0.5).isValid(&negative, level));
+    GConstraintPoint zero;
+    zero.setParameterValues<double>(std::vector<double>{0.25, -0.25});
+    CHECK(GDoubleSumConstraint(0.).isValid(&zero, level));
 }
 
 /******************************************************************************/
