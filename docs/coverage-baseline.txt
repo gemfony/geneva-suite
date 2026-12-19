@@ -1,15 +1,15 @@
 # The line, function and branch coverage of each library, measured with the target "coverage"
-# (a clang Debug build with WITHCOVERAGE="1", without CUDA; the tests without XL) on 2026-12-18 at
-# commit f7531dc8a. The target fails when a library's line coverage falls by more than half a
+# (a clang Debug build with WITHCOVERAGE="1", without CUDA; the tests without XL) on 2026-12-19 at
+# commit 8be1ebcb6. The target fails when a library's line coverage falls by more than half a
 # percentage point below the value here (CMakeModules/CheckCoverage.cmake says why that margin).
 # When coverage rises, the lines below are replaced by those of the new <build>/coverage/summary.txt.
 # A template that no binary instantiates is not counted; tables used only at compile time, code that
 # runs only on a GPU and code on the way out of a process (an abort, late static destructors) count
 # as missed.
 Library   Regions    Missed Regions     Cover   Functions  Missed Functions  Executed       Lines      Missed Lines     Cover    Branches   Missed Branches     Cover
-common       4433               235    94.70%        1252                35    97.20%        9160               429    95.32%        1859               167    91.02%
-courtier     4580               533    88.36%         948                56    94.09%        9748               901    90.76%        2338               421    81.99%
-dietrich     1641               112    93.17%         198                10    94.95%        3811               225    94.10%        1604               170    89.40%
-geneva       7104               437    93.85%        1791                70    96.09%       17503               822    95.30%        3865               442    88.56%
-hap           366                31    91.53%         140                 7    95.00%         721                55    92.37%         116                16    86.21%
-weft          490                 8    98.37%         185                 0   100.00%        1046                16    98.47%         193                10    94.82%
+common       4514               235    94.79%        1267                35    97.24%        9247               426    95.39%        1881               166    91.17%
+courtier     4593               525    88.57%         953                54    94.33%        9776               884    90.96%        2346               423    81.97%
+dietrich     1734               108    93.77%         208                 9    95.67%        3998               210    94.75%        1698               169    90.05%
+geneva       7728               457    94.09%        1872                76    95.94%       18831               841    95.53%        4315               475    88.99%
+hap           366                34    90.71%         140                 7    95.00%         721                58    91.96%         116                17    85.34%
+weft          516                 8    98.45%         191                 0   100.00%        1113                16    98.56%         205                10    95.12%
