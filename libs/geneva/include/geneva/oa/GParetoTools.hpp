@@ -61,6 +61,99 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * NSGA-II ranking exist exactly once.
  */
 
+namespace Detail {
+
+/**
+ * @brief The dominance test of paretoDominates() on values read by two callables, so that it is the
+ * same whether the values come from the individuals or from a table read from them before.
+ *
+ * @param n_crit The number of criteria
+ * @param m The direction of the candidate dominator
+ * @param a The fitness of the candidate dominator for a criterion
+ * @param b The fitness of the candidate dominated individual for a criterion
+ * @return true iff a strictly Pareto-dominates b
+ */
+template <typename a_type, typename b_type>
+bool dominatesBy(std::size_t n_crit, MaxMode m, a_type const &a, b_type const &b) {
+    bool strictly_better_somewhere = false;
+    for(std::size_t c = 0; c < n_crit; ++c) {
+        const double va = a(c);
+        const double vb = b(c);
+        // A tie leaves a criterion neutral: neither strictly worse nor strictly better
+        if(isStrictlyWorse(va, vb, m)) {
+            return false; // a is worse on some criterion -> cannot dominate
+        }
+        if(isStrictlyBetter(va, vb, m)) {
+            strictly_better_somewhere = true; // a is strictly better here
+        }
+    }
+    return strictly_better_somewhere;
+}
+
+/**
+ * @brief The transformed fitness values of a set of individuals, read once: the values of pop[i] are
+ * the n_crit entries from i * n_crit on, so that the dominance tests between all pairs of the set
+ * read no individual again.
+ *
+ * @param pop The individuals (all with the same number of results)
+ * @param n_crit The number of criteria of each
+ * @return The values, row by row
+ */
+inline std::vector<double>
+fitnessTable(const std::vector<const Gem::Geneva::Genome::GGenome *> &pop, std::size_t n_crit) {
+    std::vector<double> table;
+    table.reserve(pop.size() * n_crit);
+    for(const auto *const ind : pop) {
+        const std::vector<double> values = ind->transformedFitnesses();
+        Gem::Common::checkThat(
+            values.size() == n_crit,
+            "An individual of a Pareto ranking has ",
+            values.size(),
+            " evaluation criteria, the first has ",
+            n_crit
+        );
+        table.insert(table.end(), values.begin(), values.end());
+    }
+    return table;
+}
+
+/**
+ * @brief Whether pop[p] dominates pop[q], from a table of fitnessTable()
+ *
+ * @param table The table @param n_crit The number of criteria @param modes The direction of each
+ * individual @param p The candidate dominator @param q The candidate dominated individual
+ * @return true iff pop[p] strictly Pareto-dominates pop[q]
+ */
+inline bool dominatesInTable(
+    const std::vector<double> &table,
+    std::size_t n_crit,
+    const std::vector<MaxMode> &modes,
+    std::size_t p,
+    std::size_t q
+) {
+    return dominatesBy(
+        n_crit,
+        modes[p],
+        [&](std::size_t c) { return table[(p * n_crit) + c]; },
+        [&](std::size_t c) { return table[(q * n_crit) + c]; }
+    );
+}
+
+/**
+ * @brief The direction (MaxMode) of each individual of a set
+ * @param pop The individuals @return Their directions, in the order of @p pop
+ */
+inline std::vector<MaxMode> maxModes(const std::vector<const Gem::Geneva::Genome::GGenome *> &pop) {
+    std::vector<MaxMode> modes;
+    modes.reserve(pop.size());
+    for(const auto *const ind : pop) {
+        modes.push_back(ind->settings().max_mode);
+    }
+    return modes;
+}
+
+} /* namespace Detail */
+
 /******************************************************************************/
 /**
  * @brief Strict Pareto dominance: `a` dominates `b` iff `a` is no worse than `b` on @e every fitness
@@ -76,22 +169,12 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  */
 inline bool
 paretoDominates(const Gem::Geneva::Genome::GGenome &a, const Gem::Geneva::Genome::GGenome &b) {
-    const std::size_t n_crit = a.numberOfResults();
-    const MaxMode m = a.settings().max_mode;
-
-    bool strictly_better_somewhere = false;
-    for(std::size_t c = 0; c < n_crit; ++c) {
-        const double va = a.transformedFitness(c);
-        const double vb = b.transformedFitness(c);
-        // A tie leaves a criterion neutral: neither strictly worse nor strictly better
-        if(isStrictlyWorse(va, vb, m)) {
-            return false; // a is worse on some criterion -> cannot dominate
-        }
-        if(isStrictlyBetter(va, vb, m)) {
-            strictly_better_somewhere = true; // a is strictly better here
-        }
-    }
-    return strictly_better_somewhere;
+    return Detail::dominatesBy(
+        a.numberOfResults(),
+        a.settings().max_mode,
+        [&](std::size_t c) { return a.transformedFitness(c); },
+        [&](std::size_t c) { return b.transformedFitness(c); }
+    );
 }
 
 /******************************************************************************/
@@ -146,26 +229,52 @@ crowdingDistances(const std::vector<const Gem::Geneva::Genome::GGenome *> &membe
  */
 namespace Detail {
 
-/** @brief nonDominatedRank() step 1: fast non-dominated sort into best-first non-domination fronts. */
-inline std::vector<std::vector<std::size_t>>
-paretoFronts(const std::vector<const Gem::Geneva::Genome::GGenome *> &pop) {
+/**
+ * @brief Who dominates whom in a set: every unordered pair is tested once, on the values read once
+ * from the individuals (fitnessTable()). The lists of dominated individuals come out in ascending
+ * order, as from a test of every ordered pair.
+ *
+ * @param pop The individuals (all with the same number of results)
+ * @param dominated Receives, per individual, the ones it dominates
+ * @param dom_count Receives, per individual, how many dominate it
+ */
+inline void dominationOf(
+    const std::vector<const Gem::Geneva::Genome::GGenome *> &pop,
+    std::vector<std::vector<std::size_t>> &dominated,
+    std::vector<std::size_t> &dom_count
+) {
     const std::size_t sz = pop.size();
-    std::vector<std::vector<std::size_t>> dominated(sz); // who each individual dominates
-    std::vector<std::size_t> dom_count(sz, 0);           // how many dominate each individual
-    std::vector<std::vector<std::size_t>> fronts(1);
-
+    dominated.assign(sz, {});
+    dom_count.assign(sz, 0);
+    if(sz == 0) {
+        return;
+    }
+    const std::size_t n_crit = pop.front()->numberOfResults();
+    const std::vector<double> table = fitnessTable(pop, n_crit);
+    const std::vector<MaxMode> modes = maxModes(pop);
     for(std::size_t p = 0; p < sz; ++p) {
-        for(std::size_t q = 0; q < sz; ++q) {
-            if(p == q) {
-                continue;
-            }
-            if(paretoDominates(*pop[p], *pop[q])) {
+        for(std::size_t q = p + 1; q < sz; ++q) {
+            if(dominatesInTable(table, n_crit, modes, p, q)) {
                 dominated[p].push_back(q);
+                ++dom_count[q];
             }
-            else if(paretoDominates(*pop[q], *pop[p])) {
+            else if(dominatesInTable(table, n_crit, modes, q, p)) {
+                dominated[q].push_back(p);
                 ++dom_count[p];
             }
         }
+    }
+}
+
+/** @brief nonDominatedRank() step 1: fast non-dominated sort into best-first non-domination fronts. */
+inline std::vector<std::vector<std::size_t>>
+paretoFronts(const std::vector<const Gem::Geneva::Genome::GGenome *> &pop) {
+    std::vector<std::vector<std::size_t>> dominated; // who each individual dominates
+    std::vector<std::size_t> dom_count;              // how many dominate each individual
+    dominationOf(pop, dominated, dom_count);
+
+    std::vector<std::vector<std::size_t>> fronts(1);
+    for(std::size_t p = 0; p < pop.size(); ++p) {
         if(dom_count[p] == 0) {
             fronts[0].push_back(p);
         }
@@ -189,6 +298,32 @@ paretoFronts(const std::vector<const Gem::Geneva::Genome::GGenome *> &pop) {
     }
 
     return fronts;
+}
+
+/**
+ * @brief The first non-domination front of a set: the individuals no other one dominates, in the
+ * order of the set
+ * @param pop The individuals (all with the same number of results) @return Their indices
+ */
+inline std::vector<std::size_t>
+firstParetoFront(const std::vector<const Gem::Geneva::Genome::GGenome *> &pop) {
+    std::vector<std::size_t> front;
+    if(pop.empty()) {
+        return front;
+    }
+    const std::size_t n_crit = pop.front()->numberOfResults();
+    const std::vector<double> table = fitnessTable(pop, n_crit);
+    const std::vector<MaxMode> modes = maxModes(pop);
+    for(std::size_t i = 0; i < pop.size(); ++i) {
+        bool dominated = false;
+        for(std::size_t j = 0; j < pop.size() && not dominated; ++j) {
+            dominated = (i != j) && dominatesInTable(table, n_crit, modes, j, i);
+        }
+        if(not dominated) {
+            front.push_back(i);
+        }
+    }
+    return front;
 }
 
 /**

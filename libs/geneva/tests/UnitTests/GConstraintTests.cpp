@@ -27,6 +27,7 @@
  *
  ********************************************************************************/
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <limits>
@@ -49,6 +50,7 @@
 namespace Genome = Gem::Geneva::Genome;
 using Gem::Geneva::ConstraintCombinerPolicy;
 using Gem::Geneva::Individuals::GDoubleSumConstraint;
+using Gem::Geneva::Individuals::GDoubleSumGapConstraint;
 using Gem::Geneva::Individuals::GSphereConstraint;
 
 namespace {
@@ -156,6 +158,41 @@ TEST_CASE("a constraint tells whether it is violated and reports its policy", "[
     CHECK(combiner.combinerPolicy() == ConstraintCombinerPolicy::MULTIPLY_INVALID);
     combiner.setCombinerPolicy(ConstraintCombinerPolicy::ADD_INVALID);
     CHECK(combiner.combinerPolicy() == ConstraintCombinerPolicy::ADD_INVALID);
+}
+
+// The sum constraints rank a violation by how far the sum lies beyond their constant. Guards against a
+// negative constant turning a violation into a level below 1, which counts as valid, and against a
+// constant of 0 dividing by zero.
+TEST_CASE(
+    "the sum constraints report a violation for every sign of their constant",
+    "[constraint]"
+) {
+    const GConstraintPoint point; // the sum of its parameters is 7
+    double level = 0.;
+
+    // A positive constant: the level is sum / c, as it always was
+    CHECK(GDoubleSumConstraint(3.5).check(&point) == 2.);
+    CHECK(GDoubleSumConstraint(10.).check(&point) == 0.);
+    CHECK(GDoubleSumGapConstraint(5., 1.).check(&point) == Catch::Approx(1.4));
+    CHECK(GDoubleSumGapConstraint(7., 1.).check(&point) == 0.);
+
+    // A negative constant: 7 is not below -1, so the constraint is violated
+    CHECK(GDoubleSumConstraint(-1.).isInvalid(&point, level));
+    CHECK(level == 9.); // 1 + (7 - (-1)) / 1
+    CHECK(GDoubleSumGapConstraint(-10., 1.).isInvalid(&point, level));
+    CHECK(level == Catch::Approx(2.7)); // 1 + 17 / 10
+
+    // A negative sum beyond a negative constant: -0.5 is not below -1
+    GConstraintPoint negative;
+    negative.setParameterValues<double>(std::vector<double>{-0.25, -0.25});
+    CHECK(GDoubleSumConstraint(-1.).isInvalid(&negative, level));
+    CHECK(level == 1.5); // 1 + (-0.5 - (-1)) / 1
+
+    // A constant of 0: a finite level, scaled by 1
+    CHECK(GDoubleSumConstraint(0.).isInvalid(&point, level));
+    CHECK(level == 8.);
+    CHECK(GDoubleSumGapConstraint(0., 1.).isInvalid(&point, level));
+    CHECK(level == 8.);
 }
 
 /******************************************************************************/

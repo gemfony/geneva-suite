@@ -2337,6 +2337,32 @@ TEST_CASE("a checkpoint that does not load names the Geneva that wrote it and th
     std::filesystem::remove(cp);
 }
 
+TEST_CASE("a checkpoint read in another format than it was written names the format", "[oa]") {
+    // A checkpoint written in one format and read with checkpoint_format naming another fails at
+    // its first byte; the message names the format setting as a possible cause.
+    namespace Individuals = Gem::Geneva::Individuals;
+    const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
+    auto const cp = Gem::Common::Testing::processScratchPath("checkpoint-ea-format.cp");
+
+    OA::GEvolutionaryAlgorithm ea;
+    ea.settings().checkpoint_format = Gem::Common::SerializationMode::BINARY;
+    ea.push_back(Individuals::GLineFitIndividual(data_points).clone());
+    ea.saveCheckpoint(cp);
+
+    OA::GEvolutionaryAlgorithm resumed;
+    resumed.settings().checkpoint_format = Gem::Common::SerializationMode::JSON;
+    std::string message;
+    try {
+        resumed.loadCheckpoint(cp);
+    }
+    catch(Gem::Common::GException const &e) {
+        message = e.what();
+    }
+    CHECK(message.contains("checkpoint_format"));
+    CHECK(message.contains("(JSON)"));
+    std::filesystem::remove(cp);
+}
+
 /******************************************************************************/
 
 TEST_CASE("an algorithm states its identity once and on itself", "[oa]") {
@@ -2818,6 +2844,23 @@ TEST_CASE("Swarm optimization optimizes a flat individual", "[flat][oa]") {
     auto best = pop->getBestGlobalIndividual<GSphereOA>();
     REQUIRE(best);
     CHECK(bestSphere(*best) < 20.0);
+}
+
+/******************************************************************************/
+
+TEST_CASE("Swarm optimization refuses a genome without floating-point parameters", "[flat][oa]") {
+    // The swarm moves floating-point parameters only, as the other algorithms that refuse such a
+    // genome; guards against a run that silently leaves every parameter where it started.
+    auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
+    pop->settings().n_neighborhoods = 2;
+    pop->settings().n_neighborhood_members = 2;
+    pop->settings().max_iterations = 2;
+    pop->settings().report_interval = 0;
+    pop->push_back(GScanIntProbe().clone());
+    CHECK_THROWS_WITH(
+        pop->optimize(),
+        Catch::Matchers::ContainsSubstring("exposes no floating point parameters")
+    );
 }
 
 /******************************************************************************/

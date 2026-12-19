@@ -182,7 +182,7 @@ starts none; --mqtt_ip and --mqtt_port name it (default 127.0.0.1:1883).
    "set_tcp_nodelay true" (its default is false). Without it every second small
    message waits about 40 ms for the receiver's delayed acknowledgement: with 8
    clients and evaluations of 10 ms the speed-up was 1.6 instead of websocket's
-   6.0. With it, 402 clients reached 203 (websocket 286) at 10 ms and the same as
+   6.0. With it, 402 clients reached 205 (websocket 285) at 10 ms and the same as
    websocket from about 1 s on.
  - Server and clients connect anonymously and without encryption: run the
    broker on a trusted network only (see "Distributed runs need a trusted

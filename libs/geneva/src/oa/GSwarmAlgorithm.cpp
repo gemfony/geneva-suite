@@ -256,8 +256,9 @@ void GSwarmAlgorithm::init() {
     GOptimizationAlgorithmBase::init();
 
     // The number of active floating point parameters fixes the per-particle velocity block size; the
-    // swarm works in the normalized internal coordinate and needs no per-parameter bounds.
-    n_fp_parms_ = population().at(0)->countFpParameters(ActivityMode::ADAPTED);
+    // swarm works in the normalized internal coordinate and needs no per-parameter bounds. It moves
+    // floating-point parameters only, so a genome without any is refused.
+    n_fp_parms_ = this->requireFloatingPointGenome_("Swarm Algorithm");
 
     // Each particle's velocity is a per-slot POD double block (one double per active floating-point
     // parameter) installed + randomised lazily by updatePositions() (which guarantees every slot --

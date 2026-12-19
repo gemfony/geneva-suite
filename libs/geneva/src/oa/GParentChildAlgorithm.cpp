@@ -346,11 +346,7 @@ void GParentChildAlgorithm::fixAfterJobSubmission() {
     old_work_items.clear();
 
     // Check that individuals do exist in the population. We cannot continue, if this is not the case
-    if(this->empty()) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer() << "Population holds no data" << '\n'
-        );
-    }
+    checkThat(not this->empty(), "Population holds no data");
 
     // Emit a warning if no children have returned
     if(this->size() <= np) {
@@ -362,13 +358,10 @@ void GParentChildAlgorithm::fixAfterJobSubmission() {
     }
 
     // Check that the last individual is not unprocessed. This is a severe error.
-    if(population().back()->is_due_for_processing()) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "The last individual in the population is unprocessed" << '\n'
-            << "so we cannot use it for cloning" << '\n'
-        );
-    }
+    checkThat(
+        not population().back()->is_due_for_processing(),
+        "The last individual in the population is unprocessed, so it cannot be used for cloning"
+    );
 
     // Add missing individuals, as clones of the last item. A submission through courtier returns a
     // full range; only an evaluation outside it (the meta-EA's) erases failed individuals.

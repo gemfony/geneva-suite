@@ -151,6 +151,7 @@ G_CALLABLE inline double parabola(const double *x, int n) {
  * @brief Berlich noisy parabola: f(x) = (cos(‖x‖²)+2)·‖x‖²
  *
  * Radially symmetric, non-separable. Global minimum f=0 at origin.
+ * Recommended domain [-4π, 4π].
  * The cosine overlay creates a dense shell structure of local optima
  * centred on the origin while the global parabolic shape remains.
  *
@@ -170,6 +171,7 @@ G_CALLABLE inline double noisyParabola(const double *x, int n) {
  * @brief Generalized Rosenbrock: f(x) = Σ[100(xᵢ₊₁-xᵢ²)²+(1-xᵢ)²], n≥2
  *
  * Non-separable, unimodal for n≤3. Global minimum f=0 at (1,...,1).
+ * Recommended domain [-2, 2].
  * The narrow, curved banana-shaped valley is nearly flat along its floor,
  * making it hard for gradient-free methods and slow for gradient descent.
  *

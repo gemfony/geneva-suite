@@ -28,6 +28,8 @@
  ********************************************************************************/
 
 #include "geneva/oa/GStandardPSO2011.hpp"
+
+#include "hap/GRandomDistributionsT.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 
 #include <algorithm>
@@ -271,7 +273,7 @@ const std::vector<double> &GStandardPSO2011::localBest(std::size_t particle) con
  */
 // NOLINTNEXTLINE(readability-function-size) -- single coherent numeric kernel: the SPSO-2011 hypersphere update per particle (center-of-gravity G, sampling radius, uniform direction draw, in-ball sample x', velocity clamp/position update), each step consuming the previous step's output; splitting would scatter one textbook algorithm
 void GStandardPSO2011::updatePositions() {
-    std::normal_distribution<double> gauss(0., 1.);
+    Gem::Hap::GNormalDistributionT<double> gauss(0., 1.);
 
     for(std::size_t i = 0; i < settings_.swarm_size; ++i) {
         auto x = population().at(i)->internalFpValues(ActivityMode::ADAPTED);

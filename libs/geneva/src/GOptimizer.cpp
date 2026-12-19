@@ -676,7 +676,7 @@ void GOptimizer::fillPopulationFromContentCreator() {
 /**
  * @brief Runs the registered algorithms in sequence, threading the individuals from one algorithm to the next.
  *
- * Only the first algorithm honours the offset (checkpoint resume / user offset); subsequent algorithms
+ * Only the first algorithm honours the offset of a resumed checkpoint; subsequent algorithms
  * start at 0 (full iteration budget). Each algorithm is told how many iterations of the chain ran
  * before it (GOptimizationAlgorithmBase::setChainOffset()), so that it can count its iterations
  * through the chain.

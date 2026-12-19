@@ -93,7 +93,7 @@ enum class SolverFunction : Gem::Common::ENUMBASETYPE {
 
     /**
 	 * Generalized Rosenbrock function: f(x) = Σ[100(xᵢ₊₁-xᵢ²)²+(1-xᵢ)²].
-	 * Requires n ≥ 2. Global minimum: f=0 at x=(1,...,1). Domain: [-2, 2].
+	 * Requires n ≥ 2. Global minimum: f=0 at x=(1,...,1). Recommended domain: [-2, 2].
 	 * Unimodal for n≤3, strongly non-separable, with a narrow, curved banana-shaped
 	 * valley. The gradient along the valley floor is nearly zero, making gradient
 	 * descent slow and gradient-free methods prone to overshooting. A classic
@@ -124,7 +124,7 @@ enum class SolverFunction : Gem::Common::ENUMBASETYPE {
 
     /**
 	 * Schwefel function: f(x) = -1/n · Σ xᵢ·sin(√|xᵢ|).
-	 * Global minimum: f≈-418.9829/n at xᵢ≈420.9687. Recommended domain: [-500, 500].
+	 * Global minimum: f≈-418.9829 (for every n) at xᵢ≈420.9687. Recommended domain: [-500, 500].
 	 * NOTE: Geneva normalises by 1/n; the standard formulation does not.
 	 * Deceptive: the global optimum lies far from the origin and near the boundary
 	 * of the search space. Secondary optima cluster near the origin, attracting

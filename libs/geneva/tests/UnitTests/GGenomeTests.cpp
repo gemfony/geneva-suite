@@ -1176,6 +1176,35 @@ TEST_CASE("GGenome: setParameterValues with the wrong number of values throws", 
 }
 
 /******************************************************************************/
+// A value outside the bounds of its parameter is refused for every parameter type, an integer's
+// bounds included; guards against an out-of-range integer being stored without a word.
+TEST_CASE("GGenome: setParameterValues refuses a value outside its bounds", "[flat]") {
+    GGenomeBuilder b;
+    b.add<double>(1, Genome::Bounds{-10., 10.});
+    b.add<std::int32_t>(2, Genome::Bounds{-5, 5});
+    b.add<std::int32_t>(1, Genome::Unbounded<std::int32_t>{.init_range = {0, 3}});
+    GSphere ind;
+    ind.setGenome(b.build());
+
+    CHECK_THROWS_AS(
+        ind.setParameterValues<double>(std::vector<double>{10.5}),
+        Gem::Common::GException
+    );
+
+    // Both bounds of an integer are values it may take
+    ind.setParameterValues<std::int32_t>(std::vector<std::int32_t>{-5, 5, 1000});
+    CHECK(ind.parameterValues<std::int32_t>() == std::vector<std::int32_t>{-5, 5, 1000});
+    CHECK_THROWS_AS(
+        ind.setParameterValues<std::int32_t>(std::vector<std::int32_t>{6, 0, 0}),
+        Gem::Common::GException
+    );
+    CHECK_THROWS_AS(
+        ind.setParameterValues<std::int32_t>(std::vector<std::int32_t>{0, -6, 0}),
+        Gem::Common::GException
+    );
+}
+
+/******************************************************************************/
 // The size check counts the parameters of the activity mode written: the values of the active
 // parameters alone are accepted, not refused as the wrong number of values.
 TEST_CASE("GGenome: setParameterValues writes the parameters of its activity mode", "[flat]") {
