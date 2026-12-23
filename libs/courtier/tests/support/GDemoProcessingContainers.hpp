@@ -88,7 +88,7 @@ public:
     /** @brief The move constructor */
     GSimpleContainer(GSimpleContainer &&) noexcept = default;
     /** @brief The move assignment operator */
-    GSimpleContainer &operator=(GSimpleContainer &&) noexcept = default;
+    GSimpleContainer &operator=(GSimpleContainer &&) = default;
     /** @brief The destructor */
     ~GSimpleContainer() override = default;
 
@@ -148,7 +148,7 @@ public:
     GRandomNumberContainer &operator=(GRandomNumberContainer const &) = default;
 
     GRandomNumberContainer(GRandomNumberContainer &&) noexcept = default;
-    GRandomNumberContainer &operator=(GRandomNumberContainer &&) noexcept = default;
+    GRandomNumberContainer &operator=(GRandomNumberContainer &&) = default;
 
     /******************************************************************************************/
 
@@ -237,7 +237,7 @@ public:
     GFaultyContainer(const GFaultyContainer &) = default;
     GFaultyContainer &operator=(const GFaultyContainer &) = default;
     GFaultyContainer(GFaultyContainer &&) noexcept = default;
-    GFaultyContainer &operator=(GFaultyContainer &&) noexcept = default;
+    GFaultyContainer &operator=(GFaultyContainer &&) = default;
     ~GFaultyContainer() override = default;
 
     /**

@@ -345,6 +345,8 @@ private:
 
     /** @brief Refuses an algorithm object that carries individuals (they belong to GOptimizer) */
     static void refuseIndividualsIn_(OA::GOptimizationAlgorithmBase const &alg);
+    /** @brief Refuses a post-processor named for an algorithm of the chain that cannot work with it */
+    void refuseNamedPostProcessors_() const;
     /** @brief The provider of a mnemonic from oaFactoryStore(); an unknown mnemonic throws */
     static std::shared_ptr<Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>>
     provider_(std::string const &mnemonic);

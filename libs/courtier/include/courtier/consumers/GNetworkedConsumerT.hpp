@@ -1424,6 +1424,10 @@ private:
         setPendingCopy_locked(b, k, false);
         try {
             clone = this->clone_item_(b.items[k]);
+            if(clone) {
+                // A clone function of the user may build a fresh item, which knows no demand
+                setContentMayChange(*clone, contentMayChange(*b.items[k]));
+            }
         }
         catch(...) {
             failSlot_locked(

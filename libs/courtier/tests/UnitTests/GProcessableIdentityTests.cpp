@@ -57,6 +57,7 @@ namespace Gem::Tests {
 
 /******************************************************************************/
 /** @brief A work item with two results, set by its processing. */
+// NOLINTNEXTLINE(bugprone-exception-escape): an assignment, also from a temporary, may be refused
 class GTwoResultItem final : public GProcessingContainerT<GTwoResultItem, double> {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Weft::GAccess;
@@ -291,8 +292,7 @@ TEST_CASE(
     CHECK_THROWS_AS(a = restored, Gem::Common::GException);
     Gem::Weft::GBinaryIArchive again(oa.str());
     CHECK_THROWS_AS(again & Gem::Weft::makeNvp("item", a), Gem::Common::GException);
-    setContentMayChange(a, true); // has no effect now
-    CHECK_FALSE(contentMayChange(a));
+    CHECK_THROWS_AS(a = GTwoResultItem(), Gem::Common::GException); // from a temporary, too
 
     // A moved item stays begun, and under its demand
     GTwoResultItem moved(std::move(a));
@@ -300,6 +300,14 @@ TEST_CASE(
     CHECK_NOTHROW(moved.completeProcessing({1., 2.}));
     CHECK_NOTHROW(moved = restored);
     CHECK_FALSE(contentChanged(moved));
+
+    // Reading an archive into a begun item ends its processing, as an assignment does: the values
+    // it was begun with are gone
+    GTwoResultItem reread;
+    reread.beginProcessing();
+    Gem::Weft::GBinaryIArchive once_more(oa.str());
+    once_more &Gem::Weft::makeNvp("item", reread);
+    CHECK_THROWS_AS(reread.completeProcessing({1., 2.}), Gem::Common::GException);
 }
 
 /******************************************************************************/

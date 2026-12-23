@@ -899,6 +899,25 @@ TEST_CASE(
     CHECK(consumer.getLateReturns(ANONYMOUS).empty()); // a second drain yields nothing
 }
 
+// A clone function may build a fresh item instead of copying the marks of the original. Guards against
+// a client that then does not know the demand.
+TEST_CASE(
+    "courtier(checkout): the demand goes out with the copy a clone function makes",
+    "[courtier][content]"
+) {
+    GSimNetConsumer consumer;
+    consumer.setCloneFunction([](const item_ptr &src) {
+        auto fresh = std::make_unique<GFaultyContainer>(src->get_stored_number(), FaultMode::NONE);
+        fresh->setCorrelationId(src->correlationId());
+        return fresh;
+    });
+    keepLateReturns(consumer, /*capacity_factor*/ 2);
+    auto batch = makeBatch(3);
+    auto const slow = runAbandoningForever(consumer, batch, /*victims*/ {2}, ANONYMOUS, false);
+    REQUIRE(slow[0]);
+    CHECK_FALSE(contentMayChange(*slow[0]));
+}
+
 // Guards against a late return that still carries the demand of the submission it belonged to: a later
 // submitter that allows its items to change would find it refused.
 TEST_CASE(

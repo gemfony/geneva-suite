@@ -37,6 +37,7 @@
  */
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <atomic>
@@ -45,6 +46,8 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -58,6 +61,7 @@
 #include "common/GScopeExitT.hpp"
 #include "common/GSerializableFunctionObjectT.hpp"
 #include "common/testing/GCapturedLog.hpp"
+#include "courtier/GCommandContainerT.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/batch/GBatchConsumerT.hpp"
 #include "courtier/consumers/GPeerConsumerT.hpp"
@@ -385,22 +389,52 @@ TEST_CASE(
 
 /******************************************************************************/
 TEST_CASE("the successor of cgd does not inherit its demand", "[oa][content]") {
-    // The pre-processor ends cgd early; the evolutionary algorithm after it in the chain gets the
-    // same individuals, and there the pre-processor may change them.
+    // The post-processor is allowed for the evolutionary algorithm only, so cgd succeeds. The
+    // evolutionary algorithm evaluates inline: no consumer puts a demand of its own on the
+    // individuals, and one left over from cgd would refuse the post-processor.
     resetProcessorCalls();
     Gem::Geneva::GOptimizer go;
+    auto const post = std::make_shared<GHalvingPostProcessor>();
+    post->allowPostProcessingFor("ea");
     auto const ind = std::make_shared<GContentSphere>();
-    ind->registerPreProcessor(std::make_shared<GHalvingPreProcessor>());
+    ind->registerPostProcessor(post);
     go.push_back(ind);
     go.addAlgorithm(quietRun<OA::GConjugateGradientDescent>());
     auto const ea = quietRun<OA::GEvolutionaryAlgorithm>();
     ea->settings().population_size = 6;
     ea->settings().n_parents = 2;
+    ea->setInlineEvaluation(true);
     go.addAlgorithm(ea);
-    go.optimize();
-    REQUIRE(go.earlyEnds().size() == 1);
-    CHECK(processorCalls().wrote > 0);
-    CHECK_FALSE(ea->earlyEnd().has_value());
+    CHECK_NOTHROW(go.optimize());
+    CHECK(go.earlyEnds().empty());
+    CHECK(processorCalls().called > 0);
+    CHECK(processorCalls().wrote == processorCalls().called);
+}
+
+/******************************************************************************/
+TEST_CASE("a chain is refused before its first algorithm starts", "[oa][content]") {
+    // The post-processor is named for the last algorithm of the chain. Guards against a refusal
+    // that comes when the algorithms before it have run for hours.
+    forEachDemandingAlgorithm([]<typename algorithm_type> {
+        std::string const mnemonic(algorithm_type::oa_mnemonic);
+        INFO(mnemonic);
+        resetProcessorCalls();
+        auto const post = std::make_shared<GHalvingPostProcessor>();
+        post->allowPostProcessingFor("ea");
+        post->allowPostProcessingFor(mnemonic);
+        auto const ind = std::make_shared<GContentSphere>();
+        ind->registerPostProcessor(post);
+        Gem::Geneva::GOptimizer go;
+        go.push_back(std::make_shared<GContentSphere>()); // every seed is looked at
+        go.push_back(ind);
+        go.addAlgorithm(quietRun<OA::GEvolutionaryAlgorithm>());
+        go.addAlgorithm(quietRun<algorithm_type>());
+        CHECK_THROWS_WITH(
+            go.optimize(),
+            ContainsSubstring("allowPostProcessingFor") && ContainsSubstring(mnemonic)
+        );
+        CHECK(processorCalls().called == 0);
+    });
 }
 
 /******************************************************************************/
@@ -776,4 +810,127 @@ TEST_CASE("the demand holds on threads and in a batch and over the network", "[c
         Gem::Common::GScopeExitT const stop([&consumer] { consumer.stopServer(); });
         checkConsumer(consumer);
     }
+}
+
+/******************************************************************************/
+TEST_CASE(
+    "a change by a client's own item processor is refused or returned",
+    "[content][wire][processing]"
+) {
+    // A client may be given a function that processes its items in place of process(). Guards
+    // against one that changes the individual before or after it calls process(): the server would
+    // pair the results of the changed parameters with the old parameters.
+    using Frame = Gem::Courtier::GCommandContainerT<GGenome>;
+    using Gem::Courtier::ProcessingStatus;
+    auto const halve = [](GGenome &p) {
+        p.setParameterValues<double>(std::vector<double>{1., 2.});
+    };
+    bool const before = GENERATE(true, false);
+    INFO((before ? "before process()" : "after process()"));
+    Gem::Courtier::GItemProcessorT<GGenome> processor([before, halve](GGenome &p) {
+        if(before) {
+            halve(p);
+        }
+        p.process();
+        if(not before) {
+            halve(p);
+            p.process();
+        }
+    });
+    auto const processed = [&processor](bool may_change) {
+        auto item = std::make_unique<GContentSphere>();
+        setContentMayChange(*item, may_change);
+        Frame frame{Gem::Courtier::GFrameKind::WORK};
+        frame.setItem(std::move(item));
+        Gem::Courtier::processWorkFrame(frame, "content-tests", &processor);
+        return frame.releaseItem();
+    };
+
+    auto const refused = processed(false);
+    CHECK(refused->has_errors());
+    CHECK(refused->storedErrorDescriptions().contains("in its processing is refused"));
+    CHECK(refused->parameterValues<double>() == std::vector<double>{2., 2.});
+    CHECK_FALSE(returnsWhole(*refused));
+
+    auto const changed = processed(true);
+    CHECK(changed->is_processed());
+    CHECK(changed->rawFitness(0) == 5.);
+    CHECK(returnsWhole(*changed));
+    // The call is over: the item is not in processing any more
+    setContentMayChange(*changed, false);
+    CHECK_NOTHROW(halve(*changed));
+}
+
+/******************************************************************************/
+namespace Gem::Tests {
+
+/** A consumer that begins the processing of its items and then fails */
+class GBeginningConsumer final : public Gem::Courtier::GBaseConsumerT<GGenome> {
+    void dispatch_(
+        std::span<item_ptr> items,
+        const Gem::Courtier::GSubmissionPolicy & /*policy*/,
+        std::span<Gem::Courtier::GSlotReport> /*reports*/
+    ) override {
+        for(auto const &item : items) {
+            item->beginProcessing();
+        }
+        throw std::runtime_error("the consumer fails");
+    }
+};
+
+/** A sphere whose random initialization changes a member of its own before the parameters */
+class GOwnRandomInit final : public Genome::GGenomeT<GOwnRandomInit> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "ContentTestsOwnRandomInit";
+
+    GOwnRandomInit() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(2, Genome::Bounds{-10., 10.}).init(2.);
+        this->setGenome(b.build());
+    }
+    bool own_changed = false; ///< transient: what the test looks at
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        return {this->parameterValues<double>()[0]};
+    }
+    bool randomInit_(ActivityMode am) override {
+        own_changed = true;
+        return GGenome::randomInit_(am);
+    }
+};
+
+} // namespace Gem::Tests
+
+TEST_CASE("the demand reaches and leaves an item that is begun", "[content][processing]") {
+    auto policy = Gem::Courtier::GSubmissionPolicy::allValues();
+    policy.content_may_change = false;
+    std::vector<std::unique_ptr<GGenome>> items;
+    items.push_back(std::make_unique<GContentSphere>());
+
+    SECTION("begun before the submission") {
+        items[0]->registerPostProcessor(std::make_shared<GHalvingPostProcessor>());
+        items[0]->beginProcessing();
+        Gem::Courtier::GStdThreadConsumerT<GGenome> consumer;
+        auto const outcome = consumer.processBatch(items, policy);
+        CHECK(outcome.slots[0].state == Gem::Courtier::SlotState::ERROR_REPORTED);
+        CHECK(items[0]->parameterValues<double>() == std::vector<double>{2., 2.});
+    }
+    SECTION("still begun when the submission ends") {
+        GBeginningConsumer consumer;
+        CHECK_THROWS(consumer.processBatch(items, policy));
+    }
+    CHECK(contentMayChange(*items[0]));
+}
+
+/******************************************************************************/
+TEST_CASE("an override of randomInit_ is not reached under the demand", "[content][processing]") {
+    GOwnRandomInit item;
+    item.registerPreProcessor(std::make_shared<GCallingProcessor>([](GGenome &p) {
+        p.randomInit(ActivityMode::ALL);
+    }));
+    setContentMayChange(item, false);
+    CHECK_THROWS_AS(item.process(), Gem::Courtier::GProcessingException);
+    CHECK_FALSE(item.own_changed);
 }

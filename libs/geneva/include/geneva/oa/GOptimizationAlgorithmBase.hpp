@@ -1066,7 +1066,8 @@ protected:
      * gradient descent, a simplex, a scan), so that no pre- or post-processor may change the
      * individuals it submits (GSubmissionPolicy::content_may_change of its submissions, whatever the
      * settings say). A post-processor that is allowed for this algorithm by name
-     * (GPostProcessorBaseT::allowPostProcessingFor()) is refused at the start of the run; one allowed
+     * (GPostProcessorBaseT::allowPostProcessingFor()) is refused before a run starts, that of a whole
+     * chain included (refuseNamedPostProcessor_()); one allowed
      * for all algorithms does not run under it. An evaluation whose pre-processor tries to change the
      * individual fails. Default: false.
      * @return true if its items may not change
@@ -1075,6 +1076,17 @@ protected:
         return false;
     }
 
+private:
+    /**
+     * @brief Refuses an individual whose post-processor is allowed by name for this algorithm, if the
+     * individuals of this algorithm may not change (demandsUnchangedItems_()). The algorithm asks at
+     * the start of its run, and GOptimizer for every algorithm of its chain before the first starts.
+     * @param ind An individual the algorithm is to work with
+     * @throws GException naming the post-processor and the algorithm
+     */
+    void refuseNamedPostProcessor_(const Genome::GGenome &ind) const;
+
+protected:
     /**
      * @brief Whether this algorithm leaves a slot without an evaluated individual as a gap instead
      * of having it repaired (repairSlots_()): a parameter scan, whose

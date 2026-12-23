@@ -64,7 +64,6 @@ Gem::Courtier::GProcessable: protected void beginProcessingLifecycle_(std::strin
 Gem::Courtier::GProcessable: protected void force_set_error(const std::string&)
 Gem::Courtier::GProcessable: public CORRELATION_ID_TYPE correlationId() const noexcept
 Gem::Courtier::GProcessable: public DispatchState dispatchState() const noexcept
-Gem::Courtier::GProcessable: public GProcessable& operator=(GProcessable&&) noexcept=default
 Gem::Courtier::GProcessable: public GProcessable& operator=(const GProcessable&) =default
 Gem::Courtier::GProcessable: public GProcessable() =default
 Gem::Courtier::GProcessable: public GProcessable(GProcessable&&) noexcept=default
@@ -109,7 +108,6 @@ Gem::Courtier::GTypedProcessableT: protected void setNumberOfResults(std::size_t
 Gem::Courtier::GTypedProcessableT: protected void setNumberOfResults(std::size_t, processing_result_type const&)
 Gem::Courtier::GTypedProcessableT: protected void setStoredResults(const std::vector<processing_result_type>&)
 Gem::Courtier::GTypedProcessableT: public GTypedProcessableT& operator=(GTypedProcessableT const&)
-Gem::Courtier::GTypedProcessableT: public GTypedProcessableT& operator=(GTypedProcessableT&&) noexcept=default
 Gem::Courtier::GTypedProcessableT: public GTypedProcessableT(GTypedProcessableT const&)
 Gem::Courtier::GTypedProcessableT: public GTypedProcessableT(GTypedProcessableT&&) noexcept=default
 Gem::Courtier::GTypedProcessableT: public bool mayBePostProcessed() const noexcept

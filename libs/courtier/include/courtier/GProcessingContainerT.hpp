@@ -73,6 +73,7 @@ namespace Gem::Courtier {
  */
 template <typename processable_type, typename processing_result_type>
     requires (!std::is_void_v<processing_result_type>)
+// NOLINTNEXTLINE(cppcoreguidelines-special-member-functions): no move assignment, on purpose
 class GProcessingContainerT : public GTypedProcessableT<processable_type, processing_result_type> {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Weft::GAccess;
@@ -106,11 +107,10 @@ public:
 
     /***************************************************************************/
     // Copy and move: the typed half copies its member list (deep-cloning the processors) and
-    // moves member-wise; this class adds no data. The class is abstract (process_() is pure).
+    // moves member-wise at construction (it has no move assignment); this class adds no data. The class is abstract (process_() is pure).
     GProcessingContainerT(GProcessingContainerT const &) = default;
     GProcessingContainerT(GProcessingContainerT &&) noexcept = default;
     GProcessingContainerT &operator=(GProcessingContainerT const &) = default;
-    GProcessingContainerT &operator=(GProcessingContainerT &&) noexcept = default;
     ~GProcessingContainerT() override = default;
 
     /***************************************************************************/
