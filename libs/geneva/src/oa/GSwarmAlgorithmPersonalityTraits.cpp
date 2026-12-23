@@ -90,53 +90,6 @@ GSwarmAlgorithmPersonalityTraits::operator=(const GSwarmAlgorithmPersonalityTrai
 
 /******************************************************************************/
 /**
- * @brief Sets the no_position_update_ flag to true
- */
-void GSwarmAlgorithmPersonalityTraits::setNoPositionUpdate() {
-    no_position_update_ = true;
-}
-
-/* ----------------------------------------------------------------------------------
- * Tested in GPersonalityTraitsTests.cpp (geneva's unit tests)
- * ----------------------------------------------------------------------------------
- */
-
-/******************************************************************************/
-/**
- * @brief Retrieves the current value of the no_position_update_ flag
- *
- * @return The current value of the no_position_update_ flag
- */
-bool GSwarmAlgorithmPersonalityTraits::noPositionUpdate() const {
-    return no_position_update_;
-}
-
-/* ----------------------------------------------------------------------------------
- * Tested in GPersonalityTraitsTests.cpp (geneva's unit tests)
- * ----------------------------------------------------------------------------------
- */
-
-/******************************************************************************/
-/**
- * @brief Retrieves and resets the current value of the no_position_update_ flag
- *
- * @return The value of the no_position_update_ flag at the time the function was called
- */
-bool GSwarmAlgorithmPersonalityTraits::checkNoPositionUpdateAndReset() {
-    bool const current = no_position_update_;
-    if(no_position_update_) {
-        no_position_update_ = false;
-    }
-    return current;
-}
-
-/* ----------------------------------------------------------------------------------
- * Tested in GPersonalityTraitsTests.cpp (geneva's unit tests)
- * ----------------------------------------------------------------------------------
- */
-
-/******************************************************************************/
-/**
  * @brief Registers a new personal best of the individual: the stored best becomes a copy of @p p
  * and p's quality is recorded. The copy is loaded into the stored best in place when there is one
  * of the same type, and is a clone otherwise. It carries no OA scratch (personality), so bests

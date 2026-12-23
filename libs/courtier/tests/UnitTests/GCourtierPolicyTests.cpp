@@ -359,23 +359,6 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// The mark of a substitute is the submitter's; a new submission clears it.
-
-TEST_CASE(
-    "courtier: a slot marked as a substitute is one no longer once it is submitted again",
-    "[courtier][policy][substitute]"
-) {
-    LocalFixture f;
-    auto batch = makeBatch(4);
-    markAsSubstitute(*batch[2], true);
-    batch[2]->setSubstitutable(false);
-
-    CHECK_FALSE(f.workOn(batch, GSubmissionPolicy::allValues()).anyUnresolved());
-
-    CHECK(std::ranges::none_of(batch, [](const item_ptr &p) { return p->isSubstitute(); }));
-    CHECK_FALSE(batch[2]->isSubstitutable()); // the submitter's mark stays until it is set again
-}
-
 namespace {
 
 /**
@@ -576,7 +559,6 @@ TEST_CASE(
     for(std::size_t i = 0; i < batch.size(); ++i) {
         CHECK(batch[i]->is_processed());
         CHECK(batch[i]->evaluations() == ((i == 1 || i == 4) ? 2U : 1U));
-        CHECK_FALSE(batch[i]->isSubstitute());
     }
     CHECK(batch[0].get() == addresses[0]);
     CHECK(batch[2].get() == addresses[1]);

@@ -46,6 +46,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <memory>
 #include <set>
@@ -57,6 +58,7 @@
 #include <vector>
 
 #include "GDemoProcessingContainers.hpp"
+#include "GSimNetTestSupport.hpp"
 #include "common/GCommonEnums.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
@@ -67,6 +69,7 @@
 #include "courtier/batch/GBatchConsumerProviderT.hpp"
 #include "courtier/batch/GBatchConsumerT.hpp"
 #include "courtier/batch/GCUDABackendT.hpp" // the launch decisions, which need no device
+#include "courtier/consumers/GStdThreadConsumerT.hpp"
 
 using Gem::Courtier::FaultMode;
 using Gem::Courtier::GFaultyContainer;
@@ -988,4 +991,128 @@ TEST_CASE(
         std::vector<item_ptr> batch = makeBatch(3, 5);
         CHECK_THAT(failureOf(consumer, batch), ContainsSubstring("the device was busy"));
     }
+}
+
+/******************************************************************************/
+// The contract of GBaseConsumerT::dispatch_(), for every kind of consumer: a new one joins the list.
+
+namespace {
+
+/** @brief What a test sees of the slots of a batch: the item, its number and how it stands */
+using slots_type = std::vector<std::tuple<const GFaultyContainer *, std::size_t, ProcessingStatus>>;
+
+/** @brief @param items A batch @return What its slots hold now */
+slots_type slotsOf(std::span<const item_ptr> items) {
+    slots_type slots;
+    for(const item_ptr &item : items) {
+        slots.emplace_back(item.get(), item->get_stored_number(), item->processingStatus());
+    }
+    return slots;
+}
+
+/** @brief A consumer for the test of the contract */
+struct ConsumerCase {
+    std::string name;
+    std::shared_ptr<Gem::Courtier::GBaseConsumerT<GFaultyContainer>> consumer;
+    unsigned int evaluation_ms = 0;               ///< How long an evaluation takes
+    std::function<void()> result_arrives = [] {}; ///< A result comes while the submitter repairs
+    std::size_t n_late = 0;                       ///< The late returns it leaves
+};
+
+/**
+ * @brief Submits four items, of which one fails and others still run when the wait ends, and
+ * checks that nothing changes in the batch while the submitter repairs it
+ * @param c The consumer
+ */
+void checkRangeIsTheSubmitters(const ConsumerCase &c) {
+    CAPTURE(c.name);
+    std::vector<item_ptr> batch;
+    batch.reserve(4);
+    for(std::size_t i = 0; i < 4; ++i) {
+        batch.push_back(
+            i == 1 ? std::make_unique<GFaultyContainer>(i, FaultMode::THROW_PROCESSING)
+                   : std::make_unique<GFaultyContainer>(i, FaultMode::SLEEP, c.evaluation_ms)
+        );
+    }
+    auto policy = Gem::Courtier::waitForAll();
+    policy.keep_late_returns = true;
+    policy.wait_end.deadline = std::chrono::steady_clock::now() + 500ms;
+    std::size_t n_calls = 0;
+    c.consumer->processBatch(
+        std::span(batch),
+        policy,
+        [&](std::span<item_ptr> items, const Gem::Courtier::GBatchOutcome &, bool) {
+            ++n_calls;
+            const slots_type before = slotsOf(items);
+            c.result_arrives();
+            std::this_thread::sleep_for(500ms); // an evaluation left behind would end meanwhile
+            CHECK(slotsOf(items) == before);
+        }
+    );
+    CHECK(n_calls == 1);
+    const auto late = c.consumer->getLateReturns({0, 0});
+    CHECK(late.size() == c.n_late);
+    for(const item_ptr &item : late) {
+        CHECK(item->is_processed());
+        CHECK(std::ranges::find(batch, item) == batch.end());
+    }
+}
+
+} // anonymous namespace
+
+TEST_CASE(
+    "courtier(repair): a batch belongs to its submitter while it repairs it",
+    "[courtier][repair]"
+) {
+    // Guards against a consumer whose dispatch round returns while one of its threads, or a client,
+    // still writes into the batch
+    checkRangeIsTheSubmitters(
+        {.name = "thread pool",
+         .consumer = std::make_shared<Gem::Courtier::GStdThreadConsumerT<GFaultyContainer>>(
+             Gem::Courtier::GStdThreadConsumerConfig{.n_threads = 2}
+         ),
+         .evaluation_ms = 800} // it runs when the wait ends
+    );
+    checkRangeIsTheSubmitters(
+        {.name = "batch",
+         .consumer = std::make_shared<GBatchConsumerT<GFaultyContainer, double>>(
+             std::make_unique<GSelectiveMarshaller>(/* missing */ 1),
+             std::make_unique<GLoggingBackend>()
+         )}
+    );
+
+    // Clients that return all but one item in time, and that one while the submitter repairs
+    auto const networked = std::make_shared<Gem::Courtier::Tests::GSimNetConsumer>();
+    item_ptr slow;
+    std::jthread clients([&networked, &slow] {
+        for(std::size_t i = 0; i < 4; ++i) {
+            auto p = Gem::Courtier::Tests::checkoutWithin(*networked);
+            if(not p) {
+                return;
+            }
+            if(p->get_stored_number() == 2) {
+                slow = std::move(p);
+                continue;
+            }
+            try {
+                p->process();
+            }
+            catch(const Gem::Courtier::GProcessingException &) {
+                static_cast<void>(p->has_errors()); // recorded on the item, which goes back
+            }
+            networked->checkin(std::move(p));
+        }
+    });
+    checkRangeIsTheSubmitters(
+        {.name = "networked",
+         .consumer = networked,
+         .result_arrives =
+             [&] {
+                 clients.join();
+                 REQUIRE(slow);
+                 slow->process();
+                 networked->checkin(std::move(slow));
+             },
+         .n_late = 1}
+    );
 }

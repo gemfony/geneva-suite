@@ -150,12 +150,9 @@ private:
         );
     }
 
-    /** @brief Evaluates what is due; a failed child may be replaced, an errored parent not */
+    /** @brief Evaluates what is due; the base class repairs the slot of a failed child */
     void evaluatePopulation_() override {
         auto const [first, last] = this->getEvaluationRange_();
-        for(std::size_t i = first; i < last; ++i) {
-            population().at(i)->setSubstitutable(i >= this->nParents());
-        }
         (void)this->workOnPopulation(first, last);
         this->fixAfterJobSubmission();
     }

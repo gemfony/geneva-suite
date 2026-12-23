@@ -153,6 +153,12 @@ struct GSubmissionPolicy {
      */
     bool content_may_change = true;
     /**
+     * In how many rounds items that the submitter's repair callable marked due are evaluated
+     * (GBaseConsumerT::processBatch(); 0: none, the callable can only fill slots). No effect
+     * without a callable. Set by the producer for its submissions, not by a user.
+     */
+    std::size_t max_repair_rounds = 3;
+    /**
      * The submitter: return times and late returns are kept per submitter. Set by the producer
      * for its submissions, not by a user; {0, 0} is the anonymous submitter.
      */
@@ -185,6 +191,7 @@ struct GSubmissionPolicy {
             .max_failed_retries = 0,
             .keep_late_returns = false,
             .content_may_change = true,
+            .max_repair_rounds = 3,
             .submitter = {0, 0},
             .wait_end = {}
         };
@@ -210,6 +217,7 @@ struct GSubmissionPolicy {
             .max_failed_retries = 0,
             .keep_late_returns = true,
             .content_may_change = true,
+            .max_repair_rounds = 3,
             .submitter = {0, 0},
             .wait_end = {}
         };
@@ -344,7 +352,7 @@ struct GSubmissionPolicy {
 
     /**
      * @brief Serializes the policy, each setting under its key (not what the producer sets for its
-     * submissions: content_may_change, the submitter, the wait end)
+     * submissions: content_may_change, max_repair_rounds, the submitter, the wait end)
      * @param ar The archive
      */
     template <typename archive_type>

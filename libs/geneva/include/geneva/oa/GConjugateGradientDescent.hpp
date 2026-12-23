@@ -99,7 +99,10 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
     std::size_t n_starting_points = 1;
     /// The size of the difference-quotient step, in per mill of the value range (in ]0, 1000])
     double finite_step = 0.001;
-    /// The size of the initial trial step along the search direction, in per mill (in ]0, 1000])
+    /**
+     * The size of the first step of a descent: the largest change of a parameter, in per mill of its
+     * value range (in ]0, 1000])
+     */
     double step_size = 0.1;
     /// The search-direction rule (STEEPEST_DESCENT: steepest descent)
     GradientMethod gradient_method = GradientMethod::CONJUGATE_PR_PLUS;
@@ -129,13 +132,16 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
                     &S::finite_step,
                     "The size of the adjustment in the difference quotient,\n"
                     "specified in per mill of the allowed or expected value\n"
-                    "range of a parameter"
+                    "range of a parameter. It must be large enough for the change of\n"
+                    "the function to exceed its noise, if it has any"
                 ),
                 setting(
                     "step_size",
                     &S::step_size,
-                    "The size of the INITIAL trial step along the search direction\n"
-                    "(in per mill of the value range); the line search then refines it"
+                    "The size of the FIRST step of a descent: the largest change of a parameter\n"
+                    "in the first trial, in per mill of its value range. The line search tries\n"
+                    "longer and shorter steps, and later steps start from the length of the step\n"
+                    "before (L-BFGS: from length 1). It is used again after a step that failed"
                 ),
                 setting(
                     "gradient_method",
@@ -201,7 +207,27 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
  *   g_{k,j} = \frac{f(\mathbf{x}_k + h_j\mathbf{e}_j) - f(\mathbf{x}_k - h_j\mathbf{e}_j)}{2 h_j},
  * \f]
  * where the probe size \f$ h_j \f$ is the configured finite step taken as a fraction of the parameter's
- * value range (so every coordinate is probed on its own scale).
+ * value range (so every coordinate is probed on its own scale). A probe never leaves the bounds of its
+ * parameter: near one, a forward difference is taken inward and a central one over the part inside.
+ *
+ * @par What it is made for
+ * Smooth functions. Where the value carries noise, the quotient over the default probe size is mostly
+ * noise: finite_step must then be large enough for the change of the function over a probe to exceed
+ * the noise. A function with kinks (absolute values, maxima of several terms) has no gradient where
+ * it matters most, and a descent can end at a kink far from the minimum; Nelder-Mead (mnemonic "nm")
+ * needs no gradient.
+ *
+ * @par Bounds and invalid regions
+ * A trial step stops at the bound of a bounded parameter. A parameter that is at its bound and would
+ * descend out of its range is held for the iteration: its component of the gradient and of the
+ * direction is 0, and the others descend as if it were a constant (the projected gradient with a set
+ * of held parameters, after D. P. Bertsekas, "Projected Newton methods for optimization problems with
+ * simple constraints", SIAM J. Control and Optimization 20, 1982). Which ones are held is decided anew
+ * in every iteration; when it changes, the descent begins anew. A parameter whose probe lies in an
+ * invalid region (its value is not finite or the worst case) is held in the same way; with central
+ * differences it is probed on the valid side and held only if the descent leads to the invalid one.
+ * The descent therefore stops at a constraint that ties several parameters together and does not
+ * follow it.
  *
  * @par Search direction
  * The new search direction \f$ \mathbf{d}_k \f$ is built from the gradient and the previous direction
@@ -233,15 +259,23 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
  * without ever forming \f$ H_k \f$, using the initial scaling
  * \f$ \gamma = (\mathbf{s}^{\!\top}\mathbf{y})/(\mathbf{y}^{\!\top}\mathbf{y}) \f$ from the newest pair
  * (\f$ \gamma=1 \f$ when no pair is available, i.e. plain steepest descent).
+ * The periodic restart of the conjugate directions does not apply to it: the history is bounded by
+ * \f$ m \f$ pairs, and a pair is taken only if \f$ \mathbf{s}_i^{\!\top}\mathbf{y}_i>0 \f$. It is
+ * dropped only after a search without a step.
  *
  * @par Step and batch model
  * A descent safeguard forces \f$ \mathbf{d}_k=-\mathbf{g}_k \f$ whenever a stale direction fails
  * \f$ \mathbf{g}_k^{\!\top}\mathbf{d}_k<0 \f$, after which the next point is
  * \f$ \mathbf{x}_{k+1}=\mathbf{x}_k+\lambda\,\mathbf{d}_k \f$. The step length \f$ \lambda \f$ comes
- * from a backtracking line search under the Armijo sufficient-decrease condition (GLineSearch): its
- * first trial step is step_size / finite_step times the difference-quotient step, and each round
- * evaluates several shorter trial steps at once, as one batch through the algorithm's consumer, which
- * fits Geneva's batch evaluation model. A starting point for which no trial step decreases the
+ * from a line search under the Armijo sufficient-decrease condition (GLineSearch), which evaluates
+ * several trial lengths at once, as one batch through the algorithm's consumer, takes the lowest
+ * trial and refines it once. The lengths are tried around an expected one. In the first iteration,
+ * and after a search without a step, that is the length whose largest change of a parameter is
+ * step_size per mill of its range; later it is the length that promises the same first-order change
+ * as the step before, \f$ \lambda_{k-1}\,\mathbf{g}_{k-1}^{\!\top}\mathbf{d}_{k-1} /
+ * \mathbf{g}_k^{\!\top}\mathbf{d}_k \f$, and 1 for an L-BFGS direction built from curvature pairs.
+ * The path of a descent therefore depends neither on the scale of the function value nor on the unit
+ * of a parameter whose range is scaled with it. A starting point for which no trial step decreases the
  * objective enough stays where it is. Only difference quotients of the objective are used; no analytic
  * gradient is required. The parameter errors at the minimum are the work of the algorithm
  * GErrorEstimation (mnemonic "errors"), run after this one.
@@ -351,14 +385,31 @@ protected:
     computeProxyGradient_(std::size_t starting_point, double parent_fitness) const;
 
     /**
+     * @brief The options of a line search: the first length to try and the limits of the length
+     */
+    GLineSearchOptions lineSearchOptions_(
+        Genome::GAuxiliaryStore const &cg_scratch,
+        const std::vector<double> &direction,
+        double g_dot_d,
+        std::vector<Genome::Bounds<double>> const &limits
+    ) const;
+
+    /** @brief Decides which parameters are held in this iteration, at a bound or without a quotient */
+    static std::vector<bool> holdParameters_(
+        Genome::GAuxiliaryStore &cg_scratch,
+        const std::vector<double> &x,
+        std::vector<Genome::Bounds<double>> const &limits,
+        std::vector<double> &gradient
+    );
+
+    /**
      * @brief Builds the L-BFGS quasi-Newton direction -H_k g_k, updating the curvature history
      */
     std::vector<double> lbfgsDirection_(
         Genome::GAuxiliaryStore &cg_scratch,
         const std::vector<double> &parm_vec,
         const std::vector<double> &gradient,
-        bool history_valid,
-        bool periodic_restart
+        bool history_valid
     ) const;
 
     /**
@@ -404,6 +455,9 @@ private:
     [[nodiscard]] double finiteStep() const {
         return settings_.finite_step / 1000.;
     }
+    /** @brief The step of a probe of a difference quotient, inside the limits of its parameter */
+    [[nodiscard]] double
+    probeStep_(double x, Genome::Bounds<double> const &limits, std::size_t probe) const;
     /** @brief The population position of a forward probe (its backward probe follows it) */
     [[nodiscard]] std::size_t
     probePosition_(std::size_t starting_point, std::size_t direction) const;
@@ -418,10 +472,11 @@ private:
     std::size_t n_fp_parms_first_ =
         0; ///< The amount of active floating point values per individual
 
-    // The per-starting-point conjugate-gradient memory (g_{k-1} / d_{k-1} / history-valid flag)
-    // lives on the OA scratch of each starting point's central individual slot, as POD blocks keyed
-    // AUX_KEY_CGD_PREV_GRADIENT / _PREV_DIRECTION / _HISTORY_VALID (see GConjugateGradientDescent.cpp).
-    // It remains transient (recomputed during optimization, neither serialized nor restored).
+    // The per-starting-point conjugate-gradient memory (g_{k-1}, d_{k-1} and the length of
+    // that step) lives on the OA scratch of each starting point's central individual slot, as POD blocks
+    // keyed AUX_KEY_CGD_PREV_GRADIENT / _PREV_DIRECTION / _PREV_LENGTH (see
+    // GConjugateGradientDescent.cpp). A checkpoint holds it with the individual, so that a resumed
+    // run goes on as an uninterrupted one.
 
     settings_type settings_; ///< The settings of this algorithm
 };

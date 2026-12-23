@@ -739,7 +739,7 @@ TEST_CASE("MPI transport: a listener that never starts announces the end", "[cou
 /******************************************************************************/
 /**
  * A result longer than the client's MPI end can carry is returned as failed (the item comes back
- * flagged and the policy refills its slot), and the client keeps its connection: handed to the end,
+ * flagged), and the client keeps its connection: handed to the end,
  * it would end the connection. Rank 1's end carries at most 2000 bytes, an item of 1000 numbers
  * about 8000; rank 2 serves normally.
  */

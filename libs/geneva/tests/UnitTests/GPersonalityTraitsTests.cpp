@@ -29,7 +29,7 @@
 
 /**
  * Tests of the algorithms' personality traits through their public interface: the parent/child state
- * and population position of the parent/child traits, and the swarm traits' flags.
+ * and population position of the parent/child traits, and the swarm traits' neighborhood.
  */
 
 #include <catch2/catch_test_macros.hpp>
@@ -139,24 +139,6 @@ TEST_CASE("GParentChildPersonalityTraits: reading an unset parent id throws", "[
 }
 
 /******************************************************************************/
-
-TEST_CASE(
-    "GSwarmAlgorithmPersonalityTraits: the no-position-update flag is set and reset",
-    "[geneva][traits]"
-) {
-    OA::GSwarmAlgorithmPersonalityTraits p_test;
-
-    CHECK_NOTHROW(p_test.setNoPositionUpdate());
-    CHECK(p_test.noPositionUpdate() == true);
-
-    // Reading resets the flag
-    CHECK(p_test.checkNoPositionUpdateAndReset() == true);
-    CHECK(p_test.noPositionUpdate() == false);
-
-    // Read again: "false" stays
-    CHECK(p_test.checkNoPositionUpdateAndReset() == false);
-    CHECK(p_test.noPositionUpdate() == false);
-}
 
 TEST_CASE(
     "GSwarmAlgorithmPersonalityTraits: the neighborhood can be set and read",

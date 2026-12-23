@@ -339,7 +339,8 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
  * chain's proposal slot, the population is submitted to the one process consumer
  * (which evaluates the proposals; a current point is unchanged and keeps its result), and the
  * generalized acceptance rule then (conditionally)
- * copies the proposal into the current slot.
+ * copies the proposal into the current slot. A proposal whose evaluation fails is replaced by the
+ * chain's own current point (repairSlots_()), so a failure never moves a chain.
  *
  * \par Reuse of Geneva facilities
  * Candidate parameters are read and written through the standard flat genome FP
@@ -468,6 +469,19 @@ private:
     Fitness cycleLogic_() override;
     /** @brief Triggers fitness calculation of the relevant individuals via the one process consumer */
     void evaluatePopulation_() override;
+
+    /**
+     * @brief Repairs the slots without a result from their own chain: a failed proposal becomes a
+     * copy of the chain's current point, so that the acceptance rule leaves the chain where it is and
+     * its clock advances as after a rejection. A current point is evaluated in the first iteration
+     * only; one that fails there is drawn anew, and a failed proposal of its chain waits for it.
+     * What is left in the last call is the default's.
+     */
+    void repairSlots_(
+        std::span<std::unique_ptr<Genome::GGenome>> items,
+        const Gem::Courtier::GBatchOutcome &outcome,
+        bool more_rounds
+    ) override;
 
     /**
      * @brief The evaluations of the next iteration: in the first one both slots of every chain

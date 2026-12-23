@@ -438,6 +438,17 @@ private:
     /** @brief Triggers fitness calculation of the relevant individuals via the one process consumer */
     void evaluatePopulation_() override;
 
+    /**
+     * @brief Draws a failed seed anew: the archive needs k seeds, and copies would narrow the kernels
+     * sampled around them. The slot of a failed ant, and of a seed after the last round, gets the
+     * default's copy; such an ant does not enter the archive (updateArchive()).
+     */
+    void repairSlots_(
+        std::span<std::unique_ptr<Genome::GGenome>> items,
+        const Gem::Courtier::GBatchOutcome &outcome,
+        bool more_rounds
+    ) override;
+
     /** @brief Retrieves the number of processable items for the current iteration */
     std::size_t getNProcessableItems_() const override;
 
@@ -479,6 +490,9 @@ private:
 
     /// transient: the roulette wheel over the archive ranks (probabilities p_l), built from k and q in init()
     std::discrete_distribution<std::size_t> archive_choice_;
+
+    /// transient: the outcome of the iteration's submission, which says whose slots were filled
+    Gem::Courtier::GBatchOutcome outcome_;
 
     settings_type settings_; ///< The settings of this algorithm
 };

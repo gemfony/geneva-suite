@@ -415,9 +415,43 @@ void GGeneralizedSimulatedAnnealing::applyAcceptance() {
  */
 void GGeneralizedSimulatedAnnealing::evaluatePopulation_() {
     // Only the proposals changed, so only they are evaluated; a current point keeps its result. A
-    // failed proposal comes back refilled with a marked substitute, a copy of another proposal;
-    // when every proposal fails, the algorithm ends early.
+    // failed proposal comes back as its chain's current point (repairSlots_()); when every proposal
+    // fails, the algorithm ends early.
     this->workOnPopulation(0, this->size());
+}
+
+/******************************************************************************/
+/**
+ * Repairs the slots without a result from their own chain (see the header).
+ *
+ * @param items The whole population, as evaluatePopulation_() submits it
+ * @param outcome The outcome of the submission so far
+ * @param more_rounds Whether an individual marked due will be evaluated
+ */
+void GGeneralizedSimulatedAnnealing::repairSlots_(
+    std::span<std::unique_ptr<Genome::GGenome>> items,
+    const Gem::Courtier::GBatchOutcome &outcome,
+    bool more_rounds
+) {
+    std::size_t n_drawn = 0;
+    for(std::size_t c = 0; c < settings_.n_chains; ++c) {
+        auto &current = items[currentPos(c)];
+        if(outcome.slots[currentPos(c)].unresolved()) {
+            n_drawn += more_rounds && current->randomInit(ActivityMode::ADAPTED) ? 1 : 0;
+        }
+        else if(outcome.slots[proposalPos(c)].unresolved()) {
+            fillSlot_(items[proposalPos(c)], *current);
+        }
+    }
+    if(n_drawn > 0) {
+        GEM_LOGGER << "The start points of " << n_drawn << " of " << settings_.n_chains
+                   << " chains of the algorithm " << this->algorithmMnemonic()
+                   << " have no result; they are drawn anew" << '\n'
+                   << GEM_WARNING;
+    }
+    if(not more_rounds) {
+        GOptimizationAlgorithmBase::repairSlots_(items, outcome, more_rounds);
+    }
 }
 
 /******************************************************************************/

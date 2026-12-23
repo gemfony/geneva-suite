@@ -347,10 +347,9 @@ GHesseErrorOptions GErrorEstimation::hesseOptions_(const Genome::GGenome &centre
     opts.contour_pairs = settings_.contourIndexPairs();
     opts.contour_levels = settings_.contour_levels;
     opts.contour_points = settings_.contour_points;
-    constexpr double INF = std::numeric_limits<double>::infinity();
-    for(const auto &bounds : centre.fpBounds(ActivityMode::ADAPTED)) {
-        opts.lower.push_back(bounds ? -0.5 : -INF);
-        opts.upper.push_back(bounds ? std::nextafter(0.5, 0.) : INF);
+    for(const auto &limits : internalFpLimits(centre, ActivityMode::ADAPTED)) {
+        opts.lower.push_back(limits.lower);
+        opts.upper.push_back(limits.upper);
     }
     return opts;
 }

@@ -297,7 +297,7 @@ TEST_CASE(
         );
     }
     GStdThreadConsumerT<GFaultyContainer> consumer(GStdThreadConsumerConfig{.n_threads = 2});
-    // One failed attempt, then the slot is refilled with a clone of a survivor
+    // One failed attempt, which the outcome reports
     consumer.processBatch(
         std::span<std::unique_ptr<GFaultyContainer>>(batch.data(), batch.size()),
         Gem::Courtier::waitForAll()

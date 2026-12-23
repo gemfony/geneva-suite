@@ -31,7 +31,7 @@
  * @file
  * An evolutionary algorithm over a networked consumer (the server's shell GPeerConsumerT on the
  * in-process transport of courtier's tests) whose returns are lost: a return a copy repairs, one
- * left outstanding and replaced by a substitute, one outstanding for a parent (replaced as well),
+ * left outstanding whose slot is filled, one outstanding for a parent (replaced as well),
  * one that arrives after its iteration, and an individual taken out of processing. After
  * each, every checkpoint holds evaluated individuals only, and a run resumed from it evaluates none
  * of them again.
@@ -48,6 +48,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -60,6 +61,7 @@
 #include <mutex>
 #include <optional>
 #include <random>
+#include <set>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -79,12 +81,14 @@
 #include "courtier/consumers/GPeerConsumerT.hpp"
 #include "courtier/transport/GPeerClientT.hpp"
 #include "courtier/transport/GPeerI.hpp"
+#include "geneva/GFaultInjector.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GParameterScan.hpp"
+#include "geneva/oa/GSwarmAlgorithm.hpp"
 
 #include "GOptimizationAlgorithmBaseTestAccess.hpp"
 
@@ -551,12 +555,12 @@ TEST_CASE("an EA whose lost return a copy repairs", "[oa][lostreturn]") {
     Fs::remove_all(cp_dir);
 }
 
-TEST_CASE("an EA whose child's return is outstanding takes a substitute", "[oa][lostreturn]") {
+TEST_CASE("an EA whose child's return is outstanding fills its slot", "[oa][lostreturn]") {
     // The return of slot 3 (a child) of the first iteration is lost; the batch closes past its
-    // limit with its share back, and the EA fills the slot with a substitute
+    // limit with its share back, and the EA fills the slot with a copy of an evaluated one
     auto const script = std::make_shared<GLossScript>();
     script->lose(3);
-    Fs::path const cp_dir = checkpointDirectory("substitute");
+    Fs::path const cp_dir = checkpointDirectory("filled");
     {
         GLossyNetwork const network(script);
         checkpointingEA(2, cp_dir)->optimize();
@@ -569,7 +573,7 @@ TEST_CASE("an EA whose child's return is outstanding takes a substitute", "[oa][
 
 TEST_CASE("an EA takes a return that arrives after its iteration", "[oa][lostreturn]") {
     // The return of slot 3 (a child) of the first iteration is kept back: the batch closes past its
-    // limit with a substitute. It arrives before the first return of the second iteration
+    // limit and its slot is filled. It arrives before the first return of the second iteration
     // (number POPULATION: the first iteration has POPULATION returns, the kept one among them),
     // the consumer parks it, and the EA takes it at the end of that iteration.
     auto const script = std::make_shared<GLossScript>();
@@ -585,6 +589,116 @@ TEST_CASE("an EA takes a return that arrives after its iteration", "[oa][lostret
     checkCheckpoint(checkpointOf(cp_dir, 1));
     checkCheckpoint(checkpointOf(cp_dir, 2));
     Fs::remove_all(cp_dir);
+}
+
+TEST_CASE("a swarm takes a start particle that arrives after its iteration", "[oa][lostreturn]") {
+    // The return of particle 0 of the first iteration is kept back and arrives during the second.
+    // The particle starts at the optimum, so it stays in its neighborhood when the surplus is cut, and
+    // moves in the third iteration. Guards against a run that ends there with an error because such a
+    // particle never got a personal best.
+    constexpr std::size_t SWARM = 6;
+    auto const script = std::make_shared<GLossScript>();
+    script->hold(0, SWARM); // before the first return of the second iteration
+    {
+        GLossyNetwork const network(script);
+        OA::GSwarmAlgorithm swarm;
+        swarm.settings().n_neighborhoods = 2;
+        swarm.settings().n_neighborhood_members = 3;
+        swarm.settings().max_iterations = 4;
+        swarm.settings().max_stall_iterations = 0;
+        swarm.settings().report_interval = 0;
+        swarm.settings().submission.min_returned_share = 0.5;
+        swarm.settings().submission.overdue_factor = 50.; // see checkpointingEA()
+        auto start = std::make_unique<GLostReturnSphere>();
+        start->setParameterValues<double>(std::vector<double>{0.01, 0.01, 0.01});
+        swarm.push_back(std::move(start));
+        CHECK_NOTHROW(swarm.optimize());
+        CHECK(script->nReleased() == 1);
+        CHECK(network.figure("late_returns_dropped") == 0); // parked and taken
+        CHECK(swarm.iteration() == 4);
+    }
+}
+
+namespace {
+/** @brief Fails evaluations by their number (from 0) */
+class GFailByNumber : public Gem::Geneva::GFaultInjector {
+public:
+    explicit GFailByNumber(std::set<std::size_t> numbers)
+      : numbers_(std::move(numbers)) {
+    }
+    Fault evaluate(const Genome::GGenome & /*item*/, Gem::Hap::GRandomBase & /*gr*/) override {
+        return numbers_.contains(n_.fetch_add(1)) ? Fault::FLAG_ERROR : Fault::NONE;
+    }
+
+private:
+    std::set<std::size_t> numbers_;
+    std::atomic<std::size_t> n_{0};
+};
+
+/** @brief A swarm of two neighborhoods on the network @param n_members Of each @return The swarm */
+std::unique_ptr<OA::GSwarmAlgorithm> networkedSwarm(std::size_t n_members) {
+    auto swarm = std::make_unique<OA::GSwarmAlgorithm>();
+    swarm->settings().n_neighborhoods = 2;
+    swarm->settings().n_neighborhood_members = n_members;
+    swarm->settings().max_iterations = 2;
+    swarm->settings().max_stall_iterations = 0;
+    swarm->settings().report_interval = 0;
+    swarm->settings().submission.overdue_factor = 50.; // see checkpointingEA()
+    // Ends a wait that has no limit, so that the test fails instead of hanging
+    swarm->settings().max_duration = Gem::Common::GHmsDuration{20s};
+    swarm->push_back(GLostReturnSphere().clone());
+    return swarm;
+}
+} // namespace
+
+TEST_CASE("a swarm goes on when a start point drawn anew never returns", "[oa][lostreturn]") {
+    // Seven of ten start points fail, so there is no estimate of the return times; of the seven drawn
+    // anew the first never returns and the others fail again. Guards against a wait without an end.
+    auto const script = std::make_shared<GLossScript>();
+    script->lose(10);
+    Gem::Geneva::GFaultInjectorRegistry::set(
+        std::make_unique<GFailByNumber>(
+            std::set<std::size_t>{0, 1, 2, 3, 4, 5, 6, 11, 12, 13, 14, 15, 16}
+        )
+    );
+    Gem::Common::GScopeExitT const cleared([] { Gem::Geneva::GFaultInjectorRegistry::clear(); });
+    GLossyNetwork const network(script);
+    auto const swarm = networkedSwarm(5);
+    CHECK_NOTHROW(swarm->optimize());
+    CHECK(script->nLost() == 1);
+    CHECK(swarm->iteration() == 2);
+}
+
+TEST_CASE("a swarm does not wait twice for a start point that hangs", "[oa][lostreturn]") {
+    // The start point that does not come back is not drawn anew: its slot takes a copy at once
+    auto const script = std::make_shared<GLossScript>();
+    script->lose(3);
+    GLossyNetwork const network(script);
+    auto const swarm = networkedSwarm(3);
+    CHECK_NOTHROW(swarm->optimize());
+    CHECK(script->nLost() == 1);
+    CHECK(swarm->iteration() == 2);
+    CHECK(swarm->nEvaluations() == 12);
+}
+
+TEST_CASE("an EA that ends early names the parent whose error ended it", "[oa][lostreturn]") {
+    // Parent 0 does not come back in time, parent 1 reports an error, and only that ends the EA
+    auto const script = std::make_shared<GLossScript>();
+    script->lose(0);
+    Gem::Geneva::GFaultInjectorRegistry::set(
+        std::make_unique<GFailByNumber>(std::set<std::size_t>{1})
+    );
+    Gem::Common::GScopeExitT const cleared([] { Gem::Geneva::GFaultInjectorRegistry::clear(); });
+    Fs::path const cp_dir = checkpointDirectory("named");
+    GLossyNetwork const network(script);
+    auto const ea = checkpointingEA(2, cp_dir);
+    ea->settings().checkpoint_interval = 0;
+    CHECK_NOTHROW(ea->optimize());
+    CHECK(script->nLost() == 1);
+    CHECK_THAT(
+        ea->earlyEnd().value_or(""),
+        Catch::Matchers::ContainsSubstring("The individual in slot 1 has no result")
+    );
 }
 
 TEST_CASE("an EA refuses an individual taken out of processing", "[oa][lostreturn]") {
@@ -606,7 +720,7 @@ TEST_CASE("an EA refuses an individual taken out of processing", "[oa][lostretur
 }
 
 /******************************************************************************/
-TEST_CASE("an EA whose parent's return is outstanding takes a substitute", "[oa][lostreturn]") {
+TEST_CASE("an EA whose parent's return is outstanding fills its slot", "[oa][lostreturn]") {
     // Guards against an EA that ends in its first iteration because a parent is slow: the return
     // of slot 0 (a parent) of the first iteration is lost and its batch closes without it. A
     // parent that did not come back in time is replaced like a child (only one that reported an
@@ -743,9 +857,11 @@ TEST_CASE("a grid point without a result is a gap that its late value fills", "[
         CHECK(network.figure("given_up") == 1);
         const auto best = scan.getBestGlobalIndividual<Genome::GGenome>();
         CHECK(best->rawFitness(0) == 4.); // the late value of point 4 is in the results
+        std::set<std::vector<double>> points;
         for(const auto &ind : populationOf(scan)) {
-            CHECK_FALSE(ind->isSubstitute()); // no copy of another point
+            points.insert(ind->parameterValues<double>());
         }
+        CHECK(points.size() == populationOf(scan).size()); // no copy of another point
     }
     CHECK_FALSE(log->messagesWith({"gap(s) in iteration 1"}).empty());
 }

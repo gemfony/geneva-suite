@@ -1152,8 +1152,7 @@ TEST_CASE(
     }
 
     SECTION("an item whose pre- or post-processor throws fails alone") {
-        // On the marshaller directly: under a submission policy the consumer would end the run
-        // (fatal) or refill the failed slot with a clone, and the failure would not be visible.
+        // On the marshaller directly, whose rule this is
         batch[0]->registerPreProcessor(std::make_shared<Gem::Tests::GThrowingProcessor>());
         batch[1]->registerPostProcessor(std::make_shared<Gem::Tests::GThrowingProcessor>());
         for(auto &item : batch) {
@@ -1986,6 +1985,5 @@ TEST_CASE(
     CHECK(ea->iteration() == 2); // both iterations ran
     for(const auto &ind : Gem::Tests::populationOf(*ea)) {
         CHECK(ind->is_processed());
-        CHECK_FALSE(ind->isSubstitute());
     }
 }
