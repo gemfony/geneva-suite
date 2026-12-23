@@ -400,7 +400,7 @@ GOptimizer &GOptimizer::optimize_() {
     if(not early_ends_.empty()) {
         Gem::Common::GErrorStreamer report;
         report << "The run is complete, but " << early_ends_.size()
-               << " algorithm(s) of its chain ended early:" << '\n';
+               << " algorithm(s) of its chain ended early or without a result:" << '\n';
         for(const auto &end : early_ends_) {
             report << "- " << end.algorithm << " (position " << end.position << " of the chain), "
                    << "in iteration " << end.iteration << ": " << end.reason << '\n';
@@ -661,8 +661,9 @@ void GOptimizer::fillPopulationFromContentCreator() {
  * through the chain.
  *
  * What goes on from one algorithm to the next is the content of its archive of the best
- * individuals, never its population. An algorithm that evaluated nothing itself has nothing to
- * hand on: the next one gets the individuals this one was given, and a warning says so.
+ * individuals, never its population. An algorithm that broke off, by an early end or a halt within
+ * an iteration, before it evaluated anything itself has nothing to hand on: the next one gets the
+ * individuals this one was given, and a warning says so (not after a stop request).
  *
  * An algorithm that a stop request ended before it evaluated anything ends the chain without a
  * result: no individual is copied back, and the run ends regularly with an empty GOptimizer.
@@ -736,10 +737,33 @@ void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
 }
 
 /******************************************************************************/
+namespace {
+/**
+ * @brief Why an algorithm of the chain evaluated nothing, in words that follow the cause
+ * @param early_end Why it ended early, if it did
+ * @param halted What is known about a halt that broke it off, if one did
+ * @return The text, whole lines
+ */
+std::string nothingEvaluatedText(
+    std::optional<std::string> const &early_end,
+    std::optional<std::string> const &halted
+) {
+    std::string const nothing = "NOTHING AT ALL WAS EVALUATED in this run of the algorithm";
+    if(not early_end and halted) {
+        return *halted + nothing + ": the halt came before any evaluation had succeeded.\n";
+    }
+    return early_end.value_or("It ended without an evaluated individual.\n") + nothing +
+           ", which almost certainly means an error in the evaluation or in the set-up of the "
+           "run.\n";
+}
+} /* namespace */
+
+/******************************************************************************/
 /**
  * @brief Takes over from an algorithm of the chain that has ended: seeds_ become what it hands on,
- * the content of its archive. An algorithm that evaluated nothing hands nothing on: seeds_ stay
- * what it was given, with a warning. An early end is kept for earlyEnds() and the final report.
+ * the content of its archive. An algorithm that broke off within an iteration and evaluated nothing
+ * hands nothing on: seeds_ stay what it was given, with a warning. An early end is kept for
+ * earlyEnds() and the final report.
  *
  * @param alg The algorithm, before its individuals are cleared
  * @param position Its position in the chain
@@ -751,6 +775,7 @@ void GOptimizer::takeOver_(
     std::size_t position,
     bool stopped_unevaluated
 ) {
+    bool const given = not seeds_.empty(); // not: it was resumed from a checkpoint
     // What the algorithm hands on: the content of its archive
     std::vector<std::shared_ptr<Genome::GGenome>> bests;
     alg.visitBestGlobalIndividuals([&bests](const Genome::GGenome &best) {
@@ -758,30 +783,29 @@ void GOptimizer::takeOver_(
         prepareForHandOver(*bests.back());
     });
 
-    // An algorithm that evaluated nothing hands nothing on, also when its archive holds
-    // individuals that arrived evaluated: the chain goes on with what it was given (one resumed
-    // from a checkpoint was given nothing here; its archive came with the checkpoint)
+    // A run that broke off within an iteration, by an early end or a halt, and evaluated nothing
+    // hands nothing on, also when its archive holds individuals that arrived evaluated: the chain
+    // goes on with what it was given (one resumed from a checkpoint was given nothing here; its
+    // archive came with the checkpoint). A run that evaluated nothing because nothing was left to
+    // do did not break off.
     std::optional<std::string> ended = alg.earlyEnd();
-    if(not stopped_unevaluated and (bests.empty() or (ended and not alg.evaluatedAnything()))) {
-        if(not ended) {
-            ended = "A halt criterion ended it before an evaluation was complete.\n";
-        }
-        if(seeds_.empty()) {
-            seeds_ = std::move(bests);
-        }
+    bool const halted = not ended and alg.haltedWithinIteration();
+    bool const has_result = not bests.empty() and (alg.evaluatedAnything() or not(ended or halted));
+    if(has_result or seeds_.empty()) {
+        seeds_ = std::move(bests);
+    }
+    // A stop request is the user's wish: it needs no warning
+    if(not has_result and not(stopped_unevaluated or (halted and Gem::Common::stopRequested()))) {
+        ended = nothingEvaluatedText(ended, alg.haltedWithinIteration());
         *ended += std::format(
-            "NOTHING AT ALL WAS EVALUATED by this algorithm, which almost certainly means an "
-            "error in the evaluation or in the set-up of the run.\n"
-            "The {} the {} individual(s) this algorithm started from.\n",
+            "The {} the {} individual(s) {}.\n",
             position + 1 < algorithms_cnt_.size() ? "chain goes on with" : "run ends with",
-            seeds_.size()
+            seeds_.size(),
+            given ? "this algorithm started from" : "recorded as the best in its checkpoint"
         );
         GEM_LOGGER << "The algorithm " << alg.algorithmMnemonic() << " (position " << position
                    << " of the chain) has no result:" << '\n'
                    << *ended << GEM_WARNING;
-    }
-    else {
-        seeds_ = std::move(bests);
     }
 
     // An early end is part of the result: kept, and named in the final report

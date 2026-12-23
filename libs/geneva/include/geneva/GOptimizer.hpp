@@ -101,9 +101,10 @@ struct GEarlyEnd {
  * counterpart on purpose; a run that needs another set-up builds another GOptimizer.
  *
  * GOptimizer is no container of individuals. It holds individuals only for the run: the seeds
- * before it (push_back()), the hand-over from one algorithm of the chain to the next, and the last
- * algorithm's individuals after it. The results of a run are read with getBestGlobalIndividual(s)()
- * and the other getBest...() calls; size(), empty() and clear() say what it holds and drop it.
+ * before it (push_back()), what one algorithm of the chain hands on to the next (the content of its
+ * archive of best individuals), and the last algorithm's bests after it. The results of a run are
+ * read with getBestGlobalIndividual(s)() and the other getBest...() calls; size(), empty() and
+ * clear() say what it holds and drop it.
  */
 class GOptimizer // NOLINT(cppcoreguidelines-special-member-functions)
   : public Interface::GOptimizerIT<GOptimizer> {
@@ -152,9 +153,10 @@ public:
     /**
      * @brief The algorithms of the last run's chain that ended early, in the order of the chain:
      * each handed its bests on (to the next algorithm, or as the result) instead of running to its
-     * halt criteria. An algorithm that evaluated nothing at all is among them, whatever ended it;
-     * the chain went on with the individuals it was given. The run's final report names them as
-     * well.
+     * halt criteria. An algorithm that a halt criterion ended within an iteration (max_duration,
+     * the termination file; not a stop request) before it evaluated anything is among them. After
+     * one that evaluated nothing the chain went on with the individuals it was given. The run's
+     * final report names them as well.
      * @return The early ends; empty if every algorithm ran to its end
      */
     [[nodiscard]] const std::vector<GEarlyEnd> &earlyEnds() const noexcept {

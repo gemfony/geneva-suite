@@ -38,6 +38,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -63,6 +64,9 @@
 #include "common/GScopeExitT.hpp"
 #include "common/concurrency/GThreadPool.hpp"
 #include "common/testing/GCapturedLog.hpp"
+#include "common/testing/GTestSupport.hpp"
+#include "courtier/GConsumerRegistry.hpp"
+#include "courtier/consumers/GStdThreadConsumerT.hpp"
 #include "geneva/GFaultInjector.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GOptimizer.hpp"
@@ -1048,6 +1052,22 @@ private:
     return Gem::Common::GScopeExitT([] { Gem::Geneva::GFaultInjectorRegistry::clear(); });
 }
 
+/** @return The path of a termination file of this test case, which does not exist */
+std::filesystem::path haltFile() {
+    auto file = Gem::Common::Testing::processScratchPath("handover-termination-file");
+    std::filesystem::remove(file);
+    return file;
+}
+
+/** Writes a termination file that counts as modified after the start of any run */
+void writeHaltFile(std::filesystem::path const &file) {
+    std::ofstream(file) << "stop\n";
+    std::filesystem::last_write_time(
+        file,
+        std::filesystem::file_time_type::clock::now() + std::chrono::hours(1)
+    );
+}
+
 /** @return The parameters of the bests of @p alg, in any order */
 std::multiset<std::vector<double>> archiveOf(OA::GOptimizationAlgorithmBase const &alg) {
     std::multiset<std::vector<double>> points;
@@ -1516,14 +1536,16 @@ TEST_CASE(
     }
 
     SECTION("later in the chain") {
+        // More individuals than the archive of the descent holds, so that it would lose some
         position = 1;
-        auto const first = make_ea(8);
+        auto const first = make_ea(16);
+        first->settings().n_record_best_individuals = 14;
         go.addAlgorithm(first);
         go.addAlgorithm(cgd);
         go.addAlgorithm(make_ea(20));
         go.optimize();
         REQUIRE(monitor->starts.size() == 3);
-        CHECK(archiveOf(*first).size() > 2);
+        CHECK(archiveOf(*first).size() > cgd->settings().n_record_best_individuals);
         CHECK(asSet(monitor->starts_evaluated[2]) == archiveOf(*first));
     }
 
@@ -1550,6 +1572,192 @@ TEST_CASE(
     std::string const reason = "No individual of the submission could be evaluated at all";
     CHECK(log->messagesWith({where, nothing, reason, "has no result"}).size() == 1);
     CHECK(log->messagesWith({where, nothing, reason, "The run is complete, but"}).size() == 1);
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "a chain goes on with what an algorithm was given if a halt came before any evaluation",
+    "[oa][population][handover][goptimizer]"
+) {
+    // A termination file ends the first algorithm in its first submission. It holds two bests and is
+    // given five individuals. Guards against a chain that goes on with the archive of an
+    // algorithm that did nothing and loses the rest, against a halt that nobody reports, and
+    // against a failure of the evaluation that hides behind the halt.
+    auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    Gem::Common::GScopeExitT const reset_log([] { GEM_LOGGER.resetLogTargets(); });
+    std::filesystem::path const file = haltFile();
+    Gem::Common::GScopeExitT const remove_file([&file] { std::filesystem::remove(file); });
+    // One worker: the first one to look at the file finds out before it begins an evaluation, while
+    // others would evaluate in the meantime
+    auto &registry = Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance();
+    registry.clear();
+    registry.setConsumer(
+        std::make_shared<Gem::Courtier::GStdThreadConsumerT<Genome::GGenome>>(
+            Gem::Courtier::GStdThreadConsumerConfig{.n_threads = 1}
+        )
+    );
+    Gem::Common::GScopeExitT const clear_registry([&registry] { registry.clear(); });
+
+    auto const monitor = std::make_shared<GHandOverMonitor>();
+    Gem::Geneva::GOptimizer go;
+    go.registerMonitor(monitor);
+    std::vector<std::vector<double>> const
+        seeds{{0., 0., 1.}, {0., 2., 0.}, {3., 0., 0.}, {0., 0., 4.}, {0., 4.5, 0.}};
+    bool const evaluated = GENERATE(true, false);
+    for(auto const &seed : seeds) {
+        auto const ind = sphereAt(seed);
+        if(evaluated) {
+            ind->process();
+        }
+        go.push_back(ind);
+    }
+    auto const run = [&](auto const &halted) {
+        halted->settings().n_record_best_individuals = 2;
+        go.addAlgorithm(halted);
+        auto const next = shortRun<OA::GEvolutionaryAlgorithm>(1);
+        next->settings().population_size = 8;
+        next->settings().n_parents = 2;
+        go.addAlgorithm(next);
+        go.optimize();
+        CHECK_FALSE(halted->evaluatedAnything());
+        CHECK_FALSE(halted->earlyEnd().has_value());
+    };
+    auto const cgd = shortRun<OA::GConjugateGradientDescent>(3);
+    bool errors = false;
+
+    SECTION("in an algorithm that needs every value") {
+        writeHaltFile(file);
+        cgd->settings().termination_file = file.string();
+        run(cgd);
+    }
+    SECTION("in an algorithm that fills its open slots") {
+        auto const ea = shortRun<OA::GEvolutionaryAlgorithm>(3);
+        writeHaltFile(file);
+        ea->settings().termination_file = file.string();
+        ea->settings().population_size = 8;
+        ea->settings().n_parents = 2;
+        run(ea);
+    }
+    SECTION("while its evaluations fail") {
+        errors = true;
+        cgd->settings().termination_file = file.string();
+        auto const injected = failWhen([&](Genome::GGenome const & /* item */) {
+            if(monitor->starts.size() != 1) {
+                return false;
+            }
+            writeHaltFile(file);
+            return true;
+        });
+        run(cgd);
+    }
+
+    REQUIRE(monitor->starts.size() == 2);
+    REQUIRE(monitor->starts[1].size() >= seeds.size());
+    CHECK(std::ranges::equal(monitor->starts[1] | std::views::take(seeds.size()), seeds));
+    CHECK(monitor->starts_evaluated[1].size() == (evaluated ? seeds.size() : 0));
+    REQUIRE(go.earlyEnds().size() == 1);
+    CHECK(go.earlyEnds().front().position == 0);
+    std::string const reason = go.earlyEnds().front().reason;
+    CHECK_THAT(reason, ContainsSubstring("NOTHING AT ALL WAS EVALUATED"));
+    CHECK_THAT(reason, ContainsSubstring("the halt came before any evaluation had succeeded"));
+    CHECK_THAT(reason, ContainsSubstring("5 individual(s) this algorithm started from"));
+    CHECK_THAT(reason, not ContainsSubstring("almost certainly"));
+    CHECK(reason.contains("Fault injected") == errors);
+    CHECK(reason.contains("No evaluation had reported an error") != errors);
+    CHECK(log->messagesWith({"(position 0 of the chain)", "has no result", reason}).size() == 1);
+    CHECK(log->messagesWith({"The run is complete, but", reason}).size() == 1);
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "what a dropped iteration evaluated joins the bests but not the final checkpoint",
+    "[oa][population][handover][checkpoint]"
+) {
+    // With checkpoints a halt within an iteration takes the simplex method back to the state before it.
+    // The one evaluation of the second iteration that succeeded still counts for the results.
+    std::filesystem::path const file = haltFile();
+    std::filesystem::path const cp_dir =
+        Gem::Common::Testing::processScratchPath("handover-dropped-iteration");
+    Gem::Common::GScopeExitT const clean_up([&] {
+        std::filesystem::remove(file);
+        std::filesystem::remove_all(cp_dir);
+    });
+    auto const make_nm = [&cp_dir] {
+        auto nm = shortRun<OA::GNelderMead>(5);
+        nm->settings().n_simplices = 2;
+        nm->settings().n_record_best_individuals = 0; // all of them
+        nm->settings().checkpoint_interval = 100;     // the final one only
+        nm->settings().checkpoint_directory = cp_dir;
+        return nm;
+    };
+    auto const nm = make_nm();
+    nm->settings().termination_file = file.string();
+    nm->push_back(std::make_unique<GHandOverSphere>());
+
+    std::atomic<int> n_calls{0}; // in the second iteration
+    std::vector<double> evaluated;
+    {
+        auto const injected = failWhen([&](Genome::GGenome const &item) {
+            if(item.assignedIteration() != 1) {
+                return false;
+            }
+            if(n_calls.fetch_add(1) == 0) {
+                evaluated = item.parameterValues<double>();
+                return false;
+            }
+            writeHaltFile(file);
+            return true;
+        });
+        nm->optimize();
+    }
+    REQUIRE(n_calls > 1);
+    CHECK_FALSE(nm->earlyEnd().has_value());
+    CHECK(nm->haltedWithinIteration().has_value());
+    CHECK(nm->iteration() == 1);
+    CHECK(archiveOf(*nm).contains(evaluated));
+
+    std::filesystem::path final_checkpoint;
+    for(auto const &entry : std::filesystem::directory_iterator(cp_dir)) {
+        if(entry.path().filename().string().contains("-final-")) {
+            final_checkpoint = entry.path();
+        }
+    }
+    REQUIRE_FALSE(final_checkpoint.empty());
+    auto const resumed = make_nm();
+    resumed->loadCheckpoint(final_checkpoint);
+    CHECK(resumed->iteration() == 0);
+    CHECK_FALSE(archiveOf(*resumed).empty());
+    CHECK_FALSE(archiveOf(*resumed).contains(evaluated));
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "a second run after one that evaluated nothing starts from the same individuals",
+    "[oa][population][handover][goptimizer]"
+) {
+    // Guards against a failure that stays with the optimizer or the algorithm
+    auto const monitor = std::make_shared<GHandOverMonitor>();
+    Gem::Geneva::GOptimizer go;
+    go.registerMonitor(monitor);
+    go.push_back(sphereAt({3., 1., 2.}));
+    auto const cgd = shortRun<OA::GConjugateGradientDescent>(2);
+    cgd->settings().n_starting_points = 1;
+    go.addAlgorithm(cgd);
+    {
+        auto const injected = failWhen([](Genome::GGenome const & /* item */) { return true; });
+        go.optimize();
+    }
+    REQUIRE(go.earlyEnds().size() == 1);
+    go.optimize();
+    CHECK(go.earlyEnds().empty());
+    CHECK(cgd->evaluatedAnything());
+    REQUIRE(monitor->starts.size() == 2);
+    CHECK(monitor->starts[1] == monitor->starts[0]);
+    CHECK(go.getBestGlobalIndividual<Genome::GGenome>()->rawFitness(0) <= 14.);
 }
 
 /******************************************************************************/

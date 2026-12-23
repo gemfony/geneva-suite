@@ -1198,7 +1198,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected Gem::
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected Root (from Gem::Common::GReflectiveInterfaceBaseT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected addConfigurationOptions_ (from Gem::Common::GConfigurableI)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected bool endedEarly() const noexcept
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected bool haltMidIteration_(std::unique_ptr<GOptimizationAlgorithmBase>&)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected bool haltMidIteration_(std::unique_ptr<GOptimizationAlgorithmBase>&, std::vector<std::unique_ptr<Genome::GGenome>>&)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected compare_ (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected const std::vector<std::unique_ptr<Genome::GGenome>>& population() const noexcept
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected load_ (from Gem::Common::GCommonInterfaceT)
@@ -1281,6 +1281,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public readConf
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public report (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public static variable std::string_view class_name = "GOptimizationAlgorithmBase"
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::optional<std::string> earlyEnd() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::optional<std::string> haltedWithinIteration() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::size_t configuredPopulationSize() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::size_t size() const noexcept
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::string algorithmMnemonic() const

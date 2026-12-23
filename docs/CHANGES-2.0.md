@@ -1368,7 +1368,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   results with `getBestGlobalIndividual(s)()` (or another `getBest...()` call).
 - **An algorithm of a chain hands on the content of its archive of best individuals, and nothing
   else** (behaviour change, source-breaking). The key `copy_best_individuals_only` of
-  `GOptimizer.json`, `GOptimizer::setCopyBestIndividualsOnly()` / `copyBestIndividualsOnly()` and
+  `GOptimizer.json`, `GOptimizer::setCopyBestIndividualsOnly()` / `copyBestIndividualsOnly()` (the
+  getter was `onlyBestIndividualsAreCopied()` up to 1.9) and
   `GOptimizationDescription::copyBestIndividualsOnly()` are gone, and with them the hand-over of a
   whole population; an algorithm that ended early handed on its population, too, and now its
   archive. *Migration*: remove the key (a file that has it is refused, as with every unknown key)
@@ -1377,9 +1378,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
     individuals of the last population are offered to the archive once more. The evolutionary
     algorithm so hands on children as well where the archive has places for them; in the Pareto
     modes only individuals that nothing dominates enter;
-  - an algorithm that evaluated nothing at all hands nothing on: the next one starts from the
-    individuals this one was given. A warning and the final report name the algorithm, its position
-    in the chain, the reason and what the chain goes on with, and `earlyEnds()` holds it;
+  - an algorithm that ended early, or that a halt criterion ended within an iteration, before it
+    evaluated anything itself hands nothing on: the next one starts from the individuals this one
+    was given. Unless a stop request was the halt, a warning and the final report name the
+    algorithm, its position in the chain, the reason and what the chain goes on with, and
+    `earlyEnds()` holds it;
   - `prepareForHandOver(GGenome &)` (new) brings an individual into the form in which it leaves an
     algorithm: without scratch, replaceable by a substitute, and without the veto on its
     post-processor, which used to stay on what a run handed out.

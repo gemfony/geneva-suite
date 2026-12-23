@@ -704,6 +704,16 @@ public:
         return evaluated_anything_;
     }
 
+    /**
+     * @brief Whether a halt criterion (a stop request, the termination file, max_duration) ended
+     * the wait for a submission of the last run while individuals were without a result, and what
+     * is known about it: the iteration, and the errors that evaluations had reported before
+     * @return The text, or nothing if no submission was broken off that way
+     */
+    [[nodiscard]] std::optional<std::string> haltedWithinIteration() const {
+        return halted_within_;
+    }
+
     /** @brief Resets the class to the state before the optimize call. */
     void resetToOptimizationStart();
 
@@ -950,8 +960,9 @@ protected:
      * submission if none of it came back) and halts after the iteration; both write their final
      * checkpoint. Otherwise: if no individual that was due in the submission is evaluated, the
      * algorithm ends early (never the process). An algorithm that needs every value (needsEveryValue_())
-     * ends early otherwise, too. Ending early: with a message built from the outcome, handing on its
-     * evaluated individuals and the best found so far (keepEvaluatedIndividuals_()). Any other
+     * ends early otherwise, too. Ending early: with a message built from the outcome; its
+     * evaluated individuals stay in the population (keepEvaluatedIndividuals_()) and join the
+     * archive of the bests, which is what it hands on. Any other
      * algorithm fills each slot without a result -- outstanding or error reported -- with a copy of
      * an individual of the same submission that was due and is evaluated, marked as a substitute
      * (GProcessable::isSubstitute()); the evaluated individuals are taken in turn. A slot whose
@@ -999,7 +1010,10 @@ protected:
      * @brief The halt of an iteration whose wait a halt criterion ended: back to the state before
      * it, if there is one, else with what was evaluated (never an early end)
      */
-    bool haltMidIteration_(std::unique_ptr<GOptimizationAlgorithmBase> &before_iteration);
+    bool haltMidIteration_(
+        std::unique_ptr<GOptimizationAlgorithmBase> &before_iteration,
+        std::vector<std::unique_ptr<Genome::GGenome>> &broken_off
+    );
 
     /** @brief Ends the run instead of the algorithm if on_unresolved says END_RUN */
     void endRunIfAsked_(const std::string &reason) const;
@@ -1195,6 +1209,21 @@ private:
     std::optional<std::string> early_end_;
     /// transient: whether this run evaluated an individual itself (evaluatedAnything())
     bool evaluated_anything_ = false;
+    /// transient: what a halt broke off in this run (haltedWithinIteration()); not set: nothing
+    std::optional<std::string> halted_within_;
+
+    /**
+     * @brief Offers the evaluated individuals of the last population, and of an iteration a halt
+     * dropped, to the archive of the bests at the end of a run
+     */
+    void offerLastEvaluated_(std::vector<std::unique_ptr<Genome::GGenome>> &broken_off);
+
+    /** @brief Notes whether a submission evaluated anything and whether a halt broke it off */
+    void noteOutcome_(
+        const Gem::Courtier::GBatchOutcome &outcome,
+        const std::vector<bool> &due,
+        bool halting
+    );
 
     /***************************************************************************/
     // Overloaded or virtual base functions

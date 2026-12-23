@@ -88,6 +88,7 @@
 #include "common/GModuleManifest.hpp" // GEM_VERSION_STRING
 #include "common/GParserBuilder.hpp"
 #include "common/GReflectiveInterfaceT.hpp"
+#include "common/GScopeExitT.hpp"
 #include "common/GTemplateClassName.hpp"
 #include "common/record/GRecorder.hpp"
 #include "common/testing/GCapturedLog.hpp"
@@ -6205,6 +6206,54 @@ std::vector<std::string> chainOf(Gem::Geneva::GOptimizer &go) {
 }
 
 } // namespace
+
+TEST_CASE(
+    "a chain resumed from a final checkpoint that has nothing left to evaluate goes on quietly",
+    "[oa][goptimizer][checkpoint]"
+) {
+    // The first algorithm has done its iterations before the checkpoint. It evaluates nothing, and
+    // that is no failure: its bests go on, without a warning and without an early end.
+    auto const cp_dir = Gem::Common::Testing::processScratchPath("resumed-nothing-left");
+    Gem::Common::GScopeExitT const clean_up([&cp_dir] { std::filesystem::remove_all(cp_dir); });
+    auto const make_ea = [&cp_dir] {
+        auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        ea->settings().population_size = 4;
+        ea->settings().n_parents = 2;
+        ea->settings().max_iterations = 2;
+        ea->settings().report_interval = 0;
+        ea->settings().checkpoint_interval = 100; // the final one only
+        ea->settings().checkpoint_directory = cp_dir;
+        return ea;
+    };
+    auto const before = make_ea();
+    before->push_back(GSphereOA().clone());
+    before->optimize();
+    std::string checkpoint;
+    for(auto const &entry : std::filesystem::directory_iterator(cp_dir)) {
+        if(entry.path().filename().string().contains("-final-")) {
+            checkpoint = entry.path().string();
+        }
+    }
+    REQUIRE_FALSE(checkpoint.empty());
+
+    auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    Gem::Common::GScopeExitT const reset_log([] { GEM_LOGGER.resetLogTargets(); });
+    GParsedDescription const description({"--checkpoint", checkpoint});
+    Gem::Geneva::GOptimizer go(description.geneva);
+    auto const resumed = make_ea();
+    auto const next = make_ea();
+    next->settings().checkpoint_interval = 0;
+    go.addAlgorithm(resumed);
+    go.addAlgorithm(next);
+    go.optimize();
+    CHECK_FALSE(resumed->evaluatedAnything());
+    CHECK(next->evaluatedAnything());
+    CHECK(go.earlyEnds().empty());
+    CHECK(log->messagesWith({"NOTHING AT ALL WAS EVALUATED"}).empty());
+}
+
+/******************************************************************************/
 
 TEST_CASE("The option -a runs two EAs with their own settings files", "[oa][goptimizer][config]") {
     // Two entries of one mnemonic in -a are two algorithms, each with its own settings file; a red
