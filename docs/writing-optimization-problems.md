@@ -62,6 +62,11 @@ example neural-network reads each layer of its network so). The writers carry th
 belongs to the genome, not to the code that evaluates it. `parameterValues<T, N>()` checks its N on
 every call and throws a `GException` that names N and the number of values the genome has.
 
+Where the objective has no value -- the root of a negative number, a division by zero, a simulation that
+did not converge -- `evaluate()` returns the worst case, `return {this->worstCase()};`, which the search
+simply avoids. A result of NaN is no value to compare and counts as a failed evaluation, as an exception
+does: the algorithm goes on without it where it can and ends early where it cannot.
+
 `evaluate()` is `const`: it reads the individual and cannot change its parameters, so a result is
 always stored with the parameters that produced it. Changing an individual during its processing is
 the job of the pre- and post-processor. Conjugate gradient descent, Nelder-Mead, the error estimation

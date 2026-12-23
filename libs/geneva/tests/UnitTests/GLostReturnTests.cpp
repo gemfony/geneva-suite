@@ -692,6 +692,9 @@ TEST_CASE("an EA that ends early names the parent whose error ended it", "[oa][l
     Fs::path const cp_dir = checkpointDirectory("named");
     GLossyNetwork const network(script);
     auto const ea = checkpointingEA(2, cp_dir);
+    ea->push_back(
+        populationOf(*ea).at(0)->clone()
+    ); // both parents are given: neither is drawn anew
     ea->settings().checkpoint_interval = 0;
     CHECK_NOTHROW(ea->optimize());
     CHECK(script->nLost() == 1);

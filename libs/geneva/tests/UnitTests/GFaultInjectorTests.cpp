@@ -1092,25 +1092,33 @@ TEST_CASE(
     "a parent that reports an error ends the EA or the meta-EA early or ends the run",
     "[faultinj][oa][settle]"
 ) {
-    // A parent may not be replaced by a copy: its error ends the algorithm early with that reason
-    // (never with a copy in its slot), and with on_unresolved END_RUN it ends the run. Guards
-    // against a parent silently replaced by a sibling, and against the user's rule having no effect.
+    // A parent that was given may not be replaced by a copy: its error ends the algorithm early with
+    // that reason (never with a copy in its slot), and with on_unresolved END_RUN it ends the run.
+    // Guards against a given parent silently replaced by a sibling or by a random point, and against
+    // the user's rule having no effect.
     for(const std::string name : {"ea", "meta-ea"}) {
         CAPTURE(name);
         {
             const GFICapturedLog captured;
             const auto alg = shortRun(name, 2);
+            alg->push_back(GFIFailingSphere().clone()); // both parents are given
             GFIFailingSphere::plan(0, 0, GFIFailingSphere::Failure::EXCEPTION, true);
             CHECK_NOTHROW(alg->optimize());
             CHECK(GFIFailingSphere::failures() == 1);
             const std::string reason = alg->earlyEnd().value_or("");
             REQUIRE_FALSE(reason.empty());
-            CHECK_THAT(reason, Catch::Matchers::ContainsSubstring("may not be replaced by a copy"));
+            CHECK_THAT(
+                reason,
+                Catch::Matchers::ContainsSubstring("may not be replaced by a copy") &&
+                    Catch::Matchers::ContainsSubstring("return the worst case")
+            );
+            CHECK(captured.log->messagesWith({"drawn anew"}).empty());
             // No line says that the parent's slot holds a copy
             CHECK(captured.log->messagesWith({"holds a copy"}).empty());
             CHECK(captured.log->messagesWith({"hold copies"}).empty());
         }
         const auto alg = shortRun(name, 2);
+        alg->push_back(GFIFailingSphere().clone());
         alg->settings().on_unresolved = OA::OnUnresolved::END_RUN;
         GFIFailingSphere::plan(0, 0, GFIFailingSphere::Failure::EXCEPTION, true);
         CHECK_THROWS_WITH(
@@ -1119,6 +1127,151 @@ TEST_CASE(
                 Catch::Matchers::ContainsSubstring("may not be replaced by a copy")
         );
     }
+}
+
+/******************************************************************************/
+namespace {
+/**
+ * @brief An evolutionary algorithm of 8 (2 parents) for one iteration that was given one individual, so
+ * that its second parent is a random one
+ * @param kind "ea", "meta-ea" or "ea-inline" @param recorder Takes the population after the iteration
+ * @return The algorithm
+ */
+std::shared_ptr<OA::GOptimizationAlgorithmBase>
+withRandomParent(const std::string &kind, const std::shared_ptr<GPopulationRecorder> &recorder) {
+    const auto alg = shortRun(kind == "meta-ea" ? "meta-ea" : "ea", 1);
+    const auto ea = std::dynamic_pointer_cast<OA::GEvolutionaryAlgorithm>(alg);
+    REQUIRE(ea);
+    ea->setInlineEvaluation(kind == "ea-inline");
+    alg->settings().report_interval = 1;
+    alg->registerMonitor(recorder);
+    return alg;
+}
+
+/** Fails the first evaluations of the parent at position 1, the random one of withRandomParent() */
+class GRandomParentInjector : public GFaultInjector {
+public:
+    /** @param times How many of its evaluations fail */
+    explicit GRandomParentInjector(std::size_t times)
+      : left_(times) {
+    }
+    Fault evaluate(const GGenome &item, Gem::Hap::GRandomBase & /*gr*/) override {
+        // A child is a copy of its parent, its position included
+        const auto traits = std::dynamic_pointer_cast<OA::GPositionPersonalityTraits>(
+            item.scratch().personalityRef()
+        );
+        const std::scoped_lock lock(mutex_);
+        if(left_ == 0 || not isParent(item) || not traits || traits->populationPosition() != 1) {
+            return Fault::NONE;
+        }
+        --left_;
+        return Fault::FLAG_ERROR;
+    }
+    /** @return Whether every failure was injected */
+    [[nodiscard]] bool allFailed() {
+        const std::scoped_lock lock(mutex_);
+        return left_ == 0;
+    }
+
+private:
+    std::mutex mutex_; ///< Guards left_
+    std::size_t left_; ///< The failures still to come
+};
+
+/** A sphere over one double in [-5, 5) with NaN where the value is above 4.5: 5 % of the range */
+class GNaNRegionSphere : public GGenomeT<GNaNRegionSphere> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "FINaNRegionSphere";
+
+    GNaNRegionSphere() {
+        GGenomeBuilder b;
+        b.add<double>(1, Genome::Bounds{-5., 5.}).init(1.0);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        double const x = this->parameterValues<double>().front();
+        return {x > 4.5 ? std::numeric_limits<double>::quiet_NaN() : x * x};
+    }
+};
+} // namespace
+
+TEST_CASE(
+    "a random parent that reports an error is drawn anew in the same iteration",
+    "[faultinj][oa][settle][repair]"
+) {
+    // Guards against an algorithm of parents and children that ends in its first iteration because of
+    // a start point nobody chose
+    for(const std::string kind : {"ea", "meta-ea", "ea-inline"}) {
+        CAPTURE(kind);
+        GFIFailingSphere::plan(0, 0, GFIFailingSphere::Failure::EXCEPTION);
+
+        SECTION("one error: another point takes the place, " + kind) {
+            auto injector = std::make_unique<GRandomParentInjector>(1);
+            GRandomParentInjector *const watch = injector.get();
+            auto const injected = installedInjector(std::move(injector));
+            const GFICapturedLog captured;
+            const auto recorder = std::make_shared<GPopulationRecorder>();
+            const auto alg = withRandomParent(kind, recorder);
+            CHECK_NOTHROW(alg->optimize());
+            CHECK(watch->allFailed()); // the case was really met
+            CHECK_FALSE(alg->earlyEnd().has_value());
+            CHECK(alg->nEvaluations() == 9);
+            REQUIRE(recorder->iterations.size() == 1);
+            auto const &all = recorder->iterations.front();
+            CHECK(std::set<std::vector<double>>(all.begin(), all.end()).size() == 8); // no copy
+            CHECK_FALSE(
+                captured.log->messagesWith({"drawn anew", "return the worst case"}).empty()
+            );
+        }
+
+        SECTION("an error in every round: a copy takes the place, " + kind) {
+            auto injector = std::make_unique<GRandomParentInjector>(4);
+            GRandomParentInjector *const watch = injector.get();
+            auto const injected = installedInjector(std::move(injector));
+            const auto recorder = std::make_shared<GPopulationRecorder>();
+            const auto alg = withRandomParent(kind, recorder);
+            CHECK_NOTHROW(alg->optimize());
+            CHECK(watch->allFailed());
+            CHECK_FALSE(alg->earlyEnd().has_value());
+            CHECK(alg->nEvaluations() == 11); // 8 and three rounds
+            REQUIRE(recorder->iterations.size() == 1);
+            auto const &all = recorder->iterations.front();
+            CHECK(std::set<std::vector<double>>(all.begin(), all.end()).size() == 7);
+        }
+
+        SECTION("no evaluations left: a copy at once, " + kind) {
+            auto const injected = installedInjector(std::make_unique<GRandomParentInjector>(1));
+            const auto alg = withRandomParent(kind, std::make_shared<GPopulationRecorder>());
+            alg->settings().max_evaluations = 8;
+            CHECK_NOTHROW(alg->optimize());
+            CHECK_FALSE(alg->earlyEnd().has_value());
+            CHECK(alg->nEvaluations() == 8);
+        }
+    }
+}
+
+TEST_CASE("an EA starts although a part of the search space has no value", "[faultinj][oa]") {
+    // Ten parents, nine of them random, with NaN in 5 % of the range: a third of such runs ended in
+    // the first iteration
+    int n_ended = 0;
+    for(int run = 0; run < 30; ++run) {
+        auto cfg = OA::makeAdaptionConfig(GNaNRegionSphere());
+        cfg.groupDouble(0).gauss({.sigma = 0.1});
+        OA::GEvolutionaryAlgorithm ea;
+        ea.settings().population_size = 30;
+        ea.settings().n_parents = 10;
+        ea.settings().max_iterations = 2;
+        ea.settings().report_interval = 0;
+        ea.settings().emit_termination_reason = false;
+        ea.setAdaptionConfig(cfg);
+        ea.push_back(GNaNRegionSphere().clone());
+        ea.optimize();
+        n_ended += ea.earlyEnd().has_value() ? 1 : 0;
+    }
+    CHECK(n_ended == 0);
 }
 
 /******************************************************************************/

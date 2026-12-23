@@ -1239,12 +1239,12 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void 
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void fillSlotKeepingScratch_(std::unique_ptr<Genome::GGenome>&, const Genome::GGenome&) const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void keepEvaluatedIndividuals_()
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void markIteration()
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void redrawSlots_(std::span<std::unique_ptr<Genome::GGenome>>, const Gem::Courtier::GBatchOutcome&, std::optional<Gem::Courtier::SlotState> = std::nullopt) const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void redrawSlots_(std::span<std::unique_ptr<Genome::GGenome>>, const Gem::Courtier::GBatchOutcome&, const std::function<bool(std::size_t)>& = {}) const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void resetStallCounter()
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void resizePopulation_(std::size_t, SlotFill)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void setConfiguredPopulationSize(std::size_t)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void setIndividualPersonalities()
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void settleOutcome_(std::vector<std::unique_ptr<Genome::GGenome>>&, std::size_t, Gem::Courtier::GBatchOutcome&)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void settleOutcome_(std::vector<std::unique_ptr<Genome::GGenome>>&, std::size_t, Gem::Courtier::GBatchOutcome&, const std::function<void()>& = {})
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected ~GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected ~GConfigurableI (from Gem::Common::GConfigurableI)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected ~GOptimizerIT (from Gem::Geneva::Interface::GOptimizerIT)

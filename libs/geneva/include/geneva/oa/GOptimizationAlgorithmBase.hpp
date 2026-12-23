@@ -1005,14 +1005,13 @@ protected:
     /**
      * @brief Draws the individuals of the unresolved slots anew, inside their initialization ranges,
      * which marks them due (repairSlots_(), while more rounds follow): for start points, whose
-     * place no other point can take. The log says how many. With @p only, those slots alone whose
-     * evaluation ended in that state. An algorithm that redraws by another rule calls randomInit()
-     * itself.
+     * place no other point can take. The log says how many. With @p only, those slots alone for whose
+     * number it returns true. An algorithm that redraws by another rule calls randomInit() itself.
      */
     void redrawSlots_(
         std::span<std::unique_ptr<Genome::GGenome>> items,
         const Gem::Courtier::GBatchOutcome &outcome,
-        std::optional<Gem::Courtier::SlotState> only = std::nullopt
+        const std::function<bool(std::size_t)> &only = {}
     ) const;
 
     /**
@@ -1025,7 +1024,7 @@ protected:
     /**
      * @brief Repairs and settles a submission that was evaluated outside courtier (the meta-EA runs its
      * individuals on a pool of its own), as workOn() does for its own submissions: repairSlots_() is
-     * called once, without a further round, then the submission is settled. When a halt criterion
+     * called, without a further round unless @p evaluate_due evaluates one, then the submission is settled. When a halt criterion
      * ended the submission, the run halts: an algorithm that needs every value or takes gaps out
      * itself drops the iteration and halts with the state before it, any other halts after the
      * iteration; both write their final checkpoint. Otherwise the algorithm ends early (never the
@@ -1036,11 +1035,16 @@ protected:
      * @param work_items The work items the outcome belongs to
      * @param start The position of the first slot of the outcome in @p work_items
      * @param outcome The outcome of the submission; the filled slots are noted in it
+     * @param evaluate_due Evaluates the individuals of the range that a repair marked due, as the
+     * submission was, and writes how it went into @p outcome; called at most max_repair_rounds times
+     * and within the limit on evaluations, which it leaves to this function to count. Empty: there is no
+     * further round
      */
     void settleOutcome_(
         std::vector<std::unique_ptr<Genome::GGenome>> &work_items,
         std::size_t start,
-        Gem::Courtier::GBatchOutcome &outcome
+        Gem::Courtier::GBatchOutcome &outcome,
+        const std::function<void()> &evaluate_due = {}
     );
 
     /**

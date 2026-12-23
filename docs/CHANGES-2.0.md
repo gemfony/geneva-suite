@@ -1015,6 +1015,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   written by earlier builds do not load. A neighborhood none of whose start points can be evaluated takes
   copies from the others, with a warning, and the run goes on. An algorithm that cannot go on for a
   reason of its own ends early with `endEarly_()`.
+- **A random start parent whose evaluation reports an error is drawn anew** in the same iteration
+  (behaviour change of the EA and the meta-EA), within `max_repair_rounds` and `max_evaluations`; if every
+  round fails, a copy of an evaluated individual takes its place. Before, it ended the algorithm in
+  iteration 0, so an objective with NaN in a small part of the search space often did not start. A
+  start individual that was given -- by the program, or by the algorithm before in a chain -- still
+  ends it early. An `evaluate()` without a value can return `worstCase()` instead of NaN.
 - **A failed proposal of the simulated annealing leaves its chain where it is.** Its slot holds the
   chain's own current point, not a copy of another chain's proposal, which could move the chain
   there. A start point whose evaluation fails is drawn anew and evaluated in the same iteration.
