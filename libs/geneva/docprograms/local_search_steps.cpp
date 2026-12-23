@@ -51,8 +51,9 @@
  * All objectives are quadratic functions f(x) = 1/2 sum_i a_i x_i^2, whose contours are ellipses and
  * are drawn as such. The parameters have no bounds. The range of their random start is the unit
  * of the algorithms' internal coordinate: the simplex uses the width 1, so that an edge of 1 is a step
- * of 1 in a parameter; the descents use a width that holds the whole valley, because no trial of
- * a line search moves a parameter by more than this width.
+ * of 1 in a parameter; the descents use a width that holds the whole valley, because their finite
+ * steps and the first length of a line search are fractions of it. (No trial moves a parameter with
+ * bounds by more than the width of its range; for these, which have none, there is no such limit.)
  *
  * The programme writes ROOT macros; the manual's `make figures` target renders them. It is registered
  * as a test. Both algorithms are deterministic from a given start, so a rerun draws the same figures.
