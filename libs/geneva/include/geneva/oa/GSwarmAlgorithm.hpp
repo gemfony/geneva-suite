@@ -340,7 +340,7 @@ protected:
     /** @brief Triggers an update of all individual's positions */
     virtual void updatePositions();
 
-    /** @brief Fixes an incomplete population */
+    /** @brief Cuts the neighborhoods that late returns have made larger than their nominal size */
     virtual void adjustNeighborhoods();
 
     // name_(), clone_(), getAlgorithmName_(), getAlgorithmMnemonic_()
@@ -411,6 +411,26 @@ private:
     Fitness cycleLogic_() override;
     /** @brief Updates the fitness of all individuals */
     void evaluatePopulation_() override;
+
+    /**
+     * @brief A particle whose evaluation failed goes to its own personal best and keeps its velocity and
+     * its neighborhood. A start point has no personal best yet: one that reported an error is drawn
+     * anew while rounds follow; one that did not come back in time (its result may still come as a
+     * late return, and drawing it anew would wait a second time), and any after the last round,
+     * takes a copy of an evaluated particle of its neighborhood. A neighborhood without one takes
+     * copies from the other neighborhoods, and the log warns of it.
+     */
+    void repairSlots_(
+        std::span<std::unique_ptr<Genome::GGenome>> items,
+        const Gem::Courtier::GBatchOutcome &outcome,
+        bool more_rounds
+    ) override;
+
+    /** @brief Fills the slots of start points with copies (repairSlots_()) */
+    void fillStartPoints_(
+        std::span<std::unique_ptr<Genome::GGenome>> items,
+        const Gem::Courtier::GBatchOutcome &outcome
+    ) const;
 
     /**
      * @brief The evaluations of the next iteration: the whole swarm, each iteration (exact)

@@ -513,9 +513,9 @@ private:
      * @brief Measures the offspring success rate (fraction of children at least as good as their OWN
      * parent) BEFORE selection reorders the population, storing it in last_p_success_ for the global
      * step controller to consume. The Rechenberg success signal; a no-op for the self-adaptive modes
-     * and in the first generation (no meaningful parents yet). A child made by cross-over and a
-     * substitute (a copy in the slot of a failed evaluation, GProcessable::isSubstitute()) are not
-     * counted. Called at the top of selectBest_.
+     * and in the first generation (no meaningful parents yet). A child without a parent id is not
+     * counted: one made by cross-over, and a copy in the slot of a failed evaluation
+     * (repairSlots_()). Called at the top of selectBest_.
      */
     void measureOffspringSuccess_();
     /**

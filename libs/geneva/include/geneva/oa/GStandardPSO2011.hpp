@@ -188,7 +188,7 @@ struct GStandardPSO2011Settings : GOptimizationAlgorithmSettings {
  * \f[
  *   v_{i,d} = U\bigl(-0.5 - x_{i,d},\; 0.5 - x_{i,d}\bigr),
  * \f]
- * so that the first move stays inside the box, and the personal best is the start position,
+ * so that the first move stays inside the box, and the personal best comes with the first evaluation,
  * \f$p_i = x_i\f$. A run resumed from a checkpoint keeps its positions, velocities and bests (they are
  * part of the checkpoint).
  *
@@ -248,8 +248,7 @@ private:
         return std::make_tuple(
             Gem::Common::makeMember("settings_", self.settings_),
             Gem::Common::makeMember("velocities_", self.velocities_),
-            Gem::Common::makeMember("personal_bests_", self.personal_bests_),
-            Gem::Common::makeMember("personal_best_fitness_", self.personal_best_fitness_),
+            Gem::Common::makeCloneableContainerMember("personal_bests_", self.personal_bests_),
             Gem::Common::makeMember("global_best_fitness_", self.global_best_fitness_)
         );
     }
@@ -260,7 +259,8 @@ private:
 
 public:
     GStandardPSO2011() = default;
-    GStandardPSO2011(const GStandardPSO2011 &) = default;
+    /** @brief The copy constructor: the personal bests are cloned */
+    GStandardPSO2011(const GStandardPSO2011 &cp);
     ~GStandardPSO2011() override = default;
 
     /** @brief The settings struct of this algorithm */
@@ -311,6 +311,17 @@ private:
     void evaluatePopulation_() override;
 
     /**
+     * @brief A particle whose evaluation failed goes to its own personal best, with its velocity: no
+     * other particle's point becomes its best. A start point, which has none yet, is drawn anew;
+     * the default's copy fills it after the last round.
+     */
+    void repairSlots_(
+        std::span<std::unique_ptr<Genome::GGenome>> items,
+        const Gem::Courtier::GBatchOutcome &outcome,
+        bool more_rounds
+    ) override;
+
+    /**
      * @brief The evaluations of the next iteration: the whole swarm, each iteration (exact)
      * @return The population size
      */
@@ -332,8 +343,8 @@ private:
     void updatePositions();
     /** @brief Updates the personal bests and the global best; returns the best fitness of this iteration */
     Fitness updateBests();
-    /** @brief Determines the local best position of a particle from its informants */
-    const std::vector<double> &localBest(std::size_t particle) const;
+    /** @brief The particle whose personal best is the best among the informants of a particle */
+    std::size_t localBest(std::size_t particle) const;
 
     /***************************************************************************/
     // User-facing strategy parameters (configured by the user / factory)
@@ -346,10 +357,8 @@ private:
 
     /// The per-particle velocity vectors
     std::vector<std::vector<double>> velocities_;
-    /// The per-particle personal-best positions
-    std::vector<std::vector<double>> personal_bests_;
-    /// The per-particle personal-best (minimization) fitness
-    std::vector<double> personal_best_fitness_;
+    /// The per-particle personal bests, evaluated and without scratch; empty before the first evaluation
+    std::vector<std::shared_ptr<Genome::GGenome>> personal_bests_;
 
     /// The globally best (minimization) fitness
     double global_best_fitness_ = 0.;

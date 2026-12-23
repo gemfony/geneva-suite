@@ -968,30 +968,54 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   policy's `max_failed_retries` (Nelder-Mead's and the scan's own keys of that name moved into the
   block). `SubmissionStatus`, `OnUnresolved::CLONE`, the clone template, `max_resubmissions`,
   `getSubmissionPolicy_()`, `reapsLateReturns()` and the old presets of `GSubmissionPolicy` are gone.
-  The algorithm base settles the outcome: an algorithm that needs every value (CGD, Nelder-Mead)
+  The algorithm base repairs the slots without a result during the submission (`repairSlots_()`, which
+  an algorithm overrides that knows better) and settles the outcome: an algorithm that needs every value (CGD, Nelder-Mead)
   ends early at a slot without a result and hands on the best individuals it recorded --
   or, with the setting `on_unresolved` `END_RUN`, ends the run with an error; a population algorithm
   (the meta-EA included) fills such a slot with a copy of an evaluated sibling, the siblings taken in
-  turn, marked as a substitute (`GProcessable::isSubstitute()`); the scan leaves it as a gap. An
-  item that may not be substituted (`setSubstitutable(false)`, the EA's parents) ends the algorithm
-  early only when its evaluation reported an error; one that is merely late is replaced. A
+  turn; the scan leaves it as a gap. A
+  parent of the EA ends the algorithm early when its evaluation reported an error; one that is
+  merely late is replaced. An evaluation a repair asks for is counted and stays within
+  `max_evaluations`. A
   submission of which nothing could be evaluated ends the algorithm early, never the process.
   GOptimizer records every algorithm of its chain that ended early (`earlyEnds()`) and names them
   at the end of the run. Late returns that duplicate a result that came in time are counted apart
   (`lateDuplicateCount()`) from those that are lost. The algorithms' own code for failed items is
   gone (`requireCompleteEvaluation_()`, `discardUnusableItems_()`, the failed-vertex case of
   Nelder-Mead).
+- **A submitter may repair the slots without a result during its submission.** `processBatch()` takes
+  an optional callable, `repair(items, outcome, more_rounds)`. It is called when no slot is left to
+  retry and some have no result, and for each of them leaves the slot, puts an evaluated item in, or
+  changes or replaces the item and marks it due, which evaluates it in a further round (at most
+  `GSubmissionPolicy::max_repair_rounds`, 3; set in code, no key). Without the callable everything is
+  as before. The outcome says which slots were filled (`GSlotOutcome::filled`) and which had nothing
+  to evaluate (`SlotState::NOT_DUE`, reported as `EVALUATED` before).
+- **A warning says when evaluations probably hang.** While a batch waits without a limit, or with one
+  that nothing acts on, and an evaluation runs more than ten times as long as the longest finished
+  one, the log says so once per batch and names the setting `overdue_after`. Nothing is given up
+  because of it.
+- **A retry or a repair does not hold a batch that may close early.** With `min_returned_share`
+  below 1, an overdue item is given up in every round after the first. The limit comes from the return
+  times there are, also when most of the first round reported errors; without any, no further round is
+  begun: a failed item is not retried, and the repair can only fill.
 - **Only what a submission evaluated counts as evaluated in it.** The copies for failed slots come
   from the individuals that were due in the submission, and a submission none of whose due
   individuals could be evaluated ends the algorithm early; an individual that kept an earlier
   result (a chain's current state in the simulated annealing, a vertex of Nelder-Mead) is neither.
-  A substitute is no sample of its own: the EA's success rate (`ONE_FIFTH`, `CSA`) leaves it out,
-  as it leaves out a child made by cross-over, and sep-CMA-ES ranks it behind every evaluated
-  offspring, so that it takes no weight while mu of them are evaluated; the selection of the EA and
-  the archive of ACO keep it as any individual. A swarm one of whose neighborhoods returns nothing
-  in the first iteration (nothing seeds its best) ends early with that reason instead of ending the
-  run, so that `on_unresolved` decides and a chain goes on; an algorithm signals such an end with
-  `endEarly_()`.
+  A copy in a failed slot is no sample of its own: the EA's success rate (`ONE_FIFTH`, `CSA`)
+  leaves it out, as it leaves out a child made by cross-over (neither carries a parent id), and
+  sep-CMA-ES ranks it behind every evaluated offspring, so that it takes no weight while mu of them
+  are evaluated; the selection of the EA keeps it as any individual. With fewer than mu evaluated,
+  sep-CMA-ES leaves its distribution as it is. The archive of ACO does not take such a copy, and a
+  seed of it that fails is drawn anew. A particle of PSO 2011 that fails goes to its own personal
+  best (kept as an individual now), a start point that fails is drawn anew. The same holds for the
+  swarm, whose particle also keeps its neighborhood and its velocity. Checkpoints of both algorithms
+  written by earlier builds do not load. A neighborhood none of whose start points can be evaluated takes
+  copies from the others, with a warning, and the run goes on. An algorithm that cannot go on for a
+  reason of its own ends early with `endEarly_()`.
+- **A failed proposal of the simulated annealing leaves its chain where it is.** Its slot holds the
+  chain's own current point, not a copy of another chain's proposal, which could move the chain
+  there. A start point whose evaluation fails is drawn anew and evaluated in the same iteration.
 - **Several submitters may use the batch consumer at once**; their batches are queued to one
   evaluation thread.
 - **The batch path keeps the processing contract of a CPU consumer.** A marshaller begins each
@@ -1419,7 +1443,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
     algorithm, its position in the chain, the reason and what the chain goes on with, and
     `earlyEnds()` holds it;
   - `prepareForHandOver(GGenome &)` (new) brings an individual into the form in which it leaves an
-    algorithm: without scratch, replaceable by a substitute, and without the veto on its
+    algorithm: without scratch and without the veto on its
     post-processor, which used to stay on what a run handed out.
 - **A run leaves its population in one form** (behaviour change): every optimization algorithm ends
   a run with its population ordered by fitness and without its own roles, and a new run takes the
@@ -1476,10 +1500,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **One choice of a parent in `GParentChildAlgorithm`** (source-breaking for derived classes): the
   protected `randomRecombine()` and `valueRecombine()` are removed; the serial and the parallel recombination
   draw every child's parent through the one private choice by the recombination scheme.
-- **The swarm refills a neighborhood from its best** (behaviour change): a particle whose evaluation
-  was lost after the first iteration is replaced by a copy of its neighborhood's best, a particle of
-  its own with that point as personal best; the swarm no longer copies every particle in every
-  iteration to refill from the last iteration's positions.
+- **The swarm no longer copies every particle in every iteration** (behaviour change): a particle whose
+  evaluation was lost goes to its personal best instead of its position in the last iteration. The
+  flag `no_position_update_` of `GSwarmAlgorithmPersonalityTraits` and its functions are gone.
 - **The base stamps every individual's position before the monitors run** (behaviour change,
   source-breaking): `GOptimizationAlgorithmBase` stamps the population position when the
   personalities are set and after every iteration, so a monitor reads each individual's slot (after

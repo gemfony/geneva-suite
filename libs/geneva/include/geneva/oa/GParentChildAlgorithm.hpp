@@ -419,6 +419,20 @@ protected:
      */
     Fitness cycleLogic_() override;
 
+    /**
+     * @brief The default repair, for an algorithm of parents and children: a filled slot is no trial of
+     * its own, so its individual carries no parent id, and the measurement of the children's
+     * success leaves it out as it does a child made by cross-over. A parent whose evaluation
+     * reported an error (the first iteration evaluates the parents) is not replaced: nothing is
+     * repaired, and the algorithm ends early. One that did not come back in time is, since its
+     * result may still come as a late return, and so is any at a halt.
+     */
+    void repairSlots_(
+        std::span<std::unique_ptr<Genome::GGenome>> items,
+        const Gem::Courtier::GBatchOutcome &outcome,
+        bool more_rounds
+    ) override;
+
 private:
     /***************************************************************************/
     // Virtual or overridden private functions

@@ -352,7 +352,7 @@ void GParameterScan::evaluatePopulation_() {
     const Gem::Courtier::GBatchOutcome outcome = this->workOnPopulation(0, population().size());
     if(outcome.anyUnresolved()) {
         GEM_LOGGER << "The parameter scan has "
-                   << (outcome.slots.size() - outcome.count(Gem::Courtier::SlotState::EVALUATED))
+                   << std::ranges::count_if(outcome.slots, &Gem::Courtier::GSlotOutcome::unresolved)
                    << " gap(s) in iteration " << this->iteration()
                    << "; a result that comes before the scan ends fills its gap:" << '\n'
                    << outcome.describe() << GEM_WARNING;

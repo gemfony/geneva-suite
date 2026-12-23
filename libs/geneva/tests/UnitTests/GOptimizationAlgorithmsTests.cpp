@@ -6825,6 +6825,14 @@ TEST_CASE("a limit on evaluations ends the run before an iteration that would ex
     CHECK(exact->iteration() == 7);
     CHECK(exact->nEvaluations() == 142);
 
+    // A minimum of iterations carries the run past the limit; it ends once the minimum has passed.
+    // Guards against a limit that has no effect any more once it was passed.
+    auto const minimum = evaluationLimitedEA(50, 10);
+    minimum->settings().min_iterations = 4;
+    minimum->optimize();
+    CHECK(minimum->iteration() == 4);
+    CHECK(minimum->nEvaluations() == 82);
+
     // Without a limit the evaluations are counted all the same
     auto const unlimited = evaluationLimitedEA(0, 3);
     unlimited->optimize();
@@ -7744,15 +7752,10 @@ private:
 
 GEM_REGISTER_ARCHIVABLE(GPopulationSizeMonitor) // NOLINT
 
-TEST_CASE(
-    "Swarm: members lost in the first iteration are replaced by random particles",
-    "[flat][oa][faultinj]"
-) {
-    // Two of the four evaluations of neighborhood 1 fail in the first iteration; their slots hold
-    // substitutes, copies of members that may belong to other neighborhoods. The swarm
-    // counts its neighborhoods again, trims the ones that grew and fills the short one with random
-    // particles, so that every later iteration starts with its nominal topology. A red means that a
-    // failed first evaluation ends the run or breaks the topology.
+TEST_CASE("Swarm: members lost in the first iteration are drawn anew", "[flat][oa][faultinj]") {
+    // Two of the four evaluations of neighborhood 1 fail in the first iteration; the particles are
+    // drawn anew and stay in their neighborhood, so every later iteration starts with the nominal
+    // topology. A red means that a failed first evaluation ends the run or breaks the topology.
     auto injector = std::make_unique<GFirstIterationLosses>(1, 2);
     auto const *const watch = injector.get();
     Gem::Geneva::GFaultInjectorRegistry::set(std::move(injector));

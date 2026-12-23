@@ -181,15 +181,14 @@ Gem::Courtier::GBatchOutcome GType::evaluatePopulationRange_(std::size_t start, 
         // As a consumer does, only the individuals that are due are evaluated. process() throws
         // when an evaluation fails, so every item it returns from is evaluated.
         end = std::min(end, this->size());
-        const std::vector<bool> due = dueSlots_(population(), start, end);
+        Gem::Courtier::GBatchOutcome outcome = this->localOutcome_(start, end);
         for(std::size_t i = start; i < end; ++i) {
             if(population().at(i)->is_due_for_processing()) {
                 this->countEvaluations_(1);
                 population().at(i)->process();
             }
         }
-        Gem::Courtier::GBatchOutcome outcome = evaluatedOutcome_(start, end);
-        this->settleOutcome_(population(), start, outcome, due);
+        this->settleOutcome_(population(), start, outcome);
         return outcome;
     }
     return this->workOnPopulation(start, end);
@@ -381,14 +380,7 @@ void GType::evaluatePopulation_() {
         this->configuredPopulationSize()
     );
 
-    // The parents (evaluated in the first iteration only) may not be replaced by a substitute when
-    // their evaluation reports an error: such a parent ends the algorithm early. A parent that does
-    // not come back in time is replaced like a child; its result may still come as a late return.
-    for(std::size_t i = first; i < last; ++i) {
-        population().at(i)->setSubstitutable(i >= this->nParents());
-    }
-
-    // The slots that hold no evaluated individual are settled by the evaluation (workOn())
+    // The slots without a result are repaired during the evaluation (repairSlots_())
     static_cast<void>(this->evaluatePopulationRange_(first, last));
 
     fixAfterJobSubmission();
@@ -631,11 +623,8 @@ void GType::measureOffspringSuccess_() {
         const auto &traits =
             population().at(ci)->template personalityTraits<GParentChildPersonalityTraits>();
         if(not traits.parentIdSet()) {
-            continue; // no recorded lineage (e.g. a cross-over child) -- leave it out of the estimate
-        }
-        if(population().at(ci)->isSubstitute()) {
-            // A copy of another child, standing in a slot whose evaluation failed: no trial of
-            // its own, and its lineage is that of the child it copies
+            // No parent of its own: a cross-over child, a copy in the slot of a failed evaluation
+            // (repairSlots_()), a late return -- leave it out of the estimate
             continue;
         }
         const std::size_t parent_id = traits.parentId();
