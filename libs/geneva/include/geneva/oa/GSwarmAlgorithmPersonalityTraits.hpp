@@ -125,6 +125,13 @@ public:
      * @brief Allows to retrieve the personal best individual
      */
     [[nodiscard]] std::shared_ptr<Genome::GGenome> personalBest() const;
+    /**
+     * @brief Whether a personal best was registered (none before the first evaluation of the
+     * particle was seen by its swarm) @return true if there is one
+     */
+    [[nodiscard]] bool hasPersonalBest() const {
+        return nullptr != personal_best_;
+    }
     /** @brief Resets the personal best individual */
     void resetPersonalBest();
     /**

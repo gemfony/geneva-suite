@@ -85,6 +85,7 @@
 #include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GParameterScan.hpp"
+#include "geneva/oa/GSwarmAlgorithm.hpp"
 
 #include "GOptimizationAlgorithmBaseTestAccess.hpp"
 
@@ -585,6 +586,34 @@ TEST_CASE("an EA takes a return that arrives after its iteration", "[oa][lostret
     checkCheckpoint(checkpointOf(cp_dir, 1));
     checkCheckpoint(checkpointOf(cp_dir, 2));
     Fs::remove_all(cp_dir);
+}
+
+TEST_CASE("a swarm takes a start particle that arrives after its iteration", "[oa][lostreturn]") {
+    // The return of particle 0 of the first iteration is kept back and arrives during the second.
+    // The particle starts at the optimum, so it stays in its neighborhood when the surplus is cut, and
+    // moves in the third iteration. Guards against a run that ends there with an error because such a
+    // particle never got a personal best.
+    constexpr std::size_t SWARM = 6;
+    auto const script = std::make_shared<GLossScript>();
+    script->hold(0, SWARM); // before the first return of the second iteration
+    {
+        GLossyNetwork const network(script);
+        OA::GSwarmAlgorithm swarm;
+        swarm.settings().n_neighborhoods = 2;
+        swarm.settings().n_neighborhood_members = 3;
+        swarm.settings().max_iterations = 4;
+        swarm.settings().max_stall_iterations = 0;
+        swarm.settings().report_interval = 0;
+        swarm.settings().submission.min_returned_share = 0.5;
+        swarm.settings().submission.overdue_factor = 50.; // see checkpointingEA()
+        auto start = std::make_unique<GLostReturnSphere>();
+        start->setParameterValues<double>(std::vector<double>{0.01, 0.01, 0.01});
+        swarm.push_back(std::move(start));
+        CHECK_NOTHROW(swarm.optimize());
+        CHECK(script->nReleased() == 1);
+        CHECK(network.figure("late_returns_dropped") == 0); // parked and taken
+        CHECK(swarm.iteration() == 4);
+    }
 }
 
 TEST_CASE("an EA refuses an individual taken out of processing", "[oa][lostreturn]") {

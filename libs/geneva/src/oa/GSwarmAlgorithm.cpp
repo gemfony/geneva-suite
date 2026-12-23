@@ -217,7 +217,7 @@ void GSwarmAlgorithm::updatePersonalBest(const std::unique_ptr<Genome::GGenome> 
 
 /******************************************************************************/
 /**
- * Updates the personal best of an individual, if a better solution was found
+ * Updates the personal best of an individual, if a better solution was found or it has none yet
  *
  * @param ind_ptr A reference to the unique_ptr-owned individual whose personal best should be updated when its current position is better
  */
@@ -230,19 +230,22 @@ void GSwarmAlgorithm::updatePersonalBestIfBetter(const std::unique_ptr<Genome::G
     // We assume that the MaxMode is the same for all individuals
     const auto m = population().at(0)->settings().max_mode;
 
+    // A start particle that came back only after its iteration has no personal best yet
+    auto &traits = ind_ptr->personalityTraits<GSwarmAlgorithmPersonalityTraits>();
+    if(not traits.hasPersonalBest()) {
+        traits.registerPersonalBest(*ind_ptr);
+        return;
+    }
+
     // Update personal best only when the current position is better than the stored best. By design
     // this swarm is single-objective: it compares on transformedFitness(0) (the master criterion).
     // init() warns once if the individuals expose multiple criteria; the others are not considered here.
     if(isStrictlyBetter(
            ind_ptr->transformedFitness(0),
-           ind_ptr->personalityTraits<GSwarmAlgorithmPersonalityTraits>()
-               .personalBestQuality()
-               .transformed,
+           traits.personalBestQuality().transformed,
            m
        )) {
-        ind_ptr->personalityTraits<GSwarmAlgorithmPersonalityTraits>().registerPersonalBest(
-            *ind_ptr
-        );
+        traits.registerPersonalBest(*ind_ptr);
     }
 }
 
