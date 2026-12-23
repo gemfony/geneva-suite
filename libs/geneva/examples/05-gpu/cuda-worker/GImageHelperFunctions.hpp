@@ -55,8 +55,8 @@ namespace Gem::Geneva::MonaLisa {
 /** @brief Loads a PNG file from disk and outputs an RGB array (8 bits/channel) */
 bool loadPngToRGB(const std::string &filename, std::vector<unsigned char> &, int &, int &);
 
-/** @brief Writes a raw 8-bit RGB array (3 bytes per pixel) to a PNG file */
-bool writeRGBtoPNG(const std::string &, const std::vector<unsigned char> &, int, int);
+/** @brief Writes a raw 8-bit RGB array (3 bytes per pixel) to a PNG file; throws if it cannot */
+void writeRGBtoPNG(const std::string &, const std::vector<unsigned char> &, int, int);
 
 /** @brief Transfers an image to a local data structure in RGB format */
 bool loadImageToRGB(const std::string &, std::vector<unsigned char> &, int &, int &);

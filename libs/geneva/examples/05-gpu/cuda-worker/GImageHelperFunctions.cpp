@@ -33,12 +33,15 @@
 
 #include "GImageHelperFunctions.hpp"
 
+#include <cerrno>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <memory>
 #include <print>
 #include <ranges>
+#include <string>
+#include <system_error>
 
 namespace Gem::Geneva::MonaLisa {
 
@@ -126,6 +129,26 @@ bool readPngRows(png_structp png_ptr, png_bytep *row_pointers) {
     }
     png_read_image(png_ptr, row_pointers);
     return true;
+}
+
+/******************************************************************************/
+/** @brief What the last failed system call said @return The text of errno */
+std::string lastSystemError() {
+    return std::generic_category().message(errno);
+}
+
+/******************************************************************************/
+/**
+ * Reports an image that could not be written.
+ *
+ * @param filename The file @param cause Why
+ * @throws GException always
+ */
+[[noreturn]] void throwNotWritten(const std::string &filename, const std::string &cause) {
+    throw Gem::Common::GException(
+        Gem::Common::GErrorStreamer()
+        << "The image " << filename << " could not be written: " << cause << '\n'
+    );
 }
 
 } // namespace
@@ -219,9 +242,9 @@ bool loadPngToRGB(
      * @param rgb_data   A vector of unsigned char containing the RGB data.
      * @param width     The width of the image in pixels.
      * @param height    The height of the image in pixels.
-     * @return True if the PNG file was created successfully, otherwise false.
+     * @throws GException if the file could not be written, with its name and the cause
      */
-bool writeRGBtoPNG(
+void writeRGBtoPNG(
     const std::string &filename,
     const std::vector<unsigned char> &rgb_data,
     int width,
@@ -229,8 +252,7 @@ bool writeRGBtoPNG(
 ) {
     // Basic sanity check: ensure rgb_data has enough bytes
     if(rgb_data.size() < static_cast<size_t>(width) * height * 3) {
-        std::println(stderr, "Error: rgbData is too small for the given width/height.");
-        return false;
+        throwNotWritten(filename, "the image data is too small for its width and height");
     }
 
     // Open the file in binary write mode; it is closed on every way out (owned before the setjmp
@@ -240,28 +262,28 @@ bool writeRGBtoPNG(
         &std::fclose
     );
     if(!fp) {
-        std::println(stderr, "Error creating PNG file: {}", filename);
-        return false;
+        throwNotWritten(filename, lastSystemError());
     }
 
     // Create PNG write struct
     png_structp png_ptr = png_create_write_struct(PNG_LIBPNG_VER_STRING, nullptr, nullptr, nullptr);
     if(!png_ptr) {
-        return false;
+        throwNotWritten(filename, "libpng gave no write structure");
     }
 
     // Create PNG info struct
     png_infop info_ptr = png_create_info_struct(png_ptr);
     if(!info_ptr) {
         png_destroy_write_struct(&png_ptr, nullptr);
-        return false;
+        throwNotWritten(filename, "libpng gave no info structure");
     }
 
     // Error handling for libpng
     // NOLINTNEXTLINE(modernize-avoid-setjmp-longjmp): libpng reports its errors by longjmp
     if(setjmp(png_jmpbuf(png_ptr))) {
+        const std::string cause = lastSystemError();
         png_destroy_write_struct(&png_ptr, &info_ptr);
-        return false;
+        throwNotWritten(filename, cause);
     }
 
     // Initialize PNG I/O
@@ -294,7 +316,10 @@ bool writeRGBtoPNG(
     // Cleanup
     png_destroy_write_struct(&png_ptr, &info_ptr);
 
-    return true;
+    // The last bytes leave the buffer here, not in the close, which could not report a full disk
+    if(std::fflush(fp.get()) != 0) {
+        throwNotWritten(filename, lastSystemError());
+    }
 }
 
 /**
@@ -373,7 +398,8 @@ bool loadImageToFloat(
      * @param image_data_vec The RGB-data to be copied to disc
      * @param width The width of the target image
      * @param height The height of the target image
-     * @return A boolean indicating whether saving was successful
+     * @return Whether the format is supported
+     * @throws GException if the file could not be written
      */
 bool saveRGBImageToFile(
     const std::string &file_name,
@@ -384,7 +410,8 @@ bool saveRGBImageToFile(
     // The extension of the file name decides the format (only PNG is supported)
     auto const suffix = std::filesystem::path(file_name).extension();
     if(suffix == ".PNG" || suffix == ".png") {
-        return writeRGBtoPNG(file_name, image_data_vec, width, height);
+        writeRGBtoPNG(file_name, image_data_vec, width, height);
+        return true;
     }
 
     return false;
@@ -398,7 +425,8 @@ bool saveRGBImageToFile(
      * @param image_data_f_vec The float-data to be copied to disc
      * @param width The width of the target image
      * @param height The height of the target image
-     * @return A boolean indicating whether saving was successful
+     * @return Whether the format is supported
+     * @throws GException if the file could not be written
      */
 bool saveFloatImageToFile(
     const std::string &file_name,

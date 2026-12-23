@@ -40,12 +40,13 @@
 #include <algorithm>
 #include <charconv>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <filesystem>
 #include <format>
 #include <future>
 #include <memory>
-#include <mutex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -137,65 +138,77 @@ namespace Gem::Geneva {
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
- * A small off-thread task sink for image output. The candidate rasterise (renderToRGB) and the PNG
- * encode/write are CPU-bound and, in example cuda-worker, cost ~40% of an iteration -- yet they
- * only need a by-value copy of the best genome, so they need not block the optimization loop.
- * submit() launches each task on a background thread (std::async) and keeps the loop running; a
- * small in-flight cap applies back-pressure if writing ever falls behind, and waitAll()/the
- * destructor drain outstanding writes so nothing is lost at shutdown. The host has spare cores here
- * (the GPU path leaves it ~60% idle). The mechanism is task-generic and could be lifted into a
- * reusable sink for other file-writing pluggable monitors.
+ * Runs the image output of a monitor beside the optimization. Rasterising a candidate (renderToRGB)
+ * and writing the PNG take about 40% of an iteration on one CPU core, but need only a copy of the best
+ * genome, so submit() starts each task on a thread of its own (std::async) and returns. At most
+ * MAX_RUNNING tasks run at once: when writing falls behind, submit() waits for the oldest. waitAll()
+ * and the destructor wait for all, so no image is lost at the end of the run.
  *
- * @par Invariant 2, recorded exception
- * This is a mutex plus a vector of futures, i.e. a small bounded work queue, and Invariant 2
- * asks for such a primitive to come from common/concurrency. It deliberately does not: the
- * back-pressure this needs -- block on the OLDEST outstanding task once a cap is reached -- is
- * not what GThreadPool offers, and extending the shared facility for a single example would be
- * out of proportion. Revisit if a second caller ever wants the same shape; the note is here so
- * the exception is visible rather than assumed.
+ * A task that throws (an image that cannot be written) is reported as a warning that names the
+ * cause, when the writer collects it, and the run goes on.
+ *
+ * @par Threads
+ * Used by one thread, the one that runs the algorithm of the monitor.
  */
 class GAsyncImageWriter {
 public:
+    /** @brief The number of tasks that run at once */
+    static constexpr std::size_t MAX_RUNNING = 4;
+
     GAsyncImageWriter() = default;
     GAsyncImageWriter(const GAsyncImageWriter &) = delete;
     GAsyncImageWriter &operator=(const GAsyncImageWriter &) = delete;
+    /** @brief Waits for the running tasks */
     ~GAsyncImageWriter() {
-        waitAll();
+        try {
+            waitAll();
+        }
+        // NOLINTNEXTLINE(bugprone-empty-catch): the report itself failed; nothing is left to say
+        catch(...) {
+        }
     }
 
-    /** @brief Launches @p task on a background thread; reaps finished ones and caps the in-flight set. */
+    /** @brief Starts @p task on a thread of its own, once fewer than MAX_RUNNING run */
     template <typename fn_type>
     void submit(fn_type &&task) {
-        std::scoped_lock const lock(mutex_);
-        reapDone();
-        if(pending_.size() >= 4) {
-            // Back-pressure: writing has fallen behind the optimizer -- wait for the oldest to finish.
-            pending_.front().wait();
-            pending_.erase(pending_.begin());
-        }
-        pending_.push_back(std::async(std::launch::async, std::forward<fn_type>(task)));
-    }
-
-    /** @brief Blocks until every outstanding write has completed (called at finalization). */
-    void waitAll() {
-        std::scoped_lock const lock(mutex_);
-        for(auto const &f : pending_) {
-            if(f.valid()) {
-                f.wait();
+        for(auto it = running_.begin(); it != running_.end();) {
+            if(it->wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+                collect(*it);
+                it = running_.erase(it);
+            }
+            else {
+                ++it;
             }
         }
-        pending_.clear();
+        if(running_.size() >= MAX_RUNNING) {
+            collect(running_.front());
+            running_.erase(running_.begin());
+        }
+        running_.push_back(std::async(std::launch::async, std::forward<fn_type>(task)));
+    }
+
+    /** @brief Waits until every task has ended (called at the end of the run) */
+    void waitAll() {
+        for(auto &task : running_) {
+            collect(task);
+        }
+        running_.clear();
     }
 
 private:
-    void reapDone() {
-        std::erase_if(pending_, [](const std::future<void> &f) {
-            return f.valid() && f.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
-        });
+    /** @brief Waits for the end of @p task and reports the exception it ended with, if any */
+    static void collect(std::future<void> &task) {
+        try {
+            task.get();
+        }
+        catch(...) {
+            GEM_LOGGER << "An image of the run is missing:" << '\n'
+                       << Gem::Common::describeException(std::current_exception()) << '\n'
+                       << GEM_WARNING;
+        }
     }
 
-    std::mutex mutex_;
-    std::vector<std::future<void>> pending_;
+    std::vector<std::future<void>> running_; ///< The tasks not collected yet, the oldest first
 };
 
 /******************************************************************************/

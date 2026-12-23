@@ -57,6 +57,8 @@
 #include "common/GFileExchangeRun.hpp"
 #include "common/GJsonIO.hpp"
 #include "common/GParserBuilder.hpp"
+#include "common/testing/GCapturedLog.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/batch/GCUDABackendT.hpp"
 #include "geneva/individuals/GMetaOptimizerProgramIndividual.hpp"
 #include "geneva/oa/GAdaptionRules.hpp"
@@ -1338,7 +1340,7 @@ TEST_CASE("A PNG is read back whole and refused when it ends early", "[examples]
     for(std::size_t i = 0; i < rgb.size(); ++i) {
         rgb[i] = static_cast<unsigned char>(i % 251);
     }
-    REQUIRE(MonaLisa::writeRGBtoPNG(whole, rgb, 12, 7));
+    MonaLisa::writeRGBtoPNG(whole, rgb, 12, 7);
 
     std::vector<unsigned char> back;
     int width = 0;
@@ -1353,6 +1355,52 @@ TEST_CASE("A PNG is read back whole and refused when it ends early", "[examples]
     std::filesystem::resize_file(truncated, std::filesystem::file_size(whole) - 20);
     std::vector<unsigned char> none;
     CHECK_FALSE(MonaLisa::loadPngToRGB(truncated, none, width, height));
+}
+
+TEST_CASE(
+    "An image that cannot be written is reported and the run goes on",
+    "[examples][monalisa]"
+) {
+    using Catch::Matchers::ContainsSubstring;
+    auto const dir = Gem::Common::Testing::scratchPath("monalisa-writer");
+    std::filesystem::create_directories(dir);
+    std::vector<unsigned char> const rgb(12UZ * 7 * 3, 128);
+    auto const missing = (dir / "no-such-directory" / "1.png").string();
+    CHECK_THROWS_WITH(
+        MonaLisa::writeRGBtoPNG(missing, rgb, 12, 7),
+        ContainsSubstring(missing) && ContainsSubstring("No such file or directory")
+    );
+    // A full disk shows only when the buffered bytes are written, at the end of so small a file
+    if(std::filesystem::exists("/dev/full")) {
+        CHECK_THROWS_WITH(
+            MonaLisa::writeRGBtoPNG("/dev/full", rgb, 12, 7),
+            ContainsSubstring("No space left on device")
+        );
+    }
+
+    auto const captured = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(captured);
+    {
+        // More tasks than run at once, every second of which fails; the last fail in the destructor
+        GAsyncImageWriter writer;
+        for(std::size_t i = 0; i < 3 * GAsyncImageWriter::MAX_RUNNING; ++i) {
+            auto const target =
+                i % 2 == 0 ? dir / (std::to_string(i) + ".png") : std::filesystem::path(missing);
+            CHECK_NOTHROW(writer.submit([rgb, target] {
+                MonaLisa::writeRGBtoPNG(target.string(), rgb, 12, 7);
+            }));
+        }
+        writer.waitAll();
+        CHECK_NOTHROW(writer.submit([rgb, missing] {
+            MonaLisa::writeRGBtoPNG(missing, rgb, 12, 7);
+        }));
+    }
+    GEM_LOGGER.resetLogTargets();
+    CHECK(captured->messagesWith({missing, "No such file or directory"}).size() == 7);
+    for(std::size_t i = 0; i < 3 * GAsyncImageWriter::MAX_RUNNING; i += 2) {
+        CHECK(std::filesystem::exists(dir / (std::to_string(i) + ".png")));
+    }
+    std::filesystem::remove_all(dir);
 }
 
 TEST_CASE("multi_resolution gives what its definition says", "[examples][monalisa]") {
