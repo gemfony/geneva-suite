@@ -988,6 +988,7 @@ GHesseErrorResult GHesseError::estimate(
     }
 
     if(not isValue(f_min)) {
+        result.parameter_errors.assign(n, 0.);
         result.problem = "the objective has no valid value at the point";
         return result;
     }
