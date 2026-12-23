@@ -34,7 +34,6 @@
 
 #include <atomic>
 #include <chrono>
-#include <csignal>
 #include <cstddef>
 #include <cstdio>
 #include <filesystem>
@@ -61,6 +60,8 @@
 #include "common/GLogger.hpp"
 #include "common/GScopeExitT.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
+#include "common/testing/GCapturedLog.hpp"
+#include "common/testing/GChildProcess.hpp"
 #include "common/testing/GTestSupport.hpp"
 #include "courtier/transport/GPeerI.hpp"
 #include "courtier/transport/GWebsocketPeerTransport.hpp"
@@ -631,9 +632,7 @@ TEST_CASE(
     "GWebsocketListener: a start whose threads cannot all be created leaves nothing running",
     "[courtier][websocket][transport]"
 ) {
-    const pid_t child = ::fork();
-    REQUIRE(child >= 0);
-    if(child == 0) {
+    const auto child = [] {
         // The child: large stacks, and room for two and a half of them
         constexpr std::size_t STACK_BYTES = std::size_t{128} << 20U;
         pthread_attr_t attributes;
@@ -666,22 +665,10 @@ TEST_CASE(
                 code = 0;
             }
         } // the destructor must return
-        ::_exit(code);
-    }
-
-    int status = 0;
-    const auto give_up_at = std::chrono::steady_clock::now() + 10s;
-    pid_t done = 0;
-    while((done = ::waitpid(child, &status, WNOHANG)) == 0 &&
-          std::chrono::steady_clock::now() < give_up_at) {
-        std::this_thread::sleep_for(10ms);
-    }
-    if(done == 0) {
-        ::kill(child, SIGKILL);
-        ::waitpid(child, &status, 0);
-    }
-    INFO("the child " << (done == 0 ? "hung and was killed" : "ended") << ", status " << status);
-    CHECK(done == child);
+        return code;
+    };
+    const int status = Gem::Common::Testing::inChild(child, 10s);
+    INFO("the child ended with status " << status);
     CHECK(WIFEXITED(status));
     CHECK(WEXITSTATUS(status) == 0);
 }
@@ -728,23 +715,12 @@ TEST_CASE(
     "GWebsocketListener pauses after an accept that fails for want of descriptors and goes on",
     "[courtier][websocket][transport]"
 ) {
-    const pid_t child = ::fork();
-    REQUIRE(child >= 0);
-    if(child == 0) {
-        // Counts the warnings of failed accepts
-        struct GAcceptFailures : Gem::Common::GBaseLogTarget {
-            void log(
-                const std::string &message,
-                Gem::Common::LogType /* severity */,
-                const std::string & /* source */
-            ) const override {
-                if(message.contains("pausing before the next accept")) {
-                    n.fetch_add(1);
-                }
-            }
-            mutable std::atomic<int> n{0};
+    const auto child = [] {
+        const auto failures = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+        // The number of accepts that failed so far; the listener warns of each
+        const auto n_failed = [&failures] {
+            return failures->messagesWith({"pausing before the next accept"}).size();
         };
-        auto failures = std::make_shared<GAcceptFailures>();
         GEM_LOGGER.addLogTarget(failures);
         const Gem::Common::GScopeExitT reset_log([] { GEM_LOGGER.resetLogTargets(); });
 
@@ -807,13 +783,13 @@ TEST_CASE(
         // thousands. A slow host only lowers the count, so neither check depends on how busy the
         // host is.
         int code = 0;
-        if(not eventually([&failures] { return failures->n.load() >= 2; })) {
+        if(not eventually([&n_failed] { return n_failed() >= 2; })) {
             code = 5; // the accept was not retried
         }
         else {
-            const int n_before = failures->n.load();
+            const std::size_t n_before = n_failed();
             std::this_thread::sleep_for(1s);
-            if(failures->n.load() - n_before > 30) {
+            if(n_failed() - n_before > 30) {
                 code = 6; // the accept was retried without a pause
             }
         }
@@ -823,7 +799,7 @@ TEST_CASE(
                 stderr,
                 "accept-retry child: code {}, failed accepts {}, peers {}",
                 code,
-                failures->n.load(),
+                n_failed(),
                 n_peers.load()
             );
         }
@@ -835,26 +811,15 @@ TEST_CASE(
         }
         listener.stop();
         listener.endWork();
-        ::_exit(code);
-    }
-
-    int status = 0;
-    const auto give_up_at = std::chrono::steady_clock::now() + 20s;
-    pid_t done = 0;
-    while((done = ::waitpid(child, &status, WNOHANG)) == 0 &&
-          std::chrono::steady_clock::now() < give_up_at) {
-        std::this_thread::sleep_for(10ms);
-    }
-    if(done == 0) {
-        ::kill(child, SIGKILL);
-        ::waitpid(child, &status, 0);
-    }
+        return code;
+    };
+    const int status = Gem::Common::Testing::inChild(child, 20s);
     INFO(
-        "the child " << (done == 0 ? "hung and was killed" : "ended") << ", status " << status
-                     << " (exit code 5: no retry, 6: retried without a pause, 7: did not accept "
-                        "again, 8: the listener's thread did not come to rest)"
+        "the child ended with status "
+        << status
+        << " (exit code 5: no retry, 6: retried without a pause, 7: did not accept "
+           "again, 8: the listener's thread did not come to rest)"
     );
-    CHECK(done == child);
     CHECK(WIFEXITED(status));
     CHECK(WEXITSTATUS(status) == 0);
 }

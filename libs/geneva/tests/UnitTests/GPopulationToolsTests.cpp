@@ -44,7 +44,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
-#include <format>
 #include <fstream>
 #include <functional>
 #include <iostream>
@@ -1967,14 +1966,8 @@ TEST_CASE(
     CHECK(iterations([](auto &s) { s.quality_threshold = 1000.; }) < 3);
 
     // A file modified after the start of the run: its time of modification lies in the future
-    std::filesystem::path const file =
-        std::filesystem::temp_directory_path() /
-        std::format("geneva-termination-file-{}", std::random_device{}());
-    std::ofstream(file) << "stop\n";
-    std::filesystem::last_write_time(
-        file,
-        std::filesystem::file_time_type::clock::now() + std::chrono::hours(1)
-    );
+    std::filesystem::path const file = haltFile();
+    writeHaltFile(file);
     CHECK(iterations([&file](auto &s) { s.termination_file = file.string(); }) < 3);
     std::filesystem::remove(file);
 }

@@ -68,7 +68,6 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
-#include <iterator>
 #include <memory>
 #include <optional>
 #include <span>
@@ -89,6 +88,7 @@
 #include "common/GParserBuilder.hpp"
 #include "common/GStopRequest.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/batch/GProgramBackendT.hpp"
 #include "courtier/consumers/GWebsocketConsumerT.hpp"
@@ -255,14 +255,13 @@ int clientStop(const std::filesystem::path &self) {
             Gem::Common::GProgramLimits{.time_limit = std::chrono::seconds(40)}
         );
     });
-    const auto give_up_at = std::chrono::steady_clock::now() + 30s;
-    while(not std::filesystem::exists("stopped-client.began") &&
-          std::chrono::steady_clock::now() < give_up_at) {
-        std::this_thread::sleep_for(50ms);
-    }
+    const bool began = Gem::Common::Testing::eventually(
+        [] { return std::filesystem::exists("stopped-client.began"); },
+        30s
+    );
     pid_t pid = 0;
     std::ifstream("stopped-client.pid") >> pid;
-    if(pid <= 0 || not std::filesystem::exists("stopped-client.began")) {
+    if(pid <= 0 || not began) {
         std::cout << "FAIL: the client did not begin its evaluation\n";
         consumer->stopServer();
         return 1;
@@ -310,8 +309,7 @@ int functionChild(const std::filesystem::path &self) {
         output,
         Gem::Common::GProgramLimits{.working_directory = work}
     );
-    std::ifstream in(output);
-    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    const std::string text = Gem::Common::loadTextDataFromFile(output);
     std::cout << text;
     if(not Gem::Common::exitedWithSuccess(run)) {
         std::cout << "FAIL: the client did not end with exit code 0\n";
@@ -356,8 +354,7 @@ int programOffChild(const std::filesystem::path &self) {
         output,
         Gem::Common::GProgramLimits{.working_directory = work}
     );
-    std::ifstream in(output);
-    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    const std::string text = Gem::Common::loadTextDataFromFile(output);
     std::cout << text;
     pid_t pid = 0;
     std::ifstream(work / "sleeper.pid") >> pid;

@@ -40,9 +40,11 @@
 
 // Standard header files go here
 #include <chrono>
+#include <cstddef>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <thread>
@@ -90,6 +92,28 @@ inline std::filesystem::path scratchPath(std::string const &name) {
     auto path = directory / name;
     std::filesystem::remove_all(path);
     return path;
+}
+
+/******************************************************************************/
+/**
+ * @brief A new, empty directory at scratchPath() of @p name
+ *
+ * @param name The name of the directory
+ * @return Its path
+ */
+inline std::filesystem::path scratchDirectory(std::string const &name) {
+    auto directory = scratchPath(name);
+    std::filesystem::create_directories(directory);
+    return directory;
+}
+
+/******************************************************************************/
+/** @brief The number of entries in a directory @param dir The directory @return The number */
+inline std::size_t entriesIn(std::filesystem::path const &dir) {
+    return static_cast<std::size_t>(std::distance(
+        std::filesystem::directory_iterator(dir),
+        std::filesystem::directory_iterator()
+    ));
 }
 
 /******************************************************************************/

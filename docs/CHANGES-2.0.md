@@ -1710,6 +1710,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   name twice does not compile. The table is the enum's value range: the separate value list
   `Gem::Common::SERIALIZATIONMODES` is gone. A test pins the names with
   `Gem::Common::Testing::checkEnumNames<E>()` (`common/testing/GStandardTests.hpp`).
+- **Helpers for tests of your own** in `common/testing/` (`Gem::Common::Testing`): `scratchDirectory()` (an
+  empty directory of this process), `eventually()` (a bounded wait), `GCapturedStream` (what `std::cout`,
+  `std::cerr` or `std::clog` receives), `GCapturedLog`, and `inChild()` (a part of a test in a child
+  process, ended after a time limit) with `awaitChild()`.
 - **The optimization algorithms' population-sweep hook `runFitnessCalculation_()` was
   renamed to `evaluatePopulation_()`** (a protected virtual on
   `GOptimizationAlgorithmBase`; source-breaking for an out-of-tree algorithm that

@@ -49,27 +49,12 @@
 
 #include "common/testing/GChildProcess.hpp"
 #include "common/testing/GStandardTests.hpp"
+#include "common/testing/GTestSupport.hpp"
 
 using namespace Gem::Common;
 using namespace Gem::Common::Testing;
 
 namespace {
-
-/** @brief A fresh, empty parent directory for the runs of one test case */
-std::filesystem::path freshParent(std::string const &tag) {
-    auto const dir = Gem::Common::Testing::processScratchPath("gem_file_exchange_tests") / tag;
-    std::filesystem::remove_all(dir);
-    std::filesystem::create_directories(dir);
-    return dir;
-}
-
-/** @brief The number of entries in @p dir */
-std::size_t entriesIn(std::filesystem::path const &dir) {
-    return static_cast<std::size_t>(std::distance(
-        std::filesystem::directory_iterator(dir),
-        std::filesystem::directory_iterator()
-    ));
-}
 
 /** @brief A spec that runs sh with @p script inside the run directory */
 GFileExchangeSpec shInside(std::string const &script) {
@@ -86,7 +71,7 @@ TEST_CASE(
     "runWithFileExchange: writes the inputs and reads the result and removes the directory",
     "[common][file-exchange]"
 ) {
-    auto const parent = freshParent("success");
+    auto const parent = scratchDirectory("file-exchange-success");
     auto spec = shInside("echo working; tr a-z A-Z < in/parameters.txt > result.txt");
     spec.inputs = {{"in/parameters.txt", "x=1\n"}};
     spec.result = "result.txt";
@@ -107,7 +92,7 @@ TEST_CASE(
     "runWithFileExchange: a failed program gives its output tail but no result and no directory",
     "[common][file-exchange]"
 ) {
-    auto const parent = freshParent("failure");
+    auto const parent = scratchDirectory("file-exchange-failure");
     // 30 lines of output: the tail holds the last 20
     auto spec = shInside(
         "i=1; while [ $i -le 30 ]; do echo line $i; i=$((i+1)); done; "
@@ -128,7 +113,7 @@ TEST_CASE(
     "runWithFileExchange: the directory is removed when an exception leaves the run",
     "[common][file-exchange]"
 ) {
-    auto const parent = freshParent("exception");
+    auto const parent = scratchDirectory("file-exchange-exception");
     GFileExchangeSpec spec;
     spec.program = "/gem-no-such-directory/gem-no-such-program";
     spec.inputs = {{"parameters.txt", "written before the start"}};
@@ -146,7 +131,7 @@ TEST_CASE(
 }
 
 TEST_CASE("runWithFileExchange: keep leaves the directory in place", "[common][file-exchange]") {
-    auto const parent = freshParent("keep");
+    auto const parent = scratchDirectory("file-exchange-keep");
     auto spec = shInside("echo kept; exit 1");
     spec.inputs = {{"parameters.txt", "p"}};
     spec.keep = true;
@@ -163,7 +148,7 @@ TEST_CASE(
     "runWithFileExchange: outside the run directory RUN_DIRECTORY names it in the arguments",
     "[common][file-exchange]"
 ) {
-    auto const parent = freshParent("outside");
+    auto const parent = scratchDirectory("file-exchange-outside");
     GFileExchangeSpec spec;
     spec.program = "sh";
     spec.arguments = {
@@ -193,7 +178,7 @@ TEST_CASE(
     "runWithFileExchange: link_from entries are linked and the run's own directories are real",
     "[common][file-exchange]"
 ) {
-    auto const parent = freshParent("link-from");
+    auto const parent = scratchDirectory("file-exchange-link-from");
     auto const templ = parent / "template";
     std::filesystem::create_directories(templ / "config");
     std::filesystem::create_directories(templ / "pictures");
@@ -226,7 +211,7 @@ TEST_CASE(
     "runWithFileExchange: concurrent runs get directories and results of their own",
     "[common][file-exchange]"
 ) {
-    auto const parent = freshParent("concurrent");
+    auto const parent = scratchDirectory("file-exchange-concurrent");
     constexpr std::size_t N_THREADS = 8;
     std::vector<std::string> results(N_THREADS);
     std::vector<std::filesystem::path> directories(N_THREADS);
@@ -256,7 +241,7 @@ TEST_CASE(
     "runWithFileExchange: an interrupted run gives no result even if the program wrote one",
     "[common][file-exchange][stop-request]"
 ) {
-    auto const parent = freshParent("interrupted");
+    auto const parent = scratchDirectory("file-exchange-interrupted");
     // The stop flag cannot be cleared: the run takes place in a child process. The program writes its
     // result, then asks for the stop (as a batch system's warning would reach it too) and exits with 0.
     // It ignores the SIGTERM with which the run asks it to end once it has seen the stop request, so

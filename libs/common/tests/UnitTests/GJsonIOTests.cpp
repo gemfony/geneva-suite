@@ -46,6 +46,7 @@
 
 #include <boost/json.hpp>
 
+#include "common/GCommonHelperFunctions.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GJsonIO.hpp"
 #include "common/testing/GStandardTests.hpp"
@@ -160,8 +161,7 @@ TEST_CASE("writeJsonFile / parseJsonFile round-trip", "[common][json-io][file]")
     CHECK(parseJsonFile(path) == v);
 
     // The file ends in a single trailing newline.
-    std::ifstream ifs(path, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(ifs)), (std::istreambuf_iterator<char>()));
+    std::string const content = loadTextDataFromFile(path);
     REQUIRE_FALSE(content.empty());
     CHECK(content.back() == '\n');
 

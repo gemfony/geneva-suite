@@ -1253,8 +1253,7 @@ TEST_CASE(
     // ssim needs a whole window: a target of 10 x 11 pixels is refused, one of 11 x 11 loaded. The
     // targets are other files than the one loaded above: each load reads the file it names (guards
     // against a loader that keeps the first file of the process and refuses every other one)
-    auto const dir = std::filesystem::temp_directory_path() / "GImageIndividualTests-ssim";
-    std::filesystem::create_directories(dir);
+    auto const dir = Gem::Common::Testing::scratchDirectory("GImageIndividualTests-ssim");
     for(auto const &[w, h] : std::vector<std::pair<int, int>>{{10, 11}, {11, 11}}) {
         auto const png = (dir / (std::to_string(w) + "x" + std::to_string(h) + ".png")).string();
         MonaLisa::writeRGBtoPNG(
@@ -1308,8 +1307,7 @@ TEST_CASE("A refused target leaves the loaded target as it was", "[examples][mon
     // A process that has loaded a target and survives a refused load (it catches the exception)
     // scores against the target it had: a target that took the new image's size but kept the old
     // block means would be read past their end
-    auto const dir = std::filesystem::temp_directory_path() / "GImageIndividualTests-refused";
-    std::filesystem::create_directories(dir);
+    auto const dir = Gem::Common::Testing::scratchDirectory("GImageIndividualTests-refused");
     auto const png = (dir / "10x5.png").string();
     MonaLisa::writeRGBtoPNG(png, std::vector<unsigned char>(10UZ * 5 * 3, 128), 10, 5);
     MonaLisa::loadTarget(GIMAGE_TEST_TARGET, FitnessMeasure::MULTI_RESOLUTION);
@@ -1333,8 +1331,7 @@ TEST_CASE("A refused target leaves the loaded target as it was", "[examples][mon
 TEST_CASE("A PNG is read back whole and refused when it ends early", "[examples][monalisa]") {
     // A whole file is read back as written. Without its last 20 bytes (the end of the image data
     // and the end marker) libpng reports the missing rows by its longjmp, and the loader returns false
-    auto const dir = std::filesystem::temp_directory_path() / "GImageIndividualTests-truncated";
-    std::filesystem::create_directories(dir);
+    auto const dir = Gem::Common::Testing::scratchDirectory("GImageIndividualTests-truncated");
     auto const whole = (dir / "whole.png").string();
     std::vector<unsigned char> rgb(12UZ * 7 * 3);
     for(std::size_t i = 0; i < rgb.size(); ++i) {
@@ -1362,8 +1359,7 @@ TEST_CASE(
     "[examples][monalisa]"
 ) {
     using Catch::Matchers::ContainsSubstring;
-    auto const dir = Gem::Common::Testing::scratchPath("monalisa-writer");
-    std::filesystem::create_directories(dir);
+    auto const dir = Gem::Common::Testing::scratchDirectory("monalisa-writer");
     std::vector<unsigned char> const rgb(12UZ * 7 * 3, 128);
     auto const missing = (dir / "no-such-directory" / "1.png").string();
     CHECK_THROWS_WITH(

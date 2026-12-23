@@ -39,12 +39,11 @@
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
-#include <fstream>
 #include <memory>
 #include <regex>
-#include <sstream>
 #include <string>
 
+#include "common/GCommonHelperFunctions.hpp"
 #include "common/GExceptions.hpp"
 #include "common/record/GCsvSink.hpp"
 #include "common/record/GRecorder.hpp"
@@ -59,13 +58,6 @@ using namespace Gem::Dietrich;
 using Gem::Common::Testing::GRecordScratch;
 
 namespace {
-
-std::string contentOf(std::filesystem::path const &file) {
-    std::ifstream const in(file);
-    std::stringstream text;
-    text << in.rdbuf();
-    return text.str();
-}
 
 GPlotSpec curve(std::string name, std::vector<std::string> columns) {
     GPlotSpec spec(PlotKind::GRAPH_2D);
@@ -116,7 +108,7 @@ TEST_CASE(
         CHECK(std::filesystem::exists(dir / "progress.csv"));
         CHECK(not std::filesystem::exists(dir / "progress.C"));
     }
-    std::string const macro = contentOf(dir / "progress.C");
+    std::string const macro = Gem::Common::loadTextDataFromFile(dir / "progress.C");
     CHECK(macro.contains("123.25"));
     CHECK(macro.contains("99.5"));
     CHECK(macro.contains("best"));
@@ -174,7 +166,7 @@ TEST_CASE(
     }
     CHECK(sink->bins_x == 4);
     CHECK(sink->bins_y == 3);
-    const std::string macro = contentOf(dir / "adaptions.C");
+    const std::string macro = Gem::Common::loadTextDataFromFile(dir / "adaptions.C");
     CHECK(macro.contains("1234.5"));
 
     // The automatic range holds every value: the upper edges lie above 3 (the last iteration) and
@@ -265,7 +257,7 @@ TEST_CASE("a resumed plot reads the stream's CSV and draws the whole run", "[die
         auto s = declare(true, true);
         s.append(3., 8883.25);
     }
-    std::string macro = contentOf(dir / "run.C");
+    std::string macro = Gem::Common::loadTextDataFromFile(dir / "run.C");
     for(const char *kept : {"7770.25", "7771.25", "7772.25", "8883.25"}) {
         CHECK(macro.contains(kept));
     }
@@ -279,7 +271,7 @@ TEST_CASE("a resumed plot reads the stream's CSV and draws the whole run", "[die
         auto s = declare(true, false);
         s.append(3., 9993.25);
     }
-    macro = contentOf(dir / "run.C");
+    macro = Gem::Common::loadTextDataFromFile(dir / "run.C");
     CHECK(macro.contains("9993.25"));
     CHECK(not macro.contains("7770.25"));
 
@@ -295,7 +287,7 @@ TEST_CASE("a resumed plot reads the stream's CSV and draws the whole run", "[die
         auto s = declare(true, true, true);
         s.append(3., 5553.25);
     }
-    macro = contentOf(dir / "run.C");
+    macro = Gem::Common::loadTextDataFromFile(dir / "run.C");
     for(const char *kept : {"6660.25", "6661.25", "6662.25", "5553.25"}) {
         CHECK(macro.contains(kept));
     }
@@ -319,7 +311,7 @@ TEST_CASE("a plot added to a stream that another library declares draws it", "[d
         s.append("beast", 4321, 8765);
     }
     CHECK(std::filesystem::exists(dir / "report.csv"));
-    const std::string macro = contentOf(dir / "report.C");
+    const std::string macro = Gem::Common::loadTextDataFromFile(dir / "report.C");
     CHECK(macro.contains("4321"));
     CHECK(macro.contains("8765"));
 }

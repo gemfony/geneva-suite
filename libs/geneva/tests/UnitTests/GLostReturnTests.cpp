@@ -60,7 +60,6 @@
 #include <memory>
 #include <mutex>
 #include <optional>
-#include <random>
 #include <set>
 #include <string>
 #include <string_view>
@@ -75,6 +74,7 @@
 #include "common/GLogger.hpp"
 #include "common/GScopeExitT.hpp"
 #include "common/testing/GCapturedLog.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/GCommandContainerT.hpp"
 #include "courtier/GConsumerRegistry.hpp"
 #include "courtier/consumers/GNetworkedConsumerConfig.hpp"
@@ -453,8 +453,7 @@ private:
 /******************************************************************************/
 /** @brief A directory of its own for the checkpoints of one case @param name The case */
 Fs::path checkpointDirectory(std::string const &name) {
-    return Fs::temp_directory_path() /
-           ("geneva-lost-return-" + name + "-" + std::to_string(std::random_device{}()));
+    return Gem::Common::Testing::scratchPath("geneva-lost-return-" + name);
 }
 
 /**

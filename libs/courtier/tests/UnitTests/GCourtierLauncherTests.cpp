@@ -55,7 +55,6 @@
 #include <memory>
 #include <optional>
 #include <span>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -73,6 +72,7 @@
 #include "common/GJsonIO.hpp"
 #include "common/GScopeExitT.hpp"
 #include "common/record/GRecorder.hpp"
+#include "common/testing/GCapturedStream.hpp"
 #include "common/testing/GScratchDirectory.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "common/testing/GTestSupport.hpp"
@@ -111,20 +111,6 @@ GConsumerModules testModules() {
         .prefix = "libgem_launcher_test_"
     };
 }
-
-/** @brief Collects what is written to std::cout while it lives */
-struct GCoutCapture {
-    std::ostringstream text;
-    std::streambuf *old = std::cout.rdbuf(text.rdbuf());
-    GCoutCapture() = default;
-    GCoutCapture(const GCoutCapture &) = delete;
-    GCoutCapture &operator=(const GCoutCapture &) = delete;
-    GCoutCapture(GCoutCapture &&) = delete;
-    GCoutCapture &operator=(GCoutCapture &&) = delete;
-    ~GCoutCapture() {
-        std::cout.rdbuf(old);
-    }
-};
 
 /** @brief Submits eight items through the process consumer @return How many came back processed */
 std::size_t submitEight() {
@@ -195,7 +181,7 @@ TEST_CASE("Launcher: --help and --show_all return 0 and produce nothing", "[laun
         int code = -1;
         std::string help;
         {
-            const GCoutCapture capture;
+            const Gem::Common::Testing::GCapturedStream capture(std::cout);
             code = launcher.run({
                 .user_options =
                     [&](Gem::Common::GParserBuilder &gpb) {
@@ -212,7 +198,7 @@ TEST_CASE("Launcher: --help and --show_all return 0 and produce nothing", "[laun
                         return 0;
                     },
             });
-            help = capture.text.str();
+            help = capture.text();
         }
         INFO(help);
         CHECK(code == 0);
@@ -475,14 +461,14 @@ TEST_CASE("Launcher: the client gate of --wait_for_clients and --client_wait_lim
         launcher.setConsumer([&answer] -> launcher_type::consumer_ptr {
             return std::make_shared<GGatedConsumer>(std::move(answer));
         });
-        const GCoutCapture capture;
+        const Gem::Common::Testing::GCapturedStream capture(std::cout);
         const std::string msg = refusalOf([&] {
             (void)launcher.run({.produce = [&] {
                 asked_before_produce = asked;
                 return submitEight() == 8 ? 0 : 1;
             }});
         });
-        out = capture.text.str();
+        out = capture.text();
         return msg;
     };
 
@@ -727,10 +713,10 @@ parsedConfig(provider_type &provider, std::vector<std::string> args, std::string
     provider.registerOptions(gpb);
     GCommandLine cl(std::move(args));
     {
-        const GCoutCapture capture;
+        const Gem::Common::Testing::GCapturedStream capture(std::cout);
         (void)gpb.parseCommandLine(cl.argc(), cl.argv());
         if(help != nullptr) {
-            *help = capture.text.str();
+            *help = capture.text();
         }
     }
     return std::any_cast<config_type>(provider.configuration(gpb, std::any{}));

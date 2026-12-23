@@ -448,10 +448,7 @@ TEST_CASE(
     int seen_by_slow = -1;
     pool.blocking_for_each(std::span<int>(data), [&](int &x) {
         if(x == 0) {
-            const auto limit = std::chrono::steady_clock::now() + 10s;
-            while(others_done.load() < N - 1 && std::chrono::steady_clock::now() < limit) {
-                std::this_thread::sleep_for(1ms);
-            }
+            (void)Gem::Common::Testing::eventually([&] { return others_done.load() == N - 1; });
             seen_by_slow = others_done.load();
         }
         else {

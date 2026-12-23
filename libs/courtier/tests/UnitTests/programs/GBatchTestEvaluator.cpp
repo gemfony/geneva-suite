@@ -43,7 +43,6 @@
 #include <cstring>
 #include <fstream>
 #include <iostream>
-#include <iterator>
 #include <span>
 #include <sstream>
 #include <string>
@@ -53,17 +52,10 @@
 // Boost headers
 #include <boost/json.hpp>
 
-namespace {
+// Geneva headers
+#include "common/GCommonHelperFunctions.hpp"
 
-/**
- * @brief The text of a file
- * @param path The file
- * @return Its content
- */
-std::string readFile(const std::string &path) {
-    std::ifstream in(path, std::ios::binary);
-    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-}
+namespace {
 
 /** @brief What the command line asks for */
 struct Call {
@@ -162,7 +154,7 @@ int main(int argc, char *const *argv) {
 
     double offset = 0.;
     if(not call.constants.empty()) {
-        const std::string bytes = readFile(call.constants);
+        const std::string bytes = Gem::Common::loadTextDataFromFile(call.constants);
         if(bytes.size() == sizeof(double)) {
             std::memcpy(&offset, bytes.data(), sizeof(double));
         }
@@ -171,7 +163,7 @@ int main(int argc, char *const *argv) {
     boost::json::parse_options precise;
     precise.numbers = boost::json::number_precision::precise;
     std::ofstream(call.output) << boost::json::serialize(resultDocument(
-        boost::json::parse(readFile(call.input), {}, precise),
+        boost::json::parse(Gem::Common::loadTextDataFromFile(call.input), {}, precise),
         offset,
         call.negative_invalid
     ));

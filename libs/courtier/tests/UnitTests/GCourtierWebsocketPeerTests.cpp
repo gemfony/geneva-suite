@@ -57,6 +57,7 @@
 
 #include "common/GMoveOnlyFunctionT.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/transport/GPeerI.hpp"
 #include "courtier/transport/GWebsocketPeer.hpp"
@@ -481,11 +482,9 @@ TEST_CASE(
                 if(which == Order::OURS_FIRST) {
                     // Waits until the close frame of the end under test has arrived (it goes out at
                     // once: nothing was queued before it); nothing reads it before the message below
-                    const auto until = std::chrono::steady_clock::now() + 10s;
-                    while(ws.next_layer().available() == 0 &&
-                          std::chrono::steady_clock::now() < until) {
-                        std::this_thread::sleep_for(1ms);
-                    }
+                    std::ignore = Gem::Common::Testing::eventually([&ws] {
+                        return ws.next_layer().available() != 0;
+                    });
                 }
                 if(which == Order::ANSWERED) {
                     boost::beast::flat_buffer buffer;
@@ -789,11 +788,9 @@ TEST_CASE(
         client.reset();
 
         // Both ends gone: no handler that could report once more is left
-        const auto give_up_at = std::chrono::steady_clock::now() + 10s;
-        while((not server_weak.expired() || not client_weak.expired()) &&
-              std::chrono::steady_clock::now() < give_up_at) {
-            std::this_thread::sleep_for(1ms);
-        }
+        std::ignore = Gem::Common::Testing::eventually([&] {
+            return server_weak.expired() && client_weak.expired();
+        });
         if(server_closed->load() != 1 || client_closed->load() != 1) {
             ++n_wrong;
         }

@@ -43,7 +43,6 @@
 #include <limits>
 #include <memory>
 #include <optional>
-#include <random>
 #include <set>
 #include <span>
 #include <string>
@@ -59,6 +58,7 @@
 #include "common/GCommonEnums.hpp"
 #include "common/GScopeExitT.hpp"
 #include "common/testing/GStandardTests.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "geneva/GFaultInjector.hpp"
 #include "geneva/individuals/GLineFitIndividual.hpp"
 #include "geneva/oa/GAntColonyOptimization.hpp"
@@ -232,12 +232,11 @@ Individuals::GLineFitIndividual lineFit() {
 /**
  * @brief Runs an algorithm a few iterations on the line fit and writes its final checkpoint.
  * @param alg The algorithm, configured by the caller
- * @return The final checkpoint, in a directory of its own
+ * @return The final checkpoint, in a directory that the next call empties
  */
 template <typename oa_type>
 Fs::path runToCheckpoint(oa_type &alg) {
-    Fs::path const cp_dir = Fs::temp_directory_path() /
-                            ("geneva-resume-test-" + std::to_string(std::random_device{}()));
+    Fs::path const cp_dir = Gem::Common::Testing::scratchPath("geneva-resume-test");
     alg.push_back(lineFit().clone());
     alg.settings().max_iterations = 4;
     alg.settings().max_stall_iterations = 0;

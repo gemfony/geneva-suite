@@ -85,6 +85,7 @@
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GFactoryT.hpp"
 #include "common/GGemCommit.hpp" // gemCommit()
+#include "common/GJsonIO.hpp"
 #include "common/GLogger.hpp"
 #include "common/GModuleManifest.hpp" // GEM_VERSION_STRING
 #include "common/GParserBuilder.hpp"
@@ -1171,14 +1172,7 @@ TEST_CASE(
     const Fs::path previous_directory = recorder.directory();
     recorder.setDirectory(base / "records");
     const Fs::path stream_file = base / "records" / "best_fitness.csv";
-    const auto data_rows = [&stream_file] {
-        std::ifstream in(stream_file);
-        std::vector<std::string> rows;
-        for(std::string line; std::getline(in, line);) {
-            rows.push_back(line);
-        }
-        return rows;
-    };
+    const auto data_rows = [&stream_file] { return Gem::Common::Testing::linesOf(stream_file); };
 
     // Job 1: iterations 0 to 2 under a monitor; the final checkpoint holds iteration 2
     auto const job1 = std::make_shared<OA::GEvolutionaryAlgorithm>();
@@ -2228,11 +2222,6 @@ TEST_CASE("a checkpoint names its algorithm inside the file", "[oa]") {
 }
 
 namespace {
-/** @brief The text of a file */
-std::string fileText(std::filesystem::path const &p) {
-    std::ifstream in(p, std::ios::binary);
-    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-}
 /** @brief Writes a file anew @param p The file @param text Its text */
 void writeFileText(std::filesystem::path const &p, std::string const &text) {
     std::ofstream out(p, std::ios::binary | std::ios::trunc);
@@ -2266,7 +2255,7 @@ TEST_CASE("a checkpoint names the Geneva that wrote it and loads with another co
         ea.push_back(Individuals::GLineFitIndividual(data_points).clone());
         ea.saveCheckpoint(cp);
 
-        std::string text = fileText(cp);
+        std::string text = Gem::Common::loadTextDataFromFile(cp);
         CHECK(text.contains(GEM_VERSION_STRING));
         replaceOnce(text, commit, foreign_commit);
         writeFileText(cp, text);
@@ -2295,7 +2284,7 @@ TEST_CASE("a checkpoint that does not load names the Geneva that wrote it and th
     ea.saveCheckpoint(cp);
 
     // Written by another commit, and cut off behind its head: the algorithm cannot be read
-    std::string text = fileText(cp);
+    std::string text = Gem::Common::loadTextDataFromFile(cp);
     replaceOnce(text, commit, foreign_commit);
     const auto end_of_head = text.find(foreign_commit) + foreign_commit.size();
     writeFileText(cp, text.substr(0, end_of_head + (text.size() - end_of_head) / 2));
@@ -6557,8 +6546,7 @@ TEST_CASE("addAlgorithm() by mnemonic takes its settings file by name", "[oa][go
 
     // Present: read
     {
-        std::ifstream in(settings);
-        std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        std::string text = Gem::Common::loadTextDataFromFile(settings);
         auto const key = text.find("\"max_iterations\"");
         REQUIRE(key != std::string::npos);
         auto const value = text.find("\"value\": 1000", key);
@@ -6634,11 +6622,7 @@ void writeShortEASettings(std::filesystem::path const &file, std::uint32_t max_i
     REQUIRE(factory);
     std::filesystem::remove(file);
     (void)factory->provideFrom(file); // an absent file is written with the defaults
-    std::ifstream in(file);
-    boost::json::value doc = boost::json::parse(
-        std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>())
-    );
-    in.close();
+    boost::json::value doc = Gem::Common::parseJsonFile(file);
     auto const set = [](boost::json::object &section, char const *key, std::int64_t value) {
         REQUIRE(section.contains(key));
         section[key].as_object()["value"] = value;

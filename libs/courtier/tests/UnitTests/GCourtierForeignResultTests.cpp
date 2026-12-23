@@ -38,7 +38,6 @@
 #include <array>
 #include <atomic>
 #include <chrono>
-#include <csignal>
 #include <future>
 #include <map>
 #include <memory>
@@ -46,15 +45,16 @@
 #include <span>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <vector>
 
 #include <poll.h>
 #include <spawn.h>
-#include <sys/wait.h>
 #include <unistd.h>
 
 #include "GDemoProcessingContainers.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
+#include "common/testing/GChildProcess.hpp"
 #include "common/testing/GTestSupport.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/consumers/GWebsocketConsumerT.hpp"
@@ -129,16 +129,7 @@ public:
         if(pid_ <= 0) {
             return;
         }
-        int status = 0;
-        const auto give_up_at = std::chrono::steady_clock::now() + 10s;
-        while(::waitpid(pid_, &status, WNOHANG) == 0) {
-            if(std::chrono::steady_clock::now() > give_up_at) {
-                ::kill(pid_, SIGKILL);
-                ::waitpid(pid_, &status, 0);
-                break;
-            }
-            std::this_thread::sleep_for(10ms);
-        }
+        std::ignore = Gem::Common::Testing::awaitChild(pid_, 10s);
     }
     GChildServer(const GChildServer &) = delete;
     GChildServer(GChildServer &&) = delete;
