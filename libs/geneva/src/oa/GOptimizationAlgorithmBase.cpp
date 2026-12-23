@@ -1436,6 +1436,24 @@ void GOptimizationAlgorithmBase::fillSlot_(
 
 /******************************************************************************/
 /**
+ * Fills a slot with an evaluated point while its scratch stays (see the header). The scratch is taken
+ * out meanwhile, so the source may be an individual the scratch holds.
+ *
+ * @param slot The slot
+ * @param source An evaluated individual
+ */
+void GOptimizationAlgorithmBase::fillSlotKeepingScratch_(
+    std::unique_ptr<Genome::GGenome> &slot,
+    const Genome::GGenome &source
+) const {
+    Genome::GAuxiliaryStore own = std::move(slot->scratch());
+    fillSlot_(slot, source);
+    slot->scratch() = std::move(own);
+    slot->setAssignedIteration(iteration_);
+}
+
+/******************************************************************************/
+/**
  * Draws the individuals of the unresolved slots anew (see the header).
  */
 void GOptimizationAlgorithmBase::redrawSlots_(

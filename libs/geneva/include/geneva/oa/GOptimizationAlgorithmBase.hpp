@@ -983,6 +983,16 @@ protected:
     static void fillSlot_(std::unique_ptr<Genome::GGenome> &slot, const Genome::GGenome &source);
 
     /**
+     * @brief As fillSlot_(), but the slot keeps its own scratch and belongs to the running iteration:
+     * for an algorithm whose particle stands for itself and goes to an evaluated point it knew before
+     * (its velocity and its place in the swarm stay)
+     */
+    void fillSlotKeepingScratch_(
+        std::unique_ptr<Genome::GGenome> &slot,
+        const Genome::GGenome &source
+    ) const;
+
+    /**
      * @brief Draws the individuals of the unresolved slots anew, inside their initialization ranges,
      * which marks them due (repairSlots_(), while more rounds follow): for start points, whose
      * place no other point can take. The log says how many. An algorithm that redraws only some of

@@ -997,8 +997,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   result (a chain's current state in the simulated annealing, a vertex of Nelder-Mead) is neither.
   A copy in a failed slot is no sample of its own: the EA's success rate (`ONE_FIFTH`, `CSA`) leaves
   it out, as it leaves out a child made by cross-over (neither carries a parent id), and sep-CMA-ES ranks it behind every evaluated
-  offspring, so that it takes no weight while mu of them are evaluated; the selection of the EA and
-  the archive of ACO keep it as any individual. A swarm one of whose neighborhoods returns nothing
+  offspring, so that it takes no weight while mu of them are evaluated; the selection of the EA keeps it
+  as any individual. With fewer than mu evaluated, sep-CMA-ES leaves its distribution as it is. The
+  archive of ACO does not take such a copy, and a seed of it that fails is drawn anew. A particle of
+  PSO 2011 that fails goes to its own personal best (kept as an individual now, so checkpoints of
+  earlier builds do not load), a start point that fails is drawn anew. A swarm one of whose neighborhoods returns nothing
   in the first iteration (nothing seeds its best) ends early with that reason instead of ending the
   run, so that `on_unresolved` decides and a chain goes on; an algorithm signals such an end with
   `endEarly_()`.

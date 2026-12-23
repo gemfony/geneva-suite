@@ -858,7 +858,7 @@ TEST_CASE(
 ) {
     // One of the 8 start points fails. Guards against two that start at one point, and against one
     // that is drawn anew but evaluated an iteration later or not counted.
-    for(const std::string name : {"acor"}) {
+    for(const std::string name : {"acor", "spso2011"}) {
         CAPTURE(name);
         auto injector = std::make_unique<GPositionInjector>(std::set<std::size_t>{3}, 0);
         GPositionInjector *const watch = injector.get();

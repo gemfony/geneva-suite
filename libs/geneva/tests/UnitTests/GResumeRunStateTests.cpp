@@ -45,6 +45,7 @@
 #include <optional>
 #include <random>
 #include <set>
+#include <span>
 #include <string>
 #include <tuple>
 #include <type_traits>
@@ -448,11 +449,15 @@ TEST_CASE("A resumed Standard PSO 2011 goes on with its velocities and bests", "
     auto const cp = runToCheckpoint(run);
 
     auto const resumed = resumedSetupOf<OA::GStandardPSO2011>(cp);
-    for(auto const *key :
-        {"velocities_", "personal_bests_", "personal_best_fitness_", "global_best_fitness_"}) {
+    for(auto const *key : {"velocities_", "global_best_fitness_"}) {
         INFO(key);
         CHECK(member(resumed, key) == member(run, key));
     }
+    // The points of the bests; a copy of an individual has an id of its own
+    CHECK(
+        numbersNamed(resumed, "personal_bests_", "dv_") ==
+        numbersNamed(run, "personal_bests_", "dv_")
+    );
     // The state survives both codecs (the resumed algorithm, whose best-of-iteration record -- compared,
     // but not serialized -- is still empty)
     checkRoundTrips(resumed);
@@ -467,9 +472,9 @@ TEST_CASE("A resumed Standard PSO 2011 goes on with its velocities and bests", "
         Catch::Matchers::ContainsSubstring("does not fit the population")
     );
 
-    // A new run starts from unevaluated bests
+    // A new run starts without personal bests
     auto const started = newSetupOf(run);
-    CHECK(numbers(started, "personal_best_fitness_") == std::vector<double>(5, UNSET));
+    CHECK(numbers(started, "personal_bests_").empty());
     CHECK(numbers(started, "global_best_fitness_") == std::vector<double>{UNSET});
     CHECK(member(started, "velocities_") != member(run, "velocities_"));
 }
@@ -498,6 +503,30 @@ TEST_CASE("sep-CMA-ES keeps its distribution without mu evaluated offspring", "[
     }
 }
 
+TEST_CASE("a particle of PSO 2011 that fails goes to its own best", "[oa][repair]") {
+    // Guards against a particle that takes the point of another one, which would become its personal
+    // best as well when it is better
+    OA::GStandardPSO2011 run;
+    run.settings().swarm_size = 6;
+    auto const cp = runToCheckpoint(run);
+    auto const after = iterationWithFailures<OA::GStandardPSO2011>(cp, {1, 4});
+    Fs::remove_all(cp.parent_path());
+
+    // Two parameters per individual
+    auto const before = numbersNamed(run, "personal_bests_", "dv_");
+    auto const now = numbersNamed(after, "personal_bests_", "dv_");
+    auto const held = numbersNamed(after, "population_", "dv_"); // in another order
+    REQUIRE(before.size() == 12);
+    REQUIRE(now.size() == 12);
+    REQUIRE(held.size() == 12);
+    for(std::size_t const i : {1UZ, 4UZ}) {
+        CAPTURE(i);
+        auto const best = std::span(before).subspan(2 * i, 2);
+        CHECK(std::ranges::equal(best, std::span(now).subspan(2 * i, 2)));
+        CHECK_FALSE(std::ranges::search(held, best).empty());
+    }
+}
+
 TEST_CASE("the archive of ACOR takes no copy for a failed ant", "[oa][repair]") {
     // Guards against a point that enters the archive once for each failed ant whose slot holds a
     // copy of it, which narrows the kernels the next ants are sampled from
@@ -505,12 +534,14 @@ TEST_CASE("the archive of ACOR takes no copy for a failed ant", "[oa][repair]") 
     run.settings().archive_size = 8;
     run.settings().n_ants = 6;
     auto const cp = runToCheckpoint(run);
-    auto const after = iterationWithFailures<OA::GAntColonyOptimization>(cp, {0, 1, 2, 3, 4});
+    // Only an ant good enough for the archive would enter it twice, so several iterations are tried
+    for(std::size_t attempt = 0; attempt < 10; ++attempt) {
+        auto const after = iterationWithFailures<OA::GAntColonyOptimization>(cp, {0, 1, 2, 3, 4});
+        auto const fitness = numbersNamed(after, "archive_", "fitness");
+        CHECK(fitness.size() == 8);
+        CHECK(std::set<double>(fitness.begin(), fitness.end()).size() == 8);
+    }
     Fs::remove_all(cp.parent_path());
-
-    auto const fitness = numbersNamed(after, "archive_", "fitness");
-    CHECK(fitness.size() == 8);
-    CHECK(std::set<double>(fitness.begin(), fitness.end()).size() == 8);
 }
 
 /******************************************************************************/
