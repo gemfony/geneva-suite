@@ -1468,6 +1468,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   the newest of tied worst vertices is reflected next and an old best stays the best (Lagarias et al.
   1998); the lower index decided before. The crowding distance and the order by it keep members of
   equal value in their order, so the ranking no longer depends on the library's sort.
+- **Nelder-Mead leaves a start half an edge from a bound** (behaviour change): the step to such a
+  vertex was reflected onto the start, so that with the default `initial_edge` of 0.1 a parameter that
+  started at 95 % of its range kept its value for the whole run. The vertex now lies on the other side.
+  The same holds for a restart, and for a parameter without bounds whose start is so large that adding
+  the edge changes nothing.
 - **SPSO 2011 follows its specification in two rules** (behaviour change): the first velocity is drawn
   from U(min - x, max - x) (Clerc, equation 3.4; it was SPSO 2006's half-diff rule) and the trial point
   lies at the uniform radius U(0, r) of the specification's default (it was U(0,1)^(1/n) r, which

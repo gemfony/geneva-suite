@@ -32,6 +32,7 @@
  * the members of the base class), and the hand-over of a population from one run to the next.
  */
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
@@ -56,6 +57,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -188,6 +190,77 @@ std::vector<std::vector<double>> criteriaOf(Population const &pop) {
     return points;
 }
 
+/**
+ * The sphere over doubles, or over floats, that start where a test says: within bounds, or without
+ * bounds and with an init range
+ */
+template <typename T>
+class GStartedSphereT : public Genome::GGenomeT<GStartedSphereT<T>> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name =
+        std::is_same_v<T, float> ? "PopulationToolsSphereFloat" : "PopulationToolsSphereDouble";
+
+    GStartedSphereT()
+      : GStartedSphereT({T(1)}, Genome::Bounds{T(-10), T(10)}) { /* nothing */
+    }
+
+    template <typename range_type>
+    GStartedSphereT(
+        std::vector<T> const &start,
+        range_type const &range,
+        MaxMode mode = MaxMode::MINIMIZE
+    ) {
+        this->settings().max_mode = mode;
+        Genome::GGenomeBuilder b;
+        for(T const x : start) {
+            b.add<T>(1, range).init(x);
+        }
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        double sum = 0.;
+        for(double const x : this->template parameterValues<T>()) {
+            sum += x * x;
+        }
+        return {sum};
+    }
+};
+
+/** Runs Nelder-Mead with one simplex from an individual for a number of iterations */
+template <typename individual_type>
+std::unique_ptr<OA::GNelderMead>
+nelderMeadFrom(individual_type const &start, std::uint32_t iterations) {
+    auto nm = std::make_unique<OA::GNelderMead>();
+    nm->settings().max_iterations = iterations;
+    nm->settings().report_interval = 0;
+    nm->push_back(start.clone());
+    nm->optimize();
+    return nm;
+}
+
+/**
+ * The edge of the first simplex along each coordinate (internal): the largest distance of an individual
+ * from the first one, with its sign. The end of a run puts the best individual first, so the start must
+ * be the best vertex; the trial slots of a run of one iteration are copies of it.
+ */
+std::vector<double> edgesOf(OA::GNelderMead &nm) {
+    auto const seed = populationOf(nm).at(0)->internalFpValues();
+    std::vector<double> edges(seed.size(), 0.);
+    for(auto const &ind : populationOf(nm)) {
+        auto const values = ind->internalFpValues();
+        for(std::size_t k = 0; k < seed.size(); ++k) {
+            double const distance = values[k] - seed[k];
+            if(std::abs(distance) > std::abs(edges[k])) {
+                edges[k] = distance;
+            }
+        }
+    }
+    return edges;
+}
+
 /** An evolutionary algorithm that lets a test bring its population to a size */
 class GResizeProbe : public OA::GEvolutionaryAlgorithm {
 public:
@@ -217,8 +290,12 @@ struct GEvolutionaryAlgorithmTestAccess {
     }
 };
 
-/** Ranks the vertices of one simplex of Nelder-Mead with the given fitness and ages */
+/** Ranks the vertices of one simplex of Nelder-Mead with the given fitness and ages, and restarts it */
 struct GNelderMeadTestAccess {
+    /** Rebuilds the simplices of @p nm around their best vertices, as after a stall */
+    static void restart(GNelderMead &nm) {
+        nm.restartSimplices();
+    }
     /** @return The best, the worst and the second-worst vertex */
     static std::array<std::size_t, 3>
     rank(std::vector<double> const &vfit, std::vector<std::uint32_t> const &births) {
@@ -554,6 +631,85 @@ TEST_CASE("Nelder-Mead ranks the newest of tied vertices worse", "[oa][populatio
     CHECK(NM::rank({1., 1., 3.}, {5, 0, 0}) == Ranks{1, 2, 0});  // tied best: the older
     CHECK(NM::rank({1., 1., 1.}, {0, 0, 0}) == Ranks{0, 2, 1});  // equal age: by index
     CHECK(NM::rank({nan, 1., 1.}, {0, 0, 0}) == Ranks{1, 0, 2}); // NaN is the worst
+}
+
+TEST_CASE(
+    "Nelder-Mead leaves a start whose edge the bounds or the rounding take away",
+    "[oa][population]"
+) {
+    // Guards against a vertex that lies on the start itself: with an edge of 0.1 of the range, a step
+    // from 95 % of the range is reflected at the upper bound onto the start, and a parameter without
+    // bounds that starts at 1e17 with an init range of width 1 does not notice a step of 0.1. The
+    // simplex is flat then, and the parameter keeps its start value for the whole run.
+    constexpr Genome::Bounds BOX{-10., 10.};
+
+    SECTION("a run from half an edge below the upper bound finds the minimum") {
+        auto const start = GENERATE(
+            std::vector<double>{9., 9.},
+            std::vector<double>{9., 3., 3.},
+            std::vector<double>{8.7, 3., 3.}
+        );
+        auto const nm = nelderMeadFrom(GStartedSphereT<double>(start, BOX), 400);
+        CHECK(nm->getBestGlobalIndividual<Genome::GGenome>()->rawFitness() < 1e-6);
+    }
+
+    SECTION("floats") {
+        auto const nm =
+            nelderMeadFrom(GStartedSphereT<float>({9.F, 9.F}, Genome::Bounds{-10.F, 10.F}), 400);
+        CHECK(nm->getBestGlobalIndividual<Genome::GGenome>()->rawFitness() < 1e-6);
+    }
+
+    SECTION("a start without bounds that is large against its init range") {
+        constexpr Genome::Unbounded UNIT{.init_range = {0., 1.}};
+        auto const edges = edgesOf(
+            *nelderMeadFrom(GStartedSphereT<double>({1e17, 0.5}, UNIT, MaxMode::MAXIMIZE), 1)
+        );
+        CHECK(std::abs(edges[0]) == Catch::Approx(1e16));
+        CHECK(edges[1] == Catch::Approx(0.1));
+        auto const nm = nelderMeadFrom(GStartedSphereT<double>({1e17}, UNIT), 400);
+        CHECK(nm->getBestGlobalIndividual<Genome::GGenome>()->rawFitness() < 1.);
+    }
+
+    SECTION("an edge of the whole range, from its centre") {
+        OA::GNelderMead wide;
+        wide.settings().initial_edge = 1.;
+        wide.settings().max_iterations = 1;
+        wide.settings().report_interval = 0;
+        wide.push_back(GStartedSphereT<double>({0., 0.}, BOX).clone());
+        wide.optimize();
+        for(double const edge : edgesOf(wide)) {
+            CHECK(std::abs(edge) >= 0.1);
+        }
+    }
+
+    SECTION("an edge that fits is taken as it is, whether the bound reflects it or not") {
+        // 0.99 of the range: the reflected vertex lies 0.08 below the start, more than half an edge
+        auto const edges = edgesOf(
+            *nelderMeadFrom(GStartedSphereT<double>({9.8, -9., -3.}, BOX, MaxMode::MAXIMIZE), 1)
+        );
+        CHECK(edges[0] == Catch::Approx(-0.08));
+        CHECK(edges[1] == Catch::Approx(0.1));
+        CHECK(edges[2] == Catch::Approx(0.1));
+    }
+
+    SECTION("a restart around a best vertex half an edge from a bound") {
+        auto const nm =
+            nelderMeadFrom(GStartedSphereT<double>({3., 3.}, BOX, MaxMode::MAXIMIZE), 1);
+        // The best vertex at (0.45, -0.45), internal; the others lie towards the centre, so that the
+        // restart steps outwards, over both bounds
+        auto &pop = populationOf(*nm);
+        for(std::size_t i = 0; i < pop.size(); ++i) {
+            bool const worse_vertex = i == 1 or i == 2;
+            pop.at(i)->setInternalFpValues(
+                worse_vertex ? std::vector<double>{0.2, -0.2} : std::vector<double>{0.45, -0.45}
+            );
+            pop.at(i)->process();
+        }
+        OA::GNelderMeadTestAccess::restart(*nm);
+        auto const edges = edgesOf(*nm);
+        CHECK(edges[0] == Catch::Approx(-0.1));
+        CHECK(edges[1] == Catch::Approx(0.1));
+    }
 }
 
 TEST_CASE(
