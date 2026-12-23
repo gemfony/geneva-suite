@@ -117,6 +117,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `GConstraint`; `GCheckCombinerT<GGenome>` with `addCheck()` becomes `GConstraintCombiner` with
   `addConstraint()`; `GValidityCheckContainerT` is gone; the headers `GMultiConstraintT.hpp`,
   `GGenomeMultiConstraint.hpp` and `GIndividualMultiConstraint.hpp` become `GConstraint.hpp`.
+  A constraint whose level is NaN counts as violated by the largest double.
 - **A factory hook with the wrong signature does not compile.** A problem's `applyConfig` or
   `finalize` that `GIndividualFactoryT` cannot call as `static void applyConfig(<problem> &, const
   Config &)` or `static void finalize(const Config &)` (a forgotten parameter, a missing `static`)
