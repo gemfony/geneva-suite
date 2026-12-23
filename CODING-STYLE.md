@@ -297,15 +297,15 @@ plain settings, spec and C-ABI structs, are `snake_case` without the trailing un
 which follows §4.4.
 
 ```cpp
-// From GOptimizer (excerpt): a camelBack method, a snake_case parameter, a snake_case_ member.
-class GOptimizer {
+// From GDataLog (excerpt): a camelBack method, a snake_case parameter, a snake_case_ member.
+class GDataLog {
 public:
-    void setCopyBestIndividualsOnly(bool copy_best_individuals_only);
-    [[nodiscard]] bool copyBestIndividualsOnly() const;
+    void setShowCanvasLabel(bool show_canvas_label);
+    [[nodiscard]] bool showCanvasLabel() const;
     // ...
 
 private:
-    bool copy_best_individuals_only_ = true;
+    bool show_canvas_label_ = true;
     // ...
 };
 ```
@@ -409,9 +409,9 @@ not a linter rule.
 
 A property is read by its name, without a `get`, and written by `set` and the same name:
 `nRandomNumberThreads()`, `checkpointFile()`, `numberOfResults()`, `settings()`, and so `iteration()`,
-`nAlgorithms()`, `validityLevel()`; `setCopyBestIndividualsOnly()`. A bool property with a setter is read by the
-setter's word (`setDrawLines()` / `drawLines()`, `setCopyBestIndividualsOnly()` /
-`copyBestIndividualsOnly()`); a bool without a setter reads as a statement, as a rule `isX()` or `hasX()`:
+`nAlgorithms()`, `validityLevel()`; `setShowCanvasLabel()`. A bool property with a setter is read by the
+setter's word (`setDrawLines()` / `drawLines()`, `setShowCanvasLabel()` /
+`showCanvasLabel()`); a bool without a setter reads as a statement, as a rule `isX()` or `hasX()`:
 `isValid()`, `hasMonitors()`, `isParent()`. `get` is kept for a
 call that computes or copies something costly, so that the prefix tells the reader the call is more than a
 read: `getBestGlobalIndividual()` returns a copy of the best individual of the run.

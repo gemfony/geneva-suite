@@ -33,6 +33,7 @@
  */
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
@@ -44,6 +45,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <functional>
 #include <iostream>
 #include <limits>
 #include <memory>
@@ -56,8 +58,12 @@
 #include <utility>
 #include <vector>
 
+#include "common/GLogger.hpp"
 #include "common/GReflectiveInterfaceT.hpp"
+#include "common/GScopeExitT.hpp"
 #include "common/concurrency/GThreadPool.hpp"
+#include "common/testing/GCapturedLog.hpp"
+#include "geneva/GFaultInjector.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GOptimizer.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
@@ -77,6 +83,7 @@
 #include "geneva/oa/GParetoTools.hpp"
 #include "geneva/oa/GPopulationTools.hpp"
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
+#include "geneva/oa/GPostProcessorT.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
 #include "geneva/oa/GStandardPSO2011.hpp"
 #include "geneva/oa/GSwarmAlgorithm.hpp"
@@ -954,8 +961,9 @@ protected:
 };
 
 /**
- * Records, for each algorithm of a run, the parameters of its population when it starts and the
- * parameters of its evaluated individuals when it ends, the latter in hand-over order.
+ * Records, for each algorithm of a run, the parameters of its population when it starts (also of
+ * those individuals alone that arrived evaluated) and the parameters of its archive of the best
+ * individuals when it ends, the latter in hand-over order.
  */
 class GHandOverMonitor final
   : public Gem::Common::GReflectiveInterfaceT<GHandOverMonitor, OA::GMonitorBase> {
@@ -971,6 +979,7 @@ public:
     static constexpr std::string_view class_name = "PopulationToolsHandOverMonitor";
 
     std::vector<std::vector<std::vector<double>>> starts;
+    std::vector<std::vector<std::vector<double>>> starts_evaluated;
     std::vector<std::vector<std::vector<double>>> ends;
 
 private:
@@ -978,24 +987,80 @@ private:
     observe_(Gem::Geneva::InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override {
         if(when == Gem::Geneva::InfoMode::INIT) {
             starts.emplace_back();
+            starts_evaluated.emplace_back();
             for(auto const &ind : algorithm) {
                 starts.back().push_back(ind->parameterValues<double>());
+                if(ind->is_processed()) {
+                    starts_evaluated.back().push_back(ind->parameterValues<double>());
+                }
             }
         }
         else if(when == Gem::Geneva::InfoMode::END) {
             Population copies;
-            for(auto const &ind : algorithm) {
-                copies.push_back(ind->clone());
-            }
+            algorithm.visitBestGlobalIndividuals([&copies](Genome::GGenome const &best) {
+                copies.push_back(best.clone());
+            });
             OA::orderForHandOver(copies);
             ends.emplace_back();
-            for(auto const &c :
-                copies | std::views::filter([](auto const &p) { return p->is_processed(); })) {
+            for(auto const &c : copies) {
                 ends.back().push_back(c->parameterValues<double>());
             }
         }
     }
 };
+
+/** @return The sphere at the given point, not evaluated */
+std::shared_ptr<GHandOverSphere> sphereAt(std::vector<double> const &point) {
+    auto ind = std::make_shared<GHandOverSphere>();
+    ind->setParameterValues<double>(point);
+    return ind;
+}
+
+/** @return An evaluated ZDT1 individual with two criteria at the given point */
+std::shared_ptr<Gem::Geneva::Individuals::GParetoBenchmarkIndividual>
+paretoPoint(std::vector<double> const &point) {
+    auto ind = std::make_shared<Gem::Geneva::Individuals::GParetoBenchmarkIndividual>(
+        Gem::Geneva::Individuals::ParetoBenchmark::ZDT1,
+        point.size()
+    );
+    ind->setParameterValues<double>(point);
+    ind->process();
+    return ind;
+}
+
+/** Fails every evaluation of an individual for which a condition holds */
+class GFailsWhen : public Gem::Geneva::GFaultInjector {
+public:
+    explicit GFailsWhen(std::function<bool(Genome::GGenome const &)> condition)
+      : condition_(std::move(condition)) {
+    }
+    Fault evaluate(Genome::GGenome const &item, Gem::Hap::GRandomBase & /* gr */) override {
+        return condition_(item) ? Fault::FLAG_ERROR : Fault::NONE;
+    }
+
+private:
+    std::function<bool(Genome::GGenome const &)> condition_;
+};
+
+/** Fails the evaluations for which @p condition holds, as long as the returned guard lives */
+[[nodiscard]] auto failWhen(std::function<bool(Genome::GGenome const &)> condition) {
+    Gem::Geneva::GFaultInjectorRegistry::set(std::make_unique<GFailsWhen>(std::move(condition)));
+    return Gem::Common::GScopeExitT([] { Gem::Geneva::GFaultInjectorRegistry::clear(); });
+}
+
+/** @return The parameters of the bests of @p alg, in any order */
+std::multiset<std::vector<double>> archiveOf(OA::GOptimizationAlgorithmBase const &alg) {
+    std::multiset<std::vector<double>> points;
+    alg.visitBestGlobalIndividuals([&points](Genome::GGenome const &best) {
+        points.insert(best.parameterValues<double>());
+    });
+    return points;
+}
+
+/** @return @p points in any order */
+std::multiset<std::vector<double>> asSet(std::vector<std::vector<double>> const &points) {
+    return {points.begin(), points.end()};
+}
 
 /** Settings every algorithm of these runs shares: short, reporting only at start and end */
 template <typename algorithm_type>
@@ -1166,12 +1231,9 @@ TEST_CASE(
     "each algorithm of a chain builds its structure from the set the one before handed over",
     "[oa][population][handover][goptimizer]"
 ) {
-    // With copy_best_individuals_only = false the whole population goes on. Guards against a
-    // receiver starting from the layout of the algorithm before it (a vertex or a trial point of a
-    // simplex at slot 0) instead of from the best individual.
+    // Guards against a receiver starting from another individual than the best one it is given
     auto const monitor = std::make_shared<GHandOverMonitor>();
     Gem::Geneva::GOptimizer go;
-    go.setCopyBestIndividualsOnly(false);
     go.registerMonitor(monitor);
     go.push_back(GHandOverSphere().clone());
 
@@ -1214,14 +1276,11 @@ TEST_CASE(
 ) {
     auto const monitor = std::make_shared<GHandOverMonitor>();
     Gem::Geneva::GOptimizer go;
-    go.setCopyBestIndividualsOnly(false);
     go.registerMonitor(monitor);
-    go.push_back(
-        std::make_shared<Gem::Geneva::Individuals::GParetoBenchmarkIndividual>(
-            Gem::Geneva::Individuals::ParetoBenchmark::ZDT1,
-            3
-        )
-    );
+    // Four points of the true front, which nothing dominates: the archive holds at least them
+    for(double const x : {0., 0.25, 0.5, 0.99}) {
+        go.push_back(paretoPoint({x, 0., 0.}));
+    }
     auto const ea = shortRun<OA::GEvolutionaryAlgorithm>(3);
     ea->settings().population_size = 12;
     ea->settings().n_parents = 4;
@@ -1240,6 +1299,276 @@ TEST_CASE(
         CAPTURE(i);
         CHECK(monitor->starts[1][i] == monitor->ends[0][i]);
     }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "an individual leaves an algorithm with its results but without scratch or veto or role",
+    "[oa][population][handover]"
+) {
+    // The EA may not run the post-processor of its individuals and vetoes it. Guards against a veto
+    // that stays on what the run hands out, which would keep the post-processor from running under
+    // the next algorithm or in the user's hands.
+    auto const ea = shortRun<OA::GEvolutionaryAlgorithm>(2);
+    ea->settings().population_size = 6;
+    ea->settings().n_parents = 2;
+    auto ind = std::make_unique<GHandOverSphere>();
+    ind->registerPostProcessor(
+        std::make_shared<Gem::Geneva::GEvolutionaryAlgorithmPostOptimizer>("never-read.json")
+    );
+    ea->push_back(std::move(ind));
+    ea->optimize();
+
+    auto const check = [](Genome::GGenome const &out) {
+        CHECK(out.scratch().empty());
+        CHECK(out.mayBePostProcessed());
+        CHECK(out.isSubstitutable());
+        REQUIRE(out.is_processed());
+        auto const v = out.parameterValues<double>();
+        CHECK(out.rawFitness(0) == (v[0] * v[0]) + (v[1] * v[1]) + (v[2] * v[2]));
+    };
+    for(auto const &member : *ea) {
+        check(*member);
+    }
+    check(*ea->getBestGlobalIndividual<Genome::GGenome>());
+    check(*ea->getBestIterationIndividual<Genome::GGenome>());
+    for(auto const &best : ea->getBestGlobalIndividuals<Genome::GGenome>()) {
+        check(*best);
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "a chain hands on exactly the archive of the algorithm before",
+    "[oa][population][handover][goptimizer]"
+) {
+    auto const monitor = std::make_shared<GHandOverMonitor>();
+    Gem::Geneva::GOptimizer go;
+    go.registerMonitor(monitor);
+    go.push_back(sphereAt({3., 3., 3.}));
+    auto const first = shortRun<OA::GEvolutionaryAlgorithm>(1);
+    first->settings().population_size = 8;
+    first->settings().n_parents = 2;
+    auto const second = shortRun<OA::GEvolutionaryAlgorithm>(1);
+    second->settings().population_size = 20;
+    second->settings().n_parents = 2;
+    go.addAlgorithm(first);
+    go.addAlgorithm(second);
+
+    SECTION("after a regular end, with the children where the archive has places for them") {
+        go.optimize();
+        CHECK(archiveOf(*first).size() > first->settings().n_parents);
+    }
+
+    SECTION("after an early end") {
+        // Every child of the second iteration fails: the first algorithm ends early with parents
+        // of its first iteration. Guards against its best handed on twice.
+        first->settings().max_iterations = 3;
+        auto const injected = failWhen([&monitor](Genome::GGenome const &item) {
+            return monitor->starts.size() == 1 && item.assignedIteration() == 1;
+        });
+        go.optimize();
+        REQUIRE(go.earlyEnds().size() == 1);
+        CHECK(first->evaluatedAnything());
+    }
+
+    REQUIRE(monitor->starts_evaluated.size() == 2);
+    CHECK_FALSE(monitor->starts_evaluated[1].empty());
+    CHECK(asSet(monitor->starts_evaluated[1]) == archiveOf(*first));
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "two individuals of equal fitness and different parameters both go on through a chain",
+    "[oa][population][handover][goptimizer]"
+) {
+    // Guards against one of two different solutions being taken for the other since both have the
+    // same fitness. Both start as parents; the plus selection keeps them in the population, though
+    // possibly as children after the only iteration.
+    std::vector<double> const a{1., 2., 0.};
+    std::vector<double> const b{2., 1., 0.};
+    auto const fitness = [](std::vector<double> const &point) {
+        auto const ind = sphereAt(point);
+        ind->process();
+        return ind->rawFitness(0);
+    };
+    REQUIRE(fitness(a) == fitness(b));
+
+    auto const monitor = std::make_shared<GHandOverMonitor>();
+    Gem::Geneva::GOptimizer go;
+    go.registerMonitor(monitor);
+    go.push_back(sphereAt(a));
+    go.push_back(sphereAt(b));
+    auto const first = shortRun<OA::GEvolutionaryAlgorithm>(1);
+    first->settings().population_size = 4;
+    first->settings().n_parents = 2;
+    first->settings().sorting_mode = OA::SortingMode::MU_PLUS_NU_SINGLE;
+    auto const second = shortRun<OA::GEvolutionaryAlgorithm>(1);
+    second->settings().population_size = 10;
+    second->settings().n_parents = 2;
+    go.addAlgorithm(first);
+    go.addAlgorithm(second);
+    go.optimize();
+    REQUIRE(monitor->starts_evaluated.size() == 2);
+    CHECK(std::ranges::contains(monitor->starts_evaluated[1], a));
+    CHECK(std::ranges::contains(monitor->starts_evaluated[1], b));
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "a Pareto run hands nothing dominated on",
+    "[oa][population][handover][goptimizer][pareto]"
+) {
+    // The first of the start individuals dominates the second and the third, which are parents.
+    auto const best = paretoPoint({0.2, 0., 0.});
+    auto const worse = paretoPoint({0.3, 0.5, 0.5});
+    auto const worst = paretoPoint({0.4, 0.9, 0.9});
+    REQUIRE(OA::paretoDominates(*best, *worse));
+    REQUIRE(OA::paretoDominates(*worse, *worst));
+
+    auto const monitor = std::make_shared<GHandOverMonitor>();
+    Gem::Geneva::GOptimizer go;
+    go.registerMonitor(monitor);
+    for(auto const &ind : {best, worse, worst}) {
+        go.push_back(ind);
+    }
+    auto const ea = shortRun<OA::GEvolutionaryAlgorithm>(1);
+    ea->settings().population_size = 8;
+    ea->settings().n_parents = 4;
+    ea->settings().sorting_mode =
+        GENERATE(OA::SortingMode::MU_PLUS_NU_PARETO, OA::SortingMode::MU_COMMA_NU_PARETO);
+    auto const second = shortRun<OA::GEvolutionaryAlgorithm>(1);
+    second->settings().population_size = 20;
+    second->settings().n_parents = 2;
+    go.addAlgorithm(ea);
+    go.addAlgorithm(second);
+
+    SECTION("after a regular end") {
+        go.optimize();
+        CHECK(go.earlyEnds().empty());
+    }
+
+    SECTION("after an early end, with a shortened population") {
+        // The fourth parent fails, which no copy may replace; the others are evaluated
+        auto const injected = failWhen([&monitor](Genome::GGenome const &item) {
+            return monitor->starts.size() == 1 && not item.isSubstitutable();
+        });
+        go.optimize();
+        CHECK(go.earlyEnds().size() == 1);
+    }
+
+    REQUIRE(monitor->starts_evaluated.size() == 2);
+    REQUIRE_FALSE(monitor->starts_evaluated[1].empty());
+    for(auto const &x : monitor->starts_evaluated[1]) {
+        for(auto const &y : monitor->starts_evaluated[1]) {
+            CHECK_FALSE(OA::paretoDominates(*paretoPoint(x), *paretoPoint(y)));
+        }
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "a chain goes on with what an algorithm was given if it evaluated nothing",
+    "[oa][population][handover][goptimizer]"
+) {
+    // Every evaluation of the descent fails. It hands nothing on; the next algorithm starts from
+    // the individuals the descent was given, and a warning and the final report say so. Guards
+    // against a chain that goes on with what is left of a failed algorithm, and against a failure
+    // of the whole evaluation that passes for an ordinary early end.
+    auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    Gem::Common::GScopeExitT const reset_log([] { GEM_LOGGER.resetLogTargets(); });
+
+    auto const monitor = std::make_shared<GHandOverMonitor>();
+    Gem::Geneva::GOptimizer go;
+    go.registerMonitor(monitor);
+    std::vector<std::vector<double>> const seeds{{3., 0., 0.}, {0., 2., 0.}, {0., 0., 1.}};
+    for(auto const &seed : seeds) {
+        go.push_back(sphereAt(seed));
+    }
+    auto const make_ea = [](std::size_t size) {
+        auto ea = shortRun<OA::GEvolutionaryAlgorithm>(1);
+        ea->settings().population_size = size;
+        ea->settings().n_parents = 2;
+        return ea;
+    };
+    auto const cgd = shortRun<OA::GConjugateGradientDescent>(2);
+    cgd->settings().n_starting_points = 1;
+    std::size_t position = 0; // of the descent in the chain
+    auto const injected = failWhen([&monitor, &position](Genome::GGenome const & /* item */) {
+        return monitor->starts.size() == position + 1;
+    });
+
+    SECTION("as the first of the chain") {
+        go.addAlgorithm(cgd);
+        go.addAlgorithm(make_ea(8));
+        go.optimize();
+        REQUIRE(monitor->starts.size() == 2);
+        CHECK(monitor->starts_evaluated[1].empty());
+        REQUIRE(monitor->starts[1].size() >= seeds.size());
+        CHECK(std::ranges::equal(monitor->starts[1] | std::views::take(seeds.size()), seeds));
+        CHECK(go.getBestGlobalIndividual<Genome::GGenome>()->is_processed());
+    }
+
+    SECTION("later in the chain") {
+        position = 1;
+        auto const first = make_ea(8);
+        go.addAlgorithm(first);
+        go.addAlgorithm(cgd);
+        go.addAlgorithm(make_ea(20));
+        go.optimize();
+        REQUIRE(monitor->starts.size() == 3);
+        CHECK(archiveOf(*first).size() > 2);
+        CHECK(asSet(monitor->starts_evaluated[2]) == archiveOf(*first));
+    }
+
+    SECTION("as the last of the chain") {
+        position = 1;
+        auto const first = make_ea(8);
+        go.addAlgorithm(first);
+        go.addAlgorithm(cgd);
+        go.optimize();
+        // The run has the result of the algorithm before
+        CHECK(go.size() == archiveOf(*first).size());
+        CHECK(
+            go.getBestGlobalIndividual<Genome::GGenome>()->rawFitness(0) ==
+            first->getBestGlobalIndividual<Genome::GGenome>()->rawFitness(0)
+        );
+    }
+
+    CHECK_FALSE(cgd->evaluatedAnything());
+    REQUIRE(go.earlyEnds().size() == 1);
+    CHECK(go.earlyEnds().front().algorithm == "cgd");
+    CHECK(go.earlyEnds().front().position == position);
+    std::string const where = "cgd (position " + std::to_string(position) + " of the chain)";
+    std::string const nothing = "NOTHING AT ALL WAS EVALUATED";
+    std::string const reason = "No individual of the submission could be evaluated at all";
+    CHECK(log->messagesWith({where, nothing, reason, "has no result"}).size() == 1);
+    CHECK(log->messagesWith({where, nothing, reason, "The run is complete, but"}).size() == 1);
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "a run of which nothing at all was evaluated says so when it is asked for its result",
+    "[oa][population][handover][goptimizer]"
+) {
+    // Guards against the message that no optimization has run yet, after one that failed
+    Gem::Geneva::GOptimizer go;
+    go.push_back(sphereAt({3., 3., 3.}));
+    go.addAlgorithm(shortRun<OA::GConjugateGradientDescent>(2));
+    auto const injected = failWhen([](Genome::GGenome const & /* item */) { return true; });
+    go.optimize();
+    CHECK(go.size() == 1);
+    CHECK_THROWS_WITH(
+        go.getBestGlobalIndividual<Genome::GGenome>(),
+        ContainsSubstring("No best individual has been recorded")
+    );
 }
 
 /******************************************************************************/

@@ -934,7 +934,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   block). `SubmissionStatus`, `OnUnresolved::CLONE`, the clone template, `max_resubmissions`,
   `getSubmissionPolicy_()`, `reapsLateReturns()` and the old presets of `GSubmissionPolicy` are gone.
   The algorithm base settles the outcome: an algorithm that needs every value (CGD, Nelder-Mead)
-  ends early at a slot without a result and hands its evaluated individuals and its best on --
+  ends early at a slot without a result and hands on the best individuals it recorded --
   or, with the setting `on_unresolved` `END_RUN`, ends the run with an error; a population algorithm
   (the meta-EA included) fills such a slot with a copy of an evaluated sibling, the siblings taken in
   turn, marked as a substitute (`GProcessable::isSubstitute()`); the scan leaves it as a gap. An
@@ -1354,10 +1354,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   adaption state), which the copies do not. The library's monitors read the bests this way; the
   copying accessors stay for a caller that keeps individuals.
 - **`GOptimizer::getBestGlobalIndividual(s)()` return the bests of the whole run** (behaviour change):
-  with `copy_best_individuals_only` set to `false` they returned the best of the last algorithm's
-  last population, which with comma selection, annealing or a swarm need not hold the best found.
-  They now read the algorithms' own archives of best individuals, whatever the setting; the setting
-  only says which individuals go on to the next algorithm of a chain.
+  they could return the best of the last algorithm's last population, which with comma selection,
+  annealing or a swarm need not hold the best found. They now read the archive of best individuals
+  of the chain's last algorithm, into which the bests of the algorithms before it went.
   `GOptimizer::getBestIterationIndividual(s)()`, which threw, return the best of the last iteration of
   the chain's last algorithm.
 - **`GOptimizer` is no container of individuals** (source-breaking): it no longer derives from
@@ -1367,10 +1366,27 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `size()`, `empty()` and `clear()` remain. After a run `go[0]` or an iteration over `go` looked like
   a result but was the last algorithm's individuals, not the bests of the run; *migration*: read the
   results with `getBestGlobalIndividual(s)()` (or another `getBest...()` call).
-- **A run hands its population on in one form** (behaviour change): every optimization algorithm ends
+- **An algorithm of a chain hands on the content of its archive of best individuals, and nothing
+  else** (behaviour change, source-breaking). The key `copy_best_individuals_only` of
+  `GOptimizer.json`, `GOptimizer::setCopyBestIndividualsOnly()` / `copyBestIndividualsOnly()` and
+  `GOptimizationDescription::copyBestIndividualsOnly()` are gone, and with them the hand-over of a
+  whole population; an algorithm that ended early handed on its population, too, and now its
+  archive. *Migration*: remove the key (a file that has it is refused, as with every unknown key)
+  and the calls; how many individuals go on is set by `n_record_best_individuals`. In detail:
+  - at the end of a run, also one that ended early or was halted within an iteration, the evaluated
+    individuals of the last population are offered to the archive once more. The evolutionary
+    algorithm so hands on children as well where the archive has places for them; in the Pareto
+    modes only individuals that nothing dominates enter;
+  - an algorithm that evaluated nothing at all hands nothing on: the next one starts from the
+    individuals this one was given. A warning and the final report name the algorithm, its position
+    in the chain, the reason and what the chain goes on with, and `earlyEnds()` holds it;
+  - `prepareForHandOver(GGenome &)` (new) brings an individual into the form in which it leaves an
+    algorithm: without scratch, replaceable by a substitute, and without the veto on its
+    post-processor, which used to stay on what a run handed out.
+- **A run leaves its population in one form** (behaviour change): every optimization algorithm ends
   a run with its population ordered by fitness and without its own roles, and a new run takes the
-  individuals it is given in that form; the base class does both, not each algorithm. What a run hands
-  over: no individual carries the algorithm's scratch (personality, data blocks) or a submission role;
+  individuals it is given in that form; the base class does both, not each algorithm. What a run
+  leaves: no individual carries the algorithm's scratch (personality, data blocks) or a submission role;
   the evaluated individuals stand first, with one criterion best first (ties in their order), with
   several in non-domination fronts by rank, within a front by hypervolume contribution, largest first,
   the best in the main criterion first of all (`orderForHandOver()` in `GPopulationTools.hpp`); the
@@ -1381,9 +1397,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   individual that carries an algorithm's scratch is refused with a message naming the algorithm and
   the position; so is an empty population, in one message for every algorithm. The copies of the bests
   carry no scratch either. Before, five of eleven algorithms kept their best at slot 0 by means of
-  their own, and a chain with `copy_best_individuals_only = false` handed the next algorithm the last
-  layout of the one before (ant colony optimization: the first ant of the last iteration). A run
-  resumed from a checkpoint goes on with the state the checkpoint holds.
+  their own. A run resumed from a checkpoint goes on with the state the checkpoint holds.
 - **An algorithm reports the fitness of its iteration's best individual** (behaviour change): ant colony
   optimization, the conjugate gradient descent, generalized simulated annealing, Nelder-Mead, the
   parameter scan, SPSO-2011, sep-CMA-ES and the swarm report through `bestFitness()` (`GPopulationTools.hpp`).
@@ -1774,9 +1788,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **geneva: `Go2` is `GOptimizer`** (source-breaking; the behaviour is unchanged). The "2" of the
   old name was a pun on `goto`, not a version. What a user changes:
   - the class `Gem::Geneva::Go2` is `Gem::Geneva::GOptimizer`, its header `geneva/Go2.hpp` is
-    `geneva/GOptimizer.hpp`, and the constant `GO2_DEF_COPYBESTINDIVIDUALSONLY` is
-    `GOPTIMIZER_DEF_COPYBESTINDIVIDUALSONLY`;
-  - its configuration file `config/Go2.json` is `config/GOptimizer.json` (the keys are unchanged;
+    `geneva/GOptimizer.hpp`;
+  - its configuration file `config/Go2.json` is `config/GOptimizer.json` (the renaming changes no key;
     an existing `Go2.json` is not read -- rename it). The default of
     `GOptimizationDescription::configFile` and the file of a program's `GLauncherT` follow;
   - the snippet anchors the manual reads: `adaptors-go2-register`, `go2-long-form`,
@@ -2234,7 +2247,6 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `Genome::GIndividualFactory<T>`, header `geneva/genome/GIndividualFactory.hpp` | `Genome::GIndividualFactoryT<T>`, `geneva/genome/GIndividualFactoryT.hpp` (a template ends in T) |
   | `groupInt32(i).intGauss({...})`, `forLabel(l).intGauss({...})` | `int32Gauss({...})` |
   | `Genome::GenomeData` with the public members `dv`, `fv`, `iv`, `bv` (bytes) and `layout` | `Genome::GGenomeData`, written only by the builder; read with `doubles()`, `floats()`, `int32s()`, `bools()` (a `std::vector<bool>`) and `layout()` |
-  | `GOptimizer::onlyBestIndividualsAreCopied()` | `copyBestIndividualsOnly()`, as on `GOptimizationDescription` and the key |
   | an algorithm's `getDefaultPopulationSize()`, the protected `setDefaultPopulationSize()` and the hook `defaultPopulationSize_()` | `configuredPopulationSize()`, `setConfiguredPopulationSize()`, `configuredPopulationSize_()` |
   | an algorithm's `getPopulationSize()` | `size()` |
   | the deleted constructors `GGenome(float)` / `GGenome(double)` | gone (they guarded a constructor that no longer exists) |

@@ -109,7 +109,7 @@ bool GEvolutionaryAlgorithmPostOptimizer::raw_processing_(Genome::GGenome &p) {
     // over only individuals without one. p keeps its own scratch -- only the parameter values and the
     // fitness are loaded back below.
     auto p_unopt_ptr = p.template clone<Genome::GGenome>();
-    p_unopt_ptr->resetPersonality();
+    prepareForHandOver(*p_unopt_ptr);
 
     // Make sure the post-optimization does not trigger post-optimization recursively: the sub-EA's
     // population must carry NO post-processor (the optimization algorithm decides post-processing
@@ -154,12 +154,8 @@ bool GEvolutionaryAlgorithmPostOptimizer::raw_processing_(Genome::GGenome &p) {
     // Retrieve the best individual
     auto const p_opt_ptr = ea_ptr->getBestGlobalIndividual<Genome::GGenome>();
 
-    // Make sure subsequent optimization cycles may generally perform post-optimization again.
-    // This needs to be done on the optimized individual, as it will be loaded into the
-    // original individual.
-    p_opt_ptr->vetoPostProcessing(false);
-
-    // Load the parameter data into the argument base_type (will also clear the dirty flag)
+    // Load the parameter data into the argument base_type (will also clear the dirty flag); whether
+    // p may be post-processed stays as it is
     p.cannibalize(*p_opt_ptr);
 
     return true;

@@ -239,7 +239,6 @@ GNelderMead.json: submission.overdue_factor number
 GNelderMead.json: termination_file null
 GOptimizer.json: checkpoint null
 GOptimizer.json: consumer string
-GOptimizer.json: copy_best_individuals_only bool
 GOptimizer.json: gpu_random_numbers bool
 GOptimizer.json: individual null
 GOptimizer.json: modules array

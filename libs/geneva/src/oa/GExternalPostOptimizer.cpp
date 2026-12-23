@@ -134,7 +134,7 @@ bool GExternalPostOptimizer::raw_processing_(Genome::GGenome &p) {
     // The copy is due: the program evaluates it itself, so that every fitness it compares comes
     // from its own evaluation (on its own consumer, e.g. a GPU).
     auto const start = p.clone<Genome::GGenome>();
-    start->resetPersonality();
+    prepareForHandOver(*start);
     start->clearPostProcessor();
     start->set_processing_status(Gem::Courtier::ProcessingStatus::DO_PROCESS);
 

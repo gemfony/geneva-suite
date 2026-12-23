@@ -1764,6 +1764,21 @@ private:
 };
 
 /******************************************************************************/
+/**
+ * @brief Brings an individual into the form in which it leaves an optimization algorithm: without
+ * the algorithm's scratch (personality, data blocks), free to be replaced by a substitute, and
+ * without the veto by which the algorithm kept its post-processor from running. Parameters, results
+ * and processing status stay. A function beside the class rather than a member, so that it is not
+ * offered on this-> in a user's individual.
+ * @param ind The individual
+ */
+inline void prepareForHandOver(GGenome &ind) {
+    ind.resetPersonality();
+    ind.setSubstitutable(true);
+    ind.vetoPostProcessing(false);
+}
+
+/******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 

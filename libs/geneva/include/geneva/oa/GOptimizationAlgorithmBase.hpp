@@ -695,6 +695,15 @@ public:
         return early_end_;
     }
 
+    /**
+     * @brief Whether the last run of this algorithm evaluated at least one individual itself; one
+     * that arrived evaluated does not count
+     * @return true if it did
+     */
+    [[nodiscard]] bool evaluatedAnything() const noexcept {
+        return evaluated_anything_;
+    }
+
     /** @brief Resets the class to the state before the optimize call. */
     void resetToOptimizationStart();
 
@@ -977,8 +986,8 @@ protected:
     );
 
     /**
-     * @brief The population an algorithm that ends early hands on: its evaluated individuals and
-     * the best found so far; unevaluated individuals, due again, if there is neither
+     * @brief The population an algorithm that ends early is left with: its evaluated individuals
+     * and the best found so far; unevaluated individuals, due again, if there is neither
      */
     void keepEvaluatedIndividuals_();
 
@@ -1078,8 +1087,6 @@ protected:
 
     /** @brief Allows to set the personality type of the individuals */
     void setIndividualPersonalities();
-    /** @brief Resets the individual's personality types */
-    void resetIndividualPersonalities();
 
     /**
      * @brief Sets the configured size of the population (of an algorithm whose size follows from the genome).
@@ -1091,6 +1098,14 @@ protected:
      * @brief Adds the individuals of this iteration to the global-best priority queue.
      */
     virtual void updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals);
+    /**
+     * @brief Offers the last population to the global-best priority queue at the end of a run,
+     * also of one that ended early or was halted within an iteration; its size may then be any.
+     * Called only when at least one of its individuals is evaluated. By default
+     * updateGlobalBestsPQ_(); an algorithm that offers only a part of its population after an
+     * iteration offers all of it here.
+     */
+    virtual void offerLastPopulation_(Genome::GGenomeFixedSizePriorityQueue &best_individuals);
     /**
      * @brief Adds the individuals of this iteration to the iteration-best priority queue.
      */
@@ -1178,6 +1193,8 @@ private:
     Gem::Courtier::SUBMISSION_UUID_TYPE submitter_{0, 0};
     /// transient: why this run ended early (endedEarly(), earlyEnd()); not set: it did not
     std::optional<std::string> early_end_;
+    /// transient: whether this run evaluated an individual itself (evaluatedAnything())
+    bool evaluated_anything_ = false;
 
     /***************************************************************************/
     // Overloaded or virtual base functions
@@ -1481,9 +1498,9 @@ private:
     void acceptHandOver_();
 
     /**
-     * @brief Hands the population over at the end of a run (see optimize()): clears every
-     * individual's algorithm scratch and its submission role, and brings the population into
-     * hand-over order (orderForHandOver()).
+     * @brief Leaves the population in the form of the hand-over at the end of a run (see
+     * optimize()): every individual as prepareForHandOver() leaves it, all in hand-over order
+     * (orderForHandOver()).
      */
     void handOver_();
 };
