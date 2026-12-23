@@ -2164,7 +2164,9 @@ bool GOptimizationAlgorithmBase::stallHalt() const {
  */
 bool GOptimizationAlgorithmBase::evaluationHalt() const {
     std::uint64_t const next = announcedEvaluations_(false);
-    if(next > this->settings().max_evaluations - n_evaluations_) {
+    // The minima of the run (min_iterations, min_duration) may have carried it past the limit
+    if(n_evaluations_ > this->settings().max_evaluations ||
+       next > this->settings().max_evaluations - n_evaluations_) {
         if(this->settings().emit_termination_reason) {
             GEM_LOGGER << "Terminating optimization run because the next iteration's " << next
                        << " evaluations" << '\n'

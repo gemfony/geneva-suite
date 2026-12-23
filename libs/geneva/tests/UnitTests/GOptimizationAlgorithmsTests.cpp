@@ -6825,6 +6825,14 @@ TEST_CASE("a limit on evaluations ends the run before an iteration that would ex
     CHECK(exact->iteration() == 7);
     CHECK(exact->nEvaluations() == 142);
 
+    // A minimum of iterations carries the run past the limit; it ends once the minimum has passed.
+    // Guards against a limit that has no effect any more once it was passed.
+    auto const minimum = evaluationLimitedEA(50, 10);
+    minimum->settings().min_iterations = 4;
+    minimum->optimize();
+    CHECK(minimum->iteration() == 4);
+    CHECK(minimum->nEvaluations() == 82);
+
     // Without a limit the evaluations are counted all the same
     auto const unlimited = evaluationLimitedEA(0, 3);
     unlimited->optimize();
