@@ -35,6 +35,8 @@
 #include "common/GLogger.hpp"
 
 #include <algorithm>
+#include <iterator>
+#include <ranges>
 #include <utility>
 
 namespace Gem::Geneva::OptimizationAlgorithms {
@@ -59,16 +61,95 @@ stepPoint(std::vector<double> const &x0, std::vector<double> const &dir, double 
     return point;
 }
 
+/**
+ * @brief Appends a geometric series of trial step lengths to a round, up to the size of a round. The
+ * series ends below the smallest length and with the largest one of the options
+ * @param round The lengths of the round @param first The first length of the series
+ * @param ratio The factor from one length to the next @param opts The options
+ */
+void appendSeries(
+    std::vector<double> &round,
+    double first,
+    double ratio,
+    GLineSearchOptions const &opts
+) {
+    double alpha = std::min(first, opts.alpha_max);
+    while(round.size() < std::max<std::size_t>(1, opts.probes_per_round) and
+          alpha >= opts.alpha_min and (round.empty() or alpha != round.back())) {
+        round.push_back(alpha);
+        alpha = std::min(alpha * ratio, opts.alpha_max);
+    }
+}
+
+/**
+ * @brief The lengths of the first round: one above the expected one, where there is room for it, the
+ * expected one, and shorter ones
+ * @param opts The options @return The lengths
+ */
+std::vector<double> firstRound(GLineSearchOptions const &opts) {
+    const double expected = std::min(opts.alpha_init, opts.alpha_max);
+    std::vector<double> round;
+    if(opts.probes_per_round > 1 and expected < opts.alpha_max) {
+        round.push_back(std::min(expected / opts.backtrack, opts.alpha_max));
+    }
+    appendSeries(round, expected, opts.backtrack, opts);
+    return round;
+}
+
+/**
+ * @brief The lengths of the next round: shorter ones while no trial passed, longer ones while the
+ * longest trial is the best
+ * @param result The best trial so far @param tried 0 and the lengths evaluated so far
+ * @param opts The options @return The lengths, none if the best trial lies between two others
+ */
+std::vector<double> nextRound(
+    GLineSearchResult const &result,
+    std::vector<double> const &tried,
+    GLineSearchOptions const &opts
+) {
+    std::vector<double> round;
+    const auto [shortest, longest] = std::ranges::minmax(tried | std::views::drop(1));
+    if(not result.success) {
+        appendSeries(round, shortest * opts.backtrack, opts.backtrack, opts);
+    }
+    else if(result.alpha == longest and longest < opts.alpha_max) {
+        appendSeries(round, longest / opts.backtrack, 1. / opts.backtrack, opts);
+    }
+    return round;
+}
+
+/**
+ * @brief The minimum of the parabola through the value and the slope at x0 and the value at the best
+ * trial (Nocedal and Wright, eq. 3.58), which improves on the coarse series of lengths
+ * @param result The best trial, which passed @param tried 0 and the lengths evaluated so far
+ * @param f0 The value at x0 @param g0_dot_dir The slope at x0 @param opts The options
+ * @return The length, none if it does not lie between the neighbours of the best trial
+ */
+std::vector<double> lastRound(
+    GLineSearchResult const &result,
+    std::vector<double> tried,
+    double f0,
+    double g0_dot_dir,
+    GLineSearchOptions const &opts
+) {
+    std::ranges::sort(tried);
+    const auto best = std::ranges::find(tried, result.alpha);
+    const double upper = std::next(best) == tried.end() ? opts.alpha_max : *std::next(best);
+    const double change = g0_dot_dir * result.alpha; // what the slope alone would give
+    const double vertex = -change * result.alpha / (2. * (result.f_new - f0 - change));
+    if(vertex > *std::prev(best) and vertex < upper and vertex != result.alpha) {
+        return {vertex};
+    }
+    return {};
+}
+
 } /* anonymous namespace */
 
 /******************************************************************************/
 /**
- * @brief Performs a backtracking Armijo line search, batched to one courtier round per group of probes.
- *
- * The trial step lengths form a decreasing geometric sequence alpha, alpha*backtrack, alpha*backtrack^2, ...;
- * within a batch we accept the LARGEST step that satisfies the Armijo sufficient-decrease condition. If none in
- * a batch passes, we continue backtracking from just past the smallest step probed, until the budget or
- * the minimum step length is reached.
+ * @brief Searches a step length along a direction in rounds of trials, each evaluated as one batch;
+ * the class description says which lengths a round holds. Of all trials that satisfy the Armijo
+ * condition the one with the lowest value is taken.
  *
  * @param eval_fn Callback that evaluates a batch of candidate points and returns one fitness per point,
  *                in the same order (the single courtier round per probe group)
@@ -77,8 +158,8 @@ stepPoint(std::vector<double> const &x0, std::vector<double> const &dir, double 
  * @param f0 The objective value at x0 (used as the reference for the Armijo test)
  * @param g0_dot_dir The directional derivative at x0 along dir; must be strictly negative for a descent
  *                   direction, otherwise the search reports failure immediately
- * @param opts The line-search tuning options (initial/minimum step, backtracking factor, probe budget,
- *             probes per round, Armijo constant c1)
+ * @param opts The line-search tuning options (expected, smallest and largest step length, ratio of
+ *             neighbouring lengths, probe budget, probes per round, Armijo constant c1)
  * @return The chosen step, the new point and its value, the number of evaluations, and whether the
  *   Armijo condition was met. On failure (non-descent direction or budget exhausted) the
  *   result carries x0 / f0 with success == false, so the caller can restart to steepest
@@ -103,25 +184,18 @@ GLineSearchResult GLineSearch::search(
         return result; // success == false
     }
 
-    const std::size_t k = std::max<std::size_t>(1, opts.probes_per_round);
-    double alpha = opts.alpha_init;
-    std::size_t n_evals = 0;
-
-    while(n_evals < opts.max_probes && alpha >= opts.alpha_min) {
-        // Build a decreasing geometric batch of up to k trial step lengths.
-        std::vector<double> alphas;
-        std::vector<std::vector<double>> points;
-        double a = alpha;
-        for(std::size_t j = 0; j < k && a >= opts.alpha_min; ++j) {
-            alphas.push_back(a);
-            points.push_back(stepPoint(x0, dir, a));
-            a *= opts.backtrack;
+    std::vector<double> tried{0.}; // the lengths evaluated so far, and x0 itself
+    // ONE batched evaluation -- the single courtier round of a group of trials
+    const auto evaluate = [&](std::vector<double> const &lengths) {
+        if(lengths.empty()) {
+            return;
         }
-
-        // ONE batched evaluation -- this is the single courtier round for this group of probes.
-        std::vector<double> values = eval_fn(points);
-        n_evals += points.size();
-
+        std::vector<std::vector<double>> points;
+        points.reserve(lengths.size());
+        for(const double alpha : lengths) {
+            points.push_back(stepPoint(x0, dir, alpha));
+        }
+        const std::vector<double> values = eval_fn(points);
         if(values.size() != points.size()) {
             throw Gem::Common::GException(
                 Gem::Common::GErrorStreamer()
@@ -129,26 +203,29 @@ GLineSearchResult GLineSearch::search(
                 << points.size() << " points." << '\n'
             );
         }
-
-        // Accept the largest step (alphas are in decreasing order) that satisfies Armijo.
-        for(std::size_t j = 0; j < alphas.size(); ++j) {
-            const double armijo_rhs = f0 + (opts.c1 * alphas[j] * g0_dot_dir);
-            if(values[j] <= armijo_rhs) {
-                result.alpha = alphas[j];
+        result.n_evaluations += points.size();
+        for(std::size_t j = 0; j < lengths.size(); ++j) {
+            tried.push_back(lengths[j]);
+            // Before the first success f_new is f0, which a trial that passes cannot exceed
+            if(values[j] <= f0 + (opts.c1 * lengths[j] * g0_dot_dir) and
+               (not result.success or values[j] < result.f_new)) {
+                result.alpha = lengths[j];
                 result.x_new = std::move(points[j]);
                 result.f_new = values[j];
-                result.n_evaluations = n_evals;
                 result.success = true;
-                return result;
             }
         }
+    };
 
-        // Nothing in this batch passed: keep backtracking from just past the smallest step probed.
-        alpha = a;
+    std::vector<double> round = firstRound(opts);
+    while(not round.empty() and result.n_evaluations < opts.max_probes) {
+        evaluate(round);
+        round = nextRound(result, tried, opts);
     }
-
-    result.n_evaluations = n_evals;
-    return result; // success == false
+    if(result.success and result.n_evaluations < opts.max_probes) {
+        evaluate(lastRound(result, tried, f0, g0_dot_dir, opts));
+    }
+    return result;
 }
 
 /******************************************************************************/

@@ -40,7 +40,7 @@
  *   - cgd-valley.C: the steepest descent and the conjugate gradient descent (Polak-Ribiere+) in the
  *     same narrow valley from the same start, as paths over the contours of the valley,
  *   - line-search.C: one line search, with the function along the direction, the line of the
- *     Armijo condition and the batch of trial lengths that GLineSearch evaluates,
+ *     Armijo condition, the batch of trial lengths that GLineSearch evaluates and its last trial,
  *   - nm-valley.C: a simplex in the valley of the first figure, its triangle drawn every few
  *     iterations.
  *
@@ -49,9 +49,10 @@
  * of a simplex with the four trial points of each.
  *
  * All objectives are quadratic functions f(x) = 1/2 sum_i a_i x_i^2, whose contours are ellipses and
- * are drawn as such. The parameters have no bounds and the range of their random start has the width 1,
- * which is the unit of the algorithms' internal coordinate: a step of 1 there is a step of 1 in a
- * parameter.
+ * are drawn as such. The parameters have no bounds. The range of their random start is the unit
+ * of the algorithms' internal coordinate: the simplex uses the width 1, so that an edge of 1 is a step
+ * of 1 in a parameter; the descents use a width that holds the whole valley, because no trial of
+ * a line search moves a parameter by more than this width.
  *
  * The programme writes ROOT macros; the manual's `make figures` target renders them. It is registered
  * as a test. Both algorithms are deterministic from a given start, so a rerun draws the same figures.
@@ -97,6 +98,8 @@ namespace {
 const std::vector<double> VALLEY{1., 20.};
 /// Where both descents and the simplex start in it
 constexpr std::array<double, 2> VALLEY_START{8., 1.};
+/// The width of the start range of a descent's parameters, the unit of its steps: it holds the valley
+constexpr double DESCENT_RANGE = 20.;
 /// A run in the valley ends when the function has fallen below this value
 constexpr double VALLEY_GOAL = 1.e-3;
 /// The left edge of the drawn part of the valley
@@ -150,12 +153,17 @@ public:
     /**
      * @brief The function with the given curvatures, at a starting point
      * @param curvature The curvatures a_i @param start The starting point, one value for each of them
+     * @param width The width of the start range of each parameter
      */
-    GQuadraticFunction(std::vector<double> curvature, std::span<const double> start)
+    GQuadraticFunction(
+        std::vector<double> curvature,
+        std::span<const double> start,
+        double width = 1.
+    )
       : curvature_(std::move(curvature)) {
         Genome::GGenomeBuilder b;
         for(const double x : start) {
-            b.add<double>(Genome::Unbounded{.init_range = {0., 1.}}).init(x);
+            b.add<double>(Genome::Unbounded{.init_range = {0., width}}).init(x);
         }
         this->setGenome(b.build());
     }
@@ -228,6 +236,7 @@ private:
  * @brief Runs an algorithm on a quadratic function and records its first individuals
  * @param oa The algorithm with its own settings made @param curvature The curvatures of the function
  * @param start The starting point @param n_individuals How many individuals are recorded
+ * @param width The width of the start range of each parameter
  * @return The record of the run
  */
 template <typename oa_type>
@@ -235,12 +244,13 @@ RunRecord record(
     oa_type &oa,
     std::vector<double> const &curvature,
     std::span<const double> start,
-    std::size_t n_individuals
+    std::size_t n_individuals,
+    double width = 1.
 ) {
     RunRecord result;
     oa.settings().report_interval = 1; // a monitor is only called on reporting iterations
     oa.registerMonitor(std::make_shared<GStepRecorder>(result, n_individuals));
-    oa.push_back(std::make_unique<GQuadraticFunction>(curvature, start));
+    oa.push_back(std::make_unique<GQuadraticFunction>(curvature, start, width));
     oa.optimize();
     return result;
 }
@@ -254,10 +264,9 @@ RunRecord record(
 RunRecord descendValley(OA::GradientMethod method, std::span<const double> start) {
     OA::GConjugateGradientDescent oa;
     oa.settings().gradient_method = method;
-    oa.settings().step_size = 1000.; // the first trial length of each line search is 1
     oa.settings().max_iterations = 1000;
     oa.settings().quality_threshold = VALLEY_GOAL;
-    return record(oa, VALLEY, start, 1);
+    return record(oa, VALLEY, start, 1, DESCENT_RANGE);
 }
 
 /******************************************************************************/
@@ -402,11 +411,19 @@ bool compareDescents() {
 class GNumberCheck {
 public:
     /**
+     * @brief A comparison with a tolerance
+     * @param tolerance The largest difference between a computed and a printed number
+     */
+    explicit GNumberCheck(double tolerance = 1.e-6)
+      : tolerance_(tolerance) { /* nothing */
+    }
+
+    /**
      * @brief Compares one number
      * @param what What it is @param computed The number computed @param printed The manual's number
      */
     void compare(std::string_view what, double computed, double printed) {
-        if(std::abs(computed - printed) > 1.e-6) {
+        if(std::abs(computed - printed) > tolerance_) {
             std::cerr << "local_search_steps: " << what << " is " << computed
                       << ", the manual says " << printed << '\n';
             ok_ = false;
@@ -429,7 +446,8 @@ public:
     }
 
 private:
-    bool ok_ = true; ///< whether every number compared so far agreed
+    double tolerance_; ///< the largest difference that counts as agreement
+    bool ok_ = true;   ///< whether every number compared so far agreed
 };
 
 /******************************************************************************/
@@ -450,11 +468,14 @@ bool gradientExample() {
     const auto two_steps = [&](OA::GradientMethod method) {
         OA::GConjugateGradientDescent oa;
         oa.settings().gradient_method = method;
-        oa.settings().step_size = 1000.;          // the first trial length is 1
-        oa.settings().finite_step = 10.;          // h = 0.01
-        oa.settings().central_differences = true; // exact on a quadratic function
         oa.settings().max_iterations = 3;
-        return record(oa, {curvature[0], curvature[1], 1.}, std::array{start[0], start[1], 0.}, 1);
+        return record(
+            oa,
+            {curvature[0], curvature[1], 1.},
+            std::array{start[0], start[1], 0.},
+            1,
+            DESCENT_RANGE
+        );
     };
     const auto run = two_steps(OA::GradientMethod::CONJUGATE_PR_PLUS);
     const auto steepest = two_steps(OA::GradientMethod::STEEPEST_DESCENT);
@@ -462,14 +483,17 @@ bool gradientExample() {
         std::cerr << "local_search_steps: the example did not take three iterations\n";
         return false;
     }
-    check.compare("the start", run.iterations[0][0], std::array{8., 0.25, 0.}, 32.5);
-    check.compare("the first step", run.iterations[1][0], std::array{6., -0.75, 0.}, 22.5);
-    check.compare("the conjugate step", run.iterations[2][0], std::array{0., 0., 0.}, 0.);
-    check.compare(
+    // The forward difference quotients of the default settings shift the points a little
+    constexpr double SHIFT = 1.e-3;
+    GNumberCheck steps(SHIFT);
+    steps.compare("the start", run.iterations[0][0], std::array{8., 0.25, 0.}, 32.5);
+    steps.compare("the first step", run.iterations[1][0], std::array{6., -0.75, 0.}, 22.5);
+    steps.compare("the conjugate step", run.iterations[2][0], std::array{0., 0., 0.}, 0.);
+    steps.compare(
         "the second steepest-descent step",
         steepest.iterations[2][0],
-        std::array{5.25, 0.75, 0.},
-        18.28125
+        std::array{72. / 13., 2.25 / 13., 0.}, // 5.5385, 0.1731
+        202.5 / 13.                            // 15.5769
     );
 
     // The difference quotients at the start with h = 0.01
@@ -487,7 +511,8 @@ bool gradientExample() {
     quotients(0, 8.005, 8.);
     quotients(1, 4.08, 4.);
 
-    // The first line search once more by itself, to see its trial lengths
+    // The first line search once more by itself, to see its trial lengths. An expected length of 0.15
+    // makes the picture clear: one trial misses the Armijo condition, and the last one is the minimum.
     const std::vector<double> x0(start.begin(), start.end());
     const std::vector<double> direction{-8., -4.}; // the negative gradient (x, 16 y)
     const double f0 = quadratic(curvature, x0);
@@ -499,7 +524,8 @@ bool gradientExample() {
         );
     };
     std::vector<Point> trials; // the trial length and its value
-    const OA::GLineSearchOptions options;
+    OA::GLineSearchOptions options;
+    options.alpha_init = 0.15;
     const auto result = OA::GLineSearch::search(
         [&](std::vector<std::vector<double>> const &points) {
             std::vector<double> values;
@@ -515,14 +541,15 @@ bool gradientExample() {
         slope,
         options
     );
-    if(trials.size() != 4) {
+    if(trials.size() != 5) {
         std::cerr << "local_search_steps: the line search took " << trials.size() << " trials\n";
         return false;
     }
-    check.compare("trial 1", trials[0], std::array{1.}, 112.5);
-    check.compare("trial 2", trials[1], std::array{0.5}, 32.5);
-    check.compare("trial 3", trials[2], std::array{0.25}, 22.5);
-    check.compare("trial 4", trials[3], std::array{0.125}, 25.);
+    check.compare("trial 1", trials[0], std::array{0.6}, 42.1);
+    check.compare("trial 2", trials[1], std::array{0.15}, 24.1);
+    check.compare("trial 3", trials[2], std::array{0.0375}, 29.725);
+    check.compare("trial 4", trials[3], std::array{0.009375}, 31.7640625);
+    check.compare("the last trial", trials[4], std::array{0.25}, 22.5);
     check.compare("the accepted length", result.alpha, 0.25);
 
     // The figure
@@ -537,7 +564,7 @@ bool gradientExample() {
     function.legend = LegendPosition::TOP_LEFT;
     const auto function_id = log.declareSeries(function);
     constexpr std::size_t N_NODES = 210;
-    constexpr double ALPHA_MAX = 1.05;
+    constexpr double ALPHA_MAX = 0.65;
     for(std::size_t k = 0; k <= N_NODES; ++k) {
         const double alpha = ALPHA_MAX * static_cast<double>(k) / static_cast<double>(N_NODES);
         log.append(function_id, alpha, along(alpha));
@@ -550,7 +577,7 @@ bool gradientExample() {
         log.append(armijo_id, alpha, f0 + (options.c1 * alpha * slope));
     }
     for(auto const &t : trials) {
-        const bool accepted = t.x[0] == result.alpha;
+        const bool accepted = &t == &trials.back(); // the minimum of the parabola, checked above
         log.spec(function_id)
             .markers.push_back(
                 {.x = t.x[0],
@@ -561,7 +588,7 @@ bool gradientExample() {
             );
     }
     log.writeToFile("line-search.C", PlotBackend::ROOT);
-    return check.ok();
+    return check.ok() and steps.ok();
 }
 
 /******************************************************************************/

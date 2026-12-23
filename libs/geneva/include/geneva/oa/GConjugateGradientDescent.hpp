@@ -99,7 +99,10 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
     std::size_t n_starting_points = 1;
     /// The size of the difference-quotient step, in per mill of the value range (in ]0, 1000])
     double finite_step = 0.001;
-    /// The size of the initial trial step along the search direction, in per mill (in ]0, 1000])
+    /**
+     * The size of the first step of a descent: the largest change of a parameter, in per mill of its
+     * value range (in ]0, 1000])
+     */
     double step_size = 0.1;
     /// The search-direction rule (STEEPEST_DESCENT: steepest descent)
     GradientMethod gradient_method = GradientMethod::CONJUGATE_PR_PLUS;
@@ -134,8 +137,10 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
                 setting(
                     "step_size",
                     &S::step_size,
-                    "The size of the INITIAL trial step along the search direction\n"
-                    "(in per mill of the value range); the line search then refines it"
+                    "The size of the FIRST step of a descent: the largest change of a parameter\n"
+                    "in the first trial, in per mill of its value range. The line search tries\n"
+                    "longer and shorter steps, and later steps start from the length of the step\n"
+                    "before (L-BFGS: from length 1). It is used again after a step that failed"
                 ),
                 setting(
                     "gradient_method",
@@ -238,10 +243,15 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
  * A descent safeguard forces \f$ \mathbf{d}_k=-\mathbf{g}_k \f$ whenever a stale direction fails
  * \f$ \mathbf{g}_k^{\!\top}\mathbf{d}_k<0 \f$, after which the next point is
  * \f$ \mathbf{x}_{k+1}=\mathbf{x}_k+\lambda\,\mathbf{d}_k \f$. The step length \f$ \lambda \f$ comes
- * from a backtracking line search under the Armijo sufficient-decrease condition (GLineSearch): its
- * first trial step is step_size / finite_step times the difference-quotient step, and each round
- * evaluates several shorter trial steps at once, as one batch through the algorithm's consumer, which
- * fits Geneva's batch evaluation model. A starting point for which no trial step decreases the
+ * from a line search under the Armijo sufficient-decrease condition (GLineSearch), which evaluates
+ * several trial lengths at once, as one batch through the algorithm's consumer, takes the lowest
+ * trial and refines it once. The lengths are tried around an expected one. In the first iteration,
+ * and after a search without a step, that is the length whose largest change of a parameter is
+ * step_size per mill of its range; later it is the length that promises the same first-order change
+ * as the step before, \f$ \lambda_{k-1}\,\mathbf{g}_{k-1}^{\!\top}\mathbf{d}_{k-1} /
+ * \mathbf{g}_k^{\!\top}\mathbf{d}_k \f$, and 1 for an L-BFGS direction built from curvature pairs.
+ * The path of a descent therefore depends neither on the scale of the function value nor on the unit
+ * of a parameter whose range is scaled with it. A starting point for which no trial step decreases the
  * objective enough stays where it is. Only difference quotients of the objective are used; no analytic
  * gradient is required. The parameter errors at the minimum are the work of the algorithm
  * GErrorEstimation (mnemonic "errors"), run after this one.
@@ -351,6 +361,15 @@ protected:
     computeProxyGradient_(std::size_t starting_point, double parent_fitness) const;
 
     /**
+     * @brief The options of a line search: the first length to try and the limits of the length
+     */
+    GLineSearchOptions lineSearchOptions_(
+        Genome::GAuxiliaryStore const &cg_scratch,
+        const std::vector<double> &direction,
+        double g_dot_d
+    ) const;
+
+    /**
      * @brief Builds the L-BFGS quasi-Newton direction -H_k g_k, updating the curvature history
      */
     std::vector<double> lbfgsDirection_(
@@ -418,10 +437,11 @@ private:
     std::size_t n_fp_parms_first_ =
         0; ///< The amount of active floating point values per individual
 
-    // The per-starting-point conjugate-gradient memory (g_{k-1} / d_{k-1} / history-valid flag)
-    // lives on the OA scratch of each starting point's central individual slot, as POD blocks keyed
-    // AUX_KEY_CGD_PREV_GRADIENT / _PREV_DIRECTION / _HISTORY_VALID (see GConjugateGradientDescent.cpp).
-    // It remains transient (recomputed during optimization, neither serialized nor restored).
+    // The per-starting-point conjugate-gradient memory (g_{k-1}, d_{k-1} and the length of
+    // that step) lives on the OA scratch of each starting point's central individual slot, as POD blocks
+    // keyed AUX_KEY_CGD_PREV_GRADIENT / _PREV_DIRECTION / _PREV_LENGTH (see
+    // GConjugateGradientDescent.cpp). A checkpoint holds it with the individual, so that a resumed
+    // run goes on as an uninterrupted one.
 
     settings_type settings_; ///< The settings of this algorithm
 };

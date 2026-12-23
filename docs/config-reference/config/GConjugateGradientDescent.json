@@ -189,8 +189,10 @@
     },
     "step_size": {
         "comment": [
-            "The size of the INITIAL trial step along the search direction",
-            "(in per mill of the value range); the line search then refines it"
+            "The size of the FIRST step of a descent: the largest change of a parameter",
+            "in the first trial, in per mill of its value range. The line search tries",
+            "longer and shorter steps, and later steps start from the length of the step",
+            "before (L-BFGS: from length 1). It is used again after a step that failed"
         ],
         "default": 1E-1,
         "value": 1E-1

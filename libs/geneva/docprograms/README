@@ -56,7 +56,8 @@ local_search_steps    Runs the two local methods (cgd and nm) on quadratic
                                        valley
                         line-search.C  one line search: the function along the
                                        direction, the limit of the Armijo
-                                       condition and the batch of trial lengths
+                                       condition, the batch of trial lengths and
+                                       the last trial
                         nm-valley.C    a simplex in the same valley, its
                                        triangle every second iteration
                       It checks every number of the worked examples of the
