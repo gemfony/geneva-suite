@@ -990,6 +990,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `GSubmissionPolicy::max_repair_rounds`, 3; set in code, no key). Without the callable everything is
   as before. The outcome says which slots were filled (`GSlotOutcome::filled`) and which had nothing
   to evaluate (`SlotState::NOT_DUE`, reported as `EVALUATED` before).
+- **A warning says when evaluations probably hang.** While a batch waits without a limit, or with one
+  that nothing acts on, and an evaluation runs more than ten times as long as the longest finished
+  one, the log says so once per batch and names the setting `overdue_after`. Nothing is given up
+  because of it.
 - **A retry or a repair does not hold a batch that may close early.** With `min_returned_share`
   below 1, an overdue item is given up in every round after the first. The limit comes from the return
   times there are, also when most of the first round reported errors; without any, no further round is

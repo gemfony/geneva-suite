@@ -41,6 +41,7 @@
 #include <cstdint>
 #include <deque>
 #include <exception>
+#include <format>
 #include <functional>
 #include <limits>
 #include <map>
@@ -142,7 +143,9 @@ namespace Gem::Courtier {
  *    are left DO_PROCESS (outstanding) for the submitter.
  * A waiting batch writes one line about its wait at a time (waitLine_locked()): once an open item
  * is overdue, or, without an estimate, after FIRST_LINE_WITHOUT_LIMIT; then at an interval that
- * doubles, so that a long wait writes few lines, each with what it waits for and since when.
+ * doubles, so that a long wait writes few lines, each with what it waits for and since when. One of
+ * them is a warning in plain words when evaluations probably hang and nothing will end the wait
+ * (probablyHangs_locked()).
  *
  * The wait sleeps on a condition variable of its own batch until the batch is done, a stop of the
  * server, a stop request of the process (Gem::Common::stopToken()), a result that lets the batch
@@ -1041,6 +1044,37 @@ protected:
         }
     }
 
+    /// An evaluation out this many times as long as the longest finished one probably hangs
+    static constexpr double HANG_FACTOR = 10.;
+
+    /**
+     * @brief The warning that evaluations may hang, for a user who knows neither how long an
+     * evaluation takes nor that a limit can be set
+     * @param n_running How many evaluations run @param n_items The items of the batch
+     * @param longest_running How long the longest of them runs
+     * @param longest_finished How long the finished ones took at most
+     * @return The text
+     */
+    [[nodiscard]] static std::string describeProbableHang_(
+        std::size_t n_running,
+        std::size_t n_items,
+        std::chrono::duration<double> longest_running,
+        std::chrono::duration<double> longest_finished
+    ) {
+        return std::format(
+            "{} of {} evaluations are still running, for up to {:.3g} s; the finished ones took at "
+            "most {:.3g} s. They may hang.\n"
+            "The run goes on waiting, since it cannot tell a hanging evaluation from a long one. "
+            "To "
+            "give such\nevaluations up after a fixed time, set overdue_after in the block "
+            "\"submission\" of the algorithm's\nconfiguration file.",
+            n_running,
+            n_items,
+            longest_running.count(),
+            longest_finished.count()
+        );
+    }
+
 private:
     /***************************************************************************/
     // The work item's correlation id (a uint64) carries the wire correlation token: the high 40
@@ -1275,6 +1309,7 @@ private:
         clock::time_point started;        ///< When the batch was registered
         clock::time_point last_out;       ///< Its latest hand-out (its registration before one)
         clock::time_point next_wait_line; ///< When the next line about the wait may be written
+        bool hang_warned = false; ///< Whether the warning of evaluations that may hang was written
         /// The intervals between the lines about the wait (not set: no line yet)
         std::optional<Gem::Common::Concurrency::GBackoff> wait_lines;
         /**
@@ -1714,12 +1749,44 @@ private:
     }
 
     /**
+     * @brief Whether open evaluations of batch @p b probably hang while nothing will end the wait for
+     * them: one has been out more than HANG_FACTOR times as long as the longest return time of the
+     * submitter so far (and at least two keep-alive intervals, within which a lost client is found),
+     * and the batch has no limit, or its policy waits for an overdue item whose copies are used up.
+     * It decides about a warning only: a hanging evaluation cannot be told from a long one. Caller
+     * holds mtx_.
+     * @param b The batch @param limit Its limit, if it has one
+     * @param counts What a pass over its slots counted
+     * @return The longest return time so far if they probably hang, else nothing
+     */
+    [[nodiscard]] std::optional<std::chrono::duration<double>> probablyHangs_locked(
+        const BatchState &b,
+        std::optional<clock::duration> limit,
+        const WaitCounts &counts
+    ) const {
+        const bool ends_by_limit =
+            limit && (counts.used_up == 0 || b.policy.overdue_after ||
+                      b.policy.on_copies_used_up == Gem::Courtier::OnCopiesUsedUp::GIVE_UP);
+        const auto it = return_times_.find(b.policy.submitter);
+        if(ends_by_limit || it == return_times_.end()) {
+            return std::nullopt;
+        }
+        const auto figures = it->second.figures();
+        if(not figures || counts.longest_out <= HANG_FACTOR * figures->longest ||
+           counts.longest_out < 2 * keep_alive_) {
+            return std::nullopt;
+        }
+        return figures->longest;
+    }
+
+    /**
      * @brief Writes the one line of batch @p b about its wait, when one is due: with a limit once
      * an open item is overdue, or once items wait for a client and none of the batch has gone out
      * for one limit (no client takes them: the clients are gone or all busy), without one once the
      * batch has waited FIRST_LINE_WITHOUT_LIMIT; then at an interval that doubles from the limit
      * (at least a second), or from FIRST_LINE_WITHOUT_LIMIT, up to LONGEST_LINE_INTERVAL, so that a
-     * long wait writes few lines. Caller holds mtx_.
+     * long wait writes few lines. Once per batch the line is a warning, if evaluations probably hang
+     * (probablyHangs_locked()). Caller holds mtx_.
      * @param b The batch @param now The current time @param limit The batch's limit, if it has one
      * @param counted What the pass of the sweep counted (with a limit); without, the slots are
      *        counted here, only when a line may be due
@@ -1757,7 +1824,22 @@ private:
                 return idle_at;
             }
         }
-        GEM_LOGGER << describeWait_locked(b, now, limit, counts) << '\n' << GEM_LOGGING;
+        const auto longest_finished =
+            b.hang_warned ? std::nullopt : probablyHangs_locked(b, limit, counts);
+        if(longest_finished) {
+            b.hang_warned = true;
+            GEM_LOGGER << describeProbableHang_(
+                              counts.open - counts.waiting,
+                              b.target,
+                              counts.longest_out,
+                              *longest_finished
+                          )
+                       << '\n'
+                       << GEM_WARNING;
+        }
+        else {
+            GEM_LOGGER << describeWait_locked(b, now, limit, counts) << '\n' << GEM_LOGGING;
+        }
         ++n_wait_logs_;
         if(not b.wait_lines) {
             const clock::duration first =

@@ -62,7 +62,10 @@
 #include "GSimNetTestSupport.hpp"
 #include "common/GCommonHelperFunctions.hpp" // touchTime()
 #include "common/GJsonIO.hpp"
+#include "common/GLogger.hpp"
+#include "common/GScopeExitT.hpp"
 #include "common/GSettings.hpp"
+#include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GScratchDirectory.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "common/testing/GTestSupport.hpp" // eventually()
@@ -2221,4 +2224,94 @@ TEST_CASE(
     consumer.checkin(std::move(resent));
     CHECK(consumer.lateDuplicateCount() == 1);
     CHECK(consumer.lateReturnDroppedCount() == 0);
+}
+
+/******************************************************************************/
+// The warning that evaluations may hang, for a user who knows neither how long an evaluation takes
+// nor that a limit can be set
+
+namespace {
+
+/**
+ * @brief Evaluates a batch of @p n items of which @p n_quick return after @p quick and the rest after
+ * @p slow, under a policy without copies that waits for all
+ * @param consumer The consumer @param n The items @param n_quick How many are quick
+ * @param quick Their time @param slow The time of the others
+ * @return The warnings of evaluations that may hang, written meanwhile
+ */
+std::size_t hangWarnings(
+    GSimNetConsumer &consumer,
+    std::size_t n,
+    std::size_t n_quick,
+    std::chrono::milliseconds quick,
+    std::chrono::milliseconds slow
+) {
+    auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    Gem::Common::GScopeExitT const no_targets([] { GEM_LOGGER.resetLogTargets(); });
+    auto batch = makeBatch(n);
+    std::atomic<bool> done{false};
+    Courtier::GBatchOutcome outcome;
+    auto submitter = submitBatch(consumer, batch, Courtier::waitForAll(), done, outcome);
+    const GStopAtEndT stop_at_end(consumer);
+    std::vector<item_ptr> held;
+    held.reserve(n);
+    for(std::size_t i = 0; i < n; ++i) {
+        held.push_back(checkoutWithin(consumer));
+        REQUIRE(held.back());
+    }
+    std::this_thread::sleep_for(quick);
+    for(std::size_t i = 0; i < n_quick; ++i) {
+        evaluateAndCheckIn(consumer, std::move(held[i]));
+    }
+    std::this_thread::sleep_for(slow - quick);
+    CHECK(done.load() == (n_quick == n)); // the warning gives nothing up
+    for(std::size_t i = n_quick; i < n; ++i) {
+        evaluateAndCheckIn(consumer, std::move(held[i]));
+    }
+    submitter.join();
+    CHECK(outcome.count(Courtier::SlotState::EVALUATED) == n);
+    return log->messagesWith({"evaluations are still running", "WARNING"}).size();
+}
+
+} // namespace
+
+TEST_CASE(
+    "courtier(timeout): the warning of a hang names the setting",
+    "[courtier][timeout][hang]"
+) {
+    const std::string text = GSimNetConsumer::describeProbableHang_(6, 10, 300s, 12s);
+    CHECK_THAT(
+        text,
+        ContainsSubstring("6 of 10 evaluations are still running, for up to 300 s") &&
+            ContainsSubstring("the finished ones took at most 12 s. They may hang.") &&
+            ContainsSubstring("set overdue_after in the block \"submission\"")
+    );
+}
+
+TEST_CASE(
+    "courtier(timeout): evaluations that probably hang are warned of once",
+    "[courtier][timeout][hang]"
+) {
+    // Guards against a user who waits for hanging clients without a hint
+    GSimNetConsumer consumer;
+    SECTION("with a limit under a policy that waits all the same") {
+        seedReturnTimes(consumer, Courtier::waitForAll(), 2, 20ms);
+        CHECK(hangWarnings(consumer, 2, 1, 20ms, 3500ms) == 1); // more than one line falls due
+    }
+    SECTION("without a limit since too few have returned") {
+        CHECK(hangWarnings(consumer, 5, 1, 20ms, 10'500ms) == 1);
+    }
+}
+
+TEST_CASE(
+    "courtier(timeout): a merely slow evaluation is not warned of",
+    "[courtier][timeout][hang]"
+) {
+    // Four times as long as the others: overdue, but no sign of a hang
+    GSimNetConsumer consumer;
+    seedReturnTimes(consumer, Courtier::waitForAll(), 2, 500ms);
+    const auto lines = consumer.waitLogCount();
+    CHECK(hangWarnings(consumer, 2, 1, 500ms, 2000ms) == 0);
+    CHECK(consumer.waitLogCount() > lines); // the ordinary line was due
 }
