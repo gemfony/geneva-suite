@@ -808,6 +808,11 @@ private:
     /***************************************************************************/
     // Random-init channel helpers (the per-channel ADAPTION kernels are OA-owned).
 
+    /** @brief Warns, once per layout, about a start value that the genome holds too coarsely */
+    template <typename T>
+    void
+    warnAboutLostStartValues_(std::vector<T> const &external, std::vector<T> const &internal) const;
+
     /** @brief Randomly initialises a floating-point channel's active parameters. */
     template <typename T>
     bool randomInitFP(

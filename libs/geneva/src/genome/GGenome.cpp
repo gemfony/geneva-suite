@@ -57,11 +57,70 @@
 #include <chrono>
 #include <cmath>
 #include <limits>
+#include <mutex>
+#include <set>
 #include <sstream>
 
 namespace Gem::Geneva::Genome {
 
 using Gem::Common::checkThat;
+
+/******************************************************************************/
+namespace {
+/// The largest relative change of a start value on its way into the genome that is not warned about
+constexpr double START_VALUE_TOLERANCE = 1e-6;
+
+/**
+ * @brief Whether a layout is met for the first time by the warning about start values, so that the many
+ * individuals of a problem cause one warning
+ * @param id The content id of the layout @return true the first time
+ */
+bool firstWarningOf(const LayoutId &id) {
+    static std::mutex mutex;
+    static std::set<LayoutId> warned;
+    const std::scoped_lock lock(mutex);
+    return warned.insert(id).second;
+}
+} // namespace
+
+/******************************************************************************/
+/**
+ * @brief Warns, once per layout, about a start value that reads back changed. The genome holds a value as
+ * a position in its range, so its steps have the size of the range's rounding: a small value in a wide
+ * range is held coarsely, and in float a value below about 3e-8 of the range not at all.
+ * @tparam T The floating-point type of the channel
+ * @param external The start values as they were given @param internal As the genome holds them
+ */
+template <typename T>
+void GGenome::warnAboutLostStartValues_(
+    std::vector<T> const &external,
+    std::vector<T> const &internal
+) const {
+    const ChannelLayout<T> &ch = channelLayout<T>();
+    for(std::size_t k = 0; k < external.size(); ++k) {
+        const T read = externalValue<T>(ch, internal[k], k);
+        const double change =
+            std::abs(static_cast<double>(read) - static_cast<double>(external[k]));
+        if(not(change > START_VALUE_TOLERANCE * std::abs(static_cast<double>(external[k]))) ||
+           external[k] == T(0) || (ch.fold[k] != 0 && not(ch.lower[k] < ch.upper[k]))) {
+            continue;
+        }
+        if(firstWarningOf(layout_->layoutId())) {
+            GEM_LOGGER
+                << "The start value " << external[k] << " of " << CHANNEL_NAME<T> << " parameter "
+                << k << " reads back as " << read
+                << ": the genome holds a value as a position in its range, here of the width "
+                << ngScale<T>(ch, k) << ", and that is too coarse for it." << '\n'
+                << "The search moves on the same coarse grid. For a range over many decades make "
+                << "the logarithm of the quantity the parameter"
+                << (std::is_same_v<T, float> ? ", or use double." : ".") << '\n'
+                << "(Said once for this genome; other parameters of it may be concerned too.)"
+                << '\n'
+                << GEM_WARNING;
+        }
+        return;
+    }
+}
 
 /******************************************************************************/
 /**
@@ -111,6 +170,8 @@ void GGenome::setGenome(GGenomeData const &g) {
     };
     dv_ = to_internal(g.doubles_);
     fv_ = to_internal(g.floats_);
+    warnAboutLostStartValues_(g.doubles_, dv_);
+    warnAboutLostStartValues_(g.floats_, fv_);
     for(std::size_t k = 0; k < g.int32s_.size(); ++k) {
         const auto &ch = layout_->i;
         Gem::Common::checkThat(

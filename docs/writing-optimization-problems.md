@@ -159,6 +159,13 @@ deal with the internal coordinate directly; the model only changes how you think
   seeded in `[-10,10]` may reach 200). `.initRange(lo, hi)` narrows the init range of a bounded
   parameter to a part of its range (a start near a known region, inside a wide wall); on an unbounded
   parameter it is refused, because the init range already says it.
+- **Small values in a wide range are held coarsely.** The genome holds the position in the range, so the
+  steps of a parameter have the size of the range's rounding, not of the value's: about 3e-8 of the range
+  for a float, 6e-17 for a double. A float in `[0, 1e6)` moves in steps of about 0.03 near 0, and a start of
+  0.01 is read as 0. For a quantity that spans many decades -- a rate, a concentration -- make its logarithm
+  the parameter (`Genome::Bounds{-6., 6.}` and `std::pow(10., x)` in `evaluate()`), which also lets the
+  search treat every decade alike. A start value that reads back with a relative change above 1e-6 is
+  warned about, once per genome structure.
 - **Mutation magnitudes are fractions of the parameter's range.** The Gauss σ (and σ-bounds), the
   GD/CGD finite step and the PSO velocity fraction are dimensionless fractions of the range: `σ = 0.1`
   means "10% of this parameter's range" for *every* parameter and *every* problem, so re-ranging a

@@ -268,6 +268,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - A parameter is **bounded** (`Genome::Bounds{lo, hi}`) or **unbounded**
   (`Genome::Unbounded{.init_range = {lo, hi}}`). A bounded value folds
   into `[lo, hi)` on every write; an out-of-range **external assignment throws**.
+- **A start value that the genome cannot hold is warned about**, once per genome structure: a small value
+  in a wide range, such as a float 0.01 in `[0, 1e6)`, reads back changed, as the genome holds the
+  position in the range (`docs/writing-optimization-problems.md`: make the logarithm the parameter).
 - **Mutation parameters are dimensionless fractions of a parameter's range** (σ, σ
   bounds, the GD/CGD step, the PSO velocity fraction): `1.0` = the full range. The same
   default works for any range. Rates/probabilities (`sigma_sigma`, `adaption_probability`, …) are
