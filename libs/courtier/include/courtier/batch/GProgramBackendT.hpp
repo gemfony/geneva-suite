@@ -149,7 +149,8 @@ struct ProgramBatchResults {
  * Geneva's external evaluator individual) calls it with a batch of one. The problem constants, if
  * there are any, are one more file of raw bytes. A call that ends otherwise than with exit status
  * 0, reaches the time limit, or writes no or a malformed result document fails every item with the
- * reason; `isValid: false` fails its item alone.
+ * reason; `isValid: false` fails its item alone. A result may be NaN, Infinity or -Infinity, as
+ * Python writes them: it is handed on as the item's result, and what it means is up to the item.
  * @param config The program and its limits
  * @param parameters n_items * dim values, row-major
  * @param n_items The items of the batch

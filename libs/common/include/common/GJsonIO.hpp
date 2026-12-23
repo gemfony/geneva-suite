@@ -33,6 +33,7 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers go here
+#include <cstdint>
 #include <filesystem>
 #include <ostream>
 #include <string>
@@ -66,12 +67,26 @@ namespace Gem::Common {
 
 /******************************************************************************/
 /**
+ * @brief Whether a parsed document may hold NaN, Infinity and -Infinity, which are no JSON but which
+ * many programs write (Python's json.dump does so unasked)
+ */
+enum class NonFiniteNumbers : std::uint8_t {
+    REFUSE, ///< The document is malformed (a configuration file)
+    ACCEPT  ///< They are read as numbers (the results of another program)
+};
+
+/******************************************************************************/
+/**
  * @brief Parses a JSON document held in a string, tolerating comments and trailing commas.
  *
  * Numbers are parsed with full precision so a floating-point value round-trips exactly. On a parse
  * error a Gem::Common::GException is thrown.
  */
-boost::json::value parseJsonString(std::string_view text, std::string_view context = "");
+boost::json::value parseJsonString(
+    std::string_view text,
+    std::string_view context = "",
+    NonFiniteNumbers non_finite = NonFiniteNumbers::REFUSE
+);
 
 /******************************************************************************/
 /**

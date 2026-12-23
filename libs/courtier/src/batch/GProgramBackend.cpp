@@ -105,8 +105,12 @@ void readResultDocument(
     std::size_t n_results,
     ProgramBatchResults &out
 ) {
-    const boost::json::value doc =
-        Gem::Common::parseJsonString(text, "the result file of " + command);
+    // A NaN of one item is that item's result, which its problem judges; it must not cost the batch
+    const boost::json::value doc = Gem::Common::parseJsonString(
+        text,
+        "the result file of " + command,
+        Gem::Common::NonFiniteNumbers::ACCEPT
+    );
     const boost::json::object &root = doc.as_object();
     const auto n_individuals = root.at("n_individuals").to_number<std::size_t>();
     const boost::json::array &individuals = root.at("individuals").as_array();

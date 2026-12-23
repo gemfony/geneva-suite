@@ -694,7 +694,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   program backend's code, as a batch of one; the parameter document of `--evaluate` is the
   program backend's and no longer carries `iteration`, `is_dirty`, `has_errors`, `isValid`,
   `transformationPolicy`, `type` or the last `results` (an evaluator that read them reads the
-  documents of `docs/external-program.md`). `geneva/testing/GBatchParityTests.hpp`
+  documents of `docs/external-program.md`). A `rawResult` of `NaN`, as Python writes it, fails its
+  candidate alone. `geneva/testing/GBatchParityTests.hpp`
   (`checkBatchParity<T>()`) checks that a marshaller and its backend give the results of
   `evaluate()`. Module ABI version 8. Migration from the GPU consumer
   (the old names are gone, without aliases):

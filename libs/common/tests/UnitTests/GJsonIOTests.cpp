@@ -37,9 +37,11 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <limits>
 #include <string>
 
 #include <unistd.h> // geteuid
@@ -147,6 +149,25 @@ TEST_CASE("parseJsonString: throws a GException on malformed input", "[common][j
         parseJsonString("{ not valid ", ""),
         ContainsSubstring("Could not parse JSON: ")
     );
+}
+
+TEST_CASE(
+    "parseJsonString: NaN and infinity are numbers only where the caller accepts them",
+    "[common][json-io]"
+) {
+    // A configuration file with such a number is malformed; the result document of another program
+    // may hold them, as Python writes them
+    std::string const text = R"({ "a": [NaN, Infinity, -Infinity, 1.5] })";
+    CHECK_THROWS_WITH(
+        parseJsonString(text, "config.json"),
+        ContainsSubstring("Could not parse JSON from config.json: ")
+    );
+    Json::value const v = parseJsonString(text, "results", NonFiniteNumbers::ACCEPT);
+    Json::array const &a = v.at("a").as_array();
+    CHECK(std::isnan(a.at(0).as_double()));
+    CHECK(a.at(1).as_double() == std::numeric_limits<double>::infinity());
+    CHECK(a.at(2).as_double() == -std::numeric_limits<double>::infinity());
+    CHECK(a.at(3).as_double() == 1.5);
 }
 
 // ---------------------------------------------------------------------------
