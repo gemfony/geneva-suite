@@ -551,6 +551,11 @@ void writeOctaveFigure() {
         declareProjectedSurface(log, SurfaceProjection::FLOOR, "a map, Octave", "");
     log.spec(map).surface = false;
     declareOwnColours(log, "Octave");
+    // Three points: their w values must not reach Octave as one RGB colour
+    const SeriesId three = log.declareSeries(specOf(PlotKind::GRAPH_4D, "three points, Octave"));
+    for(int i = 0; i < 3; ++i) {
+        log.append(three, i, i, i, 7. + i);
+    }
     appendUndrawable(log);
     log.writeToFile("result.m", PlotBackend::OCTAVE);
 }

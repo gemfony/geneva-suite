@@ -493,6 +493,17 @@ TEST_CASE("octave backend uses plot3 for a 3-d graph", "[plotting]") {
 /******************************************************************************/
 // The Octave backend emits hist() for a 1-d histogram and a base accumarray-based 2-d
 // histogram (no hist3 toolbox dependency) for a 2-d histogram.
+TEST_CASE("octave backend writes the w values of a 4-d graph as a column", "[plotting]") {
+    // Guards against a 4-d graph of three points that Octave refuses: it reads three values in a row
+    // as one RGB colour
+    auto const script = render(
+        {{.spec = specOf(PlotKind::GRAPH_4D, "s"),
+          .rows = {{0., 0., 0., 7.}, {1., 1., 1., 8.}, {2., 2., 2., 9.}}}},
+        PlotBackend::OCTAVE
+    );
+    CHECK(script.contains("36, [7, 8, 9]', 'filled')"));
+}
+
 TEST_CASE("octave backend emits histogram calls for histograms", "[plotting]") {
     {
         const std::string s = render(
