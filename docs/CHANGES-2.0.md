@@ -2564,6 +2564,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `GAdaptorPropertyMonitor` "adaptor_properties", `GProcessingTimesMonitor` "processing_times",
   `GMetaOptimizationMonitor` "meta_optimization"; `setStreamName()` changes it. `GStandardMonitor` writes
   its summary through the logger, as before, and is registered only when a program registers it.
+- **A plot leaves out the points and markers that hold NaN or infinity**, with a warning: such a
+  value made a ROOT macro or a Python script fail. The data exports (CSV, NPZ) keep every row.
 - **`record_best_fitness` in `GOptimizer.json`** (default `false`) registers a `GFitnessMonitor`
   in every Geneva program, which then writes `records/best_fitness.csv` without code of its own.
 - **`GIterationResultsFileLogger` is gone**; it recorded a part of what `GAllSolutionsMonitor`

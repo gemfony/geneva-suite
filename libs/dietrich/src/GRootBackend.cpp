@@ -1383,23 +1383,26 @@ graph4DFooter(const RootSeries &s, const std::vector<RootSeries> &pad, const std
     }
 
     const double w_range = w_max - w_min;
+    // Where every w is the same, every point is as good as the best and gets the largest marker
+    const double share_of_equals = small_w_large_marker ? 0. : 1.;
     std::size_t pos = 0;
     for(std::size_t const idx : order) {
         const std::string marker = "pm3d_" + suffix + "_" + to_string(pos);
         const double w = w_col[idx];
 
         // The w value as a marker size: by default, the smallest w gets the largest marker
+        const double share = w_range > 0. ? (w - w_min) / w_range : share_of_equals;
         double marker_size = 0.;
         if(0 == pos) {
             marker_size = 2 * max_marker_size;
         }
         else if(small_w_large_marker) {
-            marker_size = min_marker_size + ((max_marker_size - min_marker_size) *
-                                             std::pow((1. - ((w - w_min) / w_range)), 8.));
+            marker_size =
+                min_marker_size + ((max_marker_size - min_marker_size) * std::pow(1. - share, 8.));
         }
         else {
-            marker_size = min_marker_size + ((max_marker_size - min_marker_size) *
-                                             std::pow(((w - w_min) / w_range), 8));
+            marker_size =
+                min_marker_size + ((max_marker_size - min_marker_size) * std::pow(share, 8));
         }
 
         // The marker's only point: a TPolyMarker3D(1) given point n > 0 grows to n + 1 points, the

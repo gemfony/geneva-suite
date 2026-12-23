@@ -256,19 +256,22 @@ void GDataLog::setShowCanvasLabel(bool show_canvas_label) {
  * The document of the plot as the given backend writes it, from the log's document (documentOf()).
  */
 std::string GDataLog::plot(PlotBackend backend, const std::filesystem::path &plot_name) const {
-    const PlotDocument document = documentOf(*this);
+    PlotDocument all = documentOf(*this);
+    if(backend == PlotBackend::CSV or backend == PlotBackend::NPZ) {
+        return emitData(all, backend); // the data, whatever they are
+    }
+    const PlotDocument document = drawable(std::move(all));
     switch(backend) {
-    case PlotBackend::ROOT:
-        break;
     case PlotBackend::GNUPLOT:
         return emitGnuplot(document);
     case PlotBackend::MATPLOTLIB:
         return emitMatplotlib(document);
     case PlotBackend::OCTAVE:
         return emitOctave(document);
-    case PlotBackend::CSV:
+    case PlotBackend::ROOT:
+    case PlotBackend::CSV: // written above
     case PlotBackend::NPZ:
-        return emitData(document, backend);
+        break;
     }
     return emitRoot(document, plot_name);
 }

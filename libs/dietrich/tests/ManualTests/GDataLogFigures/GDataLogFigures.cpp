@@ -133,6 +133,26 @@ void fillDataGraph(GDataLog &log, SeriesId id) {
 
 /******************************************************************************/
 /**
+ * Adds a row with NaN and one with infinity to every series of a log that has floating-point rows:
+ * a figure leaves them out, and one that did not would be no valid input of its tool.
+ *
+ * @param log The log
+ */
+void appendUndrawable(GDataLog &log) {
+    for(SeriesId id = 0; id < log.nSeries(); ++id) {
+        if(log.rows(id).empty() or log.spec(id).kind == PlotKind::HIST_1I) {
+            continue;
+        }
+        std::vector<double> row = log.rows(id).front();
+        row.back() = std::numeric_limits<double>::quiet_NaN();
+        log.append(id, row);
+        row.back() = std::numeric_limits<double>::infinity();
+        log.append(id, row);
+    }
+}
+
+/******************************************************************************/
+/**
  * A graph whose values span several decades on both axes, drawn with logarithmic axes: what the
  * real tool behind each backend has to accept when a plot asks for a logarithmic scale. Two
  * further graphs are laid over it; they lie below the first one, so the pad must make room for
@@ -462,6 +482,7 @@ void writeRootFigure() {
     }
     declareOwnColours(log, "ROOT");
 
+    appendUndrawable(log);
     log.writeToFile("result.C");
 }
 
@@ -488,6 +509,7 @@ void writeGnuplotFigure() {
         log.append(cosine_alone, row);
     }
     declareOwnColours(log, "gnuplot");
+    appendUndrawable(log);
     log.writeToFile("result.gp", PlotBackend::GNUPLOT);
 }
 
@@ -505,6 +527,7 @@ void writeMatplotlibFigure() {
     );
     declareDecades(log, "a power law with logarithmic axes, matplotlib");
     declareOwnColours(log, "matplotlib");
+    appendUndrawable(log);
     log.writeToFile("result.py", PlotBackend::MATPLOTLIB);
 }
 
@@ -528,6 +551,7 @@ void writeOctaveFigure() {
         declareProjectedSurface(log, SurfaceProjection::FLOOR, "a map, Octave", "");
     log.spec(map).surface = false;
     declareOwnColours(log, "Octave");
+    appendUndrawable(log);
     log.writeToFile("result.m", PlotBackend::OCTAVE);
 }
 
@@ -627,6 +651,7 @@ void writeDataExports() {
 
     // Logarithmic axes and two overlaid graphs: the manifest has to carry both to the renderer.
     declareDecades(log, "a power law with logarithmic axes, data export");
+    appendUndrawable(log);
     log.writeToFile("result_data_full.npz", PlotBackend::NPZ);
 }
 
