@@ -1209,7 +1209,7 @@ TEST_CASE(
     "[oa][population][handover]"
 ) {
     // Guards against a population that leaves a run in the layout of its algorithm (parents before
-    // children) or with a role the algorithm gave its individuals (parents not substitutable)
+    // children) or with the scratch the algorithm gave its individuals
     auto const ea = shortRun<OA::GEvolutionaryAlgorithm>(3);
     ea->settings().population_size = 6;
     ea->settings().n_parents = 2;
@@ -1221,7 +1221,6 @@ TEST_CASE(
     for(auto const &ind : *ea) {
         CHECK(ind->is_processed());
         CHECK(ind->scratch().empty());
-        CHECK(ind->isSubstitutable());
     }
     CHECK(std::ranges::is_sorted(*ea, Gem::Geneva::GBestFirst{}));
 
@@ -1355,7 +1354,6 @@ TEST_CASE(
     auto const check = [](Genome::GGenome const &out) {
         CHECK(out.scratch().empty());
         CHECK(out.mayBePostProcessed());
-        CHECK(out.isSubstitutable());
         REQUIRE(out.is_processed());
         auto const v = out.parameterValues<double>();
         CHECK(out.rawFitness(0) == (v[0] * v[0]) + (v[1] * v[1]) + (v[2] * v[2]));

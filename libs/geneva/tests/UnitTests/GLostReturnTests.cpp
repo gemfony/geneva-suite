@@ -31,7 +31,7 @@
  * @file
  * An evolutionary algorithm over a networked consumer (the server's shell GPeerConsumerT on the
  * in-process transport of courtier's tests) whose returns are lost: a return a copy repairs, one
- * left outstanding and replaced by a substitute, one outstanding for a parent (replaced as well),
+ * left outstanding whose slot is filled, one outstanding for a parent (replaced as well),
  * one that arrives after its iteration, and an individual taken out of processing. After
  * each, every checkpoint holds evaluated individuals only, and a run resumed from it evaluates none
  * of them again.
@@ -60,6 +60,7 @@
 #include <mutex>
 #include <optional>
 #include <random>
+#include <set>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -552,12 +553,12 @@ TEST_CASE("an EA whose lost return a copy repairs", "[oa][lostreturn]") {
     Fs::remove_all(cp_dir);
 }
 
-TEST_CASE("an EA whose child's return is outstanding takes a substitute", "[oa][lostreturn]") {
+TEST_CASE("an EA whose child's return is outstanding fills its slot", "[oa][lostreturn]") {
     // The return of slot 3 (a child) of the first iteration is lost; the batch closes past its
-    // limit with its share back, and the EA fills the slot with a substitute
+    // limit with its share back, and the EA fills the slot with a copy of an evaluated one
     auto const script = std::make_shared<GLossScript>();
     script->lose(3);
-    Fs::path const cp_dir = checkpointDirectory("substitute");
+    Fs::path const cp_dir = checkpointDirectory("filled");
     {
         GLossyNetwork const network(script);
         checkpointingEA(2, cp_dir)->optimize();
@@ -570,7 +571,7 @@ TEST_CASE("an EA whose child's return is outstanding takes a substitute", "[oa][
 
 TEST_CASE("an EA takes a return that arrives after its iteration", "[oa][lostreturn]") {
     // The return of slot 3 (a child) of the first iteration is kept back: the batch closes past its
-    // limit with a substitute. It arrives before the first return of the second iteration
+    // limit and its slot is filled. It arrives before the first return of the second iteration
     // (number POPULATION: the first iteration has POPULATION returns, the kept one among them),
     // the consumer parks it, and the EA takes it at the end of that iteration.
     auto const script = std::make_shared<GLossScript>();
@@ -635,7 +636,7 @@ TEST_CASE("an EA refuses an individual taken out of processing", "[oa][lostretur
 }
 
 /******************************************************************************/
-TEST_CASE("an EA whose parent's return is outstanding takes a substitute", "[oa][lostreturn]") {
+TEST_CASE("an EA whose parent's return is outstanding fills its slot", "[oa][lostreturn]") {
     // Guards against an EA that ends in its first iteration because a parent is slow: the return
     // of slot 0 (a parent) of the first iteration is lost and its batch closes without it. A
     // parent that did not come back in time is replaced like a child (only one that reported an
@@ -772,9 +773,11 @@ TEST_CASE("a grid point without a result is a gap that its late value fills", "[
         CHECK(network.figure("given_up") == 1);
         const auto best = scan.getBestGlobalIndividual<Genome::GGenome>();
         CHECK(best->rawFitness(0) == 4.); // the late value of point 4 is in the results
+        std::set<std::vector<double>> points;
         for(const auto &ind : populationOf(scan)) {
-            CHECK_FALSE(ind->isSubstitute()); // no copy of another point
+            points.insert(ind->parameterValues<double>());
         }
+        CHECK(points.size() == populationOf(scan).size()); // no copy of another point
     }
     CHECK_FALSE(log->messagesWith({"gap(s) in iteration 1"}).empty());
 }

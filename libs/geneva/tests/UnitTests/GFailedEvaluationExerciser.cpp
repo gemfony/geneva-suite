@@ -678,17 +678,16 @@ int runLoneStop(bool nm) {
         std::cout << "FAIL: the halt was recorded as an early end\n";
         return 1;
     }
-    std::size_t substitutes = 0;
     for(const auto &ind : *alg) {
         if(not ind->is_processed()) {
             std::cout << "FAIL: the run ends with an individual without a result\n";
             return 1;
         }
-        substitutes += ind->isSubstitute() ? 1 : 0;
     }
-    if(not nm && (alg->size() != 2 || substitutes != 1)) {
+    if(not nm && (alg->size() != 2 || (*alg->begin())->parameterValues<double>() !=
+                                          (*(alg->begin() + 1))->parameterValues<double>())) {
         std::cout << "FAIL: the child's slot does not hold the parent's copy (" << alg->size()
-                  << " individuals, " << substitutes << " substitutes)\n";
+                  << " individuals)\n";
         return 1;
     }
     std::cout << "the run halted without an early end\n";

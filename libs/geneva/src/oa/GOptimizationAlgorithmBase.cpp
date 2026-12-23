@@ -1531,7 +1531,6 @@ void GOptimizationAlgorithmBase::repairSlots_(
             continue;
         }
         fillSlot_(item, *sources[n_filled % sources.size()]);
-        Gem::Courtier::markAsSubstitute(*item, true);
         ++n_filled;
     }
 }

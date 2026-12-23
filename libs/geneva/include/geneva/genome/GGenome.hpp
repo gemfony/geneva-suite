@@ -1648,7 +1648,7 @@ private:
      * @brief In-place full deep copy (see Gem::Courtier::GProcessable::loadContentFrom): replaces this
      * item's whole content (genome + results + scratch + lifecycle) with a copy of @p src without
      * relocating the object, so a concurrent snapshot of population addresses stays valid. Used by the
-     * clone-on-partial-return refill to substitute a viable sibling into a failed slot.
+     * repair of a failed slot, which copies an evaluated individual into it.
      */
     bool loadContentFrom_(const Gem::Courtier::GProcessable &src) override;
 
@@ -1773,15 +1773,13 @@ template <typename par_type>
 /******************************************************************************/
 /**
  * @brief Brings an individual into the form in which it leaves an optimization algorithm: without
- * the algorithm's scratch (personality, data blocks), free to be replaced by a substitute, and
- * without the veto by which the algorithm kept its post-processor from running. Parameters, results
+ * the algorithm's scratch (personality, data blocks) and without the veto by which the algorithm kept its post-processor from running. Parameters, results
  * and processing status stay. A function beside the class rather than a member, so that it is not
  * offered on this-> in a user's individual.
  * @param ind The individual
  */
 inline void prepareForHandOver(GGenome &ind) {
     ind.resetPersonality();
-    ind.setSubstitutable(true);
     ind.vetoPostProcessing(false);
 }
 

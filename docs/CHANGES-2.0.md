@@ -973,7 +973,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   ends early at a slot without a result and hands on the best individuals it recorded --
   or, with the setting `on_unresolved` `END_RUN`, ends the run with an error; a population algorithm
   (the meta-EA included) fills such a slot with a copy of an evaluated sibling, the siblings taken in
-  turn, marked as a substitute (`GProcessable::isSubstitute()`); the scan leaves it as a gap. A
+  turn; the scan leaves it as a gap. A
   parent of the EA ends the algorithm early when its evaluation reported an error; one that is
   merely late is replaced. An evaluation a repair asks for is counted and stays within
   `max_evaluations`. A
@@ -1436,7 +1436,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
     algorithm, its position in the chain, the reason and what the chain goes on with, and
     `earlyEnds()` holds it;
   - `prepareForHandOver(GGenome &)` (new) brings an individual into the form in which it leaves an
-    algorithm: without scratch, replaceable by a substitute, and without the veto on its
+    algorithm: without scratch and without the veto on its
     post-processor, which used to stay on what a run handed out.
 - **A run leaves its population in one form** (behaviour change): every optimization algorithm ends
   a run with its population ordered by fitness and without its own roles, and a new run takes the

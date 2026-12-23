@@ -1986,6 +1986,5 @@ TEST_CASE(
     CHECK(ea->iteration() == 2); // both iterations ran
     for(const auto &ind : Gem::Tests::populationOf(*ea)) {
         CHECK(ind->is_processed());
-        CHECK_FALSE(ind->isSubstitute());
     }
 }

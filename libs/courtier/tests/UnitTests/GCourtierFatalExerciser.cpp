@@ -122,16 +122,14 @@ int main(int argc, char **argv) {
         "scenario",
         scenario,
         std::string(""),
-        "which fatal path to exercise: ok | fatal-unfixable | fatal-none-fatal | fatal-none-clone"
-        " | fatal-not-substitutable | fatal-oversized-batch"
+        "which fatal path to exercise: ok | fatal-oversized-batch"
     );
     if(gpb.parseCommandLine(argc, argv) == Gem::Common::GCL_HELP_REQUESTED) {
         return 0;
     }
     if(scenario.empty()) {
         std::cerr << "Error: --scenario is required "
-                     "(ok | fatal-unfixable | fatal-none-fatal | fatal-none-clone | "
-                     "fatal-not-substitutable | fatal-oversized-batch)\n";
+                     "(ok | fatal-oversized-batch)\n";
         return 2;
     }
 

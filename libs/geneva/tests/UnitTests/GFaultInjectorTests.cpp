@@ -870,10 +870,7 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-TEST_CASE(
-    "every population algorithm fills a failed slot with a substitute and goes on",
-    "[faultinj][oa][settle]"
-) {
+TEST_CASE("every population algorithm fills a failed slot and goes on", "[faultinj][oa][settle]") {
     // One evaluation of the second iteration fails, by an exception or by a NaN result: its slot
     // holds a copy of an evaluated individual of the submission, the warning names the slot as one
     // that reported an error, and the run completes its iterations without an early end. Guards
@@ -983,7 +980,6 @@ TEST_CASE(
         CHECK(alg->iteration() == 1);
         for(const auto &ind : *alg) {
             CHECK(ind->is_processed());
-            CHECK_FALSE(ind->isSubstitute());
         }
     }
 }

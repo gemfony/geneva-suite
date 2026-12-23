@@ -73,8 +73,6 @@ Gem::Courtier::GProcessable: public ProcessingStatus processingStatus() const no
 Gem::Courtier::GProcessable: public SUBMISSION_UUID_TYPE submissionUuid() const noexcept
 Gem::Courtier::GProcessable: public bool error_flagged_by_user() const noexcept
 Gem::Courtier::GProcessable: public bool has_errors() const noexcept
-Gem::Courtier::GProcessable: public bool isSubstitutable() const noexcept
-Gem::Courtier::GProcessable: public bool isSubstitute() const noexcept
 Gem::Courtier::GProcessable: public bool is_due_for_processing() const noexcept
 Gem::Courtier::GProcessable: public bool is_processed() const noexcept
 Gem::Courtier::GProcessable: public bool is_unprocessed() const noexcept
@@ -93,7 +91,6 @@ Gem::Courtier::GProcessable: public void mark_as_ignorable()
 Gem::Courtier::GProcessable: public void setCorrelationId(const CORRELATION_ID_TYPE&) noexcept
 Gem::Courtier::GProcessable: public void setDispatchState(DispatchState) noexcept
 Gem::Courtier::GProcessable: public void setSubmissionUuid(const SUBMISSION_UUID_TYPE&) noexcept
-Gem::Courtier::GProcessable: public void setSubstitutable(bool) noexcept
 Gem::Courtier::GProcessable: public void set_processing_status(ProcessingStatus = ProcessingStatus::UNPROCESSED)
 Gem::Courtier::GTypedProcessableT: protected GTypedProcessableT() =default
 Gem::Courtier::GTypedProcessableT: protected GTypedProcessableT(std::size_t)

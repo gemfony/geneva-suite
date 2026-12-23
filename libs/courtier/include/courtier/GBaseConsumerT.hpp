@@ -370,8 +370,8 @@ public:
                 }
             }
         });
-        // A substitute of an earlier submission is one no longer. Setting DO_PROCESS again forgets a
-        // processing begun in an earlier submission that did not end.
+        // Setting DO_PROCESS again forgets a processing begun in an earlier submission that did not
+        // end.
         std::vector<bool> pending(n, false);
         for(auto &&[pos, item] : Gem::Common::enumerate(items)) {
             if(not item || item->is_processed()) {
@@ -380,7 +380,6 @@ public:
             if(not item) {
                 continue;
             }
-            markAsSubstitute(*item, false);
             if(item->is_due_for_processing()) {
                 item->set_processing_status(ProcessingStatus::DO_PROCESS);
                 pending[static_cast<std::size_t>(pos)] = true;

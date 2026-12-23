@@ -441,7 +441,6 @@ TEST_CASE("the slots without a result hold copies of different evaluated ones", 
     std::multiset<double> held;
     for(std::size_t k = 2; k < 6; ++k) {
         REQUIRE(items[k]->is_processed());
-        CHECK(items[k]->isSubstitute());
         held.insert(items[k]->parameterValues<double>().front());
     }
     CHECK(held.count(1.) == 2);
@@ -474,7 +473,7 @@ TEST_CASE("an individual that was not due is neither a source nor counted", "[oa
         outcome.slots[3].state = Gem::Courtier::SlotState::OUTSTANDING;
         GOptimizationAlgorithmBaseTestAccess::settleOutcome(alg, items, 0, outcome);
         for(std::size_t k = 2; k < 4; ++k) {
-            CHECK(items[k]->isSubstitute());
+            CHECK(items[k]->is_processed());
             CHECK(items[k]->parameterValues<double>().front() == 2.);
         }
     }
@@ -494,7 +493,7 @@ TEST_CASE("an individual that was not due is neither a source nor counted", "[oa
             ended = true;
         }
         CHECK(ended);
-        CHECK_FALSE(items[1]->isSubstitute());
+        CHECK_FALSE(items[1]->is_processed());
     }
 }
 
