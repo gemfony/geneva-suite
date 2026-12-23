@@ -37,7 +37,6 @@
  */
 
 #include <algorithm>
-#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstddef>
@@ -47,6 +46,7 @@
 #include <memory>
 #include <mutex>
 #include <ranges>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -82,6 +82,8 @@
 #include "geneva/oa/GSwarmAlgorithmPersonalityTraits.hpp"
 #include "hap/GRandomLeasePool.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE
+
+#include "GOptimizationAlgorithmBaseTestAccess.hpp" // isParent()
 
 using namespace Gem::Geneva;
 using namespace Gem::Geneva::Genome;
@@ -169,37 +171,6 @@ private:
     std::size_t neighborhood_;
     std::uint32_t iteration_;
     std::atomic<std::size_t> n_failed_{0};
-};
-
-/**
- * @brief An injector that fails nothing and counts, per iteration, the evaluated individuals and
- * those that may not be replaced by a substitute.
- */
-class GSubstitutableCounter : public GFaultInjector {
-public:
-    Fault evaluate(const GGenome &item, Gem::Hap::GRandomBase & /*gr*/) override {
-        const std::size_t it = std::min<std::size_t>(item.assignedIteration(), N_ITERATIONS - 1);
-        evaluated_.at(it).fetch_add(1);
-        if(not item.isSubstitutable()) {
-            not_substitutable_.at(it).fetch_add(1);
-        }
-        return Fault::NONE;
-    }
-    /** @param it An iteration @return How many individuals were evaluated in it */
-    [[nodiscard]] std::size_t evaluated(std::size_t it) const {
-        return evaluated_.at(it).load();
-    }
-    /** @param it An iteration @return How many of them may not be substituted */
-    [[nodiscard]] std::size_t notSubstitutable(std::size_t it) const {
-        return not_substitutable_.at(it).load();
-    }
-
-    /// Iterations counted; later ones count as the last
-    static constexpr std::size_t N_ITERATIONS = 3;
-
-private:
-    std::array<std::atomic<std::size_t>, N_ITERATIONS> evaluated_{};
-    std::array<std::atomic<std::size_t>, N_ITERATIONS> not_substitutable_{};
 };
 
 /**
@@ -508,43 +479,6 @@ TEST_CASE("the swarm survives the failure of a whole neighborhood", "[faultinj][
     }
 }
 
-TEST_CASE("the EA forbids a substitute for its parents only", "[faultinj][oa]") {
-    // A failed evaluation of a parent may not be replaced by a copy of another individual: the EA
-    // marks the parents it submits (in the first iteration) as not substitutable, every child as
-    // substitutable.
-    namespace OA = Gem::Geneva::OptimizationAlgorithms;
-    auto injector = std::make_unique<GSubstitutableCounter>();
-    const GSubstitutableCounter *const watch = injector.get();
-    auto const injected = installedInjector(std::move(injector));
-
-    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    pop->settings().population_size = 8;
-    pop->settings().n_parents = 2;
-    pop->settings().max_iterations = 2; // iterations 0 and 1
-    pop->settings().max_stall_iterations = 0;
-    pop->settings().report_interval = 100000;
-    pop->settings().emit_termination_reason = false;
-    GFISphere const src;
-    pop->push_back(src.clone());
-    auto cfg = OA::makeAdaptionConfig(src);
-    cfg.groupDouble(0).gauss(
-        {.sigma = 0.5,
-         .sigma_sigma = 0.8,
-         .min_sigma = 1e-3,
-         .max_sigma = 2.,
-         .adaption_probability = 1.}
-    );
-    pop->setAdaptionConfig(cfg);
-    CHECK_NOTHROW(pop->optimize());
-
-    // Read before clearing: the registry owns the injector
-    CHECK(watch->evaluated(0) == 8);
-    CHECK(watch->notSubstitutable(0) == 2);
-    CHECK(watch->evaluated(1) == 6);
-    CHECK(watch->notSubstitutable(1) == 0);
-    GFaultInjectorRegistry::clear();
-}
-
 /******************************************************************************/
 // The ways a failed evaluation is settled, algorithm by algorithm
 
@@ -576,7 +510,7 @@ public:
     /**
      * @brief Counts from 0 again and fails the evaluations with the numbers [first, last] (1: the
      * first of the process from now on; 0: none); with @p parents_only instead the first
-     * evaluation of an individual that may not be substituted
+     * evaluation of a parent of an evolutionary algorithm
      */
     static void
     plan(std::size_t first, std::size_t last, Failure failure, bool parents_only = false) {
@@ -606,7 +540,7 @@ protected:
         if(s.parents_only.load()) {
             // Only the first: two parents evaluated at once must not both see no failure yet
             std::size_t none = 0;
-            fails = not this->isSubstitutable() && s.failed.compare_exchange_strong(none, 1);
+            fails = isParent(*this) && s.failed.compare_exchange_strong(none, 1);
         }
         else if(s.first.load() != 0 && n >= s.first.load() && n <= s.last.load()) {
             fails = true;
@@ -962,6 +896,51 @@ TEST_CASE(
                 Catch::Matchers::ContainsSubstring("may not be replaced by a copy")
         );
     }
+}
+
+/******************************************************************************/
+namespace {
+/** @brief An EA that draws a failed individual anew while it may, and fills its slot otherwise */
+class GRedrawingEA : public OA::GEvolutionaryAlgorithm {
+    void repairSlots_(
+        std::span<std::unique_ptr<GGenome>> items,
+        const Gem::Courtier::GBatchOutcome &outcome,
+        bool more_rounds
+    ) override {
+        for(std::size_t k = 0; more_rounds && k < items.size(); ++k) {
+            if(outcome.slots[k].unresolved()) {
+                items[k]->randomInit(ActivityMode::ADAPTED);
+            }
+        }
+        OA::GEvolutionaryAlgorithm::repairSlots_(items, outcome, more_rounds);
+    }
+};
+} // namespace
+
+TEST_CASE(
+    "an evaluation a repair asks for is counted and keeps within the limit",
+    "[faultinj][oa][settle][repair]"
+) {
+    // The EA evaluates 8 individuals in the first iteration and 6 in the second, of which one fails.
+    // Guards against a limit on evaluations that the repair of a failed slot passes, or that it
+    // makes the run end with an error.
+    const auto evaluations = [](std::uint64_t limit) {
+        const auto like = std::dynamic_pointer_cast<OA::GEvolutionaryAlgorithm>(shortRun("ea", 2));
+        REQUIRE(like);
+        GRedrawingEA ea;
+        ea.settings() = like->settings();
+        ea.settings().max_evaluations = limit;
+        ea.push_back(GFIFailingSphere().clone());
+        GFIFailingSphere::plan(9, 9, GFIFailingSphere::Failure::EXCEPTION);
+        CHECK_NOTHROW(ea.optimize());
+        CHECK(GFIFailingSphere::failures() == 1);
+        CHECK(ea.iteration() == 2);
+        CHECK(ea.nEvaluations() == GFIFailingSphere::evaluations());
+        return ea.nEvaluations();
+    };
+    CHECK(evaluations(0) == 15);  // no limit: the failed individual is drawn anew
+    CHECK(evaluations(15) == 15); // room for exactly that one
+    CHECK(evaluations(14) == 14); // no room: its slot is filled
 }
 
 /******************************************************************************/

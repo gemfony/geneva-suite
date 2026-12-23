@@ -905,9 +905,9 @@ protected:
      * @brief Submits the contiguous sub-range [start, end) of @p work_items for evaluation through
      *  courtier. The consumer evaluates the individuals of the range that are due for processing --
      *  every change of an individual marks it due -- by the algorithm's submission policy; an
-     *  unchanged individual keeps its result and is not counted as an evaluation. A slot that holds
-     *  no evaluated individual afterwards is settled (settleOutcome_()): filled, or the algorithm
-     *  ends early.
+     *  unchanged individual keeps its result and is not counted as an evaluation. The slots without
+     *  a result are repaired during the submission (repairSlots_()), and the submission is settled
+     *  as settleOutcome_() says: the algorithm goes on, or it ends early or halts.
      * @return The outcome of every slot of the range
      */
     Gem::Courtier::GBatchOutcome workOn(
@@ -945,55 +945,69 @@ protected:
     Gem::Courtier::GBatchOutcome workOnPopulation(std::size_t start, std::size_t end);
 
     /**
-     * @brief The outcome of a range [start, end) that was evaluated in this process: a slot for each
-     * of its items, every one evaluated (a local evaluation never stays outstanding)
+     * @brief The outcome of a range [start, end) of the population that is about to be evaluated in
+     * this process: a slot for each of its individuals, evaluated if it is due, else "not due" (a
+     * local evaluation never stays outstanding; the caller enters the errors)
      */
-    [[nodiscard]] static Gem::Courtier::GBatchOutcome
-    evaluatedOutcome_(std::size_t start, std::size_t end);
+    [[nodiscard]] Gem::Courtier::GBatchOutcome
+    localOutcome_(std::size_t start, std::size_t end) const;
 
     /**
-     * @brief Settles the slots of a submission that hold no evaluated individual (see
-     * Gem::Courtier::GBatchOutcome). When the wait was ended by a halt criterion (a stop request,
-     * the termination file, max_duration: GBatchOutcome::wait_ended), the run halts instead: an
-     * algorithm that needs every value drops the iteration and halts with the state before it,
-     * any other fills the open slots as below (with evaluated individuals from outside the
-     * submission if none of it came back) and halts after the iteration; both write their final
-     * checkpoint. Otherwise: if no individual that was due in the submission is evaluated, the
-     * algorithm ends early (never the process). An algorithm that needs every value (needsEveryValue_())
-     * ends early otherwise, too. Ending early: with a message built from the outcome; its
-     * evaluated individuals stay in the population (keepEvaluatedIndividuals_()) and join the
-     * archive of the bests, which is what it hands on. Any other
-     * algorithm fills each slot without a result -- outstanding or error reported -- with a copy of
-     * an individual of the same submission that was due and is evaluated, marked as a substitute
-     * (GProcessable::isSubstitute()); the evaluated individuals are taken in turn. A slot whose
-     * individual may not be substituted (GProcessable::setSubstitutable()) and that reported an
-     * error ends the algorithm early as well; one that is only outstanding is filled, its result
-     * may still come as a late return. workOn() settles its own
-     * submissions; an algorithm that evaluates outside courtier (the meta-EA runs its individuals on
-     * a pool of its own) calls it with the outcome it built.
+     * @brief Repairs the slots of a submission that have no result, for an algorithm that knows
+     * better than the default what belongs into them. Called during the submission with everything
+     * it submitted (Gem::Courtier::GBaseConsumerT::repair_fn_type). For each slot that is unresolved in
+     * @p outcome it may leave the slot, fill it with an evaluated individual (fillSlot_()), or
+     * change the individual, which marks it due, so that it is evaluated in a further round if
+     * @p more_rounds is true. A slot that is still without a result after the last call ends the
+     * algorithm early, so leaving one is how an algorithm gives up (leavesGaps_() excepted).
+     *
+     * The default fills each such slot with a copy of an individual that was evaluated in the same
+     * submission, the evaluated ones taken in turn; when a halt criterion ended the submission
+     * before anything of it was evaluated, with copies of the evaluated rest of the population. It
+     * leaves the slots of an algorithm that needs every value or takes gaps out itself
+     * (needsEveryValue_(), leavesGaps_()). An override may repair some slots and call the
+     * default for the rest: it passes over an individual that is processed or due.
+     * @param items The individuals submitted @param outcome The outcome of the submission so far
+     * @param more_rounds Whether an individual marked due will be evaluated
+     */
+    virtual void repairSlots_(
+        std::span<std::unique_ptr<Genome::GGenome>> items,
+        const Gem::Courtier::GBatchOutcome &outcome,
+        bool more_rounds
+    );
+
+    /**
+     * @brief Fills a slot with a copy of an evaluated individual, its scratch included
+     * (repairSlots_()); the copy is an individual of its own, with an id of its own
+     */
+    static void fillSlot_(std::unique_ptr<Genome::GGenome> &slot, const Genome::GGenome &source);
+
+    /**
+     * @brief Whether a halt criterion ended the wait for a submission (a stop request, the
+     * termination file, max_duration): the run then halts after the iteration, and a slot without a
+     * result is no sign of trouble with its evaluation
+     */
+    [[nodiscard]] static bool haltEnds_(const Gem::Courtier::GBatchOutcome &outcome);
+
+    /**
+     * @brief Repairs and settles a submission that was evaluated outside courtier (the meta-EA runs its
+     * individuals on a pool of its own), as workOn() does for its own submissions: repairSlots_() is
+     * called once, without a further round, then the submission is settled. When a halt criterion
+     * ended the submission, the run halts: an algorithm that needs every value or takes gaps out
+     * itself drops the iteration and halts with the state before it, any other halts after the
+     * iteration; both write their final checkpoint. Otherwise the algorithm ends early (never the
+     * process) if nothing that was due in the submission was evaluated, or if a slot is still
+     * without a result and the algorithm does not take gaps out itself. Ending early: with a
+     * message built from the outcome; its evaluated individuals stay in the population
+     * (keepEvaluatedIndividuals_()) and join the archive of the bests, which is what it hands on.
      * @param work_items The work items the outcome belongs to
      * @param start The position of the first slot of the outcome in @p work_items
-     * @param outcome The outcome of the submission
-     * @param due For each slot of the outcome, whether its individual was due for evaluation in
-     * the submission (dueSlots_(), read before it); one that was not kept an earlier result and is
-     * neither a source of copies nor counted as evaluated in this submission
+     * @param outcome The outcome of the submission; the filled slots are noted in it
      */
     void settleOutcome_(
         std::vector<std::unique_ptr<Genome::GGenome>> &work_items,
         std::size_t start,
-        const Gem::Courtier::GBatchOutcome &outcome,
-        const std::vector<bool> &due
-    );
-
-    /**
-     * @brief Which individuals of the range [start, end) of @p work_items are due for evaluation,
-     * read before they are submitted (settleOutcome_())
-     * @return For each position of the range, whether its individual is due
-     */
-    [[nodiscard]] static std::vector<bool> dueSlots_(
-        const std::vector<std::unique_ptr<Genome::GGenome>> &work_items,
-        std::size_t start,
-        std::size_t end
+        Gem::Courtier::GBatchOutcome &outcome
     );
 
     /**
@@ -1038,8 +1052,9 @@ protected:
     /**
      * @brief Whether this algorithm needs every value of a submission to go on (a gradient descent,
      * the simplex of Nelder-Mead): a slot without an evaluated individual then ends it early
-     * (settleOutcome_()). Default: false -- a population-based algorithm goes on with copies of
-     * evaluated siblings in such slots, a parameter scan with gaps (leavesGaps_()).
+     * (settleOutcome_()), and a halt within an iteration goes back to the state before it.
+     * Default: false -- a population-based algorithm repairs such slots (repairSlots_()), a
+     * parameter scan goes on with gaps (leavesGaps_()).
      * @return true if the algorithm needs every value
      */
     [[nodiscard]] virtual bool needsEveryValue_() const {
@@ -1062,7 +1077,7 @@ protected:
 
     /**
      * @brief Whether this algorithm leaves a slot without an evaluated individual as a gap instead
-     * of filling it with a copy of an evaluated one (settleOutcome_()): a parameter scan, whose
+     * of having it repaired (repairSlots_()): a parameter scan, whose
      * results must hold each point once and as it was evaluated. Such an algorithm takes the gaps
      * out of its population itself. Default: false.
      * @return true if it leaves gaps
@@ -1221,6 +1236,11 @@ private:
     Gem::Courtier::SUBMISSION_UUID_TYPE submitter_{0, 0};
     /// transient: why this run ended early (endedEarly(), earlyEnd()); not set: it did not
     std::optional<std::string> early_end_;
+    /**
+     * transient: the evaluations the limit max_evaluations leaves the running iteration beside those
+     * it announced; the repair of failed slots draws on them (without a limit: the largest number)
+     */
+    std::uint64_t spare_evaluations_ = std::numeric_limits<std::uint64_t>::max();
     /// transient: whether this run evaluated an individual itself (evaluatedAnything())
     bool evaluated_anything_ = false;
     /// transient: what a halt broke off in this run (haltedWithinIteration()); not set: nothing
@@ -1233,11 +1253,23 @@ private:
     void offerLastEvaluated_(std::vector<std::unique_ptr<Genome::GGenome>> &broken_off);
 
     /** @brief Notes whether a submission evaluated anything and whether a halt broke it off */
-    void noteOutcome_(
+    void noteOutcome_(const Gem::Courtier::GBatchOutcome &outcome);
+
+    /** @brief The evaluations the limit leaves an iteration beside those it announced */
+    [[nodiscard]] std::uint64_t spareEvaluations_(std::uint64_t announced) const;
+
+    /** @brief The repair of a submission through the consumer, within the limit on evaluations */
+    void repairWithinLimit_(
+        std::span<std::unique_ptr<Genome::GGenome>> items,
         const Gem::Courtier::GBatchOutcome &outcome,
-        const std::vector<bool> &due,
-        bool halting
+        bool more_rounds
     );
+
+    /**
+     * @brief Settles a submission whose slots were repaired (settleOutcome_()): ends the algorithm
+     * early or the iteration at a halt, or says how many slots were filled
+     */
+    void concludeSubmission_(const Gem::Courtier::GBatchOutcome &outcome);
 
     /***************************************************************************/
     // Overloaded or virtual base functions

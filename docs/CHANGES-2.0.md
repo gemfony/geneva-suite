@@ -962,13 +962,15 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   policy's `max_failed_retries` (Nelder-Mead's and the scan's own keys of that name moved into the
   block). `SubmissionStatus`, `OnUnresolved::CLONE`, the clone template, `max_resubmissions`,
   `getSubmissionPolicy_()`, `reapsLateReturns()` and the old presets of `GSubmissionPolicy` are gone.
-  The algorithm base settles the outcome: an algorithm that needs every value (CGD, Nelder-Mead)
+  The algorithm base repairs the slots without a result during the submission (`repairSlots_()`, which
+  an algorithm overrides that knows better) and settles the outcome: an algorithm that needs every value (CGD, Nelder-Mead)
   ends early at a slot without a result and hands on the best individuals it recorded --
   or, with the setting `on_unresolved` `END_RUN`, ends the run with an error; a population algorithm
   (the meta-EA included) fills such a slot with a copy of an evaluated sibling, the siblings taken in
-  turn, marked as a substitute (`GProcessable::isSubstitute()`); the scan leaves it as a gap. An
-  item that may not be substituted (`setSubstitutable(false)`, the EA's parents) ends the algorithm
-  early only when its evaluation reported an error; one that is merely late is replaced. A
+  turn, marked as a substitute (`GProcessable::isSubstitute()`); the scan leaves it as a gap. A
+  parent of the EA ends the algorithm early when its evaluation reported an error; one that is
+  merely late is replaced. An evaluation a repair asks for is counted and stays within
+  `max_evaluations`. A
   submission of which nothing could be evaluated ends the algorithm early, never the process.
   GOptimizer records every algorithm of its chain that ended early (`earlyEnds()`) and names them
   at the end of the run. Late returns that duplicate a result that came in time are counted apart
@@ -987,8 +989,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   from the individuals that were due in the submission, and a submission none of whose due
   individuals could be evaluated ends the algorithm early; an individual that kept an earlier
   result (a chain's current state in the simulated annealing, a vertex of Nelder-Mead) is neither.
-  A substitute is no sample of its own: the EA's success rate (`ONE_FIFTH`, `CSA`) leaves it out,
-  as it leaves out a child made by cross-over, and sep-CMA-ES ranks it behind every evaluated
+  A copy in a failed slot is no sample of its own: the EA's success rate (`ONE_FIFTH`, `CSA`) leaves
+  it out, as it leaves out a child made by cross-over (neither carries a parent id), and sep-CMA-ES ranks it behind every evaluated
   offspring, so that it takes no weight while mu of them are evaluated; the selection of the EA and
   the archive of ACO keep it as any individual. A swarm one of whose neighborhoods returns nothing
   in the first iteration (nothing seeds its best) ends early with that reason instead of ending the

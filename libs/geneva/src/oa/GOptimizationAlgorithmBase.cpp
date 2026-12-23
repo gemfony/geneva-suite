@@ -85,7 +85,7 @@ using Gem::Common::checkThat;
 namespace {
 /**
  * @brief Ends the iteration of an algorithm that cannot go on with the outcome of a submission
- * (settleOutcome_()): optimize() takes it and ends the algorithm. Thrown past the
+ * (concludeSubmission_()): optimize() takes it and ends the algorithm. Thrown past the
  * algorithm's own code, so that no half-evaluated iteration is used.
  */
 // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal to optimize(), no error handler may take it
@@ -112,19 +112,6 @@ std::vector<std::size_t> evaluatedPositions(
         }
     }
     return positions;
-}
-
-/**
- * @brief Whether a submission evaluated any individual: one that was due and has its result
- * @param outcome The outcome of the submission
- * @param due For each of its slots, whether the individual was due
- * @return true if there is one
- */
-bool anyEvaluated(const Gem::Courtier::GBatchOutcome &outcome, const std::vector<bool> &due) {
-    return std::ranges::any_of(std::views::zip(outcome.slots, due), [](auto const &slot_and_due) {
-        auto const &[slot, was_due] = slot_and_due;
-        return was_due && not slot.unresolved();
-    });
 }
 
 /**
@@ -785,6 +772,8 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
         std::uint64_t const announced =
             maxEvaluationsHaltSet() ? announcedEvaluations_(first_of_job) : 0;
         std::uint64_t const evaluations_before = n_evaluations_;
+        std::uint64_t const spare_before = spareEvaluations_(announced);
+        spare_evaluations_ = spare_before; // for the repair of failed slots
         first_of_job = false;
 
         // Let all individuals know the current iteration
@@ -827,13 +816,16 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
         }
         updateStallCounter((best_current_primary_fitness_ = *iteration_best));
 
-        // An iteration that requested more than it announced breaks the limit's guarantee
-        if(maxEvaluationsHaltSet() && n_evaluations_ - evaluations_before > announced) {
+        // An iteration that requested more than it announced breaks the limit's guarantee; the
+        // repair of failed slots keeps within what the limit leaves (repairWithinLimit_())
+        std::uint64_t const for_repairs = spare_before - spare_evaluations_;
+        if(maxEvaluationsHaltSet() &&
+           n_evaluations_ - evaluations_before - for_repairs > announced) {
             throw Gem::Common::GException(
                 Gem::Common::GErrorStreamer()
                 << "The algorithm " << this->algorithmMnemonic() << " announced " << announced
                 << " evaluations for iteration " << iteration_ << '\n'
-                << "but requested " << (n_evaluations_ - evaluations_before)
+                << "but requested " << (n_evaluations_ - evaluations_before - for_repairs)
                 << ", so the limit max_evaluations cannot be kept." << '\n'
             );
         }
@@ -1370,39 +1362,24 @@ bool GOptimizationAlgorithmBase::checkpointFits(const std::filesystem::path &p) 
 
 /******************************************************************************/
 /**
- * Which individuals of a range are due for evaluation, read before they are submitted: after the
- * evaluation an individual evaluated in it cannot be told from one that kept an earlier result.
- *
- * @param work_items The work items
- * @param start The first position of the range
- * @param end One past its last position
- * @return For each position of the range, whether its individual is due
- */
-std::vector<bool> GOptimizationAlgorithmBase::dueSlots_(
-    const std::vector<std::unique_ptr<Genome::GGenome>> &work_items,
-    std::size_t start,
-    std::size_t end
-) {
-    std::vector<bool> due;
-    due.reserve(end > start ? end - start : 0);
-    for(std::size_t k = start; k < end; ++k) {
-        due.push_back(work_items.at(k) && work_items.at(k)->is_due_for_processing());
-    }
-    return due;
-}
-
-/******************************************************************************/
-/**
- * The outcome of a range evaluated in this process (see the header).
+ * The outcome of a range about to be evaluated in this process (see the header).
  *
  * @param start The first position of the range
  * @param end One past its last position
- * @return One evaluated slot for each position of the range
+ * @return One slot for each position of the range: evaluated if its individual is due, else not due
  */
 Gem::Courtier::GBatchOutcome
-GOptimizationAlgorithmBase::evaluatedOutcome_(std::size_t start, std::size_t end) {
+GOptimizationAlgorithmBase::localOutcome_(std::size_t start, std::size_t end) const {
     Gem::Courtier::GBatchOutcome outcome;
-    outcome.slots.resize(end > start ? end - start : 0);
+    for(std::size_t k = start; k < end; ++k) {
+        outcome.slots.push_back(
+            Gem::Courtier::GSlotOutcome{
+                .state = population_.at(k)->is_due_for_processing()
+                           ? Gem::Courtier::SlotState::EVALUATED
+                           : Gem::Courtier::SlotState::NOT_DUE
+            }
+        );
+    }
     return outcome;
 }
 
@@ -1413,16 +1390,12 @@ GOptimizationAlgorithmBase::evaluatedOutcome_(std::size_t start, std::size_t end
  * failure is not hidden behind the limit.
  *
  * @param outcome The outcome of the submission
- * @param due For each of its slots, whether the individual was due
- * @param halting Whether a halt criterion ended the wait for it
  */
-void GOptimizationAlgorithmBase::noteOutcome_(
-    const Gem::Courtier::GBatchOutcome &outcome,
-    const std::vector<bool> &due,
-    bool halting
-) {
-    evaluated_anything_ = evaluated_anything_ || anyEvaluated(outcome, due);
-    if(halting && outcome.anyUnresolved()) {
+void GOptimizationAlgorithmBase::noteOutcome_(const Gem::Courtier::GBatchOutcome &outcome) {
+    evaluated_anything_ =
+        evaluated_anything_ || outcome.count(Gem::Courtier::SlotState::EVALUATED) != 0;
+    if(haltEnds_(outcome) &&
+       std::ranges::any_of(outcome.slots, &Gem::Courtier::GSlotOutcome::withoutResult)) {
         halted_within_ = "A halt criterion ended the wait for a submission of iteration " +
                          std::to_string(iteration_) + ".\n";
         *halted_within_ +=
@@ -1435,98 +1408,200 @@ void GOptimizationAlgorithmBase::noteOutcome_(
 
 /******************************************************************************/
 /**
- * Settles the slots of a submission that hold no evaluated individual (see the header).
+ * Whether a halt criterion ended the wait for a submission (see the header).
+ *
+ * @param outcome The outcome of the submission so far
+ * @return true if the run halts
+ */
+bool GOptimizationAlgorithmBase::haltEnds_(const Gem::Courtier::GBatchOutcome &outcome) {
+    return outcome.wait_ended || Gem::Common::stopRequested();
+}
+
+/******************************************************************************/
+/**
+ * Loads a source into the individual of a slot in place, which keeps the slot's address; an
+ * individual that cannot load it is replaced by a clone.
+ *
+ * @param slot The slot
+ * @param source An evaluated individual
+ */
+void GOptimizationAlgorithmBase::fillSlot_(
+    std::unique_ptr<Genome::GGenome> &slot,
+    const Genome::GGenome &source
+) {
+    if(not slot->loadContentFrom(source)) {
+        slot = source.clone();
+    }
+}
+
+/******************************************************************************/
+/**
+ * The default repair (see the header): copies of the individuals evaluated in this submission, taken
+ * in turn, so that the slots without a result do not all hold copies of one individual. An
+ * individual that was not due (a current state, a vertex) kept the result of an earlier
+ * submission: it says nothing about this one, and a copy of it would make a failed proposal look
+ * like a step back to where the search already was.
+ */
+void GOptimizationAlgorithmBase::repairSlots_(
+    std::span<std::unique_ptr<Genome::GGenome>> items,
+    const Gem::Courtier::GBatchOutcome &outcome,
+    bool /* more_rounds */
+) {
+    if(this->needsEveryValue_() || this->leavesGaps_()) {
+        return;
+    }
+    std::vector<const Genome::GGenome *> sources;
+    for(auto const &[item, slot] : std::views::zip(items, outcome.slots)) {
+        if(slot.state == Gem::Courtier::SlotState::EVALUATED) {
+            sources.push_back(item.get());
+        }
+    }
+    if(sources.empty() && haltEnds_(outcome)) {
+        // Halting, nothing of the submission came back: the evaluated individuals outside it (an
+        // EA's parents) fill it, so that the iteration ends with a complete population
+        for(std::size_t const k : evaluatedPositions(population_, 0, population_.size())) {
+            sources.push_back(population_[k].get());
+        }
+    }
+    if(sources.empty()) {
+        return;
+    }
+    std::size_t n_filled = 0;
+    for(auto const &[item, slot] : std::views::zip(items, outcome.slots)) {
+        // One that is processed or due was repaired by an algorithm before it left the rest to this
+        if(not slot.unresolved() || item->is_processed() || item->is_due_for_processing()) {
+            continue;
+        }
+        fillSlot_(item, *sources[n_filled % sources.size()]);
+        Gem::Courtier::markAsSubstitute(*item, true);
+        ++n_filled;
+    }
+}
+
+/******************************************************************************/
+/**
+ * The evaluations the limit max_evaluations leaves an iteration beside those it announced: nothing,
+ * once the minima of the run have carried it past the limit.
+ *
+ * @param announced The evaluations the iteration announced
+ * @return What is left; the largest number without a limit
+ */
+std::uint64_t GOptimizationAlgorithmBase::spareEvaluations_(std::uint64_t announced) const {
+    if(not maxEvaluationsHaltSet()) {
+        return std::numeric_limits<std::uint64_t>::max();
+    }
+    const std::uint64_t limit = this->settings().max_evaluations;
+    const std::uint64_t used = n_evaluations_ + announced;
+    return limit > used ? limit - used : 0;
+}
+
+/******************************************************************************/
+/**
+ * The repair of a submission through the consumer: repairSlots_() within the limit on evaluations.
+ * An individual it marks due is a new point, so it is counted as an evaluation; a further round
+ * is offered only while the limit leaves room for one evaluation per open slot beside those the
+ * iteration announced.
+ *
+ * @param items The individuals submitted
+ * @param outcome The outcome of the submission so far
+ * @param more_rounds Whether the consumer evaluates another round
+ */
+void GOptimizationAlgorithmBase::repairWithinLimit_(
+    std::span<std::unique_ptr<Genome::GGenome>> items,
+    const Gem::Courtier::GBatchOutcome &outcome,
+    bool more_rounds
+) {
+    const auto n_open = static_cast<std::uint64_t>(
+        std::ranges::count_if(outcome.slots, &Gem::Courtier::GSlotOutcome::unresolved)
+    );
+    more_rounds = more_rounds && n_open <= spare_evaluations_;
+    this->repairSlots_(items, outcome, more_rounds);
+    for(auto const &[item, slot] : std::views::zip(items, outcome.slots)) {
+        if(not slot.unresolved() || not item || not item->is_due_for_processing()) {
+            continue;
+        }
+        if(more_rounds) {
+            --spare_evaluations_;
+            this->countEvaluations_(1);
+        }
+        else {
+            item->mark_as_ignorable(); // the limit leaves no room to evaluate it
+        }
+    }
+}
+
+/******************************************************************************/
+/**
+ * Repairs and settles a submission evaluated outside the consumer (see the header).
  */
 void GOptimizationAlgorithmBase::settleOutcome_(
     std::vector<std::unique_ptr<Genome::GGenome>> &work_items,
     std::size_t start,
-    const Gem::Courtier::GBatchOutcome &outcome,
-    const std::vector<bool> &due
+    Gem::Courtier::GBatchOutcome &outcome
 ) {
     checkThat(
-        due.size() == outcome.slots.size(),
-        "settleOutcome_(): ",
-        due.size(),
-        " slots marked as due or not, the outcome has ",
-        outcome.slots.size()
+        start + outcome.slots.size() <= work_items.size(),
+        "settleOutcome_(): the outcome reaches past the work items"
     );
-    const bool halting = outcome.wait_ended || Gem::Common::stopRequested();
-    this->noteOutcome_(outcome, due, halting);
-    if(not outcome.anyUnresolved()) {
+    if(outcome.anyUnresolved()) {
+        Gem::Courtier::GBaseConsumerT<Genome::GGenome>::repairSlots(
+            std::span(work_items).subspan(start, outcome.slots.size()),
+            outcome,
+            [this](auto items, auto const &so_far, bool more_rounds) {
+                this->repairSlots_(items, so_far, more_rounds);
+            },
+            /* more_rounds = */ false
+        );
+    }
+    this->concludeSubmission_(outcome);
+}
+
+/******************************************************************************/
+/**
+ * Decides whether the algorithm goes on with a submission whose slots were repaired (see the header).
+ *
+ * @param outcome The outcome of the submission
+ */
+void GOptimizationAlgorithmBase::concludeSubmission_(const Gem::Courtier::GBatchOutcome &outcome) {
+    using enum Gem::Courtier::SlotState;
+    this->noteOutcome_(outcome);
+    if(std::ranges::none_of(outcome.slots, &Gem::Courtier::GSlotOutcome::withoutResult)) {
         return;
     }
     // The wait was ended by a halt criterion (a stop request -- an external program ends at one --,
     // the termination file, the run's time limit): the run halts, it does not end early. An
     // algorithm that needs every value goes back to the state before the iteration (optimize());
     // any other fills its open slots as always and halts at the end of the iteration.
+    const bool halting = haltEnds_(outcome);
     if(halting && (this->needsEveryValue_() || this->leavesGaps_())) {
         // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal to optimize(), see the type
         throw GAlgorithmEndsEarly{.reason = outcome.describe(), .stopped = true};
     }
-    const std::size_t end = start + outcome.slots.size();
-    checkThat(
-        end <= work_items.size(),
-        "settleOutcome_(): the outcome reaches past the work items"
-    );
-
-    // The sources of the copies: the individuals of the same submission that were due and are
-    // evaluated now, taken in turn, so that the slots without a result do not all hold copies of one
-    // individual. An individual that was not due (a current state, a vertex) kept the result of an
-    // earlier submission: it says nothing about this one, and a copy of it would make a failed
-    // proposal look like a step back to where the search already was.
-    std::vector<std::size_t> sources = evaluatedPositions(work_items, start, end);
-    std::erase_if(sources, [&due, start](std::size_t pos) { return not due[pos - start]; });
-    if(sources.empty() && halting) {
-        // Halting, nothing of the submission came back: the evaluated individuals outside it (an
-        // EA's parents) fill it, so that the iteration ends with a complete population
-        sources = evaluatedPositions(work_items, 0, work_items.size());
-    }
-    if(sources.empty()) {
-        // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal to optimize(), see the type
-        throw GAlgorithmEndsEarly{
-            .reason =
-                "No individual of the submission could be evaluated at all.\n" + outcome.describe(),
-            .stopped = halting
-        };
-    }
-
-    if(this->needsEveryValue_()) {
-        // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal to optimize(), see the type
-        throw GAlgorithmEndsEarly{.reason = outcome.describe()};
+    // A submission of which nothing was evaluated ends the algorithm also when its slots could be
+    // filled from elsewhere: evaluations that all fail would otherwise keep it running for nothing
+    if(not halting && outcome.count(EVALUATED) == 0) {
+        endEarly_(
+            "No individual of the submission could be evaluated at all.\n" + outcome.describe()
+        );
     }
     if(this->leavesGaps_()) {
         return; // the algorithm takes the gaps out itself
     }
-
-    std::size_t n_filled = 0;
-    for(std::size_t k = 0; k < outcome.slots.size(); ++k) {
-        if(not outcome.slots[k].unresolved()) {
-            continue;
+    if(const auto open =
+           std::ranges::find_if(outcome.slots, &Gem::Courtier::GSlotOutcome::unresolved);
+       open != outcome.slots.end()) {
+        std::string reason;
+        if(not this->needsEveryValue_()) {
+            reason = "The individual in slot " +
+                     std::to_string(std::distance(outcome.slots.begin(), open)) +
+                     " has no result and may not be replaced by a copy.\n";
         }
-        auto &slot = work_items[start + k];
-        // An individual that may not be replaced is replaced all the same when it did not come
-        // back in time (its result still arrives later, as a late return) or when a halt ended
-        // its evaluation. Only an error it reported otherwise ends the algorithm.
-        if(not halting && not slot->isSubstitutable() &&
-           outcome.slots[k].state == Gem::Courtier::SlotState::ERROR_REPORTED) {
-            // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal to optimize(), see the type
-            throw GAlgorithmEndsEarly{
-                .reason = "An individual that may not be replaced by a copy (slot " +
-                          std::to_string(k) + ") reported an error.\n" + outcome.describe()
-            };
-        }
-        const auto &source = work_items[sources[n_filled % sources.size()]];
-        // A copy in place keeps the slot's address; a type that cannot load content in place is
-        // replaced. Either way the copy is a new individual with a lineage of its own.
-        if(slot->loadContentFrom(*source)) {
-            slot->setSubmissionUuid(Gem::Courtier::Detail::mintSubmissionUuid());
-        }
-        else {
-            slot = source->clone();
-        }
-        Gem::Courtier::markAsSubstitute(*slot, true);
-        ++n_filled;
+        // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal to optimize(), see the type
+        throw GAlgorithmEndsEarly{.reason = reason + outcome.describe(), .stopped = halting};
     }
+
+    const auto n_filled =
+        std::ranges::count_if(outcome.slots, &Gem::Courtier::GSlotOutcome::filled);
     if(halting) {
         GEM_LOGGER << "The wait for a submission of " << this->algorithmMnemonic()
                    << " ended at a halt criterion; " << n_filled << " of " << outcome.slots.size()
@@ -1536,9 +1611,8 @@ void GOptimizationAlgorithmBase::settleOutcome_(
         return;
     }
     GEM_LOGGER << n_filled << " of " << outcome.slots.size() << " individuals of a submission of "
-               << this->algorithmMnemonic() << " have no result ("
-               << outcome.count(Gem::Courtier::SlotState::ERROR_REPORTED) << " reported an error, "
-               << outcome.count(Gem::Courtier::SlotState::OUTSTANDING)
+               << this->algorithmMnemonic() << " have no result (" << outcome.count(ERROR_REPORTED)
+               << " reported an error, " << (outcome.count(OUTSTANDING) + outcome.count(GIVEN_UP))
                << " did not come back in time); their slots hold copies of an evaluated one" << '\n'
                << GEM_WARNING;
 }
@@ -1603,7 +1677,7 @@ void GOptimizationAlgorithmBase::endRunIfAsked_(const std::string &reason) const
 
 /******************************************************************************/
 /**
- * Ends the algorithm early (see the header): the signal settleOutcome_() gives, taken by the run
+ * Ends the algorithm early (see the header): the signal concludeSubmission_() gives, taken by the run
  * loop of optimize().
  *
  * @param reason What could not be evaluated, in words; the early end records it
@@ -1714,8 +1788,8 @@ std::vector<double> GOptimizationAlgorithmBase::evaluateProbes_(
  * std::span over exactly that range, so the results land in the items themselves. Only the
  * individuals of the range that are due for processing (changed since their last evaluation) are
  * evaluated; the others keep their results. The policy is the algorithm's (submissionPolicy_()),
- * with this run as the submitter; the slots that hold no evaluated individual afterwards are
- * settled (settleOutcome_()).
+ * with this run as the submitter; the slots without a result are repaired during the submission
+ * (repairSlots_()), and concludeSubmission_() decides whether the algorithm goes on.
  *
  * @param work_items The work-item vector whose sub-range is submitted (evaluated in place)
  * @param start The index of the first work item in the contiguous sub-range to submit
@@ -1735,15 +1809,22 @@ Gem::Courtier::GBatchOutcome GOptimizationAlgorithmBase::workOn(
 
     std::span<std::unique_ptr<Genome::GGenome>> const sp(work_items.data() + start, end - start);
     // Only the individuals that are due are evaluated; an unchanged one keeps its result
-    const std::vector<bool> due = dueSlots_(work_items, start, end);
-    this->countEvaluations_(static_cast<std::uint64_t>(std::ranges::count(due, true)));
+    this->countEvaluations_(static_cast<std::uint64_t>(std::ranges::count_if(sp, [](auto const &p) {
+        return p && p->is_due_for_processing();
+    })));
     const auto consumer = this->consumerForSubmission_();
     Gem::Courtier::GSubmissionPolicy policy = this->submissionPolicy_();
     policy.submitter = submitter_;
     policy.wait_end = this->waitEnd_();
     policy.content_may_change = not this->demandsUnchangedItems_();
-    Gem::Courtier::GBatchOutcome outcome = consumer->processBatch(sp, policy);
-    this->settleOutcome_(work_items, start, outcome, due);
+    Gem::Courtier::GBatchOutcome outcome = consumer->processBatch(
+        sp,
+        policy,
+        [this](auto items, auto const &so_far, bool more_rounds) {
+            this->repairWithinLimit_(items, so_far, more_rounds);
+        }
+    );
+    this->concludeSubmission_(outcome);
     return outcome;
 }
 

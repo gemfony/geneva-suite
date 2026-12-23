@@ -175,14 +175,6 @@ public:
 
 private:
     /**
-     * @brief An individual without a result ends this random search early
-     * @return true
-     */
-    [[nodiscard]] bool needsEveryValue_() const override {
-        return true;
-    }
-
-    /**
      * @brief The per-iteration business logic: re-randomize the whole population, evaluate it, report the
      * iteration's best.
      * @return A tuple holding the best raw and transformed fitness achieved this iteration

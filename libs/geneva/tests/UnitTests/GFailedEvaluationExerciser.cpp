@@ -39,7 +39,7 @@
  *
  * The first evaluation fails once (for ea-parent: the first evaluation of a parent). With
  * max_failed_retries >= 1 it is evaluated again and the run completes; with 0 the algorithm ends
- * early. The evolutionary algorithm has no such setting: its parent may not be substituted, so the
+ * early. The evolutionary algorithm has no such setting: its parent may not be replaced, so the
  * algorithm ends early. For ea-all every evaluation fails the same way (one mistake in evaluate()):
  * the consumer reports the message once with the number of items, and the algorithm ends early,
  * naming the message (never the process). errors-probe-fails fails the first probe of the error
@@ -81,6 +81,8 @@
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GNelderMead.hpp"
 #include "geneva/oa/GParameterScan.hpp"
+
+#include "GOptimizationAlgorithmBaseTestAccess.hpp" // isParent()
 
 using namespace Gem::Geneva;
 using namespace Gem::Geneva::Genome;
@@ -125,15 +127,15 @@ protected:
 };
 
 /******************************************************************************/
-/** Fails one evaluation: the first one, or the first of an item that may not be substituted. */
+/** Fails one evaluation: the first one, or the first of a parent of the evolutionary algorithm. */
 class GFailOnce : public GFaultInjector {
 public:
-    /** @param parents_only Whether only an item that may not be substituted is failed */
+    /** @param parents_only Whether only a parent is failed */
     explicit GFailOnce(bool parents_only)
       : parents_only_(parents_only) {
     }
     Fault evaluate(const GGenome &item, Gem::Hap::GRandomBase & /*gr*/) override {
-        if(parents_only_ && item.isSubstitutable()) {
+        if(parents_only_ && not isParent(item)) {
             return Fault::NONE;
         }
         return failed_.exchange(true) ? Fault::NONE : Fault::FLAG_ERROR;
@@ -194,11 +196,11 @@ private:
 };
 
 /******************************************************************************/
-/** Requests a stop at the first evaluation of an item that may not be substituted (a parent) and fails it */
+/** Requests a stop at the first evaluation of a parent of the evolutionary algorithm and fails it */
 class GStopAtParent : public GFaultInjector {
 public:
     Fault evaluate(const GGenome &item, Gem::Hap::GRandomBase & /*gr*/) override {
-        if(item.isSubstitutable() || done_.exchange(true)) {
+        if(not isParent(item) || done_.exchange(true)) {
             return Fault::NONE;
         }
         Gem::Common::requestStop();

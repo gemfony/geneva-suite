@@ -642,15 +642,15 @@ TEST_CASE("the one-fifth rule leaves a child made by cross-over out", "[oa][popu
     CHECK(OA::GEvolutionaryAlgorithmTestAccess::offspringSuccess(ea) == 0.);
 }
 
-TEST_CASE("the one-fifth rule leaves a substitute out", "[oa][population]") {
-    // A substitute is a copy of another child in the slot of a failed evaluation: it is no trial of
-    // its own. Guards against a copy of a successful child counted as a second success.
-    for(bool const substitute : {false, true}) {
-        CAPTURE(substitute);
+TEST_CASE("the one-fifth rule leaves the slot of a failed child out", "[oa][population]") {
+    // The slot of a failed evaluation holds a copy of another child, which is no trial of its own.
+    // Guards against a copy of a successful child counted as a second success.
+    for(bool const failed : {false, true}) {
+        CAPTURE(failed);
         OA::GEvolutionaryAlgorithm ea;
         ea.settings().step_control = OA::StepControl::ONE_FIFTH;
-        // Parents of fitness 1 and 2; children (fitness, parent): (0, 0) better, (3, 1) worse, and a
-        // copy of the first child, in the slot of a failed evaluation when it is a substitute
+        // Parents of fitness 1 and 2; children (fitness, parent): (0, 0) better, (3, 1) worse, and
+        // (0, 0), whose evaluation failed or not. The first child is the first source of a copy.
         fill(ea, {1., 2.}, {0., 3., 0.});
         std::vector<std::size_t> const parent_of{0, 1, 0};
         for(std::size_t c = 0; c < parent_of.size(); ++c) {
@@ -658,12 +658,17 @@ TEST_CASE("the one-fifth rule leaves a substitute out", "[oa][population]") {
             traits->setParentId(parent_of[c]);
             populationOf(ea).at(2 + c)->setPersonality(traits);
         }
-        Gem::Courtier::markAsSubstitute(*populationOf(ea).at(4), substitute);
+        Gem::Courtier::GBatchOutcome outcome;
+        outcome.slots.resize(3);
+        if(failed) {
+            populationOf(ea).at(4)->mark_as_ignorable();
+            outcome.slots[2].state = Gem::Courtier::SlotState::ERROR_REPORTED;
+        }
+        OA::GOptimizationAlgorithmBaseTestAccess::settleOutcome(ea, populationOf(ea), 2, outcome);
+        CHECK(populationOf(ea).at(4)->is_processed());
         OA::GOptimizationAlgorithmBaseTestAccess::setIteration(ea, 1);
-        // A fresh evaluation of the same value is a second success
         CHECK(
-            OA::GEvolutionaryAlgorithmTestAccess::offspringSuccess(ea) ==
-            (substitute ? 0.5 : 2. / 3.)
+            OA::GEvolutionaryAlgorithmTestAccess::offspringSuccess(ea) == (failed ? 0.5 : 2. / 3.)
         );
     }
 }
@@ -1475,7 +1480,7 @@ TEST_CASE(
     SECTION("after an early end, with a shortened population") {
         // The fourth parent fails, which no copy may replace; the others are evaluated
         auto const injected = failWhen([&monitor](Genome::GGenome const &item) {
-            return monitor->starts.size() == 1 && not item.isSubstitutable();
+            return monitor->starts.size() == 1 && Gem::Tests::isParent(item);
         });
         go.optimize();
         CHECK(go.earlyEnds().size() == 1);

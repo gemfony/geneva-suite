@@ -67,6 +67,8 @@
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GNelderMead.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
+#include "geneva/oa/GParentChildPersonalityTraits.hpp"
+#include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
 
 #include "GOptimizationAlgorithmBaseTestAccess.hpp"
 
@@ -142,6 +144,13 @@ std::unique_ptr<Genome::GGenome> makeErrored(SUBMISSION_UUID_TYPE uuid) {
 std::unique_ptr<Genome::GGenome> makeUnprocessed(SUBMISSION_UUID_TYPE uuid) {
     auto p = std::make_unique<GLRSphere>(); // setGenome() leaves it DO_PROCESS
     p->setSubmissionUuid(uuid);
+    return p;
+}
+
+/** @brief A work item as a submission leaves it in a slot whose item did not come back */
+std::unique_ptr<Genome::GGenome> makeOpen(SUBMISSION_UUID_TYPE uuid) {
+    auto p = makeUnprocessed(uuid);
+    p->mark_as_ignorable(); // the consumer takes it out of processing
     return p;
 }
 
@@ -414,7 +423,7 @@ TEST_CASE("an algorithm that ends early hands its best known on", "[oa][earlyend
 // of the submission, taken in turn. Guards against every gap holding a copy of one individual,
 // which would crowd the next selection with a single genome.
 TEST_CASE("the slots without a result hold copies of different evaluated ones", "[oa][fill]") {
-    OA::GEvolutionaryAlgorithm ea;
+    OA::GSepCmaEvolutionStrategy alg; // it keeps the default repair
     std::vector<std::unique_ptr<GGenome>> items;
     for(const double value : {1., 2.}) {
         auto ind = std::make_unique<GLRSphere>();
@@ -425,10 +434,10 @@ TEST_CASE("the slots without a result hold copies of different evaluated ones", 
     Gem::Courtier::GBatchOutcome outcome;
     outcome.slots.resize(6);
     for(std::size_t k = 2; k < 6; ++k) {
-        items.push_back(makeUnprocessed(uuid(60 + k, 60 + k)));
+        items.push_back(makeOpen(uuid(60 + k, 60 + k)));
         outcome.slots[k].state = Gem::Courtier::SlotState::OUTSTANDING;
     }
-    GOptimizationAlgorithmBaseTestAccess::settleOutcome(ea, items, 0, outcome);
+    GOptimizationAlgorithmBaseTestAccess::settleOutcome(alg, items, 0, outcome);
     std::multiset<double> held;
     for(std::size_t k = 2; k < 6; ++k) {
         REQUIRE(items[k]->is_processed());
@@ -445,7 +454,7 @@ TEST_CASE("the slots without a result hold copies of different evaluated ones", 
 // submission whose due individuals all failed ends the algorithm although such individuals hold
 // results. Guards against failed proposals turned into copies of states the search already had.
 TEST_CASE("an individual that was not due is neither a source nor counted", "[oa][fill]") {
-    OA::GEvolutionaryAlgorithm ea;
+    OA::GSepCmaEvolutionStrategy alg; // it keeps the default repair
     const auto evaluated = [](double value) {
         auto ind = std::make_unique<GLRSphere>();
         ind->setParameterValues<double>(std::vector<double>{value, value});
@@ -456,19 +465,14 @@ TEST_CASE("an individual that was not due is neither a source nor counted", "[oa
         std::vector<std::unique_ptr<GGenome>> items;
         items.push_back(evaluated(1.)); // not due: kept its result
         items.push_back(evaluated(2.)); // due, evaluated in the submission
-        items.push_back(makeUnprocessed(uuid(80, 80)));
-        items.push_back(makeUnprocessed(uuid(81, 81)));
+        items.push_back(makeOpen(uuid(80, 80)));
+        items.push_back(makeOpen(uuid(81, 81)));
         Gem::Courtier::GBatchOutcome outcome;
         outcome.slots.resize(4);
+        outcome.slots[0].state = Gem::Courtier::SlotState::NOT_DUE;
         outcome.slots[2].state = Gem::Courtier::SlotState::ERROR_REPORTED;
         outcome.slots[3].state = Gem::Courtier::SlotState::OUTSTANDING;
-        GOptimizationAlgorithmBaseTestAccess::settleOutcome(
-            ea,
-            items,
-            0,
-            outcome,
-            {false, true, true, true}
-        );
+        GOptimizationAlgorithmBaseTestAccess::settleOutcome(alg, items, 0, outcome);
         for(std::size_t k = 2; k < 4; ++k) {
             CHECK(items[k]->isSubstitute());
             CHECK(items[k]->parameterValues<double>().front() == 2.);
@@ -477,19 +481,14 @@ TEST_CASE("an individual that was not due is neither a source nor counted", "[oa
     SECTION("no due individual evaluated: the algorithm ends early") {
         std::vector<std::unique_ptr<GGenome>> items;
         items.push_back(evaluated(1.));
-        items.push_back(makeUnprocessed(uuid(82, 82)));
+        items.push_back(makeOpen(uuid(82, 82)));
         Gem::Courtier::GBatchOutcome outcome;
         outcome.slots.resize(2);
+        outcome.slots[0].state = Gem::Courtier::SlotState::NOT_DUE;
         outcome.slots[1].state = Gem::Courtier::SlotState::ERROR_REPORTED;
         bool ended = false;
         try {
-            GOptimizationAlgorithmBaseTestAccess::settleOutcome(
-                ea,
-                items,
-                0,
-                outcome,
-                {false, true}
-            );
+            GOptimizationAlgorithmBaseTestAccess::settleOutcome(alg, items, 0, outcome);
         }
         catch(...) { // the signal of an early end, which only the algorithm's run loop names
             ended = true;
@@ -500,7 +499,7 @@ TEST_CASE("an individual that was not due is neither a source nor counted", "[oa
 }
 
 /******************************************************************************/
-// An individual that may not be replaced (an EA's parent) is replaced all the same when it did not
+// A parent of an EA, which may not be replaced when its evaluation failed, is replaced all the same when it did not
 // come back in time -- its result may still arrive -- and ends the algorithm only when its
 // evaluation reported an error. Guards against an EA that ends in its first iteration because a
 // parent is slow.
@@ -508,9 +507,12 @@ TEST_CASE("an outstanding parent is replaced and one that reported an error ends
     OA::GEvolutionaryAlgorithm ea;
     const auto submission = [](Gem::Courtier::SlotState parent_state) {
         std::vector<std::unique_ptr<GGenome>> items;
-        items.push_back(makeUnprocessed(uuid(70, 70)));
-        items.front()->setSubstitutable(false);
+        items.push_back(makeOpen(uuid(70, 70)));
         items.push_back(makeProcessed(uuid(71, 71)));
+        for(const auto &ind : items) {
+            ind->setPersonality(std::make_shared<OA::GParentChildPersonalityTraits>());
+        }
+        items.front()->personalityTraits<OA::GParentChildPersonalityTraits>().setIsParent();
         Gem::Courtier::GBatchOutcome outcome;
         outcome.slots.resize(2);
         outcome.slots[0].state = parent_state;
@@ -518,7 +520,7 @@ TEST_CASE("an outstanding parent is replaced and one that reported an error ends
     };
     auto [outstanding, outstanding_outcome] = submission(Gem::Courtier::SlotState::OUTSTANDING);
     GOptimizationAlgorithmBaseTestAccess::settleOutcome(ea, outstanding, 0, outstanding_outcome);
-    CHECK(outstanding[0]->isSubstitute());
+    CHECK(outstanding[0]->is_processed());
 
     auto [errored, errored_outcome] = submission(Gem::Courtier::SlotState::ERROR_REPORTED);
     bool ended = false;
