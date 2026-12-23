@@ -3473,6 +3473,116 @@ TEST_CASE("CGD takes conjugate steps on a quadratic function", "[oa][cgd]") {
     }
 }
 
+TEST_CASE("L-BFGS keeps more pairs than the function has parameters", "[oa][cgd]") {
+    // Two parameters: a history dropped every second iteration would never hold more than one pair,
+    // so that its size would make no difference
+    auto const end = [](std::size_t memory) {
+        auto const cgd = descentWith(OA::GradientMethod::LBFGS, 10);
+        cgd->settings().lbfgs_memory = memory;
+        cgd->push_back(GScaledFunction(true).clone());
+        cgd->optimize();
+        return populationOf(*cgd).at(0)->internalFpValues(ActivityMode::ADAPTED);
+    };
+    CHECK(end(1) != end(2));
+    CHECK(end(2) != end(5));
+}
+
+namespace {
+// The state is global: the algorithm evaluates clones of the function, which no test can reach.
+// NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables)
+/**
+ * The evaluations of GInterruptedFunction in a run, by number: from the first of these to before the
+ * second it returns a value no line search accepts
+ */
+std::pair<std::size_t, std::size_t> interruption{0, 0};
+std::vector<std::vector<double>> interrupted_points; ///< The points evaluated, in their order
+std::mutex interrupted_points_mutex;                 ///< Guards interrupted_points
+// NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
+
+/** The quadratic function of GScaledFunction, which returns a huge value for some evaluations */
+class GInterruptedFunction : public Genome::GGenomeT<GInterruptedFunction> {
+public:
+    using genome_only = void; // no members beside the genome
+    static constexpr std::string_view class_name = "GInterruptedFunction";
+
+    GInterruptedFunction() {
+        Genome::GGenomeBuilder b;
+        for(const double x : {8., 1., -5.}) {
+            b.add<double>(Genome::Bounds{-10., 10.}).init(x);
+        }
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        auto const x = this->parameterValues<double>();
+        std::scoped_lock const lock(interrupted_points_mutex);
+        std::size_t const number = interrupted_points.size();
+        interrupted_points.push_back(x);
+        if(number >= interruption.first and number < interruption.second) {
+            return {1e9};
+        }
+        double sum = 0.;
+        for(std::size_t i = 0; i < x.size(); ++i) {
+            sum += 0.5 * SCALED_CURVATURES.at(i) * x[i] * x[i];
+        }
+        return {sum};
+    }
+};
+} // namespace
+
+TEST_CASE("CGD begins anew after a search without a step", "[oa][cgd]") {
+    // The search of iteration 3 finds only huge values. Iteration 4 then tries the first length of a
+    // descent along the negative gradient and does not go on from the directions before: L-BFGS would
+    // repeat the same search for ever.
+    auto const run = [](OA::GradientMethod method, std::uint32_t iterations) {
+        interrupted_points.clear();
+        auto const cgd = descentWith(method, iterations);
+        cgd->settings().central_differences = true; // exact on a quadratic function
+        cgd->push_back(GInterruptedFunction().clone());
+        cgd->optimize();
+        return populationOf(*cgd).at(0)->parameterValues<double>();
+    };
+    for(auto const method : ALL_GRADIENT_METHODS) {
+        CAPTURE(static_cast<int>(method));
+        interruption = {0, 0};
+        auto const best = run(method, 3);
+        // The starting point is the middle of the points evaluated last, itself and its central
+        // difference quotients (after a run the best of them stands first in the population)
+        std::vector<double> before(3, 0.);
+        constexpr std::size_t LAST = 7;
+        for(auto const &x : interrupted_points | std::views::reverse | std::views::take(LAST)) {
+            for(std::size_t i = 0; i < before.size(); ++i) {
+                before[i] += x[i] / static_cast<double>(LAST);
+            }
+        }
+        interruption = {interrupted_points.size(), std::numeric_limits<std::size_t>::max()};
+        REQUIRE(run(method, 4) == best); // no step
+        interruption.second = interrupted_points.size();
+        REQUIRE(interruption.second > interruption.first);
+        run(method, 5);
+
+        // The four trials of the first round, evaluated in any order; the range is 20 wide
+        REQUIRE(interrupted_points.size() >= interruption.second + 4);
+        std::vector<double> sizes;
+        for(std::size_t t = 0; t < 4; ++t) {
+            auto const &trial = interrupted_points.at(interruption.second + t);
+            sizes.push_back(largestDifference(trial, before) / 20.);
+            // Along the negative gradient: each change divided by its component is the same length
+            double const length = (before[0] - trial[0]) / before[0];
+            for(std::size_t i = 0; i < trial.size(); ++i) {
+                double const step = SCALED_CURVATURES.at(i) * before[i] * length;
+                CHECK(std::abs(before[i] - trial[i] - step) < 1e-2 * sizes.back() * 20.);
+            }
+        }
+        std::ranges::sort(sizes, std::greater<>{});
+        double const first = OA::GConjugateGradientDescentSettings{}.step_size / 1000.;
+        CHECK(sizes[0] == Catch::Approx(4. * first));
+        CHECK(sizes[1] == Catch::Approx(first));
+        CHECK(sizes[3] == Catch::Approx(first / 16.));
+    }
+}
+
 TEST_CASE("A resumed CGD takes the path of an uninterrupted one", "[oa][cgd][resume]") {
     // The length of the last step is part of what a checkpoint holds, as the gradient, the direction
     // and the curvature pairs are

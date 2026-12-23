@@ -238,6 +238,9 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
  * without ever forming \f$ H_k \f$, using the initial scaling
  * \f$ \gamma = (\mathbf{s}^{\!\top}\mathbf{y})/(\mathbf{y}^{\!\top}\mathbf{y}) \f$ from the newest pair
  * (\f$ \gamma=1 \f$ when no pair is available, i.e. plain steepest descent).
+ * The periodic restart of the conjugate directions does not apply to it: the history is bounded by
+ * \f$ m \f$ pairs, and a pair is taken only if \f$ \mathbf{s}_i^{\!\top}\mathbf{y}_i>0 \f$. It is
+ * dropped only after a search without a step.
  *
  * @par Step and batch model
  * A descent safeguard forces \f$ \mathbf{d}_k=-\mathbf{g}_k \f$ whenever a stale direction fails
@@ -376,8 +379,7 @@ protected:
         Genome::GAuxiliaryStore &cg_scratch,
         const std::vector<double> &parm_vec,
         const std::vector<double> &gradient,
-        bool history_valid,
-        bool periodic_restart
+        bool history_valid
     ) const;
 
     /**

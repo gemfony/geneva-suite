@@ -279,7 +279,7 @@ GConjugateGradientDescent::probePosition_(std::size_t starting_point, std::size_
 void GConjugateGradientDescent::updateParentIndividuals() {
     // A conjugate direction loses accuracy after about n steps, so restart to steepest descent every
     // n_fp_parms iterations (the classical periodic restart) to keep the nonlinear CG globally
-    // convergent.
+    // convergent. L-BFGS builds no conjugate directions and keeps its history.
     const bool periodic_restart =
         (n_fp_parms_first_ > 0) && (this->iteration() % n_fp_parms_first_ == 0);
 
@@ -311,21 +311,16 @@ void GConjugateGradientDescent::updateParentIndividuals() {
         // 2) Build the search direction: the L-BFGS quasi-Newton direction, or the plain
         //    steepest-descent / conjugate-gradient-family direction.
         const bool history_valid = prev_length > 0.;
-        std::vector<double> direction = (settings_.gradient_method == GradientMethod::LBFGS)
-                                          ? this->lbfgsDirection_(
-                                                cg_scratch,
-                                                parm_vec,
-                                                gradient,
-                                                history_valid,
-                                                periodic_restart
-                                            )
-                                          : this->conjugateDirection_(
-                                                gradient,
-                                                prev_gradient,
-                                                prev_direction,
-                                                history_valid,
-                                                periodic_restart
-                                            );
+        std::vector<double> direction =
+            (settings_.gradient_method == GradientMethod::LBFGS)
+                ? this->lbfgsDirection_(cg_scratch, parm_vec, gradient, history_valid)
+                : this->conjugateDirection_(
+                      gradient,
+                      prev_gradient,
+                      prev_direction,
+                      history_valid,
+                      periodic_restart
+                  );
 
         // 3) The directional derivative grad f . d must be negative for a descent direction. A stale
         //    conjugate direction occasionally fails this; fall back to steepest descent so the line
@@ -520,13 +515,13 @@ std::vector<double> GConjugateGradientDescent::computeProxyGradient_(
  *
  * L-BFGS (Nocedal & Wright, "Numerical Optimization", 2nd ed., Algorithm 7.4/7.5). The last
  * m (s, y) pairs implicitly define an inverse-Hessian approximation H_k; the direction is
- * -H_k g_k, recovered by the two-loop recursion without ever forming H_k.
+ * -H_k g_k, recovered by the two-loop recursion without ever forming H_k. The history needs no
+ * periodic restart: it holds at most m pairs, each of positive curvature.
  *
  * @param cg_scratch The central slot's scratch store holding the (s, y) history
  * @param parm_vec The starting point's current parameter vector
  * @param gradient The current proxy gradient
  * @param history_valid Whether the stored previous gradient/parameters are valid
- * @param periodic_restart Whether this iteration performs the classical periodic restart
  * @return The search direction
  */
 // NOLINTNEXTLINE(readability-function-size) -- single coherent numeric kernel implementing the textbook L-BFGS two-loop recursion (Nocedal & Wright, Algorithm 7.4/7.5); the curvature update and the two loops operate on the same ring-buffer history and splitting them would scatter one numeric algorithm
@@ -534,8 +529,7 @@ std::vector<double> GConjugateGradientDescent::lbfgsDirection_(
     Genome::GAuxiliaryStore &cg_scratch,
     const std::vector<double> &parm_vec,
     const std::vector<double> &gradient,
-    bool history_valid,
-    bool periodic_restart
+    bool history_valid
 ) const {
     std::span<double> const s_hist = cg_scratch.metaRecords<double>(AUX_KEY_CGD_LBFGS_S);
     std::span<double> const y_hist = cg_scratch.metaRecords<double>(AUX_KEY_CGD_LBFGS_Y);
@@ -545,11 +539,11 @@ std::vector<double> GConjugateGradientDescent::lbfgsDirection_(
     auto &count = cg_scratch.metaScalar<std::uint32_t>(AUX_KEY_CGD_LBFGS_COUNT);
     const std::size_t n = n_fp_parms_first_;
 
-    // 2a) Curvature update from the previous step (skipped on the first iteration, after a
-    //     restart and after a search without a step, where there is no pair to build). s = x_k - x_{k-1},
+    // 2a) Curvature update from the previous step (skipped on the first iteration and
+    //     after a search without a step, where there is no pair to build). s = x_k - x_{k-1},
     //     y = g_k - g_{k-1}; accept the pair only when s.y > 0 (the curvature condition that keeps
     //     H_k positive definite), otherwise drop it. Newest pair is stored at slot count-1.
-    if(history_valid && not periodic_restart) {
+    if(history_valid) {
         long double s_dot_y = 0.L;
         for(std::size_t j = 0; j < n; j++) {
             s_dot_y += static_cast<long double>(parm_vec[j] - prev_x[j]) *

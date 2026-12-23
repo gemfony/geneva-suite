@@ -1474,7 +1474,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   mill of its range (it was multiplied with the gradient, so that a function with values around 0.03 hardly
   moved); later line searches start from the length that promises the change of the step before, L-BFGS
   from length 1, and no trial moves a parameter by more than its range. After a search without a step
-  the descent begins anew with steepest descent and that first step. `GLineSearch` takes the lowest
+  the descent begins anew with steepest descent and that first step. L-BFGS keeps its history of up to
+  `lbfgs_memory` pairs (it dropped it every n-th iteration, n the number of parameters). `GLineSearch` takes the lowest
   trial that satisfies the Armijo condition instead of the longest, goes on with longer lengths while the
   longest is the best, and evaluates one trial more at the minimum of a parabola; in `GLineSearchOptions`,
   `alpha_init` is the expected length (it was the largest), `backtrack` is 0.25 (0.5) and `alpha_max`
