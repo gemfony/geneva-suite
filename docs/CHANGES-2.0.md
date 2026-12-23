@@ -117,6 +117,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `GConstraint`; `GCheckCombinerT<GGenome>` with `addCheck()` becomes `GConstraintCombiner` with
   `addConstraint()`; `GValidityCheckContainerT` is gone; the headers `GMultiConstraintT.hpp`,
   `GGenomeMultiConstraint.hpp` and `GIndividualMultiConstraint.hpp` become `GConstraint.hpp`.
+  A constraint whose level is NaN counts as violated by the largest double.
 - **A factory hook with the wrong signature does not compile.** A problem's `applyConfig` or
   `finalize` that `GIndividualFactoryT` cannot call as `static void applyConfig(<problem> &, const
   Config &)` or `static void finalize(const Config &)` (a forgotten parameter, a missing `static`)
@@ -694,7 +695,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   program backend's code, as a batch of one; the parameter document of `--evaluate` is the
   program backend's and no longer carries `iteration`, `is_dirty`, `has_errors`, `isValid`,
   `transformationPolicy`, `type` or the last `results` (an evaluator that read them reads the
-  documents of `docs/external-program.md`). `geneva/testing/GBatchParityTests.hpp`
+  documents of `docs/external-program.md`). A `rawResult` of `NaN`, as Python writes it, fails its
+  candidate alone. `geneva/testing/GBatchParityTests.hpp`
   (`checkBatchParity<T>()`) checks that a marshaller and its backend give the results of
   `evaluate()`. Module ABI version 8. Migration from the GPU consumer
   (the old names are gone, without aliases):
@@ -1320,7 +1322,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
     values (`.init(std::vector)`);
   - a count of 0 and a range with `lower > upper` end the add call with a `gem_exception` (an
     inverted range of doubles was refused later, by `setGenome()`; equal ends stay a parameter
-    fixed at that value);
+    fixed at that value), and so does a floating-point range whose width or whose sum of the ends
+    exceeds the largest value of the type, such as `B{1e308, 1.7e308}`;
   - `.separateGroups()` is called before further parameters of the same type are added;
   - `.initRange(lo, hi)` is for bounded parameters and lies inside their bounds. On a parameter
     without bounds it is refused: `add<double>(x).initRange(lo, hi)` is written
@@ -1495,6 +1498,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   the newest of tied worst vertices is reflected next and an old best stays the best (Lagarias et al.
   1998); the lower index decided before. The crowding distance and the order by it keep members of
   equal value in their order, so the ranking no longer depends on the library's sort.
+- **Nelder-Mead leaves a start half an edge from a bound** (behaviour change): the step to such a
+  vertex was reflected onto the start, so that with the default `initial_edge` of 0.1 a parameter that
+  started at 95 % of its range kept its value for the whole run. The vertex now lies on the other side.
+  The same holds for a restart, and for a parameter without bounds whose start is so large that adding
+  the edge changes nothing.
 - **The steps of the conjugate gradient descent no longer depend on the scale of the function value**
   (behaviour change): a run on `s * f` or with another unit of a parameter and its range takes the same
   path. `step_size` is what its description says, the largest change of a parameter in the first step in per
@@ -1564,7 +1572,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `n_record_best_individuals` it kept the best by the first criterion, so it held one end of the front.
   Now the member with the smallest exclusive share of the hypervolume goes, one at a time (as the
   selection of SMS-EMOA), so the ends of the front stay and the rest spreads along it; exact for any
-  number of criteria (the WFG algorithm from four on). `n_record_best_individuals = 0` is no longer
+  number of criteria (the WFG algorithm from four on), whatever their units; with two criteria a
+  trade-off far from the others does not blur their shares. `n_record_best_individuals = 0` is no longer
   refused and means no limit. New tools: `GParetoBenchmarkIndividual` (ZDT1, ZDT2, DTLZ2 with any
   number of criteria), `hypervolume()`, `crowdingDistances()` and `trimByHypervolume()` in
   `GParetoTools.hpp`.
@@ -1964,6 +1973,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `checkRoundTrips()` before and after each copy, clone, load, assignment and round trip; copy and
   original must give the same result. It finds a member kept outside the compared ones (a cache)
   that a load forgot to renew, as `GFactoryT::load()` once kept its parse cache.
+- **common: `getRegressionParameters()` fits around the means of the points.** For x values far from 0
+  against their spread, such as time stamps, slope and errors were lost in rounding.
 - **common: the range checks refuse NaN.** NaN lies in no range: `checkRangeCompliance()` returns
   `false` for it, `checkValueRange()` throws (also in its warn-only mode, so a NaN is never
   returned as a valid value) and `enforceRangeConstraint()` throws instead of keeping it. Before,
@@ -2442,7 +2453,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `GNeuralNetworkIndividual::outputPlot()` return a `Gem::Dietrich::GDataLog`;
   `GNetworkData::toROOT()` and `GNeuralNetworkIndividual::writeVisualizationFile()` were removed
   (*migration:* `trainingDataPlot().writeToFile(path, backend)`). `createNetworkData()` takes the
-  backend of the figure it writes (default ROOT).
+  backend of the figure it writes (default ROOT). The header `writeTrainedNetwork()` writes holds
+  the weights exactly (they had six digits), so it computes the outputs of the trained network.
 
 ## 8. Checkpointing
 
@@ -2616,6 +2628,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `GAdaptorPropertyMonitor` "adaptor_properties", `GProcessingTimesMonitor` "processing_times",
   `GMetaOptimizationMonitor` "meta_optimization"; `setStreamName()` changes it. `GStandardMonitor` writes
   its summary through the logger, as before, and is registered only when a program registers it.
+- **A plot leaves out the points and markers that hold NaN or infinity**, with a warning: such a
+  value made a ROOT macro or a Python script fail. The data exports (CSV, NPZ) keep every row.
 - **`record_best_fitness` in `GOptimizer.json`** (default `false`) registers a `GFitnessMonitor`
   in every Geneva program, which then writes `records/best_fitness.csv` without code of its own.
 - **`GIterationResultsFileLogger` is gone**; it recorded a part of what `GAllSolutionsMonitor`

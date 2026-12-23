@@ -1911,6 +1911,47 @@ TEST_CASE(
 }
 
 /******************************************************************************/
+// An external program that answers NaN for one candidate of a batch fails that candidate alone, as
+// an evaluate() that returns NaN does. Guards against one failed fit of a Python evaluator costing a
+// whole batch.
+TEST_CASE(
+    "A NaN from the program backend fails its candidate alone",
+    "[candidate][batch][program]"
+) {
+    namespace Fs = std::filesystem;
+    const Fs::path base = Gem::Common::Testing::scratchDirectory("geneva-batch-nan-test");
+    const Fs::path config = base / "GProgramBackend.json";
+    std::ofstream(config) << R"({ "program_name": { "value": ")" << GEM_BATCH_TEST_EVALUATOR
+                          << R"(" }, "custom_options": { "value": "--negative-nan" } })" << '\n';
+    using consumer_type = Gem::Courtier::Batch::GBatchConsumerT<GGenome, double>;
+    consumer_type consumer(
+        std::make_shared<GGenomeMarshallerT<double>>(),
+        std::make_unique<Gem::Courtier::Batch::GProgramBackendT<double>>(config)
+    );
+    Individuals::GFunctionIndividualFactory factory(base / "GFunctionIndividual.json");
+    std::vector<std::unique_ptr<GGenome>> batch;
+    for(const double first : {1., -1., 2., 3.}) {
+        auto const ind = factory.get_as<Individuals::GFunctionIndividual>();
+        std::vector<double> values(ind->countParameters<double>(), 0.);
+        values.at(0) = first;
+        ind->setParameterValues<double>(values);
+        batch.push_back(ind->clone());
+    }
+    const Gem::Courtier::GBatchOutcome outcome = consumer.processBatch(
+        std::span<std::unique_ptr<GGenome>>(batch.data(), batch.size()),
+        Gem::Courtier::GSubmissionPolicy::allValues()
+    );
+    CHECK(outcome.count(Gem::Courtier::SlotState::ERROR_REPORTED) == 1);
+    CHECK(batch.at(1)->has_errors());
+    CHECK_THAT(outcome.describe(), Catch::Matchers::ContainsSubstring("not a number (NaN)"));
+    for(const auto &[pos, square] : {std::pair{0, 1.}, std::pair{2, 4.}, std::pair{3, 9.}}) {
+        REQUIRE(batch.at(pos)->is_processed());
+        CHECK(batch.at(pos)->rawFitness(0) == square);
+    }
+    Fs::remove_all(base);
+}
+
+/******************************************************************************/
 // A call of a batch backend that fails as a whole costs its batch one more call, not the run: the
 // batch consumer calls the backend once more before the algorithm sees the batch.
 

@@ -329,6 +329,17 @@ private:
     /** @brief Builds the initial (non-degenerate) simplices around the seed vertices */
     void buildInitialSimplices();
     /**
+     * @brief Places vertex v of simplex s one step beside a point, along coordinate k; a step that
+     * the bounds or the rounding take away is replaced by another one
+     */
+    void placeVertexBeside(
+        std::size_t s,
+        std::size_t v,
+        const std::vector<double> &from,
+        std::size_t k,
+        double step
+    );
+    /**
      * @brief Rebuilds every simplex around its best vertex, oriented down the local descent
      *  direction. Used to escape a degenerate collapse once the run has stalled.
      */

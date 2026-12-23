@@ -37,6 +37,7 @@
  ********************************************************************************/
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
@@ -46,6 +47,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <limits>
 #include <locale>
 #include <optional>
 #include <regex>
@@ -53,6 +55,7 @@
 #include <sstream>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "dietrich/plotting/GDataLog.hpp"
@@ -490,6 +493,17 @@ TEST_CASE("octave backend uses plot3 for a 3-d graph", "[plotting]") {
 /******************************************************************************/
 // The Octave backend emits hist() for a 1-d histogram and a base accumarray-based 2-d
 // histogram (no hist3 toolbox dependency) for a 2-d histogram.
+TEST_CASE("octave backend writes the w values of a 4-d graph as a column", "[plotting]") {
+    // Guards against a 4-d graph of three points that Octave refuses: it reads three values in a row
+    // as one RGB colour
+    auto const script = render(
+        {{.spec = specOf(PlotKind::GRAPH_4D, "s"),
+          .rows = {{0., 0., 0., 7.}, {1., 1., 1., 8.}, {2., 2., 2., 9.}}}},
+        PlotBackend::OCTAVE
+    );
+    CHECK(script.contains("36, [7, 8, 9]', 'filled')"));
+}
+
 TEST_CASE("octave backend emits histogram calls for histograms", "[plotting]") {
     {
         const std::string s = render(
@@ -2352,6 +2366,109 @@ TEST_CASE("A line style reaches every backend and the legend", "[plotting][lines
 /******************************************************************************/
 // gnuplot refuses an option of a dataset's style that follows its title once the style has an
 // option before it; guards against a scatter plot with a line width that gnuplot cannot read.
+TEST_CASE("a point or marker that holds NaN or infinity is left out of a picture", "[plotting]") {
+    // Guards against one such value costing the figure: nan and inf are no literals of a ROOT macro
+    // or a Python script, and a range or an order that a NaN enters is none
+    constexpr double INF = std::numeric_limits<double>::infinity();
+    constexpr double QUIET_NAN = std::numeric_limits<double>::quiet_NaN();
+    auto const backend = GENERATE(
+        PlotBackend::ROOT,
+        PlotBackend::GNUPLOT,
+        PlotBackend::MATPLOTLIB,
+        PlotBackend::OCTAVE
+    );
+    auto const bad = GENERATE_COPY(QUIET_NAN, -QUIET_NAN, INF, -INF);
+
+    SECTION("a point: the document is that of the other points") {
+        auto const [kind, n_columns] = GENERATE(
+            std::pair{PlotKind::GRAPH_2D, 2UZ},
+            std::pair{PlotKind::GRAPH_2D_ERR, 4UZ},
+            std::pair{PlotKind::GRAPH_3D, 3UZ},
+            std::pair{PlotKind::GRAPH_4D, 4UZ},
+            std::pair{PlotKind::HIST_1D, 1UZ},
+            std::pair{PlotKind::HIST_2D, 2UZ}
+        );
+        bool const histogram = kind == PlotKind::HIST_1D or kind == PlotKind::HIST_2D;
+        if(histogram and backend == PlotBackend::GNUPLOT) {
+            return; // draws none
+        }
+        GPlotSpec const spec = histogram ? histogramOf(kind, 5) : specOf(kind, "s");
+        auto const row = [n_columns](double first) {
+            std::vector<double> values;
+            values.reserve(n_columns);
+            for(std::size_t c = 0; c < n_columns; ++c) {
+                values.push_back(first + (0.5 * static_cast<double>(c * c)));
+            }
+            return values;
+        };
+        std::vector<std::vector<double>> const rows{row(3.), row(1.), row(2.), row(5.)};
+        for(std::size_t column = 0; column < n_columns; ++column) {
+            for(std::size_t at = 0; at <= rows.size(); ++at) {
+                auto with_bad = rows;
+                auto bad_row = row(4.);
+                bad_row[column] = bad;
+                with_bad.insert(with_bad.begin() + static_cast<std::ptrdiff_t>(at), bad_row);
+                INFO("column " << column << ", row " << at);
+                CHECK(
+                    render({{.spec = spec, .rows = with_bad}}, backend) ==
+                    render({{.spec = spec, .rows = rows}}, backend)
+                );
+            }
+        }
+    }
+
+    SECTION("a marker, one whose contour point was not found, say") {
+        GPlotSpec without = specOf(PlotKind::GRAPH_2D, "s");
+        without.markers = {PlotMarker{.x = 1., .y = 2.}};
+        GPlotSpec with = without;
+        with.markers.push_back(PlotMarker{.x = 1., .y = bad});
+        std::vector<std::vector<double>> const rows{{0., 1.}, {1., 2.}};
+        CHECK(
+            render({{.spec = with, .rows = rows}}, backend) ==
+            render({{.spec = without, .rows = rows}}, backend)
+        );
+    }
+
+    SECTION("a series sorted by its first column") {
+        auto const sorted = [backend](std::vector<double> const &x) {
+            GDataLog log("sorted", 1, 1);
+            auto const id = log.declareSeries(specOf(PlotKind::GRAPH_2D, "s"));
+            log.setSortByFirstColumn(id, true);
+            for(double const v : x) {
+                log.append(id, v, 0.);
+            }
+            return log.plot(backend);
+        };
+        CHECK(sorted({3., bad, 1., 2.}) == sorted({3., 1., 2.}));
+    }
+}
+
+TEST_CASE("a data export holds NaN and infinity and its script leaves them out", "[plotting]") {
+    Series const s{
+        .spec = specOf(PlotKind::GRAPH_2D, "s"),
+        .rows = {{0., 1.}, {1., std::numeric_limits<double>::quiet_NaN()}, {2., -3.}}
+    };
+    auto const csv = render({s}, PlotBackend::CSV);
+    CHECK(csv.contains("1,nan"));
+    CHECK(textOf(csvManifest(csv).at("matplotlib")).contains("numpy.isfinite"));
+}
+
+TEST_CASE("ROOT gives the points of a 4-d graph with equal w one marker size", "[plotting]") {
+    // Guards against 0 / 0 as the size, which the macro cannot hold
+    for(bool const small_w_large_marker : {true, false}) {
+        GPlotSpec spec = specOf(PlotKind::GRAPH_4D, "s");
+        spec.small_w_large_marker = small_w_large_marker;
+        auto const macro = render(
+            {{.spec = spec, .rows = {{0., 0., 0., 7.}, {1., 1., 1., 7.}, {2., 2., 2., 7.}}}},
+            PlotBackend::ROOT
+        );
+        CHECK_FALSE(macro.contains("nan"));
+        CHECK(occurrences(macro, "SetMarkerSize(1)") == 2); // the third is drawn as the best
+    }
+}
+
+/******************************************************************************/
+
 TEST_CASE("gnuplot writes a dataset's title after its style and options", "[plotting]") {
     Series cloud = labelled(decadesGraph(false, false), "cloud");
     cloud.spec.plot_mode = GraphPlotMode::SCATTER;

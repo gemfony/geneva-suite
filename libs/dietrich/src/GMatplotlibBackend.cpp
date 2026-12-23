@@ -494,6 +494,13 @@ std::string emitMatplotlib(const PlotDocument &document, ScriptData data) {
     // figure. Pads are added individually via fig.add_subplot(rows, cols, idx[, projection='3d']) so a
     // 3-d pad gets an mplot3d Axes while 2-d pads stay flat -- a single plt.subplots() grid cannot mix
     // the two.
+    if(data == ScriptData::EXPORT) {
+        // The export holds every row, the figure only those that can be drawn (see drawable())
+        result << "import numpy" << '\n'
+               << "_data = {k: v[numpy.isfinite(v).all(axis=1)] for k, v in _data.items()"
+                  " if k.startswith(\"series_\")}"
+               << '\n';
+    }
     result << "import matplotlib" << '\n'
            << "matplotlib.use(\"Agg\")" << '\n'
            << "import matplotlib.pyplot as plt" << '\n'

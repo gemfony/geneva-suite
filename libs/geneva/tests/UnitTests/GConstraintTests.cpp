@@ -30,6 +30,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <cmath>
 #include <limits>
 #include <memory>
 #include <string>
@@ -46,6 +47,7 @@
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/individuals/GFunctionIndividual.hpp"
+#include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
 
 namespace Genome = Gem::Geneva::Genome;
 using Gem::Geneva::ConstraintCombinerPolicy;
@@ -89,6 +91,44 @@ public:
 protected:
     double check_(const Genome::GGenome *) const override {
         return -std::numeric_limits<double>::min();
+    }
+};
+
+/** The distance of one double in [-5, 5) from 1, started at -3 */
+class GDistanceFromOne : public Genome::GGenomeT<GDistanceFromOne> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "ConstraintTestsDistanceFromOne";
+
+    GDistanceFromOne() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(1, Genome::Bounds{-5., 5.}).init(-3.);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        double const d = this->parameterValues<double>().front() - 1.;
+        return {d * d};
+    }
+};
+
+/** Holds where the first parameter is not negative; the raw level of a negative one is NaN */
+class GRootExists final
+  : public Gem::Common::GReflectiveInterfaceT<GRootExists, Genome::GConstraint> {
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "ConstraintTestsRootExists";
+
+protected:
+    double check_(const Genome::GGenome *cp) const override {
+        return std::sqrt(cp->parameterValues<double>().front()) / 10.;
     }
 };
 
@@ -275,4 +315,56 @@ TEST_CASE("a constraint violated by a tiny negative level stays violated", "[con
     GBarelyViolated allowed;
     allowed.setAllowNegative(true);
     CHECK_FALSE(allowed.isInvalid(&point, level));
+}
+
+/******************************************************************************/
+
+TEST_CASE("a constraint level of NaN is the worst invalid level", "[constraint]") {
+    // Guards against a NaN level becoming the fitness of a candidate under SIGMOID: every comparison
+    // with it is false, so that a chain started there never left its start
+    constexpr double WORST = std::numeric_limits<double>::max();
+    GDistanceFromOne start;
+    double level = 0.;
+
+    SECTION("alone, with negative values allowed or not, and in a combination") {
+        GRootExists constraint;
+        CHECK_FALSE(constraint.isValid(&start, level));
+        CHECK(level == WORST);
+        constraint.setAllowNegative(true);
+        CHECK(constraint.check(&start) == WORST);
+
+        for(auto const policy :
+            {ConstraintCombinerPolicy::MULTIPLY_INVALID, ConstraintCombinerPolicy::ADD_INVALID}) {
+            GDistanceFromOne combined;
+            combined.settings().constraint_combiner_policy = policy;
+            combined.addConstraint(GSphereConstraint(1.)); // 9: violated as well
+            combined.addConstraint(GRootExists());
+            CHECK(combined.checkConstraints() == WORST);
+        }
+    }
+
+    SECTION("the fitness under SIGMOID is the worst one, for both directions") {
+        for(auto const mode : {Gem::Geneva::MaxMode::MINIMIZE, Gem::Geneva::MaxMode::MAXIMIZE}) {
+            GDistanceFromOne ind;
+            ind.settings().eval_policy = Gem::Geneva::EvaluationPolicy::SIGMOID;
+            ind.settings().max_mode = mode;
+            ind.addConstraint(GRootExists());
+            ind.process();
+            CHECK(ind.transformedFitness() == ind.worstCase());
+        }
+    }
+
+    SECTION("a chain started at such a candidate finds the valid region") {
+        start.settings().eval_policy = Gem::Geneva::EvaluationPolicy::SIGMOID;
+        start.addConstraint(GRootExists());
+        for(int run = 0; run < 3; ++run) {
+            Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealing gsa;
+            gsa.settings().n_chains = 1;
+            gsa.settings().max_iterations = 300;
+            gsa.settings().report_interval = 0;
+            gsa.push_back(start.clone());
+            gsa.optimize();
+            CHECK(gsa.getBestGlobalIndividual<Genome::GGenome>()->isFeasible());
+        }
+    }
 }

@@ -108,6 +108,19 @@ struct PlotDocument {
 [[nodiscard]] PlotDocument documentOf(const GDataLog &log);
 
 /**
+ * @brief A document without the rows and markers that hold NaN or infinity, as a figure is drawn
+ * from it; a warning names each series that loses some.
+ *
+ * No plotting program draws such a point, and most fail on it: its number is no literal of a ROOT
+ * macro or a Python script, a range or a triangulation that holds it is refused, and ROOT paints lines
+ * and areas to a NaN across the canvas. A data export keeps every row.
+ *
+ * @param document The document
+ * @return The document of the points that can be drawn; a line joins the neighbours of one left out
+ */
+[[nodiscard]] PlotDocument drawable(PlotDocument document);
+
+/**
  * @brief The names of the columns of a plot kind, in the order a row holds them
  * @param kind The plot kind
  * @return The names; none for a function, which has no rows

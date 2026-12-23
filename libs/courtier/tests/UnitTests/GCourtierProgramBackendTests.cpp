@@ -36,6 +36,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <cmath>
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
@@ -197,6 +198,20 @@ TEST_CASE(
     CHECK_THAT(batch.failures[1], ContainsSubstring("marked the candidate as invalid"));
     CHECK(batch.failures[2].empty());
     CHECK(batch.results[0] == 5.);
+    CHECK(batch.results[2] == 9.);
+}
+
+TEST_CASE(
+    "courtier(program): a NaN result is that of its item and the others keep theirs",
+    "[courtier][program]"
+) {
+    // Python's json.dump writes NaN, which is no JSON. Guards against one such result making the
+    // document malformed, which fails the whole batch.
+    Batch<double> batch{.parameters = {1., 2., -1., 0., 3., 0.}, .n_items = 3, .dim = 2};
+    evaluateBatch(programConfig("GProgramBackendNaN.json", "--negative-nan"), batch);
+    CHECK(batch.failures == std::vector<std::string>(3));
+    CHECK(batch.results[0] == 5.);
+    CHECK(std::isnan(batch.results[1]));
     CHECK(batch.results[2] == 9.);
 }
 

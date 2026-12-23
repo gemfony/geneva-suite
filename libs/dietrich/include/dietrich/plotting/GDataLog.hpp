@@ -132,7 +132,8 @@ public:
 
     /***************************************************************************/
     /**
-     * @brief The document of the plot as the given backend writes it
+     * @brief The document of the plot as the given backend writes it. A point or marker that holds
+     * NaN or infinity is left out of a picture, with a warning; CSV and NPZ hold every row
      * @param backend The backend (CSV or NPZ: the data, not a picture)
      * @param plot_name The name of the file the document goes to; a ROOT macro that prints
      *        itself names its picture after it

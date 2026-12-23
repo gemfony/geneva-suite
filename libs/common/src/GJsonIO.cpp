@@ -135,11 +135,15 @@ namespace Gem::Common {
  *
  * @param text The JSON text to parse
  * @param context An optional description of the source (used only in the error message)
+ * @param non_finite Whether NaN, Infinity and -Infinity are read as numbers
  * @return The parsed JSON value
  */
-boost::json::value parseJsonString(std::string_view text, std::string_view context) {
+boost::json::value
+parseJsonString(std::string_view text, std::string_view context, NonFiniteNumbers non_finite) {
+    boost::json::parse_options opts = gemParseOptions();
+    opts.allow_infinity_and_nan = non_finite == NonFiniteNumbers::ACCEPT;
     std::error_code ec;
-    boost::json::value result = boost::json::parse(text, ec, {}, gemParseOptions());
+    boost::json::value result = boost::json::parse(text, ec, {}, opts);
     if(ec) {
         throw GException(
             GErrorStreamer() << "Could not parse JSON"

@@ -357,7 +357,7 @@ boost::json::object manifestOf(
     // The backend refuses a figure it does not draw (a function, say) with an exception; the
     // export stays valid without the script and says why.
     try {
-        manifest["matplotlib"] = emitMatplotlib(document, ScriptData::EXPORT);
+        manifest["matplotlib"] = emitMatplotlib(drawable(document), ScriptData::EXPORT);
     }
     catch(const Gem::Common::GException &e) {
         manifest["matplotlib_refused"] = e.what();

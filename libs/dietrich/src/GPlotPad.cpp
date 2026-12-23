@@ -30,13 +30,16 @@
 #include "common/GChecks.hpp"
 #include "common/GCommonHelperFunctionsT.hpp" // narrow()
 #include "common/GEnumerate.hpp"
+#include "common/GLogger.hpp"
 #include "dietrich/plotting/GDataLog.hpp"
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -305,7 +308,11 @@ PadSeries seriesOf(const GPlotSpec &spec, std::vector<std::vector<double>> rows,
         );
     }
     if(sorted) {
-        std::ranges::stable_sort(rows, {}, [](const std::vector<double> &row) {
+        // NaN comes last: an order by < alone would be none with it
+        const auto before = [](double a, double b) {
+            return a < b or (std::isnan(b) and not std::isnan(a));
+        };
+        std::ranges::stable_sort(rows, before, [](const std::vector<double> &row) {
             return row.front();
         });
     }
@@ -524,6 +531,67 @@ PlotDocument documentOf(const GDataLog &log) {
     }
     for(auto &series : pads) {
         document.pads.push_back(padOf(std::move(series)));
+    }
+    return document;
+}
+
+/******************************************************************************/
+namespace {
+
+/**
+ * Removes the rows of a series that hold NaN or infinity.
+ *
+ * @param s The series
+ * @return The number of rows removed
+ */
+std::size_t eraseNonFiniteRows(PadSeries &s) {
+    const std::size_t n = s.columns.empty() ? 0 : s.columns.front().size();
+    std::vector<std::size_t> kept;
+    for(std::size_t row = 0; row < n; ++row) {
+        if(std::ranges::all_of(s.columns, [row](const auto &c) { return std::isfinite(c[row]); })) {
+            kept.push_back(row);
+        }
+    }
+    if(kept.size() < n) {
+        for(std::vector<double> &column : s.columns) {
+            column = kept |
+                     std::views::transform([&column](std::size_t row) { return column[row]; }) |
+                     std::ranges::to<std::vector<double>>();
+        }
+    }
+    return n - kept.size();
+}
+
+/**
+ * Removes the markers of a series that hold NaN or infinity.
+ *
+ * @param s The series
+ * @return The number of markers removed
+ */
+std::size_t eraseNonFiniteMarkers(PadSeries &s) {
+    return std::erase_if(s.spec.markers, [](const PlotMarker &m) {
+        return not(std::isfinite(m.x) and std::isfinite(m.y) and std::isfinite(m.z.value_or(0.)));
+    });
+}
+
+} // anonymous namespace
+
+/******************************************************************************/
+/*
+ * A document without the rows and markers that hold NaN or infinity (see the declaration).
+ */
+PlotDocument drawable(PlotDocument document) {
+    for(PlotPad &pad : document.pads) {
+        for(PadSeries &s : pad.series) {
+            const std::size_t n_rows = eraseNonFiniteRows(s);
+            const std::size_t n_markers = eraseNonFiniteMarkers(s);
+            if(n_rows > 0 or n_markers > 0) {
+                GEM_LOGGER << "The plot \"" << document.canvas.label << "\" leaves out " << n_rows
+                           << " points and " << n_markers << " markers of the series \""
+                           << s.spec.name << "\": they hold NaN or infinity." << '\n'
+                           << GEM_WARNING;
+            }
+        }
     }
     return document;
 }

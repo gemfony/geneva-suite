@@ -46,8 +46,10 @@
 #include <cstdlib>
 #include <filesystem>
 #include <memory>
+#include <ranges>
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "GNeuralNetworkTestData.hpp"
@@ -245,6 +247,30 @@ TEST_CASE("The header of the trained network compiles as C++17", "[individuals][
     const int status = std::system(command.c_str());
     INFO(Gem::Common::loadTextDataFromFile(log));
     CHECK(status == 0);
+    std::filesystem::remove_all(dir);
+}
+
+/******************************************************************************/
+// The header holds the weights of the network, not rounded ones, so that it computes the outputs the
+// fitness was found with.
+TEST_CASE("The header of the trained network holds its weights exactly", "[individuals][nn]") {
+    GNeuralNetworkIndividual ind = makeIndividual();
+    ind.randomInit();
+    const std::filesystem::path dir =
+        Gem::Common::Testing::scratchDirectory("geneva-nn-header-weights");
+    const std::filesystem::path header = dir / "trainedNetwork.hpp";
+    ind.writeTrainedNetwork(header.string());
+
+    const std::string text = Gem::Common::loadTextDataFromFile(header);
+    const std::string start = "const double weights[n_weights] = {";
+    const auto from = text.find(start);
+    REQUIRE(from != std::string::npos);
+    const auto list = std::string_view(text).substr(from + start.size());
+    std::vector<double> weights;
+    for(const auto entry : std::views::split(list.substr(0, list.find('}')), ',')) {
+        weights.push_back(std::stod(std::string(entry.begin(), entry.end())));
+    }
+    CHECK(weights == ind.parameterValues<double>());
     std::filesystem::remove_all(dir);
 }
 
