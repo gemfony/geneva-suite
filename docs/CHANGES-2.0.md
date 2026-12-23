@@ -1336,6 +1336,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
     inverted range of doubles was refused later, by `setGenome()`; equal ends stay a parameter
     fixed at that value), and so does a floating-point range whose width or whose sum of the ends
     exceeds the largest value of the type, such as `B{1e308, 1.7e308}`;
+  - `build()` refuses a parameter without bounds whose start value or init range lies so close to the
+    largest number of its type that a step could pass it (from about half that number); the EA,
+    Nelder-Mead and the swarm evaluated infinity or NaN there;
   - `.separateGroups()` is called before further parameters of the same type are added;
   - `.initRange(lo, hi)` is for bounded parameters and lies inside their bounds. On a parameter
     without bounds it is refused: `add<double>(x).initRange(lo, hi)` is written

@@ -554,7 +554,8 @@ public:
     /***************************************************************************/
     /**
      * @brief Produces the value arrays + an interned, shared adaption layout. A container without
-     * parameters (none of its own and none in the containers it holds) is refused.
+     * parameters (none of its own and none in the containers it holds) is refused, and so is a parameter
+     * without bounds that starts so close to the largest number of its type that a step could pass it.
      * @return A GGenomeData carrying copies of the four channels' start-value arrays plus a
      * std::shared_ptr<const GGenomeLayout> to the freshly interned structural descriptor.
      */
@@ -563,6 +564,8 @@ public:
         GGenomeData g;
         g.doubles_ = startValues(layout_.d, dv_, given_[0]);
         g.floats_ = startValues(layout_.f, fv_, given_[1]);
+        requireRoomToMove(layout_.d, g.doubles_);
+        requireRoomToMove(layout_.f, g.floats_);
         g.int32s_ = startValues(layout_.i, iv_, given_[2]);
         g.bools_.reserve(bv_bool_.size());
         for(bool const v : bv_bool_) {
@@ -609,6 +612,46 @@ private:
             }
         }
         return values;
+    }
+
+    /**
+     * @brief Refuses a parameter without bounds from whose start value, or from an end of whose init
+     * range, a step as wide as the value itself or as the init range passes the largest number of the
+     * type. An algorithm takes such steps, and no bound folds the result back. A fixed parameter may
+     * have any value.
+     * @tparam T double or float
+     * @param ch The channel. @param values The start values of its parameters.
+     */
+    template <std::floating_point T>
+    static void requireRoomToMove(
+        ChannelLayout<T> const &ch,
+        std::type_identity_t<std::vector<T>> const &values
+    ) {
+        for(std::size_t k = 0; k < values.size(); ++k) {
+            if(ch.fold[k] != 0 || ch.active[k] == 0) {
+                continue;
+            }
+            const T width = ngScale<T>(ch, k);
+            for(T const v : {values[k], ch.init_lower[k], ch.init_upper[k]}) {
+                Gem::Common::checkThat(
+                    not std::isfinite(v) || // refused by setGenome(), which says so
+                        (std::isfinite(std::abs(v) + std::max(std::abs(v), width)) &&
+                         (width == T(0) || std::isfinite(v / width))),
+                    "GGenomeBuilder: parameter ",
+                    k,
+                    " of its type has no bounds and starts at ",
+                    v,
+                    " (its start value or an end of its init range), with an init range of the "
+                    "width ",
+                    width,
+                    ". A step of that size, or of the size of the value, passes the largest number "
+                    "of "
+                    "the type, ",
+                    std::numeric_limits<T>::max(),
+                    ". Give the parameter in a larger unit, or give it bounds"
+                );
+            }
+        }
     }
 
     /**

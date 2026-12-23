@@ -156,9 +156,11 @@ deal with the internal coordinate directly; the model only changes how you think
   range, and assigning an out-of-range external value (including exactly `upper`) **throws**. An
   unbounded parameter (`Genome::Unbounded{.init_range = {lo, hi}}`) has no wall — it may roam ℝ; its
   init range is only where a random start is drawn and the mutation scale (e.g. a neural-net weight
-  seeded in `[-10,10]` may reach 200). `.initRange(lo, hi)` narrows the init range of a bounded
-  parameter to a part of its range (a start near a known region, inside a wide wall); on an unbounded
-  parameter it is refused, because the init range already says it.
+  seeded in `[-10,10]` may reach 200). It starts below half the largest number of its type: from a start
+  or an init range beyond that a step could leave the type, and `build()` refuses it. `.initRange(lo,
+  hi)` narrows the init range of a bounded parameter to a part of its range (a start near a known
+  region, inside a wide wall); on an unbounded parameter it is refused, because the init range already
+  says it.
 - **Small values in a wide range are held coarsely.** The genome holds the position in the range, so the
   steps of a parameter have the size of the range's rounding, not of the value's: about 3e-8 of the range
   for a float, 6e-17 for a double. A float in `[0, 1e6)` moves in steps of about 0.03 near 0, and a start of

@@ -522,6 +522,31 @@ TEST_CASE("GGenomeBuilder: misuse of the named forms is refused when it runs", "
         CHECK(ind.parameterValues<double>().front() == Catch::Approx(1.2e308));
     }
 
+    SECTION("a parameter without bounds that starts next to the largest number") {
+        // No bound folds a step back. Guards against algorithms that evaluate infinity or NaN.
+        constexpr double MAX = std::numeric_limits<double>::max();
+        constexpr float FLOAT_MAX = std::numeric_limits<float>::max();
+        auto const refused = ContainsSubstring("passes the largest number of the type");
+        auto const from = [](auto lo, auto hi, auto start) {
+            GGenomeBuilder one;
+            one.add<decltype(start)>(Genome::Unbounded{.init_range = {lo, hi}}).init(start);
+            return one.build();
+        };
+        CHECK_THROWS_WITH(from(-1., 1., MAX), refused);
+        CHECK_THROWS_WITH(from(-1., 1., -MAX), refused);
+        CHECK_THROWS_WITH(from(-1.F, 1.F, FLOAT_MAX), refused);
+        CHECK_THROWS_WITH(from(-MAX / 2., MAX / 2., 0.), refused); // the width beside an end
+        CHECK_THROWS_WITH(from(0., 1e-10, 1e300), refused);        // in units of the width
+        CHECK_NOTHROW(from(-1., 1., MAX / 2.));
+        CHECK_NOTHROW(from(-1.F, 1.F, -FLOAT_MAX / 2.F));
+        CHECK_NOTHROW(from(-MAX / 8., MAX / 8., 0.));
+
+        // One that no algorithm moves, and one whose steps are folded back
+        b.add<double>(Genome::Unbounded{.init_range = {-1., 1.}}).init(MAX).fixed();
+        b.add<double>(Genome::Bounds{0., MAX}).init(MAX / 1.5);
+        CHECK_NOTHROW(b.build());
+    }
+
     SECTION("a start vector of another size") {
         auto handle = b.add<double>(3, Genome::Bounds{-5., 5.});
         CHECK_THROWS_WITH(
