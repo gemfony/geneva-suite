@@ -10,8 +10,12 @@ evaluated then undergoes a short optimization of its own, an evolutionary
 algorithm configured in config/GPostEvolutionaryAlgorithm.json (10
 iterations, in the configuration shipped with this example), which may
 improve it before it returns. allowPostProcessingFor("ea") restricts the
-post-processing to runs of the evolutionary algorithm. The post-processor is
-serializable, so it travels with its individual to a client.
+post-processing to runs of the evolutionary algorithm. Conjugate gradient
+descent (cgd), Nelder-Mead (nm), the error estimation (errors) and the
+parameter scan (ps) cannot work with changed individuals: a run of one of them
+is refused if the post-processor is allowed for it by name, and with "all" the
+post-processor does not run under them. The post-processor is serializable, so
+it travels with its individual to a client.
 
 In a networked run this is a distributed local optimization: each client
 improves the individuals it evaluates by an optimization of its own and

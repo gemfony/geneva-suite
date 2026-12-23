@@ -216,14 +216,15 @@ void deliverLatePayloadOnly(consumer_type &consumer, Courtier::CORRELATION_ID_TY
  * for each victim is kept, as a slow worker would keep it, and returned unprocessed in the order
  * of @p victims; checking it in later is a late return of a slot that had not returned when its
  * batch ended. In the first dispatch round the batch_id is 0, so a victim slot's correlation id
- * is simply its slot index.
+ * is simply its slot index. @p content_may_change is the submission's demand on its items.
  */
 template <typename consumer_type>
 std::vector<std::unique_ptr<typename consumer_type::item_type>> runAbandoningForever(
     consumer_type &consumer,
     std::vector<std::unique_ptr<typename consumer_type::item_type>> &batch,
     const std::vector<std::size_t> &victims,
-    const Courtier::SUBMISSION_UUID_TYPE &submitter = {0, 0}
+    const Courtier::SUBMISSION_UUID_TYPE &submitter = {0, 0},
+    bool content_may_change = true
 ) {
     using batch_item_ptr = std::unique_ptr<typename consumer_type::item_type>;
     std::vector<batch_item_ptr> slow(victims.size());
@@ -234,6 +235,7 @@ std::vector<std::unique_ptr<typename consumer_type::item_type>> runAbandoningFor
         policy.min_returned_share =
             static_cast<double>(batch.size() - victims.size()) / static_cast<double>(batch.size());
         policy.submitter = submitter;
+        policy.content_may_change = content_may_change;
         consumer.processBatch(std::span<batch_item_ptr>(batch.data(), batch.size()), policy);
         finished.store(true);
     });
@@ -895,6 +897,36 @@ TEST_CASE(
     CHECK(reaped[0]->get_stored_number() == 2);  // FIFO / arrival order preserved
     CHECK(reaped[1]->get_stored_number() == 1);
     CHECK(consumer.getLateReturns(ANONYMOUS).empty()); // a second drain yields nothing
+}
+
+// Guards against a late return that still carries the demand of the submission it belonged to: a later
+// submitter that allows its items to change would find it refused.
+TEST_CASE(
+    "courtier(late): a late return is handed over without the demand of its submission",
+    "[courtier][latereturn][content]"
+) {
+    GSimNetConsumer consumer;
+    keepLateReturns(consumer, /*capacity_factor*/ 2);
+
+    // The demand ends for the items of the batch, those that did not come back included; the copies
+    // that are still out keep it
+    auto batch = makeBatch(4);
+    auto slow = runAbandoningForever(consumer, batch, /*victims*/ {2, 3}, ANONYMOUS, false);
+    REQUIRE(slow[0]);
+    CHECK_FALSE(contentMayChange(*slow[0]));
+    for(auto const &item : batch) {
+        CHECK(contentMayChange(*item));
+    }
+
+    // One returns whole, of the other only the outcome, which is applied to the retained original
+    auto const second = slow[1]->correlationId();
+    slow[0]->process();
+    consumer.checkin(std::move(slow[0]));
+    deliverLatePayloadOnly(consumer, second);
+    auto const late = consumer.getLateReturns(ANONYMOUS);
+    REQUIRE(late.size() == 2);
+    CHECK(contentMayChange(*late[0]));
+    CHECK(contentMayChange(*late[1]));
 }
 
 TEST_CASE(

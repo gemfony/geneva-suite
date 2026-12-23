@@ -140,12 +140,12 @@ struct GWireProtocolT<Gem::Geneva::Genome::GGenome> {
      *
      * An evaluation reads the genome and does not change it; only a pre- or a post-processor may (a
      * post-processor that refines the individual by an optimization of its own replaces its
-     * parameters). An individual whose processing left its parameter values and its layout as they
-     * were -- the overwhelmingly common case -- answers with an `EVALUATION`: the two computed
-     * outputs, nothing else. One whose processing changed them goes back whole, as
-     * `EVALUATED_AND_MODIFIED`. Without a pre- or post-processor nothing is compared, so the common
-     * case costs no more than the results. The choice is a message type, not a flag inside a
-     * payload.
+     * parameters). An individual whose processing wrote neither a parameter value nor the layout --
+     * the overwhelmingly common case -- answers with an `EVALUATION`: the two computed outputs,
+     * nothing else. One whose processing wrote one goes back whole, as `EVALUATED_AND_MODIFIED`, also
+     * if the values written are those it had. The functions that write record it
+     * (GProcessable::beforeContentChange_()); nothing is compared. The choice is a message type, not a
+     * flag inside a payload.
      *
      * @param item The processed individual
      * @param tag Receives the GenevaCommand describing the return
@@ -157,7 +157,7 @@ struct GWireProtocolT<Gem::Geneva::Genome::GGenome> {
         std::uint32_t &tag,
         payload_type &payload
     ) {
-        if(item.changedInProcessing_()) {
+        if(contentChanged(item)) {
             tag = static_cast<std::uint32_t>(
                 Gem::Geneva::Genome::GenevaCommand::EVALUATED_AND_MODIFIED
             );

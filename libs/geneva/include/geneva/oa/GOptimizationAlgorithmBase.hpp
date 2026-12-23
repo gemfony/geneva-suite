@@ -1033,6 +1033,20 @@ protected:
     }
 
     /**
+     * @brief Whether this algorithm takes the value of an item for that of the point it submitted (a
+     * gradient descent, a simplex, a scan), so that no pre- or post-processor may change the
+     * individuals it submits (GSubmissionPolicy::content_may_change of its submissions, whatever the
+     * settings say). A post-processor that is allowed for this algorithm by name
+     * (GPostProcessorBaseT::allowPostProcessingFor()) is refused at the start of the run; one allowed
+     * for all algorithms does not run under it. An evaluation whose pre-processor tries to change the
+     * individual fails. Default: false.
+     * @return true if its items may not change
+     */
+    [[nodiscard]] virtual bool demandsUnchangedItems_() const {
+        return false;
+    }
+
+    /**
      * @brief Whether this algorithm leaves a slot without an evaluated individual as a gap instead
      * of filling it with a copy of an evaluated one (settleOutcome_()): a parameter scan, whose
      * results must hold each point once and as it was evaluated. Such an algorithm takes the gaps

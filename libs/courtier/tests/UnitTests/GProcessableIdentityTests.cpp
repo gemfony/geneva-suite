@@ -250,6 +250,60 @@ TEST_CASE(
 
 /******************************************************************************/
 /**
+ * The submitter's demand that the content of an item may not change (setContentMayChange()) goes with
+ * every copy a consumer makes of the item, and with the item on the wire. It is not taken over from an
+ * absorbed return, and an item in processing keeps its own: loading another item into it is
+ * refused, and its copies are free.
+ */
+TEST_CASE(
+    "GProcessable demand: on copies and on the wire but not on a copy made in processing",
+    "[proc][id][content]"
+) {
+    using Gem::Tests::GTwoResultItem;
+    GTwoResultItem a;
+    CHECK(contentMayChange(a));
+    setContentMayChange(a, false);
+
+    GTwoResultItem const copy(a);
+    CHECK_FALSE(contentMayChange(copy));
+    GTwoResultItem assigned;
+    assigned = a;
+    CHECK_FALSE(contentMayChange(assigned));
+
+    Gem::Weft::GBinaryOArchive oa;
+    oa &Gem::Weft::makeNvp("item", a);
+    GTwoResultItem restored;
+    {
+        Gem::Weft::GBinaryIArchive ia(oa.str());
+        ia &Gem::Weft::makeNvp("item", restored);
+    }
+    CHECK_FALSE(contentMayChange(restored));
+
+    // An absorbed return leaves the demand of the slot
+    a.absorbResultsFrom(GTwoResultItem());
+    CHECK_FALSE(contentMayChange(a));
+
+    // In processing: between its two halves
+    a.mark_as_due_for_processing();
+    a.beginProcessing();
+    GTwoResultItem const made_in_processing(a);
+    CHECK(contentMayChange(made_in_processing));
+    CHECK_THROWS_AS(a = restored, Gem::Common::GException);
+    Gem::Weft::GBinaryIArchive again(oa.str());
+    CHECK_THROWS_AS(again & Gem::Weft::makeNvp("item", a), Gem::Common::GException);
+    setContentMayChange(a, true); // has no effect now
+    CHECK_FALSE(contentMayChange(a));
+
+    // A moved item stays begun, and under its demand
+    GTwoResultItem moved(std::move(a));
+    CHECK_THROWS_AS(moved = restored, Gem::Common::GException);
+    CHECK_NOTHROW(moved.completeProcessing({1., 2.}));
+    CHECK_NOTHROW(moved = restored);
+    CHECK_FALSE(contentChanged(moved));
+}
+
+/******************************************************************************/
+/**
  * The typed half of a work item (GTypedProcessableT) survives a serialized round trip in both codecs:
  * the results, the processing status, both vetoes and the registered post-processor. The JSON form
  * keeps the typed half as one nested object below the item's own base tag.

@@ -1686,6 +1686,7 @@ Gem::Courtier::GBatchOutcome GOptimizationAlgorithmBase::workOn(
     Gem::Courtier::GSubmissionPolicy policy = this->submissionPolicy_();
     policy.submitter = submitter_;
     policy.wait_end = this->waitEnd_();
+    policy.content_may_change = not this->demandsUnchangedItems_();
     Gem::Courtier::GBatchOutcome outcome = consumer->processBatch(sp, policy);
     this->settleOutcome_(work_items, start, outcome, due);
     return outcome;
@@ -1886,10 +1887,14 @@ GOptimizationAlgorithmBase::getBestIterationIndividuals_() const {
 
 /******************************************************************************/
 /**
- * @brief Allows to set the personality type of the individuals
+ * @brief Allows to set the personality type of the individuals, and decides whether their
+ * post-processor may run under this algorithm
+ * @throws GException if a post-processor is allowed by name for this algorithm and the algorithm's
+ *         individuals may not change (demandsUnchangedItems_())
  */
 void GOptimizationAlgorithmBase::setIndividualPersonalities() {
     const std::string oa_mnemonic = this->algorithmMnemonic();
+    bool not_run_said = false; // one line per run
     for(auto const &ind : population_) {
         // The rich personality OBJECT is OA scratch -- it rides on the individual itself. Each individual
         // gets its own (getPersonalityTraits_() returns a fresh instance per call). On a checkpoint resume,
@@ -1907,8 +1912,30 @@ void GOptimizationAlgorithmBase::setIndividualPersonalities() {
         if(pp) {
             const auto post_processor =
                 std::dynamic_pointer_cast<GPostProcessorBaseT<Genome::GGenome>>(pp);
-            const bool eligible =
+            bool eligible =
                 post_processor and post_processor->postProcessingAllowedFor(oa_mnemonic);
+            if(eligible and this->demandsUnchangedItems_()) {
+                Gem::Common::checkThat(
+                    not post_processor->postProcessingNames(oa_mnemonic),
+                    "The post-processor ",
+                    post_processor->name(),
+                    " is allowed for the algorithm ",
+                    oa_mnemonic,
+                    " (allowPostProcessingFor()), which cannot work with individuals that a "
+                    "post-processor changes: it takes each value for that of the point it "
+                    "submitted. "
+                    "Allow the post-processor for other algorithms only."
+                );
+                eligible = false;
+                if(not not_run_said) {
+                    not_run_said = true;
+                    GEM_LOGGER << "The post-processor " << post_processor->name()
+                               << ", allowed for all algorithms, does not run under the algorithm "
+                               << oa_mnemonic
+                               << ", which cannot work with individuals that it changes" << '\n'
+                               << GEM_LOGGING;
+                }
+            }
             ind->vetoPostProcessing(not eligible);
         }
     }

@@ -278,8 +278,7 @@ public:
     std::vector<item_ptr>
     getLateReturns(const Gem::Courtier::SUBMISSION_UUID_TYPE &submitter) override {
         std::scoped_lock const lk(mtx_);
-        const auto it = late_stores_.find(submitter);
-        return it == late_stores_.end() ? std::vector<item_ptr>{} : it->second.store.drainParked();
+        return this->takeLateReturns_locked(submitter);
     }
 
     /**
@@ -314,8 +313,7 @@ public:
                 );
             }
         }
-        const auto it = late_stores_.find(policy.submitter);
-        return it == late_stores_.end() ? std::vector<item_ptr>{} : it->second.store.drainParked();
+        return this->takeLateReturns_locked(policy.submitter);
     }
 
     /**
@@ -1162,6 +1160,25 @@ private:
         // submitter may wait for it (awaitLateReturns())
         recordLateDrop_locked(late->store.park(std::move(p)));
         late_returns_cv_.notify_all();
+    }
+
+    /**
+     * @brief Takes the late returns kept for @p submitter out of its store, each without the demand
+     * of its submission (setContentMayChange()). Caller holds mtx_.
+     * @param submitter The submitter
+     * @return Its late returns, in the order they arrived
+     */
+    std::vector<item_ptr>
+    takeLateReturns_locked(const Gem::Courtier::SUBMISSION_UUID_TYPE &submitter) {
+        const auto it = late_stores_.find(submitter);
+        if(it == late_stores_.end()) {
+            return {};
+        }
+        std::vector<item_ptr> late = it->second.store.drainParked();
+        for(const item_ptr &item : late) {
+            setContentMayChange(*item, true);
+        }
+        return late;
     }
 
     /**

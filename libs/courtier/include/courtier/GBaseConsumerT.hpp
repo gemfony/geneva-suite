@@ -57,6 +57,7 @@
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
+#include "common/GScopeExitT.hpp"
 #include "common/concurrency/GBackoff.hpp" // the intervals of the lines about a running batch
 #include "common/record/GRecorder.hpp"     // the end-of-run report (recordEndOfRun())
 #include "courtier/GCourtierEnums.hpp"     // ProcessingStatus
@@ -100,7 +101,8 @@ public:
      * @brief Hands back (transfers ownership of) the late returns the consumer kept for
      * @p submitter -- results that came back after their batch had closed, kept when the
      * submitter's policy says so (GSubmissionPolicy::keep_late_returns) -- and forgets them.
-     * Nobody takes another submitter's late returns. Default: none; local consumers never close a
+     * Nobody takes another submitter's late returns, and none carries the demand of the submission it
+     * belonged to (setContentMayChange()). Default: none; local consumers never close a
      * batch early. Networked consumers override this (GNetworkedConsumerT).
      * @param submitter The submitter (GSubmissionPolicy::submitter)
      * @return Its late returns (ownership transferred); empty if the consumer keeps none
@@ -225,7 +227,11 @@ public:
      * by the policy, see GNetworkedConsumerT) is "outstanding". When the producer's wait end
      * (policy.wait_end: a stop request, a deadline, a termination file) is reached, the call
      * returns after the round that saw it: nothing is retried, the slots not evaluated yet are
-     * outstanding, and the outcome says so (GBatchOutcome::wait_ended). A slot that holds no evaluated item when the call returns keeps its item,
+     * outstanding, and the outcome says so (GBatchOutcome::wait_ended).
+     *
+     * For the time of the call every item carries whether its content may change while it is
+     * processed (policy.content_may_change, setContentMayChange()); no item keeps a demand
+     * afterwards. A slot that holds no evaluated item when the call returns keeps its item,
      * left with the error it reported or, if outstanding, out of processing (UNPROCESSED); the
      * submitter decides what happens to it. The consumer never ends the program.
      *
@@ -262,6 +268,14 @@ public:
                 );
             }
         }
+        // The demand on the content belongs to this submission: it goes with it, however it ends
+        const Gem::Common::GScopeExitT demand_ends([items] {
+            for(const item_ptr &item : items) {
+                if(item) {
+                    setContentMayChange(*item, true);
+                }
+            }
+        });
         // A substitute of an earlier submission is one no longer. Setting DO_PROCESS again forgets a
         // processing begun in an earlier submission that did not end.
         std::vector<bool> pending(n, false);
@@ -270,6 +284,7 @@ public:
                 continue;
             }
             markAsSubstitute(*item, false);
+            setContentMayChange(*item, policy.content_may_change);
             if(item->is_due_for_processing()) {
                 item->set_processing_status(ProcessingStatus::DO_PROCESS);
                 pending[static_cast<std::size_t>(pos)] = true;
