@@ -47,6 +47,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <iterator>
 #include <limits>
 #include <locale>
 #include <optional>
@@ -2437,6 +2438,76 @@ TEST_CASE("a point or marker that holds NaN or infinity is left out of a picture
         };
         CHECK(sorted({3., bad, 1., 2.}) == sorted({3., 1., 2.}));
     }
+}
+
+TEST_CASE("a series that lost its points to NaN is left out of the picture", "[plotting]") {
+    // Guards against a script that its tool refuses, or a figure that is not written at all, because
+    // no row of a series could be drawn: every value is NaN when a quantity could never be computed
+    constexpr double QUIET_NAN = std::numeric_limits<double>::quiet_NaN();
+    auto const backend = GENERATE(
+        PlotBackend::ROOT,
+        PlotBackend::GNUPLOT,
+        PlotBackend::MATPLOTLIB,
+        PlotBackend::OCTAVE
+    );
+    GPlotSpec surface = specOf(PlotKind::GRAPH_3D);
+    surface.projection = SurfaceProjection::FLOOR;
+    auto const [spec, n_columns, n_left] = GENERATE_COPY(
+        std::tuple{specOf(PlotKind::GRAPH_2D), 2UZ, 0UZ},
+        std::tuple{specOf(PlotKind::GRAPH_2D_ERR), 4UZ, 0UZ},
+        std::tuple{specOf(PlotKind::GRAPH_3D), 3UZ, 0UZ},
+        std::tuple{surface, 3UZ, 2UZ},
+        std::tuple{specOf(PlotKind::GRAPH_4D), 4UZ, 1UZ},
+        std::tuple{histogramOf(PlotKind::HIST_1D, 5), 1UZ, 0UZ},
+        std::tuple{histogramOf(PlotKind::HIST_2D, 5), 2UZ, 0UZ}
+    );
+    bool const histogram = spec.kind == PlotKind::HIST_1D or spec.kind == PlotKind::HIST_2D;
+    CAPTURE(backend, spec.kind);
+    auto const rows = [n = n_columns](std::size_t n_rows, double first) {
+        std::vector<std::vector<double>> r;
+        r.reserve(n_rows);
+        for(std::size_t i = 0; i < n_rows; ++i) {
+            r.emplace_back(n, first + static_cast<double>(i));
+        }
+        return r;
+    };
+    Series lost{.spec = spec, .rows = rows(4, QUIET_NAN)};
+    lost.spec.name = "lost";
+    lost.spec.x_label = "the x of the pad";
+    // Too few rows for the kind are lost as well
+    std::ranges::copy(rows(n_left, 1.), std::back_inserter(lost.rows));
+
+    // Alone in its pad: a frame with the pad's title, which says so
+    auto const alone = render({lost}, backend);
+    CHECK(alone.contains("no point to draw"));
+    CHECK(alone.contains("lost"));
+    CHECK(alone.contains("the x of the pad"));
+    CHECK_FALSE(alone.contains("nan"));
+
+    // Before another one: the pad is that of the other one, with the labels of the first
+    if(not histogram or backend != PlotBackend::GNUPLOT) {
+        Series kept{.spec = spec, .rows = rows(5, 1.)};
+        kept.spec.projection.reset(); // an overlay is no surface
+        kept.spec.name = "kept";
+        auto const with = render({lost, kept}, backend);
+        kept.spec.x_label = lost.spec.x_label;
+        CHECK(with == render({kept}, backend));
+    }
+}
+
+TEST_CASE("the script of a data export reads the arrays of the series it draws", "[plotting]") {
+    // The first series holds no point that can be drawn, so the script begins with the second one.
+    // Guards against arrays counted by the series drawn, which gives every later one the data of another
+    Series const lost{
+        .spec = specOf(PlotKind::GRAPH_2D, "lost"),
+        .rows = {{std::numeric_limits<double>::quiet_NaN(), 0.}}
+    };
+    Series const kept{.spec = specOf(PlotKind::GRAPH_2D, "kept"), .rows = {{0., 1.}, {1., 2.}}};
+    auto const csv = logOf("export", 2, 1, {{lost, kept}, {kept}}).plot(PlotBackend::CSV);
+    auto const script = textOf(csvManifest(csv).at("matplotlib"));
+    CHECK_FALSE(script.contains("series_0"));
+    CHECK(script.contains("series_1"));
+    CHECK(script.contains("series_2"));
 }
 
 TEST_CASE("a data export holds NaN and infinity and its script leaves them out", "[plotting]") {

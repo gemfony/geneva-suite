@@ -143,11 +143,14 @@ void appendUndrawable(GDataLog &log) {
         if(log.rows(id).empty() or log.spec(id).kind == PlotKind::HIST_1I) {
             continue;
         }
-        std::vector<double> row = log.rows(id).front();
-        row.back() = std::numeric_limits<double>::quiet_NaN();
-        log.append(id, row);
-        row.back() = std::numeric_limits<double>::infinity();
-        log.append(id, row);
+        for(const double bad :
+            {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity()}) {
+            // The first row with its last value replaced
+            std::vector<double> row = log.rows(id).front();
+            row.pop_back();
+            row.push_back(bad);
+            log.append(id, row);
+        }
     }
 }
 
