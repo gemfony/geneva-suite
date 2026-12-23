@@ -772,6 +772,20 @@ containerSubtreeIn(const std::vector<ContainerStructure> &tree, std::uint32_t id
 using LayoutId = Gem::Common::Concurrency::GContentId128;
 
 /******************************************************************************/
+namespace Detail {
+/**
+ * @brief The id of a label: its position in the list of a genome's labels
+ * @param labels The labels
+ * @param name The label looked for
+ * @return Its id, or -1 if the list does not hold it
+ */
+inline std::int32_t labelIdIn(const std::vector<std::string> &labels, std::string_view name) {
+    const auto it = std::ranges::find(labels, name);
+    return it == labels.end() ? -1 : static_cast<std::int32_t>(it - labels.begin());
+}
+} /* namespace Detail */
+
+/******************************************************************************/
 /**
  * The shared, immutable per-type structural descriptor of a flat genome (DM §2 metadata). It holds
  * one ChannelLayout per supported value type. A single layout is built once (by GGenomeBuilder, and
@@ -938,12 +952,7 @@ public:
      * @return The id (index into `labels`) of the string, or -1 if it is not present.
      */
     std::int32_t labelId(std::string_view name) const {
-        for(std::size_t k = 0; k < labels.size(); ++k) {
-            if(labels[k] == name) {
-                return static_cast<std::int32_t>(k);
-            }
-        }
-        return -1;
+        return Detail::labelIdIn(labels, name);
     }
 
     /**

@@ -902,12 +902,7 @@ public:
      * @return The label's zero-based id, or -1 if the label is not present
      */
     [[nodiscard]] std::int32_t labelId(const std::string &name) const {
-        for(std::size_t k = 0; k < labels_.size(); ++k) {
-            if(labels_[k] == name) {
-                return static_cast<std::int32_t>(k);
-            }
-        }
-        return -1;
+        return Genome::Detail::labelIdIn(labels_, name);
     }
 
     /**
