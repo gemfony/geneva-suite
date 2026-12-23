@@ -1237,6 +1237,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void 
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void endRunIfAsked_(const std::string&) const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void keepEvaluatedIndividuals_()
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void markIteration()
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void redrawSlots_(std::span<std::unique_ptr<Genome::GGenome>>, const Gem::Courtier::GBatchOutcome&) const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void resetStallCounter()
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void resizePopulation_(std::size_t, SlotFill)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void setConfiguredPopulationSize(std::size_t)

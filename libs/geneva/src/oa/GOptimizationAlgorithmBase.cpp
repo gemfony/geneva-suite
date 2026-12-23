@@ -1436,6 +1436,25 @@ void GOptimizationAlgorithmBase::fillSlot_(
 
 /******************************************************************************/
 /**
+ * Draws the individuals of the unresolved slots anew (see the header).
+ */
+void GOptimizationAlgorithmBase::redrawSlots_(
+    std::span<std::unique_ptr<Genome::GGenome>> items,
+    const Gem::Courtier::GBatchOutcome &outcome
+) const {
+    std::size_t n_drawn = 0;
+    for(auto const &[item, slot] : std::views::zip(items, outcome.slots)) {
+        if(slot.unresolved() && item->randomInit(ActivityMode::ADAPTED)) {
+            ++n_drawn;
+        }
+    }
+    GEM_LOGGER << n_drawn << " of " << items.size() << " start points of the algorithm "
+               << this->algorithmMnemonic() << " have no result; they are drawn anew" << '\n'
+               << GEM_WARNING;
+}
+
+/******************************************************************************/
+/**
  * The default repair (see the header): copies of the individuals evaluated in this submission, taken
  * in turn, so that the slots without a result do not all hold copies of one individual. An
  * individual that was not due (a current state, a vertex) kept the result of an earlier

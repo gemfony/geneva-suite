@@ -344,8 +344,8 @@ private:
     /** @brief Samples lambda offspring from the current distribution into the population */
     void sampleOffspring();
     /**
-     * @brief Returns the indices of the population sorted best-first for selection, the
-     * substitutes last
+     * @brief Returns the indices of the population sorted best-first for selection, the slots
+     * whose evaluation failed (they hold copies, see repairSlots_()) last
      */
     std::vector<std::size_t> rankPopulation() const;
     /**
@@ -387,6 +387,9 @@ private:
     double c_mu_ = 0.;            ///< transient: rank-mu covariance learning rate
     double chi_n_ = 0.;           ///< transient: expectation of ||N(0,I)||
     std::vector<double> weights_; ///< transient: positive recombination weights (length mu), sum 1
+
+    /// transient: the outcome of the iteration's submission, which says whose slots were filled
+    Gem::Courtier::GBatchOutcome outcome_;
 
     settings_type settings_; ///< The settings of this algorithm
 };

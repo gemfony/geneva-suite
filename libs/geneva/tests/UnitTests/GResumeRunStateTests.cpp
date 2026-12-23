@@ -44,15 +44,19 @@
 #include <memory>
 #include <optional>
 #include <random>
+#include <set>
 #include <string>
 #include <tuple>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include <boost/json.hpp>
 
 #include "GAdaptionFiles.hpp"
+#include "GPositionInjector.hpp"
 #include "common/GCommonEnums.hpp"
+#include "common/GScopeExitT.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "geneva/GFaultInjector.hpp"
 #include "geneva/individuals/GLineFitIndividual.hpp"
@@ -374,6 +378,31 @@ oa_type oneMoreIteration(
 }
 
 /**
+ * @brief Resumes an algorithm from a checkpoint for one iteration in which the evaluations of the
+ * individuals at some positions fail.
+ * @param cp The checkpoint
+ * @param positions The positions
+ * @return The algorithm after the iteration
+ */
+template <typename oa_type>
+oa_type iterationWithFailures(Fs::path const &cp, std::set<std::size_t> positions) {
+    oa_type alg;
+    alg.loadCheckpoint(cp);
+    alg.settings().checkpoint_interval = 0;
+    alg.settings().report_interval = 0;
+    alg.settings().max_iterations = alg.iteration() + 2; // one iteration
+    auto injector =
+        std::make_unique<Gem::Tests::GPositionInjector>(std::move(positions), alg.iteration() + 1);
+    auto *const watch = injector.get();
+    Gem::Geneva::GFaultInjectorRegistry::set(std::move(injector));
+    Gem::Common::GScopeExitT const cleared([] { Gem::Geneva::GFaultInjectorRegistry::clear(); });
+    alg.optimize(alg.iteration() + 1);
+    CHECK(watch->allFailed()); // the case was really met
+    CHECK_FALSE(alg.earlyEnd().has_value());
+    return alg;
+}
+
+/**
  * @brief The floating point parameters of every individual of an algorithm.
  * @param alg The algorithm
  * @return One vector per individual
@@ -443,6 +472,45 @@ TEST_CASE("A resumed Standard PSO 2011 goes on with its velocities and bests", "
     CHECK(numbers(started, "personal_best_fitness_") == std::vector<double>(5, UNSET));
     CHECK(numbers(started, "global_best_fitness_") == std::vector<double>{UNSET});
     CHECK(member(started, "velocities_") != member(run, "velocities_"));
+}
+
+/******************************************************************************/
+
+TEST_CASE("sep-CMA-ES keeps its distribution without mu evaluated offspring", "[oa][repair]") {
+    // The update of the distribution needs mu different samples. Guards against one made from
+    // copies, which pulls the mean to the copied point and shrinks the variances.
+    OA::GSepCmaEvolutionStrategy run;
+    run.settings().lambda = 6;
+    run.settings().mu = 3;
+    auto const cp = runToCheckpoint(run);
+    auto const keys = {"m_", "sigma_", "C_", "p_sigma_", "p_c_"};
+
+    auto const two = iterationWithFailures<OA::GSepCmaEvolutionStrategy>(cp, {0, 1, 3, 5});
+    for(auto const *key : keys) {
+        INFO(key);
+        CHECK(member(two, key) == member(run, key));
+    }
+    auto const three = iterationWithFailures<OA::GSepCmaEvolutionStrategy>(cp, {0, 1, 3});
+    Fs::remove_all(cp.parent_path());
+    for(auto const *key : keys) {
+        INFO(key);
+        CHECK(member(three, key) != member(run, key));
+    }
+}
+
+TEST_CASE("the archive of ACOR takes no copy for a failed ant", "[oa][repair]") {
+    // Guards against a point that enters the archive once for each failed ant whose slot holds a
+    // copy of it, which narrows the kernels the next ants are sampled from
+    OA::GAntColonyOptimization run;
+    run.settings().archive_size = 8;
+    run.settings().n_ants = 6;
+    auto const cp = runToCheckpoint(run);
+    auto const after = iterationWithFailures<OA::GAntColonyOptimization>(cp, {0, 1, 2, 3, 4});
+    Fs::remove_all(cp.parent_path());
+
+    auto const fitness = numbersNamed(after, "archive_", "fitness");
+    CHECK(fitness.size() == 8);
+    CHECK(std::set<double>(fitness.begin(), fitness.end()).size() == 8);
 }
 
 /******************************************************************************/

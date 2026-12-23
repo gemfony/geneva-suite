@@ -78,7 +78,6 @@
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GMonitorBase.hpp"
 #include "geneva/oa/GNelderMead.hpp"
-#include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
 #include "geneva/oa/GStandardPSO2011.hpp"
 #include "geneva/oa/GSwarmAlgorithm.hpp"
@@ -87,6 +86,7 @@
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE
 
 #include "GOptimizationAlgorithmBaseTestAccess.hpp" // isParent()
+#include "GPositionInjector.hpp"
 
 using namespace Gem::Geneva;
 using namespace Gem::Geneva::Genome;
@@ -174,40 +174,6 @@ private:
     std::size_t neighborhood_;
     std::uint32_t iteration_;
     std::atomic<std::size_t> n_failed_{0};
-};
-
-/**
- * @brief An injector that fails, in one iteration, the first evaluation of the individual at each of
- * the given positions of the population.
- */
-class GPositionInjector : public GFaultInjector {
-public:
-    GPositionInjector(std::set<std::size_t> positions, std::uint32_t iteration)
-      : positions_(std::move(positions))
-      , iteration_(iteration) {
-    }
-    Fault evaluate(const GGenome &item, Gem::Hap::GRandomBase & /*gr*/) override {
-        const auto traits = std::dynamic_pointer_cast<
-            Gem::Geneva::OptimizationAlgorithms::GPositionPersonalityTraits>(
-            item.scratch().personalityRef()
-        );
-        if(not traits || item.assignedIteration() != iteration_) {
-            return Fault::NONE;
-        }
-        const std::scoped_lock lock(mutex_);
-        return positions_.erase(traits->populationPosition()) != 0 ? Fault::FLAG_ERROR
-                                                                   : Fault::NONE;
-    }
-    /** @return Whether every failure was injected */
-    [[nodiscard]] bool allFailed() {
-        const std::scoped_lock lock(mutex_);
-        return positions_.empty();
-    }
-
-private:
-    std::mutex mutex_; ///< Guards positions_
-    std::set<std::size_t> positions_;
-    std::uint32_t iteration_;
 };
 
 /** @brief Records the parameters of the whole population after each iteration. */
@@ -884,6 +850,32 @@ namespace {
 const std::vector<std::string>
     POPULATION_ALGORITHMS{"ea", "meta-ea", "swarm", "spso2011", "sepcma", "acor", "gsa"};
 } // namespace
+
+/******************************************************************************/
+TEST_CASE(
+    "a failed start point is drawn anew and evaluated in the same iteration",
+    "[faultinj][oa][repair]"
+) {
+    // One of the 8 start points fails. Guards against two that start at one point, and against one
+    // that is drawn anew but evaluated an iteration later or not counted.
+    for(const std::string name : {"acor"}) {
+        CAPTURE(name);
+        auto injector = std::make_unique<GPositionInjector>(std::set<std::size_t>{3}, 0);
+        GPositionInjector *const watch = injector.get();
+        auto const injected = installedInjector(std::move(injector));
+        GFIFailingSphere::plan(0, 0, GFIFailingSphere::Failure::EXCEPTION);
+        auto const recorder = std::make_shared<GPopulationRecorder>();
+        const auto alg = shortRun(name, 1);
+        alg->settings().report_interval = 1;
+        alg->registerMonitor(recorder);
+        CHECK_NOTHROW(alg->optimize());
+        CHECK(watch->allFailed()); // the case was really met
+        CHECK(alg->nEvaluations() == 9);
+        REQUIRE(recorder->iterations.size() == 1);
+        auto const &start = recorder->iterations.front();
+        CHECK(std::set<std::vector<double>>(start.begin(), start.end()).size() == 8);
+    }
+}
 
 /******************************************************************************/
 TEST_CASE(

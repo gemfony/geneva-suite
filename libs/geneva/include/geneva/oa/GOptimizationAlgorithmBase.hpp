@@ -983,6 +983,17 @@ protected:
     static void fillSlot_(std::unique_ptr<Genome::GGenome> &slot, const Genome::GGenome &source);
 
     /**
+     * @brief Draws the individuals of the unresolved slots anew, inside their initialization ranges,
+     * which marks them due (repairSlots_(), while more rounds follow): for start points, whose
+     * place no other point can take. The log says how many. An algorithm that redraws only some of
+     * its slots calls randomInit() itself.
+     */
+    void redrawSlots_(
+        std::span<std::unique_ptr<Genome::GGenome>> items,
+        const Gem::Courtier::GBatchOutcome &outcome
+    ) const;
+
+    /**
      * @brief Whether a halt criterion ended the wait for a submission (a stop request, the
      * termination file, max_duration): the run then halts after the iteration, and a slot without a
      * result is no sign of trouble with its evaluation

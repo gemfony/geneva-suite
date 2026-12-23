@@ -307,19 +307,20 @@ void GSepCmaEvolutionStrategy::sampleOffspring() {
 /******************************************************************************/
 /**
  * Submits all offspring to the one process consumer and waits for processed items. Mirrors the stock
- * EA's submission path (workOnPopulation reconciles the range in place): every offspring comes back
- * evaluated, a failed one refilled with a marked substitute, so the population keeps its lambda members.
+ * EA's submission path (workOnPopulation reconciles the range in place): the slot of a failed
+ * offspring comes back with a copy of an evaluated one, so the population keeps its lambda members;
+ * the outcome says which slots these are.
  */
 void GSepCmaEvolutionStrategy::evaluatePopulation_() {
-    this->workOnPopulation(0, this->size());
+    outcome_ = this->workOnPopulation(0, this->size());
 }
 
 /******************************************************************************/
 /**
- * Returns the indices of the population sorted best-first for selection. A substitute -- a copy of
- * another offspring in the slot of a failed evaluation (GProcessable::isSubstitute()) -- is ranked
- * behind every offspring that was evaluated, in its order otherwise: it is no sample of the
- * distribution, and as a copy it would take a second weight for the point it copies.
+ * Returns the indices of the population sorted best-first for selection. The copy of another
+ * offspring in the slot of a failed evaluation is ranked behind every offspring that was evaluated,
+ * in its order otherwise: it is no sample of the distribution, and as a copy it would take a second
+ * weight for the point it copies.
  */
 std::vector<std::size_t> GSepCmaEvolutionStrategy::rankPopulation() const {
     std::vector<std::size_t> idx;
@@ -334,7 +335,7 @@ std::vector<std::size_t> GSepCmaEvolutionStrategy::rankPopulation() const {
         });
     }
     std::ranges::stable_partition(idx, [this](std::size_t i) {
-        return not population().at(i)->isSubstitute();
+        return i >= outcome_.slots.size() || not outcome_.slots[i].filled;
     });
     return idx;
 }
@@ -460,9 +461,12 @@ Fitness GSepCmaEvolutionStrategy::cycleLogic_() {
         lambda_
     );
 
-    // 3) Rank and select; update the search distribution.
-    const std::vector<std::size_t> ranked = rankPopulation();
-    updateDistribution(ranked);
+    // 3) Rank and select; update the search distribution. The update needs mu different samples:
+    // with fewer the copies would pull the mean and shrink the variances, so the distribution
+    // stays as it is and the next iteration samples from it again.
+    if(outcome_.count(Gem::Courtier::SlotState::EVALUATED) >= mu_) {
+        updateDistribution(rankPopulation());
+    }
 
     // 4) Report the best fitness of this iteration by the first criterion.
     return bestFitness(population());

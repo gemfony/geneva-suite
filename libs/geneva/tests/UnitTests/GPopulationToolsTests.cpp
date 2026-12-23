@@ -250,6 +250,11 @@ struct GParentChildAlgorithmTestAccess {
 
 /** Ranks the population a sep-CMA-ES holds, best first */
 struct GSepCmaEvolutionStrategyTestAccess {
+    /** @brief Has @p cma take the slot @p pos of its population for that of a failed evaluation */
+    static void setFilled(GSepCmaEvolutionStrategy &cma, std::size_t pos) {
+        cma.outcome_.slots.resize(cma.size());
+        cma.outcome_.slots.at(pos).filled = true;
+    }
     static std::vector<std::size_t> rank(GSepCmaEvolutionStrategy const &cma) {
         return cma.rankPopulation();
     }
@@ -773,8 +778,8 @@ TEST_CASE(
     }
 }
 
-TEST_CASE("sep-CMA-ES ranks a substitute behind every evaluated offspring", "[oa][population]") {
-    // Pins the ranking of a substitute in both selection modes: it is the best by its value, but a
+TEST_CASE("sep-CMA-ES ranks a failed slot behind every evaluated offspring", "[oa][population]") {
+    // Pins the ranking of the slot of a failed evaluation in both selection modes: it is the best by its value, but a
     // copy of another offspring, and comes last; the others keep their order
     for(bool const pareto : {false, true}) {
         CAPTURE(pareto);
@@ -783,7 +788,7 @@ TEST_CASE("sep-CMA-ES ranks a substitute behind every evaluated offspring", "[oa
         for(auto &p : population({2., 1., 3., 0.5, 2.})) {
             cma.push_back(std::move(p));
         }
-        Gem::Courtier::markAsSubstitute(*populationOf(cma).at(3), true);
+        OA::GSepCmaEvolutionStrategyTestAccess::setFilled(cma, 3);
         auto const ranked = OA::GSepCmaEvolutionStrategyTestAccess::rank(cma);
         REQUIRE(ranked.size() == 5);
         CHECK(ranked.back() == 3);
@@ -791,23 +796,25 @@ TEST_CASE("sep-CMA-ES ranks a substitute behind every evaluated offspring", "[oa
     }
 }
 
-TEST_CASE("sep-CMA-ES gives a substitute no weight in its update", "[oa][population]") {
-    // A substitute in the best slot moves the mean as if its slot were the worst of the population;
+TEST_CASE("sep-CMA-ES gives a failed slot no weight in its update", "[oa][population]") {
+    // The copy in a failed slot that is the best by its value moves the mean as if its slot were the worst;
     // a fresh evaluation of the same value pulls the mean towards it. Guards against a copy taking
     // a second share of the recombination weights for the point it copies.
-    const auto mean = [](double fourth, bool substitute) {
+    const auto mean = [](double fourth, bool failed) {
         OA::GSepCmaEvolutionStrategy cma;
         cma.settings().mu = 2;
         auto pop = population({2., 1., 3., fourth});
         for(auto &p : pop) {
             cma.push_back(std::move(p));
         }
-        Gem::Courtier::markAsSubstitute(*populationOf(cma).at(3), substitute);
+        if(failed) {
+            OA::GSepCmaEvolutionStrategyTestAccess::setFilled(cma, 3);
+        }
         return OA::GSepCmaEvolutionStrategyTestAccess::meanAfterUpdate(cma);
     };
-    const std::vector<double> with_substitute = mean(0.5, true);
-    CHECK(with_substitute == mean(9., false));  // the slot as the worst: no weight
-    CHECK(with_substitute != mean(0.5, false)); // a fresh evaluation takes the first weight
+    const std::vector<double> with_copy = mean(0.5, true);
+    CHECK(with_copy == mean(9., false));  // the slot as the worst: no weight
+    CHECK(with_copy != mean(0.5, false)); // a fresh evaluation takes the first weight
 }
 
 /******************************************************************************/
