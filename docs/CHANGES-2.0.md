@@ -995,17 +995,17 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   from the individuals that were due in the submission, and a submission none of whose due
   individuals could be evaluated ends the algorithm early; an individual that kept an earlier
   result (a chain's current state in the simulated annealing, a vertex of Nelder-Mead) is neither.
-  A copy in a failed slot is no sample of its own: the EA's success rate (`ONE_FIFTH`, `CSA`) leaves
-  it out, as it leaves out a child made by cross-over (neither carries a parent id), and sep-CMA-ES ranks it behind every evaluated
-  offspring, so that it takes no weight while mu of them are evaluated; the selection of the EA keeps it
-  as any individual. With fewer than mu evaluated, sep-CMA-ES leaves its distribution as it is. The
-  archive of ACO does not take such a copy, and a seed of it that fails is drawn anew. A particle of
-  PSO 2011 that fails goes to its own personal best (kept as an individual now, so checkpoints of
-  earlier builds do not load), a start point that fails is drawn anew. The same
-  holds for the swarm, whose particle also keeps its neighborhood and its velocity. A neighborhood
-  none of whose start points can be evaluated takes copies from the others, with a warning, and the
-  run goes on. An algorithm that
-  cannot go on for a reason of its own ends early with `endEarly_()`.
+  A copy in a failed slot is no sample of its own: the EA's success rate (`ONE_FIFTH`, `CSA`)
+  leaves it out, as it leaves out a child made by cross-over (neither carries a parent id), and
+  sep-CMA-ES ranks it behind every evaluated offspring, so that it takes no weight while mu of them
+  are evaluated; the selection of the EA keeps it as any individual. With fewer than mu evaluated,
+  sep-CMA-ES leaves its distribution as it is. The archive of ACO does not take such a copy, and a
+  seed of it that fails is drawn anew. A particle of PSO 2011 that fails goes to its own personal
+  best (kept as an individual now, so checkpoints of earlier builds do not load), a start point
+  that fails is drawn anew. The same holds for the swarm, whose particle also keeps its
+  neighborhood and its velocity. A neighborhood none of whose start points can be evaluated takes
+  copies from the others, with a warning, and the run goes on. An algorithm that cannot go on for a
+  reason of its own ends early with `endEarly_()`.
 - **A failed proposal of the simulated annealing leaves its chain where it is.** Its slot holds the
   chain's own current point, not a copy of another chain's proposal, which could move the chain
   there. A start point whose evaluation fails is drawn anew and evaluated in the same iteration.

@@ -965,8 +965,8 @@ void GGenome::absorbResultsFrom_(const Gem::Courtier::GProcessable &src) {
  * The in-place equivalent of clone(): used by the repair of a failed slot to copy an evaluated
  * individual into it without changing the slot's heap address (so a concurrent snapshot of
  * population addresses stays valid). Delegates to load_() -- a full deep copy of genome + results +
- * scratch -- and returns true to signal the consumer that no clone-and-replace fallback is needed. The
- * caller mints a fresh lineage id afterwards (a refill is a new individual).
+ * scratch -- and returns true to tell the caller that no clone-and-replace fallback is needed. The
+ * consumer gives a repaired slot a new lineage id (GBaseConsumerT::repairSlots()).
  *
  * @param src The source item to deep-copy in place
  * @return true (the optimization individual can be loaded in place)
@@ -974,7 +974,7 @@ void GGenome::absorbResultsFrom_(const Gem::Courtier::GProcessable &src) {
 bool GGenome::loadContentFrom_(const Gem::Courtier::GProcessable &src) {
     const auto *p_load = dynamic_cast<const GGenome *>(&src);
     if(p_load == nullptr) {
-        return false; // not an individual -> let the consumer fall back to clone-and-replace
+        return false; // not an individual -> let the caller fall back to clone-and-replace
     }
     this->load_(p_load); // full polymorphic deep copy in place (most-derived load_ runs)
     return true;

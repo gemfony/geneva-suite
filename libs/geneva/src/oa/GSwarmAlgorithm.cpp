@@ -266,8 +266,8 @@ void GSwarmAlgorithm::init() {
     n_fp_parms_ = this->requireFloatingPointGenome_("Swarm Algorithm");
 
     // Each particle's velocity is a per-slot POD double block (one double per active floating-point
-    // parameter) installed + randomised lazily by updatePositions() (which guarantees every slot --
-    // including any spliced in by adjustNeighborhoods() -- carries one before it is read). The velocity
+    // parameter) installed + randomised lazily by updatePositions() (which guarantees that every
+    // particle carries one before it is read). The velocity
     // thus lives on the individual's OA scratch and travels coherently with its particle, rather
     // than in a parallel vector on the algorithm.
 
@@ -890,12 +890,12 @@ void GSwarmAlgorithm::adjustPopulation_() {
     // We do not initialize the neighborhood and global bests here, as this requires the value of
     // all individuals to be calculated.
 
-    // Division of responsibility (the "split" once envisioned here already exists):
+    // Division of responsibility:
     //   - adjustPopulation_()    runs ONCE at setup and only SIZES the initial population to
     //                            default_pop_size; neighborhood ids are then assigned by
     //                            setIndividualPersonalities().
-    //   - adjustNeighborhoods()  runs per-iteration and REPAIRS the topology mid-run (splices fresh
-    //                            slots into short neighborhoods after partial returns, re-tags ids).
+    //   - adjustNeighborhoods()  runs per-iteration and cuts the surplus of late returns; a failed
+    //                            particle keeps its place (repairSlots_()).
     // adjustPopulation_() therefore never touches the population mid-run and cannot discard evolved
     // state.
 }
