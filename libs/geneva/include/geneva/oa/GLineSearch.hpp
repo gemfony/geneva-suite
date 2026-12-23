@@ -97,6 +97,9 @@ struct GLineSearchResult {
  *
  *     f(x0 + alpha*dir) <= f(x0) + c1 * alpha * g0_dot_dir.
  *
+ * and it must be lower than f(x0) itself, which the condition no longer ensures where the decrease it
+ * asks for is lost in the rounding of f(x0).
+ *
  * The search evaluates its trials in rounds of up to `probes_per_round` step lengths, one batch per
  * round, and takes the trial with the LOWEST value among all that satisfy Armijo:
  *

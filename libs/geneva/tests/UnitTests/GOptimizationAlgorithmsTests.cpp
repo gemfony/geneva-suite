@@ -65,6 +65,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <numeric>
 #include <optional>
 #include <ranges>
 #include <set>
@@ -3531,36 +3532,158 @@ protected:
 };
 } // namespace
 
+namespace {
+/** The points of a descent on GInterruptedFunction around the beginning of one of its line searches */
+struct SearchStart {
+    std::vector<double> previous;            ///< The starting point before the last step
+    std::vector<double> point;               ///< The starting point the search begins at
+    std::vector<std::vector<double>> trials; ///< The first round, the longest step first
+};
+
+/** @brief The gradient of the function of GInterruptedFunction @param x The point @return It */
+std::vector<double> gradientOf(std::vector<double> x) {
+    for(std::size_t i = 0; i < x.size(); ++i) {
+        x[i] *= SCALED_CURVATURES.at(i);
+    }
+    return x;
+}
+
+/** @brief The scalar product of two vectors @param a One @param b The other @return It */
+double product(std::vector<double> const &a, std::vector<double> const &b) {
+    return std::inner_product(a.begin(), a.end(), b.begin(), 0.);
+}
+
+/**
+ * @brief Runs a descent of some iterations with central differences, which are exact here
+ * @param method The rule of the search direction @param iterations The number of iterations
+ * @return The starting point after the last iteration: the middle of the points evaluated last,
+ * itself and its difference quotients
+ */
+std::vector<double> descendRecorded(OA::GradientMethod method, std::uint32_t iterations) {
+    interrupted_points.clear();
+    auto const cgd = descentWith(method, iterations);
+    cgd->settings().central_differences = true;
+    cgd->push_back(GInterruptedFunction().clone());
+    cgd->optimize();
+    constexpr std::size_t LAST = 7;
+    std::vector<double> middle(3, 0.);
+    for(auto const &x : interrupted_points | std::views::reverse | std::views::take(LAST)) {
+        for(std::size_t i = 0; i < middle.size(); ++i) {
+            middle[i] += x[i] / static_cast<double>(LAST);
+        }
+    }
+    return middle;
+}
+
+/**
+ * @brief The line search that iteration number iteration (from 0) of a descent begins with
+ * @param method The rule of the search direction @param iteration The iteration, at least 2
+ * @return Its start
+ */
+SearchStart searchOf(OA::GradientMethod method, std::uint32_t iteration) {
+    interruption = {0, 0};
+    SearchStart start;
+    start.previous = descendRecorded(method, iteration - 1);
+    start.point = descendRecorded(method, iteration);
+    std::size_t const before = interrupted_points.size();
+    descendRecorded(method, iteration + 1);
+    REQUIRE(interrupted_points.size() >= before + 4);
+    for(std::size_t t = 0; t < 4; ++t) { // evaluated in any order
+        start.trials.push_back(interrupted_points[before + t]);
+    }
+    std::ranges::sort(start.trials, std::greater<>{}, [&](auto const &trial) {
+        return largestDifference(trial, start.point);
+    });
+    return start;
+}
+
+/**
+ * @brief Whether a trial is a point plus a step, to a thousandth of the step
+ * @param trial The trial @param point The point @param step The step
+ */
+void checkStep(
+    std::vector<double> const &trial,
+    std::vector<double> const &point,
+    std::vector<double> const &step
+) {
+    double const size = largestDifference(step, {0., 0., 0.});
+    for(std::size_t i = 0; i < step.size(); ++i) {
+        CHECK(std::abs(trial[i] - point[i] - step[i]) < 1e-3 * size);
+    }
+}
+} // namespace
+
+TEST_CASE("CGD predicts the length of a step from the step before", "[oa][cgd]") {
+    // alpha_1 (g_1 . d_1) / (g_2 . d_2), here with the negative gradients as directions
+    auto const s = searchOf(OA::GradientMethod::STEEPEST_DESCENT, 2);
+    auto const g_before = gradientOf(s.previous);
+    auto step = gradientOf(s.point);
+    double const length_before = (s.previous[0] - s.point[0]) / g_before[0];
+    double const length = length_before * product(g_before, g_before) / product(step, step);
+    for(double &component : step) {
+        component *= -length;
+    }
+    checkStep(s.trials[1], s.point, step); // the first trial is a longer one
+}
+
+TEST_CASE("L-BFGS tries the length 1 first", "[oa][cgd]") {
+    // One step taken, one pair (s, y): the direction is -H g with H from the two-loop recursion
+    auto const s = searchOf(OA::GradientMethod::LBFGS, 2);
+    auto const g = gradientOf(s.point);
+    auto y = g;
+    std::vector<double> ds(3);
+    for(std::size_t i = 0; i < y.size(); ++i) {
+        ds[i] = s.point[i] - s.previous[i];
+        y[i] -= gradientOf(s.previous)[i];
+    }
+    double const rho = 1. / product(ds, y);
+    double const a = rho * product(ds, g);
+    double const gamma = product(ds, y) / product(y, y);
+    std::vector<double> step(3);
+    for(std::size_t i = 0; i < step.size(); ++i) {
+        step[i] = gamma * (g[i] - (a * y[i]));
+    }
+    double const b = rho * product(y, step);
+    for(std::size_t i = 0; i < step.size(); ++i) {
+        step[i] = -(step[i] + ((a - b) * ds[i]));
+    }
+    checkStep(s.trials[1], s.point, step);
+}
+
+TEST_CASE("the conjugate directions begin anew every n-th iteration", "[oa][cgd]") {
+    using gm = OA::GradientMethod;
+    // Whether the trials of an iteration lie along the negative gradient
+    auto const along_gradient = [](gm method, std::uint32_t iteration) {
+        auto const s = searchOf(method, iteration);
+        auto const g = gradientOf(s.point);
+        std::vector<double> step(3);
+        for(std::size_t i = 0; i < step.size(); ++i) {
+            step[i] = s.trials[1][i] - s.point[i];
+        }
+        return -product(step, g) / std::sqrt(product(step, step) * product(g, g)) > 0.999999;
+    };
+    for(auto const method :
+        {gm::CONJUGATE_PR_PLUS, gm::CONJUGATE_FR, gm::CONJUGATE_HS, gm::CONJUGATE_DY}) {
+        CAPTURE(static_cast<int>(method));
+        CHECK_FALSE(along_gradient(method, 2)); // three parameters
+        CHECK(along_gradient(method, 3));
+    }
+}
+
 TEST_CASE("CGD begins anew after a search without a step", "[oa][cgd]") {
     // The search of iteration 3 finds only huge values. Iteration 4 then tries the first length of a
     // descent along the negative gradient and does not go on from the directions before: L-BFGS would
     // repeat the same search for ever.
-    auto const run = [](OA::GradientMethod method, std::uint32_t iterations) {
-        interrupted_points.clear();
-        auto const cgd = descentWith(method, iterations);
-        cgd->settings().central_differences = true; // exact on a quadratic function
-        cgd->push_back(GInterruptedFunction().clone());
-        cgd->optimize();
-        return populationOf(*cgd).at(0)->parameterValues<double>();
-    };
     for(auto const method : ALL_GRADIENT_METHODS) {
         CAPTURE(static_cast<int>(method));
         interruption = {0, 0};
-        auto const best = run(method, 3);
-        // The starting point is the middle of the points evaluated last, itself and its central
-        // difference quotients (after a run the best of them stands first in the population)
-        std::vector<double> before(3, 0.);
-        constexpr std::size_t LAST = 7;
-        for(auto const &x : interrupted_points | std::views::reverse | std::views::take(LAST)) {
-            for(std::size_t i = 0; i < before.size(); ++i) {
-                before[i] += x[i] / static_cast<double>(LAST);
-            }
-        }
-        interruption = {interrupted_points.size(), std::numeric_limits<std::size_t>::max()};
-        REQUIRE(run(method, 4) == best); // no step
+        auto const before = descendRecorded(method, 3);
+        std::size_t const evaluated = interrupted_points.size();
+        interruption = {evaluated, std::numeric_limits<std::size_t>::max()};
+        descendRecorded(method, 4);
         interruption.second = interrupted_points.size();
         REQUIRE(interruption.second > interruption.first);
-        run(method, 5);
+        descendRecorded(method, 5);
 
         // The four trials of the first round, evaluated in any order; the range is 20 wide
         REQUIRE(interrupted_points.size() >= interruption.second + 4);

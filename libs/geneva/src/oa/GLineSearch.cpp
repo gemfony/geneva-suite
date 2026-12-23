@@ -206,9 +206,9 @@ GLineSearchResult GLineSearch::search(
         result.n_evaluations += points.size();
         for(std::size_t j = 0; j < lengths.size(); ++j) {
             tried.push_back(lengths[j]);
-            // Before the first success f_new is f0, which a trial that passes cannot exceed
-            if(values[j] <= f0 + (opts.c1 * lengths[j] * g0_dot_dir) and
-               (not result.success or values[j] < result.f_new)) {
+            // Before the first success f_new is f0: a trial must be lower than the start also where
+            // rounding makes the Armijo limit equal to f0
+            if(values[j] <= f0 + (opts.c1 * lengths[j] * g0_dot_dir) and values[j] < result.f_new) {
                 result.alpha = lengths[j];
                 result.x_new = std::move(points[j]);
                 result.f_new = values[j];

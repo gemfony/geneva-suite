@@ -193,6 +193,16 @@ TEST_CASE("GLineSearch: takes the lowest trial and not the longest", "[geneva][l
     CHECK(k.f_new == 0.);
 }
 
+TEST_CASE("GLineSearch: a trial equal to the start is no step", "[geneva][linesearch]") {
+    // The decrease the Armijo condition asks for is below the resolution of the value 1, so that the
+    // limit is 1 as well. A search that took such a trial would go on for ever at the same value.
+    auto const flat = [](std::vector<double> const &) { return 1.; };
+    auto const r = GLineSearch::search(batchOf(flat), {0.}, {1.}, 1., -1e-15);
+    CHECK_FALSE(r.success);
+    CHECK(r.alpha == 0.);
+    CHECK(r.x_new == std::vector{0.});
+}
+
 TEST_CASE("GLineSearch: keeps the limits of the length and of the trials", "[geneva][linesearch]") {
     auto const probes = GENERATE(std::size_t{1}, std::size_t{3}, std::size_t{4});
     CAPTURE(probes);
