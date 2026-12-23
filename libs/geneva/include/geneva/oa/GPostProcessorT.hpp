@@ -53,11 +53,12 @@ namespace Gem::Geneva {
  * A base class for post-optimizers holding information about which optimization
  * algorithms are eligible for post-processing of individuals. By default, all
  * algorithms are forbidden. Once allowed algorithms are registered through their
- * mnemonics, optimzation algorithms with these mnemonics are allowed. Registering
- * a mnemonic "all" will lead to all restrictions being lifted. This functionality
- * is required as not all optimization algorithms will react gracefully to a silent
- * change of their individuals (think e.g. of gradient descents). An algorithm asks
- * with its own mnemonic (GOptimizationAlgorithmBase::algorithmMnemonic()).
+ * mnemonics, optimization algorithms with these mnemonics are allowed. Registering
+ * the mnemonic "all" allows every algorithm that can work with individuals a
+ * post-processor changes. Some cannot (think e.g. of gradient descents): under them
+ * the post-processor does not run with "all", and naming one of them is refused
+ * (allowPostProcessingFor()). An algorithm asks with its own mnemonic
+ * (GOptimizationAlgorithmBase::algorithmMnemonic()).
  *
  * @tparam base_type The processable type (the individual) this post-processor operates on
  */
@@ -113,8 +114,8 @@ public:
 	  * @brief Permits postprocessing for the optimization algorithm with the given mnemonic, or with
 	  * "all" for every algorithm that can work with individuals a post-processor changes. Conjugate
 	  * gradient descent (cgd), Nelder-Mead (nm), the error estimation (errors) and the parameter scan
-	  * (ps) cannot: with "all" the post-processor does not run under them, and a run of one of them
-	  * whose mnemonic is named here is refused at its start.
+	  * (ps) cannot: with "all" the post-processor does not run under them, and a run whose chain holds
+	  * one of them named here is refused before its first algorithm starts.
 	  *
 	  * @param oa_mnemonic The mnemonic of an optimization algorithm to be added to the allow-list
 	  */
@@ -124,10 +125,11 @@ public:
 
     /**************************************************************************/
     /**
-	  * @brief Allows to check whether this post-processor is allowed to run under an optimization algorithm with
-	  * the given mnemonic. The optimization algorithm queries this at setup (it knows its own mnemonic) and
+	  * @brief Allows to check whether the allow-list admits an optimization algorithm with the given
+	  * mnemonic. The optimization algorithm queries this at setup (it knows its own mnemonic) and
 	  * vetoes post-processing on the work items where it returns false; the individual itself carries no
-	  * knowledge of which algorithm owns it.
+	  * knowledge of which algorithm owns it. An algorithm whose individuals may not change vetoes it as
+	  * well where only "all" admits it, and refuses the run where it is named (postProcessingNames()).
 	  *
 	  * @param oa_mnemonic The mnemonic of the querying optimization algorithm
 	  * @return true if the mnemonic is on the allow-list (or "all" was registered), false otherwise

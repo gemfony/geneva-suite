@@ -1942,6 +1942,30 @@ GOptimizationAlgorithmBase::getBestIterationIndividuals_() const {
 
 /******************************************************************************/
 /**
+ * @brief Refuses an individual whose post-processor is allowed by name for this algorithm, if this
+ * algorithm cannot work with changed individuals (see the header).
+ */
+void GOptimizationAlgorithmBase::refuseNamedPostProcessor_(const Genome::GGenome &ind) const {
+    const auto post_processor =
+        std::dynamic_pointer_cast<GPostProcessorBaseT<Genome::GGenome>>(ind.postProcessor());
+    if(not post_processor or not this->demandsUnchangedItems_()) {
+        return;
+    }
+    const std::string oa_mnemonic = this->algorithmMnemonic();
+    Gem::Common::checkThat(
+        not post_processor->postProcessingNames(oa_mnemonic),
+        "The post-processor ",
+        post_processor->name(),
+        " is allowed for the algorithm ",
+        oa_mnemonic,
+        " (allowPostProcessingFor()), which cannot work with individuals that a "
+        "post-processor changes: it takes each value for that of the point it submitted. "
+        "Allow the post-processor for other algorithms only."
+    );
+}
+
+/******************************************************************************/
+/**
  * @brief Allows to set the personality type of the individuals, and decides whether their
  * post-processor may run under this algorithm
  * @throws GException if a post-processor is allowed by name for this algorithm and the algorithm's
@@ -1970,17 +1994,7 @@ void GOptimizationAlgorithmBase::setIndividualPersonalities() {
             bool eligible =
                 post_processor and post_processor->postProcessingAllowedFor(oa_mnemonic);
             if(eligible and this->demandsUnchangedItems_()) {
-                Gem::Common::checkThat(
-                    not post_processor->postProcessingNames(oa_mnemonic),
-                    "The post-processor ",
-                    post_processor->name(),
-                    " is allowed for the algorithm ",
-                    oa_mnemonic,
-                    " (allowPostProcessingFor()), which cannot work with individuals that a "
-                    "post-processor changes: it takes each value for that of the point it "
-                    "submitted. "
-                    "Allow the post-processor for other algorithms only."
-                );
+                this->refuseNamedPostProcessor_(*ind);
                 eligible = false;
                 if(not not_run_said) {
                     not_run_said = true;

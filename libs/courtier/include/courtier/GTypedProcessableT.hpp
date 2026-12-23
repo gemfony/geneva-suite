@@ -75,6 +75,7 @@ namespace Gem::Courtier {
  */
 template <typename processable_type, typename processing_result_type>
     requires (!std::is_void_v<processing_result_type>)
+// NOLINTNEXTLINE(cppcoreguidelines-special-member-functions): no move assignment, on purpose
 class GTypedProcessableT : public GProcessable {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Weft::GAccess;
@@ -148,11 +149,12 @@ public:
     }
 
     /***************************************************************************/
-    // Move operations: a defaulted member-wise move is correct and noexcept here. The result store
+    // Move construction: a defaulted member-wise move is correct and noexcept here. The result store
     // and the pre-/post-processors have their ownership transferred rather than being deep-copied as
-    // the copy operations do -- the point of being movable on the work-transport path.
+    // the copy operations do. There is no move assignment: an assignment from a temporary is the copy
+    // assignment above, which may be refused. So an item type that defaults a move assignment of its
+    // own does not declare it noexcept.
     GTypedProcessableT(GTypedProcessableT &&) noexcept = default;
-    GTypedProcessableT &operator=(GTypedProcessableT &&) noexcept = default;
 
     ~GTypedProcessableT() override = default;
 

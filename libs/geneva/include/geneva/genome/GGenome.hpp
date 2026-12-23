@@ -412,12 +412,14 @@ public:
 
     /**
      * @brief Cross-over in place: this genome takes the tail of each value channel of another (the one
-     * point at which cross-over is customized; crossOverWith() uses it too).
+     * point at which cross-over is customized; crossOverWith() uses it too). An override calls
+     * beforeContentChange_() before it writes.
      */
     virtual void crossOverInPlace(GGenome const &other);
 
     /**
-     * @brief Takes over the parameters and the raw fitness of another GGenome, all or nothing
+     * @brief Takes over the parameters and the raw fitness of another GGenome, all or nothing. An
+     * override calls beforeContentChange_() of this genome and of @p cp before it writes.
      */
     virtual void cannibalize(GGenome &cp);
 
@@ -461,7 +463,10 @@ protected:
     // serialize() is NOT generated -- save()/load() above keep the bespoke send-once layout wire
     // protocol.
 
-    /** @brief Random initialization of the genome's parameter values. */
+    /**
+     * @brief Random initialization of the genome's parameter values. Called by randomInit(), which has
+     * called beforeContentChange_(); another caller does so itself.
+     */
     virtual bool randomInit_(ActivityMode am);
 
 private:

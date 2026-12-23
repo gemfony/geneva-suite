@@ -284,11 +284,11 @@ public:
                 continue;
             }
             markAsSubstitute(*item, false);
-            setContentMayChange(*item, policy.content_may_change);
             if(item->is_due_for_processing()) {
                 item->set_processing_status(ProcessingStatus::DO_PROCESS);
                 pending[static_cast<std::size_t>(pos)] = true;
             }
+            setContentMayChange(*item, policy.content_may_change);
         }
         if(std::ranges::none_of(pending, std::identity{})) {
             return outcome; // nothing is due: no round

@@ -808,13 +808,19 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
     `cgd`, `nm` and `errors` end early, the scan leaves the point out. A copy made in the
     processing (`clone()`) may change freely.
   - A post-processor allowed for one of the four by name (`allowPostProcessingFor("cgd")`) is
-    refused at the start of its run; one allowed with `"all"` does not run under them, and one
+    refused before the first algorithm of the chain starts; one allowed with `"all"` does not run under them, and one
     log line per run says so. *Migration*: name the algorithms it is for.
   - Without the demand the change is recorded, no longer found by comparing values, and a worker
     returns the whole individual when a processor wrote to it, also with the values it had. A client
     with an item processor of its own (`setItemProcessor()`) that begins and completes the
     processing in two steps now returns a change as well; before, the server kept the old
     parameters with the new results.
+  - What a client's own item processor (`registerItemProcessor()`, `setItemProcessor()`) changes
+    before or after it calls `process()` counts as a change in the processing. One that evaluates a
+    copy takes its results with `absorbResultsFrom()`, not by loading the copy.
+  - Work items have no move assignment any more: an assignment from a temporary copies, and may be
+    refused. *Migration*: an item type of your own that writes
+    `operator=(X &&) noexcept = default` drops the `noexcept`; a refusal would end the program.
   - `internalDoubleValues()` and its three siblings are read-only. *Migration*: who writes through
     them asks `Genome::writableInternalValues<T>(ind)`, a function beside the class, at the place
     where it writes.

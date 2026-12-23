@@ -394,6 +394,7 @@ GOptimizer &GOptimizer::optimize_() {
         std::filesystem::remove(*best_individual_file_);
     }
     std::uint32_t const first_algorithm_offset = this->prepareInitialPopulation();
+    this->refuseNamedPostProcessors_();
     this->runAlgorithmChain(first_algorithm_offset);
 
     // The final report names every algorithm of the chain that ended early
@@ -414,6 +415,24 @@ GOptimizer &GOptimizer::optimize_() {
         Genome::writeIndividualFile(*best_individual_file_, *this->getBestGlobalIndividual_());
     }
     return *this;
+}
+
+/******************************************************************************/
+/**
+ * @brief Refuses a post-processor that is allowed by name for an algorithm of the chain which cannot
+ * work with changed individuals. Each algorithm refuses it itself when it starts; here the whole chain is
+ * looked at before the first one runs. The individuals of the run are the seeds, or the population a
+ * checkpoint gave the first algorithm.
+ */
+void GOptimizer::refuseNamedPostProcessors_() const {
+    for(auto const &alg : algorithms_cnt_) {
+        for(auto const &seed : seeds_) {
+            alg->refuseNamedPostProcessor_(*seed);
+        }
+        for(auto const &ind : *algorithms_cnt_.front()) {
+            alg->refuseNamedPostProcessor_(*ind);
+        }
+    }
 }
 
 /******************************************************************************/

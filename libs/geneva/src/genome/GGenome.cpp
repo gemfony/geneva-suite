@@ -159,8 +159,6 @@ void GGenome::throwUnknownContainer(std::string_view path) const {
  * @return true if at least one parameter value was modified, false otherwise
  */
 bool GGenome::randomInit_(ActivityMode am) {
-    this->beforeContentChange_("randomInit()");
-
     // The candidate holds no RNG of its own -- lease a proxy for the duration of this initialization.
     const auto lease = Gem::Hap::randomLeasePool().acquire();
     Gem::Hap::GRandomBase &gr = *lease;
@@ -870,6 +868,7 @@ bool GGenome::isValid() const {
  * @return Whether a value was drawn (false for a genome without such parameters)
  */
 bool GGenome::randomInit(ActivityMode am) {
+    this->beforeContentChange_("randomInit()"); // before an override of randomInit_() writes
     bool const modifications_made = this->randomInit_(am);
     if(modifications_made) {
         this->mark_as_due_for_processing();
