@@ -36,6 +36,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <numeric>
 #include <random>
 #include <tuple>
@@ -439,6 +440,31 @@ void GSepCmaEvolutionStrategy::updateDistribution(const std::vector<std::size_t>
     // Guard sigma against under-/overflow.
     if(not std::isfinite(sigma_) || sigma_ <= 0.) {
         sigma_ = settings_.initial_sigma;
+    }
+    keepStepResolvable_();
+}
+
+/******************************************************************************/
+/**
+ * Raises sigma to where at least one coordinate of a sample can differ from the mean (see the header).
+ */
+void GSepCmaEvolutionStrategy::keepStepResolvable_() {
+    // The coordinates come in the order of internalFpValues(): the doubles, then the floats
+    const std::size_t n_double =
+        population().front()->template countParameters<double>(ActivityMode::ADAPTED);
+    double steps = 0.; // of sigma 1: the largest step in units of what its coordinate resolves
+    for(std::size_t j = 0; j < n_; ++j) {
+        const bool is_double = j < n_double;
+        const double epsilon = is_double
+                                 ? std::numeric_limits<double>::epsilon()
+                                 : static_cast<double>(std::numeric_limits<float>::epsilon());
+        const double smallest = is_double ? std::numeric_limits<double>::min()
+                                          : static_cast<double>(std::numeric_limits<float>::min());
+        steps =
+            std::max(steps, std::sqrt(c_diag_[j]) / std::max(epsilon * std::abs(m_[j]), smallest));
+    }
+    if(sigma_ * steps < 1.) {
+        sigma_ = 1. / steps;
     }
 }
 

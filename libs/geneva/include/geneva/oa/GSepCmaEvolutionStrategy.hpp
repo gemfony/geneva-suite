@@ -355,6 +355,13 @@ private:
     std::vector<std::size_t> rankPopulationPareto() const;
     /** @brief Performs the mean / sigma / C / path updates from the ranked offspring */
     void updateDistribution(const std::vector<std::size_t> &ranked);
+    /**
+     * @brief Raises sigma where no coordinate of a sample could differ from the mean any more, by the
+     * precision of its type at the mean: all samples would be one point, and the rounding of
+     * their mean, divided by a sigma that goes on shrinking, would make the variances grow without
+     * bound. A run whose samples still differ is left as it is.
+     */
+    void keepStepResolvable_();
 
     /***************************************************************************/
     // User-facing strategy parameters (configured by the user / factory)
