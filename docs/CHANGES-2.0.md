@@ -2393,7 +2393,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `GNeuralNetworkIndividual::outputPlot()` return a `Gem::Dietrich::GDataLog`;
   `GNetworkData::toROOT()` and `GNeuralNetworkIndividual::writeVisualizationFile()` were removed
   (*migration:* `trainingDataPlot().writeToFile(path, backend)`). `createNetworkData()` takes the
-  backend of the figure it writes (default ROOT).
+  backend of the figure it writes (default ROOT). The header `writeTrainedNetwork()` writes holds
+  the weights exactly (they had six digits), so it computes the outputs of the trained network.
 
 ## 8. Checkpointing
 

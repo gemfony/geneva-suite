@@ -666,10 +666,11 @@ void GNeuralNetworkIndividual::writeTrainedNetwork(const std::string &header_fil
     header << "      const std::size_t n_weights = " << n_weights << ";" << '\n'
            << "      const double weights[n_weights] = {" << '\n';
 
-    // The weights of all layers, one layer after the other (weight_offset above)
+    // The weights of all layers, one layer after the other (weight_offset above), each as the shortest
+    // text that reads back as the same number: the header computes what the trained network does
     auto const layers = this->layerWeights();
     header << (layers | std::views::join |
-               std::views::transform([](double w) { return std::format("        {:g}", w); }) |
+               std::views::transform([](double w) { return std::format("        {}", w); }) |
                std::views::join_with(std::string_view{",\n"}) | std::ranges::to<std::string>())
            << '\n';
 
