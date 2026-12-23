@@ -46,11 +46,13 @@
 #include <memory>
 #include <mutex>
 #include <ranges>
+#include <set>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -76,6 +78,7 @@
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GMonitorBase.hpp"
 #include "geneva/oa/GNelderMead.hpp"
+#include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
 #include "geneva/oa/GStandardPSO2011.hpp"
 #include "geneva/oa/GSwarmAlgorithm.hpp"
@@ -174,6 +177,75 @@ private:
 };
 
 /**
+ * @brief An injector that fails, in one iteration, the first evaluation of the individual at each of
+ * the given positions of the population.
+ */
+class GPositionInjector : public GFaultInjector {
+public:
+    GPositionInjector(std::set<std::size_t> positions, std::uint32_t iteration)
+      : positions_(std::move(positions))
+      , iteration_(iteration) {
+    }
+    Fault evaluate(const GGenome &item, Gem::Hap::GRandomBase & /*gr*/) override {
+        const auto traits = std::dynamic_pointer_cast<
+            Gem::Geneva::OptimizationAlgorithms::GPositionPersonalityTraits>(
+            item.scratch().personalityRef()
+        );
+        if(not traits || item.assignedIteration() != iteration_) {
+            return Fault::NONE;
+        }
+        const std::scoped_lock lock(mutex_);
+        return positions_.erase(traits->populationPosition()) != 0 ? Fault::FLAG_ERROR
+                                                                   : Fault::NONE;
+    }
+    /** @return Whether every failure was injected */
+    [[nodiscard]] bool allFailed() {
+        const std::scoped_lock lock(mutex_);
+        return positions_.empty();
+    }
+
+private:
+    std::mutex mutex_; ///< Guards positions_
+    std::set<std::size_t> positions_;
+    std::uint32_t iteration_;
+};
+
+/** @brief Records the parameters of the whole population after each iteration. */
+class GPopulationRecorder final
+  : public Gem::Common::GReflectiveInterfaceT<
+        GPopulationRecorder,
+        Gem::Geneva::OptimizationAlgorithms::GMonitorBase> {
+    friend struct Gem::Weft::GAccess;
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "FaultInjectorPopulationRecorder";
+
+    /// Per iteration, the parameters of each individual by its position
+    std::vector<std::vector<std::vector<double>>> iterations;
+
+private:
+    void observe_(
+        Gem::Geneva::InfoMode when,
+        Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase const &algorithm
+    ) override {
+        if(when != Gem::Geneva::InfoMode::ITERATION) {
+            return;
+        }
+        auto &now = iterations.emplace_back();
+        for(auto const &ind : algorithm) {
+            CHECK(ind->is_processed());
+            now.push_back(ind->parameterValues<double>());
+        }
+    }
+};
+
+/**
  * @brief Records, after each iteration of a swarm, the parameters of the members of one neighborhood
  * together with the neighborhood and the personal-best fitness their personalities carry.
  */
@@ -253,6 +325,7 @@ private:
 } // namespace Gem::Tests
 
 GEM_REGISTER_ARCHIVABLE(Gem::Tests::GNeighborhoodRecorder) // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Tests::GPopulationRecorder)   // NOLINT
 
 using namespace Gem::Tests;
 
@@ -476,6 +549,73 @@ TEST_CASE("the swarm survives the failure of a whole neighborhood", "[faultinj][
                 Catch::Matchers::ContainsSubstring("cannot seed its best")
         );
         GFaultInjectorRegistry::clear();
+    }
+}
+
+/******************************************************************************/
+namespace {
+/**
+ * @brief Runs a simulated annealing of three chains (current points at 0, 2 and 4, each with its
+ * proposal behind it) while evaluations fail
+ * @param positions The positions whose first evaluation fails @param iteration In which iteration
+ * @param iterations The iterations of the run @param n_evaluations Receives the evaluations made
+ * @return The population after each iteration
+ */
+std::vector<std::vector<std::vector<double>>> annealWithFailures(
+    std::set<std::size_t> positions,
+    std::uint32_t iteration,
+    std::uint32_t iterations,
+    std::uint64_t &n_evaluations
+) {
+    namespace OA = Gem::Geneva::OptimizationAlgorithms;
+    auto injector = std::make_unique<GPositionInjector>(std::move(positions), iteration);
+    GPositionInjector *const watch = injector.get();
+    auto const injected = installedInjector(std::move(injector));
+    auto const recorder = std::make_shared<GPopulationRecorder>();
+
+    OA::GGeneralizedSimulatedAnnealing gsa;
+    gsa.settings().n_chains = 3;
+    gsa.settings().max_iterations = iterations;
+    gsa.settings().max_stall_iterations = 0;
+    gsa.settings().report_interval = 1;
+    gsa.settings().emit_termination_reason = false;
+    gsa.push_back(GFISphere().clone());
+    gsa.registerMonitor(recorder);
+    CHECK_NOTHROW(gsa.optimize());
+    CHECK_FALSE(gsa.earlyEnd().has_value());
+    CHECK(watch->allFailed()); // the case was really met
+    n_evaluations = gsa.nEvaluations();
+    REQUIRE(recorder->iterations.size() == iterations);
+    return recorder->iterations;
+}
+} // namespace
+
+TEST_CASE("a failed proposal leaves its chain where it is", "[faultinj][oa][gsa][repair]") {
+    // Guards against a chain that jumps to the point of another chain, whose copy stood in for its
+    // failed proposal: with its own current point in the slot, the acceptance changes nothing.
+    std::uint64_t n_evaluations = 0;
+    auto const population = annealWithFailures({3}, 1, 3, n_evaluations);
+    CHECK(population[1][3] == population[1][2]); // the proposal slot of chain 1 in iteration 1
+    CHECK(population[2][2] == population[1][2]); // after the acceptance
+    CHECK(population[1][2] != population[1][0]);
+    CHECK(population[1][5] != population[1][4]); // another chain's proposal is a point of its own
+    CHECK(n_evaluations == 6 + 3 + 3);
+}
+
+TEST_CASE("a failed start point of a chain is drawn anew", "[faultinj][oa][gsa][repair]") {
+    // Guards against two chains that start at one point, and against a start point drawn anew but
+    // evaluated an iteration later or not counted
+    std::uint64_t n_evaluations = 0;
+    SECTION("the current point alone") {
+        auto const start = annealWithFailures({2}, 0, 1, n_evaluations).front();
+        CHECK(std::set<std::vector<double>>(start.begin(), start.end()).size() == 6);
+        CHECK(n_evaluations == 6 + 1);
+    }
+    SECTION("the current point and its proposal, which waits for it") {
+        auto const start = annealWithFailures({2, 3}, 0, 1, n_evaluations).front();
+        CHECK(start[3] == start[2]);
+        CHECK(std::set<std::vector<double>>(start.begin(), start.end()).size() == 5);
+        CHECK(n_evaluations == 6 + 1);
     }
 }
 

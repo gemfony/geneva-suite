@@ -996,6 +996,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   in the first iteration (nothing seeds its best) ends early with that reason instead of ending the
   run, so that `on_unresolved` decides and a chain goes on; an algorithm signals such an end with
   `endEarly_()`.
+- **A failed proposal of the simulated annealing leaves its chain where it is.** Its slot holds the
+  chain's own current point, not a copy of another chain's proposal, which could move the chain
+  there. A start point whose evaluation fails is drawn anew and evaluated in the same iteration.
 - **Several submitters may use the batch consumer at once**; their batches are queued to one
   evaluation thread.
 - **The batch path keeps the processing contract of a CPU consumer.** A marshaller begins each
