@@ -1630,8 +1630,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   until f rises by about 0.01 UP, measures a parameter at a bound one-sided (`at_bound`) and reports a
   MINOS bound that reaches the end of the range as `AT_LIMIT` (`minos_low_status`,
   `minos_high_status`); MINOS re-minimises its profiles by Newton steps and reports one that does not
-  converge. A Hessian that is not positive definite (a saddle, a flat combination such as a + b) gives
-  no covariance, with the reason in `problem`; each error says whether it is profiled or
+  converge. A probe where the objective has no value (the worst case, an infinity) is no curvature 0: the
+  step is made smaller, and a parameter or pair that stays without a measurement is named in `problem`.
+  A Hessian that is not positive definite (a saddle, a flat combination such as a + b) gives
+  no covariance, with the reason in `problem`; it is judged with a unit diagonal, so that one parameter
+  known much better than another is no flat direction; each error says whether it is profiled or
   parameter-fixed; the condition number is the eigenvalue ratio with a full Hessian. A maximized
   objective is reported in the user's sign (`maximized`). Its configuration file
   `GErrorEstimation.json` holds `mode` (`DIAGONAL`, `FULL` -- the default --, `MINOS`),
