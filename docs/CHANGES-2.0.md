@@ -1001,10 +1001,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   as any individual. With fewer than mu evaluated, sep-CMA-ES leaves its distribution as it is. The
   archive of ACO does not take such a copy, and a seed of it that fails is drawn anew. A particle of
   PSO 2011 that fails goes to its own personal best (kept as an individual now, so checkpoints of
-  earlier builds do not load), a start point that fails is drawn anew. A swarm one of whose neighborhoods returns nothing
-  in the first iteration (nothing seeds its best) ends early with that reason instead of ending the
-  run, so that `on_unresolved` decides and a chain goes on; an algorithm signals such an end with
-  `endEarly_()`.
+  earlier builds do not load), a start point that fails is drawn anew. The same
+  holds for the swarm, whose particle also keeps its neighborhood and its velocity. A neighborhood
+  none of whose start points can be evaluated takes copies from the others, with a warning, and the
+  run goes on. An algorithm that
+  cannot go on for a reason of its own ends early with `endEarly_()`.
 - **A failed proposal of the simulated annealing leaves its chain where it is.** Its slot holds the
   chain's own current point, not a copy of another chain's proposal, which could move the chain
   there. A start point whose evaluation fails is drawn anew and evaluated in the same iteration.
@@ -1492,10 +1493,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **One choice of a parent in `GParentChildAlgorithm`** (source-breaking for derived classes): the
   protected `randomRecombine()` and `valueRecombine()` are removed; the serial and the parallel recombination
   draw every child's parent through the one private choice by the recombination scheme.
-- **The swarm refills a neighborhood from its best** (behaviour change): a particle whose evaluation
-  was lost after the first iteration is replaced by a copy of its neighborhood's best, a particle of
-  its own with that point as personal best; the swarm no longer copies every particle in every
-  iteration to refill from the last iteration's positions.
+- **The swarm no longer copies every particle in every iteration** (behaviour change): a particle whose
+  evaluation was lost goes to its personal best instead of its position in the last iteration. The
+  flag `no_position_update_` of `GSwarmAlgorithmPersonalityTraits` and its functions are gone.
 - **The base stamps every individual's position before the monitors run** (behaviour change,
   source-breaking): `GOptimizationAlgorithmBase` stamps the population position when the
   personalities are set and after every iteration, so a monitor reads each individual's slot (after

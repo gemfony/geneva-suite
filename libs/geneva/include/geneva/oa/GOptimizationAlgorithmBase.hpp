@@ -977,6 +977,16 @@ protected:
     );
 
     /**
+     * @brief The individuals a repair may copy: those evaluated in the submission so far; when a halt
+     * criterion ended it before anything was evaluated, the evaluated rest of the population
+     * @return Observers of them, valid until the population changes
+     */
+    [[nodiscard]] std::vector<const Genome::GGenome *> evaluatedSources_(
+        std::span<const std::unique_ptr<Genome::GGenome>> items,
+        const Gem::Courtier::GBatchOutcome &outcome
+    ) const;
+
+    /**
      * @brief Fills a slot with a copy of an evaluated individual, its scratch included
      * (repairSlots_()); the copy is an individual of its own, with an id of its own
      */
@@ -995,12 +1005,14 @@ protected:
     /**
      * @brief Draws the individuals of the unresolved slots anew, inside their initialization ranges,
      * which marks them due (repairSlots_(), while more rounds follow): for start points, whose
-     * place no other point can take. The log says how many. An algorithm that redraws only some of
-     * its slots calls randomInit() itself.
+     * place no other point can take. The log says how many. With @p only, those slots alone whose
+     * evaluation ended in that state. An algorithm that redraws by another rule calls randomInit()
+     * itself.
      */
     void redrawSlots_(
         std::span<std::unique_ptr<Genome::GGenome>> items,
-        const Gem::Courtier::GBatchOutcome &outcome
+        const Gem::Courtier::GBatchOutcome &outcome,
+        std::optional<Gem::Courtier::SlotState> only = std::nullopt
     ) const;
 
     /**

@@ -1419,6 +1419,34 @@ bool GOptimizationAlgorithmBase::haltEnds_(const Gem::Courtier::GBatchOutcome &o
 
 /******************************************************************************/
 /**
+ * The individuals a repair may copy (see the header).
+ *
+ * @param items The individuals submitted
+ * @param outcome The outcome of the submission so far
+ * @return Observers of them, in their order
+ */
+std::vector<const Genome::GGenome *> GOptimizationAlgorithmBase::evaluatedSources_(
+    std::span<const std::unique_ptr<Genome::GGenome>> items,
+    const Gem::Courtier::GBatchOutcome &outcome
+) const {
+    std::vector<const Genome::GGenome *> sources;
+    for(auto const &[item, slot] : std::views::zip(items, outcome.slots)) {
+        if(slot.state == Gem::Courtier::SlotState::EVALUATED) {
+            sources.push_back(item.get());
+        }
+    }
+    if(sources.empty() && haltEnds_(outcome)) {
+        // Halting, nothing of the submission came back: the evaluated individuals outside it (an
+        // EA's parents) fill it, so that the iteration ends with a complete population
+        for(std::size_t const k : evaluatedPositions(population_, 0, population_.size())) {
+            sources.push_back(population_[k].get());
+        }
+    }
+    return sources;
+}
+
+/******************************************************************************/
+/**
  * Loads a source into the individual of a slot in place, which keeps the slot's address; an
  * individual that cannot load it is replaced by a clone.
  *
@@ -1458,13 +1486,18 @@ void GOptimizationAlgorithmBase::fillSlotKeepingScratch_(
  */
 void GOptimizationAlgorithmBase::redrawSlots_(
     std::span<std::unique_ptr<Genome::GGenome>> items,
-    const Gem::Courtier::GBatchOutcome &outcome
+    const Gem::Courtier::GBatchOutcome &outcome,
+    std::optional<Gem::Courtier::SlotState> only
 ) const {
     std::size_t n_drawn = 0;
     for(auto const &[item, slot] : std::views::zip(items, outcome.slots)) {
-        if(slot.unresolved() && item->randomInit(ActivityMode::ADAPTED)) {
+        if(slot.unresolved() && slot.state == only.value_or(slot.state) &&
+           item->randomInit(ActivityMode::ADAPTED)) {
             ++n_drawn;
         }
+    }
+    if(n_drawn == 0) {
+        return;
     }
     GEM_LOGGER << n_drawn << " of " << items.size() << " start points of the algorithm "
                << this->algorithmMnemonic() << " have no result; they are drawn anew" << '\n'
@@ -1487,19 +1520,7 @@ void GOptimizationAlgorithmBase::repairSlots_(
     if(this->needsEveryValue_() || this->leavesGaps_()) {
         return;
     }
-    std::vector<const Genome::GGenome *> sources;
-    for(auto const &[item, slot] : std::views::zip(items, outcome.slots)) {
-        if(slot.state == Gem::Courtier::SlotState::EVALUATED) {
-            sources.push_back(item.get());
-        }
-    }
-    if(sources.empty() && haltEnds_(outcome)) {
-        // Halting, nothing of the submission came back: the evaluated individuals outside it (an
-        // EA's parents) fill it, so that the iteration ends with a complete population
-        for(std::size_t const k : evaluatedPositions(population_, 0, population_.size())) {
-            sources.push_back(population_[k].get());
-        }
-    }
+    const std::vector<const Genome::GGenome *> sources = evaluatedSources_(items, outcome);
     if(sources.empty()) {
         return;
     }

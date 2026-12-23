@@ -414,12 +414,10 @@ TEST_CASE("sep-CMA-ES keeps its lambda offspring when evaluations fail", "[fault
 }
 
 TEST_CASE("the swarm survives the failure of a whole neighborhood", "[faultinj][oa]") {
-    // With every member of a neighborhood gone after an evaluation, the search for the
-    // neighborhood's best does not read the element at its (empty) start -- for the last
-    // neighborhood the one behind the population.
+    // Every member of a neighborhood fails, once in a later iteration and once from the start
     namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
-    SECTION("in a later iteration the neighborhood is refilled and the run goes on") {
+    SECTION("in a later iteration the run goes on") {
         auto injector = std::make_unique<GNeighborhoodInjector>(2, 2);
         const GNeighborhoodInjector *const watch = injector.get();
         auto const injected = installedInjector(std::move(injector));
@@ -442,8 +440,9 @@ TEST_CASE("the swarm survives the failure of a whole neighborhood", "[faultinj][
         CHECK(std::isfinite(best->rawFitness(0)));
     }
 
-    SECTION("the members it lost are copies of its best, each a particle of its own") {
-        // Guards against refilling a lost neighborhood from copies of the last iteration's particles
+    SECTION("its members go to their own personal bests and stay in the neighborhood") {
+        // Guards against particles that take each other's points, and against a neighborhood filled
+        // from others or rebuilt from one point
         auto const injected = installedInjector(std::make_unique<GNeighborhoodInjector>(2, 2));
         auto const recorder = std::make_shared<GNeighborhoodRecorder>(2, 4);
 
@@ -461,60 +460,53 @@ TEST_CASE("the swarm survives the failure of a whole neighborhood", "[faultinj][
 
         // Iterations 0 to 3; the neighborhood lost all four members in iteration 2
         REQUIRE(recorder->iterations.size() == 4);
-        auto const &refilled = recorder->iterations[2];
-        double best_so_far = std::numeric_limits<double>::max();
-        for(std::size_t it = 0; it < 2; ++it) {
-            for(auto const &m : recorder->iterations[it]) {
-                best_so_far = std::min(best_so_far, m.fitness);
-            }
+        // The members are sorted by fitness after each iteration, so their bests are compared as sets
+        std::multiset<double> before;
+        std::multiset<double> after;
+        for(auto const &m : recorder->iterations[1]) {
+            before.insert(m.personal_best);
         }
-        for(auto const &m : refilled) {
-            CHECK(m.parameters == refilled.front().parameters);
-            CHECK(m.fitness == best_so_far);
-            CHECK(m.personal_best == m.fitness);
+        for(auto const &m : recorder->iterations[2]) {
+            CHECK(m.fitness == m.personal_best);
             CHECK(m.neighborhood == 2);
+            after.insert(m.personal_best);
         }
+        CHECK(after == before);
     }
 
-    SECTION("in the first iteration nothing seeds its best: the swarm ends early, or the run") {
-        // Nothing can seed the neighborhood's best, so the swarm ends early with that reason and
-        // hands evaluated individuals on; with on_unresolved END_RUN the run ends. Guards against
-        // a swarm that ends a run, or a chain, whatever on_unresolved says.
-        const auto swarm = [](OA::OnUnresolved on_unresolved) {
-            auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
-            pop->settings().n_neighborhoods = 3;
-            pop->settings().n_neighborhood_members = 4;
-            pop->settings().max_iterations = 3;
-            pop->settings().report_interval = 100000;
-            pop->settings().emit_termination_reason = false;
-            pop->settings().on_unresolved = on_unresolved;
-            pop->push_back(GFISphere().clone());
-            return pop;
-        };
+    SECTION("in the first iteration it starts from the other neighborhoods, with a warning") {
+        // Its members are drawn anew three times and fail each time. Guards against a swarm that ends
+        // although two thirds of it are evaluated, and against one that says nothing about it.
         auto injector = std::make_unique<GNeighborhoodInjector>(2, 0);
         const GNeighborhoodInjector *const watch = injector.get();
         auto const injected = installedInjector(std::move(injector));
+        auto const recorder = std::make_shared<GNeighborhoodRecorder>(2, 4);
+        auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+        GEM_LOGGER.addLogTarget(log);
+        Gem::Common::GScopeExitT const no_targets([] { GEM_LOGGER.resetLogTargets(); });
 
-        auto const ends = swarm(OA::OnUnresolved::END_ALGORITHM);
-        CHECK_NOTHROW(ends->optimize());
-        CHECK(watch->nFailed() == 4); // the case was really met
-        CHECK_THAT(
-            ends->earlyEnd().value_or(""),
-            Catch::Matchers::ContainsSubstring("in iteration 0") &&
-                Catch::Matchers::ContainsSubstring("cannot seed its best")
+        auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
+        pop->settings().n_neighborhoods = 3;
+        pop->settings().n_neighborhood_members = 4;
+        pop->settings().max_iterations = 3;
+        pop->settings().max_stall_iterations = 0;
+        pop->settings().report_interval = 1;
+        pop->settings().emit_termination_reason = false;
+        pop->settings().on_unresolved = OA::OnUnresolved::END_RUN; // which finds nothing to end
+        pop->push_back(GFISphere().clone());
+        pop->registerMonitor(recorder);
+        CHECK_NOTHROW(pop->optimize());
+        CHECK(watch->nFailed() == 16); // four start points, drawn anew three times
+        CHECK_FALSE(pop->earlyEnd().has_value());
+        CHECK(pop->iteration() == 3);
+        CHECK(
+            log->messagesWith({"No particle of neighborhood 2", "could be evaluated"}).size() == 1
         );
-        REQUIRE_FALSE(ends->empty());
-        for(const auto &ind : *ends) {
-            CHECK(ind->is_processed());
-            CHECK_FALSE(ind->has_errors());
+        REQUIRE(recorder->iterations.size() == 3);
+        for(auto const &m : recorder->iterations.front()) {
+            CHECK(m.neighborhood == 2);
+            CHECK(m.personal_best == m.fitness);
         }
-
-        CHECK_THROWS_WITH(
-            swarm(OA::OnUnresolved::END_RUN)->optimize(),
-            Catch::Matchers::ContainsSubstring("on_unresolved END_RUN") &&
-                Catch::Matchers::ContainsSubstring("cannot seed its best")
-        );
-        GFaultInjectorRegistry::clear();
     }
 }
 
@@ -858,7 +850,7 @@ TEST_CASE(
 ) {
     // One of the 8 start points fails. Guards against two that start at one point, and against one
     // that is drawn anew but evaluated an iteration later or not counted.
-    for(const std::string name : {"acor", "spso2011"}) {
+    for(const std::string name : {"acor", "spso2011", "swarm"}) {
         CAPTURE(name);
         auto injector = std::make_unique<GPositionInjector>(std::set<std::size_t>{3}, 0);
         GPositionInjector *const watch = injector.get();
@@ -1153,45 +1145,4 @@ TEST_CASE(
     );
     const std::scoped_lock lock(chain_record_mutex);
     CHECK_FALSE(chain_record.ea_started);
-}
-
-/******************************************************************************/
-TEST_CASE(
-    "a chain goes on after a swarm that could not seed a neighborhood",
-    "[faultinj][oa][settle]"
-) {
-    // Every member of one neighborhood fails in the swarm's first iteration: the swarm ends early,
-    // and the EA after it starts with evaluated individuals of the swarm. Guards against a failed
-    // neighborhood that ends the whole chain.
-    {
-        const std::scoped_lock lock(chain_record_mutex);
-        chain_record = GFIChainRecord{};
-    }
-    auto const injected = installedInjector(std::make_unique<GNeighborhoodInjector>(2, 0));
-    auto const swarm = std::make_shared<OA::GSwarmAlgorithm>();
-    swarm->settings().n_neighborhoods = 3;
-    swarm->settings().n_neighborhood_members = 4;
-    swarm->settings().max_iterations = 3;
-    swarm->settings().max_stall_iterations = 0;
-    swarm->settings().report_interval = 100000;
-    swarm->settings().emit_termination_reason = false;
-    const auto ea = shortRun("ea", 2);
-    ea->clear(); // the chain hands the individuals on
-    const auto go = std::make_shared<Gem::Geneva::GOptimizer>();
-    go->addAlgorithm(swarm);
-    go->addAlgorithm(ea);
-    go->registerMonitor(std::make_shared<GFIChainRecorder>());
-    go->push_back(std::make_shared<GFIFailingSphere>());
-    GFIFailingSphere::plan(0, 0, GFIFailingSphere::Failure::EXCEPTION);
-    CHECK_NOTHROW(go->optimize());
-    GFaultInjectorRegistry::clear();
-
-    REQUIRE(go->earlyEnds().size() == 1);
-    CHECK(go->earlyEnds().front().algorithm == "swarm");
-    const std::scoped_lock lock(chain_record_mutex);
-    REQUIRE(chain_record.ea_started);
-    REQUIRE_FALSE(chain_record.ea_start_processed.empty());
-    for(const bool processed : chain_record.ea_start_processed) {
-        CHECK(processed);
-    }
 }

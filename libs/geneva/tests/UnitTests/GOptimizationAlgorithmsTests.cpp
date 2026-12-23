@@ -7752,15 +7752,10 @@ private:
 
 GEM_REGISTER_ARCHIVABLE(GPopulationSizeMonitor) // NOLINT
 
-TEST_CASE(
-    "Swarm: members lost in the first iteration are replaced by random particles",
-    "[flat][oa][faultinj]"
-) {
-    // Two of the four evaluations of neighborhood 1 fail in the first iteration; their slots hold
-    // substitutes, copies of members that may belong to other neighborhoods. The swarm
-    // counts its neighborhoods again, trims the ones that grew and fills the short one with random
-    // particles, so that every later iteration starts with its nominal topology. A red means that a
-    // failed first evaluation ends the run or breaks the topology.
+TEST_CASE("Swarm: members lost in the first iteration are drawn anew", "[flat][oa][faultinj]") {
+    // Two of the four evaluations of neighborhood 1 fail in the first iteration; the particles are
+    // drawn anew and stay in their neighborhood, so every later iteration starts with the nominal
+    // topology. A red means that a failed first evaluation ends the run or breaks the topology.
     auto injector = std::make_unique<GFirstIterationLosses>(1, 2);
     auto const *const watch = injector.get();
     Gem::Geneva::GFaultInjectorRegistry::set(std::move(injector));
