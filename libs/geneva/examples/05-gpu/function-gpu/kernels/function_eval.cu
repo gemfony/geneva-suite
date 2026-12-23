@@ -27,7 +27,8 @@
  *
  ********************************************************************************/
 
-// CUDA evaluation kernel for the GFunctionIndividual GPU demo (example function-gpu).
+// CUDA evaluation kernel for GFunctionIndividual, of the example function-gpu and of the benchmark
+// GCUDAOptBenchmark.
 //
 // This file is NOT compiled at build time: the CUDA backend of courtier's batch consumer reads it at run time
 // (its path comes from config/GCUDABackend.json) and compiles it with NVRTC. It must follow the
@@ -37,9 +38,8 @@
 // Problem constant: a single int "function id" matching Gem::Geneva::Benchmarks::FUNC_* (0..14). The math
 // below MIRRORS geneva/individuals/GBenchmarkFunctions.hpp -- the SAME shared CPU reference that
 // GFunctionIndividual::evaluate() runs -- so a CPU run (--consumer threads) and a GPU run (--consumer batch)
-// produce the same fitness. The demo's parity-check mode verifies this. (Identical to the GCUDAOptBenchmark
-// kernel; NVRTC has no include path to the Geneva headers, so the math is spelled out standalone. Keep the
-// three in sync if the benchmark functions ever change.)
+// produce the same fitness. The demo's parity-check mode verifies this. (NVRTC has no include path to the
+// Geneva headers, so the math is spelled out standalone. Keep the two in sync if the functions change.)
 //
 // Standalone (no Geneva/std headers) so NVRTC can compile it: constants are spelled out and only CUDA
 // device math intrinsics are used.

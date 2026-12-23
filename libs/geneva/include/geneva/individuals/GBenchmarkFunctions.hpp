@@ -43,9 +43,11 @@
  *
  * Each function is annotated with G_CALLABLE, which expands to
  * `__host__ __device__` when compiled by nvcc (__CUDACC__ defined), and to
- * nothing for plain C++ compilation.  This means the same source code is used
- * by GFunctionIndividual::evaluate() on the CPU and by the CUDA kernels of the
- * GPU example and benchmark (function_eval.cu, benchmark_eval.cu) — no duplication.
+ * nothing for plain C++ compilation.  GFunctionIndividual::evaluate() uses them
+ * on the CPU, and a kernel compiled by nvcc can.  The kernel of the example
+ * function-gpu (function_eval.cu, also used by the benchmark GCUDAOptBenchmark)
+ * is compiled at run time by NVRTC, which does not find this header: it repeats
+ * the formulas, and a change here is made there as well.
  *
  * ## Dependencies
  *

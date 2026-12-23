@@ -15,6 +15,8 @@ Files
   GFunctionGPUMarshaller.hpp  the marshaller for GFunctionIndividual (adds the function id)
   kernels/function_eval.cu    the device kernel, compiled at run time
 
+The benchmark GCUDAOptBenchmark uses the marshaller and the kernel of this directory as well.
+
 Running
 -------
   ./GFunctionGPU --consumer batch    # evaluate on the device

@@ -219,21 +219,21 @@ A human-readable summary table is also printed to stdout at the end of the run.
 ```
 GCUDAOptBenchmarkMain.cpp   (C++23, compiled by GCC)
   main() — parses config, creates GGenevaInitializer, builds a
-           Gem::Courtier::Batch::GBatchConsumerT<GGenome, double> + GBenchmarkGPUMarshaller
+           Gem::Courtier::Batch::GBatchConsumerT<GGenome, double> + GFunctionGPUMarshaller
            and registers it as the process consumer (GConsumerRegistry)
            (the SAME batch consumer example cuda-worker uses), runs
            GAlgorithmBenchmarkRunner, writes output via GBenchmarkResultWriter.
            No CUDA code is compiled at build time.
 
-GBenchmarkGPUMarshaller.hpp
-  GBenchmarkGPUMarshaller — a Gem::Geneva::GGenomeMarshallerT marshaller: packs a batch of
+GFunctionGPUMarshaller.hpp   (of the example examples/05-gpu/function-gpu)
+  GFunctionGPUMarshaller — a Gem::Geneva::GGenomeMarshallerT marshaller: packs a batch of
            GFunctionIndividuals into a row-major device buffer, passes the benchmark function id
            (read from the batch) as the opaque problem constant, and completes each individual
            with its device-computed fitness. The kernel reuses the shared function math
            (geneva/individuals/GBenchmarkFunctions.hpp) that the individual's evaluate() also uses, so
            a CPU run (via a CPU consumer such as --consumer threads) cross-checks the GPU.
 
-kernels/benchmark_eval.cu
+kernels/function_eval.cu     (of the same example, copied beside the program)
   The evaluation kernel, loaded and compiled at RUN TIME (NVRTC for CUDA) by the consumer's
            backend. One thread per individual; it mirrors the 15 functions
            of GBenchmarkFunctions.hpp (funcId 0..14). Edit the kernel + rerun — no rebuild needed.
