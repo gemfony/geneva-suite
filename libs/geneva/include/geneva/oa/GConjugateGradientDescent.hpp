@@ -132,7 +132,8 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
                     &S::finite_step,
                     "The size of the adjustment in the difference quotient,\n"
                     "specified in per mill of the allowed or expected value\n"
-                    "range of a parameter"
+                    "range of a parameter. It must be large enough for the change of\n"
+                    "the function to exceed its noise, if it has any"
                 ),
                 setting(
                     "step_size",
@@ -206,7 +207,27 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
  *   g_{k,j} = \frac{f(\mathbf{x}_k + h_j\mathbf{e}_j) - f(\mathbf{x}_k - h_j\mathbf{e}_j)}{2 h_j},
  * \f]
  * where the probe size \f$ h_j \f$ is the configured finite step taken as a fraction of the parameter's
- * value range (so every coordinate is probed on its own scale).
+ * value range (so every coordinate is probed on its own scale). A probe never leaves the bounds of its
+ * parameter: near one, a forward difference is taken inward and a central one over the part inside.
+ *
+ * @par What it is made for
+ * Smooth functions. Where the value carries noise, the quotient over the default probe size is mostly
+ * noise: finite_step must then be large enough for the change of the function over a probe to exceed
+ * the noise. A function with kinks (absolute values, maxima of several terms) has no gradient where
+ * it matters most, and a descent can end at a kink far from the minimum; Nelder-Mead (mnemonic "nm")
+ * needs no gradient.
+ *
+ * @par Bounds and invalid regions
+ * A trial step stops at the bound of a bounded parameter. A parameter that is at its bound and would
+ * descend out of its range is held for the iteration: its component of the gradient and of the
+ * direction is 0, and the others descend as if it were a constant (the projected gradient with a set
+ * of held parameters, after D. P. Bertsekas, "Projected Newton methods for optimization problems with
+ * simple constraints", SIAM J. Control and Optimization 20, 1982). Which ones are held is decided anew
+ * in every iteration; when it changes, the descent begins anew. A parameter whose probe lies in an
+ * invalid region (its value is not finite or the worst case) is held in the same way; with central
+ * differences it is probed on the valid side and held only if the descent leads to the invalid one.
+ * The descent therefore stops at a constraint that ties several parameters together and does not
+ * follow it.
  *
  * @par Search direction
  * The new search direction \f$ \mathbf{d}_k \f$ is built from the gradient and the previous direction
@@ -369,8 +390,17 @@ protected:
     GLineSearchOptions lineSearchOptions_(
         Genome::GAuxiliaryStore const &cg_scratch,
         const std::vector<double> &direction,
-        double g_dot_d
+        double g_dot_d,
+        std::vector<Genome::Bounds<double>> const &limits
     ) const;
+
+    /** @brief Decides which parameters are held in this iteration, at a bound or without a quotient */
+    static std::vector<bool> holdParameters_(
+        Genome::GAuxiliaryStore &cg_scratch,
+        const std::vector<double> &x,
+        std::vector<Genome::Bounds<double>> const &limits,
+        std::vector<double> &gradient
+    );
 
     /**
      * @brief Builds the L-BFGS quasi-Newton direction -H_k g_k, updating the curvature history
@@ -425,6 +455,9 @@ private:
     [[nodiscard]] double finiteStep() const {
         return settings_.finite_step / 1000.;
     }
+    /** @brief The step of a probe of a difference quotient, inside the limits of its parameter */
+    [[nodiscard]] double
+    probeStep_(double x, Genome::Bounds<double> const &limits, std::size_t probe) const;
     /** @brief The population position of a forward probe (its backward probe follows it) */
     [[nodiscard]] std::size_t
     probePosition_(std::size_t starting_point, std::size_t direction) const;

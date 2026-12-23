@@ -182,7 +182,8 @@
         "comment": [
             "The size of the adjustment in the difference quotient,",
             "specified in per mill of the allowed or expected value",
-            "range of a parameter"
+            "range of a parameter. It must be large enough for the change of",
+            "the function to exceed its noise, if it has any"
         ],
         "default": 1E-3,
         "value": 1E-3

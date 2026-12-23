@@ -62,6 +62,15 @@ double minOnlyTransformedFitness(const Genome::GGenome &item, std::size_t id = 0
 
 /******************************************************************************/
 /**
+ * @brief The limits of the floating-point parameters in the normalized internal coordinate, ordered as
+ * GGenome::internalFpValues() returns the values: the smallest and the largest value a bounded
+ * parameter can hold, both included; -infinity and infinity for a parameter without bounds.
+ */
+[[nodiscard]] std::vector<Genome::Bounds<double>>
+internalFpLimits(const Genome::GGenome &individual, ActivityMode am = ActivityMode::ALL);
+
+/******************************************************************************/
+/**
  * @brief The order of two fitness values under an optimization direction (MAXIMIZE: larger is better).
  *
  * Gem::Common::isStrictlyBetter() and its three companions with the direction as a SortOrder: strict

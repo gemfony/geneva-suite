@@ -27,7 +27,8 @@
   tests compare it with fits of known answers (GErrorReferenceTests, label "reference"). Details:
   docs/CHANGES-2.0.md, section 7.
 - Conjugate gradient descent takes the same path whatever the scale of the function value, takes
-  conjugate steps and needs far fewer evaluations. Details: docs/CHANGES-2.0.md, section 7.
+  conjugate steps, needs far fewer evaluations and treats bounds properly. Details:
+  docs/CHANGES-2.0.md, section 7.
 - SPSO 2011 draws its first velocities and its trial points as its specification says, and converges
   in high dimension. Details: docs/CHANGES-2.0.md, section 7.
 - A stop request is a std::stop_source (Gem::Common::stopToken()); SIGHUP and SIGUSR1 reach it
