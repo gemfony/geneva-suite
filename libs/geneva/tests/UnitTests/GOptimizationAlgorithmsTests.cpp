@@ -91,6 +91,7 @@
 #include "common/GReflectiveInterfaceT.hpp"
 #include "common/GScopeExitT.hpp"
 #include "common/GTemplateClassName.hpp"
+#include "common/record/GCsvSink.hpp"
 #include "common/record/GRecorder.hpp"
 #include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GStandardTests.hpp"
@@ -1339,10 +1340,9 @@ TEST_CASE(
 
     std::ifstream in(base / "records" / "best_fitness.csv");
     std::vector<std::string> iterations;
-    std::string line;
-    std::getline(in, line); // the header
-    while(std::getline(in, line)) {
-        iterations.push_back(line.substr(0, line.find(',', line.find(',') + 1)));
+    REQUIRE(Gem::Common::Record::readCsvRow(in)); // the header
+    while(auto const row = Gem::Common::Record::readCsvRow(in)) {
+        iterations.push_back(row->at(0) + "," + row->at(1));
     }
     CHECK(
         iterations == std::vector<std::string>{
@@ -1415,19 +1415,17 @@ TEST_CASE("a monitor's stream holds every algorithm of a GOptimizer chain", "[oa
     // on through the chain, so a plot over it does not jump back (regression: the plots of a chain
     // ran from the last iteration of the first algorithm back to 0).
     std::ifstream in(base / "records" / "progress.csv");
-    std::string header;
-    std::getline(in, header);
-    CHECK(header == "algorithm,iteration,chain_iteration,var0,fitness");
+    CHECK(
+        Gem::Common::Record::readCsvRow(in) ==
+        std::vector<std::string>{"algorithm", "iteration", "chain_iteration", "var0", "fitness"}
+    );
     std::size_t ea_rows = 0;
     std::size_t gsa_rows = 0;
     std::uint64_t ea_last_chain = 0;
     std::uint64_t gsa_first_chain = std::numeric_limits<std::uint64_t>::max();
     std::uint64_t gsa_first_iteration = std::numeric_limits<std::uint64_t>::max();
-    for(std::string line; std::getline(in, line);) {
-        std::vector<std::string> fields;
-        for(auto const part : line | std::views::split(',')) {
-            fields.emplace_back(part.begin(), part.end());
-        }
+    while(auto const row = Gem::Common::Record::readCsvRow(in)) {
+        std::vector<std::string> const &fields = *row;
         REQUIRE(fields.size() == 5);
         const std::uint64_t iteration = std::stoull(fields[1]);
         const std::uint64_t chain = std::stoull(fields[2]);
@@ -1544,11 +1542,10 @@ TEST_CASE(
     // The file keeps job 1's rows up to the checkpoint; job 2's rows go on from there
     std::ifstream in(base / "records" / "best_fitness.csv");
     std::vector<std::string> rows;
-    std::string line;
-    std::getline(in, line); // the header
-    while(std::getline(in, line)) {
+    REQUIRE(Gem::Common::Record::readCsvRow(in)); // the header
+    while(auto const row = Gem::Common::Record::readCsvRow(in)) {
         // algorithm, iteration and chain_iteration
-        rows.push_back(line.substr(0, line.find(',', line.find(',', line.find(',') + 1) + 1)));
+        rows.push_back(row->at(0) + "," + row->at(1) + "," + row->at(2));
     }
     CHECK(
         rows == std::vector<std::string>{

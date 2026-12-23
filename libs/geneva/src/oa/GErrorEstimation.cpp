@@ -31,7 +31,6 @@
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 
 #include <algorithm>
-#include <charconv>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -52,6 +51,7 @@
 
 #include "common/GChecks.hpp"
 #include "common/GCommonEnums.hpp"
+#include "common/GCommonHelperFunctionsT.hpp" // parseWhole()
 #include "common/GJsonIO.hpp"
 #include "common/GLogger.hpp"
 #include "geneva/GOptimizationEnums.hpp"
@@ -228,8 +228,8 @@ void GErrorEstimationSettings::check() const {
 
 /******************************************************************************/
 /**
- * @brief The pairs of contour_pairs as indices: each entry is "i,j" (blanks allowed around the
- * numbers), two different indices of the parameters as the result lists them.
+ * @brief The pairs of contour_pairs as indices: each entry is "i,j" (white space allowed around
+ * the numbers), two different indices of the parameters as the result lists them.
  *
  * @return The pairs, in the order given
  */
@@ -238,27 +238,12 @@ GErrorEstimationSettings::contourIndexPairs() const {
     std::vector<std::pair<std::size_t, std::size_t>> pairs;
     for(const std::string &entry : contour_pairs) {
         const auto comma = entry.find(',');
-        const auto index = [&entry](std::string_view text) -> std::optional<std::size_t> {
-            const auto first = text.find_first_not_of(' ');
-            const auto last = text.find_last_not_of(' ');
-            if(first == std::string_view::npos) {
-                return std::nullopt;
-            }
-            text = text.substr(first, last - first + 1);
-            std::size_t value = 0;
-            const auto [end, error] =
-                std::from_chars(text.data(), text.data() + text.size(), value);
-            if(error != std::errc{} || end != text.data() + text.size()) {
-                return std::nullopt;
-            }
-            return value;
-        };
-        const std::optional<std::size_t> i = comma == std::string::npos
-                                               ? std::nullopt
-                                               : index(std::string_view(entry).substr(0, comma));
-        const std::optional<std::size_t> j = comma == std::string::npos
-                                               ? std::nullopt
-                                               : index(std::string_view(entry).substr(comma + 1));
+        std::optional<std::size_t> i;
+        std::optional<std::size_t> j;
+        if(comma != std::string::npos) {
+            i = Gem::Common::parseWhole<std::size_t>(std::string_view(entry).substr(0, comma));
+            j = Gem::Common::parseWhole<std::size_t>(std::string_view(entry).substr(comma + 1));
+        }
         const bool distinct = i && j && *i != *j;
         checkThat(
             distinct,

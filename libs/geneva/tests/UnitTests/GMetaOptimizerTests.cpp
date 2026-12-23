@@ -61,6 +61,7 @@
 #include "common/GJsonIO.hpp"
 #include "common/GSettings.hpp"
 #include "common/GStopRequest.hpp"
+#include "common/record/GCsvSink.hpp"
 #include "common/record/GRecorder.hpp"
 #include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
@@ -956,15 +957,19 @@ TEST_CASE(
 
     // The two parents of each meta-iteration (the best of its candidates), best first: rank,
     // fitness (the budget of the iteration), the knob
-    auto const rows =
-        Gem::Common::loadTextLinesFromFile(dir.path() / "records" / "meta_optimization.csv");
+    std::ifstream in(dir.path() / "records" / "meta_optimization.csv");
+    std::vector<std::vector<std::string>> rows;
+    while(auto row = Gem::Common::Record::readCsvRow(in)) {
+        REQUIRE(row->size() == 6);
+        rows.push_back(std::move(*row));
+    }
     REQUIRE(rows.size() == 1 + 2 + 2);
-    CHECK(rows[0].ends_with("rank,fitness,T.json:knob"));
+    CHECK(rows[0][3] == "rank");
+    CHECK(rows[0][4] == "fitness");
+    CHECK(rows[0][5] == "T.json:knob");
     for(std::size_t i = 1; i < rows.size(); ++i) {
-        auto const fields = Gem::Common::splitFields(rows[i], ",");
-        REQUIRE(fields.size() == 6);
-        CHECK(fields[3] == std::to_string((i - 1) % 2));
-        CHECK(fields[4] == (i <= 2 ? "1" : "2"));
+        CHECK(rows[i][3] == std::to_string((i - 1) % 2));
+        CHECK(rows[i][4] == (i <= 2 ? "1" : "2"));
     }
     CHECK(Fs::exists(dir.path() / "records" / "meta_optimization.C"));
 

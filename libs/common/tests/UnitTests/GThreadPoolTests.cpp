@@ -41,6 +41,7 @@
 #include <numeric>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <thread>
 #include <tuple>
 #include <type_traits>
@@ -53,6 +54,7 @@
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GExceptions.hpp"
 #include "common/concurrency/GThreadPool.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "weft/testing/GAllocationHook.hpp"
 
 using Gem::Common::Concurrency::GThreadPool;
@@ -381,6 +383,52 @@ TEST_CASE(
     std::vector<int> empty;
     pool.blocking_for_each(std::span<int>(empty), [](int &x) { x += 1; });
     CHECK(empty.empty());
+}
+
+TEST_CASE(
+    "GThreadPool::for_each_or_rethrow hands the first failure to the caller",
+    "[common][thread-pool]"
+) {
+    GThreadPool pool(4);
+    std::vector<int> data(200);
+    std::ranges::iota(data, 0);
+
+    // Without a failure it is blocking_for_each()
+    pool.for_each_or_rethrow(std::span<int>(data), [](int &x) { x += 1; });
+    CHECK(std::ranges::is_sorted(data));
+    CHECK(data.front() == 1);
+    CHECK(data.back() == 200);
+
+    // Two elements fail, the one that stands first in the batch last in time: its exception
+    // arrives, with its type, after all elements have run
+    std::atomic<std::size_t> ran{0};
+    std::atomic<bool> later_failed{false};
+    const auto work = [&](const int &x) {
+        ran.fetch_add(1);
+        if(x == 150) {
+            later_failed = true;
+            throw std::runtime_error("element 150");
+        }
+        if(x == 7) {
+            (void)Gem::Common::Testing::eventually([&] { return later_failed.load(); });
+            throw std::out_of_range("element 7");
+        }
+    };
+    std::string caught;
+    try {
+        pool.for_each_or_rethrow(std::span<const int>(data), work);
+    }
+    catch(const std::out_of_range &e) {
+        caught = e.what();
+    }
+    CHECK(caught == "element 7");
+    CHECK(later_failed.load());
+    CHECK(ran.load() == data.size());
+
+    // The pool stays usable, and an empty batch is none
+    CHECK(pool.async_schedule([] { return 5; }).get() == 5);
+    pool.for_each_or_rethrow(std::span<const int>(), work);
+    CHECK(ran.load() == data.size());
 }
 
 /**

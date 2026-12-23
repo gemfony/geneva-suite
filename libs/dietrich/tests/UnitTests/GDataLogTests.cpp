@@ -705,6 +705,10 @@ TEST_CASE("data backend (NPZ) writes the numbers of a .npy little-endian", "[plo
         16
     };
     CHECK(s.substr(npy + 10 + header_length, data.size()) == data);
+
+    // The archive's checksum of the member, at byte 14 of its local header at the start of the
+    // archive, little-endian: the CRC-32 that zlib gives for the member's bytes
+    CHECK(s.substr(14, 4) == std::string("\x85\x5D\x0A\x09", 4));
 }
 
 /******************************************************************************/

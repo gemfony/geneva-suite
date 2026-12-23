@@ -52,6 +52,7 @@
 #include <string_view>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 // Geneva header files go here
 #include "common/GChecks.hpp"
@@ -323,6 +324,36 @@ public:
             items.size(),
             " elements were not run, as the pool was closed"
         );
+    }
+
+    /***************************************************************************/
+    /**
+     * @brief As blocking_for_each(items, per_item), for work whose elements do not record a failure
+     * themselves: an exception of @p per_item is not reported but handed to the caller. All elements
+     * run, whether or not one of them failed; then the exception of the first failed element, in the
+     * order of the elements, is rethrown with its type. Those of further elements are dropped.
+     *
+     * @tparam T The element type of the span
+     * @tparam fn_type A callable invoked as @c per_item(T&) for each element
+     * @param items The batch to run @param per_item The work to run on each element (invoked
+     *        concurrently)
+     */
+    template <typename T, typename fn_type>
+    void for_each_or_rethrow(std::span<T> items, const fn_type &per_item) {
+        std::vector<std::exception_ptr> failures(items.size()); // each task writes its element's
+        this->blocking_for_each(items, [&per_item, &failures, first = items.data()](T &item) {
+            try {
+                per_item(item);
+            }
+            catch(...) {
+                failures[static_cast<std::size_t>(&item - first)] = std::current_exception();
+            }
+        });
+        for(const std::exception_ptr &failure : failures) {
+            if(failure) {
+                std::rethrow_exception(failure);
+            }
+        }
     }
 
 private:

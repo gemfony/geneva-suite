@@ -1909,10 +1909,7 @@ Gem::Common::WaitEnd GOptimizationAlgorithmBase::waitEnd_() const {
     end.since = file_start_time_;
     if(s.max_duration.value.count() != 0 && iteration_ + 1 >= s.min_iterations &&
        s.max_duration.value >= s.min_duration.value) {
-        end.deadline = std::chrono::steady_clock::now() +
-                       std::chrono::duration_cast<std::chrono::steady_clock::duration>(
-                           run_time_limit_.remaining()
-                       );
+        end.deadline = run_time_limit_.deadline();
     }
     return end;
 }
@@ -2412,10 +2409,7 @@ bool GOptimizationAlgorithmBase::halt() const {
     run_end.termination_file = s.termination_file;
     run_end.since = file_start_time_;
     if(s.max_duration.value.count() != 0) {
-        run_end.deadline = std::chrono::steady_clock::now() +
-                           std::chrono::duration_cast<std::chrono::steady_clock::duration>(
-                               run_time_limit_.remaining()
-                           );
+        run_end.deadline = run_time_limit_.deadline();
     }
     const Gem::Common::WaitEndCause cause = run_end.cause();
     if(reached(cause == Gem::Common::WaitEndCause::STOP_REQUEST, " a stop was requested") or

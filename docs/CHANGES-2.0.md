@@ -1073,6 +1073,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   naming how many were left out. Likewise `GThreadGroup::join_all()` from a thread of the group
   and a `GCompletionLatch::count_down()` beyond the armed count throw `gem_exception` (they
   ended in a `std::system_error` and in a latch that never opened again).
+- **A parallel loop that hands a failure to the caller**: `GThreadPool::for_each_or_rethrow()` runs all
+  elements as `blocking_for_each()` does, then rethrows the exception of the first failed element
+  with its type; `blocking_for_each()` reports a failure and goes on.
 - **A `GThreadPool` that Boost.Asio can post to** (`GThreadPoolAsio` in
   `common/concurrency/GThreadPoolAsio.hpp`, the only header of common that includes asio): an
   asio execution context that owns one `GThreadPool`. Its executor submits to the pool
@@ -2152,8 +2155,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **common: time is measured on one steady stopwatch, `GStopwatch` and `GTimeLimit`**
   (`common/GStopwatch.hpp`, `Gem::Common`). `GStopwatch` reads `std::chrono::steady_clock`:
   `elapsed()`, `elapsedSeconds()`, `restart()`. `GTimeLimit{limit}` is a stopwatch and a limit
-  (zero or less means none): `expired()`, `remaining()`, `elapsed()`, `limit()`, `setLimit()`
-  (keeps the start) and `restart()`. An algorithm's `max_duration` and `min_duration`, a client's
+  (zero or less means none): `expired()`, `remaining()`, `deadline()` (the point in time it ends
+  at, for a wait), `elapsed()`, `limit()`, `setLimit()` (keeps the start) and `restart()`. An algorithm's `max_duration` and `min_duration`, a client's
   `--max_client_duration` and the time limit of `runExternalCommand()` use it; the first two were
   measured on the system clock, so a step of the system time ended a run early or let it run on.
   As before, the limit of an algorithm counts from the start of `optimize()`, also when a run

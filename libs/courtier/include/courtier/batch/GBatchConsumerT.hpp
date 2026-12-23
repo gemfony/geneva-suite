@@ -242,10 +242,7 @@ private:
         else if(name == Gem::Courtier::CUDA_BACKEND_NAME) {
             refusal << ": this build has no CUDA backend (it was configured without CUDA)";
         }
-        std::string registered;
-        for(const std::string &key : backendProviderStore<scalar_type>()->keys()) {
-            registered += (registered.empty() ? "" : ", ") + key;
-        }
+        const std::string registered = backendProviderStore<scalar_type>()->getKeyDescription();
         refusal << ". The registered " << scalar_name
                 << " backends: " << (registered.empty() ? "none" : registered) << '\n';
         throw Gem::Common::GException(refusal);
