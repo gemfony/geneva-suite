@@ -975,6 +975,14 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   (`lateDuplicateCount()`) from those that are lost. The algorithms' own code for failed items is
   gone (`requireCompleteEvaluation_()`, `discardUnusableItems_()`, the failed-vertex case of
   Nelder-Mead).
+- **A submitter may repair the slots without a result during its submission.** `processBatch()` takes
+  an optional callable, `repair(items, outcome, more_rounds)`. It is called when no slot is left to
+  retry and some have no result, and for each of them leaves the slot, puts an evaluated item in, or
+  changes or replaces the item and marks it due, which evaluates it in a further round (at most
+  `GSubmissionPolicy::max_repair_rounds`, 3; set in code, no key). Without the callable everything is
+  as before. The outcome says which slots were filled (`GSlotOutcome::filled`) and which had nothing
+  to evaluate (`SlotState::NOT_DUE`, reported as `EVALUATED` before). A repaired slot gets a new id,
+  so that a late return of the item it held is not taken for a duplicate.
 - **Only what a submission evaluated counts as evaluated in it.** The copies for failed slots come
   from the individuals that were due in the submission, and a submission none of whose due
   individuals could be evaluated ends the algorithm early; an individual that kept an earlier

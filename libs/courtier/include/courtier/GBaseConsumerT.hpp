@@ -216,6 +216,86 @@ public:
 
     /***************************************************************************/
     /**
+     * @brief How a submitter repairs the slots of its batch that have no result (processBatch()):
+     * called with the whole batch, its outcome so far and whether an item that is marked due will
+     * still be evaluated. For each slot that is unresolved in the outcome (GSlotOutcome::
+     * unresolved()) it may
+     *  - leave the slot as it is: it stays without a result and is offered again after the next
+     *    round, if there is one;
+     *  - put an evaluated item in, by loading into the item or replacing the pointer: the slot is
+     *    filled (GSlotOutcome::filled);
+     *  - change or replace the item and mark it due: it is evaluated in the next round.
+     * It may not empty a slot, nor take the result from a slot that has one. An outstanding item is
+     * not to be marked due unchanged, since its result may still come late and the same content
+     * would count twice; a further copy of it is the policy's max_copies.
+     *
+     * A repaired slot holds a new item: it gets an id of its own (submissionUuid()) where it still
+     * has the old one, so that the late return of the item it replaces is not taken for a duplicate.
+     */
+    using repair_fn_type = std::function<
+        void(std::span<item_ptr> items, const GBatchOutcome &outcome, bool more_rounds)>;
+
+    /**
+     * @brief One call of a repair callable with what belongs to it: the check that it kept to its
+     * contract, the note of the filled slots and the new ids. An item left due although nothing is
+     * evaluated any more is taken out of processing, its slot stays without a result. Used by
+     * processBatch(); a submitter that evaluates a batch without a consumer calls it for its own
+     * outcome.
+     * @param items The batch @param outcome Its outcome so far; the filled slots are noted in it
+     * @param repair The callable
+     * @param more_rounds Whether an item marked due will be evaluated
+     * @throws Gem::Common::GException if the callable emptied a slot or took a result away
+     */
+    static void repairSlots(
+        std::span<item_ptr> items,
+        GBatchOutcome &outcome,
+        const repair_fn_type &repair,
+        bool more_rounds
+    ) {
+        std::vector<std::optional<SUBMISSION_UUID_TYPE>> ids_before(items.size());
+        for(auto &&[id, item] : std::views::zip(ids_before, items)) {
+            if(item) {
+                id = item->submissionUuid();
+            }
+        }
+        repair(items, outcome, more_rounds);
+        for(std::size_t k = 0; k < items.size(); ++k) {
+            const std::optional<SUBMISSION_UUID_TYPE> &id_before = ids_before[k];
+            if(not id_before.has_value()) {
+                continue; // the slot was empty before
+            }
+            const item_ptr &item = items[k];
+            GSlotOutcome &slot = outcome.slots[k];
+            Gem::Common::checkThat(
+                item != nullptr,
+                "The repair of a batch emptied slot ",
+                k,
+                "; a slot keeps an item"
+            );
+            if(not slot.unresolved()) {
+                Gem::Common::checkThat(
+                    item->is_processed(),
+                    "The repair of a batch took the result from slot ",
+                    k,
+                    " (",
+                    item->processingStatusAsStr(),
+                    "); it may change only slots without a result"
+                );
+                continue;
+            }
+            if(item->is_due_for_processing() && not more_rounds) {
+                item->mark_as_ignorable();
+            }
+            slot.filled = item->is_processed();
+            if((slot.filled || item->is_due_for_processing()) &&
+               item->submissionUuid() == id_before.value()) {
+                item->setSubmissionUuid(Detail::mintSubmissionUuid());
+            }
+        }
+    }
+
+    /***************************************************************************/
+    /**
      * Evaluates a batch in place, by @p policy, and says how every slot ended. Only the items
      * that are due for processing (GProcessable::is_due_for_processing()) are evaluated; an item
      * that is already processed is left as it is -- not evaluated again, not sent anywhere -- so a
@@ -235,15 +315,29 @@ public:
      * left with the error it reported or, if outstanding, out of processing (UNPROCESSED); the
      * submitter decides what happens to it. The consumer never ends the program.
      *
+     * With @p repair the submitter decides during the call: once no slot is left to retry and some
+     * have no result, the callable is called (repair_fn_type), and the items it marked due are
+     * evaluated in a further round, each with retries of its own. That repeats at most
+     * policy.max_repair_rounds times, and not after the wait end was reached; the last call says that
+     * nothing more is evaluated, so that it can fill what is left. In such a round an overdue item
+     * is given up if the policy lets a batch close early (min_returned_share below 1): the share is
+     * back already, and one item more must not hold the batch. The callable runs in the
+     * submitter's thread; an exception it throws leaves this function.
+     *
      * @param items The batch of (uniquely owned) work items to evaluate, in place
      * @param policy How slow, missing and failed evaluations are treated
+     * @param repair Repairs the slots without a result (not given: they stay as they are)
      * @return The outcome of every slot, in the order of @p items
      * @throws Gem::Common::GException if an item is neither due nor processed (taken out of
      *         processing, or left failed by an earlier submission), or if the policy does not fit;
-     *         no slot is changed then
+     *         no slot is changed then; or if @p repair broke its contract (repairSlots())
      */
     // NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity) -- one coherent round loop (dispatch, per-slot classification against the policy, the retries) sharing the per-slot state throughout
-    GBatchOutcome processBatch(std::span<item_ptr> items, const GSubmissionPolicy &policy) {
+    GBatchOutcome processBatch(
+        std::span<item_ptr> items,
+        const GSubmissionPolicy &policy,
+        const repair_fn_type &repair = {}
+    ) {
         using Gem::Courtier::ProcessingStatus;
 
         policy.check();
@@ -280,6 +374,9 @@ public:
         // processing begun in an earlier submission that did not end.
         std::vector<bool> pending(n, false);
         for(auto &&[pos, item] : Gem::Common::enumerate(items)) {
+            if(not item || item->is_processed()) {
+                outcome.slots[static_cast<std::size_t>(pos)].state = SlotState::NOT_DUE;
+            }
             if(not item) {
                 continue;
             }
@@ -295,11 +392,12 @@ public:
         }
 
         std::vector<GSlotReport> reports(n);
+        RepairRounds repairs{.policy = policy, .earlier_attempts = std::vector<std::size_t>(n, 0)};
         while(std::ranges::any_of(pending, std::identity{})) {
             // Consumer-specific evaluation of this round, directly over the batch span: only the
             // DO_PROCESS slots are evaluated, each result written into its own slot
             std::ranges::fill(reports, GSlotReport{});
-            this->dispatch_(items, policy, reports);
+            this->dispatch_(items, repairs.policy, reports);
             const bool wait_over = policy.wait_end.reached();
 
             // The error messages of this round, each with the number of items that failed with it:
@@ -342,7 +440,9 @@ public:
                         }
                     );
                     // A retry rides out a transient fault; a deterministic one keeps failing
-                    if(slot.attempts.size() <= policy.max_failed_retries && not wait_over) {
+                    if(slot.attempts.size() - repairs.earlier_attempts[k] <=
+                           policy.max_failed_retries &&
+                       not wait_over) {
                         items[k]->set_processing_status(ProcessingStatus::DO_PROCESS);
                     }
                     else {
@@ -367,6 +467,10 @@ public:
                            << message << GEM_ERROR;
             }
             outcome.wait_ended = wait_over && outcome.anyUnresolved();
+            if(repair && outcome.anyUnresolved() &&
+               std::ranges::none_of(pending, std::identity{})) {
+                beginRepairRound_(items, outcome, repair, wait_over, repairs, pending);
+            }
         }
         return outcome;
     }
@@ -512,6 +616,50 @@ public:
 
 private:
     /***************************************************************************/
+    /** @brief What the round loop of processBatch() keeps about the repair of its batch */
+    struct RepairRounds {
+        GSubmissionPolicy policy;                  ///< The policy of the next round
+        std::vector<std::size_t> earlier_attempts; ///< Per slot: the attempts of replaced items
+        std::size_t n_rounds = 0;                  ///< The repair rounds begun
+    };
+
+    /**
+     * @brief Has the submitter repair the slots without a result and makes the items it marked due
+     * pending for the next round (processBatch())
+     * @param items The batch @param outcome Its outcome so far @param repair The callable
+     * @param wait_over Whether the producer's wait end was reached: nothing more is evaluated
+     * @param repairs The state of the repair @param pending Per slot, whether it is evaluated next
+     */
+    static void beginRepairRound_(
+        std::span<item_ptr> items,
+        GBatchOutcome &outcome,
+        const repair_fn_type &repair,
+        bool wait_over,
+        RepairRounds &repairs,
+        std::vector<bool> &pending
+    ) {
+        // An item the callable takes out of the batch is not to keep the demand of the submission
+        for(std::size_t k = 0; k < items.size(); ++k) {
+            if(outcome.slots[k].unresolved()) {
+                setContentMayChange(*items[k], true);
+            }
+        }
+        const bool more_rounds =
+            repairs.n_rounds < repairs.policy.max_repair_rounds && not wait_over;
+        repairSlots(items, outcome, repair, more_rounds);
+        for(std::size_t k = 0; k < items.size(); ++k) {
+            if(outcome.slots[k].unresolved() && items[k]->is_due_for_processing()) {
+                setContentMayChange(*items[k], repairs.policy.content_may_change);
+                repairs.earlier_attempts[k] = outcome.slots[k].attempts.size();
+                pending[k] = true;
+            }
+        }
+        ++repairs.n_rounds;
+        if(repairs.policy.min_returned_share < 1.) {
+            repairs.policy.on_copies_used_up = OnCopiesUsedUp::GIVE_UP;
+        }
+    }
+
     std::function<item_ptr(const item_ptr &)> clone_fn_; ///< The clone function, if one was set
     std::once_flag time_fields_said_; ///< transient: whether the time fields' line was written
 };

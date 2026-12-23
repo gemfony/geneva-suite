@@ -49,10 +49,11 @@ namespace Gem::Courtier {
  * @brief How one slot of a batch ended when the submission returned
  */
 enum class SlotState : Gem::Common::ENUMBASETYPE {
-    EVALUATED = 0,      ///< The slot holds an evaluated item (or was not due, or is empty)
+    EVALUATED = 0,      ///< The slot's item was evaluated in this submission
     ERROR_REPORTED = 1, ///< Every attempt to evaluate it reported an error
     OUTSTANDING = 2,    ///< Nothing came back before the batch closed
-    GIVEN_UP = 3        ///< Nothing came back, and the consumer gave the slot up
+    GIVEN_UP = 3,       ///< Nothing came back, and the consumer gave the slot up
+    NOT_DUE = 4 ///< Nothing to evaluate: the item was processed before, or the slot is empty
 };
 
 /******************************************************************************/
@@ -74,14 +75,24 @@ struct GAttempt {
  */
 struct GSlotOutcome {
     SlotState state = SlotState::EVALUATED; ///< How the slot ended
-    std::vector<GAttempt> attempts;         ///< Error reported: every attempt, in order
+    /// The attempts that reported an error, in order, also those of items a repair replaced
+    std::vector<GAttempt> attempts;
     /// Outstanding: the time since the item was first handed out (0: it never was)
     std::chrono::duration<double> outstanding_for{};
     std::size_t copies = 0; ///< Outstanding: the copies of the item that went out besides it
+    /**
+     * Whether the submitter put an evaluated item into the slot, which had no result (the callable
+     * of GBaseConsumerT::processBatch()); the state still says how the evaluation ended
+     */
+    bool filled = false;
 
+    /** @brief @return Whether the evaluation of the slot's item came to no result */
+    [[nodiscard]] bool withoutResult() const noexcept {
+        return state != SlotState::EVALUATED && state != SlotState::NOT_DUE;
+    }
     /** @brief @return Whether the slot holds no evaluated item */
     [[nodiscard]] bool unresolved() const noexcept {
-        return state != SlotState::EVALUATED;
+        return this->withoutResult() && not filled;
     }
 };
 
@@ -111,14 +122,14 @@ struct GBatchOutcome {
 
     /** @brief @return Whether some slot holds no evaluated item */
     [[nodiscard]] bool anyUnresolved() const noexcept {
-        return count(SlotState::EVALUATED) != slots.size();
+        return std::ranges::any_of(slots, &GSlotOutcome::unresolved);
     }
 
     /**
-     * @brief The unresolved slots in words: for each, its position and state, the attempts of an
-     * error reported (message, exit status or signal, the end of the output, duration), the time
-     * and copies of an outstanding one
-     * @return The text; empty if every slot is evaluated
+     * @brief The slots without a result in words, also those the submitter filled: for each, its
+     * position and state, the attempts of an error reported (message, exit status or signal, the
+     * end of the output, duration), the time and copies of an outstanding one
+     * @return The text; empty if every slot that was due is evaluated
      */
     [[nodiscard]] std::string describe() const {
         std::ostringstream text;
@@ -130,12 +141,13 @@ struct GBatchOutcome {
 
 private:
     /**
-     * @brief Puts one slot into words, if it holds no evaluated item
+     * @brief Puts one slot into words, if its evaluation came to no result
      * @param text Where the words go @param pos The slot's position @param slot The slot
      */
     static void describeSlot(std::ostringstream &text, std::size_t pos, const GSlotOutcome &slot) {
         switch(slot.state) {
         case SlotState::EVALUATED:
+        case SlotState::NOT_DUE:
             break;
         case SlotState::ERROR_REPORTED: {
             text << "Slot " << pos << ": an error was reported in each of " << slot.attempts.size()
