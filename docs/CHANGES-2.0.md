@@ -274,8 +274,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **`setFpParameterValues()` takes every value of a range**: a double just below the upper bound of a float
   parameter became the bound as a float and was refused; it is written as the float below the bound.
 - **A start value that the genome cannot hold is warned about**, once per genome structure: a small value
-  in a wide range, such as a float 0.01 in `[0, 1e6)`, reads back changed, as the genome holds the
-  position in the range (`docs/writing-optimization-problems.md`: make the logarithm the parameter).
+  in a wide range, such as a float 0.01 in `[0, 1e6)`, reads back changed by more than 0.1 %, as the
+  genome holds the position in the range (`docs/writing-optimization-problems.md`: make the logarithm
+  the parameter).
 - **Mutation parameters are dimensionless fractions of a parameter's range** (σ, σ
   bounds, the GD/CGD step, the PSO velocity fraction): `1.0` = the full range. The same
   default works for any range. Rates/probabilities (`sigma_sigma`, `adaption_probability`, …) are

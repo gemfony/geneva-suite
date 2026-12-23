@@ -666,7 +666,9 @@ TEST_CASE("a start value that the genome cannot hold is warned about once", "[ge
     fine.add<double>(2, Genome::Bounds{0., 1e6}).init(std::vector<double>{0.01, 123.456});
     fine.add<double>(Genome::Bounds{-0.1, 0.3}).init(0.);
     fine.add<double>(Genome::Bounds{7., 7.}).init(7.);
-    fine.add<float>(2, Genome::Bounds{0.F, 1.F}).init(std::vector<float>{0.F, 0.1F});
+    // Floats in everyday ranges, which read back changed by up to some 1e-5 of themselves
+    fine.add<float>(4, Genome::Bounds{0.F, 1.F}).init(std::vector<float>{0.F, 0.1F, 0.01F, 1e-3F});
+    fine.add<float>(Genome::Bounds{-10.F, 10.F}).init(0.5F);
     fine.add<float>(Genome::Unbounded{.init_range = {-1.F, 1.F}}).init(1e6F);
     GBuilderFormsIndividual const good(fine.build());
     CHECK(warnings().empty());
@@ -674,7 +676,7 @@ TEST_CASE("a start value that the genome cannot hold is warned about once", "[ge
     // The same structure many times, and clones: one warning, which names the value and what it became
     auto const build = [] {
         GGenomeBuilder b;
-        b.add<float>(3, Genome::Bounds{0.F, 1e6F}).init(std::vector<float>{5e5F, 0.01F, 1.F});
+        b.add<float>(3, Genome::Bounds{0.F, 1e6F}).init(std::vector<float>{5e5F, 0.01F, 1e3F});
         return b.build();
     };
     for(int i = 0; i < 3; ++i) {
@@ -687,9 +689,13 @@ TEST_CASE("a start value that the genome cannot hold is warned about once", "[ge
     CHECK_THAT(once.front(), ContainsSubstring("0.01") && ContainsSubstring("parameter 1"));
     CHECK_THAT(once.front(), ContainsSubstring("logarithm"));
 
-    // Another structure is warned about on its own; a double as well
+    // Another structure is warned about on its own: a value that changes by a percent, and a double
+    GGenomeBuilder percent;
+    percent.add<float>(Genome::Bounds{0.F, 1e6F}).init(1.F); // reads 1.0133
+    GBuilderFormsIndividual const slightly(percent.build());
+    CHECK(warnings().size() == 2);
     GGenomeBuilder wide;
     wide.add<double>(Genome::Bounds{0., 1e12}).init(1e-5);
     GBuilderFormsIndividual const other(wide.build());
-    CHECK(warnings().size() == 2);
+    CHECK(warnings().size() == 3);
 }

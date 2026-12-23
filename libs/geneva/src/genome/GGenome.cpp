@@ -67,8 +67,12 @@ using Gem::Common::checkThat;
 
 /******************************************************************************/
 namespace {
-/// The largest relative change of a start value on its way into the genome that is not warned about
-constexpr double START_VALUE_TOLERANCE = 1e-6;
+/**
+ * The largest relative change of a start value on its way into the genome that is not warned about: a
+ * tenth of a percent. A float in a range as ordinary as [0, 1) changes by some millionths, which is no
+ * reason for a warning.
+ */
+constexpr double START_VALUE_TOLERANCE = 1e-3;
 
 /**
  * @brief Whether a layout is met for the first time by the warning about start values, so that the many
@@ -76,10 +80,15 @@ constexpr double START_VALUE_TOLERANCE = 1e-6;
  * @param id The content id of the layout @return true the first time
  */
 bool firstWarningOf(const LayoutId &id) {
-    static std::mutex mutex;
-    static std::set<LayoutId> warned;
-    const std::scoped_lock lock(mutex);
-    return warned.insert(id).second;
+    struct WarnedLayouts {
+        std::mutex mutex;       ///< Guards ids
+        std::set<LayoutId> ids; ///< The layouts warned about
+    };
+    // Kept for the life of the process: an individual may be built by the destructor of another static
+    // NOLINTNEXTLINE(cppcoreguidelines-owning-memory,readability-identifier-naming): never destroyed
+    static auto *const warned = new WarnedLayouts();
+    const std::scoped_lock lock(warned->mutex);
+    return warned->ids.insert(id).second;
 }
 } // namespace
 

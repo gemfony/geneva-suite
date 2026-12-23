@@ -164,7 +164,7 @@ deal with the internal coordinate directly; the model only changes how you think
   for a float, 6e-17 for a double. A float in `[0, 1e6)` moves in steps of about 0.03 near 0, and a start of
   0.01 is read as 0. For a quantity that spans many decades -- a rate, a concentration -- make its logarithm
   the parameter (`Genome::Bounds{-6., 6.}` and `std::pow(10., x)` in `evaluate()`), which also lets the
-  search treat every decade alike. A start value that reads back with a relative change above 1e-6 is
+  search treat every decade alike. A start value that reads back with a relative change above 0.1 % is
   warned about, once per genome structure.
 - **Mutation magnitudes are fractions of the parameter's range.** The Gauss σ (and σ-bounds), the
   GD/CGD finite step and the PSO velocity fraction are dimensionless fractions of the range: `σ = 0.1`
