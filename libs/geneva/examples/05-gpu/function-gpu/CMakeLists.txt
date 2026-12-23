@@ -74,6 +74,17 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/GFun
 # The adaption file shipped for GFunctionIndividual, beside the program
 GEM_COPY_ADAPTION_FILE ( GFunctionIndividual )
 
+# An invalid key in the program's own configuration file, which it reads before the launcher starts,
+# ends it with the message and the exit code of the fatal report, not with an abort
+SET ( _invalid_dir ${CMAKE_CURRENT_BINARY_DIR}/invalid-config )
+FILE ( WRITE ${_invalid_dir}/config/GFunctionGPUGeneral.json "{ \"no_such_key\": { \"value\": 1 } }\n" )
+SET_PROPERTY ( GLOBAL APPEND PROPERTY GEM_GENERATED_CONFIG_PATHS
+	${_invalid_dir}/config/GFunctionGPUGeneral.json )
+ADD_TEST ( NAME GFunctionGPU_InvalidConfig COMMAND ${EXECUTABLENAME} WORKING_DIRECTORY ${_invalid_dir} )
+SET_TESTS_PROPERTIES ( GFunctionGPU_InvalidConfig PROPERTIES LABELS "geneva;example" TIMEOUT 60
+	PASS_REGULAR_EXPRESSION "no_such_key.*ends with the exit code 1" )
+GEM_TEST_SIZE ( GFunctionGPU_InvalidConfig S )
+
 # End-to-end test on the GPU: registered only where this host has a CUDA device at configure time
 # (GEM_CUDA_DEVICE_FOUND), as the example evaluates on it. The result is checked: one of 3 runs ends
 # with a best result of at most 1e-2 on a parabola with its minimum 0, on the cuda backend.

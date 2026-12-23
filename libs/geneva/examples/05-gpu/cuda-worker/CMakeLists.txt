@@ -145,6 +145,17 @@ GEM_ADD_BEST_OF_TEST ( NAME GCUDAWorker_CPU ATTEMPTS 3 IMPROVES
 SET_TESTS_PROPERTIES ( GCUDAWorker_CPU PROPERTIES LABELS "geneva;example" TIMEOUT 300 )
 GEM_TEST_SIZE(GCUDAWorker_CPU M)
 
+# An invalid key in the program's own configuration file, which it reads before the launcher starts,
+# ends it with the message and the exit code of the fatal report, not with an abort
+SET ( _invalid_dir ${CMAKE_CURRENT_BINARY_DIR}/invalid-config )
+FILE ( WRITE ${_invalid_dir}/config/GImageGeneral.json "{ \"no_such_key\": { \"value\": 1 } }\n" )
+SET_PROPERTY ( GLOBAL APPEND PROPERTY GEM_GENERATED_CONFIG_PATHS
+	${_invalid_dir}/config/GImageGeneral.json )
+ADD_TEST ( NAME GCUDAWorker_InvalidConfig COMMAND ${EXECUTABLENAME} WORKING_DIRECTORY ${_invalid_dir} )
+SET_TESTS_PROPERTIES ( GCUDAWorker_InvalidConfig PROPERTIES LABELS "geneva;example" TIMEOUT 60
+	PASS_REGULAR_EXPRESSION "no_such_key.*ends with the exit code 1" )
+GEM_TEST_SIZE ( GCUDAWorker_InvalidConfig S )
+
 # The Mona Lisa meta-optimization (README, "Meta-optimization"): the configuration directory of the
 # meta program (GMetaOptimizer --tune_program, example meta-optimizer), meta-optimization/config. Its
 # tuning description names this program, its module, its materialized configuration, the kernel and
