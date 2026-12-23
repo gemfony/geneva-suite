@@ -49,12 +49,14 @@
 // Boost headers
 
 // Geneva headers
-#include "common/GArchiveNamed.hpp"          // archiveNamed (named-member emitter)
+#include "common/GArchiveNamed.hpp" // archiveNamed (named-member emitter)
+#include "common/GChecks.hpp"
 #include "common/GCommonHelperFunctions.hpp" // GProgramFailure (a failed external program)
 #include "common/GErrorStreamer.hpp"         // GErrorStreamer
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
 #include "common/GMoveOnlyFunctionT.hpp"
+#include "common/GScopeExitT.hpp"
 #include "common/GStopwatch.hpp"           // GStopwatch, the times of the processing steps
 #include "courtier/GCourtierEnums.hpp"     // ProcessingStatus, DispatchState, the id typedefs
 #include "courtier/GProcessingOutcome.hpp" // the transportable lifecycle record
@@ -112,30 +114,72 @@ struct LineageId {
 };
 
 /**
- * @brief The mark that a work item's processing was begun (GProcessable::beginProcessing()) and not
- * yet completed. It belongs to the object it was set on, and its value-semantics say so in one
- * place, so the enclosing GProcessable can keep its special members defaulted:
+ * @brief What a work item knows of its own processing: whether it is in processing now, whether its
+ * content may change meanwhile (the demand of its submitter, GSubmissionPolicy::content_may_change),
+ * and whether it did change. An item is in processing while a step of the lifecycle runs and between
+ * beginProcessing() and completeProcessing(). The marks belong to the object they were set on, and
+ * their value-semantics say so in one place, so the enclosing GProcessable can keep its special
+ * members defaulted:
  *  - copy construction / assignment -> the target is not begun (a clone is a new item, a load
  *                                      replaces the content; neither may be completed without a
- *                                      beginning of its own);
- *  - move                           -> transferred, as usual;
- *  - (de)serialization              -> not serialized (transient, like the dispatch state).
+ *                                      beginning of its own). It takes the demand of a source outside
+ *                                      of processing (the clone a client gets is protected there);
+ *                                      the copy of an item in processing is free to change (a
+ *                                      processor works on it). A target that is itself in
+ *                                      processing keeps its demand and what was recorded;
+ *  - move                           -> as a copy, but a begun processing is transferred with its
+ *                                      demand and record;
+ *  - (de)serialization              -> the demand only, as a copy takes it.
  */
-struct ProcessingBegunMark {
-    bool begun = false; ///< Whether the processing was begun and not yet completed
+struct ProcessingMarks {
+    bool begun = false;             ///< Whether the processing was begun and not yet completed
+    bool running = false;           ///< Whether a step of the processing lifecycle runs
+    bool content_may_change = true; ///< Whether the content may change in processing
+    bool content_changed = false;   ///< Whether it changed in processing since the submission
 
-    ProcessingBegunMark() = default;
-    ProcessingBegunMark(const ProcessingBegunMark & /* cp */) noexcept { /* a copy is not begun */
+    ProcessingMarks() = default;
+    ProcessingMarks(const ProcessingMarks &cp) noexcept
+      : content_may_change(cp.copyMayChange()) { /* nothing */
     }
-    ProcessingBegunMark(ProcessingBegunMark &&) noexcept = default;
-    ProcessingBegunMark &operator=(const ProcessingBegunMark &cp) noexcept {
+    ProcessingMarks(ProcessingMarks &&cp) noexcept
+      : begun(cp.begun)
+      , content_may_change(cp.content_may_change)
+      , content_changed(cp.content_changed) { /* nothing */
+    }
+    ProcessingMarks &operator=(const ProcessingMarks &cp) noexcept {
         if(this != &cp) {
+            this->take(cp.copyMayChange(), false);
             begun = false; // a loaded item is not begun
         }
         return *this;
     }
-    ProcessingBegunMark &operator=(ProcessingBegunMark &&) noexcept = default;
-    ~ProcessingBegunMark() = default;
+    ProcessingMarks &operator=(ProcessingMarks &&cp) noexcept {
+        if(this != &cp) {
+            this->take(cp.content_may_change, cp.content_changed);
+            begun = cp.begun;
+        }
+        return *this;
+    }
+    ~ProcessingMarks() = default;
+
+    /** @brief @return Whether the item is in processing */
+    [[nodiscard]] bool inProcessing() const noexcept {
+        return begun || running;
+    }
+    /** @brief @return Whether the content of a copy may change in the copy's processing */
+    [[nodiscard]] bool copyMayChange() const noexcept {
+        return content_may_change || this->inProcessing();
+    }
+    /**
+     * @brief Takes a demand and a record, unless the item is in processing
+     * @param may_change Whether the content may change @param changed Whether it changed
+     */
+    void take(bool may_change, bool changed) noexcept {
+        if(not this->inProcessing()) {
+            content_may_change = may_change;
+            content_changed = changed;
+        }
+    }
 };
 
 /**
@@ -213,9 +257,9 @@ class GProcessable {
     friend struct Gem::Weft::GAccess;
     /**
      * @brief Serialises the non-generic lifecycle state (status, errors, routing ids, timing).
-     * The transient dispatch-scheduling state (dispatch_state_), the transient mark of a begun
-     * processing (processing_begun_) and the transient marks of a failed evaluation
-     * (submission_marks_) are deliberately not serialised.
+     * The transient dispatch-scheduling state (dispatch_state_), the transient marks of a failed
+     * evaluation (submission_marks_) and, of the marks of the processing (processing_marks_),
+     * everything but the submitter's demand are deliberately not serialised.
      *
      * @tparam archive_type The GArchive codec type
      * @param ar The archive to (de)serialise the lifecycle state with
@@ -237,6 +281,11 @@ class GProcessable {
         archiveNamed(ar, "program_signal_", program_signal_);
         archiveNamed(ar, "program_output_tail_", program_output_tail_);
         archiveNamed(ar, "processing_status_", processing_status_);
+        bool content_may_change = processing_marks_.copyMayChange();
+        archiveNamed(ar, "content_may_change_", content_may_change);
+        if constexpr(archive_type::is_loading) {
+            processing_marks_.take(content_may_change, false);
+        }
     }
     ///////////////////////////////////////////////////////////////////////
 
@@ -486,6 +535,35 @@ public:
     }
 
     /***************************************************************************/
+    // Whether the content may change in processing (functions beside the class, see above)
+
+    /**
+     * @brief Says whether the content of @p item may change while it is processed, and forgets a
+     * change recorded before. A consumer calls it for every item at every submission, with
+     * GSubmissionPolicy::content_may_change, and sets it back to true when the item is back; it
+     * travels with the item to where it is processed. See beforeContentChange_() for its effect.
+     * @param item The item; nothing happens if it is in processing
+     * @param may_change false if a change is refused
+     */
+    friend void setContentMayChange(GProcessable &item, bool may_change) noexcept {
+        item.processing_marks_.take(may_change, false);
+    }
+    /** @brief @param item An item @return Whether its content may change while it is processed */
+    [[nodiscard]] friend bool contentMayChange(const GProcessable &item) noexcept {
+        return item.processing_marks_.content_may_change;
+    }
+    /**
+     * @brief Whether a processing of @p item changed its content since it was submitted (on a
+     * client: since it arrived), as far as the functions that changed it say so
+     * (beforeContentChange_()). A worker then returns the content, not only the results.
+     * @param item An item
+     * @return true if a change was recorded
+     */
+    [[nodiscard]] friend bool contentChanged(const GProcessable &item) noexcept {
+        return item.processing_marks_.content_changed;
+    }
+
+    /***************************************************************************/
     // Timing
 
     /** @brief @return A tuple of (pre-processing, processing, post-processing) times in seconds */
@@ -625,6 +703,40 @@ public:
 protected:
     /***************************************************************************/
     /**
+     * @brief A function of an item type that changes the content of the item (what its results are
+     * computed from) calls this before it changes anything. Outside of processing it does
+     * nothing. In processing -- from the start of the pre-processing step to the end of the
+     * post-processing step, also between beginProcessing() and completeProcessing() -- it refuses the
+     * change if the submitter demands that the content stays (GSubmissionPolicy::content_may_change
+     * is false): the exception leaves the pre- or post-processor that asked for the change, and the
+     * item fails as with any exception of its processing. Without that demand it records the change
+     * (contentChanged()).
+     *
+     * Loading another item or an archive into the item calls it for every item type
+     * (GTypedProcessableT). It cannot see a change that passes it by: through a const_cast, through a
+     * reference or span to the content fetched before the processing and kept, or of a data member
+     * whose class does not call it.
+     * @param function What changes the content, for the message
+     * @throws GException if the change is refused; nothing is changed then
+     */
+    void beforeContentChange_(std::string_view function) {
+        if(not processing_marks_.inProcessing()) {
+            return;
+        }
+        Gem::Common::checkThat(
+            processing_marks_.content_may_change,
+            function,
+            ": the change of a work item in its processing is refused. Its submitter demands that "
+            "the content stays as it was submitted (GSubmissionPolicy::content_may_change), since "
+            "it takes the results for those of the content it submitted.\n"
+            "Let the pre- or post-processor work on a copy (clone()) and leave the item as it is, "
+            "or use the processor only with a submitter that allows the change."
+        );
+        processing_marks_.content_changed = true;
+    }
+
+    /***************************************************************************/
+    /**
      * @brief The shared processing lifecycle, stated once for every processable item. This is the
      * template method the typed process() entry points (GProcessingContainerT::process, and the
      * process() of another class that derives GTypedProcessableT) wrap: DO_PROCESS precondition,
@@ -663,7 +775,7 @@ protected:
         core_fn_type &&core,
         post_fn_type &&post
     ) {
-        if(results_given && processing_begun_.begun) {
+        if(results_given && processing_marks_.begun) {
             throw Gem::Common::GException(
                 Gem::Common::GErrorStreamer()
                 << "In " << context << ": Results were given to an item whose processing was"
@@ -709,7 +821,7 @@ protected:
         stored_error_descriptions_.clear();
         this->clearProgramFailure_();
         this->clearStoredResults_();
-        processing_begun_.begun = false;
+        processing_marks_.begun = false;
 
         this->funnelProcessingStep_(context, [this] {
             const Gem::Common::GStopwatch stopwatch;
@@ -726,7 +838,7 @@ protected:
                 );
             }
         });
-        processing_begun_.begun = true;
+        processing_marks_.begun = true;
     }
 
     /***************************************************************************/
@@ -750,14 +862,14 @@ protected:
         core_fn_type &&core,
         post_fn_type &&post
     ) {
-        if(ProcessingStatus::DO_PROCESS != processing_status_ || not processing_begun_.begun) {
+        if(ProcessingStatus::DO_PROCESS != processing_status_ || not processing_marks_.begun) {
             throw Gem::Common::GException(
                 Gem::Common::GErrorStreamer()
                 << "In " << context << ": Processing was completed without having been begun"
                 << " (processing_status_ is " << processing_status_ << ")" << '\n'
             );
         }
-        processing_begun_.begun = false;
+        processing_marks_.begun = false;
 
         this->funnelProcessingStep_(context, [this, &core, &post, evaluation_time] {
             Gem::Common::GStopwatch stopwatch;
@@ -812,6 +924,12 @@ protected:
         std::string exception_description; // built only when the step throws
 
         try {
+            // A processor may process its item again itself: the outer step goes on afterwards
+            const Gem::Common::GScopeExitT step_ends(
+                [this, outer = std::exchange(processing_marks_.running, true)] {
+                    processing_marks_.running = outer;
+                }
+            );
             std::forward<step_fn_type>(step)();
         }
         catch(...) {
@@ -831,7 +949,7 @@ protected:
             pre_processing_time_ = 0.;
             processing_time_ = 0.;
             post_processing_time_ = 0.;
-            processing_begun_.begun = false;
+            processing_marks_.begun = false;
 
             // Nullify the result list
             this->clearStoredResults_();
@@ -861,7 +979,7 @@ protected:
      */
     void assignStatus_(ProcessingStatus ps) noexcept {
         processing_status_ = ps;
-        processing_begun_.begun = false;
+        processing_marks_.begun = false;
     }
 
     /**
@@ -899,7 +1017,10 @@ protected:
      * @param src The returned item whose lifecycle state is absorbed
      */
     virtual void absorbResultsFrom_(const GProcessable &src) {
+        // The demand on the content belongs to this item's submission, not to the return
+        const bool may_change = processing_marks_.content_may_change;
         GProcessable::operator=(src);
+        processing_marks_.take(may_change, processing_marks_.content_changed);
     }
 
     /**
@@ -950,13 +1071,6 @@ protected:
     double processing_time_ = 0.;      ///< Time needed for the actual processing step (seconds)
     double post_processing_time_ = 0.; ///< Time needed for post-processing (seconds)
 
-    /**
-     * transient: belongs to one processing in this process -- set when the first half of the
-     * processing lifecycle has run, until the second half starts or the status is set from outside
-     * the lifecycle (assignStatus_()); never copied (see Detail::ProcessingBegunMark).
-     */
-    Detail::ProcessingBegunMark processing_begun_;
-
     std::string
         stored_error_descriptions_; ///< Stores exceptions that may have occurred during processing
     ProcessingStatus processing_status_ =
@@ -1005,6 +1119,14 @@ private:
      * copied to a clone (see Detail::SubmissionMarks).
      */
     Detail::SubmissionMarks submission_marks_;
+
+    /**
+     * Whether the item is in processing, may change there and did (see Detail::ProcessingMarks). Only
+     * the submitter's demand is serialized; the rest belongs to one processing in this process. begun
+     * is set when the first half of the processing lifecycle has run, until the second half starts or
+     * the status is set from outside the lifecycle (assignStatus_()).
+     */
+    Detail::ProcessingMarks processing_marks_;
 };
 
 /**
@@ -1012,6 +1134,12 @@ private:
  * so that a qualified call finds it
  */
 void markAsSubstitute(GProcessable &item, bool substitute) noexcept;
+/** @brief Says whether an item's content may change in processing (see the friend of GProcessable) */
+void setContentMayChange(GProcessable &item, bool may_change) noexcept;
+/** @brief Whether an item's content may change in processing (see the friend of GProcessable) */
+[[nodiscard]] bool contentMayChange(const GProcessable &item) noexcept;
+/** @brief Whether an item's content changed in processing (see the friend of GProcessable) */
+[[nodiscard]] bool contentChanged(const GProcessable &item) noexcept;
 
 /******************************************************************************/
 /**

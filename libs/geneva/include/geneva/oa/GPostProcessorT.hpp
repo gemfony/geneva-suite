@@ -110,7 +110,11 @@ public:
 
     /**************************************************************************/
     /**
-	  * @brief Permits postprocessing for the optimization algorithm with the given mnemonic
+	  * @brief Permits postprocessing for the optimization algorithm with the given mnemonic, or with
+	  * "all" for every algorithm that can work with individuals a post-processor changes. Conjugate
+	  * gradient descent (cgd), Nelder-Mead (nm), the error estimation (errors) and the parameter scan
+	  * (ps) cannot: with "all" the post-processor does not run under them, and a run of one of them
+	  * whose mnemonic is named here is refused at its start.
 	  *
 	  * @param oa_mnemonic The mnemonic of an optimization algorithm to be added to the allow-list
 	  */
@@ -134,6 +138,17 @@ public:
         }
 
         // Check whether the given mnemonic was registered with this class
+        return this->postProcessingNames(oa_mnemonic);
+    }
+
+    /**************************************************************************/
+    /**
+	  * @brief Whether the given mnemonic itself is on the allow-list, whatever "all" says
+	  *
+	  * @param oa_mnemonic The mnemonic of an optimization algorithm
+	  * @return true if it was given to allowPostProcessingFor()
+	  */
+    [[nodiscard]] bool postProcessingNames(const std::string &oa_mnemonic) const {
         return allowed_mnemonics_.contains(oa_mnemonic);
     }
 

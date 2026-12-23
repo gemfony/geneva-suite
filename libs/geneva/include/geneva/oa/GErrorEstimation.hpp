@@ -327,6 +327,10 @@ private:
     [[nodiscard]] bool needsEveryValue_() const override {
         return true;
     }
+    /** @brief A value is that of the probe it submitted @return true */
+    [[nodiscard]] bool demandsUnchangedItems_() const override {
+        return true;
+    }
 
     /** @brief A new run forgets the estimate of the one before */
     void initRunState_() override;
