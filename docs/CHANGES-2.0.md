@@ -1529,6 +1529,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   exception. A parameter without bounds is not limited to one width of its start range per step. A run
   that stays inside its bounds is unchanged. The limits of a parameter in the normalized coordinate
   come from the new `internalFpLimits()` (`geneva/GenevaHelperFunctions.hpp`), for the error estimation too.
+- **The conjugate gradient descent reports the best point it evaluated** (behaviour change): the trials of
+  its line searches and its difference quotients count, not only the starting points. The archive of the
+  best individuals, `bestGlobalFitness()`, the stall counter and `quality_threshold` see them, and the
+  archive also those of an iteration that breaks off. On a function with noise the starting point need not reach the value of
+  the trial it moves to, and that trial was lost. The path of the descent is unchanged; a run that ends by
+  `max_stall_iterations` or `quality_threshold` may end in another iteration.
 - **What the conjugate gradient descent is for**: smooth functions. It can end earlier and at a worse
   point than in 2.0.0-beta1 on others, since it no longer jumps about with steps the size of the gradient:
   with noise in the value `finite_step` must be large enough for the change of the function over a probe to

@@ -963,8 +963,8 @@ void GOptimizationAlgorithmBase::acceptHandOver_() {
 /**
  * The evaluated individuals of the last population join the archive of the bests, the way out of the
  * run: also those an iteration left behind that broke off. So do those of an iteration that was
- * dropped for the state before it (the individuals of its population; probes outside it, of a line
- * search say, join in no iteration).
+ * dropped for the state before it (the individuals of its population; an algorithm that evaluates
+ * others beside it adds those to the population when an iteration breaks off).
  *
  * @param broken_off The population of a dropped iteration, or empty; it is left as it was
  */

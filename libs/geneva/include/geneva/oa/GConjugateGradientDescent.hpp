@@ -279,6 +279,17 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
  * objective enough stays where it is. Only difference quotients of the objective are used; no analytic
  * gradient is required. The parameter errors at the minimum are the work of the algorithm
  * GErrorEstimation (mnemonic "errors"), run after this one.
+ *
+ * @par What counts for the best
+ * Everything a descent evaluates: the starting points, their difference-quotient children and every
+ * trial of a line search. The archives of the best individuals see all of them, and so does the best
+ * fitness of an iteration, on which bestGlobalFitness(), the stall counter and quality_threshold rest.
+ * The best reported is therefore the best evaluated, the archive and bestGlobalFitness() agree after
+ * every iteration, and an iteration counts as stalled when nothing it evaluated improved on the best
+ * known. On a function with noise the best can be a trial whose value the starting point did not
+ * reach again when it moved there. The path of the descent does not depend on any of this. When an
+ * iteration breaks off, its evaluated trials stay in the population and join the archive with it;
+ * bestGlobalFitness() covers the complete iterations only, as for every algorithm.
  */
 class GConjugateGradientDescent // NOLINT(cppcoreguidelines-special-member-functions)
   : public GOptimizationAlgorithmT<GConjugateGradientDescent> {
@@ -438,6 +449,13 @@ private:
     Fitness cycleLogic_() override;
     /** @brief Triggers fitness calculation of a number of individuals */
     void evaluatePopulation_() override;
+    /** @brief Offers the population and the trials of the line searches to the global archive */
+    void updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
+    /** @brief Offers the population and the trials to the archive of the iteration */
+    void updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
+    /** @brief Evaluates trial points of a line search and keeps the best of them for the archives */
+    std::vector<double>
+    evaluateTrials_(std::size_t starting_point, std::vector<std::vector<double>> const &points);
 
     /**
      * @brief The evaluations of the next iteration, an upper bound: the population and, after the
@@ -479,6 +497,11 @@ private:
     // run goes on as an uninterrupted one.
 
     settings_type settings_; ///< The settings of this algorithm
+    /**
+     * transient: the best trials of the line searches of the current iteration, as many as an archive
+     * holds; the archives, which a checkpoint holds, take them at the end of the iteration
+     */
+    Genome::GGenomeFixedSizePriorityQueue trials_;
 };
 
 /******************************************************************************/
