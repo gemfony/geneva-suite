@@ -1535,6 +1535,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   archive also those of an iteration that breaks off. On a function with noise the starting point need not reach the value of
   the trial it moves to, and that trial was lost. The path of the descent is unchanged; a run that ends by
   `max_stall_iterations` or `quality_threshold` may end in another iteration.
+- **After a run that ended within an iteration, `bestGlobalFitness()` is that of the archive's best**
+  (behaviour change): what the iteration had evaluated when it ended early or was halted joined the
+  archive of the best individuals already, but the best known fitness stayed that of the last complete
+  iteration. A run whose iterations are complete is unchanged.
 - **What the conjugate gradient descent is for**: smooth functions. It can end earlier and at a worse
   point than in 2.0.0-beta1 on others, since it no longer jumps about with steps the size of the gradient:
   with noise in the value `finite_step` must be large enough for the change of the function over a probe to

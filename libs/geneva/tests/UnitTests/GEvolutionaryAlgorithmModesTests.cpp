@@ -76,6 +76,7 @@
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeFixedSizePriorityQueue.hpp"
 #include "geneva/genome/GGenomeT.hpp"
+#include "geneva/individuals/GParetoBenchmarkIndividual.hpp"
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
@@ -763,6 +764,50 @@ TEST_CASE("ea MUNU1PRETAIN never loses its best parent", "[ea][oa]") {
         }
     }
     CHECK(n_worse == 0);
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "the best known fitness of a complete Pareto run is the best reported",
+    "[ea][oa][pareto]"
+) {
+    // It is the best, by the first criterion, of what the iterations reported: the fitness of the
+    // individual at the head of each selection. The archive holds the front of the whole run, whose
+    // first entry is better by that criterion where a single parent is taken from the other end of
+    // the front; only a run that ended within an iteration takes its value from there.
+    using OA::SortingMode;
+    std::size_t const n_parents = GENERATE(1UZ, 4UZ);
+    for(auto const mode : {SortingMode::MU_PLUS_NU_PARETO, SortingMode::MU_COMMA_NU_PARETO}) {
+        std::size_t n_archive_better = 0;
+        for(int run = 0; run < 20; ++run) {
+            best_of_iteration.clear();
+            OA::GEvolutionaryAlgorithm ea;
+            ea.settings().population_size = 12;
+            ea.settings().n_parents = n_parents;
+            ea.settings().max_iterations = 5;
+            ea.settings().max_stall_iterations = 0;
+            ea.settings().report_interval = 1;
+            ea.settings().emit_termination_reason = false;
+            ea.settings().sorting_mode = mode;
+            ea.registerMonitor(std::make_shared<GBestOfIterationMonitor>());
+            ea.push_back(
+                std::make_unique<Gem::Geneva::Individuals::GParetoBenchmarkIndividual>(
+                    Gem::Geneva::Individuals::ParetoBenchmark::ZDT1,
+                    3
+                )
+            );
+            ea.optimize();
+            REQUIRE(best_of_iteration.size() == 5);
+            double const record = ea.bestGlobalFitness().raw;
+            CHECK(record == std::ranges::min(best_of_iteration));
+            n_archive_better +=
+                ea.getBestGlobalIndividual<Genome::GGenome>()->rawFitness(0) < record ? 1 : 0;
+        }
+        CAPTURE(mode, n_parents, n_archive_better);
+        // The case the test is about was met in at least one of the runs
+        CHECK((n_parents > 1 or n_archive_better > 0));
+    }
 }
 
 /******************************************************************************/

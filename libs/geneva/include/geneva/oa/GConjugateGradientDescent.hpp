@@ -288,8 +288,8 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
  * every iteration, and an iteration counts as stalled when nothing it evaluated improved on the best
  * known. On a function with noise the best can be a trial whose value the starting point did not
  * reach again when it moved there. The path of the descent does not depend on any of this. When an
- * iteration breaks off, its evaluated trials stay in the population and join the archive with it;
- * bestGlobalFitness() covers the complete iterations only, as for every algorithm.
+ * iteration breaks off, its evaluated trials stay in the population and join the archive with it, and
+ * bestGlobalFitness() follows the archive, as for every algorithm.
  */
 class GConjugateGradientDescent // NOLINT(cppcoreguidelines-special-member-functions)
   : public GOptimizationAlgorithmT<GConjugateGradientDescent> {

@@ -73,11 +73,14 @@
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GAntColonyOptimization.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
+#include "geneva/oa/GErrorEstimation.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
+#include "geneva/oa/GFactoryStore.hpp"
 #include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GMonitorBase.hpp"
 #include "geneva/oa/GNelderMead.hpp"
+#include "geneva/oa/GParameterScan.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
 #include "geneva/oa/GStandardPSO2011.hpp"
 #include "geneva/oa/GSwarmAlgorithm.hpp"
@@ -840,6 +843,14 @@ std::shared_ptr<OA::GOptimizationAlgorithmBase> makeOther(const std::string &nam
         cgd->settings().n_starting_points = 1;
         return cgd;
     }
+    if(name == "ps") {
+        const auto scan = std::make_shared<OA::GParameterScan>();
+        scan->settings().parameter_options = "s(1000)";
+        return scan;
+    }
+    if(name == "errors") {
+        return std::make_shared<OA::GErrorEstimation>();
+    }
     return {};
 }
 
@@ -1052,6 +1063,61 @@ TEST_CASE(
         const auto best = alg->getBestGlobalIndividual<GFIFailingSphere>();
         REQUIRE(best);
         CHECK(std::isfinite(best->rawFitness(0)));
+    }
+}
+
+/******************************************************************************/
+TEST_CASE(
+    "the best known fitness of every algorithm is that of its archive's first entry",
+    "[faultinj][oa][bests]"
+) {
+    // After a complete run, and after one that ended within an iteration at any evaluation of its
+    // second or third one. Guards against a run whose archive holds a better individual than
+    // bestGlobalFitness() says. The error estimation keeps the points it probes out of both.
+    std::vector<std::string> names = POPULATION_ALGORITHMS;
+    names.insert(names.end(), {"nm", "cgd", "ps", "errors"});
+    // A new algorithm joins this test: the registered ones and the meta-EA, which has no mnemonic
+    CHECK(Gem::Geneva::oaFactoryStore()->size() == names.size() - 1);
+    const auto check = [](OA::GOptimizationAlgorithmBase const &alg) {
+        double first_entry = std::numeric_limits<double>::quiet_NaN();
+        alg.visitBestGlobalIndividuals([&first_entry](GGenome const &best) {
+            first_entry = best.rawFitness(0);
+            return false;
+        });
+        CHECK(alg.bestGlobalFitness().raw == first_entry);
+    };
+    for(const auto &name : names) {
+        CAPTURE(name);
+        std::size_t const n_first = firstIterationEvaluations(name);
+        GFIFailingSphere::plan(0, 0, GFIFailingSphere::Failure::EXCEPTION);
+        for(std::uint32_t iterations = 1; iterations <= 6; ++iterations) {
+            CAPTURE(iterations);
+            // Left out: Nelder-Mead reports the best vertex of an iteration, and a trial becomes one
+            // in the next iteration at the earliest, so that the archive can be ahead after a
+            // complete run. Counting its trials would move its restarts (restart_threshold reads the
+            // stall counter); once it counts them, this condition goes and the check applies.
+            if(name == "nm") {
+                break;
+            }
+            auto const complete = shortRun(name, iterations);
+            complete->optimize();
+            check(*complete);
+        }
+        if(name == "errors") {
+            continue; // it has one iteration
+        }
+        for(std::size_t from = n_first + 1; from <= 3 * n_first; ++from) {
+            CAPTURE(from);
+            auto const broken_off = shortRun(name, 10);
+            GFIFailingSphere::plan(
+                from,
+                std::numeric_limits<std::size_t>::max(),
+                GFIFailingSphere::Failure::EXCEPTION
+            );
+            CHECK_NOTHROW(broken_off->optimize());
+            CHECK(broken_off->earlyEnd().has_value());
+            check(*broken_off);
+        }
     }
 }
 
