@@ -122,6 +122,14 @@ namespace Gem::Geneva::Genome {
  * As courtier's work item, GGenome derives courtier's GTypedProcessableT (the result store and the
  * pre-/post-processors), not GProcessingContainerT: it supplies its own process(), which adds the
  * steps of an optimization (feasibility, the evaluation policy, multi-criterion fitness).
+ *
+ * The content of this work item is its genome: every function that writes a value channel or the
+ * layout calls beforeContentChange_() before it writes, and a new one does so as well. So a pre- or
+ * post-processor that changes the individual is refused under an algorithm that cannot work with
+ * changed points (GSubmissionPolicy::content_may_change); otherwise the change is recorded, and the
+ * changed individual returns to the server. A derived class that adds data members and lets a
+ * processor change them does the same; what no function can see is said at
+ * GProcessable::beforeContentChange_().
  */
 class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
   : public Gem::Courtier::GTypedProcessableT<GGenome, GIndividualProcessingResult>
@@ -135,6 +143,9 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
      * population element, which is exactly what the protected result/validity setters exist for.
      */
     friend struct Gem::Courtier::GWireProtocolT<GGenome>;
+    /** Hands out the storage of a channel for writing (beside the class, see there) */
+    template <typename par_type>
+    friend auto writableInternalValues(GGenome &ind);
     /** The evaluation marshaller copies the containers of its pack plan (copyParameterRangeTo_) */
     template <typename>
     friend class Gem::Geneva::GGenomeMarshallerT;
@@ -321,33 +332,24 @@ public:
     }
 
     /***************************************************************************/
-    // Access to the raw INTERNAL (normalized) value arrays (the OA-owned adaption kernels write here).
-    // One accessor per channel: the explicit object parameter lets constness flow from the caller --
-    // a mutable genome yields std::span<T>, a const genome std::span<const T> (span CTAD over the vector).
+    // Read access to the raw INTERNAL (normalized) value arrays, one accessor per channel. Who writes
+    // them in place (the OA-owned adaption kernels) asks writableInternalValues(), beside the class.
 
-    /** @brief @return A span over the raw internal double channel (const iff *this is const) */
-    template <typename self_type>
-    // NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward): self only selects the constness
-    auto internalDoubleValues(this self_type &&self) noexcept {
-        return std::span{self.dv_};
+    /** @brief @return A read-only span over the raw internal double channel */
+    [[nodiscard]] std::span<const double> internalDoubleValues() const noexcept {
+        return dv_;
     }
-    /** @brief @return A span over the raw internal float channel (const iff *this is const) */
-    template <typename self_type>
-    // NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward): self only selects the constness
-    auto internalFloatValues(this self_type &&self) noexcept {
-        return std::span{self.fv_};
+    /** @brief @return A read-only span over the raw internal float channel */
+    [[nodiscard]] std::span<const float> internalFloatValues() const noexcept {
+        return fv_;
     }
-    /** @brief @return A span over the raw internal int32 channel (const iff *this is const) */
-    template <typename self_type>
-    // NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward): self only selects the constness
-    auto internalInt32Values(this self_type &&self) noexcept {
-        return std::span{self.iv_};
+    /** @brief @return A read-only span over the raw internal int32 channel */
+    [[nodiscard]] std::span<const std::int32_t> internalInt32Values() const noexcept {
+        return iv_;
     }
-    /** @brief @return A span over the raw internal bool channel, bytes 1/0 (const iff *this is const) */
-    template <typename self_type>
-    // NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward): self only selects the constness
-    auto internalBoolValues(this self_type &&self) noexcept {
-        return std::span{self.bv_};
+    /** @brief @return A read-only span over the raw internal bool channel, bytes 1/0 */
+    [[nodiscard]] std::span<const std::uint8_t> internalBoolValues() const noexcept {
+        return bv_;
     }
 
     /***************************************************************************/
@@ -387,6 +389,7 @@ public:
 
     /** @brief Adaption-time write-fold (§2.2): folds every bounded value back into range (FP + int32). */
     void foldConstrainedValuesInPlace() {
+        this->beforeContentChange_("foldConstrainedValuesInPlace()");
         foldChannelInPlace<double>(layout_->d, dv_);
         foldChannelInPlace<float>(layout_->f, fv_);
         foldChannelInPlace<std::int32_t>(layout_->i, iv_);
@@ -409,12 +412,14 @@ public:
 
     /**
      * @brief Cross-over in place: this genome takes the tail of each value channel of another (the one
-     * point at which cross-over is customized; crossOverWith() uses it too).
+     * point at which cross-over is customized; crossOverWith() uses it too). An override calls
+     * beforeContentChange_() before it writes.
      */
     virtual void crossOverInPlace(GGenome const &other);
 
     /**
-     * @brief Takes over the parameters and the raw fitness of another GGenome, all or nothing
+     * @brief Takes over the parameters and the raw fitness of another GGenome, all or nothing. An
+     * override calls beforeContentChange_() of this genome and of @p cp before it writes.
      */
     virtual void cannibalize(GGenome &cp);
 
@@ -428,6 +433,7 @@ public:
      * @param src The returned genome supplying the parameter values + layout
      */
     void absorbGenomeFrom(const GGenome &src) {
+        this->beforeContentChange_("absorbGenomeFrom()");
         dv_ = src.dv_;
         fv_ = src.fv_;
         iv_ = src.iv_;
@@ -457,7 +463,10 @@ protected:
     // serialize() is NOT generated -- save()/load() above keep the bespoke send-once layout wire
     // protocol.
 
-    /** @brief Random initialization of the genome's parameter values. */
+    /**
+     * @brief Random initialization of the genome's parameter values. Called by randomInit(), which has
+     * called beforeContentChange_(); another caller does so itself.
+     */
     virtual bool randomInit_(ActivityMode am);
 
 private:
@@ -498,7 +507,7 @@ private:
         std::conditional_t<std::is_same_v<T, bool>, std::vector<bool> const &, std::span<const T>>;
 
     /**
-     * @brief Installs a new shared layout
+     * @brief Installs a new shared layout (its callers have called beforeContentChange_())
      * @param layout The new shared, immutable layout
      */
     void setLayout(std::shared_ptr<const GGenomeLayout> layout) {
@@ -913,35 +922,6 @@ private:
 
     /** @brief The shared, immutable structural descriptor (bounds, grouping, labels, containers) */
     std::shared_ptr<const GGenomeLayout> layout_ = std::make_shared<const GGenomeLayout>();
-
-    /**
-     * transient: the parameter values and the layout as process() found them, kept only while a
-     * pre- or post-processor may run (only these may change them); not copied, compared or
-     * serialized
-     */
-    struct ProcessingStart {
-        std::vector<double> dv;
-        std::vector<float> fv;
-        std::vector<std::int32_t> iv;
-        std::vector<std::uint8_t> bv;
-        std::shared_ptr<const GGenomeLayout> layout;
-    };
-    std::optional<ProcessingStart> processing_start_;
-
-    /**
-     * @brief Keeps the parameter values and the layout as the processing finds them, if a pre- or
-     * post-processor may run; otherwise forgets what an earlier processing kept.
-     */
-    void recordProcessingStart_();
-
-    /**
-     * @brief Whether the last processing by process() changed this individual: a parameter value
-     * or the layout (a layout with another content id). Always false if no pre- or post-processor
-     * was permitted to run, as nothing else may change it.
-     *
-     * @return true if the individual differs from what that processing found
-     */
-    [[nodiscard]] bool changedInProcessing_() const;
 
     /***************************************************************************/
     // ---- Processing, evaluation results, fitness and problem policy ----
@@ -1389,6 +1369,7 @@ public:
             " / ",
             values.size()
         );
+        this->beforeContentChange_("setParameterValues()");
         if constexpr(std::is_same_v<par_type, bool>) {
             assignBool(values, am);
         }
@@ -1462,6 +1443,7 @@ public:
             " / ",
             values.size()
         );
+        this->beforeContentChange_("setFpParameterValues()");
 
         if(n_double > 0) {
             // The double values are the head of values, whose length was checked above: written in place
@@ -1524,6 +1506,7 @@ public:
             " / ",
             values.size()
         );
+        this->beforeContentChange_("setInternalFpValues()");
 
         if(n_double > 0) {
             assignInternalImpl<double>(values.first(n_double), layout_->d, dv_, am);
@@ -1762,6 +1745,30 @@ private:
      */
     std::unique_ptr<GAuxiliaryStore> scratch_ = std::make_unique<GAuxiliaryStore>();
 };
+
+/******************************************************************************/
+/**
+ * @brief The storage of the channel of type par_type, to be written in place (the adaption kernels
+ * of the algorithms do): the raw internal values, for bool the bytes 1/0. The caller keeps bounded
+ * values in range (GGenome::foldConstrainedValuesInPlace()) and marks the individual due for
+ * processing. In the individual's processing the call is refused or recorded as a change
+ * (GProcessable::beforeContentChange_()); a span fetched before the processing and kept is not
+ * covered, so it is asked for where it is written. A function beside the class rather than a member,
+ * so that it is not offered on this-> in a user's individual.
+ * @tparam par_type The parameter value type (double, float, std::int32_t or bool)
+ * @param ind The individual
+ * @return A span over the channel, valid until the genome gets other values or another layout
+ */
+template <typename par_type>
+[[nodiscard]] auto writableInternalValues(GGenome &ind) {
+    ind.beforeContentChange_("writableInternalValues()");
+    if constexpr(std::is_same_v<par_type, bool>) {
+        return std::span{ind.bv_};
+    }
+    else {
+        return std::span{ind.template channelStore<par_type>()};
+    }
+}
 
 /******************************************************************************/
 /**

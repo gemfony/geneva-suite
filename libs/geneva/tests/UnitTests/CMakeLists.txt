@@ -60,6 +60,7 @@ SET ( ${EXECUTABLENAME}_SRCS
 	GConstraintTests.cpp
 	GLateReturnIntegrationTests.cpp
 	GLostReturnTests.cpp
+	GContentDemandTests.cpp
 	GFaultInjectorTests.cpp
 	GNeuralNetworkDataTests.cpp
 	GNeuralNetworkIndividualTests.cpp

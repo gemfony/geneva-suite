@@ -1221,6 +1221,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected variable Gem::Hap::GRandom gr_
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected variable std::uniform_real_distribution<double> uniform_real_distribution_
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected variable std::unique_ptr<Gem::Common::Concurrency::GThreadPool> tp_ptr_
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual bool demandsUnchangedItems_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual bool leavesGaps_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual bool needsEveryValue_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual void finalize()

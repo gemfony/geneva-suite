@@ -69,6 +69,8 @@ using Gem::Common::checkThat;
  * @param g The GGenomeData bundle (double/float/int/bool value arrays plus the shared layout) to install
  */
 void GGenome::setGenome(GGenomeData const &g) {
+    this->beforeContentChange_("setGenome()");
+
     // Install the new layout (re-keys the parameter-count cache).
     this->setLayout(g.layout_ ? g.layout_ : std::make_shared<const GGenomeLayout>());
 
@@ -294,6 +296,8 @@ std::shared_ptr<GGenome> GGenome::crossOverWith(GGenome const &cp_base) const {
  * @param other The other parent, whose tails this genome takes
  */
 void GGenome::crossOverInPlace(GGenome const &other) {
+    this->beforeContentChange_("crossOverInPlace()");
+
     const bool same_layout = (layout_ == other.layout_);
     // The internal value of an external one (a floating-point value), or the value itself
     const auto internal_of = [&]<typename T>(T x, std::size_t k) -> T {
@@ -347,6 +351,8 @@ void GGenome::cannibalize(GGenome &cp) {
         not(cp.is_due_for_processing() || cp.has_errors()),
         "cp isn't processed or has errors"
     );
+    this->beforeContentChange_("cannibalize()");
+    cp.beforeContentChange_("cannibalize()"); // its values are moved out
     std::vector<double> const fitness = cp.rawFitnesses();
 
     // The new values in place: swaps, which throw nothing and are undone the same way
@@ -535,8 +541,6 @@ GIndividualProcessingResult GGenome::processWith_(
     const std::vector<GIndividualProcessingResult> &res_vec,
     evaluation_function *evaluation
 ) {
-    this->recordProcessingStart_();
-
     // The full lifecycle (precondition, reset, timed pre -> core -> guarded post, exception funneling,
     // error epilogue) is stated ONCE, on GProcessable::runProcessingLifecycle_. Only the evaluation
     // core is geneva-specific (processingCore_()).
@@ -549,39 +553,6 @@ GIndividualProcessingResult GGenome::processWith_(
 
     // This part of the code is only reached on success (the lifecycle throws on any error)
     return this->storedResults().at(0);
-}
-
-/******************************************************************************/
-/**
- * @brief Keeps the parameter values and the layout as the processing finds them (see the header)
- */
-void GGenome::recordProcessingStart_() {
-    if(not this->processorsMayRun_()) {
-        processing_start_.reset(); // nothing but a processor may change the individual
-        return;
-    }
-    processing_start_ = ProcessingStart{
-        .dv = dv_,
-        .fv = fv_,
-        .iv = iv_,
-        .bv = bv_,
-        .layout = layout_,
-    };
-}
-
-/******************************************************************************/
-/**
- * @brief Whether the last processing by process() changed this individual (see the header)
- */
-bool GGenome::changedInProcessing_() const {
-    if(not processing_start_) {
-        return false;
-    }
-    const ProcessingStart &start = *processing_start_;
-    const bool layout_changed =
-        start.layout != layout_ && start.layout->layoutId() != layout_->layoutId();
-    return layout_changed || start.dv != dv_ || start.fv != fv_ || start.iv != iv_ ||
-           start.bv != bv_;
 }
 
 /******************************************************************************/
@@ -897,6 +868,7 @@ bool GGenome::isValid() const {
  * @return Whether a value was drawn (false for a genome without such parameters)
  */
 bool GGenome::randomInit(ActivityMode am) {
+    this->beforeContentChange_("randomInit()"); // before an override of randomInit_() writes
     bool const modifications_made = this->randomInit_(am);
     if(modifications_made) {
         this->mark_as_due_for_processing();

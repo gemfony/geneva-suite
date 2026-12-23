@@ -773,10 +773,10 @@ TEST_CASE(
     ind.randomInit(ActivityMode::ALL);
     // Integers outside of their bounds (stored unfolded; folded on read), and stored values near the
     // upper end of the internal interval, where the half-open clamp of the external value can act
-    ind.internalInt32Values()[0] = 23;
-    ind.internalInt32Values()[4] = -11;
-    ind.internalDoubleValues()[1] = std::nextafter(0.5, 0.);
-    ind.internalFloatValues()[1] = std::nextafter(0.5F, 0.F);
+    writableInternalValues<std::int32_t>(ind)[0] = 23;
+    writableInternalValues<std::int32_t>(ind)[4] = -11;
+    writableInternalValues<double>(ind)[1] = std::nextafter(0.5, 0.);
+    writableInternalValues<float>(ind)[1] = std::nextafter(0.5F, 0.F);
 
     auto const &layout = *ind.layout();
     auto const selected = [](std::uint8_t active, ActivityMode am) {

@@ -386,6 +386,7 @@ public:
             );
         }
         if(processor != nullptr && (*held)->is_due_for_processing()) {
+            const auto in_processing = markInProcessing(**held); // the whole call, however it ends
             (*processor)(**held);
         }
         else {

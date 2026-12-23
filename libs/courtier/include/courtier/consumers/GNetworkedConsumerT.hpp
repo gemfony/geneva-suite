@@ -278,8 +278,7 @@ public:
     std::vector<item_ptr>
     getLateReturns(const Gem::Courtier::SUBMISSION_UUID_TYPE &submitter) override {
         std::scoped_lock const lk(mtx_);
-        const auto it = late_stores_.find(submitter);
-        return it == late_stores_.end() ? std::vector<item_ptr>{} : it->second.store.drainParked();
+        return this->takeLateReturns_locked(submitter);
     }
 
     /**
@@ -314,8 +313,7 @@ public:
                 );
             }
         }
-        const auto it = late_stores_.find(policy.submitter);
-        return it == late_stores_.end() ? std::vector<item_ptr>{} : it->second.store.drainParked();
+        return this->takeLateReturns_locked(policy.submitter);
     }
 
     /**
@@ -1165,6 +1163,25 @@ private:
     }
 
     /**
+     * @brief Takes the late returns kept for @p submitter out of its store, each without the demand
+     * of its submission (setContentMayChange()). Caller holds mtx_.
+     * @param submitter The submitter
+     * @return Its late returns, in the order they arrived
+     */
+    std::vector<item_ptr>
+    takeLateReturns_locked(const Gem::Courtier::SUBMISSION_UUID_TYPE &submitter) {
+        const auto it = late_stores_.find(submitter);
+        if(it == late_stores_.end()) {
+            return {};
+        }
+        std::vector<item_ptr> late = it->second.store.drainParked();
+        for(const item_ptr &item : late) {
+            setContentMayChange(*item, true);
+        }
+        return late;
+    }
+
+    /**
      * @brief Remembers the correlation id of an item that went out more than once and returned in
      * time, so that a later return of another hand-out counts as a duplicate, not as a lost late
      * return. The memory is bounded (EXPECTED_DUPLICATES_KEPT, the oldest goes first). Caller
@@ -1407,6 +1424,10 @@ private:
         setPendingCopy_locked(b, k, false);
         try {
             clone = this->clone_item_(b.items[k]);
+            if(clone) {
+                // A clone function of the user may build a fresh item, which knows no demand
+                setContentMayChange(*clone, contentMayChange(*b.items[k]));
+            }
         }
         catch(...) {
             failSlot_locked(

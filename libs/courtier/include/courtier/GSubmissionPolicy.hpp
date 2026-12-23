@@ -142,6 +142,17 @@ struct GSubmissionPolicy {
     bool keep_late_returns = false;
     //! [courtier-submission-policy#2]
     /**
+     * Whether the content of an item may change while it is processed (by its pre- or
+     * post-processor). A submitter that takes a result for that of the content it submitted (a user
+     * such as Geneva's conjugate gradient descent) says false: a processor that tries to change the
+     * item is refused, wherever the item is processed, and the evaluation fails. It holds for this
+     * submission only: the consumer puts it on every item it submits and takes it off when the item
+     * is back. What it cannot see is said at GProcessable::beforeContentChange_(). Set by the
+     * producer for its submissions, not by a user: no setting makes a producer correct that cannot
+     * work with changed items.
+     */
+    bool content_may_change = true;
+    /**
      * The submitter: return times and late returns are kept per submitter. Set by the producer
      * for its submissions, not by a user; {0, 0} is the anonymous submitter.
      */
@@ -173,6 +184,7 @@ struct GSubmissionPolicy {
             .on_copies_used_up = OnCopiesUsedUp::WAIT,
             .max_failed_retries = 0,
             .keep_late_returns = false,
+            .content_may_change = true,
             .submitter = {0, 0},
             .wait_end = {}
         };
@@ -197,6 +209,7 @@ struct GSubmissionPolicy {
             .on_copies_used_up = OnCopiesUsedUp::WAIT,
             .max_failed_retries = 0,
             .keep_late_returns = true,
+            .content_may_change = true,
             .submitter = {0, 0},
             .wait_end = {}
         };
@@ -219,7 +232,7 @@ struct GSubmissionPolicy {
 
     /**
      * @brief The keys of the block "submission" of an algorithm's configuration file
-     * (Gem::Common::GSettings.hpp; the submitter is no setting)
+     * (Gem::Common::GSettings.hpp; what the producer sets for its submissions is no setting)
      * @return The description
      */
     static auto keys() {
@@ -330,7 +343,8 @@ struct GSubmissionPolicy {
     }
 
     /**
-     * @brief Serializes the policy, each setting under its key (not the submitter, not the wait end)
+     * @brief Serializes the policy, each setting under its key (not what the producer sets for its
+     * submissions: content_may_change, the submitter, the wait end)
      * @param ar The archive
      */
     template <typename archive_type>

@@ -269,7 +269,7 @@ public:
     GShapeItem(const GShapeItem &) = default;
     GShapeItem &operator=(const GShapeItem &) = default;
     GShapeItem(GShapeItem &&) noexcept = default;
-    GShapeItem &operator=(GShapeItem &&) noexcept = default;
+    GShapeItem &operator=(GShapeItem &&) = default;
     ~GShapeItem() override = default;
 
     /** @brief A deep copy of this item, of its dynamic type @return The copy */

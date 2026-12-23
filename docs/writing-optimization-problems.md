@@ -64,7 +64,13 @@ every call and throws a `GException` that names N and the number of values the g
 
 `evaluate()` is `const`: it reads the individual and cannot change its parameters, so a result is
 always stored with the parameters that produced it. Changing an individual during its processing is
-the job of the pre- and post-processor. A member that `evaluate()` must write although it is no part
+the job of the pre- and post-processor. Conjugate gradient descent, Nelder-Mead, the error estimation
+and the parameter scan take each value for that of the point they submitted, so under them a
+processor that tries to change the individual gets an exception and the evaluation fails; it may
+change a `clone()`. The genome's own writing functions see to that. An individual with data members of
+its own that a processor may change calls `beforeContentChange_("what changes")` before it changes
+them; a change through a `const_cast`, or through a span or reference fetched before the processing and
+kept, is not seen. A member that `evaluate()` must write although it is no part
 of the individual -- a cache, a counter, an open file handle -- is declared `mutable`.
 
 ## 2. Build the genome STRUCTURE with `GGenomeBuilder`

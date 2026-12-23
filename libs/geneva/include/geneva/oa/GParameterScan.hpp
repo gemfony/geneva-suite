@@ -489,6 +489,10 @@ private:
     [[nodiscard]] bool needsEveryValue_() const override {
         return false;
     }
+    /** @brief A value is that of the grid point it submitted @return true */
+    [[nodiscard]] bool demandsUnchangedItems_() const override {
+        return true;
+    }
 
     /**
      * @brief A point without a result is a gap of the scan, never filled with a copy of another

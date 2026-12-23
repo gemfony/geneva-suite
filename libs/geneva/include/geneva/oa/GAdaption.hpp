@@ -188,9 +188,9 @@ inline std::size_t runAdaptionKernels(
         return adaptFlipBoolGroup(g.flip, state, values, gr);
     };
 
-    const auto d = ind.internalDoubleValues();
-    const auto f = ind.internalFloatValues();
-    const auto i = ind.internalInt32Values();
+    const auto d = writableInternalValues<double>(ind);
+    const auto f = writableInternalValues<float>(ind);
+    const auto i = writableInternalValues<std::int32_t>(ind);
     std::size_t n = 0;
     n += adaptChannel<GaussState<double>>(
         scratch,
@@ -236,7 +236,7 @@ inline std::size_t runAdaptionKernels(
     n += adaptChannel<FlipState>(
         scratch,
         cfg.boolGroups(),
-        ind.internalBoolValues(),
+        writableInternalValues<bool>(ind),
         AUX_KEY_FLIP_BOOL,
         flip,
         bool_flip

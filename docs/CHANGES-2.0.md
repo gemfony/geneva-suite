@@ -793,6 +793,41 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `end_on_stop_request`); a function in the process cannot be stopped, so the process leaves with
   exit code 0 after an announced end (an MPI rank finalizes MPI first, so the job ends with 0) and
   with 1 when the server was lost. An external program can be ended by an `output_silence_limit`.
+- **A submitter can demand that its items do not change while they are processed** (behaviour
+  change, source-breaking for code that writes through the internal spans). A pre- or post-processor
+  may change the individual it runs on; conjugate gradient descent, Nelder-Mead, the error
+  estimation and the parameter scan then worked with values of other points than those they
+  submitted. In detail:
+  - `GSubmissionPolicy::content_may_change` (default `true`) is set by the algorithm for each of
+    its submissions; it is no key of a configuration file. The four algorithms above set it to
+    `false`; an algorithm of your own does so by overriding `demandsUnchangedItems_()`. It travels
+    with the item, so it holds on threads, in a batch and on a client alike, and it ends with the
+    submission: the next algorithm of a chain does not inherit it.
+  - Under the demand every function of a genome that writes a value or the layout throws in the
+    individual's processing, before it changes anything. The evaluation fails like any other:
+    `cgd`, `nm` and `errors` end early, the scan leaves the point out. A copy made in the
+    processing (`clone()`) may change freely.
+  - A post-processor allowed for one of the four by name (`allowPostProcessingFor("cgd")`) is
+    refused before the first algorithm of the chain starts; one allowed with `"all"` does not run under them, and one
+    log line per run says so. *Migration*: name the algorithms it is for.
+  - Without the demand the change is recorded, no longer found by comparing values, and a worker
+    returns the whole individual when a processor wrote to it, also with the values it had. A client
+    with an item processor of its own (`setItemProcessor()`) that begins and completes the
+    processing in two steps now returns a change as well; before, the server kept the old
+    parameters with the new results.
+  - What a client's own item processor (`registerItemProcessor()`, `setItemProcessor()`) changes
+    before or after it calls `process()` counts as a change in the processing. One that evaluates a
+    copy takes its results with `absorbResultsFrom()`, not by loading the copy.
+  - Work items have no move assignment any more: an assignment from a temporary copies, and may be
+    refused. *Migration*: an item type of your own that writes
+    `operator=(X &&) noexcept = default` drops the `noexcept`; a refusal would end the program.
+  - `internalDoubleValues()` and its three siblings are read-only. *Migration*: who writes through
+    them asks `Genome::writableInternalValues<T>(ind)`, a function beside the class, at the place
+    where it writes.
+  - A work item type of your own calls `beforeContentChange_()` in every function that changes
+    what its results are computed from. Not covered are a `const_cast`, a span or reference fetched
+    before the processing and kept, and data members (of an individual, too) whose class does not
+    call it.
 - **A websocket client that finds no work waits at the server instead of polling.**
   The server keeps the request and answers it when an item becomes available; one waiting client
   is woken per item, the one that has waited longest first. A client thus gets its next item as

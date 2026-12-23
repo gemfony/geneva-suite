@@ -75,10 +75,10 @@ namespace Gem::Courtier {
  */
 template <typename processable_type, typename processing_result_type>
     requires (!std::is_void_v<processing_result_type>)
+// NOLINTNEXTLINE(cppcoreguidelines-special-member-functions): no move assignment, on purpose
 class GTypedProcessableT : public GProcessable {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Weft::GAccess;
-    friend processable_type; // asks processorsMayRun_() when its processing begins
 
     /**
      * @brief The single declaration of this class's members, from which serialize() and the copy
@@ -105,6 +105,9 @@ class GTypedProcessableT : public GProcessable {
      */
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
+        if constexpr(archive_type::is_loading) {
+            this->beforeContentChange_("Loading an archive into a work item");
+        }
         Gem::Common::archiveNamedBase<GProcessable>(ar, "GProcessable", *this);
         Gem::Common::serializeMembers(ar, this->localMembers_());
     }
@@ -129,13 +132,16 @@ public:
     /***************************************************************************/
     /**
      * @brief Copy assignment: assigns the lifecycle base and copies the member list, as the copy
-     * constructor does.
+     * constructor does. It is the first step of loading a whole item into another one, so it is
+     * where a load in processing is refused or recorded (beforeContentChange_()).
      *
      * @param cp Another GTypedProcessableT object whose data is copied into this one
      * @return A reference to this object
+     * @throws GException if the item is in processing and may not change; nothing is changed then
      */
     GTypedProcessableT &operator=(GTypedProcessableT const &cp) {
         if(this != &cp) {
+            this->beforeContentChange_("Loading another item into a work item");
             GProcessable::operator=(cp); // the non-generic lifecycle state
             Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
         }
@@ -143,11 +149,12 @@ public:
     }
 
     /***************************************************************************/
-    // Move operations: a defaulted member-wise move is correct and noexcept here. The result store
+    // Move construction: a defaulted member-wise move is correct and noexcept here. The result store
     // and the pre-/post-processors have their ownership transferred rather than being deep-copied as
-    // the copy operations do -- the point of being movable on the work-transport path.
+    // the copy operations do. There is no move assignment: an assignment from a temporary is the copy
+    // assignment above, which may be refused. So an item type that defaults a move assignment of its
+    // own does not declare it noexcept.
     GTypedProcessableT(GTypedProcessableT &&) noexcept = default;
-    GTypedProcessableT &operator=(GTypedProcessableT &&) noexcept = default;
 
     ~GTypedProcessableT() override = default;
 
@@ -451,19 +458,6 @@ protected:
     }
 
 private:
-    /***************************************************************************/
-    /**
-     * @brief Whether a registered pre- or post-processor is permitted to run on this item. Only
-     * these may change the item's data in its processing; everything else in it computes results.
-     * The item type asks it when its processing begins, to know whether to look for a change.
-     *
-     * @return true if a processor is registered and not vetoed
-     */
-    [[nodiscard]] bool processorsMayRun_() const noexcept {
-        return (this->mayBePreProcessed() && pre_processor_ptr_) ||
-               (this->mayBePostProcessed() && post_processor_ptr_);
-    }
-
     /***************************************************************************/
     /**
      * @brief Bridges the GProcessable status machine to the result store: when a status reset
