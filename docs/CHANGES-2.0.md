@@ -1463,6 +1463,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   - `prepareForHandOver(GGenome &)` (new) brings an individual into the form in which it leaves an
     algorithm: without scratch and without the veto on its
     post-processor, which used to stay on what a run handed out.
+- **Individuals may share one pre- or post-processor:** the copy of an individual into another wrote to the
+  processor that others held as well. With one processor registered with several start individuals the
+  evolutionary algorithm did so from several threads, which could end a run with a crash.
 - **A run leaves its population in one form** (behaviour change): every optimization algorithm ends
   a run with its population ordered by fitness and without its own roles, and a new run takes the
   individuals it is given in that form; the base class does both, not each algorithm. What a run

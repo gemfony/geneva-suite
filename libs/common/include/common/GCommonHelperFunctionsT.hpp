@@ -617,8 +617,9 @@ std::string vecToString(const std::vector<T> &vec) {
 /**
  * @brief Deep-copies a shared_ptr to a cloneable/loadable object using clone()/load().
  *
- * Loads in place when the dynamic types match and deep-clones otherwise; an
- * empty source resets the target.
+ * Loads in place when the dynamic types match and nobody else holds the target, and deep-clones
+ * otherwise; an empty source resets the target. An object that others hold is not written to: they
+ * would see the copy, and two threads that each load into an owner of it would write it at once.
  *
  * @tparam T The pointee type (must satisfy CommonInterface)
  * @param from The source shared pointer to copy from
@@ -630,12 +631,11 @@ void copyCloneableSmartPointer(const std::shared_ptr<T> &from, std::shared_ptr<T
     if(not from) {
         to.reset();
     }
-    else if(not to or typeid(*to) != typeid(*from)) {
-        // Either nothing to load into, or the existing target has a different
-        // dynamic type than the source (e.g. polymorphic container slots whose
-        // element types differ after a structural change). load() assumes a
-        // matching concrete type, so in both cases deep-clone the source instead
-        // of loading into a type-incompatible target.
+    else if(not to or to.use_count() != 1 or typeid(*to) != typeid(*from)) {
+        // Nothing to load into; or a target that others hold as well; or one of another dynamic type
+        // than the source (e.g. polymorphic container slots whose element types differ after a
+        // structural change), while load() assumes a matching concrete type. The source is
+        // deep-cloned instead.
         to = from->T::template clone<T>();
     }
     else {
