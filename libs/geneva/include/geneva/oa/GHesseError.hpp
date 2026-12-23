@@ -262,7 +262,7 @@ struct GHesseErrorResult {
      * @brief Why the covariance (or the whole estimate) is not valid, in words: a Hessian that is
      * not positive definite (a saddle) or singular (a flat direction), or a parameter or a pair whose
      * curvature could not be measured since the objective has no valid value beside the point; empty if
-     * nothing is wrong
+     * nothing is wrong. A parameter without any curvature is named
      */
     std::string problem;
     /**

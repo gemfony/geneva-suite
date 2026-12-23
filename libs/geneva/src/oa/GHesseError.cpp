@@ -181,6 +181,23 @@ struct Stencil {
 };
 
 /**
+ * @brief The two probes of a parameter's second difference: x + h and x - h, or for a one-sided one x + h
+ * and x + 2h towards its side. A far probe at the end of the range is that end: h is half the way to it,
+ * and x + 2h may round to the number behind it
+ * @param r The ranges @param j The parameter @param x The point @param st The stencil
+ * @return The probes, in this order
+ */
+std::array<std::vector<double>, 2>
+probesOf(Ranges const &r, std::size_t j, std::vector<double> const &x, Stencil const &st) {
+    if(st.sign == 0) {
+        return {perturb1(x, j, st.h), perturb1(x, j, -st.h)};
+    }
+    std::vector<double> far = x;
+    far[j] = r.clamp(j, x[j] + (2. * st.sign * st.h));
+    return {perturb1(x, j, st.sign * st.h), std::move(far)};
+}
+
+/**
  * @brief The stencil of parameter j at x for a wished step: central if x +- h lies in the range, else
  * one-sided towards the side with room for 2h, else one-sided with the step shrunk to half the room
  * of the larger side
@@ -725,11 +742,14 @@ void adaptStep(StepState &s, double target, double rounding, bool last) {
         return;
     }
     const double rise = 0.5 * s.curvature * h * h;
-    if(last || s.curvature < 0. || (rise >= target / 4. && rise <= 4. * target)) {
-        s.settled = true;
+    if(std::abs(rise) <= rounding) {
+        // What the difference shows is the rounding of the values, whatever its sign
+        s.settled = last;
+        s.curvature = last ? 0. : s.curvature;
+        s.step = last ? h : h * 10.;
     }
-    else if(rise <= rounding) {
-        s.step = h * 10.;
+    else if(last || s.curvature < 0. || (rise >= target / 4. && rise <= 4. * target)) {
+        s.settled = true;
     }
     else {
         s.step = h * std::clamp(std::sqrt(target / rise), 0.1, 10.);
@@ -787,6 +807,42 @@ struct MixedStencil {
 };
 
 /**
+ * @brief Names the parameters without curvature, for result.problem
+ * @param curvatures The diagonal curvatures
+ * @return "; no curvature along the parameter(s) 0, 2", or nothing if every one has some
+ */
+std::string flatParameters(std::vector<double> const &curvatures) {
+    std::string names;
+    for(std::size_t j = 0; j < curvatures.size(); ++j) {
+        if(curvatures[j] == 0.) {
+            names += (names.empty() ? "" : ", ") + std::to_string(j);
+        }
+    }
+    return names.empty() ? names : "; no curvature along the parameter(s) " + names;
+}
+
+/** @brief The diagonal of a square matrix @param m The matrix @return Its diagonal */
+std::vector<double> diagonalOf(Matrix const &m) {
+    std::vector<double> d(m.size());
+    for(std::size_t j = 0; j < m.size(); ++j) {
+        d[j] = m[j][j];
+    }
+    return d;
+}
+
+/**
+ * @brief Names the parameters without curvature in result.problem where only the diagonal was computed
+ * and nothing else says that they have no error
+ * @param result The estimate @param curvatures The diagonal curvatures
+ */
+void reportFlatParameters(GHesseErrorResult &result, std::vector<double> const &curvatures) {
+    const std::string flat = flatParameters(curvatures);
+    if(result.valid && result.problem.empty() && not flat.empty()) {
+        result.problem = "the objective does not determine every parameter" + flat;
+    }
+}
+
+/**
  * @brief The parameter-fixed errors sqrt(2 UP / H_jj) of the positive diagonal curvatures, the
  * validity of the estimate (at least one) and the ratio of the largest to the smallest of them
  * @param result The result to fill @param hessian_diag The diagonal curvatures @param up UP
@@ -814,7 +870,7 @@ void fillParameterFixedErrors(
     result.condition_number = (min_curv > 0.) ? (max_curv / min_curv) : 0.;
     result.condition_from_eigenvalues = false;
     if(not any_positive) {
-        result.problem = "no parameter has a positive curvature";
+        result.problem = "no parameter has a positive curvature" + flatParameters(hessian_diag);
     }
 }
 
@@ -874,10 +930,11 @@ bool judgeHessian(GHesseErrorResult &result, Matrix const &hessian) {
         result.problem = std::format(
             "the Hessian is singular ({} from {:.4g} to {:.4g}): a flat direction, a combination "
             "of "
-            "parameters the objective does not determine",
+            "parameters the objective does not determine{}",
             of,
             lambda.front(),
-            lambda.back()
+            lambda.back(),
+            flatParameters(diagonalOf(hessian))
         );
         return false;
     }
@@ -1013,6 +1070,10 @@ GHesseErrorResult GHesseError::estimate(
         hessian = computeCovariance(result, tracked, x_min, f_min, local, steps, hessian_diag);
     }
 
+    if(not full) {
+        reportFlatParameters(result, hessian_diag);
+    }
+
     // --- the check of the quadratic model along the axes of the error ellipsoid ----------------------
     if(opts.ellipse_check && result.valid) {
         checkEllipse(result, tracked, x_min, f_min, local, hessian);
@@ -1071,8 +1132,6 @@ void GHesseError::computeDiagonalHessian(
     const std::size_t n = x_min.size();
     const Ranges ranges{.lower = opts.lower, .upper = opts.upper};
     const double target = opts.step_target * opts.up;
-    const double rounding =
-        ROUNDING_FACTOR * std::numeric_limits<double>::epsilon() * std::abs(f_min);
 
     hessian_diag.assign(n, 0.);
     result.at_bound.assign(n, false);
@@ -1095,14 +1154,7 @@ void GHesseError::computeDiagonalHessian(
                 continue;
             }
             measured.push_back(j);
-            if(st.sign == 0) {
-                points.push_back(perturb1(x_min, j, st.h));
-                points.push_back(perturb1(x_min, j, -st.h));
-            }
-            else {
-                points.push_back(perturb1(x_min, j, st.sign * st.h));
-                points.push_back(perturb1(x_min, j, 2. * st.sign * st.h));
-            }
+            points.append_range(probesOf(ranges, j, x_min, st));
         }
         if(measured.empty()) {
             break;
@@ -1120,6 +1172,10 @@ void GHesseError::computeDiagonalHessian(
             state.step = st.h;
             state.measured = isValue(f1) && isValue(f2) && std::isfinite(curv);
             state.curvature = state.measured ? curv : 0.;
+            // Along a line without curvature the values may be far larger than f_min, and so is their
+            // rounding
+            const double rounding = ROUNDING_FACTOR * std::numeric_limits<double>::epsilon() *
+                                    std::max({std::abs(f_min), std::abs(f1), std::abs(f2)});
             adaptStep(state, target, rounding, round + 1 == MAX_STEP_ROUNDS);
         }
     }

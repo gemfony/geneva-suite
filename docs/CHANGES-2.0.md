@@ -1649,7 +1649,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   step is made smaller, and a parameter or pair that stays without a measurement is named in `problem`.
   A Hessian that is not positive definite (a saddle, a flat combination such as a + b) gives
   no covariance, with the reason in `problem`; it is judged with a unit diagonal, so that one parameter
-  known much better than another is no flat direction; each error says whether it is profiled or
+  known much better than another is no flat direction, and a parameter without any curvature is named;
+  each error says whether it is profiled or
   parameter-fixed; the condition number is the eigenvalue ratio with a full Hessian. A maximized
   objective is reported in the user's sign (`maximized`). Its configuration file
   `GErrorEstimation.json` holds `mode` (`DIAGONAL`, `FULL` -- the default --, `MINOS`),

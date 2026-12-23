@@ -34,6 +34,7 @@
 #include <cstddef>
 #include <limits>
 #include <numbers>
+#include <random>
 #include <ranges>
 #include <utility>
 #include <vector>
@@ -892,4 +893,57 @@ TEST_CASE("GHesseError: MINOS bounds of a parameter known to many digits", "[gen
         CHECK(std::abs(r.minos_low[0] / sigma - 1.) < 1e-4);
         CHECK(std::abs(r.minos_high[0] / sigma - 1.) < 1e-4);
     }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "GHesseError: a parameter without curvature is named and leaves no range",
+    "[geneva][hesse]"
+) {
+    // Where the value does not rise the step grows until the farther probe is the end of the range. In
+    // the coordinates of a genome, [-0.5, 0.5) without its upper end, that point rounded to the one
+    // behind the end for about every sixth start. Guards against an exception instead of the answer that
+    // the objective does not determine the parameter, and against a curvature made of rounding.
+    std::mt19937_64 engine(std::random_device{}());
+    double const last = std::nextafter(0.5, 0.);
+    for(int k = 0; k < 400; ++k) {
+        double const start =
+            k == 0 ? -0.5 : std::uniform_real_distribution<double>(-0.5, last)(engine);
+        for(bool const linear : {false, true}) {
+            for(bool const full : {false, true}) {
+                CAPTURE(start, linear, full);
+                GHesseErrorOptions opts;
+                opts.full_covariance = full;
+                opts.lower = {-0.5, -0.5};
+                opts.upper = {last, last};
+                auto const f = [linear](std::vector<double> const &x) {
+                    double const d = x[1] - 0.1;
+                    return (linear ? 3. * x[0] : 1.) + (100. * d * d);
+                };
+                std::vector<double> const x{start, 0.1};
+                GHesseErrorResult r;
+                CHECK_NOTHROW(r = GHesseError::estimate(batchOf(f), x, f(x), {1e-4, 1e-4}, opts));
+                CHECK(r.valid);
+                CHECK_FALSE(r.covariance_valid);
+                CHECK(r.parameter_errors[0] == 0.);
+                CHECK(std::abs(r.parameter_errors[1] - 0.1) < 1e-6);
+                CHECK(r.problem.contains("no curvature along the parameter(s) 0"));
+                CHECK(r.problem.contains(full ? "singular" : "does not determine"));
+            }
+        }
+    }
+    // Nothing but a constant
+    GHesseErrorOptions opts;
+    opts.lower = {-0.5};
+    opts.upper = {last};
+    auto const r = GHesseError::estimate(
+        batchOf([](std::vector<double> const &) { return 1.; }),
+        {-0.5},
+        1.,
+        {1e-4},
+        opts
+    );
+    CHECK_FALSE(r.valid);
+    CHECK(r.problem.contains("no parameter has a positive curvature; no curvature along"));
 }
