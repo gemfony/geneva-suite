@@ -630,7 +630,7 @@ private:
      * @param container The index of the container the group belongs to (0: the root).
      * @param n The number of parameters; 0 or a negative number throws.
      * @param lower The lower end of the range; a range with lower > upper throws, and so does a
-     * floating-point range whose ends or width are not finite.
+     * floating-point range whose ends, width or sum of the ends are not finite.
      * @param upper The upper end of the range.
      * @param fold Whether the parameters fold into the range (bounded) or roam freely (unbounded).
      * @return A handle to the new group.
@@ -662,6 +662,18 @@ private:
                 "] of an add call is not finite, or its width is not. For parameters that may take "
                 "any value write Genome::Unbounded{.init_range = {lo, hi}}, with a finite range "
                 "{lo, hi} of the random start"
+            );
+            // The centre of the range is computed as half the sum of its ends in every read and write
+            // of a value (ngAnchor()); it is refused here once, instead of tested there
+            Gem::Common::checkThat(
+                std::isfinite(lower + upper),
+                "GGenomeBuilder: the sum of the ends of the range [",
+                lower,
+                ", ",
+                upper,
+                "] of an add call exceeds the largest value of the parameter's type, so that the "
+                "centre of the range cannot be computed. Give the parameter in a larger unit, or "
+                "use a range whose ends stay below half the largest value"
             );
         }
         // The channel of T and its start values: the member of each row that has the type asked for

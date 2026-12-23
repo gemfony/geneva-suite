@@ -27,6 +27,7 @@
  *
  ********************************************************************************/
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
@@ -493,6 +494,28 @@ TEST_CASE("GGenomeBuilder: misuse of the named forms is refused when it runs", "
         CHECK(b.build().layout()->d.groups.empty()); // nothing was added
         CHECK(b.build().layout()->f.groups.empty());
         CHECK_NOTHROW(b.add<double>(Genome::Bounds{-MAX / 2., MAX / 2.})); // wide, but finite
+    }
+
+    SECTION("a floating-point range whose ends have no finite sum") {
+        // The centre of the range is half that sum. Guards against a centre at infinity, with which
+        // every value of the parameter reads as the largest one in the range.
+        constexpr double MAX = std::numeric_limits<double>::max();
+        constexpr float FLOAT_MAX = std::numeric_limits<float>::max();
+        auto const names_sum = ContainsSubstring("the sum of the ends of the range");
+        CHECK_THROWS_WITH(b.add<double>(2, Genome::Bounds{1e308, 1.7e308}), names_sum);
+        CHECK_THROWS_WITH(b.add<double>(Genome::Bounds{-MAX, -MAX / 2.}), names_sum);
+        CHECK_THROWS_WITH(b.add<float>(Genome::Bounds{FLOAT_MAX / 2.F, FLOAT_MAX}), names_sum);
+        CHECK_THROWS_WITH(
+            b.add<double>(Genome::Unbounded{.init_range = {1e308, 1.7e308}}),
+            names_sum
+        );
+        CHECK(b.build().layout()->d.groups.empty()); // nothing was added
+        CHECK(b.build().layout()->f.groups.empty());
+
+        // A range just below that limit keeps its values
+        b.add<double>(1, Genome::Bounds{0., 1.7e308}).init(1.2e308);
+        GBuilderFormsIndividual const ind(b.build());
+        CHECK(ind.parameterValues<double>().front() == Catch::Approx(1.2e308));
     }
 
     SECTION("a start vector of another size") {

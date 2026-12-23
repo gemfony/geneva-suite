@@ -1295,7 +1295,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
     values (`.init(std::vector)`);
   - a count of 0 and a range with `lower > upper` end the add call with a `gem_exception` (an
     inverted range of doubles was refused later, by `setGenome()`; equal ends stay a parameter
-    fixed at that value);
+    fixed at that value), and so does a floating-point range whose width or whose sum of the ends
+    exceeds the largest value of the type, such as `B{1e308, 1.7e308}`;
   - `.separateGroups()` is called before further parameters of the same type are added;
   - `.initRange(lo, hi)` is for bounded parameters and lies inside their bounds. On a parameter
     without bounds it is refused: `add<double>(x).initRange(lo, hi)` is written
