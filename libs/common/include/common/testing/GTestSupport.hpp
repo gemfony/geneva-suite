@@ -81,7 +81,8 @@ inline std::filesystem::path processScratchPath(std::string const &name) {
  *
  * The directory (processScratchPath("gem_test_scratch")) is created if it is missing; whatever is
  * at the path already -- a file or a directory a section of the same test case left -- is removed,
- * so each call gives a path a test may create anew.
+ * so each call gives a path a test may create anew. The path holds the process id: a child process
+ * (inChild()) that calls this gets another one than its parent.
  *
  * @param name A file or directory name, with the extension a test needs
  * @return The path

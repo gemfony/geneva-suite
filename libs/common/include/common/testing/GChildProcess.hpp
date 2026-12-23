@@ -112,7 +112,10 @@ int inChild(
         std::_Exit(code);
     }
     const std::optional<int> status = awaitChild(child, patience);
-    INFO("without a status, the child hung and was killed after " << patience.count() << " ms");
+    INFO(
+        "without a status, the child hung and was killed after "
+        << patience.count() << " ms, or it could not be waited for"
+    );
     REQUIRE(status.has_value());
     return status.value_or(-1); // it has one, or the case has ended above
 }

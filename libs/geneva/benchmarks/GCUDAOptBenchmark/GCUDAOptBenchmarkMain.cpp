@@ -7,8 +7,8 @@
  * through courtier's batch consumer (Gem::Courtier::Batch::GBatchConsumerT) and its CUDA backend --
  * the SAME consumer example cuda-worker uses. No CUDA code is compiled at build time: the kernel
  * (kernels/function_eval.cu via NVRTC) is loaded at run time from config/GCUDABackend.json. Kernel
- * and marshaller are those of the example function-gpu, which evaluates the same individual. A CPU
- * run uses the individual's own evaluate() via a CPU consumer such as --consumer threads.
+ * and marshaller are those of the example function-gpu, which evaluates the same individual and can
+ * run it on the CPU as well; this program always uses the batch consumer.
  */
 
 /********************************************************************************

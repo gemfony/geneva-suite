@@ -649,6 +649,30 @@ TEST_CASE("readCsvRow() reads a CSV text row by row with its header", "[common][
     CHECK_FALSE(readCsvRow(empty));
 }
 
+TEST_CASE("readCsvRow() reads rows that end with CR LF", "[common][record]") {
+    using row_type = std::vector<std::string>;
+    // The line end of RFC 4180, as a spreadsheet writes it. The CR inside a quoted field is part of
+    // the text, also in front of a line break there and at the field's end.
+    std::istringstream in("rank,global_best\r\n0,2.5\r\n1,\"a\r\nb\rc\r\"\r\n2,\r\n3,cut");
+    CHECK(readCsvRow(in) == row_type{"rank", "global_best"});
+    CHECK(readCsvRow(in) == row_type{"0", "2.5"});
+    CHECK(readCsvRow(in) == row_type{"1", "a\r\nb\rc\r"});
+    CHECK(readCsvRow(in) == row_type{"2", ""});
+    CHECK_FALSE(readCsvRow(in)); // without its line break, a last row is taken as cut
+
+    // The same reader serves readRows(): such a file is recognized by its header
+    GRecordScratch const dir("gem_record_tests", "crlf");
+    std::filesystem::create_directories(dir.path());
+    std::ofstream(dir / "crlf.csv") << "n,note\r\n1,one\r\n2,two\r\n3,cut";
+    auto const rows = GCsvSink::readRows(
+        dir / "crlf.csv",
+        {GColumn{.name = "n", .type = ColumnType::INTEGER},
+         GColumn{.name = "note", .type = ColumnType::TEXT}}
+    );
+    REQUIRE(rows);
+    CHECK(rows.value() == std::vector<row_type>{{"1", "one"}, {"2", "two"}});
+}
+
 TEST_CASE(
     "GCsvSink::readValues() reads back every value the sink writes in each column type",
     "[common][record]"

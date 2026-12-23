@@ -513,6 +513,26 @@ TEST_CASE(
     CHECK(nested_runs.load() == 0);
 }
 
+/** The refusal of for_each_or_rethrow() names the call that was made, not the one it is built on. */
+TEST_CASE(
+    "GThreadPool::for_each_or_rethrow from a task of the same pool is refused by its name",
+    "[common][thread-pool]"
+) {
+    GThreadPool pool(2);
+    std::vector<int> data(4, 0);
+    auto refused = pool.async_schedule([&pool, &data] {
+        try {
+            pool.for_each_or_rethrow(std::span<int>(data), [](int &x) { x = 1; });
+        }
+        catch(Gem::Common::GException const &e) {
+            return std::string(e.what());
+        }
+        return std::string();
+    });
+    CHECK(refused.get().contains("for_each_or_rethrow() was called from a task of the same"));
+    CHECK(data == std::vector<int>(4, 0));
+}
+
 /**
  * wait() and setNThreads() from a task of the same pool are refused: they would wait for the task
  * that called them to end (time limit and leak on a hang as above).

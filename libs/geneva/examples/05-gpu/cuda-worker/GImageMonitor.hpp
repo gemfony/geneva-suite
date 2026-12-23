@@ -171,33 +171,36 @@ public:
     /** @brief Starts @p task on a thread of its own, once fewer than MAX_RUNNING run */
     template <typename fn_type>
     void submit(fn_type &&task) {
-        for(auto it = running_.begin(); it != running_.end();) {
-            if(it->wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-                collect(*it);
-                it = running_.erase(it);
+        for(std::size_t i = 0; i < running_.size();) {
+            if(running_[i].wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+                collect(i);
             }
             else {
-                ++it;
+                ++i;
             }
         }
         if(running_.size() >= MAX_RUNNING) {
-            collect(running_.front());
-            running_.erase(running_.begin());
+            collect(0);
         }
         running_.push_back(std::async(std::launch::async, std::forward<fn_type>(task)));
     }
 
     /** @brief Waits until every task has ended (called at the end of the run) */
     void waitAll() {
-        for(auto &task : running_) {
-            collect(task);
+        while(not running_.empty()) {
+            collect(0);
         }
-        running_.clear();
     }
 
 private:
-    /** @brief Waits for the end of @p task and reports the exception it ended with, if any */
-    static void collect(std::future<void> &task) {
+    /**
+     * @brief Waits for the end of the task at @p position and reports the exception it ended with, if
+     * any. The task leaves the list first: a report that fails (a log target may throw) leaves no
+     * collected task behind.
+     */
+    void collect(std::size_t position) {
+        std::future<void> task = std::move(running_[position]);
+        running_.erase(running_.begin() + static_cast<std::ptrdiff_t>(position));
         try {
             task.get();
         }

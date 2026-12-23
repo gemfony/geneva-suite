@@ -132,9 +132,75 @@ bool readPngRows(png_structp png_ptr, png_bytep *row_pointers) {
 }
 
 /******************************************************************************/
-/** @brief What the last failed system call said @return The text of errno */
-std::string lastSystemError() {
-    return std::generic_category().message(errno);
+/** @brief The text of an error number of the system @param number The number @return Its text */
+std::string systemError(int number) {
+    return std::generic_category().message(number);
+}
+
+/******************************************************************************/
+/** @brief Why libpng gave up on an image */
+struct PngError {
+    std::string text;     ///< What libpng says
+    int system_error = 0; ///< errno at that moment
+};
+
+/**
+ * Keeps the error libpng reports in the PngError given to the structure, and returns to the setjmp of
+ * the function that called libpng, as libpng requires.
+ *
+ * @param png_ptr The structure @param message What is wrong
+ */
+[[noreturn]] void onPngError(png_structp png_ptr, png_const_charp message) {
+    auto *const error = static_cast<PngError *>(png_get_error_ptr(png_ptr));
+    error->system_error = errno;
+    error->text = message;
+    png_longjmp(png_ptr, 1);
+}
+
+/******************************************************************************/
+/**
+ * Writes an image with 8 bits per channel, RGB. libpng reports an error by a longjmp to the setjmp
+ * here, so this function has no object with a destructor.
+ *
+ * @param png_ptr The write structure @param info_ptr The info structure
+ * @param fp The file, open for writing
+ * @param rgb The bytes of the image, row by row
+ * @param width The width in pixels @param height The height in pixels
+ * @return Whether libpng accepted and wrote the image
+ */
+bool writePng(
+    png_structp png_ptr,
+    png_infop info_ptr,
+    std::FILE *fp,
+    const unsigned char *rgb,
+    int width,
+    int height
+) {
+    // NOLINTNEXTLINE(modernize-avoid-setjmp-longjmp): libpng reports its errors by longjmp
+    if(setjmp(png_jmpbuf(png_ptr))) {
+        return false;
+    }
+    png_init_io(png_ptr, fp);
+    png_set_IHDR(
+        png_ptr,
+        info_ptr,
+        static_cast<png_uint_32>(width),
+        static_cast<png_uint_32>(height),
+        8,                  // bit depth
+        PNG_COLOR_TYPE_RGB, // color type
+        PNG_INTERLACE_NONE,
+        PNG_COMPRESSION_TYPE_DEFAULT,
+        PNG_FILTER_TYPE_DEFAULT
+    );
+    png_write_info(png_ptr, info_ptr);
+    for(int y = 0; y < height; ++y) {
+        png_write_row(
+            png_ptr,
+            rgb + static_cast<std::size_t>(y) * static_cast<std::size_t>(width) * 3
+        );
+    }
+    png_write_end(png_ptr, info_ptr);
+    return true;
 }
 
 /******************************************************************************/
@@ -255,70 +321,35 @@ void writeRGBtoPNG(
         throwNotWritten(filename, "the image data is too small for its width and height");
     }
 
-    // Open the file in binary write mode; it is closed on every way out (owned before the setjmp
-    // below, so that no object with a destructor is created between the setjmp and a longjmp of libpng)
+    // Open the file in binary write mode; it is closed on every way out
     std::unique_ptr<std::FILE, int (*)(std::FILE *)> const fp(
         std::fopen(filename.c_str(), "wb"),
         &std::fclose
     );
     if(!fp) {
-        throwNotWritten(filename, lastSystemError());
+        throwNotWritten(filename, systemError(errno));
     }
 
-    // Create PNG write struct
-    png_structp png_ptr = png_create_write_struct(PNG_LIBPNG_VER_STRING, nullptr, nullptr, nullptr);
-    if(!png_ptr) {
-        throwNotWritten(filename, "libpng gave no write structure");
-    }
-
-    // Create PNG info struct
-    png_infop info_ptr = png_create_info_struct(png_ptr);
-    if(!info_ptr) {
-        png_destroy_write_struct(&png_ptr, nullptr);
-        throwNotWritten(filename, "libpng gave no info structure");
-    }
-
-    // Error handling for libpng
-    // NOLINTNEXTLINE(modernize-avoid-setjmp-longjmp): libpng reports its errors by longjmp
-    if(setjmp(png_jmpbuf(png_ptr))) {
-        const std::string cause = lastSystemError();
-        png_destroy_write_struct(&png_ptr, &info_ptr);
-        throwNotWritten(filename, cause);
-    }
-
-    // Initialize PNG I/O
-    png_init_io(png_ptr, fp.get());
-
-    // Set header info (8 bits per channel, RGB)
-    png_set_IHDR(
-        png_ptr,
-        info_ptr,
-        static_cast<png_uint_32>(width),
-        static_cast<png_uint_32>(height),
-        8,                  // bit depth
-        PNG_COLOR_TYPE_RGB, // color type
-        PNG_INTERLACE_NONE,
-        PNG_COMPRESSION_TYPE_DEFAULT,
-        PNG_FILTER_TYPE_DEFAULT
-    );
-
-    // Write the header info
-    png_write_info(png_ptr, info_ptr);
-
-    // Write each row
-    for(int y = 0; y < height; ++y) {
-        png_write_row(png_ptr, &rgb_data[static_cast<size_t>(y) * width * 3]);
-    }
-
-    // Finalize writing
-    png_write_end(png_ptr, info_ptr);
-
-    // Cleanup
+    // libpng reports what is wrong to onPngError(), which keeps it here
+    PngError error;
+    png_structp png_ptr =
+        png_create_write_struct(PNG_LIBPNG_VER_STRING, &error, &onPngError, nullptr);
+    png_infop info_ptr = png_ptr != nullptr ? png_create_info_struct(png_ptr) : nullptr;
+    const bool written = info_ptr != nullptr &&
+                         writePng(png_ptr, info_ptr, fp.get(), rgb_data.data(), width, height);
     png_destroy_write_struct(&png_ptr, &info_ptr);
+    if(not written) {
+        // The system has a cause of its own only where a write to the file failed
+        throwNotWritten(
+            filename,
+            "libpng: " + (error.text.empty() ? "no memory for its structures" : error.text) +
+                (std::ferror(fp.get()) != 0 ? " (" + systemError(error.system_error) + ")" : "")
+        );
+    }
 
     // The last bytes leave the buffer here, not in the close, which could not report a full disk
     if(std::fflush(fp.get()) != 0) {
-        throwNotWritten(filename, lastSystemError());
+        throwNotWritten(filename, systemError(errno));
     }
 }
 

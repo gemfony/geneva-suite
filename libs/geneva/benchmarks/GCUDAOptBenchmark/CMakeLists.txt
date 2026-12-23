@@ -96,15 +96,25 @@ IF (GEM_BUILD_TESTS)
 		GAlgorithmBenchmarkRunnerTests.cpp
 		GAlgorithmBenchmarkRunner.cpp
 	)
-	TARGET_INCLUDE_DIRECTORIES(GAlgorithmBenchmarkRunnerTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+	TARGET_INCLUDE_DIRECTORIES(GAlgorithmBenchmarkRunnerTests PRIVATE
+		${CMAKE_CURRENT_SOURCE_DIR} ${FUNCTION_GPU_DIR})
+	TARGET_COMPILE_DEFINITIONS(GAlgorithmBenchmarkRunnerTests PRIVATE
+		GEM_FUNCTION_KERNEL="${FUNCTION_GPU_DIR}/kernels/function_eval.cu")
 	TARGET_LINK_LIBRARIES(GAlgorithmBenchmarkRunnerTests PRIVATE
 		${LIBRARIES_TO_LINK} Catch2::Catch2WithMain)
 	FILE(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/check-runner)
-	ADD_TEST(NAME GAlgorithmBenchmarkRunnerTests COMMAND GAlgorithmBenchmarkRunnerTests
+	ADD_TEST(NAME GAlgorithmBenchmarkRunnerTests COMMAND GAlgorithmBenchmarkRunnerTests "~[gpu]"
 		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/check-runner)
 	SET_TESTS_PROPERTIES(GAlgorithmBenchmarkRunnerTests PROPERTIES
 		LABELS "geneva;benchmark" TIMEOUT 120)
 	GEM_TEST_SIZE(GAlgorithmBenchmarkRunnerTests S)
+	# The kernel against the function on the CPU: only where this host has a CUDA device
+	IF (GEM_CUDA_DEVICE_FOUND)
+		ADD_TEST(NAME GBenchmarkKernelTests COMMAND GAlgorithmBenchmarkRunnerTests "[gpu]"
+			WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/check-runner)
+		SET_TESTS_PROPERTIES(GBenchmarkKernelTests PROPERTIES LABELS "geneva;benchmark" TIMEOUT 120)
+		GEM_TEST_SIZE(GBenchmarkKernelTests S)
+	ENDIF ()
 ENDIF ()
 
 INSTALL ( TARGETS ${EXECUTABLENAME}

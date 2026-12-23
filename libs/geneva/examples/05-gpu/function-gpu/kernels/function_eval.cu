@@ -229,8 +229,8 @@ __device__ inline double bm_eval(int fid, const double *x, int n) {
         return bm_michalewicz(x, n);
     case FUNC_ZAKHAROV:
         return bm_zakharov(x, n);
-    default:
-        return 0.;
+    default: // an unknown function: the item reports the NaN as its error (0 would look perfect)
+        return nan("");
     }
 }
 
@@ -247,7 +247,7 @@ extern "C" __global__ void evaluate(
     if(i >= n_items) {
         return;
     }
-    int fid = 0;
+    int fid = -1; // none
     if(pconst_size >= (int)sizeof(int)) {
         fid = *reinterpret_cast<const int *>(pconst);
     }

@@ -32,6 +32,8 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
+#include <cerrno>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -44,6 +46,7 @@
 #include <random>
 #include <set>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <tuple>
 #include <type_traits>
@@ -56,7 +59,9 @@
 #include "common/GExceptions.hpp"
 #include "common/GFileExchangeRun.hpp"
 #include "common/GJsonIO.hpp"
+#include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
+#include "common/GScopeExitT.hpp"
 #include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GTestSupport.hpp"
 #include "courtier/batch/GCUDABackendT.hpp"
@@ -1397,6 +1402,77 @@ TEST_CASE(
         CHECK(std::filesystem::exists(dir / (std::to_string(i) + ".png")));
     }
     std::filesystem::remove_all(dir);
+}
+
+TEST_CASE("The cause of an unwritten image is the one libpng names", "[examples][monalisa]") {
+    using Catch::Matchers::ContainsSubstring;
+    // libpng refuses the size itself: no system call has failed, and what errno holds from an earlier
+    // one is not the cause
+    errno = EAGAIN;
+    CHECK_THROWS_WITH(
+        MonaLisa::writeRGBtoPNG("/dev/null", {}, 0, 0),
+        ContainsSubstring("Invalid IHDR data") &&
+            !ContainsSubstring("Resource temporarily unavailable")
+    );
+    // An image larger than the buffer of the file: the write fails inside libpng, for a cause of the
+    // system
+    if(std::filesystem::exists("/dev/full")) {
+        std::vector<unsigned char> noise(200UZ * 200 * 3);
+        for(std::size_t i = 0; i < noise.size(); ++i) { // scattered values, which do not compress
+            noise[i] = static_cast<unsigned char>((i * i * 2654435761U) >> 21U);
+        }
+        CHECK_THROWS_WITH(
+            MonaLisa::writeRGBtoPNG("/dev/full", noise, 200, 200),
+            ContainsSubstring("Write Error") && ContainsSubstring("No space left on device")
+        );
+    }
+}
+
+TEST_CASE("The image writer goes on after a log target has thrown", "[examples][monalisa]") {
+    // A log target of the program that fails once, while the writer reports a lost image
+    class GFailingOnce : public Gem::Common::GBaseLogTarget {
+    public:
+        void log(
+            std::string const & /* message */,
+            Gem::Common::LogType /* severity */,
+            std::string const & /* source */
+        ) const override {
+            if(n_++ == 0) {
+                throw std::runtime_error("the log target failed");
+            }
+        }
+
+    private:
+        mutable std::atomic<int> n_{0};
+    };
+    const Gem::Common::GScopeExitT reset([] { GEM_LOGGER.resetLogTargets(); });
+    const auto lost = [] { throw std::runtime_error("the image is lost"); };
+
+    // Collected by waitAll(), and by submit() once the task has ended
+    for(bool const by_submit : {false, true}) {
+        GEM_LOGGER.resetLogTargets();
+        GEM_LOGGER.addLogTarget(std::make_shared<GFailingOnce>());
+        GAsyncImageWriter writer;
+        writer.submit(lost);
+        if(by_submit) {
+            CHECK(Gem::Common::Testing::eventually([&writer] {
+                try {
+                    writer.submit([] {});
+                }
+                catch(std::runtime_error const &) {
+                    return true;
+                }
+                return false;
+            }));
+        }
+        else {
+            CHECK_THROWS_AS(writer.waitAll(), std::runtime_error);
+        }
+        std::atomic<int> n_run{0};
+        CHECK_NOTHROW(writer.submit([&n_run] { ++n_run; }));
+        CHECK_NOTHROW(writer.waitAll());
+        CHECK(n_run.load() == 1);
+    }
 }
 
 TEST_CASE("multi_resolution gives what its definition says", "[examples][monalisa]") {

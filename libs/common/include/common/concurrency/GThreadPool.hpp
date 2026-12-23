@@ -92,8 +92,8 @@ namespace Gem::Common::Concurrency {
  * runs it.
  *
  * This class is neither copyable nor movable (it owns threads, a queue, mutexes
- * and condition variables). wait(), setNThreads() and blocking_for_each() called from a task
- * of the same pool are refused with GException: they wait for tasks only its workers can
+ * and condition variables). wait(), setNThreads(), blocking_for_each() and for_each_or_rethrow()
+ * called from a task of the same pool are refused with GException: they wait for tasks only its workers can
  * run, and could deadlock (from a task of another pool they run). A task must not submit
  * further work while another thread is inside wait(), which would deadlock as well.
  */
@@ -340,6 +340,7 @@ public:
      */
     template <typename T, typename fn_type>
     void for_each_or_rethrow(std::span<T> items, const fn_type &per_item) {
+        this->refuseFromOwnWorker("for_each_or_rethrow()");
         std::vector<std::exception_ptr> failures(items.size()); // each task writes its element's
         this->blocking_for_each(items, [&per_item, &failures, first = items.data()](T &item) {
             try {

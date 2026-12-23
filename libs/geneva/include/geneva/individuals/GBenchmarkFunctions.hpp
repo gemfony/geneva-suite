@@ -451,7 +451,8 @@ G_CALLABLE inline double zakharov(const double *x, int n) {
  * @param func_id  Integer function identifier (0=PARABOLA … 14=ZAKHAROV)
  * @param x       Pointer to n parameter values
  * @param n       Number of parameters (dimension)
- * @return        Fitness value (lower = better for all minimisation functions)
+ * @return        Fitness value (lower = better for all minimisation functions); NaN for an unknown
+ *                func_id, which an individual reports as an error
  */
 //! [appendix:benchmark-dispatch#2]
 G_CALLABLE inline double eval(int func_id, const double *x, int n) {
@@ -488,7 +489,7 @@ G_CALLABLE inline double eval(int func_id, const double *x, int n) {
     case FUNC_ZAKHAROV:
         return zakharov(x, n);
     default:
-        return 0.; // unreachable with valid input
+        return nan(""); // the evaluation fails (0 would look like a perfect result)
     }
 }
 

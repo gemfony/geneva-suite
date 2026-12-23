@@ -73,8 +73,9 @@
 #include "geneva/genome/GProblemStoreT.hpp"
 #include "geneva/oa/GParentChildPersonalityTraits.hpp" // the parent id the cross-over keeps
 
-#include "common/GSerializableFunctionObjectT.hpp"    // the pre-processor of process(evaluation)
-#include "common/testing/GTestSupport.hpp"            // eventually()
+#include "common/GSerializableFunctionObjectT.hpp" // the pre-processor of process(evaluation)
+#include "common/testing/GTestSupport.hpp"         // eventually()
+#include "geneva/individuals/GBenchmarkFunctions.hpp"
 #include "geneva/individuals/GFunctionIndividual.hpp" // GSphereConstraint
 
 #include "common/GErrorStreamer.hpp"
@@ -1908,6 +1909,23 @@ TEST_CASE(
     );
     CHECK(largest == 0.);
     Fs::remove_all(base);
+}
+
+/******************************************************************************/
+// A function id that GFunctionIndividual does not know fails the evaluation. Guards against a result
+// of 0, which looks like a perfect one.
+TEST_CASE(
+    "GFunctionIndividual with an unknown function reports an error",
+    "[candidate][processing]"
+) {
+    auto const file = Gem::Common::Testing::scratchPath("unknown-function.json");
+    auto const ind =
+        Individuals::GFunctionIndividualFactory(file).get_as<Individuals::GFunctionIndividual>();
+    CHECK_NOTHROW(ind->clone()->process()); // a known function
+    ind->setDemoFunction(static_cast<Individuals::SolverFunction>(99));
+    CHECK(std::isnan(Gem::Geneva::Benchmarks::eval(99, std::vector{1., 2.}.data(), 2)));
+    CHECK_THROWS_WITH(ind->process(), Catch::Matchers::ContainsSubstring("not a number"));
+    CHECK(ind->has_errors());
 }
 
 /******************************************************************************/

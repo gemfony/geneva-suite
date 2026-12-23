@@ -339,6 +339,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   meaning says so at the start of its comment (`0: none`, `0: no limit`, `-1: at every improvement,
   0: never`, ...). A configuration file spells an enumerator exactly as its C++ name: the benchmark
   `GCUDAOptBenchmark` no longer reads `benchmark_function` in any case.
+- **A `GFunctionIndividual` with a function number it does not know fails its evaluation**, on the CPU and
+  in the kernel of the example function-gpu; it had the result 0, which looks like a perfect one.
 - **An option and the key of the same setting have one name** (a breaking change for
   configuration files and command lines): in `GOptimizer.json`, `individual_module_path` is
   `individual` (`--individual`, `-i`), `module_paths` is `modules` (`--module`, `-m`, repeatable) and
@@ -2680,7 +2682,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   field that is no value of its column's type is left out. `asNumber(GValue)` gives a value as a
   number: a bool as 1 or 0, a text as 0, a time stamp as the seconds since the epoch. The plot
   sink reads the earlier rows of a resumed stream through both. `readRows()` stays.
-  `readCsvRow(std::istream &)` reads any CSV text row by row, by the same rules.
+  `readCsvRow(std::istream &)` reads a CSV text row by row, by the same rules: a row ends with a line
+  feed or with CR LF, and a last row without its line break is taken as cut and not returned.
 - **The meta-optimizer's process mode reads the recorded best fitness as the recorder wrote it**, through
   `readCsvRow()`: also with a decimal comma in the program's locale, for a value close to 0 such as
   1e-310 (its evaluation failed) and with a comma in a quoted text. A last row cut before its line
