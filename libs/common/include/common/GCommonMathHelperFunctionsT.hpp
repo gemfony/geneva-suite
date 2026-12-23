@@ -44,6 +44,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -439,6 +440,9 @@ auto getMinMax(const std::vector<std::tuple<tuple_element_type...>> &ext_dat) {
 /**
  * @brief Calculates the mean value from a std::vector of (floating point) values.
  *
+ * Floats are added up in double: a float sum stops growing once a value is below its last digit. The sum
+ * of values near the largest double, such as worst-case fitnesses, is infinite.
+ *
  * @tparam T The element type; must support addition and division by a scalar
  * @param par_vec The vector of values for which the mean should be calculated (must be non-empty)
  * @return The arithmetic mean of the values stored in par_vec
@@ -447,11 +451,12 @@ template <typename T>
 T mean(const std::vector<T> &par_vec) {
     checkThat(not par_vec.empty(), "par_vec has size 0");
 
-    T mean = T(0);
+    using sum_type = std::conditional_t<std::is_same_v<T, float>, double, T>;
+    auto sum = sum_type(0);
     for(const auto &v : par_vec) {
-        mean += v;
+        sum += v;
     }
-    return mean / static_cast<T>(par_vec.size());
+    return static_cast<T>(sum / static_cast<sum_type>(par_vec.size()));
 }
 
 /******************************************************************************/
@@ -469,7 +474,8 @@ template <typename T>
 auto standardDeviation(const std::vector<T> &par_vec) {
     // mean() throws if par_vec is empty
     T mean_value = mean(par_vec);
-    T sigma = T(0);
+    using sum_type = std::conditional_t<std::is_same_v<T, float>, double, T>; // see mean()
+    auto sum = sum_type(0);
 
     // It is easy if the size is 1
     if(par_vec.size() == 1) {
@@ -477,11 +483,10 @@ auto standardDeviation(const std::vector<T> &par_vec) {
     }
 
     for(const auto &v : par_vec) {
-        const auto d = v - mean_value;
-        sigma += d * d;
+        const auto d = static_cast<sum_type>(v) - static_cast<sum_type>(mean_value);
+        sum += d * d;
     }
-    sigma /= T(par_vec.size() - 1);
-    sigma = std::sqrt(sigma);
+    const auto sigma = static_cast<T>(std::sqrt(sum / static_cast<sum_type>(par_vec.size() - 1)));
 
     return std::tuple<T, T>{mean_value, sigma};
 }

@@ -41,6 +41,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -1239,4 +1240,13 @@ TEST_CASE("A number of a described struct is set and read by its key", "[common]
     CHECK_THROWS_WITH(setSettingValue(lists, "level", 2.5), ContainsSubstring("whole number"));
     CHECK_THROWS_WITH(setSettingValue(lists, "level", -1.), ContainsSubstring("whole number"));
     CHECK(lists.level == 7);
+
+    // 2^64 is one above the range of a 64-bit member, whose largest value rounds up to it as a double
+    CHECK_THROWS_WITH(
+        setSettingValue(derived, "population", std::ldexp(1., 64)),
+        ContainsSubstring("whole number")
+    );
+    CHECK(derived.population == 40);
+    setSettingValue(derived, "population", std::ldexp(1., 63));
+    CHECK(derived.population == (std::size_t{1} << 63U));
 }

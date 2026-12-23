@@ -58,6 +58,7 @@
 #include "weft/GPolymorphicRegistryT.hpp"
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -173,6 +174,12 @@ void GOptimizationAlgorithmSettings::check() const {
         "; it must be 0 (no limit) or at least min_duration (",
         min_duration,
         ")"
+    );
+    checkThat(
+        not quality_threshold.has_value() || not std::isnan(*quality_threshold),
+        "quality_threshold is not a number (NaN), which no fitness reaches; without a threshold it "
+        "is not "
+        "set (null in the configuration file)"
     );
     checkThat(
         not checkpoint_base_name.empty(),

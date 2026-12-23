@@ -1988,6 +1988,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   that a load forgot to renew, as `GFactoryT::load()` once kept its parse cache.
 - **common: `getRegressionParameters()` fits around the means of the points.** For x values far from 0
   against their spread, such as time stamps, slope and errors were lost in rounding.
+- **Numbers at the edge of their type** (behaviour changes in rare cases): `setSettingValue()` refuses 2^64 for
+  a 64-bit setting (it became 9.2e18); a knob of the type `int` and the `cap` of a tuning description
+  refuse numbers beyond 32 bits; a knob on a log scale stays inside its range (`metaKnobValues()`); `q` of
+  the ant colony is at least 1e-150; a `quality_threshold` of NaN is refused (it ended the run in
+  iteration 1); `mean()` and `standardDeviation()` of floats add up in double.
 - **common: the range checks refuse NaN.** NaN lies in no range: `checkRangeCompliance()` returns
   `false` for it, `checkValueRange()` throws (also in its warn-only mode, so a NaN is never
   returned as a valid value) and `enforceRangeConstraint()` throws instead of keeping it. Before,
