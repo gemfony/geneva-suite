@@ -40,7 +40,7 @@
 #include <print>
 #include <ranges>
 
-namespace Gem::Common {
+namespace Gem::Geneva::MonaLisa {
 
 namespace {
 
@@ -315,10 +315,10 @@ bool loadImageToRGB(
 ) {
     auto const suffix = std::filesystem::path(file_name).extension();
     if(suffix != ".PNG" && suffix != ".png") {
-        std::cout << "Common::loadImageToRGB: " << file_name << " is not a PNG file" << '\n';
+        std::cout << "loadImageToRGB: " << file_name << " is not a PNG file" << '\n';
         return false;
     }
-    if(not Common::loadPngToRGB(file_name, image_data_vec, width, height)) {
+    if(not loadPngToRGB(file_name, image_data_vec, width, height)) {
         std::cout << "Loading PNG image " << file_name << " from disc into RGB failed" << '\n';
         return false;
     }
@@ -350,8 +350,9 @@ bool loadImageToFloat(
 
     const std::size_t channel_size = image_data_vec.size();
     if(channel_size != static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 3U) {
-        throw GException(
-            GErrorStreamer() << "Invalid dimensions " << width << " / " << height << '\n'
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
+            << "Invalid dimensions " << width << " / " << height << '\n'
         );
     }
 
@@ -408,11 +409,11 @@ bool saveFloatImageToFile(
     // Check the dimensions
     if(image_data_f_vec.size() !=
        static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 3U) {
-        throw GException(
-            GErrorStreamer() << "Invalid dimensions: " << "width = " << width << " / "
-                             << "height = " << height
-                             << " / width * height * 3 = " << width * height * 3
-                             << " / imageData_f_vec.size() = " << image_data_f_vec.size() << '\n'
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
+            << "Invalid dimensions: " << "width = " << width << " / "
+            << "height = " << height << " / width * height * 3 = " << width * height * 3
+            << " / imageData_f_vec.size() = " << image_data_f_vec.size() << '\n'
         );
     }
 
@@ -426,4 +427,4 @@ bool saveFloatImageToFile(
 
     return saveRGBImageToFile(file_name, image_data_vec, width, height);
 }
-} /* namespace Gem::Common */
+} /* namespace Gem::Geneva::MonaLisa */

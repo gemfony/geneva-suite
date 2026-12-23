@@ -377,7 +377,7 @@ private:
                     height,
                     rgb
                 );
-                Gem::Common::writeRGBtoPNG(result_file_name, rgb, width, height);
+                MonaLisa::writeRGBtoPNG(result_file_name, rgb, width, height);
             });
         } break;
 

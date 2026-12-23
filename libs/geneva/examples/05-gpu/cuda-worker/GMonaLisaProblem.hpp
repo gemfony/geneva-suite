@@ -557,7 +557,7 @@ inline void loadTarget(const std::string &path, FitnessMeasure measure = Fitness
     std::vector<float> rgbf;
     int width = 0;
     int height = 0;
-    if(not Gem::Common::loadImageToFloat(path, rgbf, width, height)) {
+    if(not loadImageToFloat(path, rgbf, width, height)) {
         throw std::runtime_error("GMonaLisaProblem: could not load target image '" + path + "'");
     }
     // loadImageToFloat yields float, the target's scalar

@@ -1255,7 +1255,7 @@ TEST_CASE(
     std::filesystem::create_directories(dir);
     for(auto const &[w, h] : std::vector<std::pair<int, int>>{{10, 11}, {11, 11}}) {
         auto const png = (dir / (std::to_string(w) + "x" + std::to_string(h) + ".png")).string();
-        Gem::Common::writeRGBtoPNG(
+        MonaLisa::writeRGBtoPNG(
             png,
             std::vector<unsigned char>(static_cast<std::size_t>(w * h * 3), 128),
             w,
@@ -1309,7 +1309,7 @@ TEST_CASE("A refused target leaves the loaded target as it was", "[examples][mon
     auto const dir = std::filesystem::temp_directory_path() / "GImageIndividualTests-refused";
     std::filesystem::create_directories(dir);
     auto const png = (dir / "10x5.png").string();
-    Gem::Common::writeRGBtoPNG(png, std::vector<unsigned char>(10UZ * 5 * 3, 128), 10, 5);
+    MonaLisa::writeRGBtoPNG(png, std::vector<unsigned char>(10UZ * 5 * 3, 128), 10, 5);
     MonaLisa::loadTarget(GIMAGE_TEST_TARGET, FitnessMeasure::MULTI_RESOLUTION);
     // A snapshot, not a reference: the checks below compare the target after the refused load with it
     // NOLINTNEXTLINE(performance-unnecessary-copy-initialization)
@@ -1338,12 +1338,12 @@ TEST_CASE("A PNG is read back whole and refused when it ends early", "[examples]
     for(std::size_t i = 0; i < rgb.size(); ++i) {
         rgb[i] = static_cast<unsigned char>(i % 251);
     }
-    REQUIRE(Gem::Common::writeRGBtoPNG(whole, rgb, 12, 7));
+    REQUIRE(MonaLisa::writeRGBtoPNG(whole, rgb, 12, 7));
 
     std::vector<unsigned char> back;
     int width = 0;
     int height = 0;
-    REQUIRE(Gem::Common::loadPngToRGB(whole, back, width, height));
+    REQUIRE(MonaLisa::loadPngToRGB(whole, back, width, height));
     CHECK(width == 12);
     CHECK(height == 7);
     CHECK(back == rgb);
@@ -1352,7 +1352,7 @@ TEST_CASE("A PNG is read back whole and refused when it ends early", "[examples]
     std::filesystem::copy_file(whole, truncated, std::filesystem::copy_options::overwrite_existing);
     std::filesystem::resize_file(truncated, std::filesystem::file_size(whole) - 20);
     std::vector<unsigned char> none;
-    CHECK_FALSE(Gem::Common::loadPngToRGB(truncated, none, width, height));
+    CHECK_FALSE(MonaLisa::loadPngToRGB(truncated, none, width, height));
 }
 
 TEST_CASE("multi_resolution gives what its definition says", "[examples][monalisa]") {

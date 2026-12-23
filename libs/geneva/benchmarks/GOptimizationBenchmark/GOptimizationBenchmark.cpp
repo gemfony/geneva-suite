@@ -33,7 +33,6 @@
 
 // Standard header files go here
 #include <algorithm>
-#include <chrono>
 #include <iostream>
 
 // Boost header files go here
@@ -41,6 +40,7 @@
 // Geneva header files go here
 #include "common/GChecks.hpp"
 #include "common/GCommonHelperFunctionsT.hpp"
+#include "common/GStopwatch.hpp"
 #include "dietrich/plotting/GDataLog.hpp"
 #include "geneva/GOptimizer.hpp"
 
@@ -97,10 +97,6 @@ int main(int argc, char **argv) {
                 std::vector<double> best_result;
                 // The time consumed until the optimization was terminated
                 std::vector<double> time_consumed;
-                // Holds timing measurements
-                std::chrono::system_clock::time_point start_time;
-                std::chrono::system_clock::time_point end_time;
-
                 std::cout << "Starting new measurement with dimension " << *it << '\n';
 
                 // Set the appropriate dimension of the function individuals
@@ -137,13 +133,13 @@ int main(int argc, char **argv) {
                     go_loop.push_back(g);
 
                     // Start recording of time
-                    start_time = std::chrono::system_clock::now();
+                    Gem::Common::GStopwatch const stopwatch;
 
                     // Perform the actual optimization and extract the best individual
                     auto const p = go_loop.optimize()
                                        .getBestGlobalIndividual<Individuals::GFunctionIndividual>();
 
-                    end_time = std::chrono::system_clock::now();
+                    double const seconds = stopwatch.elapsedSeconds();
 
                     // Extract the function name in the first test row
                     if(it == dim_vec.begin() && test == 0) {
@@ -160,9 +156,7 @@ int main(int argc, char **argv) {
                     best_result.push_back(p->rawFitness(0));
 
                     // Add timing information to the result vector
-                    time_consumed.push_back(
-                        std::chrono::duration<double>(end_time - start_time).count()
-                    );
+                    time_consumed.push_back(seconds);
                 }
 
                 // Post process the vector, extracting mean and sigma

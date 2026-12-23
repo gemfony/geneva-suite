@@ -41,7 +41,6 @@
  */
 
 #include <algorithm>
-#include <chrono>
 #include <cstddef>
 #include <cstdlib>
 #include <format>
@@ -52,6 +51,7 @@
 #include <utility>
 #include <vector>
 
+#include "common/GStopwatch.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "geneva/GGenevaInitializer.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
@@ -115,12 +115,9 @@ std::pair<double, std::vector<float>> timePack(
         for(auto &item : batch) {
             item->set_processing_status(Gem::Courtier::ProcessingStatus::DO_PROCESS);
         }
-        const auto start = std::chrono::steady_clock::now();
+        const Gem::Common::GStopwatch stopwatch;
         marshaller.pack(batch, rows);
-        times.push_back(
-            std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start)
-                .count()
-        );
+        times.push_back(stopwatch.elapsedSeconds() * 1e6);
     }
     std::ranges::nth_element(times, times.begin() + static_cast<std::ptrdiff_t>(times.size() / 2));
     return {times[times.size() / 2], rows};

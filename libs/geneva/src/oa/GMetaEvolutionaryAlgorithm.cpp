@@ -43,6 +43,7 @@
 #include "common/GExpectationChecksT.hpp"
 #include "common/GLogger.hpp"
 #include "common/GStopRequest.hpp"
+#include "common/GStopwatch.hpp"
 #include "geneva/genome/GGenome.hpp"
 
 GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GMetaEvolutionaryAlgorithm) // NOLINT
@@ -194,7 +195,7 @@ GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::siz
  * a dropped first iteration
  */
 Fitness GMetaEvolutionaryAlgorithm::cycleLogic_() {
-    auto const started = std::chrono::steady_clock::now();
+    Gem::Common::GStopwatch const stopwatch;
     std::vector<std::unique_ptr<Genome::GGenome>> before;
     before.reserve(this->size());
     for(auto const &ind : population()) {
@@ -224,7 +225,7 @@ Fitness GMetaEvolutionaryAlgorithm::cycleLogic_() {
             best = Fitness{.raw = worst, .transformed = worst};
         }
     }
-    last_iteration_ = std::chrono::steady_clock::now() - started;
+    last_iteration_ = stopwatch.elapsed();
     job_time_ += last_iteration_;
     return best;
 }
