@@ -70,7 +70,7 @@ using Individuals::ParetoBenchmark;
 
 namespace {
 /** The parameter value of a GCriteriaPoint that stands for a non-finite criterion */
-constexpr double NON_FINITE = 9.5;
+constexpr double NON_FINITE = 1e200;
 
 /**
  * The criteria of a benchmark individual at the given parameters, with the given number of criteria
@@ -106,7 +106,8 @@ public:
     explicit GCriteriaPoint(std::vector<double> const &criteria = {0., 0.}) {
         Gem::Geneva::Genome::GGenomeBuilder b;
         for(double const f : criteria) {
-            b.add<double>(1, Gem::Geneva::Genome::Bounds{-10., 10.}).init(f);
+            // Without bounds and around 0 every double reads back as it was given
+            b.add<double>(1, Gem::Geneva::Genome::Unbounded{.init_range = {-1., 1.}}).init(f);
         }
         this->setGenome(b.build());
         this->setNumberOfResults(criteria.size());
@@ -544,6 +545,97 @@ TEST_CASE(
                 OA::trimByHypervolume(t.members, n_keep) ==
                 greedyByHypervolume(t.members, n_keep, reference)
             );
+        }
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "the exclusive share of a point is the hypervolume the set loses without it",
+    "[pareto]"
+) {
+    // On small whole numbers every volume is exact, so that the difference of two hypervolumes is the
+    // share itself; the sets hold repeated and dominated points
+    std::mt19937 engine(std::random_device{}());
+    std::uniform_int_distribution<int> coordinate(0, 12);
+    for(std::size_t const n_crit : {2UZ, 3UZ}) {
+        std::vector<double> const reference(n_crit, 13.);
+        for(int draw = 0; draw < 200; ++draw) {
+            std::vector<std::vector<double>> points(12, std::vector<double>(n_crit));
+            for(auto &p : points) {
+                std::ranges::generate(p, [&] { return static_cast<double>(coordinate(engine)); });
+            }
+            CAPTURE(points);
+            double const all = OA::hypervolume(points, reference);
+            for(std::size_t i = 0; i < points.size(); ++i) {
+                auto others = points;
+                others.erase(others.begin() + static_cast<std::ptrdiff_t>(i));
+                CHECK(
+                    OA::Detail::exclusiveHypervolume(points, i, reference) ==
+                    all - OA::hypervolume(others, reference)
+                );
+            }
+        }
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE("one far trade-off does not decide which of the others a trim keeps", "[pareto]") {
+    // The front f2 = 1 / f1 at 30 points and one point at a tiny f1. Guards against shares taken as
+    // differences of areas as large as the far point makes them: they were all rounded away, and the
+    // trim left a hole where the first points went.
+    auto const kept_beside = [](double far) {
+        std::vector<std::vector<double>> points;
+        for(int i = 1; i <= 30; ++i) {
+            double const f1 = 0.1 * i;
+            points.push_back({f1, 1. / f1});
+        }
+        points.push_back({far, 1. / far});
+        TradeOffs const t(points);
+        auto kept = criteriaOf(OA::trimByHypervolume(t.members, 15));
+        CHECK(kept.back() == points.back()); // the end of the front stays
+        kept.pop_back();
+        return kept;
+    };
+    auto const expected = kept_beside(1e-3);
+    CHECK(expected.size() == 14);
+    for(double const far : {1e-9, 1e-14, 1e-16, 1e-100}) {
+        CAPTURE(far);
+        CHECK(kept_beside(far) == expected);
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE("the units of the criteria do not decide what a trim keeps", "[pareto]") {
+    // Guards against shares that overflow or vanish as products of very large or small criteria: they
+    // are all equal then, and the first members go. Powers of two change no digit of a criterion.
+    for(auto const &[n_crit, exponents] :
+        {std::pair{2UZ, std::vector{-600, 600}},
+         std::pair{3UZ, std::vector{-365, 365}},
+         std::pair{4UZ, std::vector{-300, 300}}}) {
+        auto const points = spherePoints(n_crit, 16);
+        auto const kept_positions = [&points](int first, int others) {
+            auto scaled = points;
+            for(auto &p : scaled) {
+                for(std::size_t c = 0; c < p.size(); ++c) {
+                    p[c] = std::ldexp(p[c], c == 0 ? first : others);
+                }
+            }
+            TradeOffs const t(scaled);
+            auto const kept = OA::trimByHypervolume(t.members, 8);
+            return t.members | std::views::transform([&kept](auto const *m) {
+                       return std::ranges::contains(kept, m);
+                   }) |
+                   std::ranges::to<std::vector<bool>>();
+        };
+        auto const expected = kept_positions(0, 0);
+        for(int const exponent : exponents) {
+            CAPTURE(n_crit, exponent);
+            CHECK(kept_positions(exponent, exponent) == expected);
+            CHECK(kept_positions(0, exponent) == expected);
         }
     }
 }

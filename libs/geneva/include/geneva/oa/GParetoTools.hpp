@@ -608,11 +608,55 @@ trimReference(std::vector<std::vector<double>> const &points, std::size_t n_keep
 }
 
 /**
+ * @brief The area that @p points[i] alone dominates among points of two criteria: along the first
+ * criterion, the widths times the heights of the strips of the point's box that no other point
+ * dominates. No area is subtracted from another, so that a small share beside a point far away keeps
+ * its digits. In a non-dominated set there is one strip, the distance to the next point in each criterion.
+ *
+ * @param points The points, all minimized and below the reference
+ * @param i The point whose share is computed
+ * @param reference The reference point
+ * @return The share of @p points[i]
+ */
+inline double exclusiveArea(
+    std::vector<std::vector<double>> const &points,
+    std::size_t i,
+    std::vector<double> const &reference
+) {
+    auto const &p = points[i];
+    double area = 0.;
+    double from = p[0];
+    while(from < reference[0]) {
+        // How far up the second criterion is free at `from`, and where a lower point ends the strip
+        double top = reference[1];
+        for(std::size_t j = 0; j < points.size(); ++j) {
+            if(j != i && points[j][0] <= from) {
+                top = std::min(top, points[j][1]);
+            }
+        }
+        if(top <= p[1]) {
+            break;
+        }
+        double to = reference[0];
+        for(auto const &q : points) {
+            if(q[0] > from && q[1] < top) {
+                to = std::min(to, q[0]);
+            }
+        }
+        area += (to - from) * (top - p[1]);
+        from = to;
+    }
+    return area;
+}
+
+/**
  * @brief The hypervolume that @p points[i] alone dominates (its exclusive hypervolume, as in the WFG
  * algorithm): the volume of the box between the point and the reference minus the hypervolume of the
  * other points moved into that box (each criterion raised to at least the point's). A moved point that
  * another moved point weakly dominates adds nothing to that hypervolume and is left out. Removing
  * another point never makes the share smaller, and neither does a reference point that moves outward.
+ * Two criteria need no difference of volumes (exclusiveArea()); with more, the share of a point is lost
+ * in rounding where another point makes the box more than about 1e16 times as large as the share.
  *
  * @param points The points, all minimized and below the reference
  * @param i The point whose share is computed
@@ -624,6 +668,9 @@ inline double exclusiveHypervolume(
     std::size_t i,
     std::vector<double> const &reference
 ) {
+    if(reference.size() == 2) {
+        return exclusiveArea(points, i, reference);
+    }
     auto const &p = points[i];
     std::vector<std::vector<double>> moved;
     for(std::size_t j = 0; j < points.size(); ++j) {
@@ -644,6 +691,29 @@ inline double exclusiveHypervolume(
         box *= reference[c] - p[c];
     }
     return box - hypervolume(std::move(kept), reference);
+}
+
+/**
+ * @brief Scales each criterion of a set of points by a power of two, so that its largest magnitude lies
+ * in [1, 2). A share is a product over the criteria, which overflows or vanishes where their units are
+ * very large or small. A power of two changes no digit, so the shares keep their order, ties included.
+ *
+ * @param points The points, with finite criteria; scaled in place
+ */
+inline void scaleCriteria(std::vector<std::vector<double>> &points) {
+    std::size_t const n_crit = points.empty() ? 0 : points.front().size();
+    for(std::size_t c = 0; c < n_crit; ++c) {
+        double largest = 0.;
+        for(auto const &p : points) {
+            largest = std::max(largest, std::abs(p[c]));
+        }
+        if(largest > 0.) {
+            int const exponent = std::ilogb(largest);
+            for(auto &p : points) {
+                p[c] = std::scalbn(p[c], -exponent);
+            }
+        }
+    }
 }
 
 /**
@@ -713,7 +783,7 @@ std::vector<std::size_t> hypervolumeRemovalOrder(
  * @brief The order in which a trim by hypervolume contribution removes the members of a set; the last
  * @p n_keep members of it are those that stay. A criterion that is not a finite number gives no defined
  * share: the members with a criterion of +infinity (or NaN) go first, then the finite members in
- * hypervolumeRemovalOrder(), which sees only them, then the members with -infinity (and neither of
+ * hypervolumeRemovalOrder(), which sees only them (scaled, scaleCriteria()), then the members with -infinity (and neither of
  * those); within each of the two non-finite groups the first goes first.
  *
  * @param members The set (non-owning pointers; all with the same number of results)
@@ -748,6 +818,7 @@ inline std::vector<std::size_t> hypervolumeRemovalOrder(
             finite_points.push_back(p);
         }
     }
+    scaleCriteria(finite_points);
     std::vector<std::size_t> finite_order;
     if(reference_per_removal) {
         finite_order = hypervolumeRemovalOrder(finite_points, 0, [](auto const &left) {

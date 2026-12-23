@@ -1516,7 +1516,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `n_record_best_individuals` it kept the best by the first criterion, so it held one end of the front.
   Now the member with the smallest exclusive share of the hypervolume goes, one at a time (as the
   selection of SMS-EMOA), so the ends of the front stay and the rest spreads along it; exact for any
-  number of criteria (the WFG algorithm from four on). `n_record_best_individuals = 0` is no longer
+  number of criteria (the WFG algorithm from four on), whatever their units; with two criteria a
+  trade-off far from the others does not blur their shares. `n_record_best_individuals = 0` is no longer
   refused and means no limit. New tools: `GParetoBenchmarkIndividual` (ZDT1, ZDT2, DTLZ2 with any
   number of criteria), `hypervolume()`, `crowdingDistances()` and `trimByHypervolume()` in
   `GParetoTools.hpp`.
