@@ -962,19 +962,19 @@ void GGenome::absorbResultsFrom_(const Gem::Courtier::GProcessable &src) {
 /**
  * @brief Replaces this element's whole content with a deep copy of @p src, in place (no relocation).
  *
- * The in-place equivalent of clone(): used by the clone-on-partial-return refill to substitute a viable
- * sibling into a failed slot without changing the slot's heap address (so a concurrent snapshot of
+ * The in-place equivalent of clone(): used by the repair of a failed slot to copy an evaluated
+ * individual into it without changing the slot's heap address (so a concurrent snapshot of
  * population addresses stays valid). Delegates to load_() -- a full deep copy of genome + results +
- * scratch -- and returns true to signal the consumer that no clone-and-replace fallback is needed. The
- * caller mints a fresh lineage id afterwards (a refill is a new individual).
+ * scratch -- and returns true to tell the caller that no clone-and-replace fallback is needed.
+ * The element keeps its lineage id.
  *
  * @param src The source item to deep-copy in place
- * @return true (the optimization individual supports in-place substitution)
+ * @return true (the optimization individual can be loaded in place)
  */
 bool GGenome::loadContentFrom_(const Gem::Courtier::GProcessable &src) {
     const auto *p_load = dynamic_cast<const GGenome *>(&src);
     if(p_load == nullptr) {
-        return false; // not an individual -> let the consumer fall back to clone-and-replace
+        return false; // not an individual -> let the caller fall back to clone-and-replace
     }
     this->load_(p_load); // full polymorphic deep copy in place (most-derived load_ runs)
     return true;

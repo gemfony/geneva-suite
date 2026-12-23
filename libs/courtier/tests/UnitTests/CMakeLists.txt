@@ -88,8 +88,9 @@ gem_courtier_test(GProcessableIdentityTests S  GProcessableIdentityTests.cpp)
 gem_courtier_test(GCommandContainerSerializationTests S  GCommandContainerSerializationTests.cpp)
 gem_courtier_test(GProcessingStatusTests    S  GProcessingStatusTests.cpp)
 gem_courtier_test(GCourtierPolicyTests      S  GCourtierPolicyTests.cpp)
+gem_courtier_test(GCourtierRepairTests      S  GCourtierRepairTests.cpp GSimNetTestSupport.hpp)
 gem_courtier_test(GCourtierConsumerConfigTests S  GCourtierConsumerConfigTests.cpp)
-gem_courtier_test(GCourtierTimeoutTests     M  GCourtierTimeoutTests.cpp GSimNetTestSupport.hpp)
+gem_courtier_test(GCourtierTimeoutTests     L  GCourtierTimeoutTests.cpp GSimNetTestSupport.hpp)
 gem_courtier_test(GCourtierConcurrencyTests S  GCourtierConcurrencyTests.cpp GSimNetTestSupport.hpp)
 gem_courtier_test(GCourtierClientTests      M  GCourtierClientTests.cpp)
 gem_courtier_test(GCourtierWebsocketTests   M  GCourtierWebsocketTests.cpp GTcpRelay.hpp)
@@ -275,7 +276,7 @@ ENDIF()
 
 # The batch consumer's own logic, exercised against stand-in backends: it needs no device and no
 # program, and is built in every build.
-gem_courtier_test(GCourtierBatchConsumerTests S SPEC "~[configfiles]" GCourtierBatchConsumerTests.cpp)
+gem_courtier_test(GCourtierBatchConsumerTests S SPEC "~[configfiles]" GCourtierBatchConsumerTests.cpp GSimNetTestSupport.hpp)
 # The configuration files the batch consumer's provider writes (./config): in a directory of its own
 gem_courtier_test_entry(GCourtierBatchConfigFileTests GCourtierBatchConsumerTests S "[configfiles]")
 FILE(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/batch-config-files)

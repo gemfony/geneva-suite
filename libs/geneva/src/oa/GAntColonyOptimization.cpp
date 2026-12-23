@@ -291,7 +291,8 @@ void GAntColonyOptimization::constructAnts() {
 
 /******************************************************************************/
 /**
- * Merges the freshly evaluated m ants (population slots 0..m-1) into the archive. Ranking the union
+ * Merges the freshly evaluated m ants (population slots 0..m-1) into the archive, without the slots
+ * of failed ants, which hold copies of others: a point counted twice narrows the kernels. Ranking the union
  * best-first and dropping everything past the best k is the bounded priority queue's own contract, so
  * this is one bulk add rather than an append/sort/truncate sequence.
  */
@@ -299,7 +300,9 @@ void GAntColonyOptimization::updateArchive() {
     std::vector<ACOSolution> new_ants;
     new_ants.reserve(settings_.n_ants);
     for(std::size_t a = 0; a < settings_.n_ants; ++a) {
-        new_ants.push_back(solutionFromSlot(a));
+        if(not outcome_.slots.at(a).filled) {
+            new_ants.push_back(solutionFromSlot(a));
+        }
     }
 
     archive_.add(std::move(new_ants), /* replace = */ false);
@@ -313,8 +316,26 @@ void GAntColonyOptimization::updateArchive() {
  * place).
  */
 void GAntColonyOptimization::evaluatePopulation_() {
-    // The consumer returns every slot evaluated (a failed one refilled with a marked substitute).
-    this->workOnPopulation(0, this->getNProcessableItems_());
+    outcome_ = this->workOnPopulation(0, this->getNProcessableItems_());
+}
+
+/******************************************************************************/
+/**
+ * Draws failed seeds anew and leaves the rest to the default (see the header).
+ *
+ * @param items The individuals submitted
+ * @param outcome The outcome of the submission so far
+ * @param more_rounds Whether an individual marked due will be evaluated
+ */
+void GAntColonyOptimization::repairSlots_(
+    std::span<std::unique_ptr<Genome::GGenome>> items,
+    const Gem::Courtier::GBatchOutcome &outcome,
+    bool more_rounds
+) {
+    if(archive_.empty() && more_rounds) {
+        redrawSlots_(items, outcome);
+    }
+    GOptimizationAlgorithmBase::repairSlots_(items, outcome, more_rounds);
 }
 
 /******************************************************************************/

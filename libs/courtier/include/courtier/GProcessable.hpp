@@ -179,36 +179,6 @@ struct ProcessingMarks {
     }
 };
 
-/**
- * @brief The two marks a work item carries for a failed evaluation (GBatchOutcome): that the
- * submitter put the item into its slot in place of one whose evaluation failed or went missing (a
- * substitute), and that the submitter forbids such a substitution for it. They belong to the object they were set
- * on -- to the slot of a batch, not to its content -- and their value-semantics say so in one place,
- * so the enclosing GProcessable can keep its special members defaulted:
- *  - copy construction -> the target carries neither mark (a clone is a new item);
- *  - copy assignment   -> the target keeps its own marks (a load or an absorbed return replaces the
- *                         content of a slot, not its part in the submission);
- *  - move              -> transferred, as usual;
- *  - (de)serialization -> not serialized (transient, like the dispatch state).
- */
-struct SubmissionMarks {
-    /// A consumer refilled the slot with a copy of an evaluated item
-    bool substitute = false;
-    /// The submitter forbids a substitute for this item
-    bool not_substitutable = false;
-
-    SubmissionMarks() = default;
-    SubmissionMarks(const SubmissionMarks & /* cp */) noexcept { /* a copy carries no marks */
-    }
-    SubmissionMarks(SubmissionMarks &&) noexcept = default;
-    // NOLINTNEXTLINE(bugprone-unhandled-self-assignment) -- deliberate: assignment keeps our own marks (see block comment above)
-    SubmissionMarks &operator=(const SubmissionMarks & /* cp */) noexcept {
-        return *this; /* keep the marks of this slot */
-    }
-    SubmissionMarks &operator=(SubmissionMarks &&) noexcept = default;
-    ~SubmissionMarks() = default;
-};
-
 } // namespace Detail
 
 template <typename processable_type>
@@ -255,9 +225,8 @@ class GProcessable {
     friend struct Gem::Weft::GAccess;
     /**
      * @brief Serialises the non-generic lifecycle state (status, errors, routing ids, timing).
-     * The transient dispatch-scheduling state (dispatch_state_), the transient marks of a failed
-     * evaluation (submission_marks_) and, of the marks of the processing (processing_marks_),
-     * everything but the submitter's demand are deliberately not serialised.
+     * The transient dispatch-scheduling state (dispatch_state_) and, of the marks of the processing
+     * (processing_marks_), everything but the submitter's demand are deliberately not serialised.
      *
      * @tparam archive_type The GArchive codec type
      * @param ar The archive to (de)serialise the lifecycle state with
@@ -488,50 +457,6 @@ public:
     }
 
     /***************************************************************************/
-    // Substitutes for failed evaluations (see GBatchOutcome)
-
-    /**
-     * @brief Whether the submitter put this item into its slot in place of one whose evaluation
-     * failed or went missing: a copy of a successfully evaluated item of the same submission. The
-     * submitter sets it (markAsSubstitute()); the consumer clears it when the item is submitted
-     * again.
-     * A copy of the item does not carry it, and it is not serialized.
-     * @return true if this item is a substitute from its last submission
-     */
-    [[nodiscard]] bool isSubstitute() const noexcept {
-        return submission_marks_.substitute;
-    }
-
-    /**
-     * @brief Marks or unmarks @p item as a substitute (see isSubstitute()). A function beside the
-     * class rather than a member, so that it is not offered on this-> in a user's work item.
-     * @param item The item
-     * @param substitute Whether the item stands in for one whose evaluation failed or went missing
-     */
-    friend void markAsSubstitute(GProcessable &item, bool substitute) noexcept {
-        item.submission_marks_.substitute = substitute;
-    }
-
-    /**
-     * @brief Says whether the submitter may replace this item by a substitute when its evaluation
-     * reports an error. Set by the submitter before the submission (a user such as Geneva's
-     * evolutionary algorithm forbids it for its parents, whose slot then is no slot it may fill);
-     * kept until it is set again. A copy of the item does not carry it, and it is not serialized.
-     * An item that does not come back in time may be replaced all the same: its result can still
-     * arrive later.
-     * @param substitutable false if an evaluation of this item that reported an error may not be
-     *        replaced by a substitute
-     */
-    void setSubstitutable(bool substitutable) noexcept {
-        submission_marks_.not_substitutable = not substitutable;
-    }
-
-    /** @brief @return Whether the submitter may replace this item by a substitute (see setSubstitutable()) */
-    [[nodiscard]] bool isSubstitutable() const noexcept {
-        return not submission_marks_.not_substitutable;
-    }
-
-    /***************************************************************************/
     // Whether the content may change in processing (functions beside the class, see above)
 
     /**
@@ -699,7 +624,7 @@ public:
 
     /**
      * @brief Replaces this work item's content in place with a deep copy of @p src, keeping this item's
-     * heap address (a fresh lineage id is the caller's responsibility -- a refill is a new item).
+     * heap address. The item keeps its lineage id.
      *
      * Used by a submitter that fills a failed or outstanding slot with a copy of an evaluated sibling
      * without relocating it (so a concurrent address snapshot stays valid). The base has no content
@@ -1125,12 +1050,6 @@ private:
     std::string program_output_tail_;   ///< A failed external program: the end of its output
 
     /**
-     * transient: the marks of a failed evaluation belong to the slot of one submission; never
-     * copied to a clone (see Detail::SubmissionMarks).
-     */
-    Detail::SubmissionMarks submission_marks_;
-
-    /**
      * Whether the item is in processing, may change there and did (see Detail::ProcessingMarks). Only
      * the submitter's demand is serialized; the rest belongs to one processing in this process. begun
      * is set when the first half of the processing lifecycle has run, until the second half starts or
@@ -1139,11 +1058,6 @@ private:
     Detail::ProcessingMarks processing_marks_;
 };
 
-/**
- * @brief Marks or unmarks an item as a substitute (see GProcessable::isSubstitute()); declared here
- * so that a qualified call finds it
- */
-void markAsSubstitute(GProcessable &item, bool substitute) noexcept;
 /** @brief Says whether an item's content may change in processing (see the friend of GProcessable) */
 void setContentMayChange(GProcessable &item, bool may_change) noexcept;
 /** @brief Whether an item's content may change in processing (see the friend of GProcessable) */

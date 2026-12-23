@@ -327,6 +327,11 @@ struct GParentChildAlgorithmTestAccess {
 
 /** Ranks the population a sep-CMA-ES holds, best first */
 struct GSepCmaEvolutionStrategyTestAccess {
+    /** @brief Has @p cma take the slot @p pos of its population for that of a failed evaluation */
+    static void setFilled(GSepCmaEvolutionStrategy &cma, std::size_t pos) {
+        cma.outcome_.slots.resize(cma.size());
+        cma.outcome_.slots.at(pos).filled = true;
+    }
     static std::vector<std::size_t> rank(GSepCmaEvolutionStrategy const &cma) {
         return cma.rankPopulation();
     }
@@ -798,15 +803,15 @@ TEST_CASE("the one-fifth rule leaves a child made by cross-over out", "[oa][popu
     CHECK(OA::GEvolutionaryAlgorithmTestAccess::offspringSuccess(ea) == 0.);
 }
 
-TEST_CASE("the one-fifth rule leaves a substitute out", "[oa][population]") {
-    // A substitute is a copy of another child in the slot of a failed evaluation: it is no trial of
-    // its own. Guards against a copy of a successful child counted as a second success.
-    for(bool const substitute : {false, true}) {
-        CAPTURE(substitute);
+TEST_CASE("the one-fifth rule leaves the slot of a failed child out", "[oa][population]") {
+    // The slot of a failed evaluation holds a copy of another child, which is no trial of its own.
+    // Guards against a copy of a successful child counted as a second success.
+    for(bool const failed : {false, true}) {
+        CAPTURE(failed);
         OA::GEvolutionaryAlgorithm ea;
         ea.settings().step_control = OA::StepControl::ONE_FIFTH;
-        // Parents of fitness 1 and 2; children (fitness, parent): (0, 0) better, (3, 1) worse, and a
-        // copy of the first child, in the slot of a failed evaluation when it is a substitute
+        // Parents of fitness 1 and 2; children (fitness, parent): (0, 0) better, (3, 1) worse, and
+        // (0, 0), whose evaluation failed or not. The first child is the first source of a copy.
         fill(ea, {1., 2.}, {0., 3., 0.});
         std::vector<std::size_t> const parent_of{0, 1, 0};
         for(std::size_t c = 0; c < parent_of.size(); ++c) {
@@ -814,12 +819,17 @@ TEST_CASE("the one-fifth rule leaves a substitute out", "[oa][population]") {
             traits->setParentId(parent_of[c]);
             populationOf(ea).at(2 + c)->setPersonality(traits);
         }
-        Gem::Courtier::markAsSubstitute(*populationOf(ea).at(4), substitute);
+        Gem::Courtier::GBatchOutcome outcome;
+        outcome.slots.resize(3);
+        if(failed) {
+            populationOf(ea).at(4)->mark_as_ignorable();
+            outcome.slots[2].state = Gem::Courtier::SlotState::ERROR_REPORTED;
+        }
+        OA::GOptimizationAlgorithmBaseTestAccess::settleOutcome(ea, populationOf(ea), 2, outcome);
+        CHECK(populationOf(ea).at(4)->is_processed());
         OA::GOptimizationAlgorithmBaseTestAccess::setIteration(ea, 1);
-        // A fresh evaluation of the same value is a second success
         CHECK(
-            OA::GEvolutionaryAlgorithmTestAccess::offspringSuccess(ea) ==
-            (substitute ? 0.5 : 2. / 3.)
+            OA::GEvolutionaryAlgorithmTestAccess::offspringSuccess(ea) == (failed ? 0.5 : 2. / 3.)
         );
     }
 }
@@ -924,8 +934,8 @@ TEST_CASE(
     }
 }
 
-TEST_CASE("sep-CMA-ES ranks a substitute behind every evaluated offspring", "[oa][population]") {
-    // Pins the ranking of a substitute in both selection modes: it is the best by its value, but a
+TEST_CASE("sep-CMA-ES ranks a failed slot behind every evaluated offspring", "[oa][population]") {
+    // Pins the ranking of the slot of a failed evaluation in both selection modes: it is the best by its value, but a
     // copy of another offspring, and comes last; the others keep their order
     for(bool const pareto : {false, true}) {
         CAPTURE(pareto);
@@ -934,7 +944,7 @@ TEST_CASE("sep-CMA-ES ranks a substitute behind every evaluated offspring", "[oa
         for(auto &p : population({2., 1., 3., 0.5, 2.})) {
             cma.push_back(std::move(p));
         }
-        Gem::Courtier::markAsSubstitute(*populationOf(cma).at(3), true);
+        OA::GSepCmaEvolutionStrategyTestAccess::setFilled(cma, 3);
         auto const ranked = OA::GSepCmaEvolutionStrategyTestAccess::rank(cma);
         REQUIRE(ranked.size() == 5);
         CHECK(ranked.back() == 3);
@@ -942,23 +952,25 @@ TEST_CASE("sep-CMA-ES ranks a substitute behind every evaluated offspring", "[oa
     }
 }
 
-TEST_CASE("sep-CMA-ES gives a substitute no weight in its update", "[oa][population]") {
-    // A substitute in the best slot moves the mean as if its slot were the worst of the population;
+TEST_CASE("sep-CMA-ES gives a failed slot no weight in its update", "[oa][population]") {
+    // The copy in a failed slot that is the best by its value moves the mean as if its slot were the worst;
     // a fresh evaluation of the same value pulls the mean towards it. Guards against a copy taking
     // a second share of the recombination weights for the point it copies.
-    const auto mean = [](double fourth, bool substitute) {
+    const auto mean = [](double fourth, bool failed) {
         OA::GSepCmaEvolutionStrategy cma;
         cma.settings().mu = 2;
         auto pop = population({2., 1., 3., fourth});
         for(auto &p : pop) {
             cma.push_back(std::move(p));
         }
-        Gem::Courtier::markAsSubstitute(*populationOf(cma).at(3), substitute);
+        if(failed) {
+            OA::GSepCmaEvolutionStrategyTestAccess::setFilled(cma, 3);
+        }
         return OA::GSepCmaEvolutionStrategyTestAccess::meanAfterUpdate(cma);
     };
-    const std::vector<double> with_substitute = mean(0.5, true);
-    CHECK(with_substitute == mean(9., false));  // the slot as the worst: no weight
-    CHECK(with_substitute != mean(0.5, false)); // a fresh evaluation takes the first weight
+    const std::vector<double> with_copy = mean(0.5, true);
+    CHECK(with_copy == mean(9., false));  // the slot as the worst: no weight
+    CHECK(with_copy != mean(0.5, false)); // a fresh evaluation takes the first weight
 }
 
 /******************************************************************************/
@@ -1353,7 +1365,7 @@ TEST_CASE(
     "[oa][population][handover]"
 ) {
     // Guards against a population that leaves a run in the layout of its algorithm (parents before
-    // children) or with a role the algorithm gave its individuals (parents not substitutable)
+    // children) or with the scratch the algorithm gave its individuals
     auto const ea = shortRun<OA::GEvolutionaryAlgorithm>(3);
     ea->settings().population_size = 6;
     ea->settings().n_parents = 2;
@@ -1365,7 +1377,6 @@ TEST_CASE(
     for(auto const &ind : *ea) {
         CHECK(ind->is_processed());
         CHECK(ind->scratch().empty());
-        CHECK(ind->isSubstitutable());
     }
     CHECK(std::ranges::is_sorted(*ea, Gem::Geneva::GBestFirst{}));
 
@@ -1499,7 +1510,6 @@ TEST_CASE(
     auto const check = [](Genome::GGenome const &out) {
         CHECK(out.scratch().empty());
         CHECK(out.mayBePostProcessed());
-        CHECK(out.isSubstitutable());
         REQUIRE(out.is_processed());
         auto const v = out.parameterValues<double>();
         CHECK(out.rawFitness(0) == (v[0] * v[0]) + (v[1] * v[1]) + (v[2] * v[2]));
@@ -1631,7 +1641,7 @@ TEST_CASE(
     SECTION("after an early end, with a shortened population") {
         // The fourth parent fails, which no copy may replace; the others are evaluated
         auto const injected = failWhen([&monitor](Genome::GGenome const &item) {
-            return monitor->starts.size() == 1 && not item.isSubstitutable();
+            return monitor->starts.size() == 1 && Gem::Tests::isParent(item);
         });
         go.optimize();
         CHECK(go.earlyEnds().size() == 1);

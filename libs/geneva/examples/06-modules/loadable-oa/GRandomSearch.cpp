@@ -68,8 +68,8 @@ Fitness GRandomSearch::cycleLogic_() {
 /******************************************************************************/
 /**
  * @brief Triggers fitness calculation of the whole population through the process consumer. The
- * consumer evaluates the batch by the submission policy of the settings (submission); an individual
- * without a result ends the algorithm early (needsEveryValue_()).
+ * consumer evaluates the batch by the submission policy of the settings (submission); the base class
+ * puts a copy of an evaluated individual in the slot of one whose evaluation failed.
  */
 void GRandomSearch::evaluatePopulation_() {
     this->workOnPopulation(0, this->size());

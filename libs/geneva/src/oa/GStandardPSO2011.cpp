@@ -97,13 +97,24 @@ std::size_t GStandardPSO2011::configuredPopulationSize_() const {
 
 /******************************************************************************/
 /**
+ * The copy constructor. The members are copied through localMembers_(), which clones the personal
+ * bests; the rest is transient and built at the start of every run.
+ *
+ * @param cp The original
+ */
+GStandardPSO2011::GStandardPSO2011(const GStandardPSO2011 &cp)
+  : GOptimizationAlgorithmT<GStandardPSO2011>(cp) {
+    Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
+}
+
+/******************************************************************************/
+/**
  * Resets the settings of this population to what was configured when optimize() was issued.
  */
 void GStandardPSO2011::resetToOptimizationStart_() {
     n_fp_parms_ = 0;
     velocities_.clear();
     personal_bests_.clear();
-    personal_best_fitness_.clear();
     global_best_fitness_ = 0.;
     informs_.clear();
     global_best_improved_ = true;
@@ -139,15 +150,20 @@ void GStandardPSO2011::init() {
     informs_.assign(settings_.swarm_size, std::vector<bool>(settings_.swarm_size, false));
     global_best_improved_ = false;
 
-    auto const fits = [this](std::vector<std::vector<double>> const &rows) {
-        return rows.size() == settings_.swarm_size &&
-               std::ranges::all_of(rows, [this](auto const &row) {
-                   return row.size() == n_fp_parms_;
-               });
-    };
     Gem::Common::checkThat(
-        fits(velocities_) && fits(personal_bests_) &&
-            personal_best_fitness_.size() == settings_.swarm_size,
+        velocities_.size() == settings_.swarm_size &&
+            personal_bests_.size() == settings_.swarm_size &&
+            std::ranges::all_of(
+                velocities_,
+                [this](auto const &v) { return v.size() == n_fp_parms_; }
+            ) &&
+            std::ranges::all_of(
+                personal_bests_,
+                [this](auto const &best) {
+                    return not best ||
+                           best->countFpParameters(ActivityMode::ADAPTED) == n_fp_parms_;
+                }
+            ),
         "The swarm state does not fit the population: expected ",
         settings_.swarm_size,
         " particles with ",
@@ -155,7 +171,7 @@ void GStandardPSO2011::init() {
         " floating point parameters, found ",
         velocities_.size(),
         " particles with ",
-        personal_bests_.empty() ? 0UZ : personal_bests_.front().size(),
+        velocities_.empty() ? 0UZ : velocities_.front().size(),
         " parameters."
     );
 }
@@ -164,14 +180,13 @@ void GStandardPSO2011::init() {
 /**
  * Builds the run state of a new run: randomly initializes all particles (keeping particle 0 as the
  * registered start individual), draws each velocity component uniformly from [-0.5 - x_d, 0.5 - x_d]
- * (SPSO 2011), and sets each personal best to the start position.
+ * (SPSO 2011). The personal bests come with the first evaluation.
  */
 void GStandardPSO2011::initRunState_() {
     GOptimizationAlgorithmT<GStandardPSO2011>::initRunState_();
 
     velocities_.assign(settings_.swarm_size, std::vector<double>(n_fp_parms_, 0.));
-    personal_bests_.assign(settings_.swarm_size, std::vector<double>(n_fp_parms_, 0.));
-    personal_best_fitness_.assign(settings_.swarm_size, std::numeric_limits<double>::max());
+    personal_bests_.assign(settings_.swarm_size, nullptr);
     global_best_fitness_ = std::numeric_limits<double>::max();
 
     for(std::size_t i = 0; i < settings_.swarm_size; ++i) {
@@ -197,9 +212,6 @@ void GStandardPSO2011::initRunState_() {
                 std::uniform_real_distribution<double>::param_type(-0.5 - pos[d], 0.5 - pos[d])
             );
         }
-
-        // Personal best initialized to the start position.
-        personal_bests_[i] = pos;
     }
 }
 
@@ -209,8 +221,35 @@ void GStandardPSO2011::initRunState_() {
  * EA's submission path (workOnPopulation reconciles the range in place).
  */
 void GStandardPSO2011::evaluatePopulation_() {
-    // The consumer returns every slot evaluated (a failed one refilled with a marked substitute).
     this->workOnPopulation(0, this->size());
+}
+
+/******************************************************************************/
+/**
+ * Sends the particles without a result to their personal bests and draws start points anew (see the
+ * header).
+ *
+ * @param items The whole swarm, as evaluatePopulation_() submits it
+ * @param outcome The outcome of the submission so far
+ * @param more_rounds Whether an individual marked due will be evaluated
+ */
+void GStandardPSO2011::repairSlots_(
+    std::span<std::unique_ptr<Genome::GGenome>> items,
+    const Gem::Courtier::GBatchOutcome &outcome,
+    bool more_rounds
+) {
+    if(this->inFirstIteration()) {
+        if(more_rounds) {
+            redrawSlots_(items, outcome);
+        }
+        GOptimizationAlgorithmBase::repairSlots_(items, outcome, more_rounds);
+        return;
+    }
+    for(std::size_t i = 0; i < items.size(); ++i) {
+        if(outcome.slots[i].unresolved()) {
+            fillSlotKeepingScratch_(items[i], *personal_bests_[i]);
+        }
+    }
 }
 
 /******************************************************************************/
@@ -246,24 +285,29 @@ void GStandardPSO2011::buildTopology() {
 
 /******************************************************************************/
 /**
- * Determines the local best position of a particle: the best personal best among all particles that
- * inform it (including itself).
+ * Determines the local best of a particle: the best personal best among all particles that inform it
+ * (including itself).
+ *
+ * @param particle The particle @return The particle whose personal best it is
  */
-const std::vector<double> &GStandardPSO2011::localBest(std::size_t particle) const {
+std::size_t GStandardPSO2011::localBest(std::size_t particle) const {
     std::size_t best = particle;
     double best_fit = std::numeric_limits<double>::max();
     bool found = false;
 
     for(std::size_t j = 0; j < settings_.swarm_size; ++j) {
-        // particle j informs 'particle'
-        if(informs_[j][particle] && (not found || personal_best_fitness_[j] < best_fit)) {
+        if(not informs_[j][particle]) {
+            continue;
+        }
+        const double fit = minOnlyTransformedFitness(*personal_bests_[j]);
+        if(not found || fit < best_fit) {
             best = j;
-            best_fit = personal_best_fitness_[j];
+            best_fit = fit;
             found = true;
         }
     }
 
-    return personal_bests_[best];
+    return best;
 }
 
 /******************************************************************************/
@@ -278,8 +322,8 @@ void GStandardPSO2011::updatePositions() {
     for(std::size_t i = 0; i < settings_.swarm_size; ++i) {
         auto x = population().at(i)->internalFpValues(ActivityMode::ADAPTED);
 
-        const std::vector<double> &p = personal_bests_[i];
-        const std::vector<double> &l = localBest(i);
+        const auto p = personal_bests_[i]->internalFpValues(ActivityMode::ADAPTED);
+        const auto l = personal_bests_[localBest(i)]->internalFpValues(ActivityMode::ADAPTED);
 
         // The particle is its own best informant iff its local best position equals its personal best.
         const bool p_is_local = (l == p);
@@ -371,9 +415,15 @@ Fitness GStandardPSO2011::updateBests() {
         const double fit = minOnlyTransformedFitness(ind);
 
         // Update the personal best (lower minimization fitness is always better).
-        if(fit < personal_best_fitness_[i]) {
-            personal_best_fitness_[i] = fit;
-            personal_bests_[i] = ind.internalFpValues(ActivityMode::ADAPTED);
+        auto &best = personal_bests_[i];
+        if(not best || fit < minOnlyTransformedFitness(*best)) {
+            if(best) {
+                best->load(ind);
+            }
+            else {
+                best = ind.clone<Genome::GGenome>();
+            }
+            best->resetPersonality(); // the best is a point, not a particle
         }
 
         // Update the global best.

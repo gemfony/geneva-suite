@@ -304,6 +304,36 @@ void GParentChildAlgorithm::adaptChildren_() {
 
 /******************************************************************************/
 /**
+ * @brief Fills the slots without a result unless a parent reported an error, and takes the parent id
+ * off the individuals it filled them with (see the header).
+ *
+ * @param items The individuals submitted
+ * @param outcome The outcome of the submission so far
+ * @param more_rounds Whether an individual marked due will be evaluated
+ */
+void GParentChildAlgorithm::repairSlots_(
+    std::span<std::unique_ptr<Genome::GGenome>> items,
+    const Gem::Courtier::GBatchOutcome &outcome,
+    bool more_rounds
+) {
+    const auto open = [&outcome](std::size_t k) { return outcome.slots[k].unresolved(); };
+    for(std::size_t k = 0; k < items.size(); ++k) {
+        if(open(k) && outcome.slots[k].state == Gem::Courtier::SlotState::ERROR_REPORTED &&
+           items[k]->personalityTraits<GParentChildPersonalityTraits>().isParent() &&
+           not haltEnds_(outcome)) {
+            return;
+        }
+    }
+    GOptimizationAlgorithmBase::repairSlots_(items, outcome, more_rounds);
+    for(std::size_t k = 0; k < items.size(); ++k) {
+        if(open(k) && items[k]->is_processed()) {
+            items[k]->personalityTraits<GParentChildPersonalityTraits>().unsetParentId();
+        }
+    }
+}
+
+/******************************************************************************/
+/**
  * @brief Reconciles the population after a job submission. Identical across the mu/lambda algorithms,
  * so it lives here. The per-algorithm parent/child personality type
  * is obtained through makePersonalityTraits() (the virtual factory), and the parent/child flags are

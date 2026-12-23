@@ -40,6 +40,7 @@
 // Geneva headers go here
 #include "geneva/genome/GGenomeFixedSizePriorityQueue.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
+#include "geneva/oa/GParentChildPersonalityTraits.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 
@@ -116,19 +117,15 @@ struct GOptimizationAlgorithmBaseTestAccess {
     }
     /**
      * @brief Settles the slots of @p outcome in @p items, from @p start, as a submission of @p alg
-     * does; @p due says which slots were due in it (empty: every one)
+     * evaluated outside the consumer does
      */
     static void settleOutcome(
         GOptimizationAlgorithmBase &alg,
         std::vector<std::unique_ptr<Genome::GGenome>> &items,
         std::size_t start,
-        const Gem::Courtier::GBatchOutcome &outcome,
-        std::vector<bool> due = {}
+        Gem::Courtier::GBatchOutcome outcome
     ) {
-        if(due.empty()) {
-            due.assign(outcome.slots.size(), true);
-        }
-        alg.settleOutcome_(items, start, outcome, due);
+        alg.settleOutcome_(items, start, outcome);
     }
     /** @return The identity of @p alg as a submitter */
     static Gem::Courtier::SUBMISSION_UUID_TYPE submitter(const GOptimizationAlgorithmBase &alg) {
@@ -171,5 +168,16 @@ populationOf(Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase &alg) {
 inline const std::vector<std::unique_ptr<Geneva::Genome::GGenome>> &
 populationOf(const Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase &alg) {
     return Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBaseTestAccess::population(alg);
+}
+/**
+ * @brief Whether an individual is a parent of the evolutionary algorithm that submitted it
+ * @param item The individual, evaluated in this process @return true if it is
+ */
+[[nodiscard]] inline bool isParent(const Geneva::Genome::GGenome &item) {
+    const auto traits =
+        std::dynamic_pointer_cast<Geneva::OptimizationAlgorithms::GParentChildPersonalityTraits>(
+            item.scratch().personalityRef()
+        );
+    return traits && traits->isParent();
 }
 } /* namespace Gem::Tests */

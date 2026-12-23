@@ -34,6 +34,7 @@ SET ( ${EXECUTABLENAME}_SRCS
 	GAlgorithmContractTests.cpp
 	GAlgorithmSettingsTests.cpp
 	GLineSearchTests.cpp
+	GDescentBoundsTests.cpp
 	GHesseErrorTests.cpp
 	GErrorEstimationTests.cpp
 	GAuxiliaryStoreTests.cpp

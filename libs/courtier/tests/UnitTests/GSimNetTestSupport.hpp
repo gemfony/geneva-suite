@@ -67,6 +67,7 @@ public:
     using base_type::checkin;
     using base_type::checkout;
     using base_type::checkoutOrPark;
+    using base_type::describeProbableHang_;
     using base_type::dispatch_;
     using base_type::lateReturnBufferSize;
     using base_type::lateReturnDroppedCount;

@@ -65,6 +65,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <numeric>
 #include <optional>
 #include <ranges>
 #include <set>
@@ -3264,9 +3265,7 @@ TEST_CASE("Conjugate gradient descent: the settings choose the variant that runs
     auto const central = cgdOnEllipsoid([](S &s) { s.central_differences = true; }, ITERATIONS);
     CHECK(central.second - forward.second == ITERATIONS * N_DIM);
 
-    // L-BFGS takes a path other than the conjugate gradients. (The four beta formulas cannot be told
-    // apart this way: the backtracking line search leaves successive gradients far from orthogonal,
-    // so Powell's restart sets beta to 0 in these short runs and every formula descends alike.)
+    // L-BFGS takes a path other than the conjugate gradients
     auto const conjugate =
         cgdOnEllipsoid([](S &s) { s.gradient_method = gm::CONJUGATE_PR_PLUS; }, ITERATIONS);
     auto const quasi_newton =
@@ -3283,6 +3282,466 @@ TEST_CASE("Conjugate gradient descent: the settings choose the variant that runs
     CHECK(
         cgdOnEllipsoid(lbfgs(1), ITERATIONS).first != cgdOnEllipsoid(lbfgs(10), ITERATIONS).first
     );
+}
+
+/******************************************************************************/
+
+namespace {
+/// Every rule of the search direction
+constexpr std::array ALL_GRADIENT_METHODS{
+    OA::GradientMethod::CONJUGATE_PR_PLUS,
+    OA::GradientMethod::STEEPEST_DESCENT,
+    OA::GradientMethod::CONJUGATE_FR,
+    OA::GradientMethod::CONJUGATE_HS,
+    OA::GradientMethod::CONJUGATE_DY,
+    OA::GradientMethod::LBFGS
+};
+
+/// The curvatures of the quadratic function of GScaledFunction
+constexpr std::array SCALED_CURVATURES{1., 10., 3.};
+
+/**
+ * scale * f(x / unit) + offset over parameters in [-10 unit, 10 unit), for f a quadratic function of
+ * three parameters or the function of Rosenbrock in two: the same problem in other units
+ */
+class GScaledFunction : public Genome::GGenomeT<GScaledFunction> {
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    /** @brief The units are the state beside the genome @return The list of members */
+    template <typename self_type>
+    auto localMembers_(this self_type &self) {
+        return std::make_tuple(
+            Gem::Common::makeMember("rosenbrock_", self.rosenbrock_),
+            Gem::Common::makeMember("scale_", self.scale_),
+            Gem::Common::makeMember("unit_", self.unit_),
+            Gem::Common::makeMember("offset_", self.offset_)
+        );
+    }
+
+public:
+    static constexpr std::string_view class_name = "GScaledFunction";
+
+    GScaledFunction() = default;
+
+    /**
+     * @brief One of the two functions in the units given, at its start
+     * @param rosenbrock Whether it is the function of Rosenbrock @param scale The factor of the value
+     * @param unit The unit of the parameters @param offset What is added to the value
+     */
+    explicit GScaledFunction(
+        bool rosenbrock,
+        double scale = 1.,
+        double unit = 1.,
+        double offset = 0.
+    )
+      : rosenbrock_(rosenbrock)
+      , scale_(scale)
+      , unit_(unit)
+      , offset_(offset) {
+        Genome::GGenomeBuilder b;
+        for(const double x : rosenbrock ? std::vector{-1.2, 1.} : std::vector{8., 1., -5.}) {
+            b.add<double>(Genome::Bounds{-10. * unit, 10. * unit}).init(x * unit);
+        }
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        auto x = this->parameterValues<double>();
+        for(double &v : x) {
+            v /= unit_;
+        }
+        double sum = 0.;
+        if(rosenbrock_) {
+            const double valley = x[1] - (x[0] * x[0]);
+            sum = (100. * valley * valley) + ((1. - x[0]) * (1. - x[0]));
+        }
+        else {
+            for(std::size_t i = 0; i < x.size(); ++i) {
+                sum += 0.5 * SCALED_CURVATURES.at(i) * x[i] * x[i];
+            }
+        }
+        return {(scale_ * sum) + offset_};
+    }
+
+private:
+    bool rosenbrock_ = false; ///< Whether the function is that of Rosenbrock
+    double scale_ = 1.;       ///< The factor of the value
+    double unit_ = 1.;        ///< The unit of the parameters
+    double offset_ = 0.;      ///< What is added to the value
+};
+
+/// Registers GScaledFunction for checkpoints
+bool const g_scaled_function_registrant =
+    Gem::Weft::registerArchivable<GScaledFunction>(GScaledFunction::class_name);
+
+/**
+ * @brief A descent with the default settings but its rule and its limit
+ * @param method The rule of the search direction @param iterations The number of iterations
+ * @return The algorithm, without an individual
+ */
+std::shared_ptr<OA::GConjugateGradientDescent>
+descentWith(OA::GradientMethod method, std::uint32_t iterations) {
+    auto cgd = std::make_shared<OA::GConjugateGradientDescent>();
+    cgd->settings().gradient_method = method;
+    cgd->settings().max_iterations = iterations;
+    cgd->settings().max_stall_iterations = 0;
+    cgd->settings().report_interval = 0;
+    return cgd;
+}
+
+/**
+ * @brief Where a descent from the start of a scaled function ends
+ * @param problem The function @param method The rule of the search direction
+ * @param iterations The number of iterations
+ * @return The point, each parameter as a fraction of its range, 0 in the middle
+ */
+std::vector<double>
+descendScaled(GScaledFunction const &problem, OA::GradientMethod method, std::uint32_t iterations) {
+    auto const cgd = descentWith(method, iterations);
+    cgd->push_back(problem.clone());
+    cgd->optimize();
+    return populationOf(*cgd).at(0)->internalFpValues(ActivityMode::ADAPTED);
+}
+
+/** @brief The largest difference of two points in a parameter @param a One @param b The other */
+double largestDifference(std::vector<double> const &a, std::vector<double> const &b) {
+    REQUIRE(a.size() == b.size());
+    double largest = 0.;
+    for(std::size_t i = 0; i < a.size(); ++i) {
+        largest = std::max(largest, std::abs(a[i] - b[i]));
+    }
+    return largest;
+}
+} // namespace
+
+TEST_CASE("CGD takes the same path in other units of the value and the parameters", "[oa][cgd]") {
+    // Powers of two, so that rounding does not differ between the runs
+    auto const scale = GENERATE(0x1p-30, 0x1p-10, 0x1p10, 0x1p30);
+    constexpr double UNIT = 0x1p-5;
+    constexpr std::uint32_t ITERATIONS = 12;
+    for(auto const method : ALL_GRADIENT_METHODS) {
+        for(bool const rosenbrock : {false, true}) {
+            CAPTURE(scale, static_cast<int>(method), rosenbrock);
+            auto const end = descendScaled(GScaledFunction(rosenbrock), method, ITERATIONS);
+            CHECK(
+                largestDifference(
+                    end,
+                    descendScaled(GScaledFunction(rosenbrock, scale), method, ITERATIONS)
+                ) < 1e-9
+            );
+            CHECK(
+                largestDifference(
+                    end,
+                    descendScaled(GScaledFunction(rosenbrock, scale, UNIT), method, ITERATIONS)
+                ) < 1e-9
+            );
+            // An offset costs digits of the difference quotients; a short run bears it
+            constexpr std::uint32_t FEW = 4;
+            CHECK(
+                largestDifference(
+                    descendScaled(GScaledFunction(rosenbrock), method, FEW),
+                    descendScaled(GScaledFunction(rosenbrock, 1., 1., 8.), method, FEW)
+                ) < 1e-3
+            );
+        }
+    }
+}
+
+TEST_CASE("CGD reaches the minimum of a function with small values", "[oa][cgd]") {
+    // The values are around 0.04 at the start and the gradient is as small: a step whose length
+    // followed the gradient would hardly leave it
+    for(auto const method : ALL_GRADIENT_METHODS) {
+        CAPTURE(static_cast<int>(method));
+        auto const end = descendScaled(GScaledFunction(false, 1e-3), method, 60);
+        CHECK(largestDifference(end, {0., 0., 0.}) < 1e-3);
+    }
+}
+
+TEST_CASE("CGD takes conjugate steps on a quadratic function", "[oa][cgd]") {
+    // Three parameters: steepest descent in iterations 0 and 3, conjugate directions in between. With
+    // exact searches three steps reach the minimum; steepest descent is far from it by then.
+    using gm = OA::GradientMethod;
+    std::vector<double> const minimum{0., 0., 0.};
+    double const steepest =
+        largestDifference(descendScaled(GScaledFunction(false), gm::STEEPEST_DESCENT, 7), minimum);
+    for(auto const method :
+        {gm::CONJUGATE_PR_PLUS, gm::CONJUGATE_FR, gm::CONJUGATE_HS, gm::CONJUGATE_DY}) {
+        CAPTURE(static_cast<int>(method), steepest);
+        double const conjugate =
+            largestDifference(descendScaled(GScaledFunction(false), method, 7), minimum);
+        CHECK(conjugate < 0.1 * steepest);
+    }
+}
+
+TEST_CASE("L-BFGS keeps more pairs than the function has parameters", "[oa][cgd]") {
+    // Two parameters: a history dropped every second iteration would never hold more than one pair,
+    // so that its size would make no difference
+    auto const end = [](std::size_t memory) {
+        auto const cgd = descentWith(OA::GradientMethod::LBFGS, 10);
+        cgd->settings().lbfgs_memory = memory;
+        cgd->push_back(GScaledFunction(true).clone());
+        cgd->optimize();
+        return populationOf(*cgd).at(0)->internalFpValues(ActivityMode::ADAPTED);
+    };
+    CHECK(end(1) != end(2));
+    CHECK(end(2) != end(5));
+}
+
+namespace {
+// The state is global: the algorithm evaluates clones of the function, which no test can reach.
+// NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables)
+/**
+ * The evaluations of GInterruptedFunction in a run, by number: from the first of these to before the
+ * second it returns a value no line search accepts
+ */
+std::pair<std::size_t, std::size_t> interruption{0, 0};
+std::vector<std::vector<double>> interrupted_points; ///< The points evaluated, in their order
+std::mutex interrupted_points_mutex;                 ///< Guards interrupted_points
+// NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
+
+/** The quadratic function of GScaledFunction, which returns a huge value for some evaluations */
+class GInterruptedFunction : public Genome::GGenomeT<GInterruptedFunction> {
+public:
+    using genome_only = void; // no members beside the genome
+    static constexpr std::string_view class_name = "GInterruptedFunction";
+
+    GInterruptedFunction() {
+        Genome::GGenomeBuilder b;
+        for(const double x : {8., 1., -5.}) {
+            b.add<double>(Genome::Bounds{-10., 10.}).init(x);
+        }
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        auto const x = this->parameterValues<double>();
+        std::scoped_lock const lock(interrupted_points_mutex);
+        std::size_t const number = interrupted_points.size();
+        interrupted_points.push_back(x);
+        if(number >= interruption.first and number < interruption.second) {
+            return {1e9};
+        }
+        double sum = 0.;
+        for(std::size_t i = 0; i < x.size(); ++i) {
+            sum += 0.5 * SCALED_CURVATURES.at(i) * x[i] * x[i];
+        }
+        return {sum};
+    }
+};
+} // namespace
+
+namespace {
+/** The points of a descent on GInterruptedFunction around the beginning of one of its line searches */
+struct SearchStart {
+    std::vector<double> previous;            ///< The starting point before the last step
+    std::vector<double> point;               ///< The starting point the search begins at
+    std::vector<std::vector<double>> trials; ///< The first round, the longest step first
+};
+
+/** @brief The gradient of the function of GInterruptedFunction @param x The point @return It */
+std::vector<double> gradientOf(std::vector<double> x) {
+    for(std::size_t i = 0; i < x.size(); ++i) {
+        x[i] *= SCALED_CURVATURES.at(i);
+    }
+    return x;
+}
+
+/** @brief The scalar product of two vectors @param a One @param b The other @return It */
+double product(std::vector<double> const &a, std::vector<double> const &b) {
+    return std::inner_product(a.begin(), a.end(), b.begin(), 0.);
+}
+
+/**
+ * @brief Runs a descent of some iterations with central differences, which are exact here
+ * @param method The rule of the search direction @param iterations The number of iterations
+ * @return The starting point after the last iteration: the middle of the points evaluated last,
+ * itself and its difference quotients
+ */
+std::vector<double> descendRecorded(OA::GradientMethod method, std::uint32_t iterations) {
+    interrupted_points.clear();
+    auto const cgd = descentWith(method, iterations);
+    cgd->settings().central_differences = true;
+    cgd->push_back(GInterruptedFunction().clone());
+    cgd->optimize();
+    constexpr std::size_t LAST = 7;
+    std::vector<double> middle(3, 0.);
+    for(auto const &x : interrupted_points | std::views::reverse | std::views::take(LAST)) {
+        for(std::size_t i = 0; i < middle.size(); ++i) {
+            middle[i] += x[i] / static_cast<double>(LAST);
+        }
+    }
+    return middle;
+}
+
+/**
+ * @brief The line search that iteration number iteration (from 0) of a descent begins with
+ * @param method The rule of the search direction @param iteration The iteration, at least 2
+ * @return Its start
+ */
+SearchStart searchOf(OA::GradientMethod method, std::uint32_t iteration) {
+    interruption = {0, 0};
+    SearchStart start;
+    start.previous = descendRecorded(method, iteration - 1);
+    start.point = descendRecorded(method, iteration);
+    std::size_t const before = interrupted_points.size();
+    descendRecorded(method, iteration + 1);
+    REQUIRE(interrupted_points.size() >= before + 4);
+    for(std::size_t t = 0; t < 4; ++t) { // evaluated in any order
+        start.trials.push_back(interrupted_points[before + t]);
+    }
+    std::ranges::sort(start.trials, std::greater<>{}, [&](auto const &trial) {
+        return largestDifference(trial, start.point);
+    });
+    return start;
+}
+
+/**
+ * @brief Whether a trial is a point plus a step, to a thousandth of the step
+ * @param trial The trial @param point The point @param step The step
+ */
+void checkStep(
+    std::vector<double> const &trial,
+    std::vector<double> const &point,
+    std::vector<double> const &step
+) {
+    double const size = largestDifference(step, {0., 0., 0.});
+    for(std::size_t i = 0; i < step.size(); ++i) {
+        CHECK(std::abs(trial[i] - point[i] - step[i]) < 1e-3 * size);
+    }
+}
+} // namespace
+
+TEST_CASE("CGD predicts the length of a step from the step before", "[oa][cgd]") {
+    // alpha_1 (g_1 . d_1) / (g_2 . d_2), here with the negative gradients as directions
+    auto const s = searchOf(OA::GradientMethod::STEEPEST_DESCENT, 2);
+    auto const g_before = gradientOf(s.previous);
+    auto step = gradientOf(s.point);
+    double const length_before = (s.previous[0] - s.point[0]) / g_before[0];
+    double const length = length_before * product(g_before, g_before) / product(step, step);
+    for(double &component : step) {
+        component *= -length;
+    }
+    checkStep(s.trials[1], s.point, step); // the first trial is a longer one
+}
+
+TEST_CASE("L-BFGS tries the length 1 first", "[oa][cgd]") {
+    // One step taken, one pair (s, y): the direction is -H g with H from the two-loop recursion
+    auto const s = searchOf(OA::GradientMethod::LBFGS, 2);
+    auto const g = gradientOf(s.point);
+    auto y = g;
+    std::vector<double> ds(3);
+    for(std::size_t i = 0; i < y.size(); ++i) {
+        ds[i] = s.point[i] - s.previous[i];
+        y[i] -= gradientOf(s.previous)[i];
+    }
+    double const rho = 1. / product(ds, y);
+    double const a = rho * product(ds, g);
+    double const gamma = product(ds, y) / product(y, y);
+    std::vector<double> step(3);
+    for(std::size_t i = 0; i < step.size(); ++i) {
+        step[i] = gamma * (g[i] - (a * y[i]));
+    }
+    double const b = rho * product(y, step);
+    for(std::size_t i = 0; i < step.size(); ++i) {
+        step[i] = -(step[i] + ((a - b) * ds[i]));
+    }
+    checkStep(s.trials[1], s.point, step);
+}
+
+TEST_CASE("the conjugate directions begin anew every n-th iteration", "[oa][cgd]") {
+    using gm = OA::GradientMethod;
+    // Whether the trials of an iteration lie along the negative gradient
+    auto const along_gradient = [](gm method, std::uint32_t iteration) {
+        auto const s = searchOf(method, iteration);
+        auto const g = gradientOf(s.point);
+        std::vector<double> step(3);
+        for(std::size_t i = 0; i < step.size(); ++i) {
+            step[i] = s.trials[1][i] - s.point[i];
+        }
+        return -product(step, g) / std::sqrt(product(step, step) * product(g, g)) > 0.999999;
+    };
+    for(auto const method :
+        {gm::CONJUGATE_PR_PLUS, gm::CONJUGATE_FR, gm::CONJUGATE_HS, gm::CONJUGATE_DY}) {
+        CAPTURE(static_cast<int>(method));
+        CHECK_FALSE(along_gradient(method, 2)); // three parameters
+        CHECK(along_gradient(method, 3));
+    }
+}
+
+TEST_CASE("CGD begins anew after a search without a step", "[oa][cgd]") {
+    // The search of iteration 3 finds only huge values. Iteration 4 then tries the first length of a
+    // descent along the negative gradient and does not go on from the directions before: L-BFGS would
+    // repeat the same search for ever.
+    for(auto const method : ALL_GRADIENT_METHODS) {
+        CAPTURE(static_cast<int>(method));
+        interruption = {0, 0};
+        auto const before = descendRecorded(method, 3);
+        std::size_t const evaluated = interrupted_points.size();
+        interruption = {evaluated, std::numeric_limits<std::size_t>::max()};
+        descendRecorded(method, 4);
+        interruption.second = interrupted_points.size();
+        REQUIRE(interruption.second > interruption.first);
+        descendRecorded(method, 5);
+
+        // The four trials of the first round, evaluated in any order; the range is 20 wide
+        REQUIRE(interrupted_points.size() >= interruption.second + 4);
+        std::vector<double> sizes;
+        for(std::size_t t = 0; t < 4; ++t) {
+            auto const &trial = interrupted_points.at(interruption.second + t);
+            sizes.push_back(largestDifference(trial, before) / 20.);
+            // Along the negative gradient: each change divided by its component is the same length
+            double const length = (before[0] - trial[0]) / before[0];
+            for(std::size_t i = 0; i < trial.size(); ++i) {
+                double const step = SCALED_CURVATURES.at(i) * before[i] * length;
+                CHECK(std::abs(before[i] - trial[i] - step) < 1e-2 * sizes.back() * 20.);
+            }
+        }
+        std::ranges::sort(sizes, std::greater<>{});
+        double const first = OA::GConjugateGradientDescentSettings{}.step_size / 1000.;
+        CHECK(sizes[0] == Catch::Approx(4. * first));
+        CHECK(sizes[1] == Catch::Approx(first));
+        CHECK(sizes[3] == Catch::Approx(first / 16.));
+    }
+}
+
+TEST_CASE("A resumed CGD takes the path of an uninterrupted one", "[oa][cgd][resume]") {
+    // The length of the last step is part of what a checkpoint holds, as the gradient, the direction
+    // and the curvature pairs are
+    auto const mode =
+        GENERATE(Gem::Common::SerializationMode::BINARY, Gem::Common::SerializationMode::JSON);
+    constexpr std::uint32_t STOP = 5;
+    constexpr std::uint32_t END = 9;
+    for(auto const method : ALL_GRADIENT_METHODS) {
+        CAPTURE(static_cast<int>(method), mode);
+        std::filesystem::path const dir =
+            Gem::Common::Testing::processScratchPath("cgd-same-path-checkpoints");
+        std::filesystem::remove_all(dir);
+        auto const first = descentWith(method, STOP);
+        first->settings().checkpoint_interval = 1000; // the first iteration and the final one
+        first->settings().checkpoint_directory = dir.string();
+        first->settings().checkpoint_format = mode;
+        first->push_back(GScaledFunction(true).clone());
+        first->optimize();
+
+        auto const resumed = descentWith(method, END);
+        resumed->settings().checkpoint_format = mode;
+        for(auto const &entry : std::filesystem::directory_iterator(dir)) {
+            if(entry.path().filename().string().contains("-final-")) {
+                resumed->loadCheckpoint(entry.path());
+            }
+        }
+        REQUIRE_FALSE(resumed->empty());
+        resumed->settings().max_iterations = END;
+        resumed->settings().checkpoint_interval = 0;
+        resumed->optimize(resumed->iteration() + 1);
+        std::filesystem::remove_all(dir);
+        CHECK(
+            populationOf(*resumed).at(0)->internalFpValues(ActivityMode::ADAPTED) ==
+            descendScaled(GScaledFunction(true), method, END)
+        );
+    }
 }
 
 /******************************************************************************/
@@ -6825,6 +7284,14 @@ TEST_CASE("a limit on evaluations ends the run before an iteration that would ex
     CHECK(exact->iteration() == 7);
     CHECK(exact->nEvaluations() == 142);
 
+    // A minimum of iterations carries the run past the limit; it ends once the minimum has passed.
+    // Guards against a limit that has no effect any more once it was passed.
+    auto const minimum = evaluationLimitedEA(50, 10);
+    minimum->settings().min_iterations = 4;
+    minimum->optimize();
+    CHECK(minimum->iteration() == 4);
+    CHECK(minimum->nEvaluations() == 82);
+
     // Without a limit the evaluations are counted all the same
     auto const unlimited = evaluationLimitedEA(0, 3);
     unlimited->optimize();
@@ -7744,15 +8211,10 @@ private:
 
 GEM_REGISTER_ARCHIVABLE(GPopulationSizeMonitor) // NOLINT
 
-TEST_CASE(
-    "Swarm: members lost in the first iteration are replaced by random particles",
-    "[flat][oa][faultinj]"
-) {
-    // Two of the four evaluations of neighborhood 1 fail in the first iteration; their slots hold
-    // substitutes, copies of members that may belong to other neighborhoods. The swarm
-    // counts its neighborhoods again, trims the ones that grew and fills the short one with random
-    // particles, so that every later iteration starts with its nominal topology. A red means that a
-    // failed first evaluation ends the run or breaks the topology.
+TEST_CASE("Swarm: members lost in the first iteration are drawn anew", "[flat][oa][faultinj]") {
+    // Two of the four evaluations of neighborhood 1 fail in the first iteration; the particles are
+    // drawn anew and stay in their neighborhood, so every later iteration starts with the nominal
+    // topology. A red means that a failed first evaluation ends the run or breaks the topology.
     auto injector = std::make_unique<GFirstIterationLosses>(1, 2);
     auto const *const watch = injector.get();
     Gem::Geneva::GFaultInjectorRegistry::set(std::move(injector));

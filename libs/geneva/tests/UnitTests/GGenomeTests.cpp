@@ -2241,7 +2241,7 @@ TEST_CASE(
     GManyGroups failed(24);
     failed.randomInit(ActivityMode::ALL);
     const bool did_load = failed.loadContentFrom(*returned);
-    CHECK(did_load);                          // geneva supports in-place substitution
+    CHECK(did_load);                          // geneva supports loading in place
     CHECK(valuesOf(failed) == returned_vals); // now a full copy of the source's genome
     CHECK(failed.is_processed());
     CHECK(failed.storedResult(0).rawFitness() == returned_fitness);
