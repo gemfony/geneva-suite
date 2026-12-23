@@ -82,6 +82,7 @@ using Gem::Courtier::Consumers::GMPIListener;
 using Gem::Courtier::Consumers::GMPIPeerOptions;
 using Gem::Courtier::Consumers::GPeerClose;
 using Gem::Courtier::Consumers::GPeerI;
+using Gem::Courtier::Tests::flushed;
 using Gem::Courtier::Tests::GExecutorHold;
 using Gem::Courtier::Tests::GIoThreads;
 using Gem::Courtier::Tests::GMPIFakeWorld;
@@ -104,17 +105,6 @@ GMPIPeerOptions optionsWith() {
     GMPIPeerOptions options{.name = "test"};
     options.poll.drain_grace = 300ms;
     return options;
-}
-
-/**
- * @brief Waits, at most PATIENCE, until every handler posted to @p executor before this call has
- * run (an executor with one thread, or a strand, runs them in the order they were posted)
- * @param executor The executor @return Whether they ran in time
- */
-bool flushed(const boost::asio::any_io_executor &executor) {
-    const auto done = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
-    boost::asio::post(executor, [done] { done->count_down(); });
-    return done->wait_for(PATIENCE);
 }
 
 /******************************************************************************/
@@ -291,7 +281,7 @@ TEST_CASE(
     REQUIRE(eventually([&] {
         return world->counts(1).probes > 20 && world->counts(3).probes > 20;
     }));
-    REQUIRE(flushed(one.executor()));
+    REQUIRE(flushed(one.executor(), PATIENCE));
     CHECK(one.role().events().empty());
 
     master.start();
@@ -607,7 +597,9 @@ TEST_CASE("MPI transport: the connector", "[courtier][mpi]") {
         });
         connector->cancel();
         held->count_down();
-        REQUIRE(flushed(pool.executor())); // the report would have been posted before this
+        REQUIRE(
+            flushed(pool.executor(), PATIENCE)
+        ); // the report would have been posted before this
         CHECK_FALSE(called.load());
     }
 
@@ -981,12 +973,12 @@ TEST_CASE("MPI transport: what comes before the greeting is dropped and named", 
                )
                        .empty();
     }));
-    REQUIRE(flushed(one.executor()));
+    REQUIRE(flushed(one.executor(), PATIENCE));
     CHECK(one.role().events().empty());
 
     master.start();
     REQUIRE(eventually([&] { return not one.role().events().empty(); }));
-    REQUIRE(flushed(one.executor()));
+    REQUIRE(flushed(one.executor(), PATIENCE));
     CHECK(one.role().events() == std::vector<std::string>{"open"});
 }
 

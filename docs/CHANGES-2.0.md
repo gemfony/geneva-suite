@@ -651,7 +651,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   (`GMPICascadeConfig::load()`). Example mpi-subclients shows it. `courtier/GMPIHelperFunctions.hpp`
   (`mpiScatterWhile()`, `mpiGatherWhile()`, `MPICompletionStatus`, ...) is removed with them; its
   replacement is `courtier/mpi/GMPIPolledCalls.hpp` (`mpiScatter()`, `mpiGather()`,
-  `waitPolled()`, `probePolled()`).
+  `waitPolled()`, `probePolled()`; `checkMPI()` throws if an MPI call failed).
 - **A program that builds its consumer without the launcher passes the configuration struct of
   the consumer's family** to courtier's functions, with the location of the consumer modules:
   `Gem::Courtier::buildConsumer<GGenome>(GStdThreadConsumerConfig{.nThreads = 1},

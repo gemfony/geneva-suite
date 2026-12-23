@@ -75,33 +75,13 @@ using Gem::Courtier::Consumers::GPeerI;
 using Gem::Courtier::Consumers::GWebsocketConnector;
 using Gem::Courtier::Consumers::GWebsocketListener;
 using Gem::Courtier::Consumers::GWebsocketPeer;
+using Gem::Courtier::Tests::GClosedPort;
 using Gem::Courtier::Tests::GIoThreads;
 using namespace std::chrono_literals;
 
 namespace {
 
 using Gem::Common::Testing::eventually;
-
-/**
- * @brief A port that refuses connections for as long as this object lives: it is bound and does
- * not listen, so no other process can take it meanwhile
- */
-class GClosedPort {
-public:
-    GClosedPort()
-      : socket_(ctx_) {
-        socket_.open(tcp::v4());
-        socket_.bind(tcp::endpoint(boost::asio::ip::address_v4::loopback(), 0));
-    }
-    /** @brief @return The port */
-    [[nodiscard]] unsigned short port() const {
-        return socket_.local_endpoint().port();
-    }
-
-private:
-    boost::asio::io_context ctx_;
-    tcp::socket socket_;
-};
 
 /** @brief @param ping The ping interval @return The options of a peer with it */
 GWebsocketPeer::GOptions withPing(std::chrono::milliseconds ping) {

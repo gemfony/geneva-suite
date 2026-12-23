@@ -89,7 +89,6 @@ using Gem::Courtier::GFaultyContainer;
 using Gem::Courtier::GFrameKind;
 using Gem::Courtier::GWirePeerId;
 using Gem::Courtier::makeBatch;
-using Gem::Courtier::Consumers::GListenerI;
 using Gem::Courtier::Consumers::GPeerClientOptions;
 using Gem::Courtier::Consumers::GPeerClose;
 using Gem::Courtier::Consumers::GPeerEnd;
@@ -102,6 +101,8 @@ using Gem::Courtier::Tests::GInProcessPeer;
 using Gem::Courtier::Tests::GInProcessPeerWatch;
 using Gem::Courtier::Tests::GInProcessRoute;
 using Gem::Courtier::Tests::GIoThreads;
+using Gem::Courtier::Tests::GWrappingListener;
+using Gem::Courtier::Tests::kindOf;
 using namespace std::chrono_literals;
 
 namespace {
@@ -198,13 +199,6 @@ struct ServerCounts {
     }
 };
 
-/** @brief @param bytes An encoded frame @return Its kind (read from its head) */
-GFrameKind kindOf(const std::string &bytes) {
-    GCommandContainerT<GFaultyContainer> frame{GFrameKind::NONE};
-    std::ignore = Gem::Courtier::frameHeadFromString(std::string_view{bytes}, frame, BIN);
-    return frame.kind();
-}
-
 /**
  * A server's end that counts: it stands between the session and the in-process end, and notes
  * every request that arrives and every answer the session sends. Everything happens on the
@@ -235,7 +229,7 @@ public:
                 .on_message =
                     [self,
                      on_message = std::move(handlers.on_message)](std::string &&message) mutable {
-                        const GFrameKind kind = kindOf(message);
+                        const GFrameKind kind = kindOf<GFaultyContainer>(message);
                         if(kind == GFrameKind::PULL) {
                             ++self->requests_;
                             self->counts_->n_pulls.fetch_add(1);
@@ -255,7 +249,7 @@ public:
     }
     /** @brief Counts an answer and forwards @param message The message */
     void send(Gem::Courtier::Consumers::GMessage message) override {
-        const GFrameKind kind = kindOf(*message);
+        const GFrameKind kind = kindOf<GFaultyContainer>(*message);
         if(kind == GFrameKind::WORK) {
             ++answers_;
             if(answers_ > requests_) {
@@ -293,50 +287,6 @@ private:
     std::shared_ptr<ServerCounts> counts_;  ///< Where it reports
     std::size_t requests_ = 0;              ///< PULLs received (on the strand)
     std::size_t answers_ = 0;               ///< WORKs sent (on the strand)
-};
-
-/** @brief A listener that wraps every server end in a GCountingPeer; otherwise the in-process one */
-class GCountingListener final : public GListenerI {
-public:
-    /** @brief @param listener The in-process listener @param counts Where the ends report */
-    GCountingListener(
-        std::shared_ptr<GInProcessListener> listener,
-        std::shared_ptr<ServerCounts> counts
-    )
-      : listener_(std::move(listener))
-      , counts_(std::move(counts)) { /* nothing */
-    }
-    /** @brief Wraps the ends @param executor See GListenerI @param on_peer See GListenerI */
-    void start(boost::asio::any_io_executor executor, on_peer_type on_peer) override {
-        listener_->start(
-            std::move(executor),
-            [counts = counts_,
-             on_peer =
-                 std::move(on_peer)](const std::shared_ptr<GPeerI> &peer, GWirePeerId id) mutable {
-                on_peer(std::make_shared<GCountingPeer>(peer, counts), id);
-            }
-        );
-    }
-    /** @brief Forwards */
-    void stop() override {
-        listener_->stop();
-    }
-    /** @brief Forwards */
-    void endWork() override {
-        listener_->endWork();
-    }
-    /** @brief Forwards @return The in-process listener's grace */
-    [[nodiscard]] std::chrono::milliseconds stopGrace() const override {
-        return listener_->stopGrace();
-    }
-    /** @brief Forwards @return The listener's interval */
-    [[nodiscard]] std::chrono::milliseconds keepAlive() const override {
-        return listener_->keepAlive();
-    }
-
-private:
-    std::shared_ptr<GInProcessListener> listener_; ///< The in-process listener
-    std::shared_ptr<ServerCounts> counts_;         ///< Where the ends report
 };
 
 /******************************************************************************/
@@ -394,7 +344,17 @@ public:
     explicit GWorld(GInProcessListener::Options options = {})
       : listener_(std::make_shared<GInProcessListener>(options))
       , counts_(std::make_shared<ServerCounts>())
-      , shell_("Shell", std::make_unique<GCountingListener>(listener_, counts_), 2, BIN) {
+      , shell_(
+            "Shell",
+            std::make_unique<GWrappingListener>(
+                listener_,
+                [counts = counts_](const std::shared_ptr<GPeerI> &peer) {
+                    return std::make_shared<GCountingPeer>(peer, counts);
+                }
+            ),
+            2,
+            BIN
+        ) {
         shell_.startServer();
     }
 
@@ -1865,56 +1825,6 @@ private:
     std::shared_ptr<std::atomic<bool>> corrupted_;
 };
 
-/** @brief A listener whose ends are CorruptingPeers; otherwise the in-process one */
-class GCorruptingListener final : public GListenerI {
-public:
-    /**
-     * @brief @param listener The in-process listener @param at Which message is replaced
-     * @param corrupted Set once it has been
-     */
-    GCorruptingListener(
-        std::shared_ptr<GInProcessListener> listener,
-        std::size_t at,
-        std::shared_ptr<std::atomic<bool>> corrupted
-    )
-      : listener_(std::move(listener))
-      , at_(at)
-      , corrupted_(std::move(corrupted)) { /* nothing */
-    }
-    /** @brief Wraps the ends @param executor See GListenerI @param on_peer See GListenerI */
-    void start(boost::asio::any_io_executor executor, on_peer_type on_peer) override {
-        listener_->start(
-            std::move(executor),
-            [sent = sent_, at = at_, corrupted = corrupted_, on_peer = std::move(on_peer)](
-                const std::shared_ptr<GPeerI> &peer,
-                GWirePeerId id
-            ) mutable { on_peer(std::make_shared<GCorruptingPeer>(peer, sent, at, corrupted), id); }
-        );
-    }
-    /** @brief Forwards */
-    void stop() override {
-        listener_->stop();
-    }
-    /** @brief Forwards */
-    void endWork() override {
-        listener_->endWork();
-    }
-    /** @brief Forwards @return The in-process listener's grace */
-    [[nodiscard]] std::chrono::milliseconds stopGrace() const override {
-        return listener_->stopGrace();
-    }
-    /** @brief Forwards @return The listener's interval */
-    [[nodiscard]] std::chrono::milliseconds keepAlive() const override {
-        return listener_->keepAlive();
-    }
-
-private:
-    std::shared_ptr<GInProcessListener> listener_;
-    std::size_t at_;
-    std::shared_ptr<std::atomic<bool>> corrupted_;
-    std::shared_ptr<std::atomic<std::size_t>> sent_ = std::make_shared<std::atomic<std::size_t>>(0);
-};
-
 /**
  * @brief A shell for GHeldDecodeItem and one client of it, in-process; the batches end with the
  * run if they cannot be completed (their slots are filled with clones)
@@ -1935,7 +1845,14 @@ public:
     )
       : shell_(
             "Shell",
-            std::make_unique<GCorruptingListener>(listener_, corrupt_at, corrupted_),
+            std::make_unique<GWrappingListener>(
+                listener_,
+                [sent = std::make_shared<std::atomic<std::size_t>>(0),
+                 corrupt_at,
+                 corrupted = corrupted_](const std::shared_ptr<GPeerI> &peer) {
+                    return std::make_shared<GCorruptingPeer>(peer, sent, corrupt_at, corrupted);
+                }
+            ),
             2,
             BIN
         ) {
@@ -2223,7 +2140,7 @@ public:
                 .on_open = std::move(handlers.on_open),
                 .on_message =
                     [self = this->shared_from_this()](std::string &&message) {
-                        if(kindOf(message) == GFrameKind::WORK &&
+                        if(kindOf<GFaultyContainer>(message) == GFrameKind::WORK &&
                            self->late_->n_work.fetch_add(1) == 1) {
                             self->held_ = std::move(message);
                             self->late_->held.store(true);
@@ -2948,7 +2865,7 @@ public:
     }
     /** @brief Checks a RESULT and forwards @param message The message */
     void send(Gem::Courtier::Consumers::GMessage message) override {
-        if(message && kindOf(*message) == GFrameKind::RESULT) {
+        if(message && kindOf<GFaultyContainer>(*message) == GFrameKind::RESULT) {
             sent_->n.fetch_add(1);
             if(message->size() >= GEvaluatorBuffers::MIN_SIZE &&
                evaluator_buffers.holds(message->data())) {

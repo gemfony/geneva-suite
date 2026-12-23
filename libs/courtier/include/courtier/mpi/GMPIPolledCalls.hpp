@@ -35,6 +35,9 @@
  * nothing of the cascade (GMPICascade.hpp), which uses them, and serve any program that holds MPI
  * requests -- the members of a cascade among them. Part of libgemfony-courtier-mpi.
  *
+ * checkMPI() turns the error code of an MPI call into an exception, for a program that makes MPI
+ * calls of its own.
+ *
  * The pauses are checked with GBackoff::check() (common/concurrency/GBackoff.hpp) on every call.
  */
 
@@ -46,7 +49,9 @@
 // Standard headers go here
 #include <chrono>
 #include <concepts>
+#include <source_location>
 #include <span>
+#include <string_view>
 
 // MPI headers go here
 #include <mpi.h>
@@ -54,6 +59,13 @@
 namespace Gem::Courtier {
 
 /******************************************************************************/
+
+/** @brief Throws GException unless an MPI call returned MPI_SUCCESS */
+void checkMPI(
+    int code,
+    std::string_view call,
+    const std::source_location &place = std::source_location::current()
+);
 
 /** @brief Waits until every request of the span has completed (MPI_Testall, polled) */
 [[nodiscard]] int
