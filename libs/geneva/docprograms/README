@@ -48,6 +48,23 @@ algorithm_search_paths
                         search-{ea,sepcma,gsa,swarm,spso2011,acor,cgd,nm,ps}.C
                       The searches are stochastic (Invariant 18).
 
+local_search_steps    Runs the two local methods (cgd and nm) on quadratic
+                      functions and draws their steps:
+                        cgd-valley.C   the steepest descent and the conjugate
+                                       gradient descent from the same start,
+                                       as paths over the contours of a narrow
+                                       valley
+                        line-search.C  one line search: the function along the
+                                       direction, the limit of the Armijo
+                                       condition and the batch of trial lengths
+                        nm-valley.C    a simplex in the same valley, its
+                                       triangle every second iteration
+                      It checks every number of the worked examples of the
+                      manual's chapters on the two methods against the
+                      algorithms, and prints the steps and evaluations that
+                      the captions of the first and the last figure name.
+                      Nothing is random; a rerun writes the same figures.
+
 parameter_errors_2d   Fits a decay A exp(-t / tau) to eight measurements
                       drawn with a fixed seed (chain cgd, errors in the mode
                       MINOS) and draws, in the plane of the two parameters,
