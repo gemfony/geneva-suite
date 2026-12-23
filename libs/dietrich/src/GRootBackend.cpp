@@ -38,7 +38,6 @@
 #include "common/GExceptions.hpp"
 #include <algorithm>
 #include <array>
-#include <cctype>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -776,11 +775,7 @@ std::string legendObjectOf(const RootSeries &s) {
  * @return Whether it holds "same" (in any case): it is then drawn over what the pad holds
  */
 bool holdsSame(const std::string &option) {
-    const auto upper =
-        option |
-        std::views::transform([](unsigned char c) { return static_cast<char>(std::toupper(c)); }) |
-        std::ranges::to<std::string>();
-    return upper.contains("SAME");
+    return Detail::upperCase(option).contains("SAME");
 }
 
 /**
@@ -1248,8 +1243,7 @@ graph3DFooter(const RootSeries &s, const std::vector<RootSeries> &pad, const std
     // the points painted again on top.
     // Seen from above (COL*, CONT*) the box is a flat frame; its colour scale ("Z") stands in the
     // pad's right margin, which by default is too narrow for labels of four digits.
-    std::string view = drawOptionOf(s);
-    std::ranges::transform(view, view.begin(), [](unsigned char c) { return std::toupper(c); });
+    const std::string view = Detail::upperCase(drawOptionOf(s));
     const bool flat = view.starts_with("COL") or view.starts_with("CONT");
     if(flat and view.contains('Z') and not s.secondary) {
         out << indent << "gPad->SetRightMargin(" << "0.17" << ");" << '\n';

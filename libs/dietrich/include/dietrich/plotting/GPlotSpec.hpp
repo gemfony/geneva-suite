@@ -383,6 +383,21 @@ struct GPlotSpec {
 };
 
 /******************************************************************************/
+namespace Detail {
+/**
+ * @brief A text in capitals: drawing arguments are read in any case, as ROOT reads them
+ * @param text The text
+ * @return The text with its letters in upper case
+ */
+[[nodiscard]] inline std::string upperCase(std::string text) {
+    std::ranges::transform(text, text.begin(), [](unsigned char c) {
+        return static_cast<char>(std::toupper(c));
+    });
+    return text;
+}
+} /* namespace Detail */
+
+/******************************************************************************/
 /**
  * What the sample of a legend entry shows, so that it looks like its series: a line, markers,
  * both, a box filled (or outlined) as the series' bars are, or a box in the middle colour of the
@@ -482,10 +497,7 @@ struct GDrawStyle {
  */
 // NOLINTNEXTLINE(readability-function-size) -- one decision per kind of plot, read top to bottom; each case is a few lines
 [[nodiscard]] inline GDrawStyle drawStyleOf(const GPlotSpec &spec) {
-    std::string args;
-    for(char const c : spec.drawing_args) {
-        args += static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-    }
+    std::string args = Detail::upperCase(spec.drawing_args);
     for(auto at = args.find("SAME"); at != std::string::npos; at = args.find("SAME")) {
         args.erase(at, 4); // "same" places a series in a pad; it does not say how it is drawn
     }
@@ -846,10 +858,7 @@ inline constexpr std::size_t LEGEND_3D_MAX_ROWS = 7;
         return true;
     }
     if(spec.kind == PlotKind::HIST_2D or spec.kind == PlotKind::FUNCTION_2D) {
-        std::string args;
-        for(char const c : spec.drawing_args) {
-            args += static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-        }
+        const std::string args = Detail::upperCase(spec.drawing_args);
         return args.contains("SURF") or args.contains("LEGO") or args.contains("TRI");
     }
     return false;
