@@ -229,6 +229,8 @@ public:
      * not to be marked due unchanged, since its result may still come late and the same content
      * would count twice; a further copy of it is the policy's max_copies.
      *
+     * The callable has the range to itself while it runs (the contract of dispatch_()).
+     *
      * A repaired slot holds a new item: it gets an id of its own (submissionUuid()) where it still
      * has the old one, so that the late return of the item it replaces is not taken for a duplicate.
      */
@@ -532,6 +534,8 @@ protected:
      * leaving each evaluated item PROCESSED or -- on a caught processing exception -- EXCEPTION_CAUGHT/
      * ERROR_FLAGGED, or -- for a networked consumer that closes the batch by @p policy before the
      * item came back, or any consumer once policy.wait_end is reached -- DO_PROCESS (outstanding).
+     * When it returns, no other thread reads or writes the range or its items any more; a result that
+     * comes later goes to the late returns of its submitter.
      * A consumer starts no evaluation once the wait end is reached, and one that waits for
      * results returns then. It writes into @p reports how long each evaluation
      * took as it saw it, and for an outstanding slot how long it has been out and its copies. Must
@@ -648,6 +652,9 @@ private:
         repairSlots(items, outcome, repair, more_rounds);
         for(std::size_t k = 0; k < items.size(); ++k) {
             if(outcome.slots[k].unresolved() && items[k]->is_due_for_processing()) {
+                // The status first: it forgets a processing begun before, which would keep the item's
+                // demand as it is
+                items[k]->set_processing_status(ProcessingStatus::DO_PROCESS);
                 setContentMayChange(*items[k], repairs.policy.content_may_change);
                 repairs.earlier_attempts[k] = outcome.slots[k].attempts.size();
                 pending[k] = true;
