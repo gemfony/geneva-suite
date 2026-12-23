@@ -55,7 +55,6 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
 #include <limits>
 #include <optional>
 #include <random>
@@ -68,8 +67,8 @@
 #include <utility>
 #include <vector>
 
+#include "GRandomInputs.hpp"
 #include "common/GCommonEnums.hpp"
-#include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GExpectationChecksT.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GAdaptionKernels.hpp"
@@ -84,6 +83,12 @@ namespace Genome = Gem::Geneva::Genome;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 using Gem::Geneva::ActivityMode;
 using Gem::Geneva::AdaptionMode;
+using Gem::Geneva::Tests::chance;
+using Gem::Geneva::Tests::engine_type;
+using Gem::Geneva::Tests::propertySeed;
+using Gem::Geneva::Tests::randomFpBounds;
+using Gem::Geneva::Tests::uniform;
+using Gem::Geneva::Tests::uniformInt;
 
 namespace {
 
@@ -106,53 +111,6 @@ protected:
 };
 
 /******************************************************************************/
-/**
- * The engine of a test case: seeded from G_PROPERTY_SEED if it is set, else from the system's
- * random device. The caller prints the seed with every failure (INFO).
- */
-std::uint64_t propertySeed() {
-    if(const auto given = Gem::Common::environmentVariableAs<std::uint64_t>("G_PROPERTY_SEED")) {
-        return *given;
-    }
-    std::random_device device;
-    return (std::uint64_t{device()} << 32U) ^ std::uint64_t{device()};
-}
-
-using engine_type = std::mt19937_64;
-
-/** @brief A uniform number in [lo, hi) @return It */
-double uniform(engine_type &engine, double lo, double hi) {
-    return std::uniform_real_distribution<double>(lo, hi)(engine);
-}
-
-/** @brief A uniform integer in [lo, hi] @return It */
-template <typename T>
-T uniformInt(engine_type &engine, T lo, T hi) {
-    return std::uniform_int_distribution<T>(lo, hi)(engine);
-}
-
-/** @brief Whether an event of probability @p p happens @return It */
-bool chance(engine_type &engine, double p) {
-    return std::bernoulli_distribution(p)(engine);
-}
-
-/**
- * @brief Floating-point bounds over many magnitudes: an offset of up to 1e6 and a width from 1e-3
- * to 1e6 (narrow boxes far from 0 are the hard case of the normalized coordinate)
- * @return lower and upper, lower < upper in T
- */
-template <typename T>
-std::pair<T, T> randomFpBounds(engine_type &engine) {
-    const double offset = uniform(engine, -1., 1.) * std::pow(10., uniform(engine, -3., 6.));
-    const double width = std::pow(10., uniform(engine, -3., 6.));
-    const auto lo = static_cast<T>(offset);
-    auto hi = static_cast<T>(offset + width);
-    if(not(hi > lo)) {
-        hi = std::nextafter(lo, std::numeric_limits<T>::max());
-    }
-    return {lo, hi};
-}
-
 /** @brief int32 bounds of widths from 1 to the whole range of int32 @return lower and upper */
 std::pair<std::int32_t, std::int32_t> randomIntBounds(engine_type &engine) {
     constexpr std::int64_t MIN = std::numeric_limits<std::int32_t>::min();

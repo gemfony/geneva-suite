@@ -32,6 +32,7 @@ SET ( EXECUTABLENAME GenevaStandardTests )
 SET ( ${EXECUTABLENAME}_SRCS
 	GenevaStandardTests.cpp
 	GAlgorithmContractTests.cpp
+	GAlgorithmStressTests.cpp
 	GAlgorithmSettingsTests.cpp
 	GLineSearchTests.cpp
 	GDescentBoundsTests.cpp
@@ -212,6 +213,7 @@ ENDFUNCTION()
 #   [net]                   the cases that really open a loopback socket (own   ~5 s      M
 #                           shard so networked work overlaps CPU-bound work)
 #   [contract]              the contract every registered algorithm meets       ~1 s      M
+#   [hard-problems]         every algorithm on numerically hard problems        ~9 s      M
 #   [oa][ea]~<the above>    the algorithm-level cases of the evolutionary       ~5 s      M
 #                           algorithm
 #   [oa]~<the above>        the other algorithm-level cases                     ~6 s      M
@@ -232,12 +234,13 @@ SET(GENEVA_STANDARD_TEST_SHARDS
 	"gsa"            XL "[gsa]"
 	"net"            M  "[net]"
 	"contract"       M  "[contract]"
-	"oa-ea"          M  "[oa][ea]${_xl}~[net]~[contract]"
-	"oa"             M  "[oa]~[ea]${_xl}~[net]~[contract]"
-	"pareto"         M  "[pareto]~[oa]${_xl}~[net]~[contract]"
-	"individual-kit" M  "[individual-kit]~[pareto]~[oa]${_xl}~[net]~[contract]"
-	"meta"           M  "[meta]~[individual-kit]~[pareto]~[oa]${_xl}~[net]~[contract]"
-	"core"           M  "~[meta]~[individual-kit]~[pareto]~[oa]${_xl}~[net]~[contract]")
+	"hard-problems"  M  "[hard-problems]"
+	"oa-ea"          M  "[oa][ea]${_xl}~[net]~[contract]~[hard-problems]"
+	"oa"             M  "[oa]~[ea]${_xl}~[net]~[contract]~[hard-problems]"
+	"pareto"         M  "[pareto]~[oa]${_xl}~[net]~[contract]~[hard-problems]"
+	"individual-kit" M  "[individual-kit]~[pareto]~[oa]${_xl}~[net]~[contract]~[hard-problems]"
+	"meta"           M  "[meta]~[individual-kit]~[pareto]~[oa]${_xl}~[net]~[contract]~[hard-problems]"
+	"core"           M  "~[meta]~[individual-kit]~[pareto]~[oa]${_xl}~[net]~[contract]~[hard-problems]")
 
 SET(GENEVA_STANDARD_TEST_SPECS "")
 LIST(LENGTH GENEVA_STANDARD_TEST_SHARDS _n_shard_entries)
