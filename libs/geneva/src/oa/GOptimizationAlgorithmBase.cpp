@@ -85,7 +85,7 @@ using Gem::Common::checkThat;
 namespace {
 /**
  * @brief Ends the iteration of an algorithm that cannot go on with the outcome of a submission
- * (settleOutcome_()): optimize() takes it, ends the algorithm and hands its best on. Thrown past the
+ * (settleOutcome_()): optimize() takes it and ends the algorithm. Thrown past the
  * algorithm's own code, so that no half-evaluated iteration is used.
  */
 // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal to optimize(), no error handler may take it
@@ -94,12 +94,6 @@ struct GAlgorithmEndsEarly {
     bool stopped = false; ///< The slots were ended by a stop request: a halt, not an early end
 };
 
-/**
- * @brief The best individual of an archive, as a copy without algorithm scratch (the archive solely
- * owns its entries)
- * @param pq The archive
- * @return The copy, or an empty pointer if the archive is empty
- */
 /**
  * @brief The positions of the evaluated individuals (processed, without errors) in [from, to)
  * @param work_items The individuals @param from The first position @param to One past the last
@@ -120,17 +114,36 @@ std::vector<std::size_t> evaluatedPositions(
     return positions;
 }
 
+/**
+ * @brief Whether a submission evaluated any individual: one that was due and has its result
+ * @param outcome The outcome of the submission
+ * @param due For each of its slots, whether the individual was due
+ * @return true if there is one
+ */
+bool anyEvaluated(const Gem::Courtier::GBatchOutcome &outcome, const std::vector<bool> &due) {
+    return std::ranges::any_of(std::views::zip(outcome.slots, due), [](auto const &slot_and_due) {
+        auto const &[slot, was_due] = slot_and_due;
+        return was_due && not slot.unresolved();
+    });
+}
+
+/**
+ * @brief The best individual of an archive, as a copy in the form of the hand-over (the archive
+ * solely owns its entries)
+ * @param pq The archive
+ * @return The copy, or an empty pointer if the archive is empty
+ */
 std::unique_ptr<Genome::GGenome> bestCopyOf(const Genome::GGenomeFixedSizePriorityQueue &pq) {
     if(pq.empty()) {
         return nullptr; // nothing recorded: GOptimizerIT says so
     }
     auto best = pq.best().clone<Genome::GGenome>();
-    best->resetPersonality();
+    prepareForHandOver(*best);
     return best;
 }
 
 /**
- * @brief The individuals of an archive, best first, as copies without algorithm scratch
+ * @brief The individuals of an archive, best first, as copies in the form of the hand-over
  * @param pq The archive
  * @return The copies
  */
@@ -140,7 +153,7 @@ copiesOf(const Genome::GGenomeFixedSizePriorityQueue &pq) {
     copies.reserve(pq.size());
     for(const auto &ind : pq) {
         copies.push_back(ind.clone<Genome::GGenome>());
-        copies.back()->resetPersonality();
+        prepareForHandOver(*copies.back());
     }
     return copies;
 }
@@ -725,6 +738,8 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
     // A run is a submitter of its own: the consumer keeps return times and late returns per run
     submitter_ = Gem::Courtier::Detail::mintSubmissionUuid();
     early_end_.reset();
+    evaluated_anything_ = false;
+    halted_within_.reset();
     // When the run ends -- also by an exception -- the consumer forgets what it kept for it
     const Gem::Common::GScopeExitT forget_submitter([this] {
         if(const auto consumer =
@@ -756,6 +771,8 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
     bool first_of_job = true;
     // A halt dropped an incomplete iteration that no state before it could replace
     bool iteration_dropped = false;
+    // The population of an iteration a halt broke off, when the state before it took its place
+    std::vector<std::unique_ptr<Genome::GGenome>> broken_off;
 
     // A run resumed from a checkpoint goes on only while its halt criteria allow it: one resumed
     // from the final checkpoint of a run that has ended, under the limits it ended by, does no
@@ -792,14 +809,16 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
         }
         catch(GAlgorithmEndsEarly const &ends) {
             if(ends.stopped) {
-                iteration_dropped = this->haltMidIteration_(before_iteration);
+                iteration_dropped = this->haltMidIteration_(before_iteration, broken_off);
                 break;
             }
             this->endRunIfAsked_(ends.reason);
             GEM_LOGGER << "The algorithm " << this->algorithmMnemonic()
                        << " ends early in iteration " << iteration_
                        << ", since its submission could not be evaluated in full:" << '\n'
-                       << ends.reason << "It hands its best on." << '\n'
+                       << ends.reason
+                       << (evaluated_anything_ ? "It hands its best on." : "It evaluated nothing.")
+                       << '\n'
                        << GEM_WARNING;
             keepEvaluatedIndividuals_();
             early_end_ = "Its submission in iteration " + std::to_string(iteration_) +
@@ -897,6 +916,10 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
         this->GOptimizationAlgorithmBase::finalize();
     }
 
+    // After the final checkpoint, which holds the last iteration as it ended; a run resumed from it
+    // comes past here as well
+    this->offerLastEvaluated_(broken_off);
+
     // Finalize the info output
     //! [monitors:info-cycle#3]
     if(this->settings().report_interval) {
@@ -939,21 +962,41 @@ void GOptimizationAlgorithmBase::acceptHandOver_() {
         std::distance(population_.begin(), with_scratch),
         " that carries the scratch of an optimization algorithm. A run hands its individuals on "
         "without it; an individual taken from a running algorithm is cleared with "
-        "resetPersonality()."
+        "prepareForHandOver()."
     );
     orderForHandOver(population_);
 }
 
 /******************************************************************************/
 /**
- * @brief Hands the population over at the end of a run: clears every individual's algorithm scratch
- * (its personality and data blocks) and the submission role the algorithm gave it, and brings the
- * population into hand-over order.
+ * The evaluated individuals of the last population join the archive of the bests, the way out of the
+ * run: also those an iteration left behind that broke off. So do those of an iteration that was
+ * dropped for the state before it (the individuals of its population; probes outside it, of a line
+ * search say, join in no iteration).
+ *
+ * @param broken_off The population of a dropped iteration, or empty; it is left as it was
+ */
+void GOptimizationAlgorithmBase::offerLastEvaluated_(
+    std::vector<std::unique_ptr<Genome::GGenome>> &broken_off
+) {
+    if(not evaluatedPositions(population_, 0, population_.size()).empty()) {
+        offerLastPopulation_(best_global_individuals_pq_);
+    }
+    if(not evaluatedPositions(broken_off, 0, broken_off.size()).empty()) {
+        population_.swap(broken_off);
+        offerLastPopulation_(best_global_individuals_pq_);
+        population_.swap(broken_off);
+    }
+}
+
+/******************************************************************************/
+/**
+ * @brief Leaves the population in the form of the hand-over at the end of a run: every individual
+ * without the algorithm's scratch and roles (prepareForHandOver()), all in hand-over order.
  */
 void GOptimizationAlgorithmBase::handOver_() {
-    resetIndividualPersonalities();
     for(auto const &ind : population_) {
-        ind->setSubstitutable(true);
+        prepareForHandOver(*ind);
     }
     orderForHandOver(population_);
 }
@@ -1235,6 +1278,19 @@ void GOptimizationAlgorithmBase::updateGlobalBestsPQ_(
 
 /******************************************************************************/
 /**
+ * Offers the last population to the global archive (see the header): by default as after every
+ * iteration.
+ *
+ * @param best_individuals The global archive
+ */
+void GOptimizationAlgorithmBase::offerLastPopulation_(
+    Genome::GGenomeFixedSizePriorityQueue &best_individuals
+) {
+    this->updateGlobalBestsPQ_(best_individuals);
+}
+
+/******************************************************************************/
+/**
 	 * @brief Adds the individuals of this iteration to a (per-iteration) priority queue. The
 	 * queue will be sorted by the first evaluation criterion of the individuals
 	 * and may either have a limited or unlimited size, depending on user-
@@ -1352,6 +1408,33 @@ GOptimizationAlgorithmBase::evaluatedOutcome_(std::size_t start, std::size_t end
 
 /******************************************************************************/
 /**
+ * Notes for the end of the run what a submission came to: whether it evaluated anything, and
+ * whether a halt broke it off, with the errors that were reported before the halt, so that a
+ * failure is not hidden behind the limit.
+ *
+ * @param outcome The outcome of the submission
+ * @param due For each of its slots, whether the individual was due
+ * @param halting Whether a halt criterion ended the wait for it
+ */
+void GOptimizationAlgorithmBase::noteOutcome_(
+    const Gem::Courtier::GBatchOutcome &outcome,
+    const std::vector<bool> &due,
+    bool halting
+) {
+    evaluated_anything_ = evaluated_anything_ || anyEvaluated(outcome, due);
+    if(halting && outcome.anyUnresolved()) {
+        halted_within_ = "A halt criterion ended the wait for a submission of iteration " +
+                         std::to_string(iteration_) + ".\n";
+        *halted_within_ +=
+            outcome.count(Gem::Courtier::SlotState::ERROR_REPORTED) != 0
+                ? "Evaluations had reported errors before:\n" + outcome.describe()
+                : "No evaluation had reported an error: the limit is too short, or the evaluations "
+                  "take too long or hang.\n";
+    }
+}
+
+/******************************************************************************/
+/**
  * Settles the slots of a submission that hold no evaluated individual (see the header).
  */
 void GOptimizationAlgorithmBase::settleOutcome_(
@@ -1360,9 +1443,6 @@ void GOptimizationAlgorithmBase::settleOutcome_(
     const Gem::Courtier::GBatchOutcome &outcome,
     const std::vector<bool> &due
 ) {
-    if(not outcome.anyUnresolved()) {
-        return;
-    }
     checkThat(
         due.size() == outcome.slots.size(),
         "settleOutcome_(): ",
@@ -1370,11 +1450,15 @@ void GOptimizationAlgorithmBase::settleOutcome_(
         " slots marked as due or not, the outcome has ",
         outcome.slots.size()
     );
+    const bool halting = outcome.wait_ended || Gem::Common::stopRequested();
+    this->noteOutcome_(outcome, due, halting);
+    if(not outcome.anyUnresolved()) {
+        return;
+    }
     // The wait was ended by a halt criterion (a stop request -- an external program ends at one --,
     // the termination file, the run's time limit): the run halts, it does not end early. An
     // algorithm that needs every value goes back to the state before the iteration (optimize());
     // any other fills its open slots as always and halts at the end of the iteration.
-    const bool halting = outcome.wait_ended || Gem::Common::stopRequested();
     if(halting && (this->needsEveryValue_() || this->leavesGaps_())) {
         // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal to optimize(), see the type
         throw GAlgorithmEndsEarly{.reason = outcome.describe(), .stopped = true};
@@ -1468,10 +1552,13 @@ void GOptimizationAlgorithmBase::settleOutcome_(
  * checkpointed. Either way a halt, never an early end.
  *
  * @param before_iteration The state before the iteration, or empty
+ * @param broken_off Takes the population of a dropped iteration when the state before it takes
+ * its place: what was evaluated in it still joins the archive of the bests, after the checkpoint
  * @return true if the iteration was dropped without a state to replace it (no final checkpoint)
  */
 bool GOptimizationAlgorithmBase::haltMidIteration_(
-    std::unique_ptr<GOptimizationAlgorithmBase> &before_iteration
+    std::unique_ptr<GOptimizationAlgorithmBase> &before_iteration,
+    std::vector<std::unique_ptr<Genome::GGenome>> &broken_off
 ) {
     halted_ = true; // the final checkpoint, if any, is written as such
     if(before_iteration) {
@@ -1481,6 +1568,7 @@ bool GOptimizationAlgorithmBase::haltMidIteration_(
                    << "the state before it" << '\n'
                    << GEM_LOGGING;
         const std::uint32_t interrupted = iteration_;
+        broken_off = std::exchange(population_, {});
         this->load(before_iteration);
         iteration_ = interrupted; // one past the last iteration that ran
         halted_ = true;
@@ -1527,10 +1615,9 @@ void GOptimizationAlgorithmBase::endEarly_(std::string reason) {
 
 /******************************************************************************/
 /**
- * @brief The population an algorithm that ends early hands on: its evaluated individuals and the
- * best individual found so far, so that the best is never lost. If there is neither, nothing has
- * been evaluated in this run: the individuals are handed on unevaluated, due for processing, for
- * whoever comes next.
+ * @brief The population an algorithm that ends early is left with: its evaluated individuals and
+ * the best individual found so far. If there is neither, nothing has been evaluated in this run:
+ * the individuals stay unevaluated, due for processing.
  */
 void GOptimizationAlgorithmBase::keepEvaluatedIndividuals_() {
     std::unique_ptr<Genome::GGenome> best = bestCopyOf(best_global_individuals_pq_);
@@ -1545,8 +1632,8 @@ void GOptimizationAlgorithmBase::keepEvaluatedIndividuals_() {
             ind->mark_as_due_for_processing();
         }
         GEM_LOGGER << "The algorithm " << this->algorithmMnemonic()
-                   << " has not evaluated anything in this run; it hands its individuals on "
-                   << "unevaluated" << '\n'
+                   << " has not evaluated anything in this run; its individuals stay unevaluated"
+                   << '\n'
                    << GEM_WARNING;
         return;
     }
@@ -1879,20 +1966,6 @@ void GOptimizationAlgorithmBase::setIndividualPersonalities() {
                 post_processor and post_processor->postProcessingAllowedFor(oa_mnemonic);
             ind->vetoPostProcessing(not eligible);
         }
-    }
-}
-
-/******************************************************************************/
-/**
- * @brief Resets the individual's personality types
- */
-void GOptimizationAlgorithmBase::resetIndividualPersonalities() {
-    for(auto const &ind : population_) {
-        // Drop the individual's OA-owned scratch -- BOTH the personality OBJECT and the per-group adaption
-        // POD state ride on the individual, so resetPersonality() (which clears the whole GAuxiliaryStore)
-        // performs the algorithm-boundary teardown (an EA's sigma / personality is meaningless to a
-        // chained CGD).
-        ind->resetPersonality();
     }
 }
 

@@ -98,6 +98,7 @@
 // Geneva headers
 #include "common/GChecks.hpp"
 #include "common/GCommandLineParser.hpp" // registerCLSettings() needs the command-line proxies
+#include "common/GFatalReport.hpp"
 #include "common/GParserBuilder.hpp"
 #include "common/GSettings.hpp"
 #include "courtier/batch/GBatchConsumerT.hpp"
@@ -313,6 +314,8 @@ GExternalPostOptimizerSettings postOptimizationDefaults() {
 
 // NOLINTNEXTLINE(readability-function-size) -- example cuda-worker's main(): the program's linear setup script (config parsing, --update_configs, target-image load, client mode, parity-check dispatch, monitor + adaption-config registration, run); splitting would scatter tightly sequential one-shot setup steps
 int main(int argc, char **argv) {
+    Gem::Common::installFatalReport(); // an error nobody handles: its message and the exit code 1
+
     // ---- example-specific settings, read from a Geneva config file ----------------------------
     // Ordinary config-file parameters parsed through the standard GParserBuilder (which also writes the file
     // with documented defaults on first run). Edit config/GImageGeneral.json and re-run -- no rebuild.

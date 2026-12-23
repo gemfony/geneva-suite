@@ -75,6 +75,15 @@ IF (TARGET GConfigOverlay)
 		VERBATIM)
 ENDIF ()
 
+# A refused option, read before the launcher starts, ends the program with the message and the exit
+# code of the fatal report, not with an abort
+ADD_TEST(NAME ${EXECUTABLENAME}InvalidGroup COMMAND ${EXECUTABLENAME} --group 0
+	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+SET_TESTS_PROPERTIES(${EXECUTABLENAME}InvalidGroup PROPERTIES
+	LABELS "geneva;benchmark" TIMEOUT 60
+	PASS_REGULAR_EXPRESSION "--group must be at least 1.*ends with the exit code 1")
+GEM_TEST_SIZE(${EXECUTABLENAME}InvalidGroup S)
+
 # Both modes with two clients of two sub-clients each and a few iterations: every evaluation must
 # be done once, in a group of three, every process must end by itself, and both clients must use
 # the prefetch depth passed on the command line (testSpeedupTools.py beside

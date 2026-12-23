@@ -181,13 +181,16 @@ Gem::Courtier::GBatchOutcome GType::evaluatePopulationRange_(std::size_t start, 
         // As a consumer does, only the individuals that are due are evaluated. process() throws
         // when an evaluation fails, so every item it returns from is evaluated.
         end = std::min(end, this->size());
+        const std::vector<bool> due = dueSlots_(population(), start, end);
         for(std::size_t i = start; i < end; ++i) {
             if(population().at(i)->is_due_for_processing()) {
                 this->countEvaluations_(1);
                 population().at(i)->process();
             }
         }
-        return evaluatedOutcome_(start, end);
+        Gem::Courtier::GBatchOutcome outcome = evaluatedOutcome_(start, end);
+        this->settleOutcome_(population(), start, outcome, due);
+        return outcome;
     }
     return this->workOnPopulation(start, end);
 }
@@ -305,6 +308,24 @@ void GType::updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_ind
 
         addParetoFront(best_individuals, std::move(pareto_inds));
     } break;
+    }
+}
+
+/******************************************************************************/
+/**
+ * @brief Offers the last population to the global archive: in the Pareto modes its front, as after
+ * every iteration, so that nothing dominated enters; in the single-criterion modes the children as
+ * well as the parents.
+ *
+ * @param best_individuals The global archive
+ */
+void GType::offerLastPopulation_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) {
+    if(settings_.sorting_mode == SortingMode::MU_PLUS_NU_PARETO ||
+       settings_.sorting_mode == SortingMode::MU_COMMA_NU_PARETO) {
+        this->updateGlobalBestsPQ_(best_individuals);
+    }
+    else {
+        GOptimizationAlgorithmBase::updateGlobalBestsPQ_(best_individuals);
     }
 }
 

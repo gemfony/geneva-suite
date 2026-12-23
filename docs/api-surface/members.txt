@@ -368,7 +368,6 @@ Gem::Geneva::GOptimizationCall: public template<typename call_type> GOptimizatio
 Gem::Geneva::GOptimizationDescription: base public Gem::Courtier::GProducerDescriptionI
 Gem::Geneva::GOptimizationDescription: public GIndividualFactoryPtr loadedIndividual() const
 Gem::Geneva::GOptimizationDescription: public GOptimizationDescription()
-Gem::Geneva::GOptimizationDescription: public bool copyBestIndividualsOnly() const
 Gem::Geneva::GOptimizationDescription: public bool gpuRandomNumbers() const
 Gem::Geneva::GOptimizationDescription: public bool recordBestFitness() const
 Gem::Geneva::GOptimizationDescription: public const std::optional<std::filesystem::path>& bestIndividualFile() const
@@ -392,7 +391,6 @@ Gem::Geneva::GOptimizer: public GOptimizer(GOptimizer const&) =delete
 Gem::Geneva::GOptimizer: public GOptimizer(const GOptimizationDescription&)
 Gem::Geneva::GOptimizer: public GOptimizerIT (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::GOptimizer: public algorithmName (from Gem::Geneva::Interface::GOptimizerIT)
-Gem::Geneva::GOptimizer: public bool copyBestIndividualsOnly() const
 Gem::Geneva::GOptimizer: public bool empty() const noexcept
 Gem::Geneva::GOptimizer: public bool hasMonitors() const
 Gem::Geneva::GOptimizer: public const std::vector<GEarlyEnd>& earlyEnds() const noexcept
@@ -418,7 +416,6 @@ Gem::Geneva::GOptimizer: public void registerDefaultAlgorithm(const std::shared_
 Gem::Geneva::GOptimizer: public void registerDefaultAlgorithm(std::string const&)
 Gem::Geneva::GOptimizer: public void registerMonitor(const std::shared_ptr<OA::GMonitorBase>&)
 Gem::Geneva::GOptimizer: public void resetMonitors()
-Gem::Geneva::GOptimizer: public void setCopyBestIndividualsOnly(bool)
 Gem::Geneva::GPlottingMonitor: base public Gem::Common::GReflectiveInterfaceBaseT<GPlottingMonitor, Gem::Geneva::GRecordingMonitor>
 Gem::Geneva::GPlottingMonitor: protected GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GPlottingMonitor: protected GConfigurableI (from Gem::Common::GConfigurableI)
@@ -1201,7 +1198,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected Gem::
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected Root (from Gem::Common::GReflectiveInterfaceBaseT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected addConfigurationOptions_ (from Gem::Common::GConfigurableI)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected bool endedEarly() const noexcept
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected bool haltMidIteration_(std::unique_ptr<GOptimizationAlgorithmBase>&)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected bool haltMidIteration_(std::unique_ptr<GOptimizationAlgorithmBase>&, std::vector<std::unique_ptr<Genome::GGenome>>&)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected compare_ (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected const std::vector<std::unique_ptr<Genome::GGenome>>& population() const noexcept
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected load_ (from Gem::Common::GCommonInterfaceT)
@@ -1229,6 +1226,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtu
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual void finalize()
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual void init()
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual void initRunState_()
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual void offerLastPopulation_(Genome::GGenomeFixedSizePriorityQueue&)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual void resetToOptimizationStart_()
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual void updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue&)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual void updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue&)
@@ -1236,7 +1234,6 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void 
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void endRunIfAsked_(const std::string&) const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void keepEvaluatedIndividuals_()
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void markIteration()
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void resetIndividualPersonalities()
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void resetStallCounter()
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void resizePopulation_(std::size_t, SlotFill)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void setConfiguredPopulationSize(std::size_t)
@@ -1256,6 +1253,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public addConfi
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public algorithmName (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public bool afterFirstIteration() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public bool empty() const noexcept
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public bool evaluatedAnything() const noexcept
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public bool halted() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public bool hasMonitors() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public bool inFirstIteration() const
@@ -1283,6 +1281,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public readConf
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public report (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public static variable std::string_view class_name = "GOptimizationAlgorithmBase"
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::optional<std::string> earlyEnd() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::optional<std::string> haltedWithinIteration() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::size_t configuredPopulationSize() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::size_t size() const noexcept
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::string algorithmMnemonic() const

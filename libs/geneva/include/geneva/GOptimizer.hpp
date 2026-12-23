@@ -69,7 +69,8 @@ namespace Gem::Geneva {
 
 /******************************************************************************/
 /**
- * @brief An algorithm of a chain that ended early (GOptimizer::earlyEnds())
+ * @brief An algorithm of a chain that ended early, or that evaluated nothing at all
+ * (GOptimizer::earlyEnds())
  */
 struct GEarlyEnd {
     std::string algorithm;   ///< The mnemonic of the algorithm
@@ -77,7 +78,11 @@ struct GEarlyEnd {
     std::uint32_t iteration{
         0
     }; ///< The iteration in which it ended (one past its last complete one)
-    std::string reason; ///< Why, in the words of the outcome of its submission
+    /**
+     * Why, in the words of the outcome of its submission; if it evaluated nothing at all, also
+     * that and what the chain went on with
+     */
+    std::string reason;
 };
 
 /******************************************************************************/
@@ -96,9 +101,10 @@ struct GEarlyEnd {
  * counterpart on purpose; a run that needs another set-up builds another GOptimizer.
  *
  * GOptimizer is no container of individuals. It holds individuals only for the run: the seeds
- * before it (push_back()), the hand-over from one algorithm of the chain to the next, and the last
- * algorithm's individuals after it. The results of a run are read with getBestGlobalIndividual(s)()
- * and the other getBest...() calls; size(), empty() and clear() say what it holds and drop it.
+ * before it (push_back()), what one algorithm of the chain hands on to the next (the content of its
+ * archive of best individuals), and the last algorithm's bests after it. The results of a run are
+ * read with getBestGlobalIndividual(s)() and the other getBest...() calls; size(), empty() and
+ * clear() say what it holds and drop it.
  */
 class GOptimizer // NOLINT(cppcoreguidelines-special-member-functions)
   : public Interface::GOptimizerIT<GOptimizer> {
@@ -111,10 +117,9 @@ public:
     /**
      * @brief The driver of a program on the launcher: the algorithms of -a or the key optimization_algorithms
      * (given, they replace every algorithm set in code, see optimize()), the checkpoint of
-     * --checkpoint, the files of --start_individual and --best_individual, the key
-     * copy_best_individuals_only, the individual a module contributed (it
-     * claims the one content-creator slot) and, with the key record_best_fitness, a
-     * GFitnessMonitor
+     * --checkpoint, the files of --start_individual and --best_individual, the individual a module
+     * contributed (it claims the one content-creator slot) and, with the key record_best_fitness,
+     * a GFitnessMonitor
      * @param description Geneva's description, after the launcher's parse
      */
     explicit GOptimizer(const GOptimizationDescription &description);
@@ -135,8 +140,9 @@ public:
     void push_back(std::shared_ptr<Genome::GGenome> seed);
     /**
      * @brief @return The number of individuals GOptimizer holds: the seeds before a run, the last
-     * algorithm's individuals after it (none when a stop request ended the run before anything
-     * was evaluated). Not the number of results: those come from getBestGlobalIndividuals().
+     * algorithm's bests after it (none when a stop request ended the run before anything was
+     * evaluated; what the last algorithm was given if it evaluated nothing). Not the number of
+     * results: those come from getBestGlobalIndividuals().
      */
     [[nodiscard]] std::size_t size() const noexcept;
     /** @brief @return Whether GOptimizer holds no individual (see size()) */
@@ -145,24 +151,12 @@ public:
     void clear() noexcept;
 
     /**
-     * @brief Specifies whether only the best individuals of an algorithm go on to the next algorithm
-     * of the chain (the default), or its whole last population. The results of
-     * getBestGlobalIndividual(s)() are the bests of the whole run either way.
-     */
-    //! [coding-naming-example#2]
-    void setCopyBestIndividualsOnly(bool copy_best_individuals_only);
-    //! [coding-naming-example#2]
-    /**
-     * @brief Checks whether only the best individuals are copied.
-     */
-    //! [coding-naming-example#1]
-    [[nodiscard]] bool copyBestIndividualsOnly() const;
-    //! [coding-naming-example#1]
-
-    /**
      * @brief The algorithms of the last run's chain that ended early, in the order of the chain:
-     * each handed its best on (to the next algorithm, or as the result) instead of running to its
-     * halt criteria. The run's final report names them as well.
+     * each handed its bests on (to the next algorithm, or as the result) instead of running to its
+     * halt criteria. An algorithm that a halt criterion ended within an iteration (max_duration,
+     * the termination file; not a stop request) before it evaluated anything is among them. After
+     * one that evaluated nothing the chain went on with the individuals it was given. The run's
+     * final report names them as well.
      * @return The early ends; empty if every algorithm ran to its end
      */
     [[nodiscard]] const std::vector<GEarlyEnd> &earlyEnds() const noexcept {
@@ -335,7 +329,16 @@ private:
      * @brief Runs the registered algorithms in sequence, threading the individuals between them.
      */
     void runAlgorithmChain(std::uint32_t first_algorithm_offset);
-    /** @brief The bests of the whole run, best first, from the archives of the chain's algorithms */
+    /**
+     * @brief Makes what an ended algorithm of the chain hands on the individuals of the run, and
+     * records an early end
+     */
+    void takeOver_(
+        OA::GOptimizationAlgorithmBase const &alg,
+        std::size_t position,
+        bool stopped_unevaluated
+    );
+    /** @brief The bests of the whole run, best first, from the archive of the chain's last algorithm */
     [[nodiscard]] std::vector<std::unique_ptr<Genome::GGenome>> bestsOfRun_() const;
     /** @brief The last algorithm of the chain; throws if the chain has not run */
     [[nodiscard]] OA::GOptimizationAlgorithmBase const &lastAlgorithm_() const;
@@ -357,7 +360,7 @@ private:
 
     /**
      * @brief The individuals of the run: the seeds before it, the hand-over between the
-     * algorithms of the chain, the last algorithm's individuals after it (see size())
+     * algorithms of the chain, the last algorithm's bests after it (see size())
      */
     std::vector<std::shared_ptr<Genome::GGenome>> seeds_;
 
@@ -368,10 +371,6 @@ private:
     // Internal parameters
     std::uint32_t total_iterations_ =
         0; ///< The iterations of the chain so far: the chain offset of the next algorithm, and getIteration_()
-    /// Whether only the best individuals of an algorithm are copied to the next one
-    //! [coding-naming-example#3]
-    bool copy_best_individuals_only_ = true;
-    //! [coding-naming-example#3]
     //---------------------------------------------------------------------------
     // Name and path of a checkpoint file, if supplied by the user
     std::optional<std::filesystem::path> cp_file_;

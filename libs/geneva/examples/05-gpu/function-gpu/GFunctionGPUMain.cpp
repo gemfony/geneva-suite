@@ -69,6 +69,7 @@
 #include <vector>
 
 // Geneva headers
+#include "common/GFatalReport.hpp"
 #include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
 #include "courtier/batch/GBatchConsumerT.hpp"
@@ -227,6 +228,8 @@ int runParityCheck(int n) {
 
 /******************************************************************************/
 int main(int argc, char **argv) {
+    Gem::Common::installFatalReport(); // an error nobody handles: its message and the exit code 1
+
     // ---- example-specific settings, read from a Geneva config file ----------------------------
     int parity_check_n = 0;
 
