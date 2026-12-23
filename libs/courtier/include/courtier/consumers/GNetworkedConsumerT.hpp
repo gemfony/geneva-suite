@@ -119,7 +119,8 @@ namespace Gem::Courtier {
  * submitter's batches that holds at least its largest batch, forgotten when the submitter's run
  * ends (forgetSubmitter()). Before the submitter has completed a batch or half of its largest batch
  * has come back there is no estimate (GReturnTimesWindow::estimates()) and no limit: a batch then
- * waits for all its items. A lost client is noticed by its connection
+ * waits for all its items; only the later rounds of a batch that may close early take their limit
+ * from fewer return times (laterRoundPolicy_()). A lost client is noticed by its connection
  * (every transport gives signs of life), and the session puts back what it held at once
  * (CheckoutLease); the limit is never below two keep-alive intervals, so that this comes first and
  * two mechanisms never act on one case. The consequence: with websocket's default ping interval of
@@ -1566,6 +1567,34 @@ private:
 
     /***************************************************************************/
     /**
+     * @brief The policy of the rounds after the first of a batch that may close early (see the base):
+     * an item is given up after the time the user stated, or else after overdue_factor times the
+     * basis of whatever return times of the submitter there are, also fewer than the limit of a first
+     * round demands (GReturnTimesWindow::estimates()): when most of a first batch reported errors
+     * there is no estimate, and the round could wait for ever.
+     * @param policy The submitter's policy
+     * @return It with the limit as overdue_after; nothing before the submitter's first return time
+     */
+    [[nodiscard]] std::optional<Gem::Courtier::GSubmissionPolicy>
+    laterRoundPolicy_(const Gem::Courtier::GSubmissionPolicy &policy) const override {
+        if(policy.overdue_after) {
+            return policy;
+        }
+        std::scoped_lock const lk(mtx_);
+        const auto it = return_times_.find(policy.submitter);
+        const auto figures = it == return_times_.end() ? std::nullopt : it->second.figures();
+        if(not figures) {
+            return std::nullopt;
+        }
+        auto limited = policy;
+        limited.overdue_after = Gem::Common::GHmsDuration{
+            std::chrono::ceil<std::chrono::milliseconds>(limitFrom_locked(policy, *figures))
+        };
+        return limited;
+    }
+
+    /***************************************************************************/
+    /**
      * @brief The time after which an item of a batch under @p policy is overdue: the time the user
      * stated (overdue_after; it may lie below two keep-alive intervals -- the user stated it), else
      * overdue_factor times the policy's basis of the submitter's recent return times, never below
@@ -1586,10 +1615,23 @@ private:
         if(not figures) {
             return std::nullopt;
         }
-        const auto estimate = std::chrono::duration_cast<clock::duration>(
-            policy.overdue_factor * figures->of(policy.overdue_basis)
+        return limitFrom_locked(policy, *figures);
+    }
+
+    /**
+     * @brief overdue_factor times the policy's basis of some return times, never below two
+     * keep-alive intervals. Caller holds mtx_.
+     * @param policy The submitter's policy @param figures The figures of the return times
+     * @return The limit
+     */
+    [[nodiscard]] clock::duration limitFrom_locked(
+        const Gem::Courtier::GSubmissionPolicy &policy,
+        const Gem::Courtier::GReturnTimeFigures &figures
+    ) const {
+        const auto limit = std::chrono::duration_cast<clock::duration>(
+            policy.overdue_factor * figures.of(policy.overdue_basis)
         );
-        return std::max<clock::duration>(estimate, 2 * keep_alive_);
+        return std::max<clock::duration>(limit, 2 * keep_alive_);
     }
 
     using GBaseConsumerT<processable_type>::FIRST_LINE_WITHOUT_LIMIT;

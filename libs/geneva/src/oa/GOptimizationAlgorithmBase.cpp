@@ -1644,11 +1644,19 @@ void GOptimizationAlgorithmBase::concludeSubmission_(const Gem::Courtier::GBatch
     if(this->leavesGaps_()) {
         return; // the algorithm takes the gaps out itself
     }
-    if(const auto open =
-           std::ranges::find_if(outcome.slots, &Gem::Courtier::GSlotOutcome::unresolved);
-       open != outcome.slots.end()) {
+    if(outcome.anyUnresolved()) {
         std::string reason;
         if(not this->needsEveryValue_()) {
+            // An error is what keeps an algorithm from filling a slot; a slot that is only late may
+            // have been left open with it
+            const auto reported_error = [](Gem::Courtier::GSlotOutcome const &slot) {
+                return slot.unresolved() && slot.state == ERROR_REPORTED;
+            };
+            auto open = std::ranges::find_if(outcome.slots, reported_error);
+            if(open == outcome.slots.end()) {
+                open =
+                    std::ranges::find_if(outcome.slots, &Gem::Courtier::GSlotOutcome::unresolved);
+            }
             reason = "The individual in slot " +
                      std::to_string(std::distance(outcome.slots.begin(), open)) +
                      " has no result and may not be replaced by a copy.\n";

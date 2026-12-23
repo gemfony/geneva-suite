@@ -46,7 +46,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
-#include <iterator>
 #include <memory>
 #include <numeric>
 #include <random>
@@ -660,7 +659,8 @@ void GSwarmAlgorithm::repairSlots_(
 /******************************************************************************/
 /**
  * Fills the slots of start points that are neither evaluated nor drawn anew with copies of evaluated
- * particles, taken in turn: those of the same neighborhood, or, if it has none, those of the others.
+ * particles, taken in turn: those of the same neighborhood, also one that arrived evaluated, or, if it
+ * has none, those of the others.
  *
  * @param items The whole swarm
  * @param outcome The outcome of the submission so far
@@ -684,9 +684,13 @@ void GSwarmAlgorithm::fillStartPoints_(
         }
         const std::size_t neighborhood = neighborhood_of(*item);
         std::vector<const Genome::GGenome *> sources;
-        std::ranges::copy_if(all, std::back_inserter(sources), [&](const Genome::GGenome *s) {
-            return neighborhood_of(*s) == neighborhood;
-        });
+        for(auto const &[other, other_slot] : std::views::zip(items, outcome.slots)) {
+            if((other_slot.state == Gem::Courtier::SlotState::EVALUATED ||
+                other_slot.state == Gem::Courtier::SlotState::NOT_DUE) &&
+               neighborhood_of(*other) == neighborhood) {
+                sources.push_back(other.get());
+            }
+        }
         if(sources.empty()) {
             from_others.insert(neighborhood);
             sources = all;

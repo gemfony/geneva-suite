@@ -988,7 +988,7 @@ protected:
 
     /**
      * @brief Fills a slot with a copy of an evaluated individual, its scratch included
-     * (repairSlots_()); the copy is an individual of its own, with an id of its own
+     * (repairSlots_())
      */
     static void fillSlot_(std::unique_ptr<Genome::GGenome> &slot, const Genome::GGenome &source);
 

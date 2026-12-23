@@ -530,4 +530,12 @@ TEST_CASE("an outstanding parent is replaced and one that reported an error ends
         ended = true;
     }
     CHECK(ended);
+
+    // At a halt the iteration is completed all the same: the error may come from the end itself
+    auto [halted, halted_outcome] = submission(Gem::Courtier::SlotState::ERROR_REPORTED);
+    halted_outcome.wait_ended = true;
+    CHECK_NOTHROW(
+        GOptimizationAlgorithmBaseTestAccess::settleOutcome(ea, halted, 0, halted_outcome)
+    );
+    CHECK(halted[0]->is_processed());
 }

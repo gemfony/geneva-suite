@@ -41,6 +41,7 @@
 #include <chrono>
 #include <cstddef>
 #include <memory>
+#include <numeric>
 #include <span>
 #include <thread>
 #include <utility>
@@ -362,15 +363,13 @@ TEST_CASE(
     "courtier(repair): the item a repair replaced comes back once as a late return",
     "[courtier][repair][latereturn]"
 ) {
-    // The slot is redrawn in place, so that the item keeps its id unless the consumer gives it a new
-    // one. The original's late return then has an id nothing in the batch carries, and the slot
-    // keeps the result of the redrawn item.
+    // The slot is redrawn in place. The original's result comes while the slot waits for its new item:
+    // it is not taken for that item's, and it is not lost.
     GSimNetConsumer consumer;
     consumer.applyNetworkedConfig(
         Gem::Courtier::GNetworkedConsumerConfig{.late_return_capacity_factor = 2}
     );
     auto batch = makeBatch(3);
-    const auto old_id = batch[2]->submissionUuid();
     std::atomic<bool> done{false};
     GBatchOutcome outcome;
     std::jthread submitter;
@@ -384,7 +383,7 @@ TEST_CASE(
         300ms, // the redrawn item, which returns at once here, is not to be overdue on a busy host
         [](items_type items, const GBatchOutcome &, bool) {
             const GFaultyContainer drawn(22, FaultMode::NONE);
-            *items[2] = drawn; // a copy keeps the id of its target
+            *items[2] = drawn;
             items[2]->mark_as_due_for_processing();
         }
     );
@@ -401,14 +400,10 @@ TEST_CASE(
 
     CHECK(outcome.count(SlotState::EVALUATED) == 3);
     CHECK(batch[2]->get_stored_number() == 22);
-    CHECK(batch[2]->submissionUuid() != old_id);
     const auto late = consumer.getLateReturns({0, 0});
     REQUIRE(late.size() == 1);
     CHECK(late[0]->get_stored_number() == 2);
     CHECK(late[0]->is_processed());
-    for(const item_ptr &item : batch) {
-        CHECK(item->submissionUuid() != late[0]->submissionUuid());
-    }
     CHECK(consumer.lateReturnDroppedCount() == 0);
 }
 
@@ -447,4 +442,87 @@ TEST_CASE(
     CHECK(more == std::vector<bool>{true, true}); // the second one left the slot
     CHECK(outcome.slots[2].state == SlotState::GIVEN_UP);
     CHECK(outcome.slots[2].unresolved());
+}
+
+namespace {
+
+/**
+ * @brief Submits ten items under population(), of which the first @p n_errors report an error; the first
+ * item handed out in the round after the first hangs. Checks that the batch returns all the same.
+ * @param n_errors How many fail @param retries The policy's max_failed_retries
+ * @param more Receives what each call of the repair was told; its first call replaces one item
+ * unless there are retries
+ * @return The outcome
+ */
+GBatchOutcome
+hangInTheSecondRound(std::size_t n_errors, std::size_t retries, std::vector<bool> &more) {
+    GSimNetConsumer consumer;
+    std::vector<std::size_t> faulty(n_errors);
+    std::ranges::iota(faulty, 0UZ);
+    auto batch = makeBatch(10, 0, faulty, FaultMode::THROW_PROCESSING);
+    auto policy = GSubmissionPolicy::population();
+    policy.max_failed_retries = retries;
+    std::atomic<bool> done{false};
+    GBatchOutcome outcome;
+    std::jthread submitter([&] {
+        outcome = consumer.processBatch(
+            items_type(batch),
+            policy,
+            [&more, retries](items_type items, const GBatchOutcome &, bool more_rounds) {
+                more.push_back(more_rounds);
+                if(more.size() == 1 && more_rounds && retries == 0) {
+                    items[0] = goodItem(100);
+                }
+            }
+        );
+        done.store(true);
+    });
+    const GStopAtEndT stop_at_end(consumer);
+    for(std::size_t i = 0; i < 10; ++i) {
+        auto p = checkoutWithin(consumer);
+        REQUIRE(p);
+        std::this_thread::sleep_for(5ms);
+        try {
+            p->process();
+        }
+        catch(const Gem::Courtier::GProcessingException &) {
+            CHECK(p->has_errors()); // recorded on the item, which goes back
+        }
+        consumer.checkin(std::move(p));
+    }
+    const item_ptr hangs = n_errors < 10 ? checkoutWithin(consumer) : nullptr;
+    CHECK((n_errors == 10 || hangs));
+    CHECK(eventually([&] { return done.load(); }, 10s));
+    consumer.requestStop(); // a batch that still waits ends, so that the test does
+    submitter.join();
+    return outcome;
+}
+
+} // namespace
+
+TEST_CASE(
+    "courtier(repair): a round after the first always has a limit when a batch may close early",
+    "[courtier][repair][giveup]"
+) {
+    // Guards against a hanging client that holds a batch for ever because the first round gave no
+    // estimate of the return times (most of it reported errors), or because the round is a retry
+    std::vector<bool> more;
+    SECTION("a redrawn item, after a round with too few results for an estimate") {
+        const GBatchOutcome outcome = hangInTheSecondRound(6, 0, more);
+        CHECK(outcome.slots[0].state == SlotState::GIVEN_UP);
+        CHECK(outcome.count(SlotState::ERROR_REPORTED) == 5);
+        CHECK(more == std::vector<bool>{true, true});
+    }
+    SECTION("a retried item") {
+        const GBatchOutcome outcome = hangInTheSecondRound(1, 1, more);
+        CHECK(outcome.slots[0].state == SlotState::GIVEN_UP);
+        CHECK(outcome.slots[0].attempts.size() == 1);
+        CHECK(more == std::vector<bool>{true});
+    }
+    SECTION("no return time at all: no further round") {
+        const GBatchOutcome outcome = hangInTheSecondRound(10, 1, more);
+        CHECK(outcome.count(SlotState::ERROR_REPORTED) == 10);
+        CHECK(outcome.slots[0].attempts.size() == 1); // not retried
+        CHECK(more == std::vector<bool>{false});
+    }
 }

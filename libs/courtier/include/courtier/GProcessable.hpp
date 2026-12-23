@@ -624,8 +624,7 @@ public:
 
     /**
      * @brief Replaces this work item's content in place with a deep copy of @p src, keeping this item's
-     * heap address. The item keeps its lineage id; one that a repair fills during its submission
-     * gets a new one from the consumer (GBaseConsumerT::repairSlots()).
+     * heap address. The item keeps its lineage id.
      *
      * Used by a submitter that fills a failed or outstanding slot with a copy of an evaluated sibling
      * without relocating it (so a concurrent address snapshot stays valid). The base has no content

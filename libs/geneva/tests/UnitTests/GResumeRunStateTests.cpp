@@ -386,14 +386,13 @@ oa_type oneMoreIteration(
  * @return The algorithm after the iteration
  */
 template <typename oa_type>
-oa_type iterationWithFailures(Fs::path const &cp, std::set<std::size_t> positions) {
+oa_type iterationWithFailures(Fs::path const &cp, std::set<std::size_t> const &positions) {
     oa_type alg;
     alg.loadCheckpoint(cp);
     alg.settings().checkpoint_interval = 0;
     alg.settings().report_interval = 0;
     alg.settings().max_iterations = alg.iteration() + 2; // one iteration
-    auto injector =
-        std::make_unique<Gem::Tests::GPositionInjector>(std::move(positions), alg.iteration() + 1);
+    auto injector = std::make_unique<Gem::Tests::GPositionInjector>(positions, alg.iteration() + 1);
     auto *const watch = injector.get();
     Gem::Geneva::GFaultInjectorRegistry::set(std::move(injector));
     Gem::Common::GScopeExitT const cleared([] { Gem::Geneva::GFaultInjectorRegistry::clear(); });

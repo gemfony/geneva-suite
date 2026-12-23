@@ -230,16 +230,13 @@ public:
      * would count twice; a further copy of it is the policy's max_copies.
      *
      * The callable has the range to itself while it runs (the contract of dispatch_()).
-     *
-     * A repaired slot holds a new item: it gets an id of its own (submissionUuid()) where it still
-     * has the old one, so that the late return of the item it replaces is not taken for a duplicate.
      */
     using repair_fn_type = std::function<
         void(std::span<item_ptr> items, const GBatchOutcome &outcome, bool more_rounds)>;
 
     /**
      * @brief One call of a repair callable with what belongs to it: the check that it kept to its
-     * contract, the note of the filled slots and the new ids. An item left due although nothing is
+     * contract and the note of the filled slots. An item left due although nothing is
      * evaluated any more is taken out of processing, its slot stays without a result. Used by
      * processBatch(); a submitter that evaluates a batch without a consumer calls it for its own
      * outcome.
@@ -254,16 +251,13 @@ public:
         const repair_fn_type &repair,
         bool more_rounds
     ) {
-        std::vector<std::optional<SUBMISSION_UUID_TYPE>> ids_before(items.size());
-        for(auto &&[id, item] : std::views::zip(ids_before, items)) {
-            if(item) {
-                id = item->submissionUuid();
-            }
-        }
+        std::vector<bool> held_item(items.size());
+        std::ranges::transform(items, held_item.begin(), [](const item_ptr &item) {
+            return item != nullptr;
+        });
         repair(items, outcome, more_rounds);
         for(std::size_t k = 0; k < items.size(); ++k) {
-            const std::optional<SUBMISSION_UUID_TYPE> &id_before = ids_before[k];
-            if(not id_before.has_value()) {
+            if(not held_item[k]) {
                 continue; // the slot was empty before
             }
             const item_ptr &item = items[k];
@@ -289,10 +283,6 @@ public:
                 item->mark_as_ignorable();
             }
             slot.filled = item->is_processed();
-            if((slot.filled || item->is_due_for_processing()) &&
-               item->submissionUuid() == id_before.value()) {
-                item->setSubmissionUuid(Detail::mintSubmissionUuid());
-            }
         }
     }
 
@@ -303,7 +293,7 @@ public:
      * that is already processed is left as it is -- not evaluated again, not sent anywhere -- so a
      * submitter may hand over a whole range of which only some items changed.
      *
-     * An item whose evaluation reports an error is evaluated again up to
+     * An item whose evaluation reports an error is evaluated again, in a further round, up to
      * policy.max_failed_retries times; then its slot is "error reported", with what each attempt
      * reported. A slot that the consumer leaves outstanding (a networked consumer closes a batch
      * by the policy, see GNetworkedConsumerT) is "outstanding". When the producer's wait end
@@ -320,11 +310,15 @@ public:
      * With @p repair the submitter decides during the call: once no slot is left to retry and some
      * have no result, the callable is called (repair_fn_type), and the items it marked due are
      * evaluated in a further round, each with retries of its own. That repeats at most
-     * policy.max_repair_rounds times, and not after the wait end was reached; the last call says that
-     * nothing more is evaluated, so that it can fill what is left. In such a round an overdue item
-     * is given up if the policy lets a batch close early (min_returned_share below 1): the share is
-     * back already, and one item more must not hold the batch. The callable runs in the
-     * submitter's thread; an exception it throws leaves this function.
+     * policy.max_repair_rounds times, and not after the wait end was reached. A call that says that
+     * nothing more is evaluated is the last one, so that it can fill what is left; so is a call
+     * after which no item is due. The callable runs in the submitter's thread; an exception it throws
+     * leaves this function.
+     *
+     * If the policy lets a batch close early (min_returned_share below 1), a few items must not hold
+     * it: in every round after the first, of retries or of repairs, an overdue item is given up, and
+     * a round for which the consumer has no limit is not begun (laterRoundPolicy_()). An item that no
+     * client has taken yet is not overdue, as in the first round.
      *
      * @param items The batch of (uniquely owned) work items to evaluate, in place
      * @param policy How slow, missing and failed evaluations are treated
@@ -400,6 +394,10 @@ public:
             std::ranges::fill(reports, GSlotReport{});
             this->dispatch_(items, repairs.policy, reports);
             const bool wait_over = policy.wait_end.reached();
+            const std::optional<GSubmissionPolicy> later = policy.min_returned_share < 1.
+                                                             ? this->laterRoundPolicy_(policy)
+                                                             : std::optional(policy);
+            const bool last_round = wait_over || not later;
 
             // The error messages of this round, each with the number of items that failed with it:
             // one mistake in an evaluation fails every item the same way
@@ -443,7 +441,7 @@ public:
                     // A retry rides out a transient fault; a deterministic one keeps failing
                     if(slot.attempts.size() - repairs.earlier_attempts[k] <=
                            policy.max_failed_retries &&
-                       not wait_over) {
+                       not last_round) {
                         items[k]->set_processing_status(ProcessingStatus::DO_PROCESS);
                     }
                     else {
@@ -470,8 +468,9 @@ public:
             outcome.wait_ended = wait_over && outcome.anyUnresolved();
             if(repair && outcome.anyUnresolved() &&
                std::ranges::none_of(pending, std::identity{})) {
-                beginRepairRound_(items, outcome, repair, wait_over, repairs, pending);
+                beginRepairRound_(items, outcome, repair, last_round, repairs, pending);
             }
+            repairs.policy = later.value_or(policy);
         }
         return outcome;
     }
@@ -558,6 +557,19 @@ protected:
         std::span<GSlotReport> reports
     ) = 0;
 
+    /**
+     * @brief The policy of the rounds after the first of a batch that may close early: under it every
+     * item that was handed out is given up at a limit, so that no such round waits for ever. The
+     * default is the policy itself: a consumer that evaluates in this process leaves no evaluation
+     * behind and has no limit.
+     * @param policy The submitter's policy
+     * @return The policy, or nothing if the consumer has no limit to give: no such round is begun
+     */
+    [[nodiscard]] virtual std::optional<GSubmissionPolicy>
+    laterRoundPolicy_(const GSubmissionPolicy &policy) const {
+        return policy;
+    }
+
     /***************************************************************************/
     /**
      * @brief Clean, fatal exit when a consumer cannot go on at all (a batch it cannot route, an
@@ -630,14 +642,14 @@ private:
      * @brief Has the submitter repair the slots without a result and makes the items it marked due
      * pending for the next round (processBatch())
      * @param items The batch @param outcome Its outcome so far @param repair The callable
-     * @param wait_over Whether the producer's wait end was reached: nothing more is evaluated
+     * @param last_round Whether nothing more is evaluated
      * @param repairs The state of the repair @param pending Per slot, whether it is evaluated next
      */
     static void beginRepairRound_(
         std::span<item_ptr> items,
         GBatchOutcome &outcome,
         const repair_fn_type &repair,
-        bool wait_over,
+        bool last_round,
         RepairRounds &repairs,
         std::vector<bool> &pending
     ) {
@@ -648,7 +660,7 @@ private:
             }
         }
         const bool more_rounds =
-            repairs.n_rounds < repairs.policy.max_repair_rounds && not wait_over;
+            repairs.n_rounds < repairs.policy.max_repair_rounds && not last_round;
         repairSlots(items, outcome, repair, more_rounds);
         for(std::size_t k = 0; k < items.size(); ++k) {
             if(outcome.slots[k].unresolved() && items[k]->is_due_for_processing()) {
@@ -661,9 +673,6 @@ private:
             }
         }
         ++repairs.n_rounds;
-        if(repairs.policy.min_returned_share < 1.) {
-            repairs.policy.on_copies_used_up = OnCopiesUsedUp::GIVE_UP;
-        }
     }
 
     std::function<item_ptr(const item_ptr &)> clone_fn_; ///< The clone function, if one was set

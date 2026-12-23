@@ -965,8 +965,8 @@ void GGenome::absorbResultsFrom_(const Gem::Courtier::GProcessable &src) {
  * The in-place equivalent of clone(): used by the repair of a failed slot to copy an evaluated
  * individual into it without changing the slot's heap address (so a concurrent snapshot of
  * population addresses stays valid). Delegates to load_() -- a full deep copy of genome + results +
- * scratch -- and returns true to tell the caller that no clone-and-replace fallback is needed. The
- * consumer gives a repaired slot a new lineage id (GBaseConsumerT::repairSlots()).
+ * scratch -- and returns true to tell the caller that no clone-and-replace fallback is needed.
+ * The element keeps its lineage id.
  *
  * @param src The source item to deep-copy in place
  * @return true (the optimization individual can be loaded in place)

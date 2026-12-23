@@ -30,12 +30,13 @@
 #pragma once
 
 // Standard headers go here
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <set>
-#include <utility>
 
 // Geneva headers go here
 #include "geneva/GFaultInjector.hpp"
@@ -51,9 +52,19 @@ namespace Gem::Tests {
  */
 class GPositionInjector : public Gem::Geneva::GFaultInjector {
 public:
-    GPositionInjector(std::set<std::size_t> positions, std::uint32_t iteration)
-      : positions_(std::move(positions))
-      , iteration_(iteration) {
+    /**
+     * @param positions The positions @param iteration The iteration
+     * @param times How many evaluations of each of them fail (1: the first)
+     */
+    GPositionInjector(
+        const std::set<std::size_t> &positions,
+        std::uint32_t iteration,
+        std::size_t times = 1
+    )
+      : iteration_(iteration) {
+        for(std::size_t const position : positions) {
+            left_[position] = times;
+        }
     }
     Fault
     evaluate(const Gem::Geneva::Genome::GGenome &item, Gem::Hap::GRandomBase & /*gr*/) override {
@@ -65,18 +76,22 @@ public:
             return Fault::NONE;
         }
         const std::scoped_lock lock(mutex_);
-        return positions_.erase(traits->populationPosition()) != 0 ? Fault::FLAG_ERROR
-                                                                   : Fault::NONE;
+        const auto left = left_.find(traits->populationPosition());
+        if(left == left_.end() || left->second == 0) {
+            return Fault::NONE;
+        }
+        --left->second;
+        return Fault::FLAG_ERROR;
     }
     /** @return Whether every failure was injected */
     [[nodiscard]] bool allFailed() {
         const std::scoped_lock lock(mutex_);
-        return positions_.empty();
+        return std::ranges::all_of(left_, [](auto const &entry) { return entry.second == 0; });
     }
 
 private:
-    std::mutex mutex_; ///< Guards positions_
-    std::set<std::size_t> positions_;
+    std::mutex mutex_;                        ///< Guards left_
+    std::map<std::size_t, std::size_t> left_; ///< Per position, the failures still to come
     std::uint32_t iteration_;
 };
 

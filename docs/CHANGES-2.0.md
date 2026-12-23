@@ -989,8 +989,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   changes or replaces the item and marks it due, which evaluates it in a further round (at most
   `GSubmissionPolicy::max_repair_rounds`, 3; set in code, no key). Without the callable everything is
   as before. The outcome says which slots were filled (`GSlotOutcome::filled`) and which had nothing
-  to evaluate (`SlotState::NOT_DUE`, reported as `EVALUATED` before). A repaired slot gets a new id,
-  so that a late return of the item it held is not taken for a duplicate.
+  to evaluate (`SlotState::NOT_DUE`, reported as `EVALUATED` before).
+- **A retry or a repair does not hold a batch that may close early.** With `min_returned_share`
+  below 1, an overdue item is given up in every round after the first. The limit comes from the return
+  times there are, also when most of the first round reported errors; without any, no further round is
+  begun: a failed item is not retried, and the repair can only fill.
 - **Only what a submission evaluated counts as evaluated in it.** The copies for failed slots come
   from the individuals that were due in the submission, and a submission none of whose due
   individuals could be evaluated ends the algorithm early; an individual that kept an earlier
@@ -1001,9 +1004,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   are evaluated; the selection of the EA keeps it as any individual. With fewer than mu evaluated,
   sep-CMA-ES leaves its distribution as it is. The archive of ACO does not take such a copy, and a
   seed of it that fails is drawn anew. A particle of PSO 2011 that fails goes to its own personal
-  best (kept as an individual now, so checkpoints of earlier builds do not load), a start point
-  that fails is drawn anew. The same holds for the swarm, whose particle also keeps its
-  neighborhood and its velocity. A neighborhood none of whose start points can be evaluated takes
+  best (kept as an individual now), a start point that fails is drawn anew. The same holds for the
+  swarm, whose particle also keeps its neighborhood and its velocity. Checkpoints of both algorithms
+  written by earlier builds do not load. A neighborhood none of whose start points can be evaluated takes
   copies from the others, with a warning, and the run goes on. An algorithm that cannot go on for a
   reason of its own ends early with `endEarly_()`.
 - **A failed proposal of the simulated annealing leaves its chain where it is.** Its slot holds the

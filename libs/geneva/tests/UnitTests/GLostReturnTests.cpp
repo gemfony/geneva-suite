@@ -48,6 +48,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -80,6 +81,7 @@
 #include "courtier/consumers/GPeerConsumerT.hpp"
 #include "courtier/transport/GPeerClientT.hpp"
 #include "courtier/transport/GPeerI.hpp"
+#include "geneva/GFaultInjector.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
@@ -615,6 +617,88 @@ TEST_CASE("a swarm takes a start particle that arrives after its iteration", "[o
         CHECK(network.figure("late_returns_dropped") == 0); // parked and taken
         CHECK(swarm.iteration() == 4);
     }
+}
+
+namespace {
+/** @brief Fails evaluations by their number (from 0) */
+class GFailByNumber : public Gem::Geneva::GFaultInjector {
+public:
+    explicit GFailByNumber(std::set<std::size_t> numbers)
+      : numbers_(std::move(numbers)) {
+    }
+    Fault evaluate(const Genome::GGenome & /*item*/, Gem::Hap::GRandomBase & /*gr*/) override {
+        return numbers_.contains(n_.fetch_add(1)) ? Fault::FLAG_ERROR : Fault::NONE;
+    }
+
+private:
+    std::set<std::size_t> numbers_;
+    std::atomic<std::size_t> n_{0};
+};
+
+/** @brief A swarm of two neighborhoods on the network @param n_members Of each @return The swarm */
+std::unique_ptr<OA::GSwarmAlgorithm> networkedSwarm(std::size_t n_members) {
+    auto swarm = std::make_unique<OA::GSwarmAlgorithm>();
+    swarm->settings().n_neighborhoods = 2;
+    swarm->settings().n_neighborhood_members = n_members;
+    swarm->settings().max_iterations = 2;
+    swarm->settings().max_stall_iterations = 0;
+    swarm->settings().report_interval = 0;
+    swarm->settings().submission.overdue_factor = 50.; // see checkpointingEA()
+    // Ends a wait that has no limit, so that the test fails instead of hanging
+    swarm->settings().max_duration = Gem::Common::GHmsDuration{20s};
+    swarm->push_back(GLostReturnSphere().clone());
+    return swarm;
+}
+} // namespace
+
+TEST_CASE("a swarm goes on when a start point drawn anew never returns", "[oa][lostreturn]") {
+    // Seven of ten start points fail, so there is no estimate of the return times; of the seven drawn
+    // anew the first never returns and the others fail again. Guards against a wait without an end.
+    auto const script = std::make_shared<GLossScript>();
+    script->lose(10);
+    Gem::Geneva::GFaultInjectorRegistry::set(
+        std::make_unique<GFailByNumber>(
+            std::set<std::size_t>{0, 1, 2, 3, 4, 5, 6, 11, 12, 13, 14, 15, 16}
+        )
+    );
+    Gem::Common::GScopeExitT const cleared([] { Gem::Geneva::GFaultInjectorRegistry::clear(); });
+    GLossyNetwork const network(script);
+    auto const swarm = networkedSwarm(5);
+    CHECK_NOTHROW(swarm->optimize());
+    CHECK(script->nLost() == 1);
+    CHECK(swarm->iteration() == 2);
+}
+
+TEST_CASE("a swarm does not wait twice for a start point that hangs", "[oa][lostreturn]") {
+    // The start point that does not come back is not drawn anew: its slot takes a copy at once
+    auto const script = std::make_shared<GLossScript>();
+    script->lose(3);
+    GLossyNetwork const network(script);
+    auto const swarm = networkedSwarm(3);
+    CHECK_NOTHROW(swarm->optimize());
+    CHECK(script->nLost() == 1);
+    CHECK(swarm->iteration() == 2);
+    CHECK(swarm->nEvaluations() == 12);
+}
+
+TEST_CASE("an EA that ends early names the parent whose error ended it", "[oa][lostreturn]") {
+    // Parent 0 does not come back in time, parent 1 reports an error, and only that ends the EA
+    auto const script = std::make_shared<GLossScript>();
+    script->lose(0);
+    Gem::Geneva::GFaultInjectorRegistry::set(
+        std::make_unique<GFailByNumber>(std::set<std::size_t>{1})
+    );
+    Gem::Common::GScopeExitT const cleared([] { Gem::Geneva::GFaultInjectorRegistry::clear(); });
+    Fs::path const cp_dir = checkpointDirectory("named");
+    GLossyNetwork const network(script);
+    auto const ea = checkpointingEA(2, cp_dir);
+    ea->settings().checkpoint_interval = 0;
+    CHECK_NOTHROW(ea->optimize());
+    CHECK(script->nLost() == 1);
+    CHECK_THAT(
+        ea->earlyEnd().value_or(""),
+        Catch::Matchers::ContainsSubstring("The individual in slot 1 has no result")
+    );
 }
 
 TEST_CASE("an EA refuses an individual taken out of processing", "[oa][lostreturn]") {

@@ -61,7 +61,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  */
 struct GRandomSearchSettings : GOptimizationAlgorithmSettings {
     std::size_t population_size = 100; ///< The size of the population
-    /// How slow, missing and failed evaluations are treated (it wants every value: all-values)
+    /// How slow, missing and failed evaluations are treated (it waits for every one: all-values)
     Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::allValues();
 
     /**

@@ -520,13 +520,14 @@ namespace {
  * @return The population after each iteration
  */
 std::vector<std::vector<std::vector<double>>> annealWithFailures(
-    std::set<std::size_t> positions,
+    const std::set<std::size_t> &positions,
     std::uint32_t iteration,
     std::uint32_t iterations,
-    std::uint64_t &n_evaluations
+    std::uint64_t &n_evaluations,
+    std::size_t times = 1
 ) {
     namespace OA = Gem::Geneva::OptimizationAlgorithms;
-    auto injector = std::make_unique<GPositionInjector>(std::move(positions), iteration);
+    auto injector = std::make_unique<GPositionInjector>(positions, iteration, times);
     GPositionInjector *const watch = injector.get();
     auto const injected = installedInjector(std::move(injector));
     auto const recorder = std::make_shared<GPopulationRecorder>();
@@ -575,6 +576,108 @@ TEST_CASE("a failed start point of a chain is drawn anew", "[faultinj][oa][gsa][
         CHECK(std::set<std::vector<double>>(start.begin(), start.end()).size() == 5);
         CHECK(n_evaluations == 6 + 1);
     }
+    SECTION("the current point in every round: its slot is filled and the run goes on") {
+        auto const population = annealWithFailures({2}, 0, 2, n_evaluations, /* times = */ 4);
+        // Its slot holds a copy of another evaluated point
+        CHECK(std::ranges::count(population[0], population[0][2]) == 2);
+        CHECK(n_evaluations == 6 + 3 + 3);
+    }
+}
+
+/******************************************************************************/
+namespace {
+/// The key of a particle's velocity in its scratch (GSwarmAlgorithm.cpp)
+constexpr Genome::AuxKey SWARM_VELOCITY = 8;
+
+/** @brief @param particle A particle of a swarm @return Its velocity */
+std::vector<double> velocityOf(const GGenome &particle) {
+    auto const velocity = particle.scratch().metaRecords<double>(SWARM_VELOCITY);
+    return {velocity.begin(), velocity.end()};
+}
+
+/** @brief Fails one evaluation in an iteration and keeps the velocity the particle had in it */
+class GVelocityInjector : public GFaultInjector {
+public:
+    explicit GVelocityInjector(std::uint32_t iteration)
+      : iteration_(iteration) {
+    }
+    Fault evaluate(const GGenome &item, Gem::Hap::GRandomBase & /*gr*/) override {
+        const std::scoped_lock lock(mutex_);
+        if(item.assignedIteration() != iteration_ || not velocity.empty()) {
+            return Fault::NONE;
+        }
+        velocity = velocityOf(item);
+        return Fault::FLAG_ERROR;
+    }
+    std::vector<double> velocity; ///< Of the failed particle; read after the run
+
+private:
+    std::mutex mutex_; ///< Guards velocity during the run
+    std::uint32_t iteration_;
+};
+} // namespace
+
+TEST_CASE("a failed particle of a swarm keeps its velocity", "[faultinj][oa][repair]") {
+    // Guards against a particle that stands still at its personal best after a failure
+    namespace OA = Gem::Geneva::OptimizationAlgorithms;
+    /// A swarm that shows the velocities after its last evaluation
+    class GVelocitySwarm : public OA::GSwarmAlgorithm {
+    public:
+        std::vector<std::vector<double>> velocities;
+
+    protected:
+        Fitness findBests() override {
+            velocities.clear();
+            for(auto const &particle : population()) {
+                velocities.push_back(velocityOf(*particle));
+                CHECK(particle->assignedIteration() == this->iteration());
+            }
+            return OA::GSwarmAlgorithm::findBests();
+        }
+    };
+    auto injector = std::make_unique<GVelocityInjector>(1);
+    const GVelocityInjector *const watch = injector.get();
+    auto const injected = installedInjector(std::move(injector));
+    GVelocitySwarm swarm;
+    swarm.settings().n_neighborhoods = 2;
+    swarm.settings().n_neighborhood_members = 3;
+    swarm.settings().max_iterations = 2;
+    swarm.settings().max_stall_iterations = 0;
+    swarm.settings().report_interval = 0;
+    swarm.push_back(GFISphere().clone());
+    CHECK_NOTHROW(swarm.optimize());
+    REQUIRE_FALSE(watch->velocity.empty());
+    CHECK(std::ranges::contains(swarm.velocities, watch->velocity));
+}
+
+TEST_CASE("a failed start point is filled from an evaluated seed", "[faultinj][oa][repair]") {
+    // Neighborhood 0 holds a seed that arrives evaluated and a start point that fails in every round.
+    // Guards against a neighborhood that starts from the points of another one although it has an
+    // evaluated particle, and against a warning that says it has none.
+    namespace OA = Gem::Geneva::OptimizationAlgorithms;
+    auto const injected =
+        installedInjector(std::make_unique<GPositionInjector>(std::set<std::size_t>{1}, 0, 4));
+    auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    Gem::Common::GScopeExitT const no_targets([] { GEM_LOGGER.resetLogTargets(); });
+    OA::GSwarmAlgorithm swarm;
+    swarm.settings().n_neighborhoods = 2;
+    swarm.settings().n_neighborhood_members = 2;
+    swarm.settings().max_iterations = 1;
+    swarm.settings().report_interval = 0;
+    for(double const x : {0.5, 4., 2., 3.}) {
+        GFISphere point;
+        point.setParameterValues<double>(std::vector<double>{x, 1.});
+        if(x == 0.5) {
+            point.process();
+        }
+        swarm.push_back(point.clone());
+    }
+    CHECK_NOTHROW(swarm.optimize());
+    CHECK(log->messagesWith({"No particle of neighborhood"}).empty());
+    CHECK(std::ranges::count_if(swarm, [](auto const &ind) {
+              return ind->template parameterValues<double>().front() == 0.5;
+          }) == 2);
 }
 
 /******************************************************************************/
@@ -1044,23 +1147,60 @@ TEST_CASE(
     // The EA evaluates 8 individuals in the first iteration and 6 in the second, of which one fails.
     // Guards against a limit on evaluations that the repair of a failed slot passes, or that it
     // makes the run end with an error.
-    const auto evaluations = [](std::uint64_t limit) {
+    const auto evaluations = [](std::uint64_t limit, std::size_t n_failures = 1) {
         const auto like = std::dynamic_pointer_cast<OA::GEvolutionaryAlgorithm>(shortRun("ea", 2));
         REQUIRE(like);
         GRedrawingEA ea;
         ea.settings() = like->settings();
         ea.settings().max_evaluations = limit;
         ea.push_back(GFIFailingSphere().clone());
-        GFIFailingSphere::plan(9, 9, GFIFailingSphere::Failure::EXCEPTION);
+        GFIFailingSphere::plan(9, 8 + n_failures, GFIFailingSphere::Failure::EXCEPTION);
         CHECK_NOTHROW(ea.optimize());
-        CHECK(GFIFailingSphere::failures() == 1);
+        CHECK(GFIFailingSphere::failures() == n_failures);
         CHECK(ea.iteration() == 2);
         CHECK(ea.nEvaluations() == GFIFailingSphere::evaluations());
         return ea.nEvaluations();
     };
-    CHECK(evaluations(0) == 15);  // no limit: the failed individual is drawn anew
-    CHECK(evaluations(15) == 15); // room for exactly that one
-    CHECK(evaluations(14) == 14); // no room: its slot is filled
+    CHECK(evaluations(0) == 15);     // no limit: the failed individual is drawn anew
+    CHECK(evaluations(15) == 15);    // room for exactly that one
+    CHECK(evaluations(14) == 14);    // no room: its slot is filled
+    CHECK(evaluations(15, 2) == 14); // room for one of two: neither is drawn anew
+}
+
+namespace {
+/** @brief An EA that draws a failed individual anew also when it is told that nothing follows */
+class GHeadstrongEA : public OA::GEvolutionaryAlgorithm {
+    void repairSlots_(
+        std::span<std::unique_ptr<GGenome>> items,
+        const Gem::Courtier::GBatchOutcome &outcome,
+        bool /* more_rounds */
+    ) override {
+        for(std::size_t k = 0; k < items.size(); ++k) {
+            if(outcome.slots[k].unresolved()) {
+                items[k]->randomInit(ActivityMode::ADAPTED);
+            }
+        }
+    }
+};
+} // namespace
+
+TEST_CASE(
+    "an algorithm cannot pass the limit on evaluations with a repair",
+    "[faultinj][oa][settle][repair]"
+) {
+    // The limit leaves no room for the redrawn individual. It is not evaluated, so its slot stays
+    // open and the algorithm ends early.
+    const auto like = std::dynamic_pointer_cast<OA::GEvolutionaryAlgorithm>(shortRun("ea", 2));
+    REQUIRE(like);
+    GHeadstrongEA ea;
+    ea.settings() = like->settings();
+    ea.settings().max_evaluations = 14;
+    ea.push_back(GFIFailingSphere().clone());
+    GFIFailingSphere::plan(9, 9, GFIFailingSphere::Failure::EXCEPTION);
+    CHECK_NOTHROW(ea.optimize());
+    CHECK(GFIFailingSphere::evaluations() == 14);
+    CHECK(ea.nEvaluations() == 14);
+    CHECK(ea.earlyEnd().has_value());
 }
 
 /******************************************************************************/
