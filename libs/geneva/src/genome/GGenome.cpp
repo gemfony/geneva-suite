@@ -157,6 +157,7 @@ void GGenome::setGenome(GGenomeData const &g) {
     // store (range-validated). The int / bool channels are not normalized and are stored as-is; a
     // bounded int32 start value is refused outside [lower, upper], as a double one is.
     const auto to_internal = [this]<typename T>(std::vector<T> const &external) {
+        requireFinite_<T>(external, channelLayout<T>(), ActivityMode::ALL);
         std::vector<T> internal(external.size());
         for(std::size_t k = 0; k < external.size(); ++k) {
             internal[k] = externalToInternalChecked<T>(

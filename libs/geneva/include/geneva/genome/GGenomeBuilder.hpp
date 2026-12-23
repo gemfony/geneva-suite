@@ -339,7 +339,7 @@ public:
             "parameter without bounds says it in Genome::Unbounded{.init_range = {lo, hi}}"
         );
         Gem::Common::checkThat(
-            not(lo < ch_->lower.at(first)) && not(ch_->upper.at(first) < hi),
+            ch_->lower.at(first) <= lo && hi <= ch_->upper.at(first), // false for NaN
             "GParameterHandleT::initRange(): the range [",
             lo,
             ", ",

@@ -268,6 +268,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - A parameter is **bounded** (`Genome::Bounds{lo, hi}`) or **unbounded**
   (`Genome::Unbounded{.init_range = {lo, hi}}`). A bounded value folds
   into `[lo, hi)` on every write; an out-of-range **external assignment throws**.
+- **A value that a program writes into a genome is a finite number**: NaN or an infinity is refused by
+  `init()` (when the genome is set), `initRange()`, `setParameterValues()` and `setFpParameterValues()`, also for a
+  parameter without bounds.
+- **`setFpParameterValues()` takes every value of a range**: a double just below the upper bound of a float
+  parameter became the bound as a float and was refused; it is written as the float below the bound.
 - **A start value that the genome cannot hold is warned about**, once per genome structure: a small value
   in a wide range, such as a float 0.01 in `[0, 1e6)`, reads back changed, as the genome holds the
   position in the range (`docs/writing-optimization-problems.md`: make the logarithm the parameter).
