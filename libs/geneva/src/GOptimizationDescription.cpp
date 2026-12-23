@@ -243,13 +243,6 @@ void GOptimizationDescription::addConfiguration(Gem::Common::GParserBuilder &gpb
         std::uint16_t{0},
         [this](std::uint16_t n) { n_random_number_threads_ = n; }
     ) << "The number of threads simultaneously producing random numbers";
-    gpb.registerFileParameter<bool>(
-        "copy_best_individuals_only",
-        true,
-        [this](bool copy) { copy_best_individuals_only_ = copy; }
-    ) << "Indicates whether only the best individuals should be copied when"
-      << '\n'
-      << "switching from one optimization algorithm to the next";
     gpb.registerFileParameter<std::optional<std::string>>(
         "individual",
         std::nullopt,
@@ -473,10 +466,6 @@ const std::optional<std::filesystem::path> &GOptimizationDescription::startIndiv
 
 const std::optional<std::filesystem::path> &GOptimizationDescription::bestIndividualFile() const {
     return best_individual_;
-}
-
-bool GOptimizationDescription::copyBestIndividualsOnly() const {
-    return copy_best_individuals_only_;
 }
 
 bool GOptimizationDescription::recordBestFitness() const {

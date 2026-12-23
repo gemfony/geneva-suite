@@ -226,6 +226,9 @@ struct GEvolutionaryAlgorithmSettings : GParentChildSettings {
  * criteria. A larger iteration archive keeps the best by the first criterion. The individuals trimmed
  * away are forgotten.
  *
+ * In the single-criterion modes both archives take the parents of every iteration; at the end of a
+ * run the global archive is offered the children of the last population as well.
+ *
  * @par Mutation and classic step-size self-adaption (σSA)
  * Each coordinate \f$x_j\f$ of a child is perturbed, with per-group probability \f$p_{\mathrm{ad}}\f$, by
  * an isotropic Gaussian scaled by that parameter's range \f$r\f$, and \f$\sigma\f$ itself self-adapts
@@ -463,6 +466,8 @@ protected:
      * (GMetaEvolutionaryAlgorithm, for a dropped first iteration)
      */
     void updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
+    /** @brief Offers the last population: its Pareto front, or parents and children alike */
+    void offerLastPopulation_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
     /**
      * @brief Adds the iteration's individuals to this iteration's best priority queue; protected as
      * updateGlobalBestsPQ_()

@@ -1716,7 +1716,7 @@ TEST_CASE(
     go.optimize();
 
     // The result is read through getBest...(); the individuals GOptimizer holds after the run are
-    // the last algorithm's bests (copy_best_individuals_only), as many as getBestGlobalIndividuals()
+    // the last algorithm's bests, as many as getBestGlobalIndividuals()
     const auto best = go.getBestGlobalIndividual<GSphereOA>();
     REQUIRE(best);
     CHECK(best->is_processed());
@@ -1860,38 +1860,32 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "GOptimizer returns the best found whatever goes on to the next algorithm",
+    "GOptimizer returns the best found rather than the best of the last population",
     "[oa][goptimizer]"
 ) {
-    // copy_best_individuals_only says which individuals go on to the next algorithm of a chain;
-    // getBestGlobalIndividual(s)() return the bests of the whole run either way, as the algorithm
-    // recorded them, not the last population.
-    for(bool const copy_best_only : {true, false}) {
-        CAPTURE(copy_best_only);
-        std::size_t n_lost = 0; // runs whose last iteration was worse than the best found
-        for(std::size_t run = 0; run < 20; ++run) {
-            GSphereOA const src;
-            Gem::Geneva::GOptimizer go;
-            go.setCopyBestIndividualsOnly(copy_best_only);
-            go.push_back(src.clone());
-            auto const ea = makeCommaEA();
-            ea->setAdaptionConfig(largeFixedStep(src));
-            go.addAlgorithm(ea);
-            // optimize() returns the optimizer itself, so a result is read in the same expression
-            auto const go_bests = go.optimize().getBestGlobalIndividuals<GSphereOA>();
-            auto const ea_bests = ea->getBestGlobalIndividuals<GSphereOA>();
-            REQUIRE(go_bests.size() == ea_bests.size());
-            for(std::size_t i = 0; i < go_bests.size(); ++i) {
-                CHECK(fitnessOf(*go_bests[i]) == fitnessOf(*ea_bests[i]));
-            }
-            CHECK(fitnessOf(*go.getBestGlobalIndividual<GSphereOA>()) == fitnessOf(*ea_bests[0]));
-            if(fitnessOf(*ea->getBestIterationIndividual<GSphereOA>()) > fitnessOf(*ea_bests[0])) {
-                ++n_lost;
-            }
+    // getBestGlobalIndividual(s)() return the bests of the whole run, as the algorithm recorded them
+    std::size_t n_lost = 0; // runs whose last iteration was worse than the best found
+    for(std::size_t run = 0; run < 20; ++run) {
+        GSphereOA const src;
+        Gem::Geneva::GOptimizer go;
+        go.push_back(src.clone());
+        auto const ea = makeCommaEA();
+        ea->setAdaptionConfig(largeFixedStep(src));
+        go.addAlgorithm(ea);
+        // optimize() returns the optimizer itself, so a result is read in the same expression
+        auto const go_bests = go.optimize().getBestGlobalIndividuals<GSphereOA>();
+        auto const ea_bests = ea->getBestGlobalIndividuals<GSphereOA>();
+        REQUIRE(go_bests.size() == ea_bests.size());
+        for(std::size_t i = 0; i < go_bests.size(); ++i) {
+            CHECK(fitnessOf(*go_bests[i]) == fitnessOf(*ea_bests[i]));
         }
-        // The case that tells the two apart occurred (stochastic: in at least one of N runs)
-        CHECK(n_lost > 0);
+        CHECK(fitnessOf(*go.getBestGlobalIndividual<GSphereOA>()) == fitnessOf(*ea_bests[0]));
+        if(fitnessOf(*ea->getBestIterationIndividual<GSphereOA>()) > fitnessOf(*ea_bests[0])) {
+            ++n_lost;
+        }
     }
+    // The case that tells the two apart occurred (stochastic: in at least one of N runs)
+    CHECK(n_lost > 0);
 }
 
 /******************************************************************************/
@@ -1950,43 +1944,37 @@ TEST_CASE(
     "a GOptimizer chain returns the best found by any of its algorithms",
     "[oa][goptimizer]"
 ) {
-    // With copy_best_individuals_only the bests of the first algorithm go on into the second and
-    // into its archive; without it the second algorithm starts from the first one's last
-    // population. In both cases GOptimizer returns the best found by either, not the best of the
-    // second algorithm's last population.
-    for(bool const copy_best_only : {true, false}) {
-        CAPTURE(copy_best_only);
-        for(std::size_t run = 0; run < 20; ++run) {
-            GSphereOA const src;
-            Gem::Geneva::GOptimizer go;
-            go.setCopyBestIndividualsOnly(copy_best_only);
-            go.push_back(src.clone());
-            auto const first = makeCommaEA();
-            auto const second = makeCommaEA();
-            first->setAdaptionConfig(largeFixedStep(src));
-            go.addAlgorithm(first);
-            second->setAdaptionConfig(largeFixedStep(src));
-            go.addAlgorithm(second);
-            go.optimize();
+    // The bests of the first algorithm go on into the second and into its archive, so GOptimizer
+    // returns the best found by either, not the best of the second algorithm's last population.
+    for(std::size_t run = 0; run < 20; ++run) {
+        GSphereOA const src;
+        Gem::Geneva::GOptimizer go;
+        go.push_back(src.clone());
+        auto const first = makeCommaEA();
+        auto const second = makeCommaEA();
+        first->setAdaptionConfig(largeFixedStep(src));
+        go.addAlgorithm(first);
+        second->setAdaptionConfig(largeFixedStep(src));
+        go.addAlgorithm(second);
+        go.optimize();
 
-            double const best_found = std::min(
-                fitnessOf(*first->getBestGlobalIndividual<GSphereOA>()),
-                fitnessOf(*second->getBestGlobalIndividual<GSphereOA>())
-            );
-            CHECK(fitnessOf(*go.getBestGlobalIndividual<GSphereOA>()) == best_found);
-            auto const go_bests = go.getBestGlobalIndividuals<GSphereOA>();
-            REQUIRE(not go_bests.empty());
-            CHECK(fitnessOf(*go_bests[0]) == best_found);
-            CHECK(std::ranges::is_sorted(go_bests, {}, [](auto const &ind) {
-                return fitnessOf(*ind);
-            }));
-            // An individual that went on to the second algorithm is in both archives, but is
-            // returned once (regression: with the setting false the merge returned it twice)
-            std::set<std::vector<double>> seen;
-            for(auto const &ind : go_bests) {
-                auto const values = ind->parameterValues<double>();
-                CHECK(seen.insert(values).second);
-            }
+        double const best_found = std::min(
+            fitnessOf(*first->getBestGlobalIndividual<GSphereOA>()),
+            fitnessOf(*second->getBestGlobalIndividual<GSphereOA>())
+        );
+        CHECK(fitnessOf(*go.getBestGlobalIndividual<GSphereOA>()) == best_found);
+        auto const go_bests = go.getBestGlobalIndividuals<GSphereOA>();
+        REQUIRE(not go_bests.empty());
+        CHECK(fitnessOf(*go_bests[0]) == best_found);
+        CHECK(std::ranges::is_sorted(go_bests, {}, [](auto const &ind) {
+            return fitnessOf(*ind);
+        }));
+        // An individual that went on to the second algorithm is in both archives, but is
+        // returned once
+        std::set<std::vector<double>> seen;
+        for(auto const &ind : go_bests) {
+            auto const values = ind->parameterValues<double>();
+            CHECK(seen.insert(values).second);
         }
     }
 }
@@ -7633,7 +7621,7 @@ TEST_CASE(
 
 /******************************************************************************/
 
-TEST_CASE("GOptimizer reports its monitors and what it carries over", "[oa][goptimizer]") {
+TEST_CASE("GOptimizer reports its monitors", "[oa][goptimizer]") {
     // The getters of GOptimizer's monitors follow registerMonitor() and resetMonitors().
     Gem::Geneva::GOptimizer go;
     CHECK_FALSE(go.hasMonitors());
@@ -7641,11 +7629,6 @@ TEST_CASE("GOptimizer reports its monitors and what it carries over", "[oa][gopt
     CHECK(go.hasMonitors());
     go.resetMonitors();
     CHECK_FALSE(go.hasMonitors());
-
-    go.setCopyBestIndividualsOnly(true);
-    CHECK(go.copyBestIndividualsOnly());
-    go.setCopyBestIndividualsOnly(false);
-    CHECK_FALSE(go.copyBestIndividualsOnly());
 }
 
 /******************************************************************************/
