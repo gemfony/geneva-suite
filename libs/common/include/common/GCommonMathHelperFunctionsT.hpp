@@ -677,27 +677,25 @@ auto getRegressionParameters(const std::vector<std::tuple<fp_type, fp_type>> &da
         "; a line needs at least two different x values"
     );
 
-    auto a = fp_type(0);
-    auto b = fp_type(0);
     auto const n = fp_type(data_points.size());
+    auto const [sum_x, sum_y] = sumTupleVec(data_points);
+    const fp_type mean_x = sum_x / n;
+    const fp_type mean_y = sum_y / n;
 
-    std::tuple<fp_type, fp_type> sum_xy = sumTupleVec(data_points);
-    fp_type sum_x = std::get<0>(sum_xy);
-    fp_type sum_y = std::get<1>(sum_xy);
+    // The fit is made around the means: for x values far from 0 against their spread (a time stamp) the
+    // sums over the points themselves are so large that their differences are lost in rounding
+    std::vector<std::tuple<fp_type, fp_type>> centred;
+    centred.reserve(data_points.size());
+    for(const auto &[x, y] : data_points) {
+        centred.emplace_back(x - mean_x, y - mean_y);
+    }
+    const fp_type spread_x = std::get<0>(squareSumTupleVec(centred));
+    const fp_type b = productSumTupleVec(centred) / spread_x;
+    const fp_type a = mean_y - (b * mean_x);
 
-    std::tuple<fp_type, fp_type> sq_sum_xy = squareSumTupleVec(data_points);
-    fp_type sq_sum_x = std::get<0>(sq_sum_xy);
-
-    fp_type prod_sum_xy = productSumTupleVec(data_points);
-
-    const fp_type denom = (n * sq_sum_x) - (sum_x * sum_x);
-    a = (sum_y * sq_sum_x - sum_x * prod_sum_xy) / denom;
-    b = (n * prod_sum_xy - sum_x * sum_y) / denom;
-
-    fp_type dev = squareDeviation(data_points, a, b);
-
-    fp_type sigma_a = std::sqrt(dev / (n - fp_type(2.))) * std::sqrt(sq_sum_x / denom);
-    fp_type sigma_b = std::sqrt(dev / (n - fp_type(2.))) * std::sqrt(n / denom);
+    const fp_type sigma = std::sqrt(squareDeviation(centred, fp_type(0.), b) / (n - fp_type(2.)));
+    const fp_type sigma_a = sigma * std::sqrt((fp_type(1.) / n) + (mean_x * mean_x / spread_x));
+    const fp_type sigma_b = sigma / std::sqrt(spread_x);
 
     return std::tuple<fp_type, fp_type, fp_type, fp_type>{a, sigma_a, b, sigma_b};
 }

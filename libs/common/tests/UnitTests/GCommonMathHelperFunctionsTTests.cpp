@@ -928,6 +928,36 @@ TEST_CASE(
 }
 
 TEST_CASE(
+    "getRegressionParameters: the line does not depend on how far from 0 the points lie",
+    "[common][math][getRegressionParameters]"
+) {
+    // Slope 2 and the same scatter at every offset; 1.7e9 is a Unix time. Guards against differences of
+    // sums of squares, in which the spread of such x values is lost: the slope came out as -0.1 there,
+    // its error as NaN.
+    auto const line_at = [](double offset) {
+        std::vector<std::tuple<double, double>> pts;
+        pts.reserve(20);
+        for(int i = 0; i < 20; ++i) {
+            pts.emplace_back(offset + i, (2. * i) + (i % 2 == 0 ? 0.25 : -0.25));
+        }
+        return Gem::Common::getRegressionParameters(pts);
+    };
+    auto const [a_0, sa_0, b_0, sb_0] = line_at(0.);
+    CHECK(b_0 == Approx(2.).margin(0.01));
+    // The errors of the textbook formulas at offset 0: sigma = sqrt(dev / 18), Sxx = 665
+    CHECK(sb_0 == Approx(0.262531 / std::sqrt(665.)).epsilon(1e-3));
+    CHECK(sa_0 == Approx(0.262531 * std::sqrt(2470. / (20. * 665.))).epsilon(1e-3));
+    for(double const offset : {1e6, 1e8, 1.7e9, -1.7e9}) {
+        CAPTURE(offset);
+        auto const [a, sa, b, sb] = line_at(offset);
+        CHECK(b == Approx(b_0).epsilon(1e-6));
+        CHECK(sb == Approx(sb_0).epsilon(1e-6));
+        CHECK(a + (b * offset) == Approx(a_0).margin(1e-4));
+        CHECK(sa == Approx(sb_0 * std::abs(offset)).epsilon(1e-3));
+    }
+}
+
+TEST_CASE(
     "getRegressionParameters: points that share one x are refused",
     "[common][math][getRegressionParameters]"
 ) {

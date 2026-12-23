@@ -1913,6 +1913,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `checkRoundTrips()` before and after each copy, clone, load, assignment and round trip; copy and
   original must give the same result. It finds a member kept outside the compared ones (a cache)
   that a load forgot to renew, as `GFactoryT::load()` once kept its parse cache.
+- **common: `getRegressionParameters()` fits around the means of the points.** For x values far from 0
+  against their spread, such as time stamps, slope and errors were lost in rounding.
 - **common: the range checks refuse NaN.** NaN lies in no range: `checkRangeCompliance()` returns
   `false` for it, `checkValueRange()` throws (also in its warn-only mode, so a NaN is never
   returned as a valid value) and `enforceRangeConstraint()` throws instead of keeping it. Before,
