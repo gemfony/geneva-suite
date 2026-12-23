@@ -1492,6 +1492,36 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   the newest of tied worst vertices is reflected next and an old best stays the best (Lagarias et al.
   1998); the lower index decided before. The crowding distance and the order by it keep members of
   equal value in their order, so the ranking no longer depends on the library's sort.
+- **The steps of the conjugate gradient descent no longer depend on the scale of the function value**
+  (behaviour change): a run on `s * f` or with another unit of a parameter and its range takes the same
+  path. `step_size` is what its description says, the largest change of a parameter in the first step in per
+  mill of its range (it was multiplied with the gradient, so that a function with values around 0.03 hardly
+  moved); later line searches start from the length that promises the change of the step before, L-BFGS
+  from length 1. After a search without a step
+  the descent begins anew with steepest descent and that first step. L-BFGS keeps its history of up to
+  `lbfgs_memory` pairs (it dropped it every n-th iteration, n the number of parameters). `GLineSearch` takes the lowest
+  trial that satisfies the Armijo condition instead of the longest, goes on with longer lengths while the
+  longest is the best, and evaluates one trial more at the minimum of a parabola; in `GLineSearchOptions`,
+  `alpha_init` is the expected length (it was the largest), `backtrack` is 0.25 (0.5) and `alpha_max`
+  is new. On 13 quadratic and Rosenbrock functions of 2 to 30 parameters, Polak-Ribiere+ comes within
+  1 % of the range of the minimum after a median of 25 to 2576 evaluations; before, it did not arrive
+  within 200 (n + 5) evaluations on 7 of them. *Migration*: a `step_size` that made up for the scale
+  of a function can go back to the default.
+- **The conjugate gradient descent treats bounds as bounds** (behaviour change): a trial step stops at the
+  bound of a parameter (it was folded back into the range, to an unrelated point); a parameter that is
+  at its bound and would descend out of its range is held for the iteration, so that it does not dictate
+  the steps of the others (projected gradient, after Bertsekas 1982); a difference quotient near a
+  bound is taken inside the range (a folded probe gave it the wrong size or sign). A probe in an invalid
+  region (worst case or infinite value) holds its parameter as well; it ended `optimize()` with an
+  exception. A parameter without bounds is not limited to one width of its start range per step. A run
+  that stays inside its bounds is unchanged. The limits of a parameter in the normalized coordinate
+  come from the new `internalFpLimits()` (`geneva/GenevaHelperFunctions.hpp`), for the error estimation too.
+- **What the conjugate gradient descent is for**: smooth functions. It can end earlier and at a worse
+  point than in 2.0.0-beta1 on others, since it no longer jumps about with steps the size of the gradient:
+  with noise in the value `finite_step` must be large enough for the change of the function over a probe to
+  exceed the noise (the default, a millionth of the range, is for noise-free functions); at kinks
+  (absolute values, maxima) use Nelder-Mead (`nm`); a constraint that ties several parameters together
+  stops the descent where it meets it. Steepest descent stays slow on badly conditioned functions.
 - **SPSO 2011 follows its specification in two rules** (behaviour change): the first velocity is drawn
   from U(min - x, max - x) (Clerc, equation 3.4; it was SPSO 2006's half-diff rule) and the trial point
   lies at the uniform radius U(0, r) of the specification's default (it was U(0,1)^(1/n) r, which

@@ -40,6 +40,7 @@
 SET ( _GENEVA_DOCPROGRAMS
 	noisy_parabola_scan  # the scanned landscape + the search drawn on top of it (2 figures)
 	algorithm_search_paths  # each algorithm on a function that suits it, its search drawn (9 figures)
+	local_search_steps  # the steps of cgd and nm: paths, a line search, the worked examples (3 figures)
 	parameter_errors_2d  # a fit's errors around its best point: HESSE ellipse, contour, MINOS (1 figure)
 	benchmark_function_plots  # the benchmark functions of the manual's appendix (16 figures)
 )
@@ -70,7 +71,8 @@ ENDFOREACH ()
 
 # Every figure the programs write shows each text once, and a figure of one pad has one title
 # (CheckFigureTitles.cmake): read after the programs have written them.
-SET ( _GENEVA_DOCPROGRAM_FIGURES noisy-parabola-scan noisy-parabola-progress parameter-errors-2d )
+SET ( _GENEVA_DOCPROGRAM_FIGURES noisy-parabola-scan noisy-parabola-progress parameter-errors-2d
+	cgd-valley line-search nm-valley )
 FOREACH ( _algorithm ea sepcma gsa swarm spso2011 acor cgd nm ps )
 	LIST ( APPEND _GENEVA_DOCPROGRAM_FIGURES search-${_algorithm} )
 ENDFOREACH ()
