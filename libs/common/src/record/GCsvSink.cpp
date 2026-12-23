@@ -194,6 +194,23 @@ std::string csvField(std::string_view text) {
 
 /******************************************************************************/
 /**
+ * The next row of a CSV text (RFC 4180), as a GCsvSink writes it: a line, or several lines where a
+ * quoted field holds a line break. The header line is a row like any other.
+ *
+ * @param in The text, at the beginning of a row
+ * @return The row's fields, unquoted; none at the end of the text, and for a last row that ends
+ *         before its line break (a row cut by a crash)
+ */
+std::optional<std::vector<std::string>> readCsvRow(std::istream &in) {
+    std::string record;
+    if(not readCsvRecord(in, record)) {
+        return std::nullopt;
+    }
+    return fieldsOf(record);
+}
+
+/******************************************************************************/
+/**
  * A time stamp in the form TIME_STAMP_FIELD writes it, ISO 8601 in UTC
  * ("2026-11-21T22:15:03.123456789Z", the fraction of a second as long as the clock's precision):
  * through std::chrono::parse where the standard library has it (__cpp_lib_chrono 201907), else
@@ -304,12 +321,10 @@ GCsvSink::readRows(std::filesystem::path const &file, std::vector<GColumn> const
     if(not hasHeader(in, columns)) {
         return std::nullopt;
     }
-    std::string line;
     std::vector<std::vector<std::string>> rows;
-    while(readCsvRecord(in, line)) {
-        std::vector<std::string> fields = fieldsOf(line);
-        if(fields.size() == columns.size()) {
-            rows.push_back(std::move(fields));
+    while(auto fields = readCsvRow(in)) {
+        if(fields->size() == columns.size()) {
+            rows.push_back(std::move(*fields));
         }
     }
     return rows;

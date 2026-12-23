@@ -75,6 +75,7 @@
 #include "geneva/oa/GMetaOptimizationMonitor.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
 #include "geneva/testing/GIndividualTests.hpp"
+#include "weft/testing/GDecimalCommaLocale.hpp"
 
 #include "GOptimizationAlgorithmBaseTestAccess.hpp"
 
@@ -862,6 +863,78 @@ TEST_CASE(
     auto const started = std::chrono::steady_clock::now();
     CHECK_THROWS_WITH(umbrella->process(), ContainsSubstring("the time limit of 1 s was reached"));
     CHECK(std::chrono::steady_clock::now() - started < std::chrono::seconds(20));
+}
+
+/******************************************************************************/
+
+namespace {
+
+/**
+ * @brief The fitness a process umbrella reads from a run that records @p csv
+ * @param csv The content of records/best_fitness.csv
+ * @return The fitness
+ * @throws GException if the umbrella refuses the file
+ */
+double fitnessRecordedAs(std::string const &csv) {
+    Gem::Common::GRunDirectory const dir(Fs::temp_directory_path(), "geneva-meta-recorded");
+    writeFile(dir.path() / "recorded.csv", csv);
+    auto factory = programFactory(
+        dir.path(),
+        "mkdir -p records\ncp " + (dir.path() / "recorded.csv").string() +
+            " records/best_fitness.csv\n"
+    );
+    auto const umbrella = factory->get_as<Individuals::GMetaOptimizerProgramIndividual>();
+    umbrella->process();
+    return umbrella->rawFitness(0);
+}
+
+} // namespace
+
+TEST_CASE(
+    "Meta-optimizer process mode: the recorded best fitness is read as the recorder wrote it",
+    "[geneva][meta]"
+) {
+    SECTION("the last row of rank 0 counts") {
+        CHECK(fitnessRecordedAs("rank,global_best\n0,3.5\n1,7\n0,2.5\n1,6\n") == 2.5);
+    }
+    SECTION("a value below the smallest normal number, as of a run that ended almost at 0") {
+        CHECK(fitnessRecordedAs("rank,global_best\n0,1e-310\n") == 1e-310);
+    }
+    SECTION("a last row cut before its line break does not count: its number may be cut, too") {
+        CHECK(fitnessRecordedAs("rank,global_best\n0,2.5\n0,1") == 2.5);
+        CHECK_THROWS_WITH(
+            fitnessRecordedAs("rank,global_best\n0,1"),
+            ContainsSubstring("best_fitness.csv") && ContainsSubstring("holds no row of rank 0")
+        );
+    }
+    SECTION("a comma inside a quoted text does not separate fields") {
+        CHECK(fitnessRecordedAs("algorithm,rank,global_best\n\"EA, tuned\",0,2.5\n") == 2.5);
+    }
+    SECTION("a field that is no number is refused with the file and the field") {
+        CHECK_THROWS_WITH(
+            fitnessRecordedAs("rank,global_best\n0,2.5x\n"),
+            ContainsSubstring("best_fitness.csv") && ContainsSubstring("\"2.5x\"")
+        );
+    }
+    SECTION("a file without the two columns is refused") {
+        CHECK_THROWS_WITH(
+            fitnessRecordedAs("rank,fitness\n0,2.5\n"),
+            ContainsSubstring("has no columns rank and global_best")
+        );
+    }
+}
+
+// Hidden: it needs a C locale the host may lack, so it runs as a CTest entry of its own, which
+// shows as not run where none is installed
+TEST_CASE(
+    "Meta-optimizer process mode: the recorded best fitness does not follow LC_NUMERIC",
+    "[.meta-c-locale]"
+) {
+    Gem::Weft::Testing::GDecimalCommaLocale const comma;
+    if(not comma.cLocaleHasDecimalComma()) {
+        SKIP("no locale with a decimal comma is installed for LC_NUMERIC");
+    }
+    CHECK(fitnessRecordedAs("rank,global_best\n0,2.5\n") == 2.5);
 }
 
 /******************************************************************************/

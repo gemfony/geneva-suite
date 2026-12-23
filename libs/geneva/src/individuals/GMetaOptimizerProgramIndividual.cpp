@@ -40,6 +40,7 @@
 #include <span>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -49,10 +50,12 @@
 // Geneva header files go here
 #include "common/GChecks.hpp"
 #include "common/GCommonHelperFunctions.hpp"
+#include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp"
 #include "common/GFileExchangeRun.hpp"
 #include "common/GJsonIO.hpp"
 #include "common/GStopRequest.hpp"
+#include "common/record/GCsvSink.hpp"
 #include "geneva/individuals/GMetaKnobs.hpp"
 
 namespace Gem::Geneva::Individuals {
@@ -108,36 +111,38 @@ OA::GMetaBudget budgetOf(Json::object const &t) {
     return budget;
 }
 
+/** @brief The stream a run records its best fitness in, relative to its directory */
+constexpr std::string_view RECORDED_FITNESS = "records/best_fitness.csv";
+
 /**
  * @brief The best fitness in records/best_fitness.csv: the last row of rank 0, column global_best
  * @param csv The file's content @param dir The run directory, for messages
  */
 double bestFitnessOf(std::string const &csv, std::filesystem::path const &dir) {
+    std::string const file = (dir / RECORDED_FITNESS).string();
     std::istringstream in(csv);
-    std::string line;
-    std::getline(in, line);
-    auto const header = Gem::Common::splitFields(line, ",");
+    auto const header = Gem::Common::Record::readCsvRow(in).value_or(std::vector<std::string>{});
     auto const rank = std::ranges::find(header, "rank") - header.begin();
     auto const best = std::ranges::find(header, "global_best") - header.begin();
     checkThat(
         rank < std::ssize(header) and best < std::ssize(header),
-        "records/best_fitness.csv of the run in ",
-        dir.string(),
+        file,
         " has no columns rank and global_best"
     );
     std::optional<double> found;
-    while(std::getline(in, line)) {
-        auto const fields = Gem::Common::splitFields(line, ",");
-        if(fields.size() == header.size() and fields[rank] == "0") {
-            found = std::stod(fields[best]);
+    while(auto const fields = Gem::Common::Record::readCsvRow(in)) {
+        if(fields->size() == header.size() and (*fields)[rank] == "0") {
+            found = Gem::Common::parseWhole<double>((*fields)[best]);
+            checkThat(
+                found.has_value(),
+                file,
+                " has a global_best that is no number: \"",
+                (*fields)[best],
+                "\""
+            );
         }
     }
-    checkThat(
-        found.has_value(),
-        "records/best_fitness.csv of the run in ",
-        dir.string(),
-        " holds no row of rank 0"
-    );
+    checkThat(found.has_value(), file, " holds no row of rank 0");
     return found.value(); // checked above
 }
 
@@ -346,7 +351,7 @@ std::vector<double> GMetaOptimizerProgramIndividual::evaluate() const {
         spec.link_from = std::string(dir->as_string());
     }
     spec.inputs = this->configFiles(this->assignedIteration());
-    spec.result = std::filesystem::path("records") / "best_fitness.csv";
+    spec.result = RECORDED_FITNESS;
     spec.run_inside = true;
     spec.limits.end_on_stop_request = true;
     spec.limits.time_limit = this->subRunTimeLimit(this->assignedIteration());

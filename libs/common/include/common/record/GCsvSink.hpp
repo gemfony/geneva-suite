@@ -95,6 +95,9 @@ protected:
 /** @brief A field as RFC 4180 has it, quoted where it needs to be; also for other CSV writers */
 [[nodiscard]] std::string csvField(std::string_view text);
 
+/** @brief Reads the fields of the next row of a CSV text; none at its end and for a row cut short */
+[[nodiscard]] std::optional<std::vector<std::string>> readCsvRow(std::istream &in);
+
 /** @brief Reads a time stamp in the form a GCsvSink writes it */
 [[nodiscard]] std::optional<GTimeStamp> parseTimeStamp(std::string_view text);
 

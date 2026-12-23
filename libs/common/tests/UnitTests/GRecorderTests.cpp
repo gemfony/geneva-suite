@@ -634,6 +634,21 @@ TEST_CASE(
     CHECK(none.value().empty());
 }
 
+TEST_CASE("readCsvRow() reads a CSV text row by row with its header", "[common][record]") {
+    using row_type = std::vector<std::string>;
+    std::istringstream in("n,\"a, b\"\n1,\"two\nlines\"\n\n2,cut");
+    CHECK(readCsvRow(in) == row_type{"n", "a, b"});
+    CHECK(readCsvRow(in) == row_type{"1", "two\nlines"});
+    CHECK(readCsvRow(in) == row_type{""}); // an empty line is a row of one empty field
+    CHECK_FALSE(readCsvRow(in));           // cut before its line break
+    CHECK_FALSE(readCsvRow(in));
+
+    std::istringstream open("1,\"never closed\n2,x\n");
+    CHECK_FALSE(readCsvRow(open));
+    std::istringstream empty;
+    CHECK_FALSE(readCsvRow(empty));
+}
+
 TEST_CASE(
     "GCsvSink::readValues() reads back every value the sink writes in each column type",
     "[common][record]"

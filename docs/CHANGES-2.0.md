@@ -2659,6 +2659,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   field that is no value of its column's type is left out. `asNumber(GValue)` gives a value as a
   number: a bool as 1 or 0, a text as 0, a time stamp as the seconds since the epoch. The plot
   sink reads the earlier rows of a resumed stream through both. `readRows()` stays.
+  `readCsvRow(std::istream &)` reads any CSV text row by row, by the same rules.
+- **The meta-optimizer's process mode reads the recorded best fitness as the recorder wrote it**, through
+  `readCsvRow()`: also with a decimal comma in the program's locale, for a value close to 0 such as
+  1e-310 (its evaluation failed) and with a comma in a quoted text. A last row cut before its line
+  break no longer counts, and a field that is no number is refused with the file's name.
 - **A refused setting names its key, its value and its rule.** The `check()` of every algorithm's
   settings and of the genome's settings says `<key> is <value>; it must be <rule>` (`n_ants is 0;
   it must be at least 1`, `neighborhoods.count is 0; ...`); the messages that named an internal word
