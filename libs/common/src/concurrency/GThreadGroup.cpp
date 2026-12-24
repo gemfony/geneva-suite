@@ -65,13 +65,17 @@ namespace Gem::Common::Concurrency {
  * A std::jthread without a thread (default constructed, joined or moved from) is silently ignored.
  * The insertion is serialised by the group's mutex.
  *
- * @param thrd The thread, owned by the group from then on
+ * The room is made first, and the thread moves only then: destroyed on the way out of a failed call, it
+ * would be joined, and this call would hang if it waits for its caller.
+ *
+ * @param thrd The thread, owned by the group from then on; if the call throws, it stays as it is
  */
-void GThreadGroup::add_thread(std::jthread thrd) {
+void GThreadGroup::add_thread(std::jthread &&thrd) {
     if(thrd.joinable()) {
-        auto owned = std::make_unique<std::jthread>(std::move(thrd));
+        auto room = std::make_unique<std::jthread>();
         std::scoped_lock const guard(mutex_);
-        threads_.push_back(std::move(owned));
+        threads_.push_back(std::move(room));
+        *threads_.back() = std::move(thrd); // does not throw
     }
 }
 

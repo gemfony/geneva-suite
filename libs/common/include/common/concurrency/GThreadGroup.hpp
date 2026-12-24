@@ -107,9 +107,10 @@ public:
     /*************************************************************************/
 
     /**
-     * @brief Hands an already created thread over to the group
+     * @brief Hands an already created thread over to the group. If the call throws (no memory), the
+     * thread stays with the caller
      */
-    void add_thread(std::jthread thrd);
+    void add_thread(std::jthread &&thrd);
 
     /** @brief Requests all threads to join */
     void join_all();

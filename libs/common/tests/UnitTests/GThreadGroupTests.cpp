@@ -45,6 +45,7 @@
 #include <memory>
 #include <new>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "common/GExceptions.hpp"
@@ -254,6 +255,45 @@ TEST_CASE(
     g.join_all();
     CHECK(started.load());
     CHECK(g.size() == 5);
+}
+
+TEST_CASE(
+    "GThreadGroup::add_thread leaves the thread to its caller when the group cannot take it",
+    "[common][thread-group]"
+) {
+    // Guards against a call that hangs: a thread destroyed on the way out of a failed call is joined,
+    // here one that waits for its caller. It gives up after 5 s, so that a red ends.
+    for(std::size_t const failing :
+        {1UZ, 2UZ}) { // each allocation of the call: the handle, the growth
+        INFO("allocation " << failing << " fails");
+        GThreadGroup g;
+        for(int i = 0; i < 4; ++i) { // four handles fill a capacity of four
+            g.create_thread([] {});
+        }
+        std::atomic<bool> released{false};
+        std::jthread waiting([&released] {
+            auto const deadline = std::chrono::steady_clock::now() + 5s;
+            while(not released.load() && std::chrono::steady_clock::now() < deadline) {
+                std::this_thread::sleep_for(1ms);
+            }
+        });
+
+        auto const start = std::chrono::steady_clock::now();
+        setAllocationControl(GAllocationControl{.counting = true, .failing = failing});
+        CHECK_THROWS_AS(g.add_thread(std::move(waiting)), std::bad_alloc);
+        setAllocationControl(GAllocationControl{});
+        CHECK(std::chrono::steady_clock::now() - start < 2s);
+        // NOLINTNEXTLINE(bugprone-use-after-move): the failed call did not take the thread
+        CHECK(waiting.joinable());
+        CHECK(g.size() == 4);
+
+        // The caller releases the thread, and the group takes it when there is room
+        released.store(true);
+        // NOLINTNEXTLINE(bugprone-use-after-move): see above
+        g.add_thread(std::move(waiting));
+        CHECK(g.size() == 5);
+        g.join_all();
+    }
 }
 
 // ---------------------------------------------------------------------------
