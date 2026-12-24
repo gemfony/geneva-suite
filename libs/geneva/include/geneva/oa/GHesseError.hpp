@@ -125,8 +125,12 @@ enum class MinosStatus : std::uint8_t {
     NOT_COMPUTED = 0, ///< not asked for, or no covariance to start from
     CROSSED = 1,      ///< the profile crosses its level: the bound (the point) is valid
     AT_LIMIT = 2, ///< a range ends before the crossing: the bound (the point) is at the range's end
-    NOT_BRACKETED = 3, ///< the profile does not reach its level within the search
-    NOT_CONVERGED = 4  ///< a point of the profile could not be re-minimised to its tolerance
+    /**
+     * the profile does not reach its level within the search, or the objective has no value (an
+     * invalid candidate, the worst case, an infinity or NaN) before it does
+     */
+    NOT_BRACKETED = 3,
+    NOT_CONVERGED = 4 ///< a point of the profile could not be re-minimised to its tolerance
 };
 
 /** @brief The names of the MINOS states, as a result file holds them */
@@ -237,7 +241,8 @@ struct GHesseErrorResult {
     /**
      * @brief Per-parameter one-sigma errors. With full_covariance these are the profiled errors
      * sqrt(UP * 2 * (H^-1)_jj); otherwise the parameter-fixed parabolic errors sqrt(2 * UP / H_jj),
-     * which ignore correlations. An entry is 0 for a parameter with non-positive curvature.
+     * which ignore correlations. An entry is 0 for a parameter with non-positive curvature, or
+     * whose curvature could not be measured (problem names it).
      */
     std::vector<double> parameter_errors;
     /** @brief The covariance matrix V = 2 * UP * H^-1 (only filled when full_covariance succeeded). */
@@ -255,7 +260,9 @@ struct GHesseErrorResult {
     bool condition_from_eigenvalues = false;
     /**
      * @brief Why the covariance (or the whole estimate) is not valid, in words: a Hessian that is
-     * not positive definite (a saddle) or singular (a flat direction); empty if nothing is wrong
+     * not positive definite (a saddle) or singular (a flat direction), or a parameter or a pair whose
+     * curvature could not be measured since the objective has no valid value beside the point; empty if
+     * nothing is wrong. A parameter without any curvature is named
      */
     std::string problem;
     /**

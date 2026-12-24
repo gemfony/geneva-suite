@@ -487,6 +487,14 @@ private:
     virtual Gem::Courtier::GBatchOutcome
     evaluatePopulationRange_(std::size_t start, std::size_t end);
 
+    /**
+     * @brief Evaluates the due individuals of a range in this thread (setInlineEvaluation()). A failed
+     * evaluation throws, which fails the individual whose processing nests this EA; only the error of a
+     * start parent that was filled in at random is written into the outcome, since that parent is drawn anew.
+     * @param start The first position of the range @param outcome The outcome of the range
+     */
+    void evaluateInline_(std::size_t start, Gem::Courtier::GBatchOutcome &outcome);
+
     /** @brief Choose new parents, based on the selection scheme set by the user (then drive the controller). */
     void selectBest_() override;
 

@@ -44,6 +44,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <memory>
 #include <string>
 #include <utility>
@@ -380,6 +381,7 @@ TEST_CASE(
         refused(S{}, [](S &s) { s.archive_size = 1; }, "archive_size is 1; it must be at least 2");
         refused(S{}, [](S &s) { s.n_ants = 0; }, "n_ants is 0; it must be at least 1");
         refused(S{}, [](S &s) { s.q = 0.; }, "q is 0; it must be > 0");
+        refused(S{}, [](S &s) { s.q = 1e-165; }, "q is 1e-165; it must be at least 1e-150");
         refused(S{}, [](S &s) { s.xi = -1.; }, "xi is -1; it must be > 0");
     }
     SECTION("conjugate gradient descent") {
@@ -471,8 +473,14 @@ TEST_CASE(
             "cooling_timescale is 0.5; it must be >= 1"
         );
     }
-    SECTION("Nelder-Mead") {
+    SECTION("Nelder-Mead, and the threshold of every algorithm") {
         using S = OA::GNelderMeadSettings;
+        // Guards against a run that ends after its second iteration, as if a threshold were reached
+        refused(
+            S{},
+            [](S &s) { s.quality_threshold = std::numeric_limits<double>::quiet_NaN(); },
+            "quality_threshold is not a number (NaN)"
+        );
         refused(S{}, [](S &s) { s.alpha = 0.; }, "alpha is 0; it must be > 0");
         refused(S{}, [](S &s) { s.gamma = 1.; }, "gamma is 1; it must be > 1");
         refused(S{}, [](S &s) { s.rho = 1.; }, "rho is 1; it must lie in ]0, 1[");

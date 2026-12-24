@@ -1220,7 +1220,8 @@ void setSettingValue(settings_type &settings, std::string_view key, double value
                 checkThat(
                     std::trunc(value) == value and
                         value >= static_cast<double>(std::numeric_limits<member_type>::lowest()) and
-                        value <= static_cast<double>(std::numeric_limits<member_type>::max()),
+                        // One above the largest value: that one itself rounds up as a double in 64 bits
+                        value < std::ldexp(1., std::numeric_limits<member_type>::digits),
                     "The setting ",
                     k,
                     " takes a whole number of its range, not ",

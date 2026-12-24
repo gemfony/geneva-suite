@@ -58,6 +58,7 @@
 #include "weft/GPolymorphicRegistryT.hpp"
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -173,6 +174,12 @@ void GOptimizationAlgorithmSettings::check() const {
         "; it must be 0 (no limit) or at least min_duration (",
         min_duration,
         ")"
+    );
+    checkThat(
+        not quality_threshold.has_value() || not std::isnan(*quality_threshold),
+        "quality_threshold is not a number (NaN), which no fitness reaches; without a threshold it "
+        "is not "
+        "set (null in the configuration file)"
     );
     checkThat(
         not checkpoint_base_name.empty(),
@@ -1502,20 +1509,24 @@ void GOptimizationAlgorithmBase::fillSlotKeepingScratch_(
 void GOptimizationAlgorithmBase::redrawSlots_(
     std::span<std::unique_ptr<Genome::GGenome>> items,
     const Gem::Courtier::GBatchOutcome &outcome,
-    std::optional<Gem::Courtier::SlotState> only
+    const std::function<bool(std::size_t)> &only
 ) const {
     std::size_t n_drawn = 0;
-    for(auto const &[item, slot] : std::views::zip(items, outcome.slots)) {
-        if(slot.unresolved() && slot.state == only.value_or(slot.state) &&
-           item->randomInit(ActivityMode::ADAPTED)) {
+    for(std::size_t k = 0; k < items.size(); ++k) {
+        if(outcome.slots[k].unresolved() && (not only || only(k)) &&
+           items[k]->randomInit(ActivityMode::ADAPTED)) {
             ++n_drawn;
         }
     }
     if(n_drawn == 0) {
         return;
     }
-    GEM_LOGGER << n_drawn << " of " << items.size() << " start points of the algorithm "
-               << this->algorithmMnemonic() << " have no result; they are drawn anew" << '\n'
+    GEM_LOGGER << n_drawn << " start points among the " << items.size()
+               << " individuals of a submission of " << this->algorithmMnemonic()
+               << " have no result; they are drawn anew and evaluated in the same iteration."
+               << '\n'
+               << "If the evaluation has no value in a part of the search space, let it return the "
+               << "worst case (worstCase()) there instead of NaN or an exception." << '\n'
                << GEM_WARNING;
 }
 
@@ -1609,21 +1620,28 @@ void GOptimizationAlgorithmBase::repairWithinLimit_(
 void GOptimizationAlgorithmBase::settleOutcome_(
     std::vector<std::unique_ptr<Genome::GGenome>> &work_items,
     std::size_t start,
-    Gem::Courtier::GBatchOutcome &outcome
+    Gem::Courtier::GBatchOutcome &outcome,
+    const std::function<void()> &evaluate_due
 ) {
     checkThat(
         start + outcome.slots.size() <= work_items.size(),
         "settleOutcome_(): the outcome reaches past the work items"
     );
-    if(outcome.anyUnresolved()) {
+    const auto items = std::span(work_items).subspan(start, outcome.slots.size());
+    const std::size_t max_rounds = evaluate_due ? this->submissionPolicy_().max_repair_rounds : 0;
+    for(std::size_t round = 0; outcome.anyUnresolved(); ++round) {
         Gem::Courtier::GBaseConsumerT<Genome::GGenome>::repairSlots(
-            std::span(work_items).subspan(start, outcome.slots.size()),
+            items,
             outcome,
-            [this](auto items, auto const &so_far, bool more_rounds) {
-                this->repairSlots_(items, so_far, more_rounds);
+            [this](auto batch, auto const &so_far, bool more_rounds) {
+                this->repairWithinLimit_(batch, so_far, more_rounds);
             },
-            /* more_rounds = */ false
+            round < max_rounds && not haltEnds_(outcome)
         );
+        if(std::ranges::none_of(items, [](auto const &p) { return p->is_due_for_processing(); })) {
+            break; // every slot is filled, or left for good
+        }
+        evaluate_due();
     }
     this->concludeSubmission_(outcome);
 }
@@ -1674,7 +1692,9 @@ void GOptimizationAlgorithmBase::concludeSubmission_(const Gem::Courtier::GBatch
             }
             reason = "The individual in slot " +
                      std::to_string(std::distance(outcome.slots.begin(), open)) +
-                     " has no result and may not be replaced by a copy.\n";
+                     " has no result and may not be replaced by a copy.\n" +
+                     "If its evaluation has no value there, let it return the worst case "
+                     "(worstCase()) instead of NaN or an exception.\n";
         }
         // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal to optimize(), see the type
         throw GAlgorithmEndsEarly{.reason = reason + outcome.describe(), .stopped = halting};

@@ -35,6 +35,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <string_view>
 #include <tuple>
 #include <type_traits>
@@ -42,6 +43,9 @@
 #include <vector>
 
 #include "common/GExceptions.hpp"
+#include "common/GLogger.hpp"
+#include "common/GScopeExitT.hpp"
+#include "common/testing/GCapturedLog.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeLayout.hpp"
@@ -518,6 +522,31 @@ TEST_CASE("GGenomeBuilder: misuse of the named forms is refused when it runs", "
         CHECK(ind.parameterValues<double>().front() == Catch::Approx(1.2e308));
     }
 
+    SECTION("a parameter without bounds that starts next to the largest number") {
+        // No bound folds a step back. Guards against algorithms that evaluate infinity or NaN.
+        constexpr double MAX = std::numeric_limits<double>::max();
+        constexpr float FLOAT_MAX = std::numeric_limits<float>::max();
+        auto const refused = ContainsSubstring("passes the largest number of the type");
+        auto const from = [](auto lo, auto hi, auto start) {
+            GGenomeBuilder one;
+            one.add<decltype(start)>(Genome::Unbounded{.init_range = {lo, hi}}).init(start);
+            return one.build();
+        };
+        CHECK_THROWS_WITH(from(-1., 1., MAX), refused);
+        CHECK_THROWS_WITH(from(-1., 1., -MAX), refused);
+        CHECK_THROWS_WITH(from(-1.F, 1.F, FLOAT_MAX), refused);
+        CHECK_THROWS_WITH(from(-MAX / 2., MAX / 2., 0.), refused); // the width beside an end
+        CHECK_THROWS_WITH(from(0., 1e-10, 1e300), refused);        // in units of the width
+        CHECK_NOTHROW(from(-1., 1., MAX / 2.));
+        CHECK_NOTHROW(from(-1.F, 1.F, -FLOAT_MAX / 2.F));
+        CHECK_NOTHROW(from(-MAX / 8., MAX / 8., 0.));
+
+        // One that no algorithm moves, and one whose steps are folded back
+        b.add<double>(Genome::Unbounded{.init_range = {-1., 1.}}).init(MAX).fixed();
+        b.add<double>(Genome::Bounds{0., MAX}).init(MAX / 1.5);
+        CHECK_NOTHROW(b.build());
+    }
+
     SECTION("a start vector of another size") {
         auto handle = b.add<double>(3, Genome::Bounds{-5., 5.});
         CHECK_THROWS_WITH(
@@ -644,4 +673,54 @@ TEST_CASE("GGenomeBuilder: only the builder makes a handle", "[flat][builder]") 
             std::size_t>
     );
     STATIC_REQUIRE(std::is_copy_constructible_v<GParameterHandleT<double>>);
+}
+
+/******************************************************************************/
+
+TEST_CASE("a start value that the genome cannot hold is warned about once", "[genome][builder]") {
+    using Catch::Matchers::ContainsSubstring;
+    // Guards against a start value that changes without a word: a float in [0, 1e6) moves in steps of
+    // 0.03 near 0
+    auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    Gem::Common::GScopeExitT const no_targets([] { GEM_LOGGER.resetLogTargets(); });
+    auto const warnings = [&log] { return log->messagesWith({"The start value", "reads back"}); };
+
+    // Values a genome holds well, a start of 0 and a fixed parameter among them
+    GGenomeBuilder fine;
+    fine.add<double>(2, Genome::Bounds{0., 1e6}).init(std::vector<double>{0.01, 123.456});
+    fine.add<double>(Genome::Bounds{-0.1, 0.3}).init(0.);
+    fine.add<double>(Genome::Bounds{7., 7.}).init(7.);
+    // Floats in everyday ranges, which read back changed by up to some 1e-5 of themselves
+    fine.add<float>(4, Genome::Bounds{0.F, 1.F}).init(std::vector<float>{0.F, 0.1F, 0.01F, 1e-3F});
+    fine.add<float>(Genome::Bounds{-10.F, 10.F}).init(0.5F);
+    fine.add<float>(Genome::Unbounded{.init_range = {-1.F, 1.F}}).init(1e6F);
+    GBuilderFormsIndividual const good(fine.build());
+    CHECK(warnings().empty());
+
+    // The same structure many times, and clones: one warning, which names the value and what it became
+    auto const build = [] {
+        GGenomeBuilder b;
+        b.add<float>(3, Genome::Bounds{0.F, 1e6F}).init(std::vector<float>{5e5F, 0.01F, 1e3F});
+        return b.build();
+    };
+    for(int i = 0; i < 3; ++i) {
+        GBuilderFormsIndividual const ind(build());
+        auto const copy = ind.clone();
+        CHECK(ind.parameterValues<float>()[1] != 0.01F);
+    }
+    auto const once = warnings();
+    REQUIRE(once.size() == 1);
+    CHECK_THAT(once.front(), ContainsSubstring("0.01") && ContainsSubstring("parameter 1"));
+    CHECK_THAT(once.front(), ContainsSubstring("logarithm"));
+
+    // Another structure is warned about on its own: a value that changes by a percent, and a double
+    GGenomeBuilder percent;
+    percent.add<float>(Genome::Bounds{0.F, 1e6F}).init(1.F); // reads 1.0133
+    GBuilderFormsIndividual const slightly(percent.build());
+    CHECK(warnings().size() == 2);
+    GGenomeBuilder wide;
+    wide.add<double>(Genome::Bounds{0., 1e12}).init(1e-5);
+    GBuilderFormsIndividual const other(wide.build());
+    CHECK(warnings().size() == 3);
 }

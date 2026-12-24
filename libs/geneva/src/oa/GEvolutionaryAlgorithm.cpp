@@ -178,20 +178,39 @@ void GType::extractCurrentParetoIndividuals(
 
 Gem::Courtier::GBatchOutcome GType::evaluatePopulationRange_(std::size_t start, std::size_t end) {
     if(inline_evaluation_) {
-        // As a consumer does, only the individuals that are due are evaluated. process() throws
-        // when an evaluation fails, so every item it returns from is evaluated.
         end = std::min(end, this->size());
         Gem::Courtier::GBatchOutcome outcome = this->localOutcome_(start, end);
-        for(std::size_t i = start; i < end; ++i) {
-            if(population().at(i)->is_due_for_processing()) {
-                this->countEvaluations_(1);
-                population().at(i)->process();
-            }
-        }
-        this->settleOutcome_(population(), start, outcome);
+        this->countEvaluations_(outcome.count(Gem::Courtier::SlotState::EVALUATED));
+        this->evaluateInline_(start, outcome);
+        this->settleOutcome_(population(), start, outcome, [&] {
+            this->evaluateInline_(start, outcome);
+        });
         return outcome;
     }
     return this->workOnPopulation(start, end);
+}
+
+/******************************************************************************/
+
+void GType::evaluateInline_(std::size_t start, Gem::Courtier::GBatchOutcome &outcome) {
+    for(std::size_t k = 0; k < outcome.slots.size(); ++k) {
+        auto &item = population().at(start + k);
+        if(not item->is_due_for_processing()) {
+            continue; // as a consumer does, only the individuals that are due are evaluated
+        }
+        auto &slot = outcome.slots[k];
+        try {
+            item->process();
+            slot.state = Gem::Courtier::SlotState::EVALUATED;
+        }
+        catch(const std::exception &error) {
+            if(not this->isRandomStartParent_(start + k)) {
+                throw;
+            }
+            slot.state = Gem::Courtier::SlotState::ERROR_REPORTED;
+            slot.attempts.push_back(Gem::Courtier::GAttempt{.message = error.what()});
+        }
+    }
 }
 
 /******************************************************************************/

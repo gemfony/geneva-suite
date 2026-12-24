@@ -44,7 +44,9 @@
  *
  ********************************************************************************/
 
+#include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -57,6 +59,7 @@
 #include <utility>
 #include <vector>
 
+#include "common/GExceptions.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
@@ -117,6 +120,26 @@ private:
         GGenomeBuilder b;
         b.add<double>(n, Genome::Bounds{lo, hi});
         this->setGenome(b.build());
+    }
+};
+
+/******************************************************************************/
+/** A flat individual with one float in the given range, one without bounds. */
+class GNgBoundsFloat : public GGenomeT<GNgBoundsFloat> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "GNgBoundsFloat";
+
+    explicit GNgBoundsFloat(float lower = 0.F, float upper = 1.F) {
+        GGenomeBuilder b;
+        b.add<float>(Genome::Bounds{lower, upper});
+        b.add<float>(Genome::Unbounded{.init_range = {-1.F, 1.F}});
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        return {0.};
     }
 };
 
@@ -668,4 +691,88 @@ TEST_CASE(
         );
         CHECK_THROWS(combined.setInternalFpValues(std::vector<double>(n_double + n_float - 1, 0.)));
     }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "normalized-genome: a double just below a float's upper bound is written as the float below it",
+    "[normalized-genome]"
+) {
+    // The nearest float of such a double is the bound itself, which the range excludes. Guards against
+    // a value from inside fpBounds() that is refused, once in many thousand random vectors.
+    for(auto const &[lower, upper] : {std::pair{0.F, 1.F}, std::pair{-3.F, -1.F}, {0.3F, 0.7F}}) {
+        CAPTURE(lower, upper);
+        Gem::Tests::GNgBoundsFloat ind(lower, upper);
+        double const below = std::nextafter(static_cast<double>(upper), -10.);
+        CHECK_NOTHROW(ind.setFpParameterValues(std::vector<double>{below, 0.5}));
+        CHECK(
+            ind.parameterValues<float>() == std::vector<float>{std::nextafter(upper, -10.F), 0.5F}
+        );
+        // The bound itself stays refused
+        CHECK_THROWS_AS(
+            ind.setFpParameterValues(std::vector<double>{static_cast<double>(upper), 0.5}),
+            Gem::Common::GException
+        );
+    }
+}
+
+/******************************************************************************/
+
+TEMPLATE_TEST_CASE(
+    "normalized-genome: a value a user writes is a finite number",
+    "[normalized-genome]",
+    double,
+    float
+) {
+    // Guards against NaN or an infinity that a start value or a write brings into the genome: the fitness
+    // is NaN then, and the error is looked for in the objective
+    using T = TestType;
+    using Catch::Matchers::ContainsSubstring;
+    constexpr T QUIET_NAN = std::numeric_limits<T>::quiet_NaN();
+    constexpr T INF = std::numeric_limits<T>::infinity();
+    auto const genome = [](T bounded, T unbounded) {
+        GGenomeBuilder b;
+        b.add<T>(Genome::Bounds{T(-2), T(2)}).init(bounded);
+        b.add<T>(Genome::Unbounded{.init_range = {T(-1), T(1)}}).init(unbounded);
+        return b.build();
+    };
+    Gem::Tests::GNgFpIndividual ind;
+    ind.setGenome(genome(T(1), T(100)));
+    std::vector<T> const good = ind.parameterValues<T>();
+    for(T const bad : {QUIET_NAN, INF, -INF}) {
+        CAPTURE(bad);
+        CHECK_THROWS_WITH(
+            Gem::Tests::GNgFpIndividual().setGenome(genome(bad, T(0))),
+            ContainsSubstring("is outside the range")
+        );
+        CHECK_THROWS_WITH(
+            Gem::Tests::GNgFpIndividual().setGenome(genome(T(0), bad)),
+            ContainsSubstring("of parameter 1 is not a finite number")
+        );
+        CHECK_THROWS_WITH(
+            ind.setParameterValues<T>(std::vector<T>{bad, T(0)}),
+            ContainsSubstring("is outside the half-open range")
+        );
+        CHECK_THROWS_WITH(
+            ind.setParameterValues<T>(std::vector<T>{T(0), bad}),
+            ContainsSubstring("of parameter 1 is not a finite number")
+        );
+        CHECK_THROWS_WITH(
+            ind.setFpParameterValues(std::vector<double>{0., static_cast<double>(bad)}),
+            ContainsSubstring("of parameter 1 is not a finite number")
+        );
+        CHECK(ind.parameterValues<T>() == good); // a refused write changed nothing
+
+        GGenomeBuilder b;
+        auto handle = b.add<T>(Genome::Bounds{T(-2), T(2)});
+        CHECK_THROWS_WITH(
+            handle.initRange(bad, bad),
+            ContainsSubstring("is not inside the bounds")
+        );
+        CHECK_THROWS_AS(handle.initRange(T(0), bad), Gem::Common::GException);
+    }
+    CHECK_NOTHROW(
+        ind.setParameterValues<T>(std::vector<T>{T(0), std::numeric_limits<T>::max() / T(4)})
+    );
 }

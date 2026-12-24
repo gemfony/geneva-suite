@@ -36,10 +36,10 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <numeric>
 #include <random>
 #include <tuple>
-#include <utility>
 #include <vector>
 
 #include "common/GChecks.hpp"
@@ -360,7 +360,7 @@ std::vector<std::size_t> GSepCmaEvolutionStrategy::rankPopulationPareto() const 
 /**
  * Performs the mean / sigma / C / path updates from the ranked offspring.
  */
-// NOLINTNEXTLINE(readability-function-size) -- single coherent numeric kernel: the textbook (sep-)CMA-ES update sequence (weighted-mean recombination -> CSA evolution path -> rank-1 path with h_sigma stall guard -> step-size update -> diagonal covariance update), each phase consuming the previous phase's output (m_new, y_w, sigma_old, ...); splitting would scatter one tightly sequential algorithm
+// NOLINTNEXTLINE(readability-function-size) -- single coherent numeric kernel: the textbook (sep-)CMA-ES update sequence (weighted-mean recombination -> CSA evolution path -> rank-1 path with h_sigma stall guard -> step-size update -> diagonal covariance update), each phase consuming the previous phase's output (m_old, y_w, sigma_old, ...); splitting would scatter one tightly sequential algorithm
 void GSepCmaEvolutionStrategy::updateDistribution(const std::vector<std::size_t> &ranked) {
     // The ranking has lambda >= mu entries, and the mu weights are positive and sum to 1
     const std::size_t mu = mu_;
@@ -371,18 +371,22 @@ void GSepCmaEvolutionStrategy::updateDistribution(const std::vector<std::size_t>
         selected[i] = population().at(ranked[i])->internalFpValues(ActivityMode::ADAPTED);
     }
 
-    std::vector<double> m_new(n_, 0.);
+    // The step of the mean is formed from the steps of the samples, which are small where the samples lie
+    // together. As the difference of two means it would hold their rounding, which is of the size of
+    // the mean and not of sigma, and which the division by a small sigma blows up.
+    const std::vector<double> m_old = m_;
+    std::vector<double> step(n_, 0.);
     for(std::size_t i = 0; i < mu; ++i) {
         for(std::size_t j = 0; j < n_; ++j) {
-            m_new[j] += weights_[i] * selected[i][j];
+            step[j] += weights_[i] * (selected[i][j] - m_old[j]);
         }
     }
-    const std::vector<double> m_old = std::exchange(m_, std::move(m_new));
 
-    // y_w = (m_new - m_old) / sigma  -- the weighted mean step in N(0,I) units; m_ is m_new now.
+    // y_w = (m - m_old) / sigma  -- the weighted mean step in N(0,I) units
     std::vector<double> y_w(n_, 0.);
     for(std::size_t j = 0; j < n_; ++j) {
-        y_w[j] = (m_[j] - m_old[j]) / sigma_;
+        m_[j] = m_old[j] + step[j];
+        y_w[j] = step[j] / sigma_;
     }
 
     // --- CSA step-size path: p_sigma = (1-c_sigma) p_sigma

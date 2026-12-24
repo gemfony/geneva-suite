@@ -74,6 +74,9 @@ void GAntColonyOptimizationSettings::check() const {
     );
     Gem::Common::checkThat(n_ants > 0, "n_ants is ", n_ants, "; it must be at least 1");
     Gem::Common::checkThat(q > 0., "q is ", q, "; it must be > 0");
+    // The weights divide by 2 (q archive_size)^2, which is 0 for a smaller q; long before, only the best
+    // solution is chosen
+    Gem::Common::checkThat(q >= 1e-150, "q is ", q, "; it must be at least 1e-150");
     Gem::Common::checkThat(xi > 0., "xi is ", xi, "; it must be > 0");
     submission.checkWaitsForAll("ant colony optimization");
 }

@@ -32,7 +32,9 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <numbers>
+#include <random>
 #include <ranges>
 #include <utility>
 #include <vector>
@@ -688,4 +690,252 @@ TEST_CASE(
     }
     CHECK(at_limit > 0);
     CHECK(at_limit < c.status.size() / 2);
+}
+
+/******************************************************************************/
+
+TEST_CASE("GHesseError: a point without a value is no point without curvature", "[geneva][hesse]") {
+    // f = 50 x^2 + 50 y^2 + 60 x y has the profiled errors 0.177 and the covariance -0.0188. Around its
+    // minimum a region has no valid value: the worst case, an infinity or NaN. Guards against such a
+    // value entering a difference, whose infinite quotient then counted as a curvature of 0: an
+    // error of 0, or a correlation of 0 in a covariance called valid.
+    auto const f = [](double x, double y) { return (50. * x * x) + (50. * y * y) + (60. * x * y); };
+    GHesseErrorOptions full;
+    full.full_covariance = true;
+    auto const reference = GHesseError::estimate(
+        batchOf([&](std::vector<double> const &p) { return f(p[0], p[1]); }),
+        {0., 0.},
+        0.,
+        {1e-2, 1e-2},
+        full
+    );
+    REQUIRE(reference.covariance_valid);
+    CHECK(std::abs(reference.covariance[0][1] + 0.01875) < 1e-6);
+
+    for(double const none :
+        {std::numeric_limits<double>::max(),
+         std::numeric_limits<double>::infinity(),
+         -std::numeric_limits<double>::infinity(),
+         std::numeric_limits<double>::quiet_NaN()}) {
+        CAPTURE(none);
+        std::size_t n = 0;
+        auto const estimate = [&](auto const &valid, GHesseErrorOptions const &opts) {
+            return GHesseError::estimate(
+                batchOf([&](std::vector<double> const &p) {
+                    ++n;
+                    return valid(p[0], p[1]) ? f(p[0], p[1]) : none;
+                }),
+                {0., 0.},
+                0.,
+                {1e-2, 1e-2},
+                opts
+            );
+        };
+
+        // One quadrant without a value, up to the minimum: the pair is named, no covariance
+        auto const pair = estimate([](double x, double y) { return x <= 0. || y <= 0.; }, full);
+        CHECK(pair.valid);
+        CHECK_FALSE(pair.covariance_valid);
+        CHECK(pair.covariance.empty());
+        CHECK(pair.problem.contains("(0, 1)"));
+        CHECK(std::abs(pair.parameter_errors[0] - 0.1 * std::sqrt(2.)) < 1e-6);
+        CHECK(n == pair.n_evaluations);
+        CHECK(n <= 24 + 4); // what an algorithm announces for two parameters
+
+        // Half the plane without a value: the parameter is named, and the other has its error
+        for(bool const with_covariance : {false, true}) {
+            GHesseErrorOptions opts;
+            opts.full_covariance = with_covariance;
+            auto const half = estimate([](double, double y) { return y <= 0.; }, opts);
+            CHECK(half.valid);
+            CHECK_FALSE(half.covariance_valid);
+            CHECK(half.problem.contains("parameter(s) 1:"));
+            CHECK(half.parameter_errors[1] == 0.);
+            CHECK(std::abs(half.parameter_errors[0] - 0.1 * std::sqrt(2.)) < 1e-6);
+        }
+
+        // The region begins within the first steps: smaller ones measure the same as without it
+        auto const near = estimate([](double x, double y) { return x + y <= 6e-3; }, full);
+        CHECK(near.problem.empty());
+        REQUIRE(near.covariance_valid);
+        CHECK(std::abs(near.covariance[0][0] - reference.covariance[0][0]) < 1e-5);
+        CHECK(std::abs(near.covariance[0][1] - reference.covariance[0][1]) < 1e-5);
+
+        // The point itself has none
+        auto const at_none = GHesseError::estimate(
+            batchOf([&](std::vector<double> const &) { return none; }),
+            {0., 0.},
+            none,
+            {1e-2, 1e-2},
+            full
+        );
+        CHECK_FALSE(at_none.valid);
+        CHECK(at_none.problem.contains("no valid value at the point"));
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "GHesseError: a MINOS side that ends where the values end is no bound",
+    "[geneva][hesse]"
+) {
+    // f = 50 x^2 + 50 y^2: every bound lies at 0.1414. No value for x > 0.1: the profile of x does not
+    // reach f_min + UP on the high side. For x > 0.2 every bound is found although the search meets
+    // the region. Guards against the edge of the region reported as a crossing.
+    GHesseErrorOptions opts;
+    opts.full_covariance = true;
+    opts.minos = true;
+    auto const estimate = [&opts](double edge) {
+        return GHesseError::estimate(
+            batchOf([edge](std::vector<double> const &p) {
+                return p[0] > edge ? std::numeric_limits<double>::max()
+                                   : 50. * ((p[0] * p[0]) + (p[1] * p[1]));
+            }),
+            {0., 0.},
+            0.,
+            {1e-2, 1e-2},
+            opts
+        );
+    };
+    auto const cut = estimate(0.1);
+    REQUIRE(cut.covariance_valid);
+    CHECK_FALSE(cut.minos_valid);
+    CHECK(cut.minos_high_status[0] == MinosStatus::NOT_BRACKETED);
+    CHECK(cut.minos_low_status[0] == MinosStatus::CROSSED);
+    CHECK(cut.minos_high_status[1] == MinosStatus::CROSSED);
+    CHECK(estimate(0.2).minos_valid);
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "GHesseError: a well and a badly determined parameter are not singular",
+    "[geneva][hesse]"
+) {
+    // Independent parameters whose errors differ by up to a factor of 1e8, and a correlated third one:
+    // each has its error, its MINOS bounds and its correlation. Guards against the eigenvalues of
+    // parameters in different units being compared, which called these a flat direction.
+    for(double const small : {2e-5, 9e-6, 1e-7, 1e-9}) {
+        CAPTURE(small);
+        // x with the error 0.1; y and z with the error `small` / sqrt(1 - 0.6^2), correlated by -0.6
+        auto const f = [small](std::vector<double> const &p) {
+            double const x = p[0] / 0.1;
+            double const y = p[1] / small;
+            double const z = p[2] / small;
+            return (x * x) + (y * y) + (z * z) + (1.2 * y * z);
+        };
+        GHesseErrorOptions opts;
+        opts.full_covariance = true;
+        opts.minos = true;
+        opts.ellipse_check = true;
+        auto const r = GHesseError::estimate(
+            batchOf(f),
+            {0., 0., 0.},
+            0.,
+            {1e-2, 0.1 * small, 0.1 * small},
+            opts
+        );
+        CHECK(r.problem.empty());
+        REQUIRE(r.covariance_valid);
+        double const profiled = small / 0.8;
+        CHECK(std::abs(r.parameter_errors[0] / 0.1 - 1.) < 1e-6);
+        CHECK(std::abs(r.parameter_errors[1] / profiled - 1.) < 1e-6);
+        CHECK(std::abs(r.parameter_errors[2] / profiled - 1.) < 1e-6);
+        CHECK(std::abs(r.covariance[1][2] / (profiled * profiled) + 0.6) < 1e-6);
+        CHECK(r.minos_valid);
+        CHECK(r.ellipse_holds);
+        CHECK(r.condition_number > 1e7);
+    }
+
+    // A combination that is really undetermined is found in any units
+    GHesseErrorOptions opts;
+    opts.full_covariance = true;
+    auto const flat = [](std::vector<double> const &p) {
+        double const sum = p[0] + (1e6 * p[1]);
+        return sum * sum;
+    };
+    auto const r = GHesseError::estimate(batchOf(flat), {0., 0.}, 0., {1e-2, 1e-8}, opts);
+    CHECK_FALSE(r.covariance_valid);
+    CHECK(r.problem.contains("singular"));
+    CHECK(r.condition_number == 0.);
+}
+
+/******************************************************************************/
+
+TEST_CASE("GHesseError: MINOS bounds of a parameter known to many digits", "[geneva][hesse]") {
+    // A parabola around 0.3 with an error down to 1e-11: the bounds are the error. Guards against a
+    // search for the crossing that ends within 1e-10 of the value of the parameter, whatever its error
+    for(double const sigma : {1e-2, 1e-8, 1e-10, 1e-11}) {
+        CAPTURE(sigma);
+        GHesseErrorOptions opts;
+        opts.full_covariance = true;
+        opts.minos = true;
+        auto const r = GHesseError::estimate(
+            batchOf([sigma](std::vector<double> const &x) {
+                double const pull = (x[0] - 0.3) / sigma;
+                return pull * pull;
+            }),
+            {0.3},
+            0.,
+            {0.1 * sigma},
+            opts
+        );
+        REQUIRE(r.minos_valid);
+        CHECK(std::abs(r.minos_low[0] / sigma - 1.) < 1e-4);
+        CHECK(std::abs(r.minos_high[0] / sigma - 1.) < 1e-4);
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "GHesseError: a parameter without curvature is named and leaves no range",
+    "[geneva][hesse]"
+) {
+    // Where the value does not rise the step grows until the farther probe is the end of the range. In
+    // the coordinates of a genome, [-0.5, 0.5) without its upper end, that point rounded to the one
+    // behind the end for about every sixth start. Guards against an exception instead of the answer that
+    // the objective does not determine the parameter, and against a curvature made of rounding.
+    std::mt19937_64 engine(std::random_device{}());
+    double const last = std::nextafter(0.5, 0.);
+    for(int k = 0; k < 400; ++k) {
+        double const start =
+            k == 0 ? -0.5 : std::uniform_real_distribution<double>(-0.5, last)(engine);
+        for(bool const linear : {false, true}) {
+            for(bool const full : {false, true}) {
+                CAPTURE(start, linear, full);
+                GHesseErrorOptions opts;
+                opts.full_covariance = full;
+                opts.lower = {-0.5, -0.5};
+                opts.upper = {last, last};
+                auto const f = [linear](std::vector<double> const &x) {
+                    double const d = x[1] - 0.1;
+                    return (linear ? 3. * x[0] : 1.) + (100. * d * d);
+                };
+                std::vector<double> const x{start, 0.1};
+                GHesseErrorResult r;
+                CHECK_NOTHROW(r = GHesseError::estimate(batchOf(f), x, f(x), {1e-4, 1e-4}, opts));
+                CHECK(r.valid);
+                CHECK_FALSE(r.covariance_valid);
+                CHECK(r.parameter_errors[0] == 0.);
+                CHECK(std::abs(r.parameter_errors[1] - 0.1) < 1e-6);
+                CHECK(r.problem.contains("no curvature along the parameter(s) 0"));
+                CHECK(r.problem.contains(full ? "singular" : "does not determine"));
+            }
+        }
+    }
+    // Nothing but a constant
+    GHesseErrorOptions opts;
+    opts.lower = {-0.5};
+    opts.upper = {last};
+    auto const r = GHesseError::estimate(
+        batchOf([](std::vector<double> const &) { return 1.; }),
+        {-0.5},
+        1.,
+        {1e-4},
+        opts
+    );
+    CHECK_FALSE(r.valid);
+    CHECK(r.problem.contains("no parameter has a positive curvature; no curvature along"));
 }

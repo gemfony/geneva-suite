@@ -377,8 +377,14 @@ public:
         }
     }
 
-    /** @brief Moves slot pos to the internal value x and gives it the result energy */
-    void place(std::size_t pos, double x, double energy) {
+    /** @brief Moves slot pos to the internal value x and gives it the result energy, under mode */
+    void place(
+        std::size_t pos,
+        double x,
+        double energy,
+        Gem::Geneva::MaxMode mode = Gem::Geneva::MaxMode::MINIMIZE
+    ) {
+        this->population().at(pos)->settings().max_mode = mode;
         this->population().at(pos)->setInternalFpValues(
             std::vector<double>{x},
             Gem::Geneva::ActivityMode::ADAPTED
@@ -393,11 +399,14 @@ public:
 TEST_CASE("Generalized Simulated Annealing accepts a proposal that ties at infinity", "[oa]") {
     // A proposal as good as the current point is always accepted (Delta E <= 0). Guards against the
     // difference of two equal infinities, NaN, failing that test and the uphill draw as well.
-    for(double const energy :
-        {std::numeric_limits<double>::infinity(), -std::numeric_limits<double>::infinity()}) {
+    // The infinity of the worst side; that of the best side is an evaluation error.
+    using Gem::Geneva::MaxMode;
+    double const inf = std::numeric_limits<double>::infinity();
+    for(auto const &[mode, energy] :
+        {std::pair{MaxMode::MINIMIZE, inf}, std::pair{MaxMode::MAXIMIZE, -inf}}) {
         GSteppedGSA gsa;
-        gsa.place(OA::GSA_CURRENT, 0.25, energy);
-        gsa.place(OA::GSA_PROPOSAL, 0.5, energy);
+        gsa.place(OA::GSA_CURRENT, 0.25, energy, mode);
+        gsa.place(OA::GSA_PROPOSAL, 0.5, energy, mode);
         auto const proposal = populationOf(gsa)
                                   .at(OA::GSA_PROPOSAL)
                                   ->internalFpValues(Gem::Geneva::ActivityMode::ADAPTED);

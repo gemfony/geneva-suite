@@ -815,6 +815,9 @@ int main(int argc, char **argv) {
     algo->settings().report_interval = 100000;
     algo->settings().emit_termination_reason = false;
     algo->push_back(GFailedEvaluationSphere().clone());
+    if(algorithm == "ea-parent") {
+        algo->push_back(GFailedEvaluationSphere().clone()); // both parents are given ones
+    }
 
     if(algorithm == "ea-all") {
         GFaultInjectorRegistry::set(std::make_unique<GFailAlways>());

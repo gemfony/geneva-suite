@@ -180,6 +180,11 @@ struct GSepCmaEvolutionStrategySettings : GOptimizationAlgorithmSettings {
  * \approx\sqrt{n}\,\bigl(1-\tfrac{1}{4n}+\tfrac{1}{21n^{2}}\bigr)\f$ and \f$\mathbf{C}^{-1/2}\f$ is
  * element-wise on the diagonal.
  *
+ * Once \f$\sigma\f$ is so small that every sample equals the mean in the precision of the parameters,
+ * all steps are 0: \f$\sigma\f$ and the variances go on shrinking, the search stands still, and the run
+ * ends by its halt criteria. A parameter without bounds that starts so far from its init range that a
+ * step of that width is lost in the rounding of its value stays where it is.
+ *
  * @par Covariance update (rank-1 + optional rank-\f$\mu\f$, diagonal)
  * With the Heaviside stall switch \f$h_{\sigma}\f$ on \f$\lVert\mathbf{p}_{\sigma}\rVert\f$,
  * \f[

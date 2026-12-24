@@ -770,6 +770,27 @@ TEST_CASE("standardDeviation: known values 1 to 5", "[common][math][standardDevi
     REQUIRE(sigma == Approx(std::sqrt(2.5)));
 }
 
+TEST_CASE(
+    "standardDeviation: the small ones of many floats count",
+    "[common][math][standardDeviation]"
+) {
+    // Beside 1e8 a float sum does not notice a 1 (its last digit is worth 8). Guards against a mean and
+    // a deviation in which the small values are lost.
+    std::vector<float> v(1001, 1.F);
+    v.front() = 1e8F;
+    CHECK(Gem::Common::mean(v) == static_cast<float>((1e8 + 1000.) / 1001.));
+    std::vector<float> spread(100001, 1.F);
+    spread.front() = 1e4F;
+    for(std::size_t i = 1; i < spread.size(); ++i) {
+        spread[i] = i % 2 == 0 ? 0.F : 2.F;
+    }
+    std::vector<double> const exact(spread.begin(), spread.end());
+    auto const [mean, sigma] = Gem::Common::standardDeviation(spread);
+    auto const [exact_mean, exact_sigma] = Gem::Common::standardDeviation(exact);
+    CHECK(mean == Approx(exact_mean).epsilon(1e-6));
+    CHECK(sigma == Approx(exact_sigma).epsilon(1e-6));
+}
+
 // --- powSmallPosInt ------------------------------------------------------
 
 TEST_CASE("powSmallPosInt: compile-time integer powers", "[common][math][powSmallPosInt]") {

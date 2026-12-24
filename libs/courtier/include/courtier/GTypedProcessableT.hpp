@@ -253,6 +253,9 @@ public:
     /**
      * @brief Allows to register a pre-processor object
      *
+     * The object is kept, not copied, and may be called from several threads (see
+     * registerPostProcessor()).
+     *
      * @param pre_processor_ptr The pre-processor function object to register (ignored if empty)
      */
     void registerPreProcessor(
@@ -291,6 +294,10 @@ public:
     /***************************************************************************/
     /**
      * @brief Allows to register a post-processor object
+     *
+     * The object is kept, not copied. Items registered with the same one call it at the same time, from
+     * several threads, when they are processed in parallel: give each item a clone() of it unless its
+     * call allows that. A copy of an item has a processor of its own.
      *
      * @param post_processor_ptr The post-processor function object to register (ignored if empty)
      */

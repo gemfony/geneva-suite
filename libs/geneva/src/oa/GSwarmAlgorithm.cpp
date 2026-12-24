@@ -642,7 +642,9 @@ void GSwarmAlgorithm::repairSlots_(
 ) {
     if(this->inFirstIteration()) {
         if(more_rounds) {
-            redrawSlots_(items, outcome, Gem::Courtier::SlotState::ERROR_REPORTED);
+            redrawSlots_(items, outcome, [&outcome](std::size_t k) {
+                return outcome.slots[k].state == Gem::Courtier::SlotState::ERROR_REPORTED;
+            });
         }
         fillStartPoints_(items, outcome);
         return;

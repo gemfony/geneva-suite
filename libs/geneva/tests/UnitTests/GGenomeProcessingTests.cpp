@@ -63,6 +63,7 @@
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "courtier/GWireSerializationContext.hpp" // the worker-side wire scope
@@ -561,7 +562,7 @@ TEST_CASE(
     "GGenome: an infinite result has a transformed fitness that can be ordered",
     "[candidate][status]"
 ) {
-    // An infinite result is a number: it is kept, and under every evaluation policy and direction its
+    // An infinite result of the worst side is kept, and under every evaluation policy and direction its
     // transformed and min-only fitness are numbers too. Guards against the sigmoid turning it into
     // NaN (infinity divided by infinity), which no sort by fitness can order.
     double const inf = std::numeric_limits<double>::infinity();
@@ -570,21 +571,119 @@ TEST_CASE(
          EvaluationPolicy::WORST_CASE_FOR_INVALID,
          EvaluationPolicy::SIGMOID}) {
         for(auto const m : {MaxMode::MINIMIZE, MaxMode::MAXIMIZE}) {
-            for(double const raw : {inf, -inf}) {
-                GNewSphere ind(2, 0, 0);
-                ind.settings().eval_policy = policy;
-                ind.settings().max_mode = m;
-                REQUIRE_NOTHROW(ind.process([raw](const Gem::Geneva::Genome::GGenome &) {
-                    return std::vector<double>{raw};
-                }));
-                CHECK(ind.rawFitness(0) == raw);
-                double const expected = (policy == EvaluationPolicy::SIGMOID)
-                                          ? std::copysign(ind.settings().barrier, raw)
-                                          : raw;
-                CHECK(ind.transformedFitness(0) == expected);
-                CHECK_FALSE(std::isnan(minOnlyTransformedFitness(ind)));
-            }
+            double const raw = m == MaxMode::MINIMIZE ? inf : -inf; // the worst side
+            GNewSphere ind(2, 0, 0);
+            ind.settings().eval_policy = policy;
+            ind.settings().max_mode = m;
+            REQUIRE_NOTHROW(ind.process([raw](const Gem::Geneva::Genome::GGenome &) {
+                return std::vector<double>{raw};
+            }));
+            CHECK(ind.rawFitness(0) == raw);
+            double const expected = (policy == EvaluationPolicy::SIGMOID)
+                                      ? std::copysign(ind.settings().barrier, raw)
+                                      : raw;
+            CHECK(ind.transformedFitness(0) == expected);
+            CHECK_FALSE(std::isnan(minOnlyTransformedFitness(ind)));
         }
+    }
+}
+
+/******************************************************************************/
+/**
+ * The best value possible can be replaced by no other, so that a mistake in evaluate() (the logarithm of
+ * 0, an error code with the wrong sign) would be the result of the run.
+ */
+namespace Gem::Tests {
+
+/** @brief Returns the results it was given */
+class GGivenResults : public GGenomeT<GGivenResults> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "GivenResults";
+
+    explicit GGivenResults(std::vector<double> results = {0.})
+      : results_(std::move(results)) {
+        GGenomeBuilder b;
+        b.add<double>(2, Genome::Bounds{-10., 10.}).init(1.0);
+        this->setGenome(b.build());
+        this->setNumberOfResults(results_.size());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        return results_;
+    }
+
+private:
+    std::vector<double> results_; ///< Test scaffolding, no part of the individual
+};
+
+/** @brief The results as they are handed in from elsewhere */
+std::vector<GIndividualProcessingResult> handedIn(std::vector<double> const &raw) {
+    std::vector<GIndividualProcessingResult> results;
+    results.reserve(raw.size());
+    for(double const x : raw) {
+        results.emplace_back(x);
+    }
+    return results;
+}
+
+} // namespace Gem::Tests
+
+TEST_CASE("GGenome: the best value possible is an evaluation error", "[candidate][status]") {
+    // Guards against a run whose result is a mistake of evaluate() that no candidate can replace.
+    using Catch::Matchers::ContainsSubstring;
+    using Gem::Courtier::GProcessingException;
+    double const inf = std::numeric_limits<double>::infinity();
+    double const largest = std::numeric_limits<double>::max();
+    auto const m = GENERATE(MaxMode::MINIMIZE, MaxMode::MAXIMIZE);
+    double const sign = m == MaxMode::MINIMIZE ? 1. : -1.; // of the worst side
+    std::string const direction = m == MaxMode::MINIMIZE ? "when minimizing" : "when maximizing";
+    double const size = GENERATE_COPY(inf, largest);
+    std::size_t const n = GENERATE(1UZ, 3UZ);
+    CAPTURE(direction, size, n);
+
+    auto const individual = [m](std::vector<double> const &raw) {
+        auto ind = std::make_unique<Gem::Tests::GGivenResults>(raw);
+        ind->settings().max_mode = m;
+        return ind;
+    };
+    for(std::size_t k = 0; k < n; ++k) { // the criterion that has the value
+        std::vector<double> best(n, 1.);
+        best[k] = -sign * size;
+        std::string const named = "Result " + std::to_string(k) + " of the evaluation is ";
+
+        auto const evaluated = individual(best);
+        CHECK_THROWS_WITH(
+            evaluated->process(),
+            ContainsSubstring(named) && ContainsSubstring(direction) &&
+                ContainsSubstring("worstCase()")
+        );
+        CHECK(evaluated->has_errors());
+        CHECK_FALSE(evaluated->is_processed());
+
+        auto const by_function = individual(best);
+        CHECK_THROWS_AS(
+            by_function->process([&best](const GGenome &) { return best; }),
+            GProcessingException
+        );
+        auto const with_results = individual(best);
+        CHECK_THROWS_AS(with_results->process(Gem::Tests::handedIn(best)), GProcessingException);
+        // As a batch (a GPU, an external program) completes it
+        auto const in_batch = individual(best);
+        in_batch->beginProcessing();
+        CHECK_THROWS_AS(
+            in_batch->completeProcessing(Gem::Tests::handedIn(best)),
+            GProcessingException
+        );
+        CHECK(in_batch->has_errors());
+
+        // The worst side is a result
+        std::vector<double> worst(n, 1.);
+        worst[k] = sign * size;
+        auto const without_value = individual(worst);
+        CHECK_NOTHROW(without_value->process());
+        CHECK(without_value->rawFitness(k) == sign * size);
     }
 }
 

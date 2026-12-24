@@ -422,10 +422,13 @@ protected:
     /**
      * @brief The default repair, for an algorithm of parents and children: a filled slot is no trial of
      * its own, so its individual carries no parent id, and the measurement of the children's
-     * success leaves it out as it does a child made by cross-over. A parent whose evaluation
-     * reported an error (the first iteration evaluates the parents) is not replaced: nothing is
-     * repaired, and the algorithm ends early. One that did not come back in time is, since its
-     * result may still come as a late return, and so is any at a halt.
+     * success leaves it out as it does a child made by cross-over. The first iteration evaluates the
+     * parents too. A start individual the algorithm was given (by the user, or by the algorithm before
+     * it in a chain) is not replaced when its evaluation reports an error: nothing is repaired, and
+     * the algorithm ends early. A parent the algorithm filled in at random is drawn anew while
+     * further rounds follow, and takes a copy of an evaluated individual, as any other slot, when none
+     * does. A parent that did not come back in time takes a copy, since its result may still come as
+     * a late return, and so does any at a halt.
      */
     void repairSlots_(
         std::span<std::unique_ptr<Genome::GGenome>> items,
@@ -433,9 +436,22 @@ protected:
         bool more_rounds
     ) override;
 
+    /**
+     * @brief Whether a position holds a parent that the algorithm filled in at random at the start of
+     * the run, and which the first iteration, still running, evaluates
+     * @param position A position in the population @return true if it does
+     */
+    [[nodiscard]] bool isRandomStartParent_(std::size_t position) const;
+
 private:
     /***************************************************************************/
     // Virtual or overridden private functions
+
+    /**
+     * @brief transient: the individuals the population held before adjustPopulation_() filled it up;
+     * they stand first until the first selection. Read in the first iteration only
+     */
+    std::size_t n_given_ = 0;
 
     /** @brief Emits a name for this class / object */
     std::string name_() const override;

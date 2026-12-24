@@ -121,19 +121,39 @@ GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::siz
     // carries a caught error
     Gem::Courtier::GBatchOutcome outcome = this->localOutcome_(start, end);
 
+    // The umbrella evaluations are counted; a nested run counts its own
+    this->countEvaluations_(outcome.count(Gem::Courtier::SlotState::EVALUATED));
+    this->evaluateDue_(start, outcome);
+    // The slots without a result are settled as every population algorithm's, which says what
+    // became of them: filled with copies of an evaluated candidate (an EA's selection decides about
+    // them), a start parent filled in at random drawn anew and evaluated here again, or the algorithm
+    // ends early (a given parent may not be replaced)
+    this->settleOutcome_(population(), start, outcome, [&] { this->evaluateDue_(start, outcome); });
+    return outcome;
+}
+
+/******************************************************************************/
+/**
+ * Evaluates the due candidates of a range on the orchestration pool (see the header).
+ */
+void GMetaEvolutionaryAlgorithm::evaluateDue_(
+    std::size_t start,
+    Gem::Courtier::GBatchOutcome &outcome
+) {
     //! [meta.orchestrationpool]
     // Run the process() of each umbrella-individual that is due (as a consumer does) on the
     // orchestration pool. process() records a failure in the item's status (EXCEPTION_CAUGHT) and
     // throws; the task keeps the message in a slot of its own, so that the failures are reported
-    // once, below. The umbrella evaluations are counted; a nested run counts its own.
-    std::vector<std::string> failures(end > start ? end - start : 0);
-    for(std::size_t i = start; i < end; ++i) {
-        auto *ind = &(*population().at(i));
+    // once, below.
+    std::vector<std::size_t> evaluated;
+    std::vector<std::string> failures(outcome.slots.size());
+    for(std::size_t k = 0; k < outcome.slots.size(); ++k) {
+        auto *ind = &(*population().at(start + k));
         if(not ind->is_due_for_processing()) {
             continue;
         }
-        this->countEvaluations_(1);
-        auto *failure = &failures[i - start];
+        evaluated.push_back(k);
+        auto *failure = &failures[k];
         orchestration_pool_->post([ind, failure] {
             try {
                 ind->process();
@@ -147,20 +167,20 @@ GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::siz
     //! [meta.orchestrationpool]
 
     std::size_t n_failed = 0;
-    for(std::size_t i = start; i < end; ++i) {
-        if(population().at(i)->has_errors()) {
+    for(std::size_t const k : evaluated) {
+        Gem::Courtier::GSlotOutcome &slot = outcome.slots[k];
+        slot.state = Gem::Courtier::SlotState::EVALUATED;
+        if(population().at(start + k)->has_errors()) {
             ++n_failed;
-            outcome.slots[i - start] = Gem::Courtier::GSlotOutcome{
-                .state = Gem::Courtier::SlotState::ERROR_REPORTED,
-                .attempts = {Gem::Courtier::GAttempt{.message = failures[i - start]}}
-            };
+            slot.state = Gem::Courtier::SlotState::ERROR_REPORTED;
+            slot.attempts.push_back(Gem::Courtier::GAttempt{.message = failures[k]});
         }
     }
 
     // After a stop request an umbrella without a result was interrupted: the iteration is dropped,
     // with one message for all of them
     if(n_failed > 0 and Gem::Common::stopRequested()) {
-        GEM_LOGGER << "A stop was requested: " << n_failed << " of " << (end - start)
+        GEM_LOGGER << "A stop was requested: " << n_failed << " of " << outcome.slots.size()
                    << " candidates of meta-iteration " << this->iteration()
                    << " have no result, so the meta-iteration is dropped" << '\n'
                    << GEM_LOGGING;
@@ -174,11 +194,6 @@ GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::siz
                        << failure << GEM_WARNING;
         }
     }
-    // The slots without a result are settled as every population algorithm's, which says what
-    // became of them: filled with copies of an evaluated candidate (an EA's selection decides about
-    // them), or the algorithm ends early (a parent may not be replaced)
-    this->settleOutcome_(population(), start, outcome);
-    return outcome;
 }
 
 /******************************************************************************/

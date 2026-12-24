@@ -1193,13 +1193,14 @@ private:
         boost::json::array default_arr;
         default_arr.reserve(def_val_cnt_.size());
         for(auto const &def_val : def_val_cnt_) {
-            default_arr.emplace_back(Detail::cfgScalarToJson(def_val));
+            // The type is named: an element of a std::vector<bool> may be a proxy (libc++)
+            default_arr.emplace_back(Detail::cfgScalarToJson<parameter_type>(def_val));
         }
 
         boost::json::array value_arr;
         value_arr.reserve(par_cnt_.size());
         for(auto const &value : par_cnt_) {
-            value_arr.emplace_back(Detail::cfgScalarToJson(value));
+            value_arr.emplace_back(Detail::cfgScalarToJson<parameter_type>(value));
         }
 
         Detail::cfgWriteEnumNames<parameter_type>(entry);

@@ -35,11 +35,12 @@
  * being registered. Nothing is said about how good the result is. What holds for every run:
  *
  *   1. It ends within CASE_LIMIT, without a crash and without an exception. It may end early
- *      (earlyEnd()) only if an evaluation gave NaN, which counts as a failed evaluation.
+ *      (earlyEnd()) only if an evaluation failed: NaN and the best value possible (failed()).
  *   2. Every parameter value evaluate() reads is finite and within its bounds.
  *   3. The best individual reported was evaluated, with the fitness it reports, and no evaluation gave
- *      a better one. Two algorithms promise less, see bestOfAllPromised(): of them the best is only
- *      asked not to be worse than the start. A run whose evaluations all gave NaN reports no best.
+ *      a better one. The error estimation hands on the best it was given, and its probes are not among
+ *      the bests (its class documentation): of it the best is only asked not to be worse than the
+ *      start. A run whose evaluations all failed reports no best.
  *
  * The problems are drawn from a seeded engine; the random numbers of the algorithms cannot be repeated.
  * A failure therefore prints the whole case, the problem as the C++ text of a StressProblem, which
@@ -48,6 +49,8 @@
  */
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
 #include <array>
@@ -151,6 +154,16 @@ struct Evaluation {
     point_type x;
     double f = 0.;
 };
+
+/**
+ * @brief Whether a value counts as a failed evaluation: NaN, or the best value possible (an infinity or
+ * the largest double of the better side), which no other could replace
+ * @param f The value @param mode The direction @return Whether it does
+ */
+bool failed(double f, MaxMode mode) {
+    constexpr double LARGEST = std::numeric_limits<double>::max();
+    return std::isnan(f) or (mode == MaxMode::MAXIMIZE ? f >= LARGEST : f <= -LARGEST);
+}
 
 /******************************************************************************/
 /** @brief A number as a C++ literal that reads back as itself @param x The number @return The text */
@@ -373,17 +386,6 @@ std::string settingsOf(std::string const &mnemonic) {
     return found == SETTINGS.end() ? "{}" : found->second;
 }
 
-/**
- * @brief Whether the best individual of an algorithm is the best of everything it evaluated. The error
- * estimation hands on the best it was given, and its probes are not among the bests (class
- * documentation). The gradient descent offers its starting points and their difference quotients to
- * the bests, but not the trial steps of its line search.
- * @param mnemonic The algorithm @return Whether it promises that
- */
-bool bestOfAllPromised(std::string const &mnemonic) {
-    return mnemonic != "errors" and mnemonic != "cgd";
-}
-
 using algorithm_factory = OA::GOAFactoryT<OA::GOptimizationAlgorithmBase>;
 
 /** @brief The factories of all registered algorithms @return They */
@@ -395,14 +397,6 @@ std::vector<std::shared_ptr<algorithm_factory>> allFactories() {
     }
     REQUIRE(factories.size() >= 10);
     return factories;
-}
-
-/** @brief The factory of an algorithm @param mnemonic Its name @return The factory */
-std::shared_ptr<algorithm_factory> factoryOf(std::string const &mnemonic) {
-    auto const factories = allFactories();
-    auto const found = std::ranges::find(factories, mnemonic, &algorithm_factory::mnemonic);
-    REQUIRE(found != factories.end());
-    return *found;
 }
 
 /** @brief A fresh algorithm with the settings of this test @param factory Its factory @return It */
@@ -452,7 +446,7 @@ void checkBest(
     std::vector<Evaluation> const &evaluations,
     std::vector<std::string> &failures
 ) {
-    auto const has_value = [](Evaluation const &e) { return not std::isnan(e.f); };
+    auto const has_value = [&](Evaluation const &e) { return not failed(e.f, problem.max_mode); };
     bool const any = std::ranges::any_of(evaluations, has_value);
     std::unique_ptr<GStressIndividual> best;
     try {
@@ -474,7 +468,7 @@ void checkBest(
     auto const at_start = std::ranges::find(evaluations, start, &Evaluation::x);
     double const sign = problem.max_mode == MaxMode::MAXIMIZE ? -1. : 1.;
     for(auto e = evaluations.begin(); e != evaluations.end(); ++e) {
-        if((bestOfAllPromised(algorithm.algorithmMnemonic()) or e == at_start) and has_value(*e) and
+        if((algorithm.algorithmMnemonic() != "errors" or e == at_start) and has_value(*e) and
            sign * e->f < sign * reported.f) {
             failures.push_back(
                 std::format(
@@ -552,9 +546,12 @@ std::vector<std::string> failuresOf(algorithm_factory &factory, StressProblem co
             )
         );
     }
-    if(algorithm->earlyEnd() and
-       std::ranges::none_of(evaluations, [](Evaluation const &e) { return std::isnan(e.f); })) {
-        failures.push_back("the run ended early without a NaN: " + *algorithm->earlyEnd());
+    if(algorithm->earlyEnd() and std::ranges::none_of(evaluations, [&](Evaluation const &e) {
+           return failed(e.f, problem.max_mode);
+       })) {
+        failures.push_back(
+            "the run ended early without a failed evaluation: " + *algorithm->earlyEnd()
+        );
     }
     if(failures.empty()) {
         checkBest(*algorithm, problem, start, evaluations, failures);
@@ -564,45 +561,6 @@ std::vector<std::string> failuresOf(algorithm_factory &factory, StressProblem co
 
 /******************************************************************************/
 /**
- * @brief Whether a case meets a defect that is known and not repaired yet. Such a case is not run with
- * the others; the test case "a known defect is still there" holds one of each kind and turns red when
- * the defect is repaired. The repair then removes it there and here.
- * @param mnemonic The algorithm @param problem The problem @return Whether the case is left out
- */
-bool meetsKnownDefect(std::string const &mnemonic, StressProblem const &problem) {
-    // The start as the algorithms see it: in widths of its range from the centre, a bounded one in
-    // [-0.5, 0.5). The integer parameters have none and come last.
-    auto const starts = GStressIndividual(problem, nullptr).internalFpValues();
-    for(std::size_t j = 0; j < starts.size(); ++j) {
-        auto const &p = problem.parameters[j];
-        double const u = starts[j];
-        bool const is_double = p.type == NumberType::DOUBLE;
-        if(p.bounded) {
-            // "error estimate leaves the range": the probe at the farther end of the range, reached
-            // where the value does not curve, is rounded to a point behind that end
-            double const last = std::nextafter(0.5, 0.);
-            double const probe = last - u >= u + 0.5 ? u + (last - u) : u - (u + 0.5);
-            if(mnemonic == "errors" and is_double and (probe < -0.5 or probe > last)) {
-                return true;
-            }
-            continue;
-        }
-        // "sep-CMA-ES diverges far from the init range"
-        if(mnemonic == "sepcma" and std::abs(u) > 1e15) {
-            return true;
-        }
-        // "a step beyond the largest number"
-        double const largest = is_double ? std::numeric_limits<double>::max()
-                                         : static_cast<double>(std::numeric_limits<float>::max());
-        if(std::abs(p.start) > largest / 2. and
-           (mnemonic == "ea" or (is_double and (mnemonic == "nm" or mnemonic == "swarm")))) {
-            return true;
-        }
-    }
-    return false;
-}
-
-/**
  * @brief Runs every registered algorithm on every problem, minimized and maximized, and reports each
  * case that fails with its whole description and what was logged
  * @param problems The problems
@@ -611,9 +569,6 @@ void runAll(std::vector<StressProblem> const &problems) {
     const Gem::Common::Testing::GScratchDirectory scratch("geneva-stress");
     for(auto const &factory : allFactories()) {
         for(StressProblem problem : problems) {
-            if(meetsKnownDefect(factory->mnemonic(), problem)) {
-                continue;
-            }
             for(MaxMode const mode : {MaxMode::MINIMIZE, MaxMode::MAXIMIZE}) {
                 problem.max_mode = mode;
                 auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
@@ -769,7 +724,7 @@ std::vector<StressProblem> floatingPointLimits() {
             add(true, lower, upper, largest);
         }
     }
-    for(T const start : {MAX, MAX / 2, limits::lowest(), MIN, DENORM}) {
+    for(T const start : {MAX / 2, -MAX / 2, MIN, DENORM}) { // beyond them the builder refuses
         add(false, T(-1), T(1), start);
     }
     return problems;
@@ -835,18 +790,8 @@ TEST_CASE("every algorithm keeps its promises at the limits of the types", "[har
 }
 
 /******************************************************************************/
-TEST_CASE("a known defect is still there", "[hard-problems]") {
-    // A red says that a defect is repaired: remove its line here and its condition in
-    // meetsKnownDefect(), so that its cases run with all others.
-    constexpr double MAX = std::numeric_limits<double>::max();
-    constexpr double FLOAT_MAX = std::numeric_limits<float>::max();
-    constexpr double FAR = 1234500044707594240.; // a float
-    struct Defect {
-        std::string name;
-        std::string mnemonic;
-        StressProblem problem;
-    };
-    auto const from = [](NumberType type, double start) {
+TEST_CASE("every algorithm keeps its promises on problems that once broke one", "[hard-problems]") {
+    auto const without_bounds = [](NumberType type, double start) {
         return StressParameter{
             .type = type,
             .bounded = false,
@@ -855,37 +800,41 @@ TEST_CASE("a known defect is still there", "[hard-problems]") {
             .start = start
         };
     };
-    std::vector<Defect> const defects{
-        {"error estimate leaves the range",
-         "errors",
-         {.landscape = Landscape::PLATEAUS, .parameters = {{.start = 0.}}, .steps = 0.}},
-        {"error estimate leaves the range",
-         "errors",
-         {.landscape = Landscape::PLATEAUS, .parameters = {{.start = 0.25}}, .steps = 0.}},
-        {"sep-CMA-ES diverges far from the init range",
-         "sepcma",
-         {.parameters = {from(NumberType::FLOAT, FAR), from(NumberType::FLOAT, 0.5)}}},
-        {"a step beyond the largest number", "ea", {.parameters = {from(NumberType::DOUBLE, MAX)}}},
-        {"a step beyond the largest number",
-         "ea",
-         {.parameters = {from(NumberType::FLOAT, FLOAT_MAX)}}},
-        {"a step beyond the largest number", "nm", {.parameters = {from(NumberType::DOUBLE, MAX)}}},
-        {"a step beyond the largest number",
-         "swarm",
-         {.parameters = {from(NumberType::DOUBLE, MAX)}}},
-    };
-    const Gem::Common::Testing::GScratchDirectory scratch("geneva-stress");
-    GEM_LOGGER.addLogTarget(std::make_shared<Gem::Common::Testing::GCapturedLog>());
-    const Gem::Common::GScopeExitT reset([] { GEM_LOGGER.resetLogTargets(); });
-    for(auto const &defect : defects) {
-        CAPTURE(defect.name, defect.mnemonic);
-        CHECK(meetsKnownDefect(defect.mnemonic, defect.problem));
-        auto const factory = factoryOf(defect.mnemonic);
-        // Some occur in two of three runs only
-        bool seen = false;
-        for(std::size_t attempt = 0; attempt < 30 and not seen; ++attempt) {
-            seen = not failuresOf(*factory, defect.problem).empty();
+    runAll({
+        // A value that does not curve: the probe of the error estimate at the farther end of the range
+        // was rounded to a point behind it
+        {.landscape = Landscape::PLATEAUS, .parameters = {{.start = 0.}}, .steps = 0.},
+        {.landscape = Landscape::PLATEAUS, .parameters = {{.start = 0.25}}, .steps = 0.},
+        // So far from the init range that a sample cannot differ from the mean: sep-CMA-ES took the
+        // rounding of the mean for a step and diverged
+        {.parameters =
+             {without_bounds(NumberType::FLOAT, 1234500044707594240.),
+              without_bounds(NumberType::FLOAT, 0.5)}},
+        {.parameters =
+             {without_bounds(NumberType::DOUBLE, 0.5), without_bounds(NumberType::DOUBLE, 5e20)}},
+    });
+}
+
+/******************************************************************************/
+TEST_CASE("a start without room for a step is refused", "[hard-problems]") {
+    // Without bounds a step from there leaves the type: algorithms evaluated infinity or NaN
+    auto const check = []<typename T>(std::type_identity<T>) {
+        constexpr T MAX = std::numeric_limits<T>::max();
+        auto const build = [](T lower, T upper, T start) {
+            Genome::GGenomeBuilder builder;
+            builder.add<T>(Genome::Unbounded<T>{.init_range = {lower, upper}}).init(start);
+            static_cast<void>(builder.build());
+        };
+        for(T const start : {MAX, std::numeric_limits<T>::lowest(), std::nextafter(MAX / 2, MAX)}) {
+            CAPTURE(start);
+            CHECK_THROWS_WITH(
+                build(T(-1), T(1), start),
+                Catch::Matchers::ContainsSubstring("has no bounds and starts at")
+            );
         }
-        CHECK(seen);
-    }
+        CHECK_NOTHROW(build(T(-1), T(1), MAX / 2));
+        CHECK_NOTHROW(build(T(-1), T(1), -MAX / 2));
+    };
+    check(std::type_identity<double>{});
+    check(std::type_identity<float>{});
 }

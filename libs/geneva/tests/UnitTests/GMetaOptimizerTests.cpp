@@ -38,6 +38,7 @@
  */
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <csignal>
@@ -197,6 +198,52 @@ protected:
     }
 };
 
+/** @brief A sphere that counts the calls of its evaluation; the call number failing_call throws */
+class GCountedSphere : public Genome::GGenomeT<GCountedSphere> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "MetaOptimizerTestsCountedSphere";
+
+    struct Config {
+        std::size_t par_dim = 2; ///< The number of parameters
+        static auto keys() {
+            return std::make_tuple(
+                Gem::Common::setting("par_dim", &Config::par_dim, "Number of parameters")
+            );
+        }
+    };
+    static Genome::GGenomeData buildGenome(Config const &c) {
+        Genome::GGenomeBuilder b;
+        b.add<double>(c.par_dim, Genome::Bounds{-5., 5.}).init(3.);
+        return b.build();
+    }
+
+    inline static std::atomic<std::uint64_t> calls{0};        ///< The calls since the last reset
+    inline static std::atomic<std::uint64_t> failing_call{0}; ///< The call that throws (0: none)
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        Gem::Common::checkThat(++calls != failing_call, "this call fails, as the test asks");
+        double sum = 0.;
+        for(double const x : this->parameterValues<double>()) {
+            sum += x * x;
+        }
+        return {sum};
+    }
+};
+
+/** @brief An individual that takes the genome of the knobs a test has built */
+class GKnobGenome : public Genome::GGenomeT<GKnobGenome> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "MetaOptimizerTestsKnobGenome";
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        return {0.};
+    }
+};
+
 /**
  * @brief A plain algorithm, an EA, that a stop request ends before it evaluates anything: its
  * iteration requests the stop and returns without an evaluation, and it records no bests
@@ -236,14 +283,47 @@ protected:
 
 TEST_CASE("Meta-optimizer: the sub-EA stops as its configuration file says", "[geneva][meta]") {
     Gem::Common::GRunDirectory const dir(Fs::temp_directory_path(), "geneva-meta-sub-ea");
-    // max_iterations 3, no stall limit: three iterations of six evaluations, which the umbrella counts
-    // as (3 + 1) * 5 + 1 solver calls; the sub-EA's max_iterations is the one bound
+    // max_iterations 3, no stall limit: the parent and three times its five children are evaluated; the
+    // sub-EA's max_iterations is the one bound
     auto umbrella = inProcessUmbrella(
         dir.path(),
         R"({ "max_iterations": { "value": 3 }, "max_stall_iterations": { "value": 0 } })"
     );
     umbrella->process();
-    CHECK(umbrella->rawFitness(0) == 21.);
+    CHECK(umbrella->rawFitness(0) == 16.);
+}
+
+/******************************************************************************/
+
+TEST_CASE("Meta-optimizer: the solver calls are those the sub-run made", "[geneva][meta]") {
+    // Compared with the calls of evaluate(). Guards against a count from the number of iterations, which
+    // charged one iteration too many and so made large populations look dearer than they are.
+    using counted_type = Individuals::GMetaOptimizerIndividualT<GCountedSphere>;
+    Gem::Common::GRunDirectory const dir(Fs::temp_directory_path(), "geneva-meta-calls");
+    auto const config = inProcessConfig(
+        dir.path(),
+        R"({ "max_iterations": { "value": 3 }, "max_stall_iterations": { "value": 0 } })"
+    );
+    GCountedSphere::failing_call = 0;
+    std::uint64_t expected = 16; // the parent and three times five children, a failed one included
+    SECTION("up to the limit on iterations") {
+    }
+    SECTION("up to the quality threshold") {
+        auto doc = Gem::Common::parseJsonFile(config);
+        doc.as_object()["fitness_target"] = boost::json::object{{"value", 1e6}};
+        Gem::Common::writeJsonFile(config, doc);
+        expected = 6; // reached in the first iteration
+    }
+    SECTION("with a failed evaluation, whose slot is filled with a copy") {
+        GCountedSphere::failing_call = 8; // a child of the second iteration
+    }
+    Genome::GIndividualFactoryT<counted_type> factory(config);
+    auto const umbrella = factory.get_as<counted_type>();
+    GCountedSphere::calls = 0;
+    umbrella->process();
+    CHECK(GCountedSphere::calls == expected);
+    CHECK(umbrella->rawFitness(0) == static_cast<double>(GCountedSphere::calls));
+    GCountedSphere::failing_call = 0;
 }
 
 /******************************************************************************/
@@ -649,6 +729,28 @@ TEST_CASE(
             ),
             ContainsSubstring("The budget needs start >= 1, factor >= 1 and cap >= 1")
         );
+        CHECK_THAT(
+            tuningRefusal(
+                "cap",
+                [](Fs::path const &, Object &t) { t["budget"].as_object()["cap"] = 5e9; }
+            ),
+            ContainsSubstring("The budget needs cap <= 4294967295")
+        );
+        for(double const upper : {3e9, 2.5}) {
+            CHECK_THAT(
+                tuningRefusal(
+                    "int32",
+                    [upper](Fs::path const &, Object &t) {
+                        auto &knob = t["knobs"].as_array()[0].as_object();
+                        knob["type"] = "int";
+                        knob["lower"] = 0;
+                        knob["init"] = 1;
+                        knob["upper"] = upper;
+                    }
+                ),
+                ContainsSubstring("lower, init and upper are whole numbers of 32 bits")
+            );
+        }
     }
     SECTION("a base configuration directory that lacks a file the tuning names") {
         CHECK_THAT(
@@ -788,6 +890,31 @@ TEST_CASE(
     CHECK_THROWS_WITH(umbrella->process(), ContainsSubstring("interrupted by a stop request"));
     CHECK(std::chrono::steady_clock::now() - started < std::chrono::seconds(20));
     CHECK(umbrella->has_errors());
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Meta-optimizer: a log-scaled knob at a bound has the value of the bound",
+    "[geneva][meta]"
+) {
+    // 10^log10(b) is just below b for about one bound in twelve. Guards against a run that is given a
+    // value outside the range of its knob
+    for(int i = 1; i < 1000; ++i) {
+        double const bound = 0.001 * i;
+        std::vector<Individuals::GMetaKnob> const knobs{
+            {.file = "T.json",
+             .key = "knob",
+             .is_integer = false,
+             .is_log = true,
+             .lower = bound,
+             .upper = 10.,
+             .init = bound}
+        };
+        GKnobGenome genome;
+        genome.setGenome(Individuals::metaKnobGenome(knobs));
+        CHECK(Individuals::metaKnobValues(genome, knobs).front() >= bound);
+    }
 }
 
 /******************************************************************************/
@@ -1077,7 +1204,7 @@ TEST_CASE("Meta-optimizer: the in-process knobs are keys of the sub-EA's files",
         REQUIRE(umbrella->knobs().size() == 3);
         CHECK(std::abs(umbrella->knobs().back().second - 0.2) < 1e-9);
         umbrella->process();
-        CHECK(umbrella->rawFitness(0) == 16.); // (2 + 1) * 5 + 1 solver calls
+        CHECK(umbrella->rawFitness(0) == 11.); // the parent and twice its five children
     }
 
     SECTION("a knob that does not fit is refused") {

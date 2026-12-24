@@ -36,6 +36,8 @@
 // Standard header files go here
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <concepts>
 #include <cstdint>
 #include <functional>
 #include <limits>
@@ -597,7 +599,8 @@ private:
                 return T(0);
             }
             const bool below = x < ch.lower[k];
-            const bool above = allow_upper_bound ? (x > ch.upper[k]) : not(x < ch.upper[k]);
+            // Written so that NaN is outside
+            const bool above = allow_upper_bound ? not(x <= ch.upper[k]) : not(x < ch.upper[k]);
             if(below || above) {
                 throw Gem::Common::GException(
                     Gem::Common::GErrorStreamer()
@@ -686,6 +689,35 @@ private:
     }
 
     /**
+     * @brief Refuses external values of a user that are not finite, NaN or an infinity, for a parameter
+     * without bounds; one with bounds refuses them as outside its range. The whole vector is tested
+     * first, in a loop without a branch, so that the write itself has no test per value.
+     * @tparam T The channel's value type @param in The values, one per selected slot
+     * @param ch The channel layout @param am The activity mode
+     * @throws GException naming the first such parameter
+     */
+    template <std::floating_point T>
+    static void requireFinite_(std::span<T const> in, ChannelLayout<T> const &ch, ActivityMode am) {
+        bool finite = true;
+        for(T const x : in) {
+            finite &= std::abs(x) <= std::numeric_limits<T>::max();
+        }
+        if(finite) {
+            return;
+        }
+        forSelected(ch.size(), ch.active, am, [&](std::size_t k, std::size_t pos) {
+            Gem::Common::checkThat(
+                ch.fold[k] != 0 || std::isfinite(in[pos]),
+                "External value ",
+                in[pos],
+                " of parameter ",
+                k,
+                " is not a finite number"
+            );
+        });
+    }
+
+    /**
      * @brief Writes a vector of EXTERNAL values back into the active slots of a channel (§2.2).
      * @tparam T The channel's value type. @param in The incoming external values, one per selected slot
      * @param ch The channel layout. @param store The storage to update. @param am The activity mode
@@ -698,6 +730,9 @@ private:
         ActivityMode am
     ) {
         // The length of in was checked once for the whole channel by the caller (setParameterValues())
+        if constexpr(std::is_floating_point_v<T>) {
+            requireFinite_<T>(in, ch, am);
+        }
         forSelected(store.size(), ch.active, am, [&](std::size_t k, std::size_t pos) {
             if constexpr(std::is_floating_point_v<T>) {
                 store[k] = externalToInternalChecked<T>(ch, in[pos], k);
@@ -740,6 +775,8 @@ private:
 
     /**
      * @brief Writes a vector of raw INTERNAL values back into the active slots of an FP channel (§2.2).
+     * An algorithm writes here in every iteration, so NaN or an infinity is not looked for: a bounded
+     * parameter's fold refuses it, and one without bounds gets there only when the objective falls for ever.
      * @tparam T The FP channel's value type. @param in The incoming internal values
      * @param ch The channel layout. @param store The storage to update. @param am The activity mode
      */
@@ -807,6 +844,11 @@ private:
 
     /***************************************************************************/
     // Random-init channel helpers (the per-channel ADAPTION kernels are OA-owned).
+
+    /** @brief Warns, once per layout, about a start value that the genome holds too coarsely */
+    template <typename T>
+    void
+    warnAboutLostStartValues_(std::vector<T> const &external, std::vector<T> const &internal) const;
 
     /** @brief Randomly initialises a floating-point channel's active parameters. */
     template <typename T>
@@ -1030,11 +1072,18 @@ public:
     void checkSettings() const {
         policy_->settings().check();
     }
-    /** @brief @return The worst-case evaluation value for the current direction */
+    /**
+     * @brief The worst value for the current direction. evaluate() returns it for each result where the
+     * objective has no value.
+     * @return The largest double when minimizing, the lowest when maximizing
+     */
     [[nodiscard]] virtual double worstCase() const {
         return policy_->worstCase();
     }
-    /** @brief @return The best-case evaluation value for the current direction */
+    /**
+     * @brief The best value for the current direction; as a result of evaluate() it is an evaluation error
+     * @return The lowest double when minimizing, the largest when maximizing
+     */
     [[nodiscard]] virtual double bestCase() const {
         return policy_->bestCase();
     }
@@ -1357,7 +1406,7 @@ public:
      * returns
      * @param am The activity mode controlling which parameters are written
      * @throws GException if the number of values is not the number of parameters am selects, or a
-     *         value lies outside the bounds of its parameter
+     *         value lies outside the bounds of its parameter or is not finite
      */
     template <typename par_type>
     void
@@ -1455,6 +1504,15 @@ public:
             float_vec.append_range(
                 values | std::views::drop(n_double)
             ); // each double narrowed to float
+            // A double just below an upper bound becomes the bound as a float, which the half-open
+            // range excludes: the float below it takes its place
+            const ChannelLayout<float> &ch = layout_->f;
+            forSelected(ch.size(), ch.active, am, [&](std::size_t k, std::size_t pos) {
+                if(ch.fold[k] && ch.lower[k] < ch.upper[k] && not(float_vec[pos] < ch.upper[k]) &&
+                   values[n_double + pos] < static_cast<double>(ch.upper[k])) {
+                    float_vec[pos] = std::nextafter(ch.upper[k], ch.lower[k]);
+                }
+            });
             this->setParameterValues<float>(float_vec, am);
         }
     }
@@ -1592,6 +1650,11 @@ protected:
      * supplied evaluation there instead, which likewise receives the individual read-only.
      * Implemented by every concrete individual (the value-bearing genome layer's problem
      * definition).
+     *
+     * Where the objective has no value, the hook returns worstCase() for each result. An exception, NaN,
+     * and the best value possible (when minimizing -infinity and the lowest double, when maximizing
+     * +infinity and the largest double), which no other candidate could ever replace, are evaluation
+     * errors: the individual gets no result.
      * @return The raw result vector
      */
     [[nodiscard]] virtual std::vector<double> evaluate() const = 0;
