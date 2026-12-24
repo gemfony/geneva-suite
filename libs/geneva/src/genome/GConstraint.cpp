@@ -83,7 +83,7 @@ bool GConstraint::isValid(const GGenome *cp, double &validity_level) const {
  * @brief Combines the validity levels of several constraints by a policy
  */
 double combineConstraints(
-    std::span<const std::shared_ptr<GConstraint>> constraints,
+    std::span<const std::unique_ptr<GConstraint>> constraints,
     ConstraintCombinerPolicy policy,
     const GGenome *cp
 ) {

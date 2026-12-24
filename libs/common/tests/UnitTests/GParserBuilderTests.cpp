@@ -268,19 +268,16 @@ TEST_CASE(
 // ---------------------------------------------------------------------------
 // file_at<>: locate a registered parameter by name.
 
-TEST_CASE(
-    "GParserBuilder::file_at<T> returns the matching shared_ptr",
-    "[common][parser-builder]"
-) {
+TEST_CASE("GParserBuilder::file_at<T> returns the matching parameter", "[common][parser-builder]") {
     GParserBuilder gpb;
     int sink = 0;
     gpb.registerFileParameter<int>("hit", sink, 5);
 
-    auto p = gpb.file_at<GFileParsableI>("hit");
+    auto *const p = gpb.file_at<GFileParsableI>("hit");
     REQUIRE(p);
     CHECK(p->GParsableI::optionName(0) == "hit");
 
-    auto miss = gpb.file_at<GFileParsableI>("nope");
+    auto *const miss = gpb.file_at<GFileParsableI>("nope");
     CHECK_FALSE(miss);
 }
 

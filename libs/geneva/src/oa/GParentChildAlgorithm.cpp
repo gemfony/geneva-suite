@@ -241,7 +241,7 @@ void GParentChildAlgorithm::actOnStalls_() {
         // updateAdaptorsOnStall()), so otherwise-successful adaptor settings are not carried into a stall.
         for(auto it = population().begin() + 1; it != population().begin() + this->nParents();
             ++it) {
-            resetAdaptionState((*it)->scratch(), *adaption_config_);
+            resetAdaptionState((*it)->scratch(), adaption_config_.value());
         }
     }
 }
@@ -260,7 +260,7 @@ void GParentChildAlgorithm::adaptChildren_() {
     // adapt(). The config is read-only here, so the loop stays lock-free. An adaption marks the
     // child due for evaluation; a child no adaption changed (its adaption probability may have
     // reached 0) is a copy of its parent and keeps the parent's result.
-    const auto &cfg = *adaption_config_;
+    const auto &cfg = adaption_config_.value();
     tp_ptr_->for_each_or_rethrow(
         std::span(population()).subspan(first, last - first),
         [&cfg](std::unique_ptr<Genome::GGenome> &child) {
@@ -544,7 +544,7 @@ void GParentChildAlgorithm::initRunState_() {
     GOptimizationAlgorithmBase::initRunState_();
 
     for(auto const &slot : population()) {
-        seedAdaptionState(slot->scratch(), *adaption_config_);
+        seedAdaptionState(slot->scratch(), adaption_config_.value());
     }
 }
 
@@ -559,7 +559,7 @@ void GParentChildAlgorithm::initRunState_() {
  * @param config The adaption configuration (copied)
  */
 void GParentChildAlgorithm::setAdaptionConfig(const GAdaptionConfig &config) {
-    provided_adaption_config_ = std::make_shared<const GAdaptionConfig>(config);
+    provided_adaption_config_ = config;
     adaption_rules_.reset();
 }
 
@@ -617,11 +617,11 @@ void GParentChildAlgorithm::adjustPopulation_() {
         // given object is the user's and may be given to the next algorithm of a chain too. The
         // copy is of the base on purpose: the class has no virtual function besides its
         // destructor, so an algorithm reads nothing a derived class could add.
-        adaption_config_ = std::make_shared<GAdaptionConfig>(*provided_adaption_config_);
+        adaption_config_ = *provided_adaption_config_;
     }
     else if(adaption_rules_) {
-        adaption_config_ = std::make_shared<GAdaptionConfig>(adaption_rules_->resolve(genome));
-        checkActiveGroupsHaveAdaptors(*adaption_config_, algorithmMnemonic());
+        adaption_config_ = adaption_rules_->resolve(genome);
+        checkActiveGroupsHaveAdaptors(adaption_config_.value(), algorithmMnemonic());
         GEM_LOGGER << "Algorithm \"" << algorithmMnemonic()
                    << "\": the adaption configuration comes from the adaption file "
                    << adaption_rules_->file().string() << '\n'
@@ -630,22 +630,23 @@ void GParentChildAlgorithm::adjustPopulation_() {
     else {
         const GaussSettings gauss{};
         const FlipSettings flip{};
-        adaption_config_ =
-            std::make_shared<GAdaptionConfig>(defaultAdaptionConfig(genome, gauss, flip));
+        adaption_config_ = defaultAdaptionConfig(genome, gauss, flip);
         GEM_LOGGER << "Algorithm \"" << algorithmMnemonic()
                    << "\": no adaption configuration was given, so the default is derived from "
                       "the genome: a Gauss adaptor (sigma "
-                   << gauss.sigma << " of the range) on " << adaption_config_->doubleGroups().size()
-                   << " double and " << adaption_config_->floatGroups().size()
+                   << gauss.sigma << " of the range) on "
+                   << adaption_config_.value().doubleGroups().size() << " double and "
+                   << adaption_config_.value().floatGroups().size()
                    << " float groups, an integer Gauss adaptor on "
-                   << adaption_config_->int32Groups().size()
+                   << adaption_config_.value().int32Groups().size()
                    << " int32 groups, a flip adaptor (probability " << flip.adaption_probability
-                   << ") on " << adaption_config_->boolGroups().size() << " bool groups." << '\n'
+                   << ") on " << adaption_config_.value().boolGroups().size() << " bool groups."
+                   << '\n'
                    << "To choose another, give an adaption file, -a \"" << algorithmMnemonic()
                    << "(adaption=<file>)\", or a configuration with setAdaptionConfig()." << '\n'
                    << GEM_LOGGING;
     }
-    adoptAdaptionRates_(*adaption_config_);
+    adoptAdaptionRates_(adaption_config_.value());
 }
 
 /******************************************************************************/

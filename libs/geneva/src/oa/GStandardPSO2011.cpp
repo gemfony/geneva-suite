@@ -186,7 +186,8 @@ void GStandardPSO2011::initRunState_() {
     GOptimizationAlgorithmT<GStandardPSO2011>::initRunState_();
 
     velocities_.assign(settings_.swarm_size, std::vector<double>(n_fp_parms_, 0.));
-    personal_bests_.assign(settings_.swarm_size, nullptr);
+    personal_bests_.clear();
+    personal_bests_.resize(settings_.swarm_size);
     global_best_fitness_ = std::numeric_limits<double>::max();
 
     for(std::size_t i = 0; i < settings_.swarm_size; ++i) {

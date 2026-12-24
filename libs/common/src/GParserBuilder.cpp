@@ -404,6 +404,12 @@ GCLParsableI::GCLParsableI(
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
+ * The destructor
+ */
+GParserBuilder::~GParserBuilder() = default;
+
+/******************************************************************************/
+/**
  * The default constructor. Reads the environment variable GEM_CONFIG_BASENAME: if it is set and not
  * empty, the configuration files of this object are placed below the directory it names (see the
  * class comment).
@@ -1193,7 +1199,7 @@ GCLParsableI &GParserBuilder::registerCLFlag(
 ) {
     checkNotRegistered_(option_name, cl_parameter_proxies_);
     return addCLProxy_(
-        std::make_shared<GCLSemanticParsableParameter>(
+        std::make_unique<GCLSemanticParsableParameter>(
             option_name,
             comment,
             [&flag] { return boost::program_options::bool_switch(&flag); },
@@ -1210,7 +1216,7 @@ GCLParsableI &GParserBuilder::registerCLFlag(
  * @param proxy The proxy to store
  * @return The stored proxy, to allow further configuration
  */
-GCLParsableI &GParserBuilder::addCLProxy_(std::shared_ptr<GCLParsableI> proxy) {
+GCLParsableI &GParserBuilder::addCLProxy_(std::unique_ptr<GCLParsableI> proxy) {
     if(cl_sections_.empty()) {
         cl_sections_.emplace_back(); // The unnamed section, listed directly under the usage line
     }

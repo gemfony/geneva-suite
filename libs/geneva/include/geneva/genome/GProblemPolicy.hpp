@@ -299,7 +299,7 @@ private:
     GGenomeSettings settings_;
 
     /** @brief The constraints every candidate is checked against (none: always valid) */
-    std::vector<std::shared_ptr<GConstraint>> constraints_;
+    std::vector<std::unique_ptr<GConstraint>> constraints_;
 };
 
 /******************************************************************************/

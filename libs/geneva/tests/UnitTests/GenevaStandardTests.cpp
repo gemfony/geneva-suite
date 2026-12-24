@@ -1036,7 +1036,7 @@ TEST_CASE(
     REQUIRE(assigned.personalBest());
     // registerPersonalBest() loads into the stored individual in place, so a shared one would carry a
     // later registration on the copy back into the source.
-    CHECK(assigned.personalBest().get() != source.personalBest().get());
+    CHECK(assigned.personalBest() != source.personalBest());
 }
 
 TEST_CASE(

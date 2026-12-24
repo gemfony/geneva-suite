@@ -139,7 +139,7 @@ void GSwarmAlgorithm::resetToOptimizationStart_() {
 
     global_best_ptr_.reset(); // The globally best individual
 
-    neighborhood_bests_cnt_ = std::vector<std::shared_ptr<Genome::GGenome>>(
+    neighborhood_bests_cnt_ = std::vector<std::unique_ptr<Genome::GGenome>>(
         settings_.n_neighborhoods
     ); // The collection of best individuals from each neighborhood
 
@@ -476,7 +476,7 @@ void GSwarmAlgorithm::updateIndividualPositions(
     double const c_global = settings_.c_global;
 
     // Extract the personal best
-    std::shared_ptr<Genome::GGenome> const personal_best =
+    Genome::GGenome const *const personal_best =
         ind.personalityTraits<GSwarmAlgorithmPersonalityTraits>().personalBest();
     checkThat(nullptr != personal_best, "Found empty individual \"personal_best\"");
 
@@ -651,7 +651,7 @@ void GSwarmAlgorithm::repairSlots_(
     }
     for(auto const &[item, slot] : std::views::zip(items, outcome.slots)) {
         if(slot.unresolved()) {
-            const auto best =
+            const auto *const best =
                 item->personalityTraits<GSwarmAlgorithmPersonalityTraits>().personalBest();
             fillSlotKeepingScratch_(item, *best);
         }

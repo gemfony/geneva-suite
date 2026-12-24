@@ -503,8 +503,11 @@ void GType::initRunState_() {
     if(settings_.step_control == StepControl::ONE_FIFTH or
        settings_.step_control == StepControl::CSA) {
         p_sigma_ = 0.;
-        global_sigma_ =
-            readRepresentativeSigma(population().at(0)->scratch(), *this->adaption_config_, 1.);
+        global_sigma_ = readRepresentativeSigma(
+            population().at(0)->scratch(),
+            this->adaption_config_.value(),
+            1.
+        );
     }
 }
 
@@ -574,8 +577,8 @@ void GType::adoptAdaptionRates_(GAdaptionConfig &cfg) const {
  * run -- is pushed into every slot.
  */
 void GType::installStepController() {
-    const auto &cfg = this->adaption_config_;
-    controller_dim_ = adaptedDimension(*cfg);
+    auto &cfg = this->adaption_config_.value(); // changed below: this run's own copy
+    controller_dim_ = adaptedDimension(cfg);
 
     switch(settings_.step_control) {
     case StepControl::SELF_ADAPT:
@@ -586,11 +589,11 @@ void GType::installStepController() {
     case StepControl::ONE_FIFTH:
     case StepControl::CSA: {
         // The global controller owns sigma: stop the per-group log-normal self-adaption.
-        suppressPerGroupSigmaSelfAdaption(*cfg);
+        suppressPerGroupSigmaSelfAdaption(cfg);
         last_p_success_ = 0.;
         // Push the global sigma into every slot so the first adaption uses it uniformly.
         for(auto const &slot : population()) {
-            writeGlobalSigma(slot->scratch(), *cfg, global_sigma_);
+            writeGlobalSigma(slot->scratch(), cfg, global_sigma_);
         }
     } break;
     }
@@ -667,7 +670,7 @@ void GType::driveGlobalSigmaController() {
        settings_.step_control != StepControl::CSA) {
         return;
     }
-    const auto &cfg = this->adaption_config_;
+    const auto &cfg = this->adaption_config_.value();
 
     // The success rate was measured before selection reordered the population (measureOffspringSuccess_):
     // the fraction of children at least as good as their own parent -- the Rechenberg signal.
@@ -702,13 +705,13 @@ void GType::driveGlobalSigmaController() {
     // Clamp to the authored per-group sigma band so the controller can never explode or collapse. In the
     // normalized coordinate model sigma is a FRACTION of the parameter range, so the config's max_sigma is
     // the meaningful ceiling.
-    const double max_sigma = readRepresentativeMaxSigma(*cfg, 0.5);
+    const double max_sigma = readRepresentativeMaxSigma(cfg, 0.5);
     global_sigma_ = std::clamp(global_sigma_, 1e-12, max_sigma);
 
     // Push the new global sigma into every slot (parents now at the front; children get it on the next
     // recombine via the whole-slot copy, but writing all slots keeps the state coherent for telemetry).
     for(auto const &slot : population()) {
-        writeGlobalSigma(slot->scratch(), *cfg, global_sigma_);
+        writeGlobalSigma(slot->scratch(), cfg, global_sigma_);
     }
 }
 
@@ -735,7 +738,7 @@ void GType::recombine() {
        settings_.step_control != StepControl::SELF_ADAPT_SCALED) {
         return; // the global-sigma modes share one sigma already
     }
-    const auto &cfg = this->adaption_config_;
+    const auto &cfg = this->adaption_config_.value();
 
     const std::size_t np = this->nParents();
     if(np < 2) {
@@ -744,7 +747,7 @@ void GType::recombine() {
 
     // Children are at [np, size()).
     std::span<const std::unique_ptr<Genome::GGenome>> const population(this->population());
-    recombineSigmaPerGroup(population.first(np), population.subspan(np), *cfg);
+    recombineSigmaPerGroup(population.first(np), population.subspan(np), cfg);
 }
 
 /******************************************************************************/

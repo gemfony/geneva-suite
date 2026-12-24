@@ -54,6 +54,7 @@
 #include "common/GReflectiveInterfaceT.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GGenome.hpp"
+#include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 #include "geneva/oa/GParentChildPersonalityTraits.hpp"
 
@@ -64,7 +65,6 @@ class GGenome;
 namespace Gem::Geneva::OptimizationAlgorithms {
 
 // The OA-owned adaption configuration, built from the population's shared genome layout.
-class GAdaptionConfig;
 class GAdaptionRules;
 struct AdaptionRateCounts;
 
@@ -261,7 +261,7 @@ public:
      * @return true if one was given (it is then adopted in place of the derived default)
      */
     [[nodiscard]] bool hasAdaptionConfig() const {
-        return provided_adaption_config_ != nullptr or adaption_rules_ != nullptr;
+        return provided_adaption_config_.has_value() or adaption_rules_ != nullptr;
     }
 
     /**
@@ -270,7 +270,7 @@ public:
      *         algorithm owns it and may replace it when the next run starts
      */
     const GAdaptionConfig *adaptionConfig() const override {
-        return adaption_config_.get();
+        return adaption_config_ ? &*adaption_config_ : nullptr;
     }
 
 protected:
@@ -366,14 +366,14 @@ protected:
 
     /***************************************************************************/
     /**
-     * @brief transient: the OA-owned adaption configuration in effect for this run: the
+     * @brief transient: the OA-owned adaption configuration in effect for this run:
      * a copy of the externally-provided config (validated and copied in adjustPopulation_(), so that
      * what the algorithm rewrites -- the EA's step control -- stays with it), or the derived
      * default. Run scratch: NOT serialized, NOT compared, NOT part of localMembers_(); a clone
      * re-adopts it at the start of its own run. Read-only during the parallel adaptChildren_, so it
      * is shared safely.
      */
-    std::shared_ptr<GAdaptionConfig> adaption_config_;
+    std::optional<GAdaptionConfig> adaption_config_;
 
     /**
      * @brief transient: an optionally externally-supplied adaption configuration (set via
@@ -382,7 +382,7 @@ protected:
      * of the layout-derived default.
      * Transient run scratch: NOT serialized, NOT compared, NOT part of localMembers_().
      */
-    std::shared_ptr<const GAdaptionConfig> provided_adaption_config_;
+    std::optional<GAdaptionConfig> provided_adaption_config_;
     /**
      * @brief transient: the rules of an adaption file (setAdaptionRules()), resolved for the
      * population's genome at the start of a run. NOT serialized, NOT compared.

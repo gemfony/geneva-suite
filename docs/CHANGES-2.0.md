@@ -2462,6 +2462,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | a factory's `std::shared_ptr<GFactoryT<T>> clone()`, `load(std::shared_ptr<GFactoryT<T>>)` | `std::unique_ptr<GFactoryT<T>> clone()`, `load(const GFactoryT<T> &)` |
   | `std::shared_ptr` from `readIndividualFile()`, `individualFromText()`, `crossOverWith()`, `GFunctionIndividual::buildConfigured()`, `GDelayIndividual::create()`, the `create...NetworkData()` of the neural network and `GNetworkData::clone()` | `std::unique_ptr`; `std::shared_ptr<T> p = f()` still compiles |
   | `go.contentCreator()`, an algorithm's `adaptionConfig()` returning a `std::shared_ptr` | a plain pointer, `nullptr` if there is none; the configuration of a run is replaced when the next one starts |
+  | `GParserBuilder::file_at<T>(name)`, `GSwarmAlgorithmPersonalityTraits::personalBest()` returning a `std::shared_ptr` | a plain pointer, to look at |
+  | `combineConstraints(std::span<const std::shared_ptr<GConstraint>>, ...)` | `combineConstraints(std::span<const std::unique_ptr<GConstraint>>, ...)` |
 - **First contact: a problem's name is written once** (source-breaking where a name below is gone):
 
   | Before | Now |

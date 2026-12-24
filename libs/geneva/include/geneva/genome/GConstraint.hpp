@@ -174,7 +174,7 @@ private:
  * @return The combined validity level: 0 (valid) or a value > 1
  */
 double combineConstraints(
-    std::span<const std::shared_ptr<GConstraint>> constraints,
+    std::span<const std::unique_ptr<GConstraint>> constraints,
     ConstraintCombinerPolicy policy,
     const GGenome *cp
 );
@@ -251,7 +251,7 @@ protected:
     }
 
 private:
-    std::vector<std::shared_ptr<GConstraint>> constraints_; ///< The constraints of the group
+    std::vector<std::unique_ptr<GConstraint>> constraints_; ///< The constraints of the group
     /// How the validity levels of the violated constraints are combined
     ConstraintCombinerPolicy combiner_policy_ = ConstraintCombinerPolicy::MULTIPLY_INVALID;
 };

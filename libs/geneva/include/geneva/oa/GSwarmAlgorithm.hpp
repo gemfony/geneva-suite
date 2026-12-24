@@ -390,11 +390,11 @@ protected:
     std::vector<std::size_t> n_neighborhood_members_cnt_ =
         std::vector<std::size_t>(DEFAULT_N_NEIGHBORHOODS, 0);
 
-    std::shared_ptr<Genome::GGenome> global_best_ptr_; ///< The globally best individual
+    std::unique_ptr<Genome::GGenome> global_best_ptr_; ///< The globally best individual
 
     /// The collection of best individuals from each neighborhood
-    std::vector<std::shared_ptr<Genome::GGenome>> neighborhood_bests_cnt_ =
-        std::vector<std::shared_ptr<Genome::GGenome>>(DEFAULT_N_NEIGHBORHOODS);
+    std::vector<std::unique_ptr<Genome::GGenome>> neighborhood_bests_cnt_ =
+        std::vector<std::unique_ptr<Genome::GGenome>>(DEFAULT_N_NEIGHBORHOODS);
     // (Per-particle velocities live on each individual's OA scratch as a POD double block --
     //  key AUX_KEY_SWARM_VELOCITY in GSwarmAlgorithm.cpp -- not in a parallel vector here.)
 

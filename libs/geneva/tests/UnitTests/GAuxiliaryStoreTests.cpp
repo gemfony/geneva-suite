@@ -404,7 +404,7 @@ TEST_CASE("Swarm: a personal best is registered for less than a clone of the par
     auto &traits = particle.personalityTraits<Swarm>();
     traits.registerPersonalBest(particle); // the first: a clone, there is no best yet
     REQUIRE(traits.personalBest());
-    const auto *const stored = traits.personalBest().get();
+    const auto *const stored = traits.personalBest();
 
     const auto allocations_of = [](auto &&f) {
         setAllocationControl(GAllocationControl{.counting = true});
@@ -420,8 +420,8 @@ TEST_CASE("Swarm: a personal best is registered for less than a clone of the par
     CHECK(registration < clone);
 
     // The same result as before: the stored best equals the particle, without a personality
-    const auto best = traits.personalBest();
-    CHECK(best.get() == stored); // loaded in place
+    const auto *const best = traits.personalBest();
+    CHECK(best == stored); // loaded in place
     CHECK(best->personality() == "PERSONALITY_NONE");
     CHECK(std::ranges::equal(best->internalDoubleValues(), particle.internalDoubleValues()));
     CHECK(std::ranges::equal(best->internalFloatValues(), particle.internalFloatValues()));

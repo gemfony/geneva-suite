@@ -358,7 +358,7 @@ private:
     /// The per-particle velocity vectors
     std::vector<std::vector<double>> velocities_;
     /// The per-particle personal bests, evaluated and without scratch; empty before the first evaluation
-    std::vector<std::shared_ptr<Genome::GGenome>> personal_bests_;
+    std::vector<std::unique_ptr<Genome::GGenome>> personal_bests_;
 
     /// The globally best (minimization) fitness
     double global_best_fitness_ = 0.;
