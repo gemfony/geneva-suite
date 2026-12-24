@@ -282,8 +282,8 @@ struct GEvolutionaryAlgorithmTestAccess {
     static void sortMetropolis(GEvolutionaryAlgorithm &ea) {
         ea.sortMetropolisMode();
     }
-    /** Measures the success rate of the children against their own parents and returns it */
-    static double offspringSuccess(GEvolutionaryAlgorithm &ea) {
+    /** Measures the success rate of the children against their own parents; none without such a child */
+    static std::optional<double> offspringSuccess(GEvolutionaryAlgorithm &ea) {
         ea.measureOffspringSuccess_();
         return ea.last_p_success_;
     }
@@ -799,7 +799,40 @@ TEST_CASE("the one-fifth rule leaves a child made by cross-over out", "[oa][popu
         CHECK_FALSE(child.personalityTraits<OA::GParentChildPersonalityTraits>().parentIdSet());
         child.process(); // the best parent's criterion with another parent's tag: fitness 1
     }
-    CHECK(OA::GEvolutionaryAlgorithmTestAccess::offspringSuccess(ea) == 0.);
+    // No child is left to measure, which is no rate of 0
+    CHECK_FALSE(OA::GEvolutionaryAlgorithmTestAccess::offspringSuccess(ea).has_value());
+}
+
+TEST_CASE(
+    "an iteration without a child to measure leaves the global step width",
+    "[oa][population]"
+) {
+    // Every child is made by cross-over and carries no parent of its own, as a late return and the copy in
+    // the slot of a failed evaluation do. Guards against no measurement taken for a success rate of 0,
+    // which shrinks the step width in every iteration.
+    for(auto const control : {OA::StepControl::ONE_FIFTH, OA::StepControl::CSA}) {
+        auto const sigma_after = [control](std::uint32_t iterations, double amalgamation) {
+            OA::GEvolutionaryAlgorithm ea;
+            ea.settings().step_control = control;
+            ea.settings().amalgamation_probability = amalgamation;
+            ea.settings().population_size = 12;
+            ea.settings().n_parents = 3;
+            ea.settings().max_iterations = iterations;
+            ea.settings().max_stall_iterations = 0;
+            ea.settings().report_interval = 0;
+            ea.push_back(
+                std::make_unique<GStartedSphereT<double>>(
+                    std::vector<double>{4., 4.},
+                    Genome::Bounds{-10., 10.}
+                )
+            );
+            ea.optimize();
+            return ea.globalSigma();
+        };
+        CAPTURE(control);
+        CHECK(sigma_after(20, 1.) == sigma_after(1, 1.));
+        CHECK(sigma_after(20, 0.) != sigma_after(1, 0.)); // the children of one parent steer it
+    }
 }
 
 TEST_CASE("the one-fifth rule leaves the slot of a failed child out", "[oa][population]") {

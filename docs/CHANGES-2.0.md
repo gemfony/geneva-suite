@@ -1673,6 +1673,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   final checkpoint of a grid scan made the whole scan again.
 - **A second `optimize()` of one meta-EA object is a run of its own**: the look-ahead of `max_duration` counted
   the time of the runs before, and the number of orchestration threads stayed that of the first run.
+- **`ONE_FIFTH` and `CSA` leave the step width of an iteration without a measurable child as it is** (behaviour
+  change): with cross-over alone (`amalgamation_probability` 1) it shrank in every iteration.
 - **The parameter-error estimate is an algorithm of its own: `errors` (`GErrorEstimation`).** It
   searches nothing: it takes the best individual of the algorithm before it in a chain (or of the
   start population), measures the curvature there through the process's consumer and gives the

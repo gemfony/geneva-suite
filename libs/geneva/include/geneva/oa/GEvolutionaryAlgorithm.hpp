@@ -34,6 +34,7 @@
 #include "geneva/GNamespaceAliases.hpp"
 
 // Standard headers go here
+#include <optional>
 #include <tuple>
 #include <vector>
 
@@ -579,9 +580,10 @@ private:
     double metropolis_t_ = GEvolutionaryAlgorithmSettings{}.metropolis_temperature;
     /**
      * transient: the offspring success rate (fraction of children beating their own parent),
-     * measured anew before selection reorders the population (see measureOffspringSuccess_)
+     * measured anew before selection reorders the population (see measureOffspringSuccess_); none if
+     * no child could be measured
      */
-    double last_p_success_ = 0.;
+    std::optional<double> last_p_success_;
     /**
      * transient: the adapted dimension n the controller reasons about, derived from the adaption
      * config in init()

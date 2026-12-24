@@ -588,7 +588,7 @@ void GType::installStepController() {
     case StepControl::CSA: {
         // The global controller owns sigma: stop the per-group log-normal self-adaption.
         suppressPerGroupSigmaSelfAdaption(*cfg);
-        last_p_success_ = 0.;
+        last_p_success_.reset();
         // Push the global sigma into every slot so the first adaption uses it uniformly.
         for(auto const &slot : population()) {
             writeGlobalSigma(slot->scratch(), *cfg, global_sigma_);
@@ -612,6 +612,9 @@ void GType::installStepController() {
  *   positive and down otherwise (sigma *= exp(0.3 * p_sigma)). This is the O(1) scalar analogue of
  *   the vector CSA evolution path, sufficient for an isotropic global sigma.
  *
+ * An iteration without a child to measure (all made by cross-over, failed or late) says nothing about the
+ * step width: sigma and the path stay as they are.
+ *
  * The updated global sigma is clamped to a sane range and pushed into every slot's scratch so the next
  * generation's adaption (and the children cloned from these parents) uses it.
  */
@@ -620,7 +623,7 @@ void GType::measureOffspringSuccess_() {
        settings_.step_control != StepControl::CSA) {
         return;
     }
-    last_p_success_ = 0.;
+    last_p_success_.reset();
     // The first generation has no meaningful parent-child lineage yet (comma mode even sorts as plus in
     // iteration 0); skip -- driveGlobalSigmaController() will hold sigma until we have a real measurement.
     if(this->inFirstIteration() || this->empty()) {
@@ -671,13 +674,11 @@ void GType::driveGlobalSigmaController() {
     const auto &cfg = this->adaption_config_;
 
     // The success rate was measured before selection reordered the population (measureOffspringSuccess_):
-    // the fraction of children at least as good as their own parent -- the Rechenberg signal.
-    const double p_success = last_p_success_;
-
-    // Skip the first generation of a run (warm-up): measureOffspringSuccess_ leaves last_p_success_ at
-    // 0 there, which would otherwise spuriously shrink sigma before any real signal exists. A run
-    // resumed from a checkpoint has a parent-child lineage in its first generation and measures it.
-    if(this->afterFirstIteration()) {
+    // the fraction of children at least as good as their own parent -- the Rechenberg signal. There is
+    // none without a child to measure, and in the first generation of a run (warm-up); a run resumed from
+    // a checkpoint has a parent-child lineage in its first generation and measures it.
+    if(last_p_success_) {
+        const double p_success = *last_p_success_;
         if(settings_.step_control == StepControl::ONE_FIFTH) {
             // Rechenberg 1/5 success rule: grow sigma while more than 1/5 of the offspring are at least
             // as good as their parent, shrink it otherwise. A responsive damping lets sigma track the success rate.
