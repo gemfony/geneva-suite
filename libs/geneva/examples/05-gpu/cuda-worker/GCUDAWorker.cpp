@@ -204,7 +204,7 @@ int runParityCheck(Gem::Common::GFactoryT<Genome::GGenome> &factory, int n) {
 
     // Draw n random individuals for the CPU reference and, for each, an independent clone for the GPU so the
     // two paths score IDENTICAL genomes (each process() stores its result on its own item).
-    std::vector<std::shared_ptr<GGenome>> cpu_inds;
+    std::vector<std::unique_ptr<GGenome>> cpu_inds;
     std::vector<std::unique_ptr<GGenome>> gpu_batch;
     cpu_inds.reserve(static_cast<std::size_t>(n));
     gpu_batch.reserve(static_cast<std::size_t>(n));

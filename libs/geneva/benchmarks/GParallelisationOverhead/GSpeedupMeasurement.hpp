@@ -88,7 +88,7 @@ using Timings = std::vector<std::tuple<double, double, double, double>>;
 
 /// Builds the individual that is measured, for one evaluation time
 using IndividualFactory =
-    std::function<std::shared_ptr<Genome::GGenome>(const std::chrono::duration<double> &)>;
+    std::function<std::unique_ptr<Genome::GGenome>(const std::chrono::duration<double> &)>;
 
 /******************************************************************************/
 /**

@@ -94,9 +94,9 @@ namespace Gem::Common::Testing {
 
 /** @brief Individuals::GTestIndividual2 -- public constructor (size, genome structure). */
 template <>
-inline std::shared_ptr<Individuals::GTestIndividual2>
+inline std::unique_ptr<Individuals::GTestIndividual2>
 makeTestObject<Individuals::GTestIndividual2>() {
-    return std::make_shared<Individuals::GTestIndividual2>(
+    return std::make_unique<Individuals::GTestIndividual2>(
         static_cast<std::size_t>(100),
         Individuals::ParameterType::UNBOUNDED_PER_PARAMETER
     );
@@ -104,11 +104,11 @@ makeTestObject<Individuals::GTestIndividual2>() {
 
 /** @brief Individuals::GLineFitIndividual -- public constructor taking a vector of {x,y} sample points. */
 template <>
-inline std::shared_ptr<Individuals::GLineFitIndividual>
+inline std::unique_ptr<Individuals::GLineFitIndividual>
 makeTestObject<Individuals::GLineFitIndividual>() {
     std::vector<std::tuple<double, double>> const
         data_points{{0., 0.}, {1., 1.}, {2., 2.}, {3., 3.}};
-    return std::make_shared<Individuals::GLineFitIndividual>(data_points);
+    return std::make_unique<Individuals::GLineFitIndividual>(data_points);
 }
 
 /**
@@ -116,9 +116,9 @@ makeTestObject<Individuals::GLineFitIndividual>() {
  * is used with the default settings.
  */
 template <>
-inline std::shared_ptr<Individuals::GNeuralNetworkIndividual>
+inline std::unique_ptr<Individuals::GNeuralNetworkIndividual>
 makeTestObject<Individuals::GNeuralNetworkIndividual>() {
-    return std::make_shared<Individuals::GNeuralNetworkIndividual>(
+    return std::make_unique<Individuals::GNeuralNetworkIndividual>(
         Individuals::GNeuralNetworkIndividual::Config{}.min_var,
         Individuals::GNeuralNetworkIndividual::Config{}.max_var
     );

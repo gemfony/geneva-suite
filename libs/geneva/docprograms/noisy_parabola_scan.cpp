@@ -336,21 +336,21 @@ int main() {
 
     auto parent = makeIndividual(problem);
 
-    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    pop->settings().population_size = 18;
-    pop->settings().n_parents = N_PARENTS;
-    pop->settings().max_iterations = MAX_ITERATIONS;
-    pop->settings().max_stall_iterations =
+    OA::GEvolutionaryAlgorithm pop;
+    pop.settings().population_size = 18;
+    pop.settings().n_parents = N_PARENTS;
+    pop.settings().max_iterations = MAX_ITERATIONS;
+    pop.settings().max_stall_iterations =
         MAX_ITERATIONS; // the figure wants the whole run, stalls included
     // The reporting interval gates the whole information cycle, pluggable monitors included: at 0
     // the monitor below would never be called, and the figure would have no red markers at all.
-    pop->settings().report_interval = 1;
-    pop->push_back(parent->clone());
+    pop.settings().report_interval = 1;
+    pop.push_back(parent->clone());
     for(std::size_t p = 1; p < N_PARENTS; ++p) {
-        pop->push_back(makeIndividual(problem));
+        pop.push_back(makeIndividual(problem));
     }
-    pop->setAdaptionRules(std::make_shared<const OA::GAdaptionRules>("GFunctionIndividual.json"));
-    pop->registerMonitor(monitor);
+    pop.setAdaptionRules(std::make_shared<const OA::GAdaptionRules>("GFunctionIndividual.json"));
+    pop.registerMonitor(monitor);
 
     // One consumer per process (Invariant 5); a single thread is plenty for 720 evaluations.
     Gem::Courtier::buildConsumer<Genome::GGenome>(
@@ -358,14 +358,14 @@ int main() {
         consumerModules()
     );
 
-    pop->optimize();
+    pop.optimize();
 
     // ---------------------------------------------------------------------------------------
     // Write both canvases. The manual renders the macros; nothing here needs ROOT to be present.
     scan_log.writeToFile("noisy-parabola-scan.C", PlotBackend::ROOT);
     progress_log.writeToFile("noisy-parabola-progress.C", PlotBackend::ROOT);
 
-    const double best = pop->bestGlobalFitness().raw;
+    const double best = pop.bestGlobalFitness().raw;
     const double scan_mean = scan_sum / static_cast<double>(SCAN_NODES * SCAN_NODES);
 
     std::cout << "noisy_parabola_scan: scanned " << (SCAN_NODES * SCAN_NODES)

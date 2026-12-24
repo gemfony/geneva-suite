@@ -2464,6 +2464,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `go.contentCreator()`, an algorithm's `adaptionConfig()` returning a `std::shared_ptr` | a plain pointer, `nullptr` if there is none; the configuration of a run is replaced when the next one starts |
   | `GParserBuilder::file_at<T>(name)`, `GSwarmAlgorithmPersonalityTraits::personalBest()` returning a `std::shared_ptr` | a plain pointer, to look at |
   | `combineConstraints(std::span<const std::shared_ptr<GConstraint>>, ...)` | `combineConstraints(std::span<const std::unique_ptr<GConstraint>>, ...)` |
+  | `checkIndividual<T>({.make_individual = f})`, `checkBatchParity<T>()`: `f` returns a `std::shared_ptr<T>`; a specialization of `makeTestObject<T>()` does too | `std::unique_ptr<T>` |
 - **First contact: a problem's name is written once** (source-breaking where a name below is gone):
 
   | Before | Now |

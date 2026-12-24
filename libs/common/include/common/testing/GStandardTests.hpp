@@ -94,14 +94,14 @@ namespace Gem::Common::Testing {
  * standard tests are instantiated for that type.
  *
  * @tparam T The type of the object to be created for testing
- * @return A std::shared_ptr to a newly created T object
+ * @return A newly created T object
  */
 template <typename T>
-std::shared_ptr<T> makeTestObject() {
-    std::shared_ptr<T> p;
+std::unique_ptr<T> makeTestObject() {
+    std::unique_ptr<T> p;
 
     try {
-        p = std::make_shared<T>();
+        p = std::make_unique<T>();
     }
     catch(const GException &) {
         // Re-throw without slicing: bare `throw;` propagates the dynamic
@@ -382,8 +382,8 @@ using category_root_t = decltype(std::declval<const T &>().clone())::element_typ
  * @return The (changed) object
  */
 template <typename T>
-std::shared_ptr<T> makeChangedForTest() {
-    std::shared_ptr<T> t_ptr;
+std::unique_ptr<T> makeChangedForTest() {
+    std::unique_ptr<T> t_ptr;
     REQUIRE_NOTHROW(t_ptr = makeTestObject<T>());
     REQUIRE(t_ptr);
     REQUIRE_NOTHROW(modifyForTestIfAvailable(*t_ptr));
@@ -397,8 +397,8 @@ std::shared_ptr<T> makeChangedForTest() {
  * @return The (used) object
  */
 template <typename T>
-std::shared_ptr<T> makeUsedTarget() {
-    std::shared_ptr<T> t_ptr;
+std::unique_ptr<T> makeUsedTarget() {
+    std::unique_ptr<T> t_ptr;
     REQUIRE_NOTHROW(t_ptr = makeTestObject<T>());
     REQUIRE(t_ptr);
     REQUIRE_NOTHROW(useForTestIfAvailable(*t_ptr));
@@ -406,34 +406,26 @@ std::shared_ptr<T> makeUsedTarget() {
 }
 
 /**
- * @brief Checks that a copy has its original's type, equals it and is its only owner's object. The type
+ * @brief Checks that a copy has its original's type, and equals it. The type
  * is checked first: a clone sliced to a base compares equal through the base's compare_().
  * @param gep The comparator
  * @param copy The copy (a clone, a loaded or an assigned object)
  * @param original The object it was made from
  */
 template <typename root_type>
-void checkCopyOf(
-    GEqualityPrinter const &gep,
-    std::shared_ptr<root_type> const &copy,
-    std::shared_ptr<root_type> const &original
-) {
-    root_type const &copy_ref = *copy;
-    root_type const &original_ref = *original;
-    CHECK(typeid(copy_ref) == typeid(original_ref));
-    CHECK(gep.isEqual(*copy, *original));
-    CHECK(gep.isSimilar(*copy, *original));
-    CHECK(copy.use_count() == 1);
-    CHECK(original.use_count() == 1);
+void checkCopyOf(GEqualityPrinter const &gep, root_type const &copy, root_type const &original) {
+    CHECK(typeid(copy) == typeid(original));
+    CHECK(gep.isEqual(copy, original));
+    CHECK(gep.isSimilar(copy, original));
 }
 
 /** @brief Copy construction gives an equal object. @param gep The comparator */
 template <typename T>
 void testCopyConstruction(GEqualityPrinter const &gep) {
-    std::shared_ptr<T> const original = makeChangedForTest<T>();
-    std::shared_ptr<T> copy;
-    REQUIRE_NOTHROW(copy = std::make_shared<T>(*original));
-    checkCopyOf(gep, copy, original);
+    std::unique_ptr<T> const original = makeChangedForTest<T>();
+    std::unique_ptr<T> copy;
+    REQUIRE_NOTHROW(copy = std::make_unique<T>(*original));
+    checkCopyOf(gep, *copy, *original);
     CHECK(usesAgree(*copy, *original));
 }
 
@@ -444,30 +436,30 @@ void testCopyConstruction(GEqualityPrinter const &gep) {
  */
 template <typename T>
 void testCloneToCategoryRoot(GEqualityPrinter const &gep) {
-    std::shared_ptr<category_root_t<T>> const original = makeChangedForTest<T>();
-    std::shared_ptr<category_root_t<T>> clone;
+    std::unique_ptr<category_root_t<T>> const original = makeChangedForTest<T>();
+    std::unique_ptr<category_root_t<T>> clone;
     REQUIRE_NOTHROW(clone = original->clone());
-    checkCopyOf(gep, clone, original);
+    checkCopyOf(gep, *clone, *original);
     CHECK(usesAgree(dynamic_cast<T &>(*clone), dynamic_cast<T &>(*original)));
 }
 
 /** @brief Cloning to T gives an equal object. @param gep The comparator */
 template <typename T>
 void testCloneToTarget(GEqualityPrinter const &gep) {
-    std::shared_ptr<T> const original = makeChangedForTest<T>();
-    std::shared_ptr<T> clone;
+    std::unique_ptr<T> const original = makeChangedForTest<T>();
+    std::unique_ptr<T> clone;
     REQUIRE_NOTHROW(clone = original->template clone<T>());
-    checkCopyOf(gep, clone, original);
+    checkCopyOf(gep, *clone, *original);
     CHECK(usesAgree(*clone, *original));
 }
 
 /** @brief Loading gives an equal object. @param gep The comparator */
 template <typename T>
 void testLoad(GEqualityPrinter const &gep) {
-    std::shared_ptr<T> const original = makeChangedForTest<T>();
-    std::shared_ptr<T> const loaded = makeUsedTarget<T>();
+    std::unique_ptr<T> const original = makeChangedForTest<T>();
+    std::unique_ptr<T> const loaded = makeUsedTarget<T>();
     REQUIRE_NOTHROW(loaded->load(*original));
-    checkCopyOf(gep, loaded, original);
+    checkCopyOf(gep, *loaded, *original);
     CHECK(usesAgree(*loaded, *original));
 }
 
@@ -480,10 +472,10 @@ void testLoad(GEqualityPrinter const &gep) {
 template <typename T>
 void testCopyAssignment(GEqualityPrinter const &gep) {
     if constexpr(std::is_copy_assignable_v<T>) {
-        std::shared_ptr<T> const original = makeChangedForTest<T>();
-        std::shared_ptr<T> const assigned = makeUsedTarget<T>();
+        std::unique_ptr<T> const original = makeChangedForTest<T>();
+        std::unique_ptr<T> const assigned = makeUsedTarget<T>();
         REQUIRE_NOTHROW(*assigned = *original);
-        checkCopyOf(gep, assigned, original);
+        checkCopyOf(gep, *assigned, *original);
         CHECK(usesAgree(*assigned, *original));
     }
 }
@@ -509,9 +501,9 @@ void reportSkippedRoundTrip(std::string const &way, Gem::Common::SerializationMo
  */
 template <typename T>
 void testOwnRoundTrip(GEqualityPrinter const &gep, Gem::Common::SerializationMode mode) {
-    std::shared_ptr<T> const original = makeTestObject<T>();
+    std::unique_ptr<T> const original = makeTestObject<T>();
     REQUIRE(original);
-    std::shared_ptr<T> const restored = makeUsedTarget<T>();
+    std::unique_ptr<T> const restored = makeUsedTarget<T>();
 
     if(not modifyForTestIfAvailable(*original)) {
         reportSkippedRoundTrip<T>("Internal", mode);
@@ -530,9 +522,9 @@ void testOwnRoundTrip(GEqualityPrinter const &gep, Gem::Common::SerializationMod
  */
 template <typename T>
 void testHelperRoundTrip(GEqualityPrinter const &gep, Gem::Common::SerializationMode mode) {
-    std::shared_ptr<T> const original = makeTestObject<T>();
+    std::unique_ptr<T> const original = makeTestObject<T>();
     REQUIRE(original);
-    std::shared_ptr<T> const fresh = makeTestObject<T>();
+    std::unique_ptr<T> const fresh = makeTestObject<T>();
     REQUIRE(fresh);
 
     if(not modifyForTestIfAvailable(*original)) {
@@ -541,7 +533,7 @@ void testHelperRoundTrip(GEqualityPrinter const &gep, Gem::Common::Serialization
     }
     CHECK(not gep.isEqual(*original, *fresh));
     std::string const serialized_object = Gem::Common::objectToString(*original, mode);
-    std::shared_ptr<T> const restored = Gem::Common::objectFromString<T>(serialized_object, mode);
+    std::unique_ptr<T> const restored = Gem::Common::objectFromString<T>(serialized_object, mode);
     REQUIRE(restored);
     CHECK(gep.isSimilar(*original, *restored));
     CHECK(usesAgree(*restored, *original));
@@ -589,7 +581,7 @@ template <typename T>
 void checkMisuse() {
     INFO("Tested type: " << Gem::Common::typeName<T>());
 
-    std::shared_ptr<T> const t_ptr = makeTestObject<T>();
+    std::unique_ptr<T> const t_ptr = makeTestObject<T>();
     REQUIRE(t_ptr);
     CHECK_THROWS_AS(t_ptr->load(*t_ptr), GException);
 }

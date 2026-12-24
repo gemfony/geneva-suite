@@ -366,7 +366,7 @@ TEST_CASE("checkIndividual — GParetoBenchmarkIndividual", "[pareto][individual
          std::pair{ParetoBenchmark::ZDT2, std::size_t{2}},
          std::pair{ParetoBenchmark::DTLZ2, std::size_t{3}}}) {
         Gem::Geneva::Testing::checkIndividual<GParetoBenchmarkIndividual>({.make_individual = [&] {
-            return std::make_shared<GParetoBenchmarkIndividual>(problem, 10, n_criteria);
+            return std::make_unique<GParetoBenchmarkIndividual>(problem, 10, n_criteria);
         }});
     }
 }

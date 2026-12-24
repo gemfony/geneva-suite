@@ -164,7 +164,7 @@ public:
     /** @brief The evaluation times of a configuration */
     static std::vector<std::chrono::duration<double>> evaluationTimes(const Config &);
     /** @brief An individual of the given evaluation time */
-    static std::shared_ptr<GSleepGroupIndividual>
+    static std::unique_ptr<GSleepGroupIndividual>
     create(const Config &, const std::chrono::duration<double> &);
 
     /** @brief The nominal duration of an evaluation [s] */

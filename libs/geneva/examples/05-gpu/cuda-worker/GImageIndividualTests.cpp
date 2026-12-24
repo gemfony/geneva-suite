@@ -238,7 +238,7 @@ TEST_CASE("checkIndividual -- GImageIndividual", "[examples][monalisa]") {
     c.n_triangles = 20;
     Gem::Geneva::Testing::checkIndividual<GImageIndividual>(
         {.n_random_inits = 10, .make_individual = [&] {
-             auto ind = std::make_shared<GImageIndividual>();
+             auto ind = std::make_unique<GImageIndividual>();
              ind->setGenome(GImageIndividual::buildGenome(c));
              GImageIndividual::applyConfig(*ind, c);
              return ind;
@@ -1001,7 +1001,7 @@ TEST_CASE("The batch path scores an individual as evaluate() does", "[examples][
              .relative_tolerance = 5e-6,
              .make_individual =
                  [&] {
-                     auto ind = std::make_shared<GImageIndividual>();
+                     auto ind = std::make_unique<GImageIndividual>();
                      ind->setGenome(GImageIndividual::buildGenome(c));
                      GImageIndividual::applyConfig(*ind, c);
                      return ind;

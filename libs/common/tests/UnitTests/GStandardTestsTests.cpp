@@ -548,16 +548,15 @@ TEST_CASE(
     STATIC_REQUIRE(std::same_as<category_root_t<GDerived>, GRoot>);
     STATIC_REQUIRE(std::same_as<category_root_t<GRoot>, GRoot>);
 
-    std::shared_ptr<GDerived> const changed = makeChangedForTest<GDerived>();
+    std::unique_ptr<GDerived> const changed = makeChangedForTest<GDerived>();
     CHECK(changed->value() == 1);
     CHECK(changed->label() == "derived_m");
-    std::shared_ptr<Cached> const used = makeUsedTarget<Cached>();
+    std::unique_ptr<Cached> const used = makeUsedTarget<Cached>();
     CHECK(used->useForTest() == 0);
 
     GEqualityPrinter const gep("steps", CE_DEF_SIMILARITY_DIFFERENCE, CE_WITH_MESSAGES);
-    std::shared_ptr<GRoot> const copy = std::make_shared<GDerived>(*changed);
-    std::shared_ptr<GRoot> const original = std::make_shared<GDerived>(*changed);
-    checkCopyOf(gep, copy, original);
+    std::unique_ptr<GRoot> const copy = changed->clone();
+    checkCopyOf<GRoot>(gep, *copy, *changed);
 
     testCopyConstruction<GDerived>(gep);
     testCloneToCategoryRoot<GDerived>(gep);

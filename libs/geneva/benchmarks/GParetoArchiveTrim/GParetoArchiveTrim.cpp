@@ -160,7 +160,7 @@ struct RunResult {
 /** One run of the EA on a problem, with the archive trimmed as given */
 RunResult runOnce(Problem const &p, Trim const &t, std::size_t archive_size) {
     GParetoBenchmarkIndividual const src(p.problem, p.n_parameters, p.n_criteria);
-    auto const ea = std::make_shared<GTimedArchiveEA>();
+    auto const ea = std::make_unique<GTimedArchiveEA>();
     ea->settings().population_size = 150;
     ea->settings().n_parents = 50;
     ea->settings().max_iterations = p.iterations;

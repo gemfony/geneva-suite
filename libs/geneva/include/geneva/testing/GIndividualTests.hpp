@@ -119,7 +119,7 @@ struct GIndividualCheckSettings {
     /// How many random initializations are checked against the bounds
     std::size_t n_random_inits = 100;
     /// Makes an object as a run gets it (from the class's factory, say); empty: makeTestObject<T>()
-    std::function<std::shared_ptr<T>()> make_individual;
+    std::function<std::unique_ptr<T>()> make_individual;
 };
 
 /******************************************************************************/
@@ -130,8 +130,8 @@ struct GIndividualCheckSettings {
  * @return The object
  */
 template <typename T>
-std::shared_ptr<T> makeIndividualForCheck(GIndividualCheckSettings<T> const &settings) {
-    std::shared_ptr<T> candidate;
+std::unique_ptr<T> makeIndividualForCheck(GIndividualCheckSettings<T> const &settings) {
+    std::unique_ptr<T> candidate;
     REQUIRE_NOTHROW(
         candidate = settings.make_individual ? settings.make_individual()
                                              : Gem::Common::Testing::makeTestObject<T>()
@@ -184,7 +184,7 @@ void testRegisteredForArchives() {
  */
 template <typename T>
 void testEvaluation(GIndividualCheckSettings<T> const &settings) {
-    std::shared_ptr<T> const candidate = makeIndividualForCheck(settings);
+    std::unique_ptr<T> const candidate = makeIndividualForCheck(settings);
     std::size_t const n_criteria = candidate->numberOfResults();
     REQUIRE(n_criteria > 0);
 
@@ -213,18 +213,18 @@ template <typename T>
 void testCopiesEvaluateAlike(GIndividualCheckSettings<T> const &settings) {
     using Gem::Common::SerializationMode;
 
-    std::shared_ptr<T> const original = makeIndividualForCheck(settings);
+    std::unique_ptr<T> const original = makeIndividualForCheck(settings);
     REQUIRE_NOTHROW(Gem::Common::Testing::modifyForTestIfAvailable(*original));
 
     // The copies are made before the original is evaluated, as a client gets an unevaluated one
-    std::vector<std::shared_ptr<Genome::GGenome>> copies;
+    std::vector<std::unique_ptr<Genome::GGenome>> copies;
     std::vector<std::string> how;
-    std::shared_ptr<Genome::GGenome> clone;
+    std::unique_ptr<Genome::GGenome> clone;
     REQUIRE_NOTHROW(clone = original->clone());
-    copies.push_back(clone);
+    copies.push_back(std::move(clone));
     how.emplace_back("a clone");
     for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
-        std::shared_ptr<Genome::GGenome> restored;
+        std::unique_ptr<Genome::GGenome> restored;
         REQUIRE_NOTHROW(
             restored = Gem::Common::objectFromString<Genome::GGenome>(
                 Gem::Common::objectToString<Genome::GGenome>(*original, mode),
@@ -233,7 +233,7 @@ void testCopiesEvaluateAlike(GIndividualCheckSettings<T> const &settings) {
         );
         REQUIRE(restored);
         CHECK(typeid(*restored) == typeid(T));
-        copies.push_back(restored);
+        copies.push_back(std::move(restored));
         how.emplace_back(std::string("a copy through the archive ") + Gem::Common::enumName(mode));
     }
 
@@ -250,7 +250,7 @@ void testCopiesEvaluateAlike(GIndividualCheckSettings<T> const &settings) {
 
     for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         INFO("An evaluated candidate sent through the archive " << Gem::Common::enumName(mode));
-        std::shared_ptr<Genome::GGenome> restored;
+        std::unique_ptr<Genome::GGenome> restored;
         REQUIRE_NOTHROW(
             restored = Gem::Common::objectFromString<Genome::GGenome>(
                 Gem::Common::objectToString<Genome::GGenome>(*original, mode),
@@ -301,7 +301,7 @@ void checkInsideBounds(Genome::GGenome const &candidate, char const *what) {
  */
 template <typename T>
 void testRandomInitInsideBounds(GIndividualCheckSettings<T> const &settings) {
-    std::shared_ptr<T> const candidate = makeIndividualForCheck(settings);
+    std::unique_ptr<T> const candidate = makeIndividualForCheck(settings);
     for(std::size_t n = 0; n < settings.n_random_inits; ++n) {
         REQUIRE_NOTHROW(candidate->randomInit(ActivityMode::ALL));
         checkInsideBounds<double>(*candidate, "double");
