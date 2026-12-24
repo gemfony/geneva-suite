@@ -712,7 +712,7 @@ using Gem::Geneva::Tests::bestSphere;
 TEST_CASE("Evolutionary algorithm optimizes a flat individual", "[flat][oa]") {
     // A machinery check (Invariant 22): the algorithm drives the flat genome from the f = 45 start
     // well below it. The bar is loose on purpose; it is not a measure of convergence quality.
-    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const pop = std::make_unique<OA::GEvolutionaryAlgorithm>();
     pop->settings().population_size = 18;
     pop->settings().n_parents = 6;
     pop->settings().max_iterations = 120;
@@ -732,7 +732,7 @@ TEST_CASE("Evolutionary algorithm optimizes a flat individual", "[flat][oa]") {
 TEST_CASE("the progress line of a run leaves the precision of std::cout as it was", "[flat][oa]") {
     // The progress line printed every report_interval iterations does not leave its precision on
     // std::cout, where everything the program prints afterwards would take it.
-    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const pop = std::make_unique<OA::GEvolutionaryAlgorithm>();
     pop->settings().population_size = 6;
     pop->settings().n_parents = 2;
     pop->settings().max_iterations = 3;
@@ -752,7 +752,7 @@ TEST_CASE("EA in a PARETO mode degenerates safely on a single-objective individu
     // Selecting a PARETO sorting mode with a single-criterion individual makes Pareto selection
     // degenerate. The EA must fall back to the corresponding single-eval sort (it warns once) and still
     // optimize correctly rather than mis-selecting or crashing.
-    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const pop = std::make_unique<OA::GEvolutionaryAlgorithm>();
     pop->settings().population_size = 18;
     pop->settings().n_parents = 6;
     pop->settings().max_iterations = 120;
@@ -785,7 +785,7 @@ TEST_CASE("EA checkpoint round-trip preserves the per-individual adaption scratc
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
 
-    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const pop = std::make_unique<OA::GEvolutionaryAlgorithm>();
     pop->push_back(Individuals::GLineFitIndividual(data_points).clone());
 
     auto &ind0 = populationOf(*pop).at(0);
@@ -802,7 +802,7 @@ TEST_CASE("EA checkpoint round-trip preserves the per-individual adaption scratc
         Gem::Common::Testing::processScratchPath("checkpoint-ea-scratchtest.cp");
     pop->saveCheckpoint(cp);
 
-    auto const resumed = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const resumed = std::make_unique<OA::GEvolutionaryAlgorithm>();
     resumed->loadCheckpoint(cp);
 
     REQUIRE(resumed->size() == pop->size());
@@ -834,7 +834,7 @@ TEST_CASE("EA checkpoint round-trip preserves the per-individual adaption scratc
     bool reached = false;
     std::string fits;
     for(int attempt = 0; attempt < 3 and not reached; ++attempt) {
-        auto const run = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        auto const run = std::make_unique<OA::GEvolutionaryAlgorithm>();
         run->loadCheckpoint(cp);
         const auto [a, b] = resumed_fit(*run);
         fits += std::format(" (offset {}, slope {})", a, b);
@@ -859,7 +859,7 @@ TEST_CASE(
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
 
-    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const pop = std::make_unique<OA::GEvolutionaryAlgorithm>();
     Individuals::GLineFitIndividual const proto(data_points);
     for(int i = 0; i < 4; ++i) {
         pop->push_back(proto.clone());
@@ -877,7 +877,7 @@ TEST_CASE(
         Gem::Common::Testing::processScratchPath("checkpoint-ea-policytest.cp");
     pop->saveCheckpoint(cp);
 
-    auto const resumed = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const resumed = std::make_unique<OA::GEvolutionaryAlgorithm>();
     resumed->loadCheckpoint(cp);
     std::filesystem::remove(cp);
 
@@ -1003,7 +1003,7 @@ TEST_CASE("a final checkpoint holds the last iteration that ran", "[oa]") {
         Gem::Common::Testing::processScratchPath("geneva-final-checkpoint-iteration-test");
     Fs::remove_all(cp_dir);
 
-    auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const ea = std::make_unique<OA::GEvolutionaryAlgorithm>();
     ea->push_back(Individuals::GLineFitIndividual(data_points).clone());
     ea->settings().population_size = 4;
     ea->settings().n_parents = 2;
@@ -1062,7 +1062,7 @@ TEST_CASE(
     Fs::remove_all(base);
 
     // Job 1: iterations 0 to 2, a checkpoint every iteration; the final one holds iteration 2
-    auto const job1 = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const job1 = std::make_unique<OA::GEvolutionaryAlgorithm>();
     job1->push_back(proto.clone());
     job1->settings().population_size = 4;
     job1->settings().n_parents = 2;
@@ -1175,7 +1175,7 @@ TEST_CASE(
     const auto data_rows = [&stream_file] { return Gem::Common::Testing::linesOf(stream_file); };
 
     // Job 1: iterations 0 to 2 under a monitor; the final checkpoint holds iteration 2
-    auto const job1 = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const job1 = std::make_unique<OA::GEvolutionaryAlgorithm>();
     job1->push_back(proto.clone());
     job1->settings().population_size = 4;
     job1->settings().n_parents = 2;
@@ -1282,7 +1282,7 @@ TEST_CASE(
     recorder.setDirectory(base / "records");
 
     // Job 1: iterations 0 to 4, a checkpoint after each, all kept
-    auto const job1 = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const job1 = std::make_unique<OA::GEvolutionaryAlgorithm>();
     job1->push_back(proto.clone());
     job1->settings().population_size = 4;
     job1->settings().n_parents = 2;
@@ -1599,7 +1599,7 @@ TEST_CASE("an algorithm keeps a copy of the adaption configuration it is given",
     // does not reach the run
     const GSphereOA src;
     auto given = src.testAdaptionConfig();
-    auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const ea = std::make_unique<OA::GEvolutionaryAlgorithm>();
     ea->settings().population_size = 4;
     ea->settings().n_parents = 2;
     ea->settings().max_iterations = 1;
@@ -1613,7 +1613,7 @@ TEST_CASE("an algorithm keeps a copy of the adaption configuration it is given",
 }
 
 TEST_CASE("individualAs() reads an individual of the population as its type", "[oa]") {
-    auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const ea = std::make_unique<OA::GEvolutionaryAlgorithm>();
     ea->settings().population_size = 4;
     ea->settings().n_parents = 2;
     ea->settings().max_iterations = 1;
@@ -2019,7 +2019,7 @@ TEST_CASE("the iteration archive takes the number of best individuals to record"
     constexpr std::size_t N_RECORD = Gem::Geneva::DEFAULT_N_RECORD_BEST_INDIVIDUALS + 2;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
     const Individuals::GLineFitIndividual src(data_points);
-    auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const ea = std::make_unique<OA::GEvolutionaryAlgorithm>();
     ea->push_back(src.clone());
     ea->settings().population_size = 30;
     ea->settings().n_parents = 15;
@@ -2076,7 +2076,7 @@ TEST_CASE("a resumed run keeps the best-so-far record and the stall counter", "[
     const Individuals::GLineFitIndividual proto(data_points);
     const auto adaption_config = Gem::Tests::lineFitAdaption(proto);
 
-    auto const job1 = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const job1 = std::make_unique<OA::GEvolutionaryAlgorithm>();
     job1->push_back(proto.clone());
     job1->settings().population_size = 4;
     job1->settings().n_parents = 2;
@@ -2139,7 +2139,7 @@ TEST_CASE("a reset after a loaded checkpoint starts a run of its own", "[oa]") {
     ); // no line fits: the squared error is > 0
     const auto adaption_config = Gem::Tests::lineFitAdaption(proto);
 
-    auto const job1 = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const job1 = std::make_unique<OA::GEvolutionaryAlgorithm>();
     job1->push_back(proto.clone());
     job1->settings().population_size = 4;
     job1->settings().n_parents = 2;
@@ -2470,7 +2470,7 @@ TEST_CASE(
     Fs::remove_all(base);
 
     // Job 1: a short run whose last checkpoint is the final one
-    auto const job1 = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const job1 = std::make_unique<OA::GEvolutionaryAlgorithm>();
     job1->push_back(proto.clone());
     job1->settings().population_size = 4;
     job1->settings().n_parents = 2;
@@ -2530,7 +2530,7 @@ TEST_CASE("EA runs with the adaption config it was given", "[flat][oa]") {
     // sigma 0.123 differs from every default, so a run that derived its own config (or dropped the
     // given one) shows another value. That the run converges with such a config is shown by
     // "Evolutionary algorithm optimizes a flat individual".
-    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const pop = std::make_unique<OA::GEvolutionaryAlgorithm>();
     pop->settings().population_size = 6;
     pop->settings().n_parents = 2;
     pop->settings().max_iterations = 2;
@@ -2563,7 +2563,7 @@ TEST_CASE("EA runs with the adaption config it was given", "[flat][oa]") {
 TEST_CASE("EA rejects an adaption config built for a different genome", "[flat][oa]") {
     namespace Individuals = Gem::Geneva::Individuals;
 
-    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const pop = std::make_unique<OA::GEvolutionaryAlgorithm>();
     pop->settings().population_size = 6;
     pop->settings().n_parents = 2;
     pop->settings().max_iterations = 2;
@@ -2591,7 +2591,7 @@ TEST_CASE("EA rejects an adaption config built for a different genome", "[flat][
 TEST_CASE("An adapting algorithm without an adaption config derives the default", "[flat][oa]") {
     // Given no OA-owned config, an adapting algorithm derives one from the genome
     // (defaultAdaptionConfig(): a Gauss adaptor on every floating-point group) and runs with it.
-    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const pop = std::make_unique<OA::GEvolutionaryAlgorithm>();
     pop->settings().population_size = 6;
     pop->settings().n_parents = 2;
     pop->settings().max_iterations = 2;
@@ -2627,7 +2627,7 @@ TEST_CASE(
 ) {
     // Guards against such a group being skipped silently (the run would end with exit code 0
     // and nothing changed).
-    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const pop = std::make_unique<OA::GEvolutionaryAlgorithm>();
     pop->settings().population_size = 6;
     pop->settings().n_parents = 2;
     pop->settings().max_iterations = 2;
@@ -2714,7 +2714,7 @@ TEST_CASE(
     // meaningless. A red means that a value which does not fit reaches a run, or that a fitting one
     // is refused.
     using Catch::Matchers::ContainsSubstring;
-    auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto ea = std::make_unique<OA::GEvolutionaryAlgorithm>();
     ea->settings().sorting_mode = OA::SortingMode::METROPOLIS_SINGLE;
     CHECK_NOTHROW(ea->checkSettings()); // the defaults
     ea->settings().metropolis_temperature = 5.0;
@@ -2809,7 +2809,7 @@ TEST_CASE(
 TEST_CASE("Swarm optimization optimizes a flat individual", "[flat][oa]") {
     // A machinery check (Invariant 22): the algorithm drives the flat genome from the f = 45 start
     // well below it. The bar is loose on purpose; it is not a measure of convergence quality.
-    auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
+    auto const pop = std::make_unique<OA::GSwarmAlgorithm>();
     pop->settings().n_neighborhoods = 3;
     pop->settings().n_neighborhood_members = 6; // 3 neighborhoods x 6 members
     pop->settings().max_iterations = 120;
@@ -2827,7 +2827,7 @@ TEST_CASE("Swarm optimization optimizes a flat individual", "[flat][oa]") {
 TEST_CASE("Swarm optimization refuses a genome without floating-point parameters", "[flat][oa]") {
     // The swarm moves floating-point parameters only, as the other algorithms that refuse such a
     // genome; guards against a run that silently leaves every parameter where it started.
-    auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
+    auto const pop = std::make_unique<OA::GSwarmAlgorithm>();
     pop->settings().n_neighborhoods = 2;
     pop->settings().n_neighborhood_members = 2;
     pop->settings().max_iterations = 2;
@@ -2849,7 +2849,7 @@ TEST_CASE(
     // a co-owning handle to the algorithm's own stored best, mutable behind its back. Pin both
     // halves: the caller owns a fresh copy, and mutating it leaves the algorithm's
     // stored best untouched (a second retrieval still shows the original values).
-    auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
+    auto const pop = std::make_unique<OA::GSwarmAlgorithm>();
     pop->settings().n_neighborhoods = 2;
     pop->settings().n_neighborhood_members = 4;
     pop->settings().max_iterations = 10;
@@ -2886,7 +2886,7 @@ TEST_CASE(
     // iterations so those bests are populated (afterFirstIteration, non-null), then pin that load()
     // into a fresh swarm reproduces the whole state and compares EQUAL. A fresh swarm (null bests)
     // is already covered by the [serialization] safety-net; this covers the populated path.
-    auto const original = std::make_shared<OA::GSwarmAlgorithm>();
+    auto const original = std::make_unique<OA::GSwarmAlgorithm>();
     original->settings().n_neighborhoods = 3;
     original->settings().n_neighborhood_members = 6;
     original->settings().max_iterations = 20;
@@ -2928,7 +2928,7 @@ TEST_CASE("Swarm: a stored personal best carries no personality of its own", "[f
 TEST_CASE("Swarm: the stored neighborhood bests carry no personality", "[flat][oa]") {
     // The neighborhood bests (and the global best cloned from them) are copies of particles; they too
     // must not carry a particle's personality with its personal best into every copy and checkpoint.
-    auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
+    auto const pop = std::make_unique<OA::GSwarmAlgorithm>();
     pop->settings().n_neighborhoods = 2;
     pop->settings().n_neighborhood_members = 4;
     pop->settings().max_iterations = 20;
@@ -2949,7 +2949,7 @@ TEST_CASE("Swarm tolerates a frozen (equal-bound) parameter", "[flat][oa]") {
     // A fixed parameter: a dimension with upper == lower has a velocity
     // range of l*(upper-lower) == 0; pruneVelocity() must clamp it to zero instead of throwing, and the
     // constrained fold must map the frozen value to its single point instead of dividing by a zero range.
-    auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
+    auto const pop = std::make_unique<OA::GSwarmAlgorithm>();
     pop->settings().n_neighborhoods = 3;
     pop->settings().n_neighborhood_members = 6;
     pop->settings().max_iterations = 60;
@@ -2976,7 +2976,7 @@ TEST_CASE("Swarm normalizes a non-canonical user population at setup", "[flat][o
     constexpr std::size_t DEFAULT_POP_SIZE = N_NEIGHBORHOODS * N_MEMBERS; // 18
 
     SECTION("between n_neighborhoods and default_pop_size -> clone-fill up") {
-        auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
+        auto const pop = std::make_unique<OA::GSwarmAlgorithm>();
         pop->settings().n_neighborhoods = N_NEIGHBORHOODS;
         pop->settings().n_neighborhood_members = N_MEMBERS;
         pop->settings().max_iterations = 40;
@@ -2992,7 +2992,7 @@ TEST_CASE("Swarm normalizes a non-canonical user population at setup", "[flat][o
     }
 
     SECTION("above default_pop_size -> trim surplus to capacity") {
-        auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
+        auto const pop = std::make_unique<OA::GSwarmAlgorithm>();
         pop->settings().n_neighborhoods = N_NEIGHBORHOODS;
         pop->settings().n_neighborhood_members = N_MEMBERS;
         pop->settings().max_iterations = 40;
@@ -3028,7 +3028,7 @@ TEST_CASE("Swarm with many neighborhoods does not overflow its bookkeeping", "[f
     // the per-neighborhood vectors to the settings first, so fillUpNeighborhood1() does not write
     // past their end. More neighborhoods than the default (5) exercise that (an overflow would be
     // caught under AddressSanitizer; here it must simply run and converge).
-    auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
+    auto const pop = std::make_unique<OA::GSwarmAlgorithm>();
     pop->settings().n_neighborhoods = 8;
     pop->settings().n_neighborhood_members = 8; // 8 neighborhoods (> the default), 64 particles
     pop->settings().max_iterations = 40;
@@ -3088,7 +3088,7 @@ TEST_CASE("Swarm: no particle moves farther than the velocity cap in one iterati
     // component through) moves particles by much more and turns this red.
     constexpr double CAP = 0.002;
     swarm_positions_per_iteration.clear();
-    auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
+    auto const pop = std::make_unique<OA::GSwarmAlgorithm>();
     pop->settings().n_neighborhoods = 2;
     pop->settings().n_neighborhood_members = 4;
     pop->settings().velocity_range_percentage = CAP;
@@ -3131,7 +3131,7 @@ TEST_CASE(
     // see a member missing from it.
     constexpr std::size_t N_NEIGHBORHOODS = 3;
     constexpr std::size_t N_MEMBERS = 4;
-    auto const original = std::make_shared<OA::GSwarmAlgorithm>();
+    auto const original = std::make_unique<OA::GSwarmAlgorithm>();
     original->settings().n_neighborhoods = N_NEIGHBORHOODS;
     original->settings().n_neighborhood_members = N_MEMBERS;
     original->settings().max_iterations = 3;
@@ -3168,7 +3168,7 @@ TEST_CASE("Conjugate gradient descent optimizes a flat individual", "[flat][oa]"
     // A machinery check (Invariant 22): the algorithm drives the flat genome (bounds [-25, 25))
     // from the f = 45 start well below it. The bar is loose on purpose; it is not a measure of
     // convergence quality.
-    auto const pop = std::make_shared<OA::GConjugateGradientDescent>();
+    auto const pop = std::make_unique<OA::GConjugateGradientDescent>();
     pop->settings().n_starting_points = 1;
     pop->settings().max_iterations = 500;
     pop->settings().report_interval = 100000;
@@ -3225,7 +3225,7 @@ protected:
 template <typename setup_type>
 std::pair<std::vector<double>, std::uint64_t>
 cgdOnEllipsoid(setup_type const &setup, std::uint32_t iterations) {
-    auto const pop = std::make_shared<OA::GConjugateGradientDescent>();
+    auto const pop = std::make_unique<OA::GConjugateGradientDescent>();
     pop->settings().n_starting_points = 1;
     pop->settings().max_iterations = iterations;
     pop->settings().max_stall_iterations = 0;
@@ -3737,7 +3737,7 @@ TEST_CASE("Conjugate gradient descent: every beta formula converges", "[flat][oa
     using gm = OA::GradientMethod;
     for(gm const method :
         {gm::CONJUGATE_PR_PLUS, gm::CONJUGATE_FR, gm::CONJUGATE_HS, gm::CONJUGATE_DY}) {
-        auto const pop = std::make_shared<OA::GConjugateGradientDescent>();
+        auto const pop = std::make_unique<OA::GConjugateGradientDescent>();
         pop->settings().n_starting_points = 1;
         pop->settings().gradient_method = method;
         pop->settings().max_iterations = 500;
@@ -3760,7 +3760,7 @@ TEST_CASE("Conjugate gradient descent: every beta formula converges", "[flat][oa
 
 TEST_CASE("Conjugate gradient descent: central-difference gradient converges", "[flat][oa]") {
     // A machinery check: the central-difference gradient runs and descends from f = 45 below 10.
-    auto const pop = std::make_shared<OA::GConjugateGradientDescent>();
+    auto const pop = std::make_unique<OA::GConjugateGradientDescent>();
     pop->settings().n_starting_points = 1;
     pop->settings().central_differences = true; // O(h^2) gradient: two probe children per direction
     pop->settings().max_iterations = 500;
@@ -3786,7 +3786,7 @@ TEST_CASE("Conjugate gradient descent: L-BFGS converges", "[flat][oa]") {
     for(std::size_t const m :
         {static_cast<std::size_t>(3),
          static_cast<std::size_t>(10)}) { // small and default history sizes
-        auto const pop = std::make_shared<OA::GConjugateGradientDescent>();
+        auto const pop = std::make_unique<OA::GConjugateGradientDescent>();
         pop->settings().n_starting_points = 1;
         pop->settings().gradient_method = OA::GradientMethod::LBFGS;
         pop->settings().lbfgs_memory = m;
@@ -3811,7 +3811,7 @@ TEST_CASE("Conjugate gradient descent: L-BFGS converges", "[flat][oa]") {
 TEST_CASE("Nelder-Mead optimizes a flat individual", "[flat][oa]") {
     // A machinery check (Invariant 22): the algorithm drives the flat genome from the f = 45 start
     // well below it. The bar is loose on purpose; it is not a measure of convergence quality.
-    auto const pop = std::make_shared<OA::GNelderMead>();
+    auto const pop = std::make_unique<OA::GNelderMead>();
     pop->settings().max_iterations = 200;
     pop->settings().report_interval = 100000;
     pop->push_back(GSphereOA().clone());
@@ -3827,7 +3827,7 @@ TEST_CASE("Nelder-Mead optimizes a flat individual", "[flat][oa]") {
 TEST_CASE("Nelder-Mead with oriented restart still converges", "[flat][oa]") {
     // Enabling the oriented restart must not break convergence: on a unimodal sphere a
     // restart re-explores around the best vertex and re-converges to the same optimum.
-    auto const pop = std::make_shared<OA::GNelderMead>();
+    auto const pop = std::make_unique<OA::GNelderMead>();
     pop->settings().max_iterations = 300;
     pop->settings().report_interval = 100000;
     pop->settings().restart_threshold = 5; // restart every 5 stalled iterations
@@ -3846,7 +3846,7 @@ TEST_CASE("Nelder-Mead optimizes a 1-D individual", "[flat][oa][nm]") {
     // the best vertex (f_second == f_best) and the "accept reflection between best and second-worst"
     // branch correctly collapses. This exercises that degenerate path end-to-end and confirms it still
     // converges (rather than stalling).
-    auto const pop = std::make_shared<OA::GNelderMead>();
+    auto const pop = std::make_unique<OA::GNelderMead>();
     pop->settings().max_iterations = 200;
     pop->settings().report_interval = 100000;
     pop->push_back(GSphere1D().clone());
@@ -4002,7 +4002,7 @@ TEST_CASE(
     // A child as good as its parent is accepted (Metropolis: Delta E <= 0). Guards against the
     // difference of two equal infinities, NaN, rejecting every child, so that the parent never moved.
     for(double const sign : {1., -1.}) {
-        auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        auto const ea = std::make_unique<OA::GEvolutionaryAlgorithm>();
         ea->settings().sorting_mode = OA::SortingMode::METROPOLIS_SINGLE;
         ea->settings().population_size = 4;
         ea->settings().n_parents = 1;
@@ -4020,7 +4020,7 @@ TEST_CASE(
 TEST_CASE("Parameter scan sweeps a flat individual", "[flat][oa]") {
     // The scan sweeps the whole 5^5 grid and returns its best point; a red means that the scan
     // misses grid points or does not keep its best.
-    auto const pop = std::make_shared<OA::GParameterScan>();
+    auto const pop = std::make_unique<OA::GParameterScan>();
     // A 5-step grid per dimension over [-5, 5] includes 0, so the sphere optimum is on the grid.
     pop->settings().parameter_options =
         "d(0, -5., 5., 5), d(1, -5., 5., 5), d(2, -5., 5., 5), d(3, -5., 5., 5), d(4, -5., 5., 5)";
@@ -4050,7 +4050,7 @@ TEST_CASE("Parameter scan grid clone round-trip preserves the grid", "[flat][oa]
     // from a checkpoint visits the rest once".
     // clang-format off
     //! [ps-direct-construction]
-    auto const pop = std::make_shared<OA::GParameterScan>();
+    auto const pop = std::make_unique<OA::GParameterScan>();
     pop->settings().scan_mode = OA::ScanMode::GRID; // pre-computed grid points must survive a clone
     pop->settings().parameter_options = "d(0, -5., 5., 3), d(1, -5., 5., 3), d(2, -5., 5., 3), "
         "d(3, -5., 5., 3), d(4, -5., 5., 3)";
@@ -4062,7 +4062,7 @@ TEST_CASE("Parameter scan grid clone round-trip preserves the grid", "[flat][oa]
     // clang-format on
 
     // Deep-copy through the copy constructor (exactly what clone() / load_() use).
-    auto const clone = std::make_shared<OA::GParameterScan>(*pop);
+    auto const clone = std::make_unique<OA::GParameterScan>(*pop);
     CHECK_NOTHROW(clone->optimize());
 
     auto best = clone->getBestGlobalIndividual<GSphereOA>();
@@ -4081,7 +4081,7 @@ TEST_CASE("Parameter scan random int stays within the inclusive bounds", "[flat]
         g_scan_int_samples.clear();
     }
 
-    auto const pop = std::make_shared<OA::GParameterScan>();
+    auto const pop = std::make_unique<OA::GParameterScan>();
     pop->settings().scan_mode = OA::ScanMode::RANDOM; // getRandomItem (inclusive bounds)
     pop->settings().parameter_options =
         "i(0, 3, 5, 60)"; // 60 random draws in the inclusive range [3, 5]
@@ -4115,7 +4115,7 @@ TEST_CASE(
         g_scan_pair_samples.clear();
     }
 
-    auto const pop = std::make_shared<OA::GParameterScan>();
+    auto const pop = std::make_unique<OA::GParameterScan>();
     pop->settings().scan_mode = OA::ScanMode::GRID; // grid scan
     pop->settings().parameter_options =
         "d(0, -1., 1., 3), d(1, -1., 1., 3)"; // 3 steps each -> {-1, 0, 1}
@@ -4155,7 +4155,7 @@ TEST_CASE("Parameter scan over a boolean visits each of its two values once", "[
             g_scan_bool_samples.clear();
         }
 
-        auto const pop = std::make_shared<OA::GParameterScan>();
+        auto const pop = std::make_unique<OA::GParameterScan>();
         pop->settings().scan_mode = OA::ScanMode::GRID; // grid scan
         pop->settings().parameter_options = spec;
         pop->settings().max_iterations = 100000;
@@ -4184,7 +4184,7 @@ TEST_CASE(
         g_scan_bool_double_samples.clear();
     }
 
-    auto const pop = std::make_shared<OA::GParameterScan>();
+    auto const pop = std::make_unique<OA::GParameterScan>();
     pop->settings().scan_mode = OA::ScanMode::GRID; // grid scan
     pop->settings().parameter_options = "b(0), d(0, -1., 1., 3)";
     pop->settings().max_iterations = 100000;
@@ -4279,7 +4279,7 @@ TEST_CASE(
             std::ofstream out(cfg);
             out << R"({ "scan_mode": { "value": ")" << name << R"(" } })" << '\n';
         }
-        auto const pop = std::make_shared<OA::GParameterScan>();
+        auto const pop = std::make_unique<OA::GParameterScan>();
         Gem::Common::GParserBuilder gpb;
         pop->addConfigurationOptions(gpb);
         gpb.parseConfigFile(cfg);
@@ -4440,7 +4440,7 @@ TEST_CASE("Parameter scan simple-scan evaluates exactly N random items", "[flat]
         g_scan_pair_samples.clear();
     }
 
-    auto const pop = std::make_shared<OA::GParameterScan>();
+    auto const pop = std::make_unique<OA::GParameterScan>();
     // simple-scan mode: randomly (re-)initialize whole individuals
     pop->settings().parameter_options = "s(" + std::to_string(K) + ")";
     pop->settings().max_iterations = 100000;
@@ -4464,11 +4464,11 @@ TEST_CASE("Parameter scan compare detects scan-state differences", "[flat][oa][p
     // differ), and a copy of a scan in the middle of its grid compares equal, its grids included. Two
     // scans that differ in their grids alone cannot be made through the public interface; that the
     // grids travel with a copy and an archive is checked by the resumed scans below.
-    auto const a = std::make_shared<OA::GParameterScan>();
+    auto const a = std::make_unique<OA::GParameterScan>();
     a->settings().scan_mode = OA::ScanMode::GRID;
     a->settings().parameter_options = "d(0, -5., 5., 3)";
 
-    auto const b = std::make_shared<OA::GParameterScan>();
+    auto const b = std::make_unique<OA::GParameterScan>();
     b->settings().scan_mode = OA::ScanMode::GRID;
     b->settings().parameter_options =
         "d(0, -3., 3., 3)"; // same arity / steps, different bounds -> different grid
@@ -4476,7 +4476,7 @@ TEST_CASE("Parameter scan compare detects scan-state differences", "[flat][oa][p
     CHECK_THROWS(a->compare(*b, Expectation::EQUALITY, 0.)); // grids differ -> not equal
 
     // A copy compares equal, before a run and in the middle of the grid
-    auto const a_clone = std::make_shared<OA::GParameterScan>(*a);
+    auto const a_clone = std::make_unique<OA::GParameterScan>(*a);
     CHECK_NOTHROW(a->compare(*a_clone, Expectation::EQUALITY, 0.));
     a->settings().population_size = 1;
     a->settings().max_iterations = 2; // of the 3 points
@@ -4484,7 +4484,7 @@ TEST_CASE("Parameter scan compare detects scan-state differences", "[flat][oa][p
     a->settings().report_interval = 0;
     a->push_back(GSphereOA().clone());
     a->optimize();
-    auto const a_running = std::make_shared<OA::GParameterScan>(*a);
+    auto const a_running = std::make_unique<OA::GParameterScan>(*a);
     CHECK_NOTHROW(a->compare(*a_running, Expectation::EQUALITY, 0.));
 }
 
@@ -4497,14 +4497,14 @@ TEST_CASE("Parameter scan survives a serialization round-trip", "[flat][oa][ps]"
     // A grid scan that has not run yet, written to a string and read back, compares equal (its
     // settings and empty grids). That the grids of a running scan travel with an archive is checked
     // by "Parameter scan grid resumed from a checkpoint visits the rest once", in both formats.
-    auto const a = std::make_shared<OA::GParameterScan>();
+    auto const a = std::make_unique<OA::GParameterScan>();
     a->settings().scan_mode = OA::ScanMode::GRID;
     a->settings().parameter_options =
         "d(0, -5., 5., 3), i(1, 0, 4, 5), b(2)"; // mixed double / int32 / bool grids
 
     for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         const std::string archived = a->toString(mode);
-        auto const restored = std::make_shared<OA::GParameterScan>();
+        auto const restored = std::make_unique<OA::GParameterScan>();
         restored->fromString(archived, mode);
         // Equal on every scan parameter (the grids included) only if the vectors round-tripped.
         CHECK_NOTHROW(a->compare(*restored, Expectation::EQUALITY, 0.));
@@ -4517,7 +4517,7 @@ TEST_CASE("Parameter scan with no scanned parameters does not crash", "[flat][oa
     // With no scanned parameters (and not in simple-scan mode) the central parameter vector is
     // empty; advancing it must halt cleanly instead of dereferencing all_par_cnt_.begin() on an
     // empty container.
-    auto const pop = std::make_shared<OA::GParameterScan>();
+    auto const pop = std::make_unique<OA::GParameterScan>();
     pop->settings().max_iterations = 10;
     pop->settings().max_stall_iterations = 0;
     pop->settings().report_interval = 100000;
@@ -4544,7 +4544,7 @@ TEST_CASE(
         g_scan_mixed_samples.clear();
     }
 
-    auto const pop = std::make_shared<OA::GParameterScan>();
+    auto const pop = std::make_unique<OA::GParameterScan>();
     pop->settings().scan_mode = OA::ScanMode::GRID;
     pop->settings().population_size = 1000;
     pop->settings().max_iterations = 100000;
@@ -4594,7 +4594,7 @@ TEST_CASE(
         g_scan_wide_samples.clear();
     }
 
-    auto const pop = std::make_shared<OA::GParameterScan>();
+    auto const pop = std::make_unique<OA::GParameterScan>();
     pop->settings().max_iterations = 100000;
     pop->settings().report_interval = 0;
     pop->push_back(GScanWideProbe().clone());
@@ -5047,7 +5047,7 @@ TEST_CASE("Parameter scan grid resumed from a checkpoint visits the rest once", 
     Fs::remove_all(cp_dir);
 
     clearGridSamples();
-    auto const first = std::make_shared<OA::GParameterScan>();
+    auto const first = std::make_unique<OA::GParameterScan>();
     first->settings().scan_mode = OA::ScanMode::GRID;
     first->settings().parameter_options = spec;
     first->settings().population_size = 7;
@@ -5070,7 +5070,7 @@ TEST_CASE("Parameter scan grid resumed from a checkpoint visits the rest once", 
     }
     REQUIRE(not final_checkpoint.empty());
 
-    auto const resumed = std::make_shared<OA::GParameterScan>();
+    auto const resumed = std::make_unique<OA::GParameterScan>();
     resumed->settings().checkpoint_format = format; // the format the file is read in
     resumed->loadCheckpoint(final_checkpoint);
     Fs::remove_all(cp_dir);
@@ -5104,7 +5104,7 @@ TEST_CASE(
              "i(2, -21, 0, 3)"}) {
             CAPTURE(spec);
             clearGridSamples();
-            auto const pop = std::make_shared<OA::GParameterScan>();
+            auto const pop = std::make_unique<OA::GParameterScan>();
             pop->settings().scan_mode = mode;
             pop->settings().parameter_options = spec;
             pop->settings().report_interval = 0;
@@ -5118,7 +5118,7 @@ TEST_CASE(
         for(char const *spec : {"d(4, -1., 1., 3)", "f(2, -1., 1., 3)", "i(3, 0, 2, 3)", "b(2)"}) {
             CAPTURE(spec);
             clearGridSamples();
-            auto const pop = std::make_shared<OA::GParameterScan>();
+            auto const pop = std::make_unique<OA::GParameterScan>();
             pop->settings().scan_mode = mode;
             pop->settings().parameter_options = spec;
             pop->settings().report_interval = 0;
@@ -5382,7 +5382,7 @@ TEST_CASE(
         return point;
     };
     GScanGridProbe const proto;
-    auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const ea = std::make_unique<OA::GEvolutionaryAlgorithm>();
     ea->settings().population_size = 10;
     ea->settings().n_parents = 2;
     ea->settings().max_iterations = 3;
@@ -5396,7 +5396,7 @@ TEST_CASE(
     double const ea_best = ea_bests.front()->rawFitness();
 
     clearGridSamples();
-    auto const ps = std::make_shared<OA::GParameterScan>();
+    auto const ps = std::make_unique<OA::GParameterScan>();
     ps->settings().scan_mode = OA::ScanMode::AROUND_START;
     ps->settings().scan_sigma = 1e-9;
     ps->settings().scan_sigma_absolute = true;
@@ -5423,7 +5423,7 @@ TEST_CASE(
     auto const ps_bests = ps->getBestGlobalIndividuals<Genome::GGenome>();
     double const ps_best = ps_bests.front()->rawFitness();
     CHECK(ps_best <= ea_best);
-    auto const next = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const next = std::make_unique<OA::GEvolutionaryAlgorithm>();
     next->settings().population_size = 10;
     next->settings().n_parents = 2;
     next->settings().max_iterations = 1;
@@ -5450,7 +5450,7 @@ TEST_CASE(
     Fs::remove_all(cp_dir);
 
     clearGridSamples();
-    auto const first = std::make_shared<OA::GParameterScan>();
+    auto const first = std::make_unique<OA::GParameterScan>();
     first->settings().scan_mode = OA::ScanMode::AROUND_START;
     first->settings().scan_sigma = 0.01;
     first->settings().population_size = 1000;
@@ -5472,7 +5472,7 @@ TEST_CASE(
     REQUIRE(not final_checkpoint.empty());
 
     clearGridSamples();
-    auto const resumed = std::make_shared<OA::GParameterScan>();
+    auto const resumed = std::make_unique<OA::GParameterScan>();
     resumed->loadCheckpoint(final_checkpoint);
     Fs::remove_all(cp_dir);
     CHECK(resumed->settings().scan_mode == OA::ScanMode::AROUND_START);
@@ -5501,7 +5501,7 @@ TEST_CASE(
 TEST_CASE("EA optimizes a flat individual with a BI-GAUSSIAN adaptor", "[flat][oa][bigauss]") {
     // A machinery check: the bi-Gauss kernel drives the EA from f = 45 well below it and keeps
     // every value in its bounds.
-    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const pop = std::make_unique<OA::GEvolutionaryAlgorithm>();
     pop->settings().population_size = 18;
     pop->settings().n_parents = 6;
     pop->settings().max_iterations = 150;
@@ -5530,7 +5530,7 @@ TEST_CASE("EA optimizes a flat INTEGER individual with a FLIP adaptor", "[flat][
     // red means that the flip kernel or its fold into the range broke. Measured over 40 single runs:
     // median 2, largest 4; the bar is 15, judged by the best of three runs with early out.
     auto const run = [] {
-        auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        auto const pop = std::make_unique<OA::GEvolutionaryAlgorithm>();
         pop->settings().population_size = 18;
         pop->settings().n_parents = 6;
         pop->settings().max_iterations = 200;
@@ -5562,7 +5562,7 @@ TEST_CASE("EA optimizes a flat INTEGER individual with a FLIP adaptor", "[flat][
 TEST_CASE("EA optimizes a flat BOOLEAN OneMax with a FLIP adaptor", "[flat][oa][flip]") {
     // The number of bits still false after one run
     auto const run = [] {
-        auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        auto const pop = std::make_unique<OA::GEvolutionaryAlgorithm>();
         pop->settings().population_size = 18;
         pop->settings().n_parents = 6;
         pop->settings().max_iterations = 400;
@@ -5605,7 +5605,7 @@ TEST_CASE("EA fits a line with the library individual GLineFitIndividual", "[fla
         data_points{{0., 0.}, {1., 1.}, {2., 2.}, {3., 3.}, {4., 4.}};
 
     auto const run = [&] {
-        auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        auto const pop = std::make_unique<OA::GEvolutionaryAlgorithm>();
         pop->settings().population_size = 18;
         pop->settings().n_parents = 6;
         pop->settings().max_iterations = 400;
@@ -5767,7 +5767,7 @@ TEST_CASE(
     // first criterion half of the time, which the stall counter and the quality halt then read. Each
     // run's chance to pass by luck is one half; twenty runs must all report the best.
     for(int run = 0; run < 20; ++run) {
-        auto const pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+        auto const pop = std::make_unique<OA::GSepCmaEvolutionStrategy>();
         pop->settings().pareto_mode = true;
         pop->settings().max_iterations = 1;
         pop->settings().report_interval = 0;
@@ -5787,7 +5787,7 @@ TEST_CASE(
 TEST_CASE("Separable CMA-ES optimizes a flat individual", "[flat][oa][sepcma]") {
     // sep-CMA-ES needs no adaption config and converges on the sphere from f = 45 below 0.001 in
     // 200 iterations; a red means that its distribution update no longer converges.
-    auto const pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+    auto const pop = std::make_unique<OA::GSepCmaEvolutionStrategy>();
     pop->settings().max_iterations = 200;
     pop->settings().report_interval = 100000;
     pop->push_back(GSphereOA().clone());
@@ -5806,7 +5806,7 @@ TEST_CASE(
 ) {
     // The step-size control alone (no diagonal covariance) converges the isotropic sphere below
     // 0.01; a red means that the cumulative step-size adaption no longer converges.
-    auto const pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+    auto const pop = std::make_unique<OA::GSepCmaEvolutionStrategy>();
     pop->settings().use_diagonal_cma = false; // step-size control only
     pop->settings().max_iterations = 300;
     pop->settings().report_interval = 100000;
@@ -5834,7 +5834,7 @@ TEST_CASE("Separable CMA-ES out-converges the stock EA at high dimension", "[fla
     // Stock EA: (6 + 24) population, 120 generations -> 30 + 119*24 = 2886 evaluations
     // (generation 0 evaluates the full population; later generations only the 24 children).
     auto const run_ea = [] {
-        auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        auto const pop = std::make_unique<OA::GEvolutionaryAlgorithm>();
         pop->settings().population_size = 30;
         pop->settings().n_parents = 6;
         pop->settings().max_iterations = 120;
@@ -5850,7 +5850,7 @@ TEST_CASE("Separable CMA-ES out-converges the stock EA at high dimension", "[fla
     };
     // sepcma: auto lambda (4 + floor(3 ln 200) = 19) over the same kind of budget (~150 gens), no config.
     auto const run_sepcma = [] {
-        auto const pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+        auto const pop = std::make_unique<OA::GSepCmaEvolutionStrategy>();
         pop->settings().max_iterations = 150;
         pop->settings().max_stall_iterations = 0;
         pop->settings().report_interval = 100000;
@@ -5881,7 +5881,7 @@ TEST_CASE("Separable CMA-ES tolerates (and warns about) non-FP parameters", "[fl
     // sep-CMA-ES optimizes only the floating-point parameters. On a mixed individual (doubles + int32) it
     // must not crash: it warns at setup, optimizes the doubles, and leaves the integers at their start
     // value (7). This exercises the non-FP guard path end-to-end.
-    auto const pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+    auto const pop = std::make_unique<OA::GSepCmaEvolutionStrategy>();
     pop->settings().max_iterations = 150;
     pop->settings().report_interval = 100000;
     pop->push_back(GMixedOA().clone());
@@ -5907,7 +5907,7 @@ TEST_CASE(
     "Separable CMA-ES Pareto mode runs on a two-objective individual",
     "[flat][oa][sepcma][pareto]"
 ) {
-    auto const pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+    auto const pop = std::make_unique<OA::GSepCmaEvolutionStrategy>();
     pop->settings().pareto_mode =
         true; // NSGA-II non-dominated sort + crowding distance as the ranking key
     pop->settings().max_iterations = 120;
@@ -5950,7 +5950,7 @@ TEST_CASE(
 
     // One full optimization run; returns (spread, hypervolume) of the mu surviving parents.
     auto const run = [] {
-        auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        auto const pop = std::make_unique<OA::GEvolutionaryAlgorithm>();
         pop->settings().population_size = 3 * MU;
         pop->settings().n_parents = MU;
         pop->settings().max_iterations = 200;
@@ -6041,10 +6041,10 @@ TEST_CASE("OA settings().n_adaption_threads is 0 by default and a copy keeps it"
     // 0 means automatic, as the option says: init() builds the pool with as many threads as the
     // process has hardware threads assigned (GThreadPool's rule for 0, tested with the pool). It is
     // the default of the algorithms, and a copy keeps it.
-    auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const ea = std::make_unique<OA::GEvolutionaryAlgorithm>();
     CHECK(ea->settings().n_adaption_threads == 0);
     CHECK(OA::GSwarmAlgorithm{}.settings().n_adaption_threads == 0);
-    auto const copy = std::make_shared<OA::GEvolutionaryAlgorithm>(*ea);
+    auto const copy = std::make_unique<OA::GEvolutionaryAlgorithm>(*ea);
     CHECK(copy->settings().n_adaption_threads == 0);
 }
 
@@ -6058,11 +6058,11 @@ TEST_CASE(
     // keep n_adaption_threads and max_iterations (a GOptimizer-configured algorithm
     // cloned into a run keeps those knobs), and any future member joins the copy automatically. Pin
     // non-default values across a copy.
-    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const pop = std::make_unique<OA::GEvolutionaryAlgorithm>();
     pop->settings().n_adaption_threads = 7;
     pop->settings().max_iterations = 999;
 
-    auto const copy = std::make_shared<OA::GEvolutionaryAlgorithm>(*pop);
+    auto const copy = std::make_unique<OA::GEvolutionaryAlgorithm>(*pop);
 
     // The settings travel with the copy ...
     CHECK(copy->settings().n_adaption_threads == 7);
@@ -6105,21 +6105,21 @@ TEST_CASE(
     // n_orchestration_threads_ is full config state routed through localMembers_() on all four
     // paths (only the orchestration pool itself is transient): a configured meta-EA keeps the knob
     // across a serialization round-trip, and two metas differing only in it do not compare EQUAL.
-    auto const meta = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
+    auto const meta = std::make_unique<OA::GMetaEvolutionaryAlgorithm>();
     meta->setNOrchestrationThreads(5);
 
     // Copy path
-    auto const copy = std::make_shared<OA::GMetaEvolutionaryAlgorithm>(*meta);
+    auto const copy = std::make_unique<OA::GMetaEvolutionaryAlgorithm>(*meta);
     CHECK(copy->nOrchestrationThreads() == 5);
     CHECK_NOTHROW(meta->compare(*copy, Expectation::EQUALITY, 0.));
 
     // Serialization round-trip
-    auto const restored = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
+    auto const restored = std::make_unique<OA::GMetaEvolutionaryAlgorithm>();
     restored->fromString(meta->toString(SerializationMode::JSON), SerializationMode::JSON);
     CHECK(restored->nOrchestrationThreads() == 5);
 
     // compare_ detects a difference in the knob
-    auto const other = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
+    auto const other = std::make_unique<OA::GMetaEvolutionaryAlgorithm>();
     other->setNOrchestrationThreads(9);
     CHECK_THROWS(meta->compare(*other, Expectation::EQUALITY, 0.));
 }
@@ -7378,7 +7378,7 @@ TEST_CASE("a limit on evaluations that cannot be kept is refused at the start", 
     CHECK(ea->nEvaluations() == 0);
 
     // An algorithm that does not state the evaluations of its iterations refuses the limit
-    auto const unstated = std::make_shared<GUnstatedCountEA>();
+    auto const unstated = std::make_unique<GUnstatedCountEA>();
     unstated->settings().population_size = 6;
     unstated->settings().n_parents = 2;
     unstated->settings().max_evaluations = 100;
@@ -7783,7 +7783,7 @@ TEST_CASE("CGD does not evaluate a starting point it could not move", "[oa][cgd]
     std::filesystem::path const cp =
         Gem::Common::Testing::processScratchPath("checkpoint-cgd-unmovedtest.cp");
     cgd->saveCheckpoint(cp);
-    auto const resumed = std::make_shared<OA::GConjugateGradientDescent>();
+    auto const resumed = std::make_unique<OA::GConjugateGradientDescent>();
     resumed->loadCheckpoint(cp);
     std::filesystem::remove(cp);
     resumed->settings().n_starting_points = STARTING_POINTS;
@@ -7847,7 +7847,7 @@ TEST_CASE("an EA that evaluates inline starts on an evaluated individual", "[oa]
     seed.process();
     REQUIRE(seed.is_processed());
 
-    auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const ea = std::make_unique<OA::GEvolutionaryAlgorithm>();
     ea->settings().population_size = 6;
     ea->settings().n_parents = 2;
     ea->settings().max_iterations = 2;
@@ -8277,7 +8277,7 @@ TEST_CASE("Swarm: members lost in the first iteration are drawn anew", "[flat][o
     auto const *const watch = injector.get();
     Gem::Geneva::GFaultInjectorRegistry::set(std::move(injector));
 
-    auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
+    auto const pop = std::make_unique<OA::GSwarmAlgorithm>();
     pop->settings().n_neighborhoods = 3;
     pop->settings().n_neighborhood_members = 4;
     pop->settings().max_iterations = 5;
@@ -8308,7 +8308,7 @@ TEST_CASE("EA: a growth rate grows the population each iteration up to its maxim
     // run resumed from a checkpoint has the grown population. A red means that the population does not
     // grow, grows beyond its maximum, or that the setting does not follow.
     population_sizes.clear();
-    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const pop = std::make_unique<OA::GEvolutionaryAlgorithm>();
     pop->settings().population_size = 6;
     pop->settings().n_parents = 2;
     pop->settings().growth_rate = 2;
@@ -8334,7 +8334,7 @@ TEST_CASE("A run ends at its quality threshold and says so", "[flat][oa]") {
     // threshold does not end a run or that the run does not say why it ended.
     auto const log = std::make_shared<GCapturedLog>();
     GEM_LOGGER.addLogTarget(log);
-    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const pop = std::make_unique<OA::GEvolutionaryAlgorithm>();
     pop->settings().population_size = 18;
     pop->settings().n_parents = 6;
     pop->settings().max_iterations = 100000;
@@ -8360,7 +8360,7 @@ TEST_CASE("A run ends after its maximum duration and says so", "[flat][oa]") {
     // run with a time limit does not end in time.
     auto const log = std::make_shared<GCapturedLog>();
     GEM_LOGGER.addLogTarget(log);
-    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const pop = std::make_unique<OA::GEvolutionaryAlgorithm>();
     pop->settings().population_size = 6;
     pop->settings().n_parents = 2;
     pop->settings().max_iterations = std::numeric_limits<std::uint32_t>::max();

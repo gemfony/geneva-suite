@@ -129,7 +129,7 @@ void runUnder(
     Gem::Geneva::OptimizationAlgorithms::SortingMode sorting =
         Gem::Geneva::OptimizationAlgorithms::SortingMode::MU_PLUS_NU_SINGLE
 ) {
-    auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const p = std::make_unique<OA::GEvolutionaryAlgorithm>();
     p->settings().population_size = population;
     p->settings().n_parents = parents;
     p->settings().max_iterations = 4;
@@ -508,7 +508,7 @@ TEST_CASE(
     monitor->setMonitorBestOnly();
     auto const probe = std::make_shared<GBestSigmaProbe>();
 
-    auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const p = std::make_unique<OA::GEvolutionaryAlgorithm>();
     p->settings().population_size = 12;
     p->settings().n_parents = 4;
     p->settings().max_iterations = 10;
@@ -663,7 +663,7 @@ TEST_CASE(
     transformed->setStreamName("transformed");
     CHECK(transformed->fitnessOnly());
 
-    auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const p = std::make_unique<OA::GEvolutionaryAlgorithm>();
     p->settings().population_size = 8;
     p->settings().n_parents = 2;
     p->settings().max_iterations = 2;
@@ -689,7 +689,7 @@ TEST_CASE(
 
 TEST_CASE("Two monitors of one class need different stream names", "[monitor][oa]") {
     GRecordScratch const dir("geneva_monitor_tests", "twice");
-    auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const p = std::make_unique<OA::GEvolutionaryAlgorithm>();
     p->settings().population_size = 8;
     p->settings().n_parents = 2;
     p->settings().max_iterations = 2;

@@ -87,7 +87,7 @@ int main() {
         auto const ser_graph = log.declareSeries(spec);
 
         for(std::size_t s = 1; s <= MAX_SIZE; s += (s < 10 ? 1 : 10)) {
-            auto const gti_ptr = std::make_shared<GTestIndividual2>(s, structure);
+            auto const gti_ptr = std::make_unique<GTestIndividual2>(s, structure);
 
             // One adaptor held across the measurement loop: the adaption state is the algorithm's,
             // and a standalone individual is adapted through it

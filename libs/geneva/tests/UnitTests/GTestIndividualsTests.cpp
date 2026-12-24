@@ -60,7 +60,7 @@ TEST_CASE(
 ) {
     constexpr std::size_t NTESTS = 100;
 
-    auto const p = std::make_shared<Individuals::GTestIndividual3>();
+    auto const p = std::make_unique<Individuals::GTestIndividual3>();
     std::size_t const n_items = p->countParameters<double>();
     REQUIRE(n_items > 0);
 
@@ -154,7 +154,7 @@ TEST_CASE(
 }
 
 TEST_CASE("GTestIndividual1: adapting a clone leaves the original alone", "[geneva][individuals]") {
-    auto const p_test1 = std::make_shared<Individuals::GTestIndividual1>();
+    auto const p_test1 = std::make_unique<Individuals::GTestIndividual1>();
     processIfDue(*p_test1);
 
     auto const p_test2 = p_test1->clone<Individuals::GTestIndividual1>();

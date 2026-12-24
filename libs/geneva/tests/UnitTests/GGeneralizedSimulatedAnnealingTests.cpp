@@ -132,7 +132,7 @@ TEST_CASE(
     constexpr std::uint32_t ITER = 100;
     constexpr double BAR = 0.5;
     auto const run = [] {
-        auto const pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
+        auto const pop = std::make_unique<OA::GGeneralizedSimulatedAnnealing>();
         pop->settings().n_chains = 4;
         pop->settings().max_iterations = ITER;
         pop->settings().max_stall_iterations = 0;
@@ -164,7 +164,7 @@ TEST_CASE(
     constexpr std::uint32_t ITER = 100;
     constexpr double BAR = 10.;
     auto const run = [] {
-        auto const pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
+        auto const pop = std::make_unique<OA::GGeneralizedSimulatedAnnealing>();
         pop->settings().qv = 1.;
         pop->settings().qa = 1.;
         pop->settings().max_iterations = ITER;
@@ -192,7 +192,7 @@ TEST_CASE("Generalized Simulated Annealing optimizes a 5-dim flat sphere", "[gsa
     // 0.01. A red means that the annealing no longer refines near the optimum. Best of three runs
     // with early out, as the search is stochastic.
     auto const run = [] {
-        auto const pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
+        auto const pop = std::make_unique<OA::GGeneralizedSimulatedAnnealing>();
         pop->settings().n_chains = 8;
         pop->settings().max_iterations = 3000;
         pop->settings().max_stall_iterations = 0; // run the full budget
@@ -219,7 +219,7 @@ TEST_CASE("Generalized Simulated Annealing optimizes a 10-dim flat sphere", "[gs
     // margin and the best of three runs with early out counts. A red means that the chains no longer
     // reach the basin of the optimum.
     auto const run = [] {
-        auto const pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
+        auto const pop = std::make_unique<OA::GGeneralizedSimulatedAnnealing>();
         pop->settings().n_chains = 10;
         pop->settings().max_iterations = 4000;
         pop->settings().max_stall_iterations = 0; // run the full budget
@@ -249,7 +249,7 @@ TEST_CASE("Generalized Simulated Annealing: cooling timescale rescues a high-dim
     constexpr std::uint32_t ITER = 8000;
 
     auto const run = [](double timescale) {
-        auto const pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
+        auto const pop = std::make_unique<OA::GGeneralizedSimulatedAnnealing>();
         pop->settings().n_chains = 16;
         pop->settings().cooling_timescale = timescale;
         pop->settings().max_iterations = ITER;
@@ -285,7 +285,7 @@ TEST_CASE(
     // f ~ 5*(9 - 10*cos(6pi)) + 50 = 50 (a high local plateau); a good run should drop well into
     // the low-lying basins, escaping the lattice of local minima. One full run:
     auto const run = [] {
-        auto const pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
+        auto const pop = std::make_unique<OA::GGeneralizedSimulatedAnnealing>();
         pop->settings().n_chains = 24;
         pop->settings().max_iterations = 12000;
         pop->settings().max_stall_iterations = 0; // run the full budget
@@ -320,7 +320,7 @@ TEST_CASE("Generalized Simulated Annealing parameter validation", "[oa][gsa-shor
     // to the strict schedule; the cooling schedule and its factor alpha as well. A red means that a
     // value which does not fit reaches a run, or that a fitting one is refused.
     using Catch::Matchers::ContainsSubstring;
-    auto gsa = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
+    auto gsa = std::make_unique<OA::GGeneralizedSimulatedAnnealing>();
     CHECK_NOTHROW(gsa->checkSettings()); // the defaults
     gsa->settings().n_chains = 4;
     gsa->settings().qv = 2.0;

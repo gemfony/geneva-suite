@@ -173,7 +173,7 @@ int main(int argc, char *const *argv) {
     //    config; toJSON() serialises that genome's parameters.
 
     {
-        auto const gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>();
+        auto const gfi_ptr = std::make_unique<Individuals::GFunctionIndividualFactory>();
 
         std::unique_ptr<Genome::GGenome> const gfi_test = gfi_ptr->get();
 

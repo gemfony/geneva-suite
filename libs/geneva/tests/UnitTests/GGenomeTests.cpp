@@ -555,7 +555,7 @@ TEST_CASE(
             oa &Gem::Weft::makeNvp("l", cp);
             layout_json = oa.str();
         }
-        auto const back_json = std::make_shared<GGenomeLayout>();
+        auto const back_json = std::make_unique<GGenomeLayout>();
         {
             Gem::Weft::GJsonIArchive ia(layout_json);
             ia &Gem::Weft::makeNvp("l", *back_json);
@@ -3365,7 +3365,7 @@ TEST_CASE(
         });
     }
 
-    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const pop = std::make_unique<OA::GEvolutionaryAlgorithm>();
     pop->settings().population_size = 40;
     pop->settings().n_parents = 6;
     pop->settings().max_iterations = 15;
@@ -4385,7 +4385,7 @@ TEST_CASE(
     ind.settings() = GGenomeSettings{};
 
     // A value written into settings() directly is refused when a run starts
-    auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const ea = std::make_unique<OA::GEvolutionaryAlgorithm>();
     ea->settings().max_iterations = 1;
     for(int i = 0; i < 4; ++i) {
         ea->push_back(ind.clone());

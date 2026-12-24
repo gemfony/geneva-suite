@@ -369,7 +369,7 @@ TEST_CASE(
 
 TEST_CASE("Meta-EA: an interrupted meta-iteration is dropped as a whole", "[.meta-stop-meta-ea]") {
     Gem::Common::installStopHandlers();
-    auto const meta = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
+    auto const meta = std::make_unique<OA::GMetaEvolutionaryAlgorithm>();
     meta->settings().population_size = 4;
     meta->settings().n_parents = 2;
     meta->settings().max_iterations = 10;
@@ -1051,7 +1051,7 @@ TEST_CASE(
     Gem::Common::GRunDirectory const dir(Fs::temp_directory_path(), "geneva-meta-stop-first");
     Gem::Common::installStopHandlers();
     g_stop_from = 0;
-    auto const meta = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
+    auto const meta = std::make_unique<OA::GMetaEvolutionaryAlgorithm>();
     meta->settings().population_size = 4;
     meta->settings().n_parents = 2;
     meta->settings().max_iterations = 10;

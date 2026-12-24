@@ -302,7 +302,7 @@ protected:
  */
 int runFinalWork(bool probe) {
     if(probe) {
-        const auto errors = std::make_shared<OA::GErrorEstimation>();
+        const auto errors = std::make_unique<OA::GErrorEstimation>();
         errors->settings().report_interval = 100000;
         errors->settings().emit_termination_reason = false;
         errors->push_back(GFailedEvaluationSphere().clone());

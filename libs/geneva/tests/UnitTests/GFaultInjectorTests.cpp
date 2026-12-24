@@ -397,7 +397,7 @@ TEST_CASE("sep-CMA-ES keeps its lambda offspring when evaluations fail", "[fault
     double best_fitness = std::numeric_limits<double>::max();
     for(int attempt = 0; attempt < 3 && not(best_fitness < BAR); ++attempt) {
         auto const injected = installedInjector(std::make_unique<GEveryNthInjector>(3));
-        auto const pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+        auto const pop = std::make_unique<OA::GSepCmaEvolutionStrategy>();
         pop->settings().lambda = 12;
         pop->settings().max_iterations = 30;
         pop->settings().max_stall_iterations = 0;
@@ -425,7 +425,7 @@ TEST_CASE("the swarm survives the failure of a whole neighborhood", "[faultinj][
         const GNeighborhoodInjector *const watch = injector.get();
         auto const injected = installedInjector(std::move(injector));
 
-        auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
+        auto const pop = std::make_unique<OA::GSwarmAlgorithm>();
         pop->settings().n_neighborhoods = 3;
         pop->settings().n_neighborhood_members = 4; // 3 neighborhoods x 4 members
         pop->settings().max_iterations = 6;
@@ -449,7 +449,7 @@ TEST_CASE("the swarm survives the failure of a whole neighborhood", "[faultinj][
         auto const injected = installedInjector(std::make_unique<GNeighborhoodInjector>(2, 2));
         auto const recorder = std::make_shared<GNeighborhoodRecorder>(2, 4);
 
-        auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
+        auto const pop = std::make_unique<OA::GSwarmAlgorithm>();
         pop->settings().n_neighborhoods = 3;
         pop->settings().n_neighborhood_members = 4;
         pop->settings().max_iterations = 4;
@@ -488,7 +488,7 @@ TEST_CASE("the swarm survives the failure of a whole neighborhood", "[faultinj][
         GEM_LOGGER.addLogTarget(log);
         Gem::Common::GScopeExitT const no_targets([] { GEM_LOGGER.resetLogTargets(); });
 
-        auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
+        auto const pop = std::make_unique<OA::GSwarmAlgorithm>();
         pop->settings().n_neighborhoods = 3;
         pop->settings().n_neighborhood_members = 4;
         pop->settings().max_iterations = 3;

@@ -737,7 +737,7 @@ TEST_CASE("a CGD whose lost return a copy repairs goes on", "[oa][lostreturn]") 
     script->lose(2);
     {
         GLossyNetwork const network(script, 2);
-        auto const cgd = std::make_shared<OA::GConjugateGradientDescent>();
+        auto const cgd = std::make_unique<OA::GConjugateGradientDescent>();
         cgd->settings().n_starting_points = 1;
         cgd->settings().max_iterations = 2;
         cgd->settings().max_stall_iterations = 0;
@@ -762,7 +762,7 @@ TEST_CASE("a CGD whose probe is given up ends early or ends the run", "[oa][lost
         auto const script = std::make_shared<GLossScript>();
         script->lose(2);
         GLossyNetwork const network(script);
-        auto const cgd = std::make_shared<OA::GConjugateGradientDescent>();
+        auto const cgd = std::make_unique<OA::GConjugateGradientDescent>();
         cgd->settings().n_starting_points = 1;
         cgd->settings().max_iterations = 2;
         cgd->settings().max_stall_iterations = 0;
@@ -864,7 +864,7 @@ TEST_CASE("a CGD halted by its time limit while it waits is no early end", "[oa]
     auto const script = std::make_shared<GLossScript>();
     script->lose(2);
     GLossyNetwork const network(script);
-    auto const cgd = std::make_shared<OA::GConjugateGradientDescent>();
+    auto const cgd = std::make_unique<OA::GConjugateGradientDescent>();
     cgd->settings().n_starting_points = 1;
     cgd->settings().max_iterations = 100;
     cgd->settings().max_stall_iterations = 0;

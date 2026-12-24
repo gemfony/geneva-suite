@@ -1024,7 +1024,7 @@ TEST_CASE(
     "GSwarmAlgorithmPersonalityTraits: an assigned copy does not share the personal best",
     "[geneva][copy]"
 ) {
-    auto const best = std::make_shared<Individuals::GTestIndividual1>();
+    auto const best = std::make_unique<Individuals::GTestIndividual1>();
     best->process(); // registerPersonalBest() wants a processed individual
 
     OA::GSwarmAlgorithmPersonalityTraits source;
@@ -1175,7 +1175,7 @@ TEST_CASE("geneva's enums: every value has its name", "[geneva][names]") {
 
     // The meta-optimizer's report and an individual's JSON carry the names
     using Meta = Individuals::GMetaOptimizerIndividualT<Individuals::GFunctionIndividual>;
-    auto const p = std::make_shared<Meta>();
+    auto const p = std::make_unique<Meta>();
     CHECK(p->print(false).contains("Optimization target: \"BEST_FITNESS\""));
     CHECK(p->toJSON().at("transformationPolicy").as_string() == "SIMPLE");
 }

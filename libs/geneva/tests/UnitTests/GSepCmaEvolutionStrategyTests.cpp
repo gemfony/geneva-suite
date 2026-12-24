@@ -64,7 +64,7 @@ constexpr std::uint32_t ITERATIONS = 4;
  * @param lambda The setting lambda @param mu The setting mu @return The number of evaluations
  */
 std::uint64_t evaluationsOfFourIterations(std::size_t lambda, std::size_t mu) {
-    auto const cma = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+    auto const cma = std::make_unique<OA::GSepCmaEvolutionStrategy>();
     cma->settings().lambda = lambda;
     cma->settings().mu = mu;
     cma->settings().max_iterations = ITERATIONS;
@@ -135,7 +135,7 @@ TEST_CASE(
     // lambda offspring per iteration and starts at the sigma of its settings. A red means that a
     // second run goes on with the shrunken step size of the first and makes (almost) no progress, or
     // that it carries a distribution of another dimension.
-    auto const cma = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+    auto const cma = std::make_unique<OA::GSepCmaEvolutionStrategy>();
     cma->settings().lambda = 6;
     cma->settings().max_iterations = 30;
     cma->settings().max_stall_iterations = 0;
@@ -168,7 +168,7 @@ TEST_CASE(
     Fs::path const cp_dir = Gem::Common::Testing::processScratchPath("geneva-sepcma-resume-test");
     Fs::remove_all(cp_dir);
 
-    auto const first = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+    auto const first = std::make_unique<OA::GSepCmaEvolutionStrategy>();
     first->settings().max_iterations = 20;
     first->settings().max_stall_iterations = 0;
     first->settings().report_interval = 0;
@@ -187,7 +187,7 @@ TEST_CASE(
     }
     REQUIRE(not final_checkpoint.empty());
 
-    auto const resumed = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+    auto const resumed = std::make_unique<OA::GSepCmaEvolutionStrategy>();
     resumed->loadCheckpoint(final_checkpoint);
     Fs::remove_all(cp_dir);
     resumed->settings().max_iterations = 40;

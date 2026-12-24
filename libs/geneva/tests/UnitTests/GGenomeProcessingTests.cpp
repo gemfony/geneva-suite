@@ -623,7 +623,7 @@ TEST_CASE("GGenome: cross-over with a single value of one type", "[candidate]") 
     b.setParameterValues<double>(std::vector<double>{2., 2., 2.});
     b.setParameterValues<bool>(std::vector<bool>{false});
 
-    std::shared_ptr<Gem::Geneva::Genome::GGenome> child;
+    std::unique_ptr<Gem::Geneva::Genome::GGenome> child;
     REQUIRE_NOTHROW(child = a.crossOverWith(b));
     REQUIRE(child);
 
@@ -2021,7 +2021,7 @@ TEST_CASE(
     );
     Gem::Courtier::GConsumerRegistryT<GGenome>::instance().setConsumer(consumer);
 
-    const auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    const auto ea = std::make_unique<OA::GEvolutionaryAlgorithm>();
     ea->settings().population_size = 8;
     ea->settings().n_parents = 2;
     ea->settings().max_iterations = 2;

@@ -156,7 +156,7 @@ protected:
  */
 template <std::size_t N>
 double runStockEA(std::size_t pop, std::size_t parents, std::size_t iterations) {
-    auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const p = std::make_unique<OA::GEvolutionaryAlgorithm>();
     p->settings().population_size = pop;
     p->settings().n_parents = parents;
     p->settings().max_iterations = iterations;
@@ -183,7 +183,7 @@ double runStockEA(std::size_t pop, std::size_t parents, std::size_t iterations) 
  */
 template <std::size_t N>
 double runAdaptiveEA(std::size_t pop, std::size_t parents, std::size_t iterations, StepControl sc) {
-    auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const p = std::make_unique<OA::GEvolutionaryAlgorithm>();
     p->settings().population_size = pop;
     p->settings().n_parents = parents;
     p->settings().max_iterations = iterations;
@@ -220,7 +220,7 @@ double runEAmode(
     StepControl sc,
     Gem::Geneva::OptimizationAlgorithms::SortingMode sm
 ) {
-    auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const p = std::make_unique<OA::GEvolutionaryAlgorithm>();
     p->settings().population_size = pop;
     p->settings().n_parents = parents;
     p->settings().max_iterations = iterations;
@@ -343,7 +343,7 @@ TEST_CASE("ea recombines the sigma of each Gauss group by itself", "[ea][oa]") {
     // mean of the parents' sigmas in group i, inside group i's band -- not one representative sigma
     // (the first group's) written into every group, which would give "main" the "loc" value 0.02,
     // below its band [0.05, 0.5].
-    auto const p = std::make_shared<GSigmaRecombinationProbe>();
+    auto const p = std::make_unique<GSigmaRecombinationProbe>();
     p->settings().population_size = 8;
     p->settings().n_parents = 3;
     p->settings().max_iterations = 1;
@@ -407,7 +407,7 @@ TEST_CASE(
              .adaption_probability = 0.}
         ); // an adaption probability of 0
         cfg.setMaxUnsuccessfulAdaptions(3);
-        auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        auto const p = std::make_unique<OA::GEvolutionaryAlgorithm>();
         p->settings().sorting_mode = mode;
         p->settings().population_size = 8;
         p->settings().n_parents = 2;
@@ -443,7 +443,7 @@ TEST_CASE("ea default step control is SELF_ADAPT_SCALED", "[ea][oa]") {
     // The default is the dimension-scaled per-parameter self-adaption: it converges cleanly in every
     // sorting mode. (The global-sigma controllers CSA / ONE_FIFTH are selectable but not the
     // default -- their success signal is only sound once measured per-offspring-vs-own-parent.)
-    auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const p = std::make_unique<OA::GEvolutionaryAlgorithm>();
     CHECK(p->settings().step_control == StepControl::SELF_ADAPT_SCALED);
 }
 
@@ -496,7 +496,7 @@ TEST_CASE("ea Pareto modes still converge on a single-objective problem", "[ea][
         {std::pair{SortingMode::MU_PLUS_NU_PARETO, 0.1},
          std::pair{SortingMode::MU_COMMA_NU_PARETO, 10.}}) {
         auto const run = [mode] {
-            auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+            auto const p = std::make_unique<OA::GEvolutionaryAlgorithm>();
             p->settings().population_size = 18;
             p->settings().n_parents = 6;
             p->settings().max_iterations = 120;
@@ -678,7 +678,7 @@ TEST_CASE("ea out-converges the stock EA at n=10000", "[ea][oa][highdim10k]") {
 TEST_CASE("ea passes a worker-thread exception to the caller with its type", "[ea][oa]") {
     // An exception of a worker thread reaches the caller with its type and its state, not rewrapped
     // into a plain GException string.
-    auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const p = std::make_unique<OA::GEvolutionaryAlgorithm>();
     p->settings().population_size = 6;
     p->settings().n_parents = 2;
     p->settings().max_iterations = 2;
@@ -741,7 +741,7 @@ TEST_CASE("ea MUNU1PRETAIN never loses its best parent", "[ea][oa]") {
     // reorders the parents (15 among 40 individuals), and the selection then takes whichever parent
     // stands at position 0 for the best one and drops the real best with the rest.
     best_of_iteration.clear();
-    auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const p = std::make_unique<OA::GEvolutionaryAlgorithm>();
     p->settings().population_size = 40;
     p->settings().n_parents = 15;
     p->settings().max_iterations = 80;
@@ -820,7 +820,7 @@ TEST_CASE("ea's iteration archive holds the last iteration only", "[ea][oa]") {
     // accumulate like the global archive and hand out the best of all iterations.
     std::size_t n_lost = 0; // runs whose last iteration was worse than the best found
     for(std::size_t run = 0; run < 20; ++run) {
-        auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        auto const p = std::make_unique<OA::GEvolutionaryAlgorithm>();
         p->settings().population_size = 5;
         p->settings().n_parents = 1;
         p->settings().max_iterations = 6;
@@ -862,7 +862,7 @@ TEST_CASE("ea's global archive holds no individual twice under plus selection", 
     // one per object, so getBestGlobalIndividuals() does not return a surviving parent several
     // times (e.g. 4 + 5 of 10 entries).
     for(std::size_t run = 0; run < 5; ++run) {
-        auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        auto const p = std::make_unique<OA::GEvolutionaryAlgorithm>();
         p->settings().population_size = 5;
         p->settings().n_parents = 1;
         p->settings().max_iterations = 30;
@@ -1173,7 +1173,7 @@ TEST_CASE(
     // The best handed over, (0, 0), dominates every other point, so no individual of the run can
     // replace it; comma selection loses it from the population after the first iteration. Guards
     // against an archive that holds the last front only. The archive holds no dominated member.
-    auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const p = std::make_unique<OA::GEvolutionaryAlgorithm>();
     p->settings().population_size = 6;
     p->settings().n_parents = 2;
     p->settings().max_iterations = 3;
@@ -1271,7 +1271,7 @@ TEST_CASE("the progress lines of a run are flushed line by line", "[ea][oa]") {
     std::streambuf *const previous = std::cout.rdbuf(&recorder);
     {
         const Gem::Common::GScopeExitT restore([previous] { std::cout.rdbuf(previous); });
-        auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        auto const p = std::make_unique<OA::GEvolutionaryAlgorithm>();
         p->settings().population_size = 6;
         p->settings().n_parents = 2;
         p->settings().max_iterations = 3;
@@ -1300,7 +1300,7 @@ TEST_CASE("ea writes its sorting method by name and reads a name or a number", "
     std::filesystem::create_directories(dir);
     const auto cfg = dir / "GEvolutionaryAlgorithm.json";
     {
-        auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        auto const ea = std::make_unique<OA::GEvolutionaryAlgorithm>();
         Gem::Common::GParserBuilder gpb;
         ea->addConfigurationOptions(gpb);
         gpb.writeConfigFile(cfg);
@@ -1309,7 +1309,7 @@ TEST_CASE("ea writes its sorting method by name and reads a name or a number", "
     std::filesystem::remove(cfg);
     CHECK(written.at("sorting_mode").at("value") == boost::json::value("MU_COMMA_NU_SINGLE"));
 
-    auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const ea = std::make_unique<OA::GEvolutionaryAlgorithm>();
     Gem::Common::GParserBuilder gpb;
     ea->addConfigurationOptions(gpb);
     gpb.loadFromDocument(
@@ -1344,7 +1344,7 @@ TEST_CASE(
     CHECK(OA::GEvolutionaryAlgorithm().settings().submission == GSubmissionPolicy::population());
     CHECK(OA::GConjugateGradientDescent().settings().submission == GSubmissionPolicy::allValues());
 
-    auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const ea = std::make_unique<OA::GEvolutionaryAlgorithm>();
     auto in_code = GSubmissionPolicy::population();
     in_code.min_returned_share = 0.5;
     in_code.overdue_basis = OverdueBasis::MEAN;
@@ -1482,7 +1482,7 @@ TEST_CASE("a given sigma_sigma is used under every self-adaptive step control", 
     std::array<double, 5> const given{0.2, 0.5, 0.9, 0.3, 0.7};
 
     SECTION("ea, SELF_ADAPT_SCALED (the default)") {
-        auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        auto const ea = std::make_unique<OA::GEvolutionaryAlgorithm>();
         REQUIRE(ea->settings().step_control == StepControl::SELF_ADAPT_SCALED);
         CHECK(usedRates(*ea, cfg) == given);
     }
