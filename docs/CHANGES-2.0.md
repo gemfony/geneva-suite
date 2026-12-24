@@ -1669,6 +1669,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   iteration had reached, while `bestIterationFitness()` was that of the best ant.
 - **A Pareto mode with one criterion ends**: once more candidates tied for the best than the archive holds,
   `trimByHypervolume()` did not return.
+- **A finished parameter scan is not repeated when it is resumed** (behaviour change): a run resumed from the
+  final checkpoint of a grid scan made the whole scan again.
 - **The parameter-error estimate is an algorithm of its own: `errors` (`GErrorEstimation`).** It
   searches nothing: it takes the best individual of the algorithm before it in a chain (or of the
   start population), measures the curvature there through the process's consumer and gives the

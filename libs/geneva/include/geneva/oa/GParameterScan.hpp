@@ -522,8 +522,8 @@ protected:
     /** @brief Does some preparatory work before the optimization starts */
     void init() override;
     /**
-     * @brief Builds the run state of a new run: the parameters to be scanned and the count of
-     * random scans
+     * @brief Builds the run state of a new run: the parameters to be scanned, the count of random scans
+     * and the mark of the end
      */
     void initRunState_() override;
 
@@ -596,7 +596,8 @@ private:
         });
     }
 
-    bool cycle_logic_halt_ = false; ///< Whether the scan has visited its last point
+    /// Whether the scan has visited its last point (run state: initRunState_() clears it for a new run)
+    bool cycle_logic_halt_ = false;
     /// transient: the points of this run without a result so far (gaps that a late value may fill)
     std::size_t n_open_gaps_ = 0;
 

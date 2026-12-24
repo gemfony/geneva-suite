@@ -631,20 +631,21 @@ void GParameterScan::init() {
     // To be performed before any other action
     GOptimizationAlgorithmBase::init();
 
-    cycle_logic_halt_ = false;
     n_open_gaps_ = 0;
 }
 
 /******************************************************************************/
 /**
- * @brief Builds the run state of a new run: no random scans have been performed yet. A resumed run goes
- * on with the count of its checkpoint; the position of a grid scan lives in the parameter objects, which
- * the checkpoint carries.
+ * @brief Builds the run state of a new run: no random scans have been performed yet, and the last point
+ * is still to come. A resumed run goes on with the count and the mark of the end of its checkpoint, so
+ * that a scan that has ended is not repeated; the position of a grid scan lives in the parameter objects,
+ * which the checkpoint carries.
  */
 void GParameterScan::initRunState_() {
     GOptimizationAlgorithmBase::initRunState_();
     this->buildScanParameters_();
     scans_performed_ = 0;
+    cycle_logic_halt_ = false;
 }
 
 /******************************************************************************/

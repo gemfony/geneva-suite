@@ -747,6 +747,52 @@ TEST_CASE("A resumed random parameter scan goes on with its count", "[oa][resume
 
 /******************************************************************************/
 
+TEST_CASE("A parameter scan that has ended does not run again when it is resumed", "[oa][resume]") {
+    // The mark of the end belongs to the run state. A scan that a limit ended goes on with its next point.
+    for(std::string const options : {"d(0,-1,1,4),d(1,-1,1,5)", "s(20)"}) {
+        for(std::size_t const batch : {5, 10}) { // 20 points: in four iterations, or in two
+            CAPTURE(options, batch);
+            OA::GParameterScan run;
+            run.settings().parameter_options = options;
+            run.settings().scan_mode = OA::ScanMode::GRID;
+            run.settings().population_size = batch;
+            auto const cp = runToCheckpoint(run);
+            REQUIRE(run.nEvaluations() == 20);
+
+            OA::GParameterScan resumed;
+            resumed.loadCheckpoint(cp);
+            resumed.settings().checkpoint_interval = 0;
+            resumed.settings().report_interval = 0;
+            resumed.settings().max_iterations = 100;
+            resumed.optimize(resumed.iteration() + 1);
+            CHECK(resumed.nEvaluations() == 20);
+            CHECK(resumed.iteration() == run.iteration());
+
+            // A new run of the same object scans again
+            resumed.optimize();
+            CHECK(resumed.nEvaluations() == 20);
+        }
+
+        CAPTURE(options);
+        OA::GParameterScan cut;
+        cut.settings().parameter_options = options;
+        cut.settings().scan_mode = OA::ScanMode::GRID;
+        cut.settings().population_size = 3; // 12 of the 20 points in the four iterations allowed
+        auto const cp = runToCheckpoint(cut);
+        REQUIRE(cut.nEvaluations() == 12);
+        OA::GParameterScan resumed;
+        resumed.loadCheckpoint(cp);
+        Fs::remove_all(cp.parent_path());
+        resumed.settings().checkpoint_interval = 0;
+        resumed.settings().report_interval = 0;
+        resumed.settings().max_iterations = 100;
+        resumed.optimize(resumed.iteration() + 1);
+        CHECK(resumed.nEvaluations() == 20);
+    }
+}
+
+/******************************************************************************/
+
 TEST_CASE("The setup builds the run state of a new run and not of a resumed one", "[oa][resume]") {
     // A new run builds it (the counting algorithm writes no checkpoint: its type is not registered)
     GRunStateCounterT<OA::GStandardPSO2011> fresh;
