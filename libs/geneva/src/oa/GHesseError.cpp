@@ -458,7 +458,9 @@ public:
         }
         h_free_inv_ = restrictedInverse(context.hessian, free_);
         const Matrix v_held_inv = restrictedInverse(context.covariance, held_);
-        invertible_ = h_free_inv_.size() == free_.size() and v_held_inv.size() == held_.size();
+        // Without a free parameter the profile is the objective itself and needs neither
+        invertible_ = free_.empty() or
+                      (h_free_inv_.size() == free_.size() and v_held_inv.size() == held_.size());
         if(not invertible_) {
             return;
         }
@@ -598,7 +600,7 @@ private:
     Matrix h_free_inv_;             ///< The inverse of the Hessian over them
     Matrix regression_;             ///< V_fh V_hh^-1: how the free ones follow the held ones
     std::vector<double> last_;      ///< The last point found
-    bool invertible_ = true;        ///< Whether both inverses could be computed
+    bool invertible_ = true;        ///< Whether the inverses the profile needs could be computed
 };
 
 /**

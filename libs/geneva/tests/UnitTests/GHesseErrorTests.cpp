@@ -939,3 +939,58 @@ TEST_CASE(
     CHECK_FALSE(r.valid);
     CHECK(r.problem.contains("no parameter has a positive curvature; no curvature along"));
 }
+
+/******************************************************************************/
+
+TEST_CASE("GHesseError: a profile without a free parameter needs no inverse", "[geneva][hesse]") {
+    // The covariance, 2 UP / H, lies below 1e-300 and is not inverted. MINOS with one parameter and the
+    // contour of the only two evaluate the objective itself. Guards against bounds that are given up there.
+    using Gem::Geneva::OptimizationAlgorithms::MinosStatus;
+    auto const f = [](std::vector<double> const &x) {
+        double sum = 0.;
+        for(double const v : x) {
+            sum += 1e302 * v * v;
+        }
+        return sum;
+    };
+    GHesseErrorOptions opts;
+    opts.full_covariance = true;
+    SECTION("MINOS with one parameter") {
+        opts.minos = true;
+        auto const r = Gem::Geneva::OptimizationAlgorithms::GHesseError::estimate(
+            batchOf(f),
+            {0.},
+            0.,
+            {1e-151},
+            opts
+        );
+        REQUIRE(r.covariance_valid);
+        CHECK(r.minos_valid);
+        CHECK(r.minos_low_status.at(0) == MinosStatus::CROSSED);
+        CHECK(r.minos_high_status.at(0) == MinosStatus::CROSSED);
+        CHECK(std::abs((r.minos_low.at(0) / 1e-151) - 1.) < 1e-6);
+        CHECK(std::abs((r.minos_high.at(0) / 1e-151) - 1.) < 1e-6);
+    }
+    SECTION("the contour of the only two parameters") {
+        opts.contour_pairs = {{0, 1}};
+        opts.contour_points = 8;
+        auto const r = Gem::Geneva::OptimizationAlgorithms::GHesseError::estimate(
+            batchOf(f),
+            {0., 0.},
+            0.,
+            {1e-151, 1e-151},
+            opts
+        );
+        REQUIRE(r.covariance_valid);
+        REQUIRE(r.contours.size() == 1);
+        auto const &contour = r.contours[0];
+        REQUIRE(contour.status.size() == 9); // the first point closes it
+        for(std::size_t k = 0; k < contour.status.size(); ++k) {
+            CAPTURE(k);
+            CHECK(contour.status[k] == MinosStatus::CROSSED);
+            double const radius =
+                std::hypot(contour.first_values[k] / 1e-151, contour.second_values[k] / 1e-151);
+            CHECK(std::abs(radius - 1.) < 1e-6);
+        }
+    }
+}
