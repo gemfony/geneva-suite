@@ -777,6 +777,84 @@ TEST_CASE("GHesseError: a point without a value is no point without curvature", 
 
 /******************************************************************************/
 
+TEST_CASE("GHesseError: the last measured curvature of a parameter stands", "[geneva][hesse]") {
+    // A parabola with the error s that has no value beyond an edge between the first step and s. The
+    // first steps are measured and too small; a larger one meets the edge. Guards against that step
+    // taking the curvature away again: one edge in six was reported as a parameter without an error.
+    std::mt19937_64 engine(std::random_device{}());
+    constexpr double FIRST = 1e-4;
+    for(double const f0 : {0., 1e6}) {
+        for(double const s : {0.003, 0.01, 0.03, 0.1, 0.3}) {
+            for(int k = 0; k < 200; ++k) {
+                double const edge =
+                    FIRST *
+                    std::pow(s / FIRST, std::uniform_real_distribution<double>(0., 1.)(engine));
+                CAPTURE(f0, s, edge);
+                auto const f = [&](std::vector<double> const &p) {
+                    return p[0] > edge ? std::numeric_limits<double>::max()
+                                       : f0 + (p[0] * p[0] / (s * s));
+                };
+                auto const r = GHesseError::estimate(batchOf(f), {0.}, f0, {FIRST});
+                CHECK(r.problem.empty());
+                CHECK(std::abs(r.parameter_errors[0] / s - 1.) < 0.05);
+            }
+        }
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE("GHesseError: a mixed curvature made of rounding is none", "[geneva][hesse]") {
+    // Errors 0.1768 and covariance -0.01875 for the correlation -0.6, on top of the value f0. In the
+    // quadrant x, y > 0 the objective has values up to x + y = e only, so that the pair is measured with
+    // small steps. Guards against steps so small that the difference is the rounding of f0: a correlation
+    // of 0, or a saddle, that the objective does not have.
+    struct Case {
+        double f0;
+        double e;
+        bool measurable;
+    };
+    for(auto const &c : std::vector<Case>{
+            {0., 1e-5, true},
+            {1e3, 1e-4, true},
+            {1e3, 1e-5, true},
+            {1e7, 1e-3, true},
+            {1e6, 1e-5, false},
+            {1e7, 1e-4, false},
+            {1e7, 1e-5, false},
+            {1e8, 1e-4, false}
+        }) {
+        for(double const mixed : {60., 0.}) {
+            CAPTURE(c.f0, c.e, mixed);
+            GHesseErrorOptions opts;
+            opts.full_covariance = true;
+            auto const f = [&](std::vector<double> const &p) {
+                double const x = p[0];
+                double const y = p[1];
+                return x > 0. && y > 0. && x + y > c.e
+                         ? std::numeric_limits<double>::max()
+                         : c.f0 + (50. * x * x) + (50. * y * y) + (mixed * x * y);
+            };
+            auto const r = GHesseError::estimate(batchOf(f), {0., 0.}, c.f0, {1e-2, 1e-2}, opts);
+            CHECK(r.valid);
+            CHECK(r.covariance_valid == c.measurable);
+            if(c.measurable) {
+                // Independent parameters have the difference 0, which is a measurement
+                double const covariance = mixed == 0. ? 0. : -0.01875;
+                CHECK(std::abs(r.covariance[0][1] - covariance) < 1e-4);
+                CHECK(r.problem.empty());
+            }
+            else {
+                CHECK(r.covariance.empty());
+                CHECK(r.problem.contains("pair(s) (0, 1)"));
+                CHECK(std::abs(r.parameter_errors[0] - 0.1 * std::sqrt(2.)) < 1e-3);
+            }
+        }
+    }
+}
+
+/******************************************************************************/
+
 TEST_CASE(
     "GHesseError: a MINOS side that ends where the values end is no bound",
     "[geneva][hesse]"
@@ -847,6 +925,8 @@ TEST_CASE(
         CHECK(r.minos_valid);
         CHECK(r.ellipse_holds);
         CHECK(r.condition_number > 1e7);
+        // No more than the digits of a double show (the eigenvalues differ by 1e16 for the smallest)
+        CHECK(r.condition_number <= 1. / std::numeric_limits<double>::epsilon());
     }
 
     // The badly determined two are correlated: the axes of the ellipsoid lie between them. Guards against
@@ -946,6 +1026,19 @@ TEST_CASE(
             }
         }
     }
+    // A range of one value leaves no room for a step
+    GHesseErrorOptions fixed;
+    fixed.full_covariance = true;
+    fixed.lower = {-1., 0.5};
+    fixed.upper = {1., 0.5};
+    auto const parabola = [](std::vector<double> const &p) { return (p[0] * p[0]) + p[1]; };
+    GHesseErrorResult one;
+    CHECK_NOTHROW(
+        one = GHesseError::estimate(batchOf(parabola), {0., 0.5}, 0.5, {1e-2, 1e-2}, fixed)
+    );
+    CHECK(std::abs(one.parameter_errors[0] - 1.) < 1e-6);
+    CHECK(one.problem.contains("no curvature along the parameter(s) 1"));
+
     // Nothing but a constant
     GHesseErrorOptions opts;
     opts.lower = {-0.5};

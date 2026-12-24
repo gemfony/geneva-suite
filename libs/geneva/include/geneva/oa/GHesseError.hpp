@@ -378,6 +378,13 @@ void gem_archive_serialize(archive_type &ar, GHesseErrorResult &r) {
  *     error ellipsoid, and the profile contours of pairs of parameters (MINUIT's MNCONTOUR), all of
  *     which evaluate the objective itself away from the minimum.
  *
+ * One rule holds for every curvature: a difference of values of the objective is a measurement if the
+ * objective has a value at each of its points and a curvature shows above their rounding
+ * (ROUNDING_FACTOR machine epsilons of the largest of them). Steps that give no measurement are changed,
+ * the last measurement stands, and a parameter or pair without one is named, never taken for one with
+ * the curvature 0. On the diagonal the rise itself has to lie above the rounding; in a pair the largest
+ * rise the two curvatures allow has to, since the mixed curvature of independent parameters is 0.
+ *
  * UP is the error definition (the increase of the objective defining one standard deviation: 1 for a
  * chi^2-like objective, 0.5 for a negative log-likelihood), exposed exactly as in MINUIT.
  *
@@ -409,7 +416,11 @@ public:
      * offset of about 5 d / UP errors: 1e-3 UP flags a point a few hundredths of an error off.
      */
     static constexpr double MINIMUM_TOLERANCE = 1e-3;
-    /// The machine epsilons of |f_min| that the rounding of the objective may move a value by
+    /**
+     * @brief The machine epsilons of a value that the rounding of the objective may move it by. The
+     * rounding of its last operation alone is half of one, so that a difference just above this limit
+     * is known to a few percent.
+     */
     static constexpr double ROUNDING_FACTOR = 64.;
     /// The rounds of the step adaption of the diagonal at most (GHesseErrorOptions::step_target)
     static constexpr std::size_t MAX_STEP_ROUNDS = 6;

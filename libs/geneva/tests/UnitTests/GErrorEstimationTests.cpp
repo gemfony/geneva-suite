@@ -283,6 +283,29 @@ protected:
     }
 };
 
+/** A minimum at (1, 2) with the errors 0.3; no value where the first parameter exceeds 1 + edge */
+class GMinimumBesideEdge final : public Genome::GGenomeT<GMinimumBesideEdge> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "GErrorTestsMinimumBesideEdge";
+
+    GMinimumBesideEdge() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(2, Genome::Bounds{-5., 5.}).init(std::vector<double>{1., 2.});
+        this->setGenome(b.build());
+    }
+
+    inline static double edge = 0.; ///< NOLINT: the evaluated copies of a test share it
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        const auto [x, y] = this->parameterValues<double, 2>();
+        double const a = (x - 1.) / 0.3;
+        double const b = (y - 2.) / 0.3;
+        return {x > 1. + edge ? this->worstCase() : (a * a) + (b * b)};
+    }
+};
+
 /** An objective without a value anywhere */
 class GWithoutValue final : public Genome::GGenomeT<GWithoutValue> {
 public:
@@ -686,6 +709,24 @@ TEST_CASE(
     );
     REQUIRE(simple->errorEstimate().covariance_valid);
     CHECK(std::abs(simple->errorEstimate().parameter_errors[0] - 1.) < 1e-6);
+}
+
+/******************************************************************************/
+
+TEST_CASE("The error estimation keeps an error that it has measured", "[oa][errors]") {
+    // With the default settings. Guards against an error of 0 and no covariance where the step grows
+    // into a region without values after it has measured the curvature.
+    for(double const edge : {0.0012, 0.0015, 0.0018, 0.002, 0.003, 0.01}) {
+        CAPTURE(edge);
+        GMinimumBesideEdge::edge = edge;
+        const auto oa =
+            estimateAt(std::make_unique<GMinimumBesideEdge>(), OA::ErrorEstimationMode::FULL);
+        auto const &e = oa->errorEstimate();
+        CHECK(e.problem.empty());
+        CHECK(e.covariance_valid);
+        CHECK(std::abs(e.parameter_errors[0] - 0.3) < 1e-3);
+        CHECK(std::abs(e.parameter_errors[1] - 0.3) < 1e-3);
+    }
 }
 
 /******************************************************************************/
