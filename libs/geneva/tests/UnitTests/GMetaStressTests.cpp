@@ -37,8 +37,10 @@
  *   - every parameter value a sub-problem reads is finite and within its bounds;
  *   - a candidate's best fitness is the mean of the bests its sub-runs evaluated, negated for a
  *     sub-problem that is maximized; its solver calls are those made;
- *   - a sub-run that ends early says nothing about the calls a complete one needs: such a candidate
- *     gets an error, never a small number of calls;
+ *   - with the target MIN_SOLVER_CALLS its value is the calls of all sub-runs divided by the number of
+ *     those that reached the fitness target, and the worst case if none did;
+ *   - with a target that counts calls no failure of a sub-run is an error of the candidate; with
+ *     BEST_FITNESS only a sub-run without any value is;
  *   - the best candidate of the meta-run has the best value of all its sub-runs.
  */
 
@@ -57,6 +59,7 @@
 #include <format>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <sstream>
@@ -72,6 +75,7 @@
 #include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GCapturedStream.hpp"
 #include "common/testing/GScratchDirectory.hpp"
+#include "geneva/GenevaHelperFunctions.hpp"
 #include "geneva/genome/GIndividualFactoryT.hpp"
 #include "geneva/individuals/GMetaOptimizerIndividualT.hpp"
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
@@ -93,13 +97,15 @@ constexpr std::size_t COMPLETE_RUN = 16;
  * @brief The start candidate of a meta-optimization, with its files in the working directory: sub-runs
  * of three iterations, with one parent among six
  * @param recorder The recorder, which holds the sub-problem @param target The target
- * @param n_runs The number of sub-runs
+ * @param n_runs The number of sub-runs @param fitness_target The fitness target; none: one that no
+ * sub-problem reaches, so that a sub-run makes all its iterations
  * @return The candidate
  */
 std::unique_ptr<candidate_type> startCandidate(
     GEvaluationRecorder const &recorder,
     std::string_view target,
-    std::size_t n_runs = 1
+    std::size_t n_runs = 1,
+    std::optional<double> fitness_target = std::nullopt
 ) {
     std::ofstream("sub_ea.json") << R"({"max_iterations": {"value": 3},
         "max_stall_iterations": {"value": 0}, "n_adaption_threads": {"value": 1}})";
@@ -110,7 +116,6 @@ std::unique_ptr<candidate_type> startCandidate(
          "lower": 6, "upper": 12, "init": 6}]})";
     std::ofstream("sub_problem.json")
         << std::format(R"({{"recorder": {{"value": {}}}}})", recorder.id());
-    // A fitness no sub-problem reaches, so that a sub-run makes all its iterations
     bool const maximized = recorder.problem().max_mode == MaxMode::MAXIMIZE;
     std::ofstream("candidate.json") << std::format(
         R"({{"n_runs_per_optimization": {{"value": {}}}, "fitness_target": {{"value": {}}},
@@ -118,7 +123,7 @@ std::unique_ptr<candidate_type> startCandidate(
              "sub_individual_config": {{"value": "sub_problem.json"}},
              "sub_ea_config": {{"value": "sub_ea.json"}}}})",
         n_runs,
-        maximized ? "1e308" : "-1e308",
+        std::format("{:.17g}", fitness_target.value_or(maximized ? 1e308 : -1e308)),
         target
     );
     return Genome::GIndividualFactoryT<candidate_type>("candidate.json").get_as<candidate_type>();
@@ -200,6 +205,30 @@ StressProblem randomSubProblem(engine_type &engine, std::size_t i) {
     return p;
 }
 
+/**
+ * @brief The value of a random evaluation of a short run on a problem, as a target that a run may reach
+ * @param problem The problem @param engine The engine @return It, if one is finite
+ */
+std::optional<double> valueOf(StressProblem const &problem, engine_type &engine) {
+    auto const pilot = GEvaluationRecorder::create(problem);
+    try {
+        startCandidate(*pilot, "BEST_FITNESS")->process();
+    }
+    catch(std::exception const &) {
+        return std::nullopt; // no value at all
+    }
+    std::vector<double> values;
+    for(auto const &e : pilot->evaluations()) {
+        if(not failed(e, problem.max_mode) and std::isfinite(e.f[0])) {
+            values.push_back(e.f[0]);
+        }
+    }
+    if(values.empty()) {
+        return std::nullopt;
+    }
+    return values[uniformInt<std::size_t>(engine, 0, values.size() - 1)];
+}
+
 /** @brief How many problems each test case draws @return The number */
 std::size_t runs() {
     return Gem::Common::environmentVariableAs<std::size_t>("G_STRESS_RUNS").value_or(300);
@@ -221,7 +250,12 @@ TEST_CASE("a candidate of the meta-optimization has the value of its sub-run", "
             std::array{"BEST_FITNESS", "MIN_SOLVER_CALLS", "MC_MIN_SOLVER_BEST_FITNESS"}.at(i % 3);
         INFO(target << '\n' << describe(recorder->problem()));
         auto const n_runs = uniformInt<std::size_t>(engine, 1, 3);
-        auto const candidate = startCandidate(*recorder, target, n_runs);
+        auto const mode = recorder->problem().max_mode;
+        std::optional<double> fitness_target;
+        if(target == "MIN_SOLVER_CALLS" and chance(engine, 0.7)) {
+            fitness_target = valueOf(recorder->problem(), engine); // some sub-runs may reach it
+        }
+        auto const candidate = startCandidate(*recorder, target, n_runs, fitness_target);
         std::string error;
         try {
             candidate->process();
@@ -237,22 +271,52 @@ TEST_CASE("a candidate of the meta-optimization has the value of its sub-run", "
         bool const complete = not evaluates_all or evaluations.size() == n_runs * COMPLETE_RUN;
         CAPTURE(evaluations.size(), n_runs, complete);
         if(not error.empty()) {
-            // Only where something failed
+            // Only with BEST_FITNESS, where a sub-run had no value at all
+            CHECK(target == "BEST_FITNESS");
             CHECK(anyFailed(*recorder));
+            CHECK(error.contains("No best individual has been recorded"));
             continue;
         }
-        if(target != "MIN_SOLVER_CALLS" and evaluates_all) {
-            if(n_runs == 1) {
-                CHECK(best == candidate->rawFitness(0));
+        constexpr double WORST = std::numeric_limits<double>::max();
+        double const value = candidate->rawFitness(0);
+        CAPTURE(value, fitness_target.value_or(NAN));
+        if(target == "MIN_SOLVER_CALLS") {
+            if(not evaluates_all) {
+                continue; // an invalid candidate has a value that no evaluation gave
             }
-            else if(complete) {
-                CHECK(candidate->rawFitness(0) == meanOfBests(*recorder));
+            // In the user's sign: the best of all sub-runs decides whether any of them reached it
+            double const sign = mode == MaxMode::MAXIMIZE ? -1. : 1.;
+            bool const reached = best and fitness_target and
+                                 Gem::Geneva::isBetterOrEqual(sign * *best, *fitness_target, mode);
+            if(not reached) {
+                CHECK(value == WORST);
+                continue;
             }
+            auto const calls = static_cast<double>(evaluations.size());
+            bool per_success = false;
+            for(std::size_t k = 1; k <= n_runs; ++k) {
+                per_success = per_success or value == calls / static_cast<double>(k);
+            }
+            CHECK(per_success);
+            continue;
         }
-        if(target != "BEST_FITNESS") {
-            double const calls = candidate->rawFitness(target == "MIN_SOLVER_CALLS" ? 0 : 1);
-            CHECK(calls == static_cast<double>(COMPLETE_RUN));
-            CHECK(complete);
+        bool const two_criteria = target == "MC_MIN_SOLVER_BEST_FITNESS";
+        if(two_criteria) {
+            // Every complete sub-run makes the same number of calls; none complete: the worst case twice
+            double const calls = candidate->rawFitness(1);
+            CHECK(
+                (calls == static_cast<double>(COMPLETE_RUN) or (calls == WORST and value == WORST))
+            );
+            CHECK((calls != WORST or anyFailed(*recorder)));
+        }
+        if(evaluates_all) {
+            // A sub-run may have ended early in its last iteration; the two criteria leave it out
+            if(complete and not(two_criteria and anyFailed(*recorder))) {
+                CHECK(value == meanOfBests(*recorder));
+            }
+            else if(n_runs == 1 and not two_criteria) {
+                CHECK(best == value);
+            }
         }
     }
 }
@@ -297,6 +361,41 @@ TEST_CASE("a meta-optimization with several candidates at once keeps its promise
         }
         auto const best_value = bestOf(*recorder);
         CHECK(best_value == best->rawFitness(0));
+    }
+}
+
+/******************************************************************************/
+TEST_CASE("a meta-run that counts solver calls survives sub-runs that fail", "[hard-meta]") {
+    // One evaluation in fifty has no value, and a candidate makes ten sub-runs. A sub-run that ended early
+    // once threw its candidate away, and with the start candidate the whole meta-run
+    const Gem::Common::Testing::GScratchDirectory scratch("geneva-stress-meta");
+    GEM_LOGGER.addLogTarget(std::make_shared<Gem::Common::Testing::GCapturedLog>());
+    const Gem::Common::GScopeExitT reset([] { GEM_LOGGER.resetLogTargets(); });
+    for(std::string_view const target : {"MIN_SOLVER_CALLS", "MC_MIN_SOLVER_BEST_FITNESS"}) {
+        bool any_failed = false;
+        for(std::size_t run = 0; run < 20; ++run) {
+            CAPTURE(target, run);
+            auto const recorder = GEvaluationRecorder::create(
+                {.landscape = Landscape::NON_FINITE,
+                 .parameters =
+                     {{.lower = -5., .upper = 5., .start = 4.},
+                      {.lower = -5., .upper = 5., .start = 4.}},
+                 .nan_share = 0.02}
+            );
+            OA::GMetaEvolutionaryAlgorithm meta;
+            meta.settings().population_size = 5;
+            meta.settings().n_parents = 1;
+            meta.settings().max_iterations = 3;
+            meta.settings().max_stall_iterations = 0;
+            meta.settings().report_interval = 0;
+            meta.settings().emit_termination_reason = false;
+            meta.push_back(startCandidate(*recorder, target, 10, 1.));
+            CHECK_NOTHROW(meta.optimize());
+            CHECK_FALSE(meta.earlyEnd().has_value());
+            CHECK(meta.iteration() == 3);
+            any_failed = any_failed or anyFailed(*recorder);
+        }
+        CHECK(any_failed); // the case was really met
     }
 }
 

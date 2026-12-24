@@ -56,6 +56,9 @@
 #include <boost/json.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
+#include <iostream>
+#include <limits>
+#include <mutex>
 
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GFileExchangeRun.hpp"
@@ -80,6 +83,7 @@
 #include "weft/testing/GDecimalCommaLocale.hpp"
 
 #include "GOptimizationAlgorithmBaseTestAccess.hpp"
+#include "common/testing/GCapturedStream.hpp"
 
 using Gem::Tests::populationOf;
 
@@ -138,9 +142,16 @@ Fs::path inProcessConfig(
 }
 
 /** @brief An in-process umbrella of inProcessConfig() @return It */
-std::unique_ptr<meta_type>
-inProcessUmbrella(Fs::path const &dir, std::string const &sub_ea_config) {
-    meta_factory_type factory(inProcessConfig(dir, sub_ea_config));
+std::unique_ptr<meta_type> inProcessUmbrella(
+    Fs::path const &dir,
+    std::string const &sub_ea_config,
+    std::string const &target = "MIN_SOLVER_CALLS"
+) {
+    auto const config = inProcessConfig(dir, sub_ea_config);
+    auto doc = Gem::Common::parseJsonFile(config);
+    doc.as_object()["meta_optimization_target"] = boost::json::object{{"value", target}};
+    Gem::Common::writeJsonFile(config, doc);
+    meta_factory_type factory(config);
     return factory.get_as<meta_type>();
 }
 
@@ -287,10 +298,11 @@ TEST_CASE("Meta-optimizer: the sub-EA stops as its configuration file says", "[g
     // sub-EA's max_iterations is the one bound
     auto umbrella = inProcessUmbrella(
         dir.path(),
-        R"({ "max_iterations": { "value": 3 }, "max_stall_iterations": { "value": 0 } })"
+        R"({ "max_iterations": { "value": 3 }, "max_stall_iterations": { "value": 0 } })",
+        "MC_MIN_SOLVER_BEST_FITNESS"
     );
     umbrella->process();
-    CHECK(umbrella->rawFitness(0) == 16.);
+    CHECK(umbrella->rawFitness(1) == 16.);
 }
 
 /******************************************************************************/
@@ -306,24 +318,194 @@ TEST_CASE("Meta-optimizer: the solver calls are those the sub-run made", "[genev
     );
     GCountedSphere::failing_call = 0;
     std::uint64_t expected = 16; // the parent and three times five children, a failed one included
+    std::size_t result = 1;      // the second criterion, the calls of a complete sub-run
+    auto doc = Gem::Common::parseJsonFile(config);
+    doc.as_object()["meta_optimization_target"] =
+        boost::json::object{{"value", "MC_MIN_SOLVER_BEST_FITNESS"}};
     SECTION("up to the limit on iterations") {
     }
     SECTION("up to the quality threshold") {
-        auto doc = Gem::Common::parseJsonFile(config);
+        doc.as_object()["meta_optimization_target"] =
+            boost::json::object{{"value", "MIN_SOLVER_CALLS"}};
         doc.as_object()["fitness_target"] = boost::json::object{{"value", 1e6}};
-        Gem::Common::writeJsonFile(config, doc);
         expected = 6; // reached in the first iteration
+        result = 0;
     }
     SECTION("with a failed evaluation, whose slot is filled with a copy") {
         GCountedSphere::failing_call = 8; // a child of the second iteration
     }
+    Gem::Common::writeJsonFile(config, doc);
     Genome::GIndividualFactoryT<counted_type> factory(config);
     auto const umbrella = factory.get_as<counted_type>();
     GCountedSphere::calls = 0;
     umbrella->process();
     CHECK(GCountedSphere::calls == expected);
-    CHECK(umbrella->rawFitness(0) == static_cast<double>(GCountedSphere::calls));
+    CHECK(umbrella->rawFitness(result) == static_cast<double>(GCountedSphere::calls));
     GCountedSphere::failing_call = 0;
+}
+
+/******************************************************************************/
+
+namespace {
+/**
+ * @brief An individual whose value follows a script: how each sub-run goes, in their order. A sub-run of
+ * inProcessConfig() with three iterations makes 6 evaluations if the first iteration reaches the target
+ * and 16 if none does.
+ */
+class GScripted : public Genome::GGenomeT<GScripted> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "MetaOptimizerTestsScripted";
+    enum class Run : std::uint8_t {
+        REACHES,
+        MISSES,
+        FAILS ///< No evaluation has a value; the last of a script
+    };
+
+    struct Config {
+        bool maximize = false; ///< Whether larger values are better
+        static auto keys() {
+            return std::make_tuple(
+                Gem::Common::setting("maximize", &Config::maximize, "Whether to maximize")
+            );
+        }
+    };
+    static Genome::GGenomeData buildGenome(Config const & /* c */) {
+        Genome::GGenomeBuilder b;
+        b.add<double>(2, Genome::Bounds{-5., 5.}).init(3.);
+        return b.build();
+    }
+    static void applyConfig(GScripted &ind, Config const &c) {
+        ind.settings().max_mode =
+            c.maximize ? Gem::Geneva::MaxMode::MAXIMIZE : Gem::Geneva::MaxMode::MINIMIZE;
+    }
+
+    /** @brief Starts a script @param runs How the sub-runs go */
+    static void play(std::vector<Run> runs) {
+        script = std::move(runs);
+        n_calls = 0;
+        in_run = 0;
+        current = 0;
+    }
+    inline static std::size_t n_calls = 0; ///< All evaluations of the script
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        std::scoped_lock const lock(mutex);
+        ++n_calls;
+        Run const run = script.at(current);
+        if(run != Run::FAILS and ++in_run == (run == Run::REACHES ? 6UZ : 16UZ)) {
+            in_run = 0;
+            ++current;
+        }
+        double const sign = this->settings().max_mode == Gem::Geneva::MaxMode::MAXIMIZE ? -1. : 1.;
+        switch(run) {
+        case Run::REACHES:
+            return {sign * 1.};
+        case Run::MISSES:
+            return {sign * 5.};
+        case Run::FAILS:
+            break;
+        }
+        return {std::numeric_limits<double>::quiet_NaN()};
+    }
+
+private:
+    inline static std::mutex mutex;
+    inline static std::vector<Run> script;
+    inline static std::size_t in_run = 0;
+    inline static std::size_t current = 0;
+};
+
+/**
+ * @brief Evaluates one candidate whose sub-runs follow a script, with the target 1 (maximized: -1)
+ * @param runs The script @param target The meta-optimization target @param maximize The direction
+ * @param summary Receives what is printed, if given
+ * @return The candidate
+ */
+std::unique_ptr<Individuals::GMetaOptimizerIndividualT<GScripted>> scripted(
+    std::vector<GScripted::Run> const &runs,
+    std::string const &target,
+    bool maximize = false,
+    std::string *summary = nullptr
+) {
+    using scripted_type = Individuals::GMetaOptimizerIndividualT<GScripted>;
+    Gem::Common::GRunDirectory const dir(Fs::temp_directory_path(), "geneva-meta-scripted");
+    auto const config = inProcessConfig(
+        dir.path(),
+        R"({ "max_iterations": { "value": 3 }, "max_stall_iterations": { "value": 0 } })"
+    );
+    auto doc = Gem::Common::parseJsonFile(config);
+    auto const set = [&doc](std::string_view key, boost::json::value const &value) {
+        doc.as_object()[key] = boost::json::object{{"value", value}};
+    };
+    set("n_runs_per_optimization", runs.size());
+    set("fitness_target", maximize ? -1. : 1.);
+    set("meta_optimization_target", boost::json::value(target));
+    Gem::Common::writeJsonFile(config, doc);
+    writeFile(
+        dir.path() / "GFunctionIndividual.json", // the file inProcessConfig() names
+        maximize ? R"({ "maximize": { "value": true } })" : "{}"
+    );
+    Genome::GIndividualFactoryT<scripted_type> factory(config);
+    auto umbrella = factory.get_as<scripted_type>();
+    GScripted::play(runs);
+    Gem::Common::Testing::GCapturedStream const captured(std::cout);
+    umbrella->process();
+    if(summary != nullptr) {
+        *summary = captured.text();
+    }
+    return umbrella;
+}
+} // namespace
+
+TEST_CASE("Meta-optimizer: MIN_SOLVER_CALLS is the solver calls per success", "[geneva][meta]") {
+    using enum GScripted::Run;
+    constexpr double WORST = std::numeric_limits<double>::max();
+    for(bool const maximize : {false, true}) {
+        CAPTURE(maximize);
+        auto const value = [maximize](std::vector<GScripted::Run> const &runs) {
+            return scripted(runs, "MIN_SOLVER_CALLS", maximize)->rawFitness(0);
+        };
+        // The calls of the sub-runs that miss the target count as well: (4 * 6 + 6 * 16) / 4
+        std::string summary;
+        auto const four_of_ten = scripted(
+            {MISSES, REACHES, MISSES, MISSES, REACHES, REACHES, MISSES, MISSES, REACHES, MISSES},
+            "MIN_SOLVER_CALLS",
+            maximize,
+            &summary
+        );
+        CHECK(GScripted::n_calls == 120);
+        CHECK(four_of_ten->rawFitness(0) == 30.);
+        CHECK_THAT(summary, ContainsSubstring("4 of 10 sub-runs reached the target"));
+
+        CHECK(value({REACHES, REACHES}) == 6.);
+        // Without a success the worst value, which is no error
+        auto const never = scripted({MISSES}, "MIN_SOLVER_CALLS", maximize);
+        CHECK(never->is_processed());
+        CHECK(never->rawFitness(0) == WORST);
+        CHECK(value({FAILS}) == WORST);
+        // A success after many calls is better than none after few
+        CHECK(value({MISSES, MISSES, MISSES, REACHES}) == 54.);
+        // A sub-run that failed costs its calls and throws nothing away
+        double const with_failure = value({REACHES, FAILS});
+        CHECK(with_failure == static_cast<double>(GScripted::n_calls));
+        CHECK(with_failure > 6.);
+    }
+}
+
+TEST_CASE(
+    "Meta-optimizer: the two criteria leave a sub-run that ended early out",
+    "[geneva][meta]"
+) {
+    using enum GScripted::Run;
+    constexpr double WORST = std::numeric_limits<double>::max();
+    auto const complete = scripted({MISSES, MISSES, FAILS}, "MC_MIN_SOLVER_BEST_FITNESS");
+    CHECK(complete->rawFitness(0) == 5.);
+    CHECK(complete->rawFitness(1) == 16.);
+    auto const none = scripted({FAILS}, "MC_MIN_SOLVER_BEST_FITNESS");
+    CHECK(none->rawFitness(0) == WORST);
+    CHECK(none->rawFitness(1) == WORST);
 }
 
 /******************************************************************************/
@@ -1254,13 +1436,15 @@ TEST_CASE("Meta-optimizer: the in-process knobs are keys of the sub-EA's files",
         auto doc = Gem::Common::parseJsonFile(config);
         doc.as_object()["sub_adaption_config"] =
             boost::json::object{{"value", (dir.path() / "adaption.json").string()}};
+        doc.as_object()["meta_optimization_target"] =
+            boost::json::object{{"value", "MC_MIN_SOLVER_BEST_FITNESS"}};
         Gem::Common::writeJsonFile(config, doc);
         meta_factory_type factory(config);
         auto umbrella = factory.get_as<meta_type>();
         REQUIRE(umbrella->knobs().size() == 3);
         CHECK(std::abs(umbrella->knobs().back().second - 0.2) < 1e-9);
         umbrella->process();
-        CHECK(umbrella->rawFitness(0) == 11.); // the parent and twice its five children
+        CHECK(umbrella->rawFitness(1) == 11.); // the parent and twice its five children
     }
 
     SECTION("a knob that does not fit is refused") {

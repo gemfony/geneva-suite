@@ -32,13 +32,17 @@
 // Global checks, defines and includes needed for all of Geneva
 #include "common/GGlobalDefines.hpp"
 #include "geneva/GNamespaceAliases.hpp"
+#include "geneva/GenevaHelperFunctions.hpp"
 
 // Standard header files go here
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <filesystem>
 #include <iostream>
 #include <memory>
+#include <numeric>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -121,7 +125,7 @@ struct GMetaOptimizerSettings {
     std::filesystem::path tuning_file = "./config/GMetaOptimizerInProcessTuning.json";
     /// The number of sub-optimizations per evaluation (> 0)
     std::size_t n_runs_per_optimization = 10;
-    /// The fitness below which a sub-optimization stops (the target MIN_SOLVER_CALLS)
+    /// The fitness a sub-optimization has to reach, where it stops (the target MIN_SOLVER_CALLS)
     double fitness_target = 0.001;
     /// The target of the meta-optimization; MC_MIN_SOLVER_BEST_FITNESS has two results
     MetaOptimizationTarget mo_target = MetaOptimizationTarget::BEST_FITNESS;
@@ -154,15 +158,19 @@ struct GMetaOptimizerSettings {
             setting(
                 "fitness_target",
                 &S::fitness_target,
-                "The fitness at or below which optimization should stop"
+                "MIN_SOLVER_CALLS: the fitness a sub-optimization has to reach, at which it\n"
+                "stops: at or below it, at or above it if the sub-individual is maximized"
             ),
             setting(
                 "meta_optimization_target",
                 &S::mo_target,
                 "The target for the meta-optimization, one of these names:\n"
-                "BEST_FITNESS\n"
-                "MIN_SOLVER_CALLS\n"
-                "MC_MIN_SOLVER_BEST_FITNESS"
+                "BEST_FITNESS: the mean best fitness of the sub-optimizations\n"
+                "MIN_SOLVER_CALLS: the solver calls per success, those of all\n"
+                "sub-optimizations divided by the number that reached fitness_target\n"
+                "(the worst value if none did)\n"
+                "MC_MIN_SOLVER_BEST_FITNESS: two criteria, the mean best fitness and the\n"
+                "mean number of solver calls, of those that did not end early"
             ),
             setting(
                 "sub_ea_config",
@@ -226,10 +234,29 @@ struct GMetaOptimizerSettings {
  * as a program of its own would spend nearly all the time on process starts. For a problem whose
  * sub-runs take seconds or more, GMetaOptimizerProgramIndividual runs the finished program with
  * generated configuration files instead, and reaches every setting of it. A sub-run that a stop
- * request cut short is not scored: the evaluation ends with an error (throwSubRunInterrupted()). Nor
- * is one that ended early, since evaluations failed, where the target counts solver calls: it made few
- * of them because it failed. For the target BEST_FITNESS it counts with the best it found. The best fitness
- * of a sub-individual that is maximized enters negated, since the meta-fitness is minimized.
+ * request cut short is not scored: the evaluation ends with an error (throwSubRunInterrupted()).
+ *
+ * @par The target of the meta-optimization
+ * The key meta_optimization_target says what the sub-runs of a candidate are reduced to, always
+ * a value to be minimized. The best fitness of a sub-individual that is maximized enters negated.
+ * - BEST_FITNESS: the mean of the best fitness the sub-runs found, also of those that ended early since
+ *   evaluations failed.
+ * - MIN_SOLVER_CALLS: the solver calls per success, the calls of @e all sub-runs divided by the number of
+ *   those that reached fitness_target. This estimates the calls it takes to reach the target when a run
+ *   that misses it is started again, and is the average runtime (aRT, also ERT) of the COCO benchmarks
+ *   (Hansen et al. 2016, section 4; analysed by Auger and Hansen 2005). A sub-run that reaches the
+ *   target ends with that iteration, the calls of which count in full. One has reached it if the best it
+ *   found is fitness_target or better, whether it ended early or not. If none has, the candidate gets
+ *   worstCase().
+ * - MC_MIN_SOLVER_BEST_FITNESS: two results, the mean best fitness and the mean number of solver calls,
+ *   both over the sub-runs that did not end early; worstCase() for both if there is none.
+ *
+ * @par References
+ * - N. Hansen, A. Auger, D. Brockhoff, D. Tusar, T. Tusar, "COCO: Performance Assessment",
+ *   arXiv:1605.03560, 2016.
+ * - A. Auger, N. Hansen, "Performance evaluation of an advanced local search evolutionary algorithm",
+ *   IEEE Congress on Evolutionary Computation (CEC 2005), pp. 1777-1784, 2005.
+ *
  * Its factory is Genome::GIndividualFactoryT; the sub-individuals come from the factory of
  * @p ind_type, which reads sub_individual_config.
  *
@@ -405,8 +432,8 @@ protected:
     /***************************************************************************/
     /**
      * The evaluation hook: runs the sub-optimizations with the values of the knobs and returns the
-     * meta-fitness. For the multi-criterion target (MC_MIN_SOLVER_BEST_FITNESS) it returns
-     * {best-fitness, average-solver-calls}; otherwise a single-element vector.
+     * meta-fitness (see the class). For the multi-criterion target (MC_MIN_SOLVER_BEST_FITNESS) it
+     * returns {best-fitness, average-solver-calls}; otherwise a single-element vector.
      *
      * @return The raw result vector (size == numberOfResults())
      */
@@ -461,43 +488,41 @@ protected:
                 ? Genome::GIndividualFactoryT<ind_type>()
                 : Genome::GIndividualFactoryT<ind_type>(meta_settings_.sub_individual_config);
 
-        SubRunMeasurements measurements;
+        std::vector<SubRun> sub_runs;
         for(std::size_t opt = 0; opt < meta_settings_.n_runs_per_optimization; opt++) {
             std::cout << "Starting measurement " << opt + 1 << " / "
                       << meta_settings_.n_runs_per_optimization << '\n';
-            runOneSubOptimization(ea, individuals, ea_keys, rules, measurements);
+            sub_runs.push_back(runOneSubOptimization(ea, individuals, ea_keys, rules));
         }
-        return assembleEvaluationResult(measurements);
+        return assembleEvaluationResult(sub_runs);
     }
 
 private:
     /***************************************************************************/
-    /**
-     * @brief The per-run measurements evaluate() accumulates across the sub-optimizations and then
-     * reduces to the raw result (see runOneSubOptimization / assembleEvaluationResult).
-     */
-    struct SubRunMeasurements {
-        std::vector<double> solver_calls;
-        std::vector<double> iterations;
-        std::vector<double> best_evaluations; ///< Negated if the sub-individuals are maximized
-        bool maximized = false;               ///< Whether the sub-individuals are maximized
+    /** @brief What evaluate() keeps of a sub-optimization (assembleEvaluationResult() reduces them) */
+    struct SubRun {
+        double solver_calls = 0.;
+        double iterations = 0.;
+        /// The best evaluation, negated if the sub-individuals are maximized; none if all failed
+        std::optional<double> best_evaluation;
+        bool complete = false;  ///< Whether it did not end early
+        bool reached = false;   ///< Whether its best is the fitness_target or better
+        bool maximized = false; ///< Whether the sub-individuals are maximized
     };
 
     /**
-     * @brief Runs one sub-optimization with the knobs' values and appends its solver calls,
-     * iterations and best evaluation to @p measurements
+     * @brief Runs one sub-optimization with the knobs' values
      * @param ea The factory of the sub-EA
      * @param individuals The factory of the sub-individuals
      * @param ea_keys The keys of the sub-EA's settings and their values
      * @param rules The rules of the adaption file with the knobs' values (none: derived)
-     * @param measurements The measurements so far
+     * @return Its solver calls, iterations and best evaluation, and how it went
      */
-    void runOneSubOptimization(
+    [[nodiscard]] SubRun runOneSubOptimization(
         OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm> &ea,
         Genome::GIndividualFactoryT<ind_type> &individuals,
         const std::vector<std::pair<std::string, double>> &ea_keys,
-        const std::shared_ptr<const OA::GAdaptionRules> &rules,
-        SubRunMeasurements &measurements
+        const std::shared_ptr<const OA::GAdaptionRules> &rules
     ) const {
         // The inner optimization submits to the one process-wide work consumer (the default). This is
         // safe because this individual is evaluated by GMetaEvolutionaryAlgorithm on its own orchestration
@@ -533,68 +558,103 @@ private:
             OA::throwSubRunInterrupted("GMetaOptimizerIndividualT");
         }
 
-        if(auto const early = sub_ea->earlyEnd()) {
-            Gem::Common::checkThat(
-                MetaOptimizationTarget::BEST_FITNESS == meta_settings_.mo_target,
-                "GMetaOptimizerIndividualT: a sub-optimization ended early after ",
-                sub_ea->nEvaluations(),
-                " solver calls, which says nothing about the calls a complete one makes.\n",
-                *early
+        SubRun run{
+            .solver_calls = static_cast<double>(sub_ea->nEvaluations()),
+            .iterations = static_cast<double>(sub_ea->iteration()),
+            .complete = not sub_ea->earlyEnd().has_value()
+        };
+        // With the target BEST_FITNESS a sub-run without any value is an error, which this call reports
+        if(sub_ea->evaluatedAnything() or
+           MetaOptimizationTarget::BEST_FITNESS == meta_settings_.mo_target) {
+            auto const best = sub_ea->getBestGlobalIndividual<Genome::GGenome>();
+            auto const mode = best->settings().max_mode;
+            run.maximized = mode == MaxMode::MAXIMIZE;
+            // The transformed fitness avoids MAX_DOUBLE
+            run.best_evaluation = minOnlyTransformedFitness(*best);
+            // As the quality threshold asks it, but of every sub-run, however it ended
+            run.reached = isBetterOrEqual(
+                sub_ea->bestGlobalFitness().raw,
+                meta_settings_.fitness_target,
+                mode
             );
         }
+        return run;
+    }
 
-        auto const best_individual = sub_ea->getBestGlobalIndividual<Genome::GGenome>();
-        measurements.solver_calls.push_back(static_cast<double>(sub_ea->nEvaluations()));
-        measurements.iterations.push_back(static_cast<double>(sub_ea->iteration()));
-        // The transformed fitness avoids MAX_DOUBLE
-        measurements.maximized = best_individual->settings().max_mode == MaxMode::MAXIMIZE;
-        measurements.best_evaluations.push_back(minOnlyTransformedFitness(*best_individual));
+    /** @brief The mean and the standard deviation of a set, for the summary; "none" if it is empty */
+    static std::string meanText(const std::vector<double> &values, double sign = 1.) {
+        if(values.empty()) {
+            return "none";
+        }
+        auto const [mean, sd] = Gem::Common::standardDeviation(values);
+        std::ostringstream text;
+        text << sign * mean << " +/- " << sd;
+        return text.str();
     }
 
     /**
-     * @brief evaluate() phase: reduce the per-run measurements to the raw result vector, reporting the
-     * summary statistics. The secondary (average solver calls) is present only for the multi-criterion
-     * target, matching numberOfResults() (2 vs 1).
+     * @brief evaluate() phase: reduce the sub-runs to the raw result vector, as the target says (see the
+     * class), and print the summary. The second result is present only for the multi-criterion target,
+     * matching numberOfResults() (2 vs 1).
      *
-     * @param measurements The per-run solver-call / iteration / best-evaluation accumulators
+     * @param sub_runs The sub-runs, at least one
      * @return The raw result vector for this meta-individual
      */
     [[nodiscard]] std::vector<double>
-    assembleEvaluationResult(const SubRunMeasurements &measurements) const {
-        std::tuple<double, double> sd = Gem::Common::standardDeviation(measurements.solver_calls);
-        std::tuple<double, double> itmean = Gem::Common::standardDeviation(measurements.iterations);
-        std::tuple<double, double> best_mean =
-            Gem::Common::standardDeviation(measurements.best_evaluations);
+    assembleEvaluationResult(const std::vector<SubRun> &sub_runs) const {
+        using enum MetaOptimizationTarget;
+        auto const target = meta_settings_.mo_target;
+        // The multi-criterion target leaves out a sub-run that ended early
+        std::vector<double> calls;
+        std::vector<double> iterations;
+        std::vector<double> bests;
+        for(auto const &run : sub_runs) {
+            if(run.complete or MC_MIN_SOLVER_BEST_FITNESS != target) {
+                calls.push_back(run.solver_calls);
+                iterations.push_back(run.iterations);
+                if(run.best_evaluation) {
+                    bests.push_back(*run.best_evaluation);
+                }
+            }
+        }
+        auto const n_reached = std::ranges::count_if(sub_runs, &SubRun::reached);
+        auto const n_complete = std::ranges::count_if(sub_runs, &SubRun::complete);
+        bool const maximized = std::ranges::any_of(sub_runs, &SubRun::maximized);
 
-        // MC_MIN_SOLVER_BEST_FITNESS adds the solver calls as its second criterion below
-        double const evaluation =
-            MetaOptimizationTarget::MIN_SOLVER_CALLS == meta_settings_.mo_target
-                ? std::get<0>(sd)
-                : std::get<0>(best_mean);
+        std::vector<double> result(meta_settings_.nResults(), this->worstCase());
+        if(MIN_SOLVER_CALLS == target) {
+            if(n_reached > 0) {
+                result[0] =
+                    std::reduce(calls.begin(), calls.end()) / static_cast<double>(n_reached);
+            }
+        }
+        else if(not bests.empty()) {
+            result[0] = Gem::Common::mean(bests);
+            if(MC_MIN_SOLVER_BEST_FITNESS == target) {
+                result[1] = Gem::Common::mean(calls);
+            }
+        }
 
         // The best evaluation is printed as the sub-individual gives it
-        double const sign = measurements.maximized ? -1. : 1.;
         std::cout << '\n'
-                  << std::get<0>(sd) << " +/- " << std::get<1>(sd) << " solver calls with " << '\n'
-                  << std::get<0>(itmean) << " +/- " << std::get<1>(itmean) << " average iterations "
-                  << '\n'
-                  << "and a best evaluation of " << sign * std::get<0>(best_mean) << " +/- "
-                  << std::get<1>(best_mean) << '\n'
-                  << "out of " << meta_settings_.n_runs_per_optimization << " consecutive runs"
-                  << '\n'
-                  << "evaluate() will return the value " << evaluation
-                  << (measurements.maximized and
-                              MetaOptimizationTarget::MIN_SOLVER_CALLS != meta_settings_.mo_target
+                  << meanText(calls) << " solver calls with " << '\n'
+                  << meanText(iterations) << " average iterations " << '\n'
+                  << "and a best evaluation of " << meanText(bests, maximized ? -1. : 1.) << '\n'
+                  << "out of " << calls.size() << " consecutive runs" << '\n'
+                  << n_complete << " of " << sub_runs.size() << " sub-runs did not end early"
+                  << '\n';
+        if(MIN_SOLVER_CALLS == target) {
+            std::cout << n_reached << " of " << sub_runs.size() << " sub-runs reached the target "
+                      << meta_settings_.fitness_target << '\n';
+        }
+        std::cout << "evaluate() will return the value " << result[0]
+                  << (maximized and MIN_SOLVER_CALLS != target
                           ? " (the best evaluation negated: the sub-problem is maximized)"
                           : "")
                   << '\n'
                   << this->print(false) // without the fitness, which is not known yet
                   << '\n';
-
-        if(MetaOptimizationTarget::MC_MIN_SOLVER_BEST_FITNESS == meta_settings_.mo_target) {
-            return {evaluation, std::get<0>(sd)};
-        }
-        return {evaluation};
+        return result;
     }
 
     /** @brief The file name of a path @param path The path @return Its last part */
