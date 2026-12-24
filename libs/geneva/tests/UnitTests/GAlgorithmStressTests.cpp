@@ -39,7 +39,8 @@
  *   1. It ends within CASE_LIMIT, without a crash and without an exception. It may end early
  *      (earlyEnd()) only if an evaluation failed: NaN and the best value possible (failed()).
  *   2. Every parameter value evaluate() reads is finite and within its bounds, and a fixed parameter
- *      keeps its value.
+ *      keeps its value. The start individual (the first, if there are several) is evaluated, except by
+ *      the parameter scan, whose points are those of its scan.
  *   3. The best individual reported was evaluated, with the fitness it reports, no evaluation gave a
  *      better one, and bestGlobalFitness() is its fitness; the same agreement holds for the best of the
  *      last iteration, except in the EA's Pareto modes. With two criteria and a Pareto mode, no
@@ -55,6 +56,11 @@
  *      evaluations came before the checkpoint is known only where every one is counted. Elsewhere (an
  *      invalid region under a policy that does not evaluate it, or repetitions after an error) the
  *      best is held against what the resumed part evaluated, and the count is not compared.
+ *   7. A run resumed from its final checkpoint, under the limits it ended by, evaluates nothing.
+ *   8. A second optimize() of the same object behaves as the first: 1 to 5 hold for it, and it makes as
+ *      many iterations, unless a limit on evaluations or a failed evaluation ends one of the two. The
+ *      archive of the bests goes on through both runs; bestGlobalFitness() starts anew, so that the
+ *      two are not compared.
  *
  * The problems are drawn from a seeded engine; the random numbers of the algorithms cannot be repeated.
  * A failure therefore prints the whole case, the problem and the run as C++ text, which becomes a fixed
@@ -126,7 +132,8 @@ struct StressRun {
     std::string settings = "{}"; ///< The text of its settings file
     std::uint32_t max_iterations = 25;
     std::size_t n_starts = 1; ///< The start individuals: the problem's start, the others at random
-    bool resume = false;      ///< Whether it is resumed from a checkpoint in the middle as well
+    bool resume = false;      ///< Whether it is resumed from its checkpoints as well
+    bool again = false;       ///< Whether the same object runs a second time
 };
 
 /**
@@ -136,12 +143,13 @@ struct StressRun {
 std::string describe(StressRun const &r) {
     return std::format(
         "{{.mnemonic = \"{}\",\n .settings = R\"({})\",\n .max_iterations = {}, .n_starts = {}, "
-        ".resume = {}}},",
+        ".resume = {}, .again = {}}},",
         r.mnemonic,
         r.settings,
         r.max_iterations,
         r.n_starts,
-        r.resume
+        r.resume,
+        r.again
     );
 }
 
@@ -192,6 +200,7 @@ struct RunRecord {
      * been made after the checkpoint. Only a run with 0 can compare the count.
      */
     std::size_t certain_from = 0;
+    std::size_t n_earlier = 0;         ///< The evaluations of an earlier run of the same object
     std::vector<std::string> failures; ///< What did not hold
 
     /** @brief The evaluations that certainly count for the bests @return They */
@@ -210,9 +219,10 @@ struct RunRecord {
         if(retries == nullptr or retries->at("value") == 0) {
             return 0;
         }
-        return std::ranges::count_if(evaluations, [&](Evaluation const &e) {
-            return failed(e, problem.max_mode);
-        });
+        return std::ranges::count_if(
+            evaluations | std::views::drop(n_earlier),
+            [&](Evaluation const &e) { return failed(e, problem.max_mode); }
+        );
     }
     /** @brief Whether the run ranks by the Pareto dominance of two criteria @return It */
     [[nodiscard]] bool pareto() const {
@@ -328,7 +338,7 @@ void checkBest(OA::GOptimizationAlgorithmBase const &algorithm, RunRecord &r) {
     // evaluated is the infinity beyond it
     double const known =
         std::isinf(best.transformedFitness(0)) ? best.worstCase() : best.transformedFitness(0);
-    if(algorithm.bestGlobalFitness().transformed != known) {
+    if(r.n_earlier == 0 and algorithm.bestGlobalFitness().transformed != known) {
         r.failures.push_back(
             std::format(
                 "bestGlobalFitness() is {}, the fitness of the best individual {}",
@@ -545,7 +555,7 @@ void runAndCheck(
             "the run ended early without a failed evaluation: " + *algorithm.earlyEnd()
         );
     }
-    std::size_t const made = r.evaluations.size();
+    std::size_t const made = r.evaluations.size() - r.n_earlier;
     std::size_t const made_once = made - r.repeatedAtMost();
     auto const counted = algorithm.nEvaluations();
     bool const comparable = r.certain_from == 0;
@@ -603,8 +613,75 @@ std::optional<Fs::path> middleCheckpoint() {
     return middle;
 }
 
+/** @brief The final checkpoint of a run @return The file, none if the run wrote no such checkpoint */
+std::optional<Fs::path> finalCheckpoint() {
+    if(Fs::exists("checkpoints")) {
+        for(auto const &entry : Fs::directory_iterator("checkpoints")) {
+            if(entry.path().filename().string().contains("-final-")) {
+                return entry.path();
+            }
+        }
+    }
+    return std::nullopt;
+}
+
+/** @brief Point 2, the start @param r A new run after its end */
+void checkStart(RunRecord &r) {
+    if(r.run.mnemonic != "ps" and r.evaluatesAll() and
+       not std::ranges::contains(r.evaluations, r.starts.at(0), &Evaluation::x)) {
+        r.failures.emplace_back("the start individual was not evaluated");
+    }
+}
+
 /**
- * @brief Runs an algorithm on a problem, and again from a checkpoint in the middle if the run says so
+ * @brief Point 7 @param file The final checkpoint @param recorder The recorder @param r The run
+ */
+void checkFinished(Fs::path const &file, GEvaluationRecorder const &recorder, RunRecord &r) {
+    algorithm_ptr const finished = makeAlgorithm(r.run);
+    finished->settings().checkpoint_interval = 0;
+    std::size_t const n_before = recorder.evaluations().size();
+    try {
+        finished->loadCheckpoint(file);
+        finished->optimize(finished->iteration() + 1);
+    }
+    catch(std::exception const &e) {
+        r.failures.push_back(std::string("resumed from the final checkpoint: ") + e.what());
+    }
+    if(std::size_t const n = recorder.evaluations().size() - n_before; n != 0) {
+        r.failures.push_back(
+            std::format("resumed from the final checkpoint: {} further evaluations", n)
+        );
+    }
+}
+
+/**
+ * @brief Point 8
+ * @param algorithm The algorithm after its first run @param recorder The recorder
+ * @param r The first run, which becomes the second
+ */
+void checkAgain(
+    OA::GOptimizationAlgorithmBase &algorithm,
+    GEvaluationRecorder const &recorder,
+    RunRecord &r
+) {
+    bool const first_ended_early = algorithm.earlyEnd().has_value();
+    auto const iterations = algorithm.iteration();
+    algorithm.settings().checkpoint_interval = 0;
+    r.n_earlier = r.evaluations.size();
+    runAndCheck(algorithm, 0, r.evaluations, recorder, r);
+    if(algorithm.settings().max_evaluations == 0 and not first_ended_early and
+       not algorithm.earlyEnd() and algorithm.iteration() != iterations) {
+        r.failures.push_back(
+            std::format("{} iterations, the first run made {}", algorithm.iteration(), iterations)
+        );
+    }
+    for(auto &failure : r.failures) {
+        failure.insert(0, "second run: ");
+    }
+}
+
+/**
+ * @brief Runs an algorithm on a problem, again from its checkpoints, and a second time, as the run says
  * @param run The run @param problem The problem @return What did not hold, empty if everything did
  */
 std::vector<std::string> failuresOf(StressRun const &run, StressProblem const &problem) {
@@ -626,6 +703,15 @@ std::vector<std::string> failuresOf(StressRun const &run, StressProblem const &p
     }
     Fs::remove_all("checkpoints");
     runAndCheck(*algorithm, 0, {}, *recorder, r);
+    checkStart(r);
+    if(auto const file = finalCheckpoint(); file and r.failures.empty()) {
+        checkFinished(*file, *recorder, r);
+    }
+    if(run.again and r.failures.empty()) {
+        RunRecord second = r;
+        checkAgain(*algorithm, *recorder, second);
+        r.failures = second.failures;
+    }
     auto const checkpoint = middleCheckpoint();
     if(not r.failures.empty() or not checkpoint) {
         return r.failures;
@@ -1009,7 +1095,8 @@ void runRandom(std::size_t part) {
                  .settings = randomSettings(engine, mnemonic, problem),
                  .max_iterations = uniformInt<std::uint32_t>(engine, 1, 25),
                  .n_starts = chance(engine, 0.3) ? uniformInt<std::size_t>(engine, 2, 6) : 1,
-                 .resume = chance(engine, 0.3)},
+                 .resume = chance(engine, 0.3),
+                 .again = chance(engine, 0.3)},
                 problem
             );
         }
