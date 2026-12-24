@@ -83,9 +83,11 @@ ENDFUNCTION ()
 
 # GEM_STAGE_KERNELS(<target> <directory>): copies the CUDA kernels in <directory> to kernels/ beside the
 # program <target>, which reads and compiles them at run time. The program is linked again when one of
-# them changes, as only that runs the copy: an edited kernel is in place after the next build.
+# them changes, as only that runs the copy: an edited kernel is in place after the next build, and so is
+# a new or renamed one (CONFIGURE_DEPENDS looks at the directory again on every build). The copy of a
+# removed one stays beside the program.
 FUNCTION ( GEM_STAGE_KERNELS _target _directory )
-	FILE ( GLOB _kernels ${_directory}/*.cu )
+	FILE ( GLOB _kernels CONFIGURE_DEPENDS ${_directory}/*.cu )
 	SET_PROPERTY ( TARGET ${_target} APPEND PROPERTY LINK_DEPENDS ${_kernels} )
 	ADD_CUSTOM_COMMAND ( TARGET ${_target} POST_BUILD
 		COMMAND ${CMAKE_COMMAND} -E copy_directory ${_directory} ${CMAKE_CURRENT_BINARY_DIR}/kernels )

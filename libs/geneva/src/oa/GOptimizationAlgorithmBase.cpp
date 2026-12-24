@@ -963,8 +963,13 @@ void GOptimizationAlgorithmBase::acceptHandOver_() {
 /**
  * The evaluated individuals of the last population join the archive of the bests, the way out of the
  * run: also those an iteration left behind that broke off. So do those of an iteration that was
- * dropped for the state before it (the individuals of its population; probes outside it, of a line
- * search say, join in no iteration).
+ * dropped for the state before it (the individuals of its population; an algorithm that evaluates
+ * others beside it adds those to the population when an iteration breaks off).
+ *
+ * The best known fitness is taken from complete iterations. After a run that ended within one, what
+ * that iteration evaluated may be better: the best known fitness then becomes that of the archive's
+ * best, by the first criterion as always. The final checkpoint, if there is one, holds the state of
+ * the last complete iteration, archive and best known fitness alike.
  *
  * @param broken_off The population of a dropped iteration, or empty; it is left as it was
  */
@@ -978,6 +983,16 @@ void GOptimizationAlgorithmBase::offerLastEvaluated_(
         population_.swap(broken_off);
         offerLastPopulation_(best_global_individuals_pq_);
         population_.swap(broken_off);
+    }
+    if((early_end_ || halted_within_) && not best_global_individuals_pq_.empty()) {
+        Genome::GGenome const &best = best_global_individuals_pq_.best();
+        if(isStrictlyBetter(
+               best.fitness().transformed,
+               best_known_primary_fitness_.transformed,
+               best.settings().max_mode
+           )) {
+            best_known_primary_fitness_ = best.fitness();
+        }
     }
 }
 

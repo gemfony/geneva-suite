@@ -207,23 +207,120 @@ void GConjugateGradientDescent::addConfigurationOptions_(Gem::Common::GParserBui
  * stepped parents and every individual that changed is evaluated (a starting point the line search
  * could not move keeps its result, and its children keep theirs).
  *
- * @return A tuple holding the best achieved fitness (raw and transformed)
+ * An iteration that breaks off leaves its trials in the population, among the evaluated individuals
+ * the run then ends with.
+ *
+ * @return The best fitness (raw and transformed) evaluated in this iteration: of the starting points,
+ * their difference-quotient children and the trials of the line searches
  */
 Fitness GConjugateGradientDescent::cycleLogic_() {
-    if(afterFirstIteration()) {
-        // Perform a conjugate-gradient step for every starting point. This
-        // only makes sense once the difference quotients have been evaluated.
-        this->updateParentIndividuals();
+    trials_.clear();
+    trials_.setMaxSize(settings_.n_record_best_individuals);
+    try {
+        if(afterFirstIteration()) {
+            // Perform a conjugate-gradient step for every starting point. This
+            // only makes sense once the difference quotients have been evaluated.
+            this->updateParentIndividuals();
+        }
+
+        // Rebuild the difference-quotient children around the (stepped) parents
+        this->updateChildParameters();
+
+        // Trigger value calculation for all individuals (parents + children)
+        evaluatePopulation_();
+    }
+    catch(...) {
+        for(auto const &trial : trials_) {
+            this->push_back(trial.clone());
+        }
+        throw;
     }
 
-    // Rebuild the difference-quotient children around the (stepped) parents
-    this->updateChildParameters();
+    Fitness const best = bestFitness(population());
+    if(trials_.empty()) {
+        return best;
+    }
+    Fitness const best_trial = trials_.best().fitness();
+    return isStrictlyBetter(
+               best_trial.transformed,
+               best.transformed,
+               population().front()->settings().max_mode
+           )
+             ? best_trial
+             : best;
+}
 
-    // Trigger value calculation for all individuals (parents + children)
-    evaluatePopulation_();
+/******************************************************************************/
+/**
+ * @brief Evaluates trial points of a line search as copies of a starting point and keeps the best of
+ * them for the archives (trials_).
+ *
+ * The copies are made here and not by evaluateProbes_(), because those that were evaluated are kept
+ * also when the submission breaks off at another one.
+ *
+ * @param starting_point The starting point
+ * @param points The trial points, in the normalized internal coordinate
+ * @return One min-only transformed fitness per point, in the order of the points
+ */
+std::vector<double> GConjugateGradientDescent::evaluateTrials_(
+    std::size_t starting_point,
+    std::vector<std::vector<double>> const &points
+) {
+    std::vector<std::unique_ptr<Genome::GGenome>> copies;
+    copies.reserve(points.size());
+    for(auto const &point : points) {
+        copies.push_back(population().at(starting_point)->clone());
+        copies.back()->setInternalFpValues(point, ActivityMode::ADAPTED);
+    }
+    // One by one: the queue skips a copy without a result, and there may be nothing but those. It
+    // takes only as many as an archive has places.
+    const auto keep = [&] {
+        for(auto &copy : copies) {
+            prepareForHandOver(*copy);
+            trials_.add(std::move(copy));
+        }
+    };
+    try {
+        this->workOn(copies, 0, copies.size());
+    }
+    catch(...) {
+        keep();
+        throw;
+    }
+    std::vector<double> values;
+    values.reserve(copies.size());
+    for(auto const &copy : copies) {
+        values.push_back(minOnlyTransformedFitness(*copy));
+    }
+    keep();
+    return values;
+}
 
-    // The best of the starting points; their difference-quotient children are not reported
-    return bestFitness(std::span(population()).first(this->settings().n_starting_points));
+/******************************************************************************/
+/**
+ * @brief Offers the population and the trials of the line searches of this iteration to the global
+ * archive. The accepted trial and the starting point that moved to it are one entry, if the function
+ * gives both the same value.
+ *
+ * @param best_individuals The global archive
+ */
+void GConjugateGradientDescent::updateGlobalBestsPQ_(
+    Genome::GGenomeFixedSizePriorityQueue &best_individuals
+) {
+    GOptimizationAlgorithmBase::updateGlobalBestsPQ_(best_individuals);
+    best_individuals.addClone(trials_.begin(), trials_.end(), /*replace=*/false);
+}
+
+/******************************************************************************/
+/**
+ * @brief Fills the archive of the iteration with the population and the trials of the line searches
+ * @param best_individuals The archive of the iteration
+ */
+void GConjugateGradientDescent::updateIterationBestsPQ_(
+    Genome::GGenomeFixedSizePriorityQueue &best_individuals
+) {
+    GOptimizationAlgorithmBase::updateIterationBestsPQ_(best_individuals);
+    best_individuals.addClone(trials_.begin(), trials_.end(), /*replace=*/false);
 }
 
 /******************************************************************************/
@@ -416,7 +513,7 @@ void GConjugateGradientDescent::updateParentIndividuals() {
                 for(auto &point : points) {
                     stopAtLimits(point, limits);
                 }
-                return this->evaluateProbes_(i, points);
+                return this->evaluateTrials_(i, points);
             },
             parm_vec,
             direction,
@@ -889,6 +986,8 @@ void GConjugateGradientDescent::evaluatePopulation_() {
 void GConjugateGradientDescent::init() {
     // To be performed before any other action
     GOptimizationAlgorithmBase::init();
+
+    trials_.clear(); // of an earlier run of this object
 
     checkThat(
         this->size() == this->configuredPopulationSize(),

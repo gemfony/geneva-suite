@@ -339,6 +339,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   meaning says so at the start of its comment (`0: none`, `0: no limit`, `-1: at every improvement,
   0: never`, ...). A configuration file spells an enumerator exactly as its C++ name: the benchmark
   `GCUDAOptBenchmark` no longer reads `benchmark_function` in any case.
+- **A `GFunctionIndividual` with a function number it does not know fails its evaluation**, on the CPU and
+  in the kernel of the example function-gpu; it had the result 0, which looks like a perfect one.
 - **An option and the key of the same setting have one name** (a breaking change for
   configuration files and command lines): in `GOptimizer.json`, `individual_module_path` is
   `individual` (`--individual`, `-i`), `module_paths` is `modules` (`--module`, `-m`, repeatable) and
@@ -1527,6 +1529,22 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   exception. A parameter without bounds is not limited to one width of its start range per step. A run
   that stays inside its bounds is unchanged. The limits of a parameter in the normalized coordinate
   come from the new `internalFpLimits()` (`geneva/GenevaHelperFunctions.hpp`), for the error estimation too.
+- **The conjugate gradient descent reports the best point it evaluated** (behaviour change): the trials of
+  its line searches and its difference quotients count, not only the starting points. The archive of the
+  best individuals, `bestGlobalFitness()`, the stall counter and `quality_threshold` see them, and the
+  archive also those of an iteration that breaks off. On a function with noise the starting point need not reach the value of
+  the trial it moves to, and that trial was lost. The path of the descent is unchanged; a run that ends by
+  `max_stall_iterations` or `quality_threshold` may end in another iteration.
+- **After a run that ended within an iteration, `bestGlobalFitness()` is that of the archive's best**
+  (behaviour change): what the iteration had evaluated when it ended early or was halted joined the
+  archive of the best individuals already, but the best known fitness stayed that of the last complete
+  iteration. A run whose iterations are complete is unchanged.
+- **Nelder-Mead counts a trial in the iteration it is evaluated in** (behaviour change): the best fitness
+  of an iteration is that of everything evaluated in it, not of the vertices only, which a trial joins an
+  iteration later or never. `quality_threshold` ends a run up to several iterations earlier, and one that
+  ends by `max_stall_iterations` may end earlier or later. The moves of the simplices are unchanged
+  without restarts (`restart_threshold` 0, the default); with a threshold above 0 the restarts come in
+  other iterations than before, since they wait for stalled iterations.
 - **What the conjugate gradient descent is for**: smooth functions. It can end earlier and at a worse
   point than in 2.0.0-beta1 on others, since it no longer jumps about with steps the size of the gradient:
   with noise in the value `finite_step` must be large enough for the change of the function over a probe to
@@ -2680,7 +2698,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   field that is no value of its column's type is left out. `asNumber(GValue)` gives a value as a
   number: a bool as 1 or 0, a text as 0, a time stamp as the seconds since the epoch. The plot
   sink reads the earlier rows of a resumed stream through both. `readRows()` stays.
-  `readCsvRow(std::istream &)` reads any CSV text row by row, by the same rules.
+  `readCsvRow(std::istream &)` reads a CSV text row by row, by the same rules: a row ends with a line
+  feed or with CR LF, and a last row without its line break is taken as cut and not returned.
 - **The meta-optimizer's process mode reads the recorded best fitness as the recorder wrote it**, through
   `readCsvRow()`: also with a decimal comma in the program's locale, for a value close to 0 such as
   1e-310 (its evaluation failed) and with a comma in a quoted text. A last row cut before its line

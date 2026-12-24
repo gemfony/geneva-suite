@@ -340,8 +340,8 @@ drawValley(GDataLog &log, std::string const &title, std::string const &contour_n
 /******************************************************************************/
 /**
  * @brief Whether a run in the valley reached its goal
- * @param run The record of the run @param n The individuals of which the best counts
- * @return Whether the best value of the last iteration lies below the goal
+ * @param run The record of the run
+ * @return Whether the best value recorded in the last iteration lies below the goal
  */
 bool reachedGoal(RunRecord const &run) {
     return not run.iterations.empty() and
@@ -678,7 +678,8 @@ bool simplexInValley() {
     oa.settings().initial_edge = 0.5;
     oa.settings().max_iterations = 1000;
     oa.settings().quality_threshold = VALLEY_GOAL;
-    const auto run = record(oa, VALLEY, VALLEY_START, 3);
+    // The three vertices, which are drawn, and the trials, one of which reaches the goal first
+    const auto run = record(oa, VALLEY, VALLEY_START, 3 + OA::NM_N_TRIALS);
 
     GDataLog log("A simplex in a narrow valley", 1, 1);
     const auto valley = drawValley(log, "A simplex in a narrow valley", "");

@@ -136,7 +136,8 @@ void GNelderMead::resetToOptimizationStart_() {
  *   3. evaluate what changed: the new trial points, and vertices moved by a shrink or a restart
  *      (an unchanged vertex keeps its result).
  *
- * @return A tuple holding the best achieved fitness (raw, transformed) of this iteration
+ * @return The best fitness (raw, transformed) of everything this iteration evaluated or kept: the
+ * vertices and the trials of all simplices
  */
 Fitness GNelderMead::cycleLogic_() {
     // Oriented restart on stagnation (opt-in). Fires once every settings_.restart_threshold
@@ -159,14 +160,8 @@ Fitness GNelderMead::cycleLogic_() {
 
     evaluatePopulation_();
 
-    // The best of the vertices of all simplices; the trial slots are not reported
-    std::size_t const n_vertices = n_fp_parms_first_ + 1;
-    return bestFitness(
-        std::views::iota(std::size_t{0}, settings_.n_simplices * n_vertices) |
-        std::views::transform([this, n_vertices](std::size_t i) {
-            return population().at(vertexPos(i / n_vertices, i % n_vertices)).get();
-        })
-    );
+    // The best of everything evaluated: the vertices and the trials of all simplices
+    return bestFitness(population());
 }
 
 /******************************************************************************/

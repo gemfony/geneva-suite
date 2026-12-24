@@ -217,7 +217,8 @@
     "restart_threshold": {
         "comment": [
             "0: no restarts. The stall count after which the simplices are restarted",
-            "(oriented, around the best vertex) to escape a degenerate collapse"
+            "(oriented, around the best vertex) to escape a degenerate collapse.",
+            "An iteration stalls when nothing it evaluates improves on the best known"
         ],
         "default": 0,
         "value": 0
