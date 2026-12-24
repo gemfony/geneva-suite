@@ -63,6 +63,7 @@
 // Boost headers go here
 
 // Geneva headers go here
+#include "weft/GTemplateInstance.hpp"
 #include "weft/GWeftError.hpp"
 
 namespace Gem::Weft {
@@ -317,30 +318,6 @@ struct GReflectiveConstructible : std::false_type {};
 
 namespace Detail {
 
-/// Whether T is a specialization of @p template_type: no, unless the specialization below matches
-template <typename T, template <typename...> typename template_type>
-inline constexpr bool is_instance_of_v = false;
-/// Whether T is a specialization of @p template_type: it is
-template <template <typename...> typename template_type, typename... Ts>
-inline constexpr bool is_instance_of_v<template_type<Ts...>, template_type> = true;
-
-/**
- * @brief A specialization of one of the class templates given, as InstanceOf<T, std::set, std::map>;
- * neither a class derived from one nor a const type. The templates take types only: a template with a
- * number among its parameters (std::array, std::bitset) needs a trait of its own.
- * @tparam T The type checked
- * @tparam template_type The class templates
- */
-template <typename T, template <typename...> typename... template_type>
-concept InstanceOf = (is_instance_of_v<T, template_type> || ...);
-
-/// Whether T is a std::array
-template <typename T>
-inline constexpr bool is_std_array_v = false;
-/// Whether T is a std::array: it is
-template <typename T, std::size_t N>
-inline constexpr bool is_std_array_v<std::array<T, N>> = true;
-
 /// Whether T is a std::bitset
 template <typename T>
 inline constexpr bool is_bitset_v = false;
@@ -592,20 +569,20 @@ private:
         else if constexpr(Detail::is_path_v<U>) {
             d().put_string(v.string());
         }
-        else if constexpr(Detail::InstanceOf<U, std::atomic>) {
+        else if constexpr(InstanceOf<U, std::atomic>) {
             typename U::value_type held = v.load();
             process(held);
         }
-        else if constexpr(Detail::InstanceOf<U, std::chrono::duration>) {
+        else if constexpr(InstanceOf<U, std::chrono::duration>) {
             // By its raw count: a free gem_archive_serialize for a type of namespace std would not be
             // found by ADL
             typename U::rep count = v.count();
             process(count);
         }
-        else if constexpr(Detail::InstanceOf<U, std::optional>) {
+        else if constexpr(InstanceOf<U, std::optional>) {
             put_present(v);
         }
-        else if constexpr(Detail::InstanceOf<U, std::complex>) {
+        else if constexpr(InstanceOf<U, std::complex>) {
             typename U::value_type re = v.real();
             typename U::value_type im = v.imag();
             d().begin_object();
@@ -626,7 +603,7 @@ private:
             d().begin_object();
             d().end_object();
         }
-        else if constexpr(Detail::InstanceOf<U, std::variant>) {
+        else if constexpr(InstanceOf<U, std::variant>) {
             std::size_t idx = v.index();
             d().begin_object();
             d().member("index");
@@ -635,7 +612,7 @@ private:
             std::visit([this](auto &alt) { process(alt); }, v);
             d().end_object();
         }
-        else if constexpr(Detail::InstanceOf<U, std::pair>) {
+        else if constexpr(InstanceOf<U, std::pair>) {
             d().begin_object();
             d().member("first");
             process(v.first);
@@ -643,7 +620,7 @@ private:
             process(v.second);
             d().end_object();
         }
-        else if constexpr(Detail::InstanceOf<U, std::tuple>) {
+        else if constexpr(InstanceOf<U, std::tuple>) {
             d().begin_seq(std::tuple_size_v<U>);
             std::apply(
                 [&](auto &...elems) { ((d().begin_elem(), process(elems), d().end_elem()), ...); },
@@ -678,8 +655,7 @@ private:
             d().put_array(std::span<const typename U::value_type>(v));
         }
         else if constexpr(
-            Detail::SequenceContainer<U> || Detail::is_std_array_v<U> ||
-            Detail::InstanceOf<U, std::forward_list>
+            Detail::SequenceContainer<U> || is_std_array_v<U> || InstanceOf<U, std::forward_list>
         ) {
             // std::ranges::distance is size() for a sized container and the walk for forward_list
             d().begin_seq(static_cast<std::size_t>(std::ranges::distance(v)));
@@ -690,7 +666,7 @@ private:
             }
             d().end_seq();
         }
-        else if constexpr(Detail::InstanceOf<U, std::unique_ptr, std::shared_ptr>) {
+        else if constexpr(InstanceOf<U, std::unique_ptr, std::shared_ptr>) {
             if constexpr(Detail::HasCommonRoot<typename U::element_type>) {
                 // A pointer of a registered hierarchy: archived by gem_serialize_pointer, found
                 // by ADL in GArchivePolymorphic.hpp, which a translation unit archiving such a
@@ -900,17 +876,17 @@ private:
             d().get_string(s);
             v = std::filesystem::path{std::move(s)};
         }
-        else if constexpr(Detail::InstanceOf<U, std::atomic>) {
+        else if constexpr(InstanceOf<U, std::atomic>) {
             typename U::value_type held{};
             process(held);
             v.store(held);
         }
-        else if constexpr(Detail::InstanceOf<U, std::chrono::duration>) {
+        else if constexpr(InstanceOf<U, std::chrono::duration>) {
             typename U::rep count{};
             process(count);
             v = U(count);
         }
-        else if constexpr(Detail::InstanceOf<U, std::optional>) {
+        else if constexpr(InstanceOf<U, std::optional>) {
             d().enter_object();
             bool present = false;
             d().member("present");
@@ -926,7 +902,7 @@ private:
             }
             d().leave_object();
         }
-        else if constexpr(Detail::InstanceOf<U, std::complex>) {
+        else if constexpr(InstanceOf<U, std::complex>) {
             typename U::value_type re{};
             typename U::value_type im{};
             d().enter_object();
@@ -965,7 +941,7 @@ private:
             d().enter_object();
             d().leave_object();
         }
-        else if constexpr(Detail::InstanceOf<U, std::variant>) {
+        else if constexpr(InstanceOf<U, std::variant>) {
             d().enter_object();
             std::size_t idx = 0;
             d().member("index");
@@ -994,7 +970,7 @@ private:
             }(std::make_index_sequence<std::variant_size_v<U>>{});
             d().leave_object();
         }
-        else if constexpr(Detail::InstanceOf<U, std::forward_list>) {
+        else if constexpr(InstanceOf<U, std::forward_list>) {
             const std::size_t n = d().begin_seq();
             v.clear();
             auto it = v.before_begin();
@@ -1007,7 +983,7 @@ private:
             }
             d().end_seq();
         }
-        else if constexpr(Detail::InstanceOf<U, std::pair>) {
+        else if constexpr(InstanceOf<U, std::pair>) {
             d().enter_object();
             d().member("first");
             process(const_cast<std::remove_const_t<typename U::first_type> &>(v.first));
@@ -1015,7 +991,7 @@ private:
             process(v.second);
             d().leave_object();
         }
-        else if constexpr(Detail::InstanceOf<U, std::tuple>) {
+        else if constexpr(InstanceOf<U, std::tuple>) {
             require_count(d().begin_seq(), std::tuple_size_v<U>);
             std::apply(
                 [&](auto &...elems) { ((d().begin_elem(), process(elems), d().end_elem()), ...); },
@@ -1023,7 +999,7 @@ private:
             );
             d().end_seq();
         }
-        else if constexpr(Detail::is_std_array_v<U>) {
+        else if constexpr(is_std_array_v<U>) {
             require_count(d().begin_seq(), v.size());
             for(auto &e : v) {
                 d().begin_elem();
@@ -1070,7 +1046,7 @@ private:
             }
             d().end_seq();
         }
-        else if constexpr(Detail::InstanceOf<U, std::unique_ptr, std::shared_ptr>) {
+        else if constexpr(InstanceOf<U, std::unique_ptr, std::shared_ptr>) {
             if constexpr(Detail::HasCommonRoot<typename U::element_type>) {
                 // A pointer of a registered hierarchy -- see GOArchiveT.
                 gem_serialize_pointer(d(), v);

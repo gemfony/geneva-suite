@@ -51,7 +51,8 @@
 #include "common/GCommonEnums.hpp" // VAR_IS_ESSENTIAL
 #include "common/GHmsDuration.hpp"
 #include "common/GParserBuilder.hpp"
-#include "weft/GArchive.hpp" // Gem::Weft::makeNvp (serializeSettings()), Detail::InstanceOf
+#include "weft/GArchive.hpp" // Gem::Weft::makeNvp (serializeSettings())
+#include "weft/GTemplateInstance.hpp"
 
 /******************************************************************************/
 /**
@@ -276,7 +277,7 @@ private:
         if(former_) {
             gpb.registerFormerKey(*former_, key_);
         }
-        if constexpr(Gem::Weft::Detail::InstanceOf<value_type, std::vector>) {
+        if constexpr(Gem::Weft::InstanceOf<value_type, std::vector>) {
             gpb.registerFileParameter<typename value_type::value_type>(
                 key_,
                 member,
@@ -285,7 +286,7 @@ private:
                 comment_
             );
         }
-        else if constexpr(Gem::Weft::Detail::is_std_array_v<value_type>) {
+        else if constexpr(Gem::Weft::is_std_array_v<value_type>) {
             gpb.registerFileParameter<
                 typename value_type::value_type,
                 std::tuple_size_v<value_type>>(key_, member, def_val, essential_, comment_);
@@ -312,10 +313,10 @@ private:
                 option.setHidden();
             }
         };
-        if constexpr(Gem::Weft::Detail::InstanceOf<value_type, std::optional>) {
+        if constexpr(Gem::Weft::InstanceOf<value_type, std::optional>) {
             hide(gpb.registerCLParameter(name, member, comment_, implicit_.value_or(std::nullopt)));
         }
-        else if constexpr(Gem::Weft::Detail::InstanceOf<value_type, std::vector>) {
+        else if constexpr(Gem::Weft::InstanceOf<value_type, std::vector>) {
             hide(gpb.registerCLRepeatableParameter(
                 name,
                 member,
@@ -323,7 +324,7 @@ private:
                 cl_default_.value_or(member)
             ));
         }
-        else if constexpr(Gem::Weft::Detail::is_std_array_v<value_type>) {
+        else if constexpr(Gem::Weft::is_std_array_v<value_type>) {
             // Given as a repeated option (--key 1 --key 2 ...), exactly as many values as the array has
             using element_type = value_type::value_type;
             const value_type def_val = cl_default_.value_or(member);

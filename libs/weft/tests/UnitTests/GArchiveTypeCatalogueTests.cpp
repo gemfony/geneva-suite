@@ -66,6 +66,7 @@
 #include "weft/GArchivePolymorphic.hpp"
 #include "weft/GBinaryArchive.hpp"
 #include "weft/GJsonArchive.hpp"
+#include "weft/GTemplateInstance.hpp"
 
 #include "GArchiveRoundTrip.hpp"
 
@@ -348,6 +349,8 @@ TEST_CASE(
     "[weft][archive][catalogue]"
 ) {
     using namespace Gem::Weft::Detail;
+    using Gem::Weft::InstanceOf;
+    using Gem::Weft::is_std_array_v;
 
     STATIC_REQUIRE(InstanceOf<std::pair<int, bool>, std::pair>);
     STATIC_REQUIRE(InstanceOf<std::shared_ptr<int>, std::unique_ptr, std::shared_ptr>);

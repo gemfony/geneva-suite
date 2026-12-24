@@ -84,7 +84,7 @@ class variables_map;
 #include "common/GLogger.hpp"
 #include "common/GMoveOnlyFunctionT.hpp"
 #include "common/GNumberOrAuto.hpp"
-#include "weft/GArchive.hpp" // Gem::Weft::Detail::InstanceOf
+#include "weft/GTemplateInstance.hpp"
 
 namespace Gem::Common {
 
@@ -211,7 +211,7 @@ boost::json::value cfgScalarToJson(T const &v) {
         "An enumeration in a configuration file is written by name: give it a name table "
         "(gem_enum_names(), see common/GCommonEnums.hpp)"
     );
-    if constexpr(Gem::Weft::Detail::InstanceOf<T, std::optional>) {
+    if constexpr(Gem::Weft::InstanceOf<T, std::optional>) {
         // A value that is not set is JSON null
         return v ? cfgScalarToJson(*v) : boost::json::value(nullptr);
     }
@@ -416,7 +416,7 @@ T cfgScalarFromJson(boost::json::value const &v, std::string const &key) {
         "An enumeration in a configuration file is read by name: give it a name table "
         "(gem_enum_names(), see common/GCommonEnums.hpp)"
     );
-    if constexpr(Gem::Weft::Detail::InstanceOf<T, std::optional>) {
+    if constexpr(Gem::Weft::InstanceOf<T, std::optional>) {
         // JSON null is "not set"; an empty string is no value either and is refused, so that a
         // file cannot say "not set" in two ways
         if(v.is_null()) {
@@ -523,7 +523,7 @@ inline void cfgWriteComments(boost::json::object &target, std::vector<std::strin
  */
 template <typename T>
 void cfgWriteEnumNames(boost::json::object &target) {
-    if constexpr(Gem::Weft::Detail::InstanceOf<T, std::optional>) {
+    if constexpr(Gem::Weft::InstanceOf<T, std::optional>) {
         cfgWriteEnumNames<typename T::value_type>(target);
     }
     else if constexpr(NamedEnum<T>) {
@@ -854,7 +854,7 @@ private:
                GParsableI::optionName(0),
                false,
                std::string(),
-               Gem::Weft::Detail::InstanceOf<parameter_type, std::optional>
+               Gem::Weft::InstanceOf<parameter_type, std::optional>
            )) {
             par_ = Detail::cfgScalarFromJson<parameter_type>(*v, GParsableI::optionName(0));
         }
@@ -1023,7 +1023,7 @@ private:
                GParsableI::optionName(I),
                false,
                label_,
-               Gem::Weft::Detail::InstanceOf<value_type, std::optional>
+               Gem::Weft::InstanceOf<value_type, std::optional>
            )) {
             std::get<I>(pars_) =
                 Detail::cfgScalarFromJson<value_type>(*v, label_ + "/" + GParsableI::optionName(I));
