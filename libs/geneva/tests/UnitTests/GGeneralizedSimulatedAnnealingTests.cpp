@@ -371,9 +371,9 @@ public:
         this->optimize();
         // The end of a run takes the personalities away; an accepted proposal records its position in one
         for(std::size_t i = 0; i < this->size(); ++i) {
-            auto const personality = std::make_shared<OA::GPositionPersonalityTraits>();
+            auto personality = std::make_unique<OA::GPositionPersonalityTraits>();
             personality->setPopulationPosition(i);
-            this->population().at(i)->setPersonality(personality);
+            this->population().at(i)->setPersonality(std::move(personality));
         }
     }
 

@@ -1534,9 +1534,9 @@ TEST_CASE("GGenome: cross-over in place equals the cross-over of a copy", "[cand
 
     GAllChannels best;
     best.fill(1);
-    auto const parent_traits = std::make_shared<ParChild>();
+    auto parent_traits = std::make_unique<ParChild>();
     parent_traits->setParentId(3);
-    best.setPersonality(parent_traits);
+    best.setPersonality(std::move(parent_traits));
     best.scratch().setNAdaptions(9);
     best.process(); // processed: a crossed child must become due for processing again
     REQUIRE_FALSE(best.is_due_for_processing());

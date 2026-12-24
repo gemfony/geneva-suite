@@ -68,10 +68,10 @@ public:
     }
     Fault
     evaluate(const Gem::Geneva::Genome::GGenome &item, Gem::Hap::GRandomBase & /*gr*/) override {
-        const auto traits = std::dynamic_pointer_cast<
-            Gem::Geneva::OptimizationAlgorithms::GPositionPersonalityTraits>(
-            item.scratch().personalityRef()
-        );
+        auto const *const traits =
+            dynamic_cast<const Gem::Geneva::OptimizationAlgorithms::GPositionPersonalityTraits *>(
+                item.scratch().personalityRef().get()
+            );
         if(not traits || item.assignedIteration() != iteration_) {
             return Fault::NONE;
         }

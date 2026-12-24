@@ -771,9 +771,9 @@ TEST_CASE(
     fill(ea, {1., 2.}, {1., 3., 2., 0.});
     std::vector<std::size_t> const parent_of{0, 1, 1, 0};
     for(std::size_t c = 0; c < parent_of.size(); ++c) {
-        auto const traits = std::make_shared<OA::GParentChildPersonalityTraits>();
+        auto traits = std::make_unique<OA::GParentChildPersonalityTraits>();
         traits->setParentId(parent_of[c]);
-        populationOf(ea).at(2 + c)->setPersonality(traits);
+        populationOf(ea).at(2 + c)->setPersonality(std::move(traits));
     }
     OA::GOptimizationAlgorithmBaseTestAccess::setIteration(ea, 1);
     CHECK(OA::GEvolutionaryAlgorithmTestAccess::offspringSuccess(ea) == 0.75);
@@ -787,7 +787,7 @@ TEST_CASE("the one-fifth rule leaves a child made by cross-over out", "[oa][popu
     ea.settings().step_control = OA::StepControl::ONE_FIFTH;
     fill(ea, {1., 5., 9.}, std::vector<double>(4, 9.));
     for(auto const &ind : ea) {
-        ind->setPersonality(std::make_shared<OA::GParentChildPersonalityTraits>());
+        ind->setPersonality(std::make_unique<OA::GParentChildPersonalityTraits>());
     }
     // The best parent was made as a child of the parent now in the last parent slot
     populationOf(ea).front()->personalityTraits<OA::GParentChildPersonalityTraits>().setParentId(2);
@@ -814,9 +814,9 @@ TEST_CASE("the one-fifth rule leaves the slot of a failed child out", "[oa][popu
         fill(ea, {1., 2.}, {0., 3., 0.});
         std::vector<std::size_t> const parent_of{0, 1, 0};
         for(std::size_t c = 0; c < parent_of.size(); ++c) {
-            auto const traits = std::make_shared<OA::GParentChildPersonalityTraits>();
+            auto traits = std::make_unique<OA::GParentChildPersonalityTraits>();
             traits->setParentId(parent_of[c]);
-            populationOf(ea).at(2 + c)->setPersonality(traits);
+            populationOf(ea).at(2 + c)->setPersonality(std::move(traits));
         }
         Gem::Courtier::GBatchOutcome outcome;
         outcome.slots.resize(3);
@@ -2112,7 +2112,7 @@ TEST_CASE(
     auto const nm = shortRun<OA::GNelderMead>(1);
     nm->push_back(GHandOverSphere(1.).clone());
     auto marked = GHandOverSphere(2.).clone();
-    marked->setPersonality(std::make_shared<OA::GParentChildPersonalityTraits>());
+    marked->setPersonality(std::make_unique<OA::GParentChildPersonalityTraits>());
     nm->push_back(std::move(marked));
     CHECK_THROWS_WITH(
         nm->optimize(),

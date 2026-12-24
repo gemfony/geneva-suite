@@ -1230,11 +1230,11 @@ public:
     }
 
     /**
-     * @brief Sets the personality of this entity.
+     * @brief Sets the personality of this entity, which owns it.
      * @param gpt The personality-traits object to install (must be non-null)
      * @throw GException if gpt is empty
      */
-    void setPersonality(std::shared_ptr<GPersonalityTraits> gpt) {
+    void setPersonality(std::unique_ptr<GPersonalityTraits> gpt) {
         if(not gpt) {
             throw Gem::Common::GException(
                 Gem::Common::GErrorStreamer() << "Empty personality pointer passed" << '\n'

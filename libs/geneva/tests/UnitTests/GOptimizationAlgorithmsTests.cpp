@@ -2375,9 +2375,9 @@ TEST_CASE("a Nelder-Mead checkpoint keeps its individuals' position personalitie
     OA::GNelderMead nm;
     for(std::size_t i = 0; i < 3; ++i) {
         nm.push_back(Individuals::GLineFitIndividual(data_points).clone());
-        auto const personality = std::make_shared<OA::GPositionPersonalityTraits>();
+        auto personality = std::make_unique<OA::GPositionPersonalityTraits>();
         personality->setPopulationPosition(i + 7);
-        populationOf(nm).at(i)->setPersonality(personality);
+        populationOf(nm).at(i)->setPersonality(std::move(personality));
     }
 
     auto const cp = Gem::Common::Testing::processScratchPath("nm-position-personality.cp");
@@ -2912,7 +2912,7 @@ TEST_CASE("Swarm: a stored personal best carries no personality of its own", "[f
     // best; the stored best must be a bare individual, or each improvement would nest the previous
     // best one level deeper and every copy of the particle would grow for the rest of the run.
     GSphereOA particle;
-    particle.setPersonality(std::make_shared<OA::GSwarmAlgorithmPersonalityTraits>());
+    particle.setPersonality(std::make_unique<OA::GSwarmAlgorithmPersonalityTraits>());
     particle.process();
     auto &traits = particle.personalityTraits<OA::GSwarmAlgorithmPersonalityTraits>();
 
@@ -3903,9 +3903,9 @@ public:
         this->optimize();
         // The end of a run takes the personalities away; an accepted trial records its position in one
         for(std::size_t i = 0; i < this->size(); ++i) {
-            auto const personality = std::make_shared<OA::GPositionPersonalityTraits>();
+            auto personality = std::make_unique<OA::GPositionPersonalityTraits>();
             personality->setPopulationPosition(i);
-            this->population().at(i)->setPersonality(personality);
+            this->population().at(i)->setPersonality(std::move(personality));
         }
     }
 
@@ -8142,8 +8142,8 @@ public:
       , n_(n) {
     }
     Fault evaluate(const Genome::GGenome &item, Gem::Hap::GRandomBase & /*gr*/) override {
-        auto const traits = std::dynamic_pointer_cast<OA::GSwarmAlgorithmPersonalityTraits>(
-            item.scratch().personalityRef()
+        auto const *const traits = dynamic_cast<const OA::GSwarmAlgorithmPersonalityTraits *>(
+            item.scratch().personalityRef().get()
         );
         if(traits && traits->neighborhood() == neighborhood_ && item.assignedIteration() == 0 &&
            n_failed_.fetch_add(1) < n_) {

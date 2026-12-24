@@ -226,7 +226,7 @@ TEST_CASE("GTestIndividual1: the personality can be set read and reset", "[genev
     CHECK_NOTHROW(ind.resetPersonality());
     CHECK(ind.personality() == "PERSONALITY_NONE");
 
-    CHECK_NOTHROW(ind.setPersonality(std::make_shared<OA::GParentChildPersonalityTraits>()));
+    CHECK_NOTHROW(ind.setPersonality(std::make_unique<OA::GParentChildPersonalityTraits>()));
     CHECK(ind.personality() == "GParentChildPersonalityTraits");
     CHECK(
         ind.personalityTraits<OA::GParentChildPersonalityTraits>().name() ==
@@ -234,7 +234,7 @@ TEST_CASE("GTestIndividual1: the personality can be set read and reset", "[genev
     );
     CHECK(&ind.personalityTraits() == &ind.personalityTraits<OA::GParentChildPersonalityTraits>());
 
-    CHECK_NOTHROW(ind.setPersonality(std::make_shared<OA::GPositionPersonalityTraits>()));
+    CHECK_NOTHROW(ind.setPersonality(std::make_unique<OA::GPositionPersonalityTraits>()));
     CHECK(ind.personality() == "GPositionPersonalityTraits");
     CHECK(
         ind.personalityTraits<OA::GPositionPersonalityTraits>().name() ==
@@ -242,7 +242,7 @@ TEST_CASE("GTestIndividual1: the personality can be set read and reset", "[genev
     );
     CHECK(&ind.personalityTraits() == &ind.personalityTraits<OA::GPositionPersonalityTraits>());
 
-    CHECK_NOTHROW(ind.setPersonality(std::make_shared<OA::GSwarmAlgorithmPersonalityTraits>()));
+    CHECK_NOTHROW(ind.setPersonality(std::make_unique<OA::GSwarmAlgorithmPersonalityTraits>()));
     CHECK(ind.personality() == "GSwarmAlgorithmPersonalityTraits");
     CHECK(
         ind.personalityTraits<OA::GSwarmAlgorithmPersonalityTraits>().name() ==
@@ -293,7 +293,7 @@ TEST_CASE(
     CHECK_THROWS_AS(const_ind.personalityTraits(), Gem::Common::GException);
 
 #ifndef NDEBUG // a personality of another type is found by GEM_DEBUG_CHECK (ptrConversion)
-    CHECK_NOTHROW(ind.setPersonality(std::make_shared<OA::GSwarmAlgorithmPersonalityTraits>()));
+    CHECK_NOTHROW(ind.setPersonality(std::make_unique<OA::GSwarmAlgorithmPersonalityTraits>()));
     CHECK_THROWS_AS(
         ind.personalityTraits<OA::GParentChildPersonalityTraits>(),
         Gem::Common::GException

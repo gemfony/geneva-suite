@@ -1180,8 +1180,8 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: base public Gem
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private pure-virtual Fitness cycleLogic_() =0
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private pure-virtual Gem::Courtier::GSubmissionPolicy& submissionPolicy_() =0
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private pure-virtual const Gem::Courtier::GSubmissionPolicy& submissionPolicy_() const =0
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private pure-virtual std::shared_ptr<GPersonalityTraits> getPersonalityTraits_() const =0
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private pure-virtual std::string getAlgorithmMnemonic_() const =0
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private pure-virtual std::unique_ptr<GPersonalityTraits> getPersonalityTraits_() const =0
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private pure-virtual void adjustPopulation_() =0
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private pure-virtual void checkSettings_() const =0
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual bool customHalt_() const
@@ -1211,8 +1211,8 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected postL
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected static bool haltEnds_(const Gem::Courtier::GBatchOutcome&)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected static void endEarly_(std::string)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected static void fillSlot_(std::unique_ptr<Genome::GGenome>&, const Genome::GGenome&)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::shared_ptr<GPersonalityTraits> makePersonalityTraits() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::size_t requireFloatingPointGenome_(const std::string&) const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::unique_ptr<GPersonalityTraits> makePersonalityTraits() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::vector<const Genome::GGenome*> evaluatedSources_(std::span<const std::unique_ptr<Genome::GGenome>>, const Gem::Courtier::GBatchOutcome&) const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::vector<double> evaluateProbes_(std::size_t, std::vector<std::vector<double>> const&)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::vector<std::unique_ptr<Genome::GGenome>> awaitOldWorkItems_(std::size_t) const

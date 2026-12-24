@@ -158,9 +158,9 @@ public:
       , iteration_(iteration) {
     }
     Fault evaluate(const GGenome &item, Gem::Hap::GRandomBase & /*gr*/) override {
-        const auto traits = std::dynamic_pointer_cast<
-            Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmPersonalityTraits>(
-            item.scratch().personalityRef()
+        auto const *const traits = dynamic_cast<
+            const Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmPersonalityTraits *>(
+            item.scratch().personalityRef().get()
         );
         if(traits && traits->neighborhood() == neighborhood_ &&
            item.assignedIteration() == iteration_) {
@@ -1216,8 +1216,8 @@ public:
     }
     Fault evaluate(const GGenome &item, Gem::Hap::GRandomBase & /*gr*/) override {
         // A child is a copy of its parent, its position included
-        const auto traits = std::dynamic_pointer_cast<OA::GPositionPersonalityTraits>(
-            item.scratch().personalityRef()
+        auto const *const traits = dynamic_cast<const OA::GPositionPersonalityTraits *>(
+            item.scratch().personalityRef().get()
         );
         const std::scoped_lock lock(mutex_);
         if(left_ == 0 || not isParent(item) || not traits || traits->populationPosition() != 1) {

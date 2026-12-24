@@ -187,7 +187,7 @@ Gem::Geneva::Genome::GGenome: public void setAssignedIteration(std::uint32_t con
 Gem::Geneva::Genome::GGenome: public void setFpParameterValues(std::span<const double>, ActivityMode = ActivityMode::ALL)
 Gem::Geneva::Genome::GGenome: public void setGenome(GGenomeData const&)
 Gem::Geneva::Genome::GGenome: public void setInternalFpValues(std::span<const double>, ActivityMode = ActivityMode::ALL)
-Gem::Geneva::Genome::GGenome: public void setPersonality(std::shared_ptr<GPersonalityTraits>)
+Gem::Geneva::Genome::GGenome: public void setPersonality(std::unique_ptr<GPersonalityTraits>)
 Gem::Geneva::Genome::GGenome: public void setPolicy(std::shared_ptr<GProblemPolicy>)
 Gem::Geneva::Genome::GGenome: public void setResult(std::size_t, double)
 Gem::Geneva::Genome::GGenome: public ~GGenome() override=default
