@@ -449,6 +449,8 @@ private:
         bool more_rounds
     ) override;
 
+    /** @brief Fills the archive of the iteration with the individuals it evaluated */
+    void updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
     /** @brief Retrieves the number of processable items for the current iteration */
     std::size_t getNProcessableItems_() const override;
 

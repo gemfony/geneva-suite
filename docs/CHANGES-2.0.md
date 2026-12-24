@@ -1664,6 +1664,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   update any references to the old `*Flat*` names).
 - **`METROPOLIS_SINGLE` keeps the best it evaluated** (behaviour change): a start parent that a worse child
   replaced in the first iteration was lost to the archive of the best individuals and to `bestGlobalFitness()`.
+- **The best individual of an iteration of the ant colony optimization is one it evaluated** (behaviour
+  change): `getBestIterationIndividual()` could return a start point of the archive that no ant of the
+  iteration had reached, while `bestIterationFitness()` was that of the best ant.
 - **A Pareto mode with one criterion ends**: once more candidates tied for the best than the archive holds,
   `trimByHypervolume()` did not return.
 - **The parameter-error estimate is an algorithm of its own: `errors` (`GErrorEstimation`).** It

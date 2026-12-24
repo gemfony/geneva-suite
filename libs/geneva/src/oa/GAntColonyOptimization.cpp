@@ -324,6 +324,25 @@ void GAntColonyOptimization::evaluatePopulation_() {
 
 /******************************************************************************/
 /**
+ * The bests of an iteration are those it evaluated, as cycleLogic_() reports them: the seeds in the first
+ * one, afterwards the ants, which stand in the first slots. The slots behind the ants still hold seeds of
+ * the first iteration.
+ *
+ * @param best_individuals The archive of the iteration
+ */
+void GAntColonyOptimization::updateIterationBestsPQ_(
+    Genome::GGenomeFixedSizePriorityQueue &best_individuals
+) {
+    auto const n_evaluated = static_cast<std::ptrdiff_t>(outcome_.slots.size());
+    best_individuals.addClone(
+        population().begin(),
+        population().begin() + n_evaluated,
+        /* replace = */ true
+    );
+}
+
+/******************************************************************************/
+/**
  * Draws failed seeds anew and leaves the rest to the default (see the header).
  *
  * @param items The individuals submitted
