@@ -331,7 +331,8 @@ struct GSepCmaEvolutionStrategyTestAccess {
         cma.outcome_.slots.resize(cma.size());
         cma.outcome_.slots.at(pos).filled = true;
     }
-    static std::vector<std::size_t> rank(GSepCmaEvolutionStrategy const &cma) {
+    static std::vector<std::size_t> rank(GSepCmaEvolutionStrategy &cma) {
+        cma.lambda_ = cma.size();
         return cma.rankPopulation();
     }
     /**

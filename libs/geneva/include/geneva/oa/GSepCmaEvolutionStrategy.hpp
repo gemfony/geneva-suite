@@ -172,6 +172,14 @@ struct GSepCmaEvolutionStrategySettings : GOptimizationAlgorithmSettings {
  * \f$\langle\mathbf{y}\rangle_{w}=\sum_{i=1}^{\mu}w_{i}\mathbf{y}_{i}\f$, the mean moves as
  * \f$ \mathbf{m}\leftarrow\mathbf{m}+\sigma\,\langle\mathbf{y}\rangle_{w} \f$.
  *
+ * @par The start individual
+ * The start individual is the first mean. The first iteration of a run evaluates it beside the
+ * \f$\lambda\f$ offspring, in the same submission; one that arrives evaluated keeps its result. It counts
+ * for the archives of the best individuals, the best fitness, the stall counter and the quality
+ * threshold, but takes no part in the ranking and the update, so that the search is the published one.
+ * The population has \f$\lambda+1\f$ members in that iteration. If its evaluation fails, the run goes on
+ * with the offspring.
+ *
  * @par Step-size control (CSA)
  * \f[
  *   \mathbf{p}_{\sigma}\leftarrow(1-c_{\sigma})\,\mathbf{p}_{\sigma}
@@ -329,16 +337,14 @@ private:
 
     /** @brief The actual business logic performed during each iteration */
     Fitness cycleLogic_() override;
-    /** @brief Submits offspring to the one process consumer and waits for processed items */
+    /** @brief Submits the population to the one process consumer and waits for processed items */
     void evaluatePopulation_() override;
 
     /**
-     * @brief The evaluations of the next iteration: the lambda offspring, each iteration (exact)
-     * @return The population size
+     * @brief The evaluations of the next iteration (exact)
+     * @return The lambda offspring, and in the first iteration of a run the start, if it is due
      */
-    [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override {
-        return static_cast<std::uint64_t>(this->size());
-    }
+    [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override;
 
     /** @brief Sizes the population to lambda offspring (and derives n / constants) and does error checks */
     void adjustPopulation_() override;
@@ -353,7 +359,7 @@ private:
     /** @brief Samples lambda offspring from the current distribution into the population */
     void sampleOffspring();
     /**
-     * @brief Returns the indices of the population sorted best-first for selection, the slots
+     * @brief Returns the indices of the lambda offspring sorted best-first for selection, the slots
      * whose evaluation failed (they hold copies, see repairSlots_()) last
      */
     std::vector<std::size_t> rankPopulation() const;

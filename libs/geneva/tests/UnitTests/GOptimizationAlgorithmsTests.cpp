@@ -7759,8 +7759,8 @@ TEST_CASE("the population-based algorithms evaluate every changed individual onc
         auto const cma = std::make_shared<OA::GSepCmaEvolutionStrategy>();
         cma->settings().lambda = 6;
         cma->settings().mu = 3;
-        // Every offspring is sampled anew in every iteration
-        CHECK(runRepeatProbe(cma, 4) == static_cast<std::uint64_t>(4 * 6));
+        // Every offspring is sampled anew in every iteration; the first evaluates the start as well
+        CHECK(runRepeatProbe(cma, 4) == static_cast<std::uint64_t>((4 * 6) + 1));
     }
 }
 

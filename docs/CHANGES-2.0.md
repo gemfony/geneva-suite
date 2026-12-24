@@ -1681,6 +1681,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   *Migration*: 0 leaves `lambda` and `mu` automatic; set `max_population_size` where the population is to grow.
 - **An adaption with the probability 0 returns** where `max_unsuccessful_adaptions` is 0 (no limit): it repeated
   without end. The individual is left as it is.
+- **sep-CMA-ES evaluates its start individual** (behaviour change): in the first iteration, beside the `lambda`
+  offspring, as the other algorithms do. It counts for the best individuals, `quality_threshold` and
+  `max_evaluations`, and takes no part in the update of the distribution.
 - **The parameter-error estimate is an algorithm of its own: `errors` (`GErrorEstimation`).** It
   searches nothing: it takes the best individual of the algorithm before it in a chain (or of the
   start population), measures the curvature there through the process's consumer and gives the
