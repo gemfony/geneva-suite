@@ -749,7 +749,7 @@ TEST_CASE("GProcessingTimesMonitor refuses histograms without bins", "[monitor][
 
 namespace Gem::Geneva {
 struct GProgressPlotMonitorTestAccess {
-    static std::shared_ptr<Detail::GLandscapePlotSink> &landscapeSink(GProgressPlotMonitor &p) {
+    static Detail::GLandscapePlotSink *&landscapeSink(GProgressPlotMonitor &p) {
         return p.landscape_sink_;
     }
 };
@@ -762,11 +762,11 @@ TEST_CASE(
     // An assignment keeps the target's sink: a chain draws its landscape in its own
     using Gem::Geneva::GProgressPlotMonitorTestAccess;
     Gem::Geneva::GProgressPlotMonitor source;
-    GProgressPlotMonitorTestAccess::landscapeSink(source) =
-        std::make_shared<Gem::Geneva::Detail::GLandscapePlotSink>(
-            Gem::Dietrich::GDataLog("landscape", 1, 1),
-            Gem::Dietrich::GDataLog::SeriesId{0}
-        );
+    Gem::Geneva::Detail::GLandscapePlotSink sink(
+        Gem::Dietrich::GDataLog("landscape", 1, 1),
+        Gem::Dietrich::GDataLog::SeriesId{0}
+    );
+    GProgressPlotMonitorTestAccess::landscapeSink(source) = &sink;
     Gem::Geneva::GProgressPlotMonitor assigned;
     assigned = source;
     CHECK(

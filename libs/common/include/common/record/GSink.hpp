@@ -33,9 +33,12 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard header files go here
+#include <concepts>
 #include <filesystem>
+#include <memory>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 // Boost header files go here
@@ -67,7 +70,7 @@ struct GStreamInfo {
  * the order they were appended; close() once, at the end of the stream -- only if open() was
  * called, and then also when open() threw (a sink must tolerate that); after such a failure the
  * stream takes no further row, and the sinks after the failed one are neither opened nor closed.
- * A sink therefore needs no lock of its own. It reports a failure by throwing; the stream
+ * A sink belongs to its one stream, which owns it, and therefore needs no lock of its own. It reports a failure by throwing; the stream
  * passes the exception on to the caller of append() or close().
  *
  * The framework ships GCsvSink, GJsonLinesSink and GTextSink. Another library or a program may add its own.
@@ -91,6 +94,26 @@ public:
     /** @brief Ends the stream: no row follows */
     virtual void close() = 0;
 };
+
+/******************************************************************************/
+/**
+ * @brief The sinks of a stream as a list (GStreamOptions::sinks). A list in braces cannot be written
+ * with them: it copies its elements, and a std::unique_ptr is only moved.
+ * @code
+ * GStreamOptions{.sinks = sinkList(std::make_unique<GCsvSink>(), std::make_unique<GTextSink>())}
+ * @endcode
+ *
+ * @tparam sink_type The types of the sinks
+ * @param sinks The sinks, in the order in which the stream calls them
+ * @return The list that owns them
+ */
+template <std::derived_from<GSink>... sink_type>
+[[nodiscard]] std::vector<std::unique_ptr<GSink>> sinkList(std::unique_ptr<sink_type>... sinks) {
+    std::vector<std::unique_ptr<GSink>> list;
+    list.reserve(sizeof...(sinks));
+    (list.push_back(std::move(sinks)), ...);
+    return list;
+}
 
 /******************************************************************************/
 

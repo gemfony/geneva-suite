@@ -2443,6 +2443,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `ind->registerPreProcessor(std::make_shared<P>(...))`, `ind->registerPostProcessor(...)`: individuals given one object called it from several threads at once | `std::make_unique<P>(...)`: each individual owns its processor; several of them get `p.clone()` each |
   | `std::dynamic_pointer_cast<P>(ind->postProcessor())` | `dynamic_cast<const P *>(ind->postProcessor())`; also `preProcessor()` / `postProcessor()` of `GGenomeFactory` |
   | an algorithm of your own that overrides `std::shared_ptr<GPersonalityTraits> getPersonalityTraits_()`; one that returned a member gave all individuals the same traits, and every one of them counted as a parent | `std::unique_ptr<GPersonalityTraits> getPersonalityTraits_()`, a new object at each call; `setPersonality(std::unique_ptr<...>)` |
+  | `GStreamOptions{.sinks = {std::make_shared<S>(), std::make_shared<U>()}}`; also the sinks of `GRecordLogTarget` and `GMonitorStream::declare()` | `.sinks = Record::sinkList(std::make_unique<S>(), std::make_unique<U>())`: a stream owns its sinks (one given to two streams was written from two threads at once) |
+  | `recorder().addSink(name, std::make_shared<S>())` | `recorder().addSink(name, std::make_unique<S>())` |
 - **First contact: a problem's name is written once** (source-breaking where a name below is gone):
 
   | Before | Now |

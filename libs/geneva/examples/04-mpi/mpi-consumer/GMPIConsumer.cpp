@@ -230,9 +230,7 @@ int main(int argc, char **argv) {
         GEM_LOGGER.addLogTarget(
             std::make_shared<GRecordLogTarget>(
                 "GMPIConsumer",
-                std::vector<std::shared_ptr<Gem::Common::Record::GSink>>{
-                    std::make_shared<Gem::Common::Record::GTextSink>()
-                }
+                Gem::Common::Record::sinkList(std::make_unique<Gem::Common::Record::GTextSink>())
             )
         );
         //! [arch-common:record-log-target]

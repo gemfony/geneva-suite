@@ -57,3 +57,6 @@ GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-RecordColumnOfUnknownType SOURCE Reco
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-TemplateClassNameOfDouble SOURCE TemplateClassNameOfDouble.cpp
 	LIBRARIES ${COMMON_LIBNAME}
 	EXPECT "templateClassName: an argument is an integer or the address of a class_name")
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-SharedSink SOURCE SharedSink.cpp
+	LIBRARIES ${COMMON_LIBNAME}
+	EXPECT "no viable conversion from '[^\n]*shared_ptr<|cannot convert '[^\n]*shared_ptr<")

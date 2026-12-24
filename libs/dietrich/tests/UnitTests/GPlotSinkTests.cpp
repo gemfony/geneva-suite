@@ -100,7 +100,7 @@ TEST_CASE(
             {"iteration", "fitness", "algorithm"},
             WithTime::NONE,
             GStreamOptions{
-                .sinks = {std::make_shared<GCsvSink>(), std::make_shared<GPlotSink>(layout)}
+                .sinks = sinkList(std::make_unique<GCsvSink>(), std::make_unique<GPlotSink>(layout))
             }
         );
         s.append(1, 123.25, "EA");
@@ -127,7 +127,9 @@ TEST_CASE("the backend is chosen per sink and names the extension", "[dietrich][
             "curve",
             {"x", "y"},
             WithTime::NONE,
-            GStreamOptions{.sinks = {std::make_shared<GPlotSink>(layout, PlotBackend::GNUPLOT)}}
+            GStreamOptions{
+                .sinks = sinkList(std::make_unique<GPlotSink>(layout, PlotBackend::GNUPLOT))
+            }
         );
         s.append(1., 2.);
     }
@@ -149,23 +151,25 @@ TEST_CASE(
     GPlotSpec hist_1d(PlotKind::HIST_1D);
     hist_1d.columns = {"n"};
     layout.declareSeries(hist_1d);
-    auto const sink = std::make_shared<GLookingSink>(layout);
-    sink->own_series = own;
+    auto owned = std::make_unique<GLookingSink>(layout);
+    owned->own_series = own;
+    auto const *const sink = owned.get();
     {
         auto s = recorder().stream<std::uint64_t, std::int64_t>(
             "adaptions",
             {"iteration", "n"},
             WithTime::NONE,
-            GStreamOptions{.sinks = {sink}}
+            GStreamOptions{.sinks = sinkList(std::move(owned))}
         );
         for(std::uint64_t it = 0; it < 4; ++it) {
             s.append(it, 1);
             s.append(it, 2);
             s.append(it, 7);
         }
+        s.close(); // the plot is complete; the handle still keeps the sink
+        CHECK(sink->bins_x == 4);
+        CHECK(sink->bins_y == 3);
     }
-    CHECK(sink->bins_x == 4);
-    CHECK(sink->bins_y == 3);
     const std::string macro = Gem::Common::loadTextDataFromFile(dir / "adaptions.C");
     CHECK(macro.contains("1234.5"));
 
@@ -199,7 +203,7 @@ TEST_CASE(
             "text",
             {"x", "name"},
             WithTime::NONE,
-            GStreamOptions{.sinks = {std::make_shared<GPlotSink>(layout)}}
+            GStreamOptions{.sinks = sinkList(std::make_unique<GPlotSink>(layout))}
         );
         CHECK_THROWS_AS(s.append(1., "a"), Gem::Common::GException);
     }
@@ -210,7 +214,7 @@ TEST_CASE(
             "partly",
             {"x"},
             WithTime::NONE,
-            GStreamOptions{.sinks = {std::make_shared<GPlotSink>(layout)}}
+            GStreamOptions{.sinks = sinkList(std::make_unique<GPlotSink>(layout))}
         );
         CHECK_THROWS_AS(s.append(1.), Gem::Common::GException);
     }
@@ -225,15 +229,15 @@ TEST_CASE("a resumed plot reads the stream's CSV and draws the whole run", "[die
     GDataLog layout("Resume", 1, 1);
     layout.declareSeries(curve("run", {"x", "y"}));
     auto const declare = [&layout](bool resume, bool with_csv, bool plot_first = false) {
-        std::vector<std::shared_ptr<GSink>> sinks;
+        std::vector<std::unique_ptr<GSink>> sinks;
         if(plot_first) {
-            sinks.push_back(std::make_shared<GPlotSink>(layout));
+            sinks.push_back(std::make_unique<GPlotSink>(layout));
         }
         if(with_csv) {
-            sinks.push_back(std::make_shared<GCsvSink>());
+            sinks.push_back(std::make_unique<GCsvSink>());
         }
         if(not plot_first) {
-            sinks.push_back(std::make_shared<GPlotSink>(layout));
+            sinks.push_back(std::make_unique<GPlotSink>(layout));
         }
         return recorder().stream<double, double>(
             "run",
@@ -302,7 +306,7 @@ TEST_CASE("a plot added to a stream that another library declares draws it", "[d
     GRecordScratch const dir("gem_plot_sink_tests", "added_plot");
     GDataLog layout("End of run", 1, 1);
     layout.declareSeries(curve("returns", {"requeued", "dropped_returns"}));
-    recorder().addSink("report", std::make_shared<GPlotSink>(layout));
+    recorder().addSink("report", std::make_unique<GPlotSink>(layout));
     {
         auto s = recorder().stream<std::string, std::uint64_t, std::uint64_t>(
             "report",

@@ -700,8 +700,9 @@ void GProgressPlotMonitor::declareStream_(OA::GOptimizationAlgorithmBase const &
     Gem::Dietrich::GDataLog layout = this->plotLayout_(canvas_label_, 1, 1);
     // The figure has one pad and one title: the canvas label is the title of the pad
     layout.setShowCanvasLabel(false);
-    landscape_sink_.reset();
-    std::shared_ptr<Gem::Common::Record::GSink> plot;
+    landscape_sink_ = nullptr; // the stream declared below replaces the one that owns it
+    Detail::GLandscapePlotSink *landscape = nullptr;
+    std::unique_ptr<Gem::Common::Record::GSink> plot;
     switch(this->nProfileVars()) {
     case 1: {
         GPlotSpec spec(PlotKind::GRAPH_2D);
@@ -712,7 +713,7 @@ void GProgressPlotMonitor::declareStream_(OA::GOptimizationAlgorithmBase const &
         spec.y_label = "Fitness";
         spec.columns = {names[0], "fitness"};
         layout.setSortByFirstColumn(layout.declareSeries(spec), true);
-        plot = std::make_shared<Gem::Dietrich::GPlotSink>(std::move(layout));
+        plot = std::make_unique<Gem::Dietrich::GPlotSink>(std::move(layout));
     } break;
 
     case 2: {
@@ -725,7 +726,7 @@ void GProgressPlotMonitor::declareStream_(OA::GOptimizationAlgorithmBase const &
         spec.columns = {names[0], names[1], "fitness"};
         if(landscape_resolution_ < 2) {
             layout.declareSeries(spec);
-            plot = std::make_shared<Gem::Dietrich::GPlotSink>(std::move(layout));
+            plot = std::make_unique<Gem::Dietrich::GPlotSink>(std::move(layout));
         }
         else {
             // The objective function as a heat map on the floor, without its surface; the
@@ -744,9 +745,9 @@ void GProgressPlotMonitor::declareStream_(OA::GOptimizationAlgorithmBase const &
             points.columns = {names[0], names[1], "fitness"};
             points.floor_shadow = true;
             layout.overlaySeries(map_id, points);
-            landscape_sink_ =
-                std::make_shared<Detail::GLandscapePlotSink>(std::move(layout), map_id);
-            plot = landscape_sink_;
+            auto sink = std::make_unique<Detail::GLandscapePlotSink>(std::move(layout), map_id);
+            landscape = sink.get();
+            plot = std::move(sink);
         }
     } break;
 
@@ -759,7 +760,7 @@ void GProgressPlotMonitor::declareStream_(OA::GOptimizationAlgorithmBase const &
         spec.z_label = names[2];
         spec.columns = {names[0], names[1], names[2], "fitness"};
         layout.declareSeries(spec);
-        plot = std::make_shared<Gem::Dietrich::GPlotSink>(std::move(layout));
+        plot = std::make_unique<Gem::Dietrich::GPlotSink>(std::move(layout));
     } break;
 
     default:
@@ -770,13 +771,12 @@ void GProgressPlotMonitor::declareStream_(OA::GOptimizationAlgorithmBase const &
         break;
     }
 
-    std::vector<std::shared_ptr<Gem::Common::Record::GSink>> sinks{
-        std::make_shared<Gem::Common::Record::GCsvSink>()
-    };
+    auto sinks = Gem::Common::Record::sinkList(std::make_unique<Gem::Common::Record::GCsvSink>());
     if(plot) {
         sinks.push_back(std::move(plot));
     }
     stream_.declare(this->streamName(), std::move(columns), algorithm, std::move(sinks));
+    landscape_sink_ = landscape; // only now: a refused declaration destroys the sinks it was given
 }
 
 /******************************************************************************/
@@ -1216,8 +1216,10 @@ void GNAdaptionsMonitor::observe_(InfoMode when, OA::GOptimizationAlgorithmBase 
                 this->streamName(),
                 std::move(columns),
                 algorithm,
-                {std::make_shared<Gem::Common::Record::GCsvSink>(),
-                 std::make_shared<Gem::Dietrich::GPlotSink>(std::move(layout))}
+                Gem::Common::Record::sinkList(
+                    std::make_unique<Gem::Common::Record::GCsvSink>(),
+                    std::make_unique<Gem::Dietrich::GPlotSink>(std::move(layout))
+                )
             );
         }
         break;
@@ -1398,8 +1400,10 @@ void GAdaptorPropertyMonitor::declareStream_(OA::GOptimizationAlgorithmBase cons
         this->streamName(),
         std::move(columns),
         algorithm,
-        {std::make_shared<Gem::Common::Record::GCsvSink>(),
-         std::make_shared<Gem::Dietrich::GPlotSink>(std::move(layout))}
+        Gem::Common::Record::sinkList(
+            std::make_unique<Gem::Common::Record::GCsvSink>(),
+            std::make_unique<Gem::Dietrich::GPlotSink>(std::move(layout))
+        )
     );
 }
 
@@ -1591,8 +1595,10 @@ void GProcessingTimesMonitor::observe_(
                 this->streamName(),
                 std::move(columns),
                 algorithm,
-                {std::make_shared<Gem::Common::Record::GCsvSink>(),
-                 std::make_shared<Gem::Dietrich::GPlotSink>(std::move(layout))}
+                Gem::Common::Record::sinkList(
+                    std::make_unique<Gem::Common::Record::GCsvSink>(),
+                    std::make_unique<Gem::Dietrich::GPlotSink>(std::move(layout))
+                )
             );
         }
         break;

@@ -560,7 +560,7 @@ TEST_CASE(
     "[common][logger][record]"
 ) {
     GRecordScratch const dir("gem_test_scratch", "severity");
-    Record::recorder().addSink("log", std::make_shared<Record::GJsonLinesSink>());
+    Record::recorder().addSink("log", std::make_unique<Record::GJsonLinesSink>());
     GEM_LOGGER.addLogTarget(std::make_shared<GRecordLogTarget>());
     GEM_LOGGER << "plain message" << '\n' << GEM_LOGGING;
     GEM_LOGGER.withSource("modA") << "careful" << '\n' << GEM_WARNING;
@@ -688,7 +688,7 @@ TEST_CASE(
     GEM_LOGGER.addLogTarget(
         std::make_shared<GRecordLogTarget>(
             "plain",
-            std::vector<std::shared_ptr<Record::GSink>>{std::make_shared<Record::GTextSink>()}
+            Record::sinkList(std::make_unique<Record::GTextSink>())
         )
     );
     GEM_LOGGER << "first message" << '\n' << GEM_LOGGING;

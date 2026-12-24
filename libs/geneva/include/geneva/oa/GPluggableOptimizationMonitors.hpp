@@ -533,8 +533,11 @@ private:
     std::vector<std::string> variable_names_; ///< The names of the profiled variables
     std::size_t landscape_resolution_ = 0; ///< grid points per axis of the 2-d landscape (0: none)
 
-    /// transient: the plot sink that draws the landscape, if one is asked for; a copy has none
-    std::shared_ptr<Detail::GLandscapePlotSink> landscape_sink_;
+    /**
+     * transient: the plot sink that draws the landscape, if one is asked for; owned by stream_, whose
+     * handle keeps it until the next stream is declared; a copy has none
+     */
+    Detail::GLandscapePlotSink *landscape_sink_ = nullptr;
 };
 
 /******************************************************************************/
