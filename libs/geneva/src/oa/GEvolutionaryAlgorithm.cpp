@@ -55,6 +55,7 @@
 #include "geneva/oa/GParentChildAlgorithm.hpp"
 #include "geneva/oa/GParentChildPersonalityTraits.hpp"
 #include "geneva/oa/GParetoTools.hpp"
+#include "geneva/oa/GPopulationTools.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -309,12 +310,15 @@ void GType::updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_ind
     case SortingMode::MU_PLUS_NU_SINGLE:
     case SortingMode::MU_COMMA_NU_KEEP_BEST_SINGLE:
     case SortingMode::MU_COMMA_NU_SINGLE:
-    case SortingMode::METROPOLIS_SINGLE:
         best_individuals.addClone(
             population().begin(),
             population().begin() + this->nParents(),
             DO_NOT_REPLACE
         );
+        break;
+
+    case SortingMode::METROPOLIS_SINGLE: // a worse child may have replaced the best start parent
+        GOptimizationAlgorithmBase::updateGlobalBestsPQ_(best_individuals);
         break;
 
     case SortingMode::MU_PLUS_NU_PARETO:
@@ -874,6 +878,19 @@ void GType::sortMuCommaNuParetoMode() {
 
 /******************************************************************************/
 /**
+ * One iteration, and the best fitness evaluated in it: under METROPOLIS_SINGLE that may be the fitness of
+ * a start parent that a worse child replaced.
+ *
+ * @return The best fitness of the iteration
+ */
+Fitness GType::cycleLogic_() {
+    Fitness const best_parent = GParentChildAlgorithm::cycleLogic_();
+    return settings_.sorting_mode == SortingMode::METROPOLIS_SINGLE ? bestFitness(population())
+                                                                    : best_parent;
+}
+
+/******************************************************************************/
+/**
  * The Metropolis replacement: the i-th best child replaces the i-th parent if it is at least as good,
  * otherwise with the probability exp(-(f_child - f_parent) / T) on the min-only fitness; the new
  * parents are sorted best first and the temperature falls by metropolis_cooling, floored at the
@@ -896,7 +913,8 @@ void GType::sortMetropolisMode() {
         // infinities would be NaN
         if(f_child <= f_parent or this->uniform_real_distribution_(this->gr_) <
                                       std::exp(-(f_child - f_parent) / metropolis_t_)) {
-            population().at(i)->load(population().at(settings_.n_parents + i));
+            // They change places: a replaced start parent still has to reach the archive
+            std::swap(population().at(i), population().at(settings_.n_parents + i));
         }
     }
 

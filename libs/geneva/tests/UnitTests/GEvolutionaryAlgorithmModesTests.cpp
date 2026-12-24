@@ -1669,3 +1669,41 @@ TEST_CASE("applyScaledSelfAdaptionRate writes the scaled rates as given numbers"
     CHECK(rates[1] == Catch::Approx(single));
     CHECK(rates[3] == Catch::Approx(shared));
 }
+
+/******************************************************************************/
+
+namespace {
+/** The distance from 0 on [-5, 5), started at its minimum */
+class GStartsAtMinimum final : public Genome::GGenomeT<GStartsAtMinimum> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "EaModesTestsStartsAtMinimum";
+
+    GStartsAtMinimum() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(1, Genome::Bounds{-5., 5.}).init(0.);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        return {std::abs(this->parameterValues<double>().at(0))};
+    }
+};
+} // namespace
+
+TEST_CASE("a start parent that METROPOLIS_SINGLE replaces stays among the bests", "[ea][oa]") {
+    // At this temperature every child replaces the only parent, also a worse one, in the iteration that
+    // evaluates the start. Guards against bests that are taken from the new parents alone.
+    OA::GEvolutionaryAlgorithm ea;
+    ea.settings().sorting_mode = OA::SortingMode::METROPOLIS_SINGLE;
+    ea.settings().metropolis_temperature = 1e100;
+    ea.settings().n_parents = 1;
+    ea.settings().population_size = 2;
+    ea.settings().max_iterations = 5;
+    ea.settings().report_interval = 0;
+    ea.push_back(std::make_unique<GStartsAtMinimum>());
+    ea.optimize();
+    CHECK(ea.getBestGlobalIndividual<GStartsAtMinimum>()->rawFitness(0) == 0.);
+    CHECK(ea.bestGlobalFitness().raw == 0.);
+}

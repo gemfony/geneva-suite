@@ -1659,6 +1659,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   moved under `geneva/oa/`.
 - **The vestigial "Flat" qualifier was dropped from the genome layer** (source-breaking;
   update any references to the old `*Flat*` names).
+- **`METROPOLIS_SINGLE` keeps the best it evaluated** (behaviour change): a start parent that a worse child
+  replaced in the first iteration was lost to the archive of the best individuals and to `bestGlobalFitness()`.
 - **A Pareto mode with one criterion ends**: once more candidates tied for the best than the archive holds,
   `trimByHypervolume()` did not return.
 - **The parameter-error estimate is an algorithm of its own: `errors` (`GErrorEstimation`).** It
