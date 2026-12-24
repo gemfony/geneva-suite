@@ -86,6 +86,16 @@ struct Counter {
     int calls = 0;
 };
 
+/** No callable, but made from a function of type @p function_type, which it holds */
+template <typename function_type>
+struct FunctionOwner {
+    // NOLINTNEXTLINE(google-explicit-constructor): the implicit conversion is the case tested
+    FunctionOwner(function_type f)
+      : held(std::move(f)) {
+    }
+    function_type held;
+};
+
 int twice(int x) {
     return 2 * x;
 }
@@ -165,6 +175,25 @@ TEMPLATE_TEST_CASE(
 
     const const_type f = ConstCall{};
     CHECK(f(1) == 3);
+}
+
+TEMPLATE_TEST_CASE(
+    "GMoveOnlyFunctionT: a class that holds a function and is no callable is not accepted",
+    "[common][move-only-function]",
+    AliasKind,
+    FallbackKind
+) {
+    // Whether the class is constructible from itself depends on whether the function accepts it, so
+    // the function must refuse it before it asks
+    using mutable_type = TestType::template type<int(int)>;
+    using const_type = TestType::template type<int(int) const>;
+    STATIC_REQUIRE_FALSE(std::is_constructible_v<mutable_type, FunctionOwner<mutable_type>>);
+    STATIC_REQUIRE_FALSE(std::is_assignable_v<mutable_type &, FunctionOwner<mutable_type>>);
+    STATIC_REQUIRE_FALSE(std::is_constructible_v<const_type, FunctionOwner<const_type>>);
+
+    FunctionOwner<mutable_type> owner{ConstCall{}};
+    FunctionOwner<mutable_type> moved = std::move(owner);
+    CHECK(moved.held(1) == 3);
 }
 
 TEMPLATE_TEST_CASE(
