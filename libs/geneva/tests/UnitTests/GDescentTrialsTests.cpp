@@ -84,8 +84,9 @@ double coordinate_sum = 0.;              ///< The weighted sum of the coordinate
 double best_evaluated = WORST;           ///< The lowest value handed out so far
 std::map<point_type, std::size_t> times; ///< How often each point was evaluated
 std::vector<std::array<double, 2>>
-    known_bests;        ///< After each iteration: of the archive, the record
-std::mutex state_mutex; ///< Guards the state above
+    known_bests; ///< After each iteration: of the archive, the record
+std::vector<std::array<double, 2>> iteration_bests; ///< The same for the iteration alone
+std::mutex state_mutex;                             ///< Guards the state above
 // NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 
 /** A quadratic function of three parameters that keeps count of what it hands out */
@@ -136,6 +137,16 @@ double archivedBest(OA::GOptimizationAlgorithmBase const &algorithm) {
     return best;
 }
 
+/** @brief The best value in an algorithm's archive of the iteration @param algorithm It @return It */
+double iterationArchiveBest(OA::GOptimizationAlgorithmBase const &algorithm) {
+    double best = WORST;
+    algorithm.visitBestIterationIndividuals([&best](Genome::GGenome const &ind) {
+        best = std::min(best, ind.rawFitness(0));
+        return true;
+    });
+    return best;
+}
+
 /** Notes after every iteration what the archive and the record of the run hold as the best */
 class GBestsRecorder final
   : public Gem::Common::GReflectiveInterfaceT<GBestsRecorder, OA::GMonitorBase> {
@@ -154,6 +165,9 @@ private:
     void observe_(InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override {
         if(when == InfoMode::ITERATION) {
             known_bests.push_back({archivedBest(algorithm), algorithm.bestGlobalFitness().raw});
+            iteration_bests.push_back(
+                {iterationArchiveBest(algorithm), algorithm.bestIterationFitness().raw}
+            );
         }
     }
 };
@@ -193,6 +207,7 @@ void resetCounts(bool with_noise) {
     best_evaluated = WORST;
     times.clear();
     known_bests.clear();
+    iteration_bests.clear();
 }
 
 /**
@@ -246,6 +261,10 @@ TEST_CASE("the best CGD reports is the best it evaluated", "[oa][cgd][trials]") 
         CHECK(cgd->bestGlobalFitness().raw == best_evaluated);
         REQUIRE(known_bests.size() == 6);
         for(auto const &[archive, record] : known_bests) {
+            CHECK(archive == record);
+        }
+        // The best of the iteration as an individual is as good as the fitness the run reports for it
+        for(auto const &[archive, record] : iteration_bests) {
             CHECK(archive == record);
         }
     }
