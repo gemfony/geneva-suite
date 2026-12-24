@@ -318,9 +318,10 @@ struct GEvolutionaryAlgorithmSettings : GParentChildSettings {
  *     \qquad
  *     \sigma \leftarrow \sigma\,\exp(0.3\,p_\sigma),
  *   \f]
- *   with \f$\sigma\f$ clamped to \f$[10^{-12},\sigma_{\max}]\f$, where \f$\sigma_{\max}\f$ is the authored
- *   per-group @c max_sigma (in the normalized model \f$\sigma\f$ is a fraction of the parameter range, so
- *   the config's ceiling is the meaningful bound). (The scalar analogue of the vector evolution-path
+ *   with \f$\sigma\f$ clamped, as under @b ONE_FIFTH, to \f$[\sigma_{\min},\sigma_{\max}]\f$, where
+ *   \f$\sigma_{\max}\f$ is the authored per-group @c max_sigma (in the normalized model \f$\sigma\f$ is a
+ *   fraction of the parameter range, so the config's ceiling is the meaningful bound) and \f$\sigma_{\min}\f$
+ *   the largest @c min_sigma given for a group, \f$10^{-12}\f$ if none is given. (The scalar analogue of the vector evolution-path
  *   step control of Hansen & Ostermeier 2001 — the same principle used at covariance level 0 in
  *   GSepCmaEvolutionStrategy.)
  *
@@ -558,6 +559,8 @@ private:
      * global sigma into every population slot's scratch. A no-op for the self-adaptive modes.
      */
     void driveGlobalSigmaController();
+    /** @brief Keeps the global sigma within the sigma bands of the groups it steers */
+    void clampGlobalSigma_();
 
     /***************************************************************************/
     // Selection helpers (verbatim from GEvolutionaryAlgorithm so all five sorting modes work, Pareto incl.).

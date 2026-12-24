@@ -1698,6 +1698,13 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `bestIterationFitness()` was that of the best parent, while `getBestIterationIndividual()` comes from the front of
   the whole population. Both are the best of the front by the first criterion now. The stall counter, which
   follows this fitness, may run a little differently.
+- **`ONE_FIFTH` and `CSA` refine below 0.001 of the range** (behaviour change): the global step width could fall
+  to 1e-12, but every group lifted it to its `min_sigma`, 0.001 by default. `GaussSettings::min_sigma` may be
+  automatic now (`OA::AUTOMATIC`, `"auto"` in an adaption file), which is the default: 0.001 under the
+  self-adaptive controls, as before, and 1e-12 under these two. A given number applies under every control,
+  also to the global step width, so that `globalSigma()` is what the groups use. *Migration*: code that reads
+  the field takes `min_sigma.valueOr(OA::DEFAULT_MIN_SIGMA)`; an adaption file that states 0.001 keeps that
+  limit, so remove the line to refine further.
 - **The parameter-error estimate is an algorithm of its own: `errors` (`GErrorEstimation`).** It
   searches nothing: it takes the best individual of the algorithm before it in a chain (or of the
   start population), measures the curvature there through the process's consumer and gives the

@@ -504,6 +504,7 @@ void GType::initRunState_() {
         p_sigma_ = 0.;
         global_sigma_ =
             readRepresentativeSigma(population().at(0)->scratch(), *this->adaption_config_, 1.);
+        this->clampGlobalSigma_();
     }
 }
 
@@ -522,6 +523,7 @@ void GType::adoptAdaptionRates_(GAdaptionConfig &cfg) const {
     if(sc == StepControl::ONE_FIFTH or sc == StepControl::CSA) {
         // One global step width replaces the per-group self-adaption of the floating-point groups
         const AdaptionRateCounts counts = resolveAutomaticRates(cfg);
+        lowerAutomaticMinSigma(cfg);
         const std::string mode = Gem::Common::enumName(sc);
         checkThat(
             counts.bigauss == 0,
@@ -663,6 +665,18 @@ void GType::measureOffspringSuccess_() {
 }
 
 /******************************************************************************/
+/**
+ * @brief Clamps the global sigma to the authored per-group sigma band, so that the controller can never
+ * explode or collapse. In the normalized coordinate model sigma is a fraction of the parameter range, so
+ * the max_sigma of the configuration is the meaningful ceiling; the floor is globalMinSigma().
+ */
+void GType::clampGlobalSigma_() {
+    const double upper = readRepresentativeMaxSigma(*this->adaption_config_, 0.5);
+    const double lower = std::min(globalMinSigma(*this->adaption_config_), upper);
+    global_sigma_ = std::clamp(global_sigma_, lower, upper);
+}
+
+/******************************************************************************/
 
 void GType::driveGlobalSigmaController() {
     if(settings_.step_control != StepControl::ONE_FIFTH &&
@@ -699,11 +713,7 @@ void GType::driveGlobalSigmaController() {
         }
     }
 
-    // Clamp to the authored per-group sigma band so the controller can never explode or collapse. In the
-    // normalized coordinate model sigma is a FRACTION of the parameter range, so the config's max_sigma is
-    // the meaningful ceiling.
-    const double max_sigma = readRepresentativeMaxSigma(*cfg, 0.5);
-    global_sigma_ = std::clamp(global_sigma_, 1e-12, max_sigma);
+    this->clampGlobalSigma_();
 
     // Push the new global sigma into every slot (parents now at the front; children get it on the next
     // recombine via the whole-slot copy, but writing all slots keeps the state coherent for telemetry).

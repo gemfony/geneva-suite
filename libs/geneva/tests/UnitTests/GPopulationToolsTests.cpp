@@ -33,6 +33,7 @@
  */
 
 #include <catch2/catch_approx.hpp>
+#include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
@@ -50,6 +51,7 @@
 #include <iostream>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <random>
 #include <ranges>
 #include <set>
@@ -833,6 +835,58 @@ TEST_CASE(
         CAPTURE(control);
         CHECK(sigma_after(20, 1.) == sigma_after(1, 1.));
         CHECK(sigma_after(20, 0.) != sigma_after(1, 0.)); // the children of one parent steer it
+    }
+}
+
+TEMPLATE_TEST_CASE(
+    "the global step width refines down to its lower limit",
+    "[oa][population]",
+    double,
+    float
+) {
+    // Guards against a group that lifts the global sigma to its default min_sigma of 0.001, and against a
+    // globalSigma() below what the groups use where a min_sigma is given
+    auto const run = [](OA::StepControl control, std::optional<double> min_sigma) {
+        OA::GEvolutionaryAlgorithm ea;
+        ea.settings().step_control = control;
+        ea.settings().population_size = 40;
+        ea.settings().n_parents = 2;
+        ea.settings().max_iterations = 150;
+        ea.settings().max_stall_iterations = 0;
+        ea.settings().report_interval = 0;
+        auto start = std::make_unique<GStartedSphereT<TestType>>(
+            std::vector<TestType>{4, 4, 4},
+            Genome::Bounds{TestType(-10), TestType(10)}
+        );
+        if(min_sigma) {
+            OA::GAdaptionConfig cfg(*start);
+            for(std::size_t i = 0; i < 3; ++i) {
+                if constexpr(std::is_same_v<TestType, double>) {
+                    cfg.groupDouble(i).gauss({.min_sigma = i == 1 ? *min_sigma : 1e-9});
+                }
+                else {
+                    cfg.groupFloat(i).gauss({.min_sigma = i == 1 ? *min_sigma : 1e-9});
+                }
+            }
+            ea.setAdaptionConfig(cfg);
+        }
+        ea.push_back(std::move(start));
+        ea.optimize();
+        return std::pair{ea.bestGlobalFitness().raw, ea.globalSigma()};
+    };
+    for(auto const control : {OA::StepControl::ONE_FIFTH, OA::StepControl::CSA}) {
+        CAPTURE(control);
+        // With steps of at least 0.001 of the range, 0.02, the best stays about 1e-5. Best of three
+        double best = 1.;
+        for(std::size_t attempt = 0; attempt < 3 and not(best < 1e-9); ++attempt) {
+            auto const [fitness, sigma] = run(control, std::nullopt);
+            best = std::min(best, fitness);
+            CHECK(sigma < 1e-4);
+        }
+        CHECK(best < 1e-9);
+        // The largest min_sigma given limits the global sigma
+        CHECK(run(control, 0.01).second >= 0.01 * (1. - 1e-6));
+        CHECK(run(control, 0.001).second >= 0.001 * (1. - 1e-6)); // also the number of the default
     }
 }
 

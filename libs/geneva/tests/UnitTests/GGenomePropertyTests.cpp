@@ -481,9 +481,10 @@ TEST_CASE(
     // between 1e-4 and 3 (a fraction of the range), probabilities in (0, 1]
     const auto random_gauss = [&engine] {
         OA::GaussSettings s;
-        s.min_sigma = std::pow(10., uniform(engine, -4., -1.));
-        s.max_sigma = s.min_sigma * std::pow(10., uniform(engine, 0.3, 2.5));
-        s.sigma = std::exp(uniform(engine, std::log(s.min_sigma), std::log(s.max_sigma)));
+        double const min_sigma = std::pow(10., uniform(engine, -4., -1.));
+        s.min_sigma = min_sigma;
+        s.max_sigma = min_sigma * std::pow(10., uniform(engine, 0.3, 2.5));
+        s.sigma = std::exp(uniform(engine, std::log(min_sigma), std::log(s.max_sigma)));
         s.adaption_probability = uniform(engine, 0.05, 1.);
         s.adapt_adaption_probability = chance(engine, 0.5) ? uniform(engine, 0., 0.5) : 0.;
         s.adaption_threshold = uniformInt<std::uint32_t>(engine, 1, 3);
