@@ -34,6 +34,7 @@
 // Standard headers go here
 #include <algorithm>
 #include <cmath>
+#include <compare>
 #include <cstddef>
 #include <functional>
 #include <iterator>
@@ -718,7 +719,8 @@ inline void scaleCriteria(std::vector<std::vector<double>> &points) {
 
 /**
  * @brief The order in which points are removed one at a time until @p n_keep stay, each time the one
- * with the smallest exclusiveHypervolume() among those left, of equal ones the first. Before each
+ * with the smallest exclusiveHypervolume() among those left, of equal ones the first. A protected point is
+ * never removed (its share counts as infinite); the removals end when only such points are left. Before each
  * removal @p reference_of gives the reference point for the points left.
  *
  * Only shares that can decide a removal are computed anew. A share computed earlier is a lower bound of
@@ -729,25 +731,35 @@ inline void scaleCriteria(std::vector<std::vector<double>> &points) {
  * it, and the removal is the one that computing every share anew would make.
  *
  * @param points The points, all minimized and with finite criteria
- * @param n_keep The number of points that stay
+ * @param is_protected Whether a point is never removed, one value per point
+ * @param n_keep The number of points that stay, unless more are protected
  * @param reference_of Gives the reference point for the points left (all below it)
  * @return Positions in @p points, in the order of their removal
  */
 template <typename reference_of_type>
 std::vector<std::size_t> hypervolumeRemovalOrder(
     std::vector<std::vector<double>> points,
+    std::vector<bool> is_protected,
     std::size_t n_keep,
     reference_of_type const &reference_of
 ) {
     std::vector<std::size_t> left(points.size());
     std::ranges::iota(left, 0);
-    std::vector<double> bound(points.size(), -std::numeric_limits<double>::infinity());
+    std::vector<double> bound(points.size());
+    auto const reset_bounds = [&bound, &is_protected] {
+        std::ranges::transform(is_protected, bound.begin(), [](bool stays) {
+            return stays ? std::numeric_limits<double>::infinity()
+                         : -std::numeric_limits<double>::infinity();
+        });
+    };
+    reset_bounds();
     std::vector<double> reference;
     std::vector<std::size_t> order;
+    n_keep = std::max(n_keep, static_cast<std::size_t>(std::ranges::count(is_protected, true)));
     while(points.size() > n_keep) {
         std::vector<double> now = reference_of(points);
         if(not std::ranges::equal(now, reference, std::ranges::greater_equal{})) {
-            std::ranges::fill(bound, -std::numeric_limits<double>::infinity());
+            reset_bounds();
         }
         reference = std::move(now);
         // Far above the rounding of a share: a millionth of a millionth of the box all shares lie in
@@ -764,7 +776,7 @@ std::vector<std::size_t> hypervolumeRemovalOrder(
             gone = static_cast<std::size_t>(std::ranges::min_element(bound) - bound.begin());
             computed = false;
             for(std::size_t j = 0; j < points.size(); ++j) {
-                if(not fresh[j] && bound[j] <= bound[gone] + tolerance) {
+                if(not fresh[j] && not is_protected[j] && bound[j] <= bound[gone] + tolerance) {
                     bound[j] = exclusiveHypervolume(points, j, reference);
                     fresh[j] = computed = true;
                 }
@@ -775,21 +787,63 @@ std::vector<std::size_t> hypervolumeRemovalOrder(
         left.erase(left.begin() + at);
         points.erase(points.begin() + at);
         bound.erase(bound.begin() + at);
+        is_protected.erase(is_protected.begin() + at);
     }
     return order;
 }
 
 /**
+ * @brief The best member of each criterion, in the order of the criteria: the member with the smallest value
+ * of it; of several the one that is best in the other criteria, compared one after the other, and of equal
+ * ones the last. A member that is the best of several criteria is named once. NaN counts as +infinity.
+ *
+ * @param points The criteria of the members, all minimized
+ * @return Their positions, at most one per criterion
+ */
+inline std::vector<std::size_t>
+bestOfEachCriterion(std::vector<std::vector<double>> const &points) {
+    std::vector<std::size_t> bests;
+    std::size_t const n_crit = points.empty() ? 0 : points.front().size();
+    for(std::size_t c = 0; c < n_crit; ++c) {
+        auto const at_least_as_good = [&points, c](std::size_t i, std::size_t j) {
+            auto const &a = points[i];
+            auto const &b = points[j];
+            if(auto const order = std::weak_order(
+                   std::isnan(a[c]) ? std::numeric_limits<double>::infinity() : a[c],
+                   std::isnan(b[c]) ? std::numeric_limits<double>::infinity() : b[c]
+               );
+               order != 0) {
+                return order < 0;
+            }
+            return not std::ranges::lexicographical_compare(b, a, Gem::Common::ASCENDING_NAN_LAST);
+        };
+        std::size_t best = 0;
+        for(std::size_t i = 1; i < points.size(); ++i) {
+            if(at_least_as_good(i, best)) {
+                best = i;
+            }
+        }
+        if(not std::ranges::contains(bests, best)) {
+            bests.push_back(best);
+        }
+    }
+    return bests;
+}
+
+/**
  * @brief The order in which a trim by hypervolume contribution removes the members of a set; the last
- * @p n_keep members of it are those that stay. A criterion that is not a finite number gives no defined
- * share: the members with a criterion of +infinity (or NaN) go first, then the finite members in
- * hypervolumeRemovalOrder(), which sees only them (scaled, scaleCriteria()), then the members with -infinity (and neither of
- * those); within each of the two non-finite groups the first goes first.
+ * @p n_keep members of it are those that stay. The best member of each criterion (bestOfEachCriterion())
+ * goes after all others, that of the first criterion last, so that a trim keeps them; one to fewer
+ * members than criteria keeps those of the first criteria. A criterion that is not a finite number gives no
+ * defined share: of the other members those with a criterion of +infinity (or NaN) go first, then the finite
+ * ones in hypervolumeRemovalOrder(), which sees only the finite members (scaled, scaleCriteria()), then
+ * those with -infinity (and neither of those); within each of the two non-finite groups the first goes
+ * first.
  *
  * @param members The set (non-owning pointers; all with the same number of results)
  * @param n_keep The number of members that are to stay
  * @param reference_per_removal false: the reference point is trimReference() of the finite members for
- *   the room the members with -infinity leave them, fixed before the first removal (a trim to
+ *   the room the others that stay leave them, fixed before the first removal (a trim to
  *   @p n_keep); true: before each removal, trimReference() of the finite members left for one fewer,
  *   as a trim by one member would choose it (the order of a whole set, @p n_keep is not read)
  * @return Positions in @p members, every one of them
@@ -799,50 +853,59 @@ inline std::vector<std::size_t> hypervolumeRemovalOrder(
     std::size_t n_keep,
     bool reference_per_removal
 ) {
-    std::vector<std::size_t> worst;
+    auto const points = minimizedCriteria(members);
+    std::vector<std::size_t> const protected_ones = bestOfEachCriterion(points);
+    std::vector<std::size_t> order; // begins with the worst
     std::vector<std::size_t> finite;
     std::vector<std::size_t> best;
     std::vector<std::vector<double>> finite_points;
-    for(auto const &[i, p] : Gem::Common::enumerate(minimizedCriteria(members))) {
-        auto const pos = static_cast<std::size_t>(i);
-        if(std::ranges::any_of(p, [](double f) {
-               return not(f <= std::numeric_limits<double>::max());
-           })) {
-            worst.push_back(pos);
-        }
-        else if(std::ranges::contains(p, -std::numeric_limits<double>::infinity())) {
-            best.push_back(pos);
-        }
-        else {
+    std::vector<bool> finite_protected;
+    std::size_t n_others = 0; // the protected ones and the best that are not finite
+    for(std::size_t pos = 0; pos < points.size(); ++pos) {
+        auto const &p = points[pos];
+        bool const stays = std::ranges::contains(protected_ones, pos);
+        bool const is_worst = std::ranges::any_of(p, [](double f) {
+            return not(f <= std::numeric_limits<double>::max());
+        });
+        bool const is_best = std::ranges::contains(p, -std::numeric_limits<double>::infinity());
+        if(not is_worst and not is_best) {
             finite.push_back(pos);
             finite_points.push_back(p);
+            finite_protected.push_back(stays);
+            continue;
+        }
+        n_others += stays or not is_worst ? 1 : 0;
+        if(not stays) {
+            (is_worst ? order : best).push_back(pos);
         }
     }
     scaleCriteria(finite_points);
     std::vector<std::size_t> finite_order;
     if(reference_per_removal) {
-        finite_order = hypervolumeRemovalOrder(finite_points, 0, [](auto const &left) {
-            return trimReference(left, left.size() - 1);
-        });
+        finite_order =
+            hypervolumeRemovalOrder(finite_points, finite_protected, 0, [](auto const &left) {
+                return trimReference(left, left.size() - 1);
+            });
     }
-    else if(std::size_t const room = n_keep - std::min(n_keep, best.size()); room < finite.size()) {
+    else if(std::size_t const room = n_keep - std::min(n_keep, n_others); room < finite.size()) {
         finite_order = hypervolumeRemovalOrder(
             finite_points,
+            finite_protected,
             room,
             [reference = trimReference(finite_points, room)](auto const &) { return reference; }
         );
     }
-    // The finite members that stay follow in their order
+    // The other finite members that stay follow in their order
     for(std::size_t i = 0; i < finite.size(); ++i) {
-        if(not std::ranges::contains(finite_order, i)) {
+        if(not finite_protected[i] and not std::ranges::contains(finite_order, i)) {
             finite_order.push_back(i);
         }
     }
-    std::vector<std::size_t> order = std::move(worst);
     std::ranges::transform(finite_order, std::back_inserter(order), [&finite](std::size_t i) {
         return finite[i];
     });
     std::ranges::copy(best, std::back_inserter(order));
+    std::ranges::copy(protected_ones | std::views::reverse, std::back_inserter(order));
     return order;
 }
 } /* namespace Detail */
@@ -853,9 +916,9 @@ inline std::vector<std::size_t> hypervolumeRemovalOrder(
  * the member whose exclusive share of the hypervolume is smallest, one at a time, and computing the
  * shares anew after each removal, as the selection of SMS-EMOA does (Beume, Naujoks, Emmerich,
  * "SMS-EMOA: Multiobjective selection based on dominated hypervolume", European Journal of Operational
- * Research 181(3), 2007). The reference point is fixed before the first removal (Detail::trimReference():
- * the worst value per criterion plus a margin that lets the ends of the front stay). Of members with
- * equal shares the first goes. Exact for every number of criteria (hypervolume()); only the shares that
+ * Research 181(3), 2007). The best member of each criterion always stays (Detail::bestOfEachCriterion());
+ * with @p n_keep below their number those of the first criteria do. The reference point is fixed before
+ * the first removal (Detail::trimReference()). Of members with equal shares the first goes. Exact for every number of criteria (hypervolume()); only the shares that
  * can decide a removal are computed anew (Detail::hypervolumeRemovalOrder()).
  *
  * A criterion that is not a finite number gives no defined share; the shares and the reference point

@@ -231,10 +231,10 @@ struct GEvolutionaryAlgorithmSettings : GParentChildSettings {
  * Both archives hold at most \c n_record_best_individuals entries (0: no limit). A larger global
  * archive is trimmed by hypervolume contribution: the individual with the smallest exclusive share of
  * the hypervolume goes, one at a time (OptimizationAlgorithms::trimByHypervolume(), as the selection
- * of SMS-EMOA), so the front keeps its extent and spreads evenly, for any number of criteria. The ends
- * of an even front stay; one that lies close to its neighbour may go, so that the archive need not hold
- * the best by the first criterion any more, which bestGlobalFitness() still names. A larger iteration
- * archive keeps the best by the first criterion. The individuals trimmed away are forgotten.
+ * of SMS-EMOA), so that the front is spread evenly, for any number of criteria. The best individual of each
+ * criterion always stays; with fewer entries than criteria those of the first criteria do. So the first
+ * entry, getBestGlobalIndividual(), has the fitness bestGlobalFitness(). A larger iteration archive
+ * keeps the best by the first criterion. The individuals trimmed away are forgotten.
  *
  * The best fitness an iteration reports (bestIterationFitness()) is that of the best of its front by the
  * first criterion. Under comma selection it may belong to a parent that was discarded and still stands

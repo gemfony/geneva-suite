@@ -71,7 +71,9 @@
             "0: no limit. How many \"best\" individuals are recorded in each iteration.",
             "Without a limit the global archive keeps every distinct individual",
             "offered to it, in the Pareto modes of the evolutionary algorithm the",
-            "non-dominated individuals of the whole run."
+            "non-dominated individuals of the whole run. With a limit it keeps the",
+            "best ones, in the Pareto modes the best of each criterion (with fewer",
+            "places than criteria those of the first) and an even spread between them."
         ],
         "default": 10,
         "value": 10

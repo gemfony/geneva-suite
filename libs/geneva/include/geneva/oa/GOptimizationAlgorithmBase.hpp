@@ -262,7 +262,9 @@ struct GOptimizationAlgorithmSettings {
                 "0: no limit. How many \"best\" individuals are recorded in each iteration.\n"
                 "Without a limit the global archive keeps every distinct individual\n"
                 "offered to it, in the Pareto modes of the evolutionary algorithm the\n"
-                "non-dominated individuals of the whole run."
+                "non-dominated individuals of the whole run. With a limit it keeps the\n"
+                "best ones, in the Pareto modes the best of each criterion (with fewer\n"
+                "places than criteria those of the first) and an even spread between them."
             ),
             settingGroup(
                 "checkpoint",

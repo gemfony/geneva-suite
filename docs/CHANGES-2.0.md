@@ -1710,6 +1710,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   the first criterion and no front. *Migration*: take `ea` with `sorting_mode` `MU_PLUS_NU_PARETO` or
   `MU_COMMA_NU_PARETO`. Every algorithm that optimizes the first of several criteria alone, `ea` in its other
   sorting modes included, says so in a warning at the start of its run; only `swarm` did.
+- **A full Pareto archive keeps the best individual of each criterion** (behaviour change): the trim removed the
+  individual with the smallest share of the hypervolume, which could be an end of the front that lies close to
+  its neighbour. `getBestGlobalIndividual()` is now always the best by the first criterion. With fewer places
+  than criteria the first criteria come first. The order in which an algorithm hands a front on follows the
+  same rule: in a chain an algorithm that takes only a few individuals starts from the bests of the criteria.
 - **The parameter-error estimate is an algorithm of its own: `errors` (`GErrorEstimation`).** It
   searches nothing: it takes the best individual of the algorithm before it in a chain (or of the
   start population), measures the curvature there through the process's consumer and gives the

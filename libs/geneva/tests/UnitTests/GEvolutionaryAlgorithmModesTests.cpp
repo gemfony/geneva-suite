@@ -489,8 +489,9 @@ TEST_CASE("ea Pareto modes still converge on a single-objective problem", "[ea][
     // On one criterion the Pareto sorting degenerates to sorting by that criterion, so both Pareto
     // modes must still select the better individuals and converge from the f = 5 * 4 = 20 start. A
     // red means that the Pareto selection keeps parents at random or keeps the worst. Measured over
-    // 30 single runs: plus mode median 2e-9, largest 2.0; comma mode median 3.5, largest 8.0. The
-    // bars are 0.1 (plus) and 10 (comma), each judged by the best of three runs with early out.
+    // 1500 single runs: plus mode median 1e-9, largest 10, 8 % at 0.1 or above; comma mode median 2.9,
+    // largest 11, 0.1 % at 10 or above. The bars are 0.1 (plus) and 10 (comma), each judged by the best
+    // of five runs with early out, which misses by chance in 1 of 300000.
     using OA::SortingMode;
     for(auto const &[mode, bar] :
         {std::pair{SortingMode::MU_PLUS_NU_PARETO, 0.1},
@@ -515,7 +516,7 @@ TEST_CASE("ea Pareto modes still converge on a single-objective problem", "[ea][
             return f;
         };
         double f = run();
-        for(int rerun = 1; rerun < 3 && f >= bar; ++rerun) {
+        for(int rerun = 1; rerun < 5 && f >= bar; ++rerun) {
             f = (std::min)(f, run());
         }
         CAPTURE(mode, f);
@@ -773,9 +774,9 @@ TEST_CASE(
     "[ea][oa][pareto]"
 ) {
     // It is the best, by the first criterion, of what the iterations reported, and each reports the best of
-    // the front it archives. So it is the fitness of the first entry of an archive without a limit, which
-    // holds the front of the whole run, also where a single parent is taken from the other end of the
-    // front. A trim to a limit may remove that entry, but leaves none that is better.
+    // the front it archives. So it is the fitness of the first entry of the archive, which holds the front
+    // of the whole run, also where a single parent is taken from the other end of the front. A trim to a
+    // limit keeps that entry.
     using OA::SortingMode;
     std::size_t const n_parents = GENERATE(1UZ, 4UZ);
     for(auto const mode : {SortingMode::MU_PLUS_NU_PARETO, SortingMode::MU_COMMA_NU_PARETO}) {
@@ -788,7 +789,8 @@ TEST_CASE(
             ea.settings().max_stall_iterations = 0;
             ea.settings().report_interval = 1;
             ea.settings().emit_termination_reason = false;
-            ea.settings().n_record_best_individuals = run % 2 == 0 ? 0 : 5;
+            ea.settings().n_record_best_individuals =
+                std::array{0UZ, 1UZ, 2UZ, 5UZ}.at(static_cast<std::size_t>(run) % 4);
             ea.settings().sorting_mode = mode;
             ea.registerMonitor(std::make_shared<GBestOfIterationMonitor>());
             ea.push_back(
@@ -802,9 +804,7 @@ TEST_CASE(
             double const record = ea.bestGlobalFitness().raw;
             CHECK(record == std::ranges::min(best_of_iteration));
             CAPTURE(mode, n_parents, run);
-            double const archived = ea.getBestGlobalIndividual<Genome::GGenome>()->rawFitness(0);
-            CHECK(archived >= record);
-            CHECK((archived == record or ea.settings().n_record_best_individuals != 0));
+            CHECK(ea.getBestGlobalIndividual<Genome::GGenome>()->rawFitness(0) == record);
         }
     }
 }
