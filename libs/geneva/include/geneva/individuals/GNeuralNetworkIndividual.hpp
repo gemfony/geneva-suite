@@ -229,7 +229,8 @@ public:
     void loadFromDisk(const std::string &network_data_file);
 
     /**
-     * @brief Adds a new training set to the collection, which owns it. Requires the network architecture to be defined already.
+     * @brief Adds a new training set to the collection, which owns it. Requires the network
+     * architecture to be defined already.
      */
     void addTrainingSet(std::unique_ptr<TrainingSet> t_s, const std::size_t &pos);
     /**

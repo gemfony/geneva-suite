@@ -647,25 +647,6 @@ public:
     }
 
     /**
-     * @brief Appends an independent deep clone of a shared_ptr-held object (UniquePtrStorage only).
-     *
-     * A container that owns its elements by unique_ptr cannot share an object with a
-     * std::shared_ptr, so it stores a clone of the object, of its dynamic type; the shared_ptr is
-     * only read, and later changes through it do not reach the container. Pushing a
-     * std::unique_ptr (moved in) stores the object itself, without a clone.
-     *
-     * @tparam U The (derived-of-ValueType) pointee type of the supplied shared_ptr.
-     * @param item A shared_ptr to a (derived-of-ValueType) object to clone into the container.
-     */
-    template <typename U>
-        requires (
-            std::same_as<StoredType, std::unique_ptr<ValueType>> && std::derived_from<U, ValueType>
-        )
-    void push_back(const std::shared_ptr<U> &item) {
-        data_cnt_.push_back(item->template clone<ValueType>());
-    }
-
-    /**
      * @brief Constructs an element in-place at the back of the container.
      *
      * Only available for ValueStorage (emplace_back on shared_ptr would require
@@ -820,18 +801,15 @@ public:
      *
      * Compares via operator== on the pointed-to objects, not on pointer identity. Only elements
      * whose dynamic type is @p item_type or derives from it can match; empty slots match nothing.
-     * A null pointer in @p item is not accepted.
      *
      * @tparam item_type A type derived from or equal to ValueType.
-     * @param item A shared_ptr to the reference value.
+     * @param item The value to look for.
      * @return The number of matching elements.
-     * @throws GException when @p item is null.
      * @note Only available for pointer storage (SharedPtrStorage / UniquePtrStorage).
      */
     template <typename item_type>
         requires (!std::same_as<StoredType, ValueType> && std::derived_from<item_type, ValueType>)
-    [[nodiscard]] size_type count(const std::shared_ptr<item_type> &item) const {
-        checkThat(item != nullptr, "Tried to count with an empty smart pointer.");
+    [[nodiscard]] size_type count(const item_type &item) const {
         return Gem::Common::narrow<size_type>(std::ranges::count_if(data_cnt_, equalTo_(item)));
     }
 
@@ -842,15 +820,13 @@ public:
      * Matching follows count(): only elements of @p item_type (or derived from it) can match.
      *
      * @tparam item_type A type derived from or equal to ValueType.
-     * @param item A shared_ptr to the reference value.
+     * @param item The value to look for.
      * @return A const_iterator to the found element, or end() if not found.
-     * @throws GException when @p item is null.
      * @note Only available for pointer storage (SharedPtrStorage / UniquePtrStorage).
      */
     template <typename item_type>
         requires (!std::same_as<StoredType, ValueType> && std::derived_from<item_type, ValueType>)
-    [[nodiscard]] const_iterator find(const std::shared_ptr<item_type> &item) const {
-        checkThat(item != nullptr, "Tried to find an empty smart pointer.");
+    [[nodiscard]] const_iterator find(const item_type &item) const {
         return std::ranges::find_if(data_cnt_, equalTo_(item));
     }
 
@@ -1096,17 +1072,16 @@ public:
     // ------------------------------------------------------------------
 
     /**
-     * @brief Clones the element at index @p pos and returns it as a shared_ptr
-     *        to @p target_type.
+     * @brief Clones the element at index @p pos and returns it as a @p target_type.
      *
      * @tparam target_type The desired result type (must be derived from ValueType).
      * @param pos The zero-based index.
-     * @return A shared_ptr<target_type> owning an independent clone.
+     * @return An independent clone, owned by the caller.
      * @throws std::out_of_range when @p pos >= size().
      * @note Only available for pointer storage (SharedPtrStorage / UniquePtrStorage).
      */
     template <typename target_type = ValueType>
-    [[nodiscard]] std::shared_ptr<target_type> clone_at(std::size_t pos) const
+    [[nodiscard]] std::unique_ptr<target_type> clone_at(std::size_t pos) const
         requires (!std::same_as<StoredType, ValueType>)
     {
         return data_cnt_.at(pos)->template clone<target_type>();
@@ -1319,17 +1294,17 @@ protected:
 private:
     /**
      * @brief The predicate of count() and find(): a stored element of @p item_type whose value
-     *        equals the one @p item points to.
+     *        equals @p item.
      *
      * @tparam item_type The type the stored elements are cast to before the comparison.
-     * @param item A non-null shared_ptr to the reference value; it must outlive the predicate.
+     * @param item The value to look for; it must outlive the predicate.
      * @return A predicate over a stored handle.
      */
     template <typename item_type>
-    [[nodiscard]] static auto equalTo_(const std::shared_ptr<item_type> &item) {
+    [[nodiscard]] static auto equalTo_(const item_type &item) {
         return [&item](const StoredType &cont_item) -> bool {
             auto const *const cast = dynamic_cast<const item_type *>(cont_item.get());
-            return cast != nullptr && (*item == *cast);
+            return cast != nullptr && (item == *cast);
         };
     }
 };

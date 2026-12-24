@@ -70,8 +70,9 @@ struct GStreamInfo {
  * the order they were appended; close() once, at the end of the stream -- only if open() was
  * called, and then also when open() threw (a sink must tolerate that); after such a failure the
  * stream takes no further row, and the sinks after the failed one are neither opened nor closed.
- * A sink belongs to its one stream, which owns it, and therefore needs no lock of its own. It reports a failure by throwing; the stream
- * passes the exception on to the caller of append() or close().
+ * A sink belongs to its one stream, which owns it, and therefore needs no lock of its own. It
+ * reports a failure by throwing; the stream passes the exception on to the caller of append() or
+ * close().
  *
  * The framework ships GCsvSink, GJsonLinesSink and GTextSink. Another library or a program may add its own.
  */

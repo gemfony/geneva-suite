@@ -2452,6 +2452,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `GParentChildAlgorithm::parentIndividual<T>(i)` (it did not compile when called) | `individualAs<T>(i)` with `i < nParents()`: the parents are the first individuals |
   | `attachViewTo(std::vector<std::shared_ptr<D>> &)`, `filteredView<D>()` with `std::shared_ptr<D>` elements; for a container that owns by `std::unique_ptr` they owned nothing and dangled once it was gone | `attachViewTo(std::vector<D *> &)`, `filteredView<D>()` with `D *` elements (`const D *` for a const container); the container keeps the elements, whichever storage it has |
   | `Gem::Common::nonOwningShared(p)` | gone: pass `*p` or `p.get()` to a function that only looks at the object |
+  | `sharedPtrToString(ptr, mode)`, `sharedPtrFromString<T>(text, mode)` returning a `std::shared_ptr<T>` | `objectToString(object, mode)`, `objectFromString<T>(text, mode)` returning a `std::unique_ptr<T>`; the text is the same |
+  | `a.load(ptr)` with a `std::shared_ptr` or `std::unique_ptr` | `a.load(*ptr)` |
+  | the containers' `count(ptr)`, `find(ptr)` with a `std::shared_ptr` | `count(object)`, `find(object)` |
+  | the containers' `clone_at(i)` returning a `std::shared_ptr` | returns a `std::unique_ptr` |
+  | `push_back(ptr)` of a container that owns by `std::unique_ptr`, with a `std::shared_ptr` (it stored a clone) | `push_back(ptr->clone())` |
 - **First contact: a problem's name is written once** (source-breaking where a name below is gone):
 
   | Before | Now |

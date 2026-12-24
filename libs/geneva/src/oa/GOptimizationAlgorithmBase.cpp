@@ -247,7 +247,8 @@ namespace {
  * version and the commit are not compared: a checkpoint of another commit loads when its format
  * fits, and a message about one that does not load names both Genevas (readCheckpointFile()).
  *
- * @tparam algorithm_ptr_type A non-owning shared_ptr when saving, a unique_ptr when loading
+ * @tparam algorithm_ptr_type The pointer to the algorithm: one that borrows it when saving (its deleter
+ * does nothing), a std::unique_ptr that owns it when loading
  */
 template <typename algorithm_ptr_type>
 struct GCheckpointFile {
@@ -1743,7 +1744,7 @@ bool GOptimizationAlgorithmBase::haltMidIteration_(
                    << GEM_LOGGING;
         const std::uint32_t interrupted = iteration_;
         broken_off = std::exchange(population_, {});
-        this->load(before_iteration);
+        this->load(*before_iteration);
         iteration_ = interrupted; // one past the last iteration that ran
         halted_ = true;
         return false;
@@ -2063,16 +2064,17 @@ void GOptimizationAlgorithmBase::retainIntegrableLateReturns(
  * @param output_file The path of the file the checkpoint is written to
  */
 void GOptimizationAlgorithmBase::saveCheckpoint(std::filesystem::path const &output_file) const {
-    // Non-owning, as in GCommonInterfaceT::toStream(): the archive must not delete *this; saving
-    // never mutates, so the const_cast is safe
-    GCheckpointFile<std::shared_ptr<GOptimizationAlgorithmBase>> const cp{
+    // Borrowed, as in Gem::Common::objectToString(): the pointer must not delete *this
+    auto const nothing = [](GOptimizationAlgorithmBase *) { /* borrowed: nothing to delete */ };
+    using borrowed_ptr = std::unique_ptr<GOptimizationAlgorithmBase, decltype(nothing)>;
+    GCheckpointFile<borrowed_ptr> const cp{
         .mnemonic = this->algorithmMnemonic(),
         .geneva_version = GEM_VERSION_STRING,
         .geneva_commit = std::string(Gem::Common::gemCommit()),
-        .algorithm = std::shared_ptr<GOptimizationAlgorithmBase>(
-            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): saving never mutates, see above
+        .algorithm = borrowed_ptr(
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): saving never mutates
             const_cast<GOptimizationAlgorithmBase *>(this),
-            [](GOptimizationAlgorithmBase *) { /* nothing: not owned */ }
+            nothing
         ),
         .read_algorithm_of = {}
     };

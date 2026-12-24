@@ -532,8 +532,8 @@ public:
     static constexpr std::string_view class_name = "GOptimizationAlgorithmBase";
 
     // The private split-serialization member load(archive_type&, unsigned) below
-    // name-hides the public load(const&) / load(shared_ptr<>) inherited from
-    // Gem::Common::GCommonInterfaceT<GOptimizationAlgorithmBase>. Re-expose them so callers (and
+    // name-hides the public load(const T &) inherited from
+    // Gem::Common::GCommonInterfaceT<GOptimizationAlgorithmBase>. Re-expose it so callers (and
     // the standard unit tests) can load one GOptimizationAlgorithmBase from another.
     using Gem::Common::GCommonInterfaceT<GOptimizationAlgorithmBase>::load;
 

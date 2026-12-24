@@ -71,7 +71,7 @@ std::shared_ptr<GGenome> individualFromText(const std::string &text, const std::
     std::shared_ptr<GGenome> individual;
     try {
         individual =
-            Gem::Common::sharedPtrFromString<GGenome>(text, Gem::Common::SerializationMode::JSON);
+            Gem::Common::objectFromString<GGenome>(text, Gem::Common::SerializationMode::JSON);
     }
     //! [common-raise]
     catch(...) {

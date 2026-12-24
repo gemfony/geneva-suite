@@ -786,7 +786,7 @@ void GSwarmAlgorithm::sortNeighborhoodsAndUpdateBests(MaxMode mode) {
                    neighborhood_bests_cnt_.at(n)->transformedFitness(0),
                    mode
                )) {
-                neighborhood_bests_cnt_.at(n)->load((*(population().begin() + first_counter)));
+                neighborhood_bests_cnt_.at(n)->load(**(population().begin() + first_counter));
             }
         }
         // Clone and load copy the particle's OA scratch; the stored best keeps none (nor, through it, the
@@ -832,7 +832,7 @@ void GSwarmAlgorithm::updateGlobalBest(MaxMode mode) {
                global_best_ptr_->transformedFitness(0),
                mode
            )) {
-            global_best_ptr_->load(neighborhood_bests_cnt_.at(best_local_id));
+            global_best_ptr_->load(*neighborhood_bests_cnt_.at(best_local_id));
         }
     }
 }

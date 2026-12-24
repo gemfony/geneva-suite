@@ -287,7 +287,7 @@ void GNelderMead::applyNelderMeadDecision() {
             minOnlyTransformedFitness((*population().at(trialPos(s, NM_OUTSIDE_CONTRACT))));
 
         const auto accept_trial_into_worst = [&](std::size_t trial_slot) {
-            population().at(vertexPos(s, w))->load(population().at(trialPos(s, trial_slot)));
+            population().at(vertexPos(s, w))->load(*population().at(trialPos(s, trial_slot)));
             markVertexBorn(s, w);
         };
 

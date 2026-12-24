@@ -542,7 +542,7 @@ std::vector<ContentWriter> contentWriters() {
          [](GGenome &p) { evaluatedOther()->cannibalize(p); },
          true},
         {"absorbGenomeFrom", [](GGenome &p) { p.absorbGenomeFrom(*evaluatedOther()); }},
-        {"load", [](GGenome &p) { p.load(evaluatedOther()); }},
+        {"load", [](GGenome &p) { p.load(*evaluatedOther()); }},
         {"loadContentFrom",
          [](GGenome &p) { static_cast<void>(p.loadContentFrom(*evaluatedOther())); }},
         {"fromString", [](GGenome &p) { p.fromString(evaluatedOther()->toString(BIN), BIN); }},

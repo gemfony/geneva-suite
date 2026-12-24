@@ -562,8 +562,7 @@ TEST_CASE(
     testCopyConstruction<GDerived>(gep);
     testCloneToCategoryRoot<GDerived>(gep);
     testCloneToTarget<GDerived>(gep);
-    testLoadThroughPointer<GDerived>(gep);
-    testLoadThroughReference<GDerived>(gep);
+    testLoad<GDerived>(gep);
     testCopyAssignment<GRoot>(gep);
     for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         testOwnRoundTrip<GDerived>(gep, mode);
@@ -614,17 +613,10 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "A load_() that forgets a member fails the load test through a pointer",
+    "A load_() that forgets a member fails the load test",
     "[common][standard-tests][!shouldfail]"
 ) {
-    testLoadThroughPointer<GForgetsOnLoad>(QUIET_PRINTER);
-}
-
-TEST_CASE(
-    "A load_() that forgets a member fails the load test through a reference",
-    "[common][standard-tests][!shouldfail]"
-) {
-    testLoadThroughReference<GForgetsOnLoad>(QUIET_PRINTER);
+    testLoad<GForgetsOnLoad>(QUIET_PRINTER);
 }
 
 TEST_CASE(
@@ -678,6 +670,6 @@ TEST_CASE(
     testOwnRoundTrip<GForgetsOnAssignment>(QUIET_PRINTER, SerializationMode::JSON);
     testCopyAssignment<GForgetsOnCopy>(QUIET_PRINTER);
     testCloneToTarget<GForgetsOnLoad>(QUIET_PRINTER);
-    testLoadThroughPointer<GForgetsOnSerialization>(QUIET_PRINTER);
+    testLoad<GForgetsOnSerialization>(QUIET_PRINTER);
     checkMisuse<GForgetsOnLoad>();
 }

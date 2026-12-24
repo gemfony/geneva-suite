@@ -355,7 +355,7 @@ void GConjugateGradientDescent::updateChildParameters() {
                 const std::size_t child_pos = probePosition_(i, j) + probe;
 
                 // Load the current "parent" into the "child"
-                population().at(child_pos)->load(population().at(i));
+                population().at(child_pos)->load(*population().at(i));
 
                 parm_vec[j] = std::clamp(
                     orig_parm_val + probeStep_(orig_parm_val, limits[j], probe),

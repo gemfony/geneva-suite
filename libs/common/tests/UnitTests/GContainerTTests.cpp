@@ -1115,32 +1115,16 @@ TEST_CASE(
         c.push_back_noclone(a);
         c.push_back_noclone(b);
         c.push_back_noclone(d);
-        auto const ref = std::make_shared<TestBase>(5);
-        CHECK(c.count<TestBase>(ref) == 2u);
+        CHECK(c.count(TestBase(5)) == 2u);
     }
 
     SECTION("find — value comparison") {
         GConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(1));
         c.push_back_noclone(std::make_shared<TestBase>(2));
-        auto const ref = std::make_shared<TestBase>(2);
-        auto it = c.find<TestBase>(ref);
+        auto it = c.find(TestBase(2));
         REQUIRE(it != c.end());
         CHECK((*it)->val == 2);
-    }
-
-    SECTION("count — null pointer throws") {
-        GConcretePtrVec c;
-        c.push_back_noclone(std::make_shared<TestBase>(1));
-        std::shared_ptr<TestBase> const null;
-        CHECK_THROWS_AS(c.count<TestBase>(null), Gem::Common::GException);
-    }
-
-    SECTION("find — null pointer throws") {
-        GConcretePtrVec c;
-        c.push_back_noclone(std::make_shared<TestBase>(1));
-        std::shared_ptr<TestBase> const null;
-        CHECK_THROWS_AS(c.find<TestBase>(null), Gem::Common::GException);
     }
 
     SECTION("crossOver — equal length") {
@@ -2123,8 +2107,8 @@ struct ValuePolicyCase {
 
 struct SharedPolicyCase {
     using container_type = GConcretePtrVec;
-    static std::shared_ptr<TestBase> item(int v) {
-        return std::make_shared<TestBase>(v);
+    static TestBase item(int v) {
+        return TestBase(v);
     }
     static void add(container_type &c, int v) {
         c.push_back(std::make_shared<TestBase>(v));
@@ -2133,8 +2117,8 @@ struct SharedPolicyCase {
 
 struct UniquePolicyCase {
     using container_type = GConcreteUniquePtrVec;
-    static std::shared_ptr<TestBase> item(int v) {
-        return std::make_shared<TestBase>(v);
+    static TestBase item(int v) {
+        return TestBase(v);
     }
     static void add(container_type &c, int v) {
         c.push_back(std::make_unique<TestBase>(v));
@@ -2171,10 +2155,7 @@ TEMPLATE_TEST_CASE(
         CHECK(c.count(TestType::item(2)) == 2);
         CHECK(c.find(TestType::item(4)) == c.cend());
         // A search value of a derived type matches only elements of that type
-        CHECK(c.count(std::make_shared<TestDerived>(2, 0)) == 0);
-        // An empty search value is refused
-        CHECK_THROWS_AS(c.count(std::shared_ptr<TestBase>{}), Gem::Common::GException);
-        CHECK_THROWS_AS(c.find(std::shared_ptr<TestBase>{}), Gem::Common::GException);
+        CHECK(c.count(TestDerived(2, 0)) == 0);
     }
 }
 
@@ -2210,28 +2191,6 @@ TEST_CASE(
         unique_to
     );
     CHECK(unique_to.empty());
-}
-
-/******************************************************************************/
-// push_back(shared_ptr) of the unique storage is a normal overload: it appends an independent deep
-// clone of the object, of its dynamic type, and leaves the shared object alone.
-TEST_CASE(
-    "GContainerT: push_back of a shared_ptr into unique storage appends an independent clone",
-    "[GContainerT][ptr][unique]"
-) {
-    GConcreteUniquePtrVec v;
-    std::shared_ptr<TestBase> const shared = std::make_shared<TestDerived>(4, 5);
-    v.push_back(shared);
-    REQUIRE(v.size() == 1);
-    auto *stored = dynamic_cast<TestDerived *>(v[0].get());
-    REQUIRE(stored != nullptr); // the dynamic type, not a slice
-    CHECK(stored->val == 4);
-    CHECK(stored->derived_val == 5);
-    CHECK(stored != shared.get());  // a clone, not the shared object
-    CHECK(shared.use_count() == 1); // nothing kept a reference
-
-    shared->val = 99; // a later change through the shared_ptr does not reach the container
-    CHECK(v[0]->val == 4);
 }
 
 /******************************************************************************/

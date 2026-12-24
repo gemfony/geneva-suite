@@ -896,7 +896,7 @@ void GType::sortMetropolisMode() {
         // infinities would be NaN
         if(f_child <= f_parent or this->uniform_real_distribution_(this->gr_) <
                                       std::exp(-(f_child - f_parent) / metropolis_t_)) {
-            population().at(i)->load(population().at(settings_.n_parents + i));
+            population().at(i)->load(*population().at(settings_.n_parents + i));
         }
     }
 

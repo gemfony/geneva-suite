@@ -115,7 +115,7 @@ TEST_CASE("GTestIndividual1: every adaption changes the object", "[geneva][indiv
     for(std::size_t i = 0; i < n_tests; i++) {
         CHECK_NOTHROW(adapter.adapt(*p_test));
         CHECK(*p_test != *p_test_old);
-        CHECK_NOTHROW(p_test_old->load(p_test));
+        CHECK_NOTHROW(p_test_old->load(*p_test));
     }
 }
 

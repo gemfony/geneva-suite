@@ -224,11 +224,10 @@ void testCopiesEvaluateAlike(GIndividualCheckSettings<T> const &settings) {
     copies.push_back(clone);
     how.emplace_back("a clone");
     for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
-        std::shared_ptr<Genome::GGenome> const as_root = original;
         std::shared_ptr<Genome::GGenome> restored;
         REQUIRE_NOTHROW(
-            restored = Gem::Common::sharedPtrFromString<Genome::GGenome>(
-                Gem::Common::sharedPtrToString(as_root, mode),
+            restored = Gem::Common::objectFromString<Genome::GGenome>(
+                Gem::Common::objectToString<Genome::GGenome>(*original, mode),
                 mode
             )
         );
@@ -251,11 +250,10 @@ void testCopiesEvaluateAlike(GIndividualCheckSettings<T> const &settings) {
 
     for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         INFO("An evaluated candidate sent through the archive " << Gem::Common::enumName(mode));
-        std::shared_ptr<Genome::GGenome> const as_root = original;
         std::shared_ptr<Genome::GGenome> restored;
         REQUIRE_NOTHROW(
-            restored = Gem::Common::sharedPtrFromString<Genome::GGenome>(
-                Gem::Common::sharedPtrToString(as_root, mode),
+            restored = Gem::Common::objectFromString<Genome::GGenome>(
+                Gem::Common::objectToString<Genome::GGenome>(*original, mode),
                 mode
             )
         );

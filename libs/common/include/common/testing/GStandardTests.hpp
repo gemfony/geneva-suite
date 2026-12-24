@@ -461,19 +461,9 @@ void testCloneToTarget(GEqualityPrinter const &gep) {
     CHECK(usesAgree(*clone, *original));
 }
 
-/** @brief Loading through a std::shared_ptr gives an equal object. @param gep The comparator */
+/** @brief Loading gives an equal object. @param gep The comparator */
 template <typename T>
-void testLoadThroughPointer(GEqualityPrinter const &gep) {
-    std::shared_ptr<T> const original = makeChangedForTest<T>();
-    std::shared_ptr<T> const loaded = makeUsedTarget<T>();
-    REQUIRE_NOTHROW(loaded->load(original));
-    checkCopyOf(gep, loaded, original);
-    CHECK(usesAgree(*loaded, *original));
-}
-
-/** @brief Loading through a reference gives an equal object. @param gep The comparator */
-template <typename T>
-void testLoadThroughReference(GEqualityPrinter const &gep) {
+void testLoad(GEqualityPrinter const &gep) {
     std::shared_ptr<T> const original = makeChangedForTest<T>();
     std::shared_ptr<T> const loaded = makeUsedTarget<T>();
     REQUIRE_NOTHROW(loaded->load(*original));
@@ -550,9 +540,8 @@ void testHelperRoundTrip(GEqualityPrinter const &gep, Gem::Common::Serialization
         return;
     }
     CHECK(not gep.isEqual(*original, *fresh));
-    std::string const serialized_object = Gem::Common::sharedPtrToString(original, mode);
-    std::shared_ptr<T> const restored =
-        Gem::Common::sharedPtrFromString<T>(serialized_object, mode);
+    std::string const serialized_object = Gem::Common::objectToString(*original, mode);
+    std::shared_ptr<T> const restored = Gem::Common::objectFromString<T>(serialized_object, mode);
     REQUIRE(restored);
     CHECK(gep.isSimilar(*original, *restored));
     CHECK(usesAgree(*restored, *original));
@@ -562,11 +551,11 @@ void testHelperRoundTrip(GEqualityPrinter const &gep, Gem::Common::Serialization
 /**
  * @brief The standard tests that every reflective value type should pass.
  *
- * Construction, copy construction, cloning (to the category root and to T), loading (through a pointer
- * and a reference), copy assignment and (de-)serialization round-trips in both modes (BINARY,
- * JSON), through the object's own functions and through the Gem::Common helpers. The round-trips
- * run only when the object could be changed (see ModifiableForTest). After each step the copy is used
- * and must give what its original gives, where the type allows it (see UsableForTest).
+ * Construction, copy construction, cloning (to the category root and to T), loading, copy
+ * assignment and (de-)serialization round-trips in both modes (BINARY, JSON), through the
+ * object's own functions and through the Gem::Common helpers. The round-trips run only when the
+ * object could be changed (see ModifiableForTest). After each step the copy is used and must give what
+ * its original gives, where the type allows it (see UsableForTest).
  *
  * @tparam T The tested type
  */
@@ -579,8 +568,7 @@ void checkRoundTrips() {
     testCopyConstruction<T>(gep);
     testCloneToCategoryRoot<T>(gep);
     testCloneToTarget<T>(gep);
-    testLoadThroughPointer<T>(gep);
-    testLoadThroughReference<T>(gep);
+    testLoad<T>(gep);
     testCopyAssignment<T>(gep);
 
     for(auto const mode :
@@ -603,7 +591,7 @@ void checkMisuse() {
 
     std::shared_ptr<T> const t_ptr = makeTestObject<T>();
     REQUIRE(t_ptr);
-    CHECK_THROWS_AS(t_ptr->load(t_ptr), GException);
+    CHECK_THROWS_AS(t_ptr->load(*t_ptr), GException);
 }
 
 /******************************************************************************/

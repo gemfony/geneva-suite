@@ -215,7 +215,7 @@ void GParentChildAlgorithm::fillChildren_(const std::vector<Origin> &origins) {
     tp_ptr_->for_each_or_rethrow(std::span<const Origin>(origins), [&](const Origin &origin) {
         const auto child_idx = n_parents + static_cast<std::size_t>(&origin - origins.data());
         std::unique_ptr<Genome::GGenome> &child = population()[child_idx];
-        child->load(population()[origin.parent]);
+        child->load(*population()[origin.parent]);
         auto &traits = child->template personalityTraits<GParentChildPersonalityTraits>();
         if(origin.combiner) {
             child->crossOverInPlace(*population()[*origin.combiner]);

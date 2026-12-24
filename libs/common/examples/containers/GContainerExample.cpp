@@ -169,7 +169,7 @@ int main() {
     std::vector<GCircle *> circles;
     drawing.attachViewTo(circles);
     std::cout << "The drawing holds " << circles.size() << " circles" << '\n';
-    std::shared_ptr<GCircle> const clone = drawing.clone_at<GCircle>(1);
+    std::unique_ptr<GCircle> const clone = drawing.clone_at<GCircle>(1);
     clone->radius = 10.;
     std::cout << "A clone of the second circle has the radius " << clone->radius
               << ", the circle in the drawing "

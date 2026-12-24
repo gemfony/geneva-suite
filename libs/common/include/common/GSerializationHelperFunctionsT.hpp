@@ -62,7 +62,7 @@ namespace Detail {
 
 /******************************************************************************/
 /**
- * The one name under which sharedPtrToString() and the object streams of GCommonInterfaceT
+ * The one name under which objectToString() and the object streams of GCommonInterfaceT
  * (toString(), toStream(), toFile()) store an object, so that both write the same text.
  */
 inline constexpr char const *OBJECT_STRING_TAG = "object";
@@ -220,41 +220,51 @@ void archiveFromFile(
 
 /******************************************************************************/
 /**
- * Converts a shared_ptr<T> into its string representation using one of the GArchive (Weft) codecs.
- * T must be GArchive-serializable and (as a polymorphic root) registered via GEM_REGISTER_ARCHIVABLE.
- * The string is the one GCommonInterfaceT::toString() writes for the same object, and
- * GCommonInterfaceT::fromString() reads it.
+ * Converts an object into its string representation using one of the GArchive (Weft) codecs.
+ * T must be GArchive-serializable and (as a polymorphic root) registered via GEM_REGISTER_ARCHIVABLE;
+ * the string then holds the dynamic type of the object with it. The string is the one
+ * GCommonInterfaceT::toString() writes, and GCommonInterfaceT::fromString() reads it.
  *
- * @param gt_ptr A shared_ptr to the object to be serialized
+ * @tparam T The type of the object, or a base class it is serialized through; no pointer
+ * @param object The object to be serialized
  * @param ser_mod The corresponding serialization mode (BINARY or JSON)
- * @return A string representation of gt_ptr
+ * @return A string representation of the object
  * @throws GException for a serialization mode that is not one of the two
  */
 template <typename T>
-std::string
-sharedPtrToString(std::shared_ptr<T> const &gt_ptr, const Gem::Common::SerializationMode &ser_mod) {
-    return archiveToString(Detail::OBJECT_STRING_TAG, gt_ptr, ser_mod);
+    requires (not requires(const T &object) { *object; })
+std::string objectToString(const T &object, const Gem::Common::SerializationMode &ser_mod) {
+    // The archive writes an object with its dynamic type through a smart pointer; this one only
+    // borrows the object
+    const auto nothing = [](T *) { /* borrowed: nothing to delete */ };
+    const std::unique_ptr<T, decltype(nothing)> borrowed(
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): saving never mutates
+        const_cast<T *>(&object),
+        nothing
+    );
+    return archiveToString(Detail::OBJECT_STRING_TAG, borrowed, ser_mod);
 }
 
 /******************************************************************************/
 /**
- * Loads a shared_ptr<T> from its string representation using one of the GArchive (Weft) codecs.
+ * Creates an object from its string representation using one of the GArchive (Weft) codecs.
  * T must be GArchive-serializable and (as a polymorphic root) registered via GEM_REGISTER_ARCHIVABLE.
- * It reads the strings of sharedPtrToString() and of GCommonInterfaceT::toString() alike.
+ * It reads the strings of objectToString() and of GCommonInterfaceT::toString() alike.
  *
  * @param gt_string A string representation of the object to be restored
  * @param ser_mod The corresponding serialization mode (BINARY or JSON)
- * @return A shared_ptr to the restored object (empty if the string holds an empty pointer)
+ * @return The restored object, owned by the caller (empty if the string is the archive of an empty
+ *         pointer)
  * @throws Gem::Weft::GWeftException (or another std::exception from the object's serialize()) if
- *         the string cannot be decoded; the error reaches the caller unchanged, as with sharedPtrToString()
+ *         the string cannot be decoded; the error reaches the caller unchanged, as with objectToString()
  * @throws GException for a serialization mode that is not one of the two
  */
 template <typename T>
-std::shared_ptr<T>
-sharedPtrFromString(const std::string &gt_string, const Gem::Common::SerializationMode &ser_mod) {
-    std::shared_ptr<T> gt_ptr;
-    archiveFromString(Detail::OBJECT_STRING_TAG, gt_ptr, gt_string, ser_mod);
-    return gt_ptr;
+std::unique_ptr<T>
+objectFromString(const std::string &gt_string, const Gem::Common::SerializationMode &ser_mod) {
+    std::unique_ptr<T> object;
+    archiveFromString(Detail::OBJECT_STRING_TAG, object, gt_string, ser_mod);
+    return object;
 }
 
 /******************************************************************************/
