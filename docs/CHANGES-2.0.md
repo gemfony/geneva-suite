@@ -2531,7 +2531,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   short is not scored. The in-process umbrella's sub-EA stops
   as its own configuration file says; the key `iteration_threshold` of
   `GMetaOptimizerIndividual.json` (and `setIterationThreshold()` / `getIterationThreshold()`) is
-  removed: the length of a sub-run is the sub-EA's `max_iterations` alone.
+  removed: the length of a sub-run is the sub-EA's `max_iterations` alone. The solver calls of a sub-run
+  are those it made (behaviour change): the number was computed with one iteration too many, which made
+  configurations with many children look dearer than they are.
 - **The meta-optimizer's process mode**: `GMetaOptimizerProgramIndividual` (object library of the
   same name; example meta-optimizer with `--tune_program`) runs a finished program per
   sub-optimization with configuration files generated from a tuning description, and reads the
