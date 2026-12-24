@@ -507,7 +507,6 @@ private:
             Gem::Common::setSettingValue(sub_ea->settings(), key, value);
         }
         std::size_t const pop_size = sub_ea->settings().population_size;
-        std::size_t const n_parents = sub_ea->settings().n_parents;
         for(std::size_t ind = 0; ind < pop_size; ind++) {
             sub_ea->push_back(individuals.get());
         }
@@ -531,12 +530,8 @@ private:
         }
 
         auto const best_individual = sub_ea->getBestGlobalIndividual<Genome::GGenome>();
-        auto const iterations = static_cast<double>(sub_ea->iteration() + 1);
-        measurements.solver_calls.push_back(
-            (iterations * static_cast<double>(pop_size - n_parents)) +
-            static_cast<double>(n_parents)
-        );
-        measurements.iterations.push_back(iterations);
+        measurements.solver_calls.push_back(static_cast<double>(sub_ea->nEvaluations()));
+        measurements.iterations.push_back(static_cast<double>(sub_ea->iteration()));
         // The transformed fitness avoids MAX_DOUBLE
         measurements.best_evaluations.push_back(best_individual->transformedFitness(0));
     }

@@ -380,7 +380,7 @@ TEST_CASE(
         using S = OA::GAntColonyOptimizationSettings;
         refused(S{}, [](S &s) { s.archive_size = 1; }, "archive_size is 1; it must be at least 2");
         refused(S{}, [](S &s) { s.n_ants = 0; }, "n_ants is 0; it must be at least 1");
-        refused(S{}, [](S &s) { s.q = 0.; }, "q is 0; it must be > 0");
+        refused(S{}, [](S &s) { s.q = 0.; }, "q is 0; it must be at least 1e-150");
         refused(S{}, [](S &s) { s.q = 1e-165; }, "q is 1e-165; it must be at least 1e-150");
         refused(S{}, [](S &s) { s.xi = -1.; }, "xi is -1; it must be > 0");
     }

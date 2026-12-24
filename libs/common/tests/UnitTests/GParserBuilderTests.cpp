@@ -192,6 +192,29 @@ TEST_CASE(
     std::filesystem::remove(cfg);
 }
 
+TEST_CASE("GParserBuilder: a list of bool round-trips", "[common][parser-builder]") {
+    // Guards against a list of bool that is written as the texts "1" and "0" and refused when it is
+    // read. An element of a std::vector<bool> is a proxy object in libc++ also where the vector is
+    // const; only a build with libc++ can turn this red.
+    auto const cfg = scratchPath("rt_bools.json");
+    std::filesystem::remove(cfg);
+    std::vector<bool> const defaults{true, false};
+    {
+        GParserBuilder gpb;
+        std::vector<bool> flags;
+        gpb.registerFileParameter<bool>("flags", flags, defaults);
+        gpb.writeConfigFile(cfg, "");
+    }
+    auto const entry = Gem::Common::parseJsonFile(cfg).as_object().at("flags").as_object();
+    CHECK(entry.at("default") == boost::json::array{true, false});
+    GParserBuilder gpb;
+    std::vector<bool> flags;
+    gpb.registerFileParameter<bool>("flags", flags, defaults);
+    CHECK_NOTHROW(gpb.parseConfigFile(cfg));
+    CHECK(flags == defaults);
+    std::filesystem::remove(cfg);
+}
+
 // ---------------------------------------------------------------------------
 // A vector file-parameter with an EMPTY default must emit + round-trip, so that config emission
 // (--update_configs) works for any binary registering such a parameter (e.g. GOptimizer's list of

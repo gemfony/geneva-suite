@@ -536,7 +536,11 @@ TEST_CASE("GGenomeBuilder: misuse of the named forms is refused when it runs", "
         CHECK_THROWS_WITH(from(-1., 1., -MAX), refused);
         CHECK_THROWS_WITH(from(-1.F, 1.F, FLOAT_MAX), refused);
         CHECK_THROWS_WITH(from(-MAX / 2., MAX / 2., 0.), refused); // the width beside an end
-        CHECK_THROWS_WITH(from(0., 1e-10, 1e300), refused);        // in units of the width
+        // In units of the width: another reason and another way out
+        auto const too_narrow = ContainsSubstring("in units of that width");
+        CHECK_THROWS_WITH(from(0., 1e-300, 1e10), too_narrow);
+        CHECK_THROWS_WITH(from(0., 1e-300, 1e10), ContainsSubstring("a wider init range"));
+        CHECK_THROWS_WITH(from(0.F, 1e-34F, 1e5F), too_narrow);
         CHECK_NOTHROW(from(-1., 1., MAX / 2.));
         CHECK_NOTHROW(from(-1.F, 1.F, -FLOAT_MAX / 2.F));
         CHECK_NOTHROW(from(-MAX / 8., MAX / 8., 0.));

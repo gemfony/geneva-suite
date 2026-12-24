@@ -268,6 +268,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - A parameter is **bounded** (`Genome::Bounds{lo, hi}`) or **unbounded**
   (`Genome::Unbounded{.init_range = {lo, hi}}`). A bounded value folds
   into `[lo, hi)` on every write; an out-of-range **external assignment throws**.
+- **The best value possible is an evaluation error, as NaN is** (behaviour change): `-infinity` and the
+  lowest double when minimizing, `+infinity` and the largest double when maximizing, for every criterion.
+  No other candidate could replace such a result, and it is mostly a mistake (the logarithm of 0, an error
+  code with the wrong sign). The worst side stays a result; `worstCase()` gives it.
 - **A value that a program writes into a genome is a finite number**: NaN or an infinity is refused by
   `init()` (when the genome is set), `initRange()`, `setParameterValues()` and `setFpParameterValues()`, also for a
   parameter without bounds.
@@ -1343,7 +1347,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
     exceeds the largest value of the type, such as `B{1e308, 1.7e308}`;
   - `build()` refuses a parameter without bounds whose start value or init range lies so close to the
     largest number of its type that a step could pass it (from about half that number); the EA,
-    Nelder-Mead and the swarm evaluated infinity or NaN there;
+    Nelder-Mead and the swarm evaluated infinity or NaN there. It also refuses an init range so narrow
+    that the start in units of its width passes that number;
   - `.separateGroups()` is called before further parameters of the same type are added;
   - `.initRange(lo, hi)` is for bounded parameters and lies inside their bounds. On a parameter
     without bounds it is refused: `add<double>(x).initRange(lo, hi)` is written
@@ -1593,9 +1598,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   EA's and sep-CMA-ES's traits (`isOnParetoFront()`, `setIsNotOnParetoFront()`,
   `resetParetoTag()`), and the parent counter of `GParentChildPersonalityTraits`
   (`getParentCounter()`; `isParent()` stays). Checkpoints written before this change do not load.
-- **sep-CMA-ES keeps a step its parameters can resolve** (behaviour change): in a long run without a
-  limit on stalls sigma shrank below the precision of the parameters, and with float parameters the
-  run then ended with an exception (`val is infinite`). A run whose samples still differ is unchanged.
+- **sep-CMA-ES forms the step of its mean from the steps of the samples**, no longer from the difference
+  of two means, whose rounding a small sigma blew up. Runs that ended with an exception (`val is
+  infinite`) go on: long ones with float parameters and without a limit on stalls, and those of
+  parameters without bounds that start far from their init range.
 - **The EA and sep-CMA-ES install the general traits** (source-breaking): their traits classes held
   nothing of their own, so `GEvolutionaryAlgorithm_PersonalityTraits` and
   `GSepCmaEvolutionStrategy_PersonalityTraits` (and their headers) are gone. The evolutionary
@@ -2581,7 +2587,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   short is not scored. The in-process umbrella's sub-EA stops
   as its own configuration file says; the key `iteration_threshold` of
   `GMetaOptimizerIndividual.json` (and `setIterationThreshold()` / `getIterationThreshold()`) is
-  removed: the length of a sub-run is the sub-EA's `max_iterations` alone.
+  removed: the length of a sub-run is the sub-EA's `max_iterations` alone. The solver calls of a sub-run
+  are those it made (behaviour change): the number was computed with one iteration too many, which made
+  configurations with many children look dearer than they are.
 - **The meta-optimizer's process mode**: `GMetaOptimizerProgramIndividual` (object library of the
   same name; example meta-optimizer with `--tune_program`) runs a finished program per
   sub-optimization with configuration files generated from a tuning description, and reads the

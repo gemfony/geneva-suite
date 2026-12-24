@@ -112,20 +112,20 @@ public:
         this->setGenome(b.build());
         this->setNumberOfResults(criteria.size());
         this->process();
+        // An evaluation refuses -infinity; a set that comes from elsewhere may hold it
+        for(std::size_t k = 0; k < criteria.size(); ++k) {
+            if(std::abs(criteria[k]) >= NON_FINITE) {
+                this->setResult(
+                    k,
+                    std::copysign(std::numeric_limits<double>::infinity(), criteria[k])
+                );
+            }
+        }
     }
 
 protected:
     [[nodiscard]] std::vector<double> evaluate() const override {
-        std::vector<double> f = this->parameterValues<double>();
-        for(double &v : f) {
-            if(v >= NON_FINITE) {
-                v = std::numeric_limits<double>::infinity();
-            }
-            else if(v <= -NON_FINITE) {
-                v = -std::numeric_limits<double>::infinity();
-            }
-        }
-        return f;
+        return this->parameterValues<double>();
     }
 };
 

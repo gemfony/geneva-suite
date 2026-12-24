@@ -29,6 +29,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -848,6 +849,26 @@ TEST_CASE(
         CHECK(r.condition_number > 1e7);
     }
 
+    // The badly determined two are correlated: the axes of the ellipsoid lie between them. Guards against
+    // eigenvectors whose rotation is left out as small beside the curvature of the third parameter.
+    GHesseErrorOptions ellipse;
+    ellipse.full_covariance = true;
+    ellipse.ellipse_check = true;
+    auto const tilted = [](std::vector<double> const &p) {
+        double const z = p[2] / 1e-8;
+        return (p[0] * p[0]) + (p[1] * p[1]) + (1.2 * p[0] * p[1]) + (z * z);
+    };
+    auto const e =
+        GHesseError::estimate(batchOf(tilted), {0., 0., 0.}, 0., {1e-2, 1e-2, 1e-9}, ellipse);
+    REQUIRE(e.covariance_valid);
+    CHECK(e.ellipse_holds);
+    // The longest axis: sqrt(2 UP / 0.8) along (1, -1) / sqrt(2), of either sign
+    auto const axis = std::ranges::max(e.ellipse_axes, {}, [](auto const &x) {
+                          return std::hypot(x.displacement[0], x.displacement[1]);
+                      }).displacement;
+    CHECK(std::abs(std::abs(axis[0]) - std::sqrt(1.25)) < 1e-6);
+    CHECK(std::abs(axis[0] + axis[1]) < 1e-6);
+
     // A combination that is really undetermined is found in any units
     GHesseErrorOptions opts;
     opts.full_covariance = true;
@@ -938,4 +959,25 @@ TEST_CASE(
     );
     CHECK_FALSE(r.valid);
     CHECK(r.problem.contains("no parameter has a positive curvature; no curvature along"));
+}
+
+/******************************************************************************/
+
+TEST_CASE("GHesseError: a profile beside a region without values stays finite", "[geneva][hesse]") {
+    // The profile of x follows y to a point next to the region: one probe of the gradient there has no
+    // value. Guards against a Newton step from an infinite gradient, which evaluated the objective at
+    // infinity where the parameters have no bounds.
+    GHesseErrorOptions opts;
+    opts.full_covariance = true;
+    opts.minos = true;
+    bool finite = true;
+    auto const f = [&finite](std::vector<double> const &p) {
+        finite = finite && std::isfinite(p[0]) && std::isfinite(p[1]);
+        return p[0] > 0.1 + 1e-9 ? std::numeric_limits<double>::max()
+                                 : (p[0] * p[0]) + (p[1] * p[1]) + (1.2 * p[0] * p[1]);
+    };
+    auto const r = GHesseError::estimate(batchOf(f), {0., 0.}, 0., {1e-3, 1e-3}, opts);
+    CHECK(finite);
+    CHECK(r.covariance_valid);
+    CHECK(r.minos_high_status[0] == MinosStatus::NOT_BRACKETED);
 }

@@ -75,6 +75,31 @@ namespace {
 constexpr double START_VALUE_TOLERANCE = 1e-3;
 
 /**
+ * @brief Refuses a raw result that no other result could ever replace, as an evaluation error like an
+ * exception of evaluate(): NaN, which cannot be ordered, and the best value possible, the infinity or the
+ * largest double of the better side. The worst side is what an evaluation without a value returns.
+ * @param raw The raw result @param pos The criterion it belongs to @param policy The problem's policy
+ */
+void requireReplaceableResult(double raw, std::size_t pos, GProblemPolicy const &policy) {
+    const bool maximize = MaxMode::MAXIMIZE == policy.settings().max_mode;
+    const double best = policy.bestCase();
+    if(maximize ? raw < best : raw > best) { // false for NaN
+        return;
+    }
+    checkThat(not std::isnan(raw), "Result ", pos, " of the evaluation is not a number (NaN).");
+    throw Gem::Common::GException(
+        Gem::Common::GErrorStreamer()
+        << "Result " << pos << " of the evaluation is " << raw << ", the best value possible when "
+        << (maximize ? "maximizing" : "minimizing")
+        << ": no other candidate could ever replace this one. It mostly comes from a mistake, such "
+           "as "
+        << "the logarithm of 0 or an error code with the wrong sign." << '\n'
+        << "Where the objective has no value, evaluate() returns worstCase() for each result."
+        << '\n'
+    );
+}
+
+/**
  * @brief Whether a layout is met for the first time by the warning about start values, so that the many
  * individuals of a problem cause one warning
  * @param id The content id of the layout @return true the first time
@@ -696,8 +721,8 @@ void GGenome::processingCore_(
 /**
  * @brief Adopts the raw results into the result store -- from a non-empty res_vec, from the
  * evaluation supplied to process(), or from a local evaluate(). Worst-cases the whole surface and
- * rethrows on any failure. A result that is not a number (NaN) is such a failure: it cannot be
- * ordered.
+ * rethrows on any failure. A result that no other could replace, NaN or the best value possible, is such
+ * a failure (requireReplaceableResult()).
  * @param res_vec Optional pre-computed raw results
  * @param evaluation The evaluation to call in place of evaluate(), or nullptr
  */
@@ -734,15 +759,7 @@ void GGenome::adoptRawResults_(
             "constructor, with setNumberOfResults(<number>).\n"
         );
         for(std::size_t pos = 0; pos < raw.size(); ++pos) {
-            // A result that is not a number cannot be ordered: every sort by fitness would be
-            // undefined, and no comparison would ever replace it. It is an evaluation error, like an
-            // exception of evaluate().
-            checkThat(
-                not std::isnan(raw[pos]),
-                "Result ",
-                pos,
-                " of the evaluation is not a number (NaN)."
-            );
+            requireReplaceableResult(raw[pos], pos, *policy_);
             this->setResult(pos, raw[pos]);
         }
     }
