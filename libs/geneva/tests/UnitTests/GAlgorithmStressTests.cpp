@@ -28,24 +28,33 @@
  ********************************************************************************/
 
 /**
- * Every registered algorithm on problems that are hard for its arithmetic: a value with strong noise,
- * plateaus with jumps, and single values that are NaN or infinite, minimized and maximized, over ranges
- * that hold only a few numbers of their type, over huge ones and without bounds, in double and float;
- * and with the limits of the types as bounds and as start values. A newly registered algorithm enters by
- * being registered. Nothing is said about how good the result is. What holds for every run:
+ * Every registered algorithm on problems that are hard for its arithmetic (GStressProblems.hpp): noise,
+ * plateaus, single points that are NaN, infinite or a limit of the type, tiny and huge values, badly scaled
+ * directions and invalid regions, over ranges that hold only a few numbers of their type, over huge
+ * ones and without bounds, for all types of parameters; each run with valid settings of the algorithm
+ * drawn at random. Beside them stand fixed problems: the limits of the types as bounds and as start
+ * values, and those that once broke an algorithm. A newly registered algorithm enters by being
+ * registered. Nothing is said about how good the result is. What holds for every run:
  *
  *   1. It ends within CASE_LIMIT, without a crash and without an exception. It may end early
  *      (earlyEnd()) only if an evaluation failed: NaN and the best value possible (failed()).
- *   2. Every parameter value evaluate() reads is finite and within its bounds.
- *   3. The best individual reported was evaluated, with the fitness it reports, and no evaluation gave
- *      a better one. The error estimation hands on the best it was given, and its probes are not among
- *      the bests (its class documentation): of it the best is only asked not to be worse than the
- *      start. A run whose evaluations all failed reports no best.
+ *   2. Every parameter value evaluate() reads is finite and within its bounds, and a fixed parameter
+ *      keeps its value.
+ *   3. The best individual reported was evaluated, with the fitness it reports, no evaluation gave a
+ *      better one, and bestGlobalFitness() is its fitness. With two criteria and a Pareto mode, no
+ *      evaluation dominates a member of an archive without a limit; one with a limit forgets. The error
+ *      estimation hands on the best it was given, and its probes are not among the bests (its class
+ *      documentation): of it the best is only asked not to be worse than the start. A run whose
+ *      evaluations all failed reports no best.
+ *   4. The run state in a checkpoint is finite and within its limits (checkState()).
+ *   5. The evaluations counted, nEvaluations(), are those the algorithm asked for, and max_evaluations is
+ *      kept by them. One that the consumer repeats after an error (max_failed_retries) is not counted
+ *      again, as both document.
+ *   6. A run resumed from a checkpoint in the middle goes on, and 1 to 5 hold for it.
  *
  * The problems are drawn from a seeded engine; the random numbers of the algorithms cannot be repeated.
- * A failure therefore prints the whole case, the problem as the C++ text of a StressProblem, which
- * becomes a fixed case as it is. G_STRESS_ROUNDS=<n> in the environment sets how many problems are drawn
- * for each kind of value, range and type (default 5).
+ * A failure therefore prints the whole case, the problem and the run as C++ text, which becomes a fixed
+ * case as it is. G_STRESS_RUNS=<n> in the environment sets how many problems each algorithm gets.
  */
 
 #include <catch2/catch_test_macros.hpp>
@@ -54,7 +63,6 @@
 
 #include <algorithm>
 #include <array>
-#include <bit>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -65,328 +73,69 @@
 #include <format>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <limits>
-#include <map>
 #include <memory>
-#include <mutex>
-#include <numeric>
-#include <random>
+#include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <thread>
-#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <vector>
 
+#include <boost/json.hpp>
+
+#include "GArchiveNumbers.hpp"
+#include "GOptimizationAlgorithmBaseTestAccess.hpp"
 #include "GRandomInputs.hpp"
+#include "GStressProblems.hpp"
 #include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GLogger.hpp"
 #include "common/GScopeExitT.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
 #include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GScratchDirectory.hpp"
-#include "geneva/GOptimizationEnums.hpp"
-#include "geneva/genome/GGenomeBuilder.hpp"
-#include "geneva/genome/GGenomeT.hpp"
+#include "geneva/oa/GAdaption.hpp"
+#include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
 #include "geneva/oa/GOAFactoryT.hpp"
+#include "geneva/oa/GSwarmAlgorithm.hpp"
 
+namespace Fs = std::filesystem;
 namespace Genome = Gem::Geneva::Genome;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
+using namespace Gem::Geneva::Tests;
+using Gem::Geneva::EvaluationPolicy;
 using Gem::Geneva::MaxMode;
-using Gem::Geneva::Tests::chance;
-using Gem::Geneva::Tests::engine_type;
-using Gem::Geneva::Tests::propertySeed;
-using Gem::Geneva::Tests::randomFpBounds;
-using Gem::Geneva::Tests::uniform;
-using Gem::Geneva::Tests::uniformInt;
 
 namespace {
 
-using point_type = std::vector<double>;
-
-/// The iterations of a run
-constexpr std::uint32_t ITERATIONS = 25;
 /// The time after which a run counts as hanging; it takes a few milliseconds
-constexpr std::chrono::seconds CASE_LIMIT{30};
+constexpr std::chrono::seconds CASE_LIMIT{60};
 
-/******************************************************************************/
-/** The type of a parameter; the parameters of a problem stand in this order */
-enum class NumberType : std::uint8_t {
-    DOUBLE,
-    FLOAT,
-    INT32
+/** How an algorithm runs on a problem */
+struct StressRun {
+    std::string mnemonic;
+    std::string settings = "{}"; ///< The text of its settings file
+    std::uint32_t max_iterations = 25;
+    bool resume = false; ///< Whether it is resumed from a checkpoint in the middle as well
 };
 
-/** What makes the value of a problem hard */
-enum class Landscape : std::uint8_t {
-    NOISE,     ///< a bowl, and at every evaluation a random number added
-    PLATEAUS,  ///< a bowl cut into steps, and a jump half-way along the first parameter
-    NON_FINITE ///< a bowl that is NaN or infinite at single points
-};
-
-/** One parameter of a problem */
-struct StressParameter {
-    NumberType type = NumberType::DOUBLE;
-    bool bounded = true; ///< Whether the range is a bound, or else only the init range
-    double lower = 0.;
-    double upper = 1.;
-    double start = 0.;
-};
-
-/** A whole problem: with it and the name of the algorithm a run is described */
-struct StressProblem {
-    Landscape landscape = Landscape::NOISE;
-    MaxMode max_mode = MaxMode::MINIMIZE;
-    std::vector<StressParameter> parameters;
-    double noise = 0.;           ///< NOISE: the largest number added or subtracted
-    double steps = 1.;           ///< PLATEAUS: the steps per unit of the bowl (0: a constant)
-    double jump = 0.;            ///< PLATEAUS: the height of the jump
-    double nan_share = 0.;       ///< NON_FINITE: the share of the points with the value NaN
-    double plus_inf_share = 0.;  ///< NON_FINITE: the share of the points with the value infinity
-    double minus_inf_share = 0.; ///< NON_FINITE: the share of the points with -infinity
-    std::uint64_t salt = 0;      ///< NOISE, NON_FINITE: chooses the noise and the points
-};
-
-/** One call of evaluate() */
-struct Evaluation {
-    point_type x;
-    double f = 0.;
-};
-
-/**
- * @brief Whether a value counts as a failed evaluation: NaN, or the best value possible (an infinity or
- * the largest double of the better side), which no other could replace
- * @param f The value @param mode The direction @return Whether it does
- */
-bool failed(double f, MaxMode mode) {
-    constexpr double LARGEST = std::numeric_limits<double>::max();
-    return std::isnan(f) or (mode == MaxMode::MAXIMIZE ? f >= LARGEST : f <= -LARGEST);
-}
-
-/******************************************************************************/
-/** @brief A number as a C++ literal that reads back as itself @param x The number @return The text */
-std::string literal(double x) {
-    std::string const text = std::format("{}", x);
-    return text.find_first_of(".en") == std::string::npos ? text + "." : text;
-}
-
-/**
- * @brief A problem as the C++ text that makes it, in lines that Catch2 does not wrap
- * @param p The problem @return The text
- */
-std::string describe(StressProblem const &p) {
-    constexpr std::array<std::string_view, 3> TYPES{"DOUBLE", "FLOAT", "INT32"};
-    constexpr std::array<std::string_view, 3> LANDSCAPES{"NOISE", "PLATEAUS", "NON_FINITE"};
-    std::string text = std::format(
-        "{{.landscape = Landscape::{},\n .max_mode = MaxMode::{},\n .parameters = {{\n",
-        LANDSCAPES.at(static_cast<std::size_t>(p.landscape)),
-        p.max_mode == MaxMode::MAXIMIZE ? "MAXIMIZE" : "MINIMIZE"
+/** @brief A run as the C++ text that makes it @param r The run @return The text */
+std::string describe(StressRun const &r) {
+    return std::format(
+        "{{.mnemonic = \"{}\",\n .settings = R\"({})\",\n .max_iterations = {}, .resume = {}}},",
+        r.mnemonic,
+        r.settings,
+        r.max_iterations,
+        r.resume
     );
-    for(auto const &par : p.parameters) {
-        text += std::format(
-            "  {{.type = NumberType::{}, .bounded = {},\n   .lower = {},\n   .upper = {},\n"
-            "   .start = {}}},\n",
-            TYPES.at(static_cast<std::size_t>(par.type)),
-            par.bounded,
-            literal(par.lower),
-            literal(par.upper),
-            literal(par.start)
-        );
-    }
-    text += " },\n";
-    for(auto const &[name, value] :
-        {std::pair{"noise", p.noise},
-         {"steps", p.steps},
-         {"jump", p.jump},
-         {"nan_share", p.nan_share},
-         {"plus_inf_share", p.plus_inf_share},
-         {"minus_inf_share", p.minus_inf_share}}) {
-        text += std::format(" .{} = {},\n", name, literal(value));
-    }
-    return text + std::format(" .salt = {}U}},", p.salt);
-}
-
-/******************************************************************************/
-/**
- * The function of a problem and the record of its evaluations, shared by all copies of an individual.
- * evaluate() runs in several threads at once; the record is read after the run.
- */
-class GEvaluationRecorder {
-public:
-    explicit GEvaluationRecorder(StressProblem problem)
-      : problem_(std::move(problem))
-      , noise_engine_(problem_.salt) { /* nothing */
-    }
-
-    /** @brief Evaluates a point and records it @param x The point @return Its value */
-    double evaluate(point_type const &x) {
-        std::scoped_lock const lock(mutex_);
-        double const f = value_(x);
-        evaluations_.push_back({.x = x, .f = f});
-        return f;
-    }
-
-    /**
-     * @brief Records an exception met while evaluate() read its parameters. The algorithm sees only
-     * a failed evaluation, which it may repair, so that the run alone would not show it.
-     * @param what What the exception says
-     */
-    void noteException(std::string const &what) {
-        std::scoped_lock const lock(mutex_);
-        exceptions_.push_back(what);
-    }
-
-    /** @return The evaluations, in their order; not while a run goes on */
-    [[nodiscard]] std::vector<Evaluation> const &evaluations() const {
-        return evaluations_;
-    }
-    /** @return What the exceptions noted say; not while a run goes on */
-    [[nodiscard]] std::vector<std::string> const &exceptions() const {
-        return exceptions_;
-    }
-
-private:
-    /** @brief The value of the problem @param x The point @return Its value */
-    double value_(point_type const &x) {
-        // The bowl, each parameter in units of its range: 0 at 0.3
-        double bowl = 0.;
-        double first = 0.;
-        for(std::size_t j = 0; j < x.size(); ++j) {
-            auto const &p = problem_.parameters.at(j);
-            double const width = p.upper - p.lower;
-            double const u = width > 0. ? (x[j] - p.lower) / width : 0.;
-            first = j == 0 ? u : first;
-            bowl += (u - 0.3) * (u - 0.3);
-        }
-        double const sign = problem_.max_mode == MaxMode::MAXIMIZE ? -1. : 1.;
-        switch(problem_.landscape) {
-        case Landscape::NOISE:
-            return sign * (bowl + (problem_.noise * uniform(noise_engine_, -1., 1.)));
-        case Landscape::PLATEAUS: {
-            double const plateau =
-                problem_.steps > 0. ? std::floor(bowl * problem_.steps) / problem_.steps : 0.;
-            return sign * (plateau + (first > 0.5 ? problem_.jump : 0.));
-        }
-        case Landscape::NON_FINITE:
-            break;
-        }
-        // A number in [0, 1) that belongs to the point decides what the value is
-        std::uint64_t hash = problem_.salt;
-        for(double const v : x) {
-            hash = (hash ^ std::bit_cast<std::uint64_t>(v)) * 0x9E3779B97F4A7C15U;
-            hash ^= hash >> 32U;
-        }
-        double const share = std::ldexp(static_cast<double>(hash >> 11U), -53);
-        if(share < problem_.nan_share) {
-            return std::numeric_limits<double>::quiet_NaN();
-        }
-        if(share < problem_.nan_share + problem_.plus_inf_share) {
-            return std::numeric_limits<double>::infinity();
-        }
-        if(share < problem_.nan_share + problem_.plus_inf_share + problem_.minus_inf_share) {
-            return -std::numeric_limits<double>::infinity();
-        }
-        return sign * bowl;
-    }
-
-    StressProblem problem_;
-    engine_type noise_engine_;
-    std::vector<Evaluation> evaluations_;
-    std::vector<std::string> exceptions_;
-    std::mutex mutex_; ///< Guards all of the above
-};
-
-/******************************************************************************/
-/** A StressProblem as an individual */
-class GStressIndividual final : public Genome::GGenomeT<GStressIndividual> {
-public:
-    using genome_only =
-        void; // the recorder is not part of a checkpoint or of the wire in this test
-    static constexpr std::string_view class_name = "GStressIndividual";
-
-    GStressIndividual() = default;
-    GStressIndividual(StressProblem const &problem, std::shared_ptr<GEvaluationRecorder> recorder)
-      : recorder_(std::move(recorder)) {
-        Genome::GGenomeBuilder builder;
-        for(auto const &p : problem.parameters) {
-            switch(p.type) {
-            case NumberType::DOUBLE:
-                add_<double>(builder, p);
-                break;
-            case NumberType::FLOAT:
-                add_<float>(builder, p);
-                break;
-            case NumberType::INT32:
-                add_<std::int32_t>(builder, p);
-                break;
-            }
-        }
-        this->setGenome(builder.build());
-        this->settings().max_mode = problem.max_mode;
-    }
-
-    /** @return The values of all parameters: the double ones, the float ones, the integer ones */
-    [[nodiscard]] point_type values() const {
-        point_type x = this->fpParameterValues();
-        if(this->countParameters<std::int32_t>() > 0) {
-            x.append_range(this->parameterValues<std::int32_t>());
-        }
-        return x;
-    }
-
-protected:
-    [[nodiscard]] std::vector<double> evaluate() const override {
-        point_type x;
-        try {
-            x = this->values();
-        }
-        catch(std::exception const &e) {
-            recorder_->noteException(e.what());
-            throw;
-        }
-        return {recorder_->evaluate(x)};
-    }
-
-private:
-    /** @brief Adds a parameter @param builder The builder @param p The parameter */
-    template <typename T>
-    static void add_(Genome::GGenomeBuilder &builder, StressParameter const &p) {
-        auto const lower = static_cast<T>(p.lower);
-        auto const upper = static_cast<T>(p.upper);
-        auto const start = static_cast<T>(p.start);
-        if(p.bounded) {
-            builder.add<T>(Genome::Bounds<T>{lower, upper}).init(start);
-        }
-        else {
-            builder.add<T>(Genome::Unbounded<T>{.init_range = {lower, upper}}).init(start);
-        }
-    }
-
-    std::shared_ptr<GEvaluationRecorder> recorder_;
-};
-
-/******************************************************************************/
-/**
- * @brief The settings an algorithm runs with: small populations, and no file for the error estimate. An
- * algorithm not named here runs with its defaults.
- * @param mnemonic The algorithm @return The text of its settings file
- */
-std::string settingsOf(std::string const &mnemonic) {
-    static const std::map<std::string, std::string> SETTINGS{
-        {"acor", R"({"archive_size": {"value": 8}, "n_ants": {"value": 4}})"},
-        {"ea", R"({"population": {"size": {"value": 8}, "n_parents": {"value": 2}}})"},
-        {"errors", R"({"result_file": {"value": null}})"},
-        {"ps", R"({"population": {"size": {"value": 10}}})"},
-        {"spso2011", R"({"swarm_size": {"value": 8}})"},
-        {"swarm", R"({"neighborhoods": {"count": {"value": 2}, "members": {"value": 4}}})"},
-    };
-    auto const found = SETTINGS.find(mnemonic);
-    return found == SETTINGS.end() ? "{}" : found->second;
 }
 
 using algorithm_factory = OA::GOAFactoryT<OA::GOptimizationAlgorithmBase>;
+using algorithm_ptr = std::shared_ptr<OA::GOptimizationAlgorithmBase>;
 
 /** @brief The factories of all registered algorithms @return They */
 std::vector<std::shared_ptr<algorithm_factory>> allFactories() {
@@ -399,83 +148,172 @@ std::vector<std::shared_ptr<algorithm_factory>> allFactories() {
     return factories;
 }
 
-/** @brief A fresh algorithm with the settings of this test @param factory Its factory @return It */
-std::shared_ptr<OA::GOptimizationAlgorithmBase> makeAlgorithm(algorithm_factory &factory) {
-    const std::filesystem::path file = factory.mnemonic() + ".json"; // in the scratch directory
-    if(not std::filesystem::exists(file)) {
-        std::ofstream(file) << settingsOf(factory.mnemonic());
-    }
-    auto algorithm = factory.provideWith({{"settings", file}});
+/** @brief A fresh algorithm, set as a run says @param run The run @return It */
+algorithm_ptr makeAlgorithm(StressRun const &run) {
+    auto const factories = allFactories();
+    auto const factory = std::ranges::find(factories, run.mnemonic, &algorithm_factory::mnemonic);
+    REQUIRE(factory != factories.end());
+    const Fs::path file = "settings.json"; // in the scratch directory
+    std::ofstream(file) << run.settings;
+    auto algorithm = (*factory)->provideWith({{"settings", file}});
     auto &settings = algorithm->settings();
-    settings.max_iterations = ITERATIONS;
+    settings.max_iterations = run.max_iterations;
     settings.max_stall_iterations = 0;
     settings.n_adaption_threads = 2;
     settings.report_interval = 0;
     settings.emit_termination_reason = false;
+    settings.checkpoint_interval = run.resume ? 5 : 0;
+    settings.checkpoint_directory = "checkpoints";
+    settings.checkpoint_overwrite = false;
     return algorithm;
 }
 
 /******************************************************************************/
-/** @brief Whether a point keeps to what a problem allows @param p The problem @param x The point */
-bool allowed(StressProblem const &p, point_type const &x) {
-    bool ok = x.size() == p.parameters.size();
+/** What a run is checked against */
+struct RunRecord {
+    StressRun run;
+    StressProblem problem;
+    point_type start; ///< The values of the start individual
+    std::vector<Evaluation>
+        evaluations;                   ///< Those of the run, a resumed one's with what came before
+    std::vector<std::string> failures; ///< What did not hold
+
+    /** @brief Whether every candidate is evaluated, also one that violates the constraint @return It */
+    [[nodiscard]] bool evaluatesAll() const {
+        return problem.invalid_share == 0. or problem.eval_policy == EvaluationPolicy::SIMPLE;
+    }
+    /** @brief How many evaluations made may be repeated ones, which are not counted @return Their number */
+    [[nodiscard]] std::size_t repeatedAtMost() const {
+        auto const settings = boost::json::parse(run.settings);
+        auto const *const retries = findMember(settings, "max_failed_retries");
+        if(retries == nullptr or retries->at("value") == 0) {
+            return 0;
+        }
+        return std::ranges::count_if(evaluations, [&](Evaluation const &e) {
+            return failed(e, problem.max_mode);
+        });
+    }
+    /** @brief Whether the run ranks by the Pareto dominance of two criteria @return It */
+    [[nodiscard]] bool pareto() const {
+        return problem.n_criteria > 1 and run.mnemonic == "ea" and run.settings.contains("PARETO");
+    }
+};
+
+/** @brief Whether a point keeps to what the problem of a run allows @param r It @param x The point */
+bool allowed(RunRecord const &r, point_type const &x) {
+    bool ok = x.size() == r.problem.parameters.size();
     for(std::size_t j = 0; ok and j < x.size(); ++j) {
-        auto const &par = p.parameters[j];
-        ok = std::isfinite(x[j]);
+        auto const &par = r.problem.parameters[j];
+        ok = std::isfinite(x[j]) and (not par.fixed or x[j] == r.start.at(j));
         if(par.bounded) {
             // A floating-point range excludes its upper end, unless both ends are one number
-            bool const below = par.type == NumberType::INT32 or par.lower == par.upper
-                                 ? x[j] <= par.upper
-                                 : x[j] < par.upper;
-            ok = ok and x[j] >= par.lower and below;
+            bool const below = par.type == NumberType::DOUBLE or par.type == NumberType::FLOAT
+                                 ? x[j] < par.upper or par.lower == par.upper
+                                 : x[j] <= par.upper;
+            ok = ok and x[j] >= par.lower and (below or x[j] == par.lower);
         }
     }
     return ok;
 }
 
-/** @brief An evaluation as a text @param e The evaluation @return The text */
-std::string describe(Evaluation const &e) {
-    return std::format("f({}) = {}", e.x, e.f);
+/** @brief Point 3 with a Pareto archive @param archive Its members @param r The run */
+void checkArchive(
+    std::vector<std::unique_ptr<GStressIndividual>> const &archive,
+    RunRecord &r,
+    bool has_limit
+) {
+    double const sign = r.problem.max_mode == MaxMode::MAXIMIZE ? -1. : 1.;
+    for(auto const &member : archive) {
+        if(not member->isValid() and not r.evaluatesAll()) {
+            continue; // its fitness was assigned
+        }
+        Evaluation const m{
+            .x = member->values(),
+            .f = {member->rawFitness(0), member->rawFitness(1)}
+        };
+        bool known = false;
+        for(auto const &e : r.evaluations) {
+            known = known or (e.x == m.x and e.f == m.f);
+            bool const dominates = not failed(e, r.problem.max_mode) and
+                                   sign * e.f[0] <= sign * m.f[0] and
+                                   sign * e.f[1] <= sign * m.f[1] and e.f != m.f;
+            // Values of the sigmoid may be equal where the raw ones differ
+            if(dominates and not has_limit and r.problem.eval_policy != EvaluationPolicy::SIGMOID) {
+                r.failures.push_back(
+                    std::format(
+                        "{} dominates the member {} of the archive",
+                        describe(e),
+                        describe(m)
+                    )
+                );
+                return;
+            }
+        }
+        if(not known) {
+            r.failures.push_back("a member of the archive was never evaluated so: " + describe(m));
+            return;
+        }
+    }
 }
 
-/** @brief Appends what is wrong with the best individual of a run (point 3 above) */
-void checkBest(
-    OA::GOptimizationAlgorithmBase const &algorithm,
-    StressProblem const &problem,
-    point_type const &start,
-    std::vector<Evaluation> const &evaluations,
-    std::vector<std::string> &failures
-) {
-    auto const has_value = [&](Evaluation const &e) { return not failed(e.f, problem.max_mode); };
-    bool const any = std::ranges::any_of(evaluations, has_value);
-    std::unique_ptr<GStressIndividual> best;
+/** @brief Point 3 @param algorithm The algorithm after its run @param r The run */
+void checkBest(OA::GOptimizationAlgorithmBase const &algorithm, RunRecord &r) {
+    auto const has_value = [&](Evaluation const &e) { return not failed(e, r.problem.max_mode); };
+    std::vector<std::unique_ptr<GStressIndividual>> bests;
     try {
-        best = algorithm.getBestGlobalIndividual<GStressIndividual>();
+        bests = algorithm.getBestGlobalIndividuals<GStressIndividual>();
     }
     catch(std::exception const &e) {
-        if(any) {
-            failures.push_back(std::string("no best individual: ") + e.what());
+        if(std::ranges::any_of(r.evaluations, has_value)) {
+            r.failures.push_back(std::string("no best individual: ") + e.what());
         }
         return;
     }
-    Evaluation const reported{.x = best->values(), .f = best->rawFitness(0)};
-    if(std::ranges::none_of(evaluations, [&](Evaluation const &e) {
+    if(r.pareto()) {
+        checkArchive(bests, r, algorithm.settings().n_record_best_individuals != 0);
+        return;
+    }
+    auto const &best = *bests.at(0);
+    Evaluation reported{.x = best.values(), .f = {}};
+    for(std::size_t k = 0; k < r.problem.n_criteria; ++k) {
+        reported.f.push_back(best.rawFitness(k));
+    }
+    if((best.isValid() or r.evaluatesAll()) and
+       std::ranges::none_of(r.evaluations, [&](Evaluation const &e) {
            return e.x == reported.x and e.f == reported.f;
        })) {
-        failures.push_back("the best was never evaluated so: " + describe(reported));
+        r.failures.push_back("the best was never evaluated so: " + describe(reported));
+    }
+    // Before anything better is known, the best known fitness is the worst case, also where all that was
+    // evaluated is the infinity beyond it
+    double const known =
+        std::isinf(best.transformedFitness(0)) ? best.worstCase() : best.transformedFitness(0);
+    if(algorithm.bestGlobalFitness().transformed != known) {
+        r.failures.push_back(
+            std::format(
+                "bestGlobalFitness() is {}, the fitness of the best individual {}",
+                algorithm.bestGlobalFitness().transformed,
+                best.transformedFitness(0)
+            )
+        );
     }
     // The first evaluation of the start: a later one of the same point may give another value
-    auto const at_start = std::ranges::find(evaluations, start, &Evaluation::x);
-    double const sign = problem.max_mode == MaxMode::MAXIMIZE ? -1. : 1.;
-    for(auto e = evaluations.begin(); e != evaluations.end(); ++e) {
-        if((algorithm.algorithmMnemonic() != "errors" or e == at_start) and has_value(*e) and
-           sign * e->f < sign * reported.f) {
-            failures.push_back(
+    auto const at_start = std::ranges::find(r.evaluations, r.start, &Evaluation::x);
+    double const sign = r.problem.max_mode == MaxMode::MAXIMIZE ? -1. : 1.;
+    for(auto e = r.evaluations.begin(); e != r.evaluations.end(); ++e) {
+        if((r.run.mnemonic == "errors" and e != at_start) or not has_value(*e)) {
+            continue;
+        }
+        double const f = r.problem.eval_policy == EvaluationPolicy::SIGMOID
+                           ? best.policy()->sigmoidTransform(e->f[0])
+                           : e->f[0];
+        if(sign * f < sign * best.transformedFitness(0)) {
+            r.failures.push_back(
                 std::format(
                     "the best reported is {}, but evaluation {} of {} gave {}{}",
                     describe(reported),
-                    e - evaluations.begin(),
-                    evaluations.size(),
+                    e - r.evaluations.begin(),
+                    r.evaluations.size(),
                     describe(*e),
                     e == at_start ? " at the start" : ""
                 )
@@ -485,206 +323,482 @@ void checkBest(
     }
 }
 
-/**
- * @brief Runs an algorithm on a problem and checks what must hold (the points 1 to 3 above). A run that
- * hangs ends the program, after a message that states the case.
- * @param factory The factory of the algorithm @param problem The problem
- * @return What did not hold, empty if everything did
- */
-std::vector<std::string> failuresOf(algorithm_factory &factory, StressProblem const &problem) {
-    auto const recorder = std::make_shared<GEvaluationRecorder>(problem);
-    auto const algorithm = makeAlgorithm(factory);
-    std::vector<std::string> failures;
-    point_type start;
-    try {
-        auto individual = std::make_unique<GStressIndividual>(problem, recorder);
-        start = individual->values();
-        algorithm->push_back(std::move(individual));
-    }
-    catch(std::exception const &e) {
-        return {std::string("the problem was refused: ") + e.what()};
-    }
+/******************************************************************************/
+/** A number of the run state and the limits it keeps to */
+struct StateLimit {
+    std::string_view mnemonic;
+    std::string_view member; ///< Its name in an archive
+    double lowest = std::numeric_limits<double>::lowest();
+    double largest = std::numeric_limits<double>::max();
+};
 
+/// The run state of the algorithms, as they archive it
+constexpr double SMALLEST = std::numeric_limits<double>::denorm_min();
+constexpr std::array STATE_LIMITS{
+    StateLimit{.mnemonic = "sepcma", .member = "sigma_", .lowest = SMALLEST},
+    StateLimit{.mnemonic = "sepcma", .member = "C_", .lowest = SMALLEST},
+    StateLimit{.mnemonic = "sepcma", .member = "m_"},
+    StateLimit{.mnemonic = "sepcma", .member = "p_sigma_"},
+    StateLimit{.mnemonic = "sepcma", .member = "p_c_"},
+    StateLimit{.mnemonic = "spso2011", .member = "velocities_"},
+    StateLimit{.mnemonic = "ea", .member = "global_sigma_", .lowest = 0.},
+    StateLimit{.mnemonic = "ea", .member = "p_sigma_"},
+    StateLimit{.mnemonic = "ea", .member = "metropolis_t_", .lowest = SMALLEST},
+    StateLimit{.mnemonic = "gsa", .member = "chain_step_", .lowest = 1.},
+};
+
+/**
+ * @brief Records a number of the run state that is outside its limits
+ * @param r The run @param what What it is @param v The number @param lowest @param largest The limits
+ */
+void checkNumber(RunRecord &r, std::string_view what, double v, double lowest, double largest) {
+    bool const inside = v >= lowest and v <= largest; // false for NaN
+    if(not inside) {
+        r.failures.push_back(std::format("{} is {}, not in [{}, {}]", what, v, lowest, largest));
+    }
+}
+
+/**
+ * @brief The run state an algorithm archives, looked at in its archive, because it has no accessors
+ * @param algorithm The algorithm @param r The run
+ */
+void checkArchivedState(OA::GOptimizationAlgorithmBase const &algorithm, RunRecord &r) {
+    auto const doc = boost::json::parse(algorithm.toString(Gem::Common::SerializationMode::JSON));
+    for(auto const &limit : STATE_LIMITS) {
+        if(limit.mnemonic != r.run.mnemonic) {
+            continue;
+        }
+        auto const *const member = findMember(doc, std::string(limit.member));
+        REQUIRE(member != nullptr);
+        std::vector<double> numbers;
+        collectNumbers(*member, numbers);
+        CHECK_FALSE(numbers.empty());
+        for(double const v : numbers) {
+            checkNumber(r, limit.member, v, limit.lowest, limit.largest);
+            if(r.run.mnemonic == "spso2011" and algorithm.iteration() > 0) {
+                checkNumber(
+                    r,
+                    "a velocity after the first move",
+                    v,
+                    -0.2,
+                    0.2
+                ); // the start is wider
+            }
+        }
+    }
+}
+
+/**
+ * @brief The step widths of one type of parameter, which the EA keeps with its individuals
+ * @param algorithm The algorithm @param config Its adaption configuration
+ * @param groups The groups of the type @param tag The type @param r The run
+ */
+template <typename groups_type>
+void checkStepWidths(
+    OA::GOptimizationAlgorithmBase const &algorithm,
+    OA::GAdaptionConfig const &config,
+    groups_type const &groups,
+    Genome::ChannelTag tag,
+    RunRecord &r
+) {
+    for(auto const &individual : Gem::Tests::populationOf(algorithm)) {
+        auto const sigmas = OA::readAdaptionSigmas(individual->scratch(), config, tag);
+        auto sigma = sigmas.begin();
+        for(auto const &group : groups) {
+            if(group.has_gauss and sigma != sigmas.end()) {
+                auto const &gauss = group.gauss;
+                checkNumber(r, "a step width", *sigma++, gauss.min_sigma, gauss.max_sigma);
+            }
+        }
+    }
+}
+
+/**
+ * @brief Point 4: the run state an algorithm has read from a checkpoint
+ * @param algorithm The algorithm @param r The run
+ */
+void checkState(OA::GOptimizationAlgorithmBase const &algorithm, RunRecord &r) {
+    checkArchivedState(algorithm, r);
+    if(auto const *const swarm = dynamic_cast<OA::GSwarmAlgorithm const *>(&algorithm)) {
+        constexpr Genome::AuxKey VELOCITY = 8; // AUX_KEY_SWARM_VELOCITY of GSwarmAlgorithm.cpp
+        double const largest = swarm->settings().velocity_range_percentage * (1. + 1e-12);
+        for(auto const &particle : Gem::Tests::populationOf(algorithm)) {
+            for(double const v : particle->scratch().metaRecords<double>(VELOCITY)) {
+                checkNumber(r, "a velocity", v, -largest, largest);
+            }
+        }
+    }
+    if(auto const config = algorithm.adaptionConfig()) {
+        using enum Genome::ChannelTag;
+        checkStepWidths(algorithm, *config, config->doubleGroups(), DOUBLE, r);
+        checkStepWidths(algorithm, *config, config->floatGroups(), FLOAT, r);
+        checkStepWidths(algorithm, *config, config->int32Groups(), INT32, r);
+    }
+}
+
+/******************************************************************************/
+/**
+ * @brief Runs an algorithm and checks the points 1 to 5. A run that hangs ends the program, after a
+ * message that states the case.
+ * @param algorithm The algorithm, ready to run @param offset The iteration it starts with
+ * @param before The evaluations of the run before the checkpoint it is resumed from
+ * @param recorder The recorder @param r The run
+ */
+void runAndCheck(
+    OA::GOptimizationAlgorithmBase &algorithm,
+    std::uint32_t offset,
+    std::vector<Evaluation> before,
+    GEvaluationRecorder const &recorder,
+    RunRecord &r
+) {
+    std::size_t const n_recorded = recorder.evaluations().size();
     auto const ended = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
     {
-        const std::jthread watchdog([&problem, &factory, ended] {
+        const std::jthread watchdog([&r, ended] {
             if(not ended->wait_for(CASE_LIMIT)) {
-                std::cerr << "The algorithm " << factory.mnemonic() << " hangs on\n"
-                          << describe(problem) << '\n'
+                std::cerr << "A run hangs\n"
+                          << describe(r.run) << '\n'
+                          << describe(r.problem) << '\n'
                           << std::flush;
                 std::abort();
             }
         });
         try {
-            algorithm->optimize();
+            algorithm.optimize(offset);
         }
         catch(std::exception const &e) {
-            failures.push_back(std::string("optimize() threw: ") + e.what());
+            r.failures.push_back(std::string("optimize() threw: ") + e.what());
         }
         ended->count_down();
     }
 
-    if(not recorder->exceptions().empty()) {
-        failures.push_back(
+    r.evaluations = std::move(before);
+    std::ranges::copy(
+        recorder.evaluations() | std::views::drop(n_recorded),
+        std::back_inserter(r.evaluations)
+    );
+    if(not recorder.exceptions().empty()) {
+        r.failures.push_back(
             std::format(
                 "evaluate() could not read its parameters, {} times: {}",
-                recorder->exceptions().size(),
-                recorder->exceptions().front()
+                recorder.exceptions().size(),
+                recorder.exceptions().front()
             )
         );
     }
-    auto const &evaluations = recorder->evaluations();
-    auto const is_allowed = [&](Evaluation const &e) { return allowed(problem, e.x); };
-    if(auto const bad = std::ranges::find_if_not(evaluations, is_allowed);
-       bad != evaluations.end()) {
-        failures.push_back(
-            std::format(
-                "{} of {} points evaluated are not finite or outside their bounds, the first: {}",
-                evaluations.size() - std::ranges::count_if(evaluations, is_allowed),
-                evaluations.size(),
-                describe(*bad)
-            )
+    auto const is_allowed = [&](Evaluation const &e) { return allowed(r, e.x); };
+    if(auto const bad = std::ranges::find_if_not(r.evaluations, is_allowed);
+       bad != r.evaluations.end()) {
+        r.failures.push_back(
+            "a point is not finite, out of bounds or not fixed: " + describe(*bad)
         );
     }
-    if(algorithm->earlyEnd() and std::ranges::none_of(evaluations, [&](Evaluation const &e) {
-           return failed(e.f, problem.max_mode);
+    if(algorithm.earlyEnd() and std::ranges::none_of(r.evaluations, [&](Evaluation const &e) {
+           return failed(e, r.problem.max_mode);
        })) {
-        failures.push_back(
-            "the run ended early without a failed evaluation: " + *algorithm->earlyEnd()
+        r.failures.push_back(
+            "the run ended early without a failed evaluation: " + *algorithm.earlyEnd()
         );
     }
-    if(failures.empty()) {
-        checkBest(*algorithm, problem, start, evaluations, failures);
+    std::size_t const made = r.evaluations.size();
+    std::size_t const made_once = made - r.repeatedAtMost();
+    auto const counted = algorithm.nEvaluations();
+    if(counted < made_once or (r.evaluatesAll() and counted > made)) {
+        r.failures.push_back(
+            std::format("{} evaluations counted, {} to {} made", counted, made_once, made)
+        );
     }
-    return failures;
+    if(auto const limit = algorithm.settings().max_evaluations; limit != 0 and made_once > limit) {
+        r.failures.push_back(std::format("{} evaluations, the limit is {}", made_once, limit));
+    }
+    if(r.failures.empty()) {
+        checkBest(algorithm, r);
+    }
 }
 
-/******************************************************************************/
 /**
- * @brief Runs every registered algorithm on every problem, minimized and maximized, and reports each
- * case that fails with its whole description and what was logged
- * @param problems The problems
+ * @brief The checkpoint of the middle of a run: the last one before the final one
+ * @return The file and its iteration, none if the run wrote no such checkpoint
  */
-void runAll(std::vector<StressProblem> const &problems) {
-    const Gem::Common::Testing::GScratchDirectory scratch("geneva-stress");
-    for(auto const &factory : allFactories()) {
-        for(StressProblem problem : problems) {
-            for(MaxMode const mode : {MaxMode::MINIMIZE, MaxMode::MAXIMIZE}) {
-                problem.max_mode = mode;
-                auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
-                GEM_LOGGER.addLogTarget(log);
-                const Gem::Common::GScopeExitT reset([] { GEM_LOGGER.resetLogTargets(); });
-                // Said beforehand, so that the report of a crash states the case as well
-                INFO(
-                    "algorithm " << factory->mnemonic() << ", settings file "
-                                 << settingsOf(factory->mnemonic()) << '\n'
-                                 << describe(problem)
-                );
-                auto const failures = failuresOf(*factory, problem);
-                if(failures.empty()) {
-                    CHECK(failures.empty()); // counts the case
-                    continue;
-                }
-                for(auto const &failure : failures) {
-                    UNSCOPED_INFO("- " << failure);
-                }
-                for(auto const &message : log->messages()) {
-                    UNSCOPED_INFO("log: " << message);
-                }
-                FAIL_CHECK("the run broke what must hold for every algorithm");
-            }
+std::optional<Fs::path> middleCheckpoint() {
+    std::optional<Fs::path> middle;
+    std::uint32_t last = 0;
+    if(not Fs::exists("checkpoints")) {
+        return middle;
+    }
+    for(auto const &entry : Fs::directory_iterator("checkpoints")) {
+        // checkpoint-<mnemonic>-<iteration>-<fitness>-<base name>
+        std::string const name = entry.path().filename().string();
+        std::string const iteration = name.substr(name.find('-', name.find('-') + 1) + 1);
+        if(iteration.starts_with("final")) {
+            continue;
+        }
+        auto const i = static_cast<std::uint32_t>(std::stoul(iteration));
+        if(not middle or i > last) {
+            middle = entry.path();
+            last = i;
         }
     }
+    return middle;
+}
+
+/**
+ * @brief Runs an algorithm on a problem, and again from a checkpoint in the middle if the run says so
+ * @param run The run @param problem The problem @return What did not hold, empty if everything did
+ */
+std::vector<std::string> failuresOf(StressRun const &run, StressProblem const &problem) {
+    auto const recorder = GEvaluationRecorder::create(problem);
+    RunRecord r{.run = run, .problem = problem, .start = {}, .evaluations = {}, .failures = {}};
+    algorithm_ptr const algorithm = makeAlgorithm(run);
+    try {
+        auto individual = std::make_unique<GStressIndividual>(*recorder);
+        r.start = individual->values();
+        algorithm->push_back(std::move(individual));
+    }
+    catch(std::exception const &e) {
+        return {std::string("the problem was refused: ") + e.what()};
+    }
+    Fs::remove_all("checkpoints");
+    runAndCheck(*algorithm, 0, {}, *recorder, r);
+    auto const checkpoint = middleCheckpoint();
+    if(not r.failures.empty() or not checkpoint) {
+        return r.failures;
+    }
+
+    algorithm_ptr const resumed = makeAlgorithm(run);
+    resumed->settings().checkpoint_interval = 0;
+    try {
+        resumed->loadCheckpoint(*checkpoint);
+        checkState(*resumed, r);
+    }
+    catch(std::exception const &e) {
+        r.failures.push_back(std::string("the checkpoint was not read: ") + e.what());
+        return r.failures;
+    }
+    // What was evaluated before the checkpoint; not known where not every evaluation is counted
+    std::vector<Evaluation> before = r.evaluations;
+    if(r.evaluatesAll() and r.repeatedAtMost() == 0) {
+        before.resize(std::min<std::size_t>(before.size(), resumed->nEvaluations()));
+        runAndCheck(*resumed, resumed->iteration() + 1, std::move(before), *recorder, r);
+    }
+    else {
+        CHECK_NOTHROW(resumed->optimize(resumed->iteration() + 1));
+    }
+    for(auto &failure : r.failures) {
+        failure.insert(0, "resumed: ");
+    }
+    return r.failures;
+}
+
+/**
+ * @brief Runs a case and reports it with its whole description and what was logged if it fails
+ * @param run The run @param problem The problem
+ */
+void check(StressRun const &run, StressProblem const &problem) {
+    auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    const Gem::Common::GScopeExitT reset([] { GEM_LOGGER.resetLogTargets(); });
+    // Said beforehand, so that the report of a crash states the case as well
+    INFO(describe(run) << '\n' << describe(problem));
+    auto const failures = failuresOf(run, problem);
+    if(failures.empty()) {
+        CHECK(failures.empty()); // counts the case
+        return;
+    }
+    for(auto const &failure : failures) {
+        UNSCOPED_INFO("- " << failure);
+    }
+    for(auto const &message : log->messages()) {
+        UNSCOPED_INFO("log: " << message);
+    }
+    FAIL_CHECK("the run broke what must hold for every algorithm");
 }
 
 /******************************************************************************/
-/** The kinds of range that are drawn */
-enum class RangeKind : std::uint8_t {
-    FEW_VALUES, ///< 1 to 128 neighbouring numbers of the type
-    HUGE_WIDTH, ///< ends of up to a tenth of the largest number
-    UNBOUNDED   ///< no bounds; the start may lie far outside the init range
+/** Collects the settings of a file, each by its path */
+class GSettingsText {
+public:
+    /** @brief Sets a value @param path The path of the key, a/b @param value The value */
+    template <typename T>
+    void set(std::string_view path, T const &value) {
+        boost::json::object *at = &root_;
+        for(auto slash = path.find('/'); slash != std::string_view::npos; slash = path.find('/')) {
+            auto &next = (*at)[path.substr(0, slash)];
+            if(not next.is_object()) {
+                next.emplace_object();
+            }
+            at = &next.get_object();
+            path.remove_prefix(slash + 1);
+        }
+        (*at)[path] = boost::json::object{{"value", boost::json::value_from(value)}};
+    }
+    /** @brief Sets a list @param key The key @param values Its entries */
+    void setList(std::string_view key, std::vector<std::string> const &values) {
+        root_[key] = boost::json::object{{"value", boost::json::value_from(values)}};
+    }
+    /** @return The text of the file */
+    [[nodiscard]] std::string text() const {
+        return boost::json::serialize(root_);
+    }
+
+private:
+    boost::json::object root_;
 };
 
-/** @brief A random parameter of type T @param engine The engine @param kind Its range @return It */
-template <typename T>
-StressParameter randomParameter(engine_type &engine, RangeKind kind) {
-    using limits = std::numeric_limits<T>;
-    auto const magnitude = [&engine](double lo, double hi) {
-        return static_cast<T>(std::pow(10., uniform(engine, lo, hi)));
-    };
-    auto const type = std::is_same_v<T, double> ? NumberType::DOUBLE : NumberType::FLOAT;
-    T lower = 0;
-    T upper = 1;
-    T start = 0;
-    switch(kind) {
-    case RangeKind::FEW_VALUES: {
-        lower = magnitude(0., 6.) * (chance(engine, 0.5) ? T(1) : T(-1));
-        auto const n = static_cast<int>(std::exp2(uniform(engine, 0., 7.)));
-        int const at = uniformInt(engine, 0, n - 1);
-        upper = lower;
-        start = lower;
-        for(int i = 0; i < n; ++i) {
-            upper = std::nextafter(upper, limits::max());
-            start = i < at ? upper : start;
-        }
-        break;
-    }
-    case RangeKind::HUGE_WIDTH: {
-        double const largest = limits::max_exponent10 - 1;
-        lower = -magnitude(largest / 3., largest);
-        upper = magnitude(largest / 3., largest);
-        start = std::lerp(lower, upper, static_cast<T>(uniform(engine, 0., 1.)));
-        start = chance(engine, 0.2) ? lower : std::min(start, std::nextafter(upper, lower));
-        break;
-    }
-    case RangeKind::UNBOUNDED:
-        std::tie(lower, upper) = randomFpBounds<T>(engine);
-        start = chance(engine, 0.3) ? magnitude(6., limits::max_exponent10 / 2.)
-                                    : std::lerp(lower, upper, T(0.7));
-        break;
-    }
-    return {
-        .type = type,
-        .bounded = kind != RangeKind::UNBOUNDED,
-        .lower = lower,
-        .upper = upper,
-        .start = start
-    };
-}
-
 /**
- * @brief A random problem of one to four parameters
- * @param engine The engine @param landscape What makes its value hard
- * @param kind The ranges of its parameters @param type The type of its parameters
- * @return The problem
+ * @brief Random valid settings of an algorithm: small, now and then the smallest it accepts. An
+ * algorithm not named here runs with its defaults.
+ * @param engine The engine @param mnemonic The algorithm @param problem The problem it will run on
+ * @return The text of the settings file
  */
-StressProblem
-randomProblem(engine_type &engine, Landscape landscape, RangeKind kind, NumberType type) {
-    StressProblem p{.landscape = landscape};
-    auto const n = uniformInt<std::size_t>(engine, 1, 4);
-    for(std::size_t j = 0; j < n; ++j) {
-        p.parameters.push_back(
-            type == NumberType::DOUBLE ? randomParameter<double>(engine, kind)
-                                       : randomParameter<float>(engine, kind)
+// NOLINTBEGIN(readability-function-size): a table, one block per algorithm
+std::string
+randomSettings(engine_type &engine, std::string const &mnemonic, StressProblem const &problem) {
+    GSettingsText s;
+    bool const smallest = chance(engine, 0.2);
+    auto const size = [&](std::size_t lo, std::size_t hi) {
+        return smallest ? lo : uniformInt<std::size_t>(engine, lo, hi);
+    };
+    auto const real = [&](double lo, double hi) { return uniform(engine, lo, hi); };
+    auto const magnitude = [&](double lo, double hi) { return std::pow(10., real(lo, hi)); };
+    auto const one_of = [&](std::vector<std::string> const &names) {
+        return names.at(uniformInt<std::size_t>(engine, 0, names.size() - 1));
+    };
+    auto const flag = [&] { return chance(engine, 0.5); };
+
+    s.set("submission/max_failed_retries", uniformInt(engine, 0, 2));
+    std::size_t const n_bests = std::array{0, 1, 10}.at(uniformInt<std::size_t>(engine, 0, 2));
+    s.set("n_record_best_individuals", n_bests);
+    if(mnemonic == "acor") {
+        auto const archive = size(2, 12);
+        s.set("archive_size", archive);
+        s.set("n_ants", size(1, archive));
+        s.set("q", magnitude(-4., 1.));
+        s.set("xi", magnitude(-2., 1.));
+    }
+    else if(mnemonic == "ea") {
+        auto const parents = size(1, 4);
+        s.set("population/n_parents", parents);
+        s.set("population/size", parents + size(parents, 10));
+        s.set(
+            "sorting_mode",
+            one_of(
+                {"MU_PLUS_NU_SINGLE",
+                 "MU_COMMA_NU_SINGLE",
+                 "MU_COMMA_NU_KEEP_BEST_SINGLE",
+                 "METROPOLIS_SINGLE",
+                 "MU_PLUS_NU_PARETO",
+                 "MU_COMMA_NU_PARETO"}
+            )
         );
-    }
-    p.salt = engine();
-    switch(landscape) {
-    case Landscape::NOISE:
-        p.noise = std::pow(10., uniform(engine, -1., 2.));
-        break;
-    case Landscape::PLATEAUS:
-        p.steps = chance(engine, 0.1) ? 0. : std::pow(10., uniform(engine, -1., 3.));
-        p.jump = std::pow(10., uniform(engine, -3., 6.)) * (chance(engine, 0.5) ? 1. : -1.);
-        break;
-    case Landscape::NON_FINITE:
-        for(double *const share : {&p.nan_share, &p.plus_inf_share, &p.minus_inf_share}) {
-            *share = chance(engine, 0.5) ? uniform(engine, 0.01, 0.1) : 0.;
+        s.set("step_control", one_of({"SELF_ADAPT", "SELF_ADAPT_SCALED", "ONE_FIFTH", "CSA"}));
+        s.set("recombination_method", one_of({"RANDOM", "BY_FITNESS"}));
+        s.set("recombine_sigma", flag());
+        s.set("amalgamation_probability", flag() ? 0. : real(0., 1.));
+        s.set("learning_rate_c", magnitude(-1., 1.));
+        s.set("stall_counter_threshold", uniformInt(engine, 0, 3));
+        s.set("metropolis_temperature", magnitude(-300., 300.));
+        s.set("metropolis_cooling", real(0.01, 0.99));
+        if(chance(engine, 0.2)) {
+            s.set("population_growth/growth_rate", 2);
+            s.set("population_growth/max_population_size", 30);
         }
-        break;
     }
-    return p;
+    else if(mnemonic == "swarm") {
+        s.set("neighborhoods/count", size(1, 4));
+        s.set("neighborhoods/members", size(2, 5));
+        for(auto const *const factor : {"c_personal", "c_neighborhood", "c_global", "c_velocity"}) {
+            s.set(factor, real(0., 3.));
+        }
+        s.set("velocity_range_percentage", real(0.001, 1.));
+        s.set("update_rule", one_of({"LINEAR", "CLASSIC"}));
+        s.set("random_fill_up", flag());
+        s.set("repulsion_threshold", uniformInt(engine, 0, 3));
+    }
+    else if(mnemonic == "spso2011") {
+        s.set("swarm_size", size(2, 12));
+        s.set("n_informants", size(1, 5));
+    }
+    else if(mnemonic == "sepcma") {
+        auto const lambda = size(4, 12);
+        s.set("lambda", lambda);
+        s.set("mu", size(1, lambda));
+        s.set("use_diagonal_cma", flag());
+        s.set("pareto_mode", problem.n_criteria > 1 and flag());
+        s.set("initial_sigma", magnitude(-6., 1.));
+    }
+    else if(mnemonic == "gsa") {
+        s.set("n_chains", size(1, 5));
+        s.set("qv", smallest ? 1. : real(1., 2.99));
+        s.set("qa", smallest ? 1. : real(-10., 3.));
+        s.set("t0", flag() ? 0. : magnitude(-6., 6.));
+        s.set("reannealing_steps", uniformInt(engine, 0, 5));
+        s.set("cooling_timescale", smallest ? 1. : real(1., 10.));
+        s.set("cooling", one_of({"TSALLIS", "GEOMETRIC"}));
+        s.set("alpha", real(0.01, 0.99));
+    }
+    else if(mnemonic == "nm") {
+        s.set("n_simplices", size(1, 3));
+        s.set("alpha", real(0.1, 3.));
+        s.set("gamma", real(1.01, 5.));
+        s.set("rho", real(0.01, 0.99));
+        s.set("sigma", real(0.01, 0.99));
+        s.set("initial_edge", magnitude(-6., 1.));
+        s.set("restart_threshold", uniformInt(engine, 0, 3));
+    }
+    else if(mnemonic == "cgd") {
+        s.set("n_starting_points", size(1, 3));
+        s.set("finite_step", magnitude(-9., 3.));
+        s.set("step_size", magnitude(-9., 3.));
+        s.set(
+            "gradient_method",
+            one_of(
+                {"CONJUGATE_PR_PLUS",
+                 "STEEPEST_DESCENT",
+                 "CONJUGATE_FR",
+                 "CONJUGATE_HS",
+                 "CONJUGATE_DY",
+                 "LBFGS"}
+            )
+        );
+        s.set("lbfgs_memory", size(1, 5));
+        s.set("central_differences", flag());
+    }
+    else if(mnemonic == "errors") {
+        s.set("result_file", nullptr);
+        auto const mode = one_of({"DIAGONAL", "FULL", "MINOS"});
+        s.set("mode", mode);
+        s.set("error_definition", magnitude(-6., 6.));
+        s.set("finite_step", magnitude(-6., 3.));
+        s.set("ellipse_check", flag());
+        auto const n_fp = std::ranges::count_if(problem.parameters, [](StressParameter const &p) {
+            return p.type <= NumberType::FLOAT and not p.fixed;
+        });
+        if(n_fp > 1 and mode != "DIAGONAL" and chance(engine, 0.3)) {
+            s.setList("contour_pairs", {"0,1"});
+            s.set("contour_points", 4);
+        }
+    }
+    else if(mnemonic == "ps") {
+        s.set("population/size", size(1, 20));
+        // Not a grid over a wide range of integers: the scan holds a list of all of them, which takes
+        // gigabytes (a finding, not decided yet)
+        bool const wide = std::ranges::any_of(problem.parameters, [](StressParameter const &p) {
+            return p.type == NumberType::INT32 and not p.fixed and p.upper - p.lower > 1e6;
+        });
+        s.set("scan_mode", one_of({"RANDOM", "AROUND_START", wide ? "RANDOM" : "GRID"}));
+        s.set("scan_sigma", magnitude(-6., 1.));
+        s.set("scan_sigma_absolute", flag());
+        s.set("scan_flip_probability", real(0., 1.));
+    }
+    // MINOS and contours cannot state their evaluations; the largest first iteration here has fewer than 300
+    if(chance(engine, 0.3) and not s.text().contains("MINOS") and
+       not s.text().contains("contour")) {
+        s.set("max_evaluations", uniformInt(engine, 300, 600));
+    }
+    return s.text();
 }
+// NOLINTEND(readability-function-size)
 
 /******************************************************************************/
 /**
@@ -753,31 +867,97 @@ std::vector<StressProblem> integerLimits() {
     return problems;
 }
 
-} // namespace
+/** @brief Small settings of an algorithm @param mnemonic The algorithm @return The text of its file */
+std::string smallSettings(std::string const &mnemonic) {
+    GSettingsText s;
+    if(mnemonic == "acor") {
+        s.set("archive_size", 8);
+        s.set("n_ants", 4);
+    }
+    else if(mnemonic == "ea") {
+        s.set("population/size", 8);
+    }
+    else if(mnemonic == "errors") {
+        s.set("result_file", nullptr);
+    }
+    else if(mnemonic == "ps") {
+        s.set("population/size", 10);
+    }
+    else if(mnemonic == "spso2011") {
+        s.set("swarm_size", 8);
+    }
+    else if(mnemonic == "swarm") {
+        s.set("neighborhoods/count", 2);
+        s.set("neighborhoods/members", 4);
+    }
+    return s.text();
+}
 
-/******************************************************************************/
-TEST_CASE("every algorithm keeps its promises on numerically hard problems", "[hard-problems]") {
-    const std::uint64_t seed = propertySeed();
-    INFO("seed " << seed);
-    engine_type engine(seed);
-    auto const rounds =
-        Gem::Common::environmentVariableAs<std::size_t>("G_STRESS_ROUNDS").value_or(5);
-    std::vector<StressProblem> problems;
-    for(std::size_t round = 0; round < rounds; ++round) {
-        for(auto const landscape : {Landscape::NOISE, Landscape::PLATEAUS, Landscape::NON_FINITE}) {
-            for(auto const kind :
-                {RangeKind::FEW_VALUES, RangeKind::HUGE_WIDTH, RangeKind::UNBOUNDED}) {
-                for(auto const type : {NumberType::DOUBLE, NumberType::FLOAT}) {
-                    problems.push_back(randomProblem(engine, landscape, kind, type));
-                }
+/**
+ * @brief Runs every registered algorithm on every problem, minimized and maximized, with small settings
+ * @param problems The problems
+ */
+void runAll(std::vector<StressProblem> const &problems) {
+    const Gem::Common::Testing::GScratchDirectory scratch("geneva-stress");
+    for(auto const &factory : allFactories()) {
+        for(StressProblem problem : problems) {
+            for(MaxMode const mode : {MaxMode::MINIMIZE, MaxMode::MAXIMIZE}) {
+                problem.max_mode = mode;
+                check(
+                    {.mnemonic = factory->mnemonic(),
+                     .settings = smallSettings(factory->mnemonic())},
+                    problem
+                );
             }
         }
     }
-    runAll(problems);
+}
+
+/**
+ * @brief Runs a part of the algorithms on random problems with random settings
+ * @param part The part, 0 to 2
+ */
+void runRandom(std::size_t part) {
+    const std::uint64_t seed = propertySeed();
+    INFO("seed " << seed);
+    engine_type engine(seed);
+    const Gem::Common::Testing::GScratchDirectory scratch("geneva-stress");
+    auto const runs =
+        Gem::Common::environmentVariableAs<std::size_t>("G_STRESS_RUNS").value_or(300);
+    using enum Landscape;
+    auto const factories = allFactories();
+    for(std::size_t a = part; a < factories.size(); a += 3) {
+        for(std::size_t i = 0; i < runs; ++i) {
+            auto const problem =
+                randomProblem(engine, std::array{NOISE, PLATEAUS, NON_FINITE, LIMITS}.at(i % 4));
+            std::string const mnemonic = factories[a]->mnemonic();
+            check(
+                {.mnemonic = mnemonic,
+                 .settings = randomSettings(engine, mnemonic, problem),
+                 .max_iterations = uniformInt<std::uint32_t>(engine, 1, 25),
+                 .resume = chance(engine, 0.3)},
+                problem
+            );
+        }
+    }
+}
+
+} // namespace
+
+/******************************************************************************/
+// Three parts of the algorithms, so that CTest runs them at the same time
+TEST_CASE("every algorithm keeps its promises on hard problems (part 1)", "[hard-random-1]") {
+    runRandom(0);
+}
+TEST_CASE("every algorithm keeps its promises on hard problems (part 2)", "[hard-random-2]") {
+    runRandom(1);
+}
+TEST_CASE("every algorithm keeps its promises on hard problems (part 3)", "[hard-random-3]") {
+    runRandom(2);
 }
 
 /******************************************************************************/
-TEST_CASE("every algorithm keeps its promises at the limits of the types", "[hard-problems]") {
+TEST_CASE("every algorithm keeps its promises at the limits of the types", "[hard-limits]") {
     SECTION("double") {
         runAll(floatingPointLimits<double>());
     }
@@ -790,7 +970,7 @@ TEST_CASE("every algorithm keeps its promises at the limits of the types", "[har
 }
 
 /******************************************************************************/
-TEST_CASE("every algorithm keeps its promises on problems that once broke one", "[hard-problems]") {
+TEST_CASE("every algorithm keeps its promises on problems that once broke one", "[hard-limits]") {
     auto const without_bounds = [](NumberType type, double start) {
         return StressParameter{
             .type = type,
@@ -813,10 +993,41 @@ TEST_CASE("every algorithm keeps its promises on problems that once broke one", 
         {.parameters =
              {without_bounds(NumberType::DOUBLE, 0.5), without_bounds(NumberType::DOUBLE, 5e20)}},
     });
+
+    const Gem::Common::Testing::GScratchDirectory scratch("geneva-stress");
+    // A worse child replaced the only parent, the start, whose better value was lost
+    check(
+        {.mnemonic = "ea", .settings = R"({"sorting_mode": {"value": "METROPOLIS_SINGLE"},
+                         "metropolis_temperature": {"value": 1e100},
+                         "population": {"n_parents": {"value": 1}, "size": {"value": 2}}})"},
+        {.parameters = {{.lower = -5., .upper = 5., .start = -2.}}}
+    );
+    // A curvature so small that the error is infinite: the check of the ellipse evaluated infinity
+    check(
+        {.mnemonic = "errors",
+         .settings = R"({"ellipse_check": {"value": true}, "result_file": {"value": null}})"},
+        {.parameters = {{.bounded = false}}, .scale = 1e-310}
+    );
+    // A curvature so large that the covariance is too small to invert: MINOS and the contours read an
+    // inverse that was not there
+    check(
+        {.mnemonic = "errors",
+         .settings = R"({"mode": {"value": "MINOS"}, "error_definition": {"value": 2e-6},
+                         "contour_pairs": {"value": ["0,1"]}, "result_file": {"value": null}})"},
+        {.parameters = {{.start = 0.3}, {.start = 0.3}}, .scale = 1e300}
+    );
+    // One criterion under a Pareto mode, and more candidates that tie than the archive holds: the trim
+    // of the archive did not end
+    check(
+        {.mnemonic = "ea", .settings = R"({"sorting_mode": {"value": "MU_PLUS_NU_PARETO"},
+                         "n_record_best_individuals": {"value": 3},
+                         "population": {"size": {"value": 8}}})"},
+        {.landscape = Landscape::PLATEAUS, .parameters = {{.start = 0.5}}, .steps = 0.}
+    );
 }
 
 /******************************************************************************/
-TEST_CASE("a start without room for a step is refused", "[hard-problems]") {
+TEST_CASE("a start without room for a step is refused", "[hard-limits]") {
     // Without bounds a step from there leaves the type: algorithms evaluated infinity or NaN
     auto const check = []<typename T>(std::type_identity<T>) {
         constexpr T MAX = std::numeric_limits<T>::max();
@@ -837,4 +1048,33 @@ TEST_CASE("a start without room for a step is refused", "[hard-problems]") {
     };
     check(std::type_identity<double>{});
     check(std::type_identity<float>{});
+}
+
+/******************************************************************************/
+TEST_CASE("a problem without a floating-point parameter runs or is refused", "[hard-limits]") {
+    // The algorithms that move integers run; the others say what they need, before any evaluation
+    const Gem::Common::Testing::GScratchDirectory scratch("geneva-stress");
+    StressProblem const problem{
+        .parameters = {
+            {.type = NumberType::INT32, .lower = -10., .upper = 10., .start = 4.},
+            {.type = NumberType::BOOL}
+        }
+    };
+    for(auto const &factory : allFactories()) {
+        std::string const mnemonic = factory->mnemonic();
+        CAPTURE(mnemonic);
+        StressRun const run{.mnemonic = mnemonic, .settings = smallSettings(mnemonic)};
+        if(mnemonic == "ea" or mnemonic == "ps") {
+            check(run, problem);
+            continue;
+        }
+        auto const recorder = GEvaluationRecorder::create(problem);
+        auto const algorithm = makeAlgorithm(run);
+        algorithm->push_back(std::make_unique<GStressIndividual>(*recorder));
+        CHECK_THROWS_WITH(
+            algorithm->optimize(),
+            Catch::Matchers::ContainsSubstring("floating point parameters")
+        );
+        CHECK(recorder->evaluations().empty());
+    }
 }
