@@ -5731,57 +5731,7 @@ protected:
     }
 };
 
-/**
- * @brief Two opposed criteria, f1 = sum x_i^2 and f2 = -f1, both minimized: no individual dominates
- * another, so every population is one front whose two ends are the best and the worst by f1.
- */
-class GOpposedCriteria : public Genome::GGenomeT<GOpposedCriteria> {
-public:
-    using genome_only = void;
-    static constexpr std::string_view class_name = "GOpposedCriteria";
-
-    GOpposedCriteria() {
-        Genome::GGenomeBuilder b;
-        b.add<double>(2, Genome::Bounds{-5., 5.}).init(1.0);
-        this->setGenome(b.build());
-        this->setNumberOfResults(2);
-    }
-
-protected:
-    [[nodiscard]] std::vector<double> evaluate() const override {
-        auto const v = this->parameterValues<double>();
-        double const f1 = (v[0] * v[0]) + (v[1] * v[1]);
-        return {f1, -f1};
-    }
-};
-
 } /* anonymous namespace */
-
-/******************************************************************************/
-
-TEST_CASE(
-    "Separable CMA-ES in the Pareto mode reports the iteration's best by the first criterion",
-    "[flat][oa][sepcma][pareto]"
-) {
-    // Both ends of the front have an infinite crowding distance, so the Pareto ranking puts either of
-    // them first. Guards against the iteration reporting the first-ranked individual, the worst by the
-    // first criterion half of the time, which the stall counter and the quality halt then read. Each
-    // run's chance to pass by luck is one half; twenty runs must all report the best.
-    for(int run = 0; run < 20; ++run) {
-        auto const pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
-        pop->settings().pareto_mode = true;
-        pop->settings().max_iterations = 1;
-        pop->settings().report_interval = 0;
-        pop->push_back(GOpposedCriteria().clone());
-        pop->optimize();
-
-        double best_f1 = std::numeric_limits<double>::max();
-        for(auto const &ind : *pop) {
-            best_f1 = std::min(best_f1, ind->rawFitness(0));
-        }
-        CHECK(pop->bestIterationFitness().raw == best_f1);
-    }
-}
 
 /******************************************************************************/
 
@@ -5900,38 +5850,6 @@ TEST_CASE("Separable CMA-ES tolerates (and warns about) non-FP parameters", "[fl
     REQUIRE(iv.size() == 2);
     CHECK(iv[0] == 7); // the integer parameters were left untouched at their start value
     CHECK(iv[1] == 7);
-}
-
-/******************************************************************************/
-
-TEST_CASE(
-    "Separable CMA-ES Pareto mode runs on a two-objective individual",
-    "[flat][oa][sepcma][pareto]"
-) {
-    auto const pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
-    pop->settings().pareto_mode =
-        true; // NSGA-II non-dominated sort + crowding distance as the ranking key
-    pop->settings().max_iterations = 120;
-    pop->settings().report_interval = 100000;
-    pop->push_back(GBiObjective().clone());
-    CHECK_NOTHROW(pop->optimize());
-
-    auto best = pop->getBestGlobalIndividual<GBiObjective>();
-    REQUIRE(best);
-    // The Pareto front for (sum x^2, sum (x-2)^2) is the box x_i in [0, 2]. The global-best individual is
-    // selected by criterion 0 (f1), so it sits at the f1 end of the front (x near 0): f1 is tiny while f2
-    // is correspondingly large -- the textbook trade-off. We assert the run stays inside the genome box
-    // and that the criterion-0-best really reached the f1 corner of the front, far below its f1=45 start.
-    auto const v = best->parameterValues<double>();
-    double f1 = 0.;
-    for(double const x : v) {
-        f1 += x * x;
-        CHECK(x >= -5.0);
-        CHECK(x < 5.0);
-    }
-    CHECK(
-        f1 < 10.0
-    ); // the criterion-0 best reached the f1 corner of the front (far below the f1=45 start)
 }
 
 /******************************************************************************/

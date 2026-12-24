@@ -1354,6 +1354,9 @@ private:
     /** @brief Notes whether a submission evaluated anything and whether a halt broke it off */
     void noteOutcome_(const Gem::Courtier::GBatchOutcome &outcome);
 
+    /** @brief Warns if the algorithm uses the first of several criteria alone (usesEveryCriterion_()) */
+    void warnOfIgnoredCriteria_() const;
+
     /** @brief The evaluations the limit leaves an iteration beside those it announced */
     [[nodiscard]] std::uint64_t spareEvaluations_(std::uint64_t announced) const;
 
@@ -1467,6 +1470,15 @@ private:
      */
     [[nodiscard]] virtual GStartIndividualsUsed startIndividualsUsed_() const {
         return {.n = 1};
+    }
+
+    /**
+     * @brief Whether the search of this algorithm uses every fitness criterion of its individuals. If not, a
+     * run with individuals of several criteria begins with a warning that only the first one counts
+     * @return false by default; an algorithm with a multi-objective selection overrides it
+     */
+    [[nodiscard]] virtual bool usesEveryCriterion_() const {
+        return false;
     }
 
     /** @brief The check() of the most derived settings struct (checkSettings()) */

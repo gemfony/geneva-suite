@@ -41,7 +41,6 @@
 #include <numeric>
 #include <optional>
 #include <random>
-#include <ranges>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -55,7 +54,6 @@
 #include "geneva/GPersonalityTraits.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
 #include "geneva/genome/GGenome.hpp"
-#include "geneva/oa/GParetoTools.hpp"
 #include "geneva/oa/GPopulationTools.hpp"
 
 GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategy) // NOLINT
@@ -363,37 +361,15 @@ void GSepCmaEvolutionStrategy::evaluatePopulation_() {
  * weight for the point it copies.
  */
 std::vector<std::size_t> GSepCmaEvolutionStrategy::rankPopulation() const {
-    std::vector<std::size_t> idx;
-    if(settings_.pareto_mode) {
-        idx = rankPopulationPareto();
-    }
-    else {
-        idx.resize(lambda_);
-        std::ranges::iota(idx, 0);
-        std::ranges::stable_sort(idx, GBestFirst{}, [this](std::size_t i) {
-            return population().at(i).get();
-        });
-    }
+    std::vector<std::size_t> idx(lambda_);
+    std::ranges::iota(idx, 0);
+    std::ranges::stable_sort(idx, GBestFirst{}, [this](std::size_t i) {
+        return population().at(i).get();
+    });
     std::ranges::stable_partition(idx, [this](std::size_t i) {
         return i >= outcome_.slots.size() || not outcome_.slots[i].filled;
     });
     return idx;
-}
-
-/******************************************************************************/
-/**
- * Computes an NSGA-II ranking order (best-first): individuals are first grouped into non-domination
- * fronts (fast non-dominated sort), then within each front ordered by decreasing crowding distance. The
- * leading mu indices are used as the recombination parents, so the distribution is pulled toward the
- * Pareto front.
- */
-std::vector<std::size_t> GSepCmaEvolutionStrategy::rankPopulationPareto() const {
-    std::vector<const Genome::GGenome *> pop;
-    pop.reserve(lambda_);
-    for(const auto &i : population() | std::views::take(lambda_)) {
-        pop.push_back(i.get());
-    }
-    return nonDominatedRank(pop);
 }
 
 /******************************************************************************/

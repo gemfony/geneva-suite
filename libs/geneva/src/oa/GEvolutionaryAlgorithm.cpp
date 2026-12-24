@@ -469,12 +469,18 @@ void GType::selectBest_() {
 // Step-control machinery
 /******************************************************************************/
 
+/** @brief Whether a Pareto mode is chosen @return It */
+bool GType::usesEveryCriterion_() const {
+    return settings_.sorting_mode == SortingMode::MU_PLUS_NU_PARETO ||
+           settings_.sorting_mode == SortingMode::MU_COMMA_NU_PARETO;
+}
+
+/******************************************************************************/
+
 void GType::init() {
     GParentChildAlgorithm::init();
 
-    const bool pareto = settings_.sorting_mode == SortingMode::MU_PLUS_NU_PARETO ||
-                        settings_.sorting_mode == SortingMode::MU_COMMA_NU_PARETO;
-    if(pareto and not population().at(0)->hasMultipleFitnessCriteria()) {
+    if(this->usesEveryCriterion_() and not population().at(0)->hasMultipleFitnessCriteria()) {
         GEM_LOGGER
             << "A PARETO sorting mode was selected, but the individuals expose only a single"
             << '\n'
@@ -905,10 +911,9 @@ Fitness GType::cycleLogic_() {
  * @return The number of parents, or the size of the population
  */
 std::size_t GType::nReported_() const {
-    using enum SortingMode;
-    auto const mode = settings_.sorting_mode;
-    bool const whole = mode == MU_PLUS_NU_PARETO || mode == MU_COMMA_NU_PARETO ||
-                       (mode == METROPOLIS_SINGLE && this->inFirstIteration());
+    bool const whole =
+        this->usesEveryCriterion_() ||
+        (settings_.sorting_mode == SortingMode::METROPOLIS_SINGLE && this->inFirstIteration());
     return whole ? this->size() : this->nParents();
 }
 

@@ -301,7 +301,6 @@ GSepCmaEvolutionStrategy.json: mu integer
 GSepCmaEvolutionStrategy.json: n_adaption_threads integer
 GSepCmaEvolutionStrategy.json: n_record_best_individuals integer
 GSepCmaEvolutionStrategy.json: on_unresolved enum END_ALGORITHM|END_RUN
-GSepCmaEvolutionStrategy.json: pareto_mode bool
 GSepCmaEvolutionStrategy.json: quality_threshold null
 GSepCmaEvolutionStrategy.json: report_interval integer
 GSepCmaEvolutionStrategy.json: submission.keep_late_returns bool

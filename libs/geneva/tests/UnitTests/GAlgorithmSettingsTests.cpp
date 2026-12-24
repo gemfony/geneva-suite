@@ -119,7 +119,7 @@ void changeOwn(OA::GParameterScanSettings &s) {
 }
 /** @copydoc changeOwn(OA::GEvolutionaryAlgorithmSettings &) */
 void changeOwn(OA::GSepCmaEvolutionStrategySettings &s) {
-    s.pareto_mode = true;
+    s.use_diagonal_cma = false;
 }
 /** @copydoc changeOwn(OA::GEvolutionaryAlgorithmSettings &) */
 void changeOwn(OA::GStandardPSO2011Settings &s) {

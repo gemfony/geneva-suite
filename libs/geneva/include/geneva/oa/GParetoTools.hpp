@@ -55,10 +55,9 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 
 /******************************************************************************/
 /**
- * @brief Shared multi-objective (Pareto) ranking utilities, used by every optimization algorithm that
- * offers a Pareto / multi-objective selection mode (the evolutionary algorithm and the sep-CMA evolution
- * strategy today, and any future NSGA-II-style algorithm). Factored here so the dominance test and the
- * NSGA-II ranking exist exactly once.
+ * @brief Shared multi-objective (Pareto) ranking utilities, for every optimization algorithm that offers a
+ * Pareto / multi-objective selection mode (the evolutionary algorithm). Factored here so the dominance
+ * test and the NSGA-II ranking exist exactly once.
  */
 
 namespace Detail {

@@ -893,7 +893,6 @@ randomSettings(engine_type &engine, std::string const &mnemonic, StressProblem c
         s.set("lambda", lambda);
         s.set("mu", size(1, lambda));
         s.set("use_diagonal_cma", flag());
-        s.set("pareto_mode", problem.n_criteria > 1 and flag());
         s.set("initial_sigma", magnitude(-6., 1.));
     }
     else if(mnemonic == "gsa") {

@@ -1022,21 +1022,16 @@ TEST_CASE(
 }
 
 TEST_CASE("sep-CMA-ES ranks a failed slot behind every evaluated offspring", "[oa][population]") {
-    // Pins the ranking of the slot of a failed evaluation in both selection modes: it is the best by its value, but a
-    // copy of another offspring, and comes last; the others keep their order
-    for(bool const pareto : {false, true}) {
-        CAPTURE(pareto);
-        OA::GSepCmaEvolutionStrategy cma;
-        cma.settings().pareto_mode = pareto;
-        for(auto &p : population({2., 1., 3., 0.5, 2.})) {
-            cma.push_back(std::move(p));
-        }
-        OA::GSepCmaEvolutionStrategyTestAccess::setFilled(cma, 3);
-        auto const ranked = OA::GSepCmaEvolutionStrategyTestAccess::rank(cma);
-        REQUIRE(ranked.size() == 5);
-        CHECK(ranked.back() == 3);
-        CHECK(ranked.front() == 1);
+    // Pins the ranking of the slot of a failed evaluation: it is the best by its value, but a copy of another
+    // offspring, and comes last; the others keep their order
+    OA::GSepCmaEvolutionStrategy cma;
+    for(auto &p : population({2., 1., 3., 0.5, 2.})) {
+        cma.push_back(std::move(p));
     }
+    OA::GSepCmaEvolutionStrategyTestAccess::setFilled(cma, 3);
+    CHECK(
+        OA::GSepCmaEvolutionStrategyTestAccess::rank(cma) == std::vector<std::size_t>{1, 0, 4, 2, 3}
+    );
 }
 
 TEST_CASE("sep-CMA-ES gives a failed slot no weight in its update", "[oa][population]") {

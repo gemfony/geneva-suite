@@ -210,9 +210,8 @@ struct GEvolutionaryAlgorithmSettings : GParentChildSettings {
  * criterion and strictly better on at least one), and within a front that would overflow the \f$\mu\f$
  * budget the survivors are taken by @e decreasing crowding distance, so a well-spread subset of the
  * trade-off surface is retained rather than an arbitrary one. (On a single-criterion individual these
- * modes degenerate to the corresponding single-objective scheme.) The same helper backs the Pareto mode
- * of GSepCmaEvolutionStrategy, so every Pareto-capable algorithm in Geneva shares one dominance test and
- * one ranking.
+ * modes degenerate to the corresponding single-objective scheme.) The other sorting modes use the first
+ * criterion alone.
  *
  * @par The start individuals
  * As many of the individuals a new run is given as the population holds are evaluated in its first
@@ -481,6 +480,8 @@ protected:
      * @return The best fitness it evaluated or kept
      */
     Fitness cycleLogic_() override;
+    /** @brief The Pareto modes do @return Whether one of them is chosen */
+    [[nodiscard]] bool usesEveryCriterion_() const override;
     /** @brief How many individuals, from the first on, stand for an iteration in the archives */
     [[nodiscard]] std::size_t nReported_() const;
 

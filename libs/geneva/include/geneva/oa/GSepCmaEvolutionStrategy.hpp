@@ -61,7 +61,6 @@ struct GSepCmaEvolutionStrategySettings : GOptimizationAlgorithmSettings {
     std::size_t lambda = 0;
     std::size_t mu = 0;           ///< The number of selected parents, at most lambda (0: lambda/2)
     bool use_diagonal_cma = true; ///< Whether to run the diagonal covariance update
-    bool pareto_mode = false;     ///< Whether to use NSGA-II-style multi-objective selection
     double initial_sigma = 0.3;   ///< The initial global step size, a fraction of the range (> 0)
 
     /**
@@ -96,12 +95,6 @@ struct GSepCmaEvolutionStrategySettings : GOptimizationAlgorithmSettings {
                     &S::use_diagonal_cma,
                     "Whether to run the separable (diagonal) covariance adaptation.\n"
                     "If false, the algorithm is a pure CSA-ES (step-size control only)."
-                ),
-                setting(
-                    "pareto_mode",
-                    &S::pareto_mode,
-                    "Whether to use NSGA-II-style multi-objective selection (non-dominated\n"
-                    "sort + crowding distance) as the recombination ranking key."
                 ),
                 setting(
                     "initial_sigma",
@@ -223,8 +216,8 @@ struct GSepCmaEvolutionStrategySettings : GOptimizationAlgorithmSettings {
  * multiplied by the separable factor \f$\tfrac{n+2}{3}\f$ (Ros & Hansen 2008), which lets the diagonal
  * model adapt fast enough to be worthwhile at large \f$n\f$.
  *
- * A multi-objective mode replaces the scalar ranking with an NSGA-II fast-non-dominated-sort + crowding
- * distance key (Deb et al. 2002), used as the selection order for recombination.
+ * With several fitness criteria the first one alone is used (a warning says so); for a front of trade-offs
+ * take GEvolutionaryAlgorithm in one of its Pareto modes.
  *
  * @note Clean-room implementation: derived solely from the cited publications (the equations above), not
  * adapted from any existing CMA-ES codebase — keeping it free of copyleft entanglement with Geneva's
@@ -238,8 +231,6 @@ struct GSepCmaEvolutionStrategySettings : GOptimizationAlgorithmSettings {
  *   except c_c, which is that of Ros & Hansen 2008).
  * - R. Ros, N. Hansen, "A Simple Modification in CMA-ES Achieving Linear Time and Space Complexity",
  *   Parallel Problem Solving from Nature (PPSN X), LNCS 5199:296-305, 2008.
- * - K. Deb, A. Pratap, S. Agarwal, T. Meyarivan, "A Fast and Elitist Multiobjective Genetic Algorithm:
- *   NSGA-II", IEEE Trans. Evolutionary Computation 6(2):182-197, 2002.
  * - D. Brockhoff, A. Auger, N. Hansen, D. V. Arnold, T. Hohm, "Mirrored Sampling and Sequential
  *   Selection for Evolution Strategies", Parallel Problem Solving from Nature (PPSN XI), LNCS
  *   6238:11-21, 2010.
@@ -363,11 +354,6 @@ private:
      * whose evaluation failed (they hold copies, see repairSlots_()) last
      */
     std::vector<std::size_t> rankPopulation() const;
-    /**
-     * @brief Computes the NSGA-II crowding/non-dominated ranking order (best-first) via the shared
-     * OptimizationAlgorithms::nonDominatedRank helper
-     */
-    std::vector<std::size_t> rankPopulationPareto() const;
     /** @brief Performs the mean / sigma / C / path updates from the ranked offspring */
     void updateDistribution(const std::vector<std::size_t> &ranked);
 

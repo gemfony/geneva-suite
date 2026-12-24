@@ -195,14 +195,6 @@
         "default": true,
         "value": true
     },
-    "pareto_mode": {
-        "comment": [
-            "Whether to use NSGA-II-style multi-objective selection (non-dominated",
-            "sort + crowding distance) as the recombination ranking key."
-        ],
-        "default": false,
-        "value": false
-    },
     "initial_sigma": {
         "comment": [
             "The initial global step size sigma, as a fraction of the parameter range."

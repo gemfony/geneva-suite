@@ -744,6 +744,8 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
     setIndividualPersonalities();
     markIndividualPositions();
 
+    this->warnOfIgnoredCriteria_();
+
     // Emit the info header, unless we do not want any info (parameter 0).
     // Note that this call needs to come after the initialization, so we have the
     // complete set of individuals available.
@@ -966,6 +968,23 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
     handOver_();
 
     return *this;
+}
+
+/******************************************************************************/
+/**
+ * @brief Says at the start of a run that the algorithm uses the first of several criteria alone, so that the
+ * run is not mistaken for a multi-objective one.
+ */
+void GOptimizationAlgorithmBase::warnOfIgnoredCriteria_() const {
+    if(population_.at(0)->hasMultipleFitnessCriteria() && not this->usesEveryCriterion_()) {
+        GEM_LOGGER << "The individuals have " << population_.at(0)->numberOfResults()
+                   << " fitness criteria, but the algorithm " << this->algorithmMnemonic()
+                   << " optimizes the first one only and ignores the others." << '\n'
+                   << "For a front of trade-offs take the algorithm ea with one of the PARETO "
+                      "sorting modes."
+                   << '\n'
+                   << GEM_WARNING;
+    }
 }
 
 /******************************************************************************/

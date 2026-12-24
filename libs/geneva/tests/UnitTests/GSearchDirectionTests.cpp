@@ -44,16 +44,21 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <boost/json.hpp>
 
 #include "GArchiveNumbers.hpp"
 #include "GOptimizationAlgorithmBaseTestAccess.hpp"
+#include "common/GLogger.hpp"
+#include "common/GScopeExitT.hpp"
+#include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GScratchDirectory.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
+#include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
 #include "geneva/oa/GOAFactoryT.hpp"
 
@@ -125,12 +130,31 @@ boost::json::value const &memberOf(boost::json::value const &doc, std::string co
     return *member;
 }
 
+/** Two criteria that pull in opposite directions */
+class GOpposedSlopes final : public Genome::GGenomeT<GOpposedSlopes> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "SearchDirectionTestsOpposedSlopes";
+
+    GOpposedSlopes() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(2, Genome::Bounds{-5., 5.}).init(0.);
+        this->setGenome(b.build());
+        this->setNumberOfResults(2);
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        auto const [x, y] = this->parameterValues<double, 2>();
+        return {x + y, -x - y};
+    }
+};
+
 /**
- * @brief A run of an algorithm on the slope, as its final checkpoint holds it
- * @param mnemonic The algorithm @param mode The direction @return The algorithm
+ * @brief An algorithm with its default settings, but quiet
+ * @param mnemonic The algorithm @return It
  */
-std::shared_ptr<OA::GOptimizationAlgorithmBase>
-finalState(std::string const &mnemonic, MaxMode mode) {
+std::shared_ptr<OA::GOptimizationAlgorithmBase> quietAlgorithm(std::string const &mnemonic) {
     auto const providers = Gem::Geneva::oaFactoryStore()->values();
     auto const provider =
         std::ranges::find_if(providers, [&](auto const &p) { return p->mnemonic() == mnemonic; });
@@ -138,20 +162,29 @@ finalState(std::string const &mnemonic, MaxMode mode) {
     auto const factory =
         std::dynamic_pointer_cast<OA::GOAFactoryT<OA::GOptimizationAlgorithmBase>>(*provider);
     REQUIRE(factory);
-    const Fs::path file = mnemonic + ".json"; // in the scratch directory, written with the defaults
-    auto const algorithm = factory->provideFrom(file);
+    auto algorithm = factory->provideFrom(mnemonic + ".json"); // in the scratch directory
+    algorithm->settings().report_interval = 0;
+    algorithm->settings().emit_termination_reason = false;
+    return algorithm;
+}
+
+/**
+ * @brief A run of an algorithm on the slope, as its final checkpoint holds it
+ * @param mnemonic The algorithm @param mode The direction @return The algorithm
+ */
+std::shared_ptr<OA::GOptimizationAlgorithmBase>
+finalState(std::string const &mnemonic, MaxMode mode) {
+    auto const algorithm = quietAlgorithm(mnemonic);
     Fs::remove_all("checkpoints");
     auto &settings = algorithm->settings();
     settings.max_iterations = 60;
     settings.max_stall_iterations = 0;
-    settings.report_interval = 0;
-    settings.emit_termination_reason = false;
     settings.checkpoint_interval = 1000;
     settings.checkpoint_directory = "checkpoints";
     algorithm->push_back(std::make_unique<GSlope>(mode));
     algorithm->optimize();
 
-    auto state = factory->provideFrom(file);
+    auto state = quietAlgorithm(mnemonic);
     for(auto const &entry : Fs::directory_iterator("checkpoints")) {
         if(entry.path().filename().string().contains("-final-")) {
             state->loadCheckpoint(entry.path());
@@ -258,5 +291,40 @@ TEST_CASE(
             }
             CHECK(farthest >= 0.25);
         }
+    }
+}
+
+/******************************************************************************/
+TEST_CASE("an algorithm says that it uses the first of several criteria alone", "[contract]") {
+    // Guards against a run on several criteria that is silently one on the first
+    const Gem::Common::Testing::GScratchDirectory scratch("geneva-first-criterion");
+    auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    const Gem::Common::GScopeExitT reset([] { GEM_LOGGER.resetLogTargets(); });
+    std::size_t n_before = 0;
+    auto const new_warnings = [&](OA::GOptimizationAlgorithmBase &algorithm, bool two_criteria) {
+        algorithm.settings().max_iterations = 2;
+        if(two_criteria) {
+            algorithm.push_back(std::make_unique<GOpposedSlopes>());
+        }
+        else {
+            algorithm.push_back(std::make_unique<GSlope>());
+        }
+        algorithm.optimize();
+        std::size_t const n = log->messagesWith({"optimizes the first one only"}).size();
+        return n - std::exchange(n_before, n);
+    };
+    for(auto const &mnemonic : Gem::Geneva::oaFactoryStore()->keys()) {
+        CAPTURE(mnemonic);
+        CHECK(new_warnings(*quietAlgorithm(mnemonic), true) == 1);
+        CHECK(log->messagesWith({"2 fitness criteria, but the algorithm " + mnemonic}).size() == 1);
+        CHECK(new_warnings(*quietAlgorithm(mnemonic), false) == 0);
+    }
+    for(auto const mode :
+        {OA::SortingMode::MU_PLUS_NU_PARETO, OA::SortingMode::MU_COMMA_NU_PARETO}) {
+        OA::GEvolutionaryAlgorithm ea; // uses both
+        ea.settings().sorting_mode = mode;
+        ea.settings().report_interval = 0;
+        CHECK(new_warnings(ea, true) == 0);
     }
 }
