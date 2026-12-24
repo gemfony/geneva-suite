@@ -1739,3 +1739,23 @@ TEST_CASE(
         }
     }
 }
+
+TEST_CASE(
+    "METROPOLIS_SINGLE refuses a much worse child when cold and accepts it when hot",
+    "[ea][oa]"
+) {
+    // From the minimum every child is worse. The parent left after the run is the start or it is not; an
+    // exponent of the wrong sign accepts at every temperature.
+    for(std::size_t run = 0; run < 5; ++run) {
+        CHECK(metropolisFromMinimum(1e-12, 5)->bestIterationFitness().raw == 0.);
+        CHECK(metropolisFromMinimum(ACCEPTS_ALL, 5)->bestIterationFitness().raw > 0.);
+    }
+    // At a temperature of the size of the differences both happen
+    std::size_t kept = 0;
+    constexpr std::size_t N_RUNS = 200;
+    for(std::size_t run = 0; run < N_RUNS; ++run) {
+        kept += metropolisFromMinimum(0.2, 2)->bestIterationFitness().raw == 0. ? 1 : 0;
+    }
+    CHECK(kept > 0);
+    CHECK(kept < N_RUNS);
+}
