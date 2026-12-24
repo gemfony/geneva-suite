@@ -57,9 +57,9 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * and parents, the covariance adaptation, the selection and the initial step size.
  */
 struct GSepCmaEvolutionStrategySettings : GOptimizationAlgorithmSettings {
-    /// The number of offspring per generation (0: the textbook default 4 + floor(3 ln n))
+    /// The number of offspring per generation, at least 4 (0: the textbook default 4 + floor(3 ln n))
     std::size_t lambda = 0;
-    std::size_t mu = 0;           ///< The number of selected parents (0: lambda/2)
+    std::size_t mu = 0;           ///< The number of selected parents, at most lambda (0: lambda/2)
     bool use_diagonal_cma = true; ///< Whether to run the diagonal covariance update
     bool pareto_mode = false;     ///< Whether to use NSGA-II-style multi-objective selection
     double initial_sigma = 0.3;   ///< The initial global step size, a fraction of the range (> 0)
@@ -84,9 +84,13 @@ struct GSepCmaEvolutionStrategySettings : GOptimizationAlgorithmSettings {
                     "lambda",
                     &S::lambda,
                     "0: the textbook default 4 + floor(3*ln(n)). The number of offspring\n"
-                    "sampled per generation (lambda)"
+                    "sampled per generation (lambda), at least 4"
                 ),
-                setting("mu", &S::mu, "0: lambda/2. The number of selected parents (mu)"),
+                setting(
+                    "mu",
+                    &S::mu,
+                    "0: lambda/2. The number of selected parents (mu), at most lambda"
+                ),
                 setting(
                     "use_diagonal_cma",
                     &S::use_diagonal_cma,

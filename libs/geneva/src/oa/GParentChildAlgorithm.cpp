@@ -78,6 +78,17 @@ void GParentChildSettings::check() const {
         amalgamation_probability,
         "; it must lie in [0, 1]"
     );
+    // The population grows only up to that size: with a smaller one the growth would not take place
+    checkThat(
+        growth_rate == 0 || max_population_size >= population_size,
+        "growth_rate is ",
+        growth_rate,
+        ", but max_population_size (",
+        max_population_size,
+        ") is below the population size (",
+        population_size,
+        "), so that the population could not grow"
+    );
 }
 
 /******************************************************************************/

@@ -35,6 +35,8 @@
 
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <array>
 #include <cmath>
@@ -44,6 +46,7 @@
 #include <limits>
 #include <memory>
 #include <random>
+#include <string>
 #include <string_view>
 #include <type_traits>
 #include <vector>
@@ -116,13 +119,40 @@ TEST_CASE(
     "[geneva][sepcma]"
 ) {
     // Every iteration samples lambda offspring anew. lambda 0 derives the textbook default
-    // 4 + floor(3 ln n), 8 for n = 5; a lambda below 4 is raised to 4. mu 0 takes lambda / 2, and a
-    // mu above lambda is lowered to lambda -- a run with either must work. A red means that the
-    // population size of a run is not the one the settings describe.
+    // 4 + floor(3 ln n), 8 for n = 5; mu 0 takes lambda / 2. A red means that the population size of a
+    // run is not the one the settings describe.
     CHECK(evaluationsOfFourIterations(6, 3) == std::uint64_t{ITERATIONS} * 6);
     CHECK(evaluationsOfFourIterations(0, 0) == std::uint64_t{ITERATIONS} * 8);
-    CHECK(evaluationsOfFourIterations(2, 1) == std::uint64_t{ITERATIONS} * 4);
-    CHECK(evaluationsOfFourIterations(10, 30) == std::uint64_t{ITERATIONS} * 10);
+    CHECK(evaluationsOfFourIterations(4, 4) == std::uint64_t{ITERATIONS} * 4);
+}
+
+TEST_CASE(
+    "GSepCmaEvolutionStrategy: a lambda or mu that does not fit is refused and not corrected",
+    "[geneva][sepcma][settings]"
+) {
+    using Catch::Matchers::ContainsSubstring;
+    OA::GSepCmaEvolutionStrategy cma;
+    for(std::size_t const lambda : {1, 2, 3}) {
+        cma.settings().lambda = lambda;
+        CHECK_THROWS_WITH(
+            cma.checkSettings(),
+            ContainsSubstring("lambda is " + std::to_string(lambda))
+        );
+    }
+    cma.settings().lambda = 6;
+    cma.settings().mu = 7;
+    CHECK_THROWS_WITH(
+        cma.checkSettings(),
+        ContainsSubstring("mu is 7") && ContainsSubstring("lambda (6)")
+    );
+    cma.settings().mu = 6;
+    CHECK_NOTHROW(cma.checkSettings());
+
+    // The automatic lambda depends on the problem: 8 for five parameters
+    CHECK_THROWS_WITH(
+        evaluationsOfFourIterations(0, 9),
+        ContainsSubstring("mu is 9") && ContainsSubstring("lambda (8)")
+    );
 }
 
 /******************************************************************************/

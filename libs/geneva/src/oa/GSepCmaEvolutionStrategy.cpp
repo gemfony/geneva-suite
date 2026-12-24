@@ -61,6 +61,24 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 using Gem::Geneva::ActivityMode;
 
 /******************************************************************************/
+namespace {
+/**
+ * @brief Refuses more parents than offspring
+ * @param mu The setting mu @param lambda The number of offspring in effect
+ */
+void checkParentsFit(std::size_t mu, std::size_t lambda) {
+    Gem::Common::checkThat(
+        mu <= lambda,
+        "mu is ",
+        mu,
+        "; it must be at most lambda (",
+        lambda,
+        "), or 0 for lambda/2"
+    );
+}
+} // namespace
+
+/******************************************************************************/
 /**
  * The default constructor. We start with a single individual; the population is grown to lambda
  * offspring in adjustPopulation_() once the dimension n is known.
@@ -73,7 +91,9 @@ GSepCmaEvolutionStrategy::GSepCmaEvolutionStrategy() {
 
 /******************************************************************************/
 /**
- * Refuses settings that do not fit: the base's and an initial step size that is not positive.
+ * Refuses settings that do not fit: the base's, a lambda of 1 to 3, a mu above lambda (above an automatic
+ * lambda, which depends on the problem, when the run starts) and an initial step size that is not
+ * positive.
  */
 void GSepCmaEvolutionStrategySettings::check() const {
     GOptimizationAlgorithmSettings::check();
@@ -83,6 +103,15 @@ void GSepCmaEvolutionStrategySettings::check() const {
         initial_sigma,
         "; it must be > 0"
     );
+    Gem::Common::checkThat(
+        lambda == 0 || lambda >= 4,
+        "lambda is ",
+        lambda,
+        "; it must be at least 4, or 0 for the textbook default"
+    );
+    if(lambda != 0) {
+        checkParentsFit(mu, lambda);
+    }
     submission.checkWaitsForAll("sep-CMA-ES");
 }
 
@@ -157,21 +186,12 @@ void GSepCmaEvolutionStrategy::setUpStrategyParameters() {
     const auto n = static_cast<double>(n_);
 
     // --- lambda (population size). Textbook default 4 + floor(3 ln n). -----------
-    std::size_t lambda = settings_.lambda;
-    if(lambda == 0) {
-        lambda = static_cast<std::size_t>(4 + std::floor(3. * std::log(n)));
-    }
-    lambda = std::max<std::size_t>(lambda, 4);
-    lambda_ = lambda;
+    lambda_ = settings_.lambda != 0 ? settings_.lambda
+                                    : static_cast<std::size_t>(4 + std::floor(3. * std::log(n)));
 
     // --- mu (parents) and the positive log recombination weights ----------------
-    std::size_t mu = settings_.mu;
-    if(mu == 0) {
-        mu = lambda_ / 2;
-    }
-    mu = std::max<std::size_t>(mu, 1);
-    mu = std::min(mu, lambda_);
-    mu_ = mu;
+    mu_ = settings_.mu != 0 ? settings_.mu : lambda_ / 2;
+    checkParentsFit(mu_, lambda_); // lambda may be automatic
 
     // Preliminary (unnormalized) weights w_i' = ln(mu + 0.5) - ln(i), i = 1..mu .
     weights_.assign(mu_, 0.);

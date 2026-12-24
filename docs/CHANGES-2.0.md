@@ -1675,6 +1675,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   the time of the runs before, and the number of orchestration threads stayed that of the first run.
 - **`ONE_FIFTH` and `CSA` leave the step width of an iteration without a measurable child as it is** (behaviour
   change): with cross-over alone (`amalgamation_probability` 1) it shrank in every iteration.
+- **Settings that were corrected or ignored are refused** (behaviour change): a `lambda` of 1 to 3 and a `mu`
+  above `lambda` of sep-CMA-ES, a `growth_rate` with a `max_population_size` below the population size, and
+  a profile specification of `GProgressPlotMonitor` for a parameter that is not of type `double`.
+  *Migration*: 0 leaves `lambda` and `mu` automatic; set `max_population_size` where the population is to grow.
 - **The parameter-error estimate is an algorithm of its own: `errors` (`GErrorEstimation`).** It
   searches nothing: it takes the best individual of the algorithm before it in a chain (or of the
   start population), measures the curvature there through the process's consumer and gives the

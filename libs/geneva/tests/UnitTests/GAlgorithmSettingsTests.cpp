@@ -85,6 +85,7 @@ void changeOwn(OA::GEvolutionaryAlgorithmSettings &s) {
     s.sorting_mode = Gem::Geneva::OptimizationAlgorithms::SortingMode::MU_PLUS_NU_SINGLE;
     s.population_size = 17; // a member of GParentChildAlgorithm's part
     s.growth_rate = 2;      // a member of a pair of GParentChildAlgorithm's part
+    s.max_population_size = 30;
     s.metropolis_cooling = 0.5;
 }
 /** @copydoc changeOwn(OA::GEvolutionaryAlgorithmSettings &) */
@@ -294,6 +295,14 @@ TEST_CASE("check() refuses settings that do not fit and does not correct them", 
             },
             "population size 5 (key population.size) is not above n_parents = 5 (key "
             "population.n_parents), which sorting_mode MU_PLUS_NU_SINGLE needs"
+        );
+        refused_size(
+            OA::GEvolutionaryAlgorithm{},
+            [](auto &s) {
+                s.population_size = 12;
+                s.growth_rate = 2; // max_population_size keeps its default 0
+            },
+            "growth_rate is 2, but max_population_size (0) is below the population size (12)"
         );
         refused_size(
             OA::GEvolutionaryAlgorithm{},
