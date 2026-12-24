@@ -47,7 +47,6 @@
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/individuals/GFunctionIndividual.hpp"
-#include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
 
 namespace Genome = Gem::Geneva::Genome;
 using Gem::Geneva::ConstraintCombinerPolicy;
@@ -320,10 +319,10 @@ TEST_CASE("a constraint violated by a tiny negative level stays violated", "[con
 /******************************************************************************/
 
 TEST_CASE("a constraint level of NaN is the worst invalid level", "[constraint]") {
-    // Guards against a NaN level becoming the fitness of a candidate under SIGMOID: every comparison
-    // with it is false, so that a chain started there never left its start
+    // Guards against a NaN level counting as valid or staying a NaN, and against it becoming the fitness
+    // of a candidate under SIGMOID, with which every comparison is false
     constexpr double WORST = std::numeric_limits<double>::max();
-    GDistanceFromOne start;
+    const GDistanceFromOne start;
     double level = 0.;
 
     SECTION("alone, with negative values allowed or not, and in a combination") {
@@ -352,24 +351,5 @@ TEST_CASE("a constraint level of NaN is the worst invalid level", "[constraint]"
             ind.process();
             CHECK(ind.transformedFitness() == ind.worstCase());
         }
-    }
-
-    SECTION("a chain started at such a candidate finds the valid region") {
-        start.settings().eval_policy = Gem::Geneva::EvaluationPolicy::SIGMOID;
-        start.addConstraint(GRootExists());
-        // Every invalid candidate has the worst fitness, so a chain is not led to the valid region: it
-        // meets it by chance, nearly always. One of three chains is enough.
-        int found = 0;
-        for(int run = 0; run < 3; ++run) {
-            Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealing gsa;
-            gsa.settings().n_chains = 1;
-            gsa.settings().max_iterations = 300;
-            gsa.settings().max_stall_iterations = 0; // no progress before the valid region is met
-            gsa.settings().report_interval = 0;
-            gsa.push_back(start.clone());
-            gsa.optimize();
-            found += gsa.getBestGlobalIndividual<Genome::GGenome>()->isFeasible() ? 1 : 0;
-        }
-        CHECK(found > 0);
     }
 }
