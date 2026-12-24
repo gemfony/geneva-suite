@@ -2435,6 +2435,13 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `GGenome::setSettings(s)` | `ind.settings() = s;` and `ind.checkSettings()` |
   | an algorithm's `setSettings(s)` (EA, GSA, ACO, CGD, NM, PS, sepCMA, PSO, swarm) | `alg.settings() = s;` and `alg.checkSettings()` |
   | `std::string` / `std::optional<std::string>` for `cp_directory`, `termination_file`, `GOptimizationDescription::checkpointFile()`, and the files and directories of `GDelayIndividual`, `GLineFitIndividual` and `GMetaOptimizerProgramIndividual` | `std::filesystem::path` / `std::optional<std::filesystem::path>`; a settings struct, a configuration file and the command line take a path as its text, blanks included |
+- **An object with one owner is passed as `std::unique_ptr`, one that is only looked at as a plain
+  pointer** (source-breaking; a line that is forgotten does not compile):
+
+  | Before | Now |
+  |---|---|
+  | `ind->registerPreProcessor(std::make_shared<P>(...))`, `ind->registerPostProcessor(...)`: individuals given one object called it from several threads at once | `std::make_unique<P>(...)`: each individual owns its processor; several of them get `p.clone()` each |
+  | `std::dynamic_pointer_cast<P>(ind->postProcessor())` | `dynamic_cast<const P *>(ind->postProcessor())`; also `preProcessor()` / `postProcessor()` of `GGenomeFactory` |
 - **First contact: a problem's name is written once** (source-breaking where a name below is gone):
 
   | Before | Now |

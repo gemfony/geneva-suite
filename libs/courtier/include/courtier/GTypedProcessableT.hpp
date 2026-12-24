@@ -253,17 +253,16 @@ public:
     /**
      * @brief Allows to register a pre-processor object
      *
-     * The object is kept, not copied, and may be called from several threads (see
-     * registerPostProcessor()).
+     * The item owns the object, as with registerPostProcessor().
      *
      * @param pre_processor_ptr The pre-processor function object to register (ignored if empty)
      */
     void registerPreProcessor(
-        const std::shared_ptr<Gem::Common::GSerializableFunctionObjectT<processable_type>>
-            &pre_processor_ptr
+        std::unique_ptr<Gem::Common::GSerializableFunctionObjectT<processable_type>>
+            pre_processor_ptr
     ) {
         if(pre_processor_ptr) {
-            pre_processor_ptr_ = pre_processor_ptr;
+            pre_processor_ptr_ = std::move(pre_processor_ptr);
         }
     }
 
@@ -295,32 +294,33 @@ public:
     /**
      * @brief Allows to register a post-processor object
      *
-     * The object is kept, not copied. Items registered with the same one call it at the same time, from
-     * several threads, when they are processed in parallel: give each item a clone() of it unless its
-     * call allows that. A copy of an item has a processor of its own.
+     * The item owns the object: items are processed in parallel, and each calls its own. Several
+     * items that need the same processor get a clone() of it each. A copy of an item has a processor
+     * of its own.
      *
      * @param post_processor_ptr The post-processor function object to register (ignored if empty)
      */
     void registerPostProcessor(
-        const std::shared_ptr<Gem::Common::GSerializableFunctionObjectT<processable_type>>
-            &post_processor_ptr
+        std::unique_ptr<Gem::Common::GSerializableFunctionObjectT<processable_type>>
+            post_processor_ptr
     ) {
         if(post_processor_ptr) {
-            post_processor_ptr_ = post_processor_ptr;
+            post_processor_ptr_ = std::move(post_processor_ptr);
         }
     }
 
     /***************************************************************************/
     /**
-     * @brief Retrieves the registered post-processor (or an empty pointer). A submitter uses this to
+     * @brief The registered post-processor, to look at. A submitter uses this to
      * decide whether to veto post-processing on this work item, so the work item needs no
      * knowledge of the submitter.
      *
-     * @return The registered post-processor, or an empty pointer if none is registered
+     * @return The registered post-processor, owned by this item and valid until another one is
+     * registered, it is cleared or the item is destroyed or assigned to; nullptr if none is registered
      */
-    [[nodiscard]] std::shared_ptr<Gem::Common::GSerializableFunctionObjectT<processable_type>>
-    postProcessor() const {
-        return post_processor_ptr_;
+    [[nodiscard]] const Gem::Common::GSerializableFunctionObjectT<processable_type> *
+    postProcessor() const noexcept {
+        return post_processor_ptr_.get();
     }
 
     /***************************************************************************/
@@ -495,9 +495,9 @@ private:
     bool pre_processing_disabled_ = false;  ///< Whether pre-processing was disabled entirely
     bool post_processing_disabled_ = false; ///< Whether post-processing was disabled entirely
 
-    std::shared_ptr<Gem::Common::GSerializableFunctionObjectT<processable_type>>
+    std::unique_ptr<Gem::Common::GSerializableFunctionObjectT<processable_type>>
         pre_processor_ptr_; ///< Actions to be performed before processing
-    std::shared_ptr<Gem::Common::GSerializableFunctionObjectT<processable_type>>
+    std::unique_ptr<Gem::Common::GSerializableFunctionObjectT<processable_type>>
         post_processor_ptr_; ///< Actions to be performed after processing
 
     std::vector<processing_result_type> stored_results_cnt_ = std::vector<processing_result_type>(

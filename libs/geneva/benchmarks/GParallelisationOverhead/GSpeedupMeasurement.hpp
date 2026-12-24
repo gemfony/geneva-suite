@@ -237,13 +237,13 @@ inline Line measureSerialLine(const Schedule &schedule, const IndividualFactory 
     std::vector<std::tuple<double, double>> reference_times;
     OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm> ea_serial_factory;
     auto ea_alg_master = ea_serial_factory.get<OA::GEvolutionaryAlgorithm>();
-    const auto evaluating_threads = std::make_shared<GEvaluatingThreads>();
+    const GEvaluatingThreads evaluating_threads; // its clones write into its record
     std::optional<std::uint32_t> budget;
 
     std::size_t iter = 0;
     for(const auto &delay : schedule.delays) {
         const auto individual = make_individual(delay);
-        individual->registerPreProcessor(evaluating_threads);
+        individual->registerPreProcessor(evaluating_threads.clone());
         for(std::uint32_t i = 0; i < schedule.n_measurements; i++) {
             std::cout << "Serial measurement " << i << " in iteration " << iter << '\n';
             auto ea_alg = ea_alg_master->clone<OA::GEvolutionaryAlgorithm>();
@@ -263,10 +263,10 @@ inline Line measureSerialLine(const Schedule &schedule, const IndividualFactory 
 
     const Line ab = Gem::Common::getRegressionParameters(reference_times);
     std::cout << "Reference: " << std::get<2>(ab) << " s of run time per second of delay" << '\n';
-    if(evaluating_threads->count() != 1) {
+    if(evaluating_threads.count() != 1) {
         throw std::runtime_error(
             "the evaluations of the reference measurement ran on " +
-            std::to_string(evaluating_threads->count()) +
+            std::to_string(evaluating_threads.count()) +
             " threads, not on one; only evaluations on one thread are sure not to have "
             "overlapped, so it cannot serve as a serial reference."
         );

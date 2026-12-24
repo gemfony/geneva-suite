@@ -1501,7 +1501,7 @@ TEST_CASE(
     ea->settings().n_parents = 2;
     auto ind = std::make_unique<GHandOverSphere>();
     ind->registerPostProcessor(
-        std::make_shared<Gem::Geneva::GEvolutionaryAlgorithmPostOptimizer>("never-read.json")
+        std::make_unique<Gem::Geneva::GEvolutionaryAlgorithmPostOptimizer>("never-read.json")
     );
     ea->push_back(std::move(ind));
     ea->optimize();

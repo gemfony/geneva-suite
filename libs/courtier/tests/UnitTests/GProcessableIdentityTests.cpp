@@ -271,7 +271,7 @@ TEST_CASE(
     using Gem::Tests::GTwoResultItem;
 
     GTwoResultItem a;
-    a.registerPostProcessor(std::make_shared<GIdlePostProcessor>());
+    a.registerPostProcessor(std::make_unique<GIdlePostProcessor>());
     a.vetoPreProcessing(true);
     a.vetoPostProcessing(true);
     (void)a.process();
@@ -288,7 +288,7 @@ TEST_CASE(
         CHECK_FALSE(restored.mayBePostProcessed());
         REQUIRE(restored.postProcessor() != nullptr);
         CHECK(restored.postProcessor() != a.postProcessor()); // its own copy
-        CHECK(dynamic_cast<const GIdlePostProcessor *>(restored.postProcessor().get()) != nullptr);
+        CHECK(dynamic_cast<const GIdlePostProcessor *>(restored.postProcessor()) != nullptr);
     };
 
     SECTION("binary") {

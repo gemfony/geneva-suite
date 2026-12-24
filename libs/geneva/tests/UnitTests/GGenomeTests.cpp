@@ -3124,10 +3124,10 @@ TEST_CASE(
         auto ind = std::make_unique<GManyGroups>(N_PARS);
         ind->randomInit(ActivityMode::ALL);
         if(i % 3 == 0) {
-            ind->registerPreProcessor(std::make_shared<Gem::Tests::GMovingPreProcessor>());
+            ind->registerPreProcessor(std::make_unique<Gem::Tests::GMovingPreProcessor>());
         }
         else if(i % 3 == 1) {
-            ind->registerPostProcessor(std::make_shared<Gem::Tests::GMovingPostProcessor>());
+            ind->registerPostProcessor(std::make_unique<Gem::Tests::GMovingPostProcessor>());
         }
         before.push_back(ind->parameterValues<double>());
         items.push_back(std::move(ind));
@@ -3217,7 +3217,7 @@ TEST_CASE(
     for(std::size_t i = 0; i < N; ++i) {
         auto ind = std::make_unique<GManyGroups>(N_PARS);
         ind->randomInit(ActivityMode::ALL);
-        ind->registerPostProcessor(std::make_shared<Gem::Tests::GLocalSearchPostProcessor>());
+        ind->registerPostProcessor(std::make_unique<Gem::Tests::GLocalSearchPostProcessor>());
         before.push_back(ind->parameterValues<double>());
         items.push_back(std::move(ind));
     }
@@ -3284,11 +3284,11 @@ TEST_CASE(
     static constexpr std::size_t N_PARS = 3;
 
     const auto processed_with =
-        [](const std::shared_ptr<Gem::Common::GSerializableFunctionObjectT<GGenome>> &post) {
+        [](std::unique_ptr<Gem::Common::GSerializableFunctionObjectT<GGenome>> post) {
             auto ind = std::make_unique<GManyGroups>(N_PARS);
             ind->randomInit(ActivityMode::ALL);
             if(post) {
-                ind->registerPostProcessor(post);
+                ind->registerPostProcessor(std::move(post));
             }
             auto server = ind->clone<GGenome>();
             ind->mark_as_due_for_processing();
@@ -3307,14 +3307,14 @@ TEST_CASE(
 
     SECTION("a processor that changes nothing: the results only") {
         auto const [worker, server] =
-            processed_with(std::make_shared<Gem::Tests::GKeepingPostProcessor>());
+            processed_with(std::make_unique<Gem::Tests::GKeepingPostProcessor>());
         CHECK_FALSE(GWireProtocolT<GGenome>::buildReturn(*worker, tag, payload));
         CHECK(tag == static_cast<std::uint32_t>(WireCommand::EVALUATION));
     }
 
     SECTION("a processor that changes the layout only: the whole individual, and its layout") {
         auto const [worker, server] =
-            processed_with(std::make_shared<Gem::Tests::GRelayoutPostProcessor>());
+            processed_with(std::make_unique<Gem::Tests::GRelayoutPostProcessor>());
         REQUIRE(worker->layout()->layoutId() != server->layout()->layoutId());
         CHECK(GWireProtocolT<GGenome>::buildReturn(*worker, tag, payload));
         CHECK(tag == static_cast<std::uint32_t>(WireCommand::EVALUATED_AND_MODIFIED));
@@ -4146,10 +4146,10 @@ TEST_CASE(
     CHECK(copy.preProcessor()); // the pre-processor is copied, not left empty
     CHECK(copy.postProcessor());
     // Deep-cloned, not aliased to the source's processors...
-    CHECK(copy.preProcessor().get() != orig.preProcessor().get());
-    CHECK(copy.postProcessor().get() != orig.postProcessor().get());
+    CHECK(copy.preProcessor() != orig.preProcessor());
+    CHECK(copy.postProcessor() != orig.postProcessor());
     // ...and the pre slot must not have been aliased to the (double-copied) post processor.
-    CHECK(copy.preProcessor().get() != copy.postProcessor().get());
+    CHECK(copy.preProcessor() != copy.postProcessor());
 }
 
 /******************************************************************************/

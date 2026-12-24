@@ -136,7 +136,7 @@ int optimize(Geneva::GOptimizer &go, const std::filesystem::path &self) {
         auto const seed = std::make_shared<GShiftSphere>();
         seed->randomInit(Geneva::ActivityMode::ALL);
         seed->registerPostProcessor(
-            std::make_shared<Geneva::GExternalPostOptimizer>(post_optimizer)
+            std::make_unique<Geneva::GExternalPostOptimizer>(post_optimizer)
         );
         go.push_back(seed);
     }

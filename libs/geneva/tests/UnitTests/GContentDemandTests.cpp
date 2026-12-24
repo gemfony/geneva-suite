@@ -260,14 +260,14 @@ TEST_CASE(
     };
 
     SECTION("changed by the pre-processor") {
-        item.registerPreProcessor(std::make_shared<GHalvingPreProcessor>());
+        item.registerPreProcessor(std::make_unique<GHalvingPreProcessor>());
         item.beginProcessing();
         item.completeProcessing(result);
         CHECK(item.parameterValues<double>()[0] == 1.);
         CHECK(returnsWhole(item));
     }
     SECTION("changed by the post-processor") {
-        item.registerPostProcessor(std::make_shared<GHalvingPostProcessor>());
+        item.registerPostProcessor(std::make_unique<GHalvingPostProcessor>());
         item.beginProcessing();
         item.completeProcessing(result);
         CHECK(item.parameterValues<double>()[0] == 1.);
@@ -275,7 +275,7 @@ TEST_CASE(
     }
     SECTION("not changed") {
         item.registerPreProcessor(
-            std::make_shared<GHalvingPreProcessor>(std::vector<double>{7., 7.})
+            std::make_unique<GHalvingPreProcessor>(std::vector<double>{7., 7.})
         );
         item.beginProcessing();
         item.completeProcessing(result);
@@ -295,7 +295,7 @@ TEST_CASE(
         resetProcessorCalls();
         auto const alg = quietRun<algorithm_type>();
         auto ind = std::make_unique<GContentSphere>();
-        ind->registerPreProcessor(std::make_shared<GHalvingPreProcessor>());
+        ind->registerPreProcessor(std::make_unique<GHalvingPreProcessor>());
         alg->push_back(std::move(ind));
         alg->optimize();
         CHECK(processorCalls().called > 0);
@@ -318,7 +318,7 @@ TEST_CASE("a scan leaves out the point a processor would change", "[oa][content]
 
     auto const scan = quietRun<OA::GParameterScan>();
     auto ind = std::make_unique<GContentSphere>();
-    ind->registerPreProcessor(std::make_shared<GHalvingPreProcessor>(std::vector<double>{1., 0.}));
+    ind->registerPreProcessor(std::make_unique<GHalvingPreProcessor>(std::vector<double>{1., 0.}));
     scan->push_back(std::move(ind));
     scan->optimize();
     CHECK(processorCalls().called == 9);
@@ -338,11 +338,11 @@ TEST_CASE(
         std::string const mnemonic(algorithm_type::oa_mnemonic);
         INFO(mnemonic);
         resetProcessorCalls();
-        auto const post = std::make_shared<GHalvingPostProcessor>();
+        auto post = std::make_unique<GHalvingPostProcessor>();
         post->allowPostProcessingFor("all"); // the name beside it still counts
         post->allowPostProcessingFor(mnemonic);
         auto ind = std::make_unique<GContentSphere>();
-        ind->registerPostProcessor(post);
+        ind->registerPostProcessor(std::move(post));
         auto const alg = quietRun<algorithm_type>();
         alg->push_back(std::move(ind));
         CHECK_THROWS_WITH(alg->optimize(), ContainsSubstring("allowPostProcessingFor"));
@@ -361,12 +361,12 @@ TEST_CASE(
         auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
         GEM_LOGGER.addLogTarget(log);
         Gem::Common::GScopeExitT const reset([] { GEM_LOGGER.resetLogTargets(); });
-        auto const post = std::make_shared<GHalvingPostProcessor>();
+        auto post = std::make_unique<GHalvingPostProcessor>();
         post->allowPostProcessingFor("all");
         auto const alg = quietRun<algorithm_type>();
         for(int i = 0; i < 2; ++i) {
             auto ind = std::make_unique<GContentSphere>();
-            ind->registerPostProcessor(post);
+            ind->registerPostProcessor(post->clone());
             alg->push_back(std::move(ind));
         }
         alg->optimize();
@@ -394,10 +394,10 @@ TEST_CASE("the successor of cgd does not inherit its demand", "[oa][content]") {
     // individuals, and one left over from cgd would refuse the post-processor.
     resetProcessorCalls();
     Gem::Geneva::GOptimizer go;
-    auto const post = std::make_shared<GHalvingPostProcessor>();
+    auto post = std::make_unique<GHalvingPostProcessor>();
     post->allowPostProcessingFor("ea");
     auto const ind = std::make_shared<GContentSphere>();
-    ind->registerPostProcessor(post);
+    ind->registerPostProcessor(std::move(post));
     go.push_back(ind);
     go.addAlgorithm(quietRun<OA::GConjugateGradientDescent>());
     auto const ea = quietRun<OA::GEvolutionaryAlgorithm>();
@@ -419,11 +419,11 @@ TEST_CASE("a chain is refused before its first algorithm starts", "[oa][content]
         std::string const mnemonic(algorithm_type::oa_mnemonic);
         INFO(mnemonic);
         resetProcessorCalls();
-        auto const post = std::make_shared<GHalvingPostProcessor>();
+        auto post = std::make_unique<GHalvingPostProcessor>();
         post->allowPostProcessingFor("ea");
         post->allowPostProcessingFor(mnemonic);
         auto const ind = std::make_shared<GContentSphere>();
-        ind->registerPostProcessor(post);
+        ind->registerPostProcessor(std::move(post));
         Gem::Geneva::GOptimizer go;
         go.push_back(std::make_shared<GContentSphere>()); // every seed is looked at
         go.push_back(ind);
@@ -592,12 +592,12 @@ TEST_CASE(
             INFO((before ? "pre-processor" : "post-processor"));
             auto const with_writer = [&] {
                 auto p = std::make_unique<GContentChannels>();
-                auto const processor = std::make_shared<GCallingProcessor>(writer.write);
+                auto processor = std::make_unique<GCallingProcessor>(writer.write);
                 if(before) {
-                    p->registerPreProcessor(processor);
+                    p->registerPreProcessor(std::move(processor));
                 }
                 else {
-                    p->registerPostProcessor(processor);
+                    p->registerPostProcessor(std::move(processor));
                 }
                 return p;
             };
@@ -659,15 +659,15 @@ TEST_CASE("a processor under the demand is free to change its copies", "[content
     resetProcessorCalls();
     GContentSphere item;
     item.registerPreProcessor(
-        std::make_shared<GHalvingPreProcessor>(std::vector<double>{7., 7.}) // not at (2, 2)
+        std::make_unique<GHalvingPreProcessor>(std::vector<double>{7., 7.}) // not at (2, 2)
     );
     double best = 0.;
-    item.registerPostProcessor(std::make_shared<GCallingProcessor>([&best](GGenome &p) {
+    item.registerPostProcessor(std::make_unique<GCallingProcessor>([&best](GGenome &p) {
         auto start = p.clone<GGenome>();
         CHECK(contentMayChange(*start));
         Genome::prepareForHandOver(*start);
         start->clearPostProcessor();
-        start->registerPreProcessor(std::make_shared<GHalvingPreProcessor>());
+        start->registerPreProcessor(std::make_unique<GHalvingPreProcessor>());
         start->mark_as_due_for_processing();
         auto const ea = quietRun<OA::GEvolutionaryAlgorithm>();
         ea->settings().population_size = 6;
@@ -694,7 +694,7 @@ TEST_CASE(
     "[content][processing]"
 ) {
     GContentSphere item;
-    item.registerPostProcessor(std::make_shared<GCallingProcessor>([](GGenome &p) {
+    item.registerPostProcessor(std::make_unique<GCallingProcessor>([](GGenome &p) {
         p.vetoPostProcessing(true);
         p.setParameterValues<double>(std::vector<double>{1., 1.});
         p.process();
@@ -742,10 +742,10 @@ void checkConsumer(Gem::Courtier::GBaseConsumerT<GGenome> &consumer) {
         for(int i = 0; i < 6; ++i) {
             items.push_back(std::make_unique<GContentSphere>());
             if(i % 3 == 0) {
-                items.back()->registerPreProcessor(std::make_shared<GHalvingPreProcessor>());
+                items.back()->registerPreProcessor(std::make_unique<GHalvingPreProcessor>());
             }
             else if(i % 3 == 1) {
-                items.back()->registerPostProcessor(std::make_shared<GHalvingPostProcessor>());
+                items.back()->registerPostProcessor(std::make_unique<GHalvingPostProcessor>());
             }
         }
         auto policy = Gem::Courtier::GSubmissionPolicy::allValues();
@@ -910,7 +910,7 @@ TEST_CASE("the demand reaches and leaves an item that is begun", "[content][proc
     items.push_back(std::make_unique<GContentSphere>());
 
     SECTION("begun before the submission") {
-        items[0]->registerPostProcessor(std::make_shared<GHalvingPostProcessor>());
+        items[0]->registerPostProcessor(std::make_unique<GHalvingPostProcessor>());
         items[0]->beginProcessing();
         Gem::Courtier::GStdThreadConsumerT<GGenome> consumer;
         auto const outcome = consumer.processBatch(items, policy);
@@ -927,7 +927,7 @@ TEST_CASE("the demand reaches and leaves an item that is begun", "[content][proc
 /******************************************************************************/
 TEST_CASE("an override of randomInit_ is not reached under the demand", "[content][processing]") {
     GOwnRandomInit item;
-    item.registerPreProcessor(std::make_shared<GCallingProcessor>([](GGenome &p) {
+    item.registerPreProcessor(std::make_unique<GCallingProcessor>([](GGenome &p) {
         p.randomInit(ActivityMode::ALL);
     }));
     setContentMayChange(item, false);

@@ -2124,8 +2124,8 @@ GOptimizationAlgorithmBase::getBestIterationIndividuals_() const {
  * algorithm cannot work with changed individuals (see the header).
  */
 void GOptimizationAlgorithmBase::refuseNamedPostProcessor_(const Genome::GGenome &ind) const {
-    const auto post_processor =
-        std::dynamic_pointer_cast<GPostProcessorBaseT<Genome::GGenome>>(ind.postProcessor());
+    const auto *const post_processor =
+        dynamic_cast<const GPostProcessorBaseT<Genome::GGenome> *>(ind.postProcessor());
     if(not post_processor or not this->demandsUnchangedItems_()) {
         return;
     }
@@ -2165,12 +2165,12 @@ void GOptimizationAlgorithmBase::setIndividualPersonalities() {
         // the work items this algorithm is not allowed to post-process -- so the individual carries no
         // knowledge of which algorithm owns it. The veto rides on the work item's processing metadata
         // (where the post-processor already lives) and is consulted by GGenome::postProcess_().
-        const auto pp = ind->postProcessor();
+        const auto *const pp = ind->postProcessor();
         if(pp) {
-            const auto post_processor =
-                std::dynamic_pointer_cast<GPostProcessorBaseT<Genome::GGenome>>(pp);
+            const auto *const post_processor =
+                dynamic_cast<const GPostProcessorBaseT<Genome::GGenome> *>(pp);
             bool eligible =
-                post_processor and post_processor->postProcessingAllowedFor(oa_mnemonic);
+                post_processor != nullptr and post_processor->postProcessingAllowedFor(oa_mnemonic);
             if(eligible and this->demandsUnchangedItems_()) {
                 this->refuseNamedPostProcessor_(*ind);
                 eligible = false;

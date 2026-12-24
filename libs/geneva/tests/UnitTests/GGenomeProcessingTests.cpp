@@ -735,7 +735,7 @@ TEST_CASE(
     }
 
     SECTION("pre-processing comes first") {
-        ind.registerPreProcessor(std::make_shared<Gem::Tests::GParameterSettingPreProcessor>());
+        ind.registerPreProcessor(std::make_unique<Gem::Tests::GParameterSettingPreProcessor>());
         std::vector<double> seen;
         ind.process([&seen](const GGenome &candidate) {
             supplied_evaluation_log.order.emplace_back("evaluation");
@@ -1039,9 +1039,9 @@ TEST_CASE(
     SECTION("the pre-processor runs before the backend, the post-processor after it") {
         for(auto &item : batch) {
             item->registerPreProcessor(
-                std::make_shared<Gem::Tests::GParameterSettingPreProcessor>()
+                std::make_unique<Gem::Tests::GParameterSettingPreProcessor>()
             );
-            item->registerPostProcessor(std::make_shared<Gem::Tests::GLoggingPostProcessor>());
+            item->registerPostProcessor(std::make_unique<Gem::Tests::GLoggingPostProcessor>());
         }
         consumer.processBatch(batch, GSubmissionPolicy::allValues());
 
@@ -1061,7 +1061,7 @@ TEST_CASE(
         // Each post-processor takes 200 ms; a window per item from its own pre- to its own
         // post-processing would count the post-processors of the items before it (0.2 s, 0.4 s).
         for(auto &item : batch) {
-            item->registerPostProcessor(std::make_shared<Gem::Tests::GSlowPostProcessor>());
+            item->registerPostProcessor(std::make_unique<Gem::Tests::GSlowPostProcessor>());
         }
         consumer.processBatch(batch, GSubmissionPolicy::allValues());
         for(const auto &item : batch) {
@@ -1073,7 +1073,7 @@ TEST_CASE(
     }
 
     SECTION("a pre-processor that changes the dimension is refused before the buffer is written") {
-        batch[0]->registerPreProcessor(std::make_shared<Gem::Tests::GGrowingPreProcessor>());
+        batch[0]->registerPreProcessor(std::make_unique<Gem::Tests::GGrowingPreProcessor>());
         for(auto &item : batch) {
             item->set_processing_status(ProcessingStatus::DO_PROCESS);
         }
@@ -1088,7 +1088,7 @@ TEST_CASE(
     SECTION("results written back through process() are refused on a begun item") {
         for(auto &item : batch) {
             item->registerPreProcessor(
-                std::make_shared<Gem::Tests::GParameterSettingPreProcessor>()
+                std::make_unique<Gem::Tests::GParameterSettingPreProcessor>()
             );
             item->set_processing_status(ProcessingStatus::DO_PROCESS);
         }
@@ -1113,7 +1113,7 @@ TEST_CASE(
         );
         for(auto &item : batch) {
             item->registerPreProcessor(
-                std::make_shared<Gem::Tests::GParameterSettingPreProcessor>()
+                std::make_unique<Gem::Tests::GParameterSettingPreProcessor>()
             );
         }
         const Gem::Courtier::GBatchOutcome outcome =
@@ -1154,8 +1154,8 @@ TEST_CASE(
 
     SECTION("an item whose pre- or post-processor throws fails alone") {
         // On the marshaller directly, whose rule this is
-        batch[0]->registerPreProcessor(std::make_shared<Gem::Tests::GThrowingProcessor>());
-        batch[1]->registerPostProcessor(std::make_shared<Gem::Tests::GThrowingProcessor>());
+        batch[0]->registerPreProcessor(std::make_unique<Gem::Tests::GThrowingProcessor>());
+        batch[1]->registerPostProcessor(std::make_unique<Gem::Tests::GThrowingProcessor>());
         for(auto &item : batch) {
             item->set_processing_status(ProcessingStatus::DO_PROCESS);
         }
@@ -1352,7 +1352,7 @@ void checkParallelGatherEqualsSerialGather() {
         const auto threads = std::make_shared<PreProcessingThreads>();
         threads->await_second = n_items >= 100;
         for(auto &item : batch) {
-            item->registerPreProcessor(std::make_shared<GThreadRecordingPreProcessor>(threads));
+            item->registerPreProcessor(std::make_unique<GThreadRecordingPreProcessor>(threads));
         }
         std::vector<std::unique_ptr<GGenome>> singles;
         singles.reserve(batch.size());
@@ -1410,8 +1410,8 @@ TEST_CASE(
     // Two items in different parts of the batch change their dimension in their pre-processors.
     // The pack() call returns (no part is left running) and throws the failure of the first.
     auto batch = Gem::Tests::oneChannelBatch<double>(333, 1000);
-    batch[50]->registerPreProcessor(std::make_shared<Gem::Tests::GGrowingPreProcessor>());
-    batch[300]->registerPreProcessor(std::make_shared<Gem::Tests::GGrowingPreProcessor>());
+    batch[50]->registerPreProcessor(std::make_unique<Gem::Tests::GGrowingPreProcessor>());
+    batch[300]->registerPreProcessor(std::make_unique<Gem::Tests::GGrowingPreProcessor>());
     const GGenomeMarshallerT<double> marshaller;
     std::vector<double> params;
     CHECK_THROWS_WITH(
@@ -1433,7 +1433,7 @@ TEST_CASE(
     // failing step, it is recorded on the item.
     using Gem::Courtier::ProcessingStatus;
     Gem::Tests::GCountingSphere item;
-    item.registerPreProcessor(std::make_shared<Gem::Tests::GUnsubmittingPreProcessor>());
+    item.registerPreProcessor(std::make_unique<Gem::Tests::GUnsubmittingPreProcessor>());
     item.set_processing_status(ProcessingStatus::DO_PROCESS);
     CHECK_THROWS_AS(item.process(), Gem::Courtier::GProcessingException);
     CHECK(item.processingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);

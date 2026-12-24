@@ -675,7 +675,7 @@ TEST_CASE(
     );
     std::vector<item_ptr> batch = makeBatch(2, 1);
     for(auto &item : batch) {
-        item->registerPreProcessor(std::make_shared<GLoggingPreProcessor>());
+        item->registerPreProcessor(std::make_unique<GLoggingPreProcessor>());
     }
 
     submit(consumer, batch);

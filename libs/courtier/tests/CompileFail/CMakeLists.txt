@@ -33,3 +33,6 @@
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-LauncherOfNonProcessableItem SOURCE LauncherOfNonProcessableItem.cpp
 	LIBRARIES ${COURTIER_LIBNAME}
 	EXPECT "derived_from<Slice, GProcessable>|derived_from<processable_type, Gem::Courtier::GProcessable>[^\n]*processable_type = Slice")
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-SharedPostProcessor SOURCE SharedPostProcessor.cpp
+	LIBRARIES ${COURTIER_LIBNAME}
+	EXPECT "no viable conversion from '[^\n]*shared_ptr<|cannot convert '[^\n]*shared_ptr<")

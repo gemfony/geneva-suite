@@ -109,16 +109,16 @@ Gem::Courtier::GTypedProcessableT: public GTypedProcessableT(GTypedProcessableT 
 Gem::Courtier::GTypedProcessableT: public GTypedProcessableT(GTypedProcessableT&&) noexcept=default
 Gem::Courtier::GTypedProcessableT: public bool mayBePostProcessed() const noexcept
 Gem::Courtier::GTypedProcessableT: public bool mayBePreProcessed() const noexcept
+Gem::Courtier::GTypedProcessableT: public const Gem::Common::GSerializableFunctionObjectT<processable_type>* postProcessor() const noexcept
 Gem::Courtier::GTypedProcessableT: public const std::vector<processing_result_type>& storedResults() const noexcept
 Gem::Courtier::GTypedProcessableT: public processing_result_type markAsProcessedWith(std::vector<processing_result_type> const&)
 Gem::Courtier::GTypedProcessableT: public processing_result_type storedResult(std::size_t = 0) const
-Gem::Courtier::GTypedProcessableT: public std::shared_ptr<Gem::Common::GSerializableFunctionObjectT<processable_type>> postProcessor() const
 Gem::Courtier::GTypedProcessableT: public std::size_t numberOfResults() const noexcept
 Gem::Courtier::GTypedProcessableT: public typedef processable_type payload_type
 Gem::Courtier::GTypedProcessableT: public typedef processing_result_type result_type
 Gem::Courtier::GTypedProcessableT: public void clearPostProcessor() noexcept
-Gem::Courtier::GTypedProcessableT: public void registerPostProcessor(const std::shared_ptr<Gem::Common::GSerializableFunctionObjectT<processable_type>>&)
-Gem::Courtier::GTypedProcessableT: public void registerPreProcessor(const std::shared_ptr<Gem::Common::GSerializableFunctionObjectT<processable_type>>&)
+Gem::Courtier::GTypedProcessableT: public void registerPostProcessor(std::unique_ptr<Gem::Common::GSerializableFunctionObjectT<processable_type>>)
+Gem::Courtier::GTypedProcessableT: public void registerPreProcessor(std::unique_ptr<Gem::Common::GSerializableFunctionObjectT<processable_type>>)
 Gem::Courtier::GTypedProcessableT: public void vetoPostProcessing(bool) noexcept
 Gem::Courtier::GTypedProcessableT: public void vetoPreProcessing(bool) noexcept
 Gem::Courtier::GTypedProcessableT: public ~GTypedProcessableT() override=default
