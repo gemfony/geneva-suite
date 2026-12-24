@@ -787,7 +787,7 @@ TEST_CASE("the demand holds on threads and in a batch and over the network", "[c
     }
     SECTION("batch") {
         Gem::Courtier::Batch::GBatchConsumerT<GGenome, double> consumer(
-            std::make_shared<Gem::Geneva::GGenomeMarshallerT<double>>(),
+            std::make_unique<Gem::Geneva::GGenomeMarshallerT<double>>(),
             std::make_unique<GContentBackend>()
         );
         checkConsumer(consumer);

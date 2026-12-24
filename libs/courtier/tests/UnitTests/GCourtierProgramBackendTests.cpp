@@ -257,9 +257,10 @@ TEST_CASE(
         std::filesystem::copy_options::overwrite_existing
     );
 
-    const auto marshaller = std::make_shared<GTwoValuesMarshaller>();
+    auto owned_marshaller = std::make_unique<GTwoValuesMarshaller>();
+    const auto *const marshaller = owned_marshaller.get(); // the consumer owns it
     Gem::Courtier::Batch::GBatchConsumerT<Gem::Courtier::GFaultyContainer, double> consumer(
-        marshaller,
+        std::move(owned_marshaller),
         consumer_config
     );
     auto batch = Gem::Courtier::makeBatch(3, 1); // stored numbers 1, 2, 3: first values -1, 0, 1
@@ -287,9 +288,8 @@ TEST_CASE(
     "[courtier][program]"
 ) {
     using Catch::Matchers::ContainsSubstring;
-    const auto marshaller = std::make_shared<GTwoValuesMarshaller>();
     Gem::Courtier::Batch::GBatchConsumerT<Gem::Courtier::GFaultyContainer, double> consumer(
-        marshaller,
+        std::make_unique<GTwoValuesMarshaller>(),
         std::make_unique<GProgramBackendT<double>>(
             programConfig("GProgramBackendCrash.json", "--crash")
         )

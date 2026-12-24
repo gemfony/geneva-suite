@@ -106,7 +106,7 @@ TEST_CASE(
     std::filesystem::create_directories(file.parent_path());
     std::ofstream(file) << R"({ "kernel_path": { "value": ")" << GEM_FUNCTION_KERNEL << R"(" } })";
     Batch::GBatchConsumerT<Genome::GGenome, double> consumer(
-        std::make_shared<FunctionGPU::GFunctionGPUMarshaller>(),
+        std::make_unique<FunctionGPU::GFunctionGPUMarshaller>(),
         std::make_unique<Batch::GCUDABackendT<double>>(file)
     );
 

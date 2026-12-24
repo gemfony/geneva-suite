@@ -1032,7 +1032,7 @@ TEST_CASE(
     using Gem::Courtier::GSubmissionPolicy;
     using Gem::Courtier::Batch::GBatchConsumerT;
     GBatchConsumerT<GGenome, double> consumer(
-        std::make_shared<GGenomeMarshallerT<double>>(),
+        std::make_unique<GGenomeMarshallerT<double>>(),
         std::make_unique<Gem::Tests::GSumOfSquaresBackend>()
     );
 
@@ -1108,7 +1108,7 @@ TEST_CASE(
 
     SECTION("a failing backend fails the items; they are begun again when resubmitted") {
         GBatchConsumerT<GGenome, double> failing(
-            std::make_shared<GGenomeMarshallerT<double>>(),
+            std::make_unique<GGenomeMarshallerT<double>>(),
             std::make_unique<Gem::Tests::GFailingBackend>()
         );
         for(auto &item : batch) {
@@ -1943,7 +1943,7 @@ TEST_CASE(
                           << R"(" }, "custom_options": { "value": "--negative-nan" } })" << '\n';
     using consumer_type = Gem::Courtier::Batch::GBatchConsumerT<GGenome, double>;
     consumer_type consumer(
-        std::make_shared<GGenomeMarshallerT<double>>(),
+        std::make_unique<GGenomeMarshallerT<double>>(),
         std::make_unique<Gem::Courtier::Batch::GProgramBackendT<double>>(config)
     );
     Individuals::GFunctionIndividualFactory factory(base / "GFunctionIndividual.json");
@@ -2016,7 +2016,7 @@ TEST_CASE(
     namespace OA = Gem::Geneva::OptimizationAlgorithms;
     using Gem::Courtier::Batch::GBatchConsumerT;
     const auto consumer = std::make_shared<GBatchConsumerT<GGenome, double>>(
-        std::make_shared<GGenomeMarshallerT<double>>(),
+        std::make_unique<GGenomeMarshallerT<double>>(),
         std::make_unique<Gem::Tests::GFailsFirstCallBackend>()
     );
     Gem::Courtier::GConsumerRegistryT<GGenome>::instance().setConsumer(consumer);

@@ -118,12 +118,12 @@ public:
      * on the evaluation thread, so construction is cheap and a backend's errors surface at run
      * time; a name the backend registry does not hold is refused here, when the run starts.
      *
-     * @param marshaller The problem's pack/unpack helper (shared ownership)
+     * @param marshaller The problem's pack/unpack helper (ownership taken by move)
      * @param config_file The consumer's configuration file
      * @throws GException if the backend registry holds no backend of that name for scalar_type
      */
     explicit GBatchConsumerT(
-        std::shared_ptr<marshaller_type> marshaller,
+        std::unique_ptr<marshaller_type> marshaller,
         const std::filesystem::path &config_file =
             std::filesystem::path(Gem::Courtier::BATCH_CONSUMER_CONFIG_FILE)
     )
@@ -138,11 +138,11 @@ public:
      * registry (for a test, or a backend that needs arguments of its own). The consumer
      * initializes it with the marshaller on the first batch, as a registered one.
      *
-     * @param marshaller The problem's pack/unpack helper (shared ownership)
+     * @param marshaller The problem's pack/unpack helper (ownership taken by move)
      * @param backend The backend (ownership taken by move)
      */
     GBatchConsumerT(
-        std::shared_ptr<marshaller_type> marshaller,
+        std::unique_ptr<marshaller_type> marshaller,
         std::unique_ptr<backend_type> backend
     )
       : marshaller_(std::move(marshaller))
@@ -424,7 +424,8 @@ private:
     }
 
     /***************************************************************************/
-    std::shared_ptr<marshaller_type> marshaller_; ///< The problem's pack/unpack helper
+    /// The problem's pack/unpack helper; this consumer's own, as it may keep state between batches
+    std::unique_ptr<marshaller_type> marshaller_;
     /// The registry's provider of the configured backend; null with a supplied backend
     std::shared_ptr<Gem::Common::GProviderT<backend_type>> backend_provider_;
     /**

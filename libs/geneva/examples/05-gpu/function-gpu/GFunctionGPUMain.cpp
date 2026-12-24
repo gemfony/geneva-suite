@@ -180,7 +180,7 @@ int runParityCheck(int n) {
     // builds, with the backend of config/GBatchConsumer.json) and evaluate the whole batch in one bulk
     // launch. Every item must be evaluated.
     auto const consumer = std::make_shared<Batch::GBatchConsumerT<GGenome, double>>(
-        std::make_shared<FunctionGPU::GFunctionGPUMarshaller>()
+        std::make_unique<FunctionGPU::GFunctionGPUMarshaller>()
     );
     const Gem::Courtier::GBatchOutcome outcome = consumer->processBatch(
         std::span<std::unique_ptr<GGenome>>(gpu_batch.data(), gpu_batch.size()),

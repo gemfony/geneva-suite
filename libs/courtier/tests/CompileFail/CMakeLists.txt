@@ -36,3 +36,6 @@ GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-LauncherOfNonProcessableItem SOURCE L
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-SharedPostProcessor SOURCE SharedPostProcessor.cpp
 	LIBRARIES ${COURTIER_LIBNAME}
 	EXPECT "no viable conversion from '[^\n]*shared_ptr<|cannot convert '[^\n]*shared_ptr<")
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-SharedMarshaller SOURCE SharedMarshaller.cpp
+	LIBRARIES ${COURTIER_LIBNAME}
+	EXPECT "no matching (constructor|function)[^\n]*GBatchConsumerT")

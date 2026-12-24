@@ -204,7 +204,7 @@ int main(int argc, char **argv) {
     // config/GCUDABackend.json.
     auto const consumer =
         std::make_shared<Gem::Courtier::Batch::GBatchConsumerT<Genome::GGenome, double>>(
-            std::make_shared<FunctionGPU::GFunctionGPUMarshaller>()
+            std::make_unique<FunctionGPU::GFunctionGPUMarshaller>()
         );
     Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance().setConsumer(consumer);
 

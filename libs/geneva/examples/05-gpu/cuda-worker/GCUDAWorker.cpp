@@ -225,9 +225,9 @@ int runParityCheck(const std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>
 
     // GPU: build the marshaller + batch consumer directly (the same GBatchConsumerT the "batch" mnemonic
     // builds) and evaluate the whole batch in a single bulk launch. Every item must be evaluated.
-    auto const marshaller = std::make_shared<MonaLisa::GMonaLisaGPUMarshaller>();
-    auto const consumer =
-        std::make_shared<Batch::GBatchConsumerT<GGenome, gimage_fp_t>>(marshaller);
+    auto const consumer = std::make_shared<Batch::GBatchConsumerT<GGenome, gimage_fp_t>>(
+        std::make_unique<MonaLisa::GMonaLisaGPUMarshaller>()
+    );
     const Gem::Courtier::GBatchOutcome outcome = consumer->processBatch(
         std::span<std::unique_ptr<GGenome>>(gpu_batch.data(), gpu_batch.size()),
         Gem::Courtier::GSubmissionPolicy::allValues()
