@@ -33,6 +33,7 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers go here
+#include <atomic>
 #include <charconv>
 #include <chrono>
 #include <cmath>
@@ -639,6 +640,8 @@ void copyCloneableSmartPointer(const std::shared_ptr<T> &from, std::shared_ptr<T
         to = from->T::template clone<T>();
     }
     else {
+        // use_count() reads without order; what an owner that has just let go read comes before the write
+        std::atomic_thread_fence(std::memory_order_acquire);
         to->T::load(from);
     }
 }
