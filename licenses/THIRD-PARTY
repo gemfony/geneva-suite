@@ -1,0 +1,42 @@
+Third-party software and algorithms
+-----------------------------------
+
+The Hap random-number library uses the following third-party algorithms and
+software. Except where noted, Geneva ships no third-party source code; the
+relevant files (under Apache v2) are independent re-implementations or merely call
+an external library's public interface.
+
+* xoshiro256++, by David Blackman and Sebastiano Vigna, and the splitmix64 seeding
+  routine, by Sebastiano Vigna (after Steele, Lea and Flood). Geneva's scalar and
+  SIMD (AVX2 / NEON) CPU pseudo-random generators implement this algorithm. The
+  reference implementations are released into the public domain under the Creative
+  Commons CC0 1.0 dedication (http://prng.di.unimi.it/). Geneva's versions
+  (libs/hap/include/hap/GXoshiro256pp.hpp and libs/hap/src/GXoshiro256ppSIMD.hpp) are
+  independent C++ re-implementations with no vendored code; the Geneva wrappers
+  themselves are licensed under Apache v2.
+
+* NVIDIA cuRAND, part of the NVIDIA CUDA Toolkit. When Geneva is built with the
+  optional CUDA random-number backend, the Hap library calls the cuRAND host API
+  (using the Philox4x32-10 generator) to produce random numbers on the GPU. cuRAND
+  is proprietary NVIDIA software, supplied by the CUDA Toolkit under NVIDIA's
+  license terms; it is dynamically linked and is not distributed with Geneva. The
+  backend is optional -- builds without CUDA do not use or require it.
+
+The libraries of the collection call the following third-party libraries through
+their public interfaces; none of their source code is shipped with Geneva.
+
+* Boost (Boost Software License 1.0, https://www.boost.org): the compiled
+  components json and program_options (every program) and process (the common
+  library), and the header-only Asio, Beast and MQTT5 (the networked consumers)
+  and DLL (the module loader).
+* An MPI implementation, such as Open MPI, for the optional mpi consumer.
+* The NVIDIA CUDA Toolkit, under NVIDIA's license terms, for the optional CUDA
+  parts: NVRTC and the driver library (loaded at run time) for the CUDA backend
+  of the batch consumer, the CUDA runtime and cuRAND (above) for the CUDA
+  random-number backend.
+* libpng, for the example cuda-worker only.
+* Catch2 (Boost Software License 1.0, https://github.com/catchorg/Catch2), for
+  the unit tests only; a build without tests does not need it.
+
+The plotting library writes scripts for ROOT, gnuplot, matplotlib and Octave;
+these programs are not called by the libraries and are not build prerequisites.

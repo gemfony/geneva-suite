@@ -1,96 +1,14 @@
-History of the Geneva library collection
-----------------------------------------
+Geneva -- a library collection for parametric optimization
 
-The Geneva library collection was initially developed by Dr. Ruediger Berlich
-with kind support by the Helmholtz Society and by Steinbuch Centre
-for Computing at the Karlsruhe Institute of Technology (as well as
-other departments). It was later maintained together with Dr. Ariel Garcia under
-the auspices of Gemfony scientific. For further information on Gemfony scientific,
-see http://www.gemfony.eu .
+Geneva was designed and written by Dr. Rüdiger Berlich, with contributions by the
+people named in the file CREDITS.
 
-Predecessors of Geneva were developed as of 1994 in the context of a diploma
-thesis by Ruediger Berlich at the Institute for Experimental Physics I at
-Ruhr-Universität Bochum in order to train feed forward neural networks for the
-recognition of hadronic splitoffs at the Crystal Barrel experiment at CERN/Geneva.
-That code was extended from 2001 to 2004 under the name "EVA" to support the
-optimization of particle physics analysis at the BaBar experiment (SLAC), again at
-the Institute for Experimental Physics I at RUB.
+Our thanks go to the Karlsruhe Institute of Technology (KIT) for its kind support of the
+development of Geneva.
 
-Geneva is a complete re-implementation of EVA, with advanced support for distributed
-processing of objective functions, added optimization algorithms and a set of
-supporting libraries e.g. for acyclic creation of random numbers. It is predominantly used
-in physics, but also has a deployment in the automotive industry.
+Geneva is licensed under the Apache License, Version 2.0 (see the file LICENSE).
 
-The majority of files of Geneva was released under the Apache v2 license in February 2020
-in order to facilitate external contributions to the code and broaden the set of
-deployment scenarios. You should have received a copy of that license along with the
-Geneva library (see the file licenses/ApacheLicense-2.0). If not, see
-<http://www.apache.org/licenses/LICENSE-2.0.txt>.
-
-A small number of files of the Geneva library collection is covered by the Boost
-Software License v1. You should have received a copy of the Boost Software License v1
-along with the Geneva library (see the file licenses/BoostSoftwareLicense-1.0).
-
-
-
-Third-party software and algorithms
------------------------------------
-
-The Hap random-number library uses the following third-party algorithms and
-software. Except where noted, Geneva ships no third-party source code; the
-relevant files (under Apache v2) are independent re-implementations or merely call
-an external library's public interface.
-
-* xoshiro256++, by David Blackman and Sebastiano Vigna, and the splitmix64 seeding
-  routine, by Sebastiano Vigna (after Steele, Lea and Flood). Geneva's scalar and
-  SIMD (AVX2 / NEON) CPU pseudo-random generators implement this algorithm. The
-  reference implementations are released into the public domain under the Creative
-  Commons CC0 1.0 dedication (http://prng.di.unimi.it/). Geneva's versions
-  (hap/include/hap/GXoshiro256pp.hpp and hap/src/GXoshiro256ppSIMD.hpp) are
-  independent C++ re-implementations with no vendored code; the Geneva wrappers
-  themselves are licensed under Apache v2.
-
-* NVIDIA cuRAND, part of the NVIDIA CUDA Toolkit. When Geneva is built with the
-  optional CUDA random-number backend, the Hap library calls the cuRAND host API
-  (using the Philox4x32-10 generator) to produce random numbers on the GPU. cuRAND
-  is proprietary NVIDIA software, supplied by the CUDA Toolkit under NVIDIA's
-  license terms; it is dynamically linked and is not distributed with Geneva. The
-  backend is optional -- builds without CUDA do not use or require it.
-
-The libraries of the collection call the following third-party libraries through
-their public interfaces; none of their source code is shipped with Geneva.
-
-* Boost (Boost Software License 1.0, https://www.boost.org): the compiled
-  components json and program_options (every program) and process (the common
-  library), and the header-only Asio, Beast and MQTT5 (the networked consumers)
-  and DLL (the module loader).
-* An MPI implementation, such as Open MPI, for the optional mpi consumer.
-* The NVIDIA CUDA Toolkit, under NVIDIA's license terms, for the optional CUDA
-  parts: NVRTC and the driver library (loaded at run time) for the CUDA backend
-  of the batch consumer, the CUDA runtime and cuRAND (above) for the CUDA
-  random-number backend.
-* libpng, for the example cuda-worker only.
-* Catch2 (Boost Software License 1.0, https://github.com/catchorg/Catch2), for
-  the unit tests only; a build without tests does not need it.
-
-The plotting library writes scripts for ROOT, gnuplot, matplotlib and Octave;
-these programs are not called by the libraries and are not build prerequisites.
-
-
-
-Credits
--------
-
-The current release is a substantial redesign of Geneva. Over the library's
-long history, many people contributed to earlier versions -- through their
-support, suggestions, bug reports, ports and joint projects -- and we would like
-to warmly thank them:
-
-  Dr. Ariel Garcia, Dr. Sven Gabriel; Alexander Müller (Friedrich-Alexander-Universität Erlangen-
-  Nürnberg); Lisa Schätzle; Mathias Michel (Mainz University); Dominik Rödel and
-  Felix Zürker (then Tenneco Clean Air Europe); Prof. Dr. Matthias Lutz and Dr. Kilian
-  Schwarz (GSI Darmstadt); and Jonas Wessner.
-
-Our thanks also go to everyone whose feedback and use of Geneva have helped it
-mature over the years.
-
+A small number of files is covered by the Boost Software License, Version 1.0 (see the
+file licenses/BoostSoftwareLicense-1.0); each file names its license. Among them is the
+class GThreadGroup, which was adapted from the thread_group of Boost 1.36:
+(C) Copyright 2007-8 Anthony Williams.
