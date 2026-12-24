@@ -230,39 +230,15 @@ public:
     /** @brief The settings of this algorithm @return The settings */
     [[nodiscard]] const GParentChildSettings &settings() const override = 0;
 
-    /** @brief Retrieve the number of parents as set by the user */
+    /**
+     * @brief Retrieve the number of parents as set by the user. The parents are the first individuals
+     * of the population: individualAs<T>(i) with i < nParents() is a parent.
+     */
     std::size_t nParents() const;
     /** @brief Calculates the current number of children from the number of parents and the size of the vector. */
     std::size_t nChildren() const;
     /** @brief Retrieves the expected number of children (population size less parents) */
     std::size_t defaultNChildren() const;
-
-    /***************************************************************************/
-    /**
-     * Retrieves a specific parent individual and casts it to the desired type. The C++20
-     * `requires std::derived_from` constraint below makes this overload visible to the compiler only when
-     * parent_type is a derivative of GGenome.
-     *
-     * @tparam parent_type The concrete individual type to cast the parent to (must derive from GGenome)
-     * @param parent_id The id of the parent that should be returned
-     * @return A converted shared_ptr to the parent
-     */
-    template <typename parent_type>
-        requires std::derived_from<parent_type, Genome::GGenome>
-    std::shared_ptr<parent_type> parentIndividual(std::size_t parent_id) {
-        Gem::Common::checkThat(
-            parent_id < this->nParents(),
-            "no parent ",
-            parent_id,
-            " among ",
-            this->nParents()
-        );
-
-        // Does error checks on the conversion internally
-        return Gem::Common::ptrConversion<Genome::GGenome, parent_type>(
-            *(population().begin() + parent_id)
-        );
-    }
 
     /**
      * @brief Hands this mu/lambda algorithm an adaption config to use; it is copied here, so a later

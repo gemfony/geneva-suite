@@ -2449,6 +2449,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `GBatchConsumerT<Item, double>(std::make_shared<Marshaller>(), ...)` | `GBatchConsumerT<Item, double>(std::make_unique<Marshaller>(), ...)`: a consumer owns its marshaller |
   | `GNetworkData::addTrainingSet(std::shared_ptr<TrainingSet>, pos)` | `addTrainingSet(std::unique_ptr<TrainingSet>, pos)` |
   | `GNetworkData::trainingSet(pos)` returned `std::optional<std::shared_ptr<TrainingSet>>`, empty past the end | `const TrainingSet *`, `nullptr` for a slot nobody filled; `nTrainingSets()` is their number, a position past it is refused |
+  | `GParentChildAlgorithm::parentIndividual<T>(i)` (it did not compile when called) | `individualAs<T>(i)` with `i < nParents()`: the parents are the first individuals |
 - **First contact: a problem's name is written once** (source-breaking where a name below is gone):
 
   | Before | Now |

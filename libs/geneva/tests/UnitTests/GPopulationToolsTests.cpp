@@ -1298,10 +1298,59 @@ private:
         }
     }
 };
+
+/** A monitor that reads the parents of a mu/lambda algorithm through individualAs() */
+class GParentsMonitor final
+  : public Gem::Common::GReflectiveInterfaceT<GParentsMonitor, OA::GMonitorBase> {
+    friend struct Gem::Weft::GAccess;
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "PopulationToolsParentsMonitor";
+
+    std::size_t n_parents = 0;     ///< The parents read, of all iterations
+    std::size_t n_not_parents = 0; ///< Individuals at the place of a parent that are none
+
+private:
+    void
+    observe_(Gem::Geneva::InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override {
+        auto const *const ea = dynamic_cast<OA::GParentChildAlgorithm const *>(&algorithm);
+        if(when != Gem::Geneva::InfoMode::ITERATION || ea == nullptr) {
+            return;
+        }
+        for(std::size_t i = 0; i < ea->nParents(); ++i) {
+            auto const &parent = ea->individualAs<GHandOverSphere>(i);
+            ++n_parents;
+            n_not_parents += Gem::Tests::isParent(parent) ? 0 : 1;
+        }
+    }
+};
 } // namespace
 
 GEM_REGISTER_ARCHIVABLE(GHandOverMonitor) // NOLINT
 GEM_REGISTER_ARCHIVABLE(GPositionMonitor) // NOLINT
+GEM_REGISTER_ARCHIVABLE(GParentsMonitor)  // NOLINT
+
+/******************************************************************************/
+
+TEST_CASE("the first individuals of a population are its parents", "[oa][population]") {
+    // What nParents() promises to a reader of the parents
+    auto const monitor = std::make_shared<GParentsMonitor>();
+    auto const ea = shortRun<OA::GEvolutionaryAlgorithm>(3);
+    ea->settings().report_interval = 1;
+    ea->settings().population_size = 9;
+    ea->settings().n_parents = 4;
+    ea->push_back(std::make_unique<GHandOverSphere>());
+    ea->registerMonitor(monitor);
+    ea->optimize();
+    CHECK(monitor->n_parents == 3UZ * 4UZ);
+    CHECK(monitor->n_not_parents == 0);
+}
 
 /******************************************************************************/
 
