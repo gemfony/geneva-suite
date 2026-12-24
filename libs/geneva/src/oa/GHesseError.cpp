@@ -718,50 +718,55 @@ GHesseError::eval_fn_t trackedObjective(
     };
 }
 
+/**
+ * @brief What the rounding of the objective may move the sum of a few of its values by
+ * @param f_min The value at the point @param f The other values of the sum
+ * @return The rounding: ROUNDING_FACTOR machine epsilons of the largest of them
+ */
+double roundingOf(double f_min, std::span<const double> f) {
+    double largest = std::abs(f_min);
+    for(const double value : f) {
+        largest = std::max(largest, std::abs(value));
+    }
+    return GHesseError::ROUNDING_FACTOR * std::numeric_limits<double>::epsilon() * largest;
+}
+
 /** @brief The measurement of one diagonal curvature while its step is adapted */
 struct StepState {
-    double step = 0.;      ///< The step of the last measurement, or of the next one
-    double curvature = 0.; ///< The second difference (0: not measured)
-    bool measured = true;  ///< Whether the objective had a value at both probes
-    bool settled = false;  ///< Whether the measurement stands
-    /// Half the smallest step that met a point without a value
-    double cap = std::numeric_limits<double>::infinity();
+    double step = 0.;          ///< The step of the next measurement
+    double curvature = 0.;     ///< The last second difference above the rounding (0: none)
+    double measured_at = 0.;   ///< The step of that measurement (0: none)
+    bool met_no_value = false; ///< Whether the objective had no value at a probe of some step
+    bool settled = false;      ///< Whether no further measurement is made
 };
 
 /**
- * @brief Decides after a measurement whether it stands, or with which step the next one is made
- * (GHesseError::computeDiagonalHessian())
- * @param s The measurement, made with s.step @param target The rise of the objective aimed at
- * @param rounding The rounding of the objective @param last Whether no further round follows
+ * @brief Takes a second difference and decides whether it stands, or with which step the next one is
+ * made (GHesseError::computeDiagonalHessian()). A difference within the rounding is no measurement;
+ * the last measurement stands where no better one follows.
+ * @param s The state; the difference was taken with s.step
+ * @param curvature The second difference; nothing if the objective has no value at a probe
+ * @param target The rise of the objective aimed at @param rounding The rounding of the objective
  */
-void adaptStep(StepState &s, double target, double rounding, bool last) {
+void adaptStep(StepState &s, std::optional<double> curvature, double target, double rounding) {
     const double h = s.step;
-    if(not s.measured) {
-        s.cap = h / 2.;
+    if(not curvature) {
+        s.met_no_value = true;
+        s.settled = s.measured_at > 0.; // a larger step met the region: the smaller one stands
         s.step = h / 10.;
         return;
     }
-    const double rise = 0.5 * s.curvature * h * h;
+    const double rise = 0.5 * *curvature * h * h;
     if(std::abs(rise) <= rounding) {
-        // What the difference shows is the rounding of the values, whatever its sign
-        s.settled = last;
-        s.curvature = last ? 0. : s.curvature;
-        s.step = last ? h : h * 10.;
+        // A larger step, below one that met no value
+        s.step = h * (s.met_no_value ? std::sqrt(10.) : 10.);
+        return;
     }
-    else if(last || s.curvature < 0. || (rise >= target / 4. && rise <= 4. * target)) {
-        s.settled = true;
-    }
-    else {
+    s.curvature = *curvature;
+    s.measured_at = h;
+    s.settled = s.curvature < 0. || (rise >= target / 4. && rise <= 4. * target);
+    if(not s.settled) {
         s.step = h * std::clamp(std::sqrt(target / rise), 0.1, 10.);
-    }
-    if(not s.settled && s.step > s.cap) {
-        s.step = s.cap;
-        s.settled = s.step <= h; // no room to grow: the curvature stands as measured
-    }
-    if(s.settled && s.cap < std::numeric_limits<double>::infinity()) {
-        s.step = h;
-        s.measured = std::abs(rise) > rounding;
-        s.curvature = s.measured ? s.curvature : 0.;
     }
 }
 
@@ -803,6 +808,25 @@ struct MixedStencil {
             return std::nullopt;
         }
         return v;
+    }
+
+    /**
+     * @brief Whether a mixed curvature would show in the values: whether the rise at a corner that the
+     * curvatures of the two parameters allow it at most, sqrt(H_ii H_jj) |di dj| in a positive definite
+     * Hessian, lies above the rounding. At the steps of the diagonal it does, being twice the geometric
+     * mean of their two rises; it no longer may at smaller ones. This is the limit of the diagonal, no
+     * other one: the rounding of the mixed curvature, rounding / (4 di dj) (one-sided / (di dj)), is then
+     * at most a quarter of sqrt(H_ii H_jj) (one-sided the whole of it), and that rounding is itself an
+     * ample limit (ROUNDING_FACTOR). Whether the difference itself lies above the rounding does not
+     * matter: that of independent parameters is 0.
+     * @param hi The curvature of the first parameter @param hj Of the second one
+     * @param rounding The rounding of the objective
+     * @return Whether it shows (always for a parameter without a positive curvature: there is no
+     * covariance whatever the difference is)
+     */
+    [[nodiscard]] bool shows(double hi, double hj, double rounding) const {
+        return hi <= 0. || hj <= 0. ||
+               std::sqrt(hi) * std::abs(di) * std::sqrt(hj) * std::abs(dj) > rounding;
     }
 };
 
@@ -1112,12 +1136,12 @@ GHesseErrorResult GHesseError::estimate(
  * / h^2 towards the side s with room (at_bound). The step is adapted in rounds, all parameters of a
  * round evaluated as one batch: a step whose rise f - f_min (half the sum of the two differences) is
  * not within a factor 4 of step_target UP is scaled by sqrt(target / rise) (at most by 10 either
- * way; by 10 up while the rise is lost in the rounding), at most MAX_STEP_ROUNDS times. A negative
- * curvature ends the adaption of its parameter at once. A step that meets a point where the objective has
- * no value is made ten times smaller, and no later one grows beyond half of it; a parameter
- * that no step measures has no curvature and is named in result.problem.
+ * way), at most MAX_STEP_ROUNDS times. A negative curvature ends the adaption of its parameter at once.
+ * A step without a measurement (GHesseError says what one is) is made larger where the difference lies
+ * within the rounding and smaller where the objective has no value; a parameter that stays without one
+ * has no curvature, and is named in result.problem if the objective had no value beside the point.
  *
- * @param steps In: the first steps; out: the steps measured with
+ * @param steps In: the first steps; out: the steps measured with (without a measurement: the last ones)
  */
 // NOLINTNEXTLINE(readability-function-size) -- single coherent numeric kernel: the rounds of the step adaption share the per-parameter stencils, steps and curvatures
 void GHesseError::computeDiagonalHessian(
@@ -1163,28 +1187,27 @@ void GHesseError::computeDiagonalHessian(
         for(std::size_t a = 0; a < measured.size(); ++a) {
             const std::size_t j = measured[a];
             const Stencil &st = stencils[j];
-            const double f1 = values[2 * a];
-            const double f2 = values[(2 * a) + 1];
-            const double curv = st.sign == 0 ? (f1 - (2. * f_min) + f2) / (st.h * st.h)
-                                             : (f2 - (2. * f1) + f_min) / (st.h * st.h);
+            const std::span<const double> f = std::span(values).subspan(2 * a, 2);
+            const double curv = st.sign == 0 ? (f[0] - (2. * f_min) + f[1]) / (st.h * st.h)
+                                             : (f[1] - (2. * f[0]) + f_min) / (st.h * st.h);
+            const bool has_value = std::ranges::all_of(f, isValue) && std::isfinite(curv);
             result.at_bound[j] = st.sign != 0;
-            StepState &state = states[j];
-            state.step = st.h;
-            state.measured = isValue(f1) && isValue(f2) && std::isfinite(curv);
-            state.curvature = state.measured ? curv : 0.;
-            // Along a line without curvature the values may be far larger than f_min, and so is their
-            // rounding
-            const double rounding = ROUNDING_FACTOR * std::numeric_limits<double>::epsilon() *
-                                    std::max({std::abs(f_min), std::abs(f1), std::abs(f2)});
-            adaptStep(state, target, rounding, round + 1 == MAX_STEP_ROUNDS);
+            states[j].step = st.h;
+            adaptStep(
+                states[j],
+                has_value ? std::optional(curv) : std::nullopt,
+                target,
+                roundingOf(f_min, f)
+            );
         }
     }
 
     std::string names;
     for(std::size_t j = 0; j < n; ++j) {
-        steps[j] = states[j].step;
+        const bool measured = states[j].measured_at > 0.;
+        steps[j] = measured ? states[j].measured_at : stencils[j].h;
         hessian_diag[j] = states[j].curvature;
-        if(not states[j].measured) {
+        if(not measured && states[j].met_no_value) {
             names += (names.empty() ? "" : ", ") + std::to_string(j);
         }
     }
@@ -1192,9 +1215,9 @@ void GHesseError::computeDiagonalHessian(
     if(not names.empty()) {
         result.problem = std::format(
             "no curvature could be measured for the parameter(s) {}: beside the point the "
-            "objective has "
-            "no valid value (an invalid candidate, the worst case, an infinity or NaN), also with "
-            "smaller steps",
+            "objective "
+            "has no valid value (an invalid candidate, the worst case, an infinity or NaN), and at "
+            "smaller steps either none or a difference that is lost in its rounding",
             names
         );
     }
@@ -1207,10 +1230,11 @@ void GHesseError::computeDiagonalHessian(
  *
  * The mixed second differences are central, H_ij = (f(x+hi+hj) - f(x+hi-hj) - f(x-hi+hj) + f(x-hi-hj))
  * / (4 hi hj), or, for a parameter measured one-sided, taken towards its side s:
- * (f(x+s_i hi+s_j hj) - f(x+s_i hi) - f(x+s_j hj) + f(x)) / (s_i hi s_j hj), all in one batch. A pair
- * that meets a point where the objective has no value is measured again with both steps ten times
- * smaller, as long as the evaluations the diagonal left of its MAX_STEP_ROUNDS allow; a pair without a
- * measurement is named in result.problem, and there is no covariance. The
+ * (f(x+s_i hi+s_j hj) - f(x+s_i hi) - f(x+s_j hj) + f(x)) / (s_i hi s_j hj), all in one batch, with the
+ * steps the diagonal was measured with. A pair that meets a point where the objective has no value is
+ * measured again with both steps ten times smaller, until it is measured, its difference would be lost
+ * in the rounding (MixedStencil::shows()), or the evaluations the diagonal left of its MAX_STEP_ROUNDS
+ * are used up. A pair without a measurement is named in result.problem, and there is no covariance. The
  * eigenvalues (Jacobi) decide: a negative one beyond FLAT_FRACTION of the largest is a saddle, one
  * within it a flat direction; either leaves the covariance invalid, the errors parameter-fixed and
  * the reason in result.problem. The condition number is then the ratio of the eigenvalues, or 0.
@@ -1236,6 +1260,9 @@ Matrix GHesseError::computeCovariance(
     std::vector<MixedStencil> pairs;
     for(std::size_t i = 0; i < n; ++i) {
         for(std::size_t j = i + 1; j < n; ++j) {
+            if(steps[i] == 0. || steps[j] == 0.) {
+                continue; // a parameter without room is flat: there is no covariance
+            }
             const int si = side(i);
             const int sj = side(j);
             pairs.push_back(
@@ -1254,32 +1281,40 @@ Matrix GHesseError::computeCovariance(
     }
     // What the diagonal and one round of pairs take at most (the count the algorithm announces)
     const std::size_t max_evaluations = (2 * n * MAX_STEP_ROUNDS) + (4 * pairs.size());
+    std::vector<MixedStencil> unmeasured;
     while(not pairs.empty()) {
         std::vector<std::vector<double>> points;
         for(MixedStencil const &pair : pairs) {
             pair.appendPoints(x_min, points);
         }
         const std::vector<double> values = eval_fn(points);
-        std::vector<MixedStencil> unmeasured;
+        std::vector<MixedStencil> again;
         for(std::size_t k = 0; k < pairs.size(); ++k) {
             MixedStencil pair = pairs[k];
-            if(const auto v = pair.curvature(std::span(values).subspan(4 * k, 4), f_min)) {
+            const std::span<const double> f = std::span(values).subspan(4 * k, 4);
+            const std::optional<double> v = pair.curvature(f, f_min);
+            if(not v) {
+                pair.di /= 10.;
+                pair.dj /= 10.;
+                again.push_back(pair);
+            }
+            else if(pair.shows(hessian_diag[pair.i], hessian_diag[pair.j], roundingOf(f_min, f))) {
                 hessian[pair.i][pair.j] = *v;
                 hessian[pair.j][pair.i] = *v;
-                continue;
             }
-            pair.di /= 10.;
-            pair.dj /= 10.;
-            unmeasured.push_back(pair);
+            else {
+                unmeasured.push_back(pair); // still smaller steps show less
+            }
         }
-        pairs = std::move(unmeasured);
+        pairs = std::move(again);
         if(result.n_evaluations + (4 * pairs.size()) > max_evaluations) {
             break;
         }
     }
-    if(not pairs.empty()) {
+    unmeasured.append_range(pairs);
+    if(not unmeasured.empty()) {
         std::string names;
-        for(MixedStencil const &pair : pairs) {
+        for(MixedStencil const &pair : unmeasured) {
             names += std::format("{}({}, {})", names.empty() ? "" : ", ", pair.i, pair.j);
         }
         result.problem = std::format(
@@ -1287,7 +1322,7 @@ Matrix GHesseError::computeCovariance(
             "the "
             "objective has no valid value (an invalid candidate, the worst case, an infinity or "
             "NaN), "
-            "also with smaller steps",
+            "and at smaller steps either none or a difference that is lost in its rounding",
             names
         );
         return hessian;
