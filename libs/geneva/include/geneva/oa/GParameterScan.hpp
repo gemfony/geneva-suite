@@ -401,6 +401,12 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
  * In simple-scan mode (the specification "s(N)" of the setting parameter_options) the per-parameter specification is ignored: the @e whole
  * individual is randomly (re-)initialized \f$ N \f$ times, sampling the entire active parameter space.
  *
+ * @par A resumed scan
+ * What is scanned belongs to the run: a run resumed from a checkpoint finishes the scan the checkpoint
+ * holds, with its number of points, and one that has ended does nothing. A changed parameter_options takes
+ * effect in the next new run. For more points of a random scan, start another one: they are independent
+ * draws.
+ *
  * @par Scan without a specification
  * With an empty setting parameter_options, every active parameter of the individual is scanned within
  * its declared bounds (floating point \f$ [l_j, u_j) \f$, integer \f$ [l_j, u_j] \f$, boolean both

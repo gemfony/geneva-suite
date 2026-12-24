@@ -200,7 +200,9 @@ struct RunRecord {
      * been made after the checkpoint. Only a run with 0 can compare the count.
      */
     std::size_t certain_from = 0;
-    std::size_t n_earlier = 0;         ///< The evaluations of an earlier run of the same object
+    std::size_t n_earlier = 0; ///< The evaluations of an earlier run of the same object
+    /// Whether the object ran before, perhaps without an evaluation; its archive goes on
+    bool second = false;
     std::vector<std::string> failures; ///< What did not hold
 
     /** @brief The evaluations that certainly count for the bests @return They */
@@ -338,7 +340,7 @@ void checkBest(OA::GOptimizationAlgorithmBase const &algorithm, RunRecord &r) {
     // evaluated is the infinity beyond it
     double const known =
         std::isinf(best.transformedFitness(0)) ? best.worstCase() : best.transformedFitness(0);
-    if(r.n_earlier == 0 and algorithm.bestGlobalFitness().transformed != known) {
+    if(not r.second and algorithm.bestGlobalFitness().transformed != known) {
         r.failures.push_back(
             std::format(
                 "bestGlobalFitness() is {}, the fitness of the best individual {}",
@@ -668,6 +670,7 @@ void checkAgain(
     auto const iterations = algorithm.iteration();
     algorithm.settings().checkpoint_interval = 0;
     r.n_earlier = r.evaluations.size();
+    r.second = true;
     runAndCheck(algorithm, 0, r.evaluations, recorder, r);
     if(algorithm.settings().max_evaluations == 0 and not first_ended_early and
        not algorithm.earlyEnd() and algorithm.iteration() != iterations) {
