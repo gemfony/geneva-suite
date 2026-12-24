@@ -683,7 +683,7 @@ OA::GHesseErrorResult estimateAfter(
         configure(errors->settings());
     }
     Gem::Geneva::GOptimizer go;
-    go.push_back(std::make_shared<individual_type>());
+    go.push_back(std::make_unique<individual_type>());
     go.addAlgorithm(firstAlgorithm<individual_type>(first));
     go.addAlgorithm(errors);
     go.optimize();

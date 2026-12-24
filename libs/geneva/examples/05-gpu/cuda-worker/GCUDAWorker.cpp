@@ -182,7 +182,7 @@ reportParitySummary(const std::vector<double> &rel, int n, double rel_tol, doubl
     return within_fraction;
 }
 
-int runParityCheck(const std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> &factory, int n) {
+int runParityCheck(Gem::Common::GFactoryT<Genome::GGenome> &factory, int n) {
     using Genome::GGenome;
 
     // The RELATIVE tolerance: the rounding of the result and a few pixels on an edge (the parity
@@ -209,7 +209,7 @@ int runParityCheck(const std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>
     cpu_inds.reserve(static_cast<std::size_t>(n));
     gpu_batch.reserve(static_cast<std::size_t>(n));
     for(int i = 0; i < n; ++i) {
-        auto ind = factory->get();         // a fresh random genome
+        auto ind = factory.get();          // a fresh random genome
         gpu_batch.push_back(ind->clone()); // identical-genome copy for the device path
         cpu_inds.push_back(std::move(ind));
     }
@@ -444,8 +444,8 @@ int main(int argc, char **argv) {
 
              // Pull the loaded problem's factory through the base interface (this program never names the concrete
              // individual type). A hard error if no problem was loaded.
-             auto const factory = go.contentCreator();
-             if(not factory) {
+             auto *const factory = go.contentCreator();
+             if(factory == nullptr) {
                  std::cerr
                      << "No optimization problem is available. Load the Mona-Lisa problem with"
                      << " --module ./libGImageIndividual.so" << '\n';
@@ -457,7 +457,7 @@ int main(int argc, char **argv) {
              // individuals and compare each individual's CPU evaluate() against the device kernel on identical
              // genomes, print the relative errors + a PASS/FAIL verdict, and return the verdict as the exit code.
              if(parity_check_n > 0) {
-                 return runParityCheck(factory, parity_check_n);
+                 return runParityCheck(*factory, parity_check_n);
              }
 
              // ---- --external_post_optimization: every evaluated candidate is improved by a run
@@ -465,8 +465,7 @@ int main(int argc, char **argv) {
              // networked run (the post-optimizer travels with the candidate). Only the evolutionary
              // algorithm takes changed candidates.
              if(options.external_post_optimization) {
-                 auto const genome_factory =
-                     std::dynamic_pointer_cast<Genome::GGenomeFactory>(factory);
+                 auto *const genome_factory = dynamic_cast<Genome::GGenomeFactory *>(factory);
                  Gem::Common::checkThat(
                      genome_factory != nullptr,
                      "The loaded problem's factory takes no post-processor"
@@ -480,9 +479,9 @@ int main(int argc, char **argv) {
                  std::string const text = Gem::Common::loadTextDataFromFile(start_population);
                  auto const individuals = MonaLisa::readStartPopulation(text);
                  for(auto const &values : individuals) {
-                     std::shared_ptr<Genome::GGenome> const seed = factory->get();
+                     std::unique_ptr<Genome::GGenome> seed = factory->get();
                      seed->setParameterValues<gimage_fp_t>(values, ActivityMode::ALL);
-                     go.push_back(seed);
+                     go.push_back(std::move(seed));
                  }
                  GEM_LOGGER << "cuda-worker: " << individuals.size()
                             << " start individuals read from " << start_population << ", id "

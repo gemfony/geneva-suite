@@ -1426,8 +1426,8 @@ void GAdaptorPropertyMonitor::recordSigmas_(OA::GOptimizationAlgorithmBase const
         best_fitness = best.rawFitness(0);
         return false; // the best only
     });
-    std::shared_ptr<const OA::GAdaptionConfig> const cfg_ptr = algorithm.adaptionConfig();
-    if(not cfg_ptr || not best_fitness) {
+    OA::GAdaptionConfig const *const cfg_ptr = algorithm.adaptionConfig();
+    if(cfg_ptr == nullptr || not best_fitness) {
         return;
     }
     auto const record = [&](Genome::GGenome const &ind) {

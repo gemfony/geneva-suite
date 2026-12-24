@@ -109,7 +109,7 @@ int main(int argc, char **argv) {
 
                     // Build a fresh individual for this dimension, fully configured the way the factory's get_as<>()
                     // would be (base options + demo function from the config file), but with the swept par_dim.
-                    std::shared_ptr<Individuals::GFunctionIndividual> const g =
+                    std::unique_ptr<Individuals::GFunctionIndividual> g =
                         Individuals::GFunctionIndividual::buildConfigured(
                             gfi_cfg,
                             Individuals::GFunctionIndividualFactory().configFile()
@@ -130,7 +130,7 @@ int main(int argc, char **argv) {
                     );
 
                     // Make an individual known to the optimizer
-                    go_loop.push_back(g);
+                    go_loop.push_back(std::move(g));
 
                     // Start recording of time
                     Gem::Common::GStopwatch const stopwatch;

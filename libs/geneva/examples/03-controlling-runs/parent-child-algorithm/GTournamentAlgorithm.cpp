@@ -221,7 +221,7 @@ protected:
 
 int main(int argc, char **argv) {
     return runOptimization(argc, argv, {.optimize = [](GOptimizer &go) {
-                               go.push_back(std::make_shared<GParabola>());
+                               go.push_back(std::make_unique<GParabola>());
                                //! [own-parent-child-use]
                                auto const tournament =
                                    std::make_shared<Tournament::GTournamentAlgorithm>();

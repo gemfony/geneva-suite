@@ -1453,7 +1453,7 @@ std::array<double, 5> usedRates(OA::GParentChildAlgorithm &p, const OA::GAdaptio
     p.push_back(GRateGroups().clone());
     p.setAdaptionConfig(cfg);
     p.optimize();
-    auto const used = p.adaptionConfig();
+    auto const *const used = p.adaptionConfig();
     REQUIRE(used);
     std::array<double, 5> rates{};
     for(std::size_t i = 0; i < 4; ++i) {

@@ -396,9 +396,9 @@ TEST_CASE("the successor of cgd does not inherit its demand", "[oa][content]") {
     Gem::Geneva::GOptimizer go;
     auto post = std::make_unique<GHalvingPostProcessor>();
     post->allowPostProcessingFor("ea");
-    auto const ind = std::make_shared<GContentSphere>();
+    auto ind = std::make_unique<GContentSphere>();
     ind->registerPostProcessor(std::move(post));
-    go.push_back(ind);
+    go.push_back(std::move(ind));
     go.addAlgorithm(quietRun<OA::GConjugateGradientDescent>());
     auto const ea = quietRun<OA::GEvolutionaryAlgorithm>();
     ea->settings().population_size = 6;
@@ -422,11 +422,11 @@ TEST_CASE("a chain is refused before its first algorithm starts", "[oa][content]
         auto post = std::make_unique<GHalvingPostProcessor>();
         post->allowPostProcessingFor("ea");
         post->allowPostProcessingFor(mnemonic);
-        auto const ind = std::make_shared<GContentSphere>();
+        auto ind = std::make_unique<GContentSphere>();
         ind->registerPostProcessor(std::move(post));
         Gem::Geneva::GOptimizer go;
-        go.push_back(std::make_shared<GContentSphere>()); // every seed is looked at
-        go.push_back(ind);
+        go.push_back(std::make_unique<GContentSphere>()); // every seed is looked at
+        go.push_back(std::move(ind));
         go.addAlgorithm(quietRun<OA::GEvolutionaryAlgorithm>());
         go.addAlgorithm(quietRun<algorithm_type>());
         CHECK_THROWS_WITH(

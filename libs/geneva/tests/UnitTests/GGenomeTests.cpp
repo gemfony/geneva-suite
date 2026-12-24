@@ -3762,7 +3762,7 @@ namespace {
 class GProbeOAProvider final : public Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase> {
 public:
     /** @brief Hands out nothing @return nullptr */
-    std::shared_ptr<OA::GOptimizationAlgorithmBase> provide() override {
+    std::unique_ptr<OA::GOptimizationAlgorithmBase> provide() override {
         return nullptr;
     }
     /** @brief The name it gives itself @return "probe-provider" */
@@ -3782,7 +3782,7 @@ const int g_other_store = 0;
 class GUnsharedOAProvider final : public Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase> {
 public:
     /** @brief Hands out nothing @return nullptr */
-    std::shared_ptr<OA::GOptimizationAlgorithmBase> provide() override {
+    std::unique_ptr<OA::GOptimizationAlgorithmBase> provide() override {
         return nullptr;
     }
     /** @brief The name it gives itself @return "probe-unshared" */

@@ -152,7 +152,7 @@ std::unique_ptr<GErrorSphere> runChain(
     const std::shared_ptr<OA::GErrorEstimation> &errors
 ) {
     Gem::Geneva::GOptimizer go;
-    go.push_back(std::make_shared<GErrorSphere>());
+    go.push_back(std::make_unique<GErrorSphere>());
     go.addAlgorithm(first);
     go.addAlgorithm(errors);
     return go.optimize().getBestGlobalIndividual<GErrorSphere>();
@@ -854,7 +854,7 @@ TEST_CASE(
     auto const cgd = sphereCGD();
     cgd->settings().max_iterations = 2000;
     Gem::Geneva::GOptimizer go;
-    go.push_back(std::make_shared<GDecayFit>());
+    go.push_back(std::make_unique<GDecayFit>());
     go.addAlgorithm(cgd);
     go.addAlgorithm(errors);
     go.optimize();

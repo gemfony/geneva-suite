@@ -1464,7 +1464,7 @@ TEST_CASE(
         go->addAlgorithm(cgd);
         go->addAlgorithm(ea);
         go->registerMonitor(std::make_shared<GFIChainRecorder>());
-        go->push_back(std::make_shared<GFIFailingSphere>());
+        go->push_back(std::make_unique<GFIFailingSphere>());
         GFIFailingSphere::plan(first + 1, first + 1, GFIFailingSphere::Failure::EXCEPTION);
         go->optimize();
         return go;

@@ -113,7 +113,7 @@ protected:
  * @return The exit code: 0 if the estimate was made and covers the true parameters
  */
 int optimize(GOptimizer &go) {
-    go.push_back(std::make_shared<GDecayFit>());
+    go.push_back(std::make_unique<GDecayFit>());
 
     //! [errors-chain#1]
     // A chain that ends in the error estimate (-a ea,cgd,errors on the command line). The error

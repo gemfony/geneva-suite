@@ -277,7 +277,7 @@ public:
     /**
      * @brief Creates a deep clone of this object.
      */
-    [[nodiscard]] std::shared_ptr<GNetworkData> clone() const;
+    [[nodiscard]] std::unique_ptr<GNetworkData> clone() const;
 
 private:
     /***************************************************************************/
@@ -388,9 +388,9 @@ namespace Detail {
  * @param fill_set Fills one training set
  * @param init_range The range of the input data, one (lower, upper) tuple per input dimension, as
  * the data object reports it (getInitRange()); empty if the generator names none
- * @return The created GNetworkData object, wrapped in a shared_ptr
+ * @return The created GNetworkData object
  */
-inline std::shared_ptr<GNetworkData> createNetworkData(
+inline std::unique_ptr<GNetworkData> createNetworkData(
     const std::vector<std::size_t> &architecture,
     std::size_t n_data_sets,
     std::string_view where,
@@ -442,7 +442,7 @@ inline std::shared_ptr<GNetworkData> createNetworkData(
 
     // Create the actual GNetworkData object and attach the architecture,
     // checking the layer sizes on the way
-    auto n_d = std::make_shared<GNetworkData>(n_data_sets);
+    auto n_d = std::make_unique<GNetworkData>(n_data_sets);
     std::size_t layer_counter = 0;
     for(const auto layer_size : architecture) {
         Gem::Common::checkThat(
@@ -565,7 +565,7 @@ public:
 	  * @param edgelength The desired edge length of the cube
 	  * @return A copy of the GNetworkData struct that has been created, wrapped in a shared_ptr
 	  */
-    static std::shared_ptr<GNetworkData> createHyperCubeNetworkData(
+    static std::unique_ptr<GNetworkData> createHyperCubeNetworkData(
         const std::vector<std::size_t> &architecture,
         const std::size_t &n_data_sets,
         const double &edgelength
@@ -613,7 +613,7 @@ public:
 	  * @return A copy of the GNetworkData struct that has been created, wrapped in a shared_ptr
 	  */
     // NOLINTNEXTLINE(readability-function-size) -- one coherent numeric kernel: the hypersphere-to-Cartesian coordinate transform (Wikipedia's n-sphere formula), whose dimension-dispatch switch (1D/2D/general nD) is one mathematical derivation; splitting would scatter tightly coupled coordinate math
-    static std::shared_ptr<GNetworkData> createHyperSphereNetworkData(
+    static std::unique_ptr<GNetworkData> createHyperSphereNetworkData(
         const std::vector<std::size_t> &architecture,
         const std::size_t &n_data_sets,
         const double &radius
@@ -716,7 +716,7 @@ public:
 	  * @param n_data_sets The number of training sets to create
 	  * @return A copy of the GNetworkData struct that has been created, wrapped in a shared_ptr
 	  */
-    static std::shared_ptr<GNetworkData> createAxisCentricNetworkData(
+    static std::unique_ptr<GNetworkData> createAxisCentricNetworkData(
         const std::vector<std::size_t> &architecture,
         const std::size_t &n_data_sets
     ) {
@@ -781,7 +781,7 @@ public:
 	  * @param n_data_sets The number of training sets to create
 	  * @return A copy of the GNetworkData struct that has been created, wrapped in a shared_ptr
 	  */
-    static std::shared_ptr<GNetworkData> createSinNetworkData(
+    static std::unique_ptr<GNetworkData> createSinNetworkData(
         const std::vector<std::size_t> &architecture,
         const std::size_t &n_data_sets
     ) {
@@ -831,7 +831,7 @@ public:
         // Split the architecture_string as needed. I
         std::vector<std::size_t> const architecture =
             Gem::Common::splitStringT<std::size_t>(architecture_string, "-");
-        std::shared_ptr<GNetworkData> n_d_ptr;
+        std::unique_ptr<GNetworkData> n_d_ptr;
 
         switch(t) {
         case Gem::Geneva::Individuals::TrainingDataType::HYPERCUBE:

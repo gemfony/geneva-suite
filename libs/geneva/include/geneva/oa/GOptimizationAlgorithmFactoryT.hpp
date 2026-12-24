@@ -125,8 +125,8 @@ public:
      *
      * @return A copy of this factory
      */
-    std::shared_ptr<Gem::Common::GFactoryT<GOptimizationAlgorithmBase>> clone() const override {
-        return std::make_shared<GOptimizationAlgorithmFactoryT<oa_type>>(*this);
+    std::unique_ptr<Gem::Common::GFactoryT<GOptimizationAlgorithmBase>> clone() const override {
+        return std::make_unique<GOptimizationAlgorithmFactoryT<oa_type>>(*this);
     }
 
     /**

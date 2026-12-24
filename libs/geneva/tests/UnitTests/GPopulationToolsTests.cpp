@@ -1181,16 +1181,16 @@ private:
 };
 
 /** @return The sphere at the given point, not evaluated */
-std::shared_ptr<GHandOverSphere> sphereAt(std::vector<double> const &point) {
-    auto ind = std::make_shared<GHandOverSphere>();
+std::unique_ptr<GHandOverSphere> sphereAt(std::vector<double> const &point) {
+    auto ind = std::make_unique<GHandOverSphere>();
     ind->setParameterValues<double>(point);
     return ind;
 }
 
 /** @return An evaluated ZDT1 individual with two criteria at the given point */
-std::shared_ptr<Gem::Geneva::Individuals::GParetoBenchmarkIndividual>
+std::unique_ptr<Gem::Geneva::Individuals::GParetoBenchmarkIndividual>
 paretoPoint(std::vector<double> const &point) {
-    auto ind = std::make_shared<Gem::Geneva::Individuals::GParetoBenchmarkIndividual>(
+    auto ind = std::make_unique<Gem::Geneva::Individuals::GParetoBenchmarkIndividual>(
         Gem::Geneva::Individuals::ParetoBenchmark::ZDT1,
         point.size()
     );
@@ -1667,8 +1667,8 @@ TEST_CASE(
     auto const monitor = std::make_shared<GHandOverMonitor>();
     Gem::Geneva::GOptimizer go;
     go.registerMonitor(monitor);
-    for(auto const &ind : {best, worse, worst}) {
-        go.push_back(ind);
+    for(auto const *const ind : {best.get(), worse.get(), worst.get()}) {
+        go.push_back(ind->clone());
     }
     auto const ea = shortRun<OA::GEvolutionaryAlgorithm>(1);
     ea->settings().population_size = 8;
@@ -1688,9 +1688,9 @@ TEST_CASE(
 
     SECTION("after an early end, with a shortened population") {
         // The fourth parent, a given one, fails, which no copy may replace; the others are evaluated
-        auto const due = paretoPoint({0.5, 0.95, 0.95});
+        auto due = paretoPoint({0.5, 0.95, 0.95});
         due->mark_as_due_for_processing();
-        go.push_back(due);
+        go.push_back(std::move(due));
         auto const injected = failWhen([&monitor](Genome::GGenome const &item) {
             return monitor->starts.size() == 1 && Gem::Tests::isParent(item);
         });
@@ -1824,11 +1824,11 @@ TEST_CASE(
         seeds{{0., 0., 1.}, {0., 2., 0.}, {3., 0., 0.}, {0., 0., 4.}, {0., 4.5, 0.}};
     bool const evaluated = GENERATE(true, false);
     for(auto const &seed : seeds) {
-        auto const ind = sphereAt(seed);
+        auto ind = sphereAt(seed);
         if(evaluated) {
             ind->process();
         }
-        go.push_back(ind);
+        go.push_back(std::move(ind));
     }
     auto const run = [&](auto const &halted) {
         halted->settings().n_record_best_individuals = 2;

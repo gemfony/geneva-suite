@@ -119,7 +119,7 @@ using Gem::Tests::UserMistakes::GMistakenProblem;
  * @return The exit code
  */
 int solve(Geneva::GOptimizer &go) {
-    auto const problem = std::make_shared<GMistakenProblem>();
+    auto problem = std::make_unique<GMistakenProblem>();
     if(g_mistake == "wrong_group") {
         auto config = OA::makeAdaptionConfig(*problem);
         config.groupDouble(1).gauss(
@@ -131,7 +131,7 @@ int solve(Geneva::GOptimizer &go) {
         );
     }
     if(g_mistake != "no_individual") {
-        go.push_back(problem);
+        go.push_back(std::move(problem));
     }
     auto const best = go.optimize().getBestGlobalIndividual<GMistakenProblem>();
     std::cout << "best: f = " << best->rawFitness(0) << '\n';

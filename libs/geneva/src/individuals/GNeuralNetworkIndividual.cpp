@@ -461,10 +461,10 @@ std::string GNetworkData::getNetworkGeometryString() const {
 /**
  * @brief Creates a deep clone of this object
  *
- * @return A std::shared_ptr to a newly allocated deep copy of this GNetworkData object
+ * @return A deep copy of this GNetworkData object
  */
-std::shared_ptr<GNetworkData> GNetworkData::clone() const {
-    return std::make_shared<GNetworkData>(*this);
+std::unique_ptr<GNetworkData> GNetworkData::clone() const {
+    return std::make_unique<GNetworkData>(*this);
 }
 
 /******************************************************************************/

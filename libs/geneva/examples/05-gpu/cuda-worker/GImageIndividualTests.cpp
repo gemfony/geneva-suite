@@ -213,7 +213,7 @@ TEST_CASE(
     SECTION("load()") {
         GImageIndividualFactory f(five);
         CHECK(trianglesOf(f) == counts{5, 5});
-        f.load(std::make_shared<GImageIndividualFactory>(seven));
+        f.load(GImageIndividualFactory(seven));
         CHECK(trianglesOf(f) == counts{7, 7});
     }
     SECTION("the new file is checked") {

@@ -95,7 +95,7 @@ void writeStart(const std::string &scenario) {
  */
 int optimize(Geneva::GOptimizer &go, const std::string &scenario) {
     // A seed of the program's class: the start individual must be of its class and layout
-    go.push_back(std::make_shared<GSphere3>());
+    go.push_back(std::make_unique<GSphere3>());
     if(scenario == "stale-best") {
         Gem::Common::requestStop(); // the run ends before it has a result
     }

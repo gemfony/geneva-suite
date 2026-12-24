@@ -130,7 +130,7 @@ int main(int argc, char **argv) {
              //---------------------------------------------------------------------------
              // Add a number of start values to the go object. We also add some constraint definitions here.
              for(std::size_t i = 0; i < 10; i++) {
-                 std::shared_ptr<Individuals::GFunctionIndividual> const p =
+                 std::unique_ptr<Individuals::GFunctionIndividual> p =
                      gfi_ptr->get_as<Individuals::GFunctionIndividual>();
 
                  // Create the constraint objects
@@ -148,7 +148,7 @@ int main(int argc, char **argv) {
                  p->addConstraint(sphere_constraint);
                  p->addConstraint(gap_constraint);
 
-                 go.push_back(p);
+                 go.push_back(std::move(p));
              }
 
              //---------------------------------------------------------------------------

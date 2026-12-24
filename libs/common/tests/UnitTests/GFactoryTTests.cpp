@@ -76,8 +76,8 @@ struct Product {
 
 class GTestFactory : public GFactoryT<Product> {
 public:
-    [[nodiscard]] std::shared_ptr<GFactoryT<Product>> clone() const override {
-        return std::make_shared<GTestFactory>(*this);
+    [[nodiscard]] std::unique_ptr<GFactoryT<Product>> clone() const override {
+        return std::make_unique<GTestFactory>(*this);
     }
 
     explicit GTestFactory(std::filesystem::path const &p)
@@ -124,8 +124,8 @@ public:
       : GTestFactory(p) {
     }
 
-    std::shared_ptr<GFactoryT<Product>> clone() const override {
-        return std::make_shared<GClonableFactory>(*this);
+    std::unique_ptr<GFactoryT<Product>> clone() const override {
+        return std::make_unique<GClonableFactory>(*this);
     }
 };
 
@@ -178,7 +178,7 @@ TEST_CASE(
     CHECK(f.configuration_loaded_calls == 0);
     f.setConfigFile(p2);
     CHECK(f.configuration_loaded_calls == 1);
-    f.load(std::make_shared<GTestFactory>(p1));
+    f.load(GTestFactory(p1));
     CHECK(f.configuration_loaded_calls == 2);
 }
 
@@ -254,8 +254,8 @@ struct DerivedProduct : PolyProduct {
 
 class GDerivedFactory : public GFactoryT<PolyProduct> {
 public:
-    [[nodiscard]] std::shared_ptr<GFactoryT<PolyProduct>> clone() const override {
-        return std::make_shared<GDerivedFactory>(*this);
+    [[nodiscard]] std::unique_ptr<GFactoryT<PolyProduct>> clone() const override {
+        return std::make_unique<GDerivedFactory>(*this);
     }
 
     explicit GDerivedFactory(std::filesystem::path const &p)
@@ -328,8 +328,8 @@ TEST_CASE("GFactoryT::load() copies path/initialized from a sibling factory", "[
     auto p1 = makeConfig("load_src");
     auto const p2 = makeConfig("load_dst");
 
-    auto const src = std::make_shared<GTestFactory>(p1);
-    static_cast<void>(src->get()); // trigger initialized_ = true
+    GTestFactory src(p1);
+    static_cast<void>(src.get()); // trigger initialized_ = true
 
     GTestFactory dst(p2);
     dst.load(src);
@@ -362,13 +362,6 @@ TEST_CASE(
     REQUIRE(loaded.configFile() == p);
     static_cast<void>(loaded.get());
     CHECK(loaded.init_calls == 1);
-}
-
-TEST_CASE("GFactoryT::load() refuses an empty pointer", "[common][factory]") {
-    // load() checks the pointer it is handed before it dereferences it.
-    GTestFactory f(makeConfig("load_empty"));
-    CHECK_THROWS_AS(f.load(nullptr), GException);
-    CHECK(f.configFile() == makeConfig("load_empty")); // unchanged
 }
 
 // ---------------------------------------------------------------------------
@@ -415,8 +408,8 @@ namespace {
 /** @brief A factory that reads one integer option, so the applied configuration is observable. */
 class GValueReadingFactory : public GFactoryT<Product> {
 public:
-    [[nodiscard]] std::shared_ptr<GFactoryT<Product>> clone() const override {
-        return std::make_shared<GValueReadingFactory>(*this);
+    [[nodiscard]] std::unique_ptr<GFactoryT<Product>> clone() const override {
+        return std::make_unique<GValueReadingFactory>(*this);
     }
 
     explicit GValueReadingFactory(std::filesystem::path const &p)
@@ -510,7 +503,7 @@ TEST_CASE("GFactoryT: every re-keying of the factory drops the parse cache", "[c
         (void)target.get();
         REQUIRE(target.last_value == 1);
 
-        target.load(std::make_shared<GValueReadingFactory>(p_b));
+        target.load(GValueReadingFactory(p_b));
         (void)target.get();
         CHECK(target.last_value == 2);
     }
@@ -557,8 +550,8 @@ namespace {
 
 class GCountedInitFactory : public GFactoryT<Product> {
 public:
-    [[nodiscard]] std::shared_ptr<GFactoryT<Product>> clone() const override {
-        return std::make_shared<GCountedInitFactory>(
+    [[nodiscard]] std::unique_ptr<GFactoryT<Product>> clone() const override {
+        return std::make_unique<GCountedInitFactory>(
             this->configFile()
         ); // the counter is not copied
     }
@@ -624,8 +617,8 @@ namespace {
 /** @brief A factory whose getObject_() produces nothing and whose configureProduct_() dereferences. */
 class GEmptyProductFactory : public GFactoryT<Product> {
 public:
-    [[nodiscard]] std::shared_ptr<GFactoryT<Product>> clone() const override {
-        return std::make_shared<GEmptyProductFactory>(*this);
+    [[nodiscard]] std::unique_ptr<GFactoryT<Product>> clone() const override {
+        return std::make_unique<GEmptyProductFactory>(*this);
     }
 
     explicit GEmptyProductFactory(std::filesystem::path const &p)

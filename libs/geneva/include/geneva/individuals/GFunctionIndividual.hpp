@@ -589,7 +589,7 @@ public:
      *  faithful drop-in for factory get_as<>() for callers that need a genome dimension differing from the
      *  config file (the dimension-sweeping benchmarks).
      */
-    static std::shared_ptr<GFunctionIndividual>
+    static std::unique_ptr<GFunctionIndividual>
     buildConfigured(const Config &c, std::filesystem::path const &config_file);
 
 protected:

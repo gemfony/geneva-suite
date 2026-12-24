@@ -413,11 +413,12 @@ private:
         if(backend_) {
             return;
         }
-        std::shared_ptr<backend_type> backend =
-            supplied_backend_ ? supplied_backend_ : backend_provider_->provide();
+        // A supplied backend stays in its member until its initialization succeeded
+        std::unique_ptr<backend_type> made =
+            supplied_backend_ ? nullptr : backend_provider_->provide();
+        std::unique_ptr<backend_type> &backend = supplied_backend_ ? supplied_backend_ : made;
         backend->initialize(*marshaller_);
         backend_ = std::move(backend);
-        supplied_backend_.reset();
         GEM_LOGGER << "Gem::Courtier::Batch::GBatchConsumerT using the '" << backend_->name()
                    << "' backend" << '\n'
                    << GEM_LOGGING;
@@ -432,9 +433,9 @@ private:
      * A backend the caller supplied, until its initialization succeeded. Declared after the
      * marshaller, which it may observe, so that it is destroyed first.
      */
-    std::shared_ptr<backend_type> supplied_backend_;
+    std::unique_ptr<backend_type> supplied_backend_;
     /// The initialized backend (null before the first batch); destroyed before the marshaller
-    std::shared_ptr<backend_type> backend_;
+    std::unique_ptr<backend_type> backend_;
 
     std::vector<scalar_type> params_;   ///< Reused parameter buffer (no per-round reallocation)
     std::vector<scalar_type> results_;  ///< Reused result buffer

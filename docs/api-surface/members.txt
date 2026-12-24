@@ -390,6 +390,7 @@ Gem::Geneva::GOptimizer: public GOptimizer()
 Gem::Geneva::GOptimizer: public GOptimizer(GOptimizer const&) =delete
 Gem::Geneva::GOptimizer: public GOptimizer(const GOptimizationDescription&)
 Gem::Geneva::GOptimizer: public GOptimizerIT (from Gem::Geneva::Interface::GOptimizerIT)
+Gem::Geneva::GOptimizer: public Gem::Common::GFactoryT<Genome::GGenome>* contentCreator() const noexcept
 Gem::Geneva::GOptimizer: public algorithmName (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::GOptimizer: public bool empty() const noexcept
 Gem::Geneva::GOptimizer: public bool hasMonitors() const
@@ -401,7 +402,6 @@ Gem::Geneva::GOptimizer: public getBestIterationIndividuals (from Gem::Geneva::I
 Gem::Geneva::GOptimizer: public iteration (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::GOptimizer: public operator= (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::GOptimizer: public optimize (from Gem::Geneva::Interface::GOptimizerIT)
-Gem::Geneva::GOptimizer: public std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> contentCreator() const
 Gem::Geneva::GOptimizer: public std::size_t nAlgorithms() const
 Gem::Geneva::GOptimizer: public std::size_t size() const noexcept
 Gem::Geneva::GOptimizer: public std::vector<std::shared_ptr<OA::GOptimizationAlgorithmBase>> getRegisteredAlgorithms()
@@ -410,7 +410,7 @@ Gem::Geneva::GOptimizer: public void addAlgorithm(const std::shared_ptr<OA::GOpt
 Gem::Geneva::GOptimizer: public void addAlgorithm(std::string const&)
 Gem::Geneva::GOptimizer: public void addAlgorithm(std::string const&, OA::GAlgorithmFiles const&)
 Gem::Geneva::GOptimizer: public void clear() noexcept
-Gem::Geneva::GOptimizer: public void push_back(std::shared_ptr<Genome::GGenome>)
+Gem::Geneva::GOptimizer: public void push_back(std::unique_ptr<Genome::GGenome>)
 Gem::Geneva::GOptimizer: public void registerContentCreator(const std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>>&)
 Gem::Geneva::GOptimizer: public void registerDefaultAlgorithm(const std::shared_ptr<OA::GOptimizationAlgorithmBase>&)
 Gem::Geneva::GOptimizer: public void registerDefaultAlgorithm(std::string const&)
@@ -824,7 +824,7 @@ Gem::Geneva::Genome::GIndividualFactoryT: public registerPostProcessor (from Gem
 Gem::Geneva::Genome::GIndividualFactoryT: public registerPreProcessor (from Gem::Geneva::Genome::GGenomeFactory)
 Gem::Geneva::Genome::GIndividualFactoryT: public setConfigFile (from Gem::Common::GFactoryT)
 Gem::Geneva::Genome::GIndividualFactoryT: public typedef derived_type individual_type
-Gem::Geneva::Genome::GIndividualFactoryT: public virtual std::shared_ptr<Gem::Common::GFactoryT<GGenome>> clone() const override
+Gem::Geneva::Genome::GIndividualFactoryT: public virtual std::unique_ptr<Gem::Common::GFactoryT<GGenome>> clone() const override
 Gem::Geneva::Genome::GIndividualFactoryT: public writeConfigFile (from Gem::Common::GFactoryT)
 Gem::Geneva::Genome::GIndividualFactoryT: public ~GFactoryT (from Gem::Common::GFactoryT)
 Gem::Geneva::Genome::GIndividualFactoryT: public ~GGenomeFactory (from Gem::Geneva::Genome::GGenomeFactory)
@@ -1303,7 +1303,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public template
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public toFile (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public toStream (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public toString (from Gem::Common::GCommonInterfaceT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public virtual std::shared_ptr<const GAdaptionConfig> adaptionConfig() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public virtual const GAdaptionConfig* adaptionConfig() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void checkSettings() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void clear() noexcept
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void loadCheckpoint(std::filesystem::path const&)

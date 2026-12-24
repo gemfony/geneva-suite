@@ -57,7 +57,7 @@ namespace Gem::Geneva::Genome {
 [[nodiscard]] std::string individualText(const GGenome &individual);
 
 /** @brief Reads an individual from the text individualText() writes */
-[[nodiscard]] std::shared_ptr<GGenome>
+[[nodiscard]] std::unique_ptr<GGenome>
 individualFromText(const std::string &text, const std::string &source);
 
 /**
@@ -67,7 +67,7 @@ individualFromText(const std::string &text, const std::string &source);
 void writeIndividualFile(const std::filesystem::path &file, const GGenome &individual);
 
 /** @brief Reads the individual of a file written by writeIndividualFile() */
-[[nodiscard]] std::shared_ptr<GGenome> readIndividualFile(const std::filesystem::path &file);
+[[nodiscard]] std::unique_ptr<GGenome> readIndividualFile(const std::filesystem::path &file);
 
 /**
  * @brief Refuses an individual that another program handed over when it is not of the class and

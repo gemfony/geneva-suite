@@ -410,7 +410,7 @@ public:
      * A channel in which the two genomes hold a different number of values is not crossed: the copy
      * keeps its own values there, without a message.
      */
-    [[nodiscard]] std::shared_ptr<GGenome> crossOverWith(GGenome const &cp_base) const;
+    [[nodiscard]] std::unique_ptr<GGenome> crossOverWith(GGenome const &cp_base) const;
 
     /**
      * @brief Cross-over in place: this genome takes the tail of each value channel of another (the one

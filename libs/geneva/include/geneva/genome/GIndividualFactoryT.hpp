@@ -240,8 +240,8 @@ public:
      *
      * @return A shared pointer to a deep copy of this factory
      */
-    [[nodiscard]] std::shared_ptr<Gem::Common::GFactoryT<GGenome>> clone() const override {
-        return std::make_shared<GIndividualFactoryT<derived_type>>(*this);
+    [[nodiscard]] std::unique_ptr<Gem::Common::GFactoryT<GGenome>> clone() const override {
+        return std::make_unique<GIndividualFactoryT<derived_type>>(*this);
     }
 
 protected:

@@ -716,7 +716,7 @@ int runChain() {
         alg->settings().emit_termination_reason = false;
         go.addAlgorithm(alg);
     }
-    go.push_back(std::make_shared<GFailedEvaluationSphere>());
+    go.push_back(std::make_unique<GFailedEvaluationSphere>());
     GFaultInjectorRegistry::set(std::make_unique<GFailNth>(1));
     go.optimize();
     GFaultInjectorRegistry::clear();

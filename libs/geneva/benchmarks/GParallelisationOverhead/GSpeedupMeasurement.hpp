@@ -325,7 +325,7 @@ inline Timings measureParallel(
         // does not carry that start-up time.
         if(iter == 0) {
             std::cout << "Warm-up run" << '\n';
-            go.push_back(individual);
+            go.push_back(individual->clone());
             go.optimize();
             go.clear();
         }
@@ -333,7 +333,7 @@ inline Timings measureParallel(
         std::vector<double> durations;
         for(std::uint32_t i = 0; i < schedule.n_measurements; i++) {
             std::cout << "Parallel measurement " << i << " in iteration " << iter << '\n';
-            go.push_back(individual);
+            go.push_back(individual->clone());
 
             // Every run starts at iteration 0: the iteration limit is absolute, so a run that
             // started at the iterations accumulated so far would end after a single iteration.

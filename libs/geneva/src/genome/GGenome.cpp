@@ -350,8 +350,8 @@ std::size_t GGenome::getCrossOverPos(const std::size_t lower, const std::size_t 
  * @param cp_base A constant reference to the other parent (a GGenome)
  * @return A newly created GGenome holding the crossed-over genome, upcast to GGenome
  */
-std::shared_ptr<GGenome> GGenome::crossOverWith(GGenome const &cp_base) const {
-    std::shared_ptr<GGenome> this_cp = this->clone<GGenome>();
+std::unique_ptr<GGenome> GGenome::crossOverWith(GGenome const &cp_base) const {
+    std::unique_ptr<GGenome> this_cp = this->clone<GGenome>();
     this_cp->crossOverInPlace(cp_base);
     return this_cp;
 }

@@ -134,14 +134,16 @@ public:
 
     /**
      * @brief Adds a seed: an individual that stands first and unchanged in the start population
-     * of the run (registerContentCreator() says how the rest is filled). The individual is shared,
-     * not copied; a null pointer is refused. A seed that is due is evaluated in the first
+     * of the run (registerContentCreator() says how the rest is filled). GOptimizer owns it from then
+     * on; a null pointer is refused. The run works on copies, so a seed holds no result: results come
+     * from getBestGlobalIndividual(s)(). One individual for several runs: push_back(p->clone()).
+     * A seed that is due is evaluated in the first
      * iteration; one evaluated with process() (or process(results), with its known raw results)
      * keeps its result and is not evaluated again. One marked processed with results that have not
      * been through the evaluation policy (markAsProcessedWith()) is refused when the run starts.
      * @param seed The individual
      */
-    void push_back(std::shared_ptr<Genome::GGenome> seed);
+    void push_back(std::unique_ptr<Genome::GGenome> seed);
     /**
      * @brief @return The number of individuals GOptimizer holds: the seeds before a run, the last
      * algorithm's bests after it (none when a stop request ended the run before anything was
@@ -203,12 +205,12 @@ public:
     registerContentCreator(const std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> &cc_ptr);
 
     /**
-     * @brief @return The registered content-creator factory (compiled-in or loaded from a module), or an
-     *  empty pointer if none. A generic optimizer program uses it to learn whether a problem was loaded at
-     *  all.
+     * @brief @return The registered content-creator factory (compiled-in or loaded from a module), or
+     *  nullptr if none; GOptimizer keeps it, so the pointer is valid as long as GOptimizer is. A generic
+     *  optimizer program uses it to learn whether a problem was loaded at all.
      */
-    [[nodiscard]] std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> contentCreator() const {
-        return content_creator_ptr_;
+    [[nodiscard]] Gem::Common::GFactoryT<Genome::GGenome> *contentCreator() const noexcept {
+        return content_creator_ptr_.get();
     }
 
     /***************************************************************************/
@@ -376,7 +378,7 @@ private:
      * @brief The individuals of the run: the seeds before it, the hand-over between the
      * algorithms of the chain, the last algorithm's bests after it (see size())
      */
-    std::vector<std::shared_ptr<Genome::GGenome>> seeds_;
+    std::vector<std::unique_ptr<Genome::GGenome>> seeds_;
 
     /// transient: the algorithms of the last run's chain that ended early (earlyEnds())
     std::vector<GEarlyEnd> early_ends_;

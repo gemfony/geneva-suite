@@ -67,8 +67,8 @@ std::string individualText(const GGenome &individual) {
  * @throws GException if the text cannot be read (also a class this program does not know) or holds
  *         no individual
  */
-std::shared_ptr<GGenome> individualFromText(const std::string &text, const std::string &source) {
-    std::shared_ptr<GGenome> individual;
+std::unique_ptr<GGenome> individualFromText(const std::string &text, const std::string &source) {
+    std::unique_ptr<GGenome> individual;
     try {
         individual =
             Gem::Common::objectFromString<GGenome>(text, Gem::Common::SerializationMode::JSON);
@@ -109,7 +109,7 @@ void writeIndividualFile(const std::filesystem::path &file, const GGenome &indiv
  * @return The individual
  * @throws GException if the file cannot be read or holds no individual
  */
-std::shared_ptr<GGenome> readIndividualFile(const std::filesystem::path &file) {
+std::unique_ptr<GGenome> readIndividualFile(const std::filesystem::path &file) {
     return individualFromText(Gem::Common::loadTextDataFromFile(file), "the file " + file.string());
 }
 

@@ -627,10 +627,11 @@ public:
      * read each group's adaptor settings without snapshotting the structure-only genome layout. The base
      * (non-adapting algorithms) returns null.
      *
-     * @return The OA-owned adaption configuration in effect for this run, or null if there is none
+     * @return The adaption configuration in effect for this run, or nullptr if there is none. The
+     *         algorithm owns it and may replace it when the next run starts
      */
-    [[nodiscard]] virtual std::shared_ptr<const GAdaptionConfig> adaptionConfig() const {
-        return {};
+    [[nodiscard]] virtual const GAdaptionConfig *adaptionConfig() const {
+        return nullptr;
     }
 
     /***************************************************************************/

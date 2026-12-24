@@ -134,8 +134,8 @@ public:
     }
 
     /** @brief A new backend @return It */
-    std::shared_ptr<GEvaluationBackendIT<typename backend_type::value_type>> provide() override {
-        return std::make_shared<backend_type>();
+    std::unique_ptr<GEvaluationBackendIT<typename backend_type::value_type>> provide() override {
+        return std::make_unique<backend_type>();
     }
     /** @brief The name in the registry @return It */
     [[nodiscard]] std::string mnemonic() const override {

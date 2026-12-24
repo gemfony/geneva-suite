@@ -2457,6 +2457,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | the containers' `count(ptr)`, `find(ptr)` with a `std::shared_ptr` | `count(object)`, `find(object)` |
   | the containers' `clone_at(i)` returning a `std::shared_ptr` | returns a `std::unique_ptr` |
   | `push_back(ptr)` of a container that owns by `std::unique_ptr`, with a `std::shared_ptr` (it stored a clone) | `push_back(ptr->clone())` |
+  | `go.push_back(std::make_shared<P>())` | `go.push_back(std::make_unique<P>())`; an individual you keep: `go.push_back(p->clone())`. The run worked on copies before as well, so your object never held a result |
+  | a provider's `std::shared_ptr<T> provide()`, an algorithm factory's `provide()`, `provideFrom()`, `provideWith()` | `std::unique_ptr<T>`, a new object at every call |
+  | a factory's `std::shared_ptr<GFactoryT<T>> clone()`, `load(std::shared_ptr<GFactoryT<T>>)` | `std::unique_ptr<GFactoryT<T>> clone()`, `load(const GFactoryT<T> &)` |
+  | `std::shared_ptr` from `readIndividualFile()`, `individualFromText()`, `crossOverWith()`, `GFunctionIndividual::buildConfigured()`, `GDelayIndividual::create()`, the `create...NetworkData()` of the neural network and `GNetworkData::clone()` | `std::unique_ptr`; `std::shared_ptr<T> p = f()` still compiles |
+  | `go.contentCreator()`, an algorithm's `adaptionConfig()` returning a `std::shared_ptr` | a plain pointer, `nullptr` if there is none; the configuration of a run is replaced when the next one starts |
 - **First contact: a problem's name is written once** (source-breaking where a name below is gone):
 
   | Before | Now |

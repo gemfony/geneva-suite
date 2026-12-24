@@ -1691,12 +1691,12 @@ TEST_CASE(
     CHECK(go.empty());
     CHECK(go.empty());
     go.push_back(src.clone());
-    go.push_back(std::make_shared<GSphereOA>());
+    go.push_back(std::make_unique<GSphereOA>());
     CHECK_FALSE(go.empty());
     CHECK(go.size() == 2);
     go.clear();
     CHECK(go.empty());
-    CHECK_THROWS(go.push_back(std::shared_ptr<Gem::Geneva::Genome::GGenome>{}));
+    CHECK_THROWS(go.push_back(std::unique_ptr<Gem::Geneva::Genome::GGenome>{}));
     CHECK(go.empty());
 
     go.push_back(src.clone());
@@ -2551,7 +2551,7 @@ TEST_CASE("EA runs with the adaption config it was given", "[flat][oa]") {
     pop->setAdaptionConfig(cfg);
     REQUIRE_NOTHROW(pop->optimize());
 
-    auto const used = pop->adaptionConfig();
+    auto const *const used = pop->adaptionConfig();
     REQUIRE(used);
     REQUIRE(used->doubleGroups().size() == 1);
     CHECK(used->doubleGroups()[0].has_gauss);
@@ -2599,7 +2599,7 @@ TEST_CASE("An adapting algorithm without an adaption config derives the default"
     pop->push_back(GSphereOA().clone());
     REQUIRE_NOTHROW(pop->optimize());
 
-    auto const cfg = pop->adaptionConfig();
+    auto const *const cfg = pop->adaptionConfig();
     REQUIRE(cfg);
     REQUIRE(cfg->doubleGroups().size() == 1);
     CHECK(cfg->doubleGroups()[0].has_gauss);
@@ -6151,9 +6151,9 @@ public:
       : OA::GOAFactoryT<OA::GOptimizationAlgorithmBase>(config_file) { /* nothing */
     }
 
-    [[nodiscard]] std::shared_ptr<Gem::Common::GFactoryT<OA::GOptimizationAlgorithmBase>>
+    [[nodiscard]] std::unique_ptr<Gem::Common::GFactoryT<OA::GOptimizationAlgorithmBase>>
     clone() const override {
-        return std::make_shared<GEmptyProductFactory>(*this);
+        return std::make_unique<GEmptyProductFactory>(*this);
     }
     [[nodiscard]] std::string mnemonic() const override {
         return "empty";
@@ -6196,7 +6196,7 @@ TEST_CASE("an algorithm factory's get() returns the algorithm on every path", "[
     CHECK(dynamic_cast<OA::GEvolutionaryAlgorithm *>(through_base.get()) != nullptr);
 
     CHECK(factory.get<OA::GEvolutionaryAlgorithm>());
-    CHECK(std::dynamic_pointer_cast<OA::GEvolutionaryAlgorithm>(factory.provide()));
+    CHECK(dynamic_cast<OA::GEvolutionaryAlgorithm *>(factory.provide().get()) != nullptr);
 }
 
 namespace {
@@ -6524,8 +6524,8 @@ public:
     explicit GCountingSphereFactory(std::filesystem::path const &config_file)
       : Genome::GGenomeFactory(config_file) { /* nothing */
     }
-    [[nodiscard]] std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> clone() const override {
-        return std::make_shared<GCountingSphereFactory>(*this);
+    [[nodiscard]] std::unique_ptr<Gem::Common::GFactoryT<Genome::GGenome>> clone() const override {
+        return std::make_unique<GCountingSphereFactory>(*this);
     }
     /** @return The number of individuals made so far */
     [[nodiscard]] std::size_t made() const {
@@ -6838,7 +6838,7 @@ TEST_CASE(
             throw;
         }
         GEM_LOGGER.resetLogTargets();
-        auto const cfg = go.getRegisteredAlgorithms().at(0)->adaptionConfig();
+        auto const *const cfg = go.getRegisteredAlgorithms().at(0)->adaptionConfig();
         REQUIRE(cfg);
         return std::make_pair(*cfg, log);
     };
@@ -7197,7 +7197,7 @@ TEST_CASE("The option -a refuses a malformed entry and names it", "[oa][goptimiz
         class GFilelessProvider final
           : public Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase> {
         public:
-            std::shared_ptr<OA::GOptimizationAlgorithmBase> provide() override {
+            std::unique_ptr<OA::GOptimizationAlgorithmBase> provide() override {
                 return nullptr;
             }
             [[nodiscard]] std::string mnemonic() const override {

@@ -477,7 +477,7 @@ public:
 private:
     void
     observe_(Gem::Geneva::InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override {
-        auto const cfg = algorithm.adaptionConfig();
+        auto const *const cfg = algorithm.adaptionConfig();
         if(when != Gem::Geneva::InfoMode::ITERATION || not cfg) {
             return;
         }

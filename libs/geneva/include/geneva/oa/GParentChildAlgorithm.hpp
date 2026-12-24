@@ -266,10 +266,11 @@ public:
 
     /**
      * @brief The OA-owned adaption config adopted at the start of a run, for telemetry.
-     * @return A shared_ptr to the adaption configuration currently in effect
+     * @return The adaption configuration currently in effect, or nullptr before the first run; the
+     *         algorithm owns it and may replace it when the next run starts
      */
-    std::shared_ptr<const GAdaptionConfig> adaptionConfig() const override {
-        return adaption_config_;
+    const GAdaptionConfig *adaptionConfig() const override {
+        return adaption_config_.get();
     }
 
 protected:
