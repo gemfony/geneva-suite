@@ -148,8 +148,9 @@ struct GOptimizationAlgorithmSettings {
     std::uint32_t max_stall_iterations = 20;
     /**
      * The maximum number of evaluations of the run (0: no limit). It ends before an iteration that
-     * would exceed it, never within one. min_iterations and min_duration come first: until both are
-     * reached the run goes on, beyond this limit if need be
+     * would exceed it, never within one; a repeated evaluation of an item (max_failed_retries) is
+     * not counted. min_iterations and min_duration come first: until both are reached the run goes
+     * on, beyond this limit if need be
      */
     std::uint64_t max_evaluations = 0;
     /// A file which, when modified after the start of the run, ends it (not set: none)
@@ -239,6 +240,7 @@ struct GOptimizationAlgorithmSettings {
                 &S::max_evaluations,
                 "0: none. The maximum number of evaluations of the run. It ends\n"
                 "after the last iteration that keeps within it; an iteration is never cut.\n"
+                "A repeated evaluation of an item (max_failed_retries) is not counted.\n"
                 "min_iterations and min_duration come first: until both are reached the\n"
                 "run goes on, beyond this limit if need be"
             ),
