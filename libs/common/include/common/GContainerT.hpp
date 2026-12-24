@@ -1068,7 +1068,7 @@ public:
     }
 
     // ------------------------------------------------------------------
-    // SharedPtrStorage-specific: clone_at / attachViewTo / filteredView
+    // Pointer storage (SharedPtrStorage or UniquePtrStorage): clone_at / attachViewTo / filteredView
     // ------------------------------------------------------------------
 
     /**

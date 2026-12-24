@@ -1874,9 +1874,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `g_ptr_conversion()` is the one pointer conversion (the template arguments in the same order;
   an empty pointer comes back empty instead of throwing in a Debug build); `std::erase_if`
   replaces `erase_if`.
-- **common: `sharedPtrFromString()` throws on a string it cannot decode.** It returned an empty
-  pointer and logged a warning; the decode error (a `Gem::Weft::GWeftException`, or another
-  `std::exception`) now reaches the caller, as with `sharedPtrToString()`.
+- **common: `objectFromString()`, earlier `sharedPtrFromString()`, throws on a string it cannot
+  decode.** It returned an empty pointer and logged a warning; the decode error (a
+  `Gem::Weft::GWeftException`, or another `std::exception`) now reaches the caller, as with
+  `objectToString()`.
 - **geneva: the build options `GENEVA_ALGO_SA`, `GENEVA_ALGO_SWARM`, `GENEVA_ALGO_CGD`,
   `GENEVA_ALGO_NM` and `GENEVA_ALGO_PS` were removed.** Every algorithm is always built; an
   algorithm of one's own is added as a loadable module.
@@ -2042,18 +2043,17 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `std::shared_ptr` and `std::unique_ptr` versions were the same body twice; the one template
   (parameters: the smart-pointer type, the container template) also copies containers without
   random access such as `std::list`, which did not compile when the target grew.
-- **common: the object streams and `sharedPtrToString()` write one format.** `toString()`,
-  `toStream()` and `toFile()` of an object of the common interface write the text
-  `sharedPtrToString()` writes for a pointer to it, so `fromString()` reads a string of
-  `sharedPtrToString()` and `sharedPtrFromString<>()` one of `toString()`. Both free functions refuse
-  a serialization mode other than `BINARY` and `JSON` with a `gem_exception`
-  (`sharedPtrFromString()` returned an empty pointer). `fromString()`, `fromStream()` and
+- **common: the object streams and `objectToString()` (earlier `sharedPtrToString()`) write one
+  format.** `toString()`, `toStream()` and `toFile()` of an object of the common interface write the
+  text `objectToString()` writes for it, so `fromString()` reads a string of `objectToString()` and
+  `objectFromString<>()` one of `toString()`. Both free functions refuse a serialization mode other
+  than `BINARY` and `JSON` with a `gem_exception` (an empty pointer was returned before). `fromString()`, `fromStream()` and
   `fromFile()` refuse an archive that holds an empty pointer instead of an object with a
   `gem_exception`; they passed the empty pointer on to `load_()`.
 - **common: a named value as archive text, `archiveToString()` / `archiveFromString()`, and as a
   file, `archiveToFile()` / `archiveFromFile()`.** They write a value of any type the GArchive
   codecs know under the name given, in the codec the serialization mode names, and read it back;
-  the file is replaced as a whole. `sharedPtrToString()`, courtier's frames, geneva's checkpoints,
+  the file is replaced as a whole. `objectToString()`, courtier's frames, geneva's checkpoints,
   the wire blob of a genome layout and the training data of the neural-network individual are
   written with them; their bytes are unchanged. A serialization mode other than `BINARY` and
   `JSON` is refused with a `gem_exception` in both directions everywhere: a frame took it for
@@ -2191,8 +2191,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   the MPI environment as `std::shared_ptr<GMPIEnvironment> const &` (it only reads it), and
   `GMqttPeer` takes its I/O executor by value and moves it. Both are source-compatible for
   callers.
-- **common: signatures that copied less than they said.** `GFactoryT::load()` (virtual; an
-  overrider takes the same type), `g_convert_and_compare()`, `sharedPtrToString()` and the
+- **common: signatures that copied less than they said.** `g_convert_and_compare()` and the
   reference form of `GParserBuilder::registerFileParameter()` take their `std::shared_ptr` /
   default value by `const &`; the constructors of `GManipulator` and `GLogStreamer` take their
   string by value and move it; `GLogStreamer`'s move assignment is `noexcept`;
