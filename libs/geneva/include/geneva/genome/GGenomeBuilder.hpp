@@ -617,8 +617,9 @@ private:
     /**
      * @brief Refuses a parameter without bounds from whose start value, or from an end of whose init
      * range, a step as wide as the value itself or as the init range passes the largest number of the
-     * type. An algorithm takes such steps, and no bound folds the result back. A fixed parameter may
-     * have any value.
+     * type. An algorithm takes such steps, and no bound folds the result back. The position in units of
+     * the width of the init range, which the genome holds, has to be a number of the type as well. A
+     * fixed parameter may have any value.
      * @tparam T double or float
      * @param ch The channel. @param values The start values of its parameters.
      */
@@ -633,10 +634,11 @@ private:
             }
             const T width = ngScale<T>(ch, k);
             for(T const v : {values[k], ch.init_lower[k], ch.init_upper[k]}) {
+                if(not std::isfinite(v)) {
+                    continue; // refused by setGenome(), which says so
+                }
                 Gem::Common::checkThat(
-                    not std::isfinite(v) || // refused by setGenome(), which says so
-                        (std::isfinite(std::abs(v) + std::max(std::abs(v), width)) &&
-                         (width == T(0) || std::isfinite(v / width))),
+                    std::isfinite(std::abs(v) + std::max(std::abs(v), width)),
                     "GGenomeBuilder: parameter ",
                     k,
                     " of its type has no bounds and starts at ",
@@ -644,11 +646,24 @@ private:
                     " (its start value or an end of its init range), with an init range of the "
                     "width ",
                     width,
-                    ". A step of that size, or of the size of the value, passes the largest number "
-                    "of "
-                    "the type, ",
+                    ". A step as large as the value or as that width passes the largest number of "
+                    "the "
+                    "type, ",
                     std::numeric_limits<T>::max(),
                     ". Give the parameter in a larger unit, or give it bounds"
+                );
+                Gem::Common::checkThat(
+                    width == T(0) || std::isfinite(v / width),
+                    "GGenomeBuilder: parameter ",
+                    k,
+                    " of its type has no bounds and starts at ",
+                    v,
+                    ", with an init range of the width ",
+                    width,
+                    ". The genome holds the value in units of that width, and there it passes the "
+                    "largest number of the type, ",
+                    std::numeric_limits<T>::max(),
+                    ". Give the parameter a wider init range"
                 );
             }
         }
