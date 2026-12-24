@@ -160,13 +160,13 @@ int main() {
     show("Its copy, one shape renamed", copy);
     show("The drawing again", drawing);
 
-    // A view of the shapes of one kind, and a clone of one of them as its own type
+    // A view of the shapes of one kind (the drawing keeps them), and a clone of one of them as its own type
     std::cout << "The circles of the drawing:";
-    for(auto const &circle : drawing.filteredView<GCircle>()) {
+    for(auto const *circle : drawing.filteredView<GCircle>()) {
         std::cout << ' ' << circle->name << " (r = " << circle->radius << ')';
     }
     std::cout << '\n';
-    std::vector<std::shared_ptr<GCircle>> circles;
+    std::vector<GCircle *> circles;
     drawing.attachViewTo(circles);
     std::cout << "The drawing holds " << circles.size() << " circles" << '\n';
     std::shared_ptr<GCircle> const clone = drawing.clone_at<GCircle>(1);

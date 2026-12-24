@@ -455,21 +455,6 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "nonOwningShared: shares the object without owning it",
-    "[common][helper][nonOwningShared]"
-) {
-    auto owner = std::make_unique<int>(7);
-    {
-        const std::shared_ptr<int> view = Gem::Common::nonOwningShared(owner);
-        CHECK(view.get() == owner.get());
-        CHECK(*view == 7);
-    } // the view ends; the object must still be there
-    REQUIRE(owner);
-    CHECK(*owner == 7);
-    CHECK(Gem::Common::nonOwningShared(std::unique_ptr<int>{}) == nullptr);
-}
-
-TEST_CASE(
     "operator== / operator!= for objects with the common interface use compare()",
     "[common][helper][operators]"
 ) {

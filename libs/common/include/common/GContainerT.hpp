@@ -1096,33 +1096,6 @@ public:
     // ------------------------------------------------------------------
 
     /**
-     * @brief Attempts a polymorphic down-cast of a stored pointer to @p derived_type,
-     *        returning the result as a std::shared_ptr<derived_type> (or null on mismatch).
-     *
-     * For SharedPtrStorage this is a co-owning std::dynamic_pointer_cast. For UniquePtrStorage
-     * the element is owned uniquely by this container, so a NON-OWNING shared_ptr view (no-op
-     * deleter) is returned instead -- it must not outlive the container. This keeps the
-     * shared_ptr-returning convenience views (attachViewTo / filteredView) usable on both storage
-     * policies without transferring ownership out of a unique container.
-     *
-     * @tparam derived_type The target type of the polymorphic down-cast.
-     * @param ptr The stored handle whose pointee is to be cast.
-     * @return A std::shared_ptr<derived_type> (co-owning for shared storage, non-owning for unique
-     *         storage), or a null shared_ptr when the dynamic cast fails.
-     */
-    template <typename derived_type>
-    [[nodiscard]] static std::shared_ptr<derived_type> viewCast_(const StoredType &ptr) {
-        if constexpr(std::same_as<StoredType, std::shared_ptr<ValueType>>) {
-            return std::dynamic_pointer_cast<derived_type>(ptr);
-        }
-        else {
-            auto *raw = dynamic_cast<derived_type *>(ptr.get());
-            return raw ? std::shared_ptr<derived_type>(raw, [](derived_type *) { /* non-owning */ })
-                       : std::shared_ptr<derived_type>();
-        }
-    }
-
-    /**
      * @brief Clones the element at index @p pos and returns it as a shared_ptr
      *        to @p target_type.
      *
@@ -1140,24 +1113,30 @@ public:
     }
 
     /**
-     * @brief Appends shared_ptrs to all elements that are dynamically castable
-     *        to @p derived_type to the provided target vector.
+     * @brief Appends pointers to all elements that are dynamically castable to @p derived_type to
+     *        the provided target vector.
      *
-     * Elements that cannot be cast are silently skipped.
+     * The container keeps the elements, whichever storage it has: a pointer is valid until its
+     * element is removed or the container destroyed. Elements that cannot be cast are silently
+     * skipped.
      *
      * @tparam derived_type The derived type to filter for.
-     * @param target A vector that receives the filtered pointers.
+     * @param target A vector that receives the pointers.
      * @note Only available for pointer storage (SharedPtrStorage / UniquePtrStorage).
      */
     template <typename derived_type>
-    void attachViewTo(std::vector<std::shared_ptr<derived_type>> &target)
+    void attachViewTo(std::vector<derived_type *> &target)
         requires (!std::same_as<StoredType, ValueType>)
     {
-        for(auto const &item_ptr : data_cnt_) {
-            if(std::shared_ptr<derived_type> cast = viewCast_<derived_type>(item_ptr)) {
-                target.push_back(std::move(cast));
-            }
-        }
+        std::ranges::copy(this->template filteredView<derived_type>(), std::back_inserter(target));
+    }
+
+    /** @brief The same for a const container, whose elements are only looked at (see above) */
+    template <typename derived_type>
+    void attachViewTo(std::vector<const derived_type *> &target) const
+        requires (!std::same_as<StoredType, ValueType>)
+    {
+        std::ranges::copy(this->template filteredView<derived_type>(), std::back_inserter(target));
     }
 
     /**
@@ -1171,7 +1150,7 @@ public:
      * adaptors and avoids manual iterator bookkeeping.
      *
      * @tparam derived_type The derived type to filter for.
-     * @return A range of std::shared_ptr<derived_type> (nulls excluded).
+     * @return A range of derived_type * (nulls excluded); the container keeps the elements.
      * @note Only available for pointer storage (SharedPtrStorage / UniquePtrStorage).
      */
     template <typename derived_type>
@@ -1179,11 +1158,9 @@ public:
         requires (!std::same_as<StoredType, ValueType>)
     {
         return data_cnt_ | std::views::transform([](const StoredType &ptr) {
-                   return viewCast_<derived_type>(ptr);
+                   return dynamic_cast<derived_type *>(ptr.get());
                }) |
-               std::views::filter([](const std::shared_ptr<derived_type> &ptr) {
-                   return static_cast<bool>(ptr);
-               });
+               std::views::filter([](const derived_type *ptr) { return ptr != nullptr; });
     }
 
     /**
@@ -1191,7 +1168,7 @@ public:
      *        dynamically castable to @p derived_type.
      *
      * @tparam derived_type The derived type to filter for.
-     * @return A const range of std::shared_ptr<derived_type> (nulls excluded).
+     * @return A range of const derived_type * (nulls excluded); the container keeps the elements.
      * @note Only available for pointer storage (SharedPtrStorage / UniquePtrStorage).
      */
     template <typename derived_type>
@@ -1199,11 +1176,9 @@ public:
         requires (!std::same_as<StoredType, ValueType>)
     {
         return data_cnt_ | std::views::transform([](const StoredType &ptr) {
-                   return viewCast_<derived_type>(ptr);
+                   return dynamic_cast<const derived_type *>(ptr.get());
                }) |
-               std::views::filter([](const std::shared_ptr<derived_type> &ptr) {
-                   return static_cast<bool>(ptr);
-               });
+               std::views::filter([](const derived_type *ptr) { return ptr != nullptr; });
     }
 
     // ------------------------------------------------------------------
@@ -1353,8 +1328,8 @@ private:
     template <typename item_type>
     [[nodiscard]] static auto equalTo_(const std::shared_ptr<item_type> &item) {
         return [&item](const StoredType &cont_item) -> bool {
-            auto const cast = viewCast_<item_type>(cont_item);
-            return cast && (*item == *cast);
+            auto const *const cast = dynamic_cast<const item_type *>(cont_item.get());
+            return cast != nullptr && (*item == *cast);
         };
     }
 };

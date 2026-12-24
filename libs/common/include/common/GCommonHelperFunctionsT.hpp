@@ -674,23 +674,6 @@ void copyCloneableSmartPointer(const std::unique_ptr<T> &from, std::unique_ptr<T
 
 /******************************************************************************/
 /**
- * @brief Wraps a uniquely-owned object in a NON-OWNING std::shared_ptr (a no-op deleter).
- *
- * For APIs that still take a const std::shared_ptr<T>& but only read through it. The unique_ptr
- * retains sole ownership; the returned shared_ptr must not outlive it. Lets unique_ptr-owned objects
- * be passed to such read-only shared_ptr APIs without changing those APIs or co-owning the object.
- *
- * @tparam T The pointee type
- * @param p The uniquely-owned object to wrap (ownership is NOT transferred)
- * @return A non-owning shared_ptr aliasing p.get() with a do-nothing deleter
- */
-template <typename T>
-std::shared_ptr<T> nonOwningShared(const std::unique_ptr<T> &p) {
-    return std::shared_ptr<T>(p.get(), [](T *) { /* non-owning: do not delete */ });
-}
-
-/******************************************************************************/
-/**
  * @brief Deep-copies a container of smart pointers (std::shared_ptr or std::unique_ptr) to
  * cloneable objects using clone()/load().
  *

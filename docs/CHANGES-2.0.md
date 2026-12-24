@@ -2450,6 +2450,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `GNetworkData::addTrainingSet(std::shared_ptr<TrainingSet>, pos)` | `addTrainingSet(std::unique_ptr<TrainingSet>, pos)` |
   | `GNetworkData::trainingSet(pos)` returned `std::optional<std::shared_ptr<TrainingSet>>`, empty past the end | `const TrainingSet *`, `nullptr` for a slot nobody filled; `nTrainingSets()` is their number, a position past it is refused |
   | `GParentChildAlgorithm::parentIndividual<T>(i)` (it did not compile when called) | `individualAs<T>(i)` with `i < nParents()`: the parents are the first individuals |
+  | `attachViewTo(std::vector<std::shared_ptr<D>> &)`, `filteredView<D>()` with `std::shared_ptr<D>` elements; for a container that owns by `std::unique_ptr` they owned nothing and dangled once it was gone | `attachViewTo(std::vector<D *> &)`, `filteredView<D>()` with `D *` elements (`const D *` for a const container); the container keeps the elements, whichever storage it has |
+  | `Gem::Common::nonOwningShared(p)` | gone: pass `*p` or `p.get()` to a function that only looks at the object |
 - **First contact: a problem's name is written once** (source-breaking where a name below is gone):
 
   | Before | Now |
