@@ -38,8 +38,6 @@
 #include <functional>
 #include <iostream>
 #include <iterator>
-#include <stdexcept>
-#include <string>
 #include <thread>
 #include <vector>
 
@@ -53,26 +51,14 @@ namespace Gem::Geneva::SubClientOverhead {
 
 namespace {
 
+using Gem::Courtier::checkMPI;
+
 /// lead to member: the time to sleep, then the member's share of the parameters
 constexpr int PART_TAG = 1;
 /// member to lead: its result (one double)
 constexpr int DONE_TAG = 2;
 
 /******************************************************************************/
-/**
- * Throws if an MPI call failed.
- *
- * @param code What the call returned
- * @param what The call, for the message
- */
-void check(int code, const char *what) {
-    if(code != MPI_SUCCESS) {
-        throw std::runtime_error(
-            std::string("GSleepGroup: ") + what + " failed with " + std::to_string(code)
-        );
-    }
-}
-
 /**
  * The size of a group.
  *
@@ -81,7 +67,7 @@ void check(int code, const char *what) {
  */
 int groupSize(MPI_Comm group) {
     int size = 1;
-    check(MPI_Comm_size(group, &size), "MPI_Comm_size");
+    checkMPI(MPI_Comm_size(group, &size), "MPI_Comm_size");
     return size;
 }
 
@@ -130,7 +116,7 @@ double leadHalf(
         message.push_back(part);
         std::ranges::copy(slice(rank), std::back_inserter(message));
         requests.push_back(MPI_REQUEST_NULL);
-        check(
+        checkMPI(
             MPI_Isend(
                 message.data(),
                 static_cast<int>(message.size()),
@@ -143,7 +129,7 @@ double leadHalf(
             "MPI_Isend"
         );
         requests.push_back(MPI_REQUEST_NULL);
-        check(
+        checkMPI(
             MPI_Irecv(
                 &answers[rank],
                 1,
@@ -158,7 +144,7 @@ double leadHalf(
     }
     std::this_thread::sleep_for(std::chrono::duration<double>(part));
     answers[0] = sumOfSquares(slice(0));
-    check(Gem::Courtier::waitPolled(requests, pause_min, pause_max), "MPI_Testall");
+    checkMPI(Gem::Courtier::waitPolled(requests, pause_min, pause_max), "MPI_Testall");
     return std::ranges::fold_left(answers, 0., std::plus{});
 }
 
@@ -188,9 +174,9 @@ void GSleepGroupMember::serveRound(MPI_Comm group) {
     const MPI_Status status =
         Gem::Courtier::probePolled(0, PART_TAG, group, pause_min_, pause_max_);
     int count = 0;
-    check(MPI_Get_count(&status, MPI_DOUBLE, &count), "MPI_Get_count");
+    checkMPI(MPI_Get_count(&status, MPI_DOUBLE, &count), "MPI_Get_count");
     std::vector<double> message(static_cast<std::size_t>(std::max(count, 1)));
-    check(
+    checkMPI(
         MPI_Recv(message.data(), count, MPI_DOUBLE, 0, PART_TAG, group, MPI_STATUS_IGNORE),
         "MPI_Recv"
     );
@@ -199,8 +185,11 @@ void GSleepGroupMember::serveRound(MPI_Comm group) {
     // The MPI checker does not see that waitPolled() waits for the request.
     // NOLINTBEGIN(clang-analyzer-optin.mpi.MPI-Checker)
     MPI_Request request = MPI_REQUEST_NULL;
-    check(MPI_Isend(&result, 1, MPI_DOUBLE, 0, DONE_TAG, group, &request), "MPI_Isend");
-    check(Gem::Courtier::waitPolled(std::span(&request, 1), pause_min_, pause_max_), "MPI_Testall");
+    checkMPI(MPI_Isend(&result, 1, MPI_DOUBLE, 0, DONE_TAG, group, &request), "MPI_Isend");
+    checkMPI(
+        Gem::Courtier::waitPolled(std::span(&request, 1), pause_min_, pause_max_),
+        "MPI_Testall"
+    );
     // NOLINTEND(clang-analyzer-optin.mpi.MPI-Checker)
     parts_++;
 }
@@ -212,7 +201,7 @@ void GSleepGroupMember::serveRound(MPI_Comm group) {
  */
 void GSleepGroupMember::tearDown(MPI_Comm group) {
     int rank = 0;
-    check(MPI_Comm_rank(group, &rank), "MPI_Comm_rank");
+    checkMPI(MPI_Comm_rank(group, &rank), "MPI_Comm_rank");
     std::cout << "GSleepGroup: member " << rank << " served " << parts_ << " parts\n";
 }
 

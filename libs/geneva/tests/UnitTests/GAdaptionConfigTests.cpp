@@ -34,7 +34,6 @@
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
-#include <fstream>
 #include <functional>
 #include <limits>
 #include <ranges>
@@ -44,7 +43,6 @@
 #include <vector>
 
 #include "common/GExceptions.hpp"
-#include "common/testing/GTestSupport.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
@@ -54,6 +52,8 @@
 #include "geneva/oa/GAdaptionRules.hpp"
 #include "hap/GRandomT.hpp"
 #include "oa/GAdaptionConfigInternals.hpp" // library-private: what an algorithm does with its configuration
+
+#include "GAdaptionFiles.hpp"
 
 using namespace Gem::Geneva;
 using namespace Gem::Geneva::Genome;
@@ -498,19 +498,7 @@ protected:
 
 } // namespace Gem::Tests
 
-namespace {
-/**
- * @brief Writes an adaption file into a scratch directory of this process
- * @param name The file's name @param text Its content @return Its path
- */
-std::filesystem::path adaptionFile(const std::string &name, const std::string &text) {
-    const std::filesystem::path dir =
-        Gem::Common::Testing::processScratchPath("geneva-adaption-files");
-    std::filesystem::create_directories(dir);
-    std::ofstream(dir / name) << text << '\n';
-    return dir / name;
-}
-} // namespace
+using Gem::Tests::adaptionFile;
 
 TEST_CASE(
     "GAdaptionRules: an adaption file gives the configuration gauss() and flip() give in code",

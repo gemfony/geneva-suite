@@ -34,10 +34,8 @@
 #include "geneva/GNamespaceAliases.hpp"
 
 // Standard header files go here
-#include <algorithm>
-#include <ranges>
+#include <memory>
 #include <string>
-#include <vector>
 
 // Boost header files go here
 
@@ -103,10 +101,7 @@ registerOptimizationAlgorithm(const GOAProviderPtr &provider) {
  * @return "The available algorithms are: ..." and where those of a module come from, two lines
  */
 [[nodiscard]] inline std::string availableAlgorithms() {
-    std::vector<std::string> available = oaFactoryStore()->keys();
-    std::ranges::sort(available);
-    return "The available algorithms are: " +
-           (available | std::views::join_with(std::string(", ")) | std::ranges::to<std::string>()) +
+    return "The available algorithms are: " + oaFactoryStore()->getKeyDescription() +
            "\n(an algorithm of a module is available once the module is given with --module).\n";
 }
 

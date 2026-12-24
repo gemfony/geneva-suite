@@ -36,8 +36,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -47,6 +45,7 @@
 #include <vector>
 
 #include "GDemoProcessingContainers.hpp"
+#include "common/GCommonHelperFunctions.hpp"
 #include "common/GScopeExitT.hpp"
 #include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GScratchDirectory.hpp"
@@ -237,8 +236,10 @@ namespace {
 
 /** @brief How often the injected failure of GFaultyContainer is in GEM-EXCEPTION.log */
 std::size_t recordedFailures() {
-    std::ifstream in("GEM-EXCEPTION.log");
-    const std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    if(not std::filesystem::exists("GEM-EXCEPTION.log")) {
+        return 0; // written with the first failure
+    }
+    const std::string text = Gem::Common::loadTextDataFromFile("GEM-EXCEPTION.log");
     constexpr std::string_view FAILURE = "injected GProcessingException";
     std::size_t n = 0;
     for(std::size_t pos = text.find(FAILURE); pos != std::string::npos;

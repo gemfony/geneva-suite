@@ -41,18 +41,10 @@
 
 #include "geneva/oa/GHesseError.hpp"
 
+#include "GBatchOf.hpp"
+
 using namespace Gem::Geneva::OptimizationAlgorithms;
-
-namespace {
-
-template <typename F>
-GHesseError::eval_fn_t batchOf(const F &f) {
-    return [f](std::vector<std::vector<double>> const &points) {
-        return points | std::views::transform(f) | std::ranges::to<std::vector<double>>();
-    };
-}
-
-} /* anonymous namespace */
+using Gem::Tests::batchOf;
 
 /******************************************************************************/
 

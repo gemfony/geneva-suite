@@ -85,12 +85,14 @@
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GFactoryT.hpp"
 #include "common/GGemCommit.hpp" // gemCommit()
+#include "common/GJsonIO.hpp"
 #include "common/GLogger.hpp"
 #include "common/GModuleManifest.hpp" // GEM_VERSION_STRING
 #include "common/GParserBuilder.hpp"
 #include "common/GReflectiveInterfaceT.hpp"
 #include "common/GScopeExitT.hpp"
 #include "common/GTemplateClassName.hpp"
+#include "common/record/GCsvSink.hpp"
 #include "common/record/GRecorder.hpp"
 #include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GStandardTests.hpp"
@@ -1170,14 +1172,7 @@ TEST_CASE(
     const Fs::path previous_directory = recorder.directory();
     recorder.setDirectory(base / "records");
     const Fs::path stream_file = base / "records" / "best_fitness.csv";
-    const auto data_rows = [&stream_file] {
-        std::ifstream in(stream_file);
-        std::vector<std::string> rows;
-        for(std::string line; std::getline(in, line);) {
-            rows.push_back(line);
-        }
-        return rows;
-    };
+    const auto data_rows = [&stream_file] { return Gem::Common::Testing::linesOf(stream_file); };
 
     // Job 1: iterations 0 to 2 under a monitor; the final checkpoint holds iteration 2
     auto const job1 = std::make_shared<OA::GEvolutionaryAlgorithm>();
@@ -1339,10 +1334,9 @@ TEST_CASE(
 
     std::ifstream in(base / "records" / "best_fitness.csv");
     std::vector<std::string> iterations;
-    std::string line;
-    std::getline(in, line); // the header
-    while(std::getline(in, line)) {
-        iterations.push_back(line.substr(0, line.find(',', line.find(',') + 1)));
+    REQUIRE(Gem::Common::Record::readCsvRow(in)); // the header
+    while(auto const row = Gem::Common::Record::readCsvRow(in)) {
+        iterations.push_back(row->at(0) + "," + row->at(1));
     }
     CHECK(
         iterations == std::vector<std::string>{
@@ -1415,19 +1409,17 @@ TEST_CASE("a monitor's stream holds every algorithm of a GOptimizer chain", "[oa
     // on through the chain, so a plot over it does not jump back (regression: the plots of a chain
     // ran from the last iteration of the first algorithm back to 0).
     std::ifstream in(base / "records" / "progress.csv");
-    std::string header;
-    std::getline(in, header);
-    CHECK(header == "algorithm,iteration,chain_iteration,var0,fitness");
+    CHECK(
+        Gem::Common::Record::readCsvRow(in) ==
+        std::vector<std::string>{"algorithm", "iteration", "chain_iteration", "var0", "fitness"}
+    );
     std::size_t ea_rows = 0;
     std::size_t gsa_rows = 0;
     std::uint64_t ea_last_chain = 0;
     std::uint64_t gsa_first_chain = std::numeric_limits<std::uint64_t>::max();
     std::uint64_t gsa_first_iteration = std::numeric_limits<std::uint64_t>::max();
-    for(std::string line; std::getline(in, line);) {
-        std::vector<std::string> fields;
-        for(auto const part : line | std::views::split(',')) {
-            fields.emplace_back(part.begin(), part.end());
-        }
+    while(auto const row = Gem::Common::Record::readCsvRow(in)) {
+        std::vector<std::string> const &fields = *row;
         REQUIRE(fields.size() == 5);
         const std::uint64_t iteration = std::stoull(fields[1]);
         const std::uint64_t chain = std::stoull(fields[2]);
@@ -1544,11 +1536,10 @@ TEST_CASE(
     // The file keeps job 1's rows up to the checkpoint; job 2's rows go on from there
     std::ifstream in(base / "records" / "best_fitness.csv");
     std::vector<std::string> rows;
-    std::string line;
-    std::getline(in, line); // the header
-    while(std::getline(in, line)) {
+    REQUIRE(Gem::Common::Record::readCsvRow(in)); // the header
+    while(auto const row = Gem::Common::Record::readCsvRow(in)) {
         // algorithm, iteration and chain_iteration
-        rows.push_back(line.substr(0, line.find(',', line.find(',', line.find(',') + 1) + 1)));
+        rows.push_back(row->at(0) + "," + row->at(1) + "," + row->at(2));
     }
     CHECK(
         rows == std::vector<std::string>{
@@ -2231,11 +2222,6 @@ TEST_CASE("a checkpoint names its algorithm inside the file", "[oa]") {
 }
 
 namespace {
-/** @brief The text of a file */
-std::string fileText(std::filesystem::path const &p) {
-    std::ifstream in(p, std::ios::binary);
-    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-}
 /** @brief Writes a file anew @param p The file @param text Its text */
 void writeFileText(std::filesystem::path const &p, std::string const &text) {
     std::ofstream out(p, std::ios::binary | std::ios::trunc);
@@ -2269,7 +2255,7 @@ TEST_CASE("a checkpoint names the Geneva that wrote it and loads with another co
         ea.push_back(Individuals::GLineFitIndividual(data_points).clone());
         ea.saveCheckpoint(cp);
 
-        std::string text = fileText(cp);
+        std::string text = Gem::Common::loadTextDataFromFile(cp);
         CHECK(text.contains(GEM_VERSION_STRING));
         replaceOnce(text, commit, foreign_commit);
         writeFileText(cp, text);
@@ -2298,7 +2284,7 @@ TEST_CASE("a checkpoint that does not load names the Geneva that wrote it and th
     ea.saveCheckpoint(cp);
 
     // Written by another commit, and cut off behind its head: the algorithm cannot be read
-    std::string text = fileText(cp);
+    std::string text = Gem::Common::loadTextDataFromFile(cp);
     replaceOnce(text, commit, foreign_commit);
     const auto end_of_head = text.find(foreign_commit) + foreign_commit.size();
     writeFileText(cp, text.substr(0, end_of_head + (text.size() - end_of_head) / 2));
@@ -6561,8 +6547,7 @@ TEST_CASE("addAlgorithm() by mnemonic takes its settings file by name", "[oa][go
 
     // Present: read
     {
-        std::ifstream in(settings);
-        std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        std::string text = Gem::Common::loadTextDataFromFile(settings);
         auto const key = text.find("\"max_iterations\"");
         REQUIRE(key != std::string::npos);
         auto const value = text.find("\"value\": 1000", key);
@@ -6638,11 +6623,7 @@ void writeShortEASettings(std::filesystem::path const &file, std::uint32_t max_i
     REQUIRE(factory);
     std::filesystem::remove(file);
     (void)factory->provideFrom(file); // an absent file is written with the defaults
-    std::ifstream in(file);
-    boost::json::value doc = boost::json::parse(
-        std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>())
-    );
-    in.close();
+    boost::json::value doc = Gem::Common::parseJsonFile(file);
     auto const set = [](boost::json::object &section, char const *key, std::int64_t value) {
         REQUIRE(section.contains(key));
         section[key].as_object()["value"] = value;

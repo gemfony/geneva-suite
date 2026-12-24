@@ -1,5 +1,5 @@
 {
     "GCUDABackend.json": {
-        "kernel_path": "./kernels/benchmark_eval.cu"
+        "kernel_path": "./kernels/function_eval.cu"
     }
 }

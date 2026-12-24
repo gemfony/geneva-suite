@@ -45,7 +45,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
-#include <format>
 #include <fstream>
 #include <functional>
 #include <iostream>
@@ -1887,6 +1886,10 @@ TEST_CASE(
     CHECK(nm->haltedWithinIteration().has_value());
     CHECK(nm->iteration() == 1);
     CHECK(archiveOf(*nm).contains(evaluated));
+    CHECK(
+        nm->bestGlobalFitness() ==
+        nm->getBestGlobalIndividual<Gem::Geneva::Genome::GGenome>()->fitness()
+    );
 
     std::filesystem::path final_checkpoint;
     for(auto const &entry : std::filesystem::directory_iterator(cp_dir)) {
@@ -1900,6 +1903,67 @@ TEST_CASE(
     CHECK(resumed->iteration() == 0);
     CHECK_FALSE(archiveOf(*resumed).empty());
     CHECK_FALSE(archiveOf(*resumed).contains(evaluated));
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "the best known fitness counts what a halted iteration found",
+    "[oa][population][handover][checkpoint][bests]"
+) {
+    // The trials of the first line search improve on the start; a halt breaks the iteration off
+    // while the point they lead to is evaluated. With checkpoints the state before the iteration
+    // takes its place, and the final checkpoint holds that. Guards against a best known fitness that
+    // is worse than the first entry of the archive.
+    bool const with_checkpoints = GENERATE(false, true);
+    CAPTURE(with_checkpoints);
+    std::filesystem::path const file = haltFile();
+    std::filesystem::path const cp_dir =
+        Gem::Common::Testing::processScratchPath("handover-halted-iteration");
+    Gem::Common::GScopeExitT const clean_up([&] {
+        std::filesystem::remove(file);
+        std::filesystem::remove_all(cp_dir);
+    });
+    auto const cgd = shortRun<OA::GConjugateGradientDescent>(5);
+    cgd->settings().n_starting_points = 1;
+    cgd->settings().checkpoint_interval = with_checkpoints ? 100 : 0; // the final one only
+    cgd->settings().checkpoint_directory = cp_dir;
+    cgd->settings().termination_file = file.string();
+    cgd->push_back(std::make_unique<GHandOverSphere>());
+    double const start = 27.;
+    std::atomic<int> n_calls{0}; // in the second iteration
+    {
+        // The first round of the search has four trials
+        auto const injected = failWhen([&](Genome::GGenome const &item) {
+            if(item.assignedIteration() != 1 || n_calls.fetch_add(1) < 4) {
+                return false;
+            }
+            writeHaltFile(file);
+            return true;
+        });
+        cgd->optimize();
+    }
+    REQUIRE(n_calls > 4);
+    REQUIRE_FALSE(cgd->earlyEnd().has_value());
+    REQUIRE(cgd->haltedWithinIteration().has_value());
+    auto const best = cgd->getBestGlobalIndividual<GHandOverSphere>();
+    REQUIRE(best->rawFitness(0) < start - 1e-3); // more than a difference quotient gives
+    CHECK(cgd->bestGlobalFitness() == best->fitness());
+
+    if(with_checkpoints) {
+        OA::GConjugateGradientDescent resumed;
+        for(auto const &entry : std::filesystem::directory_iterator(cp_dir)) {
+            if(entry.path().filename().string().contains("-final-")) {
+                resumed.loadCheckpoint(entry.path());
+            }
+        }
+        REQUIRE_FALSE(resumed.empty());
+        CHECK(
+            resumed.bestGlobalFitness() ==
+            resumed.getBestGlobalIndividual<GHandOverSphere>()->fitness()
+        );
+        CHECK(resumed.bestGlobalFitness().raw > best->rawFitness(0));
+    }
 }
 
 /******************************************************************************/
@@ -2126,14 +2190,8 @@ TEST_CASE(
     CHECK(iterations([](auto &s) { s.quality_threshold = 1000.; }) < 3);
 
     // A file modified after the start of the run: its time of modification lies in the future
-    std::filesystem::path const file =
-        std::filesystem::temp_directory_path() /
-        std::format("geneva-termination-file-{}", std::random_device{}());
-    std::ofstream(file) << "stop\n";
-    std::filesystem::last_write_time(
-        file,
-        std::filesystem::file_time_type::clock::now() + std::chrono::hours(1)
-    );
+    std::filesystem::path const file = haltFile();
+    writeHaltFile(file);
     CHECK(iterations([&file](auto &s) { s.termination_file = file.string(); }) < 3);
     std::filesystem::remove(file);
 }

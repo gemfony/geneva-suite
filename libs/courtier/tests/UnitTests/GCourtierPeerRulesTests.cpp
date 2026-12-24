@@ -84,6 +84,7 @@ using Gem::Courtier::Consumers::GPeerClose;
 using Gem::Courtier::Consumers::GPeerEnd;
 using Gem::Courtier::Consumers::GPeerHandlers;
 using Gem::Courtier::Consumers::GPeerI;
+using Gem::Courtier::Tests::flushed;
 using Gem::Courtier::Tests::GInProcessConnector;
 using Gem::Courtier::Tests::GInProcessFaults;
 using Gem::Courtier::Tests::GInProcessListener;
@@ -333,17 +334,6 @@ holdStrand(const boost::asio::any_io_executor &executor) {
 }
 
 /**
- * @brief Waits, at most PATIENCE, until every handler posted to @p executor before this call has
- * run (a strand runs its handlers in the order they were posted)
- * @param executor A strand @return Whether they ran in time
- */
-bool flushed(const boost::asio::any_io_executor &executor) {
-    const auto done = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
-    boost::asio::post(executor, [done] { done->count_down(); });
-    return done->wait_for(PATIENCE);
-}
-
-/**
  * @brief The value @p future brings, waited for at most PATIENCE: a handler that never runs (a
  * stuck strand) fails the case instead of letting it hang
  * @param future Set by a handler @return Its value
@@ -383,7 +373,7 @@ TEMPLATE_TEST_CASE(
         role_a->start(a);
         REQUIRE(eventually([&] { return role_a->events().size() == 1; }));
         REQUIRE(eventually([&] { return transport.arrived(3); }));
-        REQUIRE(flushed(b->executor())); // what arrived has been handled by b
+        REQUIRE(flushed(b->executor(), PATIENCE)); // what arrived has been handled by b
         CHECK(role_b->events().empty());
 
         role_b->start(b);
@@ -496,8 +486,8 @@ TEMPLATE_TEST_CASE(
         // strands: when those have run, the count is final.
         REQUIRE(eventually([&] { return role_a->nClosed() >= 1 && role_b->nClosed() >= 1; }));
         REQUIRE(eventually([&] { return a->ended() && b->ended(); }));
-        REQUIRE(flushed(a->executor()));
-        REQUIRE(flushed(b->executor()));
+        REQUIRE(flushed(a->executor(), PATIENCE));
+        REQUIRE(flushed(b->executor(), PATIENCE));
         CHECK(role_a->nClosed() == 1);
         CHECK(role_b->nClosed() == 1);
     }
@@ -818,7 +808,7 @@ TEST_CASE("Peer rules (in-process): listener and connector", "[courtier][peer]")
         issued->count_down();
     });
     REQUIRE(issued->wait_for(PATIENCE));
-    REQUIRE(flushed(strand)); // done would have been posted to the strand before this
+    REQUIRE(flushed(strand, PATIENCE)); // done would have been posted to the strand before this
     CHECK_FALSE(called.load());
 
     // After stop() there are no new connections.
@@ -977,8 +967,8 @@ TEST_CASE("Peer rules (in-process): a severed connection fails at both ends", "[
         cut->count_down();
     });
     REQUIRE(eventually([&] { return role_a->nClosed() == 1 && role_b->nClosed() == 1; }));
-    REQUIRE(flushed(a->executor())); // what was on its way has been handled
-    REQUIRE(flushed(b->executor()));
+    REQUIRE(flushed(a->executor(), PATIENCE)); // what was on its way has been handled
+    REQUIRE(flushed(b->executor(), PATIENCE));
     CHECK(role_a->events().back() == "closed:FAILED:NORMAL");
     CHECK(role_b->events().back() == "closed:FAILED:NORMAL");
     CHECK(role_b->nMessages() == 1);

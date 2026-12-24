@@ -763,7 +763,8 @@ public:
     [[nodiscard]] std::uint32_t stallCounter() const;
 
     /**
-     * @brief Retrieve the best value found in the entire optimization run so far.
+     * @brief Retrieve the best value found in the entire optimization run so far: of the complete
+     * iterations, and after a run that ended within an iteration also of what that one evaluated.
      */
     [[nodiscard]] Fitness bestGlobalFitness() const;
     /**
@@ -1297,7 +1298,8 @@ private:
 
     /**
      * @brief Offers the evaluated individuals of the last population, and of an iteration a halt
-     * dropped, to the archive of the bests at the end of a run
+     * dropped, to the archive of the bests at the end of a run; after a run that ended within an
+     * iteration the best known fitness follows the archive
      */
     void offerLastEvaluated_(std::vector<std::unique_ptr<Genome::GGenome>> &broken_off);
 

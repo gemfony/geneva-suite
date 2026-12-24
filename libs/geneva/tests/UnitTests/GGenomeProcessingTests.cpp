@@ -74,8 +74,9 @@
 #include "geneva/genome/GProblemStoreT.hpp"
 #include "geneva/oa/GParentChildPersonalityTraits.hpp" // the parent id the cross-over keeps
 
-#include "common/GSerializableFunctionObjectT.hpp"    // the pre-processor of process(evaluation)
-#include "common/testing/GTestSupport.hpp"            // eventually()
+#include "common/GSerializableFunctionObjectT.hpp" // the pre-processor of process(evaluation)
+#include "common/testing/GTestSupport.hpp"         // eventually()
+#include "geneva/individuals/GBenchmarkFunctions.hpp"
 #include "geneva/individuals/GFunctionIndividual.hpp" // GSphereConstraint
 
 #include "common/GErrorStreamer.hpp"
@@ -2010,6 +2011,23 @@ TEST_CASE(
 }
 
 /******************************************************************************/
+// A function id that GFunctionIndividual does not know fails the evaluation. Guards against a result
+// of 0, which looks like a perfect one.
+TEST_CASE(
+    "GFunctionIndividual with an unknown function reports an error",
+    "[candidate][processing]"
+) {
+    auto const file = Gem::Common::Testing::scratchPath("unknown-function.json");
+    auto const ind =
+        Individuals::GFunctionIndividualFactory(file).get_as<Individuals::GFunctionIndividual>();
+    CHECK_NOTHROW(ind->clone()->process()); // a known function
+    ind->setDemoFunction(static_cast<Individuals::SolverFunction>(99));
+    CHECK(std::isnan(Gem::Geneva::Benchmarks::eval(99, std::vector{1., 2.}.data(), 2)));
+    CHECK_THROWS_WITH(ind->process(), Catch::Matchers::ContainsSubstring("not a number"));
+    CHECK(ind->has_errors());
+}
+
+/******************************************************************************/
 // An external program that answers NaN for one candidate of a batch fails that candidate alone, as
 // an evaluate() that returns NaN does. Guards against one failed fit of a Python evaluator costing a
 // whole batch.
@@ -2018,9 +2036,7 @@ TEST_CASE(
     "[candidate][batch][program]"
 ) {
     namespace Fs = std::filesystem;
-    const Fs::path base = Gem::Common::Testing::processScratchPath("geneva-batch-nan-test");
-    Fs::remove_all(base);
-    Fs::create_directories(base);
+    const Fs::path base = Gem::Common::Testing::scratchDirectory("geneva-batch-nan-test");
     const Fs::path config = base / "GProgramBackend.json";
     std::ofstream(config) << R"({ "program_name": { "value": ")" << GEM_BATCH_TEST_EVALUATOR
                           << R"(" }, "custom_options": { "value": "--negative-nan" } })" << '\n';

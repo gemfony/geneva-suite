@@ -68,6 +68,7 @@
 #include "common/GLogger.hpp"
 #include "common/GStopRequest.hpp"
 
+#include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GChildProcess.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "common/testing/GTestSupport.hpp"
@@ -79,22 +80,6 @@ using namespace Gem::Common::Testing;
 // concurrent runs do not collide.
 namespace {
 using Gem::Common::Testing::scratchPath;
-
-/** @brief A fresh, empty directory for one test case */
-std::filesystem::path freshDir(std::string const &tag) {
-    auto const dir = scratchPath(tag);
-    std::filesystem::create_directories(dir);
-    return dir;
-}
-
-/** @brief The number of entries in @p dir (target and temporary files alike) */
-std::size_t entriesIn(std::filesystem::path const &dir) {
-    std::size_t n = 0;
-    for([[maybe_unused]] auto const &entry : std::filesystem::directory_iterator(dir)) {
-        ++n;
-    }
-    return n;
-}
 
 /** @brief The whole content of @p p */
 std::string wholeFile(std::filesystem::path const &p) {
@@ -408,22 +393,6 @@ TEST_CASE(
 // file and plot sinks (Gem::Common::Record) are those sites. These cases pin the function's
 // contract.
 
-namespace {
-
-/** @brief A log sink that records every message it is handed, so the warning can be inspected */
-struct BackupCapturingTarget : Gem::Common::GBaseLogTarget {
-    void log(
-        std::string const &msg,
-        Gem::Common::LogType /* severity */,
-        std::string const & /* source */
-    ) const override {
-        messages.push_back(msg);
-    }
-    mutable std::vector<std::string> messages;
-};
-
-} // anonymous namespace
-
 TEST_CASE(
     "backupExistingFile: renames an existing file out of the way",
     "[common][helper-nonT][backup]"
@@ -448,7 +417,7 @@ TEST_CASE(
         ofs << "decoy" << '\n';
     }
 
-    auto const capture = std::make_shared<BackupCapturingTarget>();
+    auto const capture = std::make_shared<GCapturedLog>();
     GEM_LOGGER.addLogTarget(capture);
 
     CHECK(Gem::Common::backupExistingFile(target.string(), "GUnitTest: Warning!"));
@@ -459,7 +428,7 @@ TEST_CASE(
     const std::string expected_line = "Attempt to output information to file " + target.string();
 
     bool names_the_renamed_file = false;
-    for(const auto &m : capture->messages) {
+    for(const auto &m : capture->messages()) {
         if(m.contains("GUnitTest: Warning!") && m.contains(expected_line)) {
             names_the_renamed_file = true;
         }
@@ -518,7 +487,7 @@ TEST_CASE(
     // succeeds silently, so a name that carries only the millisecond would let the second backup
     // replace the first.
     constexpr std::size_t N_BACKUPS = 20;
-    auto const dir = freshDir("backup-same-millisecond");
+    auto const dir = scratchDirectory("backup-same-millisecond");
     auto const target = dir / "results.txt";
 
     for(std::size_t i = 0; i < N_BACKUPS; ++i) {
@@ -545,7 +514,7 @@ TEST_CASE(
     if(::geteuid() == 0) {
         SKIP("run as root: a directory without write permission does not stop the rename");
     }
-    auto const dir = freshDir("backup-rename-fails");
+    auto const dir = scratchDirectory("backup-rename-fails");
     auto const target = dir / "results.txt";
     std::ofstream(target) << "original";
     std::filesystem::permissions(
@@ -554,11 +523,11 @@ TEST_CASE(
         std::filesystem::perm_options::remove
     );
 
-    auto const capture = std::make_shared<BackupCapturingTarget>();
+    auto const capture = std::make_shared<GCapturedLog>();
     GEM_LOGGER.addLogTarget(capture);
     CHECK_THROWS_AS(backupExistingFile(target.string(), "GUnitTest: Warning!"), GException);
     GEM_LOGGER.resetLogTargets();
-    for(auto const &m : capture->messages) {
+    for(auto const &m : capture->messages()) {
         CHECK(not m.contains(".bak_"));
     }
 
@@ -575,7 +544,7 @@ TEST_CASE(
     "replaceFileAtomically: creates and replaces a file and leaves no temporary file",
     "[common][helper-nonT][replace-file]"
 ) {
-    auto const dir = freshDir("replace-creates");
+    auto const dir = scratchDirectory("replace-creates");
     auto const target = dir / "data.txt";
 
     replaceWith(target, "first");
@@ -591,7 +560,7 @@ TEST_CASE(
     "replaceFileAtomically: a throwing writer leaves the target as it was",
     "[common][helper-nonT][replace-file]"
 ) {
-    auto const dir = freshDir("replace-throws");
+    auto const dir = scratchDirectory("replace-throws");
     auto const target = dir / "data.txt";
     replaceWith(target, "old");
 
@@ -616,7 +585,7 @@ TEST_CASE(
     "replaceFileAtomically: a failed stream is a GException and leaves the target as it was",
     "[common][helper-nonT][replace-file]"
 ) {
-    auto const dir = freshDir("replace-stream-fails");
+    auto const dir = scratchDirectory("replace-stream-fails");
     auto const target = dir / "data.txt";
     replaceWith(target, "old");
 
@@ -642,7 +611,7 @@ TEST_CASE(
     "replaceFileAtomically: a missing directory is created",
     "[common][helper-nonT][replace-file]"
 ) {
-    auto const dir = freshDir("replace-no-dir");
+    auto const dir = scratchDirectory("replace-no-dir");
     auto const target = dir / "absent" / "below" / "data.txt";
     replaceWith(target, "x");
     CHECK(wholeFile(target) == "x");
@@ -655,7 +624,7 @@ TEST_CASE(
     "replaceFileAtomically: a directory that cannot be created is a GException",
     "[common][helper-nonT][replace-file]"
 ) {
-    auto const dir = freshDir("replace-dir-is-file");
+    auto const dir = scratchDirectory("replace-dir-is-file");
     replaceWith(dir / "plain", "a file where the directory would be");
     CHECK_THROWS_AS(replaceWith(dir / "plain" / "data.txt", "x"), GException);
     CHECK(wholeFile(dir / "plain") == "a file where the directory would be");
@@ -669,7 +638,7 @@ TEST_CASE(
     "replaceFileAtomically: a target that cannot be replaced is a GException",
     "[common][helper-nonT][replace-file]"
 ) {
-    auto const dir = freshDir("replace-target-is-dir");
+    auto const dir = scratchDirectory("replace-target-is-dir");
     auto const target = dir / "data.txt";
     std::filesystem::create_directories(target / "inside"); // a non-empty directory
     CHECK_THROWS_AS(replaceWith(target, "x"), GException);
@@ -690,7 +659,7 @@ TEST_CASE(
     constexpr std::size_t N_ROUNDS = 200;
     constexpr std::size_t LENGTH = 8192;
 
-    auto const dir = freshDir("replace-several-writers");
+    auto const dir = scratchDirectory("replace-several-writers");
     auto const target = dir / "data.txt";
     replaceWith(target, std::string(LENGTH, 'a'));
 
@@ -895,7 +864,7 @@ TEST_CASE(
     "runExternalCommand: the program runs in the working directory and a relative path still works",
     "[common][helper-nonT][external-command]"
 ) {
-    auto const dir = freshDir("external-command-working-directory");
+    auto const dir = scratchDirectory("external-command-working-directory");
     // Deeper than any test directory, so that the relative path below cannot reach the script from
     // there through ".." clamped at the root
     auto const work = dir / "w/o/r/k/i/n/g/d/i/r/e/c/t/o/r/y";
@@ -1098,7 +1067,7 @@ TEST_CASE(
     "runExternalCommand: an output file that cannot be opened is refused before the program runs",
     "[common][helper-nonT][external-command]"
 ) {
-    auto const dir = freshDir("external-command-unopenable-output");
+    auto const dir = scratchDirectory("external-command-unopenable-output");
     auto const marker = dir / "ran.txt";
     // A directory in the place of the output file
     auto const output = dir / "output_is_a_directory";

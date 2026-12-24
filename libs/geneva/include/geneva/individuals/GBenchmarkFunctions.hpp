@@ -43,9 +43,11 @@
  *
  * Each function is annotated with G_CALLABLE, which expands to
  * `__host__ __device__` when compiled by nvcc (__CUDACC__ defined), and to
- * nothing for plain C++ compilation.  This means the same source code is used
- * by GFunctionIndividual::evaluate() on the CPU and by the CUDA kernels of the
- * GPU example and benchmark (function_eval.cu, benchmark_eval.cu) — no duplication.
+ * nothing for plain C++ compilation.  GFunctionIndividual::evaluate() uses them
+ * on the CPU, and a kernel compiled by nvcc can.  The kernel of the example
+ * function-gpu (function_eval.cu, also used by the benchmark GCUDAOptBenchmark)
+ * is compiled at run time by NVRTC, which does not find this header: it repeats
+ * the formulas, and a change here is made there as well.
  *
  * ## Dependencies
  *
@@ -449,7 +451,8 @@ G_CALLABLE inline double zakharov(const double *x, int n) {
  * @param func_id  Integer function identifier (0=PARABOLA … 14=ZAKHAROV)
  * @param x       Pointer to n parameter values
  * @param n       Number of parameters (dimension)
- * @return        Fitness value (lower = better for all minimisation functions)
+ * @return        Fitness value (lower = better for all minimisation functions); NaN for an unknown
+ *                func_id, which an individual reports as an error
  */
 //! [appendix:benchmark-dispatch#2]
 G_CALLABLE inline double eval(int func_id, const double *x, int n) {
@@ -486,7 +489,7 @@ G_CALLABLE inline double eval(int func_id, const double *x, int n) {
     case FUNC_ZAKHAROV:
         return zakharov(x, n);
     default:
-        return 0.; // unreachable with valid input
+        return nan(""); // the evaluation fails (0 would look like a perfect result)
     }
 }
 

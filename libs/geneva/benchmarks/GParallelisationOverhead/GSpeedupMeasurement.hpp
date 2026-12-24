@@ -61,6 +61,7 @@
 
 // Geneva header files go here
 #include "common/GCommonMathHelperFunctionsT.hpp"
+#include "common/GStopwatch.hpp"
 #include "courtier/GLauncherT.hpp"
 #include "courtier/consumers/GStdThreadConsumerConfig.hpp"
 #include "dietrich/plotting/GDataLog.hpp"
@@ -248,11 +249,11 @@ inline Line measureSerialLine(const Schedule &schedule, const IndividualFactory 
             auto ea_alg = ea_alg_master->clone<OA::GEvolutionaryAlgorithm>();
             ea_alg->push_back(individual->clone());
 
-            const auto start = std::chrono::system_clock::now();
+            const Gem::Common::GStopwatch stopwatch;
             ea_alg->optimize();
-            const std::chrono::duration<double> duration = std::chrono::system_clock::now() - start;
-            reference_times.emplace_back(delay.count(), duration.count());
-            std::cout << "The run took " << duration.count() << " s" << '\n';
+            const double seconds = stopwatch.elapsedSeconds();
+            reference_times.emplace_back(delay.count(), seconds);
+            std::cout << "The run took " << seconds << " s" << '\n';
             requireFixedBudget(budget, ea_alg->iteration());
         }
         // Wait for late arrivals
@@ -336,10 +337,9 @@ inline Timings measureParallel(
 
             // Every run starts at iteration 0: the iteration limit is absolute, so a run that
             // started at the iterations accumulated so far would end after a single iteration.
-            const auto start = std::chrono::system_clock::now();
+            const Gem::Common::GStopwatch stopwatch;
             go.optimize();
-            const std::chrono::duration<double> duration = std::chrono::system_clock::now() - start;
-            durations.push_back(duration.count());
+            durations.push_back(stopwatch.elapsedSeconds());
             requireFixedBudget(budget, go.iteration());
             go.clear();
         }

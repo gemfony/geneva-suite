@@ -48,7 +48,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <exception>
 #include <format>
 #include <functional>
 #include <memory>
@@ -62,38 +61,6 @@
 #include <vector>
 
 namespace Gem::Geneva::OptimizationAlgorithms {
-
-namespace {
-/******************************************************************************/
-/**
- * @brief Runs @p per_item over every element of @p items on @p pool and rethrows, after all have
- * finished, the first exception (in the order of the elements) that one of them threw, with its type.
- *
- * @param pool The pool to run on @param items The elements @param per_item The work per element
- */
-template <typename T, typename fn_type>
-void forEachOrRethrow(
-    Gem::Common::Concurrency::GThreadPool &pool,
-    std::span<T> items,
-    const fn_type &per_item
-) {
-    std::vector<std::exception_ptr> failures(items.size());
-    const auto first = items.data();
-    pool.blocking_for_each(items, [&per_item, &failures, first](T &item) {
-        try {
-            per_item(item);
-        }
-        catch(...) {
-            failures[static_cast<std::size_t>(&item - first)] = std::current_exception();
-        }
-    });
-    for(const auto &failure : failures) {
-        if(failure) {
-            std::rethrow_exception(failure);
-        }
-    }
-}
-} // namespace
 
 using Gem::Common::checkThat;
 
@@ -245,7 +212,7 @@ GParentChildAlgorithm::drawOrigins_(double amalgamation_probability) {
  */
 void GParentChildAlgorithm::fillChildren_(const std::vector<Origin> &origins) {
     const std::size_t n_parents = this->settings().n_parents;
-    forEachOrRethrow(*tp_ptr_, std::span<const Origin>(origins), [&](const Origin &origin) {
+    tp_ptr_->for_each_or_rethrow(std::span<const Origin>(origins), [&](const Origin &origin) {
         const auto child_idx = n_parents + static_cast<std::size_t>(&origin - origins.data());
         std::unique_ptr<Genome::GGenome> &child = population()[child_idx];
         child->load(population()[origin.parent]);
@@ -294,8 +261,7 @@ void GParentChildAlgorithm::adaptChildren_() {
     // child due for evaluation; a child no adaption changed (its adaption probability may have
     // reached 0) is a copy of its parent and keeps the parent's result.
     const auto &cfg = *adaption_config_;
-    forEachOrRethrow(
-        *tp_ptr_,
+    tp_ptr_->for_each_or_rethrow(
         std::span(population()).subspan(first, last - first),
         [&cfg](std::unique_ptr<Genome::GGenome> &child) {
             (void)adaptIndividual(*child, child->scratch(), cfg); // the number of adaptions

@@ -352,6 +352,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   meaning says so at the start of its comment (`0: none`, `0: no limit`, `-1: at every improvement,
   0: never`, ...). A configuration file spells an enumerator exactly as its C++ name: the benchmark
   `GCUDAOptBenchmark` no longer reads `benchmark_function` in any case.
+- **A `GFunctionIndividual` with a function number it does not know fails its evaluation**, on the CPU and
+  in the kernel of the example function-gpu; it had the result 0, which looks like a perfect one.
 - **An option and the key of the same setting have one name** (a breaking change for
   configuration files and command lines): in `GOptimizer.json`, `individual_module_path` is
   `individual` (`--individual`, `-i`), `module_paths` is `modules` (`--module`, `-m`, repeatable) and
@@ -665,7 +667,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   (`GMPICascadeConfig::load()`). Example mpi-subclients shows it. `courtier/GMPIHelperFunctions.hpp`
   (`mpiScatterWhile()`, `mpiGatherWhile()`, `MPICompletionStatus`, ...) is removed with them; its
   replacement is `courtier/mpi/GMPIPolledCalls.hpp` (`mpiScatter()`, `mpiGather()`,
-  `waitPolled()`, `probePolled()`).
+  `waitPolled()`, `probePolled()`; `checkMPI()` throws if an MPI call failed).
 - **A program that builds its consumer without the launcher passes the configuration struct of
   the consumer's family** to courtier's functions, with the location of the consumer modules:
   `Gem::Courtier::buildConsumer<GGenome>(GStdThreadConsumerConfig{.nThreads = 1},
@@ -1094,6 +1096,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   naming how many were left out. Likewise `GThreadGroup::join_all()` from a thread of the group
   and a `GCompletionLatch::count_down()` beyond the armed count throw `gem_exception` (they
   ended in a `std::system_error` and in a latch that never opened again).
+- **A parallel loop that hands a failure to the caller**: `GThreadPool::for_each_or_rethrow()` runs all
+  elements as `blocking_for_each()` does, then rethrows the exception of the first failed element
+  with its type; `blocking_for_each()` reports a failure and goes on.
 - **A `GThreadPool` that Boost.Asio can post to** (`GThreadPoolAsio` in
   `common/concurrency/GThreadPoolAsio.hpp`, the only header of common that includes asio): an
   asio execution context that owns one `GThreadPool`. Its executor submits to the pool
@@ -1549,6 +1554,22 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   exception. A parameter without bounds is not limited to one width of its start range per step. A run
   that stays inside its bounds is unchanged. The limits of a parameter in the normalized coordinate
   come from the new `internalFpLimits()` (`geneva/GenevaHelperFunctions.hpp`), for the error estimation too.
+- **The conjugate gradient descent reports the best point it evaluated** (behaviour change): the trials of
+  its line searches and its difference quotients count, not only the starting points. The archive of the
+  best individuals, `bestGlobalFitness()`, the stall counter and `quality_threshold` see them, and the
+  archive also those of an iteration that breaks off. On a function with noise the starting point need not reach the value of
+  the trial it moves to, and that trial was lost. The path of the descent is unchanged; a run that ends by
+  `max_stall_iterations` or `quality_threshold` may end in another iteration.
+- **After a run that ended within an iteration, `bestGlobalFitness()` is that of the archive's best**
+  (behaviour change): what the iteration had evaluated when it ended early or was halted joined the
+  archive of the best individuals already, but the best known fitness stayed that of the last complete
+  iteration. A run whose iterations are complete is unchanged.
+- **Nelder-Mead counts a trial in the iteration it is evaluated in** (behaviour change): the best fitness
+  of an iteration is that of everything evaluated in it, not of the vertices only, which a trial joins an
+  iteration later or never. `quality_threshold` ends a run up to several iterations earlier, and one that
+  ends by `max_stall_iterations` may end earlier or later. The moves of the simplices are unchanged
+  without restarts (`restart_threshold` 0, the default); with a threshold above 0 the restarts come in
+  other iterations than before, since they wait for stalled iterations.
 - **What the conjugate gradient descent is for**: smooth functions. It can end earlier and at a worse
   point than in 2.0.0-beta1 on others, since it no longer jumps about with steps the size of the gradient:
   with noise in the value `finite_step` must be large enough for the change of the function over a probe to
@@ -1749,6 +1770,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   name twice does not compile. The table is the enum's value range: the separate value list
   `Gem::Common::SERIALIZATIONMODES` is gone. A test pins the names with
   `Gem::Common::Testing::checkEnumNames<E>()` (`common/testing/GStandardTests.hpp`).
+- **Helpers for tests of your own** in `common/testing/` (`Gem::Common::Testing`): `scratchDirectory()` (an
+  empty directory of this process), `eventually()` (a bounded wait), `GCapturedStream` (what `std::cout`,
+  `std::cerr` or `std::clog` receives), `GCapturedLog`, and `inChild()` (a part of a test in a child
+  process, ended after a time limit) with `awaitChild()`.
 - **The optimization algorithms' population-sweep hook `runFitnessCalculation_()` was
   renamed to `evaluatePopulation_()`** (a protected virtual on
   `GOptimizationAlgorithmBase`; source-breaking for an out-of-tree algorithm that
@@ -2201,8 +2226,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **common: time is measured on one steady stopwatch, `GStopwatch` and `GTimeLimit`**
   (`common/GStopwatch.hpp`, `Gem::Common`). `GStopwatch` reads `std::chrono::steady_clock`:
   `elapsed()`, `elapsedSeconds()`, `restart()`. `GTimeLimit{limit}` is a stopwatch and a limit
-  (zero or less means none): `expired()`, `remaining()`, `elapsed()`, `limit()`, `setLimit()`
-  (keeps the start) and `restart()`. An algorithm's `max_duration` and `min_duration`, a client's
+  (zero or less means none): `expired()`, `remaining()`, `deadline()` (the point in time it ends
+  at, for a wait), `elapsed()`, `limit()`, `setLimit()` (keeps the start) and `restart()`. An algorithm's `max_duration` and `min_duration`, a client's
   `--max_client_duration` and the time limit of `runExternalCommand()` use it; the first two were
   measured on the system clock, so a step of the system time ended a run early or let it run on.
   As before, the limit of an algorithm counts from the start of `optimize()`, also when a run
@@ -2713,6 +2738,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   field that is no value of its column's type is left out. `asNumber(GValue)` gives a value as a
   number: a bool as 1 or 0, a text as 0, a time stamp as the seconds since the epoch. The plot
   sink reads the earlier rows of a resumed stream through both. `readRows()` stays.
+  `readCsvRow(std::istream &)` reads a CSV text row by row, by the same rules: a row ends with a line
+  feed or with CR LF, and a last row without its line break is taken as cut and not returned.
+- **The meta-optimizer's process mode reads the recorded best fitness as the recorder wrote it**, through
+  `readCsvRow()`: also with a decimal comma in the program's locale, for a value close to 0 such as
+  1e-310 (its evaluation failed) and with a comma in a quoted text. A last row cut before its line
+  break no longer counts, and a field that is no number is refused with the file's name.
 - **A refused setting names its key, its value and its rule.** The `check()` of every algorithm's
   settings and of the genome's settings says `<key> is <value>; it must be <rule>` (`n_ants is 0;
   it must be at least 1`, `neighborhoods.count is 0; ...`); the messages that named an internal word

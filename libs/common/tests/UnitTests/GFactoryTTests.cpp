@@ -43,7 +43,6 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
-#include <iterator>
 #include <latch>
 #include <memory>
 #include <string>
@@ -52,13 +51,18 @@
 #include <utility>
 #include <vector>
 
+#include "common/GCommonHelperFunctions.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GFactoryT.hpp"
 #include "common/GLogger.hpp"
+#include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GStandardTests.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "weft/GBinaryArchive.hpp"
 
 using namespace Gem::Common;
+using Gem::Common::Testing::GCapturedLog;
+using Gem::Common::Testing::scratchPath;
 
 // ---------------------------------------------------------------------------
 // Tiny product + factory pair. The factory increments per-call counters so
@@ -664,38 +668,12 @@ TEST_CASE(
 // ---------------------------------------------------------------------------
 // writeConfigFile(): writes the registered options; without options it writes nothing and warns
 
-namespace {
-
-/** @brief A log target that records every message it is handed */
-struct CapturingLogTarget : GBaseLogTarget {
-    void log(
-        std::string const &msg,
-        Gem::Common::LogType /* severity */,
-        std::string const & /* source */
-    ) const override {
-        messages.push_back(msg);
-    }
-    mutable std::vector<std::string> messages;
-};
-
-/** @brief The path of an output file in the test directory that does not exist yet */
-std::filesystem::path freshOutput(std::string const &tag) {
-    auto const out =
-        Gem::Common::Testing::processScratchPath("gem_factory_tests") / (tag + ".json");
-    std::filesystem::create_directories(out.parent_path());
-    std::filesystem::remove(out);
-    return out;
-}
-
-} // namespace
-
 TEST_CASE("GFactoryT::writeConfigFile writes the registered options", "[common][factory]") {
-    auto const out = freshOutput("write_options");
+    auto const out = scratchPath("factory_write_options.json");
     GValueReadingFactory writer(out);
     writer.writeConfigFile("a header");
     REQUIRE(std::filesystem::exists(out));
-    std::ifstream in(out);
-    std::string const text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    std::string const text = loadTextDataFromFile(out);
     CHECK(text.contains("observed"));
     CHECK(text.contains("a header"));
 
@@ -710,22 +688,16 @@ TEST_CASE(
     "[common][factory]"
 ) {
     // The warning goes to the program's log targets, not to std::cout.
-    auto const out = freshOutput("write_no_options");
+    auto const out = scratchPath("factory_write_no_options.json");
     GTestFactory f(out);
 
-    auto const capture = std::make_shared<CapturingLogTarget>();
+    auto const capture = std::make_shared<GCapturedLog>();
     GEM_LOGGER.addLogTarget(capture);
     CHECK_NOTHROW(f.writeConfigFile("a header"));
     GEM_LOGGER.resetLogTargets();
 
     CHECK_FALSE(std::filesystem::exists(out));
-    bool warned = false;
-    for(auto const &m : capture->messages) {
-        if(m.contains(out.string())) {
-            warned = true;
-        }
-    }
-    CHECK(warned);
+    CHECK_FALSE(capture->messagesWith({out.string()}).empty());
 }
 
 // ---------------------------------------------------------------------------

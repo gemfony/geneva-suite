@@ -160,13 +160,11 @@ public:
       : hold_(hold) {
         randomFactory()->setNRandomNumberThreads(1);
         first_draw_ = std::thread([] { std::ignore = randomFactory()->getNewRandomContainer(); });
-        auto const deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-        while(nGpuRandomSourceStartsForTests(stage) == 0) {
-            if(std::chrono::steady_clock::now() > deadline) {
-                first_draw_.join(); // the destructor does not run when the constructor skips
-                SKIP("No random-number source starts on the GPU (no CUDA backend or no device)");
-            }
-            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        if(not Gem::Common::Testing::eventually([stage] {
+               return nGpuRandomSourceStartsForTests(stage) != 0;
+           })) {
+            first_draw_.join(); // the destructor does not run when the constructor skips
+            SKIP("No random-number source starts on the GPU (no CUDA backend or no device)");
         }
     }
 

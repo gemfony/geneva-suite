@@ -88,12 +88,9 @@ TARGET_LINK_LIBRARIES ( ${EXECUTABLENAME} PRIVATE
 	PNG::PNG
 )
 
-# Runtime assets. The kernel is runtime-loaded source, so copy it at BUILD time (a POST_BUILD command)
-# -- editing the kernel + rebuilding then re-stages it, instead of the stale copy a configure-time
-# FILE(COPY) would leave. The target images and config rarely change, so a configure-time copy is fine.
-ADD_CUSTOM_COMMAND ( TARGET ${EXECUTABLENAME} POST_BUILD
-	COMMAND ${CMAKE_COMMAND} -E copy_directory
-		${CMAKE_CURRENT_SOURCE_DIR}/kernels ${CMAKE_CURRENT_BINARY_DIR}/kernels )
+# Runtime assets: the kernel, source that the program compiles at run time, and the target images, which
+# rarely change, so a configure-time copy is fine for them
+GEM_STAGE_KERNELS ( ${EXECUTABLENAME} ${CMAKE_CURRENT_SOURCE_DIR}/kernels )
 FILE ( COPY ${CMAKE_CURRENT_SOURCE_DIR}/pictures DESTINATION ${CMAKE_CURRENT_BINARY_DIR} )
 
 # Materialize the configuration from code defaults at build time and overlay this example's overrides

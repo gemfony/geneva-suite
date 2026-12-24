@@ -50,6 +50,7 @@
 #include <boost/asio.hpp>
 
 #include "GDemoProcessingContainers.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/GSubmissionPolicy.hpp" // the policy of waitForAll()
 #include "courtier/consumers/GWebsocketConsumerT.hpp"
 #include "courtier/transport/GWebsocketTransportT.hpp"
@@ -211,11 +212,7 @@ TEST_CASE(
 
     // The clients notice (a closed connection, or a refused one) and return without being told --
     // and promptly: a timer left armed on a client's io context would hold it back for seconds.
-    const auto give_up_at = std::chrono::steady_clock::now() + 5s;
-    while(returned.load() < N_CLIENTS && std::chrono::steady_clock::now() < give_up_at) {
-        std::this_thread::sleep_for(20ms);
-    }
-    CHECK(returned.load() == N_CLIENTS);
+    CHECK(Gem::Common::Testing::eventually([&] { return returned.load() == N_CLIENTS; }, 5s));
     CHECK_FALSE(any_threw.load());
 
     for(const auto &client : clients) {
@@ -312,11 +309,7 @@ TEST_CASE(
     CHECK(returned.load() == 0); // neither client has left run() while its server is there
 
     consumer.reset(); // the clients notice and return on their own
-    const auto give_up_at = std::chrono::steady_clock::now() + 5s;
-    while(returned.load() < N_CLIENTS && std::chrono::steady_clock::now() < give_up_at) {
-        std::this_thread::sleep_for(20ms);
-    }
-    CHECK(returned.load() == N_CLIENTS);
+    CHECK(Gem::Common::Testing::eventually([&] { return returned.load() == N_CLIENTS; }, 5s));
     CHECK_FALSE(any_threw.load());
 
     for(const auto &client : clients) {

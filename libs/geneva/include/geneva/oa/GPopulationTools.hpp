@@ -33,7 +33,6 @@
 
 // Standard headers go here
 #include <algorithm>
-#include <concepts>
 #include <cstddef>
 #include <iterator>
 #include <memory>
@@ -46,7 +45,7 @@
 // Geneva headers go here
 #include "common/GChecks.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp" // ASCENDING_NAN_LAST
-#include "geneva/GenevaHelperFunctions.hpp"       // GBestFirst
+#include "geneva/GenevaHelperFunctions.hpp"       // GBestFirst, genomeOf()
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/oa/GParetoTools.hpp"
 
@@ -61,19 +60,6 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * beside it. Where the standard library has the algorithm, the algorithms call it directly with the
  * order GBestFirst; what is here carries a rule the standard library cannot express.
  */
-
-namespace Detail {
-/** @brief The individual an element of a range is or points to */
-template <typename item_type>
-const Genome::GGenome &genomeOf(const item_type &item) {
-    if constexpr(std::derived_from<item_type, Genome::GGenome>) {
-        return item;
-    }
-    else {
-        return *item;
-    }
-}
-} /* namespace Detail */
 
 /******************************************************************************/
 /**
@@ -97,11 +83,11 @@ template <std::ranges::forward_range range_type>
     Gem::Common::checkThat(
         std::ranges::all_of(
             individuals,
-            [](const auto &item) { return Detail::genomeOf(item).is_processed(); }
+            [](const auto &item) { return Geneva::Detail::genomeOf(item).is_processed(); }
         ),
         "bestFitness(): an individual of the range is not evaluated"
     );
-    return Detail::genomeOf(*std::ranges::min_element(individuals, GBestFirst{})).fitness();
+    return Geneva::Detail::genomeOf(*std::ranges::min_element(individuals, GBestFirst{})).fitness();
 }
 
 /******************************************************************************/

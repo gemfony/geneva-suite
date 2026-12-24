@@ -35,6 +35,7 @@ SET ( ${EXECUTABLENAME}_SRCS
 	GAlgorithmSettingsTests.cpp
 	GLineSearchTests.cpp
 	GDescentBoundsTests.cpp
+	GDescentTrialsTests.cpp
 	GHesseErrorTests.cpp
 	GErrorEstimationTests.cpp
 	GAuxiliaryStoreTests.cpp
@@ -265,6 +266,12 @@ FOREACH(_stop_case IN ITEMS meta-stop-in-process meta-stop-meta-ea meta-stop-pro
 		FAIL_REGULAR_EXPRESSION "fire-and-forget task ended with an error")
 	GENEVA_UNIT_TEST_SIZE(${EXECUTABLENAME}-${_stop_case} S)
 ENDFOREACH()
+
+# The case that needs a C locale with a decimal comma installed on the host: without one Catch2 skips
+# it and ends with 4, which CTest shows as "Not Run" rather than as a pass
+ADD_TEST(NAME ${EXECUTABLENAME}-meta-c-locale COMMAND ${EXECUTABLENAME} "[.meta-c-locale]")
+SET_TESTS_PROPERTIES(${EXECUTABLENAME}-meta-c-locale PROPERTIES LABELS "geneva" SKIP_RETURN_CODE 4)
+GENEVA_UNIT_TEST_SIZE(${EXECUTABLENAME}-meta-c-locale S)
 
 # Two processes of the suite run the cases that write and read configuration files below the
 # temporary directory at the same time, ten rounds in a row, and both pass: every file a test writes
