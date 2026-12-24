@@ -863,6 +863,47 @@ TEST_CASE(
     CHECK(GFlakyInitBackend::made == 3);
 }
 
+TEST_CASE(
+    "courtier(batch): a supplied backend whose initialization failed is tried again and then used",
+    "[courtier][batch]"
+) {
+    // The caller supplied one backend, and there is no other: guards against a failed
+    // initialization that loses it, so that a later batch has none.
+    using Catch::Matchers::ContainsSubstring;
+    GFlakyInitBackend::made = 0;
+    GFlakyInitBackend::initializations_failing = 2;
+    GBatchConsumerT<GFaultyContainer, double> consumer(
+        std::make_unique<GLifecycleMarshaller>(),
+        std::make_unique<GFlakyInitBackend>()
+    );
+    for(int i = 0; i < 2; ++i) {
+        std::vector<item_ptr> batch = makeBatch(2, 1);
+        CHECK_THAT(
+            failureOf(consumer, batch),
+            ContainsSubstring("the stand-in cannot be initialized")
+        );
+        CHECK(consumer.activeBackendName() == "(uninitialised)");
+    }
+    for(int i = 0; i < 2; ++i) {
+        std::vector<item_ptr> batch = makeBatch(2, 1);
+        CHECK(failureOf(consumer, batch).empty());
+        CHECK(consumer.activeBackendName() == "flaky");
+    }
+    CHECK(GFlakyInitBackend::made == 1);
+
+    // One that never succeeds goes with its consumer
+    GFlakyInitBackend::initializations_failing = 1;
+    {
+        GBatchConsumerT<GFaultyContainer, double> unused(
+            std::make_unique<GLifecycleMarshaller>(),
+            std::make_unique<GFlakyInitBackend>()
+        );
+        std::vector<item_ptr> batch = makeBatch(1, 1);
+        CHECK_FALSE(failureOf(unused, batch).empty());
+    }
+    GFlakyInitBackend::initializations_failing = 0;
+}
+
 // The CUDA backend refuses, before the launch, more threads per item than a block of the kernel
 // holds on the device, and more shared memory per block than a launch gets (48 KB); the limits
 // themselves are accepted. The decision needs no device.
