@@ -6199,6 +6199,83 @@ TEST_CASE("an algorithm factory's get() returns the algorithm on every path", "[
     CHECK(std::dynamic_pointer_cast<OA::GEvolutionaryAlgorithm>(factory.provide()));
 }
 
+namespace {
+// The monitors that were called at the start of a run, by their address
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): the runs call clones of the monitor
+std::vector<const OA::GMonitorBase *> called_monitors;
+
+/** A pluggable monitor that notes which object is called at the start of a run */
+class GCalledMonitor final
+  : public Gem::Common::GReflectiveInterfaceT<GCalledMonitor, OA::GMonitorBase> {
+    friend struct Gem::Weft::GAccess;
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "GCalledMonitor";
+
+private:
+    void observe_(
+        Gem::Geneva::InfoMode when,
+        OA::GOptimizationAlgorithmBase const & /*algorithm*/
+    ) override {
+        if(when == Gem::Geneva::InfoMode::INIT) {
+            called_monitors.push_back(this);
+        }
+    }
+};
+} // namespace
+
+GEM_REGISTER_ARCHIVABLE(GCalledMonitor) // NOLINT
+
+TEST_CASE(
+    "every algorithm of a factory gets a monitor of its own from the one registered",
+    "[oa][factory]"
+) {
+    // Whichever call produces the algorithm. Guards against two algorithms that write one monitor,
+    // and against a monitor that is called for some ways to an algorithm and not for others.
+    const auto dir = Gem::Common::Testing::processScratchPath("geneva-oa-factory-monitor-test");
+    std::filesystem::create_directories(dir);
+    std::filesystem::remove(dir / "GEvolutionaryAlgorithm.json");
+    std::filesystem::remove(dir / "other.json");
+    EAFactory factory(dir / "GEvolutionaryAlgorithm.json");
+    GCalledMonitor const registered;
+    factory.registerMonitor(registered);
+
+    std::vector<std::shared_ptr<OA::GOptimizationAlgorithmBase>> const algorithms{
+        factory.provide(),
+        factory.provide(),
+        factory.provideWith({}),
+        factory.provideWith({{"settings", dir / "other.json"}}),
+        factory.provideFrom(dir / "other.json"),
+        factory.get()
+    };
+    called_monitors.clear();
+    for(auto const &algorithm : algorithms) {
+        auto &ea = dynamic_cast<OA::GEvolutionaryAlgorithm &>(*algorithm);
+        ea.settings().max_iterations = 1;
+        ea.settings().report_interval = 1;
+        ea.push_back(GElongatedBowl2D().clone());
+        ea.optimize();
+    }
+    REQUIRE(called_monitors.size() == algorithms.size()); // one call per run
+    std::ranges::sort(called_monitors);
+    CHECK(std::ranges::adjacent_find(called_monitors) == called_monitors.end()); // each its own
+    CHECK_FALSE(std::ranges::contains(called_monitors, &registered)); // the user's is a pattern
+
+    factory.resetMonitors();
+    called_monitors.clear();
+    auto const without = factory.get<OA::GEvolutionaryAlgorithm>();
+    without->settings().max_iterations = 1;
+    without->push_back(GElongatedBowl2D().clone());
+    without->optimize();
+    CHECK(called_monitors.empty());
+}
+
 TEST_CASE("an algorithm factory refuses an empty product on every path", "[oa][factory]") {
     // get<target_type>() and provide() -- the path of the algorithm store -- both refuse an empty
     // product.

@@ -160,16 +160,16 @@ public:
 
     /***************************************************************************/
     /**
-	  * Allows to register a pluggable optimization monitor
+	  * Registers a monitor for the algorithms this factory produces. It is cloned here, and every
+	  * algorithm gets a clone of its own, whichever call produces it: algorithms that run at the
+	  * same time do not write one monitor. So @p monitor itself is never called. A monitor whose
+	  * records are read after the run is registered with GOptimizer or with the algorithm, which
+	  * call the object they are given.
 	  *
-	  * @param pluggable_om The pluggable optimization monitor to register; must be non-empty
+	  * @param monitor The monitor (copied)
 	  */
-    void registerMonitor(const std::shared_ptr<GMonitorBase> &pluggable_om) {
-        Gem::Common::checkThat(
-            pluggable_om != nullptr,
-            "Tried to register empty pluggable optimization monitor"
-        );
-        pluggable_om_ = pluggable_om;
+    void registerMonitor(const GMonitorBase &monitor) {
+        pluggable_om_ = monitor.clone();
     }
 
     /***************************************************************************/
@@ -318,7 +318,7 @@ protected:
         // Check if any pluggable optimization monitor was registered. If so,
         // load it into the optimization algorithm
         if(pluggable_om_) {
-            p_alg->registerMonitor(pluggable_om_);
+            p_alg->registerMonitor(pluggable_om_->clone());
         }
 
         // Return the filled object to the audience
@@ -347,7 +347,8 @@ protected:
 
     /***************************************************************************/
 
-    std::shared_ptr<GMonitorBase> pluggable_om_; // A user-defined means for information retrieval
+    /// The monitor whose clones the products get; empty if none is registered
+    std::unique_ptr<GMonitorBase> pluggable_om_;
 
 private:
     /***************************************************************************/

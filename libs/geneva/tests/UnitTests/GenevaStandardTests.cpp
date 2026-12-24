@@ -1074,7 +1074,7 @@ public:
 
 TEST_CASE("GOAFactoryT: an assigned copy does not share the monitor", "[geneva][copy]") {
     GEAFactoryProbe source(std::filesystem::path("./config/source.json"));
-    source.registerMonitor(std::make_shared<GFitnessMonitor>());
+    source.registerMonitor(GFitnessMonitor());
 
     GEAFactoryProbe assigned(std::filesystem::path("./config/assigned.json"));
     assigned = source;

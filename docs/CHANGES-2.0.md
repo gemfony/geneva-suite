@@ -2445,6 +2445,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | an algorithm of your own that overrides `std::shared_ptr<GPersonalityTraits> getPersonalityTraits_()`; one that returned a member gave all individuals the same traits, and every one of them counted as a parent | `std::unique_ptr<GPersonalityTraits> getPersonalityTraits_()`, a new object at each call; `setPersonality(std::unique_ptr<...>)` |
   | `GStreamOptions{.sinks = {std::make_shared<S>(), std::make_shared<U>()}}`; also the sinks of `GRecordLogTarget` and `GMonitorStream::declare()` | `.sinks = Record::sinkList(std::make_unique<S>(), std::make_unique<U>())`: a stream owns its sinks (one given to two streams was written from two threads at once) |
   | `recorder().addSink(name, std::make_shared<S>())` | `recorder().addSink(name, std::make_unique<S>())` |
+  | `factory.registerMonitor(std::shared_ptr<GMonitorBase>)` of an algorithm factory: every algorithm got this object, but an algorithm with a settings file of its own (`-a "ea(settings=x.json)"`) a copy, so that yours saw nothing of the run | `factory.registerMonitor(const GMonitorBase &)`: every algorithm gets a clone. To read a monitor after the run, register it with GOptimizer or with the algorithm |
 - **First contact: a problem's name is written once** (source-breaking where a name below is gone):
 
   | Before | Now |
