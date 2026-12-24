@@ -62,7 +62,7 @@ using Gem::Geneva::ActivityMode;
 /******************************************************************************/
 /**
  * Refuses settings that do not fit: the base's, an archive of fewer than two solutions, no ants, and
- * a q or xi that is not positive.
+ * a q below 1e-150 or an xi that is not positive.
  */
 void GAntColonyOptimizationSettings::check() const {
     GOptimizationAlgorithmSettings::check();
@@ -73,7 +73,6 @@ void GAntColonyOptimizationSettings::check() const {
         "; it must be at least 2"
     );
     Gem::Common::checkThat(n_ants > 0, "n_ants is ", n_ants, "; it must be at least 1");
-    Gem::Common::checkThat(q > 0., "q is ", q, "; it must be > 0");
     // The weights divide by 2 (q archive_size)^2, which is 0 for a smaller q; long before, only the best
     // solution is chosen
     Gem::Common::checkThat(q >= 1e-150, "q is ", q, "; it must be at least 1e-150");
