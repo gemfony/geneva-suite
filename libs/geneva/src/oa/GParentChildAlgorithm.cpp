@@ -168,7 +168,18 @@ void GParentChildAlgorithm::doRecombine() {
 
 /******************************************************************************/
 /**
- * @brief Draws the origin of every child, on the calling thread, so all random numbers of the
+ * @brief The first child that is made from the parents (see the header)
+ * @return Its position
+ */
+std::size_t GParentChildAlgorithm::firstMadeChild_() const {
+    const std::size_t n_parents = this->settings().n_parents;
+    return this->inFirstIteration() ? std::clamp(this->nGiven_(), n_parents, this->size())
+                                    : n_parents;
+}
+
+/******************************************************************************/
+/**
+ * @brief Draws the origin of every child that is made, on the calling thread, so all random numbers of the
  * recombination come from the algorithm's generator in one place. With the probability
  * @p amalgamation_probability (and more than one parent) a child is a cross-over of the best parent
  * with another parent drawn uniformly; otherwise it is a copy of one parent. Under BY_FITNESS that
@@ -177,7 +188,7 @@ void GParentChildAlgorithm::doRecombine() {
  * uniform there, as it always is under RANDOM.
  *
  * @param amalgamation_probability The probability of a cross-over
- * @return The origin of each child, in the order of the child slots
+ * @return The origin of each child made, in the order of their slots, from firstMadeChild_() on
  */
 std::vector<GParentChildAlgorithm::Origin>
 GParentChildAlgorithm::drawOrigins_(double amalgamation_probability) {
@@ -198,7 +209,7 @@ GParentChildAlgorithm::drawOrigins_(double amalgamation_probability) {
     );
     std::bernoulli_distribution amalgamation_wanted(amalgamation_probability);
 
-    std::vector<Origin> origins(population().size() - n_parents);
+    std::vector<Origin> origins(population().size() - this->firstMadeChild_());
     for(Origin &origin : origins) {
         if(n_parents > 1 && amalgamation_wanted(this->gr_)) {
             origin = {.parent = 0, .combiner = other_parent(this->gr_)};
@@ -219,12 +230,12 @@ GParentChildAlgorithm::drawOrigins_(double amalgamation_probability) {
  * be measured against, so it carries no parent id and the step controllers leave it out. Parents
  * are read only and each child slot is written by exactly one task, so there are no data races.
  *
- * @param origins The origin of each child, in the order of the child slots
+ * @param origins The origin of each child made, in the order of their slots
  */
 void GParentChildAlgorithm::fillChildren_(const std::vector<Origin> &origins) {
-    const std::size_t n_parents = this->settings().n_parents;
+    const std::size_t first = this->firstMadeChild_();
     tp_ptr_->for_each_or_rethrow(std::span<const Origin>(origins), [&](const Origin &origin) {
-        const auto child_idx = n_parents + static_cast<std::size_t>(&origin - origins.data());
+        const auto child_idx = first + static_cast<std::size_t>(&origin - origins.data());
         std::unique_ptr<Genome::GGenome> &child = population()[child_idx];
         child->load(population()[origin.parent]);
         auto &traits = child->template personalityTraits<GParentChildPersonalityTraits>();
@@ -288,7 +299,7 @@ void GParentChildAlgorithm::adaptChildren_() {
  * @return true if it does
  */
 bool GParentChildAlgorithm::isRandomStartParent_(std::size_t position) const {
-    return this->inFirstIteration() && position >= n_given_ && position < this->nParents();
+    return this->inFirstIteration() && position >= this->nGiven_() && position < this->nParents();
 }
 
 /******************************************************************************/
@@ -464,10 +475,10 @@ void GParentChildAlgorithm::recombine() {
 /**
  * @brief Retrieves the adaption range in a given iteration and sorting scheme.
  *
- * @return A tuple holding the half-open [start, end) range of population positions to be adapted (children only)
+ * @return A tuple holding the half-open [start, end) range of population positions to be adapted (the children made from the parents only)
  */
 std::tuple<std::size_t, std::size_t> GParentChildAlgorithm::adaptionRange() const {
-    return std::tuple<std::size_t, std::size_t>{this->settings().n_parents, this->size()};
+    return std::tuple<std::size_t, std::size_t>{this->firstMadeChild_(), this->size()};
 }
 
 /******************************************************************************/
@@ -602,10 +613,11 @@ void GParentChildAlgorithm::adjustPopulation_() {
         "The population size is 0; it must be set (key population.size)"
     );
 
-    n_given_ = this->size();
+    this->leaveOutRepeatedGiven_(this->settings().n_parents);
 
-    // Fill up with random individuals; more than the population size are cut by the selection
-    if(this->size() < GOptimizationAlgorithmBase::configuredPopulationSize()) {
+    // Fill up with random individuals. Of more than fit a new run uses the first ones
+    if(this->size() < GOptimizationAlgorithmBase::configuredPopulationSize() ||
+       not this->resumedFromCheckpoint()) {
         this->resizePopulation_(
             GOptimizationAlgorithmBase::configuredPopulationSize(),
             SlotFill::RANDOM
@@ -736,7 +748,8 @@ bool GParentChildAlgorithm::populationGrowthDue_() const {
  * @brief The evaluations the next iteration requests (the look-ahead of the limit on evaluations):
  * the size of its evaluation range -- the whole population in the first iteration of a run, the
  * children and any parent not yet evaluated afterwards -- with the individuals a scheduled
- * population growth adds at the start of the iteration (cycleLogic_()). The count is exact, unless a
+ * population growth adds at the start of the iteration (cycleLogic_()). In the first iteration an
+ * individual that arrived evaluated is not counted. The count is exact, unless a
  * child no adaption changed is not evaluated again (then it is an upper bound).
  *
  * @return The number of evaluations of the next iteration
@@ -747,7 +760,16 @@ std::optional<std::uint64_t> GParentChildAlgorithm::nextIterationEvaluations_() 
         (this->afterFirstIteration() && this->populationGrowthDue_())
             ? this->configuredPopulationSize() + this->settings().growth_rate // grown to this size
             : end;
-    return static_cast<std::uint64_t>(next_end - start);
+    auto const n = static_cast<std::uint64_t>(next_end - start);
+    if(this->afterFirstIteration()) {
+        return n;
+    }
+    // The start parents and the given children keep the result they arrived with
+    auto const n_evaluated = std::ranges::count_if(
+        population() | std::views::take(this->firstMadeChild_()),
+        [](auto const &p) { return not p->is_due_for_processing(); }
+    );
+    return n - static_cast<std::uint64_t>(n_evaluated);
 }
 
 /******************************************************************************/

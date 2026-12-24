@@ -33,6 +33,7 @@ SET ( ${EXECUTABLENAME}_SRCS
 	GenevaStandardTests.cpp
 	GAlgorithmContractTests.cpp
 	GSearchDirectionTests.cpp
+	GStartIndividualsTests.cpp
 	GAlgorithmStressTests.cpp
 	GMetaStressTests.cpp
 	GAlgorithmSettingsTests.cpp

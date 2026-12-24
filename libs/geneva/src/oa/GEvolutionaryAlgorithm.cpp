@@ -389,9 +389,7 @@ void GType::populationSanityChecks_() const {
 void GType::evaluatePopulation_() {
     const auto [first, last] = getEvaluationRange_();
 
-    // The population may be larger than its size: the first iteration of a later algorithm of a
-    // GOptimizer chain holds every individual the one before handed over, and selectBest_() reduces
-    // it.
+    // The population may be larger than its size: late returns join it, and selectBest_() reduces it
     checkThat(
         this->size() >= this->configuredPopulationSize(),
         "population size ",

@@ -554,6 +554,7 @@ std::uint32_t GOptimizer::prepareInitialPopulation() {
         seeds_.insert(seeds_.begin(), std::move(start));
     }
     else {
+        this->warnOfUnusedSeeds_();
         this->fillPopulationFromContentCreator();
     }
     this->checkIndividualRegistered();
@@ -621,6 +622,26 @@ void GOptimizer::validateCheckpointFitsFirstAlgorithm() const {
             << "); resume it with the algorithm that wrote it." << '\n'
         );
     }
+}
+
+/******************************************************************************/
+/**
+ * @brief Warns if the first algorithm starts from fewer individuals than were given with push_back() or
+ * read from a file. Those of a content creator, which come later, and those an algorithm of a chain hands
+ * on are as many as the algorithm before them made; that some of them are left out is normal.
+ */
+void GOptimizer::warnOfUnusedSeeds_() const {
+    auto const used = algorithms_cnt_.at(0)->startIndividualsUsed();
+    if(seeds_.size() <= used.n) {
+        return;
+    }
+    GEM_LOGGER << seeds_.size() << " start individuals were given, but the algorithm "
+               << algorithms_cnt_.at(0)->algorithmMnemonic() << " starts from " << used.n
+               << (used.setting.empty() ? "" : " (setting " + used.setting + ")") << ": "
+               << (used.n == 1 ? "the first is used"
+                               : "the first " + std::to_string(used.n) + " are used")
+               << ", the others are not evaluated." << '\n'
+               << GEM_WARNING;
 }
 
 /******************************************************************************/

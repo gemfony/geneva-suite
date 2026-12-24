@@ -193,7 +193,7 @@ struct GStandardPSO2011Settings : GOptimizationAlgorithmSettings {
  * part of the checkpoint).
  *
  * @par Where Geneva departs from the specification, and why
- * - Particle 0 keeps the registered start individual instead of a random position, so that a user's
+ * - The first particles keep the individuals the run was given instead of a random position, so that a user's
  *   start point is part of the swarm, as in Geneva's other algorithms.
  * - Confinement: the specification puts a particle that left the box on the box's wall and reverses
  *   and halves the velocity component. Geneva's swarm never queries or clamps bounds: a position that
@@ -333,6 +333,10 @@ private:
     void adjustPopulation_() override;
     /** @brief The nominal size of the population: the swarm size @return It */
     [[nodiscard]] std::size_t configuredPopulationSize_() const override;
+    /** @brief The start individuals a new run uses @return Their number and the key that sets it */
+    [[nodiscard]] GStartIndividualsUsed startIndividualsUsed_() const override {
+        return {.n = settings_.swarm_size, .setting = "swarm_size"};
+    }
 
     /***************************************************************************/
     // Algorithm-internal helpers

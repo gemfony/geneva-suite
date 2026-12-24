@@ -39,8 +39,8 @@
  *   1. It ends within CASE_LIMIT, without a crash and without an exception. It may end early
  *      (earlyEnd()) only if an evaluation failed: NaN and the best value possible (failed()).
  *   2. Every parameter value evaluate() reads is finite and within its bounds, and a fixed parameter
- *      keeps its value. The start individual (the first, if there are several) is evaluated, except by
- *      the parameter scan, whose points are those of its scan.
+ *      keeps its value. The start individuals are evaluated, as many as the algorithm uses
+ *      (startIndividualsUsed()), except by the parameter scan, whose points are those of its scan.
  *   3. The best individual reported was evaluated, with the fitness it reports, no evaluation gave a
  *      better one, and bestGlobalFitness() is its fitness; the same agreement holds for the best of the
  *      last iteration, except in the EA's Pareto modes. With two criteria and a Pareto mode, no
@@ -627,11 +627,15 @@ std::optional<Fs::path> finalCheckpoint() {
     return std::nullopt;
 }
 
-/** @brief Point 2, the start @param r A new run after its end */
-void checkStart(RunRecord &r) {
-    if(r.run.mnemonic != "ps" and r.evaluatesAll() and
-       not std::ranges::contains(r.evaluations, r.starts.at(0), &Evaluation::x)) {
-        r.failures.emplace_back("the start individual was not evaluated");
+/** @brief Point 2, the starts @param n_used How many the algorithm uses @param r Its new run */
+void checkStarts(std::size_t n_used, RunRecord &r) {
+    if(r.run.mnemonic == "ps" or not r.evaluatesAll()) {
+        return;
+    }
+    for(std::size_t k = 0; k < std::min(r.starts.size(), n_used); ++k) {
+        if(not std::ranges::contains(r.evaluations, r.starts[k], &Evaluation::x)) {
+            r.failures.push_back(std::format("start individual {} was not evaluated", k));
+        }
     }
 }
 
@@ -705,8 +709,9 @@ std::vector<std::string> failuresOf(StressRun const &run, StressProblem const &p
         return {std::string("the problem was refused: ") + e.what()};
     }
     Fs::remove_all("checkpoints");
+    std::size_t const n_starts_used = algorithm->startIndividualsUsed().n; // it may grow
     runAndCheck(*algorithm, 0, {}, *recorder, r);
-    checkStart(r);
+    checkStarts(n_starts_used, r);
     if(auto const file = finalCheckpoint(); file and r.failures.empty()) {
         checkFinished(*file, *recorder, r);
     }

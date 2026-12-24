@@ -1684,6 +1684,16 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **sep-CMA-ES evaluates its start individual** (behaviour change): in the first iteration, beside the `lambda`
   offspring, as the other algorithms do. It counts for the best individuals, `quality_threshold` and
   `max_evaluations`, and takes no part in the update of the distribution.
+- **Every start individual that fits is evaluated** (behaviour change): `ea`, `spso2011`, `acor` and `gsa` drew
+  or recombined all slots but those of the start parents, or but the first, before the first evaluation, so that
+  start individuals given with `push_back()`, by a content creator or by the algorithm before in a chain
+  were lost. They now take part in the first iteration unchanged, as many as the population holds; one that
+  repeats another is used once. *What it means*: with a content creator that spreads its individuals the
+  first iteration of `ea` is a sample of them instead of steps around the first two, a wider start and one
+  generation of refinement less. Nothing changes if it makes the same individual every time. The same holds for
+  the sub-runs of the in-process meta-optimizer, whose results shift if its individuals start at random.
+  Algorithms that search from points (`cgd`, `nm`, `sepcma`) take as many as their settings say
+  (`startIndividualsUsed()`); `GOptimizer` warns if more were given.
 - **The parameter-error estimate is an algorithm of its own: `errors` (`GErrorEstimation`).** It
   searches nothing: it takes the best individual of the algorithm before it in a chain (or of the
   start population), measures the curvature there through the process's consumer and gives the

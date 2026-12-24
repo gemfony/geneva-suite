@@ -214,6 +214,15 @@ struct GEvolutionaryAlgorithmSettings : GParentChildSettings {
  * of GSepCmaEvolutionStrategy, so every Pareto-capable algorithm in Geneva shares one dominance test and
  * one ranking.
  *
+ * @par The start individuals
+ * As many of the individuals a new run is given as the population holds are evaluated in its first
+ * iteration as they are (one that arrives evaluated keeps its result). The first \c n_parents are the
+ * start parents, the others children: they are neither recombined nor adapted, and take part in the
+ * first selection. The slots behind them hold children of the start parents. One behind the start parents
+ * that repeats the parameter values of one before it is not used. If a content creator fills the
+ * whole population with different individuals, the first iteration thus evaluates them and nothing else;
+ * if it makes the same one every time, the first iteration takes steps around it.
+ *
  * @par The archives of the bests in the Pareto modes
  * The iteration archive (getBestIterationIndividuals()) holds the current Pareto front of the
  * population. The global archive (getBestGlobalIndividuals()) holds the non-dominated individuals of

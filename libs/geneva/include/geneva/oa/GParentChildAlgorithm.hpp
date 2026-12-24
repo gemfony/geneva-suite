@@ -447,11 +447,16 @@ private:
     /***************************************************************************/
     // Virtual or overridden private functions
 
+    /** @brief As many as the population holds @return They, and the key of its size */
+    [[nodiscard]] GStartIndividualsUsed startIndividualsUsed_() const override {
+        return {.n = this->configuredPopulationSize(), .setting = "population.size"};
+    }
     /**
-     * @brief transient: the individuals the population held before adjustPopulation_() filled it up;
-     * they stand first until the first selection. Read in the first iteration only
+     * @brief The first child that is made from the parents: the one behind the parents, in the first
+     * iteration the one behind the individuals given, which are evaluated as they are
+     * @return Its position (the size of the population if there is none)
      */
-    std::size_t n_given_ = 0;
+    [[nodiscard]] std::size_t firstMadeChild_() const;
 
     /** @brief Emits a name for this class / object */
     std::string name_() const override;

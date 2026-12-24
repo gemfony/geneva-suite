@@ -131,8 +131,10 @@ public:
     /**
      * @brief Adds a seed: an individual that stands first and unchanged in the start population
      * of the run (registerContentCreator() says how the rest is filled). The individual is shared,
-     * not copied; a null pointer is refused. A seed that is due is evaluated in the first
-     * iteration; one evaluated with process() (or process(results), with its known raw results)
+     * not copied; a null pointer is refused. An algorithm with a population evaluates as many seeds as it
+     * holds, one that searches from points as many as it has points (its
+     * startIndividualsUsed()); a warning says how many of more are used. A seed that is due is evaluated
+     * in the first iteration; one evaluated with process() (or process(results), with its known raw results)
      * keeps its result and is not evaluated again. One marked processed with results that have not
      * been through the evaluation policy (markAsProcessedWith()) is refused when the run starts.
      * @param seed The individual
@@ -321,6 +323,8 @@ private:
      * if neither seeds nor a content creator are available.
      */
     void fillPopulationFromContentCreator();
+    /** @brief Warns of start individuals the first algorithm does not use */
+    void warnOfUnusedSeeds_() const;
     /** @brief Throws if the class of the first individual is not registered for checkpoints and the network. */
     void checkIndividualRegistered() const;
     /** @brief Throws if the first individual has no parameters: there is nothing to optimize */
