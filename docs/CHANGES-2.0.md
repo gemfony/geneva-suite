@@ -1694,6 +1694,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   the sub-runs of the in-process meta-optimizer, whose results shift if its individuals start at random.
   Algorithms that search from points (`cgd`, `nm`, `sepcma`) take as many as their settings say
   (`startIndividualsUsed()`); `GOptimizer` warns if more were given.
+- **The Pareto modes of `ea` report the best fitness of the front they archive** (behaviour change):
+  `bestIterationFitness()` was that of the best parent, while `getBestIterationIndividual()` comes from the front of
+  the whole population. Both are the best of the front by the first criterion now. The stall counter, which
+  follows this fitness, may run a little differently.
 - **The parameter-error estimate is an algorithm of its own: `errors` (`GErrorEstimation`).** It
   searches nothing: it takes the best individual of the algorithm before it in a chain (or of the
   start population), measures the curvature there through the process's consumer and gives the

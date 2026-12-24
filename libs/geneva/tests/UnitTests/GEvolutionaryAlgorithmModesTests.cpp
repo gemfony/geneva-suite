@@ -772,14 +772,13 @@ TEST_CASE(
     "the best known fitness of a complete Pareto run is the best reported",
     "[ea][oa][pareto]"
 ) {
-    // It is the best, by the first criterion, of what the iterations reported: the fitness of the
-    // individual at the head of each selection. The archive holds the front of the whole run, whose
-    // first entry is better by that criterion where a single parent is taken from the other end of
-    // the front; only a run that ended within an iteration takes its value from there.
+    // It is the best, by the first criterion, of what the iterations reported, and each reports the best of
+    // the front it archives. So it is the fitness of the first entry of an archive without a limit, which
+    // holds the front of the whole run, also where a single parent is taken from the other end of the
+    // front. A trim to a limit may remove that entry, but leaves none that is better.
     using OA::SortingMode;
     std::size_t const n_parents = GENERATE(1UZ, 4UZ);
     for(auto const mode : {SortingMode::MU_PLUS_NU_PARETO, SortingMode::MU_COMMA_NU_PARETO}) {
-        std::size_t n_archive_better = 0;
         for(int run = 0; run < 20; ++run) {
             best_of_iteration.clear();
             OA::GEvolutionaryAlgorithm ea;
@@ -789,6 +788,7 @@ TEST_CASE(
             ea.settings().max_stall_iterations = 0;
             ea.settings().report_interval = 1;
             ea.settings().emit_termination_reason = false;
+            ea.settings().n_record_best_individuals = run % 2 == 0 ? 0 : 5;
             ea.settings().sorting_mode = mode;
             ea.registerMonitor(std::make_shared<GBestOfIterationMonitor>());
             ea.push_back(
@@ -801,12 +801,11 @@ TEST_CASE(
             REQUIRE(best_of_iteration.size() == 5);
             double const record = ea.bestGlobalFitness().raw;
             CHECK(record == std::ranges::min(best_of_iteration));
-            n_archive_better +=
-                ea.getBestGlobalIndividual<Genome::GGenome>()->rawFitness(0) < record ? 1 : 0;
+            CAPTURE(mode, n_parents, run);
+            double const archived = ea.getBestGlobalIndividual<Genome::GGenome>()->rawFitness(0);
+            CHECK(archived >= record);
+            CHECK((archived == record or ea.settings().n_record_best_individuals != 0));
         }
-        CAPTURE(mode, n_parents, n_archive_better);
-        // The case the test is about was met in at least one of the runs
-        CHECK((n_parents > 1 or n_archive_better > 0));
     }
 }
 
@@ -1758,4 +1757,29 @@ TEST_CASE(
     }
     CHECK(kept > 0);
     CHECK(kept < N_RUNS);
+}
+
+TEST_CASE("the Pareto modes report the best fitness of the front they archive", "[ea][oa]") {
+    // From the minimum every child is worse. Under comma selection the parent is discarded in the second
+    // iteration, but it still stands in the population, whose front the archive of the iteration takes.
+    // Guards against a best fitness that is another than that of the best individual.
+    using enum OA::SortingMode;
+    for(auto const mode : {MU_PLUS_NU_PARETO, MU_COMMA_NU_PARETO}) {
+        for(std::uint32_t const iterations : {1U, 2U, 3U, 5U}) {
+            CAPTURE(mode, iterations);
+            OA::GEvolutionaryAlgorithm ea;
+            ea.settings().sorting_mode = mode;
+            ea.settings().n_parents = 1;
+            ea.settings().population_size = 4;
+            ea.settings().max_iterations = iterations;
+            ea.settings().max_stall_iterations = 0;
+            ea.settings().report_interval = 0;
+            ea.push_back(std::make_unique<GStartsAtMinimum>());
+            ea.optimize();
+            CHECK(
+                ea.getBestIterationIndividual<GStartsAtMinimum>()->rawFitness(0) ==
+                ea.bestIterationFitness().raw
+            );
+        }
+    }
 }

@@ -43,7 +43,7 @@
  *      (startIndividualsUsed()), except by the parameter scan, whose points are those of its scan.
  *   3. The best individual reported was evaluated, with the fitness it reports, no evaluation gave a
  *      better one, and bestGlobalFitness() is its fitness; the same agreement holds for the best of the
- *      last iteration, except in the EA's Pareto modes. With two criteria and a Pareto mode, no
+ *      last iteration. With two criteria and a Pareto mode, no
  *      evaluation dominates a member of an archive without a limit; one with a limit forgets. The error
  *      estimation hands on the best it was given, and its probes are not among the bests (its class
  *      documentation): of it the best is only asked not to be worse than the start. A run whose
@@ -579,11 +579,8 @@ void runAndCheck(
     }
     if(r.failures.empty()) {
         checkBest(algorithm, r);
-        // An iteration that broke off leaves no bests of its own, nor does a resumed run at its limit. In
-        // the EA's Pareto modes the archive of the iteration is, as documented, the front of the whole
-        // population, in which discarded parents may still stand.
-        bool const front = r.run.mnemonic == "ea" and r.run.settings.contains("PARETO");
-        if(not front and not algorithm.earlyEnd() and algorithm.iteration() > offset) {
+        // An iteration that broke off leaves no bests of its own, nor does a resumed run at its limit
+        if(not algorithm.earlyEnd() and algorithm.iteration() > offset) {
             checkIterationBest(algorithm, r);
         }
     }

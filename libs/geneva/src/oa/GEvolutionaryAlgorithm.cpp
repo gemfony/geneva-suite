@@ -885,18 +885,21 @@ Fitness GType::cycleLogic_() {
 
 /******************************************************************************/
 /**
- * How many individuals, from the first on, stand for what an iteration evaluated or kept (single
- * criterion). After the selection the best of it is always a parent, with one exception: the first
- * iteration of a run evaluates the start parents too, and under METROPOLIS_SINGLE a worse child may replace
- * them. In a later iteration a replaced parent is neither evaluated nor kept, and it is in the global
- * archive already.
+ * How many individuals, from the first on, stand for an iteration: the best fitness it reports is theirs.
+ * In the Pareto modes it is the whole population, whose front the archives take; the best by the first
+ * criterion is on that front. With a single criterion the best that an iteration evaluated or kept is
+ * always a parent after the selection, with one exception: the first iteration of a run evaluates the start
+ * parents too, and under METROPOLIS_SINGLE a worse child may replace them. In a later iteration a replaced
+ * parent is neither evaluated nor kept, and it is in the global archive already.
  *
- * @return The number of parents, or the size of the population in that first iteration
+ * @return The number of parents, or the size of the population
  */
 std::size_t GType::nReported_() const {
-    return settings_.sorting_mode == SortingMode::METROPOLIS_SINGLE && this->inFirstIteration()
-             ? this->size()
-             : this->nParents();
+    using enum SortingMode;
+    auto const mode = settings_.sorting_mode;
+    bool const whole = mode == MU_PLUS_NU_PARETO || mode == MU_COMMA_NU_PARETO ||
+                       (mode == METROPOLIS_SINGLE && this->inFirstIteration());
+    return whole ? this->size() : this->nParents();
 }
 
 /******************************************************************************/
