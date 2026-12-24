@@ -180,6 +180,11 @@ struct GSepCmaEvolutionStrategySettings : GOptimizationAlgorithmSettings {
  * \approx\sqrt{n}\,\bigl(1-\tfrac{1}{4n}+\tfrac{1}{21n^{2}}\bigr)\f$ and \f$\mathbf{C}^{-1/2}\f$ is
  * element-wise on the diagonal.
  *
+ * Once \f$\sigma\f$ is so small that every sample equals the mean in the precision of the parameters,
+ * all steps are 0: \f$\sigma\f$ and the variances go on shrinking, the search stands still, and the run
+ * ends by its halt criteria. A parameter without bounds that starts so far from its init range that a
+ * step of that width is lost in the rounding of its value stays where it is.
+ *
  * @par Covariance update (rank-1 + optional rank-\f$\mu\f$, diagonal)
  * With the Heaviside stall switch \f$h_{\sigma}\f$ on \f$\lVert\mathbf{p}_{\sigma}\rVert\f$,
  * \f[
@@ -355,13 +360,6 @@ private:
     std::vector<std::size_t> rankPopulationPareto() const;
     /** @brief Performs the mean / sigma / C / path updates from the ranked offspring */
     void updateDistribution(const std::vector<std::size_t> &ranked);
-    /**
-     * @brief Raises sigma where no coordinate of a sample could differ from the mean any more, by the
-     * precision of its type at the mean: all samples would be one point, and the rounding of
-     * their mean, divided by a sigma that goes on shrinking, would make the variances grow without
-     * bound. A run whose samples still differ is left as it is.
-     */
-    void keepStepResolvable_();
 
     /***************************************************************************/
     // User-facing strategy parameters (configured by the user / factory)
