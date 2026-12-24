@@ -34,7 +34,8 @@
  * not reach again on a function with noise, and those of an iteration that breaks off. The archive, the
  * best known fitness, a checkpoint and the quality threshold agree on it, no point takes two places in
  * the archive, and the path of the descent is the recorded one. A red means that a run loses the best
- * point it evaluated, or that the bookkeeping changes the descent.
+ * point it evaluated, or that the bookkeeping changes the descent. The last cases ask the same of the
+ * trials of Nelder-Mead, which count in the iteration they are evaluated in.
  */
 
 #include <catch2/catch_test_macros.hpp>
@@ -60,6 +61,7 @@
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GMonitorBase.hpp"
+#include "geneva/oa/GNelderMead.hpp"
 
 using namespace Gem::Geneva;
 
@@ -180,13 +182,10 @@ auto everyDescent() {
 }
 
 /**
- * @brief A descent that is ready to run, with the counts of the function at zero
- * @param descent The rule and the kind of difference @param iterations The iterations at most
+ * @brief Sets the counts of the function to zero
  * @param with_noise Whether the function carries noise
- * @return The algorithm
  */
-std::unique_ptr<OA::GConjugateGradientDescent>
-descentOf(Descent const &descent, std::uint32_t iterations, bool with_noise) {
+void resetCounts(bool with_noise) {
     noisy = with_noise;
     fail_from = 0;
     n_evaluated = 0;
@@ -194,6 +193,17 @@ descentOf(Descent const &descent, std::uint32_t iterations, bool with_noise) {
     best_evaluated = WORST;
     times.clear();
     known_bests.clear();
+}
+
+/**
+ * @brief A descent that is ready to run, with the counts of the function at zero
+ * @param descent The rule and the kind of difference @param iterations The iterations at most
+ * @param with_noise Whether the function carries noise
+ * @return The algorithm
+ */
+std::unique_ptr<OA::GConjugateGradientDescent>
+descentOf(Descent const &descent, std::uint32_t iterations, bool with_noise) {
+    resetCounts(with_noise);
     auto cgd = std::make_unique<OA::GConjugateGradientDescent>();
     cgd->settings().gradient_method = descent.method;
     cgd->settings().central_differences = descent.central;
@@ -203,6 +213,22 @@ descentOf(Descent const &descent, std::uint32_t iterations, bool with_noise) {
     cgd->registerMonitor(std::make_shared<GBestsRecorder>());
     cgd->push_back(std::make_unique<GCountedFunction>());
     return cgd;
+}
+
+/**
+ * @brief A simplex that is ready to run, with the counts of the function at zero
+ * @param iterations The iterations at most @param with_noise Whether the function carries noise
+ * @return The algorithm
+ */
+std::unique_ptr<OA::GNelderMead> simplexOf(std::uint32_t iterations, bool with_noise) {
+    resetCounts(with_noise);
+    auto nm = std::make_unique<OA::GNelderMead>();
+    nm->settings().max_iterations = iterations;
+    nm->settings().max_stall_iterations = 0;
+    nm->settings().report_interval = 1;
+    nm->registerMonitor(std::make_shared<GBestsRecorder>());
+    nm->push_back(std::make_unique<GCountedFunction>());
+    return nm;
 }
 
 } // namespace
@@ -345,4 +371,34 @@ TEST_CASE("what counts for the best does not change the path of CGD", "[oa][cgd]
         // Rounding may differ between compilers and processors
         CHECK(std::abs(coordinate_sum - recorded.sum) < 1e-5);
     }
+}
+
+TEST_CASE("a trial of Nelder-Mead counts in its own iteration", "[oa][nm][trials]") {
+    constexpr std::uint32_t ITERATIONS = 20;
+    simplexOf(ITERATIONS, false)->optimize();
+    REQUIRE(known_bests.size() == ITERATIONS);
+    for(auto const &[archive, record] : known_bests) {
+        CHECK(archive == record);
+    }
+    // The threshold set to the best of an iteration ends the run in that iteration
+    auto const bests = known_bests;
+    for(std::uint32_t i = 1; i < ITERATIONS; ++i) {
+        double const reached = bests[i][0]; // by the archive, which holds every trial
+        if(reached == bests[i - 1][0]) {
+            continue; // no better trial in this iteration
+        }
+        CAPTURE(i, reached);
+        auto const nm = simplexOf(ITERATIONS + 5, false);
+        nm->settings().quality_threshold = reached;
+        nm->optimize();
+        CHECK(nm->iteration() == i + 1);
+    }
+}
+
+TEST_CASE("what counts for the best does not move the simplex of Nelder-Mead", "[oa][nm][trials]") {
+    // As for the descent: the evaluations of 30 iterations without restarts and the weighted sum of
+    // the coordinates, recorded with a simplex that counted its vertices only
+    simplexOf(30, false)->optimize();
+    CHECK(n_evaluated == 124);
+    CHECK(std::abs(coordinate_sum - 104.080423891) < 1e-5);
 }

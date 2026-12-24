@@ -1092,13 +1092,6 @@ TEST_CASE(
         GFIFailingSphere::plan(0, 0, GFIFailingSphere::Failure::EXCEPTION);
         for(std::uint32_t iterations = 1; iterations <= 6; ++iterations) {
             CAPTURE(iterations);
-            // Left out: Nelder-Mead reports the best vertex of an iteration, and a trial becomes one
-            // in the next iteration at the earliest, so that the archive can be ahead after a
-            // complete run. Counting its trials would move its restarts (restart_threshold reads the
-            // stall counter); once it counts them, this condition goes and the check applies.
-            if(name == "nm") {
-                break;
-            }
             auto const complete = shortRun(name, iterations);
             complete->optimize();
             check(*complete);
