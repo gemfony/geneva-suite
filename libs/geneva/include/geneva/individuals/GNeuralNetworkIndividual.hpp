@@ -229,14 +229,17 @@ public:
     void loadFromDisk(const std::string &network_data_file);
 
     /**
-     * @brief Adds a new training set to the collection. Requires the network architecture to be defined already.
+     * @brief Adds a new training set to the collection, which owns it. Requires the network architecture to be defined already.
      */
-    void addTrainingSet(std::shared_ptr<TrainingSet> t_s, const std::size_t &pos);
+    void addTrainingSet(std::unique_ptr<TrainingSet> t_s, const std::size_t &pos);
     /**
-     * @brief Retrieves the training set at a given position.
+     * @brief The training set at a given position (nullptr for a slot nobody filled).
      */
-    [[nodiscard]] std::optional<std::shared_ptr<TrainingSet>>
-    trainingSet(const std::size_t &pos) const;
+    [[nodiscard]] const TrainingSet *trainingSet(const std::size_t &pos) const;
+    /**
+     * @brief The number of training-set slots, filled or not.
+     */
+    [[nodiscard]] std::size_t nTrainingSets() const noexcept;
 
     /**
      * @brief Retrieves the number of input nodes of this network.
@@ -283,11 +286,11 @@ private:
     /**
      * @brief Deep-copies the training sets of another GNetworkData object (empty slots stay empty).
      */
-    static std::vector<std::shared_ptr<TrainingSet>> deepCopyOfTrainingSets(const GNetworkData &cp);
+    static std::vector<std::unique_ptr<TrainingSet>> deepCopyOfTrainingSets(const GNetworkData &cp);
 
     /***************************************************************************/
     /** @brief Holds the individual data items */
-    std::vector<std::shared_ptr<TrainingSet>> data_;
+    std::vector<std::unique_ptr<TrainingSet>> data_;
 
     /** @brief Holds the initialization range in each direction */
     std::vector<std::tuple<double, double>> init_range_;
@@ -349,7 +352,8 @@ using Gem::Common::operator>>;
 // individual instead would break distributed runs or send the whole data set with every individual.
 using GDatStore = Gem::Common::GSingletonT<Gem::Geneva::Individuals::GNetworkData>;
 /**
- * @brief Accessor for the global training-data singleton.
+ * @brief Accessor for the global training-data singleton. Every individual of the process reads it
+ * while it is evaluated, without a lock: change the data before a run only.
  * @return A shared pointer to the global training-data singleton
  */
 [[nodiscard]] inline std::shared_ptr<GDatStore::STYPE> nnTrainingDataStore() {
@@ -459,9 +463,9 @@ inline std::shared_ptr<GNetworkData> createNetworkData(
     const std::size_t n_input_nodes = architecture.front();
     const std::size_t n_output_nodes = architecture.back();
     for(std::size_t dat_counter = 0; dat_counter < n_data_sets; dat_counter++) {
-        auto const t_s = std::make_shared<TrainingSet>(n_input_nodes, n_output_nodes);
+        auto t_s = std::make_unique<TrainingSet>(n_input_nodes, n_output_nodes);
         fill_set(gr_l, *t_s);
-        n_d->addTrainingSet(t_s, dat_counter);
+        n_d->addTrainingSet(std::move(t_s), dat_counter);
     }
 
     // Make the range of the input data known to the data object
@@ -979,7 +983,7 @@ private:
     // Local variables
     TransferFunction t_f_; ///< The transfer function to be used for the training
     /// transient: the training data, shared from the process-wide store (nnTrainingDataStore())
-    std::shared_ptr<GNetworkData> n_d_;
+    std::shared_ptr<const GNetworkData> n_d_;
 };
 
 /******************************************************************************/

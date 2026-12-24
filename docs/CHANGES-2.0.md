@@ -2447,6 +2447,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `recorder().addSink(name, std::make_shared<S>())` | `recorder().addSink(name, std::make_unique<S>())` |
   | `factory.registerMonitor(std::shared_ptr<GMonitorBase>)` of an algorithm factory: every algorithm got this object, but an algorithm with a settings file of its own (`-a "ea(settings=x.json)"`) a copy, so that yours saw nothing of the run | `factory.registerMonitor(const GMonitorBase &)`: every algorithm gets a clone. To read a monitor after the run, register it with GOptimizer or with the algorithm |
   | `GBatchConsumerT<Item, double>(std::make_shared<Marshaller>(), ...)` | `GBatchConsumerT<Item, double>(std::make_unique<Marshaller>(), ...)`: a consumer owns its marshaller |
+  | `GNetworkData::addTrainingSet(std::shared_ptr<TrainingSet>, pos)` | `addTrainingSet(std::unique_ptr<TrainingSet>, pos)` |
+  | `GNetworkData::trainingSet(pos)` returned `std::optional<std::shared_ptr<TrainingSet>>`, empty past the end | `const TrainingSet *`, `nullptr` for a slot nobody filled; `nTrainingSets()` is their number, a position past it is refused |
 - **First contact: a problem's name is written once** (source-breaking where a name below is gone):
 
   | Before | Now |
