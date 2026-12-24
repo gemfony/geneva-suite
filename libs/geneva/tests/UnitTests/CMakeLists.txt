@@ -33,6 +33,7 @@ SET ( ${EXECUTABLENAME}_SRCS
 	GenevaStandardTests.cpp
 	GAlgorithmContractTests.cpp
 	GAlgorithmStressTests.cpp
+	GMetaStressTests.cpp
 	GAlgorithmSettingsTests.cpp
 	GLineSearchTests.cpp
 	GDescentBoundsTests.cpp
@@ -216,6 +217,7 @@ ENDFUNCTION()
 #   [contract]              the contract every registered algorithm meets       ~1 s      M
 #   [hard-random-1] to -3   every algorithm on hard problems drawn at random    ~9 s each M
 #   [hard-limits]           every algorithm with the limits of the types        ~5 s      M
+#   [hard-meta]             the in-process meta-optimization on hard problems   ~1 s      M
 #   [oa][ea]~<the above>    the algorithm-level cases of the evolutionary       ~5 s      M
 #                           algorithm
 #   [oa]~<the above>        the other algorithm-level cases                     ~6 s      M
@@ -230,7 +232,7 @@ ENDFUNCTION()
 # GenevaStandardTests-shard-completeness proves it on every run (see CheckShardCompleteness.cmake).
 #
 SET(_xl "~[highdim10k]~[highdim]~[gsa]")
-SET(_hard "~[hard-random-1]~[hard-random-2]~[hard-random-3]~[hard-limits]")
+SET(_hard "~[hard-random-1]~[hard-random-2]~[hard-random-3]~[hard-limits]~[hard-meta]")
 SET(GENEVA_STANDARD_TEST_SHARDS
 	"ea-highdim10k"  XL "[highdim10k]"
 	"ea-highdim"     XL "[highdim]"
@@ -241,6 +243,7 @@ SET(GENEVA_STANDARD_TEST_SHARDS
 	"hard-random-2"  M  "[hard-random-2]"
 	"hard-random-3"  M  "[hard-random-3]"
 	"hard-limits"    M  "[hard-limits]"
+	"hard-meta"      M  "[hard-meta]"
 	"oa-ea"          M  "[oa][ea]${_xl}~[net]~[contract]${_hard}"
 	"oa"             M  "[oa]~[ea]${_xl}~[net]~[contract]${_hard}"
 	"pareto"         M  "[pareto]~[oa]${_xl}~[net]~[contract]${_hard}"
@@ -276,7 +279,7 @@ FOREACH(_stop_case IN ITEMS meta-stop-in-process meta-stop-meta-ea meta-stop-pro
 ENDFOREACH()
 
 # The hard problems of the shards hard-..., many times as many of them, for a time before a release
-FOREACH(_hard_part IN ITEMS random-1 random-2 random-3)
+FOREACH(_hard_part IN ITEMS random-1 random-2 random-3 meta)
 	ADD_TEST(NAME ${EXECUTABLENAME}-hard-${_hard_part}-long COMMAND ${EXECUTABLENAME} "[hard-${_hard_part}]")
 	SET_TESTS_PROPERTIES(${EXECUTABLENAME}-hard-${_hard_part}-long PROPERTIES LABELS "geneva"
 		ENVIRONMENT "G_STRESS_RUNS=3000")

@@ -226,7 +226,10 @@ struct GMetaOptimizerSettings {
  * as a program of its own would spend nearly all the time on process starts. For a problem whose
  * sub-runs take seconds or more, GMetaOptimizerProgramIndividual runs the finished program with
  * generated configuration files instead, and reaches every setting of it. A sub-run that a stop
- * request cut short is not scored: the evaluation ends with an error (throwSubRunInterrupted()).
+ * request cut short is not scored: the evaluation ends with an error (throwSubRunInterrupted()). Nor
+ * is one that ended early, since evaluations failed, where the target counts solver calls: it made few
+ * of them because it failed. For the target BEST_FITNESS it counts with the best it found. The best fitness
+ * of a sub-individual that is maximized enters negated, since the meta-fitness is minimized.
  * Its factory is Genome::GIndividualFactoryT; the sub-individuals come from the factory of
  * @p ind_type, which reads sub_individual_config.
  *
@@ -476,7 +479,8 @@ private:
     struct SubRunMeasurements {
         std::vector<double> solver_calls;
         std::vector<double> iterations;
-        std::vector<double> best_evaluations;
+        std::vector<double> best_evaluations; ///< Negated if the sub-individuals are maximized
+        bool maximized = false;               ///< Whether the sub-individuals are maximized
     };
 
     /**
@@ -529,11 +533,22 @@ private:
             OA::throwSubRunInterrupted("GMetaOptimizerIndividualT");
         }
 
+        if(auto const early = sub_ea->earlyEnd()) {
+            Gem::Common::checkThat(
+                MetaOptimizationTarget::BEST_FITNESS == meta_settings_.mo_target,
+                "GMetaOptimizerIndividualT: a sub-optimization ended early after ",
+                sub_ea->nEvaluations(),
+                " solver calls, which says nothing about the calls a complete one makes.\n",
+                *early
+            );
+        }
+
         auto const best_individual = sub_ea->getBestGlobalIndividual<Genome::GGenome>();
         measurements.solver_calls.push_back(static_cast<double>(sub_ea->nEvaluations()));
         measurements.iterations.push_back(static_cast<double>(sub_ea->iteration()));
         // The transformed fitness avoids MAX_DOUBLE
-        measurements.best_evaluations.push_back(best_individual->transformedFitness(0));
+        measurements.maximized = best_individual->settings().max_mode == MaxMode::MAXIMIZE;
+        measurements.best_evaluations.push_back(minOnlyTransformedFitness(*best_individual));
     }
 
     /**
@@ -557,15 +572,22 @@ private:
                 ? std::get<0>(sd)
                 : std::get<0>(best_mean);
 
+        // The best evaluation is printed as the sub-individual gives it
+        double const sign = measurements.maximized ? -1. : 1.;
         std::cout << '\n'
                   << std::get<0>(sd) << " +/- " << std::get<1>(sd) << " solver calls with " << '\n'
                   << std::get<0>(itmean) << " +/- " << std::get<1>(itmean) << " average iterations "
                   << '\n'
-                  << "and a best evaluation of " << std::get<0>(best_mean) << " +/- "
+                  << "and a best evaluation of " << sign * std::get<0>(best_mean) << " +/- "
                   << std::get<1>(best_mean) << '\n'
                   << "out of " << meta_settings_.n_runs_per_optimization << " consecutive runs"
                   << '\n'
-                  << "evaluate() will return the value " << evaluation << '\n'
+                  << "evaluate() will return the value " << evaluation
+                  << (measurements.maximized and
+                              MetaOptimizationTarget::MIN_SOLVER_CALLS != meta_settings_.mo_target
+                          ? " (the best evaluation negated: the sub-problem is maximized)"
+                          : "")
+                  << '\n'
                   << this->print(false) // without the fitness, which is not known yet
                   << '\n';
 

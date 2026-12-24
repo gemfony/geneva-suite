@@ -2562,7 +2562,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `GMetaOptimizerIndividual.json` (and `setIterationThreshold()` / `getIterationThreshold()`) is
   removed: the length of a sub-run is the sub-EA's `max_iterations` alone. The solver calls of a sub-run
   are those it made (behaviour change): the number was computed with one iteration too many, which made
-  configurations with many children look dearer than they are.
+  configurations with many children look dearer than they are. A sub-run that ended early, since evaluations
+  failed, gives its candidate an error where the target counts solver calls: its few calls made it the best. The
+  best fitness of a sub-individual that is maximized enters negated: the search went for the worst one.
 - **The meta-optimizer's process mode**: `GMetaOptimizerProgramIndividual` (object library of the
   same name; example meta-optimizer with `--tune_program`) runs a finished program per
   sub-optimization with configuration files generated from a tuning description, and reads the
