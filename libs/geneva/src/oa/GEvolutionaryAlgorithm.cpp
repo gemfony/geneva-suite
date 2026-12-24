@@ -310,15 +310,12 @@ void GType::updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_ind
     case SortingMode::MU_PLUS_NU_SINGLE:
     case SortingMode::MU_COMMA_NU_KEEP_BEST_SINGLE:
     case SortingMode::MU_COMMA_NU_SINGLE:
+    case SortingMode::METROPOLIS_SINGLE:
         best_individuals.addClone(
             population().begin(),
-            population().begin() + this->nParents(),
+            population().begin() + this->nReported_(),
             DO_NOT_REPLACE
         );
-        break;
-
-    case SortingMode::METROPOLIS_SINGLE: // a worse child may have replaced the best start parent
-        GOptimizationAlgorithmBase::updateGlobalBestsPQ_(best_individuals);
         break;
 
     case SortingMode::MU_PLUS_NU_PARETO:
@@ -365,7 +362,7 @@ void GType::updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_
     case SortingMode::MU_COMMA_NU_SINGLE:
     case SortingMode::METROPOLIS_SINGLE: {
         best_individuals
-            .addClone(population().begin(), population().begin() + this->nParents(), REPLACE);
+            .addClone(population().begin(), population().begin() + this->nReported_(), REPLACE);
     } break;
 
     case SortingMode::MU_PLUS_NU_PARETO:
@@ -878,15 +875,29 @@ void GType::sortMuCommaNuParetoMode() {
 
 /******************************************************************************/
 /**
- * One iteration, and the best fitness evaluated in it: under METROPOLIS_SINGLE that may be the fitness of
- * a start parent that a worse child replaced.
+ * One iteration, and the best fitness it evaluated or kept: that of the individuals the archives take.
  *
  * @return The best fitness of the iteration
  */
 Fitness GType::cycleLogic_() {
     Fitness const best_parent = GParentChildAlgorithm::cycleLogic_();
-    return settings_.sorting_mode == SortingMode::METROPOLIS_SINGLE ? bestFitness(population())
-                                                                    : best_parent;
+    return this->nReported_() > this->nParents() ? bestFitness(population()) : best_parent;
+}
+
+/******************************************************************************/
+/**
+ * How many individuals, from the first on, stand for what an iteration evaluated or kept (single
+ * criterion). After the selection the best of it is always a parent, with one exception: the first
+ * iteration of a run evaluates the start parents too, and under METROPOLIS_SINGLE a worse child may replace
+ * them. In a later iteration a replaced parent is neither evaluated nor kept, and it is in the global
+ * archive already.
+ *
+ * @return The number of parents, or the size of the population in that first iteration
+ */
+std::size_t GType::nReported_() const {
+    return settings_.sorting_mode == SortingMode::METROPOLIS_SINGLE && this->inFirstIteration()
+             ? this->size()
+             : this->nParents();
 }
 
 /******************************************************************************/

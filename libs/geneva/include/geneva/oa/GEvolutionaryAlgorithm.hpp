@@ -227,9 +227,10 @@ struct GEvolutionaryAlgorithmSettings : GParentChildSettings {
  * away are forgotten.
  *
  * In the single-criterion modes both archives take the parents of every iteration; at the end of a
- * run the global archive is offered the children of the last population as well. Under
- * \c METROPOLIS_SINGLE a worse child may replace the best parent, so there the global archive takes the
- * whole population of every iteration, the replaced parents included.
+ * run the global archive is offered the children of the last population as well. The best of an
+ * iteration is the best of what it evaluated or kept. The first iteration of a run evaluates the start
+ * parents as well, and under \c METROPOLIS_SINGLE a worse child may replace them: there both archives take
+ * the whole population. A parent replaced in a later iteration does not count for that iteration.
  *
  * @par Mutation and classic step-size self-adaption (σSA)
  * Each coordinate \f$x_j\f$ of a child is perturbed, with per-group probability \f$p_{\mathrm{ad}}\f$, by
@@ -460,11 +461,12 @@ protected:
     void initRunState_() override;
 
     /**
-     * @brief One iteration; the best fitness it reports is that of the best parent, under
-     * METROPOLIS_SINGLE that of the whole population, the replaced parents included
-     * @return The best fitness of the iteration
+     * @brief One iteration
+     * @return The best fitness it evaluated or kept
      */
     Fitness cycleLogic_() override;
+    /** @brief How many individuals, from the first on, stand for an iteration in the archives */
+    [[nodiscard]] std::size_t nReported_() const;
 
     /** @brief Recombination + (optionally) intermediate sigma-recombination of children. */
     void recombine() override;

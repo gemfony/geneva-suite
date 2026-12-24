@@ -1692,18 +1692,50 @@ protected:
 };
 } // namespace
 
+namespace {
+/**
+ * @brief Runs an EA of one parent and one child under METROPOLIS_SINGLE from the minimum
+ * @param temperature The start temperature @param iterations The iterations
+ * @return The EA after its run
+ */
+std::unique_ptr<OA::GEvolutionaryAlgorithm>
+metropolisFromMinimum(double temperature, std::uint32_t iterations) {
+    auto ea = std::make_unique<OA::GEvolutionaryAlgorithm>();
+    ea->settings().sorting_mode = OA::SortingMode::METROPOLIS_SINGLE;
+    ea->settings().metropolis_temperature = temperature;
+    ea->settings().n_parents = 1;
+    ea->settings().population_size = 2;
+    ea->settings().max_iterations = iterations;
+    ea->settings().report_interval = 0;
+    ea->push_back(std::make_unique<GStartsAtMinimum>());
+    ea->optimize();
+    return ea;
+}
+/// At this temperature every child replaces the parent, also a worse one
+constexpr double ACCEPTS_ALL = 1e100;
+} // namespace
+
 TEST_CASE("a start parent that METROPOLIS_SINGLE replaces stays among the bests", "[ea][oa]") {
-    // At this temperature every child replaces the only parent, also a worse one, in the iteration that
-    // evaluates the start. Guards against bests that are taken from the new parents alone.
-    OA::GEvolutionaryAlgorithm ea;
-    ea.settings().sorting_mode = OA::SortingMode::METROPOLIS_SINGLE;
-    ea.settings().metropolis_temperature = 1e100;
-    ea.settings().n_parents = 1;
-    ea.settings().population_size = 2;
-    ea.settings().max_iterations = 5;
-    ea.settings().report_interval = 0;
-    ea.push_back(std::make_unique<GStartsAtMinimum>());
-    ea.optimize();
-    CHECK(ea.getBestGlobalIndividual<GStartsAtMinimum>()->rawFitness(0) == 0.);
-    CHECK(ea.bestGlobalFitness().raw == 0.);
+    // It is replaced in the iteration that evaluates it. Guards against bests that are taken from the new
+    // parents alone.
+    auto const ea = metropolisFromMinimum(ACCEPTS_ALL, 5);
+    CHECK(ea->getBestGlobalIndividual<GStartsAtMinimum>()->rawFitness(0) == 0.);
+    CHECK(ea->bestGlobalFitness().raw == 0.);
+}
+
+TEST_CASE(
+    "the best of an iteration under METROPOLIS_SINGLE is one it evaluated or kept",
+    "[ea][oa]"
+) {
+    // The value and the individual are the same, in the first iteration the start that was replaced in it;
+    // later a replaced parent no longer counts, so that the values rise with an uphill search
+    for(std::uint32_t const iterations : {1U, 2U, 3U, 4U, 5U}) {
+        for(std::size_t run = 0; run < 5; ++run) {
+            CAPTURE(iterations, run);
+            auto const ea = metropolisFromMinimum(ACCEPTS_ALL, iterations);
+            double const best = ea->bestIterationFitness().raw;
+            CHECK(ea->getBestIterationIndividual<GStartsAtMinimum>()->rawFitness(0) == best);
+            CHECK((best == 0.) == (iterations == 1));
+        }
+    }
 }
