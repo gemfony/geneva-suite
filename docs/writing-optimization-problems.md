@@ -64,8 +64,12 @@ every call and throws a `GException` that names N and the number of values the g
 
 Where the objective has no value -- the root of a negative number, a division by zero, a simulation that
 did not converge -- `evaluate()` returns the worst case, `return {this->worstCase()};`, which the search
-simply avoids. A result of NaN is no value to compare and counts as a failed evaluation, as an exception
-does: the algorithm goes on without it where it can and ends early where it cannot.
+simply avoids (with several criteria once for each). An infinity on the worst side, `+infinity` when
+minimizing, does the same. Two kinds of results count as a failed evaluation, as an exception does: NaN,
+which is no value to compare, and the best value possible, when minimizing `-infinity` and the lowest
+double, when maximizing `+infinity` and the largest double. No other candidate could ever replace such a
+result, and it is mostly a mistake: the logarithm of 0, or an error code with the wrong sign. After a
+failed evaluation the algorithm goes on without the candidate where it can and ends early where it cannot.
 
 `evaluate()` is `const`: it reads the individual and cannot change its parameters, so a result is
 always stored with the parameters that produced it. Changing an individual during its processing is

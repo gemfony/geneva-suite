@@ -3979,8 +3979,8 @@ TEST_CASE("Nelder-Mead applies trials only to the vertex they were built for", "
 namespace {
 
 /**
- * @brief One double; the result is +infinity on [0.5, 5) and -infinity on (-5, -0.5], so that every
- * two individuals of one sign tie.
+ * @brief One double; the result is +infinity on [0.5, 5), minimized, and -infinity on (-5, -0.5],
+ * maximized: the infinity of the worst side, at which every two individuals tie.
  */
 class GInfiniteEnergy : public Genome::GGenomeT<GInfiniteEnergy> {
 public:
@@ -3994,6 +3994,7 @@ public:
         }
         else {
             b.add<double>(1, Genome::Bounds{-5., -0.5}).init(-3.);
+            this->settings().max_mode = Gem::Geneva::MaxMode::MAXIMIZE;
         }
         this->setGenome(b.build());
     }

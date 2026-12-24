@@ -268,6 +268,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - A parameter is **bounded** (`Genome::Bounds{lo, hi}`) or **unbounded**
   (`Genome::Unbounded{.init_range = {lo, hi}}`). A bounded value folds
   into `[lo, hi)` on every write; an out-of-range **external assignment throws**.
+- **The best value possible is an evaluation error, as NaN is** (behaviour change): `-infinity` and the
+  lowest double when minimizing, `+infinity` and the largest double when maximizing, for every criterion.
+  No other candidate could replace such a result, and it is mostly a mistake (the logarithm of 0, an error
+  code with the wrong sign). The worst side stays a result; `worstCase()` gives it.
 - **A value that a program writes into a genome is a finite number**: NaN or an infinity is refused by
   `init()` (when the genome is set), `initRange()`, `setParameterValues()` and `setFpParameterValues()`, also for a
   parameter without bounds.

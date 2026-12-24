@@ -1072,11 +1072,18 @@ public:
     void checkSettings() const {
         policy_->settings().check();
     }
-    /** @brief @return The worst-case evaluation value for the current direction */
+    /**
+     * @brief The worst value for the current direction. evaluate() returns it for each result where the
+     * objective has no value.
+     * @return The largest double when minimizing, the lowest when maximizing
+     */
     [[nodiscard]] virtual double worstCase() const {
         return policy_->worstCase();
     }
-    /** @brief @return The best-case evaluation value for the current direction */
+    /**
+     * @brief The best value for the current direction; as a result of evaluate() it is an evaluation error
+     * @return The lowest double when minimizing, the largest when maximizing
+     */
     [[nodiscard]] virtual double bestCase() const {
         return policy_->bestCase();
     }
@@ -1643,6 +1650,11 @@ protected:
      * supplied evaluation there instead, which likewise receives the individual read-only.
      * Implemented by every concrete individual (the value-bearing genome layer's problem
      * definition).
+     *
+     * Where the objective has no value, the hook returns worstCase() for each result. An exception, NaN,
+     * and the best value possible (when minimizing -infinity and the lowest double, when maximizing
+     * +infinity and the largest double), which no other candidate could ever replace, are evaluation
+     * errors: the individual gets no result.
      * @return The raw result vector
      */
     [[nodiscard]] virtual std::vector<double> evaluate() const = 0;
