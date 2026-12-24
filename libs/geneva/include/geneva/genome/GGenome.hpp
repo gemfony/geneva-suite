@@ -1058,7 +1058,11 @@ public:
 
     /**
      * @brief The settings of this candidate (GGenomeSettings, which says where they live); a change
-     * through this reference is checked when a run starts, or at once by checkSettings()
+     * through this reference is checked when a run starts, or at once by checkSettings().
+     *
+     * Change them before a run only: the individual shares them with its clones, and during a run
+     * other threads read them while they evaluate a clone, without a lock. This concerns a pre- or
+     * post-processor above all, which gets an individual it may change.
      * @return The settings
      */
     [[nodiscard]] GGenomeSettings &settings() {
@@ -1137,14 +1141,18 @@ public:
     /**
      * @brief Adds a constraint to the problem policy this individual shares with its population (the
      * 1:N feasibility rule); the constraint is cloned. Several constraints are combined by the setting
-     * constraint_combiner_policy (settings()).
+     * constraint_combiner_policy (settings()). Before a run only, as for a change of settings(): the
+     * clones that other threads evaluate meanwhile check the same constraints.
      * @param constraint The constraint to add (copied)
      */
     void addConstraint(const GConstraint &constraint) {
         policy_->addConstraint(constraint);
     }
 
-    /** @brief Removes every constraint of the problem policy this individual shares with its population */
+    /**
+     * @brief Removes every constraint of the problem policy this individual shares with its
+     * population; before a run only, as addConstraint()
+     */
     void clearConstraints() {
         policy_->clearConstraints();
     }
@@ -1638,7 +1646,10 @@ protected:
      * @c const: the evaluation reads the individual and cannot change it, so the parameters that
      * produced a result are the parameters it is stored with. Only the pre- and post-processor
      * change an individual during its processing. A cache or bookkeeping that is no part of the
-     * individual's identity may be declared @c mutable and written here. The single evaluation
+     * individual's identity may be declared @c mutable and written here. What an individual holds by
+     * @c std::shared_ptr it shares with its clones, which are evaluated at the same time in other
+     * threads: such an object is only read here, or guards itself. An evaluation that runs an
+     * algorithm of its own creates that algorithm here, in each call. The single evaluation
      * call site dispatches here for a locally-evaluated individual; process(evaluation) calls the
      * supplied evaluation there instead, which likewise receives the individual read-only.
      * Implemented by every concrete individual (the value-bearing genome layer's problem

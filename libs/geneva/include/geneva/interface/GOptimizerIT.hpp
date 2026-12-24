@@ -59,7 +59,8 @@ namespace Gem::Geneva::Interface {
  * derived classes through the private virtual hooks (the underscore-suffixed members).
  *
  * The accessors of the bests read the algorithm's archives without a lock: they are not called
- * concurrently with optimize() or with any other change of the algorithm. Pluggable monitors run
+ * concurrently with optimize() or with any other change of the algorithm. Every iteration changes the
+ * archives; with several evaluation criteria they are rebuilt and trimmed in each. Pluggable monitors run
  * in the thread of optimize(), between two updates of the archives, and may call them. What they
  * hand back is a copy, owned by the caller, which may then be used in any thread.
  *

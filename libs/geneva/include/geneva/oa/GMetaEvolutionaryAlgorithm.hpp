@@ -127,6 +127,12 @@ public:
  * orchestration pool and the work consumer are distinct pools, so an umbrella-individual blocking on its
  * sub-optimization's results (handled by the work consumer) never starves the pool it is running on.
  *
+ * @par An umbrella-individual of your own creates its sub-run in evaluate()
+ * What an individual holds by std::shared_ptr it shares with its clones, and the clones are evaluated
+ * at the same time. An inner algorithm (or a GOptimizer, a factory, a monitor of the sub-run) kept as
+ * such a member would run in several threads at once. So evaluate() creates them, in each call, as
+ * GMetaOptimizerIndividualT does; a member holds only what the evaluations read.
+ *
  * @par An interrupted meta-iteration is dropped
  * When a stop was requested (a batch system's warning, Gem::Common::stopRequested()) and an umbrella
  * of the iteration has no result -- its sub-run was cut short (throwSubRunInterrupted()) or not

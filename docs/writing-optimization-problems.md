@@ -78,6 +78,13 @@ them; a change through a `const_cast`, or through a span or reference fetched be
 kept, is not seen. A member that `evaluate()` must write although it is no part
 of the individual -- a cache, a counter, an open file handle -- is declared `mutable`.
 
+An individual that holds something by `std::shared_ptr` -- training data, a table, a file handle --
+shares it with its clones, and the clones are evaluated at the same time in other threads. Such an object
+is only read in `evaluate()`, or it guards itself. An evaluation that runs an algorithm of its own (a
+meta-optimization) creates that algorithm in `evaluate()`, in each call: as a member it would run in
+several threads at once. For the same reason `settings()` and `addConstraint()` of an individual are
+called before a run only: the rules they change are shared with the clones as well.
+
 ## 2. Build the genome STRUCTURE with `GGenomeBuilder`
 
 The builder defines parameters and their **structure only** (count, init value, bounds/range,

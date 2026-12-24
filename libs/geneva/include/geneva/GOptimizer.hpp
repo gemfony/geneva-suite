@@ -100,6 +100,10 @@ struct GEarlyEnd {
  * and then calls optimize(). The add and register calls therefore have no remove or unregister
  * counterpart on purpose; a run that needs another set-up builds another GOptimizer.
  *
+ * Threads: GOptimizer is not thread-safe. While optimize() runs, only the thread that called it uses the
+ * GOptimizer and its algorithms, although the individuals are evaluated in other threads. Results are read
+ * after optimize() has returned, or during the run by a monitor, which is called in that thread.
+ *
  * GOptimizer is no container of individuals. It holds individuals only for the run: the seeds
  * before it (push_back()), what one algorithm of the chain hands on to the next (the content of its
  * archive of best individuals), and the last algorithm's bests after it. The results of a run are
@@ -166,6 +170,10 @@ public:
     /**
      * @brief Allows to add an optimization algorithm to the chain. An algorithm object that carries
      * individuals is refused: the problem is given to GOptimizer (push_back(), a content creator).
+     *
+     * The object is shared: a program keeps it to read from it what only this algorithm knows (e.g.
+     * the errors of an error estimate), after optimize() has returned. While optimize() runs, only its
+     * thread uses the algorithm. One algorithm object is not used in two runs at the same time.
      */
     void addAlgorithm(const std::shared_ptr<OA::GOptimizationAlgorithmBase> &alg);
     /**
@@ -217,7 +225,10 @@ public:
     void registerDefaultAlgorithm(std::string const &mn);
 
     /**
-     * @brief Allows to register a pluggable optimization monitor.
+     * @brief Allows to register a pluggable optimization monitor. The object is shared: every
+     * algorithm of the chain calls this one, in the thread of optimize(), and a program reads what it
+     * recorded after optimize() has returned. One monitor object is not used in two runs at the same
+     * time.
      */
     void registerMonitor(const std::shared_ptr<OA::GMonitorBase> &pluggable_om);
     /** @brief Allows to reset the local pluggable optimization monitors */
@@ -229,7 +240,8 @@ public:
     [[nodiscard]] bool hasMonitors() const;
 
     /**
-     * @brief Retrieves the algorithms that were registered with this class.
+     * @brief Retrieves the algorithms that were registered with this class: the objects themselves,
+     * for reading their results after optimize() has returned (see addAlgorithm()).
      */
     [[nodiscard]] std::vector<std::shared_ptr<OA::GOptimizationAlgorithmBase>>
     getRegisteredAlgorithms();

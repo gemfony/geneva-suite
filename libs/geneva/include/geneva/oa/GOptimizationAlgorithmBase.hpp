@@ -381,6 +381,12 @@ enum class SlotFill : Gem::Common::ENUMBASETYPE {
  * algorithm builds its own structure (parents, simplices, starting points, neighbourhoods) from a
  * set ordered by fitness and assumes no other algorithm's layout; one that needs fewer individuals
  * than it is given keeps the first ones.
+ *
+ * Threads: an algorithm is not thread-safe. While optimize() runs, only the thread that called it
+ * uses the algorithm, although the individuals are evaluated in other threads. Results are read after
+ * optimize() has returned, or during the run by a monitor, which is called in that thread. One
+ * algorithm object is not used in two runs at the same time. The getters of the bests are no exception,
+ * although they return copies (Interface::GOptimizerIT says why).
  */
 class GOptimizationAlgorithmBase // NOLINT(cppcoreguidelines-special-member-functions)
   : public Gem::Common::GReflectiveInterfaceBaseT<
@@ -725,7 +731,9 @@ public:
     [[nodiscard]] bool progress() const;
 
     /**
-     * @brief Allows to register a pluggable optimization monitor.
+     * @brief Allows to register a pluggable optimization monitor. The object is shared: the algorithm
+     * calls this one, in the thread of optimize(), and a program reads what it recorded after
+     * optimize() has returned. One monitor object is not used in two runs at the same time.
      */
     void registerMonitor(const std::shared_ptr<GMonitorBase> &pluggable_om);
     /** @brief Allows to reset the local pluggable optimization monitors */
