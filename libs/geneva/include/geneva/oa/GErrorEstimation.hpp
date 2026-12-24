@@ -230,7 +230,8 @@ struct GErrorEstimationSettings : GOptimizationAlgorithmSettings {
  * at the centre, their errors, the covariance and the MINOS bounds. It is also written to the log at
  * the end of the run, each error with its kind (profiled or parameter-fixed). No probe leaves the
  * range of a bounded parameter: one that would is measured one-sided and marked (at_bound), and a
- * MINOS bound that reaches the range's end says so (MinosStatus::AT_LIMIT). A probe that violates a
+ * MINOS bound that reaches the range's end says so (MinosStatus::AT_LIMIT). A parameter without bounds
+ * ends likewise where its type does. A probe that violates a
  * constraint under an evaluation policy other than SIMPLE has no value: the estimate then ends
  * without a result, saying why.
  *
@@ -353,6 +354,9 @@ private:
 
     /** @brief The options of GHesseError for the settings and the ranges of the centre */
     [[nodiscard]] GHesseErrorOptions hesseOptions_(const Genome::GGenome &centre) const;
+    /** @brief The anchor and the scale of the map from the normalized coordinate to the user's value */
+    static std::pair<std::vector<double>, std::vector<double>>
+    userUnits_(const Genome::GGenome &centre);
     /** @brief Converts an estimate made in the normalized coordinate to the user's units */
     static void toUserUnits_(GHesseErrorResult &estimate, const Genome::GGenome &centre);
     /** @brief Writes the estimate to the log */

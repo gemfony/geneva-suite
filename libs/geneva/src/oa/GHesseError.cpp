@@ -416,7 +416,8 @@ ProfileContext profileContext(
 /**
  * @brief The inverse of a matrix restricted to some rows and columns
  * @param m The matrix @param keep The rows and columns kept
- * @return The inverse (a positive definite matrix has positive definite principal sub-matrices)
+ * @return The inverse (a positive definite matrix has positive definite principal sub-matrices), empty
+ * if its numbers are too small to invert
  */
 Matrix restrictedInverse(Matrix const &m, std::vector<std::size_t> const &keep) {
     Matrix sub(keep.size(), std::vector<double>(keep.size(), 0.));
@@ -457,6 +458,10 @@ public:
         }
         h_free_inv_ = restrictedInverse(context.hessian, free_);
         const Matrix v_held_inv = restrictedInverse(context.covariance, held_);
+        invertible_ = h_free_inv_.size() == free_.size() and v_held_inv.size() == held_.size();
+        if(not invertible_) {
+            return;
+        }
         regression_.assign(free_.size(), std::vector<double>(held_.size(), 0.));
         for(std::size_t a = 0; a < free_.size(); ++a) {
             for(std::size_t b = 0; b < held_.size(); ++b) {
@@ -473,6 +478,9 @@ public:
      * others, or nothing if it was not found
      */
     std::optional<double> operator()(std::vector<double> const &t) {
+        if(not invertible_) {
+            return std::nullopt; // no step to the minimum can be computed
+        }
         std::vector<double> x = last_;
         for(std::size_t a = 0; a < free_.size(); ++a) {
             double shift = 0.;
@@ -590,6 +598,7 @@ private:
     Matrix h_free_inv_;             ///< The inverse of the Hessian over them
     Matrix regression_;             ///< V_fh V_hh^-1: how the free ones follow the held ones
     std::vector<double> last_;      ///< The last point found
+    bool invertible_ = true;        ///< Whether both inverses could be computed
 };
 
 /**

@@ -36,6 +36,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -1062,4 +1063,65 @@ TEST_CASE("The error estimation warns when its ellipse check fails", "[oa][error
         )
             .size() == 1
     );
+}
+
+/******************************************************************************/
+
+namespace {
+/** A bowl of a double and a float without bounds, whose value has any scale; it counts infinite points */
+class GScaledBowl final : public Genome::GGenomeT<GScaledBowl> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "ErrorEstimationTestsScaledBowl";
+
+    GScaledBowl() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(1, Genome::Unbounded{.init_range = {-1., 1.}}).init(0.);
+        b.add<float>(1, Genome::Unbounded{.init_range = {-1.F, 1.F}}).init(0.F);
+        this->setGenome(b.build());
+    }
+
+    inline static std::atomic<double> scale{1.};            ///< The factor of the value
+    inline static std::atomic<std::size_t> n_not_finite{0}; ///< The points that were not finite
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        double sum = 0.;
+        for(double const x : this->fpParameterValues()) {
+            n_not_finite += std::isfinite(x) ? 0 : 1;
+            sum += scale * x * x;
+        }
+        return {sum};
+    }
+};
+} // namespace
+
+TEST_CASE(
+    "The error estimation stays within the numbers at any scale of the value",
+    "[oa][errors]"
+) {
+    auto const errors = errorsOf(OA::ErrorEstimationMode::MINOS, 2e-6);
+    errors->settings().ellipse_check = true;
+    errors->settings().contour_pairs = {"0,1"};
+    GScaledBowl::n_not_finite = 0;
+    SECTION("a curvature so small that an error leaves the type of its parameter") {
+        // The end of an axis of the error ellipsoid was evaluated at infinity
+        GScaledBowl::scale = 1e-310;
+        errors->push_back(std::make_unique<GScaledBowl>());
+        CHECK_NOTHROW(errors->optimize());
+    }
+    SECTION("a curvature so large that the covariance cannot be inverted") {
+        // The profiles read an inverse that was not there; now they say that they found nothing
+        GScaledBowl::scale = 1e300;
+        errors->push_back(std::make_unique<GScaledBowl>());
+        CHECK_NOTHROW(errors->optimize());
+        auto const &e = errors->errorEstimate();
+        REQUIRE(e.covariance_valid);
+        CHECK_FALSE(e.minos_valid);
+        for(auto const status : e.minos_high_status) {
+            CHECK(status == OA::MinosStatus::NOT_CONVERGED);
+        }
+    }
+    CHECK(GScaledBowl::n_not_finite == 0);
+    CHECK_FALSE(errors->earlyEnd().has_value());
 }
