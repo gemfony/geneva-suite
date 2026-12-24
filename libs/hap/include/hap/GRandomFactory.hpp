@@ -210,7 +210,10 @@ public:
 
     /***************************************************************************/
 
-    /** @brief Finalization code for the GRandomFactory (stops producer threads and cleans up) */
+    /**
+     * @brief Finalization code for the GRandomFactory (stops producer threads and cleans up). Called by
+     * one thread at a time; a later call does nothing
+     */
     void finalize();
 
     /**

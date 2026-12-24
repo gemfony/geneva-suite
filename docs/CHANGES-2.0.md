@@ -2465,6 +2465,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `GParserBuilder::file_at<T>(name)`, `GSwarmAlgorithmPersonalityTraits::personalBest()` returning a `std::shared_ptr` | a plain pointer, to look at |
   | `combineConstraints(std::span<const std::shared_ptr<GConstraint>>, ...)` | `combineConstraints(std::span<const std::unique_ptr<GConstraint>>, ...)` |
   | `checkIndividual<T>({.make_individual = f})`, `checkBatchParity<T>()`: `f` returns a `std::shared_ptr<T>`; a specialization of `makeTestObject<T>()` does too | `std::unique_ptr<T>` |
+  | `GThreadGroup::create_thread()` returning a `std::shared_ptr<std::jthread>`, `add_thread(std::shared_ptr<std::jthread>)` | `create_thread()` returns a `std::jthread &` that the group owns; `add_thread(std::jthread)`. `join_all()` is called by one thread at a time; the text promised any thread before, but two calls at once joined a thread twice |
 - **First contact: a problem's name is written once** (source-breaking where a name below is gone):
 
   | Before | Now |

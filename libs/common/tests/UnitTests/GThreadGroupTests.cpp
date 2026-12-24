@@ -94,14 +94,17 @@ TEST_CASE(
     GThreadGroup g;
     std::atomic<int> counter{0};
 
-    auto t = g.create_thread([&counter] { ++counter; });
-    REQUIRE(t);
+    std::jthread const &t = g.create_thread([&counter] { ++counter; });
     CHECK(g.size() == 1);
     // The handle is a live jthread; until we join it is joinable.
-    CHECK(t->joinable());
+    CHECK(t.joinable());
+
+    // The group owns the thread, and it stays in place when the group grows
+    g.create_threads([] {}, 100);
+    CHECK(t.joinable());
 
     g.join_all();
-    CHECK_FALSE(t->joinable());
+    CHECK_FALSE(t.joinable());
     CHECK(counter.load() == 1);
 }
 
@@ -109,17 +112,16 @@ TEST_CASE(
 // add_thread: takes an externally constructed std::jthread
 
 TEST_CASE(
-    "GThreadGroup::add_thread ignores nullptr and takes a pre-built thread",
+    "GThreadGroup::add_thread ignores an empty jthread and takes a pre-built thread",
     "[common][thread-group]"
 ) {
     GThreadGroup g;
 
-    g.add_thread(nullptr);
+    g.add_thread(std::jthread());
     CHECK(g.size() == 0);
 
     std::atomic<int> counter{0};
-    auto const t = std::make_shared<std::jthread>([&counter] { ++counter; });
-    g.add_thread(t);
+    g.add_thread(std::jthread([&counter] { ++counter; }));
     CHECK(g.size() == 1);
 
     g.join_all();
@@ -137,21 +139,21 @@ TEST_CASE(
     GThreadGroup g;
     std::atomic<int> counter{0};
 
-    auto const a = g.create_thread([&counter] { ++counter; });
-    auto const b = g.create_thread([&counter] { ++counter; });
+    std::jthread const &a = g.create_thread([&counter] { ++counter; });
+    std::jthread const &b = g.create_thread([&counter] { ++counter; });
     CHECK(g.size() == 2);
 
     g.join_all();
-    CHECK_FALSE(a->joinable());
-    CHECK_FALSE(b->joinable());
+    CHECK_FALSE(a.joinable());
+    CHECK_FALSE(b.joinable());
     CHECK(counter.load() == 2);
 
     // Re-use: the group keeps the (now joined) handles but accepts more work.
-    auto const c = g.create_thread([&counter] { ++counter; });
+    std::jthread const &c = g.create_thread([&counter] { ++counter; });
     CHECK(g.size() == 3);
 
     g.join_all();
-    CHECK_FALSE(c->joinable());
+    CHECK_FALSE(c.joinable());
     CHECK(counter.load() == 3);
 }
 
@@ -233,7 +235,7 @@ TEST_CASE(
     // own state is larger than eight handles, so only the growth of the group has this size.
     std::atomic<bool> started{false};
     const std::array<char, 512> ballast{};
-    constexpr std::size_t GROWTH = 8 * sizeof(std::shared_ptr<std::jthread>);
+    constexpr std::size_t GROWTH = 8 * sizeof(std::unique_ptr<std::jthread>);
     setAllocationControl(
         GAllocationControl{.counting = true, .min_size = GROWTH, .max_size = GROWTH, .failing = 1}
     );

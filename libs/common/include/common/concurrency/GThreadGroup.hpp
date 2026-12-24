@@ -74,26 +74,24 @@ class GThreadPool;
  * A simple thread group based on std::jthread. This class was adapted from
  * a version by Anthony Williams, as offered as part of the Boost 1.36 release.
  *
- * Note: the threads are stored as std::shared_ptr<std::jthread>. join_all()
- * requests cooperative stop on every thread before joining; functors that
- * observe their std::stop_token (e.g. as in GThreadPool) are signalled before
- * any join blocks. An additional behavioural difference from std::thread is
- * that a jthread auto-joins on destruction, so a group destroyed without an
- * explicit join_all() will not std::terminate.
+ * The group owns its threads. join_all() requests cooperative stop on every thread before
+ * joining; functors that observe their std::stop_token (e.g. as in GThreadPool) are signalled
+ * before any join blocks. An additional behavioural difference from std::thread is that a jthread
+ * auto-joins on destruction, so a group destroyed without an explicit join_all() will not
+ * std::terminate.
  *
  * create_thread() holds the group's lock while it starts a thread, so that room for the thread is
  * made before it starts and adding it afterwards cannot fail; a new thread that calls into the
  * group at once (size(), add_thread()) waits until the creation returns.
  *
- * Threads: every public function may be called from any thread. join_all() joins outside the
- * lock; a call from a thread of the group is refused with GException (a thread cannot join
- * itself). Joined threads stay in the group, and size() counts them, until it is destroyed.
+ * Threads: join_all() is called by one thread at a time (std::jthread::join() allows no two at
+ * once either), the other functions from any thread. join_all() joins outside the lock; a call from
+ * a thread of the group is refused with GException (a thread cannot join itself). Joined threads
+ * stay in the group, and size() counts them, until it is destroyed; so a reference create_thread()
+ * returned is valid as long as the group is.
  */
 class GThreadGroup {
     friend class GThreadPool;
-
-    using thread_ptr = std::shared_ptr<std::jthread>;
-    using thread_vector = std::vector<thread_ptr>;
 
 public:
     /*************************************************************************/
@@ -109,9 +107,9 @@ public:
     /*************************************************************************/
 
     /**
-     * @brief Adds an already created thread to the group
+     * @brief Hands an already created thread over to the group
      */
-    void add_thread(const thread_ptr &thrd);
+    void add_thread(std::jthread thrd);
 
     /** @brief Requests all threads to join */
     void join_all();
@@ -129,10 +127,11 @@ public:
 	  * @tparam args_type The types of the arguments perfect-forwarded to the callable
 	  * @param f The function to be run by the thread
 	  * @param args Arguments perfect-forwarded to @p f when the thread starts
-	  * @return A shared pointer to the newly created std::jthread
+	  * @return The new thread, owned by the group: to read its id or handle, or to ask it to stop;
+	  *         join_all() joins it
 	  */
     template <typename F, typename... args_type>
-    std::shared_ptr<std::jthread> create_thread(F &&f, args_type &&...args) {
+    std::jthread &create_thread(F &&f, args_type &&...args) {
         // Room for the thread is made before it is started: once it runs, adding it to the group
         // must not fail, or the jthread's destructor would join a thread that may not watch its
         // stop token, and this call would hang. If the thread cannot be started, nothing is added.
@@ -141,9 +140,9 @@ public:
             threads_.reserve(std::max<std::size_t>(1, 2 * threads_.capacity()));
         }
         threads_.push_back(
-            std::make_shared<std::jthread>(std::forward<F>(f), std::forward<args_type>(args)...)
+            std::make_unique<std::jthread>(std::forward<F>(f), std::forward<args_type>(args)...)
         ); // cannot throw once the thread exists: the room was made
-        return threads_.back();
+        return *threads_.back();
     }
 
     /***************************************************************************/
@@ -168,7 +167,8 @@ private:
     /** @brief Clears the thread vector */
     void clearThreads();
 
-    thread_vector threads_;    ///< Holds the actual threads
+    /// The threads; each lies apart from the vector, so that it stays in place when the vector grows
+    std::vector<std::unique_ptr<std::jthread>> threads_;
     mutable std::mutex mutex_; ///< Needed to synchronize access to the vector
 };
 
