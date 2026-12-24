@@ -856,7 +856,7 @@ public:
      *
      * Changes to the original object after this call do not affect the stored copy.
      *
-     * @param item_ptr A shared_ptr to the object to clone and append.
+     * @param item_ptr The handle to the object to clone and append (a pointer of the storage's kind).
      * @throws GException when @p item_ptr is null.
      * @note Only available for pointer storage (SharedPtrStorage / UniquePtrStorage).
      */
@@ -868,12 +868,12 @@ public:
     }
 
     /**
-     * @brief Appends @p item_ptr itself (shared ownership) to the container.
+     * @brief Appends @p item_ptr itself to the container.
      *
-     * Changes to the original object after this call will also be visible
-     * through the stored pointer.
+     * With SharedPtrStorage the container shares the object with the caller, and a later change of it is
+     * visible through the stored pointer; with UniquePtrStorage the container takes it over.
      *
-     * @param item_ptr A shared_ptr to the object to append.
+     * @param item_ptr The handle to the object to append (a pointer of the storage's kind).
      * @throws GException when @p item_ptr is null.
      * @note Only available for pointer storage (SharedPtrStorage / UniquePtrStorage).
      */

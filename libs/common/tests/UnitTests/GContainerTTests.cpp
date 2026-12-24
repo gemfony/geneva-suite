@@ -2090,8 +2090,8 @@ TEST_CASE(
 
 /******************************************************************************/
 // The three storage policies side by side. Each case names its concrete container, how an element
-// is appended and how a search value is made: a value for ValueStorage, a shared_ptr to the reference
-// object for the two pointer policies.
+// is appended and how a search value is made: a value for ValueStorage, a reference object for the two
+// pointer policies.
 
 namespace {
 
@@ -2127,8 +2127,8 @@ struct UniquePolicyCase {
 
 } // namespace
 
-// count() and find() by value compile for every storage policy, UniquePtrStorage included (a body
-// that takes the stored handle as a std::shared_ptr does not).
+// count() and find() take the object to look for and compile for every storage policy,
+// UniquePtrStorage included.
 TEMPLATE_TEST_CASE(
     "GContainerT: count() and find() by value for the three storage policies",
     "[GContainerT][search]",

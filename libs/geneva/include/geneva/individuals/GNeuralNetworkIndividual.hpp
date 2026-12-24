@@ -563,7 +563,7 @@ public:
 	  * @param architecture The desired architecture of the network
 	  * @param n_data_sets The number of training sets to create
 	  * @param edgelength The desired edge length of the cube
-	  * @return A copy of the GNetworkData struct that has been created, wrapped in a shared_ptr
+	  * @return The GNetworkData object that has been created, owned by the caller
 	  */
     static std::unique_ptr<GNetworkData> createHyperCubeNetworkData(
         const std::vector<std::size_t> &architecture,
@@ -610,7 +610,7 @@ public:
 	  * @param architecture The desired architecture of the network
 	  * @param n_data_sets The number of training sets to create
 	  * @param radius The desired radius of the sphere
-	  * @return A copy of the GNetworkData struct that has been created, wrapped in a shared_ptr
+	  * @return The GNetworkData object that has been created, owned by the caller
 	  */
     // NOLINTNEXTLINE(readability-function-size) -- one coherent numeric kernel: the hypersphere-to-Cartesian coordinate transform (Wikipedia's n-sphere formula), whose dimension-dispatch switch (1D/2D/general nD) is one mathematical derivation; splitting would scatter tightly coupled coordinate math
     static std::unique_ptr<GNetworkData> createHyperSphereNetworkData(
@@ -714,7 +714,7 @@ public:
 	  *
 	  * @param architecture The desired architecture of the network
 	  * @param n_data_sets The number of training sets to create
-	  * @return A copy of the GNetworkData struct that has been created, wrapped in a shared_ptr
+	  * @return The GNetworkData object that has been created, owned by the caller
 	  */
     static std::unique_ptr<GNetworkData> createAxisCentricNetworkData(
         const std::vector<std::size_t> &architecture,
@@ -779,7 +779,7 @@ public:
 	  *
 	  * @param architecture The desired architecture of the network
 	  * @param n_data_sets The number of training sets to create
-	  * @return A copy of the GNetworkData struct that has been created, wrapped in a shared_ptr
+	  * @return The GNetworkData object that has been created, owned by the caller
 	  */
     static std::unique_ptr<GNetworkData> createSinNetworkData(
         const std::vector<std::size_t> &architecture,

@@ -238,7 +238,7 @@ public:
     /**
      * Creates a deep clone of this object
      *
-     * @return A shared pointer to a deep copy of this factory
+     * @return A deep copy of this factory
      */
     [[nodiscard]] std::unique_ptr<Gem::Common::GFactoryT<GGenome>> clone() const override {
         return std::make_unique<GIndividualFactoryT<derived_type>>(*this);

@@ -365,7 +365,7 @@ template <typename T>
  * There is no single common base to name: each category of types has its own root (in a user such
  * as Geneva, the genomes bottom out at GGenome). The root
  * is the type parameter of the Gem::Common::GCommonInterfaceT<Root> base, which is exactly the
- * element_type of the std::shared_ptr returned by the public (inherited) clone() method.
+ * element_type of the std::unique_ptr returned by the public (inherited) clone() method.
  */
 template <typename T>
 using category_root_t = decltype(std::declval<const T &>().clone())::element_type;

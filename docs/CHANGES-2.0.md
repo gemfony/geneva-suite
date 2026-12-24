@@ -1975,8 +1975,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   factory's `getObject_()`, `get_()` and `configureProduct_(std::unique_ptr<prod_type> &)` follow.
   `auto p = factory.get()` and passing the result straight on into a `std::shared_ptr` compile as
   before; where a named product is to be shared, write `std::shared_ptr<T>{std::move(p)}`.
-  `provide()` still hands out a `std::shared_ptr`. `g_ptr_conversion()` has overloads for a non-const raw pointer
-  and for a `std::unique_ptr` (which passes the ownership on).
+  `g_ptr_conversion()` has overloads for a non-const raw pointer and for a `std::unique_ptr` (which
+  passes the ownership on).
 - **geneva: `GMETAOPT_DEF_INDCONFIG` was removed** from `GMetaOptimizerIndividualT.hpp`; nothing
   read it.
 - **common: `from_string<T>()` throws on a text that is not one value of `T`.** It replaced
@@ -2441,7 +2441,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | an algorithm's `setSettings(s)` (EA, GSA, ACO, CGD, NM, PS, sepCMA, PSO, swarm) | `alg.settings() = s;` and `alg.checkSettings()` |
   | `std::string` / `std::optional<std::string>` for `cp_directory`, `termination_file`, `GOptimizationDescription::checkpointFile()`, and the files and directories of `GDelayIndividual`, `GLineFitIndividual` and `GMetaOptimizerProgramIndividual` | `std::filesystem::path` / `std::optional<std::filesystem::path>`; a settings struct, a configuration file and the command line take a path as its text, blanks included |
 - **An object with one owner is passed as `std::unique_ptr`, one that is only looked at as a plain
-  pointer** (source-breaking; a line that is forgotten does not compile):
+  pointer** (source-breaking; a line that is forgotten does not compile, apart from two forms).
+  A `std::shared_ptr` that is initialized directly from a function that now gives a plain pointer,
+  `std::shared_ptr<T> p(go.contentCreator());`, compiles and deletes the object a second time: keep
+  the plain pointer. `if(data.trainingSet(pos))` compiles as well: for a slot nobody filled it is
+  false now (it was true), and a position past the end throws (it was false).
 
   | Before | Now |
   |---|---|
@@ -2471,6 +2475,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `combineConstraints(std::span<const std::shared_ptr<GConstraint>>, ...)` | `combineConstraints(std::span<const std::unique_ptr<GConstraint>>, ...)` |
   | `checkIndividual<T>({.make_individual = f})`, `checkBatchParity<T>()`: `f` returns a `std::shared_ptr<T>`; a specialization of `makeTestObject<T>()` does too | `std::unique_ptr<T>` |
   | `GThreadGroup::create_thread()` returning a `std::shared_ptr<std::jthread>`, `add_thread(std::shared_ptr<std::jthread>)` | `create_thread()` returns a `std::jthread &` that the group owns; `add_thread(std::move(thread))`, which stays yours if the call throws. `join_all()` is called by one thread at a time; the text promised any thread before, but two calls at once joined a thread twice |
+  | in an algorithm of your own: `makePersonalityTraits()`, `GAuxiliaryStore::personalityRef()`, `global_best_ptr_` and `neighborhood_bests_cnt_` of `GSwarmAlgorithm` with a `std::shared_ptr` | with a `std::unique_ptr` |
+  | `adaption_config_` of `GParentChildAlgorithm`, a `std::shared_ptr<GAdaptionConfig>` | a `std::optional<GAdaptionConfig>` |
 - **First contact: a problem's name is written once** (source-breaking where a name below is gone):
 
   | Before | Now |
