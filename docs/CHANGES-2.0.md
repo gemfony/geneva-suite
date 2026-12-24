@@ -1659,6 +1659,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   moved under `geneva/oa/`.
 - **The vestigial "Flat" qualifier was dropped from the genome layer** (source-breaking;
   update any references to the old `*Flat*` names).
+- **A Pareto mode with one criterion ends**: once more candidates tied for the best than the archive holds,
+  `trimByHypervolume()` did not return.
 - **The parameter-error estimate is an algorithm of its own: `errors` (`GErrorEstimation`).** It
   searches nothing: it takes the best individual of the algorithm before it in a chain (or of the
   start population), measures the curvature there through the process's consumer and gives the

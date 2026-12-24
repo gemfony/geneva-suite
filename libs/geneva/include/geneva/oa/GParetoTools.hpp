@@ -577,7 +577,8 @@ minimizedCriteria(std::vector<const Gem::Geneva::Genome::GGenome *> const &membe
  * uniform set of that many points then keeps its ends, as the reference point of Ishibuchi, Imada,
  * Setoguchi and Nojima intends ("How to specify a reference point in hypervolume calculation for fair
  * performance comparison", Evolutionary Computation 26(3), 2018). A criterion without extent counts as
- * one of extent 1.
+ * one of extent 1. With one criterion the lattice has one point whatever H is, so that no H is the largest;
+ * every margin serves there, and H is 1.
  *
  * @param points The points, all minimized and with the same number of criteria (at least one point)
  * @param n_keep The number of points that are to stay
@@ -594,7 +595,7 @@ trimReference(std::vector<std::vector<double>> const &points, std::size_t n_keep
         return n;
     };
     std::size_t h = 1;
-    while(lattice(h + 1) <= static_cast<double>(n_keep)) {
+    while(m > 1 and lattice(h + 1) <= static_cast<double>(n_keep)) {
         ++h;
     }
     std::vector<double> reference(m);

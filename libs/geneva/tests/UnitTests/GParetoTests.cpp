@@ -58,6 +58,7 @@
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/individuals/GParetoBenchmarkIndividual.hpp"
+#include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GParetoTools.hpp"
 #include "geneva/oa/GPopulationTools.hpp"
 #include "geneva/testing/GIndividualTests.hpp"
@@ -487,6 +488,72 @@ TEST_CASE("the reference point of a trim lets a uniform set keep its ends", "[pa
     CHECK(OA::Detail::trimReference(corners, 5) == std::vector<double>{4., 4., 4.});
     // A criterion without extent counts as one of extent 1
     CHECK(OA::Detail::trimReference({{1., 2.}, {1., 2.}}, 3) == std::vector<double>{1.5, 2.5});
+}
+
+/******************************************************************************/
+
+TEST_CASE("the trims end with one criterion and with one member kept", "[pareto]") {
+    // With one criterion the lattice of the reference point has one point whatever its divisions are, and
+    // the search for the largest number of them did not end. A red is the time limit of the test.
+    CHECK(OA::Detail::trimReference({{1.}, {3.}}, 10) == std::vector<double>{5.});
+    TradeOffs const one({{3.}, {1.}, {2.}, {1.}});
+    CHECK(
+        criteriaOf(OA::trimByHypervolume(one.members, 1)) == std::vector<std::vector<double>>{{1.}}
+    );
+    CHECK(OA::trimByHypervolume(one.members, 3).size() == 3);
+    CHECK(OA::Detail::hypervolumeRemovalOrder(one.members, 0, true).size() == 4);
+    auto const crowding = OA::crowdingDistances(one.members);
+    REQUIRE(crowding.size() == 4);
+    CHECK(std::ranges::none_of(crowding, [](double d) { return std::isnan(d); }));
+
+    TradeOffs const two({{0., 2.}, {1., 1.}, {2., 0.}});
+    CHECK(OA::trimByHypervolume(two.members, 1).size() == 1);
+    CHECK(OA::Detail::hypervolumeRemovalOrder(two.members, 0, true).size() == 3);
+}
+
+/******************************************************************************/
+
+namespace {
+/** One criterion of few values, so that many candidates tie: the distance from 0 in whole steps */
+class GSteps : public Gem::Geneva::Genome::GGenomeT<GSteps> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "ParetoTestsSteps";
+
+    GSteps() {
+        Gem::Geneva::Genome::GGenomeBuilder b;
+        b.add<double>(1, Gem::Geneva::Genome::Bounds{-5., 5.}).init(4.5);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        return {std::floor(std::abs(this->parameterValues<double>().at(0)))};
+    }
+};
+} // namespace
+
+TEST_CASE("the EA's Pareto modes take a problem with one criterion", "[pareto]") {
+    // More candidates tie for the best than the archive holds, so that it is trimmed
+    for(auto const mode :
+        {OA::SortingMode::MU_PLUS_NU_PARETO, OA::SortingMode::MU_COMMA_NU_PARETO}) {
+        CAPTURE(static_cast<int>(mode));
+        OA::GEvolutionaryAlgorithm ea;
+        ea.settings().sorting_mode = mode;
+        ea.settings().n_parents = 4;
+        ea.settings().population_size = 20;
+        ea.settings().n_record_best_individuals = 3;
+        ea.settings().max_iterations = 10;
+        ea.settings().max_stall_iterations = 0;
+        ea.settings().report_interval = 0;
+        ea.push_back(std::make_unique<GSteps>());
+        ea.optimize();
+        auto const bests = ea.getBestGlobalIndividuals<GSteps>();
+        CHECK(bests.size() == 3);
+        for(auto const &best : bests) {
+            CHECK(best->rawFitness(0) == ea.bestGlobalFitness().raw);
+        }
+    }
 }
 
 /******************************************************************************/
