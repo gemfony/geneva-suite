@@ -31,18 +31,24 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <functional>
+#include <iostream>
 #include <limits>
+#include <memory>
 #include <ranges>
 #include <string_view>
+#include <thread>
 #include <type_traits>
 #include <variant>
 #include <vector>
 
 #include "common/GExceptions.hpp"
+#include "common/concurrency/GCompletionLatch.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
@@ -933,6 +939,124 @@ TEST_CASE(
 }
 
 /******************************************************************************/
+namespace {
+using Gem::Tests::GOneGroupIndividual;
+
+/**
+ * @brief Adapts an individual once; an adaption that does not return within 20 s ends the program, as
+ * nothing else can end it
+ * @param ind The individual @param scratch Its adaption state @param cfg Its configuration
+ * @return The number of adaptions
+ */
+std::size_t
+adaptInTime(GOneGroupIndividual &ind, GAuxiliaryStore &scratch, OA::GAdaptionConfig const &cfg) {
+    auto const ended = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
+    const std::jthread watchdog([ended] {
+        if(not ended->wait_for(std::chrono::seconds(20))) {
+            std::cerr << "An adaption does not return\n" << std::flush;
+            std::abort();
+        }
+    });
+    std::size_t const n = OA::adaptIndividual(ind, scratch, cfg);
+    ended->count_down();
+    return n;
+}
+
+/** @brief The adaption state a configuration starts with @param cfg It @return The state */
+GAuxiliaryStore startState(OA::GAdaptionConfig const &cfg) {
+    GAuxiliaryStore scratch;
+    OA::seedAdaptionState(scratch, cfg);
+    return scratch;
+}
+} // namespace
+
+TEST_CASE("an adaption with the probability 0 and without a limit returns", "[flat][adaptcfg]") {
+    // Guards against the adaption repeating without end sweeps none of which can change a value
+    using Kind = GOneGroupIndividual::Kind;
+    auto const adapts = [](Kind kind, auto const &configure) {
+        GOneGroupIndividual ind(kind);
+        OA::GAdaptionConfig cfg(ind);
+        configure(cfg);
+        cfg.setMaxUnsuccessfulAdaptions(0); // no limit
+        auto scratch = startState(cfg);
+        return adaptInTime(ind, scratch, cfg) > 0;
+    };
+
+    SECTION("the probability of every adaptor") {
+        for(double const p : {0., 0.05}) {
+            CAPTURE(p);
+            bool const changes = p > 0.;
+            CHECK(adapts(Kind::DOUBLE, [p](auto &c) {
+                      c.groupDouble(0).gauss({.adaption_probability = p});
+                  }) == changes);
+            CHECK(adapts(Kind::DOUBLE, [p](auto &c) {
+                      c.groupDouble(0).biGauss({.adaption_probability = p});
+                  }) == changes);
+            CHECK(adapts(Kind::INT32, [p](auto &c) {
+                      c.groupInt32(0).int32Gauss({.adaption_probability = p});
+                  }) == changes);
+            CHECK(adapts(Kind::INT32, [p](auto &c) {
+                      c.groupInt32(0).flip({.adaption_probability = p});
+                  }) == changes);
+            CHECK(adapts(Kind::BOOL, [p](auto &c) {
+                      c.groupBool(0).flip({.adaption_probability = p});
+                  }) == changes);
+        }
+    }
+    SECTION("the self-adaption multiplies, so 0 stays 0") {
+        CHECK_FALSE(adapts(Kind::DOUBLE, [](auto &c) {
+            c.groupDouble(0).gauss({.adaption_probability = 0., .adapt_adaption_probability = 0.5});
+        }));
+    }
+    SECTION("the mode ALWAYS does not ask the probability") {
+        CHECK(adapts(Kind::DOUBLE, [](auto &c) {
+            c.groupDouble(0).gauss({.adaption_probability = 0., .mode = AdaptionMode::ALWAYS});
+        }));
+    }
+    SECTION("the probability of the individual's state decides") {
+        GOneGroupIndividual ind;
+        auto const with = [&ind](OA::GaussSettings const &settings) {
+            OA::GAdaptionConfig cfg(ind);
+            cfg.groupDouble(0).gauss(settings);
+            cfg.setMaxUnsuccessfulAdaptions(0);
+            return cfg;
+        };
+        auto const zero = with({.adaption_probability = 0.});
+        auto const half = with({.adaption_probability = 0.5});
+        auto const lifted = with(
+            {.adaption_probability = 0.5,
+             .adapt_adaption_probability = 0.1,
+             .min_adaption_probability = 0.2}
+        );
+        auto state_of_zero = startState(zero);
+        auto state_of_half = startState(half);
+        CHECK(adaptInTime(ind, state_of_half, zero) > 0);
+        CHECK(adaptInTime(ind, state_of_zero, half) == 0);
+        CHECK(adaptInTime(ind, state_of_zero, lifted) > 0); // the lower bound lifts it above 0
+    }
+    SECTION("a probability that falls to 0 during the adaption") {
+        // Its self-adaption with a huge rate takes it below the smallest number or, as often, to 1
+        for(std::size_t run = 0; run < 50; ++run) {
+            static_cast<void>(adapts(Kind::DOUBLE, [](auto &c) {
+                c.groupDouble(0).gauss(
+                    {.adaption_probability = 1e-300, .adapt_adaption_probability = 100.}
+                );
+            }));
+        }
+    }
+    SECTION("an adaption file") {
+        GOneGroupIndividual ind;
+        auto const cfg = OA::GAdaptionRules(adaptionFile("zero-probability.json", R"({
+            "defaults": { "double": { "adaption_probability": { "value": 0 } } },
+            "max_unsuccessful_adaptions": { "value": 0 } })"))
+                             .resolve(ind);
+        REQUIRE(cfg.maxUnsuccessfulAdaptions() == 0);
+        auto scratch = startState(cfg);
+        CHECK(adaptInTime(ind, scratch, cfg) == 0);
+    }
+}
+
+/******************************************************************************/
 TEST_CASE("GAdaptionConfig: only the configuration makes a handle", "[flat][adaptcfg]") {
     // A handle points into the groups of a configuration; only groupDouble() etc. and forLabel()
     // hand one out
@@ -953,8 +1077,6 @@ TEST_CASE("GAdaptionConfig: only the configuration makes a handle", "[flat][adap
 
 /******************************************************************************/
 namespace {
-using Gem::Tests::GOneGroupIndividual;
-
 /**
  * @brief Adapts an individual once with no limit on unsuccessful adaptions and checks that nothing
  * changed and that the adaption returned

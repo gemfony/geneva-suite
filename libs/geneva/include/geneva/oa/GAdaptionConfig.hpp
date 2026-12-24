@@ -952,7 +952,9 @@ public:
     // Adaption-retry policy (moved off the individual). Bounds adaptIndividual()'s retry loop.
 
     /**
-     * @brief Sets the max consecutive unsuccessful adaptions per adaption (0 disables the check).
+     * @brief Sets the max consecutive unsuccessful adaptions per adaption (0 disables the check: an
+     * adaption then repeats until a value has changed, which takes long with a very small adaption
+     * probability; an individual no value of which can change is left as it is).
      * @param max_unsuccessful_adaptions The maximum number of consecutive unsuccessful adaptions
      */
     void setMaxUnsuccessfulAdaptions(std::size_t max_unsuccessful_adaptions) {
@@ -964,7 +966,8 @@ public:
     }
 
     /**
-     * @brief Sets the max adaption retries until a valid solution is found (0 disables the check).
+     * @brief Sets the max adaption retries until a valid solution is found (0: no retries, the first
+     * adaption stands also if it violates a constraint).
      * @param max_retries_until_valid The maximum number of retries
      */
     void setMaxRetriesUntilValid(std::size_t max_retries_until_valid) {
@@ -1240,7 +1243,7 @@ private:
     std::size_t max_unsuccessful_adaptions_ =
         1000; ///< Max consecutive unsuccessful adaptions per adaption (0 disables)
     std::size_t max_retries_until_valid_ =
-        10; ///< Max adaption retries until a valid solution is found (0 disables)
+        10; ///< Max adaption retries until a valid solution is found (0: none)
 };
 
 /******************************************************************************/

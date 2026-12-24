@@ -1679,6 +1679,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   above `lambda` of sep-CMA-ES, a `growth_rate` with a `max_population_size` below the population size, and
   a profile specification of `GProgressPlotMonitor` for a parameter that is not of type `double`.
   *Migration*: 0 leaves `lambda` and `mu` automatic; set `max_population_size` where the population is to grow.
+- **An adaption with the probability 0 returns** where `max_unsuccessful_adaptions` is 0 (no limit): it repeated
+  without end. The individual is left as it is.
 - **The parameter-error estimate is an algorithm of its own: `errors` (`GErrorEstimation`).** It
   searches nothing: it takes the best individual of the algorithm before it in a chain (or of the
   start population), measures the curvature there through the process's consumer and gives the
