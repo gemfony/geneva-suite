@@ -529,7 +529,11 @@ PlotDocument documentOf(const GDataLog &log) {
             pad.push_back(std::move(s));
         }
     }
+    std::size_t place = 0;
     for(auto &series : pads) {
+        for(PadSeries &s : series) {
+            s.place = place++;
+        }
         document.pads.push_back(padOf(std::move(series)));
     }
     return document;
@@ -574,6 +578,80 @@ std::size_t eraseNonFiniteMarkers(PadSeries &s) {
     });
 }
 
+/**
+ * The rows a series needs to be drawn: a surface is made of triangles, a 4-d graph scales its markers
+ * between two.
+ *
+ * @param s The series
+ * @return The number of rows
+ */
+std::size_t rowsNeeded(const PadSeries &s) {
+    if(s.spec.kind == PlotKind::GRAPH_4D) {
+        return 2;
+    }
+    const bool surface =
+        s.spec.projection.value_or(SurfaceProjection::NONE) != SurfaceProjection::NONE or
+        s.style.colour_map;
+    return s.spec.kind == PlotKind::GRAPH_3D and surface ? 3 : 1;
+}
+
+/**
+ * What stands in for the series of a pad none of which can be drawn: a frame with a text.
+ *
+ * @param lost The spec of the pad's first series
+ * @return The series
+ */
+PadSeries emptyFrame(const GPlotSpec &lost) {
+    PadSeries s;
+    s.spec = resolvedSpec(GPlotSpec(PlotKind::GRAPH_2D));
+    s.spec.name = lost.name;
+    s.spec.pad_title = lost.pad_title;
+    s.spec.x_label = lost.x_label;
+    s.spec.y_label = lost.y_label;
+    s.spec.markers.push_back(
+        PlotMarker{.x = 0.3, .y = 0.5, .shape = Marker::NONE, .label = "no point to draw"}
+    );
+    s.columns = {
+        {0., 1.},
+        {0., 1.}
+    }; // the frame's corners; the style draws neither line nor marker
+    return s;
+}
+
+/**
+ * Takes the series out of a pad that lost so many rows that they cannot be drawn, with a new legend.
+ * The first series left stands for the pad; if none is left, an empty frame does.
+ *
+ * @param pad The pad
+ * @param lost Per series, whether it is taken out
+ */
+void eraseSeries(PlotPad &pad, const std::vector<bool> &lost) {
+    const GPlotSpec first = pad.primary().spec;
+    std::vector<PadSeries> left;
+    for(auto &&[s, is_lost] : std::views::zip(pad.series, lost)) {
+        if(not is_lost) {
+            left.push_back(std::move(s));
+        }
+    }
+    if(left.empty()) {
+        left.push_back(emptyFrame(first));
+    }
+    else if(lost.front()) {
+        // The first series says what the pad looks like
+        GPlotSpec &spec = left.front().spec;
+        spec.x_label = first.x_label;
+        spec.y_label = first.y_label;
+        spec.z_label = first.z_label;
+        spec.x_log = first.x_log;
+        spec.y_log = first.y_log;
+        spec.pad_title = first.pad_title;
+        spec.legend = first.legend;
+        spec.legend_room = first.legend_room;
+        spec.markers.insert(spec.markers.begin(), first.markers.begin(), first.markers.end());
+    }
+    pad = padOf(std::move(left));
+}
+
 } // anonymous namespace
 
 /******************************************************************************/
@@ -582,6 +660,7 @@ std::size_t eraseNonFiniteMarkers(PadSeries &s) {
  */
 PlotDocument drawable(PlotDocument document) {
     for(PlotPad &pad : document.pads) {
+        std::vector<bool> lost;
         for(PadSeries &s : pad.series) {
             const std::size_t n_rows = eraseNonFiniteRows(s);
             const std::size_t n_markers = eraseNonFiniteMarkers(s);
@@ -591,6 +670,10 @@ PlotDocument drawable(PlotDocument document) {
                            << s.spec.name << "\": they hold NaN or infinity." << '\n'
                            << GEM_WARNING;
             }
+            lost.push_back(n_rows > 0 and s.columns.front().size() < rowsNeeded(s));
+        }
+        if(std::ranges::contains(lost, true)) {
+            eraseSeries(pad, lost);
         }
     }
     return document;

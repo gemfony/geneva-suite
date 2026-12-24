@@ -35,6 +35,7 @@
 #include <chrono>
 #include <cmath>
 #include <filesystem>
+#include <limits>
 #include <map>
 #include <optional>
 #include <span>
@@ -99,10 +100,16 @@ Json::object tuningOf(std::string const &text) {
 /** @brief The budget of the tuning description, checked @param t The tuning description */
 OA::GMetaBudget budgetOf(Json::object const &t) {
     Json::object const &b = t.at("budget").as_object();
+    double const cap = tuningNumberOf(b, "cap");
+    checkThat(
+        cap <= std::numeric_limits<std::uint32_t>::max(),
+        "The budget needs cap <= ",
+        std::numeric_limits<std::uint32_t>::max()
+    );
     OA::GMetaBudget const budget{
         .start = tuningNumberOf(b, "start"),
         .factor = tuningNumberOf(b, "factor"),
-        .cap = static_cast<std::uint32_t>(tuningNumberOf(b, "cap"))
+        .cap = static_cast<std::uint32_t>(std::max(cap, 0.)) // a cap below 1 is refused below
     };
     checkThat(
         budget.start >= 1. and budget.factor >= 1. and budget.cap >= 1,

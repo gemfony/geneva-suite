@@ -1638,7 +1638,10 @@ TEST_CASE(
     }
 
     SECTION("after an early end, with a shortened population") {
-        // The fourth parent fails, which no copy may replace; the others are evaluated
+        // The fourth parent, a given one, fails, which no copy may replace; the others are evaluated
+        auto const due = paretoPoint({0.5, 0.95, 0.95});
+        due->mark_as_due_for_processing();
+        go.push_back(due);
         auto const injected = failWhen([&monitor](Genome::GGenome const &item) {
             return monitor->starts.size() == 1 && Gem::Tests::isParent(item);
         });

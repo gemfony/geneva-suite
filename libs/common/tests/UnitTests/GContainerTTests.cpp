@@ -1911,6 +1911,23 @@ TEST_CASE(
         CHECK(dynamic_cast<TestDerived *>(to.get()) != nullptr); // type mismatch -> clone
     }
 
+    SECTION("copyCloneableSmartPointer does not write to an object that others hold") {
+        // Guards against a copy that shows up in another owner of the target. Two individuals with one
+        // post-processor were filled by two threads, which both wrote to it.
+        auto const from = std::make_shared<TestBase>(5);
+        auto to = std::make_shared<TestBase>(1);
+        auto const other = to;
+        Gem::Common::copyCloneableSmartPointer(from, to);
+        CHECK(to->val == 5);
+        CHECK(other->val == 1);
+        CHECK(to != from);
+
+        TestBase const *to_raw = to.get();
+        Gem::Common::copyCloneableSmartPointer(std::make_shared<TestBase>(6), to);
+        CHECK(to->val == 6);
+        CHECK(to.get() == to_raw); // held alone: loaded in place
+    }
+
     SECTION("copyCloneableSmartPointerContainer: equal size loads in place") {
         Vec from;
         from.push_back(std::make_unique<TestBase>(1));

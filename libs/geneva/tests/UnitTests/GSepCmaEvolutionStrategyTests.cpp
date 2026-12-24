@@ -33,14 +33,21 @@
  * message in GAlgorithmSettingsTests.cpp; the convergence cases are in GOptimizationAlgorithmsTests.cpp.
  */
 
+#include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <string_view>
+#include <type_traits>
+#include <vector>
 
 #include "common/testing/GTestSupport.hpp"
+#include "geneva/genome/GGenomeBuilder.hpp"
+#include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
 
 #include "GSphereTestIndividual.hpp"
@@ -68,6 +75,35 @@ std::uint64_t evaluationsOfFourIterations(std::size_t lambda, std::size_t mu) {
     REQUIRE(cma->iteration() == ITERATIONS);
     return cma->nEvaluations();
 }
+
+/** The sphere around (1, ..., 1), or around 0, over five doubles or floats in [-5, 5), started at 3 */
+template <typename T, bool AROUND_ZERO>
+class GSphereAroundT : public Gem::Geneva::Genome::GGenomeT<GSphereAroundT<T, AROUND_ZERO>> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = std::array<std::string_view, 4>{
+        "SepCmaDoubleSphereAtOne",
+        "SepCmaDoubleSphereAtZero",
+        "SepCmaFloatSphereAtOne",
+        "SepCmaFloatSphereAtZero"
+    }[(std::is_same_v<T, float> ? 2 : 0) + (AROUND_ZERO ? 1 : 0)];
+
+    GSphereAroundT() {
+        Gem::Geneva::Genome::GGenomeBuilder b;
+        b.add<T>(5, Gem::Geneva::Genome::Bounds{T(-5), T(5)}).init(T(3));
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        double sum = 0.;
+        for(double const x : this->template parameterValues<T>()) {
+            double const d = AROUND_ZERO ? x : x - 1.;
+            sum += d * d;
+        }
+        return {sum};
+    }
+};
 } // namespace
 
 /******************************************************************************/
@@ -159,4 +195,31 @@ TEST_CASE(
     REQUIRE_NOTHROW(resumed->optimize(resumed->iteration() + 1));
     CHECK(resumed->iteration() == 40);
     CHECK(resumed->bestGlobalFitness().raw <= first_best);
+}
+
+/******************************************************************************/
+
+TEMPLATE_TEST_CASE(
+    "GSepCmaEvolutionStrategy: a run goes on after its samples have become one point",
+    "[geneva][sepcma]",
+    (GSphereAroundT<float, false>),
+    (GSphereAroundT<float, true>),
+    (GSphereAroundT<double, false>),
+    (GSphereAroundT<double, true>)
+) {
+    // Far more iterations than the search needs, without a limit on stalls. Guards against a step width
+    // that shrinks below what the parameters' type can tell apart: the rounding of the mean, divided by
+    // it, let the variances explode until a sample was infinite, and optimize() ended with that
+    // exception.
+    for(int run = 0; run < 3; ++run) {
+        OA::GSepCmaEvolutionStrategy cma;
+        cma.settings().max_iterations = 3000;
+        cma.settings().max_stall_iterations = 0;
+        cma.settings().report_interval = 0;
+        cma.settings().emit_termination_reason = false;
+        cma.push_back(TestType().clone());
+        CHECK_NOTHROW(cma.optimize());
+        CHECK(cma.iteration() == 3000);
+        CHECK(cma.template getBestGlobalIndividual<TestType>()->rawFitness() < 1e-10);
+    }
 }

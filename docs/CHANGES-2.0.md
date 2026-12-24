@@ -268,6 +268,15 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - A parameter is **bounded** (`Genome::Bounds{lo, hi}`) or **unbounded**
   (`Genome::Unbounded{.init_range = {lo, hi}}`). A bounded value folds
   into `[lo, hi)` on every write; an out-of-range **external assignment throws**.
+- **A value that a program writes into a genome is a finite number**: NaN or an infinity is refused by
+  `init()` (when the genome is set), `initRange()`, `setParameterValues()` and `setFpParameterValues()`, also for a
+  parameter without bounds.
+- **`setFpParameterValues()` takes every value of a range**: a double just below the upper bound of a float
+  parameter became the bound as a float and was refused; it is written as the float below the bound.
+- **A start value that the genome cannot hold is warned about**, once per genome structure: a small value
+  in a wide range, such as a float 0.01 in `[0, 1e6)`, reads back changed by more than 0.1 %, as the
+  genome holds the position in the range (`docs/writing-optimization-problems.md`: make the logarithm
+  the parameter).
 - **Mutation parameters are dimensionless fractions of a parameter's range** (σ, σ
   bounds, the GD/CGD step, the PSO velocity fraction): `1.0` = the full range. The same
   default works for any range. Rates/probabilities (`sigma_sigma`, `adaption_probability`, …) are
@@ -1017,6 +1026,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   written by earlier builds do not load. A neighborhood none of whose start points can be evaluated takes
   copies from the others, with a warning, and the run goes on. An algorithm that cannot go on for a
   reason of its own ends early with `endEarly_()`.
+- **A random start parent whose evaluation reports an error is drawn anew** in the same iteration
+  (behaviour change of the EA and the meta-EA), within `max_repair_rounds` and `max_evaluations`; if every
+  round fails, a copy of an evaluated individual takes its place. Before, it ended the algorithm in
+  iteration 0, so an objective with NaN in a small part of the search space often did not start. A
+  start individual that was given -- by the program, or by the algorithm before in a chain -- still
+  ends it early. An `evaluate()` without a value can return `worstCase()` instead of NaN.
 - **A failed proposal of the simulated annealing leaves its chain where it is.** Its slot holds the
   chain's own current point, not a copy of another chain's proposal, which could move the chain
   there. A start point whose evaluation fails is drawn anew and evaluated in the same iteration.
@@ -1326,6 +1341,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
     inverted range of doubles was refused later, by `setGenome()`; equal ends stay a parameter
     fixed at that value), and so does a floating-point range whose width or whose sum of the ends
     exceeds the largest value of the type, such as `B{1e308, 1.7e308}`;
+  - `build()` refuses a parameter without bounds whose start value or init range lies so close to the
+    largest number of its type that a step could pass it (from about half that number); the EA,
+    Nelder-Mead and the swarm evaluated infinity or NaN there;
   - `.separateGroups()` is called before further parameters of the same type are added;
   - `.initRange(lo, hi)` is for bounded parameters and lies inside their bounds. On a parameter
     without bounds it is refused: `add<double>(x).initRange(lo, hi)` is written
@@ -1453,6 +1471,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   - `prepareForHandOver(GGenome &)` (new) brings an individual into the form in which it leaves an
     algorithm: without scratch and without the veto on its
     post-processor, which used to stay on what a run handed out.
+- **Individuals may share one pre- or post-processor:** the copy of an individual into another wrote to the
+  processor that others held as well. With one processor registered with several start individuals the
+  evolutionary algorithm did so from several threads, which could end a run with a crash.
 - **A run leaves its population in one form** (behaviour change): every optimization algorithm ends
   a run with its population ordered by fitness and without its own roles, and a new run takes the
   individuals it is given in that form; the base class does both, not each algorithm. What a run
@@ -1572,6 +1593,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   EA's and sep-CMA-ES's traits (`isOnParetoFront()`, `setIsNotOnParetoFront()`,
   `resetParetoTag()`), and the parent counter of `GParentChildPersonalityTraits`
   (`getParentCounter()`; `isParent()` stays). Checkpoints written before this change do not load.
+- **sep-CMA-ES keeps a step its parameters can resolve** (behaviour change): in a long run without a
+  limit on stalls sigma shrank below the precision of the parameters, and with float parameters the
+  run then ended with an exception (`val is infinite`). A run whose samples still differ is unchanged.
 - **The EA and sep-CMA-ES install the general traits** (source-breaking): their traits classes held
   nothing of their own, so `GEvolutionaryAlgorithm_PersonalityTraits` and
   `GSepCmaEvolutionStrategy_PersonalityTraits` (and their headers) are gone. The evolutionary
@@ -1645,8 +1669,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   until f rises by about 0.01 UP, measures a parameter at a bound one-sided (`at_bound`) and reports a
   MINOS bound that reaches the end of the range as `AT_LIMIT` (`minos_low_status`,
   `minos_high_status`); MINOS re-minimises its profiles by Newton steps and reports one that does not
-  converge. A Hessian that is not positive definite (a saddle, a flat combination such as a + b) gives
-  no covariance, with the reason in `problem`; each error says whether it is profiled or
+  converge. A probe where the objective has no value (the worst case, an infinity) is no curvature 0: the
+  step is made smaller, and a parameter or pair that stays without a measurement is named in `problem`.
+  A Hessian that is not positive definite (a saddle, a flat combination such as a + b) gives
+  no covariance, with the reason in `problem`; it is judged with a unit diagonal, so that one parameter
+  known much better than another is no flat direction, and a parameter without any curvature is named;
+  each error says whether it is profiled or
   parameter-fixed; the condition number is the eigenvalue ratio with a full Hessian. A maximized
   objective is reported in the user's sign (`maximized`). Its configuration file
   `GErrorEstimation.json` holds `mode` (`DIAGONAL`, `FULL` -- the default --, `MINOS`),
@@ -1993,6 +2021,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   that a load forgot to renew, as `GFactoryT::load()` once kept its parse cache.
 - **common: `getRegressionParameters()` fits around the means of the points.** For x values far from 0
   against their spread, such as time stamps, slope and errors were lost in rounding.
+- **Numbers at the edge of their type** (behaviour changes in rare cases): `setSettingValue()` refuses 2^64 for
+  a 64-bit setting (it became 9.2e18); a knob of the type `int` and the `cap` of a tuning description
+  refuse numbers beyond 32 bits; a knob on a log scale stays inside its range (`metaKnobValues()`); `q` of
+  the ant colony is at least 1e-150; a `quality_threshold` of NaN is refused (it ended the run in
+  iteration 1); `mean()` and `standardDeviation()` of floats add up in double.
 - **common: the range checks refuse NaN.** NaN lies in no range: `checkRangeCompliance()` returns
   `false` for it, `checkValueRange()` throws (also in its warn-only mode, so a NaN is never
   returned as a valid value) and `enforceRangeConstraint()` throws instead of keeping it. Before,

@@ -197,6 +197,18 @@ protected:
     }
 };
 
+/** @brief An individual that takes the genome of the knobs a test has built */
+class GKnobGenome : public Genome::GGenomeT<GKnobGenome> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "MetaOptimizerTestsKnobGenome";
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        return {0.};
+    }
+};
+
 /**
  * @brief A plain algorithm, an EA, that a stop request ends before it evaluates anything: its
  * iteration requests the stop and returns without an evaluation, and it records no bests
@@ -649,6 +661,28 @@ TEST_CASE(
             ),
             ContainsSubstring("The budget needs start >= 1, factor >= 1 and cap >= 1")
         );
+        CHECK_THAT(
+            tuningRefusal(
+                "cap",
+                [](Fs::path const &, Object &t) { t["budget"].as_object()["cap"] = 5e9; }
+            ),
+            ContainsSubstring("The budget needs cap <= 4294967295")
+        );
+        for(double const upper : {3e9, 2.5}) {
+            CHECK_THAT(
+                tuningRefusal(
+                    "int32",
+                    [upper](Fs::path const &, Object &t) {
+                        auto &knob = t["knobs"].as_array()[0].as_object();
+                        knob["type"] = "int";
+                        knob["lower"] = 0;
+                        knob["init"] = 1;
+                        knob["upper"] = upper;
+                    }
+                ),
+                ContainsSubstring("lower, init and upper are whole numbers of 32 bits")
+            );
+        }
     }
     SECTION("a base configuration directory that lacks a file the tuning names") {
         CHECK_THAT(
@@ -788,6 +822,31 @@ TEST_CASE(
     CHECK_THROWS_WITH(umbrella->process(), ContainsSubstring("interrupted by a stop request"));
     CHECK(std::chrono::steady_clock::now() - started < std::chrono::seconds(20));
     CHECK(umbrella->has_errors());
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Meta-optimizer: a log-scaled knob at a bound has the value of the bound",
+    "[geneva][meta]"
+) {
+    // 10^log10(b) is just below b for about one bound in twelve. Guards against a run that is given a
+    // value outside the range of its knob
+    for(int i = 1; i < 1000; ++i) {
+        double const bound = 0.001 * i;
+        std::vector<Individuals::GMetaKnob> const knobs{
+            {.file = "T.json",
+             .key = "knob",
+             .is_integer = false,
+             .is_log = true,
+             .lower = bound,
+             .upper = 10.,
+             .init = bound}
+        };
+        GKnobGenome genome;
+        genome.setGenome(Individuals::metaKnobGenome(knobs));
+        CHECK(Individuals::metaKnobValues(genome, knobs).front() >= bound);
+    }
 }
 
 /******************************************************************************/

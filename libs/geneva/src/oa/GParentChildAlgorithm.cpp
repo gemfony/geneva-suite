@@ -49,6 +49,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <random>
@@ -270,8 +271,20 @@ void GParentChildAlgorithm::adaptChildren_() {
 
 /******************************************************************************/
 /**
- * @brief Fills the slots without a result unless a parent reported an error, and takes the parent id
- * off the individuals it filled them with (see the header).
+ * @brief Whether a position holds a parent filled in at random (see the header).
+ *
+ * @param position A position in the population
+ * @return true if it does
+ */
+bool GParentChildAlgorithm::isRandomStartParent_(std::size_t position) const {
+    return this->inFirstIteration() && position >= n_given_ && position < this->nParents();
+}
+
+/******************************************************************************/
+/**
+ * @brief Fills the slots without a result unless a given parent reported an error, draws the random
+ * ones that did anew, and takes the parent id off the individuals it filled the slots with (see the
+ * header).
  *
  * @param items The individuals submitted
  * @param outcome The outcome of the submission so far
@@ -283,12 +296,28 @@ void GParentChildAlgorithm::repairSlots_(
     bool more_rounds
 ) {
     const auto open = [&outcome](std::size_t k) { return outcome.slots[k].unresolved(); };
+    const auto failed_parent = [&](std::size_t k) {
+        return open(k) && outcome.slots[k].state == Gem::Courtier::SlotState::ERROR_REPORTED &&
+               items[k]->personalityTraits<GParentChildPersonalityTraits>().isParent();
+    };
+    // Other items than a range of the population hold no start parent
+    const auto *const begin = population().data();
+    const bool of_population =
+        std::greater_equal{}(items.data(), begin) &&
+        std::less_equal{}(items.data() + items.size(), begin + population().size());
+    const auto random_parent = [&](std::size_t k) {
+        return of_population &&
+               this->isRandomStartParent_(static_cast<std::size_t>(items.data() - begin) + k);
+    };
     for(std::size_t k = 0; k < items.size(); ++k) {
-        if(open(k) && outcome.slots[k].state == Gem::Courtier::SlotState::ERROR_REPORTED &&
-           items[k]->personalityTraits<GParentChildPersonalityTraits>().isParent() &&
-           not haltEnds_(outcome)) {
+        if(failed_parent(k) && not random_parent(k) && not haltEnds_(outcome)) {
             return;
         }
+    }
+    if(more_rounds) {
+        redrawSlots_(items, outcome, [&](std::size_t k) {
+            return failed_parent(k) && random_parent(k);
+        });
     }
     GOptimizationAlgorithmBase::repairSlots_(items, outcome, more_rounds);
     for(std::size_t k = 0; k < items.size(); ++k) {
@@ -561,6 +590,8 @@ void GParentChildAlgorithm::adjustPopulation_() {
         GOptimizationAlgorithmBase::configuredPopulationSize() != 0,
         "The population size is 0; it must be set (key population.size)"
     );
+
+    n_given_ = this->size();
 
     // Fill up with random individuals; more than the population size are cut by the selection
     if(this->size() < GOptimizationAlgorithmBase::configuredPopulationSize()) {

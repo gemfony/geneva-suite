@@ -42,6 +42,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <random>
@@ -279,6 +280,24 @@ protected:
     [[nodiscard]] std::vector<double> evaluate() const override {
         const auto [a, b] = this->parameterValues<double, 2>();
         return {(a + b) * (a + b)};
+    }
+};
+
+/** An objective without a value anywhere */
+class GWithoutValue final : public Genome::GGenomeT<GWithoutValue> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "GErrorTestsWithoutValue";
+
+    GWithoutValue() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(2, Genome::Bounds{-5., 5.}).init(3.);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        return {std::numeric_limits<double>::infinity()};
     }
 };
 
@@ -667,6 +686,21 @@ TEST_CASE(
     );
     REQUIRE(simple->errorEstimate().covariance_valid);
     CHECK(std::abs(simple->errorEstimate().parameter_errors[0] - 1.) < 1e-6);
+}
+
+/******************************************************************************/
+
+TEST_CASE("The error estimation at a point without a value says so", "[oa][errors]") {
+    // Guards against an exception out of optimize() in place of an estimate that names the reason.
+    using EM = OA::ErrorEstimationMode;
+    for(EM const mode : {EM::DIAGONAL, EM::FULL, EM::MINOS}) {
+        CAPTURE(mode);
+        const auto oa = estimateAt(std::make_unique<GWithoutValue>(), mode);
+        CHECK_FALSE(oa->errorEstimate().valid);
+        CHECK(oa->errorEstimate().problem.contains("no valid value at the point"));
+        CHECK(oa->errorEstimate().parameters == std::vector<double>{3., 3.});
+        CHECK(oa->errorEstimate().parameter_errors == std::vector<double>{0., 0.});
+    }
 }
 
 /******************************************************************************/

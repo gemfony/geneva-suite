@@ -224,7 +224,8 @@ protected:
      * (which spawns a sub-optimization that uses the work consumer). A local evaluation never stays
      * outstanding -- process() either succeeds (PROCESSED) or records a caught exception. A failed
      * umbrella-individual is treated as in every algorithm of parents and children
-     * (repairSlots_()): its slot is filled with a copy of an evaluated candidate.
+     * (repairSlots_()): its slot is filled with a copy of an evaluated candidate; a start parent
+     * that was filled in at random is drawn anew and evaluated.
      *
      * @param start First population index to evaluate (inclusive)
      * @param end One past the last population index to evaluate
@@ -244,6 +245,15 @@ protected:
     void updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
 
 private:
+    /**
+     * @brief Evaluates the due candidates of a range on the orchestration pool and writes how each
+     * evaluation went into the range's outcome; reports the failures. A stop request that left a
+     * candidate without a result drops the iteration (cycleLogic_()).
+     * @param start The first population index of the range
+     * @param outcome The outcome of the range, one slot per position
+     */
+    void evaluateDue_(std::size_t start, Gem::Courtier::GBatchOutcome &outcome);
+
     /**
      * @brief Ends the run before a meta-iteration that would end beyond max_duration
      * @return Whether the run ends
