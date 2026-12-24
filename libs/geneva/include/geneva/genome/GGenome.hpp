@@ -1049,10 +1049,25 @@ public:
     /***************************************************************************/
     // Policy-derived accessors (forwarded to the shared GProblemPolicy).
 
-    /** @brief Installs the shared problem policy (the 1:N feasibility/ranking rules). */
+    /**
+     * @brief Installs a problem policy (the 1:N feasibility/ranking rules); before a run only, as a
+     * change of settings(). To share the rules of another individual: sharePolicyOf()
+     */
     void setPolicy(std::shared_ptr<GProblemPolicy> policy);
-    /** @brief @return The one problem policy every candidate of the problem shares */
-    [[nodiscard]] std::shared_ptr<GProblemPolicy> policy() const {
+    /**
+     * @brief Makes this individual share the problem policy of another one, as a clone does: a change
+     * made through one of the two (settings(), addConstraint()) reaches the other. Before a run only
+     * @param other The individual whose rules this one follows from now on
+     */
+    void sharePolicyOf(const GGenome &other) {
+        policy_ = other.policy_;
+    }
+    /**
+     * @brief The problem policy this individual shares with its clones, to look at; the rules are
+     * changed through an individual, with settings(), addConstraint() and clearConstraints()
+     * @return The policy
+     */
+    [[nodiscard]] std::shared_ptr<const GProblemPolicy> policy() const {
         return policy_;
     }
 

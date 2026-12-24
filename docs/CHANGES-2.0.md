@@ -2477,6 +2477,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `GThreadGroup::create_thread()` returning a `std::shared_ptr<std::jthread>`, `add_thread(std::shared_ptr<std::jthread>)` | `create_thread()` returns a `std::jthread &` that the group owns; `add_thread(std::move(thread))`, which stays yours if the call throws. `join_all()` is called by one thread at a time; the text promised any thread before, but two calls at once joined a thread twice |
   | in an algorithm of your own: `makePersonalityTraits()`, `GAuxiliaryStore::personalityRef()`, `global_best_ptr_` and `neighborhood_bests_cnt_` of `GSwarmAlgorithm` with a `std::shared_ptr` | with a `std::unique_ptr` |
   | `adaption_config_` of `GParentChildAlgorithm`, a `std::shared_ptr<GAdaptionConfig>` | a `std::optional<GAdaptionConfig>` |
+  | `ind.policy()` returning a `std::shared_ptr<GProblemPolicy>`; `b.setPolicy(a.policy())` to share the rules | a `std::shared_ptr<const GProblemPolicy>`, to look at: the rules are changed through an individual, `ind.settings()` and `ind.addConstraint()`, before a run; `b.sharePolicyOf(a)` |
 - **First contact: a problem's name is written once** (source-breaking where a name below is gone):
 
   | Before | Now |

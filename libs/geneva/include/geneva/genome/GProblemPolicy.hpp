@@ -154,7 +154,9 @@ struct GGenomeSettings {
  * invalid solutions (EvaluationPolicy), the sigmoid transform parameters, and the constraints --
  * are identical across the whole population. GProblemPolicy holds that shared 1:N policy in one place;
  * an individual and its clones reference a single policy instance in memory. Individuals that a
- * factory makes one by one each have a policy of their own, with the same rules.
+ * factory makes one by one each have a policy of their own, with the same rules; one individual takes
+ * part in the policy of another with GGenome::sharePolicyOf(). GGenome::policy() shows the rules and
+ * does not let them be changed: that is done through an individual that follows them.
  * On the wire and in checkpoints the policy is serialized by value with every individual: a remote
  * worker receives the current rules with each work item (so no synchronization is needed), and
  * GOptimizationAlgorithmBase::loadCheckpoint() re-shares one policy across the restored population.

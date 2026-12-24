@@ -590,8 +590,8 @@ GGenome::GGenome(GGenome const &cp) {
 
 /******************************************************************************/
 /**
- * @brief Installs the shared problem policy (the 1:N feasibility/ranking rules).
- * @param policy The shared policy to reference (must not be empty)
+ * @brief Installs a problem policy (the 1:N feasibility/ranking rules).
+ * @param policy The policy (must not be empty); the individual shares it with whoever else holds it
  */
 void GGenome::setPolicy(std::shared_ptr<GProblemPolicy> policy) {
     Gem::Common::checkThat(policy != nullptr, "Tried to install an empty problem policy");

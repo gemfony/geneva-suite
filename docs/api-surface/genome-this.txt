@@ -145,8 +145,8 @@ Gem::Geneva::Genome::GGenome: public const GPersonalityTraits& personalityTraits
 Gem::Geneva::Genome::GGenome: public double checkConstraints() const
 Gem::Geneva::Genome::GGenome: public double validityLevel() const
 Gem::Geneva::Genome::GGenome: public static variable std::string_view class_name = "GGenome"
-Gem::Geneva::Genome::GGenome: public std::shared_ptr<GProblemPolicy> policy() const
 Gem::Geneva::Genome::GGenome: public std::shared_ptr<const GGenomeLayout> layout() const noexcept
+Gem::Geneva::Genome::GGenome: public std::shared_ptr<const GProblemPolicy> policy() const
 Gem::Geneva::Genome::GGenome: public std::size_t countFpParameters(ActivityMode = ActivityMode::ALL) const
 Gem::Geneva::Genome::GGenome: public std::size_t nAdaptions() const
 Gem::Geneva::Genome::GGenome: public std::span<const double> internalDoubleValues() const noexcept
@@ -188,6 +188,7 @@ Gem::Geneva::Genome::GGenome: public void setInternalFpValues(std::span<const do
 Gem::Geneva::Genome::GGenome: public void setPersonality(std::unique_ptr<GPersonalityTraits>)
 Gem::Geneva::Genome::GGenome: public void setPolicy(std::shared_ptr<GProblemPolicy>)
 Gem::Geneva::Genome::GGenome: public void setResult(std::size_t, double)
+Gem::Geneva::Genome::GGenome: public void sharePolicyOf(const GGenome&)
 Gem::Geneva::Genome::GGenome: public ~GGenome() override=default
 Gem::Geneva::Genome::GGenomeT: public GGenomeT& operator=(GGenomeT const&) =delete
 Gem::Geneva::Genome::GGenomeT: public GGenomeT& operator=(GGenomeT&&) =delete

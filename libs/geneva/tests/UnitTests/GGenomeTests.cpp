@@ -4276,6 +4276,37 @@ TEST_CASE(
 
 /******************************************************************************/
 
+// Individuals share their rules as clones do, or because one was told to follow another; a change made
+// through one of them reaches the others. policy() shows the rules and gives no way to change them.
+TEST_CASE("GGenome: individuals that share a problem policy follow one set of rules", "[flat]") {
+    STATIC_CHECK(
+        std::same_as<
+            decltype(std::declval<const GGenome &>().policy()),
+            std::shared_ptr<const Gem::Geneva::Genome::GProblemPolicy>>
+    );
+
+    GSphere a(3);
+    GSphere b(3);
+    CHECK(a.policy() != b.policy()); // made one by one: rules of their own
+    b.settings().steepness = 7.;
+    CHECK(a.settings().steepness != 7.);
+
+    b.sharePolicyOf(a);
+    CHECK(b.policy() == a.policy());
+    CHECK(b.settings().steepness == a.settings().steepness); // a's rules, not b's
+    CHECK(a.clone<GGenome>()->policy() == a.policy());
+
+    b.settings().steepness = 9.;
+    CHECK(a.settings().steepness == 9.);
+    a.settings().max_mode = Gem::Geneva::MaxMode::MAXIMIZE;
+    CHECK(b.settings().max_mode == Gem::Geneva::MaxMode::MAXIMIZE);
+
+    b.sharePolicyOf(b); // follows itself: nothing changes
+    CHECK(b.policy() == a.policy());
+}
+
+/******************************************************************************/
+
 // A problem policy is what the individual ranks and checks its feasibility by: an empty one is
 // refused where it is installed, with a message that says so, instead of failing at the first
 // evaluation
