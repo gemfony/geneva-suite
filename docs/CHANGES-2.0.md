@@ -1671,6 +1671,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `trimByHypervolume()` did not return.
 - **A finished parameter scan is not repeated when it is resumed** (behaviour change): a run resumed from the
   final checkpoint of a grid scan made the whole scan again.
+- **A second `optimize()` of one meta-EA object is a run of its own**: the look-ahead of `max_duration` counted
+  the time of the runs before, and the number of orchestration threads stayed that of the first run.
 - **The parameter-error estimate is an algorithm of its own: `errors` (`GErrorEstimation`).** It
   searches nothing: it takes the best individual of the algorithm before it in a chain (or of the
   start population), measures the curvature there through the process's consumer and gives the

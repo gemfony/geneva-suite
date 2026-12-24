@@ -35,6 +35,7 @@
 #include <cmath>
 #include <exception>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "common/GChecks.hpp"
@@ -95,6 +96,31 @@ std::uint32_t GMetaBudget::iterations(std::uint32_t meta_iteration) const {
 GMetaEvolutionaryAlgorithm::GMetaEvolutionaryAlgorithm(const GEvolutionaryAlgorithm &settings) {
     // NOLINTNEXTLINE(bugprone-parent-virtual-call): only the EA's load_() fits a plain EA
     this->GEvolutionaryAlgorithm::load_(&settings);
+}
+
+/******************************************************************************/
+/**
+ * Every start of a run, a resumed one included, measures its own time, and builds its pool with the
+ * threads the settings ask for now.
+ */
+void GMetaEvolutionaryAlgorithm::init() {
+    GEvolutionaryAlgorithm::init();
+
+    job_time_ = {};
+    last_iteration_ = {};
+    interval_before_drop_.reset();
+    orchestration_pool_.reset();
+}
+
+/******************************************************************************/
+/**
+ * After a dropped first iteration, which writes no checkpoint, the user's setting is put back.
+ */
+void GMetaEvolutionaryAlgorithm::finalize() {
+    if(interval_before_drop_) {
+        this->settings().checkpoint_interval = *interval_before_drop_;
+    }
+    GEvolutionaryAlgorithm::finalize();
 }
 
 /******************************************************************************/
@@ -234,8 +260,7 @@ Fitness GMetaEvolutionaryAlgorithm::cycleLogic_() {
             GEM_LOGGER << "The first meta-iteration was interrupted by a stop request; nothing was "
                        << "saved, and a new run starts from the beginning" << '\n'
                        << GEM_LOGGING;
-            first_iteration_dropped_ = true;
-            this->settings().checkpoint_interval = 0;
+            interval_before_drop_ = std::exchange(this->settings().checkpoint_interval, 0);
             double const worst = population().at(0)->worstCase();
             best = Fitness{.raw = worst, .transformed = worst};
         }
@@ -254,7 +279,7 @@ Fitness GMetaEvolutionaryAlgorithm::cycleLogic_() {
 void GMetaEvolutionaryAlgorithm::updateGlobalBestsPQ_(
     Genome::GGenomeFixedSizePriorityQueue &best_individuals
 ) {
-    if(not first_iteration_dropped_) {
+    if(not interval_before_drop_) {
         GEvolutionaryAlgorithm::updateGlobalBestsPQ_(best_individuals);
     }
 }
@@ -268,7 +293,7 @@ void GMetaEvolutionaryAlgorithm::updateGlobalBestsPQ_(
 void GMetaEvolutionaryAlgorithm::updateIterationBestsPQ_(
     Genome::GGenomeFixedSizePriorityQueue &best_individuals
 ) {
-    if(not first_iteration_dropped_) {
+    if(not interval_before_drop_) {
         GEvolutionaryAlgorithm::updateIterationBestsPQ_(best_individuals);
     }
 }

@@ -876,6 +876,61 @@ TEST_CASE(
 
 /******************************************************************************/
 
+namespace {
+/** @brief A sphere of one double whose evaluation takes 100 ms and counts those running beside it */
+class GSlowSphere : public Genome::GGenomeT<GSlowSphere> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "MetaTestsSlowSphere";
+    static inline std::atomic<int> running{0}; ///< The evaluations that run now
+    static inline std::atomic<int> most{0};    ///< The most that ran at the same time
+
+    GSlowSphere() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(1, Genome::Bounds{-5., 5.}).init(3.);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        int const now = ++running;
+        for(int seen = most; seen < now and not most.compare_exchange_weak(seen, now);) {
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        --running;
+        double const x = this->parameterValues<double>().at(0);
+        return {x * x};
+    }
+};
+} // namespace
+
+TEST_CASE("Meta-EA: a second run of the same object behaves as the first", "[geneva][meta]") {
+    // A run of four iterations with two children takes 0.8 to 0.9 s, so that max_duration ends none
+    // of the three, but would end the third if the time of the runs before counted
+    OA::GMetaEvolutionaryAlgorithm meta;
+    meta.settings().population_size = 3;
+    meta.settings().n_parents = 1;
+    meta.settings().max_iterations = 4;
+    meta.settings().max_stall_iterations = 0;
+    meta.settings().report_interval = 0;
+    meta.settings().max_duration = Gem::Common::GHmsDuration{std::chrono::seconds(2)};
+    meta.setNOrchestrationThreads(1);
+    meta.push_back(std::make_unique<GSlowSphere>());
+    for(int run = 1; run <= 3; ++run) {
+        CAPTURE(run);
+        meta.optimize();
+        CHECK(meta.iteration() == 4);
+    }
+    CHECK(GSlowSphere::most == 1);
+
+    // The number of threads is a setting of the next run as well
+    meta.setNOrchestrationThreads(2);
+    meta.optimize();
+    CHECK(GSlowSphere::most == 2);
+}
+
+/******************************************************************************/
+
 TEST_CASE(
     "Meta-optimizer process mode: a run ended by a stop request is not scored",
     "[.meta-stop-program]"
@@ -1140,6 +1195,7 @@ TEST_CASE(
     CHECK(meta->iteration() == 1);
     CHECK(meta->size() == 4);
     CHECK(not Fs::exists(dir.path() / "checkpoints"));
+    CHECK(meta->settings().checkpoint_interval == 1); // the user's setting is left as it was
     Gem::Common::Record::recorder().closeAll();
 }
 

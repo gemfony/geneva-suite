@@ -533,7 +533,14 @@ public:
     // the standard unit tests) can load one GOptimizationAlgorithmBase from another.
     using Gem::Common::GCommonInterfaceT<GOptimizationAlgorithmBase>::load;
 
-    /** @brief optimize() of the interface: a run that starts counting at iteration 0 */
+    /**
+     * @brief optimize() of the interface: a run that starts counting at iteration 0. A second call on the
+     * same object is a new run from the individuals the first one left. Its iterations, evaluations,
+     * time, stall counter and bestGlobalFitness() start anew, but the archive of the best individuals
+     * carries over: getBestGlobalIndividual() may then be better than bestGlobalFitness(), which is the
+     * best value of the new run alone. resetToOptimizationStart() removes the individuals and the
+     * archive, so that a run with newly added individuals starts afresh.
+     */
     using Interface::GOptimizerIT<GOptimizationAlgorithmBase>::optimize;
     /**
      * @brief Runs the optimization, counting the iterations from an offset: a GOptimizer chain
