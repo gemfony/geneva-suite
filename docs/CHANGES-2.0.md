@@ -535,6 +535,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `RANDOM`, the default, and `AROUND_START`) 10000 points (`DEFAULT_PAR_SCAN_POINTS`), each drawing
   every parameter, on a `GRID` the full grid, whatever its size -- 100 points per floating-point
   parameter, every integer value, both booleans. An own specification is used as before.
+  A grid takes no memory: its values are computed from the position (`evenlySpacedAt()`), and
+  `ScanAxis::grid` is gone, also from a checkpoint; the full range of an int32 took 16 GiB. Under
+  `max_evaluations` a scan with more points than 64 bits can count runs as well.
 - **The parameter scan's `scan_mode` replaces `scan_randomly`** (`ScanMode`; in a file `RANDOM`,
   `GRID` or `AROUND_START`): `AROUND_START` scatters the points around the start individual -- the
   first one given, the best of those a chain hands over -- a numeric parameter normally distributed

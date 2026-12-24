@@ -53,6 +53,7 @@ SET ( ${EXECUTABLENAME}_SRCS
 	GGenomePropertyTests.cpp
 	GOptimizationAlgorithmsTests.cpp
 	GStandardPSO2011Tests.cpp
+	GParameterScanGridTests.cpp
 	GResumeRunStateTests.cpp
 	GAntColonyOptimizationTests.cpp
 	GGeneralizedSimulatedAnnealingTests.cpp

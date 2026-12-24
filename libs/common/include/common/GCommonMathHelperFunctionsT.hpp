@@ -835,6 +835,40 @@ fp_type rationalSigmoid(fp_type var, fp_type barrier, fp_type steepness) {
 
 /******************************************************************************/
 /**
+ * @brief The @p i -th of @p n evenly spaced values from @p lower to @p upper, both ends included, for a
+ * grid that is too large to hold; evenlySpaced() has the formula and all values at once.
+ *
+ * @tparam num_type The type of the values; an integral type or a floating-point type, not bool
+ * @param n The number of values; at least 2
+ * @param lower The first value
+ * @param upper The last value
+ * @param i The position of the value, below @p n
+ * @return The value
+ * @throws GException if n < 2 or if i is not below n
+ */
+template <Arithmetic num_type>
+    requires (not std::same_as<num_type, bool>)
+num_type evenlySpacedAt(std::size_t n, num_type lower, num_type upper, std::size_t i) {
+    checkThat(
+        n >= 2,
+        "evenly spaced values from a lower to an upper end need at least two values; asked for ",
+        n
+    );
+    checkThat(i < n, "there is no value ", i, " among ", n, " evenly spaced ones");
+    if constexpr(std::floating_point<num_type>) {
+        return std::lerp(lower, upper, static_cast<num_type>(i) / static_cast<num_type>(n - 1));
+    }
+    else {
+        // The width in double: upper - lower can leave the range of num_type
+        const double width = static_cast<double>(upper) - static_cast<double>(lower);
+        const double value = static_cast<double>(lower) +
+                             (width * static_cast<double>(i) / static_cast<double>(n - 1));
+        return static_cast<num_type>(std::llround(value));
+    }
+}
+
+/******************************************************************************/
+/**
  * @brief @p n evenly spaced values from @p lower to @p upper, both ends included: a grid or a scan
  * over an interval.
  *
@@ -863,18 +897,7 @@ std::vector<num_type> evenlySpaced(std::size_t n, num_type lower, num_type upper
     std::vector<num_type> result;
     result.reserve(n);
     for(std::size_t i = 0; i < n; ++i) {
-        if constexpr(std::floating_point<num_type>) {
-            result.push_back(
-                std::lerp(lower, upper, static_cast<num_type>(i) / static_cast<num_type>(n - 1))
-            );
-        }
-        else {
-            // The width in double: upper - lower can leave the range of num_type
-            const double width = static_cast<double>(upper) - static_cast<double>(lower);
-            const double value = static_cast<double>(lower) +
-                                 (width * static_cast<double>(i) / static_cast<double>(n - 1));
-            result.push_back(static_cast<num_type>(std::llround(value)));
-        }
+        result.push_back(evenlySpacedAt(n, lower, upper, i));
     }
     return result;
 }

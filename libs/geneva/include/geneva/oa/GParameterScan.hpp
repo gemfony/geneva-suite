@@ -30,6 +30,7 @@
 #pragma once
 
 // Global checks, defines and includes needed for all of Geneva
+#include "common/GCommonMathHelperFunctionsT.hpp" // evenlySpacedAt()
 #include "common/GGlobalDefines.hpp"
 #include "geneva/GNamespaceAliases.hpp"
 
@@ -88,8 +89,9 @@ constexpr auto gem_enum_names(ScanMode) {
 /******************************************************************************/
 /**
  * @brief One parameter a run of a parameter scan scans: its specification, how its values are
- * chosen, and the position its traversal has reached. A grid scan holds the grid's values; the modes
- * that draw their values draw spec.n_steps of them.
+ * chosen, and the position its traversal has reached. A grid scan computes the grid's value from the
+ * position, so that a grid of any size takes no memory; the modes that draw their values draw
+ * spec.n_steps of them.
  *
  * @tparam T The parameter type (bool, std::int32_t, float, double)
  */
@@ -101,16 +103,15 @@ struct ScanAxis {
     T centre = T(0);                  ///< Mode AROUND_START: the value the draws scatter around
     /// Mode AROUND_START: the standard deviation (numeric types) or the flip probability (bool)
     double spread = 0.;
-    std::vector<T> grid;  ///< Mode GRID: the values, in the order of the traversal
     std::size_t step = 0; ///< The position the traversal has reached
 
     /**
-     * @brief The number of positions of the traversal: the size of the grid, or the number of draws
+     * @brief The number of positions of the traversal: the values of the grid, or the number of draws
      * (a boolean grid has two positions whatever its step count says)
      * @return The number of positions before the traversal wraps
      */
     [[nodiscard]] std::size_t nPositions() const {
-        return ScanMode::GRID == mode ? grid.size() : spec.n_steps;
+        return std::is_same_v<T, bool> and ScanMode::GRID == mode ? 2 : spec.n_steps;
     }
 
     /**
@@ -136,7 +137,17 @@ struct ScanAxis {
      */
     [[nodiscard]] T current(Gem::Hap::GRandomBase &gr) const {
         if(ScanMode::GRID == mode) {
-            return grid.at(step);
+            if constexpr(std::is_same_v<T, bool>) {
+                return step != 0;
+            }
+            else {
+                return Gem::Common::evenlySpacedAt(
+                    spec.n_steps,
+                    spec.lower_boundary,
+                    spec.upper_boundary,
+                    step
+                );
+            }
         }
         if constexpr(std::is_same_v<T, bool>) {
             const double p = ScanMode::AROUND_START == mode ? spread : 0.5;
@@ -186,7 +197,6 @@ struct ScanAxis {
         archiveNamed(ar, "mode", mode);
         archiveNamed(ar, "centre", centre);
         archiveNamed(ar, "spread", spread);
-        archiveNamed(ar, "grid", grid);
         archiveNamed(ar, "step", step);
     }
 };

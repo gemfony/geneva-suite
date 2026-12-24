@@ -761,8 +761,8 @@ TEST_CASE(
     }
 }
 
-// A scanned parameter (OA::ScanAxis) carries the scan of one parameter: its position, range and step, in
-// grid mode the grid's values, around the start its centre and spread. A checkpoint and a copy of the scan
+// A scanned parameter (OA::ScanAxis) carries the scan of one parameter: its position, range and step,
+// around the start its centre and spread. A checkpoint and a copy of the scan
 // hold it, so it survives a round-trip (BINARY, JSON) with all of it, in both modes; a member left out of
 // its serialize() would come back as the value of the object it was read into.
 namespace {
@@ -775,9 +775,6 @@ void checkScanAxisRoundTrip(OA::ScanMode mode, T lower, T upper, T centre) {
         .centre = centre,
         .spread = 0.3
     };
-    if(OA::ScanMode::GRID == mode) {
-        original.grid = {lower, centre, upper};
-    }
     original.advance(); // a position other than the first
 
     for(auto const ser_mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
@@ -787,7 +784,6 @@ void checkScanAxisRoundTrip(OA::ScanMode mode, T lower, T upper, T centre) {
             .mode = OA::ScanMode::RANDOM,
             .centre = lower,
             .spread = 0.,
-            .grid = {upper},
             .step = 0
         };
         Gem::Common::archiveFromString(

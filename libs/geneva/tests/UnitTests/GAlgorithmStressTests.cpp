@@ -781,12 +781,7 @@ randomSettings(engine_type &engine, std::string const &mnemonic, StressProblem c
     }
     else if(mnemonic == "ps") {
         s.set("population/size", size(1, 20));
-        // Not a grid over a wide range of integers: the scan holds a list of all of them, which takes
-        // gigabytes (a finding, not decided yet)
-        bool const wide = std::ranges::any_of(problem.parameters, [](StressParameter const &p) {
-            return p.type == NumberType::INT32 and not p.fixed and p.upper - p.lower > 1e6;
-        });
-        s.set("scan_mode", one_of({"RANDOM", "AROUND_START", wide ? "RANDOM" : "GRID"}));
+        s.set("scan_mode", one_of({"RANDOM", "GRID", "AROUND_START"}));
         s.set("scan_sigma", magnitude(-6., 1.));
         s.set("scan_sigma_absolute", flag());
         s.set("scan_flip_probability", real(0., 1.));
@@ -1023,6 +1018,20 @@ TEST_CASE("every algorithm keeps its promises on problems that once broke one", 
                          "n_record_best_individuals": {"value": 3},
                          "population": {"size": {"value": 8}}})"},
         {.landscape = Landscape::PLATEAUS, .parameters = {{.start = 0.5}}, .steps = 0.}
+    );
+    // Every value of two int32 on a grid: the scan built lists of all of them, and their number, 2^64,
+    // counted as 0
+    StressParameter const any_int{
+        .type = NumberType::INT32,
+        .lower = std::numeric_limits<std::int32_t>::min(),
+        .upper = std::numeric_limits<std::int32_t>::max()
+    };
+    check(
+        {.mnemonic = "ps",
+         .settings = R"({"scan_mode": {"value": "GRID"}, "population": {"size": {"value": 5}},
+                         "max_evaluations": {"value": 60}})",
+         .resume = true},
+        {.parameters = {{.start = 0.5}, any_int, any_int}}
     );
 }
 
