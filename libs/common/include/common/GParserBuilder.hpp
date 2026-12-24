@@ -84,6 +84,7 @@ class variables_map;
 #include "common/GLogger.hpp"
 #include "common/GMoveOnlyFunctionT.hpp"
 #include "common/GNumberOrAuto.hpp"
+#include "weft/GArchive.hpp" // Gem::Weft::Detail::InstanceOf
 
 namespace Gem::Common {
 
@@ -113,16 +114,6 @@ struct GCLCallBackOptionT; // below
  * and are never read back.
  */
 namespace Detail {
-
-/**
- * @brief Whether T is a std::optional (a value that may be "not set": JSON null in a file, the
- * option left out on the command line)
- */
-template <typename T>
-inline constexpr bool is_optional_v = false;
-/** @brief Whether T is a std::optional: it is */
-template <typename T>
-inline constexpr bool is_optional_v<std::optional<T>> = true;
 
 /******************************************************************************/
 /**
@@ -220,7 +211,7 @@ boost::json::value cfgScalarToJson(T const &v) {
         "An enumeration in a configuration file is written by name: give it a name table "
         "(gem_enum_names(), see common/GCommonEnums.hpp)"
     );
-    if constexpr(is_optional_v<T>) {
+    if constexpr(Gem::Weft::Detail::InstanceOf<T, std::optional>) {
         // A value that is not set is JSON null
         return v ? cfgScalarToJson(*v) : boost::json::value(nullptr);
     }
@@ -425,7 +416,7 @@ T cfgScalarFromJson(boost::json::value const &v, std::string const &key) {
         "An enumeration in a configuration file is read by name: give it a name table "
         "(gem_enum_names(), see common/GCommonEnums.hpp)"
     );
-    if constexpr(is_optional_v<T>) {
+    if constexpr(Gem::Weft::Detail::InstanceOf<T, std::optional>) {
         // JSON null is "not set"; an empty string is no value either and is refused, so that a
         // file cannot say "not set" in two ways
         if(v.is_null()) {
@@ -532,7 +523,7 @@ inline void cfgWriteComments(boost::json::object &target, std::vector<std::strin
  */
 template <typename T>
 void cfgWriteEnumNames(boost::json::object &target) {
-    if constexpr(is_optional_v<T>) {
+    if constexpr(Gem::Weft::Detail::InstanceOf<T, std::optional>) {
         cfgWriteEnumNames<typename T::value_type>(target);
     }
     else if constexpr(NamedEnum<T>) {
@@ -863,7 +854,7 @@ private:
                GParsableI::optionName(0),
                false,
                std::string(),
-               Detail::is_optional_v<parameter_type>
+               Gem::Weft::Detail::InstanceOf<parameter_type, std::optional>
            )) {
             par_ = Detail::cfgScalarFromJson<parameter_type>(*v, GParsableI::optionName(0));
         }
@@ -1032,7 +1023,7 @@ private:
                GParsableI::optionName(I),
                false,
                label_,
-               Detail::is_optional_v<value_type>
+               Gem::Weft::Detail::InstanceOf<value_type, std::optional>
            )) {
             std::get<I>(pars_) =
                 Detail::cfgScalarFromJson<value_type>(*v, label_ + "/" + GParsableI::optionName(I));

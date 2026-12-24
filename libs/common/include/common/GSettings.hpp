@@ -51,7 +51,7 @@
 #include "common/GCommonEnums.hpp" // VAR_IS_ESSENTIAL
 #include "common/GHmsDuration.hpp"
 #include "common/GParserBuilder.hpp"
-#include "weft/GArchive.hpp" // Gem::Weft::makeNvp (serializeSettings())
+#include "weft/GArchive.hpp" // Gem::Weft::makeNvp (serializeSettings()), Detail::InstanceOf
 
 /******************************************************************************/
 /**
@@ -117,20 +117,6 @@
 namespace Gem::Common {
 
 namespace Detail {
-
-/** @brief Whether T is a std::vector (a JSON array; an option that may be given several times) */
-template <typename T>
-inline constexpr bool is_vector_v = false;
-/** @brief Whether T is a std::vector: it is */
-template <typename T>
-inline constexpr bool is_vector_v<std::vector<T>> = true;
-
-/** @brief Whether T is a std::array (a JSON array of a fixed length) */
-template <typename T>
-inline constexpr bool is_array_v = false;
-/** @brief Whether T is a std::array: it is */
-template <typename T, std::size_t N>
-inline constexpr bool is_array_v<std::array<T, N>> = true;
 
 /**
  * @brief The way of the functions of this header to the work of an entry (setting(),
@@ -290,7 +276,7 @@ private:
         if(former_) {
             gpb.registerFormerKey(*former_, key_);
         }
-        if constexpr(Detail::is_vector_v<value_type>) {
+        if constexpr(Gem::Weft::Detail::InstanceOf<value_type, std::vector>) {
             gpb.registerFileParameter<typename value_type::value_type>(
                 key_,
                 member,
@@ -299,7 +285,7 @@ private:
                 comment_
             );
         }
-        else if constexpr(Detail::is_array_v<value_type>) {
+        else if constexpr(Gem::Weft::Detail::is_std_array_v<value_type>) {
             gpb.registerFileParameter<
                 typename value_type::value_type,
                 std::tuple_size_v<value_type>>(key_, member, def_val, essential_, comment_);
@@ -326,10 +312,10 @@ private:
                 option.setHidden();
             }
         };
-        if constexpr(Detail::is_optional_v<value_type>) {
+        if constexpr(Gem::Weft::Detail::InstanceOf<value_type, std::optional>) {
             hide(gpb.registerCLParameter(name, member, comment_, implicit_.value_or(std::nullopt)));
         }
-        else if constexpr(Detail::is_vector_v<value_type>) {
+        else if constexpr(Gem::Weft::Detail::InstanceOf<value_type, std::vector>) {
             hide(gpb.registerCLRepeatableParameter(
                 name,
                 member,
@@ -337,7 +323,7 @@ private:
                 cl_default_.value_or(member)
             ));
         }
-        else if constexpr(Detail::is_array_v<value_type>) {
+        else if constexpr(Gem::Weft::Detail::is_std_array_v<value_type>) {
             // Given as a repeated option (--key 1 --key 2 ...), exactly as many values as the array has
             using element_type = value_type::value_type;
             const value_type def_val = cl_default_.value_or(member);
