@@ -2796,6 +2796,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   elements of containers that take no bytes (an empty class, `std::monostate`): a forged count of
   them no longer fills the memory. An `enum` over `bool` and a `std::variant` that holds one type
   twice can be archived.
+- **weft: a JSON archive holds texts of any bytes.** A text that is no UTF-8 (a file name in Latin-1, a
+  text cut in the middle of a character) is stored as `{"not_utf8":"M\\xfcller.dat"}` in the place of
+  its string and read back byte for byte; the archive was written before, but no longer readable. UTF-8
+  texts are stored as before. An older version cannot read the new form. `weft/GUtf8.hpp` is public:
+  `Gem::Weft::isUtf8()`, and `forEachUtf8()`, a walk over the characters and the bytes of none.
 - **weft refuses to archive a smart pointer to a polymorphic, non-final type outside a registered
   hierarchy** at compile time; serialized inline, it lost the derived part of the object.
   `Individuals::TrainingSet` and `Genome::GIndividualFactoryT` are `final`; a courtier work item

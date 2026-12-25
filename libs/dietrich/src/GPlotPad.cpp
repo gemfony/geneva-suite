@@ -33,6 +33,7 @@
 #include "common/GEnumerate.hpp"
 #include "common/GLogger.hpp"
 #include "dietrich/plotting/GDataLog.hpp"
+#include "weft/GUtf8.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -47,8 +48,6 @@
 #include <utility>
 #include <variant>
 #include <vector>
-
-#include <boost/locale/utf.hpp>
 
 namespace Gem::Dietrich {
 
@@ -76,21 +75,13 @@ spanning(const std::optional<std::tuple<double, double>> &range) {
  * @return The text to draw
  */
 std::string drawableText(const std::string &text) {
-    using utf8 = boost::locale::utf::utf_traits<char>;
     std::string out;
     std::size_t replaced = 0;
-    for(auto at = text.begin(); at != text.end();) {
-        const auto start = at;
-        const auto code = utf8::decode(at, text.end());
-        if(boost::locale::utf::is_valid_codepoint(code) and code != 0) {
-            out.append(start, at);
-        }
-        else {
-            out += '?';
-            at = start + 1;
-            ++replaced;
-        }
-    }
+    Gem::Weft::forEachUtf8(text, [&](std::string_view piece, bool valid) {
+        const bool drawn = valid and piece.front() != '\0';
+        out.append(drawn ? piece : "?");
+        replaced += drawn ? 0 : 1;
+    });
     if(replaced > 0) {
         GEM_LOGGER << "The text \"" << out << "\" of a plot shows " << replaced
                    << " bytes as \"?\": they are no UTF-8, or NUL." << '\n'

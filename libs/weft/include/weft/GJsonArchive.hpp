@@ -37,6 +37,7 @@
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -67,6 +68,12 @@ namespace Detail {
 [[nodiscard]] std::string longDoubleToHex(long double v);
 /** @brief Reads a long double from its hexadecimal text, for a library without std::from_chars */
 [[nodiscard]] bool longDoubleFromHex(std::string_view text, long double &v);
+/** @brief The key of the object that holds a text that is no UTF-8, in the place of its string */
+inline constexpr std::string_view NOT_UTF8_KEY = "not_utf8";
+/** @brief A text that is no UTF-8 as one that is, its other bytes as "\\xfc"; none for one that is UTF-8 */
+[[nodiscard]] std::optional<std::string> escapeNotUtf8(std::string_view text);
+/** @brief Reads a text from what escapeNotUtf8() made of it; none if it is no such text */
+[[nodiscard]] std::optional<std::string> unescapeNotUtf8(std::string_view escaped);
 } // namespace Detail
 
 /******************************************************************************/
@@ -92,6 +99,13 @@ namespace Detail {
  * Detail::longDoubleToHex() and Detail::longDoubleFromHex() instead. Strings are used because boost::json's number serializer is not
  * round-trip-exact for every double, and because a JSON number can hold neither a
  * @c long @c double nor a NaN/Inf; the decimal form stays human-readable.
+ *
+ * @par Text that is no UTF-8
+ * A JSON document is UTF-8, a @c std::string or a path may hold any bytes. A text that is UTF-8 is a
+ * JSON string. One that is not (a file name in Latin-1, a text cut in the middle of a character) is
+ * an object in the place of the string, @c {"not_utf8":"M\\\\xfcller.dat"} in the document: the text with
+ * each byte that belongs to no character as @c \\x and two hexadecimal digits, and each backslash
+ * doubled. It is read back byte for byte, and as the mark is an object, no string is taken for it.
  *
  * @par Tree assembly (save)
  * Values are built bottom-up on an owned-node stack: @c begin_object /
@@ -182,9 +196,17 @@ public:
         place(boost::json::value(fp_to_chars(v, buf)));
     }
 
-    /** @brief Stores a string. @param s The string. */
+    /** @brief Stores a string; one that is no UTF-8 in a form of its own (see the file). @param s The string. */
     void put_string(std::string_view s) {
-        place(boost::json::value(s));
+        if(const auto escaped = Detail::escapeNotUtf8(s); escaped.has_value()) {
+            require_depth(stack_.size() + 1);
+            boost::json::object marked;
+            marked.emplace(Detail::NOT_UTF8_KEY, *escaped);
+            place(boost::json::value(std::move(marked)));
+        }
+        else {
+            place(boost::json::value(s));
+        }
     }
 
     /**
@@ -453,9 +475,24 @@ public:
         }
     }
 
-    /** @brief Reads a string. @param s The string to fill. */
+    /** @brief Reads a string as put_string() stored it. @param s The string to fill. */
     void get_string(std::string &s) {
-        const boost::json::string &js = text(slot(), "a string");
+        const boost::json::value &v = slot();
+        if(v.is_object()) {
+            const boost::json::value *const marked =
+                v.get_object().if_contains(Detail::NOT_UTF8_KEY);
+            if(marked == nullptr or v.get_object().size() != 1) {
+                fail(expected("a string", v));
+            }
+            const boost::json::string &escaped = text(*marked, "an escaped text");
+            auto bytes = Detail::unescapeNotUtf8({escaped.data(), escaped.size()});
+            if(not bytes.has_value()) {
+                fail("a backslash of the escaped text begins no escape");
+            }
+            s = std::move(*bytes);
+            return;
+        }
+        const boost::json::string &js = text(v, "a string");
         s.assign(js.begin(), js.end());
     }
 

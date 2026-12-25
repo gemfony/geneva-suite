@@ -81,6 +81,7 @@ ADD_TEST(NAME GJsonArchiveTests_c-locale COMMAND GJsonArchiveTests "[c-locale]")
 SET_TESTS_PROPERTIES(GJsonArchiveTests_c-locale PROPERTIES LABELS "weft" SKIP_RETURN_CODE 4)
 GEM_TEST_SIZE(GJsonArchiveTests_c-locale S)
 gem_weft_test(GPolymorphicRegistryTests    S  GPolymorphicRegistryTests.cpp)
+gem_weft_test(GUtf8Tests                  S  GUtf8Tests.cpp)
 gem_weft_test(GWeftErrorTests              S  GWeftErrorTests.cpp)
 
 # One case of the registry tests registers and reads types on several threads

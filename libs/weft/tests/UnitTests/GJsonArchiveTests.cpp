@@ -40,6 +40,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <limits>
 #include <map>
 #include <numbers>
@@ -372,6 +373,79 @@ TEST_CASE("GJsonArchive: two unnamed members of one object are refused", "[weft]
     const UnnamedPair pair{1, 2};
     CHECK(repeatedKeyMessage(pair).contains("two values under the key"));
     CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive>(pair) == pair);
+}
+
+TEST_CASE("GJsonArchive: a text of any bytes is read back byte for byte", "[weft][archive][json]") {
+    // A document that is no UTF-8 is no JSON and no parser reads it: a checkpoint that holds a file
+    // name in Latin-1 would be lost
+    const auto same = [](const auto &value) {
+        CHECK(roundTrip<GJsonOArchive, GJsonIArchive>(value) == value);
+    };
+    std::string all;
+    for(int b = 0; b < 256; ++b) {
+        all += static_cast<char>(b);
+        same(std::string(1, static_cast<char>(b)));
+        for(int c = 0; c < 256; ++c) {
+            // As text and in the middle of a text: every start of a character with every next byte
+            const std::string pair{static_cast<char>(b), static_cast<char>(c)};
+            if(roundTrip<GJsonOArchive, GJsonIArchive>(pair) != pair) {
+                FAIL_CHECK("the bytes " << b << " " << c << " did not come back");
+            }
+        }
+    }
+    same(all);
+    for(const std::string text :
+        {"M\xfcller.dat",
+         "cut \xe2\x82",              // in the middle of a character
+         "\xe2\x82\xac and \xfc",     // a character of three bytes, and a byte of none
+         "\xed\xa0\x80",              // a surrogate, which UTF-8 excludes
+         "\xc0\xaf \xf4\x90\x80\x80", // an overlong form, and a code beyond the last
+         "C:\\x41\\\xfc\\",           // backslashes beside such a byte
+         "\xff\\"}) {
+        same(text);
+    }
+    same(std::string("a\0\xfc\0", 4));
+
+    same(std::filesystem::path("/data/M\xfcller"));
+    same(std::vector<std::string>{"\xfc", "u", ""});
+    same(std::map<std::string, std::string>{{"\xfc", "\xe4"}, {"u", "a"}, {"\\xfc", "a"}});
+}
+
+TEST_CASE("GJsonArchive: a text that is no UTF-8 is marked and readable", "[weft][archive][json]") {
+    const auto json = [](const std::string &text) {
+        GJsonOArchive oa;
+        oa & text;
+        return oa.str();
+    };
+    CHECK(
+        json("M\xfcller \xc3\xbc C:\\") == R"({"not_utf8":"M\\xfcller )"
+                                           "\xc3\xbc"
+                                           R"( C:\\\\"})"
+    );
+    // UTF-8 is a string as ever, also with a NUL
+    CHECK(json("M\xc3\xbcller") == "\"M\xc3\xbcller\"");
+    CHECK(json(std::string("a\0b", 3)) == R"("a\u0000b")");
+    // Texts that look like the marked form are strings
+    for(const std::string text : {R"(M\xfcller)", R"({"not_utf8":"M\\xfcller"})", "not_utf8"}) {
+        CHECK(json(text).starts_with('"'));
+        CHECK(roundTrip<GJsonOArchive, GJsonIArchive>(text) == text);
+    }
+    // What is no text in this form is refused
+    for(const std::string_view malformed :
+        {R"({"not_utf8":"\\"})",
+         R"({"not_utf8":"\\x"})",
+         R"({"not_utf8":"\\xf"})",
+         R"({"not_utf8":"\\xfg"})",
+         R"({"not_utf8":"\\n"})",
+         R"({"not_utf8":1})",
+         R"({"not_utf8":"a","b":"c"})",
+         R"({"b":"c"})",
+         R"({})"}) {
+        CAPTURE(malformed);
+        GJsonIArchive ia(malformed);
+        std::string text;
+        CHECK_THROWS_AS(ia & text, Gem::Weft::GWeftException);
+    }
 }
 
 TEST_CASE("GJsonArchive: a second value outside any object is refused", "[weft][archive][json]") {
