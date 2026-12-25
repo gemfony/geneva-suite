@@ -158,6 +158,8 @@ public:
         }
         // No time limit is below twice the keep-alive: a lost client is found by its connection
         this->setKeepAlive(keep_alive_);
+        // The transport's clients come once: when the last of them has ended, no batch may wait
+        this->setClientLimit(listener_->maxClients());
     }
 
     /** @brief The destructor stops the server if that has not been done already. */
@@ -448,6 +450,7 @@ private:
                             if(*spoke) {
                                 n_connected_.fetch_sub(1);
                             }
+                            this->noteClientEnded();
                         }
                     },
                 .client_spoke =

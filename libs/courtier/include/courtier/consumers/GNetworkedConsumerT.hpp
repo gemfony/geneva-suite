@@ -64,8 +64,8 @@
 #include "common/GLogger.hpp" // GEM_LOGGER << ... << GEM_WARNING (late-return drop warning)
 #include "common/GMoveOnlyFunctionT.hpp"
 #include "common/GScopeExitT.hpp"
-#include "common/GStopRequest.hpp"             // stopToken(): a stop request wakes the waits
-#include "common/GWaitEnd.hpp"                 // GWaitEndSampler, the wait end of a batch
+#include "common/GStopRequest.hpp" // stopToken(): a stop request wakes the waits; requestStop()
+#include "common/GWaitEnd.hpp"     // GWaitEndSampler, the wait end of a batch
 #include "common/concurrency/GAgingStoreT.hpp" // the shared aging keyed+FIFO store (late-return facility)
 #include "common/concurrency/GBackoff.hpp"               // the growing interval of the wait lines
 #include "common/concurrency/GMPMCQueueT.hpp"            // the list of parked callers
@@ -156,6 +156,13 @@ namespace Gem::Courtier {
  * every WaitEnd::POLL_INTERVAL whether the producer's wait end (a stop request, its deadline, its
  * termination file; GSubmissionPolicy::wait_end) is reached, the file through a GWaitEndSampler and
  * without the lock. Then it returns with the open slots outstanding.
+ *
+ * Where no further client can come (an MPI job keeps the ranks it was started with;
+ * setClientLimit()), a batch that is open when the last client has ended, or is submitted later,
+ * could only wait for ever. The consumer then logs an error and requests a stop of the process
+ * (Gem::Common::requestStop()): every wait ends with its open slots outstanding, and the producer
+ * ends its run in order, with what it has. A job whose last client ends when no batch is open goes
+ * on: it may have nothing more to submit.
  *
  * @tparam processable_type The work-item type the consumer schedules to remote clients and reconciles
  */
@@ -797,6 +804,38 @@ protected:
 
     /***************************************************************************/
     /**
+     * @brief Sets how many clients there can be over the life of the consumer; before the first
+     * client @param most Their number, or std::nullopt: further ones can always come
+     */
+    void setClientLimit(std::optional<std::size_t> most) {
+        std::scoped_lock const lk(mtx_);
+        clients_to_end_ = most;
+    }
+
+    /**
+     * @brief Notes that a client has ended for good. If it was the last there can be
+     * (setClientLimit()) and a batch is open, the process is asked to stop (see the class comment).
+     * Called without a lock.
+     */
+    void noteClientEnded() {
+        {
+            std::scoped_lock const lk(mtx_);
+            if(not clients_to_end_ || *clients_to_end_ == 0) {
+                return;
+            }
+            --*clients_to_end_;
+            const bool open = std::ranges::any_of(batches_, [](const auto &entry) {
+                return entry.second.done + entry.second.given_up < entry.second.target;
+            });
+            if(*clients_to_end_ > 0 || stop_.load() || not open) {
+                return;
+            }
+        }
+        stopWithoutClients_();
+    }
+
+    /***************************************************************************/
+    /**
      * @brief Whether the server is being torn down (sessions use this to stop accepting work).
      * @return true once teardown has been requested
      */
@@ -855,6 +894,7 @@ protected:
         const auto start = clock::now();
         typename std::map<batch_key_t, BatchState>::iterator my_it;
         std::size_t n_announced = 0; // how many items this call has made pending
+        bool no_client_left = false; // nobody is left to evaluate them
         {
             std::scoped_lock const lk(mtx_);
             const batch_key_t key = (next_batch_id_++ & BATCH_MASK);
@@ -900,8 +940,12 @@ protected:
             my_it = batches_.emplace(key, std::move(b)).first;
             total_pending_ += n_sel;
             n_announced = n_sel;
+            no_client_left = clients_to_end_ == std::size_t{0} && not stop_.load();
         }
         announceWork_(n_announced);
+        if(no_client_left) {
+            stopWithoutClients_(); // the wait below ends at once
+        }
 
         // Wait until every slot of this batch is DONE, the consumer stops, the producer's wait end is
         // reached, or a batch that may close early closes (see the class comment). Without an
@@ -2155,6 +2199,25 @@ private:
     }
 
     /**
+     * @brief Logs that the last client of a job nobody can join has ended while work is open, and
+     * requests a stop of the process. Without mtx_: the stop wakes the waits, which takes it.
+     */
+    static void stopWithoutClients_() {
+        if(Gem::Common::stopRequested()) {
+            return; // the run ends already, and its clients with it
+        }
+        GEM_LOGGER << "The last client of this job has ended, and no further one can come: an MPI "
+                   << "job keeps the ranks" << '\n'
+                   << "it was started with. The open work items cannot be evaluated any more, so "
+                   << "the run is asked to stop" << '\n'
+                   << "and ends with what it has. If the clients ended by a limit of their own "
+                   << "(--max_client_duration)," << '\n'
+                   << "give them a longer one than the run needs." << '\n'
+                   << GEM_ERROR;
+        Gem::Common::requestStop();
+    }
+
+    /**
      * @brief Wakes the wait of every batch and every wait for late returns, which then look at
      * their wait ends and at the stop; with mtx_ held
      */
@@ -2234,6 +2297,8 @@ private:
     bool foreign_return_warned_ = false; ///< One-shot warning guard for the first foreign return
 
     std::atomic<bool> stop_{false};
+    /// The clients that have not ended for good, where no further one can come (setClientLimit())
+    std::optional<std::size_t> clients_to_end_;
 
     std::uint64_t n_copies_ = 0;          ///< Copies of overdue items that went out
     std::uint64_t n_overdue_ = 0;         ///< Items that became overdue

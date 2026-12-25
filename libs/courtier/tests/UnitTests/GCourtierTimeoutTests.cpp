@@ -66,6 +66,7 @@
 #include "common/GLogger.hpp"
 #include "common/GScopeExitT.hpp"
 #include "common/GSettings.hpp"
+#include "common/GStopRequest.hpp"
 #include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GScratchDirectory.hpp"
 #include "common/testing/GStandardTests.hpp"
@@ -1835,6 +1836,61 @@ TEST_CASE(
     CHECK(outcome.wait_ended);
     CHECK(outcome.count(Courtier::SlotState::OUTSTANDING) == 3);
     CHECK(woken.load() == 0);
+}
+
+// The last client there can be has ended: a batch submitted afterwards cannot be evaluated, so the
+// process is asked to stop, the batch returns with its slots outstanding, and the log says why. Where
+// further clients can come, the batch waits for one. In a process of its own ([stoprequest]), since
+// a stop request is not taken back.
+TEST_CASE(
+    "courtier(timeout): a batch without a client left ends and requests a stop",
+    "[stoprequest]"
+) {
+    auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    Gem::Common::GScopeExitT const no_targets([] { GEM_LOGGER.resetLogTargets(); });
+    const auto policy = Courtier::GSubmissionPolicy::allValues();
+
+    {
+        GSimNetConsumer open; // further clients can come
+        open.noteClientEnded();
+        auto batch = makeBatch(1);
+        std::atomic<bool> done{false};
+        Courtier::GBatchOutcome outcome;
+        const auto submitter = submitBatch(open, batch, policy, done, outcome);
+        const GStopAtEndT stop_at_end(open);
+        auto p = checkoutWithin(open);
+        REQUIRE(p);
+        open.noteClientEnded();
+        std::this_thread::sleep_for(100ms);
+        CHECK_FALSE(done.load());
+        evaluateAndCheckIn(open, std::move(p));
+        REQUIRE(eventually([&] { return done.load(); }, 5s));
+    }
+
+    GSimNetConsumer consumer;
+    consumer.setClientLimit(2);
+    consumer.noteClientEnded();
+    consumer.noteClientEnded();
+    CHECK_FALSE(Gem::Common::stopRequested()); // no batch is open: there may be nothing more to do
+
+    for(int i = 0; i < 2; ++i) { // a later batch does not wait either
+        auto batch = makeBatch(3);
+        std::atomic<bool> done{false};
+        Courtier::GBatchOutcome outcome;
+        auto submitter = submitBatch(consumer, batch, policy, done, outcome);
+        const GStopAtEndT stop_at_end(consumer);
+        const bool ended = eventually([&] { return done.load(); }, 5s);
+        if(not ended) {
+            consumer.requestStop(); // releases the batch, so that the case ends
+        }
+        submitter.join();
+        CHECK(ended);
+        CHECK(outcome.wait_ended);
+        CHECK(outcome.count(Courtier::SlotState::OUTSTANDING) == 3);
+    }
+    CHECK(Gem::Common::stopRequested());
+    CHECK(log->messagesWith({"The last client of this job has ended", "ERROR"}).size() == 1);
 }
 
 /******************************************************************************/

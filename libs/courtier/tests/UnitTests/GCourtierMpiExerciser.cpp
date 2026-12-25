@@ -508,7 +508,17 @@ int judgeBatch(
         return verdict(false, std::format("{} item(s) were put back: a result was lost", requeued));
     }
     if(scenario == "submitter-stops") {
-        return verdict(false, "the submitter ran on after it had stopped itself");
+        // The launcher continues it to end it: it may see then that its only client has left, and end
+        // its batch without the open items
+        return verdict(
+            outcome.processed < outcome.n_items,
+            std::format(
+                "the submitter stopped itself in the middle of the batch ({} of {} items "
+                "processed)",
+                outcome.processed,
+                outcome.n_items
+            )
+        );
     }
     if(scenario == "client-stops" && requeued == 0) {
         return verdict(false, "nothing of the stopped rank was put back");

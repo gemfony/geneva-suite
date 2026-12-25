@@ -864,7 +864,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   or without the launcher) refuses to start, says how the program is started, and ends with a
   non-zero code; it used to wait for ever. A client honours its time and item limits and a close
   request, which had no effect on an MPI client before: it sends the results of the evaluations that
-  run and leaves; the submitter goes on with the others and hands out again what it held. At the end
+  run and leaves; the submitter goes on with the others and hands out again what it held. When the
+  last client has left while work is open, the submitter logs an error and requests a stop: the run
+  ends with its best result so far and a final checkpoint. At the end
   of a run every client is told; nothing waits for an answer to that close (a close proves
   nothing; what a client held is put back by the lease). A send that is still under way when the
   work ends (a large item for a rank that has left, say) is waited for up to 2 s

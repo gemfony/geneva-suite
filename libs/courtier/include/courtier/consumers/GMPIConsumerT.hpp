@@ -84,7 +84,9 @@ namespace Gem::Courtier {
  * the work ends (a large item for a rank that has left without receiving it, say) is waited for up
  * to the drain grace more (MPI_PEER_DRAIN_GRACE, 2 s) and then given up, so stopServer() may take
  * that much longer than the stop grace. A client that leaves by its own limits during the run is
- * let go; what it held is handed out again.
+ * let go; what it held is handed out again. When the last client has left while work is open, nobody
+ * can evaluate it any more: the consumer logs an error and requests a stop, so that the run ends in
+ * order with what it has (GNetworkedConsumerT).
  *
  * Lost clients: a rank that dies ends the job -- mpirun aborts every rank when one
  * exits abnormally; MPI's errors being fatal on courtier's communicator only ends a rank whose own
