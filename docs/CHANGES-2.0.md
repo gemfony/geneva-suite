@@ -2687,6 +2687,13 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   iterations. `max_iterations` now counts those before the checkpoint, as in a run resumed with
   `--checkpoint`. *Migration*: `optimize(iteration() + 1)` still works; to have more iterations, raise
   `max_iterations`.
+- **`--checkpoint` refuses a checkpoint of another problem** (behaviour change): its individuals must be of the class
+  and layout (parameters, groups, initialization ranges, bounds) of the program's seeds, or of those of its content
+  creator, as for `--start_individual`. Such a run went on with the problem of the checkpoint, without a word
+  that a changed configuration had no effect. The message names the difference, here and for
+  `--start_individual`. A program without individuals of its own, and `loadCheckpoint()` of an algorithm used alone,
+  compare nothing. *Migration*: resume with the configuration the checkpoint was written with, or start a new run
+  with `--start_individual` from an individual of the changed problem.
 - **SIGHUP and SIGUSR1 end a run cleanly** (Slurm: `--signal=USR1@<s>`): after the current
   iteration, with its final checkpoint; SIGTERM still ends it at once. The launcher installs the
   handlers in every process (`common/GStopRequest.hpp`); a program no longer registers one itself.

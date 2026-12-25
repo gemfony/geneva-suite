@@ -386,8 +386,10 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
         "A file (including its path) holding a checkpoint for the first optimization algorithm. "
         "The run continues from the state it holds, with the settings of this job: halt criteria, "
         "checkpoint settings, threads and report interval come from this job's configuration, and "
-        "only the optimization monitors registered by this job observe the run. Overrides the "
-        "checkpoint config-file setting"
+        "only the optimization monitors registered by this job observe the run. Its individuals "
+        "must "
+        "be of the class and layout (parameters, groups, bounds) of the program's individuals. "
+        "Overrides the checkpoint config-file setting"
     );
     gpb.registerCLParameter(
         "start_individual",

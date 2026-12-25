@@ -4554,6 +4554,46 @@ TEST_CASE(
         Genome::checkIndividualFits(Gem::Tests::GFactorySphere(), three, "the individual"),
         ContainsSubstring("the individual is of the class")
     );
+
+    // With the same number of parameters the message names the first one that differs
+    auto const with = [](auto const &group) {
+        GSphere sphere(3);
+        Genome::GGenomeBuilder b;
+        b.add<double>(1, Genome::Bounds{-1., 1.});
+        group(b);
+        sphere.setGenome(b.build());
+        return sphere;
+    };
+    GSphere const reference =
+        with([](auto &b) { b.template add<double>(2, Genome::Bounds{-5., 5.}); });
+    CHECK_THROWS_WITH(
+        Genome::checkIndividualFits(
+            with([](auto &b) { b.template add<double>(2, Genome::Bounds{-5., 9.5}); }),
+            reference,
+            "the individual"
+        ),
+        ContainsSubstring("double parameter 1 has the bounds -5 to 9.5, not the bounds -5 to 5")
+    );
+    CHECK_THROWS_WITH(
+        Genome::checkIndividualFits(
+            with([](auto &b) {
+                b.template add<double>(2, Genome::Unbounded<double>{.init_range = {-5., 5.}});
+            }),
+            reference,
+            "the individual"
+        ),
+        ContainsSubstring("double parameter 1 has no bounds, not the bounds -5 to 5")
+    );
+    CHECK_THROWS_WITH(
+        Genome::checkIndividualFits(
+            with([](auto &b) {
+                b.template add<double>(2, Genome::Bounds{-5., 5.}).separateGroups();
+            }),
+            reference,
+            "the individual"
+        ),
+        ContainsSubstring("the same parameters and bounds, but other groups")
+    );
 }
 
 /******************************************************************************/
