@@ -3,7 +3,7 @@ Gem::Common: public template<typename struct_type, typename value_type> GSetting
 Gem::Common: public template<typename...> GSettingGroupT<entry_type...> settingGroup(std::string, entry_type...)
 Gem::Common: public variable GNumberOrAuto AUTOMATIC {}
 Gem::Common: public variable const char* GEM_MODULE_MANIFEST_SYMBOL = "gem_module_manifest"
-Gem::Common: public variable std::string_view CONFIG_BASENAME_ENV = "GEM_CONFIG_BASENAME"
+Gem::Common: public variable std::string_view CONFIG_BASE_DIR_ENV = "GEM_CONFIG_BASE_DIR"
 Gem::Common: public variable std::string_view CONFIG_REFERENCE_ENV = "GEM_CONFIG_REFERENCE"
 Gem::Common::GReflectiveInterfaceAccess: public static template<typename T> auto members(T&)
 Gem::Common::GReflectiveInterfaceAccess: public static template<typename T> bool constructs()

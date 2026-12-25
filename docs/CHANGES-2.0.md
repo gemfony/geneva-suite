@@ -456,7 +456,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   integer read as 2), a negative number for an unsigned key (`-1` wrapped around to
   4294967295), and for an enumeration a name or a number that is none of its values (a text for
   `max_mode` read as 0, i.e. minimize). The error names what the value must be.
-- **The environment variable `GEM_CONFIG_BASENAME`** names a directory below which a
+- **The environment variable `GEM_CONFIG_BASE_DIR`** names a directory below which a
   program's configuration files are placed (a relative path is resolved against it, the
   directory is created). `GParserBuilder::writeConfigFile()` follows it too; it wrote to the path
   as given, so the file a program wrote was not the one it then read.
@@ -1298,6 +1298,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | key and member `sub_run_start_time` of the program mode | `sub_run_startup_allowance` | the seconds a run may take beyond the share of its budget |
   | keys and members `min_size`, `max_size`, `start_size` of the example cuda-worker (`GImageIndividual.json`) | `min_radius`, `max_radius`, `start_radius` | the radius of a triangle's circumcircle, as before |
   | the constructor parameter and archive tag `diameter` of `GSphereConstraint` | `radius` | the distance from the origin it always limited |
+  | the environment variable `GEM_CONFIG_BASENAME`, its constant `CONFIG_BASENAME_ENV` | `GEM_CONFIG_BASE_DIR`, `CONFIG_BASE_DIR_ENV` | the directory below which the configuration files are placed; a program refuses to start while the old name is set |
   | `transformationPolicy` in `GGenome::toJSON()` | `eval_policy` | the name of the setting it holds |
 
 - **The API is frozen for 2.0** (stage 2 of the API freeze, 2026-12-07). The names that the lists in
@@ -1397,7 +1398,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
     `..._SEED_VECTOR_SIZE` and `GENEVA_HAP_FACTORY_QUEUE_PREALLOCATED` are gone: they changed the
     layout of installed classes inside Geneva's own build only. Their values are fixed constants
     in `hap/GHapEnums.hpp` and `common/GCommonEnums.hpp`;
-  - the environment variables `GEM_CONFIG_BASENAME` and `GEM_RUN_TIMEOUT` (`startLocalJobs.sh`);
+  - the environment variables `GEM_CONFIG_BASE_DIR` and `GEM_RUN_TIMEOUT` (`startLocalJobs.sh`);
   - the log files a program writes into its working directory: `GEM-EXCEPTION.log`,
     `GEM-TERMINATION.log`;
   - the file `GEM_COMMIT` at the top of the sources and the container build argument

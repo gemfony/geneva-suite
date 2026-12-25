@@ -410,16 +410,25 @@ GParserBuilder::~GParserBuilder() = default;
 
 /******************************************************************************/
 /**
- * The default constructor. Reads the environment variable GEM_CONFIG_BASENAME: if it is set and not
+ * The default constructor. Reads the environment variable GEM_CONFIG_BASE_DIR: if it is set and not
  * empty, the configuration files of this object are placed below the directory it names (see the
  * class comment).
+ *
+ * @throws GException if the variable is set under its former name GEM_CONFIG_BASENAME: ignored, it
+ *         would have the files read from elsewhere without a word
  */
 GParserBuilder::GParserBuilder() {
-    auto basename_opt =
-        Gem::Common::environmentVariableAs<std::string>(std::string(CONFIG_BASENAME_ENV));
-    if(basename_opt && !(*basename_opt).empty()) {
-        // Read out the directory
-        config_base_dir_ = std::filesystem::path(*basename_opt);
+    const auto former = Gem::Common::environmentVariableAs<std::string>("GEM_CONFIG_BASENAME");
+    checkThat(
+        not former || former->empty(),
+        "The environment variable GEM_CONFIG_BASENAME is called ",
+        CONFIG_BASE_DIR_ENV,
+        " now: set that one and unset the old one"
+    );
+    const auto base_dir =
+        Gem::Common::environmentVariableAs<std::string>(std::string(CONFIG_BASE_DIR_ENV));
+    if(base_dir && not base_dir->empty()) {
+        config_base_dir_ = std::filesystem::path(*base_dir);
     }
 }
 
@@ -837,7 +846,7 @@ bool GParserBuilder::emitTimestamp() {
 /**
  * Writes out a configuration file. An existing file is refused: this function creates a file, it does
  * not replace one (the update of an existing file is updateConfigFile()). Like parseConfigFile(),
- * it places a relative path below the directory GEM_CONFIG_BASENAME names, if it was set.
+ * it places a relative path below the directory GEM_CONFIG_BASE_DIR names, if it was set.
  *
  * @param config_file The name of the configuration file to be written
  * @param header A descriptive comment to be output at the top of the configuration file
@@ -869,7 +878,7 @@ void GParserBuilder::writeConfigFile(
 
 /******************************************************************************/
 /**
- * The path of a configuration file below the directory GEM_CONFIG_BASENAME names, if it was set
+ * The path of a configuration file below the directory GEM_CONFIG_BASE_DIR names, if it was set
  * when this object was constructed: a relative path is resolved against it, an absolute one stays
  * as it is (std::filesystem's operator/).
  *
