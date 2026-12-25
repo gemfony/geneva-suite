@@ -30,6 +30,7 @@
 #pragma once
 
 // Standard headers
+#include <array>
 #include <cstddef>
 #include <ranges>
 #include <span>
@@ -60,7 +61,8 @@ namespace Gem::Geneva::MonaLisa {
  *                     multi_resolution followed by [weight1, weight2, level1, level2] (Pyramid),
  *                     for ssim by [window weights, the target's window statistics]
  *                     (SsimStatistics), for ms_ssim by the same for scale 1 and then per scale
- *                     2..5 [the target at that scale, its window statistics] (MsSsimStatistics).
+ *                     2..5 [the target at that scale, its window statistics] (MsSsimStatistics),
+ *                     for flip by [the constants, the target's filtered values] (FlipStatistics).
  *                     Built and uploaded once, after the first batch is packed.
  * kernelDefinitions() MONALISA_FITNESS_MEASURE, the run's fitness measure (FitnessMeasure), so the
  *                     kernel is compiled for that measure only.
@@ -125,6 +127,24 @@ public:
                 blob.insert(blob.end(), stats.begin(), stats.end());
             }
         }
+        if(t.measure == FitnessMeasure::FLIP) {
+            // The constants in the order of FlipConstants, which the kernel's struct repeats
+            const auto &c = t.flip.constants;
+            const auto append = [&blob](const auto &v) {
+                blob.insert(blob.end(), v.begin(), v.end());
+            };
+            append(c.luminance);
+            append(c.red_green);
+            append(c.blue_yellow1);
+            append(c.blue_yellow2);
+            append(c.blur);
+            append(c.edge);
+            append(c.point);
+            append(c.to_xyz);
+            append(c.to_rgb);
+            append(std::array{c.share1, c.share2, c.knee, c.steep, c.flat});
+            append(t.flip.target);
+        }
 
         const auto bytes = std::as_bytes(std::span(blob));
         return {bytes.begin(), bytes.end()};
@@ -187,7 +207,9 @@ public:
      * words), per triangle 9 scalars (its circumcircle and corners), and for the fitness measure
      * multi_resolution the lower halves of the tile's 4x4 block sums (3 scalars per block), for ssim
      * and ms_ssim the colours of the tile's region (its window centres and their halo, 3 scalars per pixel) and
-     * the three moments of its rows of one channel (3 scalars per row and window column).
+     * the three moments of its rows of one channel (3 scalars per row and window column), for flip
+     * the differences of the tile's region (the tile and a halo of 10 pixels, 3 scalars per pixel)
+     * and four sums of its rows per column of the tile.
      * Sized for the triangles in use rather than the most the individual allows, more blocks fit
      * on a multiprocessor. The most triangles an individual may have (500) fit with every measure.
      */
@@ -200,13 +222,16 @@ public:
         constexpr std::size_t REGION_SCALARS =
             (TILE + 2 * SSIM_RADIUS) * (TILE + 2 * SSIM_RADIUS) * 3 +
             (TILE + 2 * SSIM_RADIUS) * TILE * 3;
+        constexpr std::size_t FLIP_REGION = TILE + 2 * FLIP_RADIUS;
+        constexpr std::size_t FLIP_SCALARS = FLIP_REGION * FLIP_REGION * 3 + FLIP_REGION * TILE * 4;
         const std::size_t words = (n_triangles + 31) / 32;
         return (TILE_PARTS / PART_GROUP) * sizeof(double) + (words + words % 2) * 4 +
                n_triangles * SCALARS_PER_TRIANGLE * sizeof(T) +
                (measure == FitnessMeasure::MULTI_RESOLUTION ? COARSE_SCALARS * sizeof(T) : 0) +
                (measure == FitnessMeasure::SSIM || measure == FitnessMeasure::MS_SSIM
                     ? REGION_SCALARS * sizeof(T)
-                    : 0);
+                    : 0) +
+               (measure == FitnessMeasure::FLIP ? FLIP_SCALARS * sizeof(T) : 0);
     }
 };
 

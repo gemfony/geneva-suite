@@ -38,7 +38,7 @@
  * per-pixel/per-channel deviation from the target through a rational saturation function (the
  * fitness measure PIXEL); the measure MULTI_RESOLUTION adds the deviations of the 2x2 and 4x4 block
  * means, the measure SSIM scores the structural similarity of 11x11 windows instead, MS_SSIM
- * that at the image and four halvings of it (key
+ * that at the image and four halvings of it, FLIP the difference an eye sees between them (key
  * fitness_measure of config/GImageGeneral.json, read in every process with the target).
  *
  * This is a THIN program: the optimization individual (GImageIndividual) AND its evaluation
@@ -349,7 +349,9 @@ int main(int argc, char **argv) {
         "wholly inside the image and the three channels;\n"
         "MS_SSIM: instead the multi-scale SSIM (Wang, Simoncelli, Bovik 2003) at the image\n"
         "and four halvings of it (2x2 means), per channel 1 - MS-SSIM, summed (0 to 3);\n"
-        "it needs a target of at least 176 x 176 pixels"
+        "it needs a target of at least 176 x 176 pixels;\n"
+        "FLIP: instead the mean over the pixels of the difference an eye sees when the two images\n"
+        "alternate (Andersson et al. 2020, at 67 pixels per degree), 0 to 1"
     );
     gpb.registerFileParameter<bool>(
         "log_images",
