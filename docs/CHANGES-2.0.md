@@ -2646,6 +2646,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **A final checkpoint is written when a run halts** (file name tagged `final`) whenever
   checkpointing is enabled (`cp_interval != 0`); with checkpointing disabled a run
   performs no checkpoint I/O at all.
+- **An algorithm used without `GOptimizer` goes on after the checkpoint's iteration** (behaviour change):
+  `loadCheckpoint(path)` and `optimize()` counted from 0 again and made up to `max_iterations` further
+  iterations. `max_iterations` now counts those before the checkpoint, as in a run resumed with
+  `--checkpoint`. *Migration*: `optimize(iteration() + 1)` still works; to have more iterations, raise
+  `max_iterations`.
 - **SIGHUP and SIGUSR1 end a run cleanly** (Slurm: `--signal=USR1@<s>`): after the current
   iteration, with its final checkpoint; SIGTERM still ends it at once. The launcher installs the
   handlers in every process (`common/GStopRequest.hpp`); a program no longer registers one itself.

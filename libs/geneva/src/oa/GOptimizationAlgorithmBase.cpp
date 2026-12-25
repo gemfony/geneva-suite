@@ -921,8 +921,9 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
     // resume (GOptimizer: the checkpoint's iteration + 1) starts right after it instead of
     // skipping one.
     // An algorithm that ended early has no iteration to add: the one that broke off is not
-    // checkpointed, and iteration_ already stands one past the last iteration that ran.
-    if(not early_end_ && not iteration_dropped) {
+    // checkpointed, and iteration_ already stands one past the last iteration that ran. A resumed
+    // run that was told to count from 0 and halts at once has no iteration to name.
+    if(not early_end_ && not iteration_dropped && iteration_ != 0) {
         --iteration_;
         checkpoint(progress());
         ++iteration_;
@@ -990,11 +991,12 @@ void GOptimizationAlgorithmBase::warnOfIgnoredCriteria_() const {
 
 /******************************************************************************/
 /**
- * @brief The run of optimize() without an offset
+ * @brief The run of optimize() without an offset: a new run starts at 0, one resumed with
+ * loadCheckpoint() after the checkpoint's iteration
  * @return This object, after the optimization run has completed
  */
 GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_() {
-    return this->optimize(0);
+    return this->optimize(resumed_from_checkpoint_ ? iteration_ + 1 : 0);
 }
 
 /******************************************************************************/
