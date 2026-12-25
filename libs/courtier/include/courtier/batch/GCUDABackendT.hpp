@@ -129,7 +129,8 @@ cudaWaveWarning(std::size_t n_items, std::size_t items_per_wave, std::string_vie
  * unsigned long long scratch_bytes_per_item, int n_results)`; a kernel may end its list after any
  * of them. It writes result k of item i at results[i * n_results + k]. A kernel of one result per
  * item need not declare n_results; for several results per item a kernel that does not declare it
- * is refused (the driver tells the arguments a kernel declares).
+ * is refused (the driver tells the arguments a kernel declares). What it writes for an item without a
+ * value is said at GEvaluationBackendIT::evaluate().
  *
  * Built only when a CUDA toolkit was found at configure time; it then joins the backend registry
  * under CUDA_BACKEND_NAME for both scalars when the library is loaded.

@@ -122,7 +122,12 @@ The values of `vars` are in the order of the setup's variables.
   order; `n_results` equals the setup's.
 - `rawResult` is the fitness of each criterion, one entry of `results` per criterion.
 - `isValid: false` marks a candidate the program could not evaluate: it gets the worst fitness, and no
-  `results` are read.
+  `results` are read. This is the clean way to say so.
+- A `rawResult` of `NaN` (no JSON, but what Python's `json.dump` writes for `float('nan')`) is an
+  evaluation error of its candidate alone, as in an `evaluate()` in C++. So is the best value
+  possible, which no other candidate could replace: when minimizing `-Infinity` and the lowest
+  double, when maximizing `Infinity` and the largest double. The infinity of the worst side
+  (`Infinity` when minimizing) is a result like any other.
 - A missing or malformed result file after an exit with 0 is an error naming the command.
 
 The archive document (`--archive`) has `"dataType": "archive_data"` and one entry in `individuals`

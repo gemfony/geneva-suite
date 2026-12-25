@@ -64,11 +64,11 @@ GNetworkData makeSampleData() {
     n_d.push_back(2);    // network geometry: 2 input nodes ...
     n_d.push_back(1);    // ... and 1 output node
     for(std::size_t pos = 0; pos < 3; pos++) {
-        auto const t_s = std::make_shared<TrainingSet>(2, 1);
+        auto t_s = std::make_unique<TrainingSet>(2, 1);
         t_s->input[0] = 0.25 + static_cast<double>(pos);
         t_s->input[1] = 0.50 + static_cast<double>(pos);
         t_s->output[0] = (pos % 2 == 0) ? 0.99 : 0.01;
-        n_d.addTrainingSet(t_s, pos);
+        n_d.addTrainingSet(std::move(t_s), pos);
     }
     n_d.setInitRange({{-1., 1.}, {-2., 2.}});
     return n_d;
@@ -106,21 +106,21 @@ TEST_CASE("networkData: copy and assignment are deep and complete", "[individual
     CHECK(copy.nOutputNodes() == 1);
     REQUIRE(copy.initRangeSet()); // a copy keeps init_range_
     CHECK(copy.getInitRange() == n_d.getInitRange());
-    auto orig_set = n_d.trainingSet(0);
-    auto copied_set = copy.trainingSet(0);
-    REQUIRE(orig_set.has_value());
-    REQUIRE(copied_set.has_value());
-    CHECK(copied_set.value() != orig_set.value()); // distinct objects ...
-    CHECK(copied_set.value()->input[0] == Approx(orig_set.value()->input[0])); // ... same values
+    const auto *const orig_set = n_d.trainingSet(0);
+    const auto *const copied_set = copy.trainingSet(0);
+    REQUIRE(orig_set != nullptr);
+    REQUIRE(copied_set != nullptr);
+    CHECK(copied_set != orig_set);                             // distinct objects ...
+    CHECK(copied_set->input[0] == Approx(orig_set->input[0])); // ... same values
 
     // Assignment: same guarantees, plus self-assignment safety
     GNetworkData assigned(1);
     assigned = n_d;
     REQUIRE(assigned.initRangeSet());
-    CHECK(assigned.trainingSet(2).has_value());
+    CHECK(assigned.trainingSet(2) != nullptr);
     GNetworkData const &self = assigned;
     assigned = self;
-    CHECK(assigned.trainingSet(2).has_value());
+    CHECK(assigned.trainingSet(2) != nullptr);
     CHECK(assigned.getInitRange() == n_d.getInitRange());
 }
 
@@ -139,18 +139,18 @@ TEST_CASE("networkData: disk round-trip preserves all data", "[individuals][nn]"
     REQUIRE(loaded.initRangeSet());
     CHECK(loaded.getInitRange() == n_d.getInitRange());
     for(std::size_t pos = 0; pos < 3; pos++) {
-        auto t_s = loaded.trainingSet(pos);
-        REQUIRE(t_s.has_value());
-        REQUIRE(t_s.value());
-        CHECK(t_s.value()->input[0] == Approx(0.25 + static_cast<double>(pos)));
-        CHECK(t_s.value()->input[1] == Approx(0.50 + static_cast<double>(pos)));
+        const auto *const t_s = loaded.trainingSet(pos);
+        REQUIRE(t_s != nullptr);
+        CHECK(t_s->input[0] == Approx(0.25 + static_cast<double>(pos)));
+        CHECK(t_s->input[1] == Approx(0.50 + static_cast<double>(pos)));
     }
-    CHECK(not loaded.trainingSet(3).has_value());
+    CHECK(loaded.nTrainingSets() == 3);
+    CHECK_THROWS_AS(loaded.trainingSet(3), Gem::Common::GException);
 }
 
 // The GArchive codecs (binary + JSON) round-trip the same training data as the disk path. This covers
 // the archive-generic serialize: the value vectors via
-// archiveNamed, the GValueContainerT<size_t> geometry base slice, and the std::vector<shared_ptr<
+// archiveNamed, the GValueContainerT<size_t> geometry base slice, and the std::vector<unique_ptr<
 // trainingSet>> whose concrete (non-polymorphic) elements reconstruct element-wise through the
 // concrete-pointer path -- the std::vectors serialized directly, with no makeArray, explicit count or
 // bounds limit. (The training data never crosses the wire -- it is rebuilt from nnTrainingDataStore()
@@ -167,14 +167,14 @@ TEST_CASE(
         REQUIRE(loaded.initRangeSet());
         CHECK(loaded.getInitRange() == n_d.getInitRange());
         for(std::size_t pos = 0; pos < 3; pos++) {
-            auto t_s = loaded.trainingSet(pos);
-            REQUIRE(t_s.has_value());
-            REQUIRE(t_s.value());
-            CHECK(t_s.value()->input[0] == Approx(0.25 + static_cast<double>(pos)));
-            CHECK(t_s.value()->input[1] == Approx(0.50 + static_cast<double>(pos)));
-            CHECK(t_s.value()->output[0] == Approx((pos % 2 == 0) ? 0.99 : 0.01));
+            const auto *const t_s = loaded.trainingSet(pos);
+            REQUIRE(t_s != nullptr);
+            CHECK(t_s->input[0] == Approx(0.25 + static_cast<double>(pos)));
+            CHECK(t_s->input[1] == Approx(0.50 + static_cast<double>(pos)));
+            CHECK(t_s->output[0] == Approx((pos % 2 == 0) ? 0.99 : 0.01));
         }
-        CHECK(not loaded.trainingSet(3).has_value());
+        CHECK(loaded.nTrainingSets() == 3);
+        CHECK_THROWS_AS(loaded.trainingSet(3), Gem::Common::GException);
     };
 
     // Binary codec.
@@ -235,11 +235,11 @@ TEST_CASE("networkData: compare checks the contents of the training sets", "[ind
     const GNetworkData n_d = makeSampleData();
 
     GNetworkData other_sets(n_d);
-    auto const t_s = std::make_shared<TrainingSet>(2, 1);
+    auto t_s = std::make_unique<TrainingSet>(2, 1);
     t_s->input[0] = 7.;
     t_s->input[1] = 8.;
     t_s->output[0] = 0.5;
-    other_sets.addTrainingSet(t_s, 1); // same number of sets, one with other contents
+    other_sets.addTrainingSet(std::move(t_s), 1); // same number of sets, one with other contents
     CHECK_THROWS_AS(
         n_d.compare(other_sets, Expectation::EQUALITY, 0.),
         Gem::Common::GExpectationViolation
@@ -286,11 +286,11 @@ TEST_CASE("Hyper-sphere data report the range of their inputs", "[individuals][n
         CHECK(upper == Approx(3. * radius));
     }
     for(std::size_t pos = 0; pos < n_sets; pos++) {
-        const auto t_s = n_d->trainingSet(pos);
-        REQUIRE(t_s.has_value());
+        const auto *const t_s = n_d->trainingSet(pos);
+        REQUIRE(t_s != nullptr);
         for(std::size_t dim = 0; dim < 2; dim++) {
-            CHECK(t_s.value()->input[dim] >= std::get<0>(range[dim]));
-            CHECK(t_s.value()->input[dim] <= std::get<1>(range[dim]));
+            CHECK(t_s->input[dim] >= std::get<0>(range[dim]));
+            CHECK(t_s->input[dim] <= std::get<1>(range[dim]));
         }
     }
 }
@@ -318,9 +318,9 @@ TEST_CASE("The figure of the training data holds every training set", "[individu
     GNetworkData one_sided(1);
     one_sided.push_back(2);
     one_sided.push_back(1);
-    auto const t_s = std::make_shared<TrainingSet>(2, 1);
+    auto t_s = std::make_unique<TrainingSet>(2, 1);
     t_s->output[0] = 0.99;
-    one_sided.addTrainingSet(t_s, 0);
+    one_sided.addTrainingSet(std::move(t_s), 0);
     CHECK(Gem::Geneva::Individuals::Testing::seriesOf(one_sided.trainingDataPlot()).size() == 1);
 
     // Training data of another geometry have no such figure
@@ -348,17 +348,17 @@ TEST_CASE(
         REQUIRE(n_d->nInputNodes() == n_inputs);
         std::size_t inside = 0;
         for(std::size_t pos = 0; pos < n_sets; pos++) {
-            const auto t_s = n_d->trainingSet(pos);
-            REQUIRE(t_s.has_value());
-            REQUIRE(t_s.value()->input.size() == n_inputs);
+            const auto *const t_s = n_d->trainingSet(pos);
+            REQUIRE(t_s != nullptr);
+            REQUIRE(t_s->input.size() == n_inputs);
             double r2 = 0.;
-            for(const double x : t_s.value()->input) {
+            for(const double x : t_s->input) {
                 r2 += x * x;
             }
             const double r = std::sqrt(r2);
             CHECK(r <= 3. * radius * (1. + 1e-12));
             if(std::abs(r - radius) > 1e-12) { // a radius at the boundary may round either way
-                CHECK(t_s.value()->output[0] == (r > radius ? 0.99 : 0.01));
+                CHECK(t_s->output[0] == (r > radius ? 0.99 : 0.01));
             }
             inside += r < radius ? 1 : 0;
         }
@@ -378,10 +378,10 @@ TEST_CASE(
     const std::size_t n_sets = 40;
     const auto n_d = GNeuralNetworkIndividual::createAxisCentricNetworkData({3, 2, 1}, n_sets);
     for(std::size_t pos = 0; pos < n_sets; pos++) {
-        const auto t_s = n_d->trainingSet(pos);
-        REQUIRE(t_s.has_value());
-        CHECK(t_s.value()->output[0] == (pos % 2 == 0 ? 0.01 : 0.99));
-        for(const double x : t_s.value()->input) {
+        const auto *const t_s = n_d->trainingSet(pos);
+        REQUIRE(t_s != nullptr);
+        CHECK(t_s->output[0] == (pos % 2 == 0 ? 0.01 : 0.99));
+        for(const double x : t_s->input) {
             CHECK(x >= 0.);
             CHECK(x < 1.);
         }

@@ -192,6 +192,28 @@ scaledSelfAdaptionRate(const GAdaptionConfig &cfg, double c, std::uint32_t len) 
 
 namespace Detail {
 /**
+ * @brief Refuses a start sigma or a max_sigma below an automatic min_sigma, now that the step control has
+ * given it its number (GaussSettings::check() could not know it)
+ * @param g The group, active and with a Gauss adaptor
+ */
+template <typename T>
+void checkAutomaticMinSigma(const GroupSpec<T> &g) {
+    Gem::Common::checkThat(
+        not g.min_sigma_automatic or
+            (g.gauss.min_sigma <= g.start_sigma and g.gauss.min_sigma <= g.gauss.max_sigma),
+        "gauss(): sigma is ",
+        g.start_sigma,
+        " and max_sigma ",
+        g.gauss.max_sigma,
+        ", but min_sigma, which is automatic, is ",
+        g.gauss.min_sigma,
+        " here. Give min_sigma a number, or choose the step_control ONE_FIFTH or CSA of the EA, "
+        "under which it is ",
+        GLOBAL_MIN_SIGMA
+    );
+}
+
+/**
  * @brief resolveAutomaticRates() for the groups of one channel
  *
  * @tparam T The channel's parameter type
@@ -223,6 +245,9 @@ void resolveAutomaticRatesOf(
         if(not g.active or
            not(Detail::adapts(g.has_gauss, g.gauss) or Detail::adapts(g.has_bigauss, g.bigauss))) {
             continue;
+        }
+        if(g.has_gauss) {
+            checkAutomaticMinSigma(g);
         }
         const bool any_automatic =
             (g.has_gauss and g.sigma_sigma_automatic) or
@@ -313,7 +338,9 @@ void seedBlock(
  * floating-point group is the dimension-scaled rate (scaledSelfAdaptionRate()) when
  * @p scaled_c is given (the EA's SELF_ADAPT_SCALED), DEFAULT_SIGMA_SIGMA otherwise; an automatic
  * rate of an int32 group is always DEFAULT_SIGMA_SIGMA. Each adapting algorithm calls it when it
- * adopts the configuration; the mark stays, so a later call with another constant is correct.
+ * adopts the configuration; the mark stays, so a later call with another constant is correct. A start
+ * sigma below an automatic min_sigma is refused; an algorithm with one global sigma has lowered it before
+ * (lowerAutomaticMinSigma()).
  *
  * @param cfg The configuration the algorithm adopted
  * @param scaled_c The constant c of the dimension-scaled rate, or nothing for the unscaled one
@@ -331,6 +358,46 @@ resolveAutomaticRates(GAdaptionConfig &cfg, std::optional<double> scaled_c = std
     Detail::resolveAutomaticRatesOf(cfg, GAdaptionConfigAccess::floatGroups(cfg), scaled_c, counts);
     Detail::resolveAutomaticRatesOf(cfg, GAdaptionConfigAccess::int32Groups(cfg), scaled_c, counts);
     return counts;
+}
+
+/******************************************************************************/
+/**
+ * @brief Lowers the automatic min_sigma of every floating-point Gauss group to GLOBAL_MIN_SIGMA, for an
+ * algorithm whose one global sigma steers them (ONE_FIFTH / CSA); a given min_sigma stays
+ *
+ * @param cfg The configuration the algorithm adopted
+ */
+inline void lowerAutomaticMinSigma(GAdaptionConfig &cfg) {
+    const auto lower = []<typename T>(std::vector<GroupSpec<T>> &groups) {
+        for(GroupSpec<T> &g : groups) {
+            if(g.has_gauss and g.min_sigma_automatic) {
+                g.gauss.min_sigma = static_cast<adaption_fp_t<T>>(GLOBAL_MIN_SIGMA);
+            }
+        }
+    };
+    lower(GAdaptionConfigAccess::doubleGroups(cfg));
+    lower(GAdaptionConfigAccess::floatGroups(cfg));
+}
+
+/**
+ * @brief The lower limit of the global sigma: the largest min_sigma of the floating-point Gauss groups it
+ * steers, at least GLOBAL_MIN_SIGMA. With it no group lifts the global sigma, so that all use the same
+ *
+ * @param cfg The configuration, after lowerAutomaticMinSigma()
+ * @return The limit
+ */
+[[nodiscard]] inline double globalMinSigma(const GAdaptionConfig &cfg) {
+    double limit = GLOBAL_MIN_SIGMA;
+    const auto raise = [&limit]<typename T>(const std::vector<GroupSpec<T>> &groups) {
+        for(const GroupSpec<T> &g : groups) {
+            if(g.has_gauss and g.active) {
+                limit = std::max(limit, static_cast<double>(g.gauss.min_sigma));
+            }
+        }
+    };
+    raise(cfg.doubleGroups());
+    raise(cfg.floatGroups());
+    return limit;
 }
 
 /******************************************************************************/

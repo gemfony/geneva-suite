@@ -548,22 +548,20 @@ TEST_CASE(
     STATIC_REQUIRE(std::same_as<category_root_t<GDerived>, GRoot>);
     STATIC_REQUIRE(std::same_as<category_root_t<GRoot>, GRoot>);
 
-    std::shared_ptr<GDerived> const changed = makeChangedForTest<GDerived>();
+    std::unique_ptr<GDerived> const changed = makeChangedForTest<GDerived>();
     CHECK(changed->value() == 1);
     CHECK(changed->label() == "derived_m");
-    std::shared_ptr<Cached> const used = makeUsedTarget<Cached>();
+    std::unique_ptr<Cached> const used = makeUsedTarget<Cached>();
     CHECK(used->useForTest() == 0);
 
     GEqualityPrinter const gep("steps", CE_DEF_SIMILARITY_DIFFERENCE, CE_WITH_MESSAGES);
-    std::shared_ptr<GRoot> const copy = std::make_shared<GDerived>(*changed);
-    std::shared_ptr<GRoot> const original = std::make_shared<GDerived>(*changed);
-    checkCopyOf(gep, copy, original);
+    std::unique_ptr<GRoot> const copy = changed->clone();
+    checkCopyOf<GRoot>(gep, *copy, *changed);
 
     testCopyConstruction<GDerived>(gep);
     testCloneToCategoryRoot<GDerived>(gep);
     testCloneToTarget<GDerived>(gep);
-    testLoadThroughPointer<GDerived>(gep);
-    testLoadThroughReference<GDerived>(gep);
+    testLoad<GDerived>(gep);
     testCopyAssignment<GRoot>(gep);
     for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         testOwnRoundTrip<GDerived>(gep, mode);
@@ -614,17 +612,10 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "A load_() that forgets a member fails the load test through a pointer",
+    "A load_() that forgets a member fails the load test",
     "[common][standard-tests][!shouldfail]"
 ) {
-    testLoadThroughPointer<GForgetsOnLoad>(QUIET_PRINTER);
-}
-
-TEST_CASE(
-    "A load_() that forgets a member fails the load test through a reference",
-    "[common][standard-tests][!shouldfail]"
-) {
-    testLoadThroughReference<GForgetsOnLoad>(QUIET_PRINTER);
+    testLoad<GForgetsOnLoad>(QUIET_PRINTER);
 }
 
 TEST_CASE(
@@ -678,6 +669,6 @@ TEST_CASE(
     testOwnRoundTrip<GForgetsOnAssignment>(QUIET_PRINTER, SerializationMode::JSON);
     testCopyAssignment<GForgetsOnCopy>(QUIET_PRINTER);
     testCloneToTarget<GForgetsOnLoad>(QUIET_PRINTER);
-    testLoadThroughPointer<GForgetsOnSerialization>(QUIET_PRINTER);
+    testLoad<GForgetsOnSerialization>(QUIET_PRINTER);
     checkMisuse<GForgetsOnLoad>();
 }

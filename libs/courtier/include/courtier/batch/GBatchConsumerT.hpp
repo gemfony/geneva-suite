@@ -118,12 +118,12 @@ public:
      * on the evaluation thread, so construction is cheap and a backend's errors surface at run
      * time; a name the backend registry does not hold is refused here, when the run starts.
      *
-     * @param marshaller The problem's pack/unpack helper (shared ownership)
+     * @param marshaller The problem's pack/unpack helper (ownership taken by move)
      * @param config_file The consumer's configuration file
      * @throws GException if the backend registry holds no backend of that name for scalar_type
      */
     explicit GBatchConsumerT(
-        std::shared_ptr<marshaller_type> marshaller,
+        std::unique_ptr<marshaller_type> marshaller,
         const std::filesystem::path &config_file =
             std::filesystem::path(Gem::Courtier::BATCH_CONSUMER_CONFIG_FILE)
     )
@@ -138,11 +138,11 @@ public:
      * registry (for a test, or a backend that needs arguments of its own). The consumer
      * initializes it with the marshaller on the first batch, as a registered one.
      *
-     * @param marshaller The problem's pack/unpack helper (shared ownership)
+     * @param marshaller The problem's pack/unpack helper (ownership taken by move)
      * @param backend The backend (ownership taken by move)
      */
     GBatchConsumerT(
-        std::shared_ptr<marshaller_type> marshaller,
+        std::unique_ptr<marshaller_type> marshaller,
         std::unique_ptr<backend_type> backend
     )
       : marshaller_(std::move(marshaller))
@@ -242,10 +242,7 @@ private:
         else if(name == Gem::Courtier::CUDA_BACKEND_NAME) {
             refusal << ": this build has no CUDA backend (it was configured without CUDA)";
         }
-        std::string registered;
-        for(const std::string &key : backendProviderStore<scalar_type>()->keys()) {
-            registered += (registered.empty() ? "" : ", ") + key;
-        }
+        const std::string registered = backendProviderStore<scalar_type>()->getKeyDescription();
         refusal << ". The registered " << scalar_name
                 << " backends: " << (registered.empty() ? "none" : registered) << '\n';
         throw Gem::Common::GException(refusal);
@@ -416,27 +413,29 @@ private:
         if(backend_) {
             return;
         }
-        std::shared_ptr<backend_type> backend =
-            supplied_backend_ ? supplied_backend_ : backend_provider_->provide();
+        // A supplied backend stays in its member until its initialization succeeded
+        std::unique_ptr<backend_type> made =
+            supplied_backend_ ? nullptr : backend_provider_->provide();
+        std::unique_ptr<backend_type> &backend = supplied_backend_ ? supplied_backend_ : made;
         backend->initialize(*marshaller_);
         backend_ = std::move(backend);
-        supplied_backend_.reset();
         GEM_LOGGER << "Gem::Courtier::Batch::GBatchConsumerT using the '" << backend_->name()
                    << "' backend" << '\n'
                    << GEM_LOGGING;
     }
 
     /***************************************************************************/
-    std::shared_ptr<marshaller_type> marshaller_; ///< The problem's pack/unpack helper
+    /// The problem's pack/unpack helper; this consumer's own, as it may keep state between batches
+    std::unique_ptr<marshaller_type> marshaller_;
     /// The registry's provider of the configured backend; null with a supplied backend
     std::shared_ptr<Gem::Common::GProviderT<backend_type>> backend_provider_;
     /**
      * A backend the caller supplied, until its initialization succeeded. Declared after the
      * marshaller, which it may observe, so that it is destroyed first.
      */
-    std::shared_ptr<backend_type> supplied_backend_;
+    std::unique_ptr<backend_type> supplied_backend_;
     /// The initialized backend (null before the first batch); destroyed before the marshaller
-    std::shared_ptr<backend_type> backend_;
+    std::unique_ptr<backend_type> backend_;
 
     std::vector<scalar_type> params_;   ///< Reused parameter buffer (no per-round reallocation)
     std::vector<scalar_type> results_;  ///< Reused result buffer

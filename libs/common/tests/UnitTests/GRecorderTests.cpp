@@ -193,7 +193,7 @@ TEST_CASE(
                 "roundtrip_json",
                 {"i", "u", "d", "b", "s", "t"},
                 WithTime::NONE,
-                GStreamOptions{.sinks = {std::make_shared<GJsonLinesSink>()}}
+                GStreamOptions{.sinks = sinkList(std::make_unique<GJsonLinesSink>())}
             );
         csv.append(-7, std::numeric_limits<std::uint64_t>::max(), value, true, text, stamp);
         json.append(-7, std::numeric_limits<std::uint64_t>::max(), value, true, text, stamp);
@@ -251,7 +251,7 @@ TEST_CASE("a value that is not finite is null in JSON Lines", "[common][record]"
             "nan",
             {"d"},
             WithTime::NONE,
-            GStreamOptions{.sinks = {std::make_shared<GJsonLinesSink>()}}
+            GStreamOptions{.sinks = sinkList(std::make_unique<GJsonLinesSink>())}
         );
         s.append(std::nan(""));
     }
@@ -354,8 +354,8 @@ TEST_CASE(
     GRecordScratch const dir("gem_record_tests", "resume");
     for(bool const json : {false, true}) {
         auto const sinks = [json] {
-            return json ? std::vector<std::shared_ptr<GSink>>{std::make_shared<GJsonLinesSink>()}
-                        : std::vector<std::shared_ptr<GSink>>{std::make_shared<GCsvSink>()};
+            return json ? sinkList(std::make_unique<GJsonLinesSink>())
+                        : sinkList(std::make_unique<GCsvSink>());
         };
         auto const file = dir / (json ? "run.jsonl" : "run.csv");
         {
@@ -396,8 +396,8 @@ TEST_CASE("a resuming stream first cuts its file back to the checkpoint", "[comm
     GRecordScratch const dir("gem_record_tests", "cut");
     for(bool const json : {false, true}) {
         auto const sinks = [json] {
-            return json ? std::vector<std::shared_ptr<GSink>>{std::make_shared<GJsonLinesSink>()}
-                        : std::vector<std::shared_ptr<GSink>>{std::make_shared<GCsvSink>()};
+            return json ? sinkList(std::make_unique<GJsonLinesSink>())
+                        : sinkList(std::make_unique<GCsvSink>());
         };
         auto const file = dir / (json ? "cut.jsonl" : "cut.csv");
         {
@@ -490,8 +490,8 @@ TEST_CASE(
          Case{"torn_text", false, "2,\"one line\n"},
          Case{"torn_json", true, R"({"n":2,"no)"}}) {
         auto const sinks = [&c] {
-            return c.json ? std::vector<std::shared_ptr<GSink>>{std::make_shared<GJsonLinesSink>()}
-                          : std::vector<std::shared_ptr<GSink>>{std::make_shared<GCsvSink>()};
+            return c.json ? sinkList(std::make_unique<GJsonLinesSink>())
+                          : sinkList(std::make_unique<GCsvSink>());
         };
         auto const file = dir / (c.name + (c.json ? ".jsonl" : ".csv"));
         {
@@ -632,6 +632,45 @@ TEST_CASE(
     auto const none = GCsvSink::readRows(dir / "empty.csv", columns);
     REQUIRE(none);
     CHECK(none.value().empty());
+}
+
+TEST_CASE("readCsvRow() reads a CSV text row by row with its header", "[common][record]") {
+    using row_type = std::vector<std::string>;
+    std::istringstream in("n,\"a, b\"\n1,\"two\nlines\"\n\n2,cut");
+    CHECK(readCsvRow(in) == row_type{"n", "a, b"});
+    CHECK(readCsvRow(in) == row_type{"1", "two\nlines"});
+    CHECK(readCsvRow(in) == row_type{""}); // an empty line is a row of one empty field
+    CHECK_FALSE(readCsvRow(in));           // cut before its line break
+    CHECK_FALSE(readCsvRow(in));
+
+    std::istringstream open("1,\"never closed\n2,x\n");
+    CHECK_FALSE(readCsvRow(open));
+    std::istringstream empty;
+    CHECK_FALSE(readCsvRow(empty));
+}
+
+TEST_CASE("readCsvRow() reads rows that end with CR LF", "[common][record]") {
+    using row_type = std::vector<std::string>;
+    // The line end of RFC 4180, as a spreadsheet writes it. The CR inside a quoted field is part of
+    // the text, also in front of a line break there and at the field's end.
+    std::istringstream in("rank,global_best\r\n0,2.5\r\n1,\"a\r\nb\rc\r\"\r\n2,\r\n3,cut");
+    CHECK(readCsvRow(in) == row_type{"rank", "global_best"});
+    CHECK(readCsvRow(in) == row_type{"0", "2.5"});
+    CHECK(readCsvRow(in) == row_type{"1", "a\r\nb\rc\r"});
+    CHECK(readCsvRow(in) == row_type{"2", ""});
+    CHECK_FALSE(readCsvRow(in)); // without its line break, a last row is taken as cut
+
+    // The same reader serves readRows(): such a file is recognized by its header
+    GRecordScratch const dir("gem_record_tests", "crlf");
+    std::filesystem::create_directories(dir.path());
+    std::ofstream(dir / "crlf.csv") << "n,note\r\n1,one\r\n2,two\r\n3,cut";
+    auto const rows = GCsvSink::readRows(
+        dir / "crlf.csv",
+        {GColumn{.name = "n", .type = ColumnType::INTEGER},
+         GColumn{.name = "note", .type = ColumnType::TEXT}}
+    );
+    REQUIRE(rows);
+    CHECK(rows.value() == std::vector<row_type>{{"1", "one"}, {"2", "two"}});
 }
 
 TEST_CASE(
@@ -792,14 +831,22 @@ TEST_CASE(
 ) {
     // The GSink contract: write() and close() only after open(); close() also when open() threw
     GRecordScratch const dir("gem_record_tests", "failopen");
-    auto const first = std::make_shared<GProbeSink>();
-    auto const failing = std::make_shared<GProbeSink>(GProbeSink::FailIn::OPEN);
-    auto const third = std::make_shared<GProbeSink>();
+    auto sinks = sinkList(
+        std::make_unique<GProbeSink>(),
+        std::make_unique<GProbeSink>(GProbeSink::FailIn::OPEN),
+        std::make_unique<GProbeSink>()
+    );
+    auto const probe = [&sinks](std::size_t i) {
+        return dynamic_cast<GProbeSink *>(sinks[i].get());
+    };
+    auto const *const first = probe(0); // the stream owns them until the end of its handle s
+    auto const *const failing = probe(1);
+    auto const *const third = probe(2);
     auto s = recorder().stream(
         "failopen",
         {GColumn{.name = "n", .type = ColumnType::INTEGER}},
         WithTime::NONE,
-        GStreamOptions{.sinks = {first, failing, third}}
+        GStreamOptions{.sinks = std::move(sinks)}
     );
     CHECK_THROWS_AS(s.append(GRow{std::int64_t{1}}), std::runtime_error);
     try {
@@ -827,7 +874,9 @@ TEST_CASE(
             name,
             columns,
             WithTime::NONE,
-            GStreamOptions{.sinks = {std::make_shared<GProbeSink>(GProbeSink::FailIn::CLOSE, true)}}
+            GStreamOptions{
+                .sinks = sinkList(std::make_unique<GProbeSink>(GProbeSink::FailIn::CLOSE, true))
+            }
         );
         s.append(GRow{std::int64_t{1}});
         return s;
@@ -878,7 +927,9 @@ TEST_CASE(
             name,
             columns,
             WithTime::NONE,
-            GStreamOptions{.sinks = {std::make_shared<GProbeSink>(GProbeSink::FailIn::CLOSE)}}
+            GStreamOptions{
+                .sinks = sinkList(std::make_unique<GProbeSink>(GProbeSink::FailIn::CLOSE))
+            }
         );
         s.append(GRow{std::int64_t{1}});
         return s;
@@ -918,7 +969,7 @@ TEST_CASE("a sink added by name joins the next declaration of that stream", "[co
     // A program adds a sink to a stream that another part of it declares later: the sink joins the
     // declarer's sinks (here the default CSV file), for that declaration only.
     GRecordScratch const dir("gem_record_tests", "added");
-    recorder().addSink("foreign", std::make_shared<GJsonLinesSink>());
+    recorder().addSink("foreign", std::make_unique<GJsonLinesSink>());
     {
         auto s = recorder().stream<int>("foreign", {"n"});
         s.append(1);
@@ -934,7 +985,7 @@ TEST_CASE("a sink added by name joins the next declaration of that stream", "[co
     // A stream that is open already is refused: the sink would miss its earlier rows
     auto const open = recorder().stream<int>("open_already", {"n"});
     try {
-        recorder().addSink("open_already", std::make_shared<GJsonLinesSink>());
+        recorder().addSink("open_already", std::make_unique<GJsonLinesSink>());
         FAIL("a sink was added to an open stream");
     }
     catch(Gem::Common::GException const &e) {
@@ -1005,7 +1056,7 @@ TEST_CASE("GTextSink: one row per line with the values separated by a space", "[
             "plain",
             {"n", "x", "ok", "note"},
             WithTime::NONE,
-            GStreamOptions{.sinks = {std::make_shared<GTextSink>()}}
+            GStreamOptions{.sinks = sinkList(std::make_unique<GTextSink>())}
         );
         s.append(7, 2.5, true, "some text\n");
         s.append(8, 0.5, false, "");
@@ -1050,14 +1101,19 @@ TEST_CASE(
     "[common][record]"
 ) {
     GRecordScratch const dir("gem_record_tests", "paths");
-    auto const csv = std::make_shared<GCsvSink>();
+    auto owned = std::make_unique<GCsvSink>();
+    auto const *const csv = owned.get();
     GStreamInfo const info{.name = "where", .directory = dir.path()};
     CHECK(csv->fileFor(info) == dir / "where.csv");
     CHECK(GJsonLinesSink().fileFor(info) == dir / "where.jsonl");
     CHECK(GTextSink().fileFor(info) == dir / "where.log");
     {
-        auto s =
-            recorder().stream<int>("where", {"n"}, WithTime::NONE, GStreamOptions{.sinks = {csv}});
+        auto s = recorder().stream<int>(
+            "where",
+            {"n"},
+            WithTime::NONE,
+            GStreamOptions{.sinks = sinkList(std::move(owned))}
+        );
         CHECK(csv->path().empty()); // opened at the first write
         s.append(1);
         CHECK(csv->path() == dir / "where.csv");
@@ -1114,7 +1170,7 @@ TEST_CASE(
             "escapes",
             {"s"},
             WithTime::NONE,
-            GStreamOptions{.sinks = {std::make_shared<GJsonLinesSink>()}}
+            GStreamOptions{.sinks = sinkList(std::make_unique<GJsonLinesSink>())}
         );
         s.append(text);
     }
@@ -1151,7 +1207,10 @@ TEST_CASE("a resuming JSON Lines stream backs up a file that is not its own", "[
                 name,
                 {"n", "note"},
                 WithTime::NONE,
-                GStreamOptions{.sinks = {std::make_shared<GJsonLinesSink>()}, .resume = true}
+                GStreamOptions{
+                    .sinks = sinkList(std::make_unique<GJsonLinesSink>()),
+                    .resume = true
+                }
             );
             s.append(1, "own");
         }
@@ -1188,7 +1247,7 @@ TEST_CASE("a resuming JSON Lines stream drops the rows it cannot read", "[common
             {"n", "note"},
             WithTime::NONE,
             GStreamOptions{
-                .sinks = {std::make_shared<GJsonLinesSink>()},
+                .sinks = sinkList(std::make_unique<GJsonLinesSink>()),
                 .resume = true,
                 .resume_column = "n",
                 .resume_after = 5.

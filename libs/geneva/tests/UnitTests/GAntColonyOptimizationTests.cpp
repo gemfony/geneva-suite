@@ -55,7 +55,7 @@ TEST_CASE("Ant Colony Optimization optimizes a 5-dim flat sphere", "[acor]") {
     // the sampling around the ranked archive no longer refines. One run counts: measured over 60
     // runs the largest result was 2.4e-7, so the bar has a margin of more than four orders of
     // magnitude; the run takes about 0.3 s in a Debug build and stays in the per-commit tests.
-    auto const pop = std::make_shared<OA::GAntColonyOptimization>();
+    auto const pop = std::make_unique<OA::GAntColonyOptimization>();
     pop->settings().archive_size = 50;
     pop->settings().n_ants = 2;
     pop->settings().max_iterations = 2000;
@@ -75,7 +75,7 @@ TEST_CASE("Ant Colony Optimization optimizes a 5-dim flat sphere", "[acor]") {
 TEST_CASE("Ant Colony Optimization optimizes a 10-dim flat sphere", "[acor]") {
     // As above in ten dimensions (start f = 90, bar 1): measured over 60 runs the largest result
     // was 1.8e-6; about 0.4 s in a Debug build.
-    auto const pop = std::make_shared<OA::GAntColonyOptimization>();
+    auto const pop = std::make_unique<OA::GAntColonyOptimization>();
     pop->settings().archive_size = 50;
     pop->settings().n_ants = 2;
     pop->settings().max_iterations = 3000;
@@ -102,3 +102,23 @@ TEST_CASE("Ant Colony Optimization constructs ten ants per iteration by default"
 }
 
 /******************************************************************************/
+
+/******************************************************************************/
+
+TEST_CASE("ACO: the best of an iteration is an ant of it", "[oa][aco]") {
+    // One ant against an archive of eight: the seeds of the first iteration stay in the population and
+    // are mostly better than the ant. Guards against a seed that is reported as the best of a later one.
+    for(std::size_t run = 0; run < 20; ++run) {
+        Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimization aco;
+        aco.settings().archive_size = 8;
+        aco.settings().n_ants = 1;
+        aco.settings().max_iterations = 3;
+        aco.settings().report_interval = 0;
+        aco.push_back(std::make_unique<Gem::Geneva::Tests::GFlatSphereT<2>>());
+        aco.optimize();
+        CHECK(
+            aco.getBestIterationIndividual<Gem::Geneva::Tests::GFlatSphereT<2>>()->rawFitness(0) ==
+            aco.bestIterationFitness().raw
+        );
+    }
+}

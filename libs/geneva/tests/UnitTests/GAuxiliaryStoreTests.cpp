@@ -258,7 +258,7 @@ void shapeStore(GAuxiliaryStore &s, std::size_t n_blocks, float seed, bool with_
     }
     if(with_personality) {
         auto p =
-            std::make_shared<Gem::Geneva::OptimizationAlgorithms::GParentChildPersonalityTraits>();
+            std::make_unique<Gem::Geneva::OptimizationAlgorithms::GParentChildPersonalityTraits>();
         p->setParentId(static_cast<std::size_t>(seed));
         s.personalityRef() = std::move(p);
     }
@@ -348,9 +348,9 @@ TEST_CASE(
         GTestIndividual3 dst;
         src.scratch().installAuxBlock<AuxWideRecord>(KEY + 100, 2);
         src.scratch().metaRecords<AuxWideRecord>(KEY + 100)[1].c = 2.5;
-        src.scratch().personalityRef() = std::make_shared<Swarm>();
+        src.scratch().personalityRef() = std::make_unique<Swarm>();
         dst.scratch().installAuxBlock<AuxGaussRecord>(KEY + 100, 5);
-        dst.scratch().personalityRef() = std::make_shared<ParChild>();
+        dst.scratch().personalityRef() = std::make_unique<ParChild>();
         dst.load(src);
         checkSameScratch(src.scratch(), dst.scratch(), keys);
         CHECK(dynamic_cast<Swarm *>(dst.scratch().personalityRef().get()) != nullptr);
@@ -399,12 +399,12 @@ TEST_CASE("Swarm: a personal best is registered for less than a clone of the par
 
     GTestIndividual3 particle;
     shapeStore(particle.scratch(), 2, 3.F, false);
-    particle.setPersonality(std::make_shared<Swarm>());
+    particle.setPersonality(std::make_unique<Swarm>());
     particle.process();
     auto &traits = particle.personalityTraits<Swarm>();
     traits.registerPersonalBest(particle); // the first: a clone, there is no best yet
     REQUIRE(traits.personalBest());
-    const auto *const stored = traits.personalBest().get();
+    const auto *const stored = traits.personalBest();
 
     const auto allocations_of = [](auto &&f) {
         setAllocationControl(GAllocationControl{.counting = true});
@@ -420,8 +420,8 @@ TEST_CASE("Swarm: a personal best is registered for less than a clone of the par
     CHECK(registration < clone);
 
     // The same result as before: the stored best equals the particle, without a personality
-    const auto best = traits.personalBest();
-    CHECK(best.get() == stored); // loaded in place
+    const auto *const best = traits.personalBest();
+    CHECK(best == stored); // loaded in place
     CHECK(best->personality() == "PERSONALITY_NONE");
     CHECK(std::ranges::equal(best->internalDoubleValues(), particle.internalDoubleValues()));
     CHECK(std::ranges::equal(best->internalFloatValues(), particle.internalFloatValues()));

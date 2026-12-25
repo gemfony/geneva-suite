@@ -104,7 +104,7 @@ void GSwarmAlgorithmPersonalityTraits::registerPersonalBest(const Genome::GGenom
     // which would deep-clone the stored best while it is being loaded. Taken out meanwhile, the best is
     // not part of that copy. The scratch is then cleared, so that the stored best is a bare individual
     // and the bests do not nest one inside the other.
-    std::shared_ptr<Genome::GGenome> best = std::exchange(personal_best_, nullptr);
+    std::unique_ptr<Genome::GGenome> best = std::exchange(personal_best_, nullptr);
     if(best && typeid(*best) == typeid(p)) {
         best->load(p);
     }
@@ -124,14 +124,16 @@ void GSwarmAlgorithmPersonalityTraits::registerPersonalBest(const Genome::GGenom
 
 /******************************************************************************/
 /**
- * @brief Allows to retrieve the personally best individual
+ * @brief The personally best individual, to look at. These traits own it: the pointer is valid until
+ * a new personal best is registered or the traits are gone.
  *
- * @return A shared pointer to the personally best individual
+ * @return The personally best individual (never nullptr)
+ * @throws GException if none was registered (hasPersonalBest())
  */
-std::shared_ptr<Genome::GGenome> GSwarmAlgorithmPersonalityTraits::personalBest() const {
+const Genome::GGenome *GSwarmAlgorithmPersonalityTraits::personalBest() const {
     checkThat(nullptr != personal_best_, "Tried to retrieve personal_best_ while pointer is empty");
 
-    return personal_best_;
+    return personal_best_.get();
 }
 
 /* ----------------------------------------------------------------------------------
@@ -145,7 +147,7 @@ std::shared_ptr<Genome::GGenome> GSwarmAlgorithmPersonalityTraits::personalBest(
  * resetting the stored quality to (0., 0.).
  */
 void GSwarmAlgorithmPersonalityTraits::resetPersonalBest() {
-    personal_best_ = std::shared_ptr<Genome::GGenome>(); // empty
+    personal_best_.reset();
     personal_best_quality_ = Fitness{};
 }
 

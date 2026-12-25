@@ -484,21 +484,19 @@ private:
     ) override;
 
     /**
-     * @brief The evaluations of the next iteration: in the first one both slots of every chain
-     * (an upper bound: a current point handed over evaluated is not evaluated again), afterwards
-     * the proposal of every chain (exact; a current point is unchanged)
-     * @return The population size in the first iteration, the number of chains afterwards
+     * @brief The evaluations of the next iteration (exact)
+     * @return The proposal of every chain, in the first iteration also the current points that are due
      */
-    [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override {
-        return static_cast<std::uint64_t>(
-            this->afterFirstIteration() ? settings_.n_chains : this->size()
-        );
-    }
+    [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override;
 
     /** @brief Resizes the population to the desired level and does some error checks */
     void adjustPopulation_() override;
     /** @brief The nominal size of the population: two slots per chain @return It */
     [[nodiscard]] std::size_t configuredPopulationSize_() const override;
+    /** @brief The start individuals a new run uses @return Their number and the key that sets it */
+    [[nodiscard]] GStartIndividualsUsed startIndividualsUsed_() const override {
+        return {.n = settings_.n_chains, .setting = "n_chains"};
+    }
 
     /***************************************************************************/
     // Algorithm-internal helpers

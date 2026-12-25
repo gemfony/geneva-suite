@@ -45,6 +45,7 @@
 #include <memory>
 #include <new>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "common/GExceptions.hpp"
@@ -94,14 +95,17 @@ TEST_CASE(
     GThreadGroup g;
     std::atomic<int> counter{0};
 
-    auto t = g.create_thread([&counter] { ++counter; });
-    REQUIRE(t);
+    std::jthread const &t = g.create_thread([&counter] { ++counter; });
     CHECK(g.size() == 1);
     // The handle is a live jthread; until we join it is joinable.
-    CHECK(t->joinable());
+    CHECK(t.joinable());
+
+    // The group owns the thread, and it stays in place when the group grows
+    g.create_threads([] {}, 100);
+    CHECK(t.joinable());
 
     g.join_all();
-    CHECK_FALSE(t->joinable());
+    CHECK_FALSE(t.joinable());
     CHECK(counter.load() == 1);
 }
 
@@ -109,17 +113,16 @@ TEST_CASE(
 // add_thread: takes an externally constructed std::jthread
 
 TEST_CASE(
-    "GThreadGroup::add_thread ignores nullptr and takes a pre-built thread",
+    "GThreadGroup::add_thread ignores an empty jthread and takes a pre-built thread",
     "[common][thread-group]"
 ) {
     GThreadGroup g;
 
-    g.add_thread(nullptr);
+    g.add_thread(std::jthread());
     CHECK(g.size() == 0);
 
     std::atomic<int> counter{0};
-    auto const t = std::make_shared<std::jthread>([&counter] { ++counter; });
-    g.add_thread(t);
+    g.add_thread(std::jthread([&counter] { ++counter; }));
     CHECK(g.size() == 1);
 
     g.join_all();
@@ -137,21 +140,21 @@ TEST_CASE(
     GThreadGroup g;
     std::atomic<int> counter{0};
 
-    auto const a = g.create_thread([&counter] { ++counter; });
-    auto const b = g.create_thread([&counter] { ++counter; });
+    std::jthread const &a = g.create_thread([&counter] { ++counter; });
+    std::jthread const &b = g.create_thread([&counter] { ++counter; });
     CHECK(g.size() == 2);
 
     g.join_all();
-    CHECK_FALSE(a->joinable());
-    CHECK_FALSE(b->joinable());
+    CHECK_FALSE(a.joinable());
+    CHECK_FALSE(b.joinable());
     CHECK(counter.load() == 2);
 
     // Re-use: the group keeps the (now joined) handles but accepts more work.
-    auto const c = g.create_thread([&counter] { ++counter; });
+    std::jthread const &c = g.create_thread([&counter] { ++counter; });
     CHECK(g.size() == 3);
 
     g.join_all();
-    CHECK_FALSE(c->joinable());
+    CHECK_FALSE(c.joinable());
     CHECK(counter.load() == 3);
 }
 
@@ -233,7 +236,7 @@ TEST_CASE(
     // own state is larger than eight handles, so only the growth of the group has this size.
     std::atomic<bool> started{false};
     const std::array<char, 512> ballast{};
-    constexpr std::size_t GROWTH = 8 * sizeof(std::shared_ptr<std::jthread>);
+    constexpr std::size_t GROWTH = 8 * sizeof(std::unique_ptr<std::jthread>);
     setAllocationControl(
         GAllocationControl{.counting = true, .min_size = GROWTH, .max_size = GROWTH, .failing = 1}
     );
@@ -252,6 +255,45 @@ TEST_CASE(
     g.join_all();
     CHECK(started.load());
     CHECK(g.size() == 5);
+}
+
+TEST_CASE(
+    "GThreadGroup::add_thread leaves the thread to its caller when the group cannot take it",
+    "[common][thread-group]"
+) {
+    // Guards against a call that hangs: a thread destroyed on the way out of a failed call is joined,
+    // here one that waits for its caller. It gives up after 5 s, so that a red ends.
+    for(std::size_t const failing :
+        {1UZ, 2UZ}) { // each allocation of the call: the handle, the growth
+        INFO("allocation " << failing << " fails");
+        GThreadGroup g;
+        for(int i = 0; i < 4; ++i) { // four handles fill a capacity of four
+            g.create_thread([] {});
+        }
+        std::atomic<bool> released{false};
+        std::jthread waiting([&released] {
+            auto const deadline = std::chrono::steady_clock::now() + 5s;
+            while(not released.load() && std::chrono::steady_clock::now() < deadline) {
+                std::this_thread::sleep_for(1ms);
+            }
+        });
+
+        auto const start = std::chrono::steady_clock::now();
+        setAllocationControl(GAllocationControl{.counting = true, .failing = failing});
+        CHECK_THROWS_AS(g.add_thread(std::move(waiting)), std::bad_alloc);
+        setAllocationControl(GAllocationControl{});
+        CHECK(std::chrono::steady_clock::now() - start < 2s);
+        // NOLINTNEXTLINE(bugprone-use-after-move): the failed call did not take the thread
+        CHECK(waiting.joinable());
+        CHECK(g.size() == 4);
+
+        // The caller releases the thread, and the group takes it when there is room
+        released.store(true);
+        // NOLINTNEXTLINE(bugprone-use-after-move): see above
+        g.add_thread(std::move(waiting));
+        CHECK(g.size() == 5);
+        g.join_all();
+    }
 }
 
 // ---------------------------------------------------------------------------

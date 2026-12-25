@@ -36,6 +36,8 @@
 // Standard header files go here
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <concepts>
 #include <cstdint>
 #include <functional>
 #include <limits>
@@ -315,7 +317,7 @@ public:
     ~GGenome() override = default;
 
     /**
-     * @brief Un-hide the inherited public load(shared_ptr/unique_ptr/ref) overloads, which the
+     * @brief Un-hide the inherited public load(const T &), which the
      * split-member load(archive_type&, unsigned) below would otherwise hide by name.
      */
     using Gem::Common::GCommonInterfaceT<GGenome>::load;
@@ -408,7 +410,7 @@ public:
      * A channel in which the two genomes hold a different number of values is not crossed: the copy
      * keeps its own values there, without a message.
      */
-    [[nodiscard]] std::shared_ptr<GGenome> crossOverWith(GGenome const &cp_base) const;
+    [[nodiscard]] std::unique_ptr<GGenome> crossOverWith(GGenome const &cp_base) const;
 
     /**
      * @brief Cross-over in place: this genome takes the tail of each value channel of another (the one
@@ -597,7 +599,8 @@ private:
                 return T(0);
             }
             const bool below = x < ch.lower[k];
-            const bool above = allow_upper_bound ? (x > ch.upper[k]) : not(x < ch.upper[k]);
+            // Written so that NaN is outside
+            const bool above = allow_upper_bound ? not(x <= ch.upper[k]) : not(x < ch.upper[k]);
             if(below || above) {
                 throw Gem::Common::GException(
                     Gem::Common::GErrorStreamer()
@@ -686,6 +689,35 @@ private:
     }
 
     /**
+     * @brief Refuses external values of a user that are not finite, NaN or an infinity, for a parameter
+     * without bounds; one with bounds refuses them as outside its range. The whole vector is tested
+     * first, in a loop without a branch, so that the write itself has no test per value.
+     * @tparam T The channel's value type @param in The values, one per selected slot
+     * @param ch The channel layout @param am The activity mode
+     * @throws GException naming the first such parameter
+     */
+    template <std::floating_point T>
+    static void requireFinite_(std::span<T const> in, ChannelLayout<T> const &ch, ActivityMode am) {
+        bool finite = true;
+        for(T const x : in) {
+            finite &= std::abs(x) <= std::numeric_limits<T>::max();
+        }
+        if(finite) {
+            return;
+        }
+        forSelected(ch.size(), ch.active, am, [&](std::size_t k, std::size_t pos) {
+            Gem::Common::checkThat(
+                ch.fold[k] != 0 || std::isfinite(in[pos]),
+                "External value ",
+                in[pos],
+                " of parameter ",
+                k,
+                " is not a finite number"
+            );
+        });
+    }
+
+    /**
      * @brief Writes a vector of EXTERNAL values back into the active slots of a channel (§2.2).
      * @tparam T The channel's value type. @param in The incoming external values, one per selected slot
      * @param ch The channel layout. @param store The storage to update. @param am The activity mode
@@ -698,6 +730,9 @@ private:
         ActivityMode am
     ) {
         // The length of in was checked once for the whole channel by the caller (setParameterValues())
+        if constexpr(std::is_floating_point_v<T>) {
+            requireFinite_<T>(in, ch, am);
+        }
         forSelected(store.size(), ch.active, am, [&](std::size_t k, std::size_t pos) {
             if constexpr(std::is_floating_point_v<T>) {
                 store[k] = externalToInternalChecked<T>(ch, in[pos], k);
@@ -740,6 +775,8 @@ private:
 
     /**
      * @brief Writes a vector of raw INTERNAL values back into the active slots of an FP channel (§2.2).
+     * An algorithm writes here in every iteration, so NaN or an infinity is not looked for: a bounded
+     * parameter's fold refuses it, and one without bounds gets there only when the objective falls for ever.
      * @tparam T The FP channel's value type. @param in The incoming internal values
      * @param ch The channel layout. @param store The storage to update. @param am The activity mode
      */
@@ -807,6 +844,11 @@ private:
 
     /***************************************************************************/
     // Random-init channel helpers (the per-channel ADAPTION kernels are OA-owned).
+
+    /** @brief Warns, once per layout, about a start value that the genome holds too coarsely */
+    template <typename T>
+    void
+    warnAboutLostStartValues_(std::vector<T> const &external, std::vector<T> const &internal) const;
 
     /** @brief Randomly initialises a floating-point channel's active parameters. */
     template <typename T>
@@ -1007,16 +1049,35 @@ public:
     /***************************************************************************/
     // Policy-derived accessors (forwarded to the shared GProblemPolicy).
 
-    /** @brief Installs the shared problem policy (the 1:N feasibility/ranking rules). */
+    /**
+     * @brief Installs a problem policy (the 1:N feasibility/ranking rules); before a run only, as a
+     * change of settings(). To share the rules of another individual: sharePolicyOf()
+     */
     void setPolicy(std::shared_ptr<GProblemPolicy> policy);
-    /** @brief @return The one problem policy every candidate of the problem shares */
-    [[nodiscard]] std::shared_ptr<GProblemPolicy> policy() const {
+    /**
+     * @brief Makes this individual share the problem policy of another one, as a clone does: a change
+     * made through one of the two (settings(), addConstraint()) reaches the other. Before a run only
+     * @param other The individual whose rules this one follows from now on
+     */
+    void sharePolicyOf(const GGenome &other) {
+        policy_ = other.policy_;
+    }
+    /**
+     * @brief The problem policy this individual shares with its clones, to look at; the rules are
+     * changed through an individual, with settings(), addConstraint() and clearConstraints()
+     * @return The policy
+     */
+    [[nodiscard]] std::shared_ptr<const GProblemPolicy> policy() const {
         return policy_;
     }
 
     /**
      * @brief The settings of this candidate (GGenomeSettings, which says where they live); a change
-     * through this reference is checked when a run starts, or at once by checkSettings()
+     * through this reference is checked when a run starts, or at once by checkSettings().
+     *
+     * Change them before a run only: the individual shares them with its clones, and during a run
+     * other threads read them while they evaluate a clone, without a lock. This concerns a pre- or
+     * post-processor above all, which gets an individual it may change.
      * @return The settings
      */
     [[nodiscard]] GGenomeSettings &settings() {
@@ -1030,11 +1091,18 @@ public:
     void checkSettings() const {
         policy_->settings().check();
     }
-    /** @brief @return The worst-case evaluation value for the current direction */
+    /**
+     * @brief The worst value for the current direction. evaluate() returns it for each result where the
+     * objective has no value.
+     * @return The largest double when minimizing, the lowest when maximizing
+     */
     [[nodiscard]] virtual double worstCase() const {
         return policy_->worstCase();
     }
-    /** @brief @return The best-case evaluation value for the current direction */
+    /**
+     * @brief The best value for the current direction; as a result of evaluate() it is an evaluation error
+     * @return The lowest double when minimizing, the largest when maximizing
+     */
     [[nodiscard]] virtual double bestCase() const {
         return policy_->bestCase();
     }
@@ -1095,14 +1163,18 @@ public:
     /**
      * @brief Adds a constraint to the problem policy this individual shares with its population (the
      * 1:N feasibility rule); the constraint is cloned. Several constraints are combined by the setting
-     * constraint_combiner_policy (settings()).
+     * constraint_combiner_policy (settings()). Before a run only, as for a change of settings(): the
+     * clones that other threads evaluate meanwhile check the same constraints.
      * @param constraint The constraint to add (copied)
      */
     void addConstraint(const GConstraint &constraint) {
         policy_->addConstraint(constraint);
     }
 
-    /** @brief Removes every constraint of the problem policy this individual shares with its population */
+    /**
+     * @brief Removes every constraint of the problem policy this individual shares with its
+     * population; before a run only, as addConstraint()
+     */
     void clearConstraints() {
         policy_->clearConstraints();
     }
@@ -1188,11 +1260,11 @@ public:
     }
 
     /**
-     * @brief Sets the personality of this entity.
+     * @brief Sets the personality of this entity, which owns it.
      * @param gpt The personality-traits object to install (must be non-null)
      * @throw GException if gpt is empty
      */
-    void setPersonality(std::shared_ptr<GPersonalityTraits> gpt) {
+    void setPersonality(std::unique_ptr<GPersonalityTraits> gpt) {
         if(not gpt) {
             throw Gem::Common::GException(
                 Gem::Common::GErrorStreamer() << "Empty personality pointer passed" << '\n'
@@ -1357,7 +1429,7 @@ public:
      * returns
      * @param am The activity mode controlling which parameters are written
      * @throws GException if the number of values is not the number of parameters am selects, or a
-     *         value lies outside the bounds of its parameter
+     *         value lies outside the bounds of its parameter or is not finite
      */
     template <typename par_type>
     void
@@ -1455,6 +1527,15 @@ public:
             float_vec.append_range(
                 values | std::views::drop(n_double)
             ); // each double narrowed to float
+            // A double just below an upper bound becomes the bound as a float, which the half-open
+            // range excludes: the float below it takes its place
+            const ChannelLayout<float> &ch = layout_->f;
+            forSelected(ch.size(), ch.active, am, [&](std::size_t k, std::size_t pos) {
+                if(ch.fold[k] && ch.lower[k] < ch.upper[k] && not(float_vec[pos] < ch.upper[k]) &&
+                   values[n_double + pos] < static_cast<double>(ch.upper[k])) {
+                    float_vec[pos] = std::nextafter(ch.upper[k], ch.lower[k]);
+                }
+            });
             this->setParameterValues<float>(float_vec, am);
         }
     }
@@ -1587,11 +1668,19 @@ protected:
      * @c const: the evaluation reads the individual and cannot change it, so the parameters that
      * produced a result are the parameters it is stored with. Only the pre- and post-processor
      * change an individual during its processing. A cache or bookkeeping that is no part of the
-     * individual's identity may be declared @c mutable and written here. The single evaluation
+     * individual's identity may be declared @c mutable and written here. What an individual holds by
+     * @c std::shared_ptr it shares with its clones, which are evaluated at the same time in other
+     * threads: such an object is only read here, or guards itself. An evaluation that runs an
+     * algorithm of its own creates that algorithm here, in each call. The single evaluation
      * call site dispatches here for a locally-evaluated individual; process(evaluation) calls the
      * supplied evaluation there instead, which likewise receives the individual read-only.
      * Implemented by every concrete individual (the value-bearing genome layer's problem
      * definition).
+     *
+     * Where the objective has no value, the hook returns worstCase() for each result. An exception, NaN,
+     * and the best value possible (when minimizing -infinity and the lowest double, when maximizing
+     * +infinity and the largest double), which no other candidate could ever replace, are evaluation
+     * errors: the individual gets no result.
      * @return The raw result vector
      */
     [[nodiscard]] virtual std::vector<double> evaluate() const = 0;

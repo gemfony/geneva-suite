@@ -148,8 +148,9 @@ struct GOptimizationAlgorithmSettings {
     std::uint32_t max_stall_iterations = 20;
     /**
      * The maximum number of evaluations of the run (0: no limit). It ends before an iteration that
-     * would exceed it, never within one. min_iterations and min_duration come first: until both are
-     * reached the run goes on, beyond this limit if need be
+     * would exceed it, never within one; a repeated evaluation of an item (max_failed_retries) is
+     * not counted. min_iterations and min_duration come first: until both are reached the run goes
+     * on, beyond this limit if need be
      */
     std::uint64_t max_evaluations = 0;
     /// A file which, when modified after the start of the run, ends it (not set: none)
@@ -239,6 +240,7 @@ struct GOptimizationAlgorithmSettings {
                 &S::max_evaluations,
                 "0: none. The maximum number of evaluations of the run. It ends\n"
                 "after the last iteration that keeps within it; an iteration is never cut.\n"
+                "A repeated evaluation of an item (max_failed_retries) is not counted.\n"
                 "min_iterations and min_duration come first: until both are reached the\n"
                 "run goes on, beyond this limit if need be"
             ),
@@ -260,7 +262,9 @@ struct GOptimizationAlgorithmSettings {
                 "0: no limit. How many \"best\" individuals are recorded in each iteration.\n"
                 "Without a limit the global archive keeps every distinct individual\n"
                 "offered to it, in the Pareto modes of the evolutionary algorithm the\n"
-                "non-dominated individuals of the whole run."
+                "non-dominated individuals of the whole run. With a limit it keeps the\n"
+                "best ones, in the Pareto modes the best of each criterion (with fewer\n"
+                "places than criteria those of the first) and an even spread between them."
             ),
             settingGroup(
                 "checkpoint",
@@ -355,6 +359,16 @@ protected:
 
 /******************************************************************************/
 /**
+ * @brief How many start individuals a new run of an algorithm uses, and the setting that says so
+ * (GOptimizationAlgorithmBase::startIndividualsUsed())
+ */
+struct GStartIndividualsUsed {
+    std::size_t n = 0;   ///< The number; of more, the first ones are used
+    std::string setting; ///< The key of the setting that changes it (empty: none does)
+};
+
+/******************************************************************************/
+/**
  * @brief How GOptimizationAlgorithmBase::resizePopulation_() fills the slots it appends: with clones of
  * the first individual (CLONE), or with such clones randomly initialised (RANDOM)
  */
@@ -381,6 +395,12 @@ enum class SlotFill : Gem::Common::ENUMBASETYPE {
  * algorithm builds its own structure (parents, simplices, starting points, neighbourhoods) from a
  * set ordered by fitness and assumes no other algorithm's layout; one that needs fewer individuals
  * than it is given keeps the first ones.
+ *
+ * Threads: an algorithm is not thread-safe. While optimize() runs, only the thread that called it
+ * uses the algorithm, although the individuals are evaluated in other threads. Results are read after
+ * optimize() has returned, or during the run by a monitor, which is called in that thread. One
+ * algorithm object is not used in two runs at the same time. The getters of the bests are no exception,
+ * although they return copies (Interface::GOptimizerIT says why).
  */
 class GOptimizationAlgorithmBase // NOLINT(cppcoreguidelines-special-member-functions)
   : public Gem::Common::GReflectiveInterfaceBaseT<
@@ -526,12 +546,19 @@ public:
     static constexpr std::string_view class_name = "GOptimizationAlgorithmBase";
 
     // The private split-serialization member load(archive_type&, unsigned) below
-    // name-hides the public load(const&) / load(shared_ptr<>) inherited from
-    // Gem::Common::GCommonInterfaceT<GOptimizationAlgorithmBase>. Re-expose them so callers (and
+    // name-hides the public load(const T &) inherited from
+    // Gem::Common::GCommonInterfaceT<GOptimizationAlgorithmBase>. Re-expose it so callers (and
     // the standard unit tests) can load one GOptimizationAlgorithmBase from another.
     using Gem::Common::GCommonInterfaceT<GOptimizationAlgorithmBase>::load;
 
-    /** @brief optimize() of the interface: a run that starts counting at iteration 0 */
+    /**
+     * @brief optimize() of the interface: a run that starts counting at iteration 0. A second call on the
+     * same object is a new run from the individuals the first one left. Its iterations, evaluations,
+     * time, stall counter and bestGlobalFitness() start anew, but the archive of the best individuals
+     * carries over: getBestGlobalIndividual() may then be better than bestGlobalFitness(), which is the
+     * best value of the new run alone. resetToOptimizationStart() removes the individuals and the
+     * archive, so that a run with newly added individuals starts afresh.
+     */
     using Interface::GOptimizerIT<GOptimizationAlgorithmBase>::optimize;
     /**
      * @brief Runs the optimization, counting the iterations from an offset: a GOptimizer chain
@@ -621,10 +648,11 @@ public:
      * read each group's adaptor settings without snapshotting the structure-only genome layout. The base
      * (non-adapting algorithms) returns null.
      *
-     * @return The OA-owned adaption configuration in effect for this run, or null if there is none
+     * @return The adaption configuration in effect for this run, or nullptr if there is none. The
+     *         algorithm owns it and may replace it when the next run starts
      */
-    [[nodiscard]] virtual std::shared_ptr<const GAdaptionConfig> adaptionConfig() const {
-        return {};
+    [[nodiscard]] virtual const GAdaptionConfig *adaptionConfig() const {
+        return nullptr;
     }
 
     /***************************************************************************/
@@ -725,7 +753,9 @@ public:
     [[nodiscard]] bool progress() const;
 
     /**
-     * @brief Allows to register a pluggable optimization monitor.
+     * @brief Allows to register a pluggable optimization monitor. The object is shared: the algorithm
+     * calls this one, in the thread of optimize(), and a program reads what it recorded after
+     * optimize() has returned. One monitor object is not used in two runs at the same time.
      */
     void registerMonitor(const std::shared_ptr<GMonitorBase> &pluggable_om);
     /** @brief Allows to reset the local pluggable optimization monitors */
@@ -741,6 +771,17 @@ public:
      * current size is size().
      */
     [[nodiscard]] std::size_t configuredPopulationSize() const;
+
+    /**
+     * @brief How many of the individuals it is given a new run starts from. An algorithm with a
+     * population evaluates as many as it holds, unchanged, in its first iteration (one that arrives
+     * evaluated keeps its result); an algorithm that searches from points takes one for each; the parameter
+     * scan takes from one what it does not scan. The others are not used. GOptimizer warns about them; who gives individuals to an algorithm itself asks here.
+     * @return Their number under the current settings, and the setting that changes it
+     */
+    [[nodiscard]] GStartIndividualsUsed startIndividualsUsed() const {
+        return this->startIndividualsUsed_();
+    }
 
     /**
      * @brief Retrieves the number of evaluations this run has requested so far.
@@ -763,7 +804,8 @@ public:
     [[nodiscard]] std::uint32_t stallCounter() const;
 
     /**
-     * @brief Retrieve the best value found in the entire optimization run so far.
+     * @brief Retrieve the best value found in the entire optimization run so far: of the complete
+     * iterations, and after a run that ended within an iteration also of what that one evaluated.
      */
     [[nodiscard]] Fitness bestGlobalFitness() const;
     /**
@@ -852,6 +894,23 @@ protected:
      * ride along (they are left unchanged by such an algorithm).
      */
     std::size_t requireFloatingPointGenome_(const std::string &algorithm_name) const;
+
+    /**
+     * @brief The individuals a new run was given: they stand first in the population until the first
+     * iteration changes it, and are set before adjustPopulation_()
+     * @return Their number, 0 for a run resumed from a checkpoint
+     */
+    [[nodiscard]] std::size_t nGiven_() const noexcept {
+        return n_given_;
+    }
+    /**
+     * @brief Leaves out the given individuals that repeat the parameter values of one before them: they go
+     * behind the others and count as not given, so that the algorithm fills their slots as it fills free
+     * ones. A content creator may make the same individual every time; its evaluations would tell
+     * nothing new. For an algorithm that keeps every individual given; to be called in adjustPopulation_()
+     * @param n_kept The first ones stay in any case
+     */
+    void leaveOutRepeatedGiven_(std::size_t n_kept);
 
     /**
      * @brief Brings the population to @p n_slots individuals: cuts slots from the end, or appends
@@ -1005,14 +1064,13 @@ protected:
     /**
      * @brief Draws the individuals of the unresolved slots anew, inside their initialization ranges,
      * which marks them due (repairSlots_(), while more rounds follow): for start points, whose
-     * place no other point can take. The log says how many. With @p only, those slots alone whose
-     * evaluation ended in that state. An algorithm that redraws by another rule calls randomInit()
-     * itself.
+     * place no other point can take. The log says how many. With @p only, those slots alone for whose
+     * number it returns true. An algorithm that redraws by another rule calls randomInit() itself.
      */
     void redrawSlots_(
         std::span<std::unique_ptr<Genome::GGenome>> items,
         const Gem::Courtier::GBatchOutcome &outcome,
-        std::optional<Gem::Courtier::SlotState> only = std::nullopt
+        const std::function<bool(std::size_t)> &only = {}
     ) const;
 
     /**
@@ -1025,7 +1083,7 @@ protected:
     /**
      * @brief Repairs and settles a submission that was evaluated outside courtier (the meta-EA runs its
      * individuals on a pool of its own), as workOn() does for its own submissions: repairSlots_() is
-     * called once, without a further round, then the submission is settled. When a halt criterion
+     * called, without a further round unless @p evaluate_due evaluates one, then the submission is settled. When a halt criterion
      * ended the submission, the run halts: an algorithm that needs every value or takes gaps out
      * itself drops the iteration and halts with the state before it, any other halts after the
      * iteration; both write their final checkpoint. Otherwise the algorithm ends early (never the
@@ -1036,11 +1094,16 @@ protected:
      * @param work_items The work items the outcome belongs to
      * @param start The position of the first slot of the outcome in @p work_items
      * @param outcome The outcome of the submission; the filled slots are noted in it
+     * @param evaluate_due Evaluates the individuals of the range that a repair marked due, as the
+     * submission was, and writes how it went into @p outcome; called at most max_repair_rounds times
+     * and within the limit on evaluations, which it leaves to this function to count. Empty: there is no
+     * further round
      */
     void settleOutcome_(
         std::vector<std::unique_ptr<Genome::GGenome>> &work_items,
         std::size_t start,
-        Gem::Courtier::GBatchOutcome &outcome
+        Gem::Courtier::GBatchOutcome &outcome,
+        const std::function<void()> &evaluate_due = {}
     );
 
     /**
@@ -1161,9 +1224,9 @@ protected:
      * @brief Returns a fresh personality-traits object for this algorithm. Protected, non-virtual
      *  wrapper around the private getPersonalityTraits_() factory so intermediate base classes (e.g.
      *  GParentChildAlgorithm) can mint the correct concrete personality for slots they build themselves.
-     * @return A shared pointer to a freshly created personality-traits object for this algorithm
+     * @return A freshly created personality-traits object for this algorithm
      */
-    [[nodiscard]] std::shared_ptr<GPersonalityTraits> makePersonalityTraits() const {
+    [[nodiscard]] std::unique_ptr<GPersonalityTraits> makePersonalityTraits() const {
         return getPersonalityTraits_();
     }
 
@@ -1286,6 +1349,7 @@ private:
      * it announced; the repair of failed slots draws on them (without a limit: the largest number)
      */
     std::uint64_t spare_evaluations_ = std::numeric_limits<std::uint64_t>::max();
+    std::size_t n_given_ = 0; ///< transient: the individuals a new run was given (nGiven_())
     /// transient: whether this run evaluated an individual itself (evaluatedAnything())
     bool evaluated_anything_ = false;
     /// transient: what a halt broke off in this run (haltedWithinIteration()); not set: nothing
@@ -1293,12 +1357,16 @@ private:
 
     /**
      * @brief Offers the evaluated individuals of the last population, and of an iteration a halt
-     * dropped, to the archive of the bests at the end of a run
+     * dropped, to the archive of the bests at the end of a run; after a run that ended within an
+     * iteration the best known fitness follows the archive
      */
     void offerLastEvaluated_(std::vector<std::unique_ptr<Genome::GGenome>> &broken_off);
 
     /** @brief Notes whether a submission evaluated anything and whether a halt broke it off */
     void noteOutcome_(const Gem::Courtier::GBatchOutcome &outcome);
+
+    /** @brief Warns if the algorithm uses the first of several criteria alone (usesEveryCriterion_()) */
+    void warnOfIgnoredCriteria_() const;
 
     /** @brief The evaluations the limit leaves an iteration beside those it announced */
     [[nodiscard]] std::uint64_t spareEvaluations_(std::uint64_t announced) const;
@@ -1381,10 +1449,10 @@ private:
     [[nodiscard]] virtual const Gem::Courtier::GSubmissionPolicy &submissionPolicy_() const = 0;
 
     /**
-     * @brief Retrieve a personality trait object belonging to this algorithm.
-     * @return A shared pointer to a freshly created personality-traits object for this algorithm
+     * @brief Creates the personality traits of one individual. Each individual owns its traits.
+     * @return A freshly created personality-traits object for this algorithm
      */
-    virtual std::shared_ptr<GPersonalityTraits> getPersonalityTraits_() const = 0;
+    virtual std::unique_ptr<GPersonalityTraits> getPersonalityTraits_() const = 0;
 
     /** @brief The algorithm's mnemonic; generated by GOptimizationAlgorithmT from oa_mnemonic. */
     [[nodiscard]] virtual std::string getAlgorithmMnemonic_() const = 0;
@@ -1404,6 +1472,24 @@ private:
      */
     [[nodiscard]] virtual std::size_t configuredPopulationSize_() const {
         return default_population_size_;
+    }
+
+    /**
+     * @brief The start individuals a new run uses (startIndividualsUsed()); by default one, which an
+     * algorithm that takes more overrides
+     * @return Their number and the setting that changes it
+     */
+    [[nodiscard]] virtual GStartIndividualsUsed startIndividualsUsed_() const {
+        return {.n = 1};
+    }
+
+    /**
+     * @brief Whether the search of this algorithm uses every fitness criterion of its individuals. If not, a
+     * run with individuals of several criteria begins with a warning that only the first one counts
+     * @return false by default; an algorithm with a multi-objective selection overrides it
+     */
+    [[nodiscard]] virtual bool usesEveryCriterion_() const {
+        return false;
     }
 
     /** @brief The check() of the most derived settings struct (checkSettings()) */

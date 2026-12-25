@@ -59,8 +59,8 @@
 #include "courtier/GLauncherT.hpp"
 #include "courtier/mpi/GMPIEnvironmentAccess.hpp"
 #include "geneva/GOptimizer.hpp"
-#include "geneva/individuals/GFunctionIndividual.hpp"
-#include "geneva/oa/GEvolutionaryAlgorithm.hpp"
+
+#include "GOptimizeOnce.hpp"
 
 using namespace Gem::Geneva;
 using Gem::Courtier::ProcessRole;
@@ -73,22 +73,6 @@ constexpr std::array<ProcessRole, 3> EXPECTED{
     ProcessRole::CLIENT,
     ProcessRole::BYSTANDER
 };
-
-/**
- * @brief The submitter's part: one iteration of a small population.
- * @param go The GOptimizer of the run
- */
-void optimize(GOptimizer &go) {
-    const auto factory = std::make_shared<Individuals::GFunctionIndividualFactory>();
-    go.registerContentCreator(factory);
-
-    const auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    ea->settings().population_size = 4;
-    ea->settings().n_parents = 2;
-    ea->settings().max_iterations = 1;
-    go.addAlgorithm(ea);
-    (void)go.optimize();
-}
 
 /**
  * @brief Runs this rank as a Geneva program does, and checks what the test is about.
@@ -108,7 +92,7 @@ int runAsGenevaProgram(int argc, char **argv, int world_rank) {
         const auto start = std::chrono::steady_clock::now();
         const int rc = launcher.run(geneva, {.produce = [&] {
                                         GOptimizer go(geneva);
-                                        optimize(go);
+                                        Gem::Tests::optimizeOnce(go);
                                         end_of_optimization = std::chrono::steady_clock::now();
                                         return 0;
                                     }});

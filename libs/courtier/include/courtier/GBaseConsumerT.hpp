@@ -190,7 +190,7 @@ public:
      * Gem::Dietrich::GPlotSpec spec(Gem::Dietrich::PlotKind::GRAPH_2D);
      * spec.columns = {"requeued", "dropped_returns"};
      * layout.declareSeries(spec);
-     * recorder().addSink("courtier", std::make_shared<Gem::Dietrich::GPlotSink>(layout));
+     * recorder().addSink("courtier", std::make_unique<Gem::Dietrich::GPlotSink>(layout));
      * @endcode
      * @param consumer The name of the consumer (its mnemonic)
      */

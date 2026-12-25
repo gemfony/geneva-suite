@@ -38,7 +38,6 @@
 #include "common/GExceptions.hpp"
 #include <algorithm>
 #include <array>
-#include <cctype>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -776,11 +775,7 @@ std::string legendObjectOf(const RootSeries &s) {
  * @return Whether it holds "same" (in any case): it is then drawn over what the pad holds
  */
 bool holdsSame(const std::string &option) {
-    const auto upper =
-        option |
-        std::views::transform([](unsigned char c) { return static_cast<char>(std::toupper(c)); }) |
-        std::ranges::to<std::string>();
-    return upper.contains("SAME");
+    return Detail::upperCase(option).contains("SAME");
 }
 
 /**
@@ -1248,8 +1243,7 @@ graph3DFooter(const RootSeries &s, const std::vector<RootSeries> &pad, const std
     // the points painted again on top.
     // Seen from above (COL*, CONT*) the box is a flat frame; its colour scale ("Z") stands in the
     // pad's right margin, which by default is too narrow for labels of four digits.
-    std::string view = drawOptionOf(s);
-    std::ranges::transform(view, view.begin(), [](unsigned char c) { return std::toupper(c); });
+    const std::string view = Detail::upperCase(drawOptionOf(s));
     const bool flat = view.starts_with("COL") or view.starts_with("CONT");
     if(flat and view.contains('Z') and not s.secondary) {
         out << indent << "gPad->SetRightMargin(" << "0.17" << ");" << '\n';
@@ -1383,23 +1377,26 @@ graph4DFooter(const RootSeries &s, const std::vector<RootSeries> &pad, const std
     }
 
     const double w_range = w_max - w_min;
+    // Where every w is the same, every point is as good as the best and gets the largest marker
+    const double share_of_equals = small_w_large_marker ? 0. : 1.;
     std::size_t pos = 0;
     for(std::size_t const idx : order) {
         const std::string marker = "pm3d_" + suffix + "_" + to_string(pos);
         const double w = w_col[idx];
 
         // The w value as a marker size: by default, the smallest w gets the largest marker
+        const double share = w_range > 0. ? (w - w_min) / w_range : share_of_equals;
         double marker_size = 0.;
         if(0 == pos) {
             marker_size = 2 * max_marker_size;
         }
         else if(small_w_large_marker) {
-            marker_size = min_marker_size + ((max_marker_size - min_marker_size) *
-                                             std::pow((1. - ((w - w_min) / w_range)), 8.));
+            marker_size =
+                min_marker_size + ((max_marker_size - min_marker_size) * std::pow(1. - share, 8.));
         }
         else {
-            marker_size = min_marker_size + ((max_marker_size - min_marker_size) *
-                                             std::pow(((w - w_min) / w_range), 8));
+            marker_size =
+                min_marker_size + ((max_marker_size - min_marker_size) * std::pow(share, 8));
         }
 
         // The marker's only point: a TPolyMarker3D(1) given point n > 0 grows to n + 1 points, the

@@ -61,6 +61,7 @@
 
 // Geneva header files go here
 #include "common/GCommonMathHelperFunctionsT.hpp"
+#include "common/GStopwatch.hpp"
 #include "courtier/GLauncherT.hpp"
 #include "courtier/consumers/GStdThreadConsumerConfig.hpp"
 #include "dietrich/plotting/GDataLog.hpp"
@@ -87,7 +88,7 @@ using Timings = std::vector<std::tuple<double, double, double, double>>;
 
 /// Builds the individual that is measured, for one evaluation time
 using IndividualFactory =
-    std::function<std::shared_ptr<Genome::GGenome>(const std::chrono::duration<double> &)>;
+    std::function<std::unique_ptr<Genome::GGenome>(const std::chrono::duration<double> &)>;
 
 /******************************************************************************/
 /**
@@ -236,23 +237,23 @@ inline Line measureSerialLine(const Schedule &schedule, const IndividualFactory 
     std::vector<std::tuple<double, double>> reference_times;
     OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm> ea_serial_factory;
     auto ea_alg_master = ea_serial_factory.get<OA::GEvolutionaryAlgorithm>();
-    const auto evaluating_threads = std::make_shared<GEvaluatingThreads>();
+    const GEvaluatingThreads evaluating_threads; // its clones write into its record
     std::optional<std::uint32_t> budget;
 
     std::size_t iter = 0;
     for(const auto &delay : schedule.delays) {
         const auto individual = make_individual(delay);
-        individual->registerPreProcessor(evaluating_threads);
+        individual->registerPreProcessor(evaluating_threads.clone());
         for(std::uint32_t i = 0; i < schedule.n_measurements; i++) {
             std::cout << "Serial measurement " << i << " in iteration " << iter << '\n';
             auto ea_alg = ea_alg_master->clone<OA::GEvolutionaryAlgorithm>();
             ea_alg->push_back(individual->clone());
 
-            const auto start = std::chrono::system_clock::now();
+            const Gem::Common::GStopwatch stopwatch;
             ea_alg->optimize();
-            const std::chrono::duration<double> duration = std::chrono::system_clock::now() - start;
-            reference_times.emplace_back(delay.count(), duration.count());
-            std::cout << "The run took " << duration.count() << " s" << '\n';
+            const double seconds = stopwatch.elapsedSeconds();
+            reference_times.emplace_back(delay.count(), seconds);
+            std::cout << "The run took " << seconds << " s" << '\n';
             requireFixedBudget(budget, ea_alg->iteration());
         }
         // Wait for late arrivals
@@ -262,10 +263,10 @@ inline Line measureSerialLine(const Schedule &schedule, const IndividualFactory 
 
     const Line ab = Gem::Common::getRegressionParameters(reference_times);
     std::cout << "Reference: " << std::get<2>(ab) << " s of run time per second of delay" << '\n';
-    if(evaluating_threads->count() != 1) {
+    if(evaluating_threads.count() != 1) {
         throw std::runtime_error(
             "the evaluations of the reference measurement ran on " +
-            std::to_string(evaluating_threads->count()) +
+            std::to_string(evaluating_threads.count()) +
             " threads, not on one; only evaluations on one thread are sure not to have "
             "overlapped, so it cannot serve as a serial reference."
         );
@@ -324,7 +325,7 @@ inline Timings measureParallel(
         // does not carry that start-up time.
         if(iter == 0) {
             std::cout << "Warm-up run" << '\n';
-            go.push_back(individual);
+            go.push_back(individual->clone());
             go.optimize();
             go.clear();
         }
@@ -332,14 +333,13 @@ inline Timings measureParallel(
         std::vector<double> durations;
         for(std::uint32_t i = 0; i < schedule.n_measurements; i++) {
             std::cout << "Parallel measurement " << i << " in iteration " << iter << '\n';
-            go.push_back(individual);
+            go.push_back(individual->clone());
 
             // Every run starts at iteration 0: the iteration limit is absolute, so a run that
             // started at the iterations accumulated so far would end after a single iteration.
-            const auto start = std::chrono::system_clock::now();
+            const Gem::Common::GStopwatch stopwatch;
             go.optimize();
-            const std::chrono::duration<double> duration = std::chrono::system_clock::now() - start;
-            durations.push_back(duration.count());
+            durations.push_back(stopwatch.elapsedSeconds());
             requireFixedBudget(budget, go.iteration());
             go.clear();
         }

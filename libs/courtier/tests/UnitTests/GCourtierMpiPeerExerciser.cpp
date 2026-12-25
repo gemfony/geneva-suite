@@ -62,6 +62,7 @@
 
 #include "GInProcessTestSupport.hpp"
 #include "GPeerTestRole.hpp"
+#include "GVerdict.hpp"
 #include "common/GCommandLineParser.hpp"
 #include "common/GParserBuilder.hpp"
 #include "common/testing/GTestSupport.hpp"
@@ -80,17 +81,12 @@ using Gem::Courtier::Consumers::GPeerI;
 using Gem::Courtier::Tests::GIoThreads;
 using Gem::Courtier::Tests::GRole;
 using Gem::Courtier::Tests::makeRole;
+using Gem::Courtier::Tests::verdict;
 using namespace std::chrono_literals;
 
 namespace {
 
 constexpr auto PATIENCE = 20s; // how long a rank waits for what is due
-
-/** @brief Prints the outcome of a check and turns it into the exit code */
-int verdict(bool ok, const std::string &what) {
-    std::println("{}: {}", ok ? "OK" : "FAIL", what);
-    return ok ? 0 : 1;
-}
 
 /** @brief Rank 0: a listener with a role for every rank; rank 1's session fails if asked to */
 int submitter(const std::shared_ptr<GMPIEnvironment> &environment, bool session_fails) {

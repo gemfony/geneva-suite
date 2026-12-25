@@ -124,7 +124,7 @@ int main(int argc, char **argv) {
                  to_schedule(delay_config_ref),
                  to_schedule(delay_config_par),
                  [&delay_config](const std::chrono::duration<double> &delay)
-                     -> std::shared_ptr<Genome::GGenome> {
+                     -> std::unique_ptr<Genome::GGenome> {
                      return Individuals::GDelayIndividual::create(delay_config, delay);
                  },
                  delay_config_par.result_file,

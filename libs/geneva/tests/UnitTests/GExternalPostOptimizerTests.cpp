@@ -217,7 +217,7 @@ TEST_CASE(
 
     GSphere3 processed;
     processed.setParameterValues<double>(std::vector<double>{3., 3., 3.});
-    processed.registerPostProcessor(std::make_shared<GExternalPostOptimizer>(settings));
+    processed.registerPostProcessor(std::make_unique<GExternalPostOptimizer>(settings));
     CHECK_THROWS_WITH(processed.process(), ContainsSubstring(expected));
     CHECK(processed.has_errors());
     CHECK(processed.parameterValues<double>() == std::vector<double>{3., 3., 3.});
@@ -279,9 +279,9 @@ TEST_CASE("GExternalPostOptimizer travels with its individual", "[geneva][post-o
     settings.end_on_stop_request = false;
 
     GSphere3 ind;
-    ind.registerPostProcessor(std::make_shared<GExternalPostOptimizer>(settings));
+    ind.registerPostProcessor(std::make_unique<GExternalPostOptimizer>(settings));
     const auto copy = Genome::individualFromText(Genome::individualText(ind), "the test");
-    const auto post = std::dynamic_pointer_cast<GExternalPostOptimizer>(copy->postProcessor());
+    const auto *const post = dynamic_cast<const GExternalPostOptimizer *>(copy->postProcessor());
     REQUIRE(post != nullptr);
     const auto travelled = post->settings();
     CHECK(travelled.program == settings.program);
@@ -316,7 +316,7 @@ TEST_CASE(
 
     GSphere3 ind;
     ind.setParameterValues<double>(std::vector<double>{3., 3., 3.});
-    ind.registerPostProcessor(std::make_shared<GExternalPostOptimizer>(post));
+    ind.registerPostProcessor(std::make_unique<GExternalPostOptimizer>(post));
     auto const started = std::chrono::steady_clock::now();
     CHECK_THROWS_WITH(ind.process(), ContainsSubstring("was ended by a stop request"));
     CHECK(std::chrono::steady_clock::now() - started < std::chrono::seconds(20));

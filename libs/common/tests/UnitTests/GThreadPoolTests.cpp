@@ -41,6 +41,7 @@
 #include <numeric>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <thread>
 #include <tuple>
 #include <type_traits>
@@ -53,6 +54,7 @@
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GExceptions.hpp"
 #include "common/concurrency/GThreadPool.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "weft/testing/GAllocationHook.hpp"
 
 using Gem::Common::Concurrency::GThreadPool;
@@ -383,6 +385,52 @@ TEST_CASE(
     CHECK(empty.empty());
 }
 
+TEST_CASE(
+    "GThreadPool::for_each_or_rethrow hands the first failure to the caller",
+    "[common][thread-pool]"
+) {
+    GThreadPool pool(4);
+    std::vector<int> data(200);
+    std::ranges::iota(data, 0);
+
+    // Without a failure it is blocking_for_each()
+    pool.for_each_or_rethrow(std::span<int>(data), [](int &x) { x += 1; });
+    CHECK(std::ranges::is_sorted(data));
+    CHECK(data.front() == 1);
+    CHECK(data.back() == 200);
+
+    // Two elements fail, the one that stands first in the batch last in time: its exception
+    // arrives, with its type, after all elements have run
+    std::atomic<std::size_t> ran{0};
+    std::atomic<bool> later_failed{false};
+    const auto work = [&](const int &x) {
+        ran.fetch_add(1);
+        if(x == 150) {
+            later_failed = true;
+            throw std::runtime_error("element 150");
+        }
+        if(x == 7) {
+            (void)Gem::Common::Testing::eventually([&] { return later_failed.load(); });
+            throw std::out_of_range("element 7");
+        }
+    };
+    std::string caught;
+    try {
+        pool.for_each_or_rethrow(std::span<const int>(data), work);
+    }
+    catch(const std::out_of_range &e) {
+        caught = e.what();
+    }
+    CHECK(caught == "element 7");
+    CHECK(later_failed.load());
+    CHECK(ran.load() == data.size());
+
+    // The pool stays usable, and an empty batch is none
+    CHECK(pool.async_schedule([] { return 5; }).get() == 5);
+    pool.for_each_or_rethrow(std::span<const int>(), work);
+    CHECK(ran.load() == data.size());
+}
+
 /**
  * The elements of a batch go to whichever worker is free: while one element holds a worker, the
  * other workers run all the rest. Guards against a batch split into fixed shares per worker, where
@@ -400,10 +448,7 @@ TEST_CASE(
     int seen_by_slow = -1;
     pool.blocking_for_each(std::span<int>(data), [&](int &x) {
         if(x == 0) {
-            const auto limit = std::chrono::steady_clock::now() + 10s;
-            while(others_done.load() < N - 1 && std::chrono::steady_clock::now() < limit) {
-                std::this_thread::sleep_for(1ms);
-            }
+            (void)Gem::Common::Testing::eventually([&] { return others_done.load() == N - 1; });
             seen_by_slow = others_done.load();
         }
         else {
@@ -466,6 +511,26 @@ TEST_CASE(
     CHECK(f1.get());
     CHECK(f2.get());
     CHECK(nested_runs.load() == 0);
+}
+
+/** The refusal of for_each_or_rethrow() names the call that was made, not the one it is built on. */
+TEST_CASE(
+    "GThreadPool::for_each_or_rethrow from a task of the same pool is refused by its name",
+    "[common][thread-pool]"
+) {
+    GThreadPool pool(2);
+    std::vector<int> data(4, 0);
+    auto refused = pool.async_schedule([&pool, &data] {
+        try {
+            pool.for_each_or_rethrow(std::span<int>(data), [](int &x) { x = 1; });
+        }
+        catch(Gem::Common::GException const &e) {
+            return std::string(e.what());
+        }
+        return std::string();
+    });
+    CHECK(refused.get().contains("for_each_or_rethrow() was called from a task of the same"));
+    CHECK(data == std::vector<int>(4, 0));
 }
 
 /**

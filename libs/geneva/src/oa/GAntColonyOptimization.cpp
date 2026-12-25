@@ -62,7 +62,7 @@ using Gem::Geneva::ActivityMode;
 /******************************************************************************/
 /**
  * Refuses settings that do not fit: the base's, an archive of fewer than two solutions, no ants, and
- * a q or xi that is not positive.
+ * a q below 1e-150 or an xi that is not positive.
  */
 void GAntColonyOptimizationSettings::check() const {
     GOptimizationAlgorithmSettings::check();
@@ -73,7 +73,9 @@ void GAntColonyOptimizationSettings::check() const {
         "; it must be at least 2"
     );
     Gem::Common::checkThat(n_ants > 0, "n_ants is ", n_ants, "; it must be at least 1");
-    Gem::Common::checkThat(q > 0., "q is ", q, "; it must be > 0");
+    // The weights divide by 2 (q archive_size)^2, which is 0 for a smaller q; long before, only the best
+    // solution is chosen
+    Gem::Common::checkThat(q >= 1e-150, "q is ", q, "; it must be at least 1e-150");
     Gem::Common::checkThat(xi > 0., "xi is ", xi, "; it must be > 0");
     submission.checkWaitsForAll("ant colony optimization");
 }
@@ -116,6 +118,7 @@ void GAntColonyOptimization::adjustPopulation_() {
         );
     }
 
+    this->leaveOutRepeatedGiven_(1);
     this->resizePopulation_(settings_.archive_size, SlotFill::CLONE);
 }
 
@@ -154,8 +157,8 @@ void GAntColonyOptimization::init() {
 
 /******************************************************************************/
 /**
- * Builds the run state of a new run: seeds the initial archive into the first k population slots (member
- * 0 keeps the registered start individual; the rest are randomized uniformly inside the box).
+ * Builds the run state of a new run: seeds the initial archive into the first k population slots (the
+ * first ones keep the individuals the run was given; the rest are randomized uniformly inside the box).
  */
 void GAntColonyOptimization::initRunState_() {
     GOptimizationAlgorithmT<GAntColonyOptimization>::initRunState_();
@@ -164,8 +167,8 @@ void GAntColonyOptimization::initRunState_() {
 
 /******************************************************************************/
 /**
- * Seeds the k initial candidates into the first k population slots: slot 0 keeps the registered start
- * individual unchanged, the remaining k-1 are randomized uniformly within the parameter bounds. The
+ * Seeds the k initial candidates into the first k population slots: the first ones keep the individuals
+ * the run was given unchanged, the others are randomized uniformly within the parameter bounds. The
  * archive itself starts EMPTY and is sized to k here; it is filled from those slots once the first
  * cycleLogic_() iteration has evaluated them (an unevaluated seed has no fitness to be ranked by).
  */
@@ -173,9 +176,9 @@ void GAntColonyOptimization::seedInitialArchive() {
     archive_.clear();
     archive_.setMaxSize(settings_.archive_size);
 
-    // Members 1..k-1: random restarts within the bounds (reuses the genome's randomInit channel).
-    // Member 0 is the (user-supplied) start individual and stays untouched.
-    for(std::size_t l = 1; l < settings_.archive_size; ++l) {
+    // The first members are the individuals given and stay untouched; the others are drawn within the
+    // bounds (reuses the genome's randomInit channel).
+    for(std::size_t l = this->nGiven_(); l < settings_.archive_size; ++l) {
         population().at(l)->randomInit(ActivityMode::ADAPTED);
     }
 }
@@ -209,12 +212,15 @@ std::size_t GAntColonyOptimization::getNProcessableItems_() const {
 /******************************************************************************/
 /**
  * The evaluations the next iteration requests (the look-ahead of the limit on evaluations): the
- * items cycleLogic_() submits, getNProcessableItems_(). The count is exact.
+ * items cycleLogic_() submits, getNProcessableItems_(), without the seeds that arrived evaluated. The
+ * count is exact.
  *
  * @return The number of evaluations of the next iteration
  */
 std::optional<std::uint64_t> GAntColonyOptimization::nextIterationEvaluations_() const {
-    return static_cast<std::uint64_t>(this->getNProcessableItems_());
+    std::size_t const n = this->getNProcessableItems_();
+    return archive_.empty() ? countDue(population() | std::views::take(n))
+                            : static_cast<std::uint64_t>(n);
 }
 
 /******************************************************************************/
@@ -317,6 +323,25 @@ void GAntColonyOptimization::updateArchive() {
  */
 void GAntColonyOptimization::evaluatePopulation_() {
     outcome_ = this->workOnPopulation(0, this->getNProcessableItems_());
+}
+
+/******************************************************************************/
+/**
+ * The bests of an iteration are those it evaluated, as cycleLogic_() reports them: the seeds in the first
+ * one, afterwards the ants, which stand in the first slots. The slots behind the ants still hold seeds of
+ * the first iteration.
+ *
+ * @param best_individuals The archive of the iteration
+ */
+void GAntColonyOptimization::updateIterationBestsPQ_(
+    Genome::GGenomeFixedSizePriorityQueue &best_individuals
+) {
+    auto const n_evaluated = static_cast<std::ptrdiff_t>(outcome_.slots.size());
+    best_individuals.addClone(
+        population().begin(),
+        population().begin() + n_evaluated,
+        /* replace = */ true
+    );
 }
 
 /******************************************************************************/

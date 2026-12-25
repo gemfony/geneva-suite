@@ -43,6 +43,7 @@
         "comment": [
             "0: none. The maximum number of evaluations of the run. It ends",
             "after the last iteration that keeps within it; an iteration is never cut.",
+            "A repeated evaluation of an item (max_failed_retries) is not counted.",
             "min_iterations and min_duration come first: until both are reached the",
             "run goes on, beyond this limit if need be"
         ],
@@ -70,7 +71,9 @@
             "0: no limit. How many \"best\" individuals are recorded in each iteration.",
             "Without a limit the global archive keeps every distinct individual",
             "offered to it, in the Pareto modes of the evolutionary algorithm the",
-            "non-dominated individuals of the whole run."
+            "non-dominated individuals of the whole run. With a limit it keeps the",
+            "best ones, in the Pareto modes the best of each criterion (with fewer",
+            "places than criteria those of the first) and an even spread between them."
         ],
         "default": 10,
         "value": 10
@@ -217,7 +220,8 @@
     "restart_threshold": {
         "comment": [
             "0: no restarts. The stall count after which the simplices are restarted",
-            "(oriented, around the best vertex) to escape a degenerate collapse"
+            "(oriented, around the best vertex) to escape a degenerate collapse.",
+            "An iteration stalls when nothing it evaluates improves on the best known"
         ],
         "default": 0,
         "value": 0

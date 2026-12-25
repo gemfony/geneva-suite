@@ -788,7 +788,7 @@ private:
  * keeps the GInProcessListener it forwards to, for its connectors (which hold it weakly) and for
  * what it observes.
  */
-class GInProcessListenerRef final : public Gem::Courtier::Consumers::GListenerI {
+class GInProcessListenerRef : public Gem::Courtier::Consumers::GListenerI {
 public:
     /** @brief @param listener The listener every call is forwarded to */
     explicit GInProcessListenerRef(std::shared_ptr<GInProcessListener> listener)
@@ -822,6 +822,39 @@ public:
 
 private:
     std::shared_ptr<GInProcessListener> listener_; ///< Where every call goes
+};
+
+/******************************************************************************/
+/**
+ * A GInProcessListenerRef that wraps every server end before the shell gets it, so that a test can
+ * count, hold, change or lose what passes through the end.
+ */
+class GWrappingListener : public GInProcessListenerRef {
+public:
+    /// Makes the end the shell gets from the in-process end
+    using wrap_type = std::function<std::shared_ptr<Gem::Courtier::Consumers::GPeerI>(
+        const std::shared_ptr<Gem::Courtier::Consumers::GPeerI> &
+    )>;
+
+    /** @brief @param listener The in-process listener @param wrap Wraps an end */
+    GWrappingListener(std::shared_ptr<GInProcessListener> listener, wrap_type wrap)
+      : GInProcessListenerRef(std::move(listener))
+      , wrap_(std::move(wrap)) { /* nothing */
+    }
+
+    /** @brief Wraps the ends @param executor See GListenerI @param on_peer See GListenerI */
+    void start(boost::asio::any_io_executor executor, on_peer_type on_peer) override {
+        GInProcessListenerRef::start(
+            std::move(executor),
+            [wrap = wrap_, on_peer = std::move(on_peer)](
+                const std::shared_ptr<Gem::Courtier::Consumers::GPeerI> &peer,
+                Gem::Courtier::GWirePeerId id
+            ) mutable { on_peer(wrap(peer), id); }
+        );
+    }
+
+private:
+    wrap_type wrap_; ///< Wraps an end
 };
 
 /******************************************************************************/

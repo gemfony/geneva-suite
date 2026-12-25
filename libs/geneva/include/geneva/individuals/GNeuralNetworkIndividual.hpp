@@ -229,14 +229,18 @@ public:
     void loadFromDisk(const std::string &network_data_file);
 
     /**
-     * @brief Adds a new training set to the collection. Requires the network architecture to be defined already.
+     * @brief Adds a new training set to the collection, which owns it. Requires the network
+     * architecture to be defined already.
      */
-    void addTrainingSet(std::shared_ptr<TrainingSet> t_s, const std::size_t &pos);
+    void addTrainingSet(std::unique_ptr<TrainingSet> t_s, const std::size_t &pos);
     /**
-     * @brief Retrieves the training set at a given position.
+     * @brief The training set at a given position (nullptr for a slot nobody filled).
      */
-    [[nodiscard]] std::optional<std::shared_ptr<TrainingSet>>
-    trainingSet(const std::size_t &pos) const;
+    [[nodiscard]] const TrainingSet *trainingSet(const std::size_t &pos) const;
+    /**
+     * @brief The number of training-set slots, filled or not.
+     */
+    [[nodiscard]] std::size_t nTrainingSets() const noexcept;
 
     /**
      * @brief Retrieves the number of input nodes of this network.
@@ -273,7 +277,7 @@ public:
     /**
      * @brief Creates a deep clone of this object.
      */
-    [[nodiscard]] std::shared_ptr<GNetworkData> clone() const;
+    [[nodiscard]] std::unique_ptr<GNetworkData> clone() const;
 
 private:
     /***************************************************************************/
@@ -283,11 +287,11 @@ private:
     /**
      * @brief Deep-copies the training sets of another GNetworkData object (empty slots stay empty).
      */
-    static std::vector<std::shared_ptr<TrainingSet>> deepCopyOfTrainingSets(const GNetworkData &cp);
+    static std::vector<std::unique_ptr<TrainingSet>> deepCopyOfTrainingSets(const GNetworkData &cp);
 
     /***************************************************************************/
     /** @brief Holds the individual data items */
-    std::vector<std::shared_ptr<TrainingSet>> data_;
+    std::vector<std::unique_ptr<TrainingSet>> data_;
 
     /** @brief Holds the initialization range in each direction */
     std::vector<std::tuple<double, double>> init_range_;
@@ -349,7 +353,8 @@ using Gem::Common::operator>>;
 // individual instead would break distributed runs or send the whole data set with every individual.
 using GDatStore = Gem::Common::GSingletonT<Gem::Geneva::Individuals::GNetworkData>;
 /**
- * @brief Accessor for the global training-data singleton.
+ * @brief Accessor for the global training-data singleton. Every individual of the process reads it
+ * while it is evaluated, without a lock: change the data before a run only.
  * @return A shared pointer to the global training-data singleton
  */
 [[nodiscard]] inline std::shared_ptr<GDatStore::STYPE> nnTrainingDataStore() {
@@ -383,9 +388,9 @@ namespace Detail {
  * @param fill_set Fills one training set
  * @param init_range The range of the input data, one (lower, upper) tuple per input dimension, as
  * the data object reports it (getInitRange()); empty if the generator names none
- * @return The created GNetworkData object, wrapped in a shared_ptr
+ * @return The created GNetworkData object
  */
-inline std::shared_ptr<GNetworkData> createNetworkData(
+inline std::unique_ptr<GNetworkData> createNetworkData(
     const std::vector<std::size_t> &architecture,
     std::size_t n_data_sets,
     std::string_view where,
@@ -437,7 +442,7 @@ inline std::shared_ptr<GNetworkData> createNetworkData(
 
     // Create the actual GNetworkData object and attach the architecture,
     // checking the layer sizes on the way
-    auto n_d = std::make_shared<GNetworkData>(n_data_sets);
+    auto n_d = std::make_unique<GNetworkData>(n_data_sets);
     std::size_t layer_counter = 0;
     for(const auto layer_size : architecture) {
         Gem::Common::checkThat(
@@ -459,9 +464,9 @@ inline std::shared_ptr<GNetworkData> createNetworkData(
     const std::size_t n_input_nodes = architecture.front();
     const std::size_t n_output_nodes = architecture.back();
     for(std::size_t dat_counter = 0; dat_counter < n_data_sets; dat_counter++) {
-        auto const t_s = std::make_shared<TrainingSet>(n_input_nodes, n_output_nodes);
+        auto t_s = std::make_unique<TrainingSet>(n_input_nodes, n_output_nodes);
         fill_set(gr_l, *t_s);
-        n_d->addTrainingSet(t_s, dat_counter);
+        n_d->addTrainingSet(std::move(t_s), dat_counter);
     }
 
     // Make the range of the input data known to the data object
@@ -558,9 +563,9 @@ public:
 	  * @param architecture The desired architecture of the network
 	  * @param n_data_sets The number of training sets to create
 	  * @param edgelength The desired edge length of the cube
-	  * @return A copy of the GNetworkData struct that has been created, wrapped in a shared_ptr
+	  * @return The GNetworkData object that has been created, owned by the caller
 	  */
-    static std::shared_ptr<GNetworkData> createHyperCubeNetworkData(
+    static std::unique_ptr<GNetworkData> createHyperCubeNetworkData(
         const std::vector<std::size_t> &architecture,
         const std::size_t &n_data_sets,
         const double &edgelength
@@ -605,10 +610,10 @@ public:
 	  * @param architecture The desired architecture of the network
 	  * @param n_data_sets The number of training sets to create
 	  * @param radius The desired radius of the sphere
-	  * @return A copy of the GNetworkData struct that has been created, wrapped in a shared_ptr
+	  * @return The GNetworkData object that has been created, owned by the caller
 	  */
     // NOLINTNEXTLINE(readability-function-size) -- one coherent numeric kernel: the hypersphere-to-Cartesian coordinate transform (Wikipedia's n-sphere formula), whose dimension-dispatch switch (1D/2D/general nD) is one mathematical derivation; splitting would scatter tightly coupled coordinate math
-    static std::shared_ptr<GNetworkData> createHyperSphereNetworkData(
+    static std::unique_ptr<GNetworkData> createHyperSphereNetworkData(
         const std::vector<std::size_t> &architecture,
         const std::size_t &n_data_sets,
         const double &radius
@@ -709,9 +714,9 @@ public:
 	  *
 	  * @param architecture The desired architecture of the network
 	  * @param n_data_sets The number of training sets to create
-	  * @return A copy of the GNetworkData struct that has been created, wrapped in a shared_ptr
+	  * @return The GNetworkData object that has been created, owned by the caller
 	  */
-    static std::shared_ptr<GNetworkData> createAxisCentricNetworkData(
+    static std::unique_ptr<GNetworkData> createAxisCentricNetworkData(
         const std::vector<std::size_t> &architecture,
         const std::size_t &n_data_sets
     ) {
@@ -774,9 +779,9 @@ public:
 	  *
 	  * @param architecture The desired architecture of the network
 	  * @param n_data_sets The number of training sets to create
-	  * @return A copy of the GNetworkData struct that has been created, wrapped in a shared_ptr
+	  * @return The GNetworkData object that has been created, owned by the caller
 	  */
-    static std::shared_ptr<GNetworkData> createSinNetworkData(
+    static std::unique_ptr<GNetworkData> createSinNetworkData(
         const std::vector<std::size_t> &architecture,
         const std::size_t &n_data_sets
     ) {
@@ -826,7 +831,7 @@ public:
         // Split the architecture_string as needed. I
         std::vector<std::size_t> const architecture =
             Gem::Common::splitStringT<std::size_t>(architecture_string, "-");
-        std::shared_ptr<GNetworkData> n_d_ptr;
+        std::unique_ptr<GNetworkData> n_d_ptr;
 
         switch(t) {
         case Gem::Geneva::Individuals::TrainingDataType::HYPERCUBE:
@@ -979,7 +984,7 @@ private:
     // Local variables
     TransferFunction t_f_; ///< The transfer function to be used for the training
     /// transient: the training data, shared from the process-wide store (nnTrainingDataStore())
-    std::shared_ptr<GNetworkData> n_d_;
+    std::shared_ptr<const GNetworkData> n_d_;
 };
 
 /******************************************************************************/

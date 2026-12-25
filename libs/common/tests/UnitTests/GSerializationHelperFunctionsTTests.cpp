@@ -29,7 +29,7 @@
 
 /**
  * @file
- * @brief The tests of the serialization helpers (sharedPtrToString(), sharedPtrFromString() and the
+ * @brief The tests of the serialization helpers (objectToString(), objectFromString() and the
  * named value forms) in both archive formats: round trips, empty pointers, files, and the refusal
  * of garbage and of an unknown mode. A red means a checkpoint or a work item does not restore what
  * was saved.
@@ -65,7 +65,7 @@ using Gem::Weft::Testing::setAllocationControl;
 
 // ---------------------------------------------------------------------------
 // Tiny GArchive-serializable payload type used to exercise the
-// sharedPtrToString / sharedPtrFromString round-trip.
+// objectToString / objectFromString round-trip.
 
 namespace {
 
@@ -107,48 +107,48 @@ private:
 } // namespace
 
 // ---------------------------------------------------------------------------
-// sharedPtrToString / sharedPtrFromString round-trips through each archive
+// objectToString / objectFromString round-trips through each archive
 // family that the helpers support.
 
 TEST_CASE(
-    "GSerializationHelperFunctionsT: shared_ptr round-trip via BINARY mode",
+    "GSerializationHelperFunctionsT: an object round-trips via BINARY mode",
     "[common][serialization-helpers]"
 ) {
-    auto const in = std::make_shared<GTestPayload>(17, 3.5, "alpha");
+    GTestPayload const in(17, 3.5, "alpha");
 
-    const std::string s = sharedPtrToString(in, SerializationMode::BINARY);
+    const std::string s = objectToString(in, SerializationMode::BINARY);
     REQUIRE_FALSE(s.empty());
 
-    auto out = sharedPtrFromString<GTestPayload>(s, SerializationMode::BINARY);
+    auto out = objectFromString<GTestPayload>(s, SerializationMode::BINARY);
     REQUIRE(out);
-    CHECK(*out == *in);
+    CHECK(*out == in);
 }
 
 TEST_CASE(
-    "GSerializationHelperFunctionsT: shared_ptr round-trip via JSON mode",
+    "GSerializationHelperFunctionsT: an object round-trips via JSON mode",
     "[common][serialization-helpers]"
 ) {
-    auto const in = std::make_shared<GTestPayload>(-3, 1.25, "beta");
+    GTestPayload const in(-3, 1.25, "beta");
 
-    const std::string s = sharedPtrToString(in, SerializationMode::JSON);
+    const std::string s = objectToString(in, SerializationMode::JSON);
     REQUIRE_FALSE(s.empty());
 
-    auto out = sharedPtrFromString<GTestPayload>(s, SerializationMode::JSON);
+    auto out = objectFromString<GTestPayload>(s, SerializationMode::JSON);
     REQUIRE(out);
-    CHECK(*out == *in);
+    CHECK(*out == in);
 }
 
 TEST_CASE(
-    "GSerializationHelperFunctionsT: sharedPtrFromString throws on garbage input",
+    "GSerializationHelperFunctionsT: objectFromString throws on garbage input",
     "[common][serialization-helpers]"
 ) {
-    // A decode error reaches the caller, as with sharedPtrToString(); there is no empty pointer.
+    // A decode error reaches the caller, as with objectToString(); there is no empty pointer.
     CHECK_THROWS_AS(
-        sharedPtrFromString<GTestPayload>("not-a-valid-archive-blob", SerializationMode::BINARY),
+        objectFromString<GTestPayload>("not-a-valid-archive-blob", SerializationMode::BINARY),
         Gem::Weft::GWeftException
     );
     CHECK_THROWS_AS(
-        sharedPtrFromString<GTestPayload>("not-a-valid-archive-blob", SerializationMode::JSON),
+        objectFromString<GTestPayload>("not-a-valid-archive-blob", SerializationMode::JSON),
         std::exception
     );
 }
@@ -157,22 +157,20 @@ TEST_CASE(
     "GSerializationHelperFunctionsT: a serialization mode that is not one of the two is refused",
     "[common][serialization-helpers]"
 ) {
-    // Both functions throw alike; sharedPtrFromString() does not return an empty pointer for it
+    // Both functions throw alike; objectFromString() does not return an empty pointer for it
     auto const unknown = static_cast<SerializationMode>(99);
-    CHECK_THROWS_AS(
-        sharedPtrToString(std::make_shared<GTestPayload>(1, 2.0, "x"), unknown),
-        GException
-    );
-    CHECK_THROWS_AS(sharedPtrFromString<GTestPayload>("", unknown), GException);
+    CHECK_THROWS_AS(objectToString(GTestPayload(1, 2.0, "x"), unknown), GException);
+    CHECK_THROWS_AS(objectFromString<GTestPayload>("", unknown), GException);
 }
 
 TEST_CASE(
-    "GSerializationHelperFunctionsT: an empty shared_ptr round-trips as empty",
+    "GSerializationHelperFunctionsT: the string of an empty pointer gives none",
     "[common][serialization-helpers]"
 ) {
     for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
-        std::string const s = sharedPtrToString(std::shared_ptr<GTestPayload>{}, mode);
-        CHECK_FALSE(sharedPtrFromString<GTestPayload>(s, mode));
+        std::string const s =
+            archiveToString(Detail::OBJECT_STRING_TAG, std::unique_ptr<GTestPayload>{}, mode);
+        CHECK_FALSE(objectFromString<GTestPayload>(s, mode));
     }
 }
 
@@ -197,10 +195,10 @@ TEST_CASE(
         CHECK(read_numbers == numbers);
     }
 
-    // The string of sharedPtrToString() is the archive of the pointer under the object name
-    auto const ptr = std::make_shared<GTestPayload>(in);
+    // The string of objectToString() is the archive of the pointer under the object name
+    auto const ptr = std::make_unique<GTestPayload>(in);
     CHECK(
-        sharedPtrToString(ptr, SerializationMode::JSON) ==
+        objectToString(in, SerializationMode::JSON) ==
         archiveToString(Detail::OBJECT_STRING_TAG, ptr, SerializationMode::JSON)
     );
 }

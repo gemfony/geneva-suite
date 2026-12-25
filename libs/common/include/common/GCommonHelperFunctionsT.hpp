@@ -33,6 +33,7 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers go here
+#include <atomic>
 #include <charconv>
 #include <chrono>
 #include <cmath>
@@ -617,8 +618,9 @@ std::string vecToString(const std::vector<T> &vec) {
 /**
  * @brief Deep-copies a shared_ptr to a cloneable/loadable object using clone()/load().
  *
- * Loads in place when the dynamic types match and deep-clones otherwise; an
- * empty source resets the target.
+ * Loads in place when the dynamic types match and nobody else holds the target, and deep-clones
+ * otherwise; an empty source resets the target. An object that others hold is not written to: they
+ * would see the copy, and two threads that each load into an owner of it would write it at once.
  *
  * @tparam T The pointee type (must satisfy CommonInterface)
  * @param from The source shared pointer to copy from
@@ -630,16 +632,18 @@ void copyCloneableSmartPointer(const std::shared_ptr<T> &from, std::shared_ptr<T
     if(not from) {
         to.reset();
     }
-    else if(not to or typeid(*to) != typeid(*from)) {
-        // Either nothing to load into, or the existing target has a different
-        // dynamic type than the source (e.g. polymorphic container slots whose
-        // element types differ after a structural change). load() assumes a
-        // matching concrete type, so in both cases deep-clone the source instead
-        // of loading into a type-incompatible target.
+    else if(not to or to.use_count() != 1 or typeid(*to) != typeid(*from)) {
+        // Nothing to load into; or a target that others hold as well; or one of another dynamic type
+        // than the source (e.g. polymorphic container slots whose element types differ after a
+        // structural change), while load() assumes a matching concrete type. The source is
+        // deep-cloned instead.
         to = from->T::template clone<T>();
     }
     else {
-        to->T::load(from);
+        // use_count() reads without order; what an owner that has just let go read comes before the write.
+        // No test holds this: x86 orders the two anyway, and ThreadSanitizer does not model a fence.
+        std::atomic_thread_fence(std::memory_order_acquire);
+        to->T::load(*from);
     }
 }
 
@@ -667,23 +671,6 @@ void copyCloneableSmartPointer(const std::unique_ptr<T> &from, std::unique_ptr<T
     else {
         to->T::load(*from);
     }
-}
-
-/******************************************************************************/
-/**
- * @brief Wraps a uniquely-owned object in a NON-OWNING std::shared_ptr (a no-op deleter).
- *
- * For APIs that still take a const std::shared_ptr<T>& but only read through it. The unique_ptr
- * retains sole ownership; the returned shared_ptr must not outlive it. Lets unique_ptr-owned objects
- * be passed to such read-only shared_ptr APIs without changing those APIs or co-owning the object.
- *
- * @tparam T The pointee type
- * @param p The uniquely-owned object to wrap (ownership is NOT transferred)
- * @return A non-owning shared_ptr aliasing p.get() with a do-nothing deleter
- */
-template <typename T>
-std::shared_ptr<T> nonOwningShared(const std::unique_ptr<T> &p) {
-    return std::shared_ptr<T>(p.get(), [](T *) { /* non-owning: do not delete */ });
 }
 
 /******************************************************************************/

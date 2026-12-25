@@ -43,6 +43,7 @@
         "comment": [
             "0: none. The maximum number of evaluations of the run. It ends",
             "after the last iteration that keeps within it; an iteration is never cut.",
+            "A repeated evaluation of an item (max_failed_retries) is not counted.",
             "min_iterations and min_duration come first: until both are reached the",
             "run goes on, beyond this limit if need be"
         ],
@@ -70,7 +71,9 @@
             "0: no limit. How many \"best\" individuals are recorded in each iteration.",
             "Without a limit the global archive keeps every distinct individual",
             "offered to it, in the Pareto modes of the evolutionary algorithm the",
-            "non-dominated individuals of the whole run."
+            "non-dominated individuals of the whole run. With a limit it keeps the",
+            "best ones, in the Pareto modes the best of each criterion (with fewer",
+            "places than criteria those of the first) and an even spread between them."
         ],
         "default": 10,
         "value": 10
@@ -174,14 +177,14 @@
     "lambda": {
         "comment": [
             "0: the textbook default 4 + floor(3*ln(n)). The number of offspring",
-            "sampled per generation (lambda)"
+            "sampled per generation (lambda), at least 4"
         ],
         "default": 0,
         "value": 0
     },
     "mu": {
         "comment": [
-            "0: lambda/2. The number of selected parents (mu)"
+            "0: lambda/2. The number of selected parents (mu), at most lambda"
         ],
         "default": 0,
         "value": 0
@@ -193,14 +196,6 @@
         ],
         "default": true,
         "value": true
-    },
-    "pareto_mode": {
-        "comment": [
-            "Whether to use NSGA-II-style multi-objective selection (non-dominated",
-            "sort + crowding distance) as the recombination ranking key."
-        ],
-        "default": false,
-        "value": false
     },
     "initial_sigma": {
         "comment": [

@@ -62,6 +62,15 @@ example neural-network reads each layer of its network so). The writers carry th
 belongs to the genome, not to the code that evaluates it. `parameterValues<T, N>()` checks its N on
 every call and throws a `GException` that names N and the number of values the genome has.
 
+Where the objective has no value -- the root of a negative number, a division by zero, a simulation that
+did not converge -- `evaluate()` returns the worst case, `return {this->worstCase()};`, which the search
+simply avoids (with several criteria once for each). An infinity on the worst side, `+infinity` when
+minimizing, does the same. Two kinds of results count as a failed evaluation, as an exception does: NaN,
+which is no value to compare, and the best value possible, when minimizing `-infinity` and the lowest
+double, when maximizing `+infinity` and the largest double. No other candidate could ever replace such a
+result, and it is mostly a mistake: the logarithm of 0, or an error code with the wrong sign. After a
+failed evaluation the algorithm goes on without the candidate where it can and ends early where it cannot.
+
 `evaluate()` is `const`: it reads the individual and cannot change its parameters, so a result is
 always stored with the parameters that produced it. Changing an individual during its processing is
 the job of the pre- and post-processor. Conjugate gradient descent, Nelder-Mead, the error estimation
@@ -72,6 +81,13 @@ its own that a processor may change calls `beforeContentChange_("what changes")`
 them; a change through a `const_cast`, or through a span or reference fetched before the processing and
 kept, is not seen. A member that `evaluate()` must write although it is no part
 of the individual -- a cache, a counter, an open file handle -- is declared `mutable`.
+
+An individual that holds something by `std::shared_ptr` -- training data, a table, a file handle --
+shares it with its clones, and the clones are evaluated at the same time in other threads. Such an object
+is only read in `evaluate()`, or it guards itself. An evaluation that runs an algorithm of its own (a
+meta-optimization) creates that algorithm in `evaluate()`, in each call: as a member it would run in
+several threads at once. For the same reason `settings()` and `addConstraint()` of an individual are
+called before a run only: the rules they change are shared with the clones as well.
 
 ## 2. Build the genome STRUCTURE with `GGenomeBuilder`
 
@@ -151,9 +167,20 @@ deal with the internal coordinate directly; the model only changes how you think
   range, and assigning an out-of-range external value (including exactly `upper`) **throws**. An
   unbounded parameter (`Genome::Unbounded{.init_range = {lo, hi}}`) has no wall — it may roam ℝ; its
   init range is only where a random start is drawn and the mutation scale (e.g. a neural-net weight
-  seeded in `[-10,10]` may reach 200). `.initRange(lo, hi)` narrows the init range of a bounded
-  parameter to a part of its range (a start near a known region, inside a wide wall); on an unbounded
-  parameter it is refused, because the init range already says it.
+  seeded in `[-10,10]` may reach 200). It starts below half the largest number of its type: from a start
+  or an init range beyond that a step could leave the type, and `build()` refuses it. The init range is
+  also not so narrow that the start in units of its width passes that number (a start of 1e10 with the
+  width 1e-300); `build()` refuses this too, and a wider init range helps. `.initRange(lo,
+  hi)` narrows the init range of a bounded parameter to a part of its range (a start near a known
+  region, inside a wide wall); on an unbounded parameter it is refused, because the init range already
+  says it.
+- **Small values in a wide range are held coarsely.** The genome holds the position in the range, so the
+  steps of a parameter have the size of the range's rounding, not of the value's: about 3e-8 of the range
+  for a float, 6e-17 for a double. A float in `[0, 1e6)` moves in steps of about 0.03 near 0, and a start of
+  0.01 is read as 0. For a quantity that spans many decades -- a rate, a concentration -- make its logarithm
+  the parameter (`Genome::Bounds{-6., 6.}` and `std::pow(10., x)` in `evaluate()`), which also lets the
+  search treat every decade alike. A start value that reads back with a relative change above 0.1 % is
+  warned about, once per genome structure.
 - **Mutation magnitudes are fractions of the parameter's range.** The Gauss σ (and σ-bounds), the
   GD/CGD finite step and the PSO velocity fraction are dimensionless fractions of the range: `σ = 0.1`
   means "10% of this parameter's range" for *every* parameter and *every* problem, so re-ranging a

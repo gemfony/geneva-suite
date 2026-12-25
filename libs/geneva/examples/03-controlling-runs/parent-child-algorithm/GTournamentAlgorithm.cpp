@@ -172,7 +172,7 @@ private:
             winners.push_back(population().at(best)->clone());
         }
         for(auto const &[p, winner] : Gem::Common::enumerate(winners)) {
-            population().at(p)->load(winner);
+            population().at(p)->load(*winner);
         }
         // The parents best first, as the recombination by fitness expects
         std::ranges::stable_sort(
@@ -221,7 +221,7 @@ protected:
 
 int main(int argc, char **argv) {
     return runOptimization(argc, argv, {.optimize = [](GOptimizer &go) {
-                               go.push_back(std::make_shared<GParabola>());
+                               go.push_back(std::make_unique<GParabola>());
                                //! [own-parent-child-use]
                                auto const tournament =
                                    std::make_shared<Tournament::GTournamentAlgorithm>();

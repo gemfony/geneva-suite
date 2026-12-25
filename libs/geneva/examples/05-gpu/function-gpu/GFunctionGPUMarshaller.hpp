@@ -104,6 +104,17 @@ public:
         return {bytes.begin(), bytes.end()};
     }
 
+    /***************************************************************************/
+    /**
+     * @brief The function may be another one in the next batch: one process can optimize several, one
+     * after the other.
+     *
+     * @return false
+     */
+    [[nodiscard]] bool problemConstantsStatic() const override {
+        return false;
+    }
+
 private:
     mutable int func_id_ = 0; ///< benchmark function id, refreshed from the batch in pack()
 };

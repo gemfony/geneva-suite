@@ -336,7 +336,7 @@ GCLParsableI &GParserBuilder::registerCLRepeatableParameter(
     checkNotRegistered_(option_name, cl_parameter_proxies_);
     namespace ProgramOptions = boost::program_options;
     return addCLProxy_(
-        std::make_shared<GCLSemanticParsableParameter>(
+        std::make_unique<GCLSemanticParsableParameter>(
             option_name,
             comment,
             [&values, def_val] {
@@ -381,7 +381,7 @@ GCLParsableI &Detail::GCLCallBackOptionT<parameter_type>::registerOption(
         std::make_shared<GMoveOnlyFunctionT<void(parameter_type)>>(std::move(call_back));
     auto const last = std::make_shared<parameter_type>(def_val);
     return gpb.addCLProxy_(
-        std::make_shared<GCLSemanticParsableParameter>(
+        std::make_unique<GCLSemanticParsableParameter>(
             option_name,
             comment,
             [def_val, shared_call_back, last] {
@@ -423,7 +423,7 @@ GCLParsableI &GParserBuilder::registerCLParameter(
     namespace ProgramOptions = boost::program_options;
     const std::string long_name = option_name.substr(0, option_name.find(','));
     return addCLProxy_(
-        std::make_shared<GCLSemanticParsableParameter>(
+        std::make_unique<GCLSemanticParsableParameter>(
             option_name,
             comment,
             [&parameter, long_name, implicit_value] {

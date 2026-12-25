@@ -144,7 +144,7 @@ public:
     /** @brief The batch consumer around a new marshaller @return It */
     [[nodiscard]] GMarshallerProviderIT<item_type>::consumer_ptr makeConsumer() const override {
         return std::make_shared<GBatchConsumerT<item_type, scalar_type>>(
-            std::make_shared<marshaller_type>()
+            std::make_unique<marshaller_type>()
         );
     }
 };

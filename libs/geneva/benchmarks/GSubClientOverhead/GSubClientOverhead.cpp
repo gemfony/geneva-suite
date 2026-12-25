@@ -200,7 +200,7 @@ int measure(GOptimizer &go, const Settings &settings) {
         settings.reference_file,
         to_schedule(config_ref),
         to_schedule(config_par),
-        [&config](const std::chrono::duration<double> &delay) -> std::shared_ptr<Genome::GGenome> {
+        [&config](const std::chrono::duration<double> &delay) -> std::unique_ptr<Genome::GGenome> {
             return GSleepGroupIndividual::create(config, delay);
         },
         config_par.result_file,

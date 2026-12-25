@@ -58,8 +58,8 @@ namespace Gem::Common {
  * @code
  * GEM_LOGGER.addLogTarget(std::make_shared<Gem::Common::GRecordLogTarget>());
  * GEM_LOGGER.addLogTarget(std::make_shared<Gem::Common::GRecordLogTarget>(
- *     "run", std::vector<std::shared_ptr<Gem::Common::Record::GSink>>{
- *                std::make_shared<Gem::Common::Record::GTextSink>()})); // records/run.log, plain text
+ *     "run", Gem::Common::Record::sinkList(
+ *                std::make_unique<Gem::Common::Record::GTextSink>()))); // records/run.log, plain text
  * @endcode
  *
  * The stream has the columns `time` (the wall clock), `severity` (the kind of message as text:
@@ -81,7 +81,7 @@ public:
     /** @brief A target that records into the stream of the given name, with the given sinks */
     explicit GRecordLogTarget(
         std::string stream_name = "log",
-        std::vector<std::shared_ptr<Record::GSink>> sinks = {}
+        std::vector<std::unique_ptr<Record::GSink>> sinks = {}
     );
 
     /** @brief Appends one message as a row; declares the stream at the first */
@@ -89,9 +89,10 @@ public:
     log(std::string const &message, LogType severity, std::string const &source) const override;
 
 private:
-    std::string stream_name_;                           ///< The name of the stream
-    std::vector<std::shared_ptr<Record::GSink>> sinks_; ///< Its sinks; none: a CSV file
-    mutable std::optional<Record::GStream> stream_;     ///< Declared at the first message
+    std::string stream_name_; ///< The name of the stream
+    /// Its sinks (none: a CSV file), until the stream is declared and takes them over
+    mutable std::vector<std::unique_ptr<Record::GSink>> sinks_;
+    mutable std::optional<Record::GStream> stream_; ///< Declared at the first message
 };
 
 /******************************************************************************/

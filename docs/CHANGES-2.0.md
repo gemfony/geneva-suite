@@ -117,6 +117,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `GConstraint`; `GCheckCombinerT<GGenome>` with `addCheck()` becomes `GConstraintCombiner` with
   `addConstraint()`; `GValidityCheckContainerT` is gone; the headers `GMultiConstraintT.hpp`,
   `GGenomeMultiConstraint.hpp` and `GIndividualMultiConstraint.hpp` become `GConstraint.hpp`.
+  A constraint whose level is NaN counts as violated by the largest double.
 - **A factory hook with the wrong signature does not compile.** A problem's `applyConfig` or
   `finalize` that `GIndividualFactoryT` cannot call as `static void applyConfig(<problem> &, const
   Config &)` or `static void finalize(const Config &)` (a forgotten parameter, a missing `static`)
@@ -267,6 +268,19 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - A parameter is **bounded** (`Genome::Bounds{lo, hi}`) or **unbounded**
   (`Genome::Unbounded{.init_range = {lo, hi}}`). A bounded value folds
   into `[lo, hi)` on every write; an out-of-range **external assignment throws**.
+- **The best value possible is an evaluation error, as NaN is** (behaviour change): `-infinity` and the
+  lowest double when minimizing, `+infinity` and the largest double when maximizing, for every criterion.
+  No other candidate could replace such a result, and it is mostly a mistake (the logarithm of 0, an error
+  code with the wrong sign). The worst side stays a result; `worstCase()` gives it.
+- **A value that a program writes into a genome is a finite number**: NaN or an infinity is refused by
+  `init()` (when the genome is set), `initRange()`, `setParameterValues()` and `setFpParameterValues()`, also for a
+  parameter without bounds.
+- **`setFpParameterValues()` takes every value of a range**: a double just below the upper bound of a float
+  parameter became the bound as a float and was refused; it is written as the float below the bound.
+- **A start value that the genome cannot hold is warned about**, once per genome structure: a small value
+  in a wide range, such as a float 0.01 in `[0, 1e6)`, reads back changed by more than 0.1 %, as the
+  genome holds the position in the range (`docs/writing-optimization-problems.md`: make the logarithm
+  the parameter).
 - **Mutation parameters are dimensionless fractions of a parameter's range** (σ, σ
   bounds, the GD/CGD step, the PSO velocity fraction): `1.0` = the full range. The same
   default works for any range. Rates/probabilities (`sigma_sigma`, `adaption_probability`, …) are
@@ -338,6 +352,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   meaning says so at the start of its comment (`0: none`, `0: no limit`, `-1: at every improvement,
   0: never`, ...). A configuration file spells an enumerator exactly as its C++ name: the benchmark
   `GCUDAOptBenchmark` no longer reads `benchmark_function` in any case.
+- **A `GFunctionIndividual` with a function number it does not know fails its evaluation**, on the CPU and
+  in the kernel of the example function-gpu; it had the result 0, which looks like a perfect one.
 - **An option and the key of the same setting have one name** (a breaking change for
   configuration files and command lines): in `GOptimizer.json`, `individual_module_path` is
   `individual` (`--individual`, `-i`), `module_paths` is `modules` (`--module`, `-m`, repeatable) and
@@ -519,6 +535,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `RANDOM`, the default, and `AROUND_START`) 10000 points (`DEFAULT_PAR_SCAN_POINTS`), each drawing
   every parameter, on a `GRID` the full grid, whatever its size -- 100 points per floating-point
   parameter, every integer value, both booleans. An own specification is used as before.
+  A grid takes no memory: its values are computed from the position (`evenlySpacedAt()`), and
+  `ScanAxis::grid` is gone, also from a checkpoint; the full range of an int32 took 16 GiB. Under
+  `max_evaluations` a scan with more points than 64 bits can count runs as well.
 - **The parameter scan's `scan_mode` replaces `scan_randomly`** (`ScanMode`; in a file `RANDOM`,
   `GRID` or `AROUND_START`): `AROUND_START` scatters the points around the start individual -- the
   first one given, the best of those a chain hands over -- a numeric parameter normally distributed
@@ -651,7 +670,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   (`GMPICascadeConfig::load()`). Example mpi-subclients shows it. `courtier/GMPIHelperFunctions.hpp`
   (`mpiScatterWhile()`, `mpiGatherWhile()`, `MPICompletionStatus`, ...) is removed with them; its
   replacement is `courtier/mpi/GMPIPolledCalls.hpp` (`mpiScatter()`, `mpiGather()`,
-  `waitPolled()`, `probePolled()`).
+  `waitPolled()`, `probePolled()`; `checkMPI()` throws if an MPI call failed).
 - **A program that builds its consumer without the launcher passes the configuration struct of
   the consumer's family** to courtier's functions, with the location of the consumer modules:
   `Gem::Courtier::buildConsumer<GGenome>(GStdThreadConsumerConfig{.nThreads = 1},
@@ -694,7 +713,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   program backend's code, as a batch of one; the parameter document of `--evaluate` is the
   program backend's and no longer carries `iteration`, `is_dirty`, `has_errors`, `isValid`,
   `transformationPolicy`, `type` or the last `results` (an evaluator that read them reads the
-  documents of `docs/external-program.md`). `geneva/testing/GBatchParityTests.hpp`
+  documents of `docs/external-program.md`). A `rawResult` of `NaN`, as Python writes it, fails its
+  candidate alone. `geneva/testing/GBatchParityTests.hpp`
   (`checkBatchParity<T>()`) checks that a marshaller and its backend give the results of
   `evaluate()`. Module ABI version 8. Migration from the GPU consumer
   (the old names are gone, without aliases):
@@ -1013,6 +1033,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   written by earlier builds do not load. A neighborhood none of whose start points can be evaluated takes
   copies from the others, with a warning, and the run goes on. An algorithm that cannot go on for a
   reason of its own ends early with `endEarly_()`.
+- **A random start parent whose evaluation reports an error is drawn anew** in the same iteration
+  (behaviour change of the EA and the meta-EA), within `max_repair_rounds` and `max_evaluations`; if every
+  round fails, a copy of an evaluated individual takes its place. Before, it ended the algorithm in
+  iteration 0, so an objective with NaN in a small part of the search space often did not start. A
+  start individual that was given -- by the program, or by the algorithm before in a chain -- still
+  ends it early. An `evaluate()` without a value can return `worstCase()` instead of NaN.
 - **A failed proposal of the simulated annealing leaves its chain where it is.** Its slot holds the
   chain's own current point, not a copy of another chain's proposal, which could move the chain
   there. A start point whose evaluation fails is drawn anew and evaluated in the same iteration.
@@ -1073,6 +1099,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   naming how many were left out. Likewise `GThreadGroup::join_all()` from a thread of the group
   and a `GCompletionLatch::count_down()` beyond the armed count throw `gem_exception` (they
   ended in a `std::system_error` and in a latch that never opened again).
+- **A parallel loop that hands a failure to the caller**: `GThreadPool::for_each_or_rethrow()` runs all
+  elements as `blocking_for_each()` does, then rethrows the exception of the first failed element
+  with its type; `blocking_for_each()` reports a failure and goes on.
 - **A `GThreadPool` that Boost.Asio can post to** (`GThreadPoolAsio` in
   `common/concurrency/GThreadPoolAsio.hpp`, the only header of common that includes asio): an
   asio execution context that owns one `GThreadPool`. Its executor submits to the pool
@@ -1317,7 +1346,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
     values (`.init(std::vector)`);
   - a count of 0 and a range with `lower > upper` end the add call with a `gem_exception` (an
     inverted range of doubles was refused later, by `setGenome()`; equal ends stay a parameter
-    fixed at that value);
+    fixed at that value), and so does a floating-point range whose width or whose sum of the ends
+    exceeds the largest value of the type, such as `B{1e308, 1.7e308}`;
+  - `build()` refuses a parameter without bounds whose start value or init range lies so close to the
+    largest number of its type that a step could pass it (from about half that number); the EA,
+    Nelder-Mead and the swarm evaluated infinity or NaN there. It also refuses an init range so narrow
+    that the start in units of its width passes that number;
   - `.separateGroups()` is called before further parameters of the same type are added;
   - `.initRange(lo, hi)` is for bounded parameters and lies inside their bounds. On a parameter
     without bounds it is refused: `add<double>(x).initRange(lo, hi)` is written
@@ -1445,6 +1479,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   - `prepareForHandOver(GGenome &)` (new) brings an individual into the form in which it leaves an
     algorithm: without scratch and without the veto on its
     post-processor, which used to stay on what a run handed out.
+- **Individuals may share one pre- or post-processor:** the copy of an individual into another wrote to the
+  processor that others held as well. With one processor registered with several start individuals the
+  evolutionary algorithm did so from several threads, which could end a run with a crash.
 - **A run leaves its population in one form** (behaviour change): every optimization algorithm ends
   a run with its population ordered by fitness and without its own roles, and a new run takes the
   individuals it is given in that form; the base class does both, not each algorithm. What a run
@@ -1492,6 +1529,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   the newest of tied worst vertices is reflected next and an old best stays the best (Lagarias et al.
   1998); the lower index decided before. The crowding distance and the order by it keep members of
   equal value in their order, so the ranking no longer depends on the library's sort.
+- **Nelder-Mead leaves a start half an edge from a bound** (behaviour change): the step to such a
+  vertex was reflected onto the start, so that with the default `initial_edge` of 0.1 a parameter that
+  started at 95 % of its range kept its value for the whole run. The vertex now lies on the other side.
+  The same holds for a restart, and for a parameter without bounds whose start is so large that adding
+  the edge changes nothing.
 - **The steps of the conjugate gradient descent no longer depend on the scale of the function value**
   (behaviour change): a run on `s * f` or with another unit of a parameter and its range takes the same
   path. `step_size` is what its description says, the largest change of a parameter in the first step in per
@@ -1516,6 +1558,22 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   exception. A parameter without bounds is not limited to one width of its start range per step. A run
   that stays inside its bounds is unchanged. The limits of a parameter in the normalized coordinate
   come from the new `internalFpLimits()` (`geneva/GenevaHelperFunctions.hpp`), for the error estimation too.
+- **The conjugate gradient descent reports the best point it evaluated** (behaviour change): the trials of
+  its line searches and its difference quotients count, not only the starting points. The archive of the
+  best individuals, `bestGlobalFitness()`, the stall counter and `quality_threshold` see them, and the
+  archive also those of an iteration that breaks off. On a function with noise the starting point need not reach the value of
+  the trial it moves to, and that trial was lost. The path of the descent is unchanged; a run that ends by
+  `max_stall_iterations` or `quality_threshold` may end in another iteration.
+- **After a run that ended within an iteration, `bestGlobalFitness()` is that of the archive's best**
+  (behaviour change): what the iteration had evaluated when it ended early or was halted joined the
+  archive of the best individuals already, but the best known fitness stayed that of the last complete
+  iteration. A run whose iterations are complete is unchanged.
+- **Nelder-Mead counts a trial in the iteration it is evaluated in** (behaviour change): the best fitness
+  of an iteration is that of everything evaluated in it, not of the vertices only, which a trial joins an
+  iteration later or never. `quality_threshold` ends a run up to several iterations earlier, and one that
+  ends by `max_stall_iterations` may end earlier or later. The moves of the simplices are unchanged
+  without restarts (`restart_threshold` 0, the default); with a threshold above 0 the restarts come in
+  other iterations than before, since they wait for stalled iterations.
 - **What the conjugate gradient descent is for**: smooth functions. It can end earlier and at a worse
   point than in 2.0.0-beta1 on others, since it no longer jumps about with steps the size of the gradient:
   with noise in the value `finite_step` must be large enough for the change of the function over a probe to
@@ -1543,6 +1601,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   EA's and sep-CMA-ES's traits (`isOnParetoFront()`, `setIsNotOnParetoFront()`,
   `resetParetoTag()`), and the parent counter of `GParentChildPersonalityTraits`
   (`getParentCounter()`; `isParent()` stays). Checkpoints written before this change do not load.
+- **sep-CMA-ES forms the step of its mean from the steps of the samples**, no longer from the difference
+  of two means, whose rounding a small sigma blew up. Runs that ended with an exception (`val is
+  infinite`) go on: long ones with float parameters and without a limit on stalls, and those of
+  parameters without bounds that start far from their init range.
 - **The EA and sep-CMA-ES install the general traits** (source-breaking): their traits classes held
   nothing of their own, so `GEvolutionaryAlgorithm_PersonalityTraits` and
   `GSepCmaEvolutionStrategy_PersonalityTraits` (and their headers) are gone. The evolutionary
@@ -1561,7 +1623,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `n_record_best_individuals` it kept the best by the first criterion, so it held one end of the front.
   Now the member with the smallest exclusive share of the hypervolume goes, one at a time (as the
   selection of SMS-EMOA), so the ends of the front stay and the rest spreads along it; exact for any
-  number of criteria (the WFG algorithm from four on). `n_record_best_individuals = 0` is no longer
+  number of criteria (the WFG algorithm from four on), whatever their units; with two criteria a
+  trade-off far from the others does not blur their shares. `n_record_best_individuals = 0` is no longer
   refused and means no limit. New tools: `GParetoBenchmarkIndividual` (ZDT1, ZDT2, DTLZ2 with any
   number of criteria), `hypervolume()`, `crowdingDistances()` and `trimByHypervolume()` in
   `GParetoTools.hpp`.
@@ -1600,6 +1663,63 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   moved under `geneva/oa/`.
 - **The vestigial "Flat" qualifier was dropped from the genome layer** (source-breaking;
   update any references to the old `*Flat*` names).
+- **`METROPOLIS_SINGLE` keeps the best it evaluated** (behaviour change): a start parent that a worse child
+  replaced in the first iteration was lost to the archive of the best individuals and to `bestGlobalFitness()`.
+- **The best individual of an iteration of the ant colony optimization is one it evaluated** (behaviour
+  change): `getBestIterationIndividual()` could return a start point of the archive that no ant of the
+  iteration had reached, while `bestIterationFitness()` was that of the best ant.
+- **A Pareto mode with one criterion ends**: once more candidates tied for the best than the archive holds,
+  `trimByHypervolume()` did not return.
+- **A finished parameter scan is not repeated when it is resumed** (behaviour change): a run resumed from the
+  final checkpoint of a grid scan made the whole scan again.
+- **A second `optimize()` of one meta-EA object is a run of its own**: the look-ahead of `max_duration` counted
+  the time of the runs before, and the number of orchestration threads stayed that of the first run.
+- **`ONE_FIFTH` and `CSA` leave the step width of an iteration without a measurable child as it is** (behaviour
+  change): with cross-over alone (`amalgamation_probability` 1) it shrank in every iteration.
+- **Settings that were corrected or ignored are refused** (behaviour change): a `lambda` of 1 to 3 and a `mu`
+  above `lambda` of sep-CMA-ES, a `growth_rate` with a `max_population_size` below the population size, and
+  a profile specification of `GProgressPlotMonitor` for a parameter that is not of type `double`.
+  *Migration*: 0 leaves `lambda` and `mu` automatic; set `max_population_size` where the population is to grow.
+- **An adaption with the probability 0 returns** where `max_unsuccessful_adaptions` is 0 (no limit): it repeated
+  without end. The individual is left as it is.
+- **An individual that an adaption changed is always evaluated**: where a constraint refused the change and the
+  repetitions changed nothing up to `max_unsuccessful_adaptions`, a child kept the fitness of its parent for
+  its new values. The number of adaptions counts all repetitions.
+- **sep-CMA-ES evaluates its start individual** (behaviour change): in the first iteration, beside the `lambda`
+  offspring, as the other algorithms do. It counts for the best individuals, `quality_threshold` and
+  `max_evaluations`, and takes no part in the update of the distribution.
+- **Every start individual that fits is evaluated** (behaviour change): `ea`, `spso2011`, `acor` and `gsa` drew
+  or recombined all slots but those of the start parents, or but the first, before the first evaluation, so that
+  start individuals given with `push_back()`, by a content creator or by the algorithm before in a chain
+  were lost. They now take part in the first iteration unchanged, as many as the population holds; one that
+  repeats another before it is left out, except among the start parents of `ea` (`swarm` keeps every one). *What it means*: with a content creator that spreads its individuals the
+  first iteration of `ea` is a sample of them instead of steps around the first two, a wider start and one
+  generation of refinement less. Nothing changes if it makes the same individual every time. The same holds for
+  the sub-runs of the in-process meta-optimizer, whose results shift if its individuals start at random.
+  Algorithms that search from points (`cgd`, `nm`, `sepcma`) take as many as their settings say
+  (`startIndividualsUsed()`); `GOptimizer` warns if more were given.
+- **The Pareto modes of `ea` report the best fitness of the front they archive** (behaviour change):
+  `bestIterationFitness()` was that of the best parent, while `getBestIterationIndividual()` comes from the front of
+  the whole population. Both are the best of the front by the first criterion now. The stall counter, which
+  follows this fitness, may run a little differently.
+- **`ONE_FIFTH` and `CSA` refine below 0.001 of the range** (behaviour change): the global step width could fall
+  to 1e-12, but every group lifted it to its `min_sigma`, 0.001 by default. `GaussSettings::min_sigma` may be
+  automatic now (`OA::AUTOMATIC`, `"auto"` in an adaption file), which is the default: 0.001 under the
+  self-adaptive controls, as before, and 1e-12 under these two. A given number applies under every control,
+  also to the global step width, so that `globalSigma()` is what the groups use. *Migration*: code that reads
+  the field takes `min_sigma.valueOr(OA::DEFAULT_MIN_SIGMA)`; a start sigma below 0.001 is refused under the
+  self-adaptive controls when the algorithm adopts the configuration, unless `min_sigma` is given; an adaption file that states 0.001 keeps that
+  limit, so remove the line to refine further.
+- **`pareto_mode` of sep-CMA-ES is removed** (key `pareto_mode`; source- and
+  configuration-breaking): it ranked the offspring by their dominance, but what the run gave back was ordered by
+  the first criterion and no front. *Migration*: take `ea` with `sorting_mode` `MU_PLUS_NU_PARETO` or
+  `MU_COMMA_NU_PARETO`. Every algorithm that optimizes the first of several criteria alone, `ea` in its other
+  sorting modes included, says so in a warning at the start of its run; only `swarm` did.
+- **A full Pareto archive keeps the best individual of each criterion** (behaviour change): the trim removed the
+  individual with the smallest share of the hypervolume, which could be an end of the front that lies close to
+  its neighbour. `getBestGlobalIndividual()` is now always the best by the first criterion. With fewer places
+  than criteria the first criteria come first. The order in which an algorithm hands a front on follows the
+  same rule: in a chain an algorithm that takes only a few individuals starts from the bests of the criteria.
 - **The parameter-error estimate is an algorithm of its own: `errors` (`GErrorEstimation`).** It
   searches nothing: it takes the best individual of the algorithm before it in a chain (or of the
   start population), measures the curvature there through the process's consumer and gives the
@@ -1615,8 +1735,13 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   until f rises by about 0.01 UP, measures a parameter at a bound one-sided (`at_bound`) and reports a
   MINOS bound that reaches the end of the range as `AT_LIMIT` (`minos_low_status`,
   `minos_high_status`); MINOS re-minimises its profiles by Newton steps and reports one that does not
-  converge. A Hessian that is not positive definite (a saddle, a flat combination such as a + b) gives
-  no covariance, with the reason in `problem`; each error says whether it is profiled or
+  converge. A probe where the objective has no value (the worst case, an infinity) is no curvature 0, and
+  neither is a difference that is lost in the rounding of a large function value: the step is changed, the
+  last measurement stands, and a parameter or pair that stays without one is named in `problem`.
+  A Hessian that is not positive definite (a saddle, a flat combination such as a + b) gives
+  no covariance, with the reason in `problem`; it is judged with a unit diagonal, so that one parameter
+  known much better than another is no flat direction, and a parameter without any curvature is named;
+  each error says whether it is profiled or
   parameter-fixed; the condition number is the eigenvalue ratio with a full Hessian. A maximized
   objective is reported in the user's sign (`maximized`). Its configuration file
   `GErrorEstimation.json` holds `mode` (`DIAGONAL`, `FULL` -- the default --, `MINOS`),
@@ -1707,6 +1832,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   name twice does not compile. The table is the enum's value range: the separate value list
   `Gem::Common::SERIALIZATIONMODES` is gone. A test pins the names with
   `Gem::Common::Testing::checkEnumNames<E>()` (`common/testing/GStandardTests.hpp`).
+- **Helpers for tests of your own** in `common/testing/` (`Gem::Common::Testing`): `scratchDirectory()` (an
+  empty directory of this process), `eventually()` (a bounded wait), `GCapturedStream` (what `std::cout`,
+  `std::cerr` or `std::clog` receives), `GCapturedLog`, and `inChild()` (a part of a test in a child
+  process, ended after a time limit) with `awaitChild()`.
 - **The optimization algorithms' population-sweep hook `runFitnessCalculation_()` was
   renamed to `evaluatePopulation_()`** (a protected virtual on
   `GOptimizationAlgorithmBase`; source-breaking for an out-of-tree algorithm that
@@ -1812,9 +1941,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `g_ptr_conversion()` is the one pointer conversion (the template arguments in the same order;
   an empty pointer comes back empty instead of throwing in a Debug build); `std::erase_if`
   replaces `erase_if`.
-- **common: `sharedPtrFromString()` throws on a string it cannot decode.** It returned an empty
-  pointer and logged a warning; the decode error (a `Gem::Weft::GWeftException`, or another
-  `std::exception`) now reaches the caller, as with `sharedPtrToString()`.
+- **common: `objectFromString()`, earlier `sharedPtrFromString()`, throws on a string it cannot
+  decode.** It returned an empty pointer and logged a warning; the decode error (a
+  `Gem::Weft::GWeftException`, or another `std::exception`) now reaches the caller, as with
+  `objectToString()`.
 - **geneva: the build options `GENEVA_ALGO_SA`, `GENEVA_ALGO_SWARM`, `GENEVA_ALGO_CGD`,
   `GENEVA_ALGO_NM` and `GENEVA_ALGO_PS` were removed.** Every algorithm is always built; an
   algorithm of one's own is added as a loadable module.
@@ -1906,8 +2036,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   factory's `getObject_()`, `get_()` and `configureProduct_(std::unique_ptr<prod_type> &)` follow.
   `auto p = factory.get()` and passing the result straight on into a `std::shared_ptr` compile as
   before; where a named product is to be shared, write `std::shared_ptr<T>{std::move(p)}`.
-  `provide()` still hands out a `std::shared_ptr`. `g_ptr_conversion()` has overloads for a non-const raw pointer
-  and for a `std::unique_ptr` (which passes the ownership on).
+  `g_ptr_conversion()` has overloads for a non-const raw pointer and for a `std::unique_ptr` (which
+  passes the ownership on).
 - **geneva: `GMETAOPT_DEF_INDCONFIG` was removed** from `GMetaOptimizerIndividualT.hpp`; nothing
   read it.
 - **common: `from_string<T>()` throws on a text that is not one value of `T`.** It replaced
@@ -1957,6 +2087,13 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `checkRoundTrips()` before and after each copy, clone, load, assignment and round trip; copy and
   original must give the same result. It finds a member kept outside the compared ones (a cache)
   that a load forgot to renew, as `GFactoryT::load()` once kept its parse cache.
+- **common: `getRegressionParameters()` fits around the means of the points.** For x values far from 0
+  against their spread, such as time stamps, slope and errors were lost in rounding.
+- **Numbers at the edge of their type** (behaviour changes in rare cases): `setSettingValue()` refuses 2^64 for
+  a 64-bit setting (it became 9.2e18); a knob of the type `int` and the `cap` of a tuning description
+  refuse numbers beyond 32 bits; a knob on a log scale stays inside its range (`metaKnobValues()`); `q` of
+  the ant colony is at least 1e-150; a `quality_threshold` of NaN is refused (it ended the run in
+  iteration 1); `mean()` and `standardDeviation()` of floats add up in double.
 - **common: the range checks refuse NaN.** NaN lies in no range: `checkRangeCompliance()` returns
   `false` for it, `checkValueRange()` throws (also in its warn-only mode, so a NaN is never
   returned as a valid value) and `enforceRangeConstraint()` throws instead of keeping it. Before,
@@ -1973,18 +2110,17 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `std::shared_ptr` and `std::unique_ptr` versions were the same body twice; the one template
   (parameters: the smart-pointer type, the container template) also copies containers without
   random access such as `std::list`, which did not compile when the target grew.
-- **common: the object streams and `sharedPtrToString()` write one format.** `toString()`,
-  `toStream()` and `toFile()` of an object of the common interface write the text
-  `sharedPtrToString()` writes for a pointer to it, so `fromString()` reads a string of
-  `sharedPtrToString()` and `sharedPtrFromString<>()` one of `toString()`. Both free functions refuse
-  a serialization mode other than `BINARY` and `JSON` with a `gem_exception`
-  (`sharedPtrFromString()` returned an empty pointer). `fromString()`, `fromStream()` and
+- **common: the object streams and `objectToString()` (earlier `sharedPtrToString()`) write one
+  format.** `toString()`, `toStream()` and `toFile()` of an object of the common interface write the
+  text `objectToString()` writes for it, so `fromString()` reads a string of `objectToString()` and
+  `objectFromString<>()` one of `toString()`. Both free functions refuse a serialization mode other
+  than `BINARY` and `JSON` with a `gem_exception` (an empty pointer was returned before). `fromString()`, `fromStream()` and
   `fromFile()` refuse an archive that holds an empty pointer instead of an object with a
   `gem_exception`; they passed the empty pointer on to `load_()`.
 - **common: a named value as archive text, `archiveToString()` / `archiveFromString()`, and as a
   file, `archiveToFile()` / `archiveFromFile()`.** They write a value of any type the GArchive
   codecs know under the name given, in the codec the serialization mode names, and read it back;
-  the file is replaced as a whole. `sharedPtrToString()`, courtier's frames, geneva's checkpoints,
+  the file is replaced as a whole. `objectToString()`, courtier's frames, geneva's checkpoints,
   the wire blob of a genome layout and the training data of the neural-network individual are
   written with them; their bytes are unchanged. A serialization mode other than `BINARY` and
   `JSON` is refused with a `gem_exception` in both directions everywhere: a frame took it for
@@ -2122,8 +2258,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   the MPI environment as `std::shared_ptr<GMPIEnvironment> const &` (it only reads it), and
   `GMqttPeer` takes its I/O executor by value and moves it. Both are source-compatible for
   callers.
-- **common: signatures that copied less than they said.** `GFactoryT::load()` (virtual; an
-  overrider takes the same type), `g_convert_and_compare()`, `sharedPtrToString()` and the
+- **common: signatures that copied less than they said.** `g_convert_and_compare()` and the
   reference form of `GParserBuilder::registerFileParameter()` take their `std::shared_ptr` /
   default value by `const &`; the constructors of `GManipulator` and `GLogStreamer` take their
   string by value and move it; `GLogStreamer`'s move assignment is `noexcept`;
@@ -2152,8 +2287,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **common: time is measured on one steady stopwatch, `GStopwatch` and `GTimeLimit`**
   (`common/GStopwatch.hpp`, `Gem::Common`). `GStopwatch` reads `std::chrono::steady_clock`:
   `elapsed()`, `elapsedSeconds()`, `restart()`. `GTimeLimit{limit}` is a stopwatch and a limit
-  (zero or less means none): `expired()`, `remaining()`, `elapsed()`, `limit()`, `setLimit()`
-  (keeps the start) and `restart()`. An algorithm's `max_duration` and `min_duration`, a client's
+  (zero or less means none): `expired()`, `remaining()`, `deadline()` (the point in time it ends
+  at, for a wait), `elapsed()`, `limit()`, `setLimit()` (keeps the start) and `restart()`. An algorithm's `max_duration` and `min_duration`, a client's
   `--max_client_duration` and the time limit of `runExternalCommand()` use it; the first two were
   measured on the system clock, so a step of the system time ended a run early or let it run on.
   As before, the limit of an algorithm counts from the start of `optimize()`, also when a run
@@ -2226,7 +2361,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `hasOptimizationMonitors()` (GOptimizer, `GCollectiveMonitor`), `hasPluggableOptimizationMonitors()` (the algorithms) | `hasMonitors()` |
   | "plugin": the key `individual_plugin_path`, the headers `geneva/genome/GIndividualPlugin.hpp`, `geneva/oa/GOAPlugin.hpp`, `geneva/GMarshallerPlugin.hpp`, `courtier/GConsumerPlugin.hpp`, the keyword `PLUGIN` of `GENEVA_DECLARE_INDIVIDUAL()`, the glue sources `*Plugin.cpp` | "module": `individual_module_path`, `GIndividualModule.hpp`, `GOAModule.hpp`, `GMarshallerModule.hpp`, `GConsumerModule.hpp`, `MODULE`, `*Module.cpp` |
   | the long options in camelCase or with hyphens: `--showAll`, `--update-configs`, `--ignore-unknown-keys`, `--waitForClients`, `--clientWaitLimit`, `--recordDir`, `--nWorkerThreads`, `--optimizationAlgorithms`, the consumers' `--beast_serializationMode`, `--beast_listenAddress`, `--beast_nListenerThreads`, `--beast_prefetchDepth`, ... (`mqtt_`, `mpi_` alike; they are keys of the files as well), and the options of the examples, benchmarks and test programs | snake_case: `--show_all`, `--update_configs`, `--ignore_unknown_keys`, `--wait_for_clients`, `--client_wait_limit`, `--record_dir`, `--n_threads`, `--optimization_algorithms`, `--serialization_mode`, `--websocket_listen_address`, `--prefetch_depth`, ...; an option that is a key has the key's name; the short forms `-a -c -i -m -f -h` stay |
-  | the keys `useDiagonalCMA`, `paretoMode`, `initialSigma` of sep-CMA-ES | `use_diagonal_cma`, `pareto_mode`, `initial_sigma` |
+  | the keys `useDiagonalCMA`, `initialSigma` of sep-CMA-ES | `use_diagonal_cma`, `initial_sigma` |
   | key `n_adaption_threads`, member `n_threads` | `n_adaption_threads` (key and member) |
   | keys `touched_termination/termination_file`, `touched_termination/touched_termination_active` | `termination_file` (null: none; set, it acts), no switch |
   | key `individual_update_stall_counter_threshold` | `stall_counter_threshold` (as the member) |
@@ -2366,6 +2501,44 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `GGenome::setSettings(s)` | `ind.settings() = s;` and `ind.checkSettings()` |
   | an algorithm's `setSettings(s)` (EA, GSA, ACO, CGD, NM, PS, sepCMA, PSO, swarm) | `alg.settings() = s;` and `alg.checkSettings()` |
   | `std::string` / `std::optional<std::string>` for `cp_directory`, `termination_file`, `GOptimizationDescription::checkpointFile()`, and the files and directories of `GDelayIndividual`, `GLineFitIndividual` and `GMetaOptimizerProgramIndividual` | `std::filesystem::path` / `std::optional<std::filesystem::path>`; a settings struct, a configuration file and the command line take a path as its text, blanks included |
+- **An object with one owner is passed as `std::unique_ptr`, one that is only looked at as a plain
+  pointer** (source-breaking; a line that is forgotten does not compile, apart from two forms).
+  A `std::shared_ptr` that is initialized directly from a function that now gives a plain pointer,
+  `std::shared_ptr<T> p(go.contentCreator());`, compiles and deletes the object a second time: keep
+  the plain pointer. `if(data.trainingSet(pos))` compiles as well: for a slot nobody filled it is
+  false now (it was true), and a position past the end throws (it was false).
+
+  | Before | Now |
+  |---|---|
+  | `ind->registerPreProcessor(std::make_shared<P>(...))`, `ind->registerPostProcessor(...)`: individuals given one object called it from several threads at once | `std::make_unique<P>(...)`: each individual owns its processor; several of them get `p.clone()` each |
+  | `std::dynamic_pointer_cast<P>(ind->postProcessor())` | `dynamic_cast<const P *>(ind->postProcessor())`; also `preProcessor()` / `postProcessor()` of `GGenomeFactory` |
+  | an algorithm of your own that overrides `std::shared_ptr<GPersonalityTraits> getPersonalityTraits_()`; one that returned a member gave all individuals the same traits, and every one of them counted as a parent | `std::unique_ptr<GPersonalityTraits> getPersonalityTraits_()`, a new object at each call; `setPersonality(std::unique_ptr<...>)` |
+  | `GStreamOptions{.sinks = {std::make_shared<S>(), std::make_shared<U>()}}`; also the sinks of `GRecordLogTarget` and `GMonitorStream::declare()` | `.sinks = Record::sinkList(std::make_unique<S>(), std::make_unique<U>())`: a stream owns its sinks (one given to two streams was written from two threads at once) |
+  | `recorder().addSink(name, std::make_shared<S>())` | `recorder().addSink(name, std::make_unique<S>())` |
+  | `factory.registerMonitor(std::shared_ptr<GMonitorBase>)` of an algorithm factory: every algorithm got this object, but an algorithm with a settings file of its own (`-a "ea(settings=x.json)"`) a copy, so that yours saw nothing of the run | `factory.registerMonitor(const GMonitorBase &)`: every algorithm gets a clone. To read a monitor after the run, register it with GOptimizer or with the algorithm |
+  | `GBatchConsumerT<Item, double>(std::make_shared<Marshaller>(), ...)` | `GBatchConsumerT<Item, double>(std::make_unique<Marshaller>(), ...)`: a consumer owns its marshaller |
+  | `GNetworkData::addTrainingSet(std::shared_ptr<TrainingSet>, pos)` | `addTrainingSet(std::unique_ptr<TrainingSet>, pos)` |
+  | `GNetworkData::trainingSet(pos)` returned `std::optional<std::shared_ptr<TrainingSet>>`, empty past the end | `const TrainingSet *`, `nullptr` for a slot nobody filled; `nTrainingSets()` is their number, a position past it is refused |
+  | `GParentChildAlgorithm::parentIndividual<T>(i)` (it did not compile when called) | `individualAs<T>(i)` with `i < nParents()`: the parents are the first individuals |
+  | `attachViewTo(std::vector<std::shared_ptr<D>> &)`, `filteredView<D>()` with `std::shared_ptr<D>` elements; for a container that owns by `std::unique_ptr` they owned nothing and dangled once it was gone | `attachViewTo(std::vector<D *> &)`, `filteredView<D>()` with `D *` elements (`const D *` for a const container); the container keeps the elements, whichever storage it has |
+  | `Gem::Common::nonOwningShared(p)` | gone: pass `*p` or `p.get()` to a function that only looks at the object |
+  | `sharedPtrToString(ptr, mode)`, `sharedPtrFromString<T>(text, mode)` returning a `std::shared_ptr<T>` | `objectToString(object, mode)`, `objectFromString<T>(text, mode)` returning a `std::unique_ptr<T>`; the text is the same |
+  | `a.load(ptr)` with a `std::shared_ptr` or `std::unique_ptr` | `a.load(*ptr)` |
+  | the containers' `count(ptr)`, `find(ptr)` with a `std::shared_ptr` | `count(object)`, `find(object)` |
+  | the containers' `clone_at(i)` returning a `std::shared_ptr` | returns a `std::unique_ptr` |
+  | `push_back(ptr)` of a container that owns by `std::unique_ptr`, with a `std::shared_ptr` (it stored a clone) | `push_back(ptr->clone())` |
+  | `go.push_back(std::make_shared<P>())` | `go.push_back(std::make_unique<P>())`; an individual you keep: `go.push_back(p->clone())`. The run worked on copies before as well, so your object never held a result |
+  | a provider's `std::shared_ptr<T> provide()`, an algorithm factory's `provide()`, `provideFrom()`, `provideWith()` | `std::unique_ptr<T>`, a new object at every call |
+  | a factory's `std::shared_ptr<GFactoryT<T>> clone()`, `load(std::shared_ptr<GFactoryT<T>>)` | `std::unique_ptr<GFactoryT<T>> clone()`, `load(const GFactoryT<T> &)` |
+  | `std::shared_ptr` from `readIndividualFile()`, `individualFromText()`, `crossOverWith()`, `GFunctionIndividual::buildConfigured()`, `GDelayIndividual::create()`, the `create...NetworkData()` of the neural network and `GNetworkData::clone()` | `std::unique_ptr`; `std::shared_ptr<T> p = f()` still compiles |
+  | `go.contentCreator()`, an algorithm's `adaptionConfig()` returning a `std::shared_ptr` | a plain pointer, `nullptr` if there is none; the configuration of a run is replaced when the next one starts |
+  | `GParserBuilder::file_at<T>(name)`, `GSwarmAlgorithmPersonalityTraits::personalBest()` returning a `std::shared_ptr` | a plain pointer, to look at |
+  | `combineConstraints(std::span<const std::shared_ptr<GConstraint>>, ...)` | `combineConstraints(std::span<const std::unique_ptr<GConstraint>>, ...)` |
+  | `checkIndividual<T>({.make_individual = f})`, `checkBatchParity<T>()`: `f` returns a `std::shared_ptr<T>`; a specialization of `makeTestObject<T>()` does too | `std::unique_ptr<T>` |
+  | `GThreadGroup::create_thread()` returning a `std::shared_ptr<std::jthread>`, `add_thread(std::shared_ptr<std::jthread>)` | `create_thread()` returns a `std::jthread &` that the group owns; `add_thread(std::move(thread))`, which stays yours if the call throws. `join_all()` is called by one thread at a time; the text promised any thread before, but two calls at once joined a thread twice |
+  | in an algorithm of your own: `makePersonalityTraits()`, `GAuxiliaryStore::personalityRef()`, `global_best_ptr_` and `neighborhood_bests_cnt_` of `GSwarmAlgorithm` with a `std::shared_ptr` | with a `std::unique_ptr` |
+  | `adaption_config_` of `GParentChildAlgorithm`, a `std::shared_ptr<GAdaptionConfig>` | a `std::optional<GAdaptionConfig>` |
+  | `ind.policy()` returning a `std::shared_ptr<GProblemPolicy>`; `b.setPolicy(a.policy())` to share the rules | a `std::shared_ptr<const GProblemPolicy>`, to look at: the rules are changed through an individual, `ind.settings()` and `ind.addConstraint()`, before a run; `b.sharePolicyOf(a)` |
 - **First contact: a problem's name is written once** (source-breaking where a name below is gone):
 
   | Before | Now |
@@ -2435,7 +2608,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `GNeuralNetworkIndividual::outputPlot()` return a `Gem::Dietrich::GDataLog`;
   `GNetworkData::toROOT()` and `GNeuralNetworkIndividual::writeVisualizationFile()` were removed
   (*migration:* `trainingDataPlot().writeToFile(path, backend)`). `createNetworkData()` takes the
-  backend of the figure it writes (default ROOT).
+  backend of the figure it writes (default ROOT). The header `writeTrainedNetwork()` writes holds
+  the weights exactly (they had six digits), so it computes the outputs of the trained network.
 
 ## 8. Checkpointing
 
@@ -2481,7 +2655,14 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   short is not scored. The in-process umbrella's sub-EA stops
   as its own configuration file says; the key `iteration_threshold` of
   `GMetaOptimizerIndividual.json` (and `setIterationThreshold()` / `getIterationThreshold()`) is
-  removed: the length of a sub-run is the sub-EA's `max_iterations` alone.
+  removed: the length of a sub-run is the sub-EA's `max_iterations` alone. The solver calls of a sub-run
+  are those it made (behaviour change): the number was computed with one iteration too many, which made
+  configurations with many children look dearer than they are. The target `MIN_SOLVER_CALLS` is the number of
+  solver calls per success (behaviour change): the calls of all sub-runs divided by the number of those that
+  reached `fitness_target`, and the worst value if none did. It was the mean of the calls, which made a
+  configuration that fails early the best. `MC_MIN_SOLVER_BEST_FITNESS` takes both means over the sub-runs
+  that did not end early. The best fitness of a sub-individual that is maximized enters negated: the search
+  went for the worst one.
 - **The meta-optimizer's process mode**: `GMetaOptimizerProgramIndividual` (object library of the
   same name; example meta-optimizer with `--tune_program`) runs a finished program per
   sub-optimization with configuration files generated from a tuning description, and reads the
@@ -2609,6 +2790,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `GAdaptorPropertyMonitor` "adaptor_properties", `GProcessingTimesMonitor` "processing_times",
   `GMetaOptimizationMonitor` "meta_optimization"; `setStreamName()` changes it. `GStandardMonitor` writes
   its summary through the logger, as before, and is registered only when a program registers it.
+- **A plot leaves out the points and markers that hold NaN or infinity**, with a warning: such a
+  value made a ROOT macro or a Python script fail. The data exports (CSV, NPZ) keep every row.
 - **`record_best_fitness` in `GOptimizer.json`** (default `false`) registers a `GFitnessMonitor`
   in every Geneva program, which then writes `records/best_fitness.csv` without code of its own.
 - **`GIterationResultsFileLogger` is gone**; it recorded a part of what `GAllSolutionsMonitor`
@@ -2659,6 +2842,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   field that is no value of its column's type is left out. `asNumber(GValue)` gives a value as a
   number: a bool as 1 or 0, a text as 0, a time stamp as the seconds since the epoch. The plot
   sink reads the earlier rows of a resumed stream through both. `readRows()` stays.
+  `readCsvRow(std::istream &)` reads a CSV text row by row, by the same rules: a row ends with a line
+  feed or with CR LF, and a last row without its line break is taken as cut and not returned.
+- **The meta-optimizer's process mode reads the recorded best fitness as the recorder wrote it**, through
+  `readCsvRow()`: also with a decimal comma in the program's locale, for a value close to 0 such as
+  1e-310 (its evaluation failed) and with a comma in a quoted text. A last row cut before its line
+  break no longer counts, and a field that is no number is refused with the file's name.
 - **A refused setting names its key, its value and its rule.** The `check()` of every algorithm's
   settings and of the genome's settings says `<key> is <value>; it must be <rule>` (`n_ants is 0;
   it must be at least 1`, `neighborhoods.count is 0; ...`); the messages that named an internal word

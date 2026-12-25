@@ -169,12 +169,12 @@ GNetworkData::GNetworkData(const std::string &network_data_file) {
  * @param cp The source object
  * @return The deep copy of cp's training-set slots
  */
-std::vector<std::shared_ptr<TrainingSet>>
+std::vector<std::unique_ptr<TrainingSet>>
 GNetworkData::deepCopyOfTrainingSets(const GNetworkData &cp) {
-    std::vector<std::shared_ptr<TrainingSet>> copy;
+    std::vector<std::unique_ptr<TrainingSet>> copy;
     copy.reserve(cp.data_.size());
     for(const auto &t_s : cp.data_) {
-        copy.push_back(t_s ? std::make_shared<TrainingSet>(*t_s) : std::shared_ptr<TrainingSet>{});
+        copy.push_back(t_s ? std::make_unique<TrainingSet>(*t_s) : nullptr);
     }
     return copy;
 }
@@ -291,13 +291,12 @@ void GNetworkData::loadFromDisk(const std::string &network_data_file) {
 
 /******************************************************************************/
 /**
- * @brief Adds a new training set to the collection. Note that the training set isn't
- * cloned, simply a copy of the smart pointer is stored in the internal array.
+ * @brief Adds a new training set to the collection, which owns it from then on.
  *
- * @param t_s A std::shared_ptr<trainingSet> object, pointing to the training set to store (shared, not cloned)
+ * @param t_s The training set to store
  * @param pos The position in the internal array in which the data set should be stored (must be < array size)
  */
-void GNetworkData::addTrainingSet(std::shared_ptr<TrainingSet> t_s, const std::size_t &pos) {
+void GNetworkData::addTrainingSet(std::unique_ptr<TrainingSet> t_s, const std::size_t &pos) {
     if(pos >= data_.size()) {
         throw Gem::Common::GException(
             Gem::Common::GErrorStreamer()
@@ -309,18 +308,33 @@ void GNetworkData::addTrainingSet(std::shared_ptr<TrainingSet> t_s, const std::s
 
 /******************************************************************************/
 /**
- * @brief Retrieves a training set at a given position. If the position exceeds the size of the array,
- * a std::nullopt is returned which evaluates to "false".
+ * @brief The training set at a given position. This object owns it: the pointer is valid until the
+ * training sets change.
  *
- * @param pos The position from which an item should be retrieved
- * @return The training set at the requested position, or std::nullopt if pos is out of range
+ * @param pos The position (less than nTrainingSets())
+ * @return The training set, or nullptr if nobody filled that slot
+ * @throws GException if pos is not less than nTrainingSets()
  */
-std::optional<std::shared_ptr<TrainingSet>>
-GNetworkData::trainingSet(const std::size_t &pos) const {
-    if(pos >= data_.size()) {
-        return std::nullopt;
-    }
-    return data_[pos];
+const TrainingSet *GNetworkData::trainingSet(const std::size_t &pos) const {
+    Gem::Common::checkThat(
+        pos < data_.size(),
+        "position ",
+        pos,
+        " >= number of training sets ",
+        data_.size()
+    );
+    return data_[pos].get();
+}
+
+/******************************************************************************/
+/**
+ * @brief The number of training-set slots, given to the constructor or read from the file; a slot
+ * nobody filled counts as well.
+ *
+ * @return The number of slots
+ */
+std::size_t GNetworkData::nTrainingSets() const noexcept {
+    return data_.size();
 }
 
 /******************************************************************************/
@@ -447,10 +461,10 @@ std::string GNetworkData::getNetworkGeometryString() const {
 /**
  * @brief Creates a deep clone of this object
  *
- * @return A std::shared_ptr to a newly allocated deep copy of this GNetworkData object
+ * @return A deep copy of this GNetworkData object
  */
-std::shared_ptr<GNetworkData> GNetworkData::clone() const {
-    return std::make_shared<GNetworkData>(*this);
+std::unique_ptr<GNetworkData> GNetworkData::clone() const {
+    return std::make_unique<GNetworkData>(*this);
 }
 
 /******************************************************************************/
@@ -666,10 +680,11 @@ void GNeuralNetworkIndividual::writeTrainedNetwork(const std::string &header_fil
     header << "      const std::size_t n_weights = " << n_weights << ";" << '\n'
            << "      const double weights[n_weights] = {" << '\n';
 
-    // The weights of all layers, one layer after the other (weight_offset above)
+    // The weights of all layers, one layer after the other (weight_offset above), each as the shortest
+    // text that reads back as the same number: the header computes what the trained network does
     auto const layers = this->layerWeights();
     header << (layers | std::views::join |
-               std::views::transform([](double w) { return std::format("        {:g}", w); }) |
+               std::views::transform([](double w) { return std::format("        {}", w); }) |
                std::views::join_with(std::string_view{",\n"}) | std::ranges::to<std::string>())
            << '\n';
 
@@ -808,18 +823,17 @@ std::vector<double> GNeuralNetworkIndividual::evaluate() const {
     auto const layers = this->layerWeights();
 
     // Now loop over all data sets
-    std::size_t current_pos = 0;
-    std::optional<std::shared_ptr<TrainingSet>> o;
-    while((o = n_d_->trainingSet(current_pos++))) {
-        if(not *o) { // a slot nobody filled
+    const GNetworkData &n_d = *n_d_;
+    for(std::size_t pos = 0; pos < n_d.nTrainingSets(); ++pos) {
+        const TrainingSet *const t_s = n_d.trainingSet(pos);
+        if(t_s == nullptr) { // a slot nobody filled
             continue;
         }
-        const TrainingSet &t_s = **o;
 
         // Calculate the error made and add it to the result
-        const std::vector<double> outputs = this->networkOutput(layers, t_s.input);
+        const std::vector<double> outputs = this->networkOutput(layers, t_s->input);
         for(std::size_t node_counter = 0; node_counter < outputs.size(); node_counter++) {
-            result += Gem::Common::gsquared(outputs[node_counter] - t_s.output[node_counter]);
+            result += Gem::Common::gsquared(outputs[node_counter] - t_s->output[node_counter]);
         }
     }
 

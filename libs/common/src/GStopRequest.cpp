@@ -118,7 +118,7 @@ void startStopSignalWaiter() {
         // waits for it at the end of the process
         // NOLINTNEXTLINE(cppcoreguidelines-owning-memory,readability-identifier-naming)
         static auto *const waiter = new Concurrency::GThreadGroup();
-        signal_waiter.store(waiter->create_thread(waitForStopSignals)->native_handle());
+        signal_waiter.store(waiter->create_thread(waitForStopSignals).native_handle());
     }
     catch(...) {
         ::pthread_sigmask(SIG_SETMASK, &previous, nullptr);

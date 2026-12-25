@@ -58,6 +58,8 @@
 #include <utility>
 #include <vector>
 
+#include "common/GCommonMathHelperFunctionsT.hpp"
+#include "common/GStopwatch.hpp"
 #include "courtier/GLauncherT.hpp"
 #include "courtier/consumers/GStdThreadConsumerConfig.hpp"
 #include "geneva/GGenevaInitializer.hpp"
@@ -94,9 +96,9 @@ public:
 protected:
     /** The EA's update of the global archive, timed */
     void updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override {
-        auto const start = std::chrono::steady_clock::now();
+        Gem::Common::GStopwatch const stopwatch;
         OA::GEvolutionaryAlgorithm::updateGlobalBestsPQ_(best_individuals);
-        update_time_ += std::chrono::steady_clock::now() - start;
+        update_time_ += stopwatch.elapsed();
         ++n_updates_;
     }
 
@@ -158,7 +160,7 @@ struct RunResult {
 /** One run of the EA on a problem, with the archive trimmed as given */
 RunResult runOnce(Problem const &p, Trim const &t, std::size_t archive_size) {
     GParetoBenchmarkIndividual const src(p.problem, p.n_parameters, p.n_criteria);
-    auto const ea = std::make_shared<GTimedArchiveEA>();
+    auto const ea = std::make_unique<GTimedArchiveEA>();
     ea->settings().population_size = 150;
     ea->settings().n_parents = 50;
     ea->settings().max_iterations = p.iterations;
@@ -199,16 +201,7 @@ struct Stats {
 };
 
 Stats statsOf(std::vector<double> const &v) {
-    double sum = 0.;
-    for(double const x : v) {
-        sum += x;
-    }
-    double const mean = sum / static_cast<double>(v.size());
-    double sq = 0.;
-    for(double const x : v) {
-        sq += (x - mean) * (x - mean);
-    }
-    double const sd = v.size() > 1 ? std::sqrt(sq / static_cast<double>(v.size() - 1)) : 0.;
+    auto const [mean, sd] = Gem::Common::standardDeviation(v);
     auto const [lo, hi] = std::ranges::minmax(v);
     return {.mean = mean, .sd = sd, .min = lo, .max = hi};
 }

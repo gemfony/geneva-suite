@@ -43,7 +43,6 @@
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
-#include <iterator>
 #include <memory>
 #include <optional>
 #include <span>
@@ -56,6 +55,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include "common/GCommonHelperFunctions.hpp"
 #include "common/GJsonIO.hpp"
 #include "common/testing/GScratchDirectory.hpp"
 #include "courtier/GProcessable.hpp"
@@ -463,8 +463,8 @@ TEST_CASE(
 
     // Still here: the failure was reported, in the error log of the working directory
     CHECK(Fs::exists(marker));
-    std::ifstream log(scratch.path() / "GEM-EXCEPTION.log");
-    std::string const text{std::istreambuf_iterator<char>(log), std::istreambuf_iterator<char>()};
+    std::string const text =
+        Gem::Common::loadTextDataFromFile(scratch.path() / "GEM-EXCEPTION.log");
     CHECK_THAT(text, ContainsSubstring("--finalize"));
 }
 
@@ -605,12 +605,7 @@ TEST_CASE(
         }
 
         // The parameter document is that of a batch of one: the run id and the candidate's values
-        std::ifstream params_in(runs.front() / "params.json");
-        std::string const params_text(
-            (std::istreambuf_iterator<char>(params_in)),
-            std::istreambuf_iterator<char>()
-        );
-        auto const params = Gem::Common::parseJsonString(params_text, "params.json").as_object();
+        auto const params = Gem::Common::parseJsonFile(runs.front() / "params.json").as_object();
         CHECK(params.at("run_id").as_string() == "run-7");
         CHECK(params.at("n_individuals").to_number<std::size_t>() == 1);
         auto const &vars = params.at("individuals").as_array().at(0).at("vars").as_array();

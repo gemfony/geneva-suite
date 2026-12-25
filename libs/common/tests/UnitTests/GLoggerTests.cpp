@@ -44,17 +44,15 @@
 #include <fstream>
 #include <ios>
 #include <iostream>
-#include <iterator>
 #include <memory>
 #include <mutex>
 #include <set>
-#include <sstream>
-#include <streambuf>
 #include <string>
 #include <thread>
 #include <utility>
 #include <vector>
 
+#include "common/GCommonHelperFunctions.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
 #include "common/GRecordLogTarget.hpp"
@@ -62,6 +60,7 @@
 #include "common/record/GRecorder.hpp"
 #include "common/record/GTextSink.hpp"
 #include "common/testing/GCapturedLog.hpp"
+#include "common/testing/GCapturedStream.hpp"
 #include "common/testing/GRecordScratch.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "common/testing/GTestSupport.hpp"
@@ -74,6 +73,7 @@ using namespace Gem::Common;
 namespace {
 
 using Gem::Common::Testing::GCapturedLog;
+using Gem::Common::Testing::GCapturedStream;
 using Gem::Common::Testing::GRecordScratch;
 using Gem::Common::Testing::scratchPath;
 } // namespace
@@ -164,17 +164,19 @@ TEST_CASE(
     "GConsoleLogger: log() writes to std::clog and names the source of a message that has one",
     "[common][logger]"
 ) {
-    std::ostringstream const captured;
-    std::streambuf *const old_buffer = std::clog.rdbuf(captured.rdbuf());
-    GConsoleLogger const l;
-    l.log("hello\n", LogType::LOGGING, "");
-    l.log("with source\n", LogType::WARNING, "source-x");
-    std::clog.rdbuf(old_buffer);
+    std::string text;
+    {
+        GCapturedStream const captured(std::clog);
+        GConsoleLogger const l;
+        l.log("hello\n", LogType::LOGGING, "");
+        l.log("with source\n", LogType::WARNING, "source-x");
+        text = captured.text();
+    }
 
-    CHECK(captured.str().contains("hello\n"));
-    CHECK_FALSE(captured.str().contains("source \"\""));
-    CHECK(captured.str().contains("\"source-x\""));
-    CHECK(captured.str().contains("with source\n"));
+    CHECK(text.contains("hello\n"));
+    CHECK_FALSE(text.contains("source \"\""));
+    CHECK(text.contains("\"source-x\""));
+    CHECK(text.contains("with source\n"));
 }
 
 // ---------------------------------------------------------------------------
@@ -283,17 +285,19 @@ TEST_CASE(
     "GLogStreamer << GEM_STDOUT and GEM_STDERR write the message to their stream",
     "[common][logger][manipulator]"
 ) {
-    std::ostringstream const out;
-    std::ostringstream const err;
-    std::streambuf *const old_out = std::cout.rdbuf(out.rdbuf());
-    std::streambuf *const old_err = std::cerr.rdbuf(err.rdbuf());
-    GEM_LOGGER << "to stdout " << 42 << '\n' << GEM_STDOUT;
-    GEM_LOGGER << "to stderr " << 43 << '\n' << GEM_STDERR;
-    std::cout.rdbuf(old_out);
-    std::cerr.rdbuf(old_err);
+    std::string out;
+    std::string err;
+    {
+        GCapturedStream const captured_out(std::cout);
+        GCapturedStream const captured_err(std::cerr);
+        GEM_LOGGER << "to stdout " << 42 << '\n' << GEM_STDOUT;
+        GEM_LOGGER << "to stderr " << 43 << '\n' << GEM_STDERR;
+        out = captured_out.text();
+        err = captured_err.text();
+    }
 
-    CHECK(out.str() == "to stdout 42\n");
-    CHECK(err.str() == "to stderr 43\n");
+    CHECK(out == "to stdout 42\n");
+    CHECK(err == "to stderr 43\n");
 }
 
 TEST_CASE(
@@ -305,8 +309,7 @@ TEST_CASE(
     CHECK_NOTHROW(GEM_LOGGER.toFile(path) << "one-time-payload" << '\n' << GEM_FILE);
     REQUIRE(std::filesystem::exists(path));
 
-    std::ifstream ifs(path);
-    std::string const content{std::istreambuf_iterator<char>(ifs), {}};
+    std::string const content = loadTextDataFromFile(path);
     CHECK(content.contains("one-time-payload"));
 
     std::filesystem::remove(path);
@@ -337,29 +340,6 @@ TEST_CASE(
 
 namespace {
 
-// Redirects std::cerr into a string for the life of the object
-class GCerrCapture {
-public:
-    GCerrCapture()
-      : old_(std::cerr.rdbuf(buffer_.rdbuf())) {
-    }
-    ~GCerrCapture() {
-        std::cerr.rdbuf(old_);
-    }
-    GCerrCapture(GCerrCapture const &) = delete;
-    GCerrCapture &operator=(GCerrCapture const &) = delete;
-    GCerrCapture(GCerrCapture &&) = delete;
-    GCerrCapture &operator=(GCerrCapture &&) = delete;
-
-    [[nodiscard]] std::string text() const {
-        return buffer_.str();
-    }
-
-private:
-    std::ostringstream buffer_;
-    std::streambuf *old_;
-};
-
 // A target that logs again through GEM_LOGGER from inside log(), with the given manipulator
 class GReenteringTarget : public GBaseLogTarget {
 public:
@@ -383,7 +363,7 @@ void checkReentry(LogType inner) {
     GEM_LOGGER.addLogTarget(target);
     std::string err;
     {
-        GCerrCapture const capture;
+        GCapturedStream const capture(std::cerr);
         GEM_LOGGER << "outer message" << '\n' << GEM_LOGGING;
         GEM_LOGGER.withSource("src") << "outer with source" << '\n' << GEM_WARNING;
         err = capture.text();
@@ -481,8 +461,7 @@ TEST_CASE("GLogger: withSource() and toFile() take a string literal", "[common][
     auto const path = scratchPath("literal_file.log");
     // A character pointer, the type a literal decays to (a literal would write to the working directory)
     GEM_LOGGER.toFile(path.c_str()) << "to the file" << '\n' << GEM_FILE;
-    std::ifstream ifs(path);
-    std::string const content{std::istreambuf_iterator<char>(ifs), {}};
+    std::string const content = loadTextDataFromFile(path);
     CHECK(content.contains("to the file"));
     std::filesystem::remove(path);
 }
@@ -548,8 +527,7 @@ namespace {
 
 // The records of a CSV file, each a list of its fields; a quoted field may hold line breaks
 std::vector<std::vector<std::string>> csvRecords(std::filesystem::path const &file) {
-    std::ifstream in(file);
-    std::string const text{std::istreambuf_iterator<char>(in), {}};
+    std::string const text = loadTextDataFromFile(file);
     std::vector<std::vector<std::string>> records;
     std::vector<std::string> fields(1);
     bool quoted = false;
@@ -582,7 +560,7 @@ TEST_CASE(
     "[common][logger][record]"
 ) {
     GRecordScratch const dir("gem_test_scratch", "severity");
-    Record::recorder().addSink("log", std::make_shared<Record::GJsonLinesSink>());
+    Record::recorder().addSink("log", std::make_unique<Record::GJsonLinesSink>());
     GEM_LOGGER.addLogTarget(std::make_shared<GRecordLogTarget>());
     GEM_LOGGER << "plain message" << '\n' << GEM_LOGGING;
     GEM_LOGGER.withSource("modA") << "careful" << '\n' << GEM_WARNING;
@@ -667,7 +645,7 @@ TEST_CASE(
     GEM_LOGGER.addLogTarget(std::make_shared<GRecordLogTarget>());
     std::string err;
     {
-        GCerrCapture const capture;
+        GCapturedStream const capture(std::cerr);
         GEM_LOGGER << "the first message" << '\n'
                    << GEM_LOGGING; // the sink backs up log.csv and warns
         err = capture.text();
@@ -690,7 +668,7 @@ TEST_CASE(
     Record::recorder().closeAll();
     std::string err;
     {
-        GCerrCapture const capture;
+        GCapturedStream const capture(std::cerr);
         CHECK_NOTHROW(GEM_LOGGER << "after the close" << '\n' << GEM_LOGGING);
         err = capture.text();
     }
@@ -710,7 +688,7 @@ TEST_CASE(
     GEM_LOGGER.addLogTarget(
         std::make_shared<GRecordLogTarget>(
             "plain",
-            std::vector<std::shared_ptr<Record::GSink>>{std::make_shared<Record::GTextSink>()}
+            Record::sinkList(std::make_unique<Record::GTextSink>())
         )
     );
     GEM_LOGGER << "first message" << '\n' << GEM_LOGGING;
@@ -719,11 +697,7 @@ TEST_CASE(
     GEM_LOGGER << "careful" << '\n' << GEM_WARNING;
     GEM_LOGGER.resetLogTargets();
 
-    std::ifstream in(dir / "plain.log");
-    std::vector<std::string> lines;
-    for(std::string line; std::getline(in, line);) {
-        lines.push_back(line);
-    }
+    std::vector<std::string> const lines = Gem::Common::Testing::linesOf(dir / "plain.log");
     REQUIRE(lines.size() > 4);
     // "2026-11-22T14:56:03Z LOGGING first message": the time to the second, in UTC
     REQUIRE(lines[0].size() > 21);
@@ -801,16 +775,18 @@ TEST_CASE(
 }
 
 TEST_CASE("GLogger::toStdOut / toStdErr write the message unchanged", "[common][logger]") {
-    std::ostringstream const out;
-    std::ostringstream const err;
-    std::streambuf *const old_out = std::cout.rdbuf(out.rdbuf());
-    std::streambuf *const old_err = std::cerr.rdbuf(err.rdbuf());
-    GLogger g;
-    g.toStdOut("to standard output\n");
-    g.toStdErr("to standard error\n");
-    std::cout.rdbuf(old_out);
-    std::cerr.rdbuf(old_err);
+    std::string out;
+    std::string err;
+    {
+        GCapturedStream const captured_out(std::cout);
+        GCapturedStream const captured_err(std::cerr);
+        GLogger g;
+        g.toStdOut("to standard output\n");
+        g.toStdErr("to standard error\n");
+        out = captured_out.text();
+        err = captured_err.text();
+    }
 
-    CHECK(out.str() == "to standard output\n");
-    CHECK(err.str() == "to standard error\n");
+    CHECK(out == "to standard output\n");
+    CHECK(err == "to standard error\n");
 }

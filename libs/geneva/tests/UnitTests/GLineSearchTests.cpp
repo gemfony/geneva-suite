@@ -47,7 +47,10 @@
 
 #include "geneva/oa/GLineSearch.hpp"
 
+#include "GBatchOf.hpp"
+
 using namespace Gem::Geneva::OptimizationAlgorithms;
+using Gem::Tests::batchOf;
 
 namespace {
 
@@ -65,14 +68,6 @@ double rosenbrock(std::vector<double> const &x) {
     const double a = 1. - x[0];
     const double b = x[1] - x[0] * x[0];
     return a * a + 100. * b * b;
-}
-
-/** @brief A batch evaluator over @p f: the values of a list of points. */
-template <typename F>
-GLineSearch::eval_fn_t batchOf(F f) {
-    return [f](std::vector<std::vector<double>> const &points) {
-        return points | std::views::transform(f) | std::ranges::to<std::vector<double>>();
-    };
 }
 
 } /* anonymous namespace */

@@ -36,7 +36,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <exception>
 #include <limits>
 #include <numeric>
 #include <span>
@@ -220,33 +219,21 @@ public:
             return;
         }
 
-        // Part k gathers the items [k * n_items / n_parts, (k + 1) * n_items / n_parts). Each part
-        // records its exception in its own slot, so none is lost and the join never hangs.
+        // Part k gathers the items [k * n_items / n_parts, (k + 1) * n_items / n_parts).
         std::vector<std::size_t> parts(n_parts);
         std::ranges::iota(parts, std::size_t{0});
-        std::vector<std::exception_ptr> failures(n_parts);
-        gather_pool_.blocking_for_each(
+        gather_pool_.for_each_or_rethrow(
             std::span<const std::size_t>(parts),
             [&](const std::size_t k) {
-                try {
-                    packItems_(
-                        items,
-                        k * n_items / n_parts,
-                        (k + 1) * n_items / n_parts,
-                        dim,
-                        parameters.data()
-                    );
-                }
-                catch(...) {
-                    failures[k] = std::current_exception();
-                }
+                packItems_(
+                    items,
+                    k * n_items / n_parts,
+                    (k + 1) * n_items / n_parts,
+                    dim,
+                    parameters.data()
+                );
             }
         );
-        for(const std::exception_ptr &failure : failures) {
-            if(failure) {
-                std::rethrow_exception(failure);
-            }
-        }
     }
 
     /***************************************************************************/

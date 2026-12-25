@@ -180,7 +180,7 @@ int main() {
     errors->settings().result_file.reset(); // the figure is the output here
 
     GOptimizer go;
-    go.push_back(std::make_shared<GDecayFit2D>());
+    go.push_back(std::make_unique<GDecayFit2D>());
     go.addAlgorithm(cgd);
     go.addAlgorithm(errors);
     go.optimize();

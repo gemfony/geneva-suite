@@ -30,6 +30,7 @@
 #pragma once
 
 // Global checks, defines and includes needed for all of Geneva
+#include "common/GCommonMathHelperFunctionsT.hpp" // evenlySpacedAt()
 #include "common/GGlobalDefines.hpp"
 #include "geneva/GNamespaceAliases.hpp"
 
@@ -88,8 +89,9 @@ constexpr auto gem_enum_names(ScanMode) {
 /******************************************************************************/
 /**
  * @brief One parameter a run of a parameter scan scans: its specification, how its values are
- * chosen, and the position its traversal has reached. A grid scan holds the grid's values; the modes
- * that draw their values draw spec.n_steps of them.
+ * chosen, and the position its traversal has reached. A grid scan computes the grid's value from the
+ * position, so that a grid of any size takes no memory; the modes that draw their values draw
+ * spec.n_steps of them.
  *
  * @tparam T The parameter type (bool, std::int32_t, float, double)
  */
@@ -101,16 +103,15 @@ struct ScanAxis {
     T centre = T(0);                  ///< Mode AROUND_START: the value the draws scatter around
     /// Mode AROUND_START: the standard deviation (numeric types) or the flip probability (bool)
     double spread = 0.;
-    std::vector<T> grid;  ///< Mode GRID: the values, in the order of the traversal
     std::size_t step = 0; ///< The position the traversal has reached
 
     /**
-     * @brief The number of positions of the traversal: the size of the grid, or the number of draws
+     * @brief The number of positions of the traversal: the values of the grid, or the number of draws
      * (a boolean grid has two positions whatever its step count says)
      * @return The number of positions before the traversal wraps
      */
     [[nodiscard]] std::size_t nPositions() const {
-        return ScanMode::GRID == mode ? grid.size() : spec.n_steps;
+        return std::is_same_v<T, bool> and ScanMode::GRID == mode ? 2 : spec.n_steps;
     }
 
     /**
@@ -136,7 +137,17 @@ struct ScanAxis {
      */
     [[nodiscard]] T current(Gem::Hap::GRandomBase &gr) const {
         if(ScanMode::GRID == mode) {
-            return grid.at(step);
+            if constexpr(std::is_same_v<T, bool>) {
+                return step != 0;
+            }
+            else {
+                return Gem::Common::evenlySpacedAt(
+                    spec.n_steps,
+                    spec.lower_boundary,
+                    spec.upper_boundary,
+                    step
+                );
+            }
         }
         if constexpr(std::is_same_v<T, bool>) {
             const double p = ScanMode::AROUND_START == mode ? spread : 0.5;
@@ -186,7 +197,6 @@ struct ScanAxis {
         archiveNamed(ar, "mode", mode);
         archiveNamed(ar, "centre", centre);
         archiveNamed(ar, "spread", spread);
-        archiveNamed(ar, "grid", grid);
         archiveNamed(ar, "step", step);
     }
 };
@@ -391,6 +401,12 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
  * In simple-scan mode (the specification "s(N)" of the setting parameter_options) the per-parameter specification is ignored: the @e whole
  * individual is randomly (re-)initialized \f$ N \f$ times, sampling the entire active parameter space.
  *
+ * @par A resumed scan
+ * What is scanned belongs to the run: a run resumed from a checkpoint finishes the scan the checkpoint
+ * holds, with its number of points, and one that has ended does nothing. A changed parameter_options takes
+ * effect in the next new run. For more points of a random scan, start another one: they are independent
+ * draws.
+ *
  * @par Scan without a specification
  * With an empty setting parameter_options, every active parameter of the individual is scanned within
  * its declared bounds (floating point \f$ [l_j, u_j) \f$, integer \f$ [l_j, u_j] \f$, boolean both
@@ -512,8 +528,8 @@ protected:
     /** @brief Does some preparatory work before the optimization starts */
     void init() override;
     /**
-     * @brief Builds the run state of a new run: the parameters to be scanned and the count of
-     * random scans
+     * @brief Builds the run state of a new run: the parameters to be scanned, the count of random scans
+     * and the mark of the end
      */
     void initRunState_() override;
 
@@ -586,7 +602,8 @@ private:
         });
     }
 
-    bool cycle_logic_halt_ = false; ///< Whether the scan has visited its last point
+    /// Whether the scan has visited its last point (run state: initRunState_() clears it for a new run)
+    bool cycle_logic_halt_ = false;
     /// transient: the points of this run without a result so far (gaps that a late value may fill)
     std::size_t n_open_gaps_ = 0;
 

@@ -193,7 +193,7 @@ struct GStandardPSO2011Settings : GOptimizationAlgorithmSettings {
  * part of the checkpoint).
  *
  * @par Where Geneva departs from the specification, and why
- * - Particle 0 keeps the registered start individual instead of a random position, so that a user's
+ * - The first particles keep the individuals the run was given instead of a random position, so that a user's
  *   start point is part of the swarm, as in Geneva's other algorithms.
  * - Confinement: the specification puts a particle that left the box on the box's wall and reverses
  *   and halves the velocity component. Geneva's swarm never queries or clamps bounds: a position that
@@ -322,17 +322,20 @@ private:
     ) override;
 
     /**
-     * @brief The evaluations of the next iteration: the whole swarm, each iteration (exact)
-     * @return The population size
+     * @brief The evaluations of the next iteration (exact)
+     * @return The size of the swarm, in the first iteration without the start individuals that arrived
+     * evaluated
      */
-    [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override {
-        return static_cast<std::uint64_t>(this->size());
-    }
+    [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override;
 
     /** @brief Resizes the population to the swarm size, counts the floating point parameters, checks */
     void adjustPopulation_() override;
     /** @brief The nominal size of the population: the swarm size @return It */
     [[nodiscard]] std::size_t configuredPopulationSize_() const override;
+    /** @brief The start individuals a new run uses @return Their number and the key that sets it */
+    [[nodiscard]] GStartIndividualsUsed startIndividualsUsed_() const override {
+        return {.n = settings_.swarm_size, .setting = "swarm_size"};
+    }
 
     /***************************************************************************/
     // Algorithm-internal helpers
@@ -358,7 +361,7 @@ private:
     /// The per-particle velocity vectors
     std::vector<std::vector<double>> velocities_;
     /// The per-particle personal bests, evaluated and without scratch; empty before the first evaluation
-    std::vector<std::shared_ptr<Genome::GGenome>> personal_bests_;
+    std::vector<std::unique_ptr<Genome::GGenome>> personal_bests_;
 
     /// The globally best (minimization) fitness
     double global_best_fitness_ = 0.;

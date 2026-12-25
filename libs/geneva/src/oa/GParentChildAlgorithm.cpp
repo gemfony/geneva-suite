@@ -45,11 +45,12 @@
 #include "geneva/oa/GAdaptionRules.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 #include "geneva/oa/GParentChildPersonalityTraits.hpp"
+#include "geneva/oa/GPopulationTools.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <exception>
 #include <format>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <random>
@@ -61,38 +62,6 @@
 #include <vector>
 
 namespace Gem::Geneva::OptimizationAlgorithms {
-
-namespace {
-/******************************************************************************/
-/**
- * @brief Runs @p per_item over every element of @p items on @p pool and rethrows, after all have
- * finished, the first exception (in the order of the elements) that one of them threw, with its type.
- *
- * @param pool The pool to run on @param items The elements @param per_item The work per element
- */
-template <typename T, typename fn_type>
-void forEachOrRethrow(
-    Gem::Common::Concurrency::GThreadPool &pool,
-    std::span<T> items,
-    const fn_type &per_item
-) {
-    std::vector<std::exception_ptr> failures(items.size());
-    const auto first = items.data();
-    pool.blocking_for_each(items, [&per_item, &failures, first](T &item) {
-        try {
-            per_item(item);
-        }
-        catch(...) {
-            failures[static_cast<std::size_t>(&item - first)] = std::current_exception();
-        }
-    });
-    for(const auto &failure : failures) {
-        if(failure) {
-            std::rethrow_exception(failure);
-        }
-    }
-}
-} // namespace
 
 using Gem::Common::checkThat;
 
@@ -109,6 +78,17 @@ void GParentChildSettings::check() const {
         "amalgamation_probability is ",
         amalgamation_probability,
         "; it must lie in [0, 1]"
+    );
+    // The population grows only up to that size: with a smaller one the growth would not take place
+    checkThat(
+        growth_rate == 0 || max_population_size >= population_size,
+        "growth_rate is ",
+        growth_rate,
+        ", but max_population_size (",
+        max_population_size,
+        ") is below the population size (",
+        population_size,
+        "), so that the population could not grow"
     );
 }
 
@@ -189,7 +169,18 @@ void GParentChildAlgorithm::doRecombine() {
 
 /******************************************************************************/
 /**
- * @brief Draws the origin of every child, on the calling thread, so all random numbers of the
+ * @brief The first child that is made from the parents (see the header)
+ * @return Its position
+ */
+std::size_t GParentChildAlgorithm::firstMadeChild_() const {
+    const std::size_t n_parents = this->settings().n_parents;
+    return this->inFirstIteration() ? std::clamp(this->nGiven_(), n_parents, this->size())
+                                    : n_parents;
+}
+
+/******************************************************************************/
+/**
+ * @brief Draws the origin of every child that is made, on the calling thread, so all random numbers of the
  * recombination come from the algorithm's generator in one place. With the probability
  * @p amalgamation_probability (and more than one parent) a child is a cross-over of the best parent
  * with another parent drawn uniformly; otherwise it is a copy of one parent. Under BY_FITNESS that
@@ -198,7 +189,7 @@ void GParentChildAlgorithm::doRecombine() {
  * uniform there, as it always is under RANDOM.
  *
  * @param amalgamation_probability The probability of a cross-over
- * @return The origin of each child, in the order of the child slots
+ * @return The origin of each child made, in the order of their slots, from firstMadeChild_() on
  */
 std::vector<GParentChildAlgorithm::Origin>
 GParentChildAlgorithm::drawOrigins_(double amalgamation_probability) {
@@ -219,7 +210,7 @@ GParentChildAlgorithm::drawOrigins_(double amalgamation_probability) {
     );
     std::bernoulli_distribution amalgamation_wanted(amalgamation_probability);
 
-    std::vector<Origin> origins(population().size() - n_parents);
+    std::vector<Origin> origins(population().size() - this->firstMadeChild_());
     for(Origin &origin : origins) {
         if(n_parents > 1 && amalgamation_wanted(this->gr_)) {
             origin = {.parent = 0, .combiner = other_parent(this->gr_)};
@@ -240,14 +231,14 @@ GParentChildAlgorithm::drawOrigins_(double amalgamation_probability) {
  * be measured against, so it carries no parent id and the step controllers leave it out. Parents
  * are read only and each child slot is written by exactly one task, so there are no data races.
  *
- * @param origins The origin of each child, in the order of the child slots
+ * @param origins The origin of each child made, in the order of their slots
  */
 void GParentChildAlgorithm::fillChildren_(const std::vector<Origin> &origins) {
-    const std::size_t n_parents = this->settings().n_parents;
-    forEachOrRethrow(*tp_ptr_, std::span<const Origin>(origins), [&](const Origin &origin) {
-        const auto child_idx = n_parents + static_cast<std::size_t>(&origin - origins.data());
+    const std::size_t first = this->firstMadeChild_();
+    tp_ptr_->for_each_or_rethrow(std::span<const Origin>(origins), [&](const Origin &origin) {
+        const auto child_idx = first + static_cast<std::size_t>(&origin - origins.data());
         std::unique_ptr<Genome::GGenome> &child = population()[child_idx];
-        child->load(population()[origin.parent]);
+        child->load(*population()[origin.parent]);
         auto &traits = child->template personalityTraits<GParentChildPersonalityTraits>();
         if(origin.combiner) {
             child->crossOverInPlace(*population()[*origin.combiner]);
@@ -273,7 +264,7 @@ void GParentChildAlgorithm::actOnStalls_() {
         // updateAdaptorsOnStall()), so otherwise-successful adaptor settings are not carried into a stall.
         for(auto it = population().begin() + 1; it != population().begin() + this->nParents();
             ++it) {
-            resetAdaptionState((*it)->scratch(), *adaption_config_);
+            resetAdaptionState((*it)->scratch(), adaption_config_.value());
         }
     }
 }
@@ -292,9 +283,8 @@ void GParentChildAlgorithm::adaptChildren_() {
     // adapt(). The config is read-only here, so the loop stays lock-free. An adaption marks the
     // child due for evaluation; a child no adaption changed (its adaption probability may have
     // reached 0) is a copy of its parent and keeps the parent's result.
-    const auto &cfg = *adaption_config_;
-    forEachOrRethrow(
-        *tp_ptr_,
+    const auto &cfg = adaption_config_.value();
+    tp_ptr_->for_each_or_rethrow(
         std::span(population()).subspan(first, last - first),
         [&cfg](std::unique_ptr<Genome::GGenome> &child) {
             (void)adaptIndividual(*child, child->scratch(), cfg); // the number of adaptions
@@ -304,8 +294,20 @@ void GParentChildAlgorithm::adaptChildren_() {
 
 /******************************************************************************/
 /**
- * @brief Fills the slots without a result unless a parent reported an error, and takes the parent id
- * off the individuals it filled them with (see the header).
+ * @brief Whether a position holds a parent filled in at random (see the header).
+ *
+ * @param position A position in the population
+ * @return true if it does
+ */
+bool GParentChildAlgorithm::isRandomStartParent_(std::size_t position) const {
+    return this->inFirstIteration() && position >= this->nGiven_() && position < this->nParents();
+}
+
+/******************************************************************************/
+/**
+ * @brief Fills the slots without a result unless a given parent reported an error, draws the random
+ * ones that did anew, and takes the parent id off the individuals it filled the slots with (see the
+ * header).
  *
  * @param items The individuals submitted
  * @param outcome The outcome of the submission so far
@@ -317,12 +319,28 @@ void GParentChildAlgorithm::repairSlots_(
     bool more_rounds
 ) {
     const auto open = [&outcome](std::size_t k) { return outcome.slots[k].unresolved(); };
+    const auto failed_parent = [&](std::size_t k) {
+        return open(k) && outcome.slots[k].state == Gem::Courtier::SlotState::ERROR_REPORTED &&
+               items[k]->personalityTraits<GParentChildPersonalityTraits>().isParent();
+    };
+    // Other items than a range of the population hold no start parent
+    const auto *const begin = population().data();
+    const bool of_population =
+        std::greater_equal{}(items.data(), begin) &&
+        std::less_equal{}(items.data() + items.size(), begin + population().size());
+    const auto random_parent = [&](std::size_t k) {
+        return of_population &&
+               this->isRandomStartParent_(static_cast<std::size_t>(items.data() - begin) + k);
+    };
     for(std::size_t k = 0; k < items.size(); ++k) {
-        if(open(k) && outcome.slots[k].state == Gem::Courtier::SlotState::ERROR_REPORTED &&
-           items[k]->personalityTraits<GParentChildPersonalityTraits>().isParent() &&
-           not haltEnds_(outcome)) {
+        if(failed_parent(k) && not random_parent(k) && not haltEnds_(outcome)) {
             return;
         }
+    }
+    if(more_rounds) {
+        redrawSlots_(items, outcome, [&](std::size_t k) {
+            return failed_parent(k) && random_parent(k);
+        });
     }
     GOptimizationAlgorithmBase::repairSlots_(items, outcome, more_rounds);
     for(std::size_t k = 0; k < items.size(); ++k) {
@@ -458,10 +476,10 @@ void GParentChildAlgorithm::recombine() {
 /**
  * @brief Retrieves the adaption range in a given iteration and sorting scheme.
  *
- * @return A tuple holding the half-open [start, end) range of population positions to be adapted (children only)
+ * @return A tuple holding the half-open [start, end) range of population positions to be adapted (the children made from the parents only)
  */
 std::tuple<std::size_t, std::size_t> GParentChildAlgorithm::adaptionRange() const {
-    return std::tuple<std::size_t, std::size_t>{this->settings().n_parents, this->size()};
+    return std::tuple<std::size_t, std::size_t>{this->firstMadeChild_(), this->size()};
 }
 
 /******************************************************************************/
@@ -549,7 +567,7 @@ void GParentChildAlgorithm::initRunState_() {
     GOptimizationAlgorithmBase::initRunState_();
 
     for(auto const &slot : population()) {
-        seedAdaptionState(slot->scratch(), *adaption_config_);
+        seedAdaptionState(slot->scratch(), adaption_config_.value());
     }
 }
 
@@ -564,7 +582,7 @@ void GParentChildAlgorithm::initRunState_() {
  * @param config The adaption configuration (copied)
  */
 void GParentChildAlgorithm::setAdaptionConfig(const GAdaptionConfig &config) {
-    provided_adaption_config_ = std::make_shared<const GAdaptionConfig>(config);
+    provided_adaption_config_ = config;
     adaption_rules_.reset();
 }
 
@@ -596,8 +614,11 @@ void GParentChildAlgorithm::adjustPopulation_() {
         "The population size is 0; it must be set (key population.size)"
     );
 
-    // Fill up with random individuals; more than the population size are cut by the selection
-    if(this->size() < GOptimizationAlgorithmBase::configuredPopulationSize()) {
+    this->leaveOutRepeatedGiven_(this->settings().n_parents);
+
+    // Fill up with random individuals. Of more than fit a new run uses the first ones
+    if(this->size() < GOptimizationAlgorithmBase::configuredPopulationSize() ||
+       not this->resumedFromCheckpoint()) {
         this->resizePopulation_(
             GOptimizationAlgorithmBase::configuredPopulationSize(),
             SlotFill::RANDOM
@@ -620,11 +641,11 @@ void GParentChildAlgorithm::adjustPopulation_() {
         // given object is the user's and may be given to the next algorithm of a chain too. The
         // copy is of the base on purpose: the class has no virtual function besides its
         // destructor, so an algorithm reads nothing a derived class could add.
-        adaption_config_ = std::make_shared<GAdaptionConfig>(*provided_adaption_config_);
+        adaption_config_ = *provided_adaption_config_;
     }
     else if(adaption_rules_) {
-        adaption_config_ = std::make_shared<GAdaptionConfig>(adaption_rules_->resolve(genome));
-        checkActiveGroupsHaveAdaptors(*adaption_config_, algorithmMnemonic());
+        adaption_config_ = adaption_rules_->resolve(genome);
+        checkActiveGroupsHaveAdaptors(adaption_config_.value(), algorithmMnemonic());
         GEM_LOGGER << "Algorithm \"" << algorithmMnemonic()
                    << "\": the adaption configuration comes from the adaption file "
                    << adaption_rules_->file().string() << '\n'
@@ -633,22 +654,23 @@ void GParentChildAlgorithm::adjustPopulation_() {
     else {
         const GaussSettings gauss{};
         const FlipSettings flip{};
-        adaption_config_ =
-            std::make_shared<GAdaptionConfig>(defaultAdaptionConfig(genome, gauss, flip));
+        adaption_config_ = defaultAdaptionConfig(genome, gauss, flip);
         GEM_LOGGER << "Algorithm \"" << algorithmMnemonic()
                    << "\": no adaption configuration was given, so the default is derived from "
                       "the genome: a Gauss adaptor (sigma "
-                   << gauss.sigma << " of the range) on " << adaption_config_->doubleGroups().size()
-                   << " double and " << adaption_config_->floatGroups().size()
+                   << gauss.sigma << " of the range) on "
+                   << adaption_config_.value().doubleGroups().size() << " double and "
+                   << adaption_config_.value().floatGroups().size()
                    << " float groups, an integer Gauss adaptor on "
-                   << adaption_config_->int32Groups().size()
+                   << adaption_config_.value().int32Groups().size()
                    << " int32 groups, a flip adaptor (probability " << flip.adaption_probability
-                   << ") on " << adaption_config_->boolGroups().size() << " bool groups." << '\n'
+                   << ") on " << adaption_config_.value().boolGroups().size() << " bool groups."
+                   << '\n'
                    << "To choose another, give an adaption file, -a \"" << algorithmMnemonic()
                    << "(adaption=<file>)\", or a configuration with setAdaptionConfig()." << '\n'
                    << GEM_LOGGING;
     }
-    adoptAdaptionRates_(*adaption_config_);
+    adoptAdaptionRates_(adaption_config_.value());
 }
 
 /******************************************************************************/
@@ -728,7 +750,8 @@ bool GParentChildAlgorithm::populationGrowthDue_() const {
  * @brief The evaluations the next iteration requests (the look-ahead of the limit on evaluations):
  * the size of its evaluation range -- the whole population in the first iteration of a run, the
  * children and any parent not yet evaluated afterwards -- with the individuals a scheduled
- * population growth adds at the start of the iteration (cycleLogic_()). The count is exact, unless a
+ * population growth adds at the start of the iteration (cycleLogic_()). In the first iteration an
+ * individual that arrived evaluated is not counted. The count is exact, unless a
  * child no adaption changed is not evaluated again (then it is an upper bound).
  *
  * @return The number of evaluations of the next iteration
@@ -739,7 +762,13 @@ std::optional<std::uint64_t> GParentChildAlgorithm::nextIterationEvaluations_() 
         (this->afterFirstIteration() && this->populationGrowthDue_())
             ? this->configuredPopulationSize() + this->settings().growth_rate // grown to this size
             : end;
-    return static_cast<std::uint64_t>(next_end - start);
+    auto const n = static_cast<std::uint64_t>(next_end - start);
+    if(this->afterFirstIteration()) {
+        return n;
+    }
+    // The start parents and the given children keep the result they arrived with
+    std::size_t const n_kept = this->firstMadeChild_();
+    return n - n_kept + countDue(population() | std::views::take(n_kept));
 }
 
 /******************************************************************************/

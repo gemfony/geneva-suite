@@ -52,6 +52,7 @@
 #include "common/GHmsDuration.hpp"
 #include "common/GParserBuilder.hpp"
 #include "weft/GArchive.hpp" // Gem::Weft::makeNvp (serializeSettings())
+#include "weft/GTemplateInstance.hpp"
 
 /******************************************************************************/
 /**
@@ -117,20 +118,6 @@
 namespace Gem::Common {
 
 namespace Detail {
-
-/** @brief Whether T is a std::vector (a JSON array; an option that may be given several times) */
-template <typename T>
-inline constexpr bool is_vector_v = false;
-/** @brief Whether T is a std::vector: it is */
-template <typename T>
-inline constexpr bool is_vector_v<std::vector<T>> = true;
-
-/** @brief Whether T is a std::array (a JSON array of a fixed length) */
-template <typename T>
-inline constexpr bool is_array_v = false;
-/** @brief Whether T is a std::array: it is */
-template <typename T, std::size_t N>
-inline constexpr bool is_array_v<std::array<T, N>> = true;
 
 /**
  * @brief The way of the functions of this header to the work of an entry (setting(),
@@ -290,7 +277,7 @@ private:
         if(former_) {
             gpb.registerFormerKey(*former_, key_);
         }
-        if constexpr(Detail::is_vector_v<value_type>) {
+        if constexpr(Gem::Weft::InstanceOf<value_type, std::vector>) {
             gpb.registerFileParameter<typename value_type::value_type>(
                 key_,
                 member,
@@ -299,7 +286,7 @@ private:
                 comment_
             );
         }
-        else if constexpr(Detail::is_array_v<value_type>) {
+        else if constexpr(Gem::Weft::is_std_array_v<value_type>) {
             gpb.registerFileParameter<
                 typename value_type::value_type,
                 std::tuple_size_v<value_type>>(key_, member, def_val, essential_, comment_);
@@ -326,10 +313,10 @@ private:
                 option.setHidden();
             }
         };
-        if constexpr(Detail::is_optional_v<value_type>) {
+        if constexpr(Gem::Weft::InstanceOf<value_type, std::optional>) {
             hide(gpb.registerCLParameter(name, member, comment_, implicit_.value_or(std::nullopt)));
         }
-        else if constexpr(Detail::is_vector_v<value_type>) {
+        else if constexpr(Gem::Weft::InstanceOf<value_type, std::vector>) {
             hide(gpb.registerCLRepeatableParameter(
                 name,
                 member,
@@ -337,7 +324,7 @@ private:
                 cl_default_.value_or(member)
             ));
         }
-        else if constexpr(Detail::is_array_v<value_type>) {
+        else if constexpr(Gem::Weft::is_std_array_v<value_type>) {
             // Given as a repeated option (--key 1 --key 2 ...), exactly as many values as the array has
             using element_type = value_type::value_type;
             const value_type def_val = cl_default_.value_or(member);
@@ -1220,7 +1207,8 @@ void setSettingValue(settings_type &settings, std::string_view key, double value
                 checkThat(
                     std::trunc(value) == value and
                         value >= static_cast<double>(std::numeric_limits<member_type>::lowest()) and
-                        value <= static_cast<double>(std::numeric_limits<member_type>::max()),
+                        // One above the largest value: that one itself rounds up as a double in 64 bits
+                        value < std::ldexp(1., std::numeric_limits<member_type>::digits),
                     "The setting ",
                     k,
                     " takes a whole number of its range, not ",

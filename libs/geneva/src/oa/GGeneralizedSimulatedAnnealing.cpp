@@ -142,11 +142,12 @@ void GGeneralizedSimulatedAnnealing::resetToOptimizationStart_() {
  * [current | proposal]) and does error checks. Runs at setup, BEFORE setIndividualPersonalities() and
  * init(), so every slot (including the freshly cloned ones) receives a personality.
  *
- * Chain 0's current slot is seeded from the registered start individual; the remaining chains' current
+ * The current slots of the first chains take the individuals the run was given; the other chains' current
  * slots are randomized within the parameter ranges (in initRunState_()). Each proposal slot starts as a
  * clone of its chain's current slot.
  */
 void GGeneralizedSimulatedAnnealing::adjustPopulation_() {
+    this->leaveOutRepeatedGiven_(1);
     this->resizePopulation_(settings_.n_chains * GSA_SLOTS_PER_CHAIN, SlotFill::CLONE);
 }
 
@@ -188,17 +189,22 @@ void GGeneralizedSimulatedAnnealing::init() {
 
 /******************************************************************************/
 /**
- * Builds the run state of a new run: seeds the chains (chain 0's current slot keeps the registered start
- * individual; the other chains' current slots are randomized uniformly inside the box; each proposal slot
+ * Builds the run state of a new run: seeds the chains (the current slots of the first chains take the
+ * individuals the run was given; the other chains' current slots are randomized uniformly inside the box; each proposal slot
  * is initialized from its current slot) and initializes the per-chain cooling clocks.
  */
 void GGeneralizedSimulatedAnnealing::initRunState_() {
     GOptimizationAlgorithmT<GGeneralizedSimulatedAnnealing>::initRunState_();
 
-    // Seed the chains. Chain 0's current slot keeps the registered start individual unchanged; the other
-    // chains' current slots are randomized uniformly inside the box. Each proposal slot is initialized
-    // from its chain's current slot.
-    for(std::size_t c = 1; c < settings_.n_chains; ++c) {
+    // Seed the chains. The individuals given, which stand first, become the current points of the first
+    // chains, unchanged (from the last one on, so that none is moved twice); the other chains'
+    // current slots are randomized uniformly inside the box. Each proposal slot is initialized from its
+    // chain's current slot.
+    std::size_t const n_kept = std::min(this->nGiven_(), settings_.n_chains);
+    for(std::size_t c = n_kept; c-- > 0;) {
+        std::swap(population().at(c), population().at(currentPos(c)));
+    }
+    for(std::size_t c = n_kept; c < settings_.n_chains; ++c) {
         population().at(currentPos(c))->randomInit(ActivityMode::ADAPTED);
     }
     for(std::size_t c = 0; c < settings_.n_chains; ++c) {
@@ -405,6 +411,21 @@ void GGeneralizedSimulatedAnnealing::applyAcceptance() {
             chain_stall_[c] = 0;
         }
     }
+}
+
+/******************************************************************************/
+/**
+ * The evaluations the next iteration requests: the proposal of every chain. The first iteration evaluates
+ * the current points as well, of which one that arrived evaluated keeps its result.
+ *
+ * @return The number of evaluations of the next iteration
+ */
+std::optional<std::uint64_t> GGeneralizedSimulatedAnnealing::nextIterationEvaluations_() const {
+    auto const current_points =
+        std::views::iota(0UZ, settings_.n_chains) | std::views::transform([this](std::size_t c) {
+            return population().at(currentPos(c)).get();
+        });
+    return settings_.n_chains + (this->afterFirstIteration() ? 0 : countDue(current_points));
 }
 
 /******************************************************************************/

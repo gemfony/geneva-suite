@@ -62,11 +62,8 @@ ADD_EXECUTABLE(GGPUParaboloidOptimizer GGPUParaboloidOptimizer.cpp)
 SET_TARGET_PROPERTIES(GGPUParaboloidOptimizer PROPERTIES ENABLE_EXPORTS TRUE)
 TARGET_LINK_LIBRARIES(GGPUParaboloidOptimizer ${LIBRARIES_TO_LINK})
 
-# Runtime asset: the kernel is runtime-loaded source, so copy it at BUILD time (editing + rebuilding then
-# re-stages it, unlike a stale configure-time copy).
-ADD_CUSTOM_COMMAND(TARGET GGPUParaboloidOptimizer POST_BUILD
-	COMMAND ${CMAKE_COMMAND} -E copy_directory
-		${CMAKE_CURRENT_SOURCE_DIR}/kernels ${CMAKE_CURRENT_BINARY_DIR}/kernels)
+# Runtime asset: the kernel, source that the program compiles at run time
+GEM_STAGE_KERNELS(GGPUParaboloidOptimizer ${CMAKE_CURRENT_SOURCE_DIR}/kernels)
 
 # Materialize the configuration from code defaults at build time and overlay this example's overrides
 # (config/config-overrides.json: consumer=batch and the CUDA backend's kernel path). The individual's

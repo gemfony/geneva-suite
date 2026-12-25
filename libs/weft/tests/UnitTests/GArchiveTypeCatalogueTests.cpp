@@ -46,6 +46,7 @@
 #include <deque>
 #include <filesystem>
 #include <forward_list>
+#include <functional>
 #include <limits>
 #include <list>
 #include <map>
@@ -65,6 +66,7 @@
 #include "weft/GArchivePolymorphic.hpp"
 #include "weft/GBinaryArchive.hpp"
 #include "weft/GJsonArchive.hpp"
+#include "weft/GTemplateInstance.hpp"
 
 #include "GArchiveRoundTrip.hpp"
 
@@ -337,7 +339,38 @@ bool samePointee(const P &a, const P &b) {
     }
 }
 
+/// A class derived from a container, which is archived as a class and not as the container
+struct DerivedVector : std::vector<int> {};
+
 } // namespace
+
+TEST_CASE(
+    "Archives: a type is taken for the shape it is and for no similar one",
+    "[weft][archive][catalogue]"
+) {
+    using namespace Gem::Weft::Detail;
+    using Gem::Weft::InstanceOf;
+    using Gem::Weft::is_std_array_v;
+
+    STATIC_REQUIRE(InstanceOf<std::pair<int, bool>, std::pair>);
+    STATIC_REQUIRE(InstanceOf<std::shared_ptr<int>, std::unique_ptr, std::shared_ptr>);
+    STATIC_REQUIRE_FALSE(InstanceOf<std::weak_ptr<int>, std::unique_ptr, std::shared_ptr>);
+    STATIC_REQUIRE_FALSE(InstanceOf<const std::optional<int>, std::optional>);
+    STATIC_REQUIRE_FALSE(InstanceOf<DerivedVector, std::vector>);
+
+    STATIC_REQUIRE(MapContainer<std::map<int, int, std::greater<>>>);
+    STATIC_REQUIRE_FALSE(MapContainer<std::set<int>>);
+    STATIC_REQUIRE(SequenceContainer<std::set<int, std::greater<>>>);
+    STATIC_REQUIRE_FALSE(SequenceContainer<std::string>);
+    STATIC_REQUIRE_FALSE(SequenceContainer<std::forward_list<int>>);
+    STATIC_REQUIRE_FALSE(SequenceContainer<std::array<int, 2>>);
+    STATIC_REQUIRE_FALSE(SequenceContainer<std::map<int, int>>);
+
+    STATIC_REQUIRE(NumberVector<std::vector<double>>);
+    STATIC_REQUIRE_FALSE(NumberVector<std::vector<bool>>);
+    STATIC_REQUIRE_FALSE(NumberVector<std::vector<std::string>>);
+    STATIC_REQUIRE_FALSE(NumberVector<std::list<double>>);
+}
 
 GEM_REGISTER_ARCHIVABLE(Circle)
 GEM_REGISTER_ARCHIVABLE(Polygon)

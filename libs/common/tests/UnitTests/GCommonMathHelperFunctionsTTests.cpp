@@ -770,6 +770,27 @@ TEST_CASE("standardDeviation: known values 1 to 5", "[common][math][standardDevi
     REQUIRE(sigma == Approx(std::sqrt(2.5)));
 }
 
+TEST_CASE(
+    "standardDeviation: the small ones of many floats count",
+    "[common][math][standardDeviation]"
+) {
+    // Beside 1e8 a float sum does not notice a 1 (its last digit is worth 8). Guards against a mean and
+    // a deviation in which the small values are lost.
+    std::vector<float> v(1001, 1.F);
+    v.front() = 1e8F;
+    CHECK(Gem::Common::mean(v) == static_cast<float>((1e8 + 1000.) / 1001.));
+    std::vector<float> spread(100001, 1.F);
+    spread.front() = 1e4F;
+    for(std::size_t i = 1; i < spread.size(); ++i) {
+        spread[i] = i % 2 == 0 ? 0.F : 2.F;
+    }
+    std::vector<double> const exact(spread.begin(), spread.end());
+    auto const [mean, sigma] = Gem::Common::standardDeviation(spread);
+    auto const [exact_mean, exact_sigma] = Gem::Common::standardDeviation(exact);
+    CHECK(mean == Approx(exact_mean).epsilon(1e-6));
+    CHECK(sigma == Approx(exact_sigma).epsilon(1e-6));
+}
+
 // --- powSmallPosInt ------------------------------------------------------
 
 TEST_CASE("powSmallPosInt: compile-time integer powers", "[common][math][powSmallPosInt]") {
@@ -928,6 +949,36 @@ TEST_CASE(
 }
 
 TEST_CASE(
+    "getRegressionParameters: the line does not depend on how far from 0 the points lie",
+    "[common][math][getRegressionParameters]"
+) {
+    // Slope 2 and the same scatter at every offset; 1.7e9 is a Unix time. Guards against differences of
+    // sums of squares, in which the spread of such x values is lost: the slope came out as -0.1 there,
+    // its error as NaN.
+    auto const line_at = [](double offset) {
+        std::vector<std::tuple<double, double>> pts;
+        pts.reserve(20);
+        for(int i = 0; i < 20; ++i) {
+            pts.emplace_back(offset + i, (2. * i) + (i % 2 == 0 ? 0.25 : -0.25));
+        }
+        return Gem::Common::getRegressionParameters(pts);
+    };
+    auto const [a_0, sa_0, b_0, sb_0] = line_at(0.);
+    CHECK(b_0 == Approx(2.).margin(0.01));
+    // The errors of the textbook formulas at offset 0: sigma = sqrt(dev / 18), Sxx = 665
+    CHECK(sb_0 == Approx(0.262531 / std::sqrt(665.)).epsilon(1e-3));
+    CHECK(sa_0 == Approx(0.262531 * std::sqrt(2470. / (20. * 665.))).epsilon(1e-3));
+    for(double const offset : {1e6, 1e8, 1.7e9, -1.7e9}) {
+        CAPTURE(offset);
+        auto const [a, sa, b, sb] = line_at(offset);
+        CHECK(b == Approx(b_0).epsilon(1e-6));
+        CHECK(sb == Approx(sb_0).epsilon(1e-6));
+        CHECK(a + (b * offset) == Approx(a_0).margin(1e-4));
+        CHECK(sa == Approx(sb_0 * std::abs(offset)).epsilon(1e-3));
+    }
+}
+
+TEST_CASE(
     "getRegressionParameters: points that share one x are refused",
     "[common][math][getRegressionParameters]"
 ) {
@@ -1061,6 +1112,20 @@ TEST_CASE(
     CHECK(full.front() == std::numeric_limits<std::int32_t>::min());
     CHECK((full[1] == 0 || full[1] == -1)); // an overflowed width shows in the middle
     CHECK(full.back() == std::numeric_limits<std::int32_t>::max());
+}
+
+TEST_CASE("evenlySpacedAt: one value of a grid too large to hold", "[common][math][evenlySpaced]") {
+    using Gem::Common::evenlySpacedAt;
+    // Every integer of the type, each at its place
+    constexpr std::int32_t MIN = std::numeric_limits<std::int32_t>::min();
+    constexpr std::int32_t MAX = std::numeric_limits<std::int32_t>::max();
+    constexpr std::size_t N = std::size_t{1} << 32U;
+    CHECK(evenlySpacedAt(N, MIN, MAX, 0) == MIN);
+    CHECK(evenlySpacedAt(N, MIN, MAX, 1) == MIN + 1);
+    CHECK(evenlySpacedAt(N, MIN, MAX, N / 2) == 0);
+    CHECK(evenlySpacedAt(N, MIN, MAX, N - 1) == MAX);
+    CHECK_THROWS_AS(evenlySpacedAt(3, 0., 1., 3), Gem::Common::GException);
+    CHECK_THROWS_AS(evenlySpacedAt(1, 0., 1., 0), Gem::Common::GException);
 }
 
 TEST_CASE("evenlySpaced: fewer than two values are refused", "[common][math][evenlySpaced]") {

@@ -98,11 +98,11 @@ std::vector<std::chrono::duration<double>> GSleepGroupIndividual::evaluationTime
  * @param evaluation_time The nominal duration of its evaluation
  * @return The individual
  */
-std::shared_ptr<GSleepGroupIndividual> GSleepGroupIndividual::create(
+std::unique_ptr<GSleepGroupIndividual> GSleepGroupIndividual::create(
     const Config &c,
     const std::chrono::duration<double> &evaluation_time
 ) {
-    auto p = std::make_shared<GSleepGroupIndividual>();
+    auto p = std::make_unique<GSleepGroupIndividual>();
     p->evaluation_time_ = evaluation_time.count();
     p->split_ = c.split_evaluation;
     Genome::GGenomeBuilder gb;

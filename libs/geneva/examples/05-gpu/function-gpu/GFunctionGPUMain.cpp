@@ -155,7 +155,7 @@ int runParityCheck(int n) {
 
     // Draw n random individuals for the CPU reference and, for each, an independent clone for the GPU so the
     // two paths score IDENTICAL genomes (each process() stores its result on its own item).
-    std::vector<std::shared_ptr<Individuals::GFunctionIndividual>> cpu_inds;
+    std::vector<std::unique_ptr<Individuals::GFunctionIndividual>> cpu_inds;
     std::vector<std::unique_ptr<GGenome>> gpu_batch;
     cpu_inds.reserve(static_cast<std::size_t>(n));
     gpu_batch.reserve(static_cast<std::size_t>(n));
@@ -180,7 +180,7 @@ int runParityCheck(int n) {
     // builds, with the backend of config/GBatchConsumer.json) and evaluate the whole batch in one bulk
     // launch. Every item must be evaluated.
     auto const consumer = std::make_shared<Batch::GBatchConsumerT<GGenome, double>>(
-        std::make_shared<FunctionGPU::GFunctionGPUMarshaller>()
+        std::make_unique<FunctionGPU::GFunctionGPUMarshaller>()
     );
     const Gem::Courtier::GBatchOutcome outcome = consumer->processBatch(
         std::span<std::unique_ptr<GGenome>>(gpu_batch.data(), gpu_batch.size()),

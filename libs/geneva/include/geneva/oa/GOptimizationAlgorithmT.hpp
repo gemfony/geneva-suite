@@ -133,8 +133,8 @@ private:
      * @brief Hands out the personality traits of a new individual
      * @return A fresh object of derived_type::personality_traits_type
      */
-    [[nodiscard]] std::shared_ptr<GPersonalityTraits> getPersonalityTraits_() const override {
-        return std::make_shared<typename derived_type::personality_traits_type>();
+    [[nodiscard]] std::unique_ptr<GPersonalityTraits> getPersonalityTraits_() const override {
+        return std::make_unique<typename derived_type::personality_traits_type>();
     }
 
     /**

@@ -95,3 +95,9 @@ GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-ProblemWithoutDefaultConstructor
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-ProblemWithoutMemberList SOURCE ProblemWithoutMemberList.cpp
 	LIBRARIES ${GENEVA_LIBNAME}
 	EXPECT "static assertion failed[^\n]*static constexpr bool genome_only = true; if the genome is all its state")
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-SharedPersonality SOURCE SharedPersonality.cpp
+	LIBRARIES ${GENEVA_LIBNAME}
+	EXPECT "no viable conversion from '[^\n]*shared_ptr<|cannot convert '[^\n]*shared_ptr<")
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-PolicyIsReadOnly SOURCE PolicyIsReadOnly.cpp
+	LIBRARIES ${GENEVA_LIBNAME}
+	EXPECT "'clearConstraints' has type '[^\n]*const [^\n]*GProblemPolicy'|const [^\n]*GProblemPolicy'[^\n]* as 'this' argument discards qualifiers")

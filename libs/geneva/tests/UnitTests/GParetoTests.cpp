@@ -41,6 +41,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <iterator>
 #include <limits>
 #include <memory>
@@ -58,6 +59,7 @@
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/individuals/GParetoBenchmarkIndividual.hpp"
+#include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GParetoTools.hpp"
 #include "geneva/oa/GPopulationTools.hpp"
 #include "geneva/testing/GIndividualTests.hpp"
@@ -70,7 +72,7 @@ using Individuals::ParetoBenchmark;
 
 namespace {
 /** The parameter value of a GCriteriaPoint that stands for a non-finite criterion */
-constexpr double NON_FINITE = 9.5;
+constexpr double NON_FINITE = 1e200;
 
 /**
  * The criteria of a benchmark individual at the given parameters, with the given number of criteria
@@ -106,25 +108,26 @@ public:
     explicit GCriteriaPoint(std::vector<double> const &criteria = {0., 0.}) {
         Gem::Geneva::Genome::GGenomeBuilder b;
         for(double const f : criteria) {
-            b.add<double>(1, Gem::Geneva::Genome::Bounds{-10., 10.}).init(f);
+            // Without bounds and around 0 every double reads back as it was given
+            b.add<double>(1, Gem::Geneva::Genome::Unbounded{.init_range = {-1., 1.}}).init(f);
         }
         this->setGenome(b.build());
         this->setNumberOfResults(criteria.size());
         this->process();
+        // An evaluation refuses -infinity; a set that comes from elsewhere may hold it
+        for(std::size_t k = 0; k < criteria.size(); ++k) {
+            if(std::abs(criteria[k]) >= NON_FINITE) {
+                this->setResult(
+                    k,
+                    std::copysign(std::numeric_limits<double>::infinity(), criteria[k])
+                );
+            }
+        }
     }
 
 protected:
     [[nodiscard]] std::vector<double> evaluate() const override {
-        std::vector<double> f = this->parameterValues<double>();
-        for(double &v : f) {
-            if(v >= NON_FINITE) {
-                v = std::numeric_limits<double>::infinity();
-            }
-            else if(v <= -NON_FINITE) {
-                v = -std::numeric_limits<double>::infinity();
-            }
-        }
-        return f;
+        return this->parameterValues<double>();
     }
 };
 
@@ -226,6 +229,31 @@ std::vector<std::vector<double>> scatteredPoints(std::size_t n_crit, std::size_t
 }
 
 /**
+ * @brief The members a trim always keeps: for each criterion the smallest value, of several the best in
+ * the others, of equal ones the last; at most @p n_keep, the first criteria first
+ * @param members The set @param n_keep The limit @return They
+ */
+std::vector<Gem::Geneva::Genome::GGenome const *>
+alwaysKept(std::vector<Gem::Geneva::Genome::GGenome const *> const &members, std::size_t n_keep) {
+    auto points = OA::Detail::minimizedCriteria(members);
+    for(auto &p : points) {
+        std::ranges::replace_if(p, [](double x) { return std::isnan(x); }, NON_FINITE);
+    }
+    std::vector<Gem::Geneva::Genome::GGenome const *> kept;
+    for(std::size_t c = 0; c < points.front().size(); ++c) {
+        std::vector<std::size_t> order(members.size());
+        std::ranges::iota(order, 0);
+        std::ranges::sort(order, {}, [&](std::size_t i) {
+            return std::tuple{points[i][c], points[i], members.size() - i};
+        });
+        if(kept.size() < n_keep and not std::ranges::contains(kept, members[order.front()])) {
+            kept.push_back(members[order.front()]);
+        }
+    }
+    return kept;
+}
+
+/**
  * Removes, one at a time, the member without which the others dominate the largest hypervolume, each
  * time computing every hypervolume from scratch: the definition the trim by hypervolume contribution
  * implements faster
@@ -235,10 +263,14 @@ std::vector<Gem::Geneva::Genome::GGenome const *> greedyByHypervolume(
     std::size_t n_keep,
     std::vector<double> const &reference
 ) {
+    auto const stay = alwaysKept(members, n_keep);
     while(members.size() > n_keep) {
         std::size_t best = 0;
         double best_hv = -1.;
         for(std::size_t i = 0; i < members.size(); ++i) {
+            if(std::ranges::contains(stay, members[i])) {
+                continue;
+            }
             auto rest = members;
             rest.erase(rest.begin() + static_cast<std::ptrdiff_t>(i));
             double const hv = OA::hypervolume(criteriaOf(rest), reference);
@@ -365,7 +397,7 @@ TEST_CASE("checkIndividual — GParetoBenchmarkIndividual", "[pareto][individual
          std::pair{ParetoBenchmark::ZDT2, std::size_t{2}},
          std::pair{ParetoBenchmark::DTLZ2, std::size_t{3}}}) {
         Gem::Geneva::Testing::checkIndividual<GParetoBenchmarkIndividual>({.make_individual = [&] {
-            return std::make_shared<GParetoBenchmarkIndividual>(problem, 10, n_criteria);
+            return std::make_unique<GParetoBenchmarkIndividual>(problem, 10, n_criteria);
         }});
     }
 }
@@ -490,6 +522,72 @@ TEST_CASE("the reference point of a trim lets a uniform set keep its ends", "[pa
 
 /******************************************************************************/
 
+TEST_CASE("the trims end with one criterion and with one member kept", "[pareto]") {
+    // With one criterion the lattice of the reference point has one point whatever its divisions are, and
+    // the search for the largest number of them did not end. A red is the time limit of the test.
+    CHECK(OA::Detail::trimReference({{1.}, {3.}}, 10) == std::vector<double>{5.});
+    TradeOffs const one({{3.}, {1.}, {2.}, {1.}});
+    CHECK(
+        criteriaOf(OA::trimByHypervolume(one.members, 1)) == std::vector<std::vector<double>>{{1.}}
+    );
+    CHECK(OA::trimByHypervolume(one.members, 3).size() == 3);
+    CHECK(OA::Detail::hypervolumeRemovalOrder(one.members, 0, true).size() == 4);
+    auto const crowding = OA::crowdingDistances(one.members);
+    REQUIRE(crowding.size() == 4);
+    CHECK(std::ranges::none_of(crowding, [](double d) { return std::isnan(d); }));
+
+    TradeOffs const two({{0., 2.}, {1., 1.}, {2., 0.}});
+    CHECK(OA::trimByHypervolume(two.members, 1).size() == 1);
+    CHECK(OA::Detail::hypervolumeRemovalOrder(two.members, 0, true).size() == 3);
+}
+
+/******************************************************************************/
+
+namespace {
+/** One criterion of few values, so that many candidates tie: the distance from 0 in whole steps */
+class GSteps : public Gem::Geneva::Genome::GGenomeT<GSteps> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "ParetoTestsSteps";
+
+    GSteps() {
+        Gem::Geneva::Genome::GGenomeBuilder b;
+        b.add<double>(1, Gem::Geneva::Genome::Bounds{-5., 5.}).init(4.5);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        return {std::floor(std::abs(this->parameterValues<double>().at(0)))};
+    }
+};
+} // namespace
+
+TEST_CASE("the EA's Pareto modes take a problem with one criterion", "[pareto]") {
+    // More candidates tie for the best than the archive holds, so that it is trimmed
+    for(auto const mode :
+        {OA::SortingMode::MU_PLUS_NU_PARETO, OA::SortingMode::MU_COMMA_NU_PARETO}) {
+        CAPTURE(static_cast<int>(mode));
+        OA::GEvolutionaryAlgorithm ea;
+        ea.settings().sorting_mode = mode;
+        ea.settings().n_parents = 4;
+        ea.settings().population_size = 20;
+        ea.settings().n_record_best_individuals = 3;
+        ea.settings().max_iterations = 10;
+        ea.settings().max_stall_iterations = 0;
+        ea.settings().report_interval = 0;
+        ea.push_back(std::make_unique<GSteps>());
+        ea.optimize();
+        auto const bests = ea.getBestGlobalIndividuals<GSteps>();
+        CHECK(bests.size() == 3);
+        for(auto const &best : bests) {
+            CHECK(best->rawFitness(0) == ea.bestGlobalFitness().raw);
+        }
+    }
+}
+
+/******************************************************************************/
+
 TEST_CASE("the trim by hypervolume contribution keeps the ends and spreads the rest", "[pareto]") {
     // Five trade-offs, three kept: the two close ones at the upper left share least and go, the ends
     // stay. Guards against a margin of the reference point too small to keep the ends.
@@ -550,6 +648,152 @@ TEST_CASE(
 
 /******************************************************************************/
 
+TEST_CASE(
+    "the exclusive share of a point is the hypervolume the set loses without it",
+    "[pareto]"
+) {
+    // On small whole numbers every volume is exact, so that the difference of two hypervolumes is the
+    // share itself; the sets hold repeated and dominated points
+    std::mt19937 engine(std::random_device{}());
+    std::uniform_int_distribution<int> coordinate(0, 12);
+    for(std::size_t const n_crit : {2UZ, 3UZ}) {
+        std::vector<double> const reference(n_crit, 13.);
+        for(int draw = 0; draw < 200; ++draw) {
+            std::vector<std::vector<double>> points(12, std::vector<double>(n_crit));
+            for(auto &p : points) {
+                std::ranges::generate(p, [&] { return static_cast<double>(coordinate(engine)); });
+            }
+            CAPTURE(points);
+            double const all = OA::hypervolume(points, reference);
+            for(std::size_t i = 0; i < points.size(); ++i) {
+                auto others = points;
+                others.erase(others.begin() + static_cast<std::ptrdiff_t>(i));
+                CHECK(
+                    OA::Detail::exclusiveHypervolume(points, i, reference) ==
+                    all - OA::hypervolume(others, reference)
+                );
+            }
+        }
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE("one far trade-off does not decide which of the others a trim keeps", "[pareto]") {
+    // The front f2 = 1 / f1 at 30 points and one point at a tiny f1. Guards against shares taken as
+    // differences of areas as large as the far point makes them: they were all rounded away, and the
+    // trim left a hole where the first points went.
+    auto const kept_beside = [](double far) {
+        std::vector<std::vector<double>> points;
+        for(int i = 1; i <= 30; ++i) {
+            double const f1 = 0.1 * i;
+            points.push_back({f1, 1. / f1});
+        }
+        points.push_back({far, 1. / far});
+        TradeOffs const t(points);
+        auto kept = criteriaOf(OA::trimByHypervolume(t.members, 15));
+        CHECK(kept.back() == points.back()); // the end of the front stays
+        kept.pop_back();
+        return kept;
+    };
+    auto const expected = kept_beside(1e-3);
+    CHECK(expected.size() == 14);
+    for(double const far : {1e-9, 1e-14, 1e-16, 1e-100}) {
+        CAPTURE(far);
+        CHECK(kept_beside(far) == expected);
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE("a trim keeps the best member of each criterion", "[pareto]") {
+    using Points = std::vector<std::vector<double>>;
+    auto const kept = [](Points const &points, std::size_t n_keep) {
+        TradeOffs const t(points);
+        return criteriaOf(OA::trimByHypervolume(t.members, n_keep));
+    };
+    SECTION("an end of the front that lies close to its neighbour") {
+        // The first two share least; the end stays and its neighbour goes
+        Points const front{{0., 7.}, {0.01, 6.99}, {3.5, 3.5}, {6.99, 0.01}, {7., 0.}};
+        CHECK(kept(front, 4).front() == front.front());
+        CHECK(kept(front, 3) == Points{{0., 7.}, {3.5, 3.5}, {7., 0.}});
+        CHECK(kept(front, 2) == Points{{0., 7.}, {7., 0.}});
+        CHECK(kept(front, 1) == Points{{0., 7.}}); // the first criterion comes first
+    }
+    SECTION("three criteria") {
+        Points const front{
+            {5., 5., 1.},
+            {5., 1., 5.},
+            {3., 3., 3.},
+            {1., 5., 5.},
+            {2.9, 3.1, 3.},
+            {3.1, 2.9, 3.}
+        };
+        CHECK(kept(front, 3) == Points{{5., 5., 1.}, {5., 1., 5.}, {1., 5., 5.}});
+        CHECK(kept(front, 2) == Points{{5., 1., 5.}, {1., 5., 5.}});
+        CHECK(kept(front, 1) == Points{{1., 5., 5.}});
+        CHECK(kept(front, 4).size() == 4);
+    }
+    SECTION("equally good ones take one place, and the best in the others gets it") {
+        Points const front{{0., 4., 3.}, {0., 3., 4.}, {0., 5., 2.}, {4., 0., 9.}, {9., 9., 0.}};
+        CHECK(kept(front, 3) == Points{{0., 3., 4.}, {4., 0., 9.}, {9., 9., 0.}});
+        CHECK(kept({{1., 1.}, {1., 1.}, {1., 1.}}, 1) == Points{{1., 1.}});
+    }
+    SECTION("one member may be the best of several criteria") {
+        Points const front{{0., 0., 9.}, {1., 1., 1.}, {2., 2., 0.}, {1.5, 1.5, 0.5}};
+        CHECK(kept(front, 2) == Points{{0., 0., 9.}, {2., 2., 0.}});
+    }
+    SECTION("one criterion") {
+        CHECK(kept({{3.}, {1.}, {2.}}, 1) == Points{{1.}});
+    }
+    SECTION("a best that is infinitely bad in another criterion") {
+        Points const front{{0., NON_FINITE}, {1., 5.}, {2., 4.}, {3., 3.}, {4., 2.}};
+        CHECK(kept(front, 3).front() == front.front());
+    }
+    SECTION("the hand-over puts them first") {
+        TradeOffs const t({{3.5, 3.5}, {0.01, 6.99}, {6.99, 0.01}, {0., 7.}, {7., 0.}});
+        auto const order = OA::Detail::handOverRank(t.members);
+        CHECK(order[0] == 3);
+        CHECK(order[1] == 4);
+        CHECK(order[2] == 0);
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE("the units of the criteria do not decide what a trim keeps", "[pareto]") {
+    // Guards against shares that overflow or vanish as products of very large or small criteria: they
+    // are all equal then, and the first members go. Powers of two change no digit of a criterion.
+    for(auto const &[n_crit, exponents] :
+        {std::pair{2UZ, std::vector{-600, 600}},
+         std::pair{3UZ, std::vector{-365, 365}},
+         std::pair{4UZ, std::vector{-300, 300}}}) {
+        auto const points = spherePoints(n_crit, 16);
+        auto const kept_positions = [&points](int first, int others) {
+            auto scaled = points;
+            for(auto &p : scaled) {
+                for(std::size_t c = 0; c < p.size(); ++c) {
+                    p[c] = std::ldexp(p[c], c == 0 ? first : others);
+                }
+            }
+            TradeOffs const t(scaled);
+            auto const kept = OA::trimByHypervolume(t.members, 8);
+            return t.members | std::views::transform([&kept](auto const *m) {
+                       return std::ranges::contains(kept, m);
+                   }) |
+                   std::ranges::to<std::vector<bool>>();
+        };
+        auto const expected = kept_positions(0, 0);
+        for(int const exponent : exponents) {
+            CAPTURE(n_crit, exponent);
+            CHECK(kept_positions(exponent, exponent) == expected);
+            CHECK(kept_positions(0, exponent) == expected);
+        }
+    }
+}
+
+/******************************************************************************/
+
 TEST_CASE("the trim by hypervolume contribution orders non-finite trade-offs defined", "[pareto]") {
     // Two infinitely bad and one infinitely good criterion among five finite trade-offs: the bad go
     // first, the good stays first, and the finite ones are trimmed as without them. Guards against an
@@ -602,11 +846,45 @@ namespace {
 using MemberList = std::vector<Gem::Geneva::Genome::GGenome const *>;
 
 /**
+ * @brief Removes finite members one at a time, each time the one with the smallest share, computed anew
+ * @param finite The members @param points Their criteria @param room How many stay
+ * @param is_best Whether a member is the best of a criterion and stays in any case
+ */
+void removeSmallestShares(
+    MemberList &finite,
+    std::vector<std::vector<double>> points,
+    std::size_t room,
+    std::function<bool(MemberList::value_type)> const &is_best
+) {
+    if(finite.size() <= room) {
+        return;
+    }
+    std::size_t const n_bests = std::ranges::count_if(finite, is_best);
+    std::vector<double> const reference = OA::Detail::trimReference(points, room);
+    while(finite.size() > std::max(room, n_bests)) {
+        std::vector<double> share;
+        share.reserve(points.size());
+        for(std::size_t i = 0; i < points.size(); ++i) {
+            share.push_back(
+                is_best(finite[i]) ? NON_FINITE
+                                   : OA::Detail::exclusiveHypervolume(points, i, reference)
+            );
+        }
+        auto const gone = std::ranges::min_element(share) - share.begin();
+        finite.erase(finite.begin() + gone);
+        points.erase(points.begin() + gone);
+    }
+}
+
+/**
  * The trim by hypervolume contribution with every share computed anew before each removal, and the
  * members with non-finite criteria placed apart: the worst (+infinity or NaN) go first, those with
  * -infinity stay before every finite member, the first of each group goes first
  */
 MemberList trimComputingEveryShare(MemberList members, std::size_t n_keep) {
+    MemberList const stay = alwaysKept(members, n_keep);
+    MemberList const bests = alwaysKept(members, members.size());
+    auto const is_best = [&bests](auto const *m) { return std::ranges::contains(bests, m); };
     MemberList worst;
     MemberList finite;
     MemberList best;
@@ -632,23 +910,18 @@ MemberList trimComputingEveryShare(MemberList members, std::size_t n_keep) {
             group.end()
         );
     };
-    MemberList kept = last(best, n_keep);
-    std::size_t const room = n_keep - kept.size();
-    if(finite.size() > room) {
-        std::vector<double> const reference = OA::Detail::trimReference(points, room);
-        while(finite.size() > room) {
-            std::vector<double> share;
-            share.reserve(points.size());
-            for(std::size_t i = 0; i < points.size(); ++i) {
-                share.push_back(OA::Detail::exclusiveHypervolume(points, i, reference));
-            }
-            auto const gone = std::ranges::min_element(share) - share.begin();
-            finite.erase(finite.begin() + gone);
-            points.erase(points.begin() + gone);
-        }
-    }
-    std::ranges::copy(finite, std::back_inserter(kept));
-    std::ranges::copy(last(worst, n_keep - kept.size()), std::back_inserter(kept));
+    // The bests of the criteria first, then the other groups by what is left of the limit
+    MemberList kept = stay;
+    auto const add = [&](MemberList group) {
+        std::erase_if(group, is_best);
+        std::ranges::copy(last(group, n_keep - kept.size()), std::back_inserter(kept));
+    };
+    std::size_t const n_not_finite =
+        best.size() + static_cast<std::size_t>(std::ranges::count_if(worst, is_best));
+    removeSmallestShares(finite, points, n_keep - std::min(n_keep, n_not_finite), is_best);
+    add(best);
+    add(finite);
+    add(worst);
     std::erase_if(members, [&kept](auto const *m) { return not std::ranges::contains(kept, m); });
     return members;
 }

@@ -130,6 +130,7 @@ void GStandardPSO2011::resetToOptimizationStart_() {
  * individual; surplus particles are removed.
  */
 void GStandardPSO2011::adjustPopulation_() {
+    this->leaveOutRepeatedGiven_(1);
     this->resizePopulation_(settings_.swarm_size, SlotFill::CLONE);
     // The swarm works in the normalized internal coordinate (boundary-agnostic): a bounded parameter
     // occupies the unit interval [-0.5, 0.5) and an unbounded one its init-range image, so no per-parameter
@@ -178,23 +179,24 @@ void GStandardPSO2011::init() {
 
 /******************************************************************************/
 /**
- * Builds the run state of a new run: randomly initializes all particles (keeping particle 0 as the
- * registered start individual), draws each velocity component uniformly from [-0.5 - x_d, 0.5 - x_d]
+ * Builds the run state of a new run: randomly initializes all particles (but the first ones, which
+ * keep the individuals the run was given), draws each velocity component uniformly from [-0.5 - x_d, 0.5 - x_d]
  * (SPSO 2011). The personal bests come with the first evaluation.
  */
 void GStandardPSO2011::initRunState_() {
     GOptimizationAlgorithmT<GStandardPSO2011>::initRunState_();
 
     velocities_.assign(settings_.swarm_size, std::vector<double>(n_fp_parms_, 0.));
-    personal_bests_.assign(settings_.swarm_size, nullptr);
+    personal_bests_.clear();
+    personal_bests_.resize(settings_.swarm_size);
     global_best_fitness_ = std::numeric_limits<double>::max();
 
     for(std::size_t i = 0; i < settings_.swarm_size; ++i) {
         auto pos = population().at(i)->internalFpValues(ActivityMode::ADAPTED);
 
-        // Particle 0 keeps the registered start individual; all others are randomized uniformly within the
+        // The first particles keep the individuals given; all others are randomized uniformly within the
         // normalized unit interval [-0.5, 0.5) (an out-of-range value is folded back by the genome).
-        if(i != 0) {
+        if(i >= this->nGiven_()) {
             for(std::size_t d = 0; d < n_fp_parms_; ++d) {
                 pos[d] = uniform_real_distribution_(
                     gr_,
@@ -213,6 +215,18 @@ void GStandardPSO2011::initRunState_() {
             );
         }
     }
+}
+
+/******************************************************************************/
+/**
+ * The evaluations the next iteration requests: every particle moves, but the first iteration evaluates the
+ * start points, of which one that arrived evaluated keeps its result.
+ *
+ * @return The number of evaluations of the next iteration
+ */
+std::optional<std::uint64_t> GStandardPSO2011::nextIterationEvaluations_() const {
+    return this->afterFirstIteration() ? static_cast<std::uint64_t>(this->size())
+                                       : countDue(population());
 }
 
 /******************************************************************************/

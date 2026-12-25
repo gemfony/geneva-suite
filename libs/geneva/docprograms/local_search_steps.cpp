@@ -51,8 +51,9 @@
  * All objectives are quadratic functions f(x) = 1/2 sum_i a_i x_i^2, whose contours are ellipses and
  * are drawn as such. The parameters have no bounds. The range of their random start is the unit
  * of the algorithms' internal coordinate: the simplex uses the width 1, so that an edge of 1 is a step
- * of 1 in a parameter; the descents use a width that holds the whole valley, because no trial of
- * a line search moves a parameter by more than this width.
+ * of 1 in a parameter; the descents use a width that holds the whole valley, because their finite
+ * steps and the first length of a line search are fractions of it. (No trial moves a parameter with
+ * bounds by more than the width of its range; for these, which have none, there is no such limit.)
  *
  * The programme writes ROOT macros; the manual's `make figures` target renders them. It is registered
  * as a test. Both algorithms are deterministic from a given start, so a rerun draws the same figures.
@@ -340,8 +341,8 @@ drawValley(GDataLog &log, std::string const &title, std::string const &contour_n
 /******************************************************************************/
 /**
  * @brief Whether a run in the valley reached its goal
- * @param run The record of the run @param n The individuals of which the best counts
- * @return Whether the best value of the last iteration lies below the goal
+ * @param run The record of the run
+ * @return Whether the best value recorded in the last iteration lies below the goal
  */
 bool reachedGoal(RunRecord const &run) {
     return not run.iterations.empty() and
@@ -678,7 +679,8 @@ bool simplexInValley() {
     oa.settings().initial_edge = 0.5;
     oa.settings().max_iterations = 1000;
     oa.settings().quality_threshold = VALLEY_GOAL;
-    const auto run = record(oa, VALLEY, VALLEY_START, 3);
+    // The three vertices, which are drawn, and the trials, one of which reaches the goal first
+    const auto run = record(oa, VALLEY, VALLEY_START, 3 + OA::NM_N_TRIALS);
 
     GDataLog log("A simplex in a narrow valley", 1, 1);
     const auto valley = drawValley(log, "A simplex in a narrow valley", "");

@@ -509,7 +509,7 @@ TEST_CASE("an outstanding parent is replaced and one that reported an error ends
         items.push_back(makeOpen(uuid(70, 70)));
         items.push_back(makeProcessed(uuid(71, 71)));
         for(const auto &ind : items) {
-            ind->setPersonality(std::make_shared<OA::GParentChildPersonalityTraits>());
+            ind->setPersonality(std::make_unique<OA::GParentChildPersonalityTraits>());
         }
         items.front()->personalityTraits<OA::GParentChildPersonalityTraits>().setIsParent();
         Gem::Courtier::GBatchOutcome outcome;
