@@ -99,10 +99,22 @@ std::string tailOf(std::filesystem::path const &p) {
 }
 
 /**
- * @brief The first part of a relative path ("config" for "config/a.json")
+ * @brief The path of an input or of the result within the run directory, normalized ("config/a.json"
+ * for "./config/a.json"), so that its first part names the entry of the directory it lies in
+ *
+ * @param p The path as the caller gives it
+ * @return The normalized path
+ * @throws GException if @p p names no file or leaves the run directory
  */
-std::filesystem::path firstPartOf(std::filesystem::path const &p) {
-    return p.empty() ? std::filesystem::path{} : *p.begin();
+std::filesystem::path belowRunDirectory(std::filesystem::path const &p) {
+    auto normal = p.lexically_normal();
+    checkThat(
+        normal.is_relative() and normal.has_filename() and *normal.begin() != "..",
+        "In runWithFileExchange(): the path of an input or of the result must be relative to the "
+        "run directory, name a file and stay in the directory: ",
+        p.string()
+    );
+    return normal;
 }
 
 } // namespace
@@ -200,8 +212,8 @@ void GRunDirectory::keep() {
  * @param spec The program, its arguments, the files to exchange and the limits of the run
  * @param parent The directory in which the run directory is created
  * @return How the program ended, the result file's content, the tail of its output and where it ran
- * @throws GException if an input path is absolute, an input cannot be written, or the program
- * cannot be run (see runExternalCommand()); std::filesystem::filesystem_error if a directory or
+ * @throws GException if the path of an input or of the result is absolute or leaves the run
+ * directory, an input cannot be written, or the program cannot be run (see runExternalCommand()); std::filesystem::filesystem_error if a directory or
  * link cannot be created
  */
 // NOLINTBEGIN(readability-function-size): one run, step by step: the inputs, the program, the result, the cleanup
@@ -214,15 +226,13 @@ runWithFileExchange(GFileExchangeSpec const &spec, std::filesystem::path const &
     }
     auto const &dir = directory.path();
 
-    // Directories the run writes into are its own, never links into link_from
-    std::vector<std::filesystem::path> own_names{firstPartOf(spec.result)};
-    for(auto const &[name, content] : spec.inputs) {
-        checkThat(
-            name.is_relative() and not name.empty(),
-            "In runWithFileExchange(): an input path must be relative to the run directory: ",
-            name.string()
-        );
-        own_names.push_back(firstPartOf(name));
+    // What the run writes is its own, never a link into link_from
+    std::vector<std::filesystem::path> own_names{PROGRAM_OUTPUT_FILE};
+    if(not spec.result.empty()) {
+        own_names.push_back(*belowRunDirectory(spec.result).begin());
+    }
+    for(auto const &input : spec.inputs) {
+        own_names.push_back(*belowRunDirectory(input.first).begin());
     }
 
     if(not spec.link_from.empty()) {
@@ -242,14 +252,15 @@ runWithFileExchange(GFileExchangeSpec const &spec, std::filesystem::path const &
     }
 
     for(auto const &[name, content] : spec.inputs) {
-        std::filesystem::create_directories((dir / name).parent_path());
-        std::ofstream out(dir / name, std::ios::binary);
+        auto const file = dir / belowRunDirectory(name);
+        std::filesystem::create_directories(file.parent_path());
+        std::ofstream out(file, std::ios::binary);
         out << content;
         out.close();
         checkThat(
             not out.fail(),
             "In runWithFileExchange(): cannot write the input ",
-            (dir / name).string()
+            file.string()
         );
     }
 

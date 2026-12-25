@@ -2037,7 +2037,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   parent)`, which writes the inputs into such a directory, optionally links the entries of a template
   directory into it, runs the program within its limits (inside the directory or not), and returns
   the result file's content only after an exit with 0 -- an interrupted run gives no result -- with
-  the tail of the program's output for messages (`GFileExchangeResult`).
+  the tail of the program's output for messages (`GFileExchangeResult`). The paths of the inputs and
+  of the result stay within the run directory (`../a.json` is refused), and neither they nor the
+  file of the program's output are ever links into the template directory.
 - **geneva: the external evaluator exchanges its files in run directories, has a time limit, and
   counts its results right.** `GExternalEvaluatorIndividual` runs `--setup`, `--evaluate` and
   `--archive` through `runWithFileExchange()`: each exchange gets a directory
