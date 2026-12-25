@@ -311,7 +311,9 @@ inline std::size_t runAdaptionKernels(
  * runAdaptionKernels) until at least one value changed or max_unsuccessful_adaptions is exceeded; the
  * outer loop retries until the individual fulfils its constraints or max_retries_until_valid is
  * exceeded. Marks the individual due for processing iff at least one adaption happened, records the
- * adaption count on the individual, and returns it. An individual none of whose groups can be adapted
+ * adaption count on the individual, and returns it. The count is that of all sweeps of the call: a sweep
+ * whose result violates a constraint has changed the individual, and the next one goes on from there. An
+ * individual none of whose groups can be adapted
  * (all fixed, or every adaptor with the mode NEVER or the probability 0) is left as it is, with the
  * count 0. Touches only this individual's values + aux state + its thread-scoped RNG lease, so it
  * composes with the EA's parallel adaptChildren_.
@@ -340,14 +342,15 @@ inline std::size_t adaptIndividual(
     const std::size_t max_retries = cfg.maxRetriesUntilValid();
 
     std::size_t n_adaption_attempts = 0;
-    std::size_t n_adaptions = 0;
+    std::size_t n_adaptions = 0; // of all sweeps
     std::size_t n_invalid_adaptions = 0;
 
     while(true) {
         // Make sure at least one modification is performed.
         while(true) {
-            n_adaptions = runAdaptionKernels(ind, scratch, cfg, gr);
-            if(n_adaptions > 0) {
+            const std::size_t n_of_sweep = runAdaptionKernels(ind, scratch, cfg, gr);
+            n_adaptions += n_of_sweep;
+            if(n_of_sweep > 0) {
                 break;
             }
             // A self-adapted probability may have become 0 meanwhile, which ends every chance of a change

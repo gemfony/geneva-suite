@@ -46,6 +46,7 @@
 #include <set>
 #include <span>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -61,6 +62,8 @@
 #include "common/testing/GStandardTests.hpp"
 #include "common/testing/GTestSupport.hpp"
 #include "geneva/GFaultInjector.hpp"
+#include "geneva/genome/GGenomeBuilder.hpp"
+#include "geneva/genome/GGenomeT.hpp"
 #include "geneva/individuals/GLineFitIndividual.hpp"
 #include "geneva/oa/GAntColonyOptimization.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
@@ -185,6 +188,43 @@ numbersNamed(oa_type const &alg, std::string const &container, std::string const
     return result;
 }
 
+/** Two integers of four values each: a population holds many equal individuals */
+class GFewValues : public Gem::Geneva::Genome::GGenomeT<GFewValues> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "ResumeTestsFewValues";
+    GFewValues() {
+        Gem::Geneva::Genome::GGenomeBuilder b;
+        b.add<std::int32_t>(2, Gem::Geneva::Genome::Bounds{0, 3}).init(2);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        auto const v = this->parameterValues<std::int32_t>();
+        return {static_cast<double>((4 * v[0]) + v[1])};
+    }
+};
+
+/** Two double parameters, each a group of its own */
+class GTwoGroups : public Gem::Geneva::Genome::GGenomeT<GTwoGroups> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "ResumeTestsTwoGroups";
+    GTwoGroups() {
+        Gem::Geneva::Genome::GGenomeBuilder b;
+        b.add<double>(1, Gem::Geneva::Genome::Bounds{-5., 5.}).init(1.);
+        b.add<double>(1, Gem::Geneva::Genome::Bounds{-5., 5.}).init(1.);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        auto const v = this->parameterValues<double>();
+        return {(v[0] * v[0]) + (v[1] * v[1])};
+    }
+};
+
 /** @brief The individual of the tests: a line fit, two floating point parameters */
 Individuals::GLineFitIndividual lineFit() {
     return Individuals::GLineFitIndividual({{0., 0.}, {1., 1.}, {2., 2.}});
@@ -192,13 +232,16 @@ Individuals::GLineFitIndividual lineFit() {
 
 /**
  * @brief Runs an algorithm a few iterations on the line fit and writes its final checkpoint.
- * @param alg The algorithm, configured by the caller
+ * @param alg The algorithm, configured by the caller @param start The start individual
  * @return The final checkpoint, in a directory that the next call empties
  */
 template <typename oa_type>
-Fs::path runToCheckpoint(oa_type &alg) {
+Fs::path runToCheckpoint(
+    oa_type &alg,
+    std::unique_ptr<Gem::Geneva::Genome::GGenome> start = lineFit().clone()
+) {
     Fs::path const cp_dir = Gem::Common::Testing::scratchPath("geneva-resume-test");
-    alg.push_back(lineFit().clone());
+    alg.push_back(std::move(start));
     alg.settings().max_iterations = 4;
     alg.settings().max_stall_iterations = 0;
     alg.settings().report_interval = 0;
@@ -789,6 +832,59 @@ TEST_CASE("A parameter scan that has ended does not run again when it is resumed
         resumed.optimize(resumed.iteration() + 1);
         CHECK(resumed.nEvaluations() == 20);
     }
+}
+
+/******************************************************************************/
+
+TEST_CASE("The setup of a resumed run leaves the order of its population", "[oa][resume]") {
+    // Two integers of few values, so that the population holds the same individual many times. A new run
+    // leaves out start individuals that repeat another; guards against a resumed one that does so
+    auto const values_of = [](OA::GEvolutionaryAlgorithm const &alg) {
+        std::vector<std::vector<std::int32_t>> values;
+        for(auto const &ind : alg) {
+            values.push_back(ind->parameterValues<std::int32_t>());
+        }
+        return values;
+    };
+    for(int run_number = 0; run_number < 5; ++run_number) {
+        OA::GEvolutionaryAlgorithm run;
+        run.settings().population_size = 20;
+        run.settings().n_parents = 2;
+        auto const cp = runToCheckpoint(run, std::make_unique<GFewValues>());
+        OA::GEvolutionaryAlgorithm saved;
+        saved.loadCheckpoint(cp);
+        auto const resumed = resumedSetupOf<OA::GEvolutionaryAlgorithm>(cp);
+        Fs::remove_all(cp.parent_path());
+        CHECK(values_of(resumed) == values_of(saved));
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "The global step size of a new run fits the groups it steers from the start",
+    "[oa][ea]"
+) {
+    // Two double parameters: the start sigma of the first lies below the min_sigma of the second
+    auto const global_sigma = [](bool second_is_adapted) {
+        OA::GEvolutionaryAlgorithm ea;
+        ea.settings().population_size = 8;
+        ea.settings().n_parents = 2;
+        ea.settings().step_control = OA::StepControl::ONE_FIFTH;
+        OA::GAdaptionConfig cfg(GTwoGroups{});
+        cfg.groupDouble(0).gauss({.sigma = 0.02});
+        cfg.groupDouble(1).gauss({.sigma = 0.2, .min_sigma = 0.1});
+        if(not second_is_adapted) {
+            cfg.groupDouble(1).adaptionMode(Gem::Geneva::AdaptionMode::NEVER);
+        }
+        ea.push_back(std::make_unique<GTwoGroups>());
+        return newSetupOf(
+                   ea,
+                   [&cfg](OA::GEvolutionaryAlgorithm &alg) { alg.setAdaptionConfig(cfg); }
+        ).globalSigma();
+    };
+    CHECK(global_sigma(true) == 0.1);   // not the 0.02 that the second group would lift
+    CHECK(global_sigma(false) == 0.02); // a group that is not adapted sets no limit
 }
 
 /******************************************************************************/

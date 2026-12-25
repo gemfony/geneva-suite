@@ -604,7 +604,7 @@ GEM_USER_MISTAKE(MalformedConfigFile none
 #
 # The options --start_individual and --best_individual of a run (GStartIndividualExerciser
 # <scenario>): a start individual is evaluated anew, a run without a result leaves no best file of
-# an earlier run, a start individual of another class is refused
+# an earlier run, a start individual of another class is refused, one not used gets a warning
 #
 ADD_EXECUTABLE(GStartIndividualExerciser GStartIndividualExerciser.cpp)
 # The default consumer comes from Geneva's module "threads" (see above)
@@ -613,7 +613,8 @@ TARGET_LINK_LIBRARIES(GStartIndividualExerciser ${GENEVA_LIBRARIES} ${Boost_LIBR
 FOREACH(_case
 		"stored-fitness|zero|the best individual has the fitness of its parameters"
 		"stale-best|zero|the run without a result left no best individual"
-		"foreign-start|1|is of the class FlatSphere<2>, not of the class FlatSphere<3>")
+		"foreign-start|1|is of the class FlatSphere<2>, not of the class FlatSphere<3>"
+		"unused-seed|zero|The run has 2 start individuals, but the algorithm cgd uses 1 of them")
 	STRING(REPLACE "|" ";" _case "${_case}")
 	LIST(GET _case 0 _scenario)
 	LIST(GET _case 1 _exit)

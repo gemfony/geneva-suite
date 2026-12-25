@@ -86,7 +86,7 @@ struct GParentChildSettings : GOptimizationAlgorithmSettings {
     /// The recombination method
     DuplicationScheme recombination_method = DuplicationScheme::RANDOM;
     std::size_t growth_rate = 0; ///< The number of individuals added per iteration (0: none)
-    /// The size up to which the population grows, if growth_rate is set
+    /// The size the population does not grow beyond, by whole steps, if growth_rate is set
     std::size_t max_population_size = 0;
     /**
      * The number of iterations without improvement after which the adaption state of the parents,
@@ -134,8 +134,10 @@ struct GParentChildSettings : GOptimizationAlgorithmSettings {
                     setting(
                         "max_population_size",
                         &S::max_population_size,
-                        "Specifies the maximum amount of individuals in the population\n"
-                        "if growth is enabled"
+                        "The size the population does not grow beyond, if growth_rate is set. A "
+                        "step\n"
+                        "of the growth is taken whole: the population ends at the last size that\n"
+                        "fits, and does not grow at all if the first step does not fit"
                     )
                 ),
                 setting(

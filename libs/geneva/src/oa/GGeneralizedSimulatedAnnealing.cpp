@@ -415,6 +415,21 @@ void GGeneralizedSimulatedAnnealing::applyAcceptance() {
 
 /******************************************************************************/
 /**
+ * The evaluations the next iteration requests: the proposal of every chain. The first iteration evaluates
+ * the current points as well, of which one that arrived evaluated keeps its result.
+ *
+ * @return The number of evaluations of the next iteration
+ */
+std::optional<std::uint64_t> GGeneralizedSimulatedAnnealing::nextIterationEvaluations_() const {
+    auto const current_points =
+        std::views::iota(0UZ, settings_.n_chains) | std::views::transform([this](std::size_t c) {
+            return population().at(currentPos(c)).get();
+        });
+    return settings_.n_chains + (this->afterFirstIteration() ? 0 : countDue(current_points));
+}
+
+/******************************************************************************/
+/**
  * Submits the whole population to the one process consumer, which evaluates the individuals that changed,
  * and waits for processed items. Mirrors the
  * stock EA's submission path (workOnPopulation reconciles the contiguous range in place).

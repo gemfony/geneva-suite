@@ -336,8 +336,7 @@ void GSepCmaEvolutionStrategy::sampleOffspring() {
  * @return The number of evaluations of the next iteration
  */
 std::optional<std::uint64_t> GSepCmaEvolutionStrategy::nextIterationEvaluations_() const {
-    bool const with_start = this->inFirstIteration() && population().at(0)->is_due_for_processing();
-    return static_cast<std::uint64_t>(lambda_) + (with_start ? 1 : 0);
+    return lambda_ + (this->inFirstIteration() ? countDue(population() | std::views::take(1)) : 0);
 }
 
 /******************************************************************************/

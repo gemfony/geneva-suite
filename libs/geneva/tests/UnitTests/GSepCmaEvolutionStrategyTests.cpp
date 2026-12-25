@@ -143,10 +143,12 @@ public:
     enum class Fails : std::uint8_t {
         NONE,
         START,
-        OTHERS
+        OTHERS,
+        ALL_BUT_TWO_OTHERS
     };
     static inline std::atomic<Fails> fails{Fails::NONE};
     static inline std::atomic<int> n_at_start{0}; ///< The evaluations of the start
+    static inline std::atomic<int> n_others{0};   ///< Those of other points
 
     GSphereFromMinimum() {
         Gem::Geneva::Genome::GGenomeBuilder b;
@@ -159,7 +161,9 @@ protected:
         auto const x = this->parameterValues<double>();
         bool const at_start = x[0] == 0. and x[1] == 0.;
         n_at_start += at_start ? 1 : 0;
-        if(fails == (at_start ? Fails::START : Fails::OTHERS)) {
+        int const n_before = at_start ? 0 : n_others++;
+        if(fails == (at_start ? Fails::START : Fails::OTHERS) or
+           (fails == Fails::ALL_BUT_TWO_OTHERS and n_before >= 2)) {
             return {std::numeric_limits<double>::quiet_NaN()};
         }
         return {(x[0] * x[0]) + (x[1] * x[1])};
@@ -170,6 +174,7 @@ protected:
 std::unique_ptr<OA::GSepCmaEvolutionStrategy> fromMinimum(std::uint32_t iterations) {
     GSphereFromMinimum::fails = GSphereFromMinimum::Fails::NONE;
     GSphereFromMinimum::n_at_start = 0;
+    GSphereFromMinimum::n_others = 0;
     auto cma = std::make_unique<OA::GSepCmaEvolutionStrategy>();
     cma->settings().lambda = 6;
     cma->settings().max_iterations = iterations;
@@ -237,6 +242,18 @@ TEST_CASE(
         CHECK(cma->earlyEnd().has_value()); // the second iteration has no value at all
         CHECK(cma->iteration() == 1);
         CHECK(cma->getBestGlobalIndividual<GSphereFromMinimum>()->rawFitness(0) == 0.);
+    }
+    SECTION("the start is none of the samples an update needs") {
+        // Two of the three parents were evaluated, and the start: the distribution stays as it is
+        auto const cma = fromMinimum(1);
+        GSphereFromMinimum::fails = Fails::ALL_BUT_TWO_OTHERS;
+        cma->optimize();
+        CHECK_FALSE(cma->earlyEnd().has_value());
+        CHECK(cma->sigma() == cma->settings().initial_sigma);
+        auto const doc = boost::json::parse(cma->toString(Gem::Common::SerializationMode::JSON));
+        std::vector<double> mean;
+        Gem::Geneva::Tests::collectNumbers(*Gem::Geneva::Tests::findMember(doc, "m_"), mean);
+        CHECK(mean == std::vector<double>{0., 0.});
     }
     SECTION("the start does not take part in the update") {
         // It has the best value of all, but the mean moves away from it as the offspring say

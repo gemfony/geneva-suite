@@ -775,8 +775,8 @@ public:
     /**
      * @brief How many of the individuals it is given a new run starts from. An algorithm with a
      * population evaluates as many as it holds, unchanged, in its first iteration (one that arrives
-     * evaluated keeps its result); an algorithm that searches from points takes one for each. The others are not
-     * used. GOptimizer warns about them; who gives individuals to an algorithm itself asks here.
+     * evaluated keeps its result); an algorithm that searches from points takes one for each; the parameter
+     * scan takes from one what it does not scan. The others are not used. GOptimizer warns about them; who gives individuals to an algorithm itself asks here.
      * @return Their number under the current settings, and the setting that changes it
      */
     [[nodiscard]] GStartIndividualsUsed startIndividualsUsed() const {

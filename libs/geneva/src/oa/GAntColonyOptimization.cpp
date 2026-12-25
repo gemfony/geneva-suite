@@ -212,12 +212,15 @@ std::size_t GAntColonyOptimization::getNProcessableItems_() const {
 /******************************************************************************/
 /**
  * The evaluations the next iteration requests (the look-ahead of the limit on evaluations): the
- * items cycleLogic_() submits, getNProcessableItems_(). The count is exact.
+ * items cycleLogic_() submits, getNProcessableItems_(), without the seeds that arrived evaluated. The
+ * count is exact.
  *
  * @return The number of evaluations of the next iteration
  */
 std::optional<std::uint64_t> GAntColonyOptimization::nextIterationEvaluations_() const {
-    return static_cast<std::uint64_t>(this->getNProcessableItems_());
+    std::size_t const n = this->getNProcessableItems_();
+    return archive_.empty() ? countDue(population() | std::views::take(n))
+                            : static_cast<std::uint64_t>(n);
 }
 
 /******************************************************************************/

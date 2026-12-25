@@ -43,21 +43,26 @@
 #include <ranges>
 #include <string_view>
 #include <thread>
+#include <tuple>
 #include <type_traits>
 #include <variant>
 #include <vector>
 
 #include "common/GExceptions.hpp"
+#include "common/GReflectiveInterfaceT.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
 #include "geneva/GOptimizationEnums.hpp"
+#include "geneva/genome/GConstraint.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GAdaptionRules.hpp"
+#include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "hap/GRandomT.hpp"
 #include "oa/GAdaptionConfigInternals.hpp" // library-private: what an algorithm does with its configuration
+#include "weft/GArchivePolymorphic.hpp"
 
 #include "GAdaptionFiles.hpp"
 
@@ -871,7 +876,7 @@ TEST_CASE(
     refused([&] { cfg.groupDouble(0).gauss({.sigma = 0.}); }, "gauss(): sigma is 0");
     refused(
         [&] { cfg.groupDouble(0).gauss({.sigma = 2.}); },
-        "gauss(): sigma is 2, but must lie in [0.001, 1]"
+        "gauss(): sigma is 2, but must lie in [1e-12, 1]"
     );
     refused(
         [&] { cfg.groupDouble(0).gauss({.min_sigma = 0.5, .max_sigma = 0.4}); },
@@ -970,6 +975,55 @@ GAuxiliaryStore startState(OA::GAdaptionConfig const &cfg) {
 }
 } // namespace
 
+namespace {
+/** Refuses every value of the first double parameter but 1 */
+class GOnlyOne final : public Gem::Common::GReflectiveInterfaceT<GOnlyOne, Genome::GConstraint> {
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "AdaptionTestsOnlyOne";
+
+protected:
+    double check_(Genome::GGenome const *individual) const override {
+        return std::abs(individual->parameterValues<double>().at(0) - 1.) > 1e-9 ? 2. : 0.;
+    }
+};
+} // namespace
+
+GEM_REGISTER_ARCHIVABLE(GOnlyOne) // NOLINT
+
+TEST_CASE("an individual that an adaption changed is due for evaluation", "[flat][adaptcfg]") {
+    // A sweep changes the value, the constraint refuses it, and the sweeps after it change nothing up to
+    // the limit. Guards against a count of the last sweep alone, with which the individual kept the fitness
+    // of its former value.
+    using Kind = GOneGroupIndividual::Kind;
+    GOneGroupIndividual ind(Kind::DOUBLE);
+    ind.addConstraint(GOnlyOne());
+    OA::GAdaptionConfig cfg(ind);
+    cfg.groupDouble(0).gauss({.adaption_probability = 0.1});
+    cfg.setMaxUnsuccessfulAdaptions(1);
+    std::size_t n_changed = 0;
+    std::size_t n_wrong = 0;
+    for(std::size_t run = 0; run < 500; ++run) {
+        GOneGroupIndividual child = ind;
+        child.process();
+        REQUIRE_FALSE(child.is_due_for_processing());
+        auto scratch = startState(cfg);
+        std::size_t const n = OA::adaptIndividual(child, scratch, cfg);
+        bool const changed = child.parameterValues<double>() != ind.parameterValues<double>();
+        n_changed += changed ? 1 : 0;
+        n_wrong += changed != (n > 0) or changed != child.is_due_for_processing() ? 1 : 0;
+        CHECK(scratch.nAdaptions() == n);
+    }
+    CHECK(n_changed > 0);
+    CHECK(n_wrong == 0);
+}
+
+/******************************************************************************/
 TEST_CASE("an adaption with the probability 0 and without a limit returns", "[flat][adaptcfg]") {
     // Guards against the adaption repeating without end sweeps none of which can change a value
     using Kind = GOneGroupIndividual::Kind;
@@ -1203,4 +1257,66 @@ TEST_CASE(
         }
     }
     CHECK(n_automatic >= 7);
+}
+
+/******************************************************************************/
+TEST_CASE("a start sigma is held against the min_sigma that applies", "[adaptcfg]") {
+    // An automatic min_sigma is 1e-12 under ONE_FIFTH and CSA and 0.001 otherwise. Guards against a refusal
+    // with the limit of another step control, and against a sigma that is lifted without a word.
+    using Catch::Matchers::ContainsSubstring;
+    using enum OA::StepControl;
+    GOneGroupIndividual const ind;
+    auto const with = [&ind](OA::GaussSettings const &settings) {
+        OA::GAdaptionConfig cfg(ind);
+        cfg.groupDouble(0).gauss(settings);
+        return cfg;
+    };
+    auto const run = [&ind](OA::GAdaptionConfig const &cfg, OA::StepControl control) {
+        OA::GEvolutionaryAlgorithm ea;
+        ea.settings().step_control = control;
+        ea.settings().population_size = 4;
+        ea.settings().n_parents = 1;
+        ea.settings().max_iterations = 2;
+        ea.settings().report_interval = 0;
+        ea.setAdaptionConfig(cfg);
+        ea.push_back(ind.clone());
+        ea.optimize();
+    };
+    auto const automatic = with({.sigma = 1e-4});
+    auto const given = with({.sigma = 1e-4, .min_sigma = 1e-5});
+    auto const refused = ContainsSubstring(
+        "sigma is 0.0001 and max_sigma 1, but min_sigma, which is automatic, is 0.001 here"
+    );
+    for(auto const control : {ONE_FIFTH, CSA}) {
+        CHECK_NOTHROW(run(automatic, control));
+        CHECK_NOTHROW(run(given, control));
+    }
+    for(auto const control : {SELF_ADAPT, SELF_ADAPT_SCALED}) {
+        CHECK_THROWS_WITH(run(automatic, control), refused);
+        CHECK_NOTHROW(run(given, control));
+        CHECK_THROWS_WITH(
+            run(with({.sigma = 1e-5, .max_sigma = 1e-4}), control),
+            ContainsSubstring("automatic")
+        );
+    }
+    CHECK_THROWS_WITH(OA::GStandaloneAdaptor(ind, automatic), refused);
+    CHECK_NOTHROW(OA::GStandaloneAdaptor(ind, given));
+    // A given limit, and that of an integer group, are known at once
+    CHECK_THROWS_WITH(
+        with({.sigma = 1e-4, .min_sigma = 0.001}),
+        ContainsSubstring("sigma is 0.0001, but must lie in [0.001, 1]")
+    );
+    GOneGroupIndividual const integers(GOneGroupIndividual::Kind::INT32);
+    OA::GAdaptionConfig of_integers(integers);
+    CHECK_THROWS_WITH(
+        of_integers.groupInt32(0).int32Gauss({.sigma = 1e-4}),
+        ContainsSubstring("int32Gauss(): sigma is 0.0001, but must lie in [0.001, 1]")
+    );
+    // The same through an adaption file
+    OA::GAdaptionRules const rules(adaptionFile(
+        "small-sigma.json",
+        R"({ "defaults": { "double": { "sigma": { "value": 1e-4 } } } })"
+    ));
+    CHECK_NOTHROW(run(rules.resolve(ind), CSA));
+    CHECK_THROWS_WITH(run(rules.resolve(ind), SELF_ADAPT), refused);
 }

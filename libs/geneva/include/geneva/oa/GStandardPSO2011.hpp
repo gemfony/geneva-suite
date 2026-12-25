@@ -322,12 +322,11 @@ private:
     ) override;
 
     /**
-     * @brief The evaluations of the next iteration: the whole swarm, each iteration (exact)
-     * @return The population size
+     * @brief The evaluations of the next iteration (exact)
+     * @return The size of the swarm, in the first iteration without the start individuals that arrived
+     * evaluated
      */
-    [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override {
-        return static_cast<std::uint64_t>(this->size());
-    }
+    [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override;
 
     /** @brief Resizes the population to the swarm size, counts the floating point parameters, checks */
     void adjustPopulation_() override;

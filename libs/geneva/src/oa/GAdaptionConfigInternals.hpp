@@ -192,6 +192,28 @@ scaledSelfAdaptionRate(const GAdaptionConfig &cfg, double c, std::uint32_t len) 
 
 namespace Detail {
 /**
+ * @brief Refuses a start sigma or a max_sigma below an automatic min_sigma, now that the step control has
+ * given it its number (GaussSettings::check() could not know it)
+ * @param g The group, active and with a Gauss adaptor
+ */
+template <typename T>
+void checkAutomaticMinSigma(const GroupSpec<T> &g) {
+    Gem::Common::checkThat(
+        not g.min_sigma_automatic or
+            (g.gauss.min_sigma <= g.start_sigma and g.gauss.min_sigma <= g.gauss.max_sigma),
+        "gauss(): sigma is ",
+        g.start_sigma,
+        " and max_sigma ",
+        g.gauss.max_sigma,
+        ", but min_sigma, which is automatic, is ",
+        g.gauss.min_sigma,
+        " here. Give min_sigma a number, or choose the step_control ONE_FIFTH or CSA of the EA, "
+        "under which it is ",
+        GLOBAL_MIN_SIGMA
+    );
+}
+
+/**
  * @brief resolveAutomaticRates() for the groups of one channel
  *
  * @tparam T The channel's parameter type
@@ -223,6 +245,9 @@ void resolveAutomaticRatesOf(
         if(not g.active or
            not(Detail::adapts(g.has_gauss, g.gauss) or Detail::adapts(g.has_bigauss, g.bigauss))) {
             continue;
+        }
+        if(g.has_gauss) {
+            checkAutomaticMinSigma(g);
         }
         const bool any_automatic =
             (g.has_gauss and g.sigma_sigma_automatic) or
@@ -313,7 +338,9 @@ void seedBlock(
  * floating-point group is the dimension-scaled rate (scaledSelfAdaptionRate()) when
  * @p scaled_c is given (the EA's SELF_ADAPT_SCALED), DEFAULT_SIGMA_SIGMA otherwise; an automatic
  * rate of an int32 group is always DEFAULT_SIGMA_SIGMA. Each adapting algorithm calls it when it
- * adopts the configuration; the mark stays, so a later call with another constant is correct.
+ * adopts the configuration; the mark stays, so a later call with another constant is correct. A start
+ * sigma below an automatic min_sigma is refused; an algorithm with one global sigma has lowered it before
+ * (lowerAutomaticMinSigma()).
  *
  * @param cfg The configuration the algorithm adopted
  * @param scaled_c The constant c of the dimension-scaled rate, or nothing for the unscaled one

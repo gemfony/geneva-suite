@@ -1682,6 +1682,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   *Migration*: 0 leaves `lambda` and `mu` automatic; set `max_population_size` where the population is to grow.
 - **An adaption with the probability 0 returns** where `max_unsuccessful_adaptions` is 0 (no limit): it repeated
   without end. The individual is left as it is.
+- **An individual that an adaption changed is always evaluated**: where a constraint refused the change and the
+  repetitions changed nothing up to `max_unsuccessful_adaptions`, a child kept the fitness of its parent for
+  its new values. The number of adaptions counts all repetitions.
 - **sep-CMA-ES evaluates its start individual** (behaviour change): in the first iteration, beside the `lambda`
   offspring, as the other algorithms do. It counts for the best individuals, `quality_threshold` and
   `max_evaluations`, and takes no part in the update of the distribution.
@@ -1689,7 +1692,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   or recombined all slots but those of the start parents, or but the first, before the first evaluation, so that
   start individuals given with `push_back()`, by a content creator or by the algorithm before in a chain
   were lost. They now take part in the first iteration unchanged, as many as the population holds; one that
-  repeats another is used once. *What it means*: with a content creator that spreads its individuals the
+  repeats another before it is left out, except among the start parents of `ea` (`swarm` keeps every one). *What it means*: with a content creator that spreads its individuals the
   first iteration of `ea` is a sample of them instead of steps around the first two, a wider start and one
   generation of refinement less. Nothing changes if it makes the same individual every time. The same holds for
   the sub-runs of the in-process meta-optimizer, whose results shift if its individuals start at random.
@@ -1704,7 +1707,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   automatic now (`OA::AUTOMATIC`, `"auto"` in an adaption file), which is the default: 0.001 under the
   self-adaptive controls, as before, and 1e-12 under these two. A given number applies under every control,
   also to the global step width, so that `globalSigma()` is what the groups use. *Migration*: code that reads
-  the field takes `min_sigma.valueOr(OA::DEFAULT_MIN_SIGMA)`; an adaption file that states 0.001 keeps that
+  the field takes `min_sigma.valueOr(OA::DEFAULT_MIN_SIGMA)`; a start sigma below 0.001 is refused under the
+  self-adaptive controls when the algorithm adopts the configuration, unless `min_sigma` is given; an adaption file that states 0.001 keeps that
   limit, so remove the line to refine further.
 - **`pareto_mode` of sep-CMA-ES is removed** (key `pareto_mode`; source- and
   configuration-breaking): it ranked the offspring by their dominance, but what the run gave back was ordered by
