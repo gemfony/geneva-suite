@@ -114,8 +114,8 @@ void GOptimizer::registerDefaultAlgorithm(std::string const &mn) {
 /**
  * @brief Allows to register a default algorithm to be used when no other algorithms have been specified.
  *
- * When others have been specified, this algorithm will not be used. An algorithm object that
- * carries individuals is refused (refuseIndividualsIn_()).
+ * When others have been specified, this algorithm will not be used. The object itself runs, as with
+ * addAlgorithm(). An algorithm object that carries individuals is refused (refuseIndividualsIn_()).
  *
  * @param default_algorithm A smart pointer to the optimization algorithm to use as the default
  */
@@ -531,7 +531,7 @@ void GOptimizer::ensureAlgorithmPresent() {
                        << GEM_LOGGING;
         }
 
-        algorithms_cnt_.push_back(default_algorithm_->clone<OA::GOptimizationAlgorithmBase>());
+        algorithms_cnt_.push_back(default_algorithm_); // the object itself, as addAlgorithm() does
     }
 }
 

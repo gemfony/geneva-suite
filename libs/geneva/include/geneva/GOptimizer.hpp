@@ -137,6 +137,8 @@ public:
      * of the run (registerContentCreator() says how the rest is filled). GOptimizer owns it from then
      * on; a null pointer is refused. The run works on copies, so a seed holds no result: results come
      * from getBestGlobalIndividual(s)(). One individual for several runs: push_back(p->clone()).
+     * All start individuals, those of a content creator included, are of one class and layout
+     * (parameters, groups and bounds); a run with others is refused before its first evaluation.
      * An algorithm with a population evaluates as many seeds as it holds, one that searches from points
      * as many as it has points (its startIndividualsUsed()); a warning says how many of more are used.
      * A seed that is due is evaluated in the first
@@ -220,7 +222,8 @@ public:
     /***************************************************************************/
     /**
      * @brief Allows to register a default algorithm via a shared pointer (one that carries
-     * individuals is refused, as by addAlgorithm())
+     * individuals is refused, as by addAlgorithm()). The object is shared, as there: if the
+     * default runs, this object runs, and a program reads its results and its monitors.
      */
     void registerDefaultAlgorithm(
         const std::shared_ptr<OA::GOptimizationAlgorithmBase> &default_algorithm

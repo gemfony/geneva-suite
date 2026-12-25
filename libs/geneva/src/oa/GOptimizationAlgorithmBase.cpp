@@ -51,7 +51,8 @@
 #include "geneva/GOptimizationDescription.hpp" // consumerModules() -- where the default consumer lies
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
-#include "geneva/oa/GPopulationTools.hpp" // orderForHandOver()
+#include "geneva/genome/GIndividualFile.hpp" // checkIndividualFits()
+#include "geneva/oa/GPopulationTools.hpp"    // orderForHandOver()
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include "geneva/oa/GPostProcessorT.hpp"
 #include "weft/GArchive.hpp" // makeNvp()
@@ -998,9 +999,11 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_() {
 
 /******************************************************************************/
 /**
- * @brief Takes over the individuals a new run starts from: refuses an empty population and an
+ * @brief Takes over the individuals a new run starts from: refuses an empty population, an
  * individual that carries an algorithm's scratch (a giver must clear it, see handOver_() and the
- * accessors of the bests), and brings them into hand-over order. A set handed over by another run is in that order already; the
+ * accessors of the bests) and one of another class or layout than the first (an algorithm combines the
+ * values of its individuals, and takes the first one's layout for that of all), and brings them into
+ * hand-over order. A set handed over by another run is in that order already; the
  * individuals a user adds may stand in any order.
  */
 void GOptimizationAlgorithmBase::acceptHandOver_() {
@@ -1016,8 +1019,16 @@ void GOptimizationAlgorithmBase::acceptHandOver_() {
         std::distance(population_.begin(), with_scratch),
         " that carries the scratch of an optimization algorithm. A run hands its individuals on "
         "without it; an individual taken from a running algorithm is cleared with "
-        "prepareForHandOver()."
+        "prepareForHandOver(). An algorithm whose run ended with an exception still holds that "
+        "run's individuals: resetToOptimizationStart() removes them."
     );
+    for(auto const &[pos, ind] : Gem::Common::enumerate(population_)) {
+        Genome::checkIndividualFits(
+            *ind,
+            *population_.front(),
+            std::format("Algorithm \"{}\": the start individual {}", this->algorithmName(), pos)
+        );
+    }
     orderForHandOver(population_);
 }
 

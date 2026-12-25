@@ -202,7 +202,10 @@ public:
         Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
         /* orchestration_pool_ deliberately left null -- rebuilt on first use */
     }
-    /** @brief Takes over every setting of a configured evolutionary algorithm */
+    /**
+     * @brief Takes over every setting of a configured evolutionary algorithm, its adaption
+     * configuration or the rules of its adaption file included
+     */
     explicit GMetaEvolutionaryAlgorithm(const GEvolutionaryAlgorithm &settings);
     ~GMetaEvolutionaryAlgorithm() override = default;
 

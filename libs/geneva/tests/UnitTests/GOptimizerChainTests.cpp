@@ -40,6 +40,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <string>
 #include <string_view>
 #include <thread>
 #include <tuple>
@@ -48,15 +49,22 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <catch2/matchers/catch_matchers.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "common/GExceptions.hpp"
+#include "common/GProviderT.hpp"
 #include "common/GReflectiveInterfaceT.hpp"
 #include "common/testing/GTestSupport.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
+#include "geneva/oa/GAdaptionConfig.hpp"
+#include "geneva/oa/GAdaptionRules.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
+#include "geneva/oa/GFactoryStore.hpp"
+#include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GMonitorBase.hpp"
 #include "geneva/oa/GParameterScan.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE
@@ -241,6 +249,108 @@ TEST_CASE("GOptimizer runs again after a run that threw", "[oa][goptimizer]") {
     REQUIRE_NOTHROW(go.optimize());
     CHECK(counter->n_iteration == 3); // registered once, not once per run
     CHECK(go.getBestGlobalIndividual<GChainPoint>()->rawFitness(0) <= 18.);
+}
+
+/******************************************************************************/
+TEST_CASE("the default algorithm that runs is the object registered", "[oa][goptimizer]") {
+    // Guards against a copy that runs in its place, whose monitors and results nobody can read
+    auto const ea = smallEA(3);
+    auto const counter = std::make_shared<GStageCounter>();
+    ea->registerMonitor(counter);
+    GOptimizer go;
+    go.registerDefaultAlgorithm(ea);
+    go.push_back(std::make_unique<GChainPoint>());
+    go.optimize();
+    CHECK(go.getRegisteredAlgorithms().at(0) == ea);
+    CHECK(counter->n_init == 1);
+    CHECK(counter->n_iteration == 3);
+    CHECK(counter->n_end == 1);
+    CHECK(ea->nEvaluations() == 8 + (2 * 6));
+
+    go.optimize(); // a second run goes through the same object
+    CHECK(counter->n_iteration == 6);
+}
+
+/******************************************************************************/
+TEST_CASE("start individuals of different layouts are refused", "[oa][goptimizer][refusal]") {
+    // An algorithm combines the values of its individuals. Guards against reads past the end of the
+    // shorter one, and against candidates of two problems in one run.
+    using Catch::Matchers::ContainsSubstring;
+    auto const other = GENERATE(
+        table<std::string, std::size_t, double>(
+            {{"fewer parameters", 1, 5.}, {"more parameters", 40, 5.}, {"other bounds", 2, 100.}}
+        )
+    );
+    auto const &[what, n, bound] = other;
+    CAPTURE(what);
+    auto const refusal = ContainsSubstring("the start individual 1 has another layout");
+
+    SECTION("given to GOptimizer, whatever the first algorithm") {
+        for(std::string const mnemonic : {"ea", "swarm", "spso2011", "gsa", "acor", "nm", "ps"}) {
+            CAPTURE(mnemonic);
+            std::shared_ptr<Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>> provider;
+            REQUIRE(Gem::Geneva::oaFactoryStore()->get(mnemonic, provider));
+            std::shared_ptr<OA::GOptimizationAlgorithmBase> const algorithm = provider->provide();
+            algorithm->settings().max_iterations = 1;
+            algorithm->settings().report_interval = 0;
+            GOptimizer go;
+            go.addAlgorithm(algorithm);
+            go.push_back(std::make_unique<GChainPoint>());
+            go.push_back(std::make_unique<GChainPoint>(n, bound));
+            CHECK_THROWS_WITH(go.optimize(), refusal);
+            CHECK(algorithm->nEvaluations() == 0);
+        }
+    }
+    SECTION("given to an algorithm used alone") {
+        auto const ea = smallEA(1);
+        ea->push_back(std::make_unique<GChainPoint>());
+        ea->push_back(std::make_unique<GChainPoint>(n, bound));
+        CHECK_THROWS_WITH(ea->optimize(), refusal);
+    }
+}
+
+/******************************************************************************/
+TEST_CASE("an algorithm alone says how to go on after a run that threw", "[oa][refusal]") {
+    using Catch::Matchers::ContainsSubstring;
+    auto const ea = smallEA(1);
+    ea->settings().on_unresolved = OA::OnUnresolved::END_RUN;
+    ea->push_back(std::make_unique<GChainPoint>());
+    GChainPoint::setFunction([](std::vector<double> const &) -> double {
+        throw Gem::Common::GException(Gem::Common::GErrorStreamer() << "no value" << '\n');
+    });
+    CHECK_THROWS(ea->optimize());
+    GChainPoint::setFunction({});
+    CHECK_THROWS_WITH(ea->optimize(), ContainsSubstring("resetToOptimizationStart()"));
+
+    ea->resetToOptimizationStart(); // what the text says works
+    ea->push_back(std::make_unique<GChainPoint>());
+    CHECK_NOTHROW(ea->optimize());
+}
+
+/******************************************************************************/
+TEST_CASE("the meta-EA takes the adaption of the EA it is made from", "[oa][meta]") {
+    // Guards against step widths that are given to the EA and replaced by a default in the meta-EA
+    auto const ea = smallEA(1);
+    CHECK_FALSE(OA::GMetaEvolutionaryAlgorithm(*ea).hasAdaptionConfig());
+
+    GChainPoint const point;
+    OA::GAdaptionConfig config(point);
+    config.groupDouble(0).gauss({.sigma = 0.077});
+    ea->setAdaptionConfig(config);
+    OA::GMetaEvolutionaryAlgorithm meta(*ea);
+    CHECK(meta.hasAdaptionConfig());
+    meta.settings().report_interval = 0;
+    meta.push_back(point.clone());
+    meta.optimize();
+    REQUIRE(meta.adaptionConfig() != nullptr);
+    CHECK(meta.adaptionConfig()->doubleGroups().at(0).start_sigma == 0.077);
+
+    // The rules of an adaption file, as -a "ea(adaption=<file>)" gives them
+    ea->setAdaptionRules(
+        std::make_shared<OA::GAdaptionRules const>(GENEVA_ADAPTION_DIR
+                                                   "/GMetaOptimizerProgramIndividual.json")
+    );
+    CHECK(OA::GMetaEvolutionaryAlgorithm(*ea).hasAdaptionConfig());
 }
 
 /******************************************************************************/

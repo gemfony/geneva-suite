@@ -89,13 +89,15 @@ std::uint32_t GMetaBudget::iterations(std::uint32_t meta_iteration) const {
  * Takes over every setting of a configured evolutionary algorithm -- as the algorithm store produces
  * it from its configuration file and the --ea... options --, so that a meta-run is configured, limited
  * and checkpointed like any run of the EA. The EA's own load_() copies the settings of the EA and of
- * its bases; a base's copy constructor cannot do it, as the language does not inherit it.
+ * its bases; a base's copy constructor cannot do it, as the language does not inherit it. The adaption
+ * configuration, which is not serialized, is taken over beside it.
  *
  * @param settings The configured EA; its population (usually none) is taken over as well
  */
 GMetaEvolutionaryAlgorithm::GMetaEvolutionaryAlgorithm(const GEvolutionaryAlgorithm &settings) {
     // NOLINTNEXTLINE(bugprone-parent-virtual-call): only the EA's load_() fits a plain EA
     this->GEvolutionaryAlgorithm::load_(&settings);
+    this->takeAdaptionFrom_(settings);
 }
 
 /******************************************************************************/

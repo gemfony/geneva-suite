@@ -1696,6 +1696,16 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   ended there, and the rest of the grid was left out. Such an iteration has no best individual and reports the
   worst case. A scan of which no point at all has a value ends early after its last point, and
   `on_unresolved` applies to that end. A `parameter_options` that names a parameter twice is refused.
+- **Start individuals of different classes or layouts are refused** (behaviour change), whether `push_back()`, a
+  content creator or a program that uses an algorithm alone gives them: parameters, groups and
+  bounds must be the same, as for `--start_individual`. Values of two problems were mixed, or read past the end of
+  the shorter one. *Migration*: build all start individuals with the same genome.
+- **`registerDefaultAlgorithm(object)` runs the object**, as `addAlgorithm(object)` does; it ran a copy, whose
+  results and monitors the program could not reach.
+- **`GMetaEvolutionaryAlgorithm(ea)` takes over the adaption configuration of `ea`**, or the rules of its
+  adaption file; the meta-EA derived a default instead.
+- **`GOptimizer::optimize()` can be called again after it threw**: the individuals of the broken run stayed in
+  the algorithm, which the next run refused.
 - **Every start individual that fits is evaluated** (behaviour change): `ea`, `spso2011`, `acor` and `gsa` drew
   or recombined all slots but those of the start parents, or but the first, before the first evaluation, so that
   start individuals given with `push_back()`, by a content creator or by the algorithm before in a chain
