@@ -804,6 +804,20 @@ TEST_CASE("GHesseError: the last measured curvature of a parameter stands", "[ge
 
 /******************************************************************************/
 
+TEST_CASE("GHesseError: a step between rounding and no value is tried", "[geneva][hesse]") {
+    // The error is 0.1 on top of the value 1e8. The rise at the first step, 1e-4, is lost in the rounding,
+    // and at ten times that step the objective has no value. Guards against the two steps being tried in
+    // turn until the rounds are used up: a step between them measures the curvature.
+    auto const f = [](std::vector<double> const &p) {
+        return p[0] > 5e-4 ? std::numeric_limits<double>::max() : 1e8 + (p[0] * p[0] / 0.01);
+    };
+    auto const r = GHesseError::estimate(batchOf(f), {0.}, 1e8, {1e-4});
+    CHECK(r.problem.empty());
+    CHECK(std::abs(r.parameter_errors[0] / 0.1 - 1.) < 0.05);
+}
+
+/******************************************************************************/
+
 TEST_CASE("GHesseError: the side of a parameter is that of its measurement", "[geneva][hesse]") {
     // x at 0.8 in [0, 1]: the first step has room on one side only, and its rise is far above the target.
     // The next step has room on both, and there the objective is flat or has no value, so that the first
@@ -828,6 +842,24 @@ TEST_CASE("GHesseError: the side of a parameter is that of its measurement", "[g
         CHECK_FALSE(r.at_bound[1]);
         CHECK(r.parameter_errors[0] > 0.);
     }
+}
+
+/******************************************************************************/
+
+TEST_CASE("GHesseError: a step beyond the measured one marks no bound", "[geneva][hesse]") {
+    // The first step has room on both sides and is measured; a larger one has room on one side only and
+    // meets no value there. Guards against the parameter being reported as one-sided at a bound.
+    double const none = std::numeric_limits<double>::max();
+    GHesseErrorOptions opts;
+    opts.lower = {-0.004};
+    opts.upper = {5.};
+    auto const f = [none](std::vector<double> const &p) {
+        return p[0] > 0.005 ? none : p[0] * p[0] / 0.09;
+    };
+    auto const r = GHesseError::estimate(batchOf(f), {0.}, 0., {1e-3}, opts);
+    REQUIRE(r.at_bound.size() == 1);
+    CHECK_FALSE(r.at_bound[0]);
+    CHECK(std::abs(r.parameter_errors[0] - 0.3) < 1e-6);
 }
 
 /******************************************************************************/

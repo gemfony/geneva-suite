@@ -283,7 +283,7 @@ protected:
     }
 };
 
-/** A minimum at (1, 2) with the errors 0.3; no value where the first parameter exceeds 1 + edge */
+/** A minimum in x and y with the errors x_error and 0.3; no value where x exceeds its minimum by edge */
 class GMinimumBesideEdge final : public Genome::GGenomeT<GMinimumBesideEdge> {
 public:
     using genome_only = void;
@@ -291,18 +291,21 @@ public:
 
     GMinimumBesideEdge() {
         Genome::GGenomeBuilder b;
-        b.add<double>(2, Genome::Bounds{-5., 5.}).init(std::vector<double>{1., 2.});
+        b.add<double>(2, Genome::Bounds{-5., 5.}).init(std::vector<double>{x_min, 0.});
         this->setGenome(b.build());
     }
 
-    inline static double edge = 0.; ///< NOLINT: the evaluated copies of a test share it
+    // The evaluated copies of a test share these
+    inline static double x_min = 1.;    ///< The minimum in x
+    inline static double x_error = 0.3; ///< The error of x
+    inline static double edge = 0.;     ///< How far beyond the minimum the values end
 
 protected:
     [[nodiscard]] std::vector<double> evaluate() const override {
         const auto [x, y] = this->parameterValues<double, 2>();
-        double const a = (x - 1.) / 0.3;
-        double const b = (y - 2.) / 0.3;
-        return {x > 1. + edge ? this->worstCase() : (a * a) + (b * b)};
+        double const a = (x - x_min) / x_error;
+        double const b = y / 0.3;
+        return {x > x_min + edge ? this->worstCase() : (a * a) + (b * b)};
     }
 };
 
@@ -718,6 +721,8 @@ TEST_CASE("The error estimation keeps an error that it has measured", "[oa][erro
     // into a region without values after it has measured the curvature.
     for(double const edge : {0.0012, 0.0015, 0.0018, 0.002, 0.003, 0.01}) {
         CAPTURE(edge);
+        GMinimumBesideEdge::x_min = 1.;
+        GMinimumBesideEdge::x_error = 0.3;
         GMinimumBesideEdge::edge = edge;
         const auto oa =
             estimateAt(std::make_unique<GMinimumBesideEdge>(), OA::ErrorEstimationMode::FULL);
@@ -726,6 +731,30 @@ TEST_CASE("The error estimation keeps an error that it has measured", "[oa][erro
         CHECK(e.covariance_valid);
         CHECK(std::abs(e.parameter_errors[0] - 0.3) < 1e-3);
         CHECK(std::abs(e.parameter_errors[1] - 0.3) < 1e-3);
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "The error estimation beside a bound and an edge does not leave the range",
+    "[oa][errors]"
+) {
+    // The minimum lies 0.0005 below the bound and the values end between the two. Guards against an
+    // exception out of optimize(), which took the result of the search before it with it.
+    using EM = OA::ErrorEstimationMode;
+    for(EM const mode : {EM::FULL, EM::MINOS}) {
+        CAPTURE(mode);
+        GMinimumBesideEdge::x_min = 4.9995;
+        GMinimumBesideEdge::x_error = 0.001;
+        GMinimumBesideEdge::edge = 0.00005;
+        std::shared_ptr<OA::GErrorEstimation> oa;
+        REQUIRE_NOTHROW(oa = estimateAt(std::make_unique<GMinimumBesideEdge>(), mode));
+        auto const &e = oa->errorEstimate();
+        CHECK(e.problem.empty());
+        CHECK(e.covariance_valid);
+        CHECK(std::abs(e.parameter_errors[0] - 0.001) < 1e-6);
+        CHECK(std::abs(e.parameter_errors[1] - 0.3) < 1e-4);
     }
 }
 
