@@ -37,6 +37,7 @@
 #include <new>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "GDemoProcessingContainers.hpp"
 #include "common/GCommonEnums.hpp"
@@ -95,6 +96,33 @@ TEST_CASE(
         CHECK(restored.item()->submissionUuid() == original_uuid);
         CHECK(restored.item()->get_stored_number() == 42);
     }
+}
+
+/******************************************************************************/
+/**
+ * A frame that is used again for the next message carries nothing of the last one: neither its head
+ * (tag, outcome, the mark of a result sent once more) nor its payload.
+ */
+TEST_CASE("A frame that is reset holds the new message alone", "[courtier][serialization]") {
+    auto frame = makeWorkFrame();
+    frame.setOutcome(frame.item()->processingOutcome());
+    frame.markResent();
+    REQUIRE(frame.outcome().submission_uuid != GProcessingOutcome{}.submission_uuid);
+
+    auto next = std::make_unique<GSimpleContainer>(43);
+    const auto *const next_address = next.get();
+    frame.reset(GFrameKind::RESULT, std::move(next));
+    CHECK(frame.kind() == GFrameKind::RESULT);
+    CHECK(frame.item() == next_address);
+    CHECK(frame.tag() == test_container_type{}.tag());
+    CHECK_FALSE(frame.resent());
+    CHECK(frame.outcome().submission_uuid == GProcessingOutcome{}.submission_uuid);
+
+    frame.reset(GFrameKind::PULL);
+    CHECK(frame.kind() == GFrameKind::PULL);
+    CHECK(frame.item() == nullptr);
+    frame.reset();
+    CHECK(frame.kind() == GFrameKind::NONE);
 }
 
 /******************************************************************************/

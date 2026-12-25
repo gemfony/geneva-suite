@@ -451,8 +451,8 @@ private:
 
     /** @brief Fills the archive of the iteration with the individuals it evaluated */
     void updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
-    /** @brief Retrieves the number of processable items for the current iteration */
-    std::size_t getNProcessableItems_() const override;
+    /** @brief The number of items the current iteration evaluates */
+    [[nodiscard]] std::size_t getNProcessableItems_() const;
 
     /**
      * @brief The evaluations of the next iteration (exact): the seeds of the archive in the first

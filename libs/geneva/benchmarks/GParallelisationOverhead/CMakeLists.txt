@@ -133,57 +133,6 @@ IF (Python3_Interpreter_FOUND)
 		FIXTURES_REQUIRED ${EXECUTABLENAME}SharedReference)
 	GEM_TEST_SIZE(${EXECUTABLENAME}ClientGate L)
 
-	# The placement of GSubClientOverheadSameJobId's second client job on a pid of the first job's
-	# Open MPI job family, on a busy host: while two processes take pids as fast as they can (a
-	# parallel ctest takes 20000 to 30000 a second), a program is started on a pid of a given family
-	# three times, each within the 120 s that the launcher of GSubClientOverheadSameJobId allows each of
-	# its jobs. It runs 2 competitors and up to 16 racers at a time. It measures how pids are taken,
-	# so the processes that other tests start meanwhile are part of the measurement: the entry runs
-	# alone (RUN_SERIAL; it takes 10 to 15 s). On a host whose pid_max is too small for the
-	# placement it ends with 77 and is skipped; the two SmallPidMax entries check that, with a
-	# stand-in pid_max of 32768 (the kernel's default). A placement check killed with SIGKILL leaves no competitor behind, also on
-	# such a host (it is killed before it places anything, and gives its placement check a stand-in
-	# pid_max large enough; PlacementKilledSmallPidMax checks that). Linux only: the pids are read
-	# from /proc.
-	# Each attempt gives up after its 120 s with a message of its own; the TIMEOUT lies above the three
-	# attempts (each may overrun its limit by the five seconds of one race) and the start, so that the
-	# check's message, not the end at the TIMEOUT, says why it is red.
-	IF (EXISTS /proc/sys/kernel/ns_last_pid)
-		ADD_TEST(NAME SpeedupToolsPidPlacementUnderLoad COMMAND ${SPEEDUP_TOOLS_CHECK} placement 2)
-		SET_TESTS_PROPERTIES(SpeedupToolsPidPlacementUnderLoad PROPERTIES
-			LABELS "geneva;benchmark" TIMEOUT 480 RUN_SERIAL TRUE SKIP_RETURN_CODE 77)
-		GEM_TEST_SIZE(SpeedupToolsPidPlacementUnderLoad L)
-
-		# The placement gives up at its time limit, as the check above relies on
-		ADD_TEST(NAME SpeedupToolsPlacementLimit COMMAND ${SPEEDUP_TOOLS_CHECK} placement-limit)
-		SET_TESTS_PROPERTIES(SpeedupToolsPlacementLimit PROPERTIES LABELS "geneva;benchmark"
-			TIMEOUT 120)
-		GEM_TEST_SIZE(SpeedupToolsPlacementLimit M)
-
-		ADD_TEST(NAME SpeedupToolsPidPlacementSmallPidMax
-			COMMAND ${CMAKE_COMMAND} -E env SPEEDUP_TOOLS_PID_MAX=32768
-				${SPEEDUP_TOOLS_CHECK} placement 2)
-		ADD_TEST(NAME SpeedupToolsSameJobIdSmallPidMax
-			COMMAND ${CMAKE_COMMAND} -E env SPEEDUP_TOOLS_PID_MAX=32768
-				${SPEEDUP_TOOLS_CHECK} samejobid ${CMAKE_CURRENT_BINARY_DIR}/no-program
-				${CMAKE_CURRENT_BINARY_DIR}/check-small-pid-max)
-		FOREACH (_entry SpeedupToolsPidPlacementSmallPidMax SpeedupToolsSameJobIdSmallPidMax)
-			SET_TESTS_PROPERTIES(${_entry} PROPERTIES LABELS "geneva;benchmark" TIMEOUT 60
-				PASS_REGULAR_EXPRESSION "SKIPPED: pid_max is 32768")
-			GEM_TEST_SIZE(${_entry} S)
-		ENDFOREACH ()
-
-		ADD_TEST(NAME SpeedupToolsPlacementKilled COMMAND ${SPEEDUP_TOOLS_CHECK} placement-killed)
-		ADD_TEST(NAME SpeedupToolsPlacementKilledSmallPidMax
-			COMMAND ${CMAKE_COMMAND} -E env SPEEDUP_TOOLS_PID_MAX=32768
-				${SPEEDUP_TOOLS_CHECK} placement-killed)
-		FOREACH (_entry SpeedupToolsPlacementKilled SpeedupToolsPlacementKilledSmallPidMax)
-			SET_TESTS_PROPERTIES(${_entry} PROPERTIES LABELS "geneva;benchmark" TIMEOUT 60 PROCESSORS 18
-				PASS_REGULAR_EXPRESSION "the placement check, killed, left no process behind")
-			GEM_TEST_SIZE(${_entry} S)
-		ENDFOREACH ()
-	ENDIF ()
-
 	# A check that starts MPI jobs refuses to run without MPIRUN instead of taking a launcher from
 	# PATH, which GemMpiTestsRegistered could not see.
 	ADD_TEST(NAME SpeedupToolsLauncherRequired

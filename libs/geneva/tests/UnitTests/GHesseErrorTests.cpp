@@ -40,6 +40,8 @@
 #include <utility>
 #include <vector>
 
+#include "common/GCommonEnums.hpp"
+#include "common/GSerializationHelperFunctionsT.hpp"
 #include "geneva/oa/GHesseError.hpp"
 
 #include "GBatchOf.hpp"
@@ -1191,5 +1193,54 @@ TEST_CASE("GHesseError: a profile without a free parameter needs no inverse", "[
                 std::hypot(contour.first_values[k] / 1e-151, contour.second_values[k] / 1e-151);
             CHECK(std::abs(radius - 1.) < 1e-6);
         }
+    }
+}
+
+/******************************************************************************/
+// An estimate is part of a checkpoint; a field that its archive left out would be lost without a word
+TEST_CASE(
+    "GHesseError: a result with an axis and a contour survives an archive",
+    "[geneva][hesse]"
+) {
+    namespace OA = Gem::Geneva::OptimizationAlgorithms;
+    OA::GHesseErrorResult original;
+    original.valid = true;
+    original.up = 0.5;
+    original.parameters = {1., 2.};
+    original.f_min = -3.;
+    original.parameter_errors = {0.1, 0.2};
+    original.ellipse_axes = {
+        {.displacement = {0.25, -0.5},
+         .rise_low = 1.125,
+         .rise_high = 0.875,
+         .status_low = OA::EllipseEndStatus::MEASURED,
+         .status_high = OA::EllipseEndStatus::OUT_OF_RANGE}
+    };
+    original.contours = {
+        {.first = 1,
+         .second = 2,
+         .level = 4.,
+         .first_values = {1., 2., 1.},
+         .second_values = {3., 4., 3.},
+         .status =
+             {OA::MinosStatus::CROSSED, OA::MinosStatus::AT_LIMIT, OA::MinosStatus::NOT_BRACKETED}}
+    };
+    for(auto const mode :
+        {Gem::Common::SerializationMode::BINARY, Gem::Common::SerializationMode::JSON}) {
+        CAPTURE(Gem::Common::enumName(mode));
+        OA::GHesseErrorResult restored;
+        Gem::Common::archiveFromString(
+            "result",
+            restored,
+            Gem::Common::archiveToString("result", original, mode),
+            mode
+        );
+        CHECK(restored.ellipse_axes == original.ellipse_axes);
+        CHECK(restored.contours == original.contours);
+        CHECK(restored.valid);
+        CHECK(restored.up == original.up);
+        CHECK(restored.parameters == original.parameters);
+        CHECK(restored.f_min == original.f_min);
+        CHECK(restored.parameter_errors == original.parameter_errors);
     }
 }

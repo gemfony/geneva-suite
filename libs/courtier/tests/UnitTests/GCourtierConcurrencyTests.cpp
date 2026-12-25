@@ -724,3 +724,54 @@ TEST_CASE(
     CHECK(consumer.emptyCheckoutCount() == 0);
     CHECK(consumer.parkedCount() == 0);
 }
+
+/******************************************************************************/
+// The lease of a session names what its client holds. An item that has come back is no longer
+// held: at the end of the session it is not put back, while one that is still out is.
+TEST_CASE(
+    "courtier(lease): the end of a session gives back only what is out",
+    "[courtier][lease]"
+) {
+    GSimNetConsumer consumer;
+    auto batch = makeBatch(2, tag(0, 0));
+    std::atomic<bool> done{false};
+    std::jthread submitter([&] {
+        consumer.processBatch(
+            std::span<item_ptr>(batch.data(), batch.size()),
+            Courtier::waitForAll()
+        );
+        done.store(true);
+    });
+    std::vector<Courtier::CORRELATION_ID_TYPE> given_back;
+    GSimNetConsumer::CheckoutLease lease;
+    lease.on_abandon = [&](Courtier::CORRELATION_ID_TYPE id, std::uint64_t checkout) {
+        given_back.push_back(id);
+        consumer.requeue(id, checkout);
+    };
+    auto first = checkoutWithin(consumer);
+    auto second = checkoutWithin(consumer);
+    const bool both = first && second;
+    if(both) {
+        lease.add(first, 1);
+        lease.add(second, 1);
+        const auto first_id = first->correlationId();
+        const auto second_id = second->correlationId();
+        CHECK(lease.remove(first_id) == std::uint64_t{1}); // which hand-out it was
+        evaluateAndReturn(consumer, std::move(first));
+        CHECK_FALSE(lease.remove(first_id).has_value()); // it is held no more
+        lease.abandonAll();
+        CHECK(given_back == std::vector{second_id});
+        CHECK(consumer.requeuedCount() == 1);
+        // The other item goes to the next client, the one that came back does not
+        auto again = checkoutWithin(consumer);
+        CHECK((again && again->correlationId() == second_id));
+        CHECK_FALSE(static_cast<bool>(consumer.checkout()));
+        if(again) {
+            evaluateAndReturn(consumer, std::move(again));
+        }
+    }
+    CHECK(eventually([&] { return done.load(); }));
+    consumer.requestStop(); // releases the batch if the case has failed on the way
+    submitter.join();
+    REQUIRE(both);
+}

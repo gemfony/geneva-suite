@@ -68,18 +68,28 @@
 #include <system_error>
 #include <thread>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
+#include "GDemoProcessingContainers.hpp"
+#include "GLateCapacityTestSupport.hpp"
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GExceptions.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
+#include "common/testing/GSettingsKeyTests.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "common/testing/GTestSupport.hpp"
 #include "courtier/GConsumerSpec.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/GProcessingContainerT.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
+#include "courtier/batch/GBatchConsumerConfig.hpp"
+#include "courtier/batch/GCUDABackendConfig.hpp"
+#include "courtier/batch/GProgramBackendT.hpp"
+#include "courtier/consumers/GNetworkedConsumerConfig.hpp"
+#include "courtier/consumers/GPeerClientConfig.hpp"
 #include "courtier/consumers/GStdThreadConsumerT.hpp"
+#include "courtier/consumers/GWebsocketConsumerT.hpp"
 
 using Gem::Courtier::GMqttConsumerConfig;
 using Gem::Courtier::GStdThreadConsumerConfig;
@@ -473,4 +483,123 @@ TEST_CASE(
         ContainsSubstring("is called \"n_threads\" now")
     );
     std::filesystem::remove(path);
+}
+
+// The key a user writes reaches the member it names: of two members of one type exchanged between
+// their keys the configuration would take each value for the other, without a word.
+TEST_CASE("each key of courtier's configurations holds its member", "[courtier][config]") {
+    using namespace Gem::Courtier;
+    using namespace Gem::Courtier::Consumers;
+    using Gem::Common::Testing::checkSettingKeys;
+    {
+        using S = GSubmissionPolicy;
+        checkSettingKeys<S>(
+            std::pair("min_evaluated_share", &S::min_evaluated_share),
+            std::pair("overdue_basis", &S::overdue_basis),
+            std::pair("overdue_factor", &S::overdue_factor),
+            std::pair("overdue_after", &S::overdue_after),
+            std::pair("max_copies", &S::max_copies),
+            std::pair("on_copies_used_up", &S::on_copies_used_up),
+            std::pair("max_failed_retries", &S::max_failed_retries),
+            std::pair("keep_late_returns", &S::keep_late_returns)
+        );
+    }
+    {
+        using S = Batch::GBatchConsumerConfig;
+        checkSettingKeys<S>(std::pair("backend", &S::backend));
+    }
+    {
+        using S = Batch::GCUDABackendConfig;
+        checkSettingKeys<S>(
+            std::pair("kernel_path", &S::kernel_path),
+            std::pair("kernel_entry", &S::kernel_entry),
+            std::pair("device_id", &S::device_id),
+            std::pair("block_x", &S::block_x)
+        );
+    }
+    {
+        using S = Batch::GProgramBackendConfig;
+        checkSettingKeys<S>(
+            std::pair("program_name", &S::program_name),
+            std::pair("custom_options", &S::custom_options),
+            std::pair("remove_exec_temporaries", &S::remove_exec_temporaries),
+            std::pair("evaluation_time_limit", &S::evaluation_time_limit),
+            std::pair("output_silence_limit", &S::output_silence_limit),
+            std::pair("end_on_stop_request", &S::end_on_stop_request)
+        );
+    }
+    {
+        using S = GStdThreadConsumerConfig;
+        checkSettingKeys<S>(std::pair("n_threads", &S::n_threads));
+    }
+    {
+        using S = GNetworkedConsumerConfig;
+        checkSettingKeys<S>(
+            std::pair("late_return_capacity_factor", &S::late_return_capacity_factor)
+        );
+    }
+    {
+        using S = PeerClientConfig<1>;
+        checkSettingKeys<S, GNetworkedConsumerConfig>(
+            std::pair("prefetch_depth", &S::client_prefetch_depth),
+            std::pair("parallel_evaluations", &S::client_parallel_evaluations),
+            std::pair("first_contact_limit", &S::client_first_contact_limit),
+            std::pair("client_end_grace", &S::client_end_grace)
+        );
+    }
+    {
+        using S = MPIConsumerConfig;
+        checkSettingKeys<S, PeerClientConfig<2>>(
+            std::pair("n_server_threads", &S::n_server_threads),
+            std::pair("serialization_mode", &S::serialization_mode),
+            std::pair("ping_interval", &S::ping_interval)
+        );
+    }
+    {
+        using S = GMqttConsumerConfig;
+        checkSettingKeys<S, PeerClientConfig<1>>(
+            std::pair("mqtt_ip", &S::ip),
+            std::pair("mqtt_port", &S::port),
+            std::pair("mqtt_topic_prefix", &S::topic_prefix),
+            std::pair("serialization_mode", &S::serialization_mode),
+            std::pair("n_server_threads", &S::n_server_threads),
+            std::pair("ping_interval", &S::ping_interval),
+            std::pair("reconnect_limit", &S::client_reconnect_limit)
+        );
+    }
+    {
+        using S = GWebsocketConsumerConfig;
+        checkSettingKeys<S, PeerClientConfig<1>>(
+            std::pair("websocket_ip", &S::ip),
+            std::pair("websocket_port", &S::port),
+            std::pair("websocket_listen_address", &S::listen_address),
+            std::pair("serialization_mode", &S::serialization_mode),
+            std::pair("n_server_threads", &S::n_server_threads),
+            std::pair("ping_interval", &S::ping_interval),
+            std::pair("websocket_verbose_control_frames", &S::verbose_control_frames),
+            std::pair("reconnect_limit", &S::client_reconnect_limit)
+        );
+    }
+    {
+        using S = GMPICascadeConfig;
+        checkSettingKeys<S>(
+            std::pair("sub_client_group_size", &S::group_size),
+            std::pair("sub_client_poll_pause_min_us", &S::pause_min),
+            std::pair("sub_client_poll_pause_max_us", &S::pause_max)
+        );
+    }
+}
+
+// How many late returns a consumer keeps is a multiple of the population, from the configuration
+// of its family. A consumer that did not take the value over would keep another number, and no
+// other sign of it would be seen. (The MQTT consumer is asked in GCourtierMqttConsumerTests, the
+// MPI consumer in GCourtierMpiExerciser.)
+TEST_CASE("the websocket consumer keeps as many late returns as configured", "[courtier][config]") {
+    for(const auto &[factor, expected] :
+        std::vector<std::pair<double, std::size_t>>{{0.25, 1}, {0.5, 2}, {2., 4}}) {
+        GWebsocketConsumerConfig config;
+        config.late_return_capacity_factor = factor;
+        Gem::Courtier::GWebsocketConsumerT<Gem::Courtier::GFaultyContainer> consumer(config);
+        CHECK(Gem::Courtier::Tests::keptLateReturns(consumer, 4) == expected);
+    }
 }

@@ -36,13 +36,13 @@
 #include <algorithm>
 #include <iostream>
 #include <ranges>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <tuple>
 #include <vector>
 
 #include "common/GCommonEnums.hpp"
+#include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp"
 #include "common/GStopwatch.hpp"
 #include "geneva/oa/GAdaptionRules.hpp"
@@ -65,10 +65,8 @@ Individuals::SolverFunction parseBenchmarkFunction(const std::string &name) {
         return *function;
     }
     // Integer fallback: accept the numbers of the functions as well.
-    std::istringstream number(name);
-    Individuals::SolverFunction function{};
-    if(number >> function && number.peek() == std::char_traits<char>::eof()) {
-        return function;
+    if(const auto function = Gem::Common::parseWhole<Individuals::SolverFunction>(name)) {
+        return *function;
     }
     throw std::invalid_argument(
         "GAlgorithmBenchmarkRunner: unknown benchmarkFunction '" + name + "'"

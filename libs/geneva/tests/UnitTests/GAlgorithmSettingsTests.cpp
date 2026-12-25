@@ -54,14 +54,17 @@
 #include "common/GCommandLineParser.hpp"
 #include "common/GSerializationHelperFunctionsT.hpp"
 #include "common/GSettings.hpp"
+#include "common/testing/GSettingsKeyTests.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "common/testing/GTestSupport.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/individuals/GLineFitIndividual.hpp"
+#include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GAntColonyOptimization.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GErrorEstimation.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
+#include "geneva/oa/GExternalPostOptimizer.hpp"
 #include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GNelderMead.hpp"
@@ -676,4 +679,256 @@ TEST_CASE(
     ea.settings().metropolis_cooling = 1.5;
     const OA::GOptimizationAlgorithmBase &base = ea;
     CHECK_THROWS_WITH(base.checkSettings(), ContainsSubstring("metropolis_cooling"));
+}
+
+// The key a user writes reaches the member it names: of two members of one type exchanged between
+// their keys the run would take each value for the other, without a word.
+TEST_CASE("Each key of the algorithms' settings holds its member", "[oa][settings]") {
+    using Gem::Common::Testing::checkSettingKeys;
+    {
+        using S = OA::GOptimizationAlgorithmSettings;
+        checkSettingKeys<S>(
+            std::pair("n_adaption_threads", &S::n_adaption_threads),
+            std::pair("max_iterations", &S::max_iterations),
+            std::pair("min_iterations", &S::min_iterations),
+            std::pair("max_stall_iterations", &S::max_stall_iterations),
+            std::pair("max_evaluations", &S::max_evaluations),
+            std::pair("termination_file", &S::termination_file),
+            std::pair("report_interval", &S::report_interval),
+            std::pair("n_record_best_individuals", &S::n_record_best_individuals),
+            std::pair("checkpoint/interval", &S::checkpoint_interval),
+            std::pair("checkpoint/directory", &S::checkpoint_directory),
+            std::pair("checkpoint/base_name", &S::checkpoint_base_name),
+            std::pair("checkpoint/overwrite", &S::checkpoint_overwrite),
+            std::pair("checkpoint/format", &S::checkpoint_format),
+            std::pair("quality_threshold", &S::quality_threshold),
+            std::pair("max_duration", &S::max_duration),
+            std::pair("min_duration", &S::min_duration),
+            std::pair("emit_termination_reason", &S::emit_termination_reason),
+            std::pair("on_unresolved", &S::on_unresolved)
+        );
+    }
+    {
+        using S = OA::GParentChildSettings;
+        checkSettingKeys<S, OA::GOptimizationAlgorithmSettings>(
+            std::pair("amalgamation_probability", &S::amalgamation_probability),
+            std::pair("population/size", &S::population_size),
+            std::pair("population/n_parents", &S::n_parents),
+            std::pair("parent_choice", &S::parent_choice),
+            std::pair("population_growth/growth_rate", &S::growth_rate),
+            std::pair("population_growth/max_population_size", &S::max_population_size),
+            std::pair("stall_counter_threshold", &S::stall_counter_threshold)
+        );
+    }
+    {
+        using S = OA::GEvolutionaryAlgorithmSettings;
+        checkSettingKeys<S, OA::GParentChildSettings>(
+            std::pair("sorting_mode", &S::sorting_mode),
+            std::pair("step_control", &S::step_control),
+            std::pair("learning_rate_c", &S::learning_rate_c),
+            std::pair("recombine_sigma", &S::recombine_sigma),
+            std::pair("metropolis_temperature", &S::metropolis_temperature),
+            std::pair("metropolis_cooling", &S::metropolis_cooling),
+            std::pair("submission", &S::submission)
+        );
+    }
+    {
+        using S = OA::GAntColonyOptimizationSettings;
+        checkSettingKeys<S, OA::GOptimizationAlgorithmSettings>(
+            std::pair("archive_size", &S::archive_size),
+            std::pair("n_ants", &S::n_ants),
+            std::pair("q", &S::q),
+            std::pair("xi", &S::xi),
+            std::pair("submission", &S::submission)
+        );
+    }
+    {
+        using S = OA::GConjugateGradientDescentSettings;
+        checkSettingKeys<S, OA::GOptimizationAlgorithmSettings>(
+            std::pair("n_starting_points", &S::n_starting_points),
+            std::pair("finite_step", &S::finite_step),
+            std::pair("first_step", &S::first_step),
+            std::pair("direction_rule", &S::direction_rule),
+            std::pair("lbfgs_memory", &S::lbfgs_memory),
+            std::pair("central_differences", &S::central_differences),
+            std::pair("submission", &S::submission)
+        );
+    }
+    {
+        using S = OA::GErrorEstimationSettings;
+        checkSettingKeys<S, OA::GOptimizationAlgorithmSettings>(
+            std::pair("mode", &S::mode),
+            std::pair("error_definition", &S::error_definition),
+            std::pair("first_step", &S::first_step),
+            std::pair("max_full_dimension", &S::max_full_dimension),
+            std::pair("result_file", &S::result_file),
+            std::pair("ellipse_check", &S::ellipse_check),
+            std::pair("ellipse_tolerance", &S::ellipse_tolerance),
+            std::pair("contour_pairs", &S::contour_pairs),
+            std::pair("contour_levels", &S::contour_levels),
+            std::pair("contour_points", &S::contour_points),
+            std::pair("submission", &S::submission)
+        );
+    }
+    {
+        using S = OA::GGeneralizedSimulatedAnnealingSettings;
+        checkSettingKeys<S, OA::GOptimizationAlgorithmSettings>(
+            std::pair("n_chains", &S::n_chains),
+            std::pair("qv", &S::qv),
+            std::pair("qa", &S::qa),
+            std::pair("t0", &S::t0),
+            std::pair("reannealing_threshold", &S::reannealing_threshold),
+            std::pair("cooling_timescale", &S::cooling_timescale),
+            std::pair("cooling", &S::cooling),
+            std::pair("alpha", &S::alpha),
+            std::pair("submission", &S::submission)
+        );
+    }
+    {
+        using S = OA::GNelderMeadSettings;
+        checkSettingKeys<S, OA::GOptimizationAlgorithmSettings>(
+            std::pair("n_simplices", &S::n_simplices),
+            std::pair("alpha", &S::alpha),
+            std::pair("gamma", &S::gamma),
+            std::pair("rho", &S::rho),
+            std::pair("sigma", &S::sigma),
+            std::pair("initial_edge", &S::initial_edge),
+            std::pair("restart_threshold", &S::restart_threshold),
+            std::pair("submission", &S::submission)
+        );
+    }
+    {
+        using S = OA::GParameterScanSettings;
+        checkSettingKeys<S, OA::GOptimizationAlgorithmSettings>(
+            std::pair("population/size", &S::population_size),
+            std::pair("parameter_options", &S::parameter_options),
+            std::pair("scan_mode", &S::scan_mode),
+            std::pair("scan_sigma", &S::scan_sigma),
+            std::pair("scan_sigma_absolute", &S::scan_sigma_absolute),
+            std::pair("scan_flip_probability", &S::scan_flip_probability),
+            std::pair("submission", &S::submission)
+        );
+    }
+    {
+        using S = OA::GSepCmaEvolutionStrategySettings;
+        checkSettingKeys<S, OA::GOptimizationAlgorithmSettings>(
+            std::pair("lambda", &S::lambda),
+            std::pair("mu", &S::mu),
+            std::pair("use_diagonal_cma", &S::use_diagonal_cma),
+            std::pair("initial_sigma", &S::initial_sigma),
+            std::pair("submission", &S::submission)
+        );
+    }
+    {
+        using S = OA::GStandardPSO2011Settings;
+        checkSettingKeys<S, OA::GOptimizationAlgorithmSettings>(
+            std::pair("swarm_size", &S::swarm_size),
+            std::pair("n_informed", &S::n_informed),
+            std::pair("submission", &S::submission)
+        );
+    }
+    {
+        using S = OA::GSwarmAlgorithmSettings;
+        checkSettingKeys<S, OA::GOptimizationAlgorithmSettings>(
+            std::pair("neighborhoods/count", &S::n_neighborhoods),
+            std::pair("neighborhoods/members", &S::n_neighborhood_members),
+            std::pair("c_personal", &S::c_personal),
+            std::pair("c_neighborhood", &S::c_neighborhood),
+            std::pair("c_global", &S::c_global),
+            std::pair("c_velocity", &S::c_velocity),
+            std::pair("velocity_range_fraction", &S::velocity_range_fraction),
+            std::pair("update_rule", &S::update_rule),
+            std::pair("random_fill_up", &S::random_fill_up),
+            std::pair("repulsion_threshold", &S::repulsion_threshold),
+            std::pair("submission", &S::submission)
+        );
+    }
+    {
+        using S = Gem::Geneva::GExternalPostOptimizerSettings;
+        checkSettingKeys<S>(
+            std::pair("program", &S::program),
+            std::pair("options", &S::options),
+            std::pair("config_directory", &S::config_directory),
+            std::pair("config_overrides", &S::config_overrides),
+            std::pair("template_directory", &S::template_directory),
+            std::pair("run_directory", &S::run_directory),
+            std::pair("time_limit", &S::time_limit),
+            std::pair("output_silence_limit", &S::output_silence_limit),
+            std::pair("end_on_stop_request", &S::end_on_stop_request)
+        );
+    }
+}
+
+TEST_CASE("Each key of the adaption settings holds its member", "[oa][settings]") {
+    using Gem::Common::Testing::checkSettingKeys;
+    {
+        using S = OA::GaussSettings;
+        checkSettingKeys<S>(
+            std::pair("sigma", &S::sigma),
+            std::pair("sigma_sigma", &S::sigma_sigma),
+            std::pair("min_sigma", &S::min_sigma),
+            std::pair("max_sigma", &S::max_sigma),
+            std::pair("adaption_probability", &S::adaption_probability),
+            std::pair("adaption_probability_rate", &S::adaption_probability_rate),
+            std::pair("sigma_adaption_interval", &S::sigma_adaption_interval),
+            std::pair("mode", &S::mode),
+            std::pair("min_adaption_probability", &S::min_adaption_probability),
+            std::pair("max_adaption_probability", &S::max_adaption_probability)
+        );
+    }
+    {
+        using S = OA::BiGaussSettings;
+        checkSettingKeys<S>(
+            std::pair("sigma1", &S::sigma1),
+            std::pair("sigma_sigma1", &S::sigma_sigma1),
+            std::pair("min_sigma1", &S::min_sigma1),
+            std::pair("max_sigma1", &S::max_sigma1),
+            std::pair("sigma2", &S::sigma2),
+            std::pair("sigma_sigma2", &S::sigma_sigma2),
+            std::pair("min_sigma2", &S::min_sigma2),
+            std::pair("max_sigma2", &S::max_sigma2),
+            std::pair("delta", &S::delta),
+            std::pair("sigma_delta", &S::sigma_delta),
+            std::pair("min_delta", &S::min_delta),
+            std::pair("max_delta", &S::max_delta),
+            std::pair("adaption_probability", &S::adaption_probability),
+            std::pair("use_symmetric_sigmas", &S::use_symmetric_sigmas),
+            std::pair("adaption_probability_rate", &S::adaption_probability_rate),
+            std::pair("sigma_adaption_interval", &S::sigma_adaption_interval),
+            std::pair("mode", &S::mode),
+            std::pair("min_adaption_probability", &S::min_adaption_probability),
+            std::pair("max_adaption_probability", &S::max_adaption_probability)
+        );
+    }
+    {
+        using S = OA::FlipSettings;
+        checkSettingKeys<S>(
+            std::pair("adaption_probability", &S::adaption_probability),
+            std::pair("adaption_probability_rate", &S::adaption_probability_rate),
+            std::pair("min_adaption_probability", &S::min_adaption_probability),
+            std::pair("max_adaption_probability", &S::max_adaption_probability),
+            std::pair("mode", &S::mode)
+        );
+    }
+}
+
+// A value outside its range is refused where the algorithm is made, with the name of its key: the run
+// would otherwise start with it, or end much later with a message about something else.
+TEST_CASE(
+    "An algorithm's factory refuses a file with a value that does not fit",
+    "[oa][settings]"
+) {
+    const auto path = scratchPath("factory-refuses.json");
+    const auto write = [&path](std::string const &text) { std::ofstream(path) << text; };
+    write(R"({ "velocity_range_fraction": { "value": 1.5 } })");
+    OA::GOptimizationAlgorithmFactoryT<OA::GSwarmAlgorithm> swarm(path);
+    CHECK_THROWS_WITH(swarm.get(), ContainsSubstring("velocity_range_fraction"));
+
+    write(R"({ "min_iterations": { "value": 9 }, "max_iterations": { "value": 3 } })");
+    OA::GOptimizationAlgorithmFactoryT<OA::GNelderMead> nelder_mead(path);
+    CHECK_THROWS_WITH(nelder_mead.get(), ContainsSubstring("min_iterations"));
+
+    write(R"({ "velocity_range_fraction": { "value": 0.5 } })");
+    OA::GOptimizationAlgorithmFactoryT<OA::GSwarmAlgorithm> fits(path);
+    CHECK(fits.get<OA::GSwarmAlgorithm>()->settings().velocity_range_fraction == 0.5);
 }

@@ -145,20 +145,6 @@ std::size_t GParentChildAlgorithm::defaultNChildren() const {
 
 /**************************************************************************/
 /**
- * @brief Retrieve the number of processible items in the current iteration.
- *
- * @return The number of processible items in the current iteration
- */
-std::size_t GParentChildAlgorithm::getNProcessableItems_() const {
-    const auto [first, last] = this->getEvaluationRange_();
-
-    checkThat(first < last, "empty evaluation range ", first, " - ", last);
-
-    return last - first;
-}
-
-/******************************************************************************/
-/**
  * @brief This function assigns a new value to each child individual according to the chosen
  * recombination scheme: the origins of all children are drawn first, then the children are filled
  * from them in the thread pool.

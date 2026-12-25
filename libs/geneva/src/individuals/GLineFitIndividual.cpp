@@ -28,6 +28,7 @@
  ********************************************************************************/
 
 #include "geneva/individuals/GLineFitIndividual.hpp"
+#include "common/GChecks.hpp"
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GCommonInterfaceT.hpp"
@@ -40,7 +41,6 @@
 #include <cstddef>
 #include <filesystem>
 #include <memory>
-#include <sstream>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -110,16 +110,16 @@ void GLineFitIndividual::applyConfig(GLineFitIndividual &ind, const Config &c) {
         if(trimmed.empty() or trimmed.front() == '#') {
             continue;
         }
-        std::istringstream iss(line);
-        double x = 0.;
-        double y = 0.;
-        if(not(iss >> x >> y)) {
-            throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer()
-                << R"(Malformed data-point line (expected "x y"): ")" << line << "\"" << '\n'
-            );
-        }
-        ind.data_points_.emplace_back(x, y);
+        const auto point = Gem::Common::parseNumbers<double>(trimmed);
+        Gem::Common::checkThat(
+            point.has_value() and point->size() == 2,
+            "Malformed data-point line (expected \"x y\") in ",
+            c.data_file.string(),
+            ": \"",
+            trimmed,
+            "\""
+        );
+        ind.data_points_.emplace_back(point.value().front(), point.value().back());
     }
 }
 

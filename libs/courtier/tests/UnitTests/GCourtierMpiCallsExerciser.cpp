@@ -43,6 +43,7 @@
 #include <optional>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -50,7 +51,10 @@
 #include <mpi.h>
 
 // Geneva headers go here
+#include "common/GExceptions.hpp"
+#include "courtier/GCourtierEnums.hpp"
 #include "courtier/mpi/GMPICalls.hpp"
+#include "courtier/mpi/GMPIEnvironment.hpp"
 #include "courtier/mpi/GMPIEnvironmentAccess.hpp"
 
 using Gem::Courtier::Consumers::GMPICalls;
@@ -120,6 +124,27 @@ void receiver(GMPICalls &calls) {
 
 } /* anonymous namespace */
 
+/** @brief A process that takes no part has no rank and no size: asked for them, it says so */
+void bystander(int rank) {
+    const Gem::Courtier::Consumers::GMPIEnvironment outside(nullptr, nullptr, MPI_COMM_NULL);
+    require(
+        outside.role() == Gem::Courtier::ProcessRole::BYSTANDER,
+        "an environment without a communicator is no bystander",
+        rank
+    );
+    const auto refused = [](const auto &question) {
+        try {
+            std::ignore = question();
+        }
+        catch(const Gem::Common::GException &e) {
+            return std::string(e.what()).contains("takes no part");
+        }
+        return false;
+    };
+    require(refused([&outside] { return outside.rank(); }), "a bystander gave a rank", rank);
+    require(refused([&outside] { return outside.size(); }), "a bystander gave a size", rank);
+}
+
 /** @brief Rank 0 gives up sends that rank 1 never receives; rank 1 receives nothing */
 void neverReceived(GMPICalls &calls, MPI_Comm communicator) {
     const int rank = calls.rank();
@@ -160,6 +185,7 @@ int main(int argc, char *const *argv) {
         const int rank = calls.rank();
         require(calls.size() == 2, "this program runs on two ranks", rank);
 
+        bystander(rank);
         if(rank == 1) {
             sender(calls);
         }

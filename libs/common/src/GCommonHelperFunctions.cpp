@@ -811,11 +811,11 @@ GProgramResult runExternalCommand(
  * @return The trimmed string; an empty string if @p s is whitespace-only
  */
 std::string trimWhitespace(std::string_view s) {
-    const auto b = s.find_first_not_of(" \t\r\n");
+    const auto b = s.find_first_not_of(WHITE_SPACE);
     if(b == std::string_view::npos) {
         return {};
     }
-    const auto e = s.find_last_not_of(" \t\r\n");
+    const auto e = s.find_last_not_of(WHITE_SPACE);
     return std::string(s.substr(b, e - b + 1));
 }
 

@@ -743,8 +743,8 @@ public:
 
     /***************************************************************************/
     /**
-	  * This function will forward all arguments to a newly created ostringstream
-	  * and will then be added to the current comment_ entry.
+	  * Appends a value to the current comment_ entry, formatted as a std::ostringstream does:
+	  * a manipulator given before it applies (std::hex, std::boolalpha, ...).
 	  *
 	  * @tparam T The type of the value to be streamed into the current comment
 	  * @param t The value to be appended (via operator<<) to the current comment
@@ -752,18 +752,16 @@ public:
 	  */
     template <typename T>
     GParsableI &operator<<(T const &t) {
-        std::ostringstream oss;
-        oss << t;
-        comment_.at(cl_) += oss.str();
-        return *this;
+        format_ << t;
+        return appendFormatted_();
     }
 
     /***************************************************************************/
-    /** @brief Needed for std::ostringstream */
+    /** @brief Applies a manipulator of a std::ostream (std::endl: a new line of the comment) */
     GParsableI &operator<<(std::ostream &(*val)(std::ostream &));
-    /** @brief Needed for std::ostringstream */
+    /** @brief Applies a manipulator of a std::ios to what is streamed after it */
     GParsableI &operator<<(std::ios &(*val)(std::ios &));
-    /** @brief Needed for std::ostringstream */
+    /** @brief Applies a manipulator of a std::ios_base (std::hex) to what is streamed after it */
     GParsableI &operator<<(std::ios_base &(*val)(std::ios_base &));
     /** @brief Allows to indicate the current comment level */
     GParsableI &operator<<(GCommentLevel const &cl);
@@ -779,7 +777,11 @@ protected:
     static std::vector<std::string> splitComment(std::string const &comment);
 
 private:
+    /** @brief Moves what format_ holds to the end of the current comment @return This object */
+    GParsableI &appendFormatted_();
+
     /***************************************************************************/
+    std::ostringstream format_;            ///< Formats what is streamed, and keeps its manipulators
     std::vector<std::string> option_name_; ///< The name of this parameter
     std::vector<std::string> comment_;     ///< A comment assigned to this parameter
 

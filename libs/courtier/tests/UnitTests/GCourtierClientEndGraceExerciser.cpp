@@ -60,6 +60,11 @@
  *               the client ends it as it leaves its process (exit code 0).
  *   program-off-child -- runs program-off as a child process and checks that the program did not
  *               outlive it.
+ *   program-stubborn, program-stubborn-child -- the same with a program that ignores SIGTERM: it is
+ *               killed when the time a program is given to end is over.
+ *   program-finished -- without a server: after an external program has ended, the call that ends
+ *               the programs of a leaving process (endExternalProgramsNow()) returns at once, and no
+ *               further program is started.
  */
 
 #include <chrono>
@@ -76,6 +81,7 @@
 #include <sys/types.h>
 #include <system_error>
 #include <thread>
+#include <tuple>
 #include <unistd.h>
 #include <vector>
 
@@ -83,6 +89,7 @@
 #include "GTcpRelay.hpp"
 #include "common/GCommandLineParser.hpp"
 #include "common/GCommonHelperFunctions.hpp"
+#include "common/GExceptions.hpp"
 #include "common/GFatalReport.hpp"
 #include "common/GFileExchangeRun.hpp" // exitedWithSuccess()
 #include "common/GParserBuilder.hpp"
@@ -132,7 +139,8 @@ makeClient(const Gem::Courtier::GWebsocketConsumerConfig &config) {
 std::string evaluateWithSleeper(
     int seconds,
     Gem::Courtier::Batch::GProgramBackendConfig config,
-    const std::filesystem::path &pid_file = {}
+    const std::filesystem::path &pid_file = {},
+    bool ignores_sigterm = false
 ) {
     // A name of this process's own: scenarios that run beside each other in one directory must
     // not rewrite a script another one runs ("Text file busy")
@@ -142,6 +150,9 @@ std::string evaluateWithSleeper(
     {
         std::ofstream out(script);
         out << "#!/bin/sh\n";
+        if(ignores_sigterm) {
+            out << "trap '' TERM\n"; // sleep inherits it
+        }
         if(not pid_file.empty()) {
             out << "echo $$ > " << pid_file.string() << "\n";
         }
@@ -332,9 +343,10 @@ int functionChild(const std::filesystem::path &self) {
 
 /** @brief What the evaluation of the scenarios of main() does (evaluateInScenario()) */
 enum class Evaluation {
-    FUNCTION,           ///< a function that never returns
-    PROGRAM,            ///< a program that a stop request ends
-    PROGRAM_NOT_STOPPED ///< a program that a stop request does not end
+    FUNCTION,            ///< a function that never returns
+    PROGRAM,             ///< a program that a stop request ends
+    PROGRAM_NOT_STOPPED, ///< a program that a stop request does not end
+    PROGRAM_STUBBORN     ///< the same, and it ignores SIGTERM
 };
 
 /**
@@ -343,14 +355,14 @@ enum class Evaluation {
  * @param self This program
  * @return The exit code
  */
-int programOffChild(const std::filesystem::path &self) {
+int programOffChild(const std::filesystem::path &self, const std::string &scenario) {
     const std::filesystem::path work =
-        std::filesystem::absolute("program-off-child-" + std::to_string(::getpid()));
+        std::filesystem::absolute(scenario + "-child-" + std::to_string(::getpid()));
     std::filesystem::create_directories(work);
     const std::filesystem::path output = work / "output.txt";
     const auto run = Gem::Common::runExternalCommand(
         self,
-        {"--scenario=program-off"},
+        {"--scenario=" + scenario},
         output,
         Gem::Common::GProgramLimits{.working_directory = work}
     );
@@ -377,16 +389,49 @@ int programOffChild(const std::filesystem::path &self) {
 }
 
 /**
+ * The scenario program-finished: what a process does with its external programs as it leaves, when
+ * they have ended by themselves
+ *
+ * @return 0 if nothing was waited for and no further program started
+ */
+int finishedProgram() {
+    const auto run = Gem::Common::runExternalCommand("true", {}, {});
+    const auto start = std::chrono::steady_clock::now();
+    Gem::Common::endExternalProgramsNow(5s);
+    const auto took = std::chrono::steady_clock::now() - start;
+    if(not Gem::Common::exitedWithSuccess(run) || took >= 5s) {
+        std::cout << "FAIL: a program that had ended was waited for\n";
+        return 1;
+    }
+    std::cout << "nothing was waited for\n";
+    try {
+        std::ignore = Gem::Common::runExternalCommand("true", {}, {});
+    }
+    catch(const Gem::Common::GException &) {
+        std::cout << "no further program started\n";
+        return 0;
+    }
+    std::cout << "FAIL: a program started after the end of the programs\n";
+    return 1;
+}
+
+/**
  * The evaluation of the scenarios of main(): a function that never returns and holds a run
  * directory, or the program backend's evaluation of a program that would run a minute
  * @param item The item @param evaluation What the evaluation does
  */
 void evaluateInScenario(GFaultyContainer &item, Evaluation evaluation) {
-    if(evaluation == Evaluation::PROGRAM_NOT_STOPPED) {
+    if(evaluation == Evaluation::PROGRAM_NOT_STOPPED ||
+       evaluation == Evaluation::PROGRAM_STUBBORN) {
         Gem::Courtier::Batch::GProgramBackendConfig config;
         config.end_on_stop_request = false;
         std::cout << "the evaluation: "
-                  << evaluateWithSleeper(60, config, std::filesystem::absolute("sleeper.pid"))
+                  << evaluateWithSleeper(
+                         60,
+                         config,
+                         std::filesystem::absolute("sleeper.pid"),
+                         evaluation == Evaluation::PROGRAM_STUBBORN
+                     )
                   << '\n';
         item.markAsProcessedWith({true});
         return;
@@ -425,7 +470,13 @@ std::optional<int> runOwnScenario(
         return functionChild(self);
     }
     if(scenario == "program-off-child") {
-        return programOffChild(self);
+        return programOffChild(self, "program-off");
+    }
+    if(scenario == "program-stubborn-child") {
+        return programOffChild(self, "program-stubborn");
+    }
+    if(scenario == "program-finished") {
+        return finishedProgram();
     }
     if(scenario == "stopped-client") {
         return stoppedClient(port);
@@ -509,7 +560,8 @@ int main(int argc, char **argv) {
     }
     const bool function = scenario == "function" || scenario == "function-lost";
     const bool lost = scenario == "halt-then-lost" || scenario == "function-lost";
-    if(not function && scenario != "program" && scenario != "program-off" && not lost) {
+    if(not function && scenario != "program" && scenario != "program-off" &&
+       scenario != "program-stubborn" && not lost) {
         std::cerr << "Unknown scenario: " << scenario << '\n';
         return 2;
     }
@@ -520,6 +572,9 @@ int main(int argc, char **argv) {
     }
     else if(scenario == "program-off") {
         evaluation = Evaluation::PROGRAM_NOT_STOPPED;
+    }
+    else if(scenario == "program-stubborn") {
+        evaluation = Evaluation::PROGRAM_STUBBORN;
     }
     return serverAndClient(evaluation, lost);
 }

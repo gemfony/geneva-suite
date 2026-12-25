@@ -8072,8 +8072,6 @@ concept CallsAddCleanStoredBests =
     requires(alg_type &alg, Gem::Geneva::Genome::GGenomeFixedSizePriorityQueue &archive) {
         alg.addCleanStoredBests(archive);
     };
-template <typename alg_type>
-concept CallsGetNProcessableItems = requires(const alg_type &alg) { alg.getNProcessableItems(); };
 } // namespace
 
 TEST_CASE("The calls of an algorithm's run loop are its own", "[oa]") {
@@ -8082,7 +8080,6 @@ TEST_CASE("The calls of an algorithm's run loop are its own", "[oa]") {
     STATIC_REQUIRE_FALSE(CallsInformationUpdate<OA::GEvolutionaryAlgorithm>);
     STATIC_REQUIRE_FALSE(CallsCheckpoint<OA::GEvolutionaryAlgorithm>);
     STATIC_REQUIRE_FALSE(CallsAddCleanStoredBests<OA::GEvolutionaryAlgorithm>);
-    STATIC_REQUIRE_FALSE(CallsGetNProcessableItems<OA::GEvolutionaryAlgorithm>);
     STATIC_REQUIRE_FALSE(CallsInformationUpdate<OA::GOptimizationAlgorithmBase>);
 }
 
