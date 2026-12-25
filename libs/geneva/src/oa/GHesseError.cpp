@@ -735,7 +735,7 @@ double roundingOf(double f_min, std::span<const double> f) {
 struct StepState {
     double step = 0.;          ///< The step of the next measurement
     double curvature = 0.;     ///< The last second difference above the rounding (0: none)
-    double measured_at = 0.;   ///< The step of that measurement (0: none)
+    Stencil measured_with;     ///< The side and the step of that measurement (step 0: none)
     bool met_no_value = false; ///< Whether the objective had no value at a probe of some step
     bool settled = false;      ///< Whether no further measurement is made
 };
@@ -744,15 +744,21 @@ struct StepState {
  * @brief Takes a second difference and decides whether it stands, or with which step the next one is
  * made (GHesseError::computeDiagonalHessian()). A difference within the rounding is no measurement;
  * the last measurement stands where no better one follows.
- * @param s The state; the difference was taken with s.step
+ * @param s The state @param st How the difference was taken
  * @param curvature The second difference; nothing if the objective has no value at a probe
  * @param target The rise of the objective aimed at @param rounding The rounding of the objective
  */
-void adaptStep(StepState &s, std::optional<double> curvature, double target, double rounding) {
-    const double h = s.step;
+void adaptStep(
+    StepState &s,
+    Stencil const &st,
+    std::optional<double> curvature,
+    double target,
+    double rounding
+) {
+    const double h = st.h;
     if(not curvature) {
         s.met_no_value = true;
-        s.settled = s.measured_at > 0.; // a larger step met the region: the smaller one stands
+        s.settled = s.measured_with.h > 0.; // what was measured stands
         s.step = h / 10.;
         return;
     }
@@ -763,7 +769,7 @@ void adaptStep(StepState &s, std::optional<double> curvature, double target, dou
         return;
     }
     s.curvature = *curvature;
-    s.measured_at = h;
+    s.measured_with = st;
     s.settled = s.curvature < 0. || (rise >= target / 4. && rise <= 4. * target);
     if(not s.settled) {
         s.step = h * std::clamp(std::sqrt(target / rise), 0.1, 10.);
@@ -1191,10 +1197,9 @@ void GHesseError::computeDiagonalHessian(
             const double curv = st.sign == 0 ? (f[0] - (2. * f_min) + f[1]) / (st.h * st.h)
                                              : (f[1] - (2. * f[0]) + f_min) / (st.h * st.h);
             const bool has_value = std::ranges::all_of(f, isValue) && std::isfinite(curv);
-            result.at_bound[j] = st.sign != 0;
-            states[j].step = st.h;
             adaptStep(
                 states[j],
+                st,
                 has_value ? std::optional(curv) : std::nullopt,
                 target,
                 roundingOf(f_min, f)
@@ -1204,8 +1209,11 @@ void GHesseError::computeDiagonalHessian(
 
     std::string names;
     for(std::size_t j = 0; j < n; ++j) {
-        const bool measured = states[j].measured_at > 0.;
-        steps[j] = measured ? states[j].measured_at : stencils[j].h;
+        // The side goes with the step: a later round without a measurement may have had another one
+        const bool measured = states[j].measured_with.h > 0.;
+        const Stencil &st = measured ? states[j].measured_with : stencils[j];
+        steps[j] = st.h;
+        result.at_bound[j] = st.sign != 0;
         hessian_diag[j] = states[j].curvature;
         if(not measured && states[j].met_no_value) {
             names += (names.empty() ? "" : ", ") + std::to_string(j);

@@ -804,6 +804,66 @@ TEST_CASE("GHesseError: the last measured curvature of a parameter stands", "[ge
 
 /******************************************************************************/
 
+TEST_CASE("GHesseError: a step between rounding and no value is tried", "[geneva][hesse]") {
+    // The error is 0.1 on top of the value 1e8. The rise at the first step, 1e-4, is lost in the rounding,
+    // and at ten times that step the objective has no value. Guards against the two steps being tried in
+    // turn until the rounds are used up: a step between them measures the curvature.
+    auto const f = [](std::vector<double> const &p) {
+        return p[0] > 5e-4 ? std::numeric_limits<double>::max() : 1e8 + (p[0] * p[0] / 0.01);
+    };
+    auto const r = GHesseError::estimate(batchOf(f), {0.}, 1e8, {1e-4});
+    CHECK(r.problem.empty());
+    CHECK(std::abs(r.parameter_errors[0] / 0.1 - 1.) < 0.05);
+}
+
+/******************************************************************************/
+
+TEST_CASE("GHesseError: the side of a parameter is that of its measurement", "[geneva][hesse]") {
+    // x at 0.8 in [0, 1]: the first step has room on one side only, and its rise is far above the target.
+    // The next step has room on both, and there the objective is flat or has no value, so that the first
+    // one stands. Guards against the pairs taking the side of the later step and leaving the range.
+    double const none = std::numeric_limits<double>::max();
+    for(double const near : {1., none}) {
+        CAPTURE(near);
+        GHesseErrorOptions opts;
+        opts.full_covariance = true;
+        opts.minos = true;
+        opts.lower = {0., -10.};
+        opts.upper = {1., 10.};
+        auto const f = [near](std::vector<double> const &p) {
+            double const x = p[0] - 0.8;
+            double const beside = x == 0. ? 1. : near;
+            return (std::abs(x) < 0.1 ? beside : 1. + (1e4 * x * x)) + (p[1] * p[1]);
+        };
+        GHesseErrorResult r;
+        CHECK_NOTHROW(r = GHesseError::estimate(batchOf(f), {0.8, 0.}, 1., {0.5, 0.1}, opts));
+        REQUIRE(r.at_bound.size() == 2);
+        CHECK(r.at_bound[0]);
+        CHECK_FALSE(r.at_bound[1]);
+        CHECK(r.parameter_errors[0] > 0.);
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE("GHesseError: a step beyond the measured one marks no bound", "[geneva][hesse]") {
+    // The first step has room on both sides and is measured; a larger one has room on one side only and
+    // meets no value there. Guards against the parameter being reported as one-sided at a bound.
+    double const none = std::numeric_limits<double>::max();
+    GHesseErrorOptions opts;
+    opts.lower = {-0.004};
+    opts.upper = {5.};
+    auto const f = [none](std::vector<double> const &p) {
+        return p[0] > 0.005 ? none : p[0] * p[0] / 0.09;
+    };
+    auto const r = GHesseError::estimate(batchOf(f), {0.}, 0., {1e-3}, opts);
+    REQUIRE(r.at_bound.size() == 1);
+    CHECK_FALSE(r.at_bound[0]);
+    CHECK(std::abs(r.parameter_errors[0] - 0.3) < 1e-6);
+}
+
+/******************************************************************************/
+
 TEST_CASE("GHesseError: a mixed curvature made of rounding is none", "[geneva][hesse]") {
     // Errors 0.1768 and covariance -0.01875 for the correlation -0.6, on top of the value f0. In the
     // quadrant x, y > 0 the objective has values up to x + y = e only, so that the pair is measured with
