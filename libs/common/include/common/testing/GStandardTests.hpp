@@ -40,8 +40,9 @@
  * that does, never by a library of the collection.
  *
  * A type that has a public member `bool modifyForTest()` is changed with it before the comparisons, so
- * that a copy, clone or round-trip that loses a member shows. A type without one is tested unchanged;
- * the round-trip blocks that need a changed object are then skipped, with a notice.
+ * that a copy, clone or round-trip that loses a member shows. If it reports that nothing was changed, the
+ * test fails. A type without one must be named, with the reason, in unchangeable_for_test_v; it is
+ * tested unchanged, and the round-trip blocks that need a changed object are skipped, with a notice.
  *
  * A type that has a public member `useForTest()` is used with it after each copy, clone, load,
  * assignment and round-trip, and before them where an object's state could linger (see UsableForTest),
@@ -59,10 +60,12 @@
 // Standard header files go here
 #include <cmath>
 #include <concepts>
+#include <cstddef>
 #include <filesystem>
 #include <initializer_list>
 #include <iostream>
 #include <memory>
+#include <source_location>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -298,6 +301,40 @@ concept ModifiableForTest = requires(T &t) {
 
 /******************************************************************************/
 /**
+ * @brief Why a type has no `modifyForTest()`: empty unless a test program says so. The standard tests
+ * fail for such a type without a reason, so that a class does not lose its round-trip test unnoticed.
+ * A type without data to change is exempted by a specialization before its tests are instantiated:
+ *
+ * @code
+ * template <>
+ * inline constexpr std::string_view Gem::Common::Testing::unchangeable_for_test_v<MyType> =
+ *     "has no members";
+ * @endcode
+ */
+template <typename T>
+inline constexpr std::string_view unchangeable_for_test_v{};
+
+/******************************************************************************/
+/**
+ * @brief Checks that a type can be changed for the standard tests, or is exempted with a reason
+ * (unchangeable_for_test_v), and that its `modifyForTest()` reports a change.
+ */
+template <typename T>
+void checkChangeForTest() {
+    if constexpr(ModifiableForTest<T>) {
+        std::unique_ptr<T> const t_ptr = makeTestObject<T>();
+        REQUIRE(t_ptr);
+        bool const changed_by_modify_for_test = t_ptr->modifyForTest();
+        CHECK(changed_by_modify_for_test);
+    }
+    else {
+        INFO("The type has no modifyForTest() and no reason in unchangeable_for_test_v");
+        CHECK_FALSE(unchangeable_for_test_v<T>.empty());
+    }
+}
+
+/******************************************************************************/
+/**
  * @brief Changes an object for the standard tests, if its type allows it.
  *
  * @param t The object to change
@@ -488,9 +525,8 @@ void testCopyAssignment(GEqualityPrinter const &gep) {
 template <typename T>
 void reportSkippedRoundTrip(std::string const &way, Gem::Common::SerializationMode mode) {
     std::cout << way << " (de-)serialization test for object with name "
-              << Gem::Common::typeName<T>()
-              << " not run because the object could not be changed / mode "
-              << Gem::Common::enumName(mode) << '\n';
+              << Gem::Common::typeName<T>() << " not run because the object could not be changed ("
+              << unchangeable_for_test_v<T> << ") / mode " << Gem::Common::enumName(mode) << '\n';
 }
 
 /**
@@ -545,8 +581,8 @@ void testHelperRoundTrip(GEqualityPrinter const &gep, Gem::Common::Serialization
  *
  * Construction, copy construction, cloning (to the category root and to T), loading, copy
  * assignment and (de-)serialization round-trips in both modes (BINARY, JSON), through the
- * object's own functions and through the Gem::Common helpers. The round-trips run only when the
- * object could be changed (see ModifiableForTest). After each step the copy is used and must give what
+ * object's own functions and through the Gem::Common helpers. The type can be changed for the tests
+ * or is exempted with a reason (see checkChangeForTest()). After each step the copy is used and must give what
  * its original gives, where the type allows it (see UsableForTest).
  *
  * @tparam T The tested type
@@ -557,6 +593,7 @@ void checkRoundTrips() {
     INFO("Tested type: " << Gem::Common::typeName<T>());
     GEqualityPrinter const gep("checkRoundTrips", 1e-7, Gem::Common::CE_WITH_MESSAGES);
 
+    checkChangeForTest<T>();
     testCopyConstruction<T>(gep);
     testCloneToCategoryRoot<T>(gep);
     testCloneToTarget<T>(gep);
@@ -603,6 +640,63 @@ void checkEnumNames(std::initializer_list<std::pair<enum_type, std::string_view>
         CHECK(Gem::Common::enumName(value) == name);
         CHECK(Gem::Common::enumFromName<enum_type>(name) == value);
     }
+}
+
+/******************************************************************************/
+/**
+ * @brief The spelling of an enumerator in the source, as the compiler gives it: "SQUARE" for
+ * Shape::SQUARE; empty for a value that is none of the enum's enumerators
+ * @tparam VALUE The value of the enum
+ * @return The spelling, without the enum's name
+ */
+template <auto VALUE>
+    requires std::is_enum_v<decltype(VALUE)>
+consteval std::string_view enumeratorSpelling() {
+    // "... [VALUE = Ns::Shape::SQUARE]" (clang), "... [with auto VALUE = Ns::Shape::SQUARE; ...]"
+    // (gcc); a value without an enumerator is shown as "(Ns::Shape)7"
+    std::string_view text = std::source_location::current().function_name();
+    text.remove_prefix(text.find("VALUE = ") + std::string_view("VALUE = ").size());
+    text = text.substr(0, text.find_first_of(";]"));
+    if(text.starts_with('(')) {
+        return {};
+    }
+    return text.substr(text.rfind(':') + 1);
+}
+
+/**
+ * @brief Checks an enum's name table against the enum itself: each entry has the spelling of its
+ * enumerator, and no enumerator is missing among the values up to 255 (where nearly all enums lie).
+ * It needs no list of the names; an enum whose names are other words than its enumerators is
+ * pinned with checkEnumNames().
+ *
+ * @tparam enum_type The enum
+ */
+template <typename enum_type>
+void checkEnumNamesAreSpellings() {
+    INFO("Tested enum: " << Gem::Common::typeName<enum_type>());
+    static constexpr auto NAMES = Gem::Common::Detail::enum_names_v<enum_type>;
+    [&]<std::size_t... ENTRIES>(std::index_sequence<ENTRIES...>) {
+        (
+            [&] {
+                CHECK(NAMES[ENTRIES].second == enumeratorSpelling<NAMES[ENTRIES].first>());
+                CHECK(
+                    Gem::Common::enumFromName<enum_type>(NAMES[ENTRIES].second) ==
+                    NAMES[ENTRIES].first
+                );
+            }(),
+            ...);
+    }(std::make_index_sequence<NAMES.size()>{});
+    [&]<std::size_t... VALUES>(std::index_sequence<VALUES...>) {
+        (
+            [&] {
+                constexpr std::string_view SPELLING =
+                    enumeratorSpelling<static_cast<enum_type>(VALUES)>();
+                if constexpr(not SPELLING.empty()) {
+                    CHECK(Gem::Common::enumName(static_cast<enum_type>(VALUES)) == SPELLING);
+                }
+            }(),
+            ...);
+    }(std::make_index_sequence<256>{});
 }
 
 /******************************************************************************/

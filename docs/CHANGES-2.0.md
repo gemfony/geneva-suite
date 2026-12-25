@@ -1894,9 +1894,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   - the standard tests come from the installed header `common/testing/GStandardTests.hpp`
     (namespace `Gem::Common::Testing`: `checkRoundTrips<T>()`,
     `checkMisuse<T>()`, `makeTestObject<T>()`, `GEqualityPrinter`).
-    They find `modifyForTest()` with a `requires` expression; a type without one is tested
-    unchanged, and the round-trips that need a changed object are skipped. A specialization
-    of `makeTestObject` is written in namespace `Gem::Common::Testing`.
+    They find `modifyForTest()` with a `requires` expression. A type whose function returns false
+    fails them, and so does a type without one, unless `unchangeable_for_test_v<T>` is specialized
+    with the reason; it is then tested unchanged, without the round-trips that need a changed
+    object. A specialization of `makeTestObject` is written in namespace `Gem::Common::Testing`.
   The test individuals `GTestIndividual1/2/3` are no longer installed.
 - **A custom optimization algorithm no longer has to override `actOnStalls_()`.** The
   hook now has an empty default on `GOptimizationAlgorithmBase`; override it only when
@@ -1921,8 +1922,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   by a `gem_enum_names()` that returns its value/name pairs; a table that names a value or uses a
   name twice does not compile. The table is the enum's value range: the separate value list
   `Gem::Common::SERIALIZATIONMODES` is gone. A test pins the names with
-  `Gem::Common::Testing::checkEnumNames<E>()` (`common/testing/GStandardTests.hpp`).
-- **Helpers for tests of your own** in `common/testing/` (`Gem::Common::Testing`): `scratchDirectory()` (an
+  `Gem::Common::Testing::checkEnumNames<E>()`, or checks them against the enumerators' spellings with
+  `checkEnumNamesAreSpellings<E>()` (`common/testing/GStandardTests.hpp`).
+- **Helpers for tests of your own** in `common/testing/` (`Gem::Common::Testing`): `checkSettingKeys<S>()`
+  (`GSettingsKeyTests.hpp`: each key of a settings struct holds the member it names), `scratchDirectory()` (an
   empty directory of this process), `eventually()` (a bounded wait), `GCapturedStream` (what `std::cout`,
   `std::cerr` or `std::clog` receives), `GCapturedLog`, and `inChild()` (a part of a test in a child
   process, ended after a time limit) with `awaitChild()`.
@@ -1968,6 +1971,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   remaining proxy class (`GFileSingleParsableParameterT` and its siblings), whose constructors
   without a comment are gone too, as is the helper `GParsableI::makeVector()` (a braced list
   does the same).
+- **common: a manipulator streamed into the comment of a parameter applies to what follows it**
+  (`parameter << "0x" << std::hex << 255` gives "0xff"); it had no effect.
 - **dietrich: the public headers no longer re-export all of `Gem::Common`** (the former
   `using namespace Gem::Common;` in every header). The specific common names dietrich's
   own API uses are still imported per-name; a consumer that relied on the blanket

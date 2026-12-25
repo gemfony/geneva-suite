@@ -39,6 +39,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 #include "common/GArchiveNamed.hpp" // archiveNamed (named-member emitter)
 #include "common/GCommonEnums.hpp"
@@ -173,6 +174,14 @@ private:
     friend struct Gem::Weft::GAccess;
     template <class archive_type>
     void serialize([[maybe_unused]] archive_type &ar, [[maybe_unused]] unsigned int version) {
+    }
+};
+
+// One whose function changes nothing and says so, as after a member it changed was removed
+class GReportsNoChange : public GUnchangeable {
+public:
+    bool modifyForTest() { // NOLINT(readability-convert-member-functions-to-static)
+        return false;
     }
 };
 
@@ -385,6 +394,10 @@ struct ThrowsOther {
 
 } // namespace
 
+template <>
+inline constexpr std::string_view Gem::Common::Testing::unchangeable_for_test_v<GUnchangeable> =
+    "has no members";
+
 GEM_REGISTER_ARCHIVABLE(GRoot)                   // NOLINT
 GEM_REGISTER_ARCHIVABLE(GDerived)                // NOLINT
 GEM_REGISTER_ARCHIVABLE(GUnchangeable)           // NOLINT
@@ -582,6 +595,20 @@ namespace {
 GEqualityPrinter const QUIET_PRINTER("faulty", CE_DEF_SIMILARITY_DIFFERENCE, not CE_WITH_MESSAGES);
 
 } // namespace
+
+TEST_CASE(
+    "A type whose modifyForTest() reports no change fails the standard tests",
+    "[common][standard-tests][!shouldfail]"
+) {
+    checkChangeForTest<GReportsNoChange>();
+}
+
+TEST_CASE(
+    "A type without modifyForTest() and without a reason fails the standard tests",
+    "[common][standard-tests][!shouldfail]"
+) {
+    checkChangeForTest<GHiddenModify>();
+}
 
 TEST_CASE(
     "A copy constructor that forgets a member fails the copy construction test",
