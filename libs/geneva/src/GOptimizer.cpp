@@ -541,7 +541,9 @@ void GOptimizer::ensureAlgorithmPresent() {
  * population from the content creator.
  *
  * A checkpoint brings the whole population: the individuals registered with this object are then
- * dropped, as they belong to the start of a new run. The individual of --start_individual comes
+ * dropped, as they belong to the start of a new run. They, or one individual of the content creator, say
+ * which problem the program optimizes: a checkpoint of another one is refused
+ * (refuseCheckpointOfAnotherProblem_()). The individual of --start_individual comes
  * first among the start individuals, and the first algorithm fills its population from them: a run
  * that starts from a given individual searches around it, so the content creator is not asked for
  * the population (it makes one individual, to check that the start individual is of its class and
@@ -567,6 +569,7 @@ std::uint32_t GOptimizer::prepareInitialPopulation() {
     // Load the checkpoint file or create individuals from the content creator
     if(cp_file_) {
         algorithms_cnt_[0]->loadCheckpoint(cp_file_.value());
+        this->refuseCheckpointOfAnotherProblem_();
         // The checkpoint holds the whole population of the run: the individuals registered with this
         // object (push_back) start a new run only, as the content creator does. Kept, they would be
         // added to the restored population (runAlgorithmChain()), beyond its size.
@@ -578,12 +581,7 @@ std::uint32_t GOptimizer::prepareInitialPopulation() {
     if(start_individual_file_) {
         auto start = Genome::readIndividualFile(*start_individual_file_);
         // It joins the seeds given in code, or the individuals the content creator makes
-        std::unique_ptr<Genome::GGenome> made; // without a seed, one of the content creator
-        if(seeds_.empty() and content_creator_ptr_) {
-            made = content_creator_ptr_->get();
-        }
-        Genome::GGenome const *const reference = seeds_.empty() ? made.get() : seeds_.front().get();
-        if(reference != nullptr) {
+        if(auto const reference = this->referenceIndividual_()) {
             Genome::checkIndividualFits(
                 *start,
                 *reference,
@@ -601,6 +599,48 @@ std::uint32_t GOptimizer::prepareInitialPopulation() {
     this->checkIndividualRegistered();
     this->checkIndividualHasParameters();
     return 0;
+}
+
+/******************************************************************************/
+/**
+ * @brief An individual of the problem this program optimizes: a copy of the first seed, or without one
+ * an individual the content creator makes for it.
+ *
+ * @return The individual, empty if the program has neither
+ */
+std::unique_ptr<Genome::GGenome> GOptimizer::referenceIndividual_() const {
+    if(not seeds_.empty()) {
+        return seeds_.front()->clone();
+    }
+    return content_creator_ptr_ ? content_creator_ptr_->get() : nullptr;
+}
+
+/******************************************************************************/
+/**
+ * @brief Throws if the checkpoint the first algorithm has loaded holds individuals of another class or
+ * layout than the program's own: the run would go on with the problem of the checkpoint, whatever the
+ * program and its configuration say now. A program without individuals of its own has nothing to
+ * compare with.
+ */
+void GOptimizer::refuseCheckpointOfAnotherProblem_() {
+    auto const reference = this->referenceIndividual_();
+    if(not reference) {
+        return;
+    }
+    // A refused checkpoint leaves nothing of its run in the algorithm
+    Gem::Common::GScopeExitT drop_run([this] { algorithms_cnt_[0]->resetToOptimizationStart(); });
+    for(auto const &ind : *algorithms_cnt_[0]) {
+        Genome::checkIndividualFits(
+            *ind,
+            *reference,
+            "The checkpoint " + cp_file_.value().string() +
+                " belongs to another problem than this program optimizes, so it cannot be resumed "
+                "(a "
+                "new run, e.g. with changed bounds, may start from an individual of the changed "
+                "problem: --start_individual). An individual of the checkpoint"
+        );
+    }
+    drop_run.release();
 }
 
 /******************************************************************************/

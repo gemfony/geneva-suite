@@ -491,8 +491,43 @@ void GType::init() {
             << GEM_WARNING;
     }
 
+    if(this->globalStepWidth_() and settings_.stall_counter_threshold != 0) {
+        GEM_LOGGER
+            << "stall_counter_threshold is " << settings_.stall_counter_threshold
+            << ", but it has no effect on the common step width of step_control "
+            << Gem::Common::enumName(settings_.step_control)
+            << ", which reacts to a stall itself. The stall action resets the adaption state "
+               "of the int32 and bool groups only."
+            << '\n'
+            << GEM_WARNING;
+    }
+
     // Mirror the chosen knobs onto the OA-owned config so the kernels read them.
     installStepController();
+}
+
+/******************************************************************************/
+/** @brief Whether one global step width steers all floating-point groups @return It */
+bool GType::globalStepWidth_() const {
+    return settings_.step_control == StepControl::ONE_FIFTH or
+           settings_.step_control == StepControl::CSA;
+}
+
+/******************************************************************************/
+/**
+ * @brief The stall action. Under ONE_FIFTH and CSA the floating-point groups keep the one step width all
+ * individuals share: the controller is the reaction to a stall. The int32 and bool groups adapt
+ * themselves under every step control and are reset as under the others.
+ */
+void GType::actOnStalls_() {
+    if(not this->globalStepWidth_()) {
+        GParentChildAlgorithm::actOnStalls_();
+        return;
+    }
+    for(auto const &parent :
+        population() | std::views::take(this->nParents()) | std::views::drop(1)) {
+        seedDiscreteAdaptionState(parent->scratch(), this->adaption_config_.value());
+    }
 }
 
 /******************************************************************************/
@@ -505,8 +540,7 @@ void GType::initRunState_() {
     GParentChildAlgorithm::initRunState_();
     metropolis_t_ = settings_.metropolis_temperature;
 
-    if(settings_.step_control == StepControl::ONE_FIFTH or
-       settings_.step_control == StepControl::CSA) {
+    if(this->globalStepWidth_()) {
         p_sigma_ = 0.;
         global_sigma_ = readRepresentativeSigma(
             population().at(0)->scratch(),
@@ -628,8 +662,7 @@ void GType::installStepController() {
  * generation's adaption (and the children cloned from these parents) uses it.
  */
 void GType::measureOffspringSuccess_() {
-    if(settings_.step_control != StepControl::ONE_FIFTH &&
-       settings_.step_control != StepControl::CSA) {
+    if(not this->globalStepWidth_()) {
         return;
     }
     last_p_success_.reset();
@@ -688,8 +721,7 @@ void GType::clampGlobalSigma_() {
 /******************************************************************************/
 
 void GType::driveGlobalSigmaController() {
-    if(settings_.step_control != StepControl::ONE_FIFTH &&
-       settings_.step_control != StepControl::CSA) {
+    if(not this->globalStepWidth_()) {
         return;
     }
     const auto &cfg = this->adaption_config_.value();

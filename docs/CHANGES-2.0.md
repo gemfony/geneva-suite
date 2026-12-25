@@ -1744,6 +1744,15 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   before it were already written, beside the fitness of the old ones.
 - **The header of `GNeuralNetworkIndividual::writeTrainedNetwork()` may be included in several source files** of a
   program; its functions are `inline` now.
+- **`GExternalPostOptimizer` takes the program's best only if it is not worse** than the individual (behaviour
+  change), by the fitness of the first criterion and in the individual's own direction; else the individual stays
+  as it is, with a log line. A program that does not evaluate its start, as `-a ps`, handed back a worse one, which was
+  taken. The comparison is inexact where `config_overrides` changes how the program evaluates.
+- **The stall action leaves the common step width of `ONE_FIFTH` and `CSA` alone** (behaviour change):
+  `stall_counter_threshold` put the floating-point groups of all parents but the best back to their start values,
+  while the controller steered one step width for all and `globalSigma()` reported it. The
+  controller itself reacts to a stall. The int32 and bool groups, which adapt themselves under every step
+  control, are still reset, and a run with both settings says so in a warning at its start.
 - **Every start individual that fits is evaluated** (behaviour change): `ea`, `spso2011`, `acor` and `gsa` drew
   or recombined all slots but those of the start parents, or but the first, before the first evaluation, so that
   start individuals given with `push_back()`, by a content creator or by the algorithm before in a chain
@@ -2689,6 +2698,13 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   iterations. `max_iterations` now counts those before the checkpoint, as in a run resumed with
   `--checkpoint`. *Migration*: `optimize(iteration() + 1)` still works; to have more iterations, raise
   `max_iterations`.
+- **`--checkpoint` refuses a checkpoint of another problem** (behaviour change): its individuals must be of the class
+  and layout (parameters, groups, initialization ranges, bounds) of the program's seeds, or of those of its content
+  creator, as for `--start_individual`. Such a run went on with the problem of the checkpoint, without a word
+  that a changed configuration had no effect. The message names the difference, here and for
+  `--start_individual`. A program without individuals of its own, and `loadCheckpoint()` of an algorithm used alone,
+  compare nothing. *Migration*: resume with the configuration the checkpoint was written with, or start a new run
+  with `--start_individual` from an individual of the changed problem.
 - **SIGHUP and SIGUSR1 end a run cleanly** (Slurm: `--signal=USR1@<s>`): after the current
   iteration, with its final checkpoint; SIGTERM still ends it at once. The launcher installs the
   handlers in every process (`common/GStopRequest.hpp`); a program no longer registers one itself.

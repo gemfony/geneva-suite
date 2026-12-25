@@ -53,9 +53,12 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "common/GExceptions.hpp"
+#include "common/GFactoryT.hpp"
+#include "common/GParserBuilder.hpp"
 #include "common/GProviderT.hpp"
 #include "common/GReflectiveInterfaceT.hpp"
 #include "common/testing/GTestSupport.hpp"
+#include "geneva/GOptimizationDescription.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
@@ -159,6 +162,51 @@ std::shared_ptr<OA::GEvolutionaryAlgorithm> smallEA(std::uint32_t iterations) {
 } // namespace
 
 GEM_REGISTER_ARCHIVABLE(GStageCounter) // NOLINT
+
+namespace {
+/** Another class of the same layout as GChainPoint */
+class GOtherPoint final : public Genome::GGenomeT<GOtherPoint> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "OptimizerChainTestsOtherPoint";
+
+    GOtherPoint() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(2, Genome::Bounds{-5., 5.}).init(3.0);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        return {this->parameterValues<double>().front()};
+    }
+};
+
+/** A content creator that makes points with the given bound */
+class GPointCreator final : public Gem::Common::GFactoryT<Genome::GGenome> {
+public:
+    explicit GPointCreator(double bound)
+      : Gem::Common::GFactoryT<Genome::GGenome>("not-read.json")
+      , bound_(bound) { /* nothing */
+    }
+    [[nodiscard]] std::unique_ptr<Gem::Common::GFactoryT<Genome::GGenome>> clone() const override {
+        return std::make_unique<GPointCreator>(*this);
+    }
+
+protected:
+    std::unique_ptr<Genome::GGenome> get_() override {
+        return std::make_unique<GChainPoint>(2, bound_);
+    }
+    std::unique_ptr<Genome::GGenome> getObject_(Gem::Common::GParserBuilder & /*gpb*/) override {
+        return this->get_();
+    }
+    void configureProduct_(std::unique_ptr<Genome::GGenome> & /*p*/) override { /* nothing */
+    }
+
+private:
+    double bound_;
+};
+} // namespace
 
 /******************************************************************************/
 TEST_CASE("a halt within an iteration leaves an algorithm its monitors", "[oa][goptimizer][halt]") {
@@ -351,6 +399,100 @@ TEST_CASE("the meta-EA takes the adaption of the EA it is made from", "[oa][meta
                                                    "/GMetaOptimizerProgramIndividual.json")
     );
     CHECK(OA::GMetaEvolutionaryAlgorithm(*ea).hasAdaptionConfig());
+}
+
+/******************************************************************************/
+TEST_CASE("a checkpoint of another problem is not resumed", "[oa][goptimizer][resume][refusal]") {
+    // Guards against a program whose problem has changed since, and which goes on with the old one
+    // without a word
+    using Catch::Matchers::ContainsSubstring;
+    namespace Fs = std::filesystem;
+    auto const directory = Gem::Common::Testing::scratchPath("geneva-checkpoint-other-problem");
+    {
+        auto const ea = smallEA(2);
+        ea->settings().checkpoint_interval = 1000;
+        ea->settings().checkpoint_directory = directory;
+        GOptimizer go;
+        go.addAlgorithm(ea);
+        go.push_back(std::make_unique<GChainPoint>());
+        go.optimize();
+    }
+    Fs::path checkpoint;
+    for(auto const &entry : Fs::directory_iterator(directory)) {
+        if(entry.path().filename().string().contains("-final-")) {
+            checkpoint = entry.path();
+        }
+    }
+    REQUIRE_FALSE(checkpoint.empty());
+
+    Gem::Geneva::GOptimizationDescription description;
+    Gem::Common::GParserBuilder gpb;
+    description.addOptions(gpb);
+    Gem::Common::Testing::GCommandLine command_line({"--checkpoint", checkpoint.string()});
+    (void)gpb.parseCommandLine(command_line.argc(), command_line.argv());
+    auto const ea = smallEA(4);
+    auto const resume = [&](std::function<void(GOptimizer &)> const &give_problem) {
+        GOptimizer go(description);
+        go.addAlgorithm(ea);
+        give_problem(go);
+        go.optimize();
+    };
+
+    SECTION("the program's own problem goes on, from a seed, a content creator or neither") {
+        for(int k = 0; k < 3; ++k) {
+            CAPTURE(k);
+            resume([k](GOptimizer &go) {
+                if(k == 0) {
+                    go.push_back(std::make_unique<GChainPoint>());
+                }
+                if(k == 1) {
+                    go.registerContentCreator(std::make_shared<GPointCreator>(5.));
+                }
+            });
+            CHECK(ea->startIteration() == 2);
+            CHECK(ea->iteration() == 4);
+        }
+    }
+    SECTION("another one is refused with the difference and the way to a new run") {
+        auto const refused = [&](std::function<void(GOptimizer &)> const &give_problem,
+                                 std::string const &difference) {
+            CAPTURE(difference);
+            CHECK_THROWS_WITH(
+                resume(give_problem),
+                ContainsSubstring(difference) && ContainsSubstring("--start_individual") &&
+                    ContainsSubstring("belongs to another problem")
+            );
+        };
+        refused(
+            [](GOptimizer &go) { go.push_back(std::make_unique<GChainPoint>(2, 100.)); },
+            "double parameter 0 has the bounds -5 to 5, not the bounds -100 to 100"
+        );
+        refused(
+            [](GOptimizer &go) {
+                go.registerContentCreator(std::make_shared<GPointCreator>(100.));
+            },
+            "not the bounds -100 to 100"
+        );
+        refused(
+            [](GOptimizer &go) { go.push_back(std::make_unique<GChainPoint>(5)); },
+            "2 double, 0 float, 0 int32 and 0 bool parameter(s) against 5 double"
+        );
+        refused(
+            [](GOptimizer &go) { go.push_back(std::make_unique<GOtherPoint>()); },
+            "is of the class"
+        );
+
+        // The algorithm keeps nothing of the refused checkpoint
+        CHECK(ea->empty());
+        CHECK_FALSE(ea->resumedFromCheckpoint());
+        CHECK(ea->nEvaluations() == 0);
+    }
+    SECTION("an algorithm used alone resumes it as before") {
+        ea->loadCheckpoint(checkpoint);
+        CHECK_NOTHROW(ea->optimize());
+        CHECK(ea->iteration() == 4);
+    }
+    Fs::remove_all(directory);
 }
 
 /******************************************************************************/

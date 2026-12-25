@@ -340,6 +340,10 @@ private:
      * population from the content creator.
      */
     std::uint32_t prepareInitialPopulation();
+    /** @brief An individual of the program's problem, from a seed or the content creator, if it has either */
+    [[nodiscard]] std::unique_ptr<Genome::GGenome> referenceIndividual_() const;
+    /** @brief Throws if the loaded checkpoint holds individuals of another class or layout */
+    void refuseCheckpointOfAnotherProblem_();
     /** @brief Throws if a configured checkpoint file does not fit the first algorithm in the chain. */
     void validateCheckpointFitsFirstAlgorithm() const;
     /**

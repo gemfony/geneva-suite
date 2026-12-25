@@ -324,6 +324,13 @@ struct GEvolutionaryAlgorithmSettings : GParentChildSettings {
  *   step control of Hansen & Ostermeier 2001 — the same principle used at covariance level 0 in
  *   GSepCmaEvolutionStrategy.)
  *
+ * @par The stall action
+ * After @c stall_counter_threshold iterations without improvement the adaption state of the parents, all
+ * but the best, returns to its start values (0: never). Under @b ONE_FIFTH and @b CSA this holds for the
+ * int32 and bool groups only, which adapt themselves under every step control: the common \f$\sigma\f$ of
+ * the floating-point groups stays, as the controller itself reacts to a stall, and a run says so in a
+ * warning at its start.
+ *
  * @par Intermediate recombination of \f$\sigma\f$
  * For the per-individual-\f$\sigma\f$ modes (SELF_ADAPT / SELF_ADAPT_SCALED), when @c recombine_sigma is
  * set, every child's \f$\sigma\f$ in each Gauss group \f$g\f$ is replaced after recombination by
@@ -539,6 +546,14 @@ private:
      * @param cfg The configuration of the run
      */
     void adoptAdaptionRates_(GAdaptionConfig &cfg) const override;
+
+    /**
+     * @brief Resets the adaption state of the parents, all but the best; under ONE_FIFTH and CSA that of
+     * their int32 and bool groups only
+     */
+    void actOnStalls_() override;
+    /** @brief Whether the step control is ONE_FIFTH or CSA @return It */
+    [[nodiscard]] bool globalStepWidth_() const;
 
     /**
      * @brief Installs the step-size controller onto the OA-owned adaption config at init() (rescales /

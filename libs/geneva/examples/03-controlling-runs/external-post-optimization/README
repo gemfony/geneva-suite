@@ -31,7 +31,9 @@ individual it
       --best_individual <file>    the run writes its best individual here
 
   - and gives the individual the parameters and the fitness of the program's
-    best.
+    best, unless that is worse than the individual, which then stays as it is.
+    The program's own evaluation is compared, so leave the settings of the
+    evaluation out of the overrides.
 
 A program that fails, is ended (the settings time_limit and
 output_silence_limit, a stop request) or hands back no usable best makes the
