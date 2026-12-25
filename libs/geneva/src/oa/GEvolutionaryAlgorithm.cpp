@@ -528,8 +528,8 @@ void GType::adoptAdaptionRates_(GAdaptionConfig &cfg) const {
     const StepControl sc = settings_.step_control;
     if(sc == StepControl::ONE_FIFTH or sc == StepControl::CSA) {
         // One global step width replaces the per-group self-adaption of the floating-point groups
-        const AdaptionRateCounts counts = resolveAutomaticRates(cfg);
         lowerAutomaticMinSigma(cfg);
+        const AdaptionRateCounts counts = resolveAutomaticRates(cfg);
         const std::string mode = Gem::Common::enumName(sc);
         checkThat(
             counts.bigauss == 0,

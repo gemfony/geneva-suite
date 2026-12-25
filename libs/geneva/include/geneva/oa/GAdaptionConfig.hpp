@@ -257,17 +257,23 @@ struct GaussSettings {
     /**
      * @brief Refuses numbers that do not fit together: a sigma that is not positive or lies outside
      * [min_sigma, max_sigma], bounds below 0 or inverted, probabilities outside [0, 1] or outside
-     * their bounds, negative self-adaption rates
+     * their bounds, negative self-adaption rates. An automatic min_sigma depends on the step control,
+     * which is not known here: it is checked against the smallest number it can stand for, and against the
+     * one that applies when an algorithm adopts the configuration
      * @param adaptor The adaptor, for the message: gauss() or int32Gauss()
+     * @param automatic_min_sigma The smallest number an automatic min_sigma can stand for
      * @throws GException naming the field
      */
-    void check(std::string_view adaptor = "gauss()") const {
+    void check(
+        std::string_view adaptor = "gauss()",
+        double automatic_min_sigma = GLOBAL_MIN_SIGMA
+    ) const {
         Detail::checkSetting(adaptor, "sigma", sigma, DBL_MIN, HUGE_VAL);
         Detail::checkStepWidth(
             adaptor,
             "sigma",
             sigma,
-            min_sigma.valueOr(DEFAULT_MIN_SIGMA),
+            min_sigma.valueOr(automatic_min_sigma),
             max_sigma,
             sigma_sigma
         );
@@ -571,7 +577,7 @@ public:
             std::is_same_v<T, std::int32_t>,
             "int32Gauss() is only available for int32 groups"
         );
-        g.check("int32Gauss()");
+        g.check("int32Gauss()", DEFAULT_MIN_SIGMA); // no step control changes it here
         setGauss(g);
         return *this;
     }

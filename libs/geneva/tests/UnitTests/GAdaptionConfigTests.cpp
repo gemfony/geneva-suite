@@ -59,6 +59,7 @@
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GAdaptionRules.hpp"
+#include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "hap/GRandomT.hpp"
 #include "oa/GAdaptionConfigInternals.hpp" // library-private: what an algorithm does with its configuration
 #include "weft/GArchivePolymorphic.hpp"
@@ -875,7 +876,7 @@ TEST_CASE(
     refused([&] { cfg.groupDouble(0).gauss({.sigma = 0.}); }, "gauss(): sigma is 0");
     refused(
         [&] { cfg.groupDouble(0).gauss({.sigma = 2.}); },
-        "gauss(): sigma is 2, but must lie in [0.001, 1]"
+        "gauss(): sigma is 2, but must lie in [1e-12, 1]"
     );
     refused(
         [&] { cfg.groupDouble(0).gauss({.min_sigma = 0.5, .max_sigma = 0.4}); },
@@ -1256,4 +1257,66 @@ TEST_CASE(
         }
     }
     CHECK(n_automatic >= 7);
+}
+
+/******************************************************************************/
+TEST_CASE("a start sigma is held against the min_sigma that applies", "[adaptcfg]") {
+    // An automatic min_sigma is 1e-12 under ONE_FIFTH and CSA and 0.001 otherwise. Guards against a refusal
+    // with the limit of another step control, and against a sigma that is lifted without a word.
+    using Catch::Matchers::ContainsSubstring;
+    using enum OA::StepControl;
+    GOneGroupIndividual const ind;
+    auto const with = [&ind](OA::GaussSettings const &settings) {
+        OA::GAdaptionConfig cfg(ind);
+        cfg.groupDouble(0).gauss(settings);
+        return cfg;
+    };
+    auto const run = [&ind](OA::GAdaptionConfig const &cfg, OA::StepControl control) {
+        OA::GEvolutionaryAlgorithm ea;
+        ea.settings().step_control = control;
+        ea.settings().population_size = 4;
+        ea.settings().n_parents = 1;
+        ea.settings().max_iterations = 2;
+        ea.settings().report_interval = 0;
+        ea.setAdaptionConfig(cfg);
+        ea.push_back(ind.clone());
+        ea.optimize();
+    };
+    auto const automatic = with({.sigma = 1e-4});
+    auto const given = with({.sigma = 1e-4, .min_sigma = 1e-5});
+    auto const refused = ContainsSubstring(
+        "sigma is 0.0001 and max_sigma 1, but min_sigma, which is automatic, is 0.001 here"
+    );
+    for(auto const control : {ONE_FIFTH, CSA}) {
+        CHECK_NOTHROW(run(automatic, control));
+        CHECK_NOTHROW(run(given, control));
+    }
+    for(auto const control : {SELF_ADAPT, SELF_ADAPT_SCALED}) {
+        CHECK_THROWS_WITH(run(automatic, control), refused);
+        CHECK_NOTHROW(run(given, control));
+        CHECK_THROWS_WITH(
+            run(with({.sigma = 1e-5, .max_sigma = 1e-4}), control),
+            ContainsSubstring("automatic")
+        );
+    }
+    CHECK_THROWS_WITH(OA::GStandaloneAdaptor(ind, automatic), refused);
+    CHECK_NOTHROW(OA::GStandaloneAdaptor(ind, given));
+    // A given limit, and that of an integer group, are known at once
+    CHECK_THROWS_WITH(
+        with({.sigma = 1e-4, .min_sigma = 0.001}),
+        ContainsSubstring("sigma is 0.0001, but must lie in [0.001, 1]")
+    );
+    GOneGroupIndividual const integers(GOneGroupIndividual::Kind::INT32);
+    OA::GAdaptionConfig of_integers(integers);
+    CHECK_THROWS_WITH(
+        of_integers.groupInt32(0).int32Gauss({.sigma = 1e-4}),
+        ContainsSubstring("int32Gauss(): sigma is 0.0001, but must lie in [0.001, 1]")
+    );
+    // The same through an adaption file
+    OA::GAdaptionRules const rules(adaptionFile(
+        "small-sigma.json",
+        R"({ "defaults": { "double": { "sigma": { "value": 1e-4 } } } })"
+    ));
+    CHECK_NOTHROW(run(rules.resolve(ind), CSA));
+    CHECK_THROWS_WITH(run(rules.resolve(ind), SELF_ADAPT), refused);
 }

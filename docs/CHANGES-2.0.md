@@ -1706,7 +1706,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   automatic now (`OA::AUTOMATIC`, `"auto"` in an adaption file), which is the default: 0.001 under the
   self-adaptive controls, as before, and 1e-12 under these two. A given number applies under every control,
   also to the global step width, so that `globalSigma()` is what the groups use. *Migration*: code that reads
-  the field takes `min_sigma.valueOr(OA::DEFAULT_MIN_SIGMA)`; an adaption file that states 0.001 keeps that
+  the field takes `min_sigma.valueOr(OA::DEFAULT_MIN_SIGMA)`; a start sigma below 0.001 is refused under the
+  self-adaptive controls when the algorithm adopts the configuration, unless `min_sigma` is given; an adaption file that states 0.001 keeps that
   limit, so remove the line to refine further.
 - **`pareto_mode` of sep-CMA-ES is removed** (key `pareto_mode`; source- and
   configuration-breaking): it ranked the offspring by their dominance, but what the run gave back was ordered by
