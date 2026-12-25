@@ -49,6 +49,7 @@ SET ( ${EXECUTABLENAME}_SRCS
 	GParameterPropertyParserTests.cpp
 	GDelayIndividualTests.cpp
 	GOptimizerRefusalsTests.cpp
+	GOptimizerChainTests.cpp
 	GLayoutContainerTests.cpp
 	GGenomeProcessingTests.cpp
 	GNormalizedGenomeTests.cpp

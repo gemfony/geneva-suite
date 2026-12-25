@@ -1799,8 +1799,14 @@ bool GOptimizationAlgorithmBase::haltMidIteration_(
                    << "the state before it" << '\n'
                    << GEM_LOGGING;
         const std::uint32_t interrupted = iteration_;
+        const std::uint32_t offset = offset_;
         broken_off = std::exchange(population_, {});
+        // The state before the iteration is a copy: its monitors are clones, and it starts anew. The
+        // registered monitors go on, taken out so that the load does not write into them
+        auto monitors = std::exchange(pluggable_monitors_cnt_, {});
         this->load(*before_iteration);
+        pluggable_monitors_cnt_ = std::move(monitors);
+        offset_ = offset;
         iteration_ = interrupted; // one past the last iteration that ran
         halted_ = true;
         return false;

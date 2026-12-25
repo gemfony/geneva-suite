@@ -38,6 +38,7 @@
 #include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
 #include "common/GProviderT.hpp"
+#include "common/GScopeExitT.hpp"
 #include "common/GStopRequest.hpp"
 #include "common/GTypeToStringT.hpp"
 #include "geneva/GOptimizationEnums.hpp"
@@ -88,7 +89,9 @@ GOptimizer::GOptimizer(const GOptimizationDescription &description)
         this->claimContentCreator_(individual, IndividualSource::LOADED);
     }
     if(description.recordBestFitness()) {
-        this->registerMonitor(std::make_shared<GFitnessMonitor>());
+        auto const monitor = std::make_shared<GFitnessMonitor>();
+        monitor->setStreamName(std::string(RUN_BEST_FITNESS_STREAM));
+        this->registerMonitor(monitor);
     }
 }
 
@@ -757,6 +760,14 @@ void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
         // by the launcher). A standalone algorithm with none set builds the default consumer on
         // first use.
 
+        // On every way out, an exception included, the algorithm gives its individuals back and keeps
+        // the monitors the program registered with it, not those added here
+        auto own_monitors = alg_ptr->pluggable_monitors_cnt_;
+        Gem::Common::GScopeExitT const leave_algorithm([&alg_ptr, &own_monitors] {
+            alg_ptr->clear();
+            alg_ptr->pluggable_monitors_cnt_ = std::move(own_monitors);
+        });
+
         // Add the pluggable optimization monitors to the algorithm
         for(auto const &pm_ptr : pluggable_monitors_cnt_) {
             alg_ptr->registerMonitor(pm_ptr);
@@ -799,9 +810,6 @@ void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
             });
 
         this->takeOver_(*alg_ptr, static_cast<std::size_t>(alg_index), stopped_unevaluated);
-
-        alg_ptr->clear();         // Get rid of local individuals in the algorithm
-        alg_ptr->resetMonitors(); // Get rid of the algorithm's pluggable optimization monitors
 
         // A stop request that ended the algorithm before it evaluated anything leaves no result: the
         // chain ends here, a regular end without one (GOptimizer then holds no individual)

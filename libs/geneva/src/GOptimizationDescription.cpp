@@ -277,10 +277,13 @@ void GOptimizationDescription::addConfiguration(Gem::Common::GParserBuilder &gpb
         "record_best_fitness",
         false,
         [this](bool record) { record_best_fitness_ = record; }
-    ) << "Whether the run records the best fitness of every iteration in the stream best_fitness"
+    ) << "Whether the run records its best fitness in every reported iteration and in the last one,"
       << '\n'
-      << "(records/best_fitness.csv, the monitor GFitnessMonitor), as the meta-optimizer's" << '\n'
-      << "process mode reads it";
+      << "in the stream " << RUN_BEST_FITNESS_STREAM << " (records/" << RUN_BEST_FITNESS_STREAM
+      << ".csv, the monitor" << '\n'
+      << "GFitnessMonitor), as the meta-optimizer's process mode reads it. A program may register"
+      << '\n'
+      << "a GFitnessMonitor of its own beside it";
     gpb.registerFileParameter<bool>(
         "gpu_random_numbers",
         false,

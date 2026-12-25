@@ -177,7 +177,9 @@ public:
      *
      * The object is shared: a program keeps it to read from it what only this algorithm knows (e.g.
      * the errors of an error estimate), after optimize() has returned. While optimize() runs, only its
-     * thread uses the algorithm. One algorithm object is not used in two runs at the same time.
+     * thread uses the algorithm. One algorithm object is not used in two runs at the same time. After
+     * the run, also one that ended with an exception, it holds no individuals, and the monitors
+     * registered with it are those the program registered.
      */
     void addAlgorithm(const std::shared_ptr<OA::GOptimizationAlgorithmBase> &alg);
     /**

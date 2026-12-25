@@ -2801,7 +2801,22 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **A plot leaves out the points and markers that hold NaN or infinity**, with a warning: such a
   value made a ROOT macro or a Python script fail. The data exports (CSV, NPZ) keep every row.
 - **`record_best_fitness` in `GOptimizer.json`** (default `false`) registers a `GFitnessMonitor`
-  in every Geneva program, which then writes `records/best_fitness.csv` without code of its own.
+  in every Geneva program, which then writes `records/run_best_fitness.csv` without code of its own. Up to
+  2.0.0-beta1 the file was `records/best_fitness.csv`, the default of `GFitnessMonitor`, and a program that
+  registered such a monitor itself ended with an error under the key, so that it could not be tuned in the
+  meta-optimizer's process mode. *Migration*: read the new file; a program tuned in the process mode that is
+  no Geneva program writes its result there.
+- **`GFitnessMonitor` records the last iteration of an algorithm** whatever its `report_interval` (but 0): the
+  process mode of the meta-optimizer took the fitness of the last reported iteration, which may be the
+  first, for the result of a run. The other monitors record the reported iterations only.
+- **A monitor does not end a run over what it does not need or cannot draw.** `GProgressPlotMonitor` without a
+  profile watches a problem without `double` parameters; its landscape leaves out grid points whose
+  evaluation fails, and is that of the function itself, without a post-processor of the individuals.
+  `GAllSolutionsMonitor` with fitness thresholds leaves out an individual that was not evaluated, as those of
+  the initial population. A profile of a parameter the individuals do not have, and for a
+  landscape a range outside the parameter's bounds, is refused when the run starts, by name.
+- **The monitors registered with an algorithm object stay registered** after a run of `GOptimizer`, which
+  removes only its own, and see the end of a run that a halt broke off within an iteration.
 - **`GIterationResultsFileLogger` is gone**; it recorded a part of what `GAllSolutionsMonitor`
   records. `GAllSolutionsMonitor::setFitnessOnly()` records what it did: the individual and its
   fitness values (raw or transformed, `setUseRawFitness()`), without parameters and validity.

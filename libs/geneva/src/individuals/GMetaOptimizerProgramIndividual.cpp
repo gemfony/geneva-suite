@@ -57,6 +57,7 @@
 #include "common/GJsonIO.hpp"
 #include "common/GStopRequest.hpp"
 #include "common/record/GCsvSink.hpp"
+#include "geneva/GOptimizationDescription.hpp" // RUN_BEST_FITNESS_STREAM
 #include "geneva/individuals/GMetaKnobs.hpp"
 
 namespace Gem::Geneva::Individuals {
@@ -118,15 +119,17 @@ OA::GMetaBudget budgetOf(Json::object const &t) {
     return budget;
 }
 
-/** @brief The stream a run records its best fitness in, relative to its directory */
-constexpr std::string_view RECORDED_FITNESS = "records/best_fitness.csv";
+/** @brief The file a run records its best fitness in, relative to its directory @return Its path */
+std::filesystem::path recordedFitness() {
+    return std::filesystem::path("records") / (std::string(RUN_BEST_FITNESS_STREAM) + ".csv");
+}
 
 /**
- * @brief The best fitness in records/best_fitness.csv: the last row of rank 0, column global_best
+ * @brief The best fitness in the file recordedFitness(): the last row of rank 0, column global_best
  * @param csv The file's content @param dir The run directory, for messages
  */
 double bestFitnessOf(std::string const &csv, std::filesystem::path const &dir) {
-    std::string const file = (dir / RECORDED_FITNESS).string();
+    std::string const file = (dir / recordedFitness()).string();
     std::istringstream in(csv);
     auto const header = Gem::Common::Record::readCsvRow(in).value_or(std::vector<std::string>{});
     auto const rank = std::ranges::find(header, "rank") - header.begin();
@@ -358,7 +361,7 @@ std::vector<double> GMetaOptimizerProgramIndividual::evaluate() const {
         spec.link_from = std::string(dir->as_string());
     }
     spec.inputs = this->configFiles(this->assignedIteration());
-    spec.result = RECORDED_FITNESS;
+    spec.result = recordedFitness();
     spec.run_inside = true;
     spec.limits.end_on_stop_request = true;
     spec.limits.time_limit = this->subRunTimeLimit(this->assignedIteration());
