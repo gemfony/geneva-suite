@@ -918,8 +918,9 @@ inline std::vector<std::size_t> hypervolumeRemovalOrder(
  * "SMS-EMOA: Multiobjective selection based on dominated hypervolume", European Journal of Operational
  * Research 181(3), 2007). The best member of each criterion always stays (Detail::bestOfEachCriterion());
  * with @p n_keep below their number those of the first criteria do. The reference point is fixed before
- * the first removal (Detail::trimReference()). Of members with equal shares the first goes. Exact for every number of criteria (hypervolume()); only the shares that
- * can decide a removal are computed anew (Detail::hypervolumeRemovalOrder()).
+ * the first removal (Detail::trimReference()). Of members with equal shares the first goes. Exact
+ * for every number of criteria (hypervolume()); only the shares that can decide a removal are
+ * computed anew (Detail::hypervolumeRemovalOrder()).
  *
  * A criterion that is not a finite number gives no defined share; the shares and the reference point
  * are computed from the finite members only, and the others are placed as

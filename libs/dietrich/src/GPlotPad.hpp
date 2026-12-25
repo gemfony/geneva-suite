@@ -186,8 +186,9 @@ struct PlotDocument {
  * @param document The document
  * @return The document of the points that can be drawn; a line joins the neighbours of one left out. A
  *         series with too few rows for its kind (none, for a 2-d graph none with a place on a
- *         logarithmic axis, for a surface no three that form a triangle) is left out as a whole, whether it lost them or never had them, and a pad left
- *         without a series is an empty frame that says so, or shows the pad's markers
+ *         logarithmic axis, for a surface no three that form a triangle) is left out as a whole,
+ *         whether it lost them or never had them, and a pad left without a series is an empty frame
+ *         that says so, or shows the pad's markers
  */
 [[nodiscard]] PlotDocument drawable(PlotDocument document);
 

@@ -209,8 +209,8 @@ struct ScanAxis {
 struct GParameterScanSettings : GOptimizationAlgorithmSettings {
     std::size_t population_size = DEFAULT_POPULATION_SIZE; ///< The size of the population
     /**
-     * The parameters to be scanned, e.g. "d(0, -10., 10., 100)" (a double at position 0, from -10
-     * to 10 in 100 steps), or "s(1000)" for 1000 random scans of all parameters. Empty: every active
+     * The parameters to be scanned, e.g. "d(0, -10., 10., 100)" (a double at position 0, 100
+     * points from -10 to 10), or "s(1000)" for 1000 random scans of all parameters. Empty: every active
      * parameter within its bounds (see GParameterScan, "Scan without a specification")
      */
     std::string parameter_options;
@@ -251,8 +251,9 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
                     "parameter_options",
                     &S::parameter_options,
                     "The parameters to be scanned, a comma-separated list of entries such as\n"
-                    "\"d(0, -10., 10., 100)\" (the double at position 0, from -10 to 10 in 100\n"
-                    "steps). The single entry \"s(1000)\" scans all parameters randomly, with\n"
+                    "\"d(0, -10., 10., 100)\" (the double at position 0, 100 points from -10 to\n"
+                    "10, inclusive). The single entry \"s(1000)\" scans all parameters randomly, "
+                    "with\n"
                     "up to 1000 individuals. Empty: every active parameter within its bounds\n"
                     "(without bounds: its initialization range), 10000 points if scan_mode\n"
                     "draws them, otherwise the full grid: 100 points per floating-point\n"

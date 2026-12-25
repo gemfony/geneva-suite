@@ -307,11 +307,12 @@ public:
      * policy.max_failed_retries times; then its slot is "error reported", with what each attempt
      * reported. Every attempt evaluates the item as it was submitted: where a pre-processor would run
      * again on what it has changed already, a copy of the item is kept while there are retries, and
-     * the item takes its content back from it (keepOrRestore_()). A slot that the consumer leaves outstanding (a networked consumer closes a batch
-     * by the policy, see GNetworkedConsumerT) is "outstanding". When the producer's wait end
-     * (policy.wait_end: a stop request, a deadline, a termination file) is reached, the call
-     * returns after the round that saw it: nothing is retried, the slots not evaluated yet are
-     * outstanding, and the outcome says so (GBatchOutcome::wait_ended).
+     * the item takes its content back from it (keepOrRestore_()). A slot that the consumer leaves
+     * outstanding (a networked consumer closes a batch by the policy, see GNetworkedConsumerT) is
+     * "outstanding". When the producer's wait end (policy.wait_end: a stop request, a deadline, a
+     * termination file) is reached, the call returns after the round that saw it: nothing is
+     * retried, the slots not evaluated yet are outstanding, and the outcome says so
+     * (GBatchOutcome::wait_ended).
      *
      * For the time of the call every item carries whether its content may change while it is
      * processed (policy.content_may_change, setContentMayChange()); no item keeps a demand

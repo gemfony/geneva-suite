@@ -190,8 +190,9 @@ void GGeneralizedSimulatedAnnealing::init() {
 /******************************************************************************/
 /**
  * Builds the run state of a new run: seeds the chains (the current slots of the first chains take the
- * individuals the run was given; the other chains' current slots are randomized uniformly inside the box; each proposal slot
- * is initialized from its current slot) and initializes the per-chain cooling clocks.
+ * individuals the run was given; the other chains' current slots are randomized uniformly inside
+ * the box; each proposal slot is initialized from its current slot) and initializes the per-chain
+ * cooling clocks.
  */
 void GGeneralizedSimulatedAnnealing::initRunState_() {
     GOptimizationAlgorithmT<GGeneralizedSimulatedAnnealing>::initRunState_();

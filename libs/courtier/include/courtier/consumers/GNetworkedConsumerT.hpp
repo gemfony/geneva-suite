@@ -120,15 +120,15 @@ namespace Gem::Courtier {
  * forgotten when the submitter's run ends (forgetSubmitter()). So a slow evaluation is learned with
  * its whole time, while the wait for a hanging one is not part of the time of the copy that came
  * back. Where it is not known which hand-out returned (a result sent once more on a new
- * connection), the first one counts, an upper bound. Before the submitter has completed a batch or half of its largest batch
- * has come back there is no estimate (GReturnTimesWindow::estimates()) and no limit: a batch then
- * waits for all its items; only the later rounds of a batch that may close early take their limit
- * from fewer return times (laterRoundPolicy_()). A lost client is noticed by its connection
- * (every transport gives signs of life), and the session puts back what it held at once
- * (CheckoutLease); the limit is never below two keep-alive intervals, so that this comes first and
- * two mechanisms never act on one case. The consequence: with websocket's default ping interval of
- * 15 s no limit is below 30 s, so for evaluations far below 30 s the time rules do not act, and a
- * hanging client costs one wait of about 30 s; a lower ping interval shortens it. A
+ * connection), the first one counts, an upper bound. Before the submitter has completed a batch or
+ * half of its largest batch has come back there is no estimate (GReturnTimesWindow::estimates())
+ * and no limit: a batch then waits for all its items; only the later rounds of a batch that may
+ * close early take their limit from fewer return times (laterRoundPolicy_()). A lost client is
+ * noticed by its connection (every transport gives signs of life), and the session puts back what
+ * it held at once (CheckoutLease); the limit is never below two keep-alive intervals, so that this
+ * comes first and two mechanisms never act on one case. The consequence: with websocket's default
+ * ping interval of 15 s no limit is below 30 s, so for evaluations far below 30 s the time rules do
+ * not act, and a hanging client costs one wait of about 30 s; a lower ping interval shortens it. A
  * client that hangs inside an evaluation while its process still answers is noticed by the limit:
  *  - an item in flight longer than overdue_factor times the policy's basis of the recent return
  *    times is overdue (counted). It goes to a free client as a copy, the next copy only when

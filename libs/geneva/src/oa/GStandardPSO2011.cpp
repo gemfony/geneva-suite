@@ -176,8 +176,8 @@ void GStandardPSO2011::init() {
 /******************************************************************************/
 /**
  * Builds the run state of a new run: randomly initializes all particles (but the first ones, which
- * keep the individuals the run was given), draws each velocity component uniformly from [-0.5 - x_d, 0.5 - x_d]
- * (SPSO 2011). The personal bests come with the first evaluation.
+ * keep the individuals the run was given), draws each velocity component uniformly from
+ * [-0.5 - x_d, 0.5 - x_d] (SPSO 2011). The personal bests come with the first evaluation.
  */
 void GStandardPSO2011::initRunState_() {
     GOptimizationAlgorithmT<GStandardPSO2011>::initRunState_();

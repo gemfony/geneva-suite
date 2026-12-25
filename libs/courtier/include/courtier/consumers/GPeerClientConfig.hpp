@@ -91,7 +91,8 @@ struct PeerClientConfig : GNetworkedConsumerConfig {
                     &config_type::client_prefetch_depth,
                     "n: how many work items a client holds at once -- the one(s) being evaluated "
                     "and those fetched ahead, so that the transfer of the next item overlaps the "
-                    "evaluation of the current one (how many it evaluates at once: "
+                    "evaluation of the current one; 1 fetches nothing ahead (how many it evaluates "
+                    "at once: "
                     "--parallel_evaluations)"
                 )
                     .formerly("clientPrefetchDepth"),

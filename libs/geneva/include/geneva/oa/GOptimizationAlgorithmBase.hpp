@@ -173,8 +173,8 @@ struct GOptimizationAlgorithmSettings {
     std::int32_t checkpoint_interval = 0;
     /// The directory of the checkpoint files, created when the first one is written
     std::filesystem::path checkpoint_directory = "./checkpoints/";
-    std::string checkpoint_base_name =
-        "geneva.cp";                  ///< The significant part of a checkpoint's file name
+    /// The end of a checkpoint's file name, behind the algorithm, the iteration and the fitness
+    std::string checkpoint_base_name = "geneva.cp";
     bool checkpoint_overwrite = true; ///< Whether a new checkpoint file replaces the last one
     /// The format of the checkpoint files
     Gem::Common::SerializationMode checkpoint_format = Gem::Common::SerializationMode::JSON;
@@ -287,7 +287,8 @@ struct GOptimizationAlgorithmSettings {
                 setting(
                     "base_name",
                     &S::checkpoint_base_name,
-                    "The significant part of a checkpoint's file name"
+                    "The end of a checkpoint's file name, behind the algorithm, the iteration and "
+                    "the fitness: checkpoint-<algorithm>-<iteration>-<fitness>-<base_name>"
                 ),
                 setting(
                     "overwrite",
@@ -783,7 +784,8 @@ public:
      * @brief How many of the individuals it is given a new run starts from. An algorithm with a
      * population evaluates as many as it holds, unchanged, in its first iteration (one that arrives
      * evaluated keeps its result); an algorithm that searches from points takes one for each; the parameter
-     * scan takes from one what it does not scan. The others are not used. GOptimizer warns about them; who gives individuals to an algorithm itself asks here.
+     * scan takes from one what it does not scan. The others are not used. GOptimizer warns about
+     * them; who gives individuals to an algorithm itself asks here.
      * @return Their number under the current settings, and the setting that changes it
      */
     [[nodiscard]] GStartIndividualsUsed startIndividualsUsed() const {
@@ -1633,7 +1635,7 @@ private:
     std::vector<std::unique_ptr<Genome::GGenome>>
         population_;              ///< The individuals of the run (population())
     std::uint32_t iteration_ = 0; ///< The current iteration
-    /// The iteration this run starts with: after 0 where it goes on from a checkpoint (startIteration())
+    /// The iteration this run starts with: above 0 where it goes on from a checkpoint (startIteration())
     std::uint32_t start_iteration_ = DEFAULT_OFFSET;
     std::uint32_t chain_offset_ = 0;  ///< The iterations of a chain before it (chainOffset())
     std::uint64_t n_evaluations_ = 0; ///< The evaluations this run has requested so far

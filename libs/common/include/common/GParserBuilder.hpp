@@ -473,11 +473,11 @@ T cfgEnumFromJson(boost::json::value const &v, std::string const &key) {
  * @brief Reads the JSON value of a configuration entry as its parameter type. A number and a
  * boolean are written without quotes; a string in their place is refused, so that "5" is never
  * read as the number 5; the other way round, a text or a path without quotes is refused, so that
- * 1.10 is never read as the text "1.1E0". An enumeration is read by cfgEnumFromJson() (and must have a name table,
- * checked at compile time). A duration is the number of its count, refused by checkedDuration() if
- * it is no time limit. Every other type (a string, a custom type) is stored as a string and read
- * through cfgScalarFromString(). A std::optional reads JSON null as "not set" and refuses an
- * empty string.
+ * 1.10 is never read as the text "1.1E0". An enumeration is read by cfgEnumFromJson() (and must
+ * have a name table, checked at compile time). A duration is the number of its count, refused by
+ * checkedDuration() if it is no time limit. Every other type (a string, a custom type) is stored as
+ * a string and read through cfgScalarFromString(). A std::optional reads JSON null as "not set" and
+ * refuses an empty string.
  * @tparam T The scalar parameter type
  * @param v The JSON value of the entry
  * @param key The configuration key the value belongs to (named in the error text)
@@ -660,9 +660,10 @@ inline constexpr bool GCL_IMPLICIT_NOT_ALLOWED = false;
 /**
  * The exception GParserBuilder throws for a command line it cannot read: an unknown option, a value
  * that does not read as its type, a missing value, a flag given a value, any other word that belongs
- * to no option. A malformed command line is the user's error, so the parser does not end the process: the caller decides. A program that does
- * not catch it ends through the fatal report (common/GFatalReport.hpp) with its message and the exit
- * code 1; a caller that catches it can print usage(), the text --help prints, and return.
+ * to no option. A malformed command line is the user's error, so the parser does not end the
+ * process: the caller decides. A program that does not catch it ends through the fatal report
+ * (common/GFatalReport.hpp) with its message and the exit code 1; a caller that catches it can
+ * print usage(), the text --help prints, and return.
  */
 class GCommandLineError : public GException {
 public:
@@ -1563,9 +1564,10 @@ public:
      * preserved, newly-registered parameters emitted with their defaults, comments/order refreshed. The
      * value of a key's former name (registerFormerKey()) goes to the new one, unless the file holds that
      * too. The log names every key that is carried over or dropped. A symbolic link stays, and the file
-     * behind it is rewritten; the file keeps its permissions. A missing file is created from defaults (same as parseConfigFile). The rewrite is atomic (a temp sibling
-     * is written and then renamed over the target), and never runs during a build into the source tree
-     * because it targets exactly the file it was given. Throws if the file cannot be read, applied or
+     * behind it is rewritten; the file keeps its permissions. A missing file is created from
+     * defaults (same as parseConfigFile). The rewrite is atomic (a temp sibling is written and then
+     * renamed over the target), and never runs during a build into the source tree because it
+     * targets exactly the file it was given. Throws if the file cannot be read, applied or
      * rewritten.
      */
     void updateConfigFile(std::filesystem::path const &config_file, std::string const &header = "");

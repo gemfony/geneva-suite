@@ -847,8 +847,8 @@ void GParserBuilder::parseConfigFile(
 /**
  * Update-in-place: parse @p config_file (if it exists) into the registered options and rewrite it in
  * canonical form -- stale keys dropped, existing values preserved (also that of a key's former name),
- * newly-registered parameters defaulted, comments/order refreshed. Unconditional (independent of the global update-in-place flag). A missing file
- * is created from defaults. The rewrite is atomic.
+ * newly-registered parameters defaulted, comments/order refreshed. Unconditional (independent of
+ * the global update-in-place flag). A missing file is created from defaults. The rewrite is atomic.
  *
  * @param config_file The path of the configuration file to update in place
  * @param header An optional header comment; empty uses the standard auto-created header

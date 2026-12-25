@@ -229,7 +229,8 @@ std::string octaveColourArguments(const GDrawStyle &style) {
 /**
  * @brief The start of a linspace() call for a histogram's bin edges along one axis: over the
  * fixed range when the histogram has one, else from the smallest to the largest of its samples, or
- * around them if they are all equal (opened()); the caller appends the number of edges and the closing parenthesis.
+ * around them if they are all equal (opened()); the caller appends the number of edges and the
+ * closing parenthesis.
  */
 std::string octaveEdges(
     const std::optional<std::tuple<double, double>> &range,

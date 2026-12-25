@@ -100,7 +100,7 @@
         },
         "base_name": {
             "comment": [
-                "The significant part of a checkpoint's file name"
+                "The end of a checkpoint's file name, behind the algorithm, the iteration and the fitness: checkpoint-<algorithm>-<iteration>-<fitness>-<base_name>"
             ],
             "default": "geneva.cp",
             "value": "geneva.cp"
@@ -274,7 +274,8 @@
             "SELF_ADAPT_SCALED: as SELF_ADAPT, an automatic sigma_sigma is the",
             "dimension-scaled tau = c/sqrt(2n) [default]",
             "ONE_FIFTH: Rechenberg 1/5 success rule on a single global sigma",
-            "CSA: cumulative step-size adaptation on a single global sigma",
+            "CSA: as ONE_FIFTH, but sigma follows a success rate accumulated over the",
+            "iterations (not the path of the mean, as the CSA of sepcma does)",
             "A sigma_sigma given as a number is used as written by the two",
             "SELF_ADAPT modes, ONE_FIFTH and CSA do not use it and refuse bi-Gauss groups"
         ],

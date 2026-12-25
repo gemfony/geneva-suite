@@ -13,14 +13,14 @@
     },
     "min_var": {
         "comment": [
-            "The lower boundary of the initialization range for parameters"
+            "The lower bound of every parameter; of an unbounded one (parameter_type) the lower end of its initialization range"
         ],
         "default": -1E1,
         "value": -1E1
     },
     "max_var": {
         "comment": [
-            "The upper boundary of the initialization range for parameters"
+            "The upper bound of every parameter; of an unbounded one (parameter_type) the upper end of its initialization range"
         ],
         "default": 1E1,
         "value": 1E1
