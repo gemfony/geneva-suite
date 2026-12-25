@@ -1108,7 +1108,8 @@ TEST_CASE(
                 GFIFailingSphere::Failure::EXCEPTION
             );
             CHECK_NOTHROW(broken_off->optimize());
-            CHECK(broken_off->earlyEnd().has_value());
+            // A scan has values from before: it goes on, and its points are gaps from here on
+            CHECK(broken_off->earlyEnd().has_value() == (name != "ps"));
             check(*broken_off);
         }
     }

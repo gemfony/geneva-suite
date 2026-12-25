@@ -1692,6 +1692,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   was deleted before it was read. It stays until the best of the run replaces it. A run in which every
   evaluation fails ends regularly with `--best_individual`, too (`optimize()` threw), and a best file that
   cannot be written is refused when the run starts, not at its end.
+- **A parameter scan goes on after an iteration none of whose points has a value** (behaviour change): it
+  ended there, and the rest of the grid was left out. Such an iteration has no best individual and reports the
+  worst case. A scan of which no point at all has a value ends early after its last point, and
+  `on_unresolved` applies to that end. A `parameter_options` that names a parameter twice is refused.
 - **Every start individual that fits is evaluated** (behaviour change): `ea`, `spso2011`, `acor` and `gsa` drew
   or recombined all slots but those of the start parents, or but the first, before the first evaluation, so that
   start individuals given with `push_back()`, by a content creator or by the algorithm before in a chain

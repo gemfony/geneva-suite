@@ -1722,15 +1722,17 @@ void GOptimizationAlgorithmBase::concludeSubmission_(const Gem::Courtier::GBatch
         // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal to optimize(), see the type
         throw GAlgorithmEndsEarly{.reason = outcome.describe(), .stopped = true};
     }
+    if(this->leavesGaps_()) {
+        // The algorithm takes the gaps out itself, also where they are the whole submission: its
+        // points are given beforehand, so it ends by itself even if every evaluation fails
+        return;
+    }
     // A submission of which nothing was evaluated ends the algorithm also when its slots could be
     // filled from elsewhere: evaluations that all fail would otherwise keep it running for nothing
     if(not halting && outcome.count(EVALUATED) == 0) {
         endEarly_(
             "No individual of the submission could be evaluated at all.\n" + outcome.describe()
         );
-    }
-    if(this->leavesGaps_()) {
-        return; // the algorithm takes the gaps out itself
     }
     if(outcome.anyUnresolved()) {
         std::string reason;

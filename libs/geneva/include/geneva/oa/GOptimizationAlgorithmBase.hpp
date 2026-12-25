@@ -1187,7 +1187,8 @@ protected:
      * @brief Whether this algorithm leaves a slot without an evaluated individual as a gap instead
      * of having it repaired (repairSlots_()): a parameter scan, whose
      * results must hold each point once and as it was evaluated. Such an algorithm takes the gaps
-     * out of its population itself. Default: false.
+     * out of its population itself, and goes on after a submission of which nothing was evaluated:
+     * whether it then has a result at all is for it to say (endEarly_()). Default: false.
      * @return true if it leaves gaps
      */
     [[nodiscard]] virtual bool leavesGaps_() const {
