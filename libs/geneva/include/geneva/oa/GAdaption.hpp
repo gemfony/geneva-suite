@@ -40,6 +40,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 // Geneva headers go here
@@ -124,19 +125,63 @@ std::size_t adaptChannel(
 }
 
 /**
- * @brief Whether an adaption can change an individual: some active group of the configuration has an
- * adaptor whose mode is not AdaptionMode::NEVER
- * @param cfg The configuration @return true if at least one group is adapted
+ * @brief Whether an adaptor can change a value, now or in a later sweep. With the mode
+ * WITH_PROBABILITY the kernel uses the probability of the individual's state, not the start value of
+ * the configuration. Its self-adaption multiplies it, so a probability of 0 stays 0, unless a lower bound
+ * above 0 lifts it.
+ * @param adaptor The adaptor's configuration @param state The state of its group
+ * @return false if no sweep will ever change a value
  */
-inline bool anyGroupAdapts(const GAdaptionConfig &cfg) {
-    const auto any = [](const auto &groups) {
-        return std::ranges::any_of(groups, [](const auto &g) {
-            return g.active and (adapts(g.has_gauss, g.gauss) or adapts(g.has_bigauss, g.bigauss) or
-                                 adapts(g.has_flip, g.flip));
-        });
+template <typename adaptor_type, typename state_type>
+bool canChange(const adaptor_type &adaptor, const state_type &state) {
+    if(adaptor.mode != AdaptionMode::WITH_PROBABILITY) {
+        return adaptor.mode == AdaptionMode::ALWAYS;
+    }
+    return state.ad_prob != 0 or (adaptor.adapt_ad_prob > 0 and adaptor.min_ad_prob > 0);
+}
+
+/**
+ * @brief Whether an adaption can change an individual: some active group has an adaptor that can change
+ * a value (canChange())
+ * @param scratch The auxiliary store of the individual, with the state of its groups
+ * @param cfg The configuration
+ * @return true if at least one group can be adapted
+ */
+inline bool anyGroupAdapts(const GAuxiliaryStore &scratch, const GAdaptionConfig &cfg) {
+    using namespace Gem::Geneva::Genome;
+    const auto any = [&scratch]<typename state_type>(
+                         std::type_identity<state_type>,
+                         const auto &groups,
+                         AuxKey key,
+                         const auto &adaptor_of
+                     ) {
+        if(not scratch.hasAux(key)) {
+            return false; // no kernel runs without the states (adaptChannel())
+        }
+        auto const states = scratch.template metaRecords<state_type>(key);
+        for(std::size_t gi = 0; gi < groups.size(); ++gi) {
+            auto const *const adaptor = adaptor_of(groups[gi]);
+            if(groups[gi].active and adaptor != nullptr and canChange(*adaptor, states[gi])) {
+                return true;
+            }
+        }
+        return false;
     };
-    return any(cfg.doubleGroups()) or any(cfg.floatGroups()) or any(cfg.int32Groups()) or
-           any(cfg.boolGroups());
+    const auto gauss = [](const auto &g) { return g.has_gauss ? &g.gauss : nullptr; };
+    const auto bigauss = [](const auto &g) { return g.has_bigauss ? &g.bigauss : nullptr; };
+    const auto flip = [](const auto &g) { return g.has_flip ? &g.flip : nullptr; };
+    constexpr std::type_identity<GaussState<double>> GAUSS_D;
+    constexpr std::type_identity<GaussState<float>> GAUSS_F;
+    constexpr std::type_identity<BiGaussState<double>> BIGAUSS_D;
+    constexpr std::type_identity<BiGaussState<float>> BIGAUSS_F;
+    constexpr std::type_identity<FlipState> FLIP;
+    return any(GAUSS_D, cfg.doubleGroups(), AUX_KEY_GAUSS_DOUBLE, gauss) or
+           any(GAUSS_F, cfg.floatGroups(), AUX_KEY_GAUSS_FLOAT, gauss) or
+           any(BIGAUSS_D, cfg.doubleGroups(), AUX_KEY_BI_GAUSS_DOUBLE, bigauss) or
+           any(BIGAUSS_F, cfg.floatGroups(), AUX_KEY_BI_GAUSS_FLOAT, bigauss) or
+           any(GAUSS_D, cfg.int32Groups(), AUX_KEY_GAUSS_INT, gauss) or
+           any(FLIP, cfg.int32Groups(), AUX_KEY_FLIP_INT, flip) or
+           any(FLIP, cfg.boolGroups(), AUX_KEY_FLIP_BOOL, flip);
 }
 
 } /* namespace Detail */
@@ -266,10 +311,12 @@ inline std::size_t runAdaptionKernels(
  * runAdaptionKernels) until at least one value changed or max_unsuccessful_adaptions is exceeded; the
  * outer loop retries until the individual fulfils its constraints or max_retries_until_valid is
  * exceeded. Marks the individual due for processing iff at least one adaption happened, records the
- * adaption count on the individual, and returns it. An individual none of whose groups is adapted (all
- * fixed, or every adaptor with the mode NEVER) is left as it is, with the count 0. Touches only this
- * individual's values + aux state +
- * its thread-scoped RNG lease, so it composes with the EA's parallel adaptChildren_.
+ * adaption count on the individual, and returns it. The count is that of all sweeps of the call: a sweep
+ * whose result violates a constraint has changed the individual, and the next one goes on from there. An
+ * individual none of whose groups can be adapted
+ * (all fixed, or every adaptor with the mode NEVER or the probability 0) is left as it is, with the
+ * count 0. Touches only this individual's values + aux state + its thread-scoped RNG lease, so it
+ * composes with the EA's parallel adaptChildren_.
  */
 inline std::size_t adaptIndividual(
     Genome::GGenome &ind,
@@ -278,7 +325,7 @@ inline std::size_t adaptIndividual(
 ) {
     // Without a group to adapt every sweep is empty: the retries would repeat it up to their limit,
     // without end when the number of unsuccessful adaptions is unlimited
-    if(not Detail::anyGroupAdapts(cfg)) {
+    if(not Detail::anyGroupAdapts(scratch, cfg)) {
         scratch.setNAdaptions(0);
         return 0;
     }
@@ -295,17 +342,20 @@ inline std::size_t adaptIndividual(
     const std::size_t max_retries = cfg.maxRetriesUntilValid();
 
     std::size_t n_adaption_attempts = 0;
-    std::size_t n_adaptions = 0;
+    std::size_t n_adaptions = 0; // of all sweeps
     std::size_t n_invalid_adaptions = 0;
 
     while(true) {
         // Make sure at least one modification is performed.
         while(true) {
-            n_adaptions = runAdaptionKernels(ind, scratch, cfg, gr);
-            if(n_adaptions > 0) {
+            const std::size_t n_of_sweep = runAdaptionKernels(ind, scratch, cfg, gr);
+            n_adaptions += n_of_sweep;
+            if(n_of_sweep > 0) {
                 break;
             }
-            if(max_unsuccessful > 0 && ++n_adaption_attempts > max_unsuccessful) {
+            // A self-adapted probability may have become 0 meanwhile, which ends every chance of a change
+            if((max_unsuccessful > 0 && ++n_adaption_attempts > max_unsuccessful) ||
+               not Detail::anyGroupAdapts(scratch, cfg)) {
                 break;
             }
         }

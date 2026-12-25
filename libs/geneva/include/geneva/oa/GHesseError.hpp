@@ -125,8 +125,12 @@ enum class MinosStatus : std::uint8_t {
     NOT_COMPUTED = 0, ///< not asked for, or no covariance to start from
     CROSSED = 1,      ///< the profile crosses its level: the bound (the point) is valid
     AT_LIMIT = 2, ///< a range ends before the crossing: the bound (the point) is at the range's end
-    NOT_BRACKETED = 3, ///< the profile does not reach its level within the search
-    NOT_CONVERGED = 4  ///< a point of the profile could not be re-minimised to its tolerance
+    /**
+     * the profile does not reach its level within the search, or the objective has no value (an
+     * invalid candidate, the worst case, an infinity or NaN) before it does
+     */
+    NOT_BRACKETED = 3,
+    NOT_CONVERGED = 4 ///< a point of the profile could not be re-minimised to its tolerance
 };
 
 /** @brief The names of the MINOS states, as a result file holds them */
@@ -237,7 +241,8 @@ struct GHesseErrorResult {
     /**
      * @brief Per-parameter one-sigma errors. With full_covariance these are the profiled errors
      * sqrt(UP * 2 * (H^-1)_jj); otherwise the parameter-fixed parabolic errors sqrt(2 * UP / H_jj),
-     * which ignore correlations. An entry is 0 for a parameter with non-positive curvature.
+     * which ignore correlations. An entry is 0 for a parameter with non-positive curvature, or
+     * whose curvature could not be measured (problem names it).
      */
     std::vector<double> parameter_errors;
     /** @brief The covariance matrix V = 2 * UP * H^-1 (only filled when full_covariance succeeded). */
@@ -255,13 +260,16 @@ struct GHesseErrorResult {
     bool condition_from_eigenvalues = false;
     /**
      * @brief Why the covariance (or the whole estimate) is not valid, in words: a Hessian that is
-     * not positive definite (a saddle) or singular (a flat direction); empty if nothing is wrong
+     * not positive definite (a saddle) or singular (a flat direction), or a parameter or a pair whose
+     * curvature could not be measured since the objective has no valid value beside the point; empty if
+     * nothing is wrong. A parameter without any curvature is named
      */
     std::string problem;
     /**
-     * @brief Per parameter: a probe of a central second difference would have left the range, so the
-     * parameter was measured one-sided. Its minimum may lie at or beyond the bound, where an error is
-     * no confidence interval.
+     * @brief Per parameter: with the step its curvature was measured with (without a measurement: with
+     * the last one tried) a probe of a central second difference would have left the range, so the
+     * difference was taken one-sided. Its minimum may lie at or beyond the bound, where an error is no
+     * confidence interval.
      */
     std::vector<bool> at_bound;
     /**
@@ -371,6 +379,13 @@ void gem_archive_serialize(archive_type &ar, GHesseErrorResult &r) {
  *     error ellipsoid, and the profile contours of pairs of parameters (MINUIT's MNCONTOUR), all of
  *     which evaluate the objective itself away from the minimum.
  *
+ * One rule holds for every curvature: a difference of values of the objective is a measurement if the
+ * objective has a value at each of its points and a curvature shows above their rounding
+ * (ROUNDING_FACTOR machine epsilons of the largest of them). Steps that give no measurement are changed,
+ * the last measurement stands, and a parameter or pair without one is named, never taken for one with
+ * the curvature 0. On the diagonal the rise itself has to lie above the rounding; in a pair the largest
+ * rise the two curvatures allow has to, since the mixed curvature of independent parameters is 0.
+ *
  * UP is the error definition (the increase of the objective defining one standard deviation: 1 for a
  * chi^2-like objective, 0.5 for a negative log-likelihood), exposed exactly as in MINUIT.
  *
@@ -402,7 +417,11 @@ public:
      * offset of about 5 d / UP errors: 1e-3 UP flags a point a few hundredths of an error off.
      */
     static constexpr double MINIMUM_TOLERANCE = 1e-3;
-    /// The machine epsilons of |f_min| that the rounding of the objective may move a value by
+    /**
+     * @brief The machine epsilons of a value that the rounding of the objective may move it by. The
+     * rounding of its last operation alone is half of one, so that a difference just above this limit
+     * is known to a few percent.
+     */
     static constexpr double ROUNDING_FACTOR = 64.;
     /// The rounds of the step adaption of the diagonal at most (GHesseErrorOptions::step_target)
     static constexpr std::size_t MAX_STEP_ROUNDS = 6;

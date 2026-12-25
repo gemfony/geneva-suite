@@ -61,8 +61,8 @@
 #include "courtier/mpi/GMPICascade.hpp"
 #include "courtier/mpi/GMPICascadeConfig.hpp"
 #include "geneva/GOptimizer.hpp"
-#include "geneva/individuals/GFunctionIndividual.hpp"
-#include "geneva/oa/GEvolutionaryAlgorithm.hpp"
+
+#include "GOptimizeOnce.hpp"
 
 using namespace Gem::Geneva;
 using Gem::Courtier::ProcessRole;
@@ -88,22 +88,6 @@ ProcessRole expectedRole(int base_rank) {
         return ProcessRole::SUBMITTER;
     }
     return (base_rank % 2 == 1) ? ProcessRole::CLIENT : ProcessRole::BYSTANDER;
-}
-
-/**
- * @brief The submitter's part: one iteration of a small population.
- * @param go The GOptimizer of the run
- */
-void optimize(GOptimizer &go) {
-    const auto factory = std::make_shared<Individuals::GFunctionIndividualFactory>();
-    go.registerContentCreator(factory);
-
-    const auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    ea->settings().population_size = 4;
-    ea->settings().n_parents = 2;
-    ea->settings().max_iterations = 1;
-    go.addAlgorithm(ea);
-    (void)go.optimize();
 }
 
 /**
@@ -139,7 +123,7 @@ int runOnLauncher(int argc, char **argv, Gem::Courtier::GMPICascade &cascade) {
          .produce =
              [&geneva] {
                  GOptimizer go(geneva);
-                 optimize(go);
+                 Gem::Tests::optimizeOnce(go);
                  return 0;
              }}
     );

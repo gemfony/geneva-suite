@@ -50,23 +50,32 @@
 #include "common/concurrency/GThreadGroup.hpp"
 #include "common/GChecks.hpp"
 #include <cstddef>
+#include <memory>
 #include <mutex>
 #include <thread>
+#include <utility>
+#include <vector>
 
 namespace Gem::Common::Concurrency {
 
 /******************************************************************************/
 /**
- * @brief Adds an already created thread to the group.
+ * @brief Hands an already created thread over to the group.
  *
- * A null pointer is silently ignored. The insertion is serialised by the group's mutex.
+ * A std::jthread without a thread (default constructed, joined or moved from) is silently ignored.
+ * The insertion is serialised by the group's mutex.
  *
- * @param thrd A shared pointer to the thread that should be added to the group
+ * The room is made first, and the thread moves only then: destroyed on the way out of a failed call, it
+ * would be joined, and this call would hang if it waits for its caller.
+ *
+ * @param thrd The thread, owned by the group from then on; if the call throws, it stays as it is
  */
-void GThreadGroup::add_thread(const thread_ptr &thrd) {
-    if(thrd) {
+void GThreadGroup::add_thread(std::jthread &&thrd) {
+    if(thrd.joinable()) {
+        auto room = std::make_unique<std::jthread>();
         std::scoped_lock const guard(mutex_);
-        threads_.push_back(thrd);
+        threads_.push_back(std::move(room));
+        *threads_.back() = std::move(thrd); // does not throw
     }
 }
 
@@ -81,14 +90,19 @@ void GThreadGroup::add_thread(const thread_ptr &thrd) {
  * group is refused with GException, before any stop is requested.
  */
 void GThreadGroup::join_all() {
-    thread_vector to_join;
+    // Plain pointers: no thread leaves the group before it is destroyed (clearThreads() is called
+    // only by the thread pool, after its join_all())
+    std::vector<std::jthread *> to_join;
     {
         std::scoped_lock const guard(mutex_);
-        to_join = threads_; // shared_ptrs — cheap copy, keeps threads alive
+        to_join.reserve(threads_.size());
+        for(auto const &t : threads_) {
+            to_join.push_back(t.get());
+        }
     }
-    for(auto const &t : to_join) {
+    for(auto const *const t : to_join) {
         checkThat(
-            not t || t->get_id() != std::this_thread::get_id(),
+            t->get_id() != std::this_thread::get_id(),
             "GThreadGroup::join_all() was called from a thread of the group, which cannot join "
             "itself"
         );
@@ -96,13 +110,11 @@ void GThreadGroup::join_all() {
     // Request cooperative stop on every thread FIRST, then join. A functor that observes its
     // std::stop_token (e.g. GThreadPool via a stop_callback) thus gets the signal
     // before we block on the first join; a functor that ignores the token is unaffected.
-    for(auto const &t : to_join) {
-        if(t) {
-            t->request_stop();
-        }
+    for(auto *const t : to_join) {
+        t->request_stop();
     }
-    for(auto const &t : to_join) {
-        if(t && t->joinable()) {
+    for(auto *const t : to_join) {
+        if(t->joinable()) {
             t->join();
         }
     }

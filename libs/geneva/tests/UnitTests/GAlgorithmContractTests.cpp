@@ -141,7 +141,7 @@ ContractResult runByMnemonic(std::string const &mnemonic, Gem::Geneva::MaxMode m
     Fs::remove(settings); // written anew: a file of an earlier run may hold keys of another version
 
     Gem::Geneva::GOptimizer go;
-    go.push_back(std::make_shared<GContractBowl>(mode));
+    go.push_back(std::make_unique<GContractBowl>(mode));
     go.addAlgorithm(mnemonic, OA::GAlgorithmFiles{{"settings", settings}});
     go.getRegisteredAlgorithms().at(0)->settings().max_iterations = 200;
 
@@ -198,7 +198,7 @@ std::pair<double, std::vector<double>> runShippedDefaults(
     Fs::copy_file(shipped, settings, Fs::copy_options::overwrite_existing);
 
     Gem::Geneva::GOptimizer go;
-    go.push_back(std::make_shared<GContractParabola>());
+    go.push_back(std::make_unique<GContractParabola>());
     go.addAlgorithm(mnemonic, OA::GAlgorithmFiles{{"settings", settings}});
     go.getRegisteredAlgorithms().at(0)->settings().max_iterations = iterations;
 

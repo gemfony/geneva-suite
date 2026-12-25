@@ -42,6 +42,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -58,6 +59,11 @@ struct PadSeries {
     GPlotSpec spec;                           ///< what to draw (see resolvedSpec())
     GDrawStyle style;                         ///< how it is drawn (drawStyleOf(spec))
     std::vector<std::vector<double>> columns; ///< its data, in the order of `spec.columns`
+    /**
+     * its place among all series of the document, by which a data export names its array; none for a
+     * series that is no data (the frame of a pad without any)
+     */
+    std::optional<std::size_t> place;
 };
 
 /******************************************************************************/
@@ -106,6 +112,21 @@ struct PlotDocument {
  *         marker with a height on a 2-d pad or one without a height on a 3-d pad
  */
 [[nodiscard]] PlotDocument documentOf(const GDataLog &log);
+
+/**
+ * @brief A document without the rows and markers that hold NaN or infinity, as a figure is drawn
+ * from it; a warning names each series that loses some.
+ *
+ * No plotting program draws such a point, and most fail on it: its number is no literal of a ROOT
+ * macro or a Python script, a range or a triangulation that holds it is refused, and ROOT paints lines
+ * and areas to a NaN across the canvas. A data export keeps every row.
+ *
+ * @param document The document
+ * @return The document of the points that can be drawn; a line joins the neighbours of one left out. A
+ *         series left with too few rows for its kind is left out as a whole, and a pad left without
+ *         a series is an empty frame that says so
+ */
+[[nodiscard]] PlotDocument drawable(PlotDocument document);
 
 /**
  * @brief The names of the columns of a plot kind, in the order a row holds them

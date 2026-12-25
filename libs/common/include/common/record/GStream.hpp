@@ -56,8 +56,11 @@ namespace Gem::Common::Record {
  * How a stream is declared, beyond its name, its columns and its time column.
  */
 struct GStreamOptions {
-    /** The sinks the rows go to; none: one GCsvSink. Sinks added by GRecorder::addSink() join them */
-    std::vector<std::shared_ptr<GSink>> sinks;
+    /**
+     * The sinks the rows go to, owned by the stream (sinkList() makes the list); none: one GCsvSink.
+     * Sinks added by GRecorder::addSink() join them
+     */
+    std::vector<std::unique_ptr<GSink>> sinks;
     /**
      * The stream continues a run that was resumed from a checkpoint: a file sink appends to an
      * existing file whose columns are the stream's, and backs it up and begins a new one otherwise.
@@ -134,7 +137,7 @@ private:
     mutable std::mutex mutex_;                  ///< Guards everything below
     GStreamInfo info_;                          ///< Name, columns, directory, resume
     WithTime time_;                             ///< The time column
-    std::vector<std::shared_ptr<GSink>> sinks_; ///< Where the rows go
+    std::vector<std::unique_ptr<GSink>> sinks_; ///< Where the rows go
     std::size_t flush_every_;                   ///< Rows per flush
     std::source_location declarer_;             ///< Where the stream was declared
     std::chrono::steady_clock::time_point start_ = std::chrono::steady_clock::now(); ///< Declared

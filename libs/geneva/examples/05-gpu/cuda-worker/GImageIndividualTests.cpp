@@ -32,6 +32,8 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
+#include <cerrno>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -44,6 +46,7 @@
 #include <random>
 #include <set>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <tuple>
 #include <type_traits>
@@ -56,7 +59,11 @@
 #include "common/GExceptions.hpp"
 #include "common/GFileExchangeRun.hpp"
 #include "common/GJsonIO.hpp"
+#include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
+#include "common/GScopeExitT.hpp"
+#include "common/testing/GCapturedLog.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/batch/GCUDABackendT.hpp"
 #include "geneva/individuals/GMetaOptimizerProgramIndividual.hpp"
 #include "geneva/oa/GAdaptionRules.hpp"
@@ -206,7 +213,7 @@ TEST_CASE(
     SECTION("load()") {
         GImageIndividualFactory f(five);
         CHECK(trianglesOf(f) == counts{5, 5});
-        f.load(std::make_shared<GImageIndividualFactory>(seven));
+        f.load(GImageIndividualFactory(seven));
         CHECK(trianglesOf(f) == counts{7, 7});
     }
     SECTION("the new file is checked") {
@@ -231,7 +238,7 @@ TEST_CASE("checkIndividual -- GImageIndividual", "[examples][monalisa]") {
     c.n_triangles = 20;
     Gem::Geneva::Testing::checkIndividual<GImageIndividual>(
         {.n_random_inits = 10, .make_individual = [&] {
-             auto ind = std::make_shared<GImageIndividual>();
+             auto ind = std::make_unique<GImageIndividual>();
              ind->setGenome(GImageIndividual::buildGenome(c));
              GImageIndividual::applyConfig(*ind, c);
              return ind;
@@ -994,7 +1001,7 @@ TEST_CASE("The batch path scores an individual as evaluate() does", "[examples][
              .relative_tolerance = 5e-6,
              .make_individual =
                  [&] {
-                     auto ind = std::make_shared<GImageIndividual>();
+                     auto ind = std::make_unique<GImageIndividual>();
                      ind->setGenome(GImageIndividual::buildGenome(c));
                      GImageIndividual::applyConfig(*ind, c);
                      return ind;
@@ -1251,11 +1258,10 @@ TEST_CASE(
     // ssim needs a whole window: a target of 10 x 11 pixels is refused, one of 11 x 11 loaded. The
     // targets are other files than the one loaded above: each load reads the file it names (guards
     // against a loader that keeps the first file of the process and refuses every other one)
-    auto const dir = std::filesystem::temp_directory_path() / "GImageIndividualTests-ssim";
-    std::filesystem::create_directories(dir);
+    auto const dir = Gem::Common::Testing::scratchDirectory("GImageIndividualTests-ssim");
     for(auto const &[w, h] : std::vector<std::pair<int, int>>{{10, 11}, {11, 11}}) {
         auto const png = (dir / (std::to_string(w) + "x" + std::to_string(h) + ".png")).string();
-        Gem::Common::writeRGBtoPNG(
+        MonaLisa::writeRGBtoPNG(
             png,
             std::vector<unsigned char>(static_cast<std::size_t>(w * h * 3), 128),
             w,
@@ -1306,10 +1312,9 @@ TEST_CASE("A refused target leaves the loaded target as it was", "[examples][mon
     // A process that has loaded a target and survives a refused load (it catches the exception)
     // scores against the target it had: a target that took the new image's size but kept the old
     // block means would be read past their end
-    auto const dir = std::filesystem::temp_directory_path() / "GImageIndividualTests-refused";
-    std::filesystem::create_directories(dir);
+    auto const dir = Gem::Common::Testing::scratchDirectory("GImageIndividualTests-refused");
     auto const png = (dir / "10x5.png").string();
-    Gem::Common::writeRGBtoPNG(png, std::vector<unsigned char>(10UZ * 5 * 3, 128), 10, 5);
+    MonaLisa::writeRGBtoPNG(png, std::vector<unsigned char>(10UZ * 5 * 3, 128), 10, 5);
     MonaLisa::loadTarget(GIMAGE_TEST_TARGET, FitnessMeasure::MULTI_RESOLUTION);
     // A snapshot, not a reference: the checks below compare the target after the refused load with it
     // NOLINTNEXTLINE(performance-unnecessary-copy-initialization)
@@ -1331,19 +1336,18 @@ TEST_CASE("A refused target leaves the loaded target as it was", "[examples][mon
 TEST_CASE("A PNG is read back whole and refused when it ends early", "[examples][monalisa]") {
     // A whole file is read back as written. Without its last 20 bytes (the end of the image data
     // and the end marker) libpng reports the missing rows by its longjmp, and the loader returns false
-    auto const dir = std::filesystem::temp_directory_path() / "GImageIndividualTests-truncated";
-    std::filesystem::create_directories(dir);
+    auto const dir = Gem::Common::Testing::scratchDirectory("GImageIndividualTests-truncated");
     auto const whole = (dir / "whole.png").string();
     std::vector<unsigned char> rgb(12UZ * 7 * 3);
     for(std::size_t i = 0; i < rgb.size(); ++i) {
         rgb[i] = static_cast<unsigned char>(i % 251);
     }
-    REQUIRE(Gem::Common::writeRGBtoPNG(whole, rgb, 12, 7));
+    MonaLisa::writeRGBtoPNG(whole, rgb, 12, 7);
 
     std::vector<unsigned char> back;
     int width = 0;
     int height = 0;
-    REQUIRE(Gem::Common::loadPngToRGB(whole, back, width, height));
+    REQUIRE(MonaLisa::loadPngToRGB(whole, back, width, height));
     CHECK(width == 12);
     CHECK(height == 7);
     CHECK(back == rgb);
@@ -1352,7 +1356,123 @@ TEST_CASE("A PNG is read back whole and refused when it ends early", "[examples]
     std::filesystem::copy_file(whole, truncated, std::filesystem::copy_options::overwrite_existing);
     std::filesystem::resize_file(truncated, std::filesystem::file_size(whole) - 20);
     std::vector<unsigned char> none;
-    CHECK_FALSE(Gem::Common::loadPngToRGB(truncated, none, width, height));
+    CHECK_FALSE(MonaLisa::loadPngToRGB(truncated, none, width, height));
+}
+
+TEST_CASE(
+    "An image that cannot be written is reported and the run goes on",
+    "[examples][monalisa]"
+) {
+    using Catch::Matchers::ContainsSubstring;
+    auto const dir = Gem::Common::Testing::scratchDirectory("monalisa-writer");
+    std::vector<unsigned char> const rgb(12UZ * 7 * 3, 128);
+    auto const missing = (dir / "no-such-directory" / "1.png").string();
+    CHECK_THROWS_WITH(
+        MonaLisa::writeRGBtoPNG(missing, rgb, 12, 7),
+        ContainsSubstring(missing) && ContainsSubstring("No such file or directory")
+    );
+    // A full disk shows only when the buffered bytes are written, at the end of so small a file
+    if(std::filesystem::exists("/dev/full")) {
+        CHECK_THROWS_WITH(
+            MonaLisa::writeRGBtoPNG("/dev/full", rgb, 12, 7),
+            ContainsSubstring("No space left on device")
+        );
+    }
+
+    auto const captured = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(captured);
+    {
+        // More tasks than run at once, every second of which fails; the last fail in the destructor
+        GAsyncImageWriter writer;
+        for(std::size_t i = 0; i < 3 * GAsyncImageWriter::MAX_RUNNING; ++i) {
+            auto const target =
+                i % 2 == 0 ? dir / (std::to_string(i) + ".png") : std::filesystem::path(missing);
+            CHECK_NOTHROW(writer.submit([rgb, target] {
+                MonaLisa::writeRGBtoPNG(target.string(), rgb, 12, 7);
+            }));
+        }
+        writer.waitAll();
+        CHECK_NOTHROW(writer.submit([rgb, missing] {
+            MonaLisa::writeRGBtoPNG(missing, rgb, 12, 7);
+        }));
+    }
+    GEM_LOGGER.resetLogTargets();
+    CHECK(captured->messagesWith({missing, "No such file or directory"}).size() == 7);
+    for(std::size_t i = 0; i < 3 * GAsyncImageWriter::MAX_RUNNING; i += 2) {
+        CHECK(std::filesystem::exists(dir / (std::to_string(i) + ".png")));
+    }
+    std::filesystem::remove_all(dir);
+}
+
+TEST_CASE("The cause of an unwritten image is the one libpng names", "[examples][monalisa]") {
+    using Catch::Matchers::ContainsSubstring;
+    // libpng refuses the size itself: no system call has failed, and what errno holds from an earlier
+    // one is not the cause
+    errno = EAGAIN;
+    CHECK_THROWS_WITH(
+        MonaLisa::writeRGBtoPNG("/dev/null", {}, 0, 0),
+        ContainsSubstring("Invalid IHDR data") &&
+            !ContainsSubstring("Resource temporarily unavailable")
+    );
+    // An image larger than the buffer of the file: the write fails inside libpng, for a cause of the
+    // system
+    if(std::filesystem::exists("/dev/full")) {
+        std::vector<unsigned char> noise(200UZ * 200 * 3);
+        for(std::size_t i = 0; i < noise.size(); ++i) { // scattered values, which do not compress
+            noise[i] = static_cast<unsigned char>((i * i * 2654435761U) >> 21U);
+        }
+        CHECK_THROWS_WITH(
+            MonaLisa::writeRGBtoPNG("/dev/full", noise, 200, 200),
+            ContainsSubstring("Write Error") && ContainsSubstring("No space left on device")
+        );
+    }
+}
+
+TEST_CASE("The image writer goes on after a log target has thrown", "[examples][monalisa]") {
+    // A log target of the program that fails once, while the writer reports a lost image
+    class GFailingOnce : public Gem::Common::GBaseLogTarget {
+    public:
+        void log(
+            std::string const & /* message */,
+            Gem::Common::LogType /* severity */,
+            std::string const & /* source */
+        ) const override {
+            if(n_++ == 0) {
+                throw std::runtime_error("the log target failed");
+            }
+        }
+
+    private:
+        mutable std::atomic<int> n_{0};
+    };
+    const Gem::Common::GScopeExitT reset([] { GEM_LOGGER.resetLogTargets(); });
+    const auto lost = [] { throw std::runtime_error("the image is lost"); };
+
+    // Collected by waitAll(), and by submit() once the task has ended
+    for(bool const by_submit : {false, true}) {
+        GEM_LOGGER.resetLogTargets();
+        GEM_LOGGER.addLogTarget(std::make_shared<GFailingOnce>());
+        GAsyncImageWriter writer;
+        writer.submit(lost);
+        if(by_submit) {
+            CHECK(Gem::Common::Testing::eventually([&writer] {
+                try {
+                    writer.submit([] {});
+                }
+                catch(std::runtime_error const &) {
+                    return true;
+                }
+                return false;
+            }));
+        }
+        else {
+            CHECK_THROWS_AS(writer.waitAll(), std::runtime_error);
+        }
+        std::atomic<int> n_run{0};
+        CHECK_NOTHROW(writer.submit([&n_run] { ++n_run; }));
+        CHECK_NOTHROW(writer.waitAll());
+        CHECK(n_run.load() == 1);
+    }
 }
 
 TEST_CASE("multi_resolution gives what its definition says", "[examples][monalisa]") {

@@ -30,7 +30,6 @@
 #include "geneva/oa/GParameterScan.hpp"
 #include "common/GChecks.hpp"
 #include "common/GCommonInterfaceT.hpp"
-#include "common/GCommonMathHelperFunctionsT.hpp" // evenlySpaced()
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
 #include "common/GLogger.hpp"
@@ -196,20 +195,27 @@ std::optional<std::uint64_t> GParameterScan::nextIterationEvaluations_() const {
     if(cycle_logic_halt_) {
         return 0;
     }
-    std::size_t left = 0;
+    std::uint64_t left = 0;
     if(0 == simple_scan_items_) {
-        std::size_t n_sets = 1;
-        std::size_t current = 0;
+        // The current set and those behind it. The number of sets of a large scan does not fit into
+        // 64 bits; it then counts as the largest number, which such a scan never uses up.
+        constexpr std::uint64_t LARGEST = std::numeric_limits<std::uint64_t>::max();
+        auto const product = [](std::uint64_t a, std::uint64_t b) {
+            return b != 0 and a > LARGEST / b ? LARGEST : a * b;
+        };
+        left = 1;
+        std::uint64_t n_sets = 1; // of the parameters before this one
         this->forEachAxis_([&](auto const &axis) {
-            current += axis.step * n_sets;
-            n_sets *= axis.nPositions();
+            auto const n = std::max<std::uint64_t>(axis.nPositions(), 1);
+            std::uint64_t const behind = product(n - 1 - axis.step, n_sets);
+            left = behind > LARGEST - left ? LARGEST : left + behind;
+            n_sets = product(n_sets, n);
         });
-        left = n_sets > current ? n_sets - current : 0;
     }
     else {
         left = simple_scan_items_ > scans_performed_ ? simple_scan_items_ - scans_performed_ : 0;
     }
-    return static_cast<std::uint64_t>(std::min(this->configuredPopulationSize(), left));
+    return std::min<std::uint64_t>(this->configuredPopulationSize(), left);
 }
 
 /******************************************************************************/
@@ -445,7 +451,7 @@ std::vector<Genome::ScanSpec<T>> specsFromBounds(Genome::ChannelLayout<T> const 
 
 /**
  * @brief Appends a scanned parameter per specification, in the scan mode of the settings. On a grid,
- * it holds the grid's values (a boolean both values). Around the start, each one scatters around the
+ * it takes the grid's values (a boolean both values). Around the start, each one scatters around the
  * start individual's value: a numeric one with the standard deviation of the settings (a fraction of
  * the range of its specification, or in its own units; an integer one at least 0.5), reflected into
  * that range, a boolean one flipped with the flip probability of the settings.
@@ -467,16 +473,15 @@ void appendAxes(
     for(auto const &spec : specs) {
         ScanAxis<T> axis{.spec = spec, .mode = settings.scan_mode};
         if(ScanMode::GRID == settings.scan_mode) {
-            if constexpr(std::is_same_v<T, bool>) {
-                axis.grid = {false, true};
-            }
-            else {
-                axis.grid = Gem::Common::evenlySpaced(
-                    spec.n_steps,
-                    spec.lower_boundary,
-                    spec.upper_boundary
-                );
-            }
+            Gem::Common::checkThat(
+                axis.nPositions() >= 2,
+                "A grid needs at least two values of a parameter; the parameter scan asks for ",
+                axis.nPositions(),
+                " of ",
+                Genome::CHANNEL_NAME<T>,
+                " parameter ",
+                spec.index
+            );
         }
         else if(ScanMode::AROUND_START == settings.scan_mode) {
             axis.centre = start.at(spec.index);
@@ -626,20 +631,21 @@ void GParameterScan::init() {
     // To be performed before any other action
     GOptimizationAlgorithmBase::init();
 
-    cycle_logic_halt_ = false;
     n_open_gaps_ = 0;
 }
 
 /******************************************************************************/
 /**
- * @brief Builds the run state of a new run: no random scans have been performed yet. A resumed run goes
- * on with the count of its checkpoint; the position of a grid scan lives in the parameter objects, which
- * the checkpoint carries.
+ * @brief Builds the run state of a new run: no random scans have been performed yet, and the last point
+ * is still to come. A resumed run goes on with the count and the mark of the end of its checkpoint, so
+ * that a scan that has ended is not repeated; the position of a grid scan lives in the parameter objects,
+ * which the checkpoint carries.
  */
 void GParameterScan::initRunState_() {
     GOptimizationAlgorithmBase::initRunState_();
     this->buildScanParameters_();
     scans_performed_ = 0;
+    cycle_logic_halt_ = false;
 }
 
 /******************************************************************************/

@@ -139,7 +139,7 @@ void GSwarmAlgorithm::resetToOptimizationStart_() {
 
     global_best_ptr_.reset(); // The globally best individual
 
-    neighborhood_bests_cnt_ = std::vector<std::shared_ptr<Genome::GGenome>>(
+    neighborhood_bests_cnt_ = std::vector<std::unique_ptr<Genome::GGenome>>(
         settings_.n_neighborhoods
     ); // The collection of best individuals from each neighborhood
 
@@ -277,23 +277,6 @@ void GSwarmAlgorithm::init() {
 
     // Make sure the n_neighborhood_members_cnt_ vector has the correct size
     n_neighborhood_members_cnt_.resize(settings_.n_neighborhoods, settings_.n_neighborhood_members);
-
-    // This swarm is a SINGLE-objective optimizer: personal-, neighborhood- and global-best are all
-    // compared on transformedFitness(0) (the master criterion). Multi-objective PSO (Pareto archive /
-    // dominance) is not implemented. If the individuals expose more than one fitness criterion, only the
-    // first is optimized and the others are silently ignored -- warn once so this is not mistaken for a
-    // multi-objective run.
-    if(population().at(0)->hasMultipleFitnessCriteria()) {
-        GEM_LOGGER << "The individuals expose more than one fitness criterion, but the swarm"
-                   << '\n'
-                   << "algorithm is single-objective: it optimizes only the first criterion" << '\n'
-                   << "(transformedFitness(0)) and ignores the rest. Multi-objective PSO is not"
-                   << '\n'
-                   << "implemented. Use an evolutionary algorithm in a PARETO sorting mode for true"
-                   << '\n'
-                   << "multi-objective optimization." << '\n'
-                   << GEM_WARNING;
-    }
 }
 
 /******************************************************************************/
@@ -476,7 +459,7 @@ void GSwarmAlgorithm::updateIndividualPositions(
     double const c_global = settings_.c_global;
 
     // Extract the personal best
-    std::shared_ptr<Genome::GGenome> const personal_best =
+    Genome::GGenome const *const personal_best =
         ind.personalityTraits<GSwarmAlgorithmPersonalityTraits>().personalBest();
     checkThat(nullptr != personal_best, "Found empty individual \"personal_best\"");
 
@@ -584,6 +567,18 @@ void GSwarmAlgorithm::pruneVelocity(std::vector<double> &vel_vec) const {
 
 /******************************************************************************/
 /**
+ * The evaluations the next iteration requests: every particle moves, but the first iteration evaluates the
+ * start points, of which one that arrived evaluated keeps its result.
+ *
+ * @return The number of evaluations of the next iteration
+ */
+std::optional<std::uint64_t> GSwarmAlgorithm::nextIterationEvaluations_() const {
+    return this->afterFirstIteration() ? static_cast<std::uint64_t>(this->size())
+                                       : countDue(population());
+}
+
+/******************************************************************************/
+/**
  * Triggers the fitness calculation of all individuals
  */
 void GSwarmAlgorithm::evaluatePopulation_() {
@@ -642,14 +637,16 @@ void GSwarmAlgorithm::repairSlots_(
 ) {
     if(this->inFirstIteration()) {
         if(more_rounds) {
-            redrawSlots_(items, outcome, Gem::Courtier::SlotState::ERROR_REPORTED);
+            redrawSlots_(items, outcome, [&outcome](std::size_t k) {
+                return outcome.slots[k].state == Gem::Courtier::SlotState::ERROR_REPORTED;
+            });
         }
         fillStartPoints_(items, outcome);
         return;
     }
     for(auto const &[item, slot] : std::views::zip(items, outcome.slots)) {
         if(slot.unresolved()) {
-            const auto best =
+            const auto *const best =
                 item->personalityTraits<GSwarmAlgorithmPersonalityTraits>().personalBest();
             fillSlotKeepingScratch_(item, *best);
         }
@@ -784,7 +781,7 @@ void GSwarmAlgorithm::sortNeighborhoodsAndUpdateBests(MaxMode mode) {
                    neighborhood_bests_cnt_.at(n)->transformedFitness(0),
                    mode
                )) {
-                neighborhood_bests_cnt_.at(n)->load((*(population().begin() + first_counter)));
+                neighborhood_bests_cnt_.at(n)->load(**(population().begin() + first_counter));
             }
         }
         // Clone and load copy the particle's OA scratch; the stored best keeps none (nor, through it, the
@@ -830,7 +827,7 @@ void GSwarmAlgorithm::updateGlobalBest(MaxMode mode) {
                global_best_ptr_->transformedFitness(0),
                mode
            )) {
-            global_best_ptr_->load(neighborhood_bests_cnt_.at(best_local_id));
+            global_best_ptr_->load(*neighborhood_bests_cnt_.at(best_local_id));
         }
     }
 }

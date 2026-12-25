@@ -58,12 +58,14 @@
 #include "weft/GPolymorphicRegistryT.hpp"
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <format>
 #include <iostream>
+#include <iterator>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -73,6 +75,7 @@
 #include <string>
 #include <system_error>
 #include <tuple>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -175,6 +178,12 @@ void GOptimizationAlgorithmSettings::check() const {
         ")"
     );
     checkThat(
+        not quality_threshold.has_value() || not std::isnan(*quality_threshold),
+        "quality_threshold is not a number (NaN), which no fitness reaches; without a threshold it "
+        "is not "
+        "set (null in the configuration file)"
+    );
+    checkThat(
         not checkpoint_base_name.empty(),
         "checkpoint.base_name is \"",
         checkpoint_base_name,
@@ -240,7 +249,8 @@ namespace {
  * version and the commit are not compared: a checkpoint of another commit loads when its format
  * fits, and a message about one that does not load names both Genevas (readCheckpointFile()).
  *
- * @tparam algorithm_ptr_type A non-owning shared_ptr when saving, a unique_ptr when loading
+ * @tparam algorithm_ptr_type The pointer to the algorithm: one that borrows it when saving (its deleter
+ * does nothing), a std::unique_ptr that owns it when loading
  */
 template <typename algorithm_ptr_type>
 struct GCheckpointFile {
@@ -462,9 +472,8 @@ void GOptimizationAlgorithmBase::loadCheckpoint(std::filesystem::path const &cp_
     // individual holds its own. Re-share the first individual's policy, so that a setter called on one
     // individual changes the rules for every candidate again, as it did before the checkpoint.
     if(not this->empty()) {
-        auto const shared_policy = population_.at(0)->policy();
         for(auto &ind : population_) {
-            ind->setPolicy(shared_policy);
+            ind->sharePolicyOf(*population_.front());
         }
     }
 
@@ -548,6 +557,39 @@ void GOptimizationAlgorithmBase::requireIndividuals_() const {
         "\" got an empty handle in place of an individual at position ",
         std::distance(population_.begin(), empty_handle)
     );
+}
+
+/******************************************************************************/
+/**
+ * @brief Leaves out the given individuals that repeat one before them (see the header).
+ *
+ * @param n_kept The first ones stay in any case
+ */
+void GOptimizationAlgorithmBase::leaveOutRepeatedGiven_(std::size_t n_kept) {
+    if(n_given_ <= n_kept) {
+        return;
+    }
+    auto const values_of = [](Genome::GGenome const &ind) {
+        auto const of = [&ind]<typename T>(std::type_identity<T>) {
+            return ind.countParameters<T>() > 0 ? ind.parameterValues<T>() : std::vector<T>{};
+        };
+        return std::tuple{
+            of(std::type_identity<double>{}),
+            of(std::type_identity<float>{}),
+            of(std::type_identity<std::int32_t>{}),
+            of(std::type_identity<bool>{})
+        };
+    };
+    std::set<decltype(values_of(*population_.front()))> seen;
+    std::vector<std::unique_ptr<Genome::GGenome>> kept;
+    std::vector<std::unique_ptr<Genome::GGenome>> repeated;
+    for(auto &ind : population_) { // a new run holds nothing else yet
+        bool const is_new = seen.insert(values_of(*ind)).second;
+        (is_new or kept.size() < n_kept ? kept : repeated).push_back(std::move(ind));
+    }
+    n_given_ = kept.size();
+    std::ranges::move(repeated, std::back_inserter(kept));
+    population_ = std::move(kept);
 }
 
 /******************************************************************************/
@@ -661,6 +703,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
         acceptHandOver_();
         addCleanStoredBests(best_global_individuals_pq_);
     }
+    n_given_ = resumed_from_checkpoint_ ? 0 : population_.size();
 
     // An individual that arrives evaluated (a seed, a population handed over, a checkpoint) keeps
     // its result and is not evaluated again, so its result must be complete
@@ -700,6 +743,8 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
     // the required functionality.)
     setIndividualPersonalities();
     markIndividualPositions();
+
+    this->warnOfIgnoredCriteria_();
 
     // Emit the info header, unless we do not want any info (parameter 0).
     // Note that this call needs to come after the initialization, so we have the
@@ -927,6 +972,23 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
 
 /******************************************************************************/
 /**
+ * @brief Says at the start of a run that the algorithm uses the first of several criteria alone, so that the
+ * run is not mistaken for a multi-objective one.
+ */
+void GOptimizationAlgorithmBase::warnOfIgnoredCriteria_() const {
+    if(population_.at(0)->hasMultipleFitnessCriteria() && not this->usesEveryCriterion_()) {
+        GEM_LOGGER << "The individuals have " << population_.at(0)->numberOfResults()
+                   << " fitness criteria, but the algorithm " << this->algorithmMnemonic()
+                   << " optimizes the first one only and ignores the others." << '\n'
+                   << "For a front of trade-offs take the algorithm ea with one of the PARETO "
+                      "sorting modes."
+                   << '\n'
+                   << GEM_WARNING;
+    }
+}
+
+/******************************************************************************/
+/**
  * @brief The run of optimize() without an offset
  * @return This object, after the optimization run has completed
  */
@@ -963,8 +1025,13 @@ void GOptimizationAlgorithmBase::acceptHandOver_() {
 /**
  * The evaluated individuals of the last population join the archive of the bests, the way out of the
  * run: also those an iteration left behind that broke off. So do those of an iteration that was
- * dropped for the state before it (the individuals of its population; probes outside it, of a line
- * search say, join in no iteration).
+ * dropped for the state before it (the individuals of its population; an algorithm that evaluates
+ * others beside it adds those to the population when an iteration breaks off).
+ *
+ * The best known fitness is taken from complete iterations. After a run that ended within one, what
+ * that iteration evaluated may be better: the best known fitness then becomes that of the archive's
+ * best, by the first criterion as always. The final checkpoint, if there is one, holds the state of
+ * the last complete iteration, archive and best known fitness alike.
  *
  * @param broken_off The population of a dropped iteration, or empty; it is left as it was
  */
@@ -978,6 +1045,16 @@ void GOptimizationAlgorithmBase::offerLastEvaluated_(
         population_.swap(broken_off);
         offerLastPopulation_(best_global_individuals_pq_);
         population_.swap(broken_off);
+    }
+    if((early_end_ || halted_within_) && not best_global_individuals_pq_.empty()) {
+        Genome::GGenome const &best = best_global_individuals_pq_.best();
+        if(isStrictlyBetter(
+               best.fitness().transformed,
+               best_known_primary_fitness_.transformed,
+               best.settings().max_mode
+           )) {
+            best_known_primary_fitness_ = best.fitness();
+        }
     }
 }
 
@@ -1487,20 +1564,24 @@ void GOptimizationAlgorithmBase::fillSlotKeepingScratch_(
 void GOptimizationAlgorithmBase::redrawSlots_(
     std::span<std::unique_ptr<Genome::GGenome>> items,
     const Gem::Courtier::GBatchOutcome &outcome,
-    std::optional<Gem::Courtier::SlotState> only
+    const std::function<bool(std::size_t)> &only
 ) const {
     std::size_t n_drawn = 0;
-    for(auto const &[item, slot] : std::views::zip(items, outcome.slots)) {
-        if(slot.unresolved() && slot.state == only.value_or(slot.state) &&
-           item->randomInit(ActivityMode::ADAPTED)) {
+    for(std::size_t k = 0; k < items.size(); ++k) {
+        if(outcome.slots[k].unresolved() && (not only || only(k)) &&
+           items[k]->randomInit(ActivityMode::ADAPTED)) {
             ++n_drawn;
         }
     }
     if(n_drawn == 0) {
         return;
     }
-    GEM_LOGGER << n_drawn << " of " << items.size() << " start points of the algorithm "
-               << this->algorithmMnemonic() << " have no result; they are drawn anew" << '\n'
+    GEM_LOGGER << n_drawn << " start points among the " << items.size()
+               << " individuals of a submission of " << this->algorithmMnemonic()
+               << " have no result; they are drawn anew and evaluated in the same iteration."
+               << '\n'
+               << "If the evaluation has no value in a part of the search space, let it return the "
+               << "worst case (worstCase()) there instead of NaN or an exception." << '\n'
                << GEM_WARNING;
 }
 
@@ -1594,21 +1675,28 @@ void GOptimizationAlgorithmBase::repairWithinLimit_(
 void GOptimizationAlgorithmBase::settleOutcome_(
     std::vector<std::unique_ptr<Genome::GGenome>> &work_items,
     std::size_t start,
-    Gem::Courtier::GBatchOutcome &outcome
+    Gem::Courtier::GBatchOutcome &outcome,
+    const std::function<void()> &evaluate_due
 ) {
     checkThat(
         start + outcome.slots.size() <= work_items.size(),
         "settleOutcome_(): the outcome reaches past the work items"
     );
-    if(outcome.anyUnresolved()) {
+    const auto items = std::span(work_items).subspan(start, outcome.slots.size());
+    const std::size_t max_rounds = evaluate_due ? this->submissionPolicy_().max_repair_rounds : 0;
+    for(std::size_t round = 0; outcome.anyUnresolved(); ++round) {
         Gem::Courtier::GBaseConsumerT<Genome::GGenome>::repairSlots(
-            std::span(work_items).subspan(start, outcome.slots.size()),
+            items,
             outcome,
-            [this](auto items, auto const &so_far, bool more_rounds) {
-                this->repairSlots_(items, so_far, more_rounds);
+            [this](auto batch, auto const &so_far, bool more_rounds) {
+                this->repairWithinLimit_(batch, so_far, more_rounds);
             },
-            /* more_rounds = */ false
+            round < max_rounds && not haltEnds_(outcome)
         );
+        if(std::ranges::none_of(items, [](auto const &p) { return p->is_due_for_processing(); })) {
+            break; // every slot is filled, or left for good
+        }
+        evaluate_due();
     }
     this->concludeSubmission_(outcome);
 }
@@ -1659,7 +1747,9 @@ void GOptimizationAlgorithmBase::concludeSubmission_(const Gem::Courtier::GBatch
             }
             reason = "The individual in slot " +
                      std::to_string(std::distance(outcome.slots.begin(), open)) +
-                     " has no result and may not be replaced by a copy.\n";
+                     " has no result and may not be replaced by a copy.\n" +
+                     "If its evaluation has no value there, let it return the worst case "
+                     "(worstCase()) instead of NaN or an exception.\n";
         }
         // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal to optimize(), see the type
         throw GAlgorithmEndsEarly{.reason = reason + outcome.describe(), .stopped = halting};
@@ -1708,7 +1798,7 @@ bool GOptimizationAlgorithmBase::haltMidIteration_(
                    << GEM_LOGGING;
         const std::uint32_t interrupted = iteration_;
         broken_off = std::exchange(population_, {});
-        this->load(before_iteration);
+        this->load(*before_iteration);
         iteration_ = interrupted; // one past the last iteration that ran
         halted_ = true;
         return false;
@@ -1909,10 +1999,7 @@ Gem::Common::WaitEnd GOptimizationAlgorithmBase::waitEnd_() const {
     end.since = file_start_time_;
     if(s.max_duration.value.count() != 0 && iteration_ + 1 >= s.min_iterations &&
        s.max_duration.value >= s.min_duration.value) {
-        end.deadline = std::chrono::steady_clock::now() +
-                       std::chrono::duration_cast<std::chrono::steady_clock::duration>(
-                           run_time_limit_.remaining()
-                       );
+        end.deadline = run_time_limit_.deadline();
     }
     return end;
 }
@@ -2031,16 +2118,17 @@ void GOptimizationAlgorithmBase::retainIntegrableLateReturns(
  * @param output_file The path of the file the checkpoint is written to
  */
 void GOptimizationAlgorithmBase::saveCheckpoint(std::filesystem::path const &output_file) const {
-    // Non-owning, as in GCommonInterfaceT::toStream(): the archive must not delete *this; saving
-    // never mutates, so the const_cast is safe
-    GCheckpointFile<std::shared_ptr<GOptimizationAlgorithmBase>> const cp{
+    // Borrowed, as in Gem::Common::objectToString(): the pointer must not delete *this
+    auto const nothing = [](GOptimizationAlgorithmBase *) { /* borrowed: nothing to delete */ };
+    using borrowed_ptr = std::unique_ptr<GOptimizationAlgorithmBase, decltype(nothing)>;
+    GCheckpointFile<borrowed_ptr> const cp{
         .mnemonic = this->algorithmMnemonic(),
         .geneva_version = GEM_VERSION_STRING,
         .geneva_commit = std::string(Gem::Common::gemCommit()),
-        .algorithm = std::shared_ptr<GOptimizationAlgorithmBase>(
-            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): saving never mutates, see above
+        .algorithm = borrowed_ptr(
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): saving never mutates
             const_cast<GOptimizationAlgorithmBase *>(this),
-            [](GOptimizationAlgorithmBase *) { /* nothing: not owned */ }
+            nothing
         ),
         .read_algorithm_of = {}
     };
@@ -2092,8 +2180,8 @@ GOptimizationAlgorithmBase::getBestIterationIndividuals_() const {
  * algorithm cannot work with changed individuals (see the header).
  */
 void GOptimizationAlgorithmBase::refuseNamedPostProcessor_(const Genome::GGenome &ind) const {
-    const auto post_processor =
-        std::dynamic_pointer_cast<GPostProcessorBaseT<Genome::GGenome>>(ind.postProcessor());
+    const auto *const post_processor =
+        dynamic_cast<const GPostProcessorBaseT<Genome::GGenome> *>(ind.postProcessor());
     if(not post_processor or not this->demandsUnchangedItems_()) {
         return;
     }
@@ -2133,12 +2221,12 @@ void GOptimizationAlgorithmBase::setIndividualPersonalities() {
         // the work items this algorithm is not allowed to post-process -- so the individual carries no
         // knowledge of which algorithm owns it. The veto rides on the work item's processing metadata
         // (where the post-processor already lives) and is consulted by GGenome::postProcess_().
-        const auto pp = ind->postProcessor();
+        const auto *const pp = ind->postProcessor();
         if(pp) {
-            const auto post_processor =
-                std::dynamic_pointer_cast<GPostProcessorBaseT<Genome::GGenome>>(pp);
+            const auto *const post_processor =
+                dynamic_cast<const GPostProcessorBaseT<Genome::GGenome> *>(pp);
             bool eligible =
-                post_processor and post_processor->postProcessingAllowedFor(oa_mnemonic);
+                post_processor != nullptr and post_processor->postProcessingAllowedFor(oa_mnemonic);
             if(eligible and this->demandsUnchangedItems_()) {
                 this->refuseNamedPostProcessor_(*ind);
                 eligible = false;
@@ -2412,10 +2500,7 @@ bool GOptimizationAlgorithmBase::halt() const {
     run_end.termination_file = s.termination_file;
     run_end.since = file_start_time_;
     if(s.max_duration.value.count() != 0) {
-        run_end.deadline = std::chrono::steady_clock::now() +
-                           std::chrono::duration_cast<std::chrono::steady_clock::duration>(
-                               run_time_limit_.remaining()
-                           );
+        run_end.deadline = run_time_limit_.deadline();
     }
     const Gem::Common::WaitEndCause cause = run_end.cause();
     if(reached(cause == Gem::Common::WaitEndCause::STOP_REQUEST, " a stop was requested") or

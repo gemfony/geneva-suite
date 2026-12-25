@@ -44,6 +44,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -439,6 +440,9 @@ auto getMinMax(const std::vector<std::tuple<tuple_element_type...>> &ext_dat) {
 /**
  * @brief Calculates the mean value from a std::vector of (floating point) values.
  *
+ * Floats are added up in double: a float sum stops growing once a value is below its last digit. The sum
+ * of values near the largest double, such as worst-case fitnesses, is infinite.
+ *
  * @tparam T The element type; must support addition and division by a scalar
  * @param par_vec The vector of values for which the mean should be calculated (must be non-empty)
  * @return The arithmetic mean of the values stored in par_vec
@@ -447,11 +451,12 @@ template <typename T>
 T mean(const std::vector<T> &par_vec) {
     checkThat(not par_vec.empty(), "par_vec has size 0");
 
-    T mean = T(0);
+    using sum_type = std::conditional_t<std::is_same_v<T, float>, double, T>;
+    auto sum = sum_type(0);
     for(const auto &v : par_vec) {
-        mean += v;
+        sum += v;
     }
-    return mean / static_cast<T>(par_vec.size());
+    return static_cast<T>(sum / static_cast<sum_type>(par_vec.size()));
 }
 
 /******************************************************************************/
@@ -469,7 +474,8 @@ template <typename T>
 auto standardDeviation(const std::vector<T> &par_vec) {
     // mean() throws if par_vec is empty
     T mean_value = mean(par_vec);
-    T sigma = T(0);
+    using sum_type = std::conditional_t<std::is_same_v<T, float>, double, T>; // see mean()
+    auto sum = sum_type(0);
 
     // It is easy if the size is 1
     if(par_vec.size() == 1) {
@@ -477,11 +483,10 @@ auto standardDeviation(const std::vector<T> &par_vec) {
     }
 
     for(const auto &v : par_vec) {
-        const auto d = v - mean_value;
-        sigma += d * d;
+        const auto d = static_cast<sum_type>(v) - static_cast<sum_type>(mean_value);
+        sum += d * d;
     }
-    sigma /= T(par_vec.size() - 1);
-    sigma = std::sqrt(sigma);
+    const auto sigma = static_cast<T>(std::sqrt(sum / static_cast<sum_type>(par_vec.size() - 1)));
 
     return std::tuple<T, T>{mean_value, sigma};
 }
@@ -677,27 +682,25 @@ auto getRegressionParameters(const std::vector<std::tuple<fp_type, fp_type>> &da
         "; a line needs at least two different x values"
     );
 
-    auto a = fp_type(0);
-    auto b = fp_type(0);
     auto const n = fp_type(data_points.size());
+    auto const [sum_x, sum_y] = sumTupleVec(data_points);
+    const fp_type mean_x = sum_x / n;
+    const fp_type mean_y = sum_y / n;
 
-    std::tuple<fp_type, fp_type> sum_xy = sumTupleVec(data_points);
-    fp_type sum_x = std::get<0>(sum_xy);
-    fp_type sum_y = std::get<1>(sum_xy);
+    // The fit is made around the means: for x values far from 0 against their spread (a time stamp) the
+    // sums over the points themselves are so large that their differences are lost in rounding
+    std::vector<std::tuple<fp_type, fp_type>> centred;
+    centred.reserve(data_points.size());
+    for(const auto &[x, y] : data_points) {
+        centred.emplace_back(x - mean_x, y - mean_y);
+    }
+    const fp_type spread_x = std::get<0>(squareSumTupleVec(centred));
+    const fp_type b = productSumTupleVec(centred) / spread_x;
+    const fp_type a = mean_y - (b * mean_x);
 
-    std::tuple<fp_type, fp_type> sq_sum_xy = squareSumTupleVec(data_points);
-    fp_type sq_sum_x = std::get<0>(sq_sum_xy);
-
-    fp_type prod_sum_xy = productSumTupleVec(data_points);
-
-    const fp_type denom = (n * sq_sum_x) - (sum_x * sum_x);
-    a = (sum_y * sq_sum_x - sum_x * prod_sum_xy) / denom;
-    b = (n * prod_sum_xy - sum_x * sum_y) / denom;
-
-    fp_type dev = squareDeviation(data_points, a, b);
-
-    fp_type sigma_a = std::sqrt(dev / (n - fp_type(2.))) * std::sqrt(sq_sum_x / denom);
-    fp_type sigma_b = std::sqrt(dev / (n - fp_type(2.))) * std::sqrt(n / denom);
+    const fp_type sigma = std::sqrt(squareDeviation(centred, fp_type(0.), b) / (n - fp_type(2.)));
+    const fp_type sigma_a = sigma * std::sqrt((fp_type(1.) / n) + (mean_x * mean_x / spread_x));
+    const fp_type sigma_b = sigma / std::sqrt(spread_x);
 
     return std::tuple<fp_type, fp_type, fp_type, fp_type>{a, sigma_a, b, sigma_b};
 }
@@ -832,6 +835,40 @@ fp_type rationalSigmoid(fp_type var, fp_type barrier, fp_type steepness) {
 
 /******************************************************************************/
 /**
+ * @brief The @p i -th of @p n evenly spaced values from @p lower to @p upper, both ends included, for a
+ * grid that is too large to hold; evenlySpaced() has the formula and all values at once.
+ *
+ * @tparam num_type The type of the values; an integral type or a floating-point type, not bool
+ * @param n The number of values; at least 2
+ * @param lower The first value
+ * @param upper The last value
+ * @param i The position of the value, below @p n
+ * @return The value
+ * @throws GException if n < 2 or if i is not below n
+ */
+template <Arithmetic num_type>
+    requires (not std::same_as<num_type, bool>)
+num_type evenlySpacedAt(std::size_t n, num_type lower, num_type upper, std::size_t i) {
+    checkThat(
+        n >= 2,
+        "evenly spaced values from a lower to an upper end need at least two values; asked for ",
+        n
+    );
+    checkThat(i < n, "there is no value ", i, " among ", n, " evenly spaced ones");
+    if constexpr(std::floating_point<num_type>) {
+        return std::lerp(lower, upper, static_cast<num_type>(i) / static_cast<num_type>(n - 1));
+    }
+    else {
+        // The width in double: upper - lower can leave the range of num_type
+        const double width = static_cast<double>(upper) - static_cast<double>(lower);
+        const double value = static_cast<double>(lower) +
+                             (width * static_cast<double>(i) / static_cast<double>(n - 1));
+        return static_cast<num_type>(std::llround(value));
+    }
+}
+
+/******************************************************************************/
+/**
  * @brief @p n evenly spaced values from @p lower to @p upper, both ends included: a grid or a scan
  * over an interval.
  *
@@ -860,18 +897,7 @@ std::vector<num_type> evenlySpaced(std::size_t n, num_type lower, num_type upper
     std::vector<num_type> result;
     result.reserve(n);
     for(std::size_t i = 0; i < n; ++i) {
-        if constexpr(std::floating_point<num_type>) {
-            result.push_back(
-                std::lerp(lower, upper, static_cast<num_type>(i) / static_cast<num_type>(n - 1))
-            );
-        }
-        else {
-            // The width in double: upper - lower can leave the range of num_type
-            const double width = static_cast<double>(upper) - static_cast<double>(lower);
-            const double value = static_cast<double>(lower) +
-                                 (width * static_cast<double>(i) / static_cast<double>(n - 1));
-            result.push_back(static_cast<num_type>(std::llround(value)));
-        }
+        result.push_back(evenlySpacedAt(n, lower, upper, i));
     }
     return result;
 }

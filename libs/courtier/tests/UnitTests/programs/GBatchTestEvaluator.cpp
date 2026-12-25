@@ -43,7 +43,7 @@
 #include <cstring>
 #include <fstream>
 #include <iostream>
-#include <iterator>
+#include <limits>
 #include <span>
 #include <sstream>
 #include <string>
@@ -53,17 +53,10 @@
 // Boost headers
 #include <boost/json.hpp>
 
-namespace {
+// Geneva headers
+#include "common/GCommonHelperFunctions.hpp"
 
-/**
- * @brief The text of a file
- * @param path The file
- * @return Its content
- */
-std::string readFile(const std::string &path) {
-    std::ifstream in(path, std::ios::binary);
-    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-}
+namespace {
 
 /** @brief What the command line asks for */
 struct Call {
@@ -72,6 +65,7 @@ struct Call {
     std::string constants;         ///< The problem constants (empty: none)
     std::string misbehaviour;      ///< --crash, --sleep, --garbage, --silent, or empty
     bool negative_invalid = false; ///< Whether an item with a negative first value is invalid
+    bool negative_nan = false;     ///< Whether the results of such an item are NaN
 };
 
 /**
@@ -94,6 +88,9 @@ Call readCall(std::span<char *const> args) {
         else if(arg == "--negative-invalid") {
             call.negative_invalid = true;
         }
+        else if(arg == "--negative-nan") {
+            call.negative_nan = true;
+        }
         else if(arg != "--evaluate") {
             call.misbehaviour = arg;
         }
@@ -105,11 +102,10 @@ Call readCall(std::span<char *const> args) {
  * @brief The result document for the parameter document @p doc
  * @param doc The parameter document
  * @param offset Added to every result
- * @param negative_invalid Whether an item with a negative first value is invalid
+ * @param call Whether an item with a negative first value is invalid, or has the result NaN
  * @return The result document
  */
-boost::json::object
-resultDocument(const boost::json::value &doc, double offset, bool negative_invalid) {
+boost::json::object resultDocument(const boost::json::value &doc, double offset, const Call &call) {
     const boost::json::array &individuals = doc.at("individuals").as_array();
     boost::json::array out;
     for(const boost::json::value &individual : individuals) {
@@ -120,8 +116,11 @@ resultDocument(const boost::json::value &doc, double offset, bool negative_inval
             const auto value = var.at("value").to_number<double>();
             sum += value * value;
         }
-        const bool valid = not negative_invalid || vars.empty() ||
-                           vars.at(0).at("value").to_number<double>() >= 0.;
+        const bool negative = not vars.empty() && vars.at(0).at("value").to_number<double>() < 0.;
+        const bool valid = not(call.negative_invalid && negative);
+        if(call.negative_nan && negative) {
+            sum = std::numeric_limits<double>::quiet_NaN();
+        }
         boost::json::array results;
         for(std::size_t k = 0; k < n_results; ++k) {
             results.push_back(
@@ -162,7 +161,7 @@ int main(int argc, char *const *argv) {
 
     double offset = 0.;
     if(not call.constants.empty()) {
-        const std::string bytes = readFile(call.constants);
+        const std::string bytes = Gem::Common::loadTextDataFromFile(call.constants);
         if(bytes.size() == sizeof(double)) {
             std::memcpy(&offset, bytes.data(), sizeof(double));
         }
@@ -170,10 +169,16 @@ int main(int argc, char *const *argv) {
     // Parsed with full precision, so that every value reads back as it was written
     boost::json::parse_options precise;
     precise.numbers = boost::json::number_precision::precise;
-    std::ofstream(call.output) << boost::json::serialize(resultDocument(
-        boost::json::parse(readFile(call.input), {}, precise),
-        offset,
-        call.negative_invalid
-    ));
+    // A NaN is written as Python's json.dump writes it: NaN, not null
+    boost::json::serialize_options as_python;
+    as_python.allow_infinity_and_nan = true;
+    std::ofstream(call.output) << boost::json::serialize(
+        resultDocument(
+            boost::json::parse(Gem::Common::loadTextDataFromFile(call.input), {}, precise),
+            offset,
+            call
+        ),
+        as_python
+    );
     return 0;
 }

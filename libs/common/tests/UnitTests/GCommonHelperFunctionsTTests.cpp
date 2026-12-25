@@ -455,21 +455,6 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "nonOwningShared: shares the object without owning it",
-    "[common][helper][nonOwningShared]"
-) {
-    auto owner = std::make_unique<int>(7);
-    {
-        const std::shared_ptr<int> view = Gem::Common::nonOwningShared(owner);
-        CHECK(view.get() == owner.get());
-        CHECK(*view == 7);
-    } // the view ends; the object must still be there
-    REQUIRE(owner);
-    CHECK(*owner == 7);
-    CHECK(Gem::Common::nonOwningShared(std::unique_ptr<int>{}) == nullptr);
-}
-
-TEST_CASE(
     "operator== / operator!= for objects with the common interface use compare()",
     "[common][helper][operators]"
 ) {
@@ -995,6 +980,16 @@ TEST_CASE("narrow: floating overflow to a narrower type throws", "[common][helpe
 // The load policies of the member lists copy into the storage the target already has where they can; the
 // result is always that of a plain copy.
 
+namespace {
+/** @brief A key that has an order and no == */
+struct OrderedOnlyKey {
+    int value = 0;
+    bool operator<(const OrderedOnlyKey &other) const {
+        return value < other.value;
+    }
+};
+} // namespace
+
 TEST_CASE(
     "LoadAssign: a map of equal keys keeps its nodes; any map ends equal to the source",
     "[common][load]"
@@ -1020,6 +1015,13 @@ TEST_CASE(
         Gem::Common::LoadAssign::load(dst, src);
         CHECK(dst == src);
     }
+
+    // Keys that cannot be compared with ==: a plain copy
+    const std::map<OrderedOnlyKey, int> no_equality_src{{{1}, 10}, {{2}, 20}};
+    std::map<OrderedOnlyKey, int> no_equality_dst{{{1}, 0}, {{3}, 0}};
+    Gem::Common::LoadAssign::load(no_equality_dst, no_equality_src);
+    CHECK(no_equality_dst.size() == 2);
+    CHECK(no_equality_dst.at({2}) == 20);
 }
 
 namespace {

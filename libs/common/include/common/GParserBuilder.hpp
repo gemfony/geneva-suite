@@ -84,6 +84,7 @@ class variables_map;
 #include "common/GLogger.hpp"
 #include "common/GMoveOnlyFunctionT.hpp"
 #include "common/GNumberOrAuto.hpp"
+#include "weft/GTemplateInstance.hpp"
 
 namespace Gem::Common {
 
@@ -113,16 +114,6 @@ struct GCLCallBackOptionT; // below
  * and are never read back.
  */
 namespace Detail {
-
-/**
- * @brief Whether T is a std::optional (a value that may be "not set": JSON null in a file, the
- * option left out on the command line)
- */
-template <typename T>
-inline constexpr bool is_optional_v = false;
-/** @brief Whether T is a std::optional: it is */
-template <typename T>
-inline constexpr bool is_optional_v<std::optional<T>> = true;
 
 /******************************************************************************/
 /**
@@ -220,7 +211,7 @@ boost::json::value cfgScalarToJson(T const &v) {
         "An enumeration in a configuration file is written by name: give it a name table "
         "(gem_enum_names(), see common/GCommonEnums.hpp)"
     );
-    if constexpr(is_optional_v<T>) {
+    if constexpr(Gem::Weft::InstanceOf<T, std::optional>) {
         // A value that is not set is JSON null
         return v ? cfgScalarToJson(*v) : boost::json::value(nullptr);
     }
@@ -425,7 +416,7 @@ T cfgScalarFromJson(boost::json::value const &v, std::string const &key) {
         "An enumeration in a configuration file is read by name: give it a name table "
         "(gem_enum_names(), see common/GCommonEnums.hpp)"
     );
-    if constexpr(is_optional_v<T>) {
+    if constexpr(Gem::Weft::InstanceOf<T, std::optional>) {
         // JSON null is "not set"; an empty string is no value either and is refused, so that a
         // file cannot say "not set" in two ways
         if(v.is_null()) {
@@ -532,7 +523,7 @@ inline void cfgWriteComments(boost::json::object &target, std::vector<std::strin
  */
 template <typename T>
 void cfgWriteEnumNames(boost::json::object &target) {
-    if constexpr(is_optional_v<T>) {
+    if constexpr(Gem::Weft::InstanceOf<T, std::optional>) {
         cfgWriteEnumNames<typename T::value_type>(target);
     }
     else if constexpr(NamedEnum<T>) {
@@ -863,7 +854,7 @@ private:
                GParsableI::optionName(0),
                false,
                std::string(),
-               Detail::is_optional_v<parameter_type>
+               Gem::Weft::InstanceOf<parameter_type, std::optional>
            )) {
             par_ = Detail::cfgScalarFromJson<parameter_type>(*v, GParsableI::optionName(0));
         }
@@ -1032,7 +1023,7 @@ private:
                GParsableI::optionName(I),
                false,
                label_,
-               Detail::is_optional_v<value_type>
+               Gem::Weft::InstanceOf<value_type, std::optional>
            )) {
             std::get<I>(pars_) =
                 Detail::cfgScalarFromJson<value_type>(*v, label_ + "/" + GParsableI::optionName(I));
@@ -1193,13 +1184,14 @@ private:
         boost::json::array default_arr;
         default_arr.reserve(def_val_cnt_.size());
         for(auto const &def_val : def_val_cnt_) {
-            default_arr.emplace_back(Detail::cfgScalarToJson(def_val));
+            // The type is named: an element of a std::vector<bool> may be a proxy (libc++)
+            default_arr.emplace_back(Detail::cfgScalarToJson<parameter_type>(def_val));
         }
 
         boost::json::array value_arr;
         value_arr.reserve(par_cnt_.size());
         for(auto const &value : par_cnt_) {
-            value_arr.emplace_back(Detail::cfgScalarToJson(value));
+            value_arr.emplace_back(Detail::cfgScalarToJson<parameter_type>(value));
         }
 
         Detail::cfgWriteEnumNames<parameter_type>(entry);
@@ -1411,7 +1403,7 @@ public:
     GParserBuilder();
 
     /** @brief The destructor */
-    virtual ~GParserBuilder() = default;
+    virtual ~GParserBuilder(); // in the source file, where GCLParsableI is complete
 
     // Prevent copying and moving
     GParserBuilder(GParserBuilder const &) = delete;
@@ -1539,16 +1531,17 @@ public:
 	  *
 	  * @tparam file_parsable_derivative_type The concrete GFileParsableI-derived type to cast to
 	  * @param option_name The first option name identifying the desired file parameter
-	  * @return A shared pointer to the matching parameter cast to the requested type, or an empty pointer if none matches
+	  * @return The matching parameter cast to the requested type, or nullptr if none matches; the parser
+	  *         owns it
 	  */
     template <typename file_parsable_derivative_type>
-    std::shared_ptr<file_parsable_derivative_type> file_at(std::string const &option_name) {
+    file_parsable_derivative_type *file_at(std::string const &option_name) {
         auto const it = findProxyByName_(file_parameter_proxies_, option_name);
         if(it != file_parameter_proxies_.end()) {
-            return std::dynamic_pointer_cast<file_parsable_derivative_type>(*it);
+            return dynamic_cast<file_parsable_derivative_type *>(it->get());
         }
 
-        return {};
+        return nullptr;
     }
 
     /////////////////////////////////////////////////////////////////////////////
@@ -1576,17 +1569,16 @@ public:
     ) {
         checkFileKeyFree_(option_name, option_name);
 
-        auto const single_parm_ptr =
-            std::make_shared<GFileSingleParsableParameterT<parameter_type>>(
-                option_name,
-                comment,
-                is_essential,
-                def_val
-            );
+        auto single_parm_ptr = std::make_unique<GFileSingleParsableParameterT<parameter_type>>(
+            option_name,
+            comment,
+            is_essential,
+            def_val
+        );
 
         single_parm_ptr->registerCallBackFunction(std::move(call_back));
 
-        return this->addFileProxy_(single_parm_ptr);
+        return this->addFileProxy_(std::move(single_parm_ptr));
     }
 
     /***************************************************************************/
@@ -1634,7 +1626,7 @@ public:
     template <typename parameter_type>
     void resetFileParameterDefaults(std::string const &option_name, parameter_type def_val) {
         // Retrieve the parameter object with this name
-        std::shared_ptr<GFileSingleParsableParameterT<parameter_type>> const parm_object =
+        auto *const parm_object =
             file_at<GFileSingleParsableParameterT<parameter_type>>(option_name);
         checkThat(
             parm_object != nullptr,
@@ -1685,7 +1677,7 @@ public:
             );
         }
 
-        auto const group_ptr = std::make_shared<GFileGroupParsableParameterT<par_type...>>(
+        auto group_ptr = std::make_unique<GFileGroupParsableParameterT<par_type...>>(
             label,
             option_names,
             comments.empty() ? std::vector<std::string>(option_names.size()) : comments,
@@ -1694,7 +1686,7 @@ public:
         );
         group_ptr->registerCallBackFunction(std::move(call_back));
 
-        return this->addFileProxy_(group_ptr);
+        return this->addFileProxy_(std::move(group_ptr));
     }
 
     /***************************************************************************/
@@ -1711,7 +1703,7 @@ public:
         std::string const &first_option_name,
         std::tuple<par_type...> const &def_vals
     ) {
-        auto const group = file_at<GFileGroupParsableParameterT<par_type...>>(first_option_name);
+        auto *const group = file_at<GFileGroupParsableParameterT<par_type...>>(first_option_name);
         checkThat(
             group != nullptr,
             "resetFileGroupDefaults(): no group whose first parameter is \"",
@@ -1745,7 +1737,7 @@ public:
     ) {
         checkFileKeyFree_(option_name, option_name);
 
-        auto const vec_parm_ptr = std::make_shared<GFileVectorParsableParameterT<parameter_type>>(
+        auto vec_parm_ptr = std::make_unique<GFileVectorParsableParameterT<parameter_type>>(
             option_name,
             comment,
             def_val,
@@ -1754,7 +1746,7 @@ public:
 
         vec_parm_ptr->registerCallBackFunction(std::move(call_back));
 
-        return this->addFileProxy_(vec_parm_ptr);
+        return this->addFileProxy_(std::move(vec_parm_ptr));
     }
 
     /***************************************************************************/
@@ -1804,7 +1796,7 @@ public:
         std::vector<parameter_type> const &def_val
     ) {
         // Retrieve the parameter object with this name
-        std::shared_ptr<GFileVectorParsableParameterT<parameter_type>> const parm_object =
+        auto *const parm_object =
             file_at<GFileVectorParsableParameterT<parameter_type>>(option_name);
         checkThat(
             parm_object != nullptr,
@@ -1843,18 +1835,17 @@ public:
     ) {
         checkFileKeyFree_(option_name, option_name);
 
-        auto const array_parm_ptr =
-            std::make_shared<GFileArrayParsableParameterT<parameter_type, N>>(
-                option_name,
-                comment,
-                def_val,
-                is_essential
-            );
+        auto array_parm_ptr = std::make_unique<GFileArrayParsableParameterT<parameter_type, N>>(
+            option_name,
+            comment,
+            def_val,
+            is_essential
+        );
 
         // Register the call back function
         array_parm_ptr->registerCallBackFunction(std::move(call_back));
 
-        return this->addFileProxy_(array_parm_ptr);
+        return this->addFileProxy_(std::move(array_parm_ptr));
     }
 
     /***************************************************************************/
@@ -1910,7 +1901,7 @@ public:
         std::array<parameter_type, N> const &def_val
     ) {
         // Retrieve the parameter object with this name
-        std::shared_ptr<GFileArrayParsableParameterT<parameter_type, N>> const parm_object =
+        auto *const parm_object =
             file_at<GFileArrayParsableParameterT<parameter_type, N>>(option_name);
         checkThat(
             parm_object != nullptr,
@@ -1956,7 +1947,7 @@ public:
         checkNotRegistered_(option_name, cl_parameter_proxies_);
 
         return addCLProxy_(
-            std::make_shared<GCLReferenceParsableParameterT<parameter_type>>(
+            std::make_unique<GCLReferenceParsableParameterT<parameter_type>>(
                 parameter,
                 option_name,
                 comment,
@@ -2099,9 +2090,9 @@ private:
     /***************************************************************************/
 
     // In registration order, the order of the written file
-    std::vector<std::shared_ptr<GFileParsableI>>
+    std::vector<std::unique_ptr<GFileParsableI>>
         file_parameter_proxies_; ///< Holds file parameter proxies, in registration order
-    std::vector<std::shared_ptr<GCLParsableI>>
+    std::vector<std::unique_ptr<GCLParsableI>>
         cl_parameter_proxies_; ///< Holds command line parameter proxies, in registration order
 
     /** A section of the help text (beginCLSection()) */
@@ -2129,13 +2120,14 @@ private:
      * @return The proxy, to allow further configuration
      */
     template <typename proxy_type>
-    proxy_type &addFileProxy_(std::shared_ptr<proxy_type> const &proxy) {
-        file_parameter_proxies_.push_back(proxy);
-        return *proxy;
+    proxy_type &addFileProxy_(std::unique_ptr<proxy_type> proxy) {
+        proxy_type &stored = *proxy;
+        file_parameter_proxies_.push_back(std::move(proxy));
+        return stored;
     }
 
     /** @brief Stores a command-line proxy in the current section of the help text */
-    GCLParsableI &addCLProxy_(std::shared_ptr<GCLParsableI> proxy);
+    GCLParsableI &addCLProxy_(std::unique_ptr<GCLParsableI> proxy);
     /**
      * @brief Adds the command-line options to @p desc, grouped by section; with @p show_all the
      * hidden ones too, with @p with_help --help and --show_all at the head of the first section

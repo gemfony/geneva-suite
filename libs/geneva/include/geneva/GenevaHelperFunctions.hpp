@@ -102,6 +102,20 @@ internalFpLimits(const Genome::GGenome &individual, ActivityMode am = ActivityMo
 [[nodiscard]] bool isWorseOrEqual(const Genome::GGenome &x, const Genome::GGenome &y);
 
 /******************************************************************************/
+namespace Detail {
+/** @brief The individual an argument is or points to @param item It, or a handle to it @return It */
+template <typename item_type>
+const Genome::GGenome &genomeOf(const item_type &item) {
+    if constexpr(std::derived_from<item_type, Genome::GGenome>) {
+        return item;
+    }
+    else {
+        return *item;
+    }
+}
+} /* namespace Detail */
+
+/******************************************************************************/
 /**
  * @brief The comparator of a sort of individuals best first: isStrictlyBetter() on two individuals.
  *
@@ -113,19 +127,7 @@ struct GBestFirst {
     /** @brief true if x (an individual or a handle to one) is strictly better than y */
     template <typename lhs_type, typename rhs_type>
     [[nodiscard]] static bool operator()(const lhs_type &x, const rhs_type &y) {
-        return isStrictlyBetter(asGenome(x), asGenome(y));
-    }
-
-private:
-    /** @brief The individual an argument is or points to */
-    template <typename item_type>
-    static const Genome::GGenome &asGenome(const item_type &item) {
-        if constexpr(std::derived_from<item_type, Genome::GGenome>) {
-            return item;
-        }
-        else {
-            return *item;
-        }
+        return isStrictlyBetter(Detail::genomeOf(x), Detail::genomeOf(y));
     }
 };
 

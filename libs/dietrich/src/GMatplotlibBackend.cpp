@@ -115,20 +115,6 @@ std::string mplMarkers(const PlotPad &pad, bool three_d) {
     return out.str();
 }
 
-/**
- * @brief The place of the next series a script draws among the series of the export it reads from
- * @param data How the script holds its data
- * @param next_series The place of the next series drawn; advanced
- * @return The place; none for a script that holds its data
- */
-std::optional<std::size_t> exportedPlace(ScriptData data, std::size_t &next_series) {
-    const std::size_t place = next_series++;
-    if(data == ScriptData::LITERALS) {
-        return std::nullopt;
-    }
-    return place;
-}
-
 /** @brief The keyword argument for a line width that was set (", linewidth=N"), or nothing */
 std::string lineWidthArgument(const PadSeries &p) {
     const std::uint32_t width = p.spec.line_width.value_or(0);
@@ -457,13 +443,15 @@ mplPlotCall(
 /**
  * The script of a document (see the declaration): per pad an Axes (a 3-d Axes for the 3-d graphs),
  * its axis labels and title, and its series drawn into it. For a data export
- * (ScriptData::EXPORT) the k-th series drawn reads its columns from `_data["series_<k>"]`: the
- * export holds the series of the pads in the same order, so the script draws the export's arrays.
+ * (ScriptData::EXPORT) a series reads its columns from `_data["series_<k>"]`, k its
+ * place in the document (PadSeries::place), so the script draws the export's arrays.
  */
 // NOLINTNEXTLINE(readability-function-size) -- one script, emitted line by line in the order Python runs it
 std::string emitMatplotlib(const PlotDocument &document, ScriptData data) {
-    // The place of the next series drawn among the exported ones, for a script of an export.
-    std::size_t next_series = 0;
+    // The array of the export a series is read from; none for a script that holds its data
+    const auto exported = [data](const PadSeries &s) {
+        return data == ScriptData::EXPORT ? s.place : std::nullopt;
+    };
     const std::size_t cols = document.canvas.x_div;
     const std::size_t rows = document.canvas.y_div;
     const std::size_t max_plots = cols * rows;
@@ -494,6 +482,13 @@ std::string emitMatplotlib(const PlotDocument &document, ScriptData data) {
     // figure. Pads are added individually via fig.add_subplot(rows, cols, idx[, projection='3d']) so a
     // 3-d pad gets an mplot3d Axes while 2-d pads stay flat -- a single plt.subplots() grid cannot mix
     // the two.
+    if(data == ScriptData::EXPORT) {
+        // The export holds every row, the figure only those that can be drawn (see drawable())
+        result << "import numpy" << '\n'
+               << "_data = {k: v[numpy.isfinite(v).all(axis=1)] for k, v in _data.items()"
+                  " if k.startswith(\"series_\")}"
+               << '\n';
+    }
     result << "import matplotlib" << '\n'
            << "matplotlib.use(\"Agg\")" << '\n'
            << "import matplotlib.pyplot as plt" << '\n'
@@ -552,17 +547,11 @@ std::string emitMatplotlib(const PlotDocument &document, ScriptData data) {
         // The primary series, then its overlays on the same Axes; the colour
         // each series is drawn in is kept for its legend sample.
         result << "_colours = []" << '\n'
-               << mplPlotCall(p, k, "ax", "fig", exportedPlace(data, next_series))
-               << "_colours.append(_c)" << '\n';
+               << mplPlotCall(p, k, "ax", "fig", exported(p)) << "_colours.append(_c)" << '\n';
         for(const auto &sp : plot_pad.series | std::views::drop(1)) {
-            result << mplPlotCall(
-                          sp,
-                          scriptKindOf(sp, MATPLOTLIB_BACKEND),
-                          "ax",
-                          "fig",
-                          exportedPlace(data, next_series)
-                      )
-                   << "_colours.append(_c)" << '\n';
+            result
+                << mplPlotCall(sp, scriptKindOf(sp, MATPLOTLIB_BACKEND), "ax", "fig", exported(sp))
+                << "_colours.append(_c)" << '\n';
         }
         result << mplMarkers(plot_pad, three_d);
         result << mplLegend(plot_pad, three_d);

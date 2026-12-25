@@ -1115,32 +1115,16 @@ TEST_CASE(
         c.push_back_noclone(a);
         c.push_back_noclone(b);
         c.push_back_noclone(d);
-        auto const ref = std::make_shared<TestBase>(5);
-        CHECK(c.count<TestBase>(ref) == 2u);
+        CHECK(c.count(TestBase(5)) == 2u);
     }
 
     SECTION("find — value comparison") {
         GConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(1));
         c.push_back_noclone(std::make_shared<TestBase>(2));
-        auto const ref = std::make_shared<TestBase>(2);
-        auto it = c.find<TestBase>(ref);
+        auto it = c.find(TestBase(2));
         REQUIRE(it != c.end());
         CHECK((*it)->val == 2);
-    }
-
-    SECTION("count — null pointer throws") {
-        GConcretePtrVec c;
-        c.push_back_noclone(std::make_shared<TestBase>(1));
-        std::shared_ptr<TestBase> const null;
-        CHECK_THROWS_AS(c.count<TestBase>(null), Gem::Common::GException);
-    }
-
-    SECTION("find — null pointer throws") {
-        GConcretePtrVec c;
-        c.push_back_noclone(std::make_shared<TestBase>(1));
-        std::shared_ptr<TestBase> const null;
-        CHECK_THROWS_AS(c.find<TestBase>(null), Gem::Common::GException);
     }
 
     SECTION("crossOver — equal length") {
@@ -1230,9 +1214,11 @@ TEST_CASE(
         c.push_back_noclone(d);
         c.push_back_noclone(std::make_shared<TestBase>(3));
 
-        std::vector<std::shared_ptr<TestDerived>> view;
+        std::vector<TestDerived *> view;
         c.attachViewTo<TestDerived>(view);
         REQUIRE(view.size() == 1u);
+        CHECK(view[0] == d.get());
+        CHECK(d.use_count() == 2); // d and the container: a view does not co-own
         CHECK(view[0]->derived_val == 10);
     }
 
@@ -1249,7 +1235,7 @@ TEST_CASE(
 
         auto view = c.filteredView<TestDerived>();
         std::vector<int> derived_vals;
-        for(auto const ptr : view) {
+        for(auto const *const ptr : view) {
             derived_vals.push_back(ptr->derived_val);
         }
         REQUIRE(derived_vals.size() == 2u);
@@ -1911,6 +1897,23 @@ TEST_CASE(
         CHECK(dynamic_cast<TestDerived *>(to.get()) != nullptr); // type mismatch -> clone
     }
 
+    SECTION("copyCloneableSmartPointer does not write to an object that others hold") {
+        // Guards against a copy that shows up in another owner of the target. Two individuals with one
+        // post-processor were filled by two threads, which both wrote to it.
+        auto const from = std::make_shared<TestBase>(5);
+        auto to = std::make_shared<TestBase>(1);
+        auto const other = to;
+        Gem::Common::copyCloneableSmartPointer(from, to);
+        CHECK(to->val == 5);
+        CHECK(other->val == 1);
+        CHECK(to != from);
+
+        TestBase const *to_raw = to.get();
+        Gem::Common::copyCloneableSmartPointer(std::make_shared<TestBase>(6), to);
+        CHECK(to->val == 6);
+        CHECK(to.get() == to_raw); // held alone: loaded in place
+    }
+
     SECTION("copyCloneableSmartPointerContainer: equal size loads in place") {
         Vec from;
         from.push_back(std::make_unique<TestBase>(1));
@@ -2087,8 +2090,8 @@ TEST_CASE(
 
 /******************************************************************************/
 // The three storage policies side by side. Each case names its concrete container, how an element
-// is appended and how a search value is made: a value for ValueStorage, a shared_ptr to the reference
-// object for the two pointer policies.
+// is appended and how a search value is made: a value for ValueStorage, a reference object for the two
+// pointer policies.
 
 namespace {
 
@@ -2104,8 +2107,8 @@ struct ValuePolicyCase {
 
 struct SharedPolicyCase {
     using container_type = GConcretePtrVec;
-    static std::shared_ptr<TestBase> item(int v) {
-        return std::make_shared<TestBase>(v);
+    static TestBase item(int v) {
+        return TestBase(v);
     }
     static void add(container_type &c, int v) {
         c.push_back(std::make_shared<TestBase>(v));
@@ -2114,8 +2117,8 @@ struct SharedPolicyCase {
 
 struct UniquePolicyCase {
     using container_type = GConcreteUniquePtrVec;
-    static std::shared_ptr<TestBase> item(int v) {
-        return std::make_shared<TestBase>(v);
+    static TestBase item(int v) {
+        return TestBase(v);
     }
     static void add(container_type &c, int v) {
         c.push_back(std::make_unique<TestBase>(v));
@@ -2124,8 +2127,8 @@ struct UniquePolicyCase {
 
 } // namespace
 
-// count() and find() by value compile for every storage policy, UniquePtrStorage included (a body
-// that takes the stored handle as a std::shared_ptr does not).
+// count() and find() take the object to look for and compile for every storage policy,
+// UniquePtrStorage included.
 TEMPLATE_TEST_CASE(
     "GContainerT: count() and find() by value for the three storage policies",
     "[GContainerT][search]",
@@ -2152,10 +2155,7 @@ TEMPLATE_TEST_CASE(
         CHECK(c.count(TestType::item(2)) == 2);
         CHECK(c.find(TestType::item(4)) == c.cend());
         // A search value of a derived type matches only elements of that type
-        CHECK(c.count(std::make_shared<TestDerived>(2, 0)) == 0);
-        // An empty search value is refused
-        CHECK_THROWS_AS(c.count(std::shared_ptr<TestBase>{}), Gem::Common::GException);
-        CHECK_THROWS_AS(c.find(std::shared_ptr<TestBase>{}), Gem::Common::GException);
+        CHECK(c.count(TestDerived(2, 0)) == 0);
     }
 }
 
@@ -2191,28 +2191,6 @@ TEST_CASE(
         unique_to
     );
     CHECK(unique_to.empty());
-}
-
-/******************************************************************************/
-// push_back(shared_ptr) of the unique storage is a normal overload: it appends an independent deep
-// clone of the object, of its dynamic type, and leaves the shared object alone.
-TEST_CASE(
-    "GContainerT: push_back of a shared_ptr into unique storage appends an independent clone",
-    "[GContainerT][ptr][unique]"
-) {
-    GConcreteUniquePtrVec v;
-    std::shared_ptr<TestBase> const shared = std::make_shared<TestDerived>(4, 5);
-    v.push_back(shared);
-    REQUIRE(v.size() == 1);
-    auto *stored = dynamic_cast<TestDerived *>(v[0].get());
-    REQUIRE(stored != nullptr); // the dynamic type, not a slice
-    CHECK(stored->val == 4);
-    CHECK(stored->derived_val == 5);
-    CHECK(stored != shared.get());  // a clone, not the shared object
-    CHECK(shared.use_count() == 1); // nothing kept a reference
-
-    shared->val = 99; // a later change through the shared_ptr does not reach the container
-    CHECK(v[0]->val == 4);
 }
 
 /******************************************************************************/
@@ -2271,39 +2249,55 @@ TEST_CASE("GContainerT: the remaining public functions", "[GContainerT]") {
         CHECK(u_clone.get() != u.get());
     }
 
-    SECTION("viewCast_() co-owns for shared storage and only views for unique storage") {
-        std::shared_ptr<TestBase> const s = std::make_shared<TestDerived>(1, 2);
-        auto const s_view = GConcretePtrVec::viewCast_<TestDerived>(s);
-        REQUIRE(s_view);
-        CHECK(s.use_count() == 2); // co-owning
-
-        std::unique_ptr<TestBase> const u = std::make_unique<TestDerived>(3, 4);
-        {
-            auto const u_view = GConcreteUniquePtrVec::viewCast_<TestDerived>(u);
-            REQUIRE(u_view);
-            CHECK(u_view.get() == u.get());
-        } // the non-owning view ends without deleting the object
-        CHECK(u->val == 3);
-
-        std::unique_ptr<TestBase> const base = std::make_unique<TestBase>(5);
-        CHECK_FALSE(GConcreteUniquePtrVec::viewCast_<TestDerived>(base)); // no such dynamic type
-        CHECK_FALSE(GConcretePtrVec::viewCast_<TestDerived>(std::shared_ptr<TestBase>{}));
-    }
-
     SECTION("unique storage: attachViewTo() and filteredView() see the derived elements") {
         GConcreteUniquePtrVec u;
         u.push_back(std::make_unique<TestBase>(1));
         u.push_back(std::make_unique<TestDerived>(2, 3));
-        std::vector<std::shared_ptr<TestDerived>> target;
+        std::vector<TestDerived *> target;
         u.attachViewTo(target);
         REQUIRE(target.size() == 1);
         CHECK(target[0]->derived_val == 3);
+        CHECK(target[0] == u[1].get());
+
+        // Through a const container the elements are only looked at
+        std::vector<const TestDerived *> looked_at;
+        std::as_const(u).attachViewTo(looked_at);
+        CHECK(looked_at == std::vector<const TestDerived *>{target[0]});
 
         std::size_t n = 0;
-        for(auto const &d : std::as_const(u).filteredView<TestDerived>()) {
+        for(auto const *const d : std::as_const(u).filteredView<TestDerived>()) {
             CHECK(d->val == 2);
             ++n;
         }
         CHECK(n == 1);
+    }
+
+    SECTION(
+        "the views look the same for both kinds of storage, and neither gives a smart pointer"
+    ) {
+        // A smart pointer to an element of a unique storage would look like an owner and dangle
+        // once the container is gone
+        using Shared = GConcretePtrVec;
+        using Unique = GConcreteUniquePtrVec;
+        STATIC_CHECK(
+            std::same_as<
+                decltype(*std::declval<Shared &>().filteredView<TestDerived>().begin()),
+                TestDerived *>
+        );
+        STATIC_CHECK(
+            std::same_as<
+                decltype(*std::declval<Unique &>().filteredView<TestDerived>().begin()),
+                TestDerived *>
+        );
+        STATIC_CHECK(
+            std::same_as<
+                decltype(*std::declval<const Shared &>().filteredView<TestDerived>().begin()),
+                const TestDerived *>
+        );
+        STATIC_CHECK(
+            std::same_as<
+                decltype(*std::declval<const Unique &>().filteredView<TestDerived>().begin()),
+                const TestDerived *>
+        );
     }
 }

@@ -53,6 +53,7 @@
 
 #include "GDemoProcessingContainers.hpp"
 #include "common/GEnumerate.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/GWireCodec.hpp"
 #include "courtier/consumers/GWebsocketConsumerT.hpp"
@@ -60,6 +61,7 @@
 
 #include "GTcpRelay.hpp"
 
+using Gem::Common::Testing::eventually;
 using Gem::Courtier::FaultMode;
 using Gem::Courtier::GFaultyContainer;
 using Gem::Courtier::makeBatch;
@@ -435,11 +437,7 @@ TEST_CASE(
     });
 
     // The client must come back on its own within a generous bound.
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(15);
-    while(not returned.load() && std::chrono::steady_clock::now() < deadline) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(50));
-    }
-    CHECK(returned.load());
+    CHECK(eventually([&] { return returned.load(); }, std::chrono::seconds(15)));
     CHECK(client->losses() == 1);
     CHECK(client->terminalErrorFlagged()); // the limit, not a halt from outside
 
@@ -471,20 +469,12 @@ TEST_CASE(
     boost::asio::io_context own;
     tcp::socket raw(own);
     raw.connect({boost::asio::ip::address_v4::loopback(), config.port});
-    const auto patience = std::chrono::seconds(10);
-    const auto until = [&](auto condition) {
-        const auto deadline = std::chrono::steady_clock::now() + patience;
-        while(not condition() && std::chrono::steady_clock::now() < deadline) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(5));
-        }
-        return condition();
-    };
-    REQUIRE(until([&] { return consumer->nActiveSessions() == 1; }));
+    REQUIRE(eventually([&] { return consumer->nActiveSessions() == 1; }));
     CHECK(consumer->connectedClients() == std::optional<std::size_t>{0});
 
     const auto client = std::make_shared<Consumers::GWebsocketClientT<GFaultyContainer>>(config);
     std::jthread client_thread([client] { client->run(); });
-    REQUIRE(until([&] { return consumer->connectedClients() == 1U; }));
+    REQUIRE(eventually([&] { return consumer->connectedClients() == 1U; }));
     CHECK(consumer->nActiveSessions() == 2);
 
     client->flagCloseRequested();
@@ -531,12 +521,7 @@ TEST_CASE(
         }
 
         const auto all_parked = [&consumer] {
-            const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-            while(consumer->parkedCount() != CLIENTS &&
-                  std::chrono::steady_clock::now() < deadline) {
-                std::this_thread::sleep_for(std::chrono::milliseconds(5));
-            }
-            return consumer->parkedCount() == CLIENTS;
+            return eventually([&consumer] { return consumer->parkedCount() == CLIENTS; });
         };
 
         CHECK(all_parked());
@@ -571,11 +556,7 @@ TEST_CASE(
 
         // The clients are gone while their sessions were parked. The list of parked callers must
         // not keep a session alive: each one ends with its connection.
-        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-        while(consumer->nActiveSessions() != 0 && std::chrono::steady_clock::now() < deadline) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(5));
-        }
-        CHECK(consumer->nActiveSessions() == 0);
+        CHECK(eventually([&consumer] { return consumer->nActiveSessions() == 0; }));
 
         // Their entries are still in the list of parked callers, ahead of the client that comes
         // now. One item means one wake-up, and it must not be spent on a session that has ended.
@@ -583,12 +564,7 @@ TEST_CASE(
         const auto late_client =
             std::make_shared<Consumers::GWebsocketClientT<GFaultyContainer>>(config);
         std::jthread late_thread([late_client] { late_client->run(); });
-        const auto late_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-        while(consumer->parkedCount() != CLIENTS + 1 &&
-              std::chrono::steady_clock::now() < late_deadline) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(5));
-        }
-        REQUIRE(consumer->parkedCount() == CLIENTS + 1);
+        REQUIRE(eventually([&consumer] { return consumer->parkedCount() == CLIENTS + 1; }));
 
         auto one_item = makeBatch(1);
         const auto one_batch = std::async(std::launch::async, [&] {
@@ -643,12 +619,9 @@ TEST_CASE(
     std::this_thread::sleep_for(std::chrono::milliseconds(300));
     const auto asked = std::chrono::steady_clock::now();
     client->flagCloseRequested();
-    const auto deadline = asked + std::chrono::seconds(40); // beyond the handshake limit (30 s)
-    while(not returned.load() && std::chrono::steady_clock::now() < deadline) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
-    }
+    // The patience is beyond the handshake limit (30 s)
+    REQUIRE(eventually([&] { return returned.load(); }, std::chrono::seconds(40)));
     const auto took = std::chrono::steady_clock::now() - asked;
-    REQUIRE(returned.load());
     CHECK(took < std::chrono::seconds(3));
 }
 

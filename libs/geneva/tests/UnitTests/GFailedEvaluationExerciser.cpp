@@ -302,7 +302,7 @@ protected:
  */
 int runFinalWork(bool probe) {
     if(probe) {
-        const auto errors = std::make_shared<OA::GErrorEstimation>();
+        const auto errors = std::make_unique<OA::GErrorEstimation>();
         errors->settings().report_interval = 100000;
         errors->settings().emit_termination_reason = false;
         errors->push_back(GFailedEvaluationSphere().clone());
@@ -716,7 +716,7 @@ int runChain() {
         alg->settings().emit_termination_reason = false;
         go.addAlgorithm(alg);
     }
-    go.push_back(std::make_shared<GFailedEvaluationSphere>());
+    go.push_back(std::make_unique<GFailedEvaluationSphere>());
     GFaultInjectorRegistry::set(std::make_unique<GFailNth>(1));
     go.optimize();
     GFaultInjectorRegistry::clear();
@@ -815,6 +815,9 @@ int main(int argc, char **argv) {
     algo->settings().report_interval = 100000;
     algo->settings().emit_termination_reason = false;
     algo->push_back(GFailedEvaluationSphere().clone());
+    if(algorithm == "ea-parent") {
+        algo->push_back(GFailedEvaluationSphere().clone()); // both parents are given ones
+    }
 
     if(algorithm == "ea-all") {
         GFaultInjectorRegistry::set(std::make_unique<GFailAlways>());

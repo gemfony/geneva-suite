@@ -60,7 +60,6 @@
 #include <memory>
 #include <mutex>
 #include <optional>
-#include <random>
 #include <set>
 #include <string>
 #include <string_view>
@@ -71,10 +70,12 @@
 #include <boost/asio/any_io_executor.hpp>
 
 #include "GInProcessPeer.hpp"
+#include "GInProcessTestSupport.hpp"
 #include "common/GHmsDuration.hpp"
 #include "common/GLogger.hpp"
 #include "common/GScopeExitT.hpp"
 #include "common/testing/GCapturedLog.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/GCommandContainerT.hpp"
 #include "courtier/GConsumerRegistry.hpp"
 #include "courtier/consumers/GNetworkedConsumerConfig.hpp"
@@ -257,13 +258,6 @@ private:
 };
 
 /******************************************************************************/
-/** @brief @param bytes An encoded frame @return Its kind (read from its head) */
-GFrameKind kindOf(const std::string &bytes) {
-    Gem::Courtier::GCommandContainerT<Genome::GGenome> frame{GFrameKind::NONE};
-    std::ignore = Gem::Courtier::frameHeadFromString(std::string_view{bytes}, frame, BIN);
-    return frame.kind();
-}
-
 /**
  * A server's end that hands every return to the GLossScript before the session sees it; anything
  * else passes unchanged. It is owned by the handlers it installs on the end it wraps and refers to
@@ -292,7 +286,8 @@ public:
                 .on_message =
                     [self = this->shared_from_this(),
                      on_message = std::move(handlers.on_message)](std::string &&message) mutable {
-                        if(kindOf(message) == GFrameKind::RESULT) {
+                        if(Gem::Courtier::Tests::kindOf<Genome::GGenome>(message) ==
+                           GFrameKind::RESULT) {
                             self->script_->arrived(std::move(message), on_message);
                         }
                         else {
@@ -335,53 +330,6 @@ private:
     std::shared_ptr<GLossScript> script_;   ///< What happens to the returns
 };
 
-/** @brief A listener that wraps every server end in a GLossyPeer; otherwise the in-process one */
-class GLossyListener final : public Gem::Courtier::Consumers::GListenerI {
-public:
-    /** @brief @param listener The in-process listener @param script What happens to the returns */
-    GLossyListener(
-        std::shared_ptr<GInProcessListener> listener,
-        std::shared_ptr<GLossScript> script
-    )
-      : listener_(std::move(listener))
-      , script_(std::move(script)) { /* nothing */
-    }
-    /** @brief Wraps the ends @param executor See GListenerI @param on_peer See GListenerI */
-    void start(boost::asio::any_io_executor executor, on_peer_type on_peer) override {
-        listener_->start(
-            std::move(executor),
-            [script = script_, on_peer = std::move(on_peer)](
-                const std::shared_ptr<GPeerI> &peer,
-                Gem::Courtier::GWirePeerId id
-            ) mutable { on_peer(std::make_shared<GLossyPeer>(peer, script), id); }
-        );
-    }
-    /** @brief Forwards */
-    void stop() override {
-        listener_->stop();
-    }
-    /** @brief Forwards */
-    void endWork() override {
-        listener_->endWork();
-    }
-    /** @brief Forwards @return The in-process listener's grace */
-    [[nodiscard]] std::chrono::milliseconds stopGrace() const override {
-        return listener_->stopGrace();
-    }
-    /** @brief Forwards @return The listener's interval */
-    [[nodiscard]] std::chrono::milliseconds keepAlive() const override {
-        return listener_->keepAlive();
-    }
-    /** @brief Forwards */
-    void announceEndWithoutStart() override {
-        listener_->announceEndWithoutStart();
-    }
-
-private:
-    std::shared_ptr<GInProcessListener> listener_; ///< The in-process listener
-    std::shared_ptr<GLossScript> script_;          ///< What happens to the returns
-};
-
 /******************************************************************************/
 /**
  * The server's shell on a lossy in-process listener, registered as the process's consumer, and one
@@ -399,7 +347,12 @@ public:
       , shell_(
             std::make_shared<Gem::Courtier::GPeerConsumerT<Genome::GGenome>>(
                 "LossyShell",
-                std::make_unique<GLossyListener>(listener_, std::move(script)),
+                std::make_unique<Gem::Courtier::Tests::GWrappingListener>(
+                    listener_,
+                    [script = std::move(script)](const std::shared_ptr<GPeerI> &peer) {
+                        return std::make_shared<GLossyPeer>(peer, script);
+                    }
+                ),
                 2,
                 BIN
             )
@@ -453,8 +406,7 @@ private:
 /******************************************************************************/
 /** @brief A directory of its own for the checkpoints of one case @param name The case */
 Fs::path checkpointDirectory(std::string const &name) {
-    return Fs::temp_directory_path() /
-           ("geneva-lost-return-" + name + "-" + std::to_string(std::random_device{}()));
+    return Gem::Common::Testing::scratchPath("geneva-lost-return-" + name);
 }
 
 /**
@@ -692,6 +644,9 @@ TEST_CASE("an EA that ends early names the parent whose error ended it", "[oa][l
     Fs::path const cp_dir = checkpointDirectory("named");
     GLossyNetwork const network(script);
     auto const ea = checkpointingEA(2, cp_dir);
+    ea->push_back(
+        populationOf(*ea).at(0)->clone()
+    ); // both parents are given: neither is drawn anew
     ea->settings().checkpoint_interval = 0;
     CHECK_NOTHROW(ea->optimize());
     CHECK(script->nLost() == 1);
@@ -782,7 +737,7 @@ TEST_CASE("a CGD whose lost return a copy repairs goes on", "[oa][lostreturn]") 
     script->lose(2);
     {
         GLossyNetwork const network(script, 2);
-        auto const cgd = std::make_shared<OA::GConjugateGradientDescent>();
+        auto const cgd = std::make_unique<OA::GConjugateGradientDescent>();
         cgd->settings().n_starting_points = 1;
         cgd->settings().max_iterations = 2;
         cgd->settings().max_stall_iterations = 0;
@@ -807,7 +762,7 @@ TEST_CASE("a CGD whose probe is given up ends early or ends the run", "[oa][lost
         auto const script = std::make_shared<GLossScript>();
         script->lose(2);
         GLossyNetwork const network(script);
-        auto const cgd = std::make_shared<OA::GConjugateGradientDescent>();
+        auto const cgd = std::make_unique<OA::GConjugateGradientDescent>();
         cgd->settings().n_starting_points = 1;
         cgd->settings().max_iterations = 2;
         cgd->settings().max_stall_iterations = 0;
@@ -909,7 +864,7 @@ TEST_CASE("a CGD halted by its time limit while it waits is no early end", "[oa]
     auto const script = std::make_shared<GLossScript>();
     script->lose(2);
     GLossyNetwork const network(script);
-    auto const cgd = std::make_shared<OA::GConjugateGradientDescent>();
+    auto const cgd = std::make_unique<OA::GConjugateGradientDescent>();
     cgd->settings().n_starting_points = 1;
     cgd->settings().max_iterations = 100;
     cgd->settings().max_stall_iterations = 0;

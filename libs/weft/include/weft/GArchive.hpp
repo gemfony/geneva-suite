@@ -37,6 +37,7 @@
 #include <bitset>
 #include <chrono>
 #include <complex>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -62,6 +63,7 @@
 // Boost headers go here
 
 // Geneva headers go here
+#include "weft/GTemplateInstance.hpp"
 #include "weft/GWeftError.hpp"
 
 namespace Gem::Weft {
@@ -226,8 +228,8 @@ inline BinaryWrapper makeBinary(void *data, std::size_t bytes) {
  *      registered hierarchy does not compile
  *    - @c makeArray / @c makeBinary (caller-managed raw ranges; the two above)
  *
- *  Deliberately NOT pre-built (add on demand -- each is a trait + a process()
- *  arm of a few lines -- rather than ship untested code no consumer exercises):
+ *  Deliberately NOT pre-built (add on demand -- each is a process() arm of a
+ *  few lines -- rather than ship untested code no consumer exercises):
  *    - @c std::wstring / @c std::u16string / @c std::u32string -- no serialized
  *      consumer; needs a fixed code-unit wire encoding first.
  *    - @c std::valarray -- semantically a @c std::vector; use that.
@@ -312,60 +314,39 @@ template <typename T>
 struct GReflectiveConstructible : std::false_type {};
 
 /******************************************************************************/
-// Type traits identifying the finite set of value shapes the codecs handle.
+// Concepts and traits identifying the finite set of value shapes the codecs handle.
 
 namespace Detail {
 
+/// Whether T is a std::bitset
 template <typename T>
-struct is_pair : std::false_type {};
-template <typename A, typename B>
-struct is_pair<std::pair<A, B>> : std::true_type {};
-
-template <typename T>
-struct is_tuple : std::false_type {};
-template <typename... Ts>
-struct is_tuple<std::tuple<Ts...>> : std::true_type {};
-
-template <typename T>
-struct is_std_array : std::false_type {};
-template <typename T, std::size_t N>
-struct is_std_array<std::array<T, N>> : std::true_type {};
+inline constexpr bool is_bitset_v = false;
+/// Whether T is a std::bitset: it is
+template <std::size_t N>
+inline constexpr bool is_bitset_v<std::bitset<N>> = true;
 
 // Key/value associative containers, including the multi-key flavours (whose
 // emplace always inserts, so duplicate keys survive a round trip).
 template <typename T>
-struct is_map : std::false_type {};
-template <typename K, typename V, typename... R>
-struct is_map<std::map<K, V, R...>> : std::true_type {};
-template <typename K, typename V, typename... R>
-struct is_map<std::multimap<K, V, R...>> : std::true_type {};
-template <typename K, typename V, typename... R>
-struct is_map<std::unordered_map<K, V, R...>> : std::true_type {};
-template <typename K, typename V, typename... R>
-struct is_map<std::unordered_multimap<K, V, R...>> : std::true_type {};
+concept MapContainer =
+    InstanceOf<T, std::map, std::multimap, std::unordered_map, std::unordered_multimap>;
 
 // Sequence and set-like containers: a size, a value_type, iterable, and
 // (for load) clearable + able to grow at the end one element at a time. std::forward_list
 // is not one: it has no size() and grows only after a position.
 template <typename T>
-struct is_sequence : std::false_type {};
-template <typename T, typename... R>
-struct is_sequence<std::vector<T, R...>> : std::true_type {};
-template <typename T, typename... R>
-struct is_sequence<std::deque<T, R...>> : std::true_type {};
-template <typename T, typename... R>
-struct is_sequence<std::list<T, R...>> : std::true_type {};
-template <typename T, typename... R>
-struct is_sequence<std::set<T, R...>> : std::true_type {};
-template <typename T, typename... R>
-struct is_sequence<std::multiset<T, R...>> : std::true_type {};
-template <typename T, typename... R>
-struct is_sequence<std::unordered_set<T, R...>> : std::true_type {};
-template <typename T, typename... R>
-struct is_sequence<std::unordered_multiset<T, R...>> : std::true_type {};
+concept SequenceContainer = InstanceOf<
+    T,
+    std::vector,
+    std::deque,
+    std::list,
+    std::set,
+    std::multiset,
+    std::unordered_set,
+    std::unordered_multiset>;
 
 // std::vector<bool> is a proxy-reference specialization: its elements are not
-// real bool lvalues, so the generic is_sequence arm of the saving archive (which
+// real bool lvalues, so the generic SequenceContainer arm of the saving archive (which
 // binds each element by reference) cannot handle it. It gets its own arm there,
 // serializing bit by bit; the loading archive's generic arm builds each element as
 // a value and serves it unchanged.
@@ -375,35 +356,8 @@ inline constexpr bool is_vector_bool_v = std::is_same_v<T, std::vector<bool>>;
 // A std::vector of numbers -- of an arithmetic element type other than bool -- is handed to the
 // codec whole, through put_array() / get_array(), so that a codec can write and read it in one step.
 template <typename T>
-struct is_number_vector : std::false_type {};
-template <typename T, typename allocator_type>
-struct is_number_vector<std::vector<T, allocator_type>>
-  : std::bool_constant<std::is_arithmetic_v<T> && not std::is_same_v<T, bool>> {};
-
-template <typename T>
-struct is_optional : std::false_type {};
-template <typename T>
-struct is_optional<std::optional<T>> : std::true_type {};
-
-template <typename T>
-struct is_variant : std::false_type {};
-template <typename... Ts>
-struct is_variant<std::variant<Ts...>> : std::true_type {};
-
-template <typename T>
-struct is_complex : std::false_type {};
-template <typename T>
-struct is_complex<std::complex<T>> : std::true_type {};
-
-template <typename T>
-struct is_bitset : std::false_type {};
-template <std::size_t N>
-struct is_bitset<std::bitset<N>> : std::true_type {};
-
-template <typename T>
-struct is_forward_list : std::false_type {};
-template <typename T, typename... R>
-struct is_forward_list<std::forward_list<T, R...>> : std::true_type {};
+concept NumberVector = InstanceOf<T, std::vector> && std::is_arithmetic_v<typename T::value_type> &&
+                       not std::same_as<typename T::value_type, bool>;
 
 /**
  * The deepest nesting of objects a loading archive follows. An archive nests as deep as the object
@@ -417,27 +371,6 @@ inline constexpr bool is_string_v = std::is_same_v<T, std::string>;
 
 template <typename T>
 inline constexpr bool is_path_v = std::is_same_v<T, std::filesystem::path>;
-
-template <typename T>
-struct is_atomic : std::false_type {};
-template <typename T>
-struct is_atomic<std::atomic<T>> : std::true_type {};
-
-// A std::chrono::duration is serialized by its raw count (its Rep). A free
-// gem_archive_serialize for a type of namespace std would not be found by ADL, so this is a
-// built-in codec arm.
-template <typename T>
-struct is_chrono_duration : std::false_type {};
-template <typename rep_type, typename period_type>
-struct is_chrono_duration<std::chrono::duration<rep_type, period_type>> : std::true_type {};
-
-// Owning smart pointers. Only the shapes Weft serializes are matched.
-template <typename T>
-struct is_smart_ptr : std::false_type {};
-template <typename T, typename D>
-struct is_smart_ptr<std::unique_ptr<T, D>> : std::true_type {};
-template <typename T>
-struct is_smart_ptr<std::shared_ptr<T>> : std::true_type {};
 
 // Whether a pointee type belongs to a registered hierarchy (names its root as
 // gemfony_common_root_t). Such a pointer is archived with the tag of the object's dynamic type
@@ -636,18 +569,20 @@ private:
         else if constexpr(Detail::is_path_v<U>) {
             d().put_string(v.string());
         }
-        else if constexpr(Detail::is_atomic<U>::value) {
+        else if constexpr(InstanceOf<U, std::atomic>) {
             typename U::value_type held = v.load();
             process(held);
         }
-        else if constexpr(Detail::is_chrono_duration<U>::value) {
+        else if constexpr(InstanceOf<U, std::chrono::duration>) {
+            // By its raw count: a free gem_archive_serialize for a type of namespace std would not be
+            // found by ADL
             typename U::rep count = v.count();
             process(count);
         }
-        else if constexpr(Detail::is_optional<U>::value) {
+        else if constexpr(InstanceOf<U, std::optional>) {
             put_present(v);
         }
-        else if constexpr(Detail::is_complex<U>::value) {
+        else if constexpr(InstanceOf<U, std::complex>) {
             typename U::value_type re = v.real();
             typename U::value_type im = v.imag();
             d().begin_object();
@@ -657,7 +592,7 @@ private:
             process(im);
             d().end_object();
         }
-        else if constexpr(Detail::is_bitset<U>::value) {
+        else if constexpr(Detail::is_bitset_v<U>) {
             std::string bits = v.to_string();
             process(bits);
         }
@@ -668,7 +603,7 @@ private:
             d().begin_object();
             d().end_object();
         }
-        else if constexpr(Detail::is_variant<U>::value) {
+        else if constexpr(InstanceOf<U, std::variant>) {
             std::size_t idx = v.index();
             d().begin_object();
             d().member("index");
@@ -677,7 +612,7 @@ private:
             std::visit([this](auto &alt) { process(alt); }, v);
             d().end_object();
         }
-        else if constexpr(Detail::is_pair<U>::value) {
+        else if constexpr(InstanceOf<U, std::pair>) {
             d().begin_object();
             d().member("first");
             process(v.first);
@@ -685,7 +620,7 @@ private:
             process(v.second);
             d().end_object();
         }
-        else if constexpr(Detail::is_tuple<U>::value) {
+        else if constexpr(InstanceOf<U, std::tuple>) {
             d().begin_seq(std::tuple_size_v<U>);
             std::apply(
                 [&](auto &...elems) { ((d().begin_elem(), process(elems), d().end_elem()), ...); },
@@ -693,7 +628,7 @@ private:
             );
             d().end_seq();
         }
-        else if constexpr(Detail::is_map<U>::value) {
+        else if constexpr(Detail::MapContainer<U>) {
             d().begin_seq(v.size());
             for(auto &kv : v) {
                 d().begin_elem();
@@ -716,12 +651,11 @@ private:
             }
             d().end_seq();
         }
-        else if constexpr(Detail::is_number_vector<U>::value) {
+        else if constexpr(Detail::NumberVector<U>) {
             d().put_array(std::span<const typename U::value_type>(v));
         }
         else if constexpr(
-            Detail::is_sequence<U>::value || Detail::is_std_array<U>::value ||
-            Detail::is_forward_list<U>::value
+            Detail::SequenceContainer<U> || is_std_array_v<U> || InstanceOf<U, std::forward_list>
         ) {
             // std::ranges::distance is size() for a sized container and the walk for forward_list
             d().begin_seq(static_cast<std::size_t>(std::ranges::distance(v)));
@@ -732,7 +666,7 @@ private:
             }
             d().end_seq();
         }
-        else if constexpr(Detail::is_smart_ptr<U>::value) {
+        else if constexpr(InstanceOf<U, std::unique_ptr, std::shared_ptr>) {
             if constexpr(Detail::HasCommonRoot<typename U::element_type>) {
                 // A pointer of a registered hierarchy: archived by gem_serialize_pointer, found
                 // by ADL in GArchivePolymorphic.hpp, which a translation unit archiving such a
@@ -942,17 +876,17 @@ private:
             d().get_string(s);
             v = std::filesystem::path{std::move(s)};
         }
-        else if constexpr(Detail::is_atomic<U>::value) {
+        else if constexpr(InstanceOf<U, std::atomic>) {
             typename U::value_type held{};
             process(held);
             v.store(held);
         }
-        else if constexpr(Detail::is_chrono_duration<U>::value) {
+        else if constexpr(InstanceOf<U, std::chrono::duration>) {
             typename U::rep count{};
             process(count);
             v = U(count);
         }
-        else if constexpr(Detail::is_optional<U>::value) {
+        else if constexpr(InstanceOf<U, std::optional>) {
             d().enter_object();
             bool present = false;
             d().member("present");
@@ -968,7 +902,7 @@ private:
             }
             d().leave_object();
         }
-        else if constexpr(Detail::is_complex<U>::value) {
+        else if constexpr(InstanceOf<U, std::complex>) {
             typename U::value_type re{};
             typename U::value_type im{};
             d().enter_object();
@@ -979,7 +913,7 @@ private:
             d().leave_object();
             v = U{re, im};
         }
-        else if constexpr(Detail::is_bitset<U>::value) {
+        else if constexpr(Detail::is_bitset_v<U>) {
             std::string bits;
             process(bits);
             // The characters come from the archive. std::bitset would fill or drop bits for a string
@@ -1007,7 +941,7 @@ private:
             d().enter_object();
             d().leave_object();
         }
-        else if constexpr(Detail::is_variant<U>::value) {
+        else if constexpr(InstanceOf<U, std::variant>) {
             d().enter_object();
             std::size_t idx = 0;
             d().member("index");
@@ -1036,7 +970,7 @@ private:
             }(std::make_index_sequence<std::variant_size_v<U>>{});
             d().leave_object();
         }
-        else if constexpr(Detail::is_forward_list<U>::value) {
+        else if constexpr(InstanceOf<U, std::forward_list>) {
             const std::size_t n = d().begin_seq();
             v.clear();
             auto it = v.before_begin();
@@ -1049,7 +983,7 @@ private:
             }
             d().end_seq();
         }
-        else if constexpr(Detail::is_pair<U>::value) {
+        else if constexpr(InstanceOf<U, std::pair>) {
             d().enter_object();
             d().member("first");
             process(const_cast<std::remove_const_t<typename U::first_type> &>(v.first));
@@ -1057,7 +991,7 @@ private:
             process(v.second);
             d().leave_object();
         }
-        else if constexpr(Detail::is_tuple<U>::value) {
+        else if constexpr(InstanceOf<U, std::tuple>) {
             require_count(d().begin_seq(), std::tuple_size_v<U>);
             std::apply(
                 [&](auto &...elems) { ((d().begin_elem(), process(elems), d().end_elem()), ...); },
@@ -1065,7 +999,7 @@ private:
             );
             d().end_seq();
         }
-        else if constexpr(Detail::is_std_array<U>::value) {
+        else if constexpr(is_std_array_v<U>) {
             require_count(d().begin_seq(), v.size());
             for(auto &e : v) {
                 d().begin_elem();
@@ -1074,7 +1008,7 @@ private:
             }
             d().end_seq();
         }
-        else if constexpr(Detail::is_map<U>::value) {
+        else if constexpr(Detail::MapContainer<U>) {
             const std::size_t n = d().begin_seq();
             v.clear();
             for(std::size_t i = 0; i < n; ++i) {
@@ -1092,10 +1026,10 @@ private:
             }
             d().end_seq();
         }
-        else if constexpr(Detail::is_number_vector<U>::value) {
+        else if constexpr(Detail::NumberVector<U>) {
             d().get_array(v);
         }
-        else if constexpr(Detail::is_sequence<U>::value) {
+        else if constexpr(Detail::SequenceContainer<U>) {
             // Serves std::vector<bool> as well: each element is built as a value, never bound to a
             // proxy reference. No reserve(n): n is read from the stream, and a forged count would
             // become a huge allocation. The container grows only by elements actually read, so a
@@ -1112,7 +1046,7 @@ private:
             }
             d().end_seq();
         }
-        else if constexpr(Detail::is_smart_ptr<U>::value) {
+        else if constexpr(InstanceOf<U, std::unique_ptr, std::shared_ptr>) {
             if constexpr(Detail::HasCommonRoot<typename U::element_type>) {
                 // A pointer of a registered hierarchy -- see GOArchiveT.
                 gem_serialize_pointer(d(), v);

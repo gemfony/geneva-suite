@@ -555,7 +555,7 @@ TEST_CASE(
             oa &Gem::Weft::makeNvp("l", cp);
             layout_json = oa.str();
         }
-        auto const back_json = std::make_shared<GGenomeLayout>();
+        auto const back_json = std::make_unique<GGenomeLayout>();
         {
             Gem::Weft::GJsonIArchive ia(layout_json);
             ia &Gem::Weft::makeNvp("l", *back_json);
@@ -3124,10 +3124,10 @@ TEST_CASE(
         auto ind = std::make_unique<GManyGroups>(N_PARS);
         ind->randomInit(ActivityMode::ALL);
         if(i % 3 == 0) {
-            ind->registerPreProcessor(std::make_shared<Gem::Tests::GMovingPreProcessor>());
+            ind->registerPreProcessor(std::make_unique<Gem::Tests::GMovingPreProcessor>());
         }
         else if(i % 3 == 1) {
-            ind->registerPostProcessor(std::make_shared<Gem::Tests::GMovingPostProcessor>());
+            ind->registerPostProcessor(std::make_unique<Gem::Tests::GMovingPostProcessor>());
         }
         before.push_back(ind->parameterValues<double>());
         items.push_back(std::move(ind));
@@ -3217,7 +3217,7 @@ TEST_CASE(
     for(std::size_t i = 0; i < N; ++i) {
         auto ind = std::make_unique<GManyGroups>(N_PARS);
         ind->randomInit(ActivityMode::ALL);
-        ind->registerPostProcessor(std::make_shared<Gem::Tests::GLocalSearchPostProcessor>());
+        ind->registerPostProcessor(std::make_unique<Gem::Tests::GLocalSearchPostProcessor>());
         before.push_back(ind->parameterValues<double>());
         items.push_back(std::move(ind));
     }
@@ -3284,11 +3284,11 @@ TEST_CASE(
     static constexpr std::size_t N_PARS = 3;
 
     const auto processed_with =
-        [](const std::shared_ptr<Gem::Common::GSerializableFunctionObjectT<GGenome>> &post) {
+        [](std::unique_ptr<Gem::Common::GSerializableFunctionObjectT<GGenome>> post) {
             auto ind = std::make_unique<GManyGroups>(N_PARS);
             ind->randomInit(ActivityMode::ALL);
             if(post) {
-                ind->registerPostProcessor(post);
+                ind->registerPostProcessor(std::move(post));
             }
             auto server = ind->clone<GGenome>();
             ind->mark_as_due_for_processing();
@@ -3307,14 +3307,14 @@ TEST_CASE(
 
     SECTION("a processor that changes nothing: the results only") {
         auto const [worker, server] =
-            processed_with(std::make_shared<Gem::Tests::GKeepingPostProcessor>());
+            processed_with(std::make_unique<Gem::Tests::GKeepingPostProcessor>());
         CHECK_FALSE(GWireProtocolT<GGenome>::buildReturn(*worker, tag, payload));
         CHECK(tag == static_cast<std::uint32_t>(WireCommand::EVALUATION));
     }
 
     SECTION("a processor that changes the layout only: the whole individual, and its layout") {
         auto const [worker, server] =
-            processed_with(std::make_shared<Gem::Tests::GRelayoutPostProcessor>());
+            processed_with(std::make_unique<Gem::Tests::GRelayoutPostProcessor>());
         REQUIRE(worker->layout()->layoutId() != server->layout()->layoutId());
         CHECK(GWireProtocolT<GGenome>::buildReturn(*worker, tag, payload));
         CHECK(tag == static_cast<std::uint32_t>(WireCommand::EVALUATED_AND_MODIFIED));
@@ -3365,7 +3365,7 @@ TEST_CASE(
         });
     }
 
-    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const pop = std::make_unique<OA::GEvolutionaryAlgorithm>();
     pop->settings().population_size = 40;
     pop->settings().n_parents = 6;
     pop->settings().max_iterations = 15;
@@ -3762,7 +3762,7 @@ namespace {
 class GProbeOAProvider final : public Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase> {
 public:
     /** @brief Hands out nothing @return nullptr */
-    std::shared_ptr<OA::GOptimizationAlgorithmBase> provide() override {
+    std::unique_ptr<OA::GOptimizationAlgorithmBase> provide() override {
         return nullptr;
     }
     /** @brief The name it gives itself @return "probe-provider" */
@@ -3782,7 +3782,7 @@ const int g_other_store = 0;
 class GUnsharedOAProvider final : public Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase> {
 public:
     /** @brief Hands out nothing @return nullptr */
-    std::shared_ptr<OA::GOptimizationAlgorithmBase> provide() override {
+    std::unique_ptr<OA::GOptimizationAlgorithmBase> provide() override {
         return nullptr;
     }
     /** @brief The name it gives itself @return "probe-unshared" */
@@ -4146,10 +4146,10 @@ TEST_CASE(
     CHECK(copy.preProcessor()); // the pre-processor is copied, not left empty
     CHECK(copy.postProcessor());
     // Deep-cloned, not aliased to the source's processors...
-    CHECK(copy.preProcessor().get() != orig.preProcessor().get());
-    CHECK(copy.postProcessor().get() != orig.postProcessor().get());
+    CHECK(copy.preProcessor() != orig.preProcessor());
+    CHECK(copy.postProcessor() != orig.postProcessor());
     // ...and the pre slot must not have been aliased to the (double-copied) post processor.
-    CHECK(copy.preProcessor().get() != copy.postProcessor().get());
+    CHECK(copy.preProcessor() != copy.postProcessor());
 }
 
 /******************************************************************************/
@@ -4276,6 +4276,37 @@ TEST_CASE(
 
 /******************************************************************************/
 
+// Individuals share their rules as clones do, or because one was told to follow another; a change made
+// through one of them reaches the others. policy() shows the rules and gives no way to change them.
+TEST_CASE("GGenome: individuals that share a problem policy follow one set of rules", "[flat]") {
+    STATIC_CHECK(
+        std::same_as<
+            decltype(std::declval<const GGenome &>().policy()),
+            std::shared_ptr<const Gem::Geneva::Genome::GProblemPolicy>>
+    );
+
+    GSphere a(3);
+    GSphere b(3);
+    CHECK(a.policy() != b.policy()); // made one by one: rules of their own
+    b.settings().steepness = 7.;
+    CHECK(a.settings().steepness != 7.);
+
+    b.sharePolicyOf(a);
+    CHECK(b.policy() == a.policy());
+    CHECK(b.settings().steepness == a.settings().steepness); // a's rules, not b's
+    CHECK(a.clone<GGenome>()->policy() == a.policy());
+
+    b.settings().steepness = 9.;
+    CHECK(a.settings().steepness == 9.);
+    a.settings().max_mode = Gem::Geneva::MaxMode::MAXIMIZE;
+    CHECK(b.settings().max_mode == Gem::Geneva::MaxMode::MAXIMIZE);
+
+    b.sharePolicyOf(b); // follows itself: nothing changes
+    CHECK(b.policy() == a.policy());
+}
+
+/******************************************************************************/
+
 // A problem policy is what the individual ranks and checks its feasibility by: an empty one is
 // refused where it is installed, with a message that says so, instead of failing at the first
 // evaluation
@@ -4385,7 +4416,7 @@ TEST_CASE(
     ind.settings() = GGenomeSettings{};
 
     // A value written into settings() directly is refused when a run starts
-    auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const ea = std::make_unique<OA::GEvolutionaryAlgorithm>();
     ea->settings().max_iterations = 1;
     for(int i = 0; i < 4; ++i) {
         ea->push_back(ind.clone());

@@ -34,8 +34,10 @@
 #include "geneva/GNamespaceAliases.hpp"
 
 // Standard header files go here
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -155,6 +157,17 @@ inline std::vector<GMetaKnob> metaKnobsOf(boost::json::object const &t) {
             knob.label(),
             " needs lower <= init <= upper"
         );
+        const auto fits_int32 = [](double v) {
+            return v == std::trunc(v) and v >= std::numeric_limits<std::int32_t>::min() and
+                   v <= std::numeric_limits<std::int32_t>::max();
+        };
+        checkThat(
+            not knob.is_integer or
+                (fits_int32(knob.lower) and fits_int32(knob.init) and fits_int32(knob.upper)),
+            "The knob ",
+            knob.label(),
+            R"( has the type "int": lower, init and upper are whole numbers of 32 bits)"
+        );
         // A log scale searches each decade alike, so it needs a positive range of real numbers
         checkThat(
             not knob.is_log or (not knob.is_integer and knob.lower > 0.),
@@ -224,7 +237,10 @@ metaKnobValues(Genome::GGenome const &g, std::vector<GMetaKnob> const &knobs) {
     std::size_t d = 0;
     for(auto const &knob : knobs) {
         double const value = knob.is_integer ? static_cast<double>(ints.at(i++)) : doubles.at(d++);
-        values.push_back(knob.is_log ? std::pow(10., value) : value);
+        // 10^log10(bound) may round to just outside the range
+        values.push_back(
+            knob.is_log ? std::clamp(std::pow(10., value), knob.lower, knob.upper) : value
+        );
     }
     return values;
 }

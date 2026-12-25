@@ -54,7 +54,7 @@ TEST_CASE("Standard PSO 2011 optimizes a 5-dim flat sphere", "[spso2011]") {
     // around the centres of gravity no longer refines. One run counts: measured over 20 runs the
     // largest result was 2.5e-23; the run takes about 0.1 s in a Debug build and stays in the
     // per-commit tests.
-    auto const pop = std::make_shared<OA::GStandardPSO2011>();
+    auto const pop = std::make_unique<OA::GStandardPSO2011>();
     pop->settings().swarm_size = 40;
     pop->settings().max_iterations = 300;
     pop->settings().max_stall_iterations =
@@ -73,7 +73,7 @@ TEST_CASE("Standard PSO 2011 optimizes a 5-dim flat sphere", "[spso2011]") {
 TEST_CASE("Standard PSO 2011 optimizes a 10-dim flat sphere", "[spso2011]") {
     // As above in ten dimensions (start f = 90, bar 1): measured over 20 runs the largest result
     // was 1.6e-35; about 0.25 s in a Debug build.
-    auto const pop = std::make_shared<OA::GStandardPSO2011>();
+    auto const pop = std::make_unique<OA::GStandardPSO2011>();
     pop->settings().swarm_size = 40;
     pop->settings().max_iterations = 600;
     pop->settings().max_stall_iterations =
@@ -98,7 +98,7 @@ TEST_CASE("Standard PSO 2011 contracts the swarm in 30 dimensions", "[spso2011]"
     // trial point sits at about the full radius (10 such runs ended
     // between f = 18 and f = 26).
     constexpr std::size_t N = 30;
-    auto const pop = std::make_shared<OA::GStandardPSO2011>();
+    auto const pop = std::make_unique<OA::GStandardPSO2011>();
     pop->settings().swarm_size = 40;
     pop->settings().max_iterations = 1000;
     pop->settings().max_stall_iterations = 0;

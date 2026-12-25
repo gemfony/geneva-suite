@@ -100,6 +100,10 @@ struct GEarlyEnd {
  * and then calls optimize(). The add and register calls therefore have no remove or unregister
  * counterpart on purpose; a run that needs another set-up builds another GOptimizer.
  *
+ * Threads: GOptimizer is not thread-safe. While optimize() runs, only the thread that called it uses the
+ * GOptimizer and its algorithms, although the individuals are evaluated in other threads. Results are read
+ * after optimize() has returned, or during the run by a monitor, which is called in that thread.
+ *
  * GOptimizer is no container of individuals. It holds individuals only for the run: the seeds
  * before it (push_back()), what one algorithm of the chain hands on to the next (the content of its
  * archive of best individuals), and the last algorithm's bests after it. The results of a run are
@@ -130,14 +134,18 @@ public:
 
     /**
      * @brief Adds a seed: an individual that stands first and unchanged in the start population
-     * of the run (registerContentCreator() says how the rest is filled). The individual is shared,
-     * not copied; a null pointer is refused. A seed that is due is evaluated in the first
+     * of the run (registerContentCreator() says how the rest is filled). GOptimizer owns it from then
+     * on; a null pointer is refused. The run works on copies, so a seed holds no result: results come
+     * from getBestGlobalIndividual(s)(). One individual for several runs: push_back(p->clone()).
+     * An algorithm with a population evaluates as many seeds as it holds, one that searches from points
+     * as many as it has points (its startIndividualsUsed()); a warning says how many of more are used.
+     * A seed that is due is evaluated in the first
      * iteration; one evaluated with process() (or process(results), with its known raw results)
      * keeps its result and is not evaluated again. One marked processed with results that have not
      * been through the evaluation policy (markAsProcessedWith()) is refused when the run starts.
      * @param seed The individual
      */
-    void push_back(std::shared_ptr<Genome::GGenome> seed);
+    void push_back(std::unique_ptr<Genome::GGenome> seed);
     /**
      * @brief @return The number of individuals GOptimizer holds: the seeds before a run, the last
      * algorithm's bests after it (none when a stop request ended the run before anything was
@@ -166,6 +174,10 @@ public:
     /**
      * @brief Allows to add an optimization algorithm to the chain. An algorithm object that carries
      * individuals is refused: the problem is given to GOptimizer (push_back(), a content creator).
+     *
+     * The object is shared: a program keeps it to read from it what only this algorithm knows (e.g.
+     * the errors of an error estimate), after optimize() has returned. While optimize() runs, only its
+     * thread uses the algorithm. One algorithm object is not used in two runs at the same time.
      */
     void addAlgorithm(const std::shared_ptr<OA::GOptimizationAlgorithmBase> &alg);
     /**
@@ -195,12 +207,12 @@ public:
     registerContentCreator(const std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> &cc_ptr);
 
     /**
-     * @brief @return The registered content-creator factory (compiled-in or loaded from a module), or an
-     *  empty pointer if none. A generic optimizer program uses it to learn whether a problem was loaded at
-     *  all.
+     * @brief @return The registered content-creator factory (compiled-in or loaded from a module), or
+     *  nullptr if none; GOptimizer keeps it, so the pointer is valid as long as GOptimizer is. A generic
+     *  optimizer program uses it to learn whether a problem was loaded at all.
      */
-    [[nodiscard]] std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> contentCreator() const {
-        return content_creator_ptr_;
+    [[nodiscard]] Gem::Common::GFactoryT<Genome::GGenome> *contentCreator() const noexcept {
+        return content_creator_ptr_.get();
     }
 
     /***************************************************************************/
@@ -217,7 +229,10 @@ public:
     void registerDefaultAlgorithm(std::string const &mn);
 
     /**
-     * @brief Allows to register a pluggable optimization monitor.
+     * @brief Allows to register a pluggable optimization monitor. The object is shared: every
+     * algorithm of the chain calls this one, in the thread of optimize(), and a program reads what it
+     * recorded after optimize() has returned. One monitor object is not used in two runs at the same
+     * time.
      */
     void registerMonitor(const std::shared_ptr<OA::GMonitorBase> &pluggable_om);
     /** @brief Allows to reset the local pluggable optimization monitors */
@@ -229,7 +244,8 @@ public:
     [[nodiscard]] bool hasMonitors() const;
 
     /**
-     * @brief Retrieves the algorithms that were registered with this class.
+     * @brief Retrieves the algorithms that were registered with this class: the objects themselves,
+     * for reading their results after optimize() has returned (see addAlgorithm()).
      */
     [[nodiscard]] std::vector<std::shared_ptr<OA::GOptimizationAlgorithmBase>>
     getRegisteredAlgorithms();
@@ -321,6 +337,8 @@ private:
      * if neither seeds nor a content creator are available.
      */
     void fillPopulationFromContentCreator();
+    /** @brief Warns of start individuals the first algorithm does not use */
+    void warnOfUnusedSeeds_() const;
     /** @brief Throws if the class of the first individual is not registered for checkpoints and the network. */
     void checkIndividualRegistered() const;
     /** @brief Throws if the first individual has no parameters: there is nothing to optimize */
@@ -364,7 +382,9 @@ private:
      * @brief The individuals of the run: the seeds before it, the hand-over between the
      * algorithms of the chain, the last algorithm's bests after it (see size())
      */
-    std::vector<std::shared_ptr<Genome::GGenome>> seeds_;
+    std::vector<std::unique_ptr<Genome::GGenome>> seeds_;
+    /// How many of them the last run left here: its bests, which nobody gave for the next run
+    std::size_t n_left_by_run_ = 0;
 
     /// transient: the algorithms of the last run's chain that ended early (earlyEnds())
     std::vector<GEarlyEnd> early_ends_;

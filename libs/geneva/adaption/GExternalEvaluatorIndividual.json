@@ -9,7 +9,7 @@
       "adaptor": { "value": "gauss" },
       "sigma": { "value": 0.025 },
       "sigma_sigma": { "value": "auto" },
-      "min_sigma": { "value": 0.001 },
+      "min_sigma": { "value": "auto" },
       "max_sigma": { "value": 1.0 },
       "adaption_probability": { "value": 1.0 },
       "adapt_adaption_probability": { "value": 0.1 },

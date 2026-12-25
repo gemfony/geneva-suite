@@ -174,10 +174,10 @@ populationOf(const Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase &a
  * @param item The individual, evaluated in this process @return true if it is
  */
 [[nodiscard]] inline bool isParent(const Geneva::Genome::GGenome &item) {
-    const auto traits =
-        std::dynamic_pointer_cast<Geneva::OptimizationAlgorithms::GParentChildPersonalityTraits>(
-            item.scratch().personalityRef()
+    auto const *const traits =
+        dynamic_cast<const Geneva::OptimizationAlgorithms::GParentChildPersonalityTraits *>(
+            item.scratch().personalityRef().get()
         );
-    return traits && traits->isParent();
+    return traits != nullptr && traits->isParent();
 }
 } /* namespace Gem::Tests */

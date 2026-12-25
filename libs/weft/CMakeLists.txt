@@ -42,6 +42,7 @@
 #     GJsonArchive.hpp                   human-readable JSON value codec (Boost.JSON)
 #     GPolymorphicRegistryT.hpp          the registry of the polymorphic types of a hierarchy
 #     GArchivePolymorphic.hpp            archiving pointers to a hierarchy, GEM_REGISTER_ARCHIVABLE
+#     GTemplateInstance.hpp              whether a type is a specialization of a class template
 #     GWeftError.hpp                     dependency-free error facility
 #   weft/src/GWeft.cpp                 the library version
 #   weft/src/GJsonArchive.cpp          a long double as hex text (no exact std::to_chars)

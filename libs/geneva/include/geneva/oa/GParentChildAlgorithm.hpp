@@ -54,6 +54,7 @@
 #include "common/GReflectiveInterfaceT.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GGenome.hpp"
+#include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 #include "geneva/oa/GParentChildPersonalityTraits.hpp"
 
@@ -64,7 +65,6 @@ class GGenome;
 namespace Gem::Geneva::OptimizationAlgorithms {
 
 // The OA-owned adaption configuration, built from the population's shared genome layout.
-class GAdaptionConfig;
 class GAdaptionRules;
 struct AdaptionRateCounts;
 
@@ -86,7 +86,7 @@ struct GParentChildSettings : GOptimizationAlgorithmSettings {
     /// The recombination method
     DuplicationScheme recombination_method = DuplicationScheme::RANDOM;
     std::size_t growth_rate = 0; ///< The number of individuals added per iteration (0: none)
-    /// The size up to which the population grows, if growth_rate is set
+    /// The size the population does not grow beyond, by whole steps, if growth_rate is set
     std::size_t max_population_size = 0;
     /**
      * The number of iterations without improvement after which the adaption state of the parents,
@@ -134,8 +134,10 @@ struct GParentChildSettings : GOptimizationAlgorithmSettings {
                     setting(
                         "max_population_size",
                         &S::max_population_size,
-                        "Specifies the maximum amount of individuals in the population\n"
-                        "if growth is enabled"
+                        "The size the population does not grow beyond, if growth_rate is set. A "
+                        "step\n"
+                        "of the growth is taken whole: the population ends at the last size that\n"
+                        "fits, and does not grow at all if the first step does not fit"
                     )
                 ),
                 setting(
@@ -230,39 +232,15 @@ public:
     /** @brief The settings of this algorithm @return The settings */
     [[nodiscard]] const GParentChildSettings &settings() const override = 0;
 
-    /** @brief Retrieve the number of parents as set by the user */
+    /**
+     * @brief Retrieve the number of parents as set by the user. The parents are the first individuals
+     * of the population: individualAs<T>(i) with i < nParents() is a parent.
+     */
     std::size_t nParents() const;
     /** @brief Calculates the current number of children from the number of parents and the size of the vector. */
     std::size_t nChildren() const;
     /** @brief Retrieves the expected number of children (population size less parents) */
     std::size_t defaultNChildren() const;
-
-    /***************************************************************************/
-    /**
-     * Retrieves a specific parent individual and casts it to the desired type. The C++20
-     * `requires std::derived_from` constraint below makes this overload visible to the compiler only when
-     * parent_type is a derivative of GGenome.
-     *
-     * @tparam parent_type The concrete individual type to cast the parent to (must derive from GGenome)
-     * @param parent_id The id of the parent that should be returned
-     * @return A converted shared_ptr to the parent
-     */
-    template <typename parent_type>
-        requires std::derived_from<parent_type, Genome::GGenome>
-    std::shared_ptr<parent_type> parentIndividual(std::size_t parent_id) {
-        Gem::Common::checkThat(
-            parent_id < this->nParents(),
-            "no parent ",
-            parent_id,
-            " among ",
-            this->nParents()
-        );
-
-        // Does error checks on the conversion internally
-        return Gem::Common::ptrConversion<Genome::GGenome, parent_type>(
-            *(population().begin() + parent_id)
-        );
-    }
 
     /**
      * @brief Hands this mu/lambda algorithm an adaption config to use; it is copied here, so a later
@@ -285,15 +263,16 @@ public:
      * @return true if one was given (it is then adopted in place of the derived default)
      */
     [[nodiscard]] bool hasAdaptionConfig() const {
-        return provided_adaption_config_ != nullptr or adaption_rules_ != nullptr;
+        return provided_adaption_config_.has_value() or adaption_rules_ != nullptr;
     }
 
     /**
      * @brief The OA-owned adaption config adopted at the start of a run, for telemetry.
-     * @return A shared_ptr to the adaption configuration currently in effect
+     * @return The adaption configuration currently in effect, or nullptr before the first run; the
+     *         algorithm owns it and may replace it when the next run starts
      */
-    std::shared_ptr<const GAdaptionConfig> adaptionConfig() const override {
-        return adaption_config_;
+    const GAdaptionConfig *adaptionConfig() const override {
+        return adaption_config_ ? &*adaption_config_ : nullptr;
     }
 
 protected:
@@ -389,14 +368,14 @@ protected:
 
     /***************************************************************************/
     /**
-     * @brief transient: the OA-owned adaption configuration in effect for this run: the
+     * @brief transient: the OA-owned adaption configuration in effect for this run:
      * a copy of the externally-provided config (validated and copied in adjustPopulation_(), so that
      * what the algorithm rewrites -- the EA's step control -- stays with it), or the derived
      * default. Run scratch: NOT serialized, NOT compared, NOT part of localMembers_(); a clone
      * re-adopts it at the start of its own run. Read-only during the parallel adaptChildren_, so it
      * is shared safely.
      */
-    std::shared_ptr<GAdaptionConfig> adaption_config_;
+    std::optional<GAdaptionConfig> adaption_config_;
 
     /**
      * @brief transient: an optionally externally-supplied adaption configuration (set via
@@ -405,7 +384,7 @@ protected:
      * of the layout-derived default.
      * Transient run scratch: NOT serialized, NOT compared, NOT part of localMembers_().
      */
-    std::shared_ptr<const GAdaptionConfig> provided_adaption_config_;
+    std::optional<GAdaptionConfig> provided_adaption_config_;
     /**
      * @brief transient: the rules of an adaption file (setAdaptionRules()), resolved for the
      * population's genome at the start of a run. NOT serialized, NOT compared.
@@ -422,10 +401,13 @@ protected:
     /**
      * @brief The default repair, for an algorithm of parents and children: a filled slot is no trial of
      * its own, so its individual carries no parent id, and the measurement of the children's
-     * success leaves it out as it does a child made by cross-over. A parent whose evaluation
-     * reported an error (the first iteration evaluates the parents) is not replaced: nothing is
-     * repaired, and the algorithm ends early. One that did not come back in time is, since its
-     * result may still come as a late return, and so is any at a halt.
+     * success leaves it out as it does a child made by cross-over. The first iteration evaluates the
+     * parents too. A start individual the algorithm was given (by the user, or by the algorithm before
+     * it in a chain) is not replaced when its evaluation reports an error: nothing is repaired, and
+     * the algorithm ends early. A parent the algorithm filled in at random is drawn anew while
+     * further rounds follow, and takes a copy of an evaluated individual, as any other slot, when none
+     * does. A parent that did not come back in time takes a copy, since its result may still come as
+     * a late return, and so does any at a halt.
      */
     void repairSlots_(
         std::span<std::unique_ptr<Genome::GGenome>> items,
@@ -433,9 +415,27 @@ protected:
         bool more_rounds
     ) override;
 
+    /**
+     * @brief Whether a position holds a parent that the algorithm filled in at random at the start of
+     * the run, and which the first iteration, still running, evaluates
+     * @param position A position in the population @return true if it does
+     */
+    [[nodiscard]] bool isRandomStartParent_(std::size_t position) const;
+
 private:
     /***************************************************************************/
     // Virtual or overridden private functions
+
+    /** @brief As many as the population holds @return They, and the key of its size */
+    [[nodiscard]] GStartIndividualsUsed startIndividualsUsed_() const override {
+        return {.n = this->configuredPopulationSize(), .setting = "population.size"};
+    }
+    /**
+     * @brief The first child that is made from the parents: the one behind the parents, in the first
+     * iteration the one behind the individuals given, which are evaluated as they are
+     * @return Its position (the size of the population if there is none)
+     */
+    [[nodiscard]] std::size_t firstMadeChild_() const;
 
     /** @brief Emits a name for this class / object */
     std::string name_() const override;

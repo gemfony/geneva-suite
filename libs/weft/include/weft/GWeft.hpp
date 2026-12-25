@@ -70,6 +70,7 @@
 #include "weft/GByteOrder.hpp"
 #include "weft/GJsonArchive.hpp"
 #include "weft/GPolymorphicRegistryT.hpp"
+#include "weft/GTemplateInstance.hpp"
 #include "weft/GWeftError.hpp"
 
 namespace Gem::Weft {

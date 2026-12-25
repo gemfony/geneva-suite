@@ -42,6 +42,7 @@
 #include <string>
 #include <vector>
 
+#include "common/GCommonHelperFunctions.hpp"
 #include "common/GJsonIO.hpp"
 #include "common/GSettings.hpp"
 #include "common/testing/GStandardTests.hpp"
@@ -128,8 +129,7 @@ TEST_CASE(
     // The pair keeps its group key in the file
     std::filesystem::remove(path);
     (void)Gem::Common::readSettings<Individuals::GDelayIndividual::Config>(path);
-    std::ifstream in(path);
-    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    const std::string text = Gem::Common::loadTextDataFromFile(path);
     CHECK(text.contains("\"throw_behaviour\""));
 }
 

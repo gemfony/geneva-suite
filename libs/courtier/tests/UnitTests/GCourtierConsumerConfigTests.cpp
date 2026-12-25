@@ -59,7 +59,6 @@
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
-#include <iterator>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -71,9 +70,11 @@
 #include <type_traits>
 #include <vector>
 
+#include "common/GCommonHelperFunctions.hpp"
 #include "common/GExceptions.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
 #include "common/testing/GStandardTests.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/GConsumerSpec.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/GProcessingContainerT.hpp"
@@ -336,27 +337,11 @@ static_assert(not Gem::Courtier::ConsumerConfig<int>);
 // group size and the two poll pauses, are read from a file that is written with their defaults if
 // it is absent; a file that cannot be parsed is refused, never replaced by the defaults.
 
-namespace {
-
-/**
- * @brief A directory of its own for one test, empty, below the system's temporary directory
- * @param name The test's part of the directory's name @return The directory
- */
-std::filesystem::path scratchDirectory(const std::string &name) {
-    const auto dir = Gem::Common::Testing::processScratchPath("gem_cascade_config_" + name);
-    std::error_code ignored;
-    std::filesystem::remove_all(dir, ignored);
-    std::filesystem::create_directories(dir);
-    return dir;
-}
-
-} // anonymous namespace
-
 TEST_CASE(
     "the configuration of the MPI cascade is read from its file",
     "[courtier][config][cascade]"
 ) {
-    const auto dir = scratchDirectory("load");
+    const auto dir = Gem::Common::Testing::scratchDirectory("gem_cascade_config_load");
 
     SECTION("an absent file is written with the default group size") {
         const auto file = dir / "config" / "GMPICascade.json";
@@ -365,11 +350,7 @@ TEST_CASE(
         CHECK(config.group_size == Gem::Courtier::MPI_CASCADE_DEFAULT_GROUP_SIZE);
         CHECK(config.group_size == 4);
         REQUIRE(std::filesystem::exists(file));
-        std::string text;
-        {
-            std::ifstream in(file);
-            text.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-        }
+        const std::string text = Gem::Common::loadTextDataFromFile(file);
         CHECK(text.contains("\"sub_client_group_size\""));
         CHECK(text.contains("\"sub_client_poll_pause_min_us\""));
         CHECK(text.contains("\"sub_client_poll_pause_max_us\""));

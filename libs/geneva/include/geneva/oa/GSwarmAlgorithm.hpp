@@ -390,11 +390,11 @@ protected:
     std::vector<std::size_t> n_neighborhood_members_cnt_ =
         std::vector<std::size_t>(DEFAULT_N_NEIGHBORHOODS, 0);
 
-    std::shared_ptr<Genome::GGenome> global_best_ptr_; ///< The globally best individual
+    std::unique_ptr<Genome::GGenome> global_best_ptr_; ///< The globally best individual
 
     /// The collection of best individuals from each neighborhood
-    std::vector<std::shared_ptr<Genome::GGenome>> neighborhood_bests_cnt_ =
-        std::vector<std::shared_ptr<Genome::GGenome>>(DEFAULT_N_NEIGHBORHOODS);
+    std::vector<std::unique_ptr<Genome::GGenome>> neighborhood_bests_cnt_ =
+        std::vector<std::unique_ptr<Genome::GGenome>>(DEFAULT_N_NEIGHBORHOODS);
     // (Per-particle velocities live on each individual's OA scratch as a POD double block --
     //  key AUX_KEY_SWARM_VELOCITY in GSwarmAlgorithm.cpp -- not in a parallel vector here.)
 
@@ -433,17 +433,23 @@ private:
     ) const;
 
     /**
-     * @brief The evaluations of the next iteration: the whole swarm, each iteration (exact)
-     * @return The population size
+     * @brief The evaluations of the next iteration (exact)
+     * @return The size of the swarm, in the first iteration without the start individuals that arrived
+     * evaluated
      */
-    [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override {
-        return static_cast<std::uint64_t>(this->size());
-    }
+    [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override;
 
     /** @brief Resizes the population to the desired level and does some error checks */
     void adjustPopulation_() override;
     /** @brief The nominal size of the population: neighborhoods times their members @return It */
     [[nodiscard]] std::size_t configuredPopulationSize_() const override;
+    /** @brief The start individuals a new run uses @return Their number and the key that sets it */
+    [[nodiscard]] GStartIndividualsUsed startIndividualsUsed_() const override {
+        return {
+            .n = this->configuredPopulationSize(),
+            .setting = "neighborhoods.count and neighborhoods.members"
+        };
+    }
 
     /***************************************************************************/
 

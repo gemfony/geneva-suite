@@ -46,31 +46,31 @@
 #include <format>
 #include <fstream>
 #include <iostream>
-#include <iterator>
 #include <memory>
 #include <mutex>
 #include <span>
-#include <sstream>
 #include <stdexcept>
-#include <streambuf>
 #include <string>
 #include <string_view>
 #include <thread>
 #include <vector>
 
 #include "common/GCommonEnums.hpp"
+#include "common/GCommonHelperFunctions.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GFatalReport.hpp"
 #include "common/GLogger.hpp"
 #include "common/concurrency/GThreadPool.hpp"
 #include "common/testing/GCapturedLog.hpp"
+#include "common/testing/GCapturedStream.hpp"
 #include "common/testing/GScratchDirectory.hpp"
 #include "common/testing/GStandardTests.hpp"
 
 #include "common/testing/GChildProcess.hpp"
 
 using namespace Gem::Common;
+using Gem::Common::Testing::GCapturedStream;
 using Gem::Common::Testing::GScratchDirectory;
 
 namespace {
@@ -96,12 +96,6 @@ private:
     std::shared_ptr<Gem::Common::Testing::GCapturedLog> target_ =
         std::make_shared<Gem::Common::Testing::GCapturedLog>();
 };
-
-/** @brief The content of a file; empty if there is none */
-std::string contentOf(std::filesystem::path const &file) {
-    std::ifstream in(file);
-    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-}
 
 /** @brief How often @p what occurs in @p text */
 std::size_t occurrences(std::string_view text, std::string_view what) {
@@ -129,19 +123,21 @@ TEST_CASE(
     GScratchDirectory const directory("gem_error_report_caught");
     GCapturedReport const log;
 
-    std::ostringstream const err;
-    std::streambuf *const old_err = std::cerr.rdbuf(err.rdbuf());
+    std::string err;
     bool handled = false;
-    try {
-        throw GException(GErrorStreamer() << "a caught and handled error" << '\n');
+    {
+        GCapturedStream const captured(std::cerr);
+        try {
+            throw GException(GErrorStreamer() << "a caught and handled error" << '\n');
+        }
+        catch(GException const &e) {
+            handled = std::string(e.what()).contains("a caught and handled error");
+        }
+        err = captured.text();
     }
-    catch(GException const &e) {
-        handled = std::string(e.what()).contains("a caught and handled error");
-    }
-    std::cerr.rdbuf(old_err);
 
     CHECK(handled);
-    CHECK(err.str().empty());
+    CHECK(err.empty());
     CHECK_FALSE(std::filesystem::exists(EXCEPTION_LOG));
     CHECK(log.messages().empty());
 }
@@ -190,11 +186,11 @@ TEST_CASE(
     REQUIRE(WIFEXITED(status));
     CHECK(WEXITSTATUS(status) == EXIT_FAILURE);
 
-    const std::string err = contentOf("stderr.txt");
+    const std::string err = loadTextDataFromFile("stderr.txt");
     CHECK(occurrences(err, "the inner cause") == 1);
     CHECK(occurrences(err, "the outer context") == 1);
 
-    const std::string recorded = contentOf(std::filesystem::path(EXCEPTION_LOG));
+    const std::string recorded = loadTextDataFromFile(EXCEPTION_LOG);
     CHECK(occurrences(recorded, "the inner cause") == 1);
     CHECK(occurrences(recorded, "the outer context") == 1);
 }
@@ -212,7 +208,7 @@ TEST_CASE(
     REQUIRE(messages.size() == 1);
     CHECK(messages.front().contains("a task ended"));
     CHECK(messages.front().contains("ERROR"));
-    CHECK(occurrences(contentOf(std::filesystem::path(EXCEPTION_LOG)), "a task ended") == 1);
+    CHECK(occurrences(loadTextDataFromFile(EXCEPTION_LOG), "a task ended") == 1);
 }
 
 TEST_CASE(
@@ -235,7 +231,7 @@ TEST_CASE(
     const auto messages = log.messages();
     REQUIRE(messages.size() == 1);
     CHECK(messages.front().contains("item two failed"));
-    CHECK(occurrences(contentOf(std::filesystem::path(EXCEPTION_LOG)), "item two failed") == 1);
+    CHECK(occurrences(loadTextDataFromFile(EXCEPTION_LOG), "item two failed") == 1);
 }
 
 TEST_CASE(
@@ -247,7 +243,7 @@ TEST_CASE(
     recordError("the place of the handler", "the first cause");
     recordError("", "the second cause");
 
-    const std::string recorded = contentOf(std::filesystem::path(EXCEPTION_LOG));
+    const std::string recorded = loadTextDataFromFile(EXCEPTION_LOG);
     CHECK(occurrences(recorded, "the place of the handler") == 1);
     CHECK(occurrences(recorded, "the first cause") == 1);
     CHECK(occurrences(recorded, "the second cause") == 1);
@@ -262,13 +258,15 @@ TEST_CASE(
     // A directory of that name: the file cannot be opened for appending
     std::filesystem::create_directory(std::filesystem::path(EXCEPTION_LOG));
 
-    std::ostringstream const captured;
-    std::streambuf *const old_buffer = std::cerr.rdbuf(captured.rdbuf());
-    CHECK_NOTHROW(recordError("the place", "a cause with nowhere to go"));
-    std::cerr.rdbuf(old_buffer);
+    std::string err;
+    {
+        GCapturedStream const captured(std::cerr);
+        CHECK_NOTHROW(recordError("the place", "a cause with nowhere to go"));
+        err = captured.text();
+    }
 
-    CHECK(captured.str().contains("could not open"));
-    CHECK(occurrences(captured.str(), "a cause with nowhere to go") == 1);
+    CHECK(err.contains("could not open"));
+    CHECK(occurrences(err, "a cause with nowhere to go") == 1);
 }
 
 TEST_CASE(
@@ -293,8 +291,8 @@ TEST_CASE(
     REQUIRE(WIFSIGNALED(status));
     CHECK(WTERMSIG(status) == SIGABRT);
 
-    CHECK(occurrences(contentOf("GEM-TERMINATION.log"), "the reason to terminate") == 1);
-    CHECK(occurrences(contentOf("stderr.txt"), "the reason to terminate") == 1);
+    CHECK(occurrences(loadTextDataFromFile("GEM-TERMINATION.log"), "the reason to terminate") == 1);
+    CHECK(occurrences(loadTextDataFromFile("stderr.txt"), "the reason to terminate") == 1);
     CHECK_FALSE(std::filesystem::exists(EXCEPTION_LOG));
 }
 
@@ -322,8 +320,8 @@ TEST_CASE(
     // The error comes first, once. What the terminate handler prints after it is the standard
     // library's (libstdc++: "terminate called without an active exception"), and whether it reaches
     // the file depends on whether stderr is flushed before the abort, which differs between builds.
-    CHECK(contentOf("stderr.txt").starts_with("the last words\n"));
-    CHECK(occurrences(contentOf("stderr.txt"), "the last words") == 1);
+    CHECK(loadTextDataFromFile("stderr.txt").starts_with("the last words\n"));
+    CHECK(occurrences(loadTextDataFromFile("stderr.txt"), "the last words") == 1);
 }
 
 namespace {
@@ -366,10 +364,10 @@ TEST_CASE(
     REQUIRE(WIFEXITED(status));
     CHECK(WEXITSTATUS(status) == 3);
 
-    const std::string targets = contentOf("targets.txt");
+    const std::string targets = loadTextDataFromFile("targets.txt");
     CHECK(targets.contains("EXIT: the reason to leave\n"));
-    CHECK(occurrences(contentOf("stderr.txt"), "the reason to leave") == 1);
-    CHECK(contentOf("atexit.txt") == "ran");
+    CHECK(occurrences(loadTextDataFromFile("stderr.txt"), "the reason to leave") == 1);
+    CHECK(loadTextDataFromFile("atexit.txt") == "ran");
     CHECK_FALSE(std::filesystem::exists(EXCEPTION_LOG));
 }
 
@@ -392,8 +390,8 @@ TEST_CASE(
     });
     REQUIRE(WIFEXITED(status));
     CHECK(WEXITSTATUS(status) == 5);
-    CHECK(contentOf("stderr.txt") == "goodbye\n");
-    CHECK(contentOf("atexit.txt") == "ran");
+    CHECK(loadTextDataFromFile("stderr.txt") == "goodbye\n");
+    CHECK(loadTextDataFromFile("atexit.txt") == "ran");
 }
 
 TEST_CASE(

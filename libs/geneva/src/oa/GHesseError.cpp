@@ -38,7 +38,9 @@
 #include <numbers>
 #include <numeric>
 #include <optional>
+#include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -51,7 +53,7 @@ namespace {
 
 using Matrix = std::vector<std::vector<double>>;
 
-/// The eigenvalues of a Hessian below this fraction of the largest count as zero (a flat direction)
+/// The eigenvalues of a Hessian below this fraction count as zero, a flat direction (judgeHessian())
 constexpr double FLAT_FRACTION = 1e-8;
 /// A profile is re-minimised until its predicted further decrease is below this fraction of UP
 constexpr double PROFILE_TOLERANCE = 1e-7;
@@ -71,6 +73,18 @@ constexpr std::size_t MAX_EXPANSIONS = 25;
 constexpr double EXPANSION = 1.6;
 /// The bisections of a MINOS bound at most
 constexpr std::size_t MAX_BISECTIONS = 60;
+
+/// What the objective is taken to be at a point where it has no valid value
+constexpr double NO_VALUE = std::numeric_limits<double>::max();
+
+/**
+ * @brief Whether a value of the objective is one: the worst case, an infinity and NaN say that the
+ * objective has no value at the point (an invalid candidate), and no difference is formed with them
+ * @param f The value @return Whether it is a value
+ */
+bool isValue(double f) {
+    return std::abs(f) < NO_VALUE; // false for NaN
+}
 
 /**
  * @brief Returns x with x[idx] += delta (a single-coordinate perturbation).
@@ -165,6 +179,23 @@ struct Stencil {
     int sign = 0;  ///< 0: central; else the side of a one-sided difference
     double h = 0.; ///< The step
 };
+
+/**
+ * @brief The two probes of a parameter's second difference: x + h and x - h, or for a one-sided one x + h
+ * and x + 2h towards its side. A far probe at the end of the range is that end: h is half the way to it,
+ * and x + 2h may round to the number behind it
+ * @param r The ranges @param j The parameter @param x The point @param st The stencil
+ * @return The probes, in this order
+ */
+std::array<std::vector<double>, 2>
+probesOf(Ranges const &r, std::size_t j, std::vector<double> const &x, Stencil const &st) {
+    if(st.sign == 0) {
+        return {perturb1(x, j, st.h), perturb1(x, j, -st.h)};
+    }
+    std::vector<double> far = x;
+    far[j] = r.clamp(j, x[j] + (2. * st.sign * st.h));
+    return {perturb1(x, j, st.sign * st.h), std::move(far)};
+}
 
 /**
  * @brief The stencil of parameter j at x for a wished step: central if x +- h lies in the range, else
@@ -283,15 +314,20 @@ EigenSystem eigenSystem(Matrix m) {
     for(std::size_t sweep = 0; sweep < 100; ++sweep) {
         double off = 0.;
         double total = 0.;
+        // Each entry is small beside its own two diagonal entries too: beside a very large curvature
+        // the rotations of the small ones would otherwise not be made
+        bool small = true;
         for(std::size_t i = 0; i < n; ++i) {
             for(std::size_t j = 0; j < n; ++j) {
                 total += m[i][j] * m[i][j];
                 if(i != j) {
                     off += m[i][j] * m[i][j];
+                    small = small && std::abs(m[i][j]) <= 1e-15 * std::sqrt(std::abs(m[i][i])) *
+                                                              std::sqrt(std::abs(m[j][j]));
                 }
             }
         }
-        if(off <= 1e-30 * total) {
+        if(off <= 1e-30 * total && small) {
             break;
         }
         for(std::size_t p = 0; p < n; ++p) {
@@ -380,7 +416,8 @@ ProfileContext profileContext(
 /**
  * @brief The inverse of a matrix restricted to some rows and columns
  * @param m The matrix @param keep The rows and columns kept
- * @return The inverse (a positive definite matrix has positive definite principal sub-matrices)
+ * @return The inverse (a positive definite matrix has positive definite principal sub-matrices), empty
+ * if its numbers are too small to invert
  */
 Matrix restrictedInverse(Matrix const &m, std::vector<std::size_t> const &keep) {
     Matrix sub(keep.size(), std::vector<double>(keep.size(), 0.));
@@ -421,6 +458,12 @@ public:
         }
         h_free_inv_ = restrictedInverse(context.hessian, free_);
         const Matrix v_held_inv = restrictedInverse(context.covariance, held_);
+        // Without a free parameter the profile is the objective itself and needs neither
+        invertible_ = free_.empty() or
+                      (h_free_inv_.size() == free_.size() and v_held_inv.size() == held_.size());
+        if(not invertible_) {
+            return;
+        }
         regression_.assign(free_.size(), std::vector<double>(held_.size(), 0.));
         for(std::size_t a = 0; a < free_.size(); ++a) {
             for(std::size_t b = 0; b < held_.size(); ++b) {
@@ -437,6 +480,9 @@ public:
      * others, or nothing if it was not found
      */
     std::optional<double> operator()(std::vector<double> const &t) {
+        if(not invertible_) {
+            return std::nullopt; // no step to the minimum can be computed
+        }
         std::vector<double> x = last_;
         for(std::size_t a = 0; a < free_.size(); ++a) {
             double shift = 0.;
@@ -476,6 +522,9 @@ private:
      */
     std::optional<bool> newtonStep_(std::vector<double> &x, double &f) const {
         const std::vector<double> g = gradient_(x, f);
+        if(not std::ranges::all_of(g, [](double v) { return std::isfinite(v); })) {
+            return std::nullopt; // a probe without a value
+        }
         std::vector<double> d(free_.size(), 0.);
         double g_dot_d = 0.;
         for(std::size_t a = 0; a < free_.size(); ++a) {
@@ -551,7 +600,54 @@ private:
     Matrix h_free_inv_;             ///< The inverse of the Hessian over them
     Matrix regression_;             ///< V_fh V_hh^-1: how the free ones follow the held ones
     std::vector<double> last_;      ///< The last point found
+    bool invertible_ = true;        ///< Whether the inverses the profile needs could be computed
 };
+
+/**
+ * @brief The end of profileCrossing(): bisects the bracket of a crossing
+ * @param profile The profile as a function of t @param x0 Where the line starts @param sigma The first
+ * step @param target The level @param a A point below the level @param b A point at or beyond it
+ * @param g_b The profile at b
+ * @return CROSSED and the distance from x0; NOT_BRACKETED if the objective has no value at the upper end
+ * of the bracket (what is no value counts as beyond the level, so that a crossing before it is found)
+ */
+template <typename profile_type>
+std::pair<MinosStatus, double> bisectCrossing(
+    const profile_type &profile,
+    double x0,
+    double sigma,
+    double target,
+    double a,
+    double b,
+    double g_b
+) {
+    // Beside a large x0 a small error needs its own scale; finer than the digits of x0 nothing is found
+    const double accuracy = std::max(
+        std::min(1e-10 * (std::abs(x0) + sigma), 1e-6 * sigma),
+        4. * std::numeric_limits<double>::epsilon() * std::abs(x0)
+    );
+    for(std::size_t it = 0; it < MAX_BISECTIONS; ++it) {
+        const double mid = std::midpoint(a, b);
+        const std::optional<double> gm = profile(mid);
+        if(not gm) {
+            return {MinosStatus::NOT_CONVERGED, 0.};
+        }
+        if(*gm >= target) {
+            b = mid;
+            g_b = *gm;
+        }
+        else {
+            a = mid;
+        }
+        if(std::abs(b - a) <= accuracy) {
+            break;
+        }
+    }
+    if(not isValue(g_b)) {
+        return {MinosStatus::NOT_BRACKETED, 0.};
+    }
+    return {MinosStatus::CROSSED, std::abs(std::midpoint(a, b) - x0)};
+}
 
 /**
  * @brief The crossing of a profile with a level along a line, t from x0 towards limit: bracketed
@@ -579,7 +675,7 @@ profileCrossing(const profile_type &profile, double x0, double sigma, double lim
             return {MinosStatus::NOT_CONVERGED, 0.};
         }
         if(*gb >= target) {
-            break;
+            return bisectCrossing(profile, x0, sigma, target, a, b, *gb);
         }
         if(b == limit) {
             return {MinosStatus::AT_LIMIT, std::abs(limit - x0)};
@@ -593,24 +689,12 @@ profileCrossing(const profile_type &profile, double x0, double sigma, double lim
             b = limit;
         }
     }
-    for(std::size_t it = 0; it < MAX_BISECTIONS; ++it) {
-        const double mid = std::midpoint(a, b);
-        const std::optional<double> gm = profile(mid);
-        if(not gm) {
-            return {MinosStatus::NOT_CONVERGED, 0.};
-        }
-        (*gm >= target ? b : a) = mid;
-        if(std::abs(b - a) <= 1e-10 * (std::abs(x0) + sigma)) {
-            break;
-        }
-    }
-    return {MinosStatus::CROSSED, std::abs(std::midpoint(a, b) - x0)};
 }
 
 /**
  * @brief The objective as the phases see it: every point is checked to lie in the ranges, counted, and
  * compared with the best value so far, so that the best point evaluated shows whether the point of the
- * estimate is the minimum
+ * estimate is the minimum. What is no value (isValue()) is handed on as NO_VALUE
  * @param eval_fn The objective @param result The result, whose count and best point are updated
  * @param ranges The ranges (they outlive the returned function, as does the result)
  * @return The tracked objective
@@ -632,6 +716,9 @@ GHesseError::eval_fn_t trackedObjective(
         }
         std::vector<double> values = eval_fn(points);
         result.n_evaluations += points.size();
+        for(double &value : values) {
+            value = isValue(value) ? value : NO_VALUE;
+        }
         for(std::size_t k = 0; k < values.size() && k < points.size(); ++k) {
             if(values[k] < result.better_value) {
                 result.better_value = values[k];
@@ -640,6 +727,160 @@ GHesseError::eval_fn_t trackedObjective(
         }
         return values;
     };
+}
+
+/**
+ * @brief What the rounding of the objective may move the sum of a few of its values by
+ * @param f_min The value at the point @param f The other values of the sum
+ * @return The rounding: ROUNDING_FACTOR machine epsilons of the largest of them
+ */
+double roundingOf(double f_min, std::span<const double> f) {
+    double largest = std::abs(f_min);
+    for(const double value : f) {
+        largest = std::max(largest, std::abs(value));
+    }
+    return GHesseError::ROUNDING_FACTOR * std::numeric_limits<double>::epsilon() * largest;
+}
+
+/** @brief The measurement of one diagonal curvature while its step is adapted */
+struct StepState {
+    double step = 0.;          ///< The step of the next measurement
+    double curvature = 0.;     ///< The last second difference above the rounding (0: none)
+    Stencil measured_with;     ///< The side and the step of that measurement (step 0: none)
+    bool met_no_value = false; ///< Whether the objective had no value at a probe of some step
+    bool settled = false;      ///< Whether no further measurement is made
+};
+
+/**
+ * @brief Takes a second difference and decides whether it stands, or with which step the next one is
+ * made (GHesseError::computeDiagonalHessian()). A difference within the rounding is no measurement;
+ * the last measurement stands where no better one follows.
+ * @param s The state @param st How the difference was taken
+ * @param curvature The second difference; nothing if the objective has no value at a probe
+ * @param target The rise of the objective aimed at @param rounding The rounding of the objective
+ */
+void adaptStep(
+    StepState &s,
+    Stencil const &st,
+    std::optional<double> curvature,
+    double target,
+    double rounding
+) {
+    const double h = st.h;
+    if(not curvature) {
+        s.met_no_value = true;
+        s.settled = s.measured_with.h > 0.; // what was measured stands
+        s.step = h / 10.;
+        return;
+    }
+    const double rise = 0.5 * *curvature * h * h;
+    if(std::abs(rise) <= rounding) {
+        // A larger step, below one that met no value
+        s.step = h * (s.met_no_value ? std::sqrt(10.) : 10.);
+        return;
+    }
+    s.curvature = *curvature;
+    s.measured_with = st;
+    s.settled = s.curvature < 0. || (rise >= target / 4. && rise <= 4. * target);
+    if(not s.settled) {
+        s.step = h * std::clamp(std::sqrt(target / rise), 0.1, 10.);
+    }
+}
+
+/**
+ * @brief The steps of a pair of parameters whose mixed second difference is taken: central if neither
+ * was measured one-sided, else towards the sides
+ */
+struct MixedStencil {
+    std::size_t i = 0;    ///< The first parameter
+    std::size_t j = 0;    ///< The second parameter
+    bool central = false; ///< Whether the difference is central
+    double di = 0.;       ///< The step of the first one, with its sign
+    double dj = 0.;       ///< The step of the second one, with its sign
+
+    /** @brief Appends the four points of the difference around x @param x The point @param to The points */
+    void appendPoints(std::vector<double> const &x, std::vector<std::vector<double>> &to) const {
+        to.push_back(perturb2(x, i, di, j, dj));
+        if(central) {
+            to.push_back(perturb2(x, i, di, j, -dj));
+            to.push_back(perturb2(x, i, -di, j, dj));
+            to.push_back(perturb2(x, i, -di, j, -dj));
+        }
+        else {
+            to.push_back(perturb1(x, i, di));
+            to.push_back(perturb1(x, j, dj));
+            to.push_back(x);
+        }
+    }
+
+    /**
+     * @brief The mixed curvature from the values at the four points
+     * @param f The values @param f_min The value at x
+     * @return The curvature; nothing if the objective has no value at one of the points
+     */
+    [[nodiscard]] std::optional<double> curvature(std::span<const double> f, double f_min) const {
+        const double v = central ? (f[0] - f[1] - f[2] + f[3]) / (4. * di * dj)
+                                 : (f[0] - f[1] - f[2] + f_min) / (di * dj);
+        if(not std::ranges::all_of(f, isValue) || not std::isfinite(v)) {
+            return std::nullopt;
+        }
+        return v;
+    }
+
+    /**
+     * @brief Whether a mixed curvature would show in the values: whether the rise at a corner that the
+     * curvatures of the two parameters allow it at most, sqrt(H_ii H_jj) |di dj| in a positive definite
+     * Hessian, lies above the rounding. At the steps of the diagonal it does, being twice the geometric
+     * mean of their two rises; it no longer may at smaller ones. This is the limit of the diagonal, no
+     * other one: the rounding of the mixed curvature, rounding / (4 di dj) (one-sided / (di dj)), is then
+     * at most a quarter of sqrt(H_ii H_jj) (one-sided the whole of it), and that rounding is itself an
+     * ample limit (ROUNDING_FACTOR). Whether the difference itself lies above the rounding does not
+     * matter: that of independent parameters is 0.
+     * @param hi The curvature of the first parameter @param hj Of the second one
+     * @param rounding The rounding of the objective
+     * @return Whether it shows (always for a parameter without a positive curvature: there is no
+     * covariance whatever the difference is)
+     */
+    [[nodiscard]] bool shows(double hi, double hj, double rounding) const {
+        return hi <= 0. || hj <= 0. ||
+               std::sqrt(hi) * std::abs(di) * std::sqrt(hj) * std::abs(dj) > rounding;
+    }
+};
+
+/**
+ * @brief Names the parameters without curvature, for result.problem
+ * @param curvatures The diagonal curvatures
+ * @return "; no curvature along the parameter(s) 0, 2", or nothing if every one has some
+ */
+std::string flatParameters(std::vector<double> const &curvatures) {
+    std::string names;
+    for(std::size_t j = 0; j < curvatures.size(); ++j) {
+        if(curvatures[j] == 0.) {
+            names += (names.empty() ? "" : ", ") + std::to_string(j);
+        }
+    }
+    return names.empty() ? names : "; no curvature along the parameter(s) " + names;
+}
+
+/** @brief The diagonal of a square matrix @param m The matrix @return Its diagonal */
+std::vector<double> diagonalOf(Matrix const &m) {
+    std::vector<double> d(m.size());
+    for(std::size_t j = 0; j < m.size(); ++j) {
+        d[j] = m[j][j];
+    }
+    return d;
+}
+
+/**
+ * @brief Names the parameters without curvature in result.problem where only the diagonal was computed
+ * and nothing else says that they have no error
+ * @param result The estimate @param curvatures The diagonal curvatures
+ */
+void reportFlatParameters(GHesseErrorResult &result, std::vector<double> const &curvatures) {
+    const std::string flat = flatParameters(curvatures);
+    if(result.valid && result.problem.empty() && not flat.empty()) {
+        result.problem = "the objective does not determine every parameter" + flat;
+    }
 }
 
 /**
@@ -670,40 +911,79 @@ void fillParameterFixedErrors(
     result.condition_number = (min_curv > 0.) ? (max_curv / min_curv) : 0.;
     result.condition_from_eigenvalues = false;
     if(not any_positive) {
-        result.problem = "no parameter has a positive curvature";
+        result.problem = "no parameter has a positive curvature" + flatParameters(hessian_diag);
     }
 }
 
 /**
- * @brief Judges a full Hessian by its eigenvalues: a negative one beyond FLAT_FRACTION of the largest
- * is a saddle, one within it a flat direction (result.problem says which, the condition number is 0);
- * otherwise the condition number is the ratio of the largest to the smallest eigenvalue
+ * @brief The Hessian scaled to a unit diagonal, H_ij / sqrt(H_ii H_jj): what is left is the correlation of
+ * the parameters, without their units or how well each is determined
+ * @param hessian The Hessian @return The scaled matrix; nothing if a diagonal entry is not positive (the
+ * Hessian is not positive definite then)
+ */
+std::optional<Matrix> scaledToUnitDiagonal(Matrix const &hessian) {
+    const std::size_t n = hessian.size();
+    std::vector<double> root(n, 0.);
+    for(std::size_t i = 0; i < n; ++i) {
+        if(not(hessian[i][i] > 0.)) {
+            return std::nullopt;
+        }
+        root[i] = std::sqrt(hessian[i][i]);
+    }
+    Matrix scaled = hessian;
+    for(std::size_t i = 0; i < n; ++i) {
+        for(std::size_t j = 0; j < n; ++j) {
+            scaled[i][j] = i == j ? 1. : (hessian[i][j] / root[i]) / root[j];
+        }
+    }
+    return scaled;
+}
+
+/**
+ * @brief Judges a full Hessian by the eigenvalues of its form with a unit diagonal
+ * (scaledToUnitDiagonal(); of the Hessian itself where it cannot be scaled), so that a parameter
+ * determined much better than another is no flat direction: a negative one beyond FLAT_FRACTION of the
+ * diagonal (of the largest eigenvalue) is a saddle, one within it a flat direction (result.problem says
+ * which, the condition number is 0); otherwise the condition number is the ratio of the largest to the
+ * smallest eigenvalue of the Hessian itself
  * @param result The result @param hessian The Hessian @return Whether it is positive definite
  */
 bool judgeHessian(GHesseErrorResult &result, Matrix const &hessian) {
-    const std::vector<double> lambda = eigenSystem(hessian).values;
-    const double lambda_max = std::max(std::abs(lambda.front()), std::abs(lambda.back()));
+    const std::optional<Matrix> scaled = scaledToUnitDiagonal(hessian);
+    const std::vector<double> lambda = eigenSystem(scaled.value_or(hessian)).values;
+    const double flat =
+        FLAT_FRACTION * (scaled ? 1. : std::max(std::abs(lambda.front()), std::abs(lambda.back())));
+    const std::string_view of = scaled ? "eigenvalues, scaled to a unit diagonal," : "eigenvalues";
     result.condition_from_eigenvalues = true;
     result.condition_number = 0.;
-    if(lambda.front() < -FLAT_FRACTION * lambda_max) {
+    if(lambda.front() < -flat) {
         result.problem = std::format(
-            "the Hessian is not positive definite (eigenvalues from {:.4g} to {:.4g}): the point "
-            "is a saddle, or a maximum along some direction",
+            "the Hessian is not positive definite ({} from {:.4g} to {:.4g}): the point is a "
+            "saddle, or "
+            "a maximum along some direction",
+            of,
             lambda.front(),
             lambda.back()
         );
         return false;
     }
-    if(lambda.front() <= FLAT_FRACTION * lambda_max) {
+    if(lambda.front() <= flat) {
         result.problem = std::format(
-            "the Hessian is singular (eigenvalues from {:.4g} to {:.4g}): a flat direction, a "
-            "combination of parameters the objective does not determine",
+            "the Hessian is singular ({} from {:.4g} to {:.4g}): a flat direction, a combination "
+            "of "
+            "parameters the objective does not determine{}",
+            of,
             lambda.front(),
-            lambda.back()
+            lambda.back(),
+            flatParameters(diagonalOf(hessian))
         );
         return false;
     }
-    result.condition_number = lambda.back() / lambda.front();
+    const std::vector<double> own = eigenSystem(hessian).values;
+    // Beyond the digits of a double the ratio is not known better than this
+    const double smallest =
+        std::max(own.front(), std::numeric_limits<double>::epsilon() * own.back());
+    result.condition_number = own.back() / smallest;
     return true;
 }
 
@@ -805,6 +1085,12 @@ GHesseErrorResult GHesseError::estimate(
         return result;
     }
 
+    if(not isValue(f_min)) {
+        result.parameter_errors.assign(n, 0.);
+        result.problem = "the objective has no valid value at the point";
+        return result;
+    }
+
     result.better_value = f_min;
     const eval_fn_t tracked = trackedObjective(eval_fn, result, *ranges);
 
@@ -821,8 +1107,12 @@ GHesseErrorResult GHesseError::estimate(
     const bool full = (opts.full_covariance || opts.minos || not opts.contour_pairs.empty()) &&
                       n <= opts.max_full_dim;
     Matrix hessian;
-    if(full && result.valid) {
+    if(full && result.valid && result.problem.empty()) {
         hessian = computeCovariance(result, tracked, x_min, f_min, local, steps, hessian_diag);
+    }
+
+    if(not full) {
+        reportFlatParameters(result, hessian_diag);
     }
 
     // --- the check of the quadratic model along the axes of the error ellipsoid ----------------------
@@ -863,10 +1153,12 @@ GHesseErrorResult GHesseError::estimate(
  * / h^2 towards the side s with room (at_bound). The step is adapted in rounds, all parameters of a
  * round evaluated as one batch: a step whose rise f - f_min (half the sum of the two differences) is
  * not within a factor 4 of step_target UP is scaled by sqrt(target / rise) (at most by 10 either
- * way; by 10 up while the rise is lost in the rounding), at most MAX_STEP_ROUNDS times. A negative
- * curvature ends the adaption of its parameter at once.
+ * way), at most MAX_STEP_ROUNDS times. A negative curvature ends the adaption of its parameter at once.
+ * A step without a measurement (GHesseError says what one is) is made larger where the difference lies
+ * within the rounding and smaller where the objective has no value; a parameter that stays without one
+ * has no curvature, and is named in result.problem if the objective had no value beside the point.
  *
- * @param steps In: the first steps; out: the steps measured with
+ * @param steps In: the first steps; out: the steps measured with (without a measurement: the last ones)
  */
 // NOLINTNEXTLINE(readability-function-size) -- single coherent numeric kernel: the rounds of the step adaption share the per-parameter stencils, steps and curvatures
 void GHesseError::computeDiagonalHessian(
@@ -881,35 +1173,29 @@ void GHesseError::computeDiagonalHessian(
     const std::size_t n = x_min.size();
     const Ranges ranges{.lower = opts.lower, .upper = opts.upper};
     const double target = opts.step_target * opts.up;
-    const double rounding =
-        ROUNDING_FACTOR * std::numeric_limits<double>::epsilon() * std::abs(f_min);
 
     hessian_diag.assign(n, 0.);
     result.at_bound.assign(n, false);
-    std::vector<bool> settled(n, false);
+    std::vector<StepState> states(n);
+    for(std::size_t j = 0; j < n; ++j) {
+        states[j].step = steps[j];
+    }
     std::vector<Stencil> stencils(n);
     for(std::size_t round = 0; round < MAX_STEP_ROUNDS; ++round) {
         std::vector<std::vector<double>> points;
         std::vector<std::size_t> measured;
         for(std::size_t j = 0; j < n; ++j) {
-            if(settled[j]) {
+            if(states[j].settled) {
                 continue;
             }
-            stencils[j] = stencilOf(ranges, j, x_min[j], steps[j]);
+            stencils[j] = stencilOf(ranges, j, x_min[j], states[j].step);
             const Stencil &st = stencils[j];
             if(st.h <= 0.) {
-                settled[j] = true; // no room: no curvature
+                states[j].settled = true; // no room: no curvature
                 continue;
             }
             measured.push_back(j);
-            if(st.sign == 0) {
-                points.push_back(perturb1(x_min, j, st.h));
-                points.push_back(perturb1(x_min, j, -st.h));
-            }
-            else {
-                points.push_back(perturb1(x_min, j, st.sign * st.h));
-                points.push_back(perturb1(x_min, j, 2. * st.sign * st.h));
-            }
+            points.append_range(probesOf(ranges, j, x_min, st));
         }
         if(measured.empty()) {
             break;
@@ -918,28 +1204,42 @@ void GHesseError::computeDiagonalHessian(
         for(std::size_t a = 0; a < measured.size(); ++a) {
             const std::size_t j = measured[a];
             const Stencil &st = stencils[j];
-            const double f1 = values[2 * a];
-            const double f2 = values[(2 * a) + 1];
-            const double curv = st.sign == 0 ? (f1 - (2. * f_min) + f2) / (st.h * st.h)
-                                             : (f2 - (2. * f1) + f_min) / (st.h * st.h);
-            hessian_diag[j] = std::isfinite(curv) ? curv : 0.;
-            steps[j] = st.h;
-            result.at_bound[j] = st.sign != 0;
-            const double rise = 0.5 * hessian_diag[j] * st.h * st.h;
-            const bool last = round + 1 == MAX_STEP_ROUNDS;
-            if(last || hessian_diag[j] < 0. || (rise >= target / 4. && rise <= 4. * target)) {
-                settled[j] = true;
-            }
-            else if(rise <= rounding) {
-                steps[j] = st.h * 10.;
-            }
-            else {
-                steps[j] = st.h * std::clamp(std::sqrt(target / rise), 0.1, 10.);
-            }
+            const std::span<const double> f = std::span(values).subspan(2 * a, 2);
+            const double curv = st.sign == 0 ? (f[0] - (2. * f_min) + f[1]) / (st.h * st.h)
+                                             : (f[1] - (2. * f[0]) + f_min) / (st.h * st.h);
+            const bool has_value = std::ranges::all_of(f, isValue) && std::isfinite(curv);
+            adaptStep(
+                states[j],
+                st,
+                has_value ? std::optional(curv) : std::nullopt,
+                target,
+                roundingOf(f_min, f)
+            );
         }
     }
 
+    std::string names;
+    for(std::size_t j = 0; j < n; ++j) {
+        // The side goes with the step: a later round without a measurement may have had another one
+        const bool measured = states[j].measured_with.h > 0.;
+        const Stencil &st = measured ? states[j].measured_with : stencils[j];
+        steps[j] = st.h;
+        result.at_bound[j] = st.sign != 0;
+        hessian_diag[j] = states[j].curvature;
+        if(not measured && states[j].met_no_value) {
+            names += (names.empty() ? "" : ", ") + std::to_string(j);
+        }
+    }
     fillParameterFixedErrors(result, hessian_diag, opts.up);
+    if(not names.empty()) {
+        result.problem = std::format(
+            "no curvature could be measured for the parameter(s) {}: beside the point the "
+            "objective "
+            "has no valid value (an invalid candidate, the worst case, an infinity or NaN), and at "
+            "smaller steps either none or a difference that is lost in its rounding",
+            names
+        );
+    }
 }
 
 /******************************************************************************/
@@ -949,7 +1249,11 @@ void GHesseError::computeDiagonalHessian(
  *
  * The mixed second differences are central, H_ij = (f(x+hi+hj) - f(x+hi-hj) - f(x-hi+hj) + f(x-hi-hj))
  * / (4 hi hj), or, for a parameter measured one-sided, taken towards its side s:
- * (f(x+s_i hi+s_j hj) - f(x+s_i hi) - f(x+s_j hj) + f(x)) / (s_i hi s_j hj), all in one batch. The
+ * (f(x+s_i hi+s_j hj) - f(x+s_i hi) - f(x+s_j hj) + f(x)) / (s_i hi s_j hj), all in one batch, with the
+ * steps the diagonal was measured with. A pair that meets a point where the objective has no value is
+ * measured again with both steps ten times smaller, until it is measured, its difference would be lost
+ * in the rounding (MixedStencil::shows()), or the evaluations the diagonal left of its MAX_STEP_ROUNDS
+ * are used up. A pair without a measurement is named in result.problem, and there is no covariance. The
  * eigenvalues (Jacobi) decide: a negative one beyond FLAT_FRACTION of the largest is a saddle, one
  * within it a flat direction; either leaves the covariance invalid, the errors parameter-fixed and
  * the reason in result.problem. The condition number is then the ratio of the eigenvalues, or 0.
@@ -972,29 +1276,21 @@ Matrix GHesseError::computeCovariance(
         return result.at_bound[k] ? stencilOf(ranges, k, x_min[k], steps[k]).sign : 0;
     };
 
-    std::vector<std::vector<double>> points;
-    std::vector<std::pair<std::size_t, std::size_t>> pairs;
+    std::vector<MixedStencil> pairs;
     for(std::size_t i = 0; i < n; ++i) {
         for(std::size_t j = i + 1; j < n; ++j) {
-            const double hi = steps[i];
-            const double hj = steps[j];
-            pairs.emplace_back(i, j);
+            if(steps[i] == 0. || steps[j] == 0.) {
+                continue; // a parameter without room is flat: there is no covariance
+            }
             const int si = side(i);
             const int sj = side(j);
-            if(si == 0 && sj == 0) {
-                points.push_back(perturb2(x_min, i, hi, j, hj));
-                points.push_back(perturb2(x_min, i, hi, j, -hj));
-                points.push_back(perturb2(x_min, i, -hi, j, hj));
-                points.push_back(perturb2(x_min, i, -hi, j, -hj));
-            }
-            else {
-                const double di = (si == 0 ? 1. : si) * hi;
-                const double dj = (sj == 0 ? 1. : sj) * hj;
-                points.push_back(perturb2(x_min, i, di, j, dj));
-                points.push_back(perturb1(x_min, i, di));
-                points.push_back(perturb1(x_min, j, dj));
-                points.push_back(x_min);
-            }
+            pairs.push_back(
+                {.i = i,
+                 .j = j,
+                 .central = si == 0 && sj == 0,
+                 .di = (si == 0 ? 1. : si) * steps[i],
+                 .dj = (sj == 0 ? 1. : sj) * steps[j]}
+            );
         }
     }
 
@@ -1002,24 +1298,53 @@ Matrix GHesseError::computeCovariance(
     for(std::size_t j = 0; j < n; ++j) {
         hessian[j][j] = hessian_diag[j];
     }
-    if(not points.empty()) {
-        const std::vector<double> values = eval_fn(points);
-        for(std::size_t k = 0; k < pairs.size(); ++k) {
-            const auto [i, j] = pairs[k];
-            const double hi = steps[i];
-            const double hj = steps[j];
-            const int si = side(i);
-            const int sj = side(j);
-            const double v =
-                (si == 0 && sj == 0)
-                    ? (values[4 * k] - values[(4 * k) + 1] - values[(4 * k) + 2] +
-                       values[(4 * k) + 3]) /
-                          (4. * hi * hj)
-                    : (values[4 * k] - values[(4 * k) + 1] - values[(4 * k) + 2] + f_min) /
-                          ((si == 0 ? 1. : si) * hi * (sj == 0 ? 1. : sj) * hj);
-            hessian[i][j] = std::isfinite(v) ? v : 0.;
-            hessian[j][i] = hessian[i][j];
+    // What the diagonal and one round of pairs take at most (the count the algorithm announces)
+    const std::size_t max_evaluations = (2 * n * MAX_STEP_ROUNDS) + (4 * pairs.size());
+    std::vector<MixedStencil> unmeasured;
+    while(not pairs.empty()) {
+        std::vector<std::vector<double>> points;
+        for(MixedStencil const &pair : pairs) {
+            pair.appendPoints(x_min, points);
         }
+        const std::vector<double> values = eval_fn(points);
+        std::vector<MixedStencil> again;
+        for(std::size_t k = 0; k < pairs.size(); ++k) {
+            MixedStencil pair = pairs[k];
+            const std::span<const double> f = std::span(values).subspan(4 * k, 4);
+            const std::optional<double> v = pair.curvature(f, f_min);
+            if(not v) {
+                pair.di /= 10.;
+                pair.dj /= 10.;
+                again.push_back(pair);
+            }
+            else if(pair.shows(hessian_diag[pair.i], hessian_diag[pair.j], roundingOf(f_min, f))) {
+                hessian[pair.i][pair.j] = *v;
+                hessian[pair.j][pair.i] = *v;
+            }
+            else {
+                unmeasured.push_back(pair); // still smaller steps show less
+            }
+        }
+        pairs = std::move(again);
+        if(result.n_evaluations + (4 * pairs.size()) > max_evaluations) {
+            break;
+        }
+    }
+    unmeasured.append_range(pairs);
+    if(not unmeasured.empty()) {
+        std::string names;
+        for(MixedStencil const &pair : unmeasured) {
+            names += std::format("{}({}, {})", names.empty() ? "" : ", ", pair.i, pair.j);
+        }
+        result.problem = std::format(
+            "no mixed curvature could be measured for the parameter pair(s) {}: beside the point "
+            "the "
+            "objective has no valid value (an invalid candidate, the worst case, an infinity or "
+            "NaN), "
+            "and at smaller steps either none or a difference that is lost in its rounding",
+            names
+        );
+        return hessian;
     }
 
     if(judgeHessian(result, hessian)) {

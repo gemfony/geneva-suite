@@ -583,7 +583,7 @@ TEST_CASE(
 
     const auto seen = std::make_shared<Observations>();
     GBatchConsumerT<GFaultyContainer, double> consumer(
-        std::make_shared<GStandInMarshaller>(seen),
+        std::make_unique<GStandInMarshaller>(seen),
         std::make_unique<GStandInBackend>(seen)
     );
     CHECK(consumer.activeBackendName() == "(uninitialised)");
@@ -628,9 +628,10 @@ TEST_CASE(
     constexpr std::size_t MISSING = 2;
 
     const auto n_evaluated = std::make_shared<std::size_t>(0);
-    const auto marshaller = std::make_shared<GSelectiveMarshaller>(MISSING);
+    auto owned_marshaller = std::make_unique<GSelectiveMarshaller>(MISSING);
+    const auto *const marshaller = owned_marshaller.get(); // the consumer owns it
     GBatchConsumerT<GFaultyContainer, double> consumer(
-        marshaller,
+        std::move(owned_marshaller),
         std::make_unique<GCountingBackend>(n_evaluated)
     );
 
@@ -670,12 +671,12 @@ TEST_CASE(
     // GProcessingContainerT::completeProcessing().
     lifecycleLog().clear();
     GBatchConsumerT<GFaultyContainer, double> consumer(
-        std::make_shared<GLifecycleMarshaller>(),
+        std::make_unique<GLifecycleMarshaller>(),
         std::make_unique<GLoggingBackend>()
     );
     std::vector<item_ptr> batch = makeBatch(2, 1);
     for(auto &item : batch) {
-        item->registerPreProcessor(std::make_shared<GLoggingPreProcessor>());
+        item->registerPreProcessor(std::make_unique<GLoggingPreProcessor>());
     }
 
     submit(consumer, batch);
@@ -714,9 +715,10 @@ TEST_CASE(
     "[courtier][batch]"
 ) {
     using Catch::Matchers::ContainsSubstring;
-    const auto marshaller = std::make_shared<GLifecycleMarshaller>(3);
+    auto owned_marshaller = std::make_unique<GLifecycleMarshaller>(3);
+    const auto *const marshaller = owned_marshaller.get(); // the consumer owns it
     GBatchConsumerT<GFaultyContainer, double> consumer(
-        marshaller,
+        std::move(owned_marshaller),
         std::make_unique<GRowsBackend>(2.) // the item with the stored number 2 fails
     );
     std::vector<item_ptr> batch = makeBatch(3, 1); // stored numbers 1, 2, 3
@@ -758,9 +760,10 @@ TEST_CASE(
     "[courtier][batch]"
 ) {
     using Catch::Matchers::ContainsSubstring;
-    const auto marshaller = std::make_shared<GMixedShapesMarshaller>();
+    auto owned_marshaller = std::make_unique<GMixedShapesMarshaller>();
+    const auto *const marshaller = owned_marshaller.get(); // the consumer owns it
     GBatchConsumerT<GFaultyContainer, double> consumer(
-        marshaller,
+        std::move(owned_marshaller),
         std::make_unique<GRowsBackend>()
     );
     std::vector<item_ptr> batch = makeBatch(2, 1); // one result, then two
@@ -791,9 +794,10 @@ TEST_CASE(
     );
 
     // A registered backend evaluates a batch
-    const auto marshaller = std::make_shared<GLifecycleMarshaller>(2);
+    auto owned_marshaller = std::make_unique<GLifecycleMarshaller>(2);
+    const auto *const marshaller = owned_marshaller.get(); // the consumer owns it
     GBatchConsumerT<GFaultyContainer, double> consumer(
-        marshaller,
+        std::move(owned_marshaller),
         batchConfig("GBatchConsumerRows.json", "rows")
     );
     std::vector<item_ptr> batch = makeBatch(2, 5);
@@ -802,10 +806,10 @@ TEST_CASE(
     CHECK(marshaller->received == std::vector<std::vector<double>>{{5., 6.}, {6., 7.}});
 
     // An unknown name is refused when the consumer is built, with the names there are
-    const auto unknown = [&marshaller](const std::string &backend) {
+    const auto unknown = [](const std::string &backend) {
         try {
             const GBatchConsumerT<GFaultyContainer, double> refused(
-                marshaller,
+                std::make_unique<GLifecycleMarshaller>(2),
                 batchConfig("GBatchConsumerUnknown.json", backend)
             );
         }
@@ -843,7 +847,7 @@ TEST_CASE(
     GFlakyInitBackend::made = 0;
     GFlakyInitBackend::initializations_failing = 2;
     GBatchConsumerT<GFaultyContainer, double> consumer(
-        std::make_shared<GLifecycleMarshaller>(),
+        std::make_unique<GLifecycleMarshaller>(),
         batchConfig("GBatchConsumerFlaky.json", "flaky")
     );
     const auto failure_of_a_batch = [&consumer] {
@@ -857,6 +861,47 @@ TEST_CASE(
     CHECK(failure_of_a_batch().empty());
     CHECK(consumer.activeBackendName() == "flaky");
     CHECK(GFlakyInitBackend::made == 3);
+}
+
+TEST_CASE(
+    "courtier(batch): a supplied backend whose initialization failed is tried again and then used",
+    "[courtier][batch]"
+) {
+    // The caller supplied one backend, and there is no other: guards against a failed
+    // initialization that loses it, so that a later batch has none.
+    using Catch::Matchers::ContainsSubstring;
+    GFlakyInitBackend::made = 0;
+    GFlakyInitBackend::initializations_failing = 2;
+    GBatchConsumerT<GFaultyContainer, double> consumer(
+        std::make_unique<GLifecycleMarshaller>(),
+        std::make_unique<GFlakyInitBackend>()
+    );
+    for(int i = 0; i < 2; ++i) {
+        std::vector<item_ptr> batch = makeBatch(2, 1);
+        CHECK_THAT(
+            failureOf(consumer, batch),
+            ContainsSubstring("the stand-in cannot be initialized")
+        );
+        CHECK(consumer.activeBackendName() == "(uninitialised)");
+    }
+    for(int i = 0; i < 2; ++i) {
+        std::vector<item_ptr> batch = makeBatch(2, 1);
+        CHECK(failureOf(consumer, batch).empty());
+        CHECK(consumer.activeBackendName() == "flaky");
+    }
+    CHECK(GFlakyInitBackend::made == 1);
+
+    // One that never succeeds goes with its consumer
+    GFlakyInitBackend::initializations_failing = 1;
+    {
+        GBatchConsumerT<GFaultyContainer, double> unused(
+            std::make_unique<GLifecycleMarshaller>(),
+            std::make_unique<GFlakyInitBackend>()
+        );
+        std::vector<item_ptr> batch = makeBatch(1, 1);
+        CHECK_FALSE(failureOf(unused, batch).empty());
+    }
+    GFlakyInitBackend::initializations_failing = 0;
 }
 
 // The CUDA backend refuses, before the launch, more threads per item than a block of the kernel
@@ -974,7 +1019,7 @@ TEST_CASE(
         auto backend = std::make_unique<GFailingCallsBackend>(1);
         const GFailingCallsBackend *const watch = backend.get();
         GBatchConsumerT<GFaultyContainer, double> consumer(
-            std::make_shared<GLifecycleMarshaller>(2),
+            std::make_unique<GLifecycleMarshaller>(2),
             std::move(backend)
         );
         std::vector<item_ptr> batch = makeBatch(3, 5);
@@ -985,7 +1030,7 @@ TEST_CASE(
     }
     SECTION("two failed calls: the items fail with the reason") {
         GBatchConsumerT<GFaultyContainer, double> consumer(
-            std::make_shared<GLifecycleMarshaller>(2),
+            std::make_unique<GLifecycleMarshaller>(2),
             std::make_unique<GFailingCallsBackend>(2)
         );
         std::vector<item_ptr> batch = makeBatch(3, 5);

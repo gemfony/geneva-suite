@@ -61,7 +61,8 @@ class GGenome;
  * solutions (the keys eval_policy, steepness, barrier and max_mode of an individual's configuration
  * file). Every individual has them (GGenome::settings()). They live in the problem policy that an
  * individual shares with its clones, so a change made through one individual reaches all of them;
- * it is checked when a run starts, or at once by GGenome::checkSettings().
+ * it is made before a run only (GGenome::settings()) and checked when a run starts, or at once by
+ * GGenome::checkSettings().
  */
 struct GGenomeSettings {
     /// What to do with a solution flagged invalid by the constraint
@@ -152,7 +153,10 @@ struct GGenomeSettings {
  * into a ranked, feasibility-aware evaluation -- the optimization direction (MaxMode), the policy for
  * invalid solutions (EvaluationPolicy), the sigmoid transform parameters, and the constraints --
  * are identical across the whole population. GProblemPolicy holds that shared 1:N policy in one place;
- * each GGenome of a population references a single policy instance in memory, and clones share it.
+ * an individual and its clones reference a single policy instance in memory. Individuals that a
+ * factory makes one by one each have a policy of their own, with the same rules; one individual takes
+ * part in the policy of another with GGenome::sharePolicyOf(). GGenome::policy() shows the rules and
+ * does not let them be changed: that is done through an individual that follows them.
  * On the wire and in checkpoints the policy is serialized by value with every individual: a remote
  * worker receives the current rules with each work item (so no synchronization is needed), and
  * GOptimizationAlgorithmBase::loadCheckpoint() re-shares one policy across the restored population.
@@ -297,7 +301,7 @@ private:
     GGenomeSettings settings_;
 
     /** @brief The constraints every candidate is checked against (none: always valid) */
-    std::vector<std::shared_ptr<GConstraint>> constraints_;
+    std::vector<std::unique_ptr<GConstraint>> constraints_;
 };
 
 /******************************************************************************/

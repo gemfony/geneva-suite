@@ -44,6 +44,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <memory>
 #include <string>
 #include <utility>
@@ -84,6 +85,7 @@ void changeOwn(OA::GEvolutionaryAlgorithmSettings &s) {
     s.sorting_mode = Gem::Geneva::OptimizationAlgorithms::SortingMode::MU_PLUS_NU_SINGLE;
     s.population_size = 17; // a member of GParentChildAlgorithm's part
     s.growth_rate = 2;      // a member of a pair of GParentChildAlgorithm's part
+    s.max_population_size = 30;
     s.metropolis_cooling = 0.5;
 }
 /** @copydoc changeOwn(OA::GEvolutionaryAlgorithmSettings &) */
@@ -117,7 +119,7 @@ void changeOwn(OA::GParameterScanSettings &s) {
 }
 /** @copydoc changeOwn(OA::GEvolutionaryAlgorithmSettings &) */
 void changeOwn(OA::GSepCmaEvolutionStrategySettings &s) {
-    s.pareto_mode = true;
+    s.use_diagonal_cma = false;
 }
 /** @copydoc changeOwn(OA::GEvolutionaryAlgorithmSettings &) */
 void changeOwn(OA::GStandardPSO2011Settings &s) {
@@ -296,6 +298,14 @@ TEST_CASE("check() refuses settings that do not fit and does not correct them", 
         );
         refused_size(
             OA::GEvolutionaryAlgorithm{},
+            [](auto &s) {
+                s.population_size = 12;
+                s.growth_rate = 2; // max_population_size keeps its default 0
+            },
+            "growth_rate is 2, but max_population_size (0) is below the population size (12)"
+        );
+        refused_size(
+            OA::GEvolutionaryAlgorithm{},
             [](auto &s) { s.n_parents = 0; },
             "n_parents = 0 (key population.n_parents)"
         );
@@ -379,7 +389,8 @@ TEST_CASE(
         using S = OA::GAntColonyOptimizationSettings;
         refused(S{}, [](S &s) { s.archive_size = 1; }, "archive_size is 1; it must be at least 2");
         refused(S{}, [](S &s) { s.n_ants = 0; }, "n_ants is 0; it must be at least 1");
-        refused(S{}, [](S &s) { s.q = 0.; }, "q is 0; it must be > 0");
+        refused(S{}, [](S &s) { s.q = 0.; }, "q is 0; it must be at least 1e-150");
+        refused(S{}, [](S &s) { s.q = 1e-165; }, "q is 1e-165; it must be at least 1e-150");
         refused(S{}, [](S &s) { s.xi = -1.; }, "xi is -1; it must be > 0");
     }
     SECTION("conjugate gradient descent") {
@@ -471,8 +482,14 @@ TEST_CASE(
             "cooling_timescale is 0.5; it must be >= 1"
         );
     }
-    SECTION("Nelder-Mead") {
+    SECTION("Nelder-Mead, and the threshold of every algorithm") {
         using S = OA::GNelderMeadSettings;
+        // Guards against a run that ends after its second iteration, as if a threshold were reached
+        refused(
+            S{},
+            [](S &s) { s.quality_threshold = std::numeric_limits<double>::quiet_NaN(); },
+            "quality_threshold is not a number (NaN)"
+        );
         refused(S{}, [](S &s) { s.alpha = 0.; }, "alpha is 0; it must be > 0");
         refused(S{}, [](S &s) { s.gamma = 1.; }, "gamma is 1; it must be > 1");
         refused(S{}, [](S &s) { s.rho = 1.; }, "rho is 1; it must lie in ]0, 1[");

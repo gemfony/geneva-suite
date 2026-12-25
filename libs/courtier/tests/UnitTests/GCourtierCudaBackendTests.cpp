@@ -425,9 +425,10 @@ extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
     std::ofstream(config) << R"({ "kernel_path": { "value": ")" << kernel.string()
                           << R"(" }, "block_x": { "value": 32 } })";
 
-    const auto marshaller = std::make_shared<GDefinitionsMarshaller>();
+    auto owned_marshaller = std::make_unique<GDefinitionsMarshaller>();
+    const auto *const marshaller = owned_marshaller.get(); // the consumer owns it
     GBatchConsumerT<GFaultyContainer, double> consumer(
-        marshaller,
+        std::move(owned_marshaller),
         std::make_unique<GCUDABackendT<double>>(config)
     );
     std::vector<item_ptr> batch = makeBatch(4, 1);

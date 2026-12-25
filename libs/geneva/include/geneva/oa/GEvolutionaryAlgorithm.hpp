@@ -34,6 +34,7 @@
 #include "geneva/GNamespaceAliases.hpp"
 
 // Standard headers go here
+#include <optional>
 #include <tuple>
 #include <vector>
 
@@ -209,9 +210,17 @@ struct GEvolutionaryAlgorithmSettings : GParentChildSettings {
  * criterion and strictly better on at least one), and within a front that would overflow the \f$\mu\f$
  * budget the survivors are taken by @e decreasing crowding distance, so a well-spread subset of the
  * trade-off surface is retained rather than an arbitrary one. (On a single-criterion individual these
- * modes degenerate to the corresponding single-objective scheme.) The same helper backs the Pareto mode
- * of GSepCmaEvolutionStrategy, so every Pareto-capable algorithm in Geneva shares one dominance test and
- * one ranking.
+ * modes degenerate to the corresponding single-objective scheme.) The other sorting modes use the first
+ * criterion alone.
+ *
+ * @par The start individuals
+ * As many of the individuals a new run is given as the population holds are evaluated in its first
+ * iteration as they are (one that arrives evaluated keeps its result). The first \c n_parents are the
+ * start parents, the others children: they are neither recombined nor adapted, and take part in the
+ * first selection. The slots behind them hold children of the start parents. One behind the start parents
+ * that repeats the parameter values of one before it is not used. If a content creator fills the
+ * whole population with different individuals, the first iteration thus evaluates them and nothing else;
+ * if it makes the same one every time, the first iteration takes steps around it.
  *
  * @par The archives of the bests in the Pareto modes
  * The iteration archive (getBestIterationIndividuals()) holds the current Pareto front of the
@@ -222,12 +231,20 @@ struct GEvolutionaryAlgorithmSettings : GParentChildSettings {
  * Both archives hold at most \c n_record_best_individuals entries (0: no limit). A larger global
  * archive is trimmed by hypervolume contribution: the individual with the smallest exclusive share of
  * the hypervolume goes, one at a time (OptimizationAlgorithms::trimByHypervolume(), as the selection
- * of SMS-EMOA), so the ends of the front stay and the rest spreads along it, for any number of
- * criteria. A larger iteration archive keeps the best by the first criterion. The individuals trimmed
- * away are forgotten.
+ * of SMS-EMOA), so that the front is spread evenly, for any number of criteria. The best individual of each
+ * criterion always stays; with fewer entries than criteria those of the first criteria do. So the first
+ * entry, getBestGlobalIndividual(), has the fitness bestGlobalFitness(). A larger iteration archive
+ * keeps the best by the first criterion. The individuals trimmed away are forgotten.
+ *
+ * The best fitness an iteration reports (bestIterationFitness()) is that of the best of its front by the
+ * first criterion. Under comma selection it may belong to a parent that was discarded and still stands
+ * in the population.
  *
  * In the single-criterion modes both archives take the parents of every iteration; at the end of a
- * run the global archive is offered the children of the last population as well.
+ * run the global archive is offered the children of the last population as well. The best of an
+ * iteration is the best of what it evaluated or kept. The first iteration of a run evaluates the start
+ * parents as well, and under \c METROPOLIS_SINGLE a worse child may replace them: there both archives take
+ * the whole population. A parent replaced in a later iteration does not count for that iteration.
  *
  * @par Mutation and classic step-size self-adaption (σSA)
  * Each coordinate \f$x_j\f$ of a child is perturbed, with per-group probability \f$p_{\mathrm{ad}}\f$, by
@@ -300,9 +317,10 @@ struct GEvolutionaryAlgorithmSettings : GParentChildSettings {
  *     \qquad
  *     \sigma \leftarrow \sigma\,\exp(0.3\,p_\sigma),
  *   \f]
- *   with \f$\sigma\f$ clamped to \f$[10^{-12},\sigma_{\max}]\f$, where \f$\sigma_{\max}\f$ is the authored
- *   per-group @c max_sigma (in the normalized model \f$\sigma\f$ is a fraction of the parameter range, so
- *   the config's ceiling is the meaningful bound). (The scalar analogue of the vector evolution-path
+ *   with \f$\sigma\f$ clamped, as under @b ONE_FIFTH, to \f$[\sigma_{\min},\sigma_{\max}]\f$, where
+ *   \f$\sigma_{\max}\f$ is the authored per-group @c max_sigma (in the normalized model \f$\sigma\f$ is a
+ *   fraction of the parameter range, so the config's ceiling is the meaningful bound) and \f$\sigma_{\min}\f$
+ *   the largest @c min_sigma given for a group, \f$10^{-12}\f$ if none is given. (The scalar analogue of the vector evolution-path
  *   step control of Hansen & Ostermeier 2001 — the same principle used at covariance level 0 in
  *   GSepCmaEvolutionStrategy.)
  *
@@ -457,6 +475,16 @@ protected:
     /** @brief Builds the run state of a new run: the slots' adaption state and the global sigma */
     void initRunState_() override;
 
+    /**
+     * @brief One iteration
+     * @return The best fitness it evaluated or kept
+     */
+    Fitness cycleLogic_() override;
+    /** @brief The Pareto modes do @return Whether one of them is chosen */
+    [[nodiscard]] bool usesEveryCriterion_() const override;
+    /** @brief How many individuals, from the first on, stand for an iteration in the archives */
+    [[nodiscard]] std::size_t nReported_() const;
+
     /** @brief Recombination + (optionally) intermediate sigma-recombination of children. */
     void recombine() override;
 
@@ -486,6 +514,14 @@ private:
     /** @brief Evaluates the population's [start, end) range and returns the outcome of every slot. */
     virtual Gem::Courtier::GBatchOutcome
     evaluatePopulationRange_(std::size_t start, std::size_t end);
+
+    /**
+     * @brief Evaluates the due individuals of a range in this thread (setInlineEvaluation()). A failed
+     * evaluation throws, which fails the individual whose processing nests this EA; only the error of a
+     * start parent that was filled in at random is written into the outcome, since that parent is drawn anew.
+     * @param start The first position of the range @param outcome The outcome of the range
+     */
+    void evaluateInline_(std::size_t start, Gem::Courtier::GBatchOutcome &outcome);
 
     /** @brief Choose new parents, based on the selection scheme set by the user (then drive the controller). */
     void selectBest_() override;
@@ -524,6 +560,8 @@ private:
      * global sigma into every population slot's scratch. A no-op for the self-adaptive modes.
      */
     void driveGlobalSigmaController();
+    /** @brief Keeps the global sigma within the sigma bands of the groups it steers */
+    void clampGlobalSigma_();
 
     /***************************************************************************/
     // Selection helpers (verbatim from GEvolutionaryAlgorithm so all five sorting modes work, Pareto incl.).
@@ -560,9 +598,10 @@ private:
     double metropolis_t_ = GEvolutionaryAlgorithmSettings{}.metropolis_temperature;
     /**
      * transient: the offspring success rate (fraction of children beating their own parent),
-     * measured anew before selection reorders the population (see measureOffspringSuccess_)
+     * measured anew before selection reorders the population (see measureOffspringSuccess_); none if
+     * no child could be measured
      */
-    double last_p_success_ = 0.;
+    std::optional<double> last_p_success_;
     /**
      * transient: the adapted dimension n the controller reasons about, derived from the adaption
      * config in init()

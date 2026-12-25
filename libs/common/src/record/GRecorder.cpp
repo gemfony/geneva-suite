@@ -134,7 +134,7 @@ GStream GRecorder::stream(
     }
 
     if(options.sinks.empty()) {
-        options.sinks.push_back(std::make_shared<GCsvSink>());
+        options.sinks.push_back(std::make_unique<GCsvSink>());
     }
 
     const std::scoped_lock lk(mutex_);
@@ -209,9 +209,9 @@ void GRecorder::closeAll() {
  * Adds a sink to the next declaration of a stream, by its name.
  *
  * @param name The name of the stream
- * @param sink The sink; it is opened, written and closed by that stream alone
+ * @param sink The sink; that stream owns, opens, writes and closes it
  */
-void GRecorder::addSink(std::string const &name, std::shared_ptr<GSink> sink) {
+void GRecorder::addSink(std::string const &name, std::unique_ptr<GSink> sink) {
     if(not sink) {
         refuse(name, "addSink() was given no sink");
     }

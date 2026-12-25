@@ -616,48 +616,30 @@ private:
     std::atomic<bool> started_{false}; ///< start() has returned
 };
 
-/** @brief The in-process listener, with every server end wrapped in a GHeldStartPeer */
-class GHeldStartListener final : public Gem::Courtier::Consumers::GListenerI {
+/** @brief A listener whose ends are GHeldStartPeers and whose stop() is noted */
+class GHeldStartListener final : public Gem::Courtier::Tests::GWrappingListener {
 public:
     /** @brief @param listener The in-process listener @param hold Shared with the ends */
     GHeldStartListener(
         std::shared_ptr<GInProcessListener> listener,
         std::shared_ptr<StartHold> hold
     )
-      : listener_(std::move(listener))
+      : GWrappingListener(
+            std::move(listener),
+            [hold](const std::shared_ptr<GPeerI> &peer) {
+                return std::make_shared<GHeldStartPeer>(peer, hold);
+            }
+        )
       , hold_(std::move(hold)) { /* nothing */
-    }
-    /** @brief Wraps the ends @param executor See GListenerI @param on_peer See GListenerI */
-    void start(boost::asio::any_io_executor executor, on_peer_type on_peer) override {
-        listener_->start(
-            std::move(executor),
-            [hold = hold_, on_peer = std::move(on_peer)](
-                const std::shared_ptr<GPeerI> &peer,
-                Gem::Courtier::GWirePeerId id
-            ) mutable { on_peer(std::make_shared<GHeldStartPeer>(peer, hold), id); }
-        );
     }
     /** @brief Notes the stop, and forwards */
     void stop() override {
         hold_->stopped();
-        listener_->stop();
-    }
-    /** @brief Forwards */
-    void endWork() override {
-        listener_->endWork();
-    }
-    /** @brief Forwards @return The in-process listener's grace */
-    [[nodiscard]] std::chrono::milliseconds stopGrace() const override {
-        return listener_->stopGrace();
-    }
-    /** @brief Forwards @return The listener's interval */
-    [[nodiscard]] std::chrono::milliseconds keepAlive() const override {
-        return listener_->keepAlive();
+        GWrappingListener::stop();
     }
 
 private:
-    std::shared_ptr<GInProcessListener> listener_; ///< The in-process listener
-    std::shared_ptr<StartHold> hold_;              ///< Shared with the ends
+    std::shared_ptr<StartHold> hold_; ///< Shared with the ends
 };
 
 } /* anonymous namespace */

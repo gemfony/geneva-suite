@@ -187,14 +187,14 @@ TEST_CASE(
     // Clean item: the registered post-processor is invoked
     bool hit_on_success = false;
     GStatusProbeContainer ok(GStatusProbeContainer::Mode::SUCCEED);
-    ok.registerPostProcessor(std::make_shared<GRecordingPostProcessor>(&hit_on_success));
+    ok.registerPostProcessor(std::make_unique<GRecordingPostProcessor>(&hit_on_success));
     CHECK_NOTHROW(ok.process());
     CHECK(hit_on_success);
 
     // Error-flagged item: post-processing is skipped (it refines an already-evaluated, clean item)
     bool hit_on_error = false;
     GStatusProbeContainer bad(GStatusProbeContainer::Mode::FLAG_ERROR);
-    bad.registerPostProcessor(std::make_shared<GRecordingPostProcessor>(&hit_on_error));
+    bad.registerPostProcessor(std::make_unique<GRecordingPostProcessor>(&hit_on_error));
     CHECK_THROWS_AS(bad.process(), GProcessingException);
     CHECK_FALSE(hit_on_error);
     CHECK(bad.processingStatus() == ProcessingStatus::ERROR_FLAGGED);

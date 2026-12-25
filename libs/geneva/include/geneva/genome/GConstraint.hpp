@@ -58,7 +58,8 @@ class GGenome;
  * constant, a point inside a sphere) derives a class from GConstraint and implements check_(),
  * which returns the candidate's validity level: a value in [0, 1] means valid, a value above 1
  * invalid, the larger the further from valid. A negative value is valid when setAllowNegative(true)
- * was called and is otherwise taken as an invalidity of 1 plus its magnitude.
+ * was called and is otherwise taken as an invalidity of 1 plus its magnitude. NaN is the worst
+ * invalidity, the largest double.
  *
  * GGenome::addConstraint() gives an individual its constraints; the individual's setting
  * constraint_combiner_policy combines several of them. A GConstraintCombiner combines a group of
@@ -88,7 +89,7 @@ public:
 
     /**
      * @brief The validity level of a candidate: 0 if it is valid, otherwise a value > 1 that grows
-     * with the extent of the invalidity (see the class comment for negative values of check_())
+     * with the extent of the invalidity (see the class comment for negative values and NaN of check_())
      *
      * @param cp The candidate whose parameters are checked
      * @return 0 if the parameters are valid, otherwise a value > 1
@@ -138,7 +139,7 @@ public:
 protected:
     /**
      * @brief The raw validity level of a candidate, implemented by each constraint: [0, 1] valid,
-     * above 1 invalid
+     * above 1 invalid, NaN invalid without a level
      *
      * @return The raw validity level
      */
@@ -173,7 +174,7 @@ private:
  * @return The combined validity level: 0 (valid) or a value > 1
  */
 double combineConstraints(
-    std::span<const std::shared_ptr<GConstraint>> constraints,
+    std::span<const std::unique_ptr<GConstraint>> constraints,
     ConstraintCombinerPolicy policy,
     const GGenome *cp
 );
@@ -250,7 +251,7 @@ protected:
     }
 
 private:
-    std::vector<std::shared_ptr<GConstraint>> constraints_; ///< The constraints of the group
+    std::vector<std::unique_ptr<GConstraint>> constraints_; ///< The constraints of the group
     /// How the validity levels of the violated constraints are combined
     ConstraintCombinerPolicy combiner_policy_ = ConstraintCombinerPolicy::MULTIPLY_INVALID;
 };

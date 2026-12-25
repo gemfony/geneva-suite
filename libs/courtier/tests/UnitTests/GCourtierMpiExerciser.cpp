@@ -103,6 +103,7 @@
 #include <mpi.h>
 
 #include "GDemoProcessingContainers.hpp"
+#include "GVerdict.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
@@ -116,6 +117,7 @@ using Gem::Common::Testing::eventually;
 using Gem::Courtier::FaultMode;
 using Gem::Courtier::GFaultyContainer;
 using Gem::Courtier::Consumers::GMPIEnvironment;
+using Gem::Courtier::Tests::verdict;
 namespace Courtier = Gem::Courtier;
 using client_type = Courtier::Consumers::GMPIConsumerWorkerNodeT<GFaultyContainer>;
 using consumer_type = Courtier::GMPIConsumerT<GFaultyContainer>;
@@ -125,12 +127,6 @@ using clock_type = std::chrono::steady_clock;
 static_assert(std::is_aggregate_v<Courtier::Consumers::MPIConsumerConfig>);
 
 namespace {
-
-/** Prints the outcome of a check and turns it into the exit code. */
-int verdict(bool ok, const std::string &what) {
-    std::println("{}: {}", ok ? "OK" : "FAIL", what);
-    return ok ? 0 : 1;
-}
 
 /** Seconds since @p since */
 double secondsSince(clock_type::time_point since) {

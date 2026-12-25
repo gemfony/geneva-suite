@@ -81,7 +81,9 @@ public:
      * batch.results and, for an item it could not evaluate, the reason into batch.failures. A
      * backend that cannot evaluate the batch at all throws; the consumer calls it once more, with
      * fresh result buffers, and after a second failure fails every item of the batch with its
-     * reason.
+     * reason. A backend, or its kernel, that has no value for an item and gives no reason writes NaN,
+     * which fails the item in Geneva, or the infinity of the worse side (+infinity when minimizing).
+     * The largest float of the better side is an ordinary number and would be taken for the best result.
      * @param batch The packed batch and the buffers of its results
      */
     virtual void evaluate(const BatchView<scalar_type> &batch) = 0;
@@ -134,8 +136,8 @@ public:
     }
 
     /** @brief A new backend @return It */
-    std::shared_ptr<GEvaluationBackendIT<typename backend_type::value_type>> provide() override {
-        return std::make_shared<backend_type>();
+    std::unique_ptr<GEvaluationBackendIT<typename backend_type::value_type>> provide() override {
+        return std::make_unique<backend_type>();
     }
     /** @brief The name in the registry @return It */
     [[nodiscard]] std::string mnemonic() const override {

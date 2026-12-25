@@ -46,7 +46,6 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
-#include <iterator>
 #include <locale>
 #include <optional>
 #include <sstream>
@@ -70,6 +69,7 @@
 #include "common/GExceptions.hpp"
 #include "common/GJsonIO.hpp"
 #include "common/GParserBuilder.hpp"
+#include "common/testing/GCapturedStream.hpp"
 #include "common/testing/GScratchDirectory.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "common/testing/GTestSupport.hpp"
@@ -80,31 +80,10 @@ using Catch::Matchers::ContainsSubstring;
 
 namespace {
 
+using Gem::Common::Testing::GCapturedStream;
 using Gem::Common::Testing::GCommandLine;
 using Gem::Common::Testing::GScopedEnvironmentVariable;
 using Gem::Common::Testing::scratchPath;
-
-/** Collects what std::cout receives while it lives */
-class GCoutCapture {
-public:
-    GCoutCapture()
-      : old_(std::cout.rdbuf(captured_.rdbuf())) {
-    }
-    ~GCoutCapture() {
-        std::cout.rdbuf(old_);
-    }
-    GCoutCapture(GCoutCapture const &) = delete;
-    GCoutCapture(GCoutCapture &&) = delete;
-    GCoutCapture &operator=(GCoutCapture const &) = delete;
-    GCoutCapture &operator=(GCoutCapture &&) = delete;
-    [[nodiscard]] std::string text() const {
-        return captured_.str();
-    }
-
-private:
-    std::ostringstream captured_;
-    std::streambuf *old_;
-};
 
 } // namespace
 
@@ -195,8 +174,7 @@ TEST_CASE(
         REQUIRE_NOTHROW(gpb.parseConfigFile(cfg));
     }
     {
-        std::ifstream in(cfg);
-        std::string const written{std::istreambuf_iterator<char>(in), {}};
+        std::string const written = loadTextDataFromFile(cfg);
         CAPTURE(written);
         CHECK_FALSE(written.contains("1,23")); // 1234.25 with a decimal comma, in any notation
         CHECK(written.contains("1234567"));    // no group separators
@@ -211,6 +189,29 @@ TEST_CASE(
         CHECK(scale == 1234.25);
         CHECK(count == 1234567);
     }
+    std::filesystem::remove(cfg);
+}
+
+TEST_CASE("GParserBuilder: a list of bool round-trips", "[common][parser-builder]") {
+    // Guards against a list of bool that is written as the texts "1" and "0" and refused when it is
+    // read. An element of a std::vector<bool> is a proxy object in libc++ also where the vector is
+    // const; only a build with libc++ can turn this red.
+    auto const cfg = scratchPath("rt_bools.json");
+    std::filesystem::remove(cfg);
+    std::vector<bool> const defaults{true, false};
+    {
+        GParserBuilder gpb;
+        std::vector<bool> flags;
+        gpb.registerFileParameter<bool>("flags", flags, defaults);
+        gpb.writeConfigFile(cfg, "");
+    }
+    auto const entry = Gem::Common::parseJsonFile(cfg).as_object().at("flags").as_object();
+    CHECK(entry.at("default") == boost::json::array{true, false});
+    GParserBuilder gpb;
+    std::vector<bool> flags;
+    gpb.registerFileParameter<bool>("flags", flags, defaults);
+    CHECK_NOTHROW(gpb.parseConfigFile(cfg));
+    CHECK(flags == defaults);
     std::filesystem::remove(cfg);
 }
 
@@ -290,19 +291,16 @@ TEST_CASE(
 // ---------------------------------------------------------------------------
 // file_at<>: locate a registered parameter by name.
 
-TEST_CASE(
-    "GParserBuilder::file_at<T> returns the matching shared_ptr",
-    "[common][parser-builder]"
-) {
+TEST_CASE("GParserBuilder::file_at<T> returns the matching parameter", "[common][parser-builder]") {
     GParserBuilder gpb;
     int sink = 0;
     gpb.registerFileParameter<int>("hit", sink, 5);
 
-    auto p = gpb.file_at<GFileParsableI>("hit");
+    auto *const p = gpb.file_at<GFileParsableI>("hit");
     REQUIRE(p);
     CHECK(p->GParsableI::optionName(0) == "hit");
 
-    auto miss = gpb.file_at<GFileParsableI>("nope");
+    auto *const miss = gpb.file_at<GFileParsableI>("nope");
     CHECK_FALSE(miss);
 }
 
@@ -572,7 +570,7 @@ TEST_CASE(
 
     std::string help;
     {
-        GCoutCapture const capture;
+        GCapturedStream const capture(std::cout);
         GCommandLine argv({"--help"});
         CHECK(gpb.parseCommandLine(argv.argc(), argv.argv()) == GCL_HELP_REQUESTED);
         help = capture.text();
@@ -1342,8 +1340,7 @@ TEST_CASE(
     const auto path = scratchPath("essential_only.json");
     gpb.writeConfigFile(path, "essential-only test", /*write_all=*/false);
 
-    std::ifstream in(path);
-    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    const std::string text = loadTextDataFromFile(path);
     CHECK(text.contains("essential_option"));
     CHECK(not text.contains("secondary_option"));
 
@@ -1824,14 +1821,14 @@ TEST_CASE(
     goptimizer_help << selected << '\n';
 
     {
-        GCoutCapture const capture;
+        GCapturedStream const capture(std::cout);
         GCommandLine help({"--help"});
         CHECK(gpb.parseCommandLine(help.argc(), help.argv()) == GCL_HELP_REQUESTED);
         CHECK(capture.text() == goptimizer_help.str());
         CHECK_THAT(capture.text(), !ContainsSubstring("hidden_limit"));
     }
     {
-        GCoutCapture const capture;
+        GCapturedStream const capture(std::cout);
         GCommandLine show_all({"--show_all"});
         CHECK(gpb.parseCommandLine(show_all.argc(), show_all.argv()) == GCL_HELP_REQUESTED);
         CHECK(capture.text() == goptimizer_all.str());
@@ -1857,7 +1854,7 @@ TEST_CASE(
 
     std::string help_text;
     {
-        GCoutCapture const capture;
+        GCapturedStream const capture(std::cout);
         GCommandLine help({"-h"});
         CHECK(gpb.parseCommandLine(help.argc(), help.argv()) == GCL_HELP_REQUESTED);
         help_text = capture.text();
@@ -1869,7 +1866,7 @@ TEST_CASE(
 
     std::string all_text;
     {
-        GCoutCapture const capture;
+        GCapturedStream const capture(std::cout);
         GCommandLine show_all({"--show_all"});
         CHECK(gpb.parseCommandLine(show_all.argc(), show_all.argv()) == GCL_HELP_REQUESTED);
         all_text = capture.text();
@@ -2252,7 +2249,7 @@ TEST_CASE(
          "--module=b.so"}
     );
     {
-        GCoutCapture const capture;
+        GCapturedStream const capture(std::cout);
         REQUIRE_NOTHROW(gpb.parseKnownOptions(args.argc(), args.argv()));
         CHECK(capture.text().empty());
     }
@@ -2267,7 +2264,7 @@ TEST_CASE(
     gpb.registerCLParameter<std::string>("consumer", consumer, "threads", "the consumer");
     gpb.registerCLParameter<int>("port", port, 10000, "the port");
     {
-        GCoutCapture const capture;
+        GCapturedStream const capture(std::cout);
         CHECK(gpb.parseCommandLine(args.argc(), args.argv()) == GCL_HELP_REQUESTED);
     }
     GCommandLine without_help(

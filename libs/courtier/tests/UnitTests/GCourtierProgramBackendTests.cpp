@@ -36,6 +36,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <cmath>
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
@@ -201,6 +202,20 @@ TEST_CASE(
 }
 
 TEST_CASE(
+    "courtier(program): a NaN result is that of its item and the others keep theirs",
+    "[courtier][program]"
+) {
+    // Python's json.dump writes NaN, which is no JSON. Guards against one such result making the
+    // document malformed, which fails the whole batch.
+    Batch<double> batch{.parameters = {1., 2., -1., 0., 3., 0.}, .n_items = 3, .dim = 2};
+    evaluateBatch(programConfig("GProgramBackendNaN.json", "--negative-nan"), batch);
+    CHECK(batch.failures == std::vector<std::string>(3));
+    CHECK(batch.results[0] == 5.);
+    CHECK(std::isnan(batch.results[1]));
+    CHECK(batch.results[2] == 9.);
+}
+
+TEST_CASE(
     "courtier(program): a failed call fails every item of its batch with the reason",
     "[courtier][program]"
 ) {
@@ -242,9 +257,10 @@ TEST_CASE(
         std::filesystem::copy_options::overwrite_existing
     );
 
-    const auto marshaller = std::make_shared<GTwoValuesMarshaller>();
+    auto owned_marshaller = std::make_unique<GTwoValuesMarshaller>();
+    const auto *const marshaller = owned_marshaller.get(); // the consumer owns it
     Gem::Courtier::Batch::GBatchConsumerT<Gem::Courtier::GFaultyContainer, double> consumer(
-        marshaller,
+        std::move(owned_marshaller),
         consumer_config
     );
     auto batch = Gem::Courtier::makeBatch(3, 1); // stored numbers 1, 2, 3: first values -1, 0, 1
@@ -272,9 +288,8 @@ TEST_CASE(
     "[courtier][program]"
 ) {
     using Catch::Matchers::ContainsSubstring;
-    const auto marshaller = std::make_shared<GTwoValuesMarshaller>();
     Gem::Courtier::Batch::GBatchConsumerT<Gem::Courtier::GFaultyContainer, double> consumer(
-        marshaller,
+        std::make_unique<GTwoValuesMarshaller>(),
         std::make_unique<GProgramBackendT<double>>(
             programConfig("GProgramBackendCrash.json", "--crash")
         )

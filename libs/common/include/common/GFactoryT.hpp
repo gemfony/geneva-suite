@@ -254,15 +254,10 @@ public:
 	  * Loads the data of another GFactoryT<> object. The factory is re-keyed to the other one's
 	  * configuration file, so the next produced object is configured from that file.
 	  *
-	  * @param cp A pointer to the factory whose data (config path and initialized flag) should be loaded;
-	  *        an empty pointer is refused with GException
+	  * @param cp The factory whose data (config path and initialized flag) should be loaded
 	  */
-    virtual void load(std::shared_ptr<GFactoryT<prod_type>> const &cp) {
-        Gem::Common::checkThat(
-            cp != nullptr,
-            "GFactoryT::load(): the factory to load from is empty"
-        );
-        Gem::Common::loadMembers(this->localMembers_(), cp->localMembers_());
+    virtual void load(GFactoryT<prod_type> const &cp) {
+        Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
         this->membersLoaded_();
     }
 
@@ -273,7 +268,7 @@ public:
 	  *
 	  * @return A deep clone of this factory
 	  */
-    [[nodiscard]] virtual std::shared_ptr<GFactoryT<prod_type>> clone() const = 0;
+    [[nodiscard]] virtual std::unique_ptr<GFactoryT<prod_type>> clone() const = 0;
 
     /***************************************************************************/
     /**

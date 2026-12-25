@@ -83,7 +83,7 @@ int main(int argc, char **argv) {
     // The log as plain text in records/GLoggerTest.log
     std::shared_ptr<GBaseLogTarget> const gfl_ptr = std::make_shared<GRecordLogTarget>(
         "GLoggerTest",
-        std::vector<std::shared_ptr<Record::GSink>>{std::make_shared<Record::GTextSink>()}
+        Record::sinkList(std::make_unique<Record::GTextSink>())
     );
 
     GEM_LOGGER.addLogTarget(gcl_ptr);

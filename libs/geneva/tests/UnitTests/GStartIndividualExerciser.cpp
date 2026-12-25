@@ -34,13 +34,16 @@
  *
  *   GStartIndividualExerciser <scenario>
  *
- * Scenarios, each run of an evolutionary algorithm of one iteration on a sphere of three doubles:
+ * Scenarios, each a run of one iteration on a sphere of three doubles, of an evolutionary algorithm
+ * unless another is named:
  *   stored-fitness -- the start individual carries a fitness that is not its own (0): the run
  *                     evaluates it anew, so the best it writes has the fitness of its parameters.
  *   stale-best     -- a file of the name of --best_individual exists, and the run ends at a stop
  *                     request before it has a result: the file is gone afterwards.
  *   foreign-start  -- the start individual is of another class than the individuals of the
  *                     program: the run is refused, naming both classes.
+ *   unused-seed    -- conjugate gradient descent, which searches from one point, gets the start individual
+ *                     beside a seed of the program: a warning says that one of them is not used.
  */
 
 #include <cstdlib>
@@ -95,7 +98,7 @@ void writeStart(const std::string &scenario) {
  */
 int optimize(Geneva::GOptimizer &go, const std::string &scenario) {
     // A seed of the program's class: the start individual must be of its class and layout
-    go.push_back(std::make_shared<GSphere3>());
+    go.push_back(std::make_unique<GSphere3>());
     if(scenario == "stale-best") {
         Gem::Common::requestStop(); // the run ends before it has a result
     }
@@ -138,12 +141,14 @@ int main(int argc, char **argv) {
     std::ofstream("ea-one-iteration.json")
         << R"({ "max_iterations": { "value": 1 }, "population": { "size": { "value": 4 } } })"
         << '\n';
+    std::ofstream("cgd-one-iteration.json") << R"({ "max_iterations": { "value": 1 } })" << '\n';
 
     // The program's options: the run of one iteration from the start individual
     std::vector<std::string> options{
         argv[0],
         "-a",
-        "ea(settings=ea-one-iteration.json)",
+        scenario == "unused-seed" ? "cgd(settings=cgd-one-iteration.json)"
+                                  : "ea(settings=ea-one-iteration.json)",
         "--start_individual",
         START_FILE,
         "--best_individual",

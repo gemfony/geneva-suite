@@ -173,9 +173,9 @@ int main(int argc, char *const *argv) {
     //    config; toJSON() serialises that genome's parameters.
 
     {
-        auto const gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>();
+        auto const gfi_ptr = std::make_unique<Individuals::GFunctionIndividualFactory>();
 
-        std::shared_ptr<Genome::GGenome> const gfi_test = gfi_ptr->get();
+        std::unique_ptr<Genome::GGenome> const gfi_test = gfi_ptr->get();
 
         // Make sure the individual is "clean", i.e. the processed flag is set
         gfi_test->set_processing_status(Gem::Courtier::ProcessingStatus::DO_PROCESS);

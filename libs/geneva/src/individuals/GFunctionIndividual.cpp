@@ -338,11 +338,11 @@ void GFunctionIndividual::applyConfig(GFunctionIndividual &ind, const Config &c)
  *
  * @param c The Config driving the genome structure (e.g. an overridden par_dim) and the demo function
  * @param config_file The path to the configuration file from which the base GGenome options are parsed
- * @return A shared pointer to the newly created, fully configured GFunctionIndividual
+ * @return The newly created, fully configured GFunctionIndividual
  */
-std::shared_ptr<GFunctionIndividual>
+std::unique_ptr<GFunctionIndividual>
 GFunctionIndividual::buildConfigured(const Config &c, std::filesystem::path const &config_file) {
-    auto ind = std::make_shared<GFunctionIndividual>();
+    auto ind = std::make_unique<GFunctionIndividual>();
 
     Gem::Common::GParserBuilder gpb;
     Config sink;

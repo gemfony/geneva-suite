@@ -647,25 +647,6 @@ public:
     }
 
     /**
-     * @brief Appends an independent deep clone of a shared_ptr-held object (UniquePtrStorage only).
-     *
-     * A container that owns its elements by unique_ptr cannot share an object with a
-     * std::shared_ptr, so it stores a clone of the object, of its dynamic type; the shared_ptr is
-     * only read, and later changes through it do not reach the container. Pushing a
-     * std::unique_ptr (moved in) stores the object itself, without a clone.
-     *
-     * @tparam U The (derived-of-ValueType) pointee type of the supplied shared_ptr.
-     * @param item A shared_ptr to a (derived-of-ValueType) object to clone into the container.
-     */
-    template <typename U>
-        requires (
-            std::same_as<StoredType, std::unique_ptr<ValueType>> && std::derived_from<U, ValueType>
-        )
-    void push_back(const std::shared_ptr<U> &item) {
-        data_cnt_.push_back(item->template clone<ValueType>());
-    }
-
-    /**
      * @brief Constructs an element in-place at the back of the container.
      *
      * Only available for ValueStorage (emplace_back on shared_ptr would require
@@ -820,18 +801,15 @@ public:
      *
      * Compares via operator== on the pointed-to objects, not on pointer identity. Only elements
      * whose dynamic type is @p item_type or derives from it can match; empty slots match nothing.
-     * A null pointer in @p item is not accepted.
      *
      * @tparam item_type A type derived from or equal to ValueType.
-     * @param item A shared_ptr to the reference value.
+     * @param item The value to look for.
      * @return The number of matching elements.
-     * @throws GException when @p item is null.
      * @note Only available for pointer storage (SharedPtrStorage / UniquePtrStorage).
      */
     template <typename item_type>
         requires (!std::same_as<StoredType, ValueType> && std::derived_from<item_type, ValueType>)
-    [[nodiscard]] size_type count(const std::shared_ptr<item_type> &item) const {
-        checkThat(item != nullptr, "Tried to count with an empty smart pointer.");
+    [[nodiscard]] size_type count(const item_type &item) const {
         return Gem::Common::narrow<size_type>(std::ranges::count_if(data_cnt_, equalTo_(item)));
     }
 
@@ -842,15 +820,13 @@ public:
      * Matching follows count(): only elements of @p item_type (or derived from it) can match.
      *
      * @tparam item_type A type derived from or equal to ValueType.
-     * @param item A shared_ptr to the reference value.
+     * @param item The value to look for.
      * @return A const_iterator to the found element, or end() if not found.
-     * @throws GException when @p item is null.
      * @note Only available for pointer storage (SharedPtrStorage / UniquePtrStorage).
      */
     template <typename item_type>
         requires (!std::same_as<StoredType, ValueType> && std::derived_from<item_type, ValueType>)
-    [[nodiscard]] const_iterator find(const std::shared_ptr<item_type> &item) const {
-        checkThat(item != nullptr, "Tried to find an empty smart pointer.");
+    [[nodiscard]] const_iterator find(const item_type &item) const {
         return std::ranges::find_if(data_cnt_, equalTo_(item));
     }
 
@@ -880,7 +856,7 @@ public:
      *
      * Changes to the original object after this call do not affect the stored copy.
      *
-     * @param item_ptr A shared_ptr to the object to clone and append.
+     * @param item_ptr The handle to the object to clone and append (a pointer of the storage's kind).
      * @throws GException when @p item_ptr is null.
      * @note Only available for pointer storage (SharedPtrStorage / UniquePtrStorage).
      */
@@ -892,12 +868,12 @@ public:
     }
 
     /**
-     * @brief Appends @p item_ptr itself (shared ownership) to the container.
+     * @brief Appends @p item_ptr itself to the container.
      *
-     * Changes to the original object after this call will also be visible
-     * through the stored pointer.
+     * With SharedPtrStorage the container shares the object with the caller, and a later change of it is
+     * visible through the stored pointer; with UniquePtrStorage the container takes it over.
      *
-     * @param item_ptr A shared_ptr to the object to append.
+     * @param item_ptr The handle to the object to append (a pointer of the storage's kind).
      * @throws GException when @p item_ptr is null.
      * @note Only available for pointer storage (SharedPtrStorage / UniquePtrStorage).
      */
@@ -1092,72 +1068,50 @@ public:
     }
 
     // ------------------------------------------------------------------
-    // SharedPtrStorage-specific: clone_at / attachViewTo / filteredView
+    // Pointer storage (SharedPtrStorage or UniquePtrStorage): clone_at / attachViewTo / filteredView
     // ------------------------------------------------------------------
 
     /**
-     * @brief Attempts a polymorphic down-cast of a stored pointer to @p derived_type,
-     *        returning the result as a std::shared_ptr<derived_type> (or null on mismatch).
-     *
-     * For SharedPtrStorage this is a co-owning std::dynamic_pointer_cast. For UniquePtrStorage
-     * the element is owned uniquely by this container, so a NON-OWNING shared_ptr view (no-op
-     * deleter) is returned instead -- it must not outlive the container. This keeps the
-     * shared_ptr-returning convenience views (attachViewTo / filteredView) usable on both storage
-     * policies without transferring ownership out of a unique container.
-     *
-     * @tparam derived_type The target type of the polymorphic down-cast.
-     * @param ptr The stored handle whose pointee is to be cast.
-     * @return A std::shared_ptr<derived_type> (co-owning for shared storage, non-owning for unique
-     *         storage), or a null shared_ptr when the dynamic cast fails.
-     */
-    template <typename derived_type>
-    [[nodiscard]] static std::shared_ptr<derived_type> viewCast_(const StoredType &ptr) {
-        if constexpr(std::same_as<StoredType, std::shared_ptr<ValueType>>) {
-            return std::dynamic_pointer_cast<derived_type>(ptr);
-        }
-        else {
-            auto *raw = dynamic_cast<derived_type *>(ptr.get());
-            return raw ? std::shared_ptr<derived_type>(raw, [](derived_type *) { /* non-owning */ })
-                       : std::shared_ptr<derived_type>();
-        }
-    }
-
-    /**
-     * @brief Clones the element at index @p pos and returns it as a shared_ptr
-     *        to @p target_type.
+     * @brief Clones the element at index @p pos and returns it as a @p target_type.
      *
      * @tparam target_type The desired result type (must be derived from ValueType).
      * @param pos The zero-based index.
-     * @return A shared_ptr<target_type> owning an independent clone.
+     * @return An independent clone, owned by the caller.
      * @throws std::out_of_range when @p pos >= size().
      * @note Only available for pointer storage (SharedPtrStorage / UniquePtrStorage).
      */
     template <typename target_type = ValueType>
-    [[nodiscard]] std::shared_ptr<target_type> clone_at(std::size_t pos) const
+    [[nodiscard]] std::unique_ptr<target_type> clone_at(std::size_t pos) const
         requires (!std::same_as<StoredType, ValueType>)
     {
         return data_cnt_.at(pos)->template clone<target_type>();
     }
 
     /**
-     * @brief Appends shared_ptrs to all elements that are dynamically castable
-     *        to @p derived_type to the provided target vector.
+     * @brief Appends pointers to all elements that are dynamically castable to @p derived_type to
+     *        the provided target vector.
      *
-     * Elements that cannot be cast are silently skipped.
+     * The container keeps the elements, whichever storage it has: a pointer is valid until its
+     * element is removed or the container destroyed. Elements that cannot be cast are silently
+     * skipped.
      *
      * @tparam derived_type The derived type to filter for.
-     * @param target A vector that receives the filtered pointers.
+     * @param target A vector that receives the pointers.
      * @note Only available for pointer storage (SharedPtrStorage / UniquePtrStorage).
      */
     template <typename derived_type>
-    void attachViewTo(std::vector<std::shared_ptr<derived_type>> &target)
+    void attachViewTo(std::vector<derived_type *> &target)
         requires (!std::same_as<StoredType, ValueType>)
     {
-        for(auto const &item_ptr : data_cnt_) {
-            if(std::shared_ptr<derived_type> cast = viewCast_<derived_type>(item_ptr)) {
-                target.push_back(std::move(cast));
-            }
-        }
+        std::ranges::copy(this->template filteredView<derived_type>(), std::back_inserter(target));
+    }
+
+    /** @brief The same for a const container, whose elements are only looked at (see above) */
+    template <typename derived_type>
+    void attachViewTo(std::vector<const derived_type *> &target) const
+        requires (!std::same_as<StoredType, ValueType>)
+    {
+        std::ranges::copy(this->template filteredView<derived_type>(), std::back_inserter(target));
     }
 
     /**
@@ -1171,7 +1125,7 @@ public:
      * adaptors and avoids manual iterator bookkeeping.
      *
      * @tparam derived_type The derived type to filter for.
-     * @return A range of std::shared_ptr<derived_type> (nulls excluded).
+     * @return A range of derived_type * (nulls excluded); the container keeps the elements.
      * @note Only available for pointer storage (SharedPtrStorage / UniquePtrStorage).
      */
     template <typename derived_type>
@@ -1179,11 +1133,9 @@ public:
         requires (!std::same_as<StoredType, ValueType>)
     {
         return data_cnt_ | std::views::transform([](const StoredType &ptr) {
-                   return viewCast_<derived_type>(ptr);
+                   return dynamic_cast<derived_type *>(ptr.get());
                }) |
-               std::views::filter([](const std::shared_ptr<derived_type> &ptr) {
-                   return static_cast<bool>(ptr);
-               });
+               std::views::filter([](const derived_type *ptr) { return ptr != nullptr; });
     }
 
     /**
@@ -1191,7 +1143,7 @@ public:
      *        dynamically castable to @p derived_type.
      *
      * @tparam derived_type The derived type to filter for.
-     * @return A const range of std::shared_ptr<derived_type> (nulls excluded).
+     * @return A range of const derived_type * (nulls excluded); the container keeps the elements.
      * @note Only available for pointer storage (SharedPtrStorage / UniquePtrStorage).
      */
     template <typename derived_type>
@@ -1199,11 +1151,9 @@ public:
         requires (!std::same_as<StoredType, ValueType>)
     {
         return data_cnt_ | std::views::transform([](const StoredType &ptr) {
-                   return viewCast_<derived_type>(ptr);
+                   return dynamic_cast<const derived_type *>(ptr.get());
                }) |
-               std::views::filter([](const std::shared_ptr<derived_type> &ptr) {
-                   return static_cast<bool>(ptr);
-               });
+               std::views::filter([](const derived_type *ptr) { return ptr != nullptr; });
     }
 
     // ------------------------------------------------------------------
@@ -1344,17 +1294,17 @@ protected:
 private:
     /**
      * @brief The predicate of count() and find(): a stored element of @p item_type whose value
-     *        equals the one @p item points to.
+     *        equals @p item.
      *
      * @tparam item_type The type the stored elements are cast to before the comparison.
-     * @param item A non-null shared_ptr to the reference value; it must outlive the predicate.
+     * @param item The value to look for; it must outlive the predicate.
      * @return A predicate over a stored handle.
      */
     template <typename item_type>
-    [[nodiscard]] static auto equalTo_(const std::shared_ptr<item_type> &item) {
+    [[nodiscard]] static auto equalTo_(const item_type &item) {
         return [&item](const StoredType &cont_item) -> bool {
-            auto const cast = viewCast_<item_type>(cont_item);
-            return cast && (*item == *cast);
+            auto const *const cast = dynamic_cast<const item_type *>(cont_item.get());
+            return cast != nullptr && (item == *cast);
         };
     }
 };

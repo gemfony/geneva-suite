@@ -136,7 +136,8 @@ void GNelderMead::resetToOptimizationStart_() {
  *   3. evaluate what changed: the new trial points, and vertices moved by a shrink or a restart
  *      (an unchanged vertex keeps its result).
  *
- * @return A tuple holding the best achieved fitness (raw, transformed) of this iteration
+ * @return The best fitness (raw, transformed) of everything this iteration evaluated or kept: the
+ * vertices and the trials of all simplices
  */
 Fitness GNelderMead::cycleLogic_() {
     // Oriented restart on stagnation (opt-in). Fires once every settings_.restart_threshold
@@ -159,14 +160,8 @@ Fitness GNelderMead::cycleLogic_() {
 
     evaluatePopulation_();
 
-    // The best of the vertices of all simplices; the trial slots are not reported
-    std::size_t const n_vertices = n_fp_parms_first_ + 1;
-    return bestFitness(
-        std::views::iota(std::size_t{0}, settings_.n_simplices * n_vertices) |
-        std::views::transform([this, n_vertices](std::size_t i) {
-            return population().at(vertexPos(i / n_vertices, i % n_vertices)).get();
-        })
-    );
+    // The best of everything evaluated: the vertices and the trials of all simplices
+    return bestFitness(population());
 }
 
 /******************************************************************************/
@@ -292,7 +287,7 @@ void GNelderMead::applyNelderMeadDecision() {
             minOnlyTransformedFitness((*population().at(trialPos(s, NM_OUTSIDE_CONTRACT))));
 
         const auto accept_trial_into_worst = [&](std::size_t trial_slot) {
-            population().at(vertexPos(s, w))->load(population().at(trialPos(s, trial_slot)));
+            population().at(vertexPos(s, w))->load(*population().at(trialPos(s, trial_slot)));
             markVertexBorn(s, w);
         };
 
@@ -499,28 +494,60 @@ void GNelderMead::initRunState_() {
  * Vertex 0 of
  * every simplex is the (user-supplied or randomized) seed; the remaining n
  * vertices are obtained by perturbing one coordinate each by a dimensionless fraction
- * (settings_.initial_edge) of the normalized unit interval.
+ * (settings_.initial_edge) of the normalized unit interval (placeVertexBeside()).
  */
 void GNelderMead::buildInitialSimplices() {
     for(std::size_t s = 0; s < settings_.n_simplices; s++) {
         auto const p0 = population().at(vertexPos(s, 0))->internalFpValues(ActivityMode::ADAPTED);
 
         for(std::size_t v = 1; v <= n_fp_parms_first_; v++) {
-            std::vector<double> p = p0;
-            const std::size_t k = v - 1; // coordinate perturbed for this vertex
-
             // The simplex edge is a dimensionless fraction of the normalized unit interval (the same for
             // every parameter); positions live in the internal coordinate, so no per-parameter range.
-            const double edge = settings_.initial_edge;
-
-            p[k] += edge;
-            population().at(vertexPos(s, v))->setInternalFpValues(p, ActivityMode::ADAPTED);
+            placeVertexBeside(s, v, p0, v - 1, settings_.initial_edge);
         }
 
         // The trial slots start as copies of the seed; they are overwritten by
         // proposeTrials() before they are first used for a decision.
         for(std::size_t t = 0; t < NM_N_TRIALS; t++) {
             population().at(trialPos(s, t))->setInternalFpValues(p0, ActivityMode::ADAPTED);
+        }
+    }
+}
+
+/******************************************************************************/
+/**
+ * @brief Places a vertex one edge beside a point, along one coordinate, and makes sure that it lies there.
+ *
+ * A step over a bound is reflected into the range: half an edge from the bound it leads back to the
+ * point itself, and the simplex could never move along this coordinate. The step is also lost where a
+ * coordinate without bounds is so large that adding the edge rounds to the same number. So the
+ * coordinate is read back, and a vertex that lies less than half an edge from the point takes the step
+ * in the other direction. If that is lost too (an edge of more than about two thirds of the range, or a
+ * large coordinate), it takes a tenth of the range, or of the coordinate where that is larger, towards
+ * the centre of the range, which no bound and no rounding takes away.
+ *
+ * @param s The index of the simplex
+ * @param v The index of the vertex within the simplex
+ * @param from The point the vertex is placed beside
+ * @param k The coordinate that changes
+ * @param step The step along this coordinate, the edge with its sign
+ */
+void GNelderMead::placeVertexBeside(
+    std::size_t s,
+    std::size_t v,
+    const std::vector<double> &from,
+    std::size_t k,
+    double step
+) {
+    auto &vertex = *population().at(vertexPos(s, v));
+    std::vector<double> p = from;
+    const double fallback = std::copysign(0.1 * std::max(1., std::abs(from[k])), -from[k]);
+    for(const double candidate : {step, -step, fallback}) {
+        p[k] = from[k] + candidate;
+        vertex.setInternalFpValues(p, ActivityMode::ADAPTED);
+        const double moved = std::abs(vertex.internalFpValues(ActivityMode::ADAPTED)[k] - from[k]);
+        if(moved >= 0.5 * std::abs(step)) {
+            return;
         }
     }
 }
@@ -581,19 +608,11 @@ void GNelderMead::restartSimplices() {
             if(v == b) {
                 continue; // keep the best vertex in place
             }
-            std::vector<double> p = xb;
-
-            // The simplex edge is a dimensionless fraction of the normalized unit interval (see
-            // buildInitialSimplices); positions live in the internal coordinate, so no per-parameter range.
-            const double edge = settings_.initial_edge;
-
             // Orient the perturbation downhill: step in the direction leading from the
             // (worse) centroid towards the best vertex. Fall back to + when they coincide.
             const double descent = xb[k] - centroid[k];
             const double sign = (descent >= 0.) ? 1. : -1.;
-            p[k] += sign * edge;
-
-            population().at(vertexPos(s, v))->setInternalFpValues(p, ActivityMode::ADAPTED);
+            placeVertexBeside(s, v, xb, k, sign * settings_.initial_edge);
             markVertexBorn(s, v);
             k++;
         }

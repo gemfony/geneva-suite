@@ -173,8 +173,8 @@ TEST_CASE(
     "GSerializableFunctionObjectT::load: through the base and never from the object itself",
     "[common][serializable-fobj]"
 ) {
-    std::shared_ptr<GSerializableFunctionObjectT<Item>> const source =
-        std::make_shared<GDoubler>(1);
+    GDoubler const one(1);
+    GSerializableFunctionObjectT<Item> const &source = one;
     GDoubler target(2);
     CHECK_NOTHROW(target.load(source));
     CHECK_THROWS_AS(target.load(target), Gem::Common::GException);

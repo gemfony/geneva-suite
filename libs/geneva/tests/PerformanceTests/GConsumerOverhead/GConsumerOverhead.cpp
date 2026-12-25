@@ -382,7 +382,7 @@ int main(int argc, char **argv) {
     ///////////////////////////////////////////////////////////////////////////////////////////////////////////////
     // We can now start creating populations. Executors are registered for different execution modes
 
-    auto const pop_ptr = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const pop_ptr = std::make_unique<OA::GEvolutionaryAlgorithm>();
 
     // Both modes are local: build and register the ONE process-wide consumer, threads with one thread
     // (serial) or with nEvaluationThreads (multi-threaded).

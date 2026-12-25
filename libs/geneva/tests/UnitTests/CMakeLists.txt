@@ -32,9 +32,14 @@ SET ( EXECUTABLENAME GenevaStandardTests )
 SET ( ${EXECUTABLENAME}_SRCS
 	GenevaStandardTests.cpp
 	GAlgorithmContractTests.cpp
+	GSearchDirectionTests.cpp
+	GStartIndividualsTests.cpp
+	GAlgorithmStressTests.cpp
+	GMetaStressTests.cpp
 	GAlgorithmSettingsTests.cpp
 	GLineSearchTests.cpp
 	GDescentBoundsTests.cpp
+	GDescentTrialsTests.cpp
 	GHesseErrorTests.cpp
 	GErrorEstimationTests.cpp
 	GAuxiliaryStoreTests.cpp
@@ -50,6 +55,7 @@ SET ( ${EXECUTABLENAME}_SRCS
 	GGenomePropertyTests.cpp
 	GOptimizationAlgorithmsTests.cpp
 	GStandardPSO2011Tests.cpp
+	GParameterScanGridTests.cpp
 	GResumeRunStateTests.cpp
 	GAntColonyOptimizationTests.cpp
 	GGeneralizedSimulatedAnnealingTests.cpp
@@ -212,6 +218,9 @@ ENDFUNCTION()
 #   [net]                   the cases that really open a loopback socket (own   ~5 s      M
 #                           shard so networked work overlaps CPU-bound work)
 #   [contract]              the contract every registered algorithm meets       ~1 s      M
+#   [hard-random-1] to -3   every algorithm on hard problems drawn at random    ~9 s each M
+#   [hard-limits]           every algorithm with the limits of the types        ~5 s      M
+#   [hard-meta]             the in-process meta-optimization on hard problems   ~1 s      M
 #   [oa][ea]~<the above>    the algorithm-level cases of the evolutionary       ~5 s      M
 #                           algorithm
 #   [oa]~<the above>        the other algorithm-level cases                     ~6 s      M
@@ -226,18 +235,24 @@ ENDFUNCTION()
 # GenevaStandardTests-shard-completeness proves it on every run (see CheckShardCompleteness.cmake).
 #
 SET(_xl "~[highdim10k]~[highdim]~[gsa]")
+SET(_hard "~[hard-random-1]~[hard-random-2]~[hard-random-3]~[hard-limits]~[hard-meta]")
 SET(GENEVA_STANDARD_TEST_SHARDS
 	"ea-highdim10k"  XL "[highdim10k]"
 	"ea-highdim"     XL "[highdim]"
 	"gsa"            XL "[gsa]"
 	"net"            M  "[net]"
 	"contract"       M  "[contract]"
-	"oa-ea"          M  "[oa][ea]${_xl}~[net]~[contract]"
-	"oa"             M  "[oa]~[ea]${_xl}~[net]~[contract]"
-	"pareto"         M  "[pareto]~[oa]${_xl}~[net]~[contract]"
-	"individual-kit" M  "[individual-kit]~[pareto]~[oa]${_xl}~[net]~[contract]"
-	"meta"           M  "[meta]~[individual-kit]~[pareto]~[oa]${_xl}~[net]~[contract]"
-	"core"           M  "~[meta]~[individual-kit]~[pareto]~[oa]${_xl}~[net]~[contract]")
+	"hard-random-1"  M  "[hard-random-1]"
+	"hard-random-2"  M  "[hard-random-2]"
+	"hard-random-3"  M  "[hard-random-3]"
+	"hard-limits"    M  "[hard-limits]"
+	"hard-meta"      M  "[hard-meta]"
+	"oa-ea"          M  "[oa][ea]${_xl}~[net]~[contract]${_hard}"
+	"oa"             M  "[oa]~[ea]${_xl}~[net]~[contract]${_hard}"
+	"pareto"         M  "[pareto]~[oa]${_xl}~[net]~[contract]${_hard}"
+	"individual-kit" M  "[individual-kit]~[pareto]~[oa]${_xl}~[net]~[contract]${_hard}"
+	"meta"           M  "[meta]~[individual-kit]~[pareto]~[oa]${_xl}~[net]~[contract]${_hard}"
+	"core"           M  "~[meta]~[individual-kit]~[pareto]~[oa]${_xl}~[net]~[contract]${_hard}")
 
 SET(GENEVA_STANDARD_TEST_SPECS "")
 LIST(LENGTH GENEVA_STANDARD_TEST_SHARDS _n_shard_entries)
@@ -265,6 +280,20 @@ FOREACH(_stop_case IN ITEMS meta-stop-in-process meta-stop-meta-ea meta-stop-pro
 		FAIL_REGULAR_EXPRESSION "fire-and-forget task ended with an error")
 	GENEVA_UNIT_TEST_SIZE(${EXECUTABLENAME}-${_stop_case} S)
 ENDFOREACH()
+
+# The hard problems of the shards hard-..., many times as many of them, for a time before a release
+FOREACH(_hard_part IN ITEMS random-1 random-2 random-3 meta)
+	ADD_TEST(NAME ${EXECUTABLENAME}-hard-${_hard_part}-long COMMAND ${EXECUTABLENAME} "[hard-${_hard_part}]")
+	SET_TESTS_PROPERTIES(${EXECUTABLENAME}-hard-${_hard_part}-long PROPERTIES LABELS "geneva"
+		ENVIRONMENT "G_STRESS_RUNS=3000")
+	GENEVA_UNIT_TEST_SIZE(${EXECUTABLENAME}-hard-${_hard_part}-long XL)
+ENDFOREACH()
+
+# The case that needs a C locale with a decimal comma installed on the host: without one Catch2 skips
+# it and ends with 4, which CTest shows as "Not Run" rather than as a pass
+ADD_TEST(NAME ${EXECUTABLENAME}-meta-c-locale COMMAND ${EXECUTABLENAME} "[.meta-c-locale]")
+SET_TESTS_PROPERTIES(${EXECUTABLENAME}-meta-c-locale PROPERTIES LABELS "geneva" SKIP_RETURN_CODE 4)
+GENEVA_UNIT_TEST_SIZE(${EXECUTABLENAME}-meta-c-locale S)
 
 # Two processes of the suite run the cases that write and read configuration files below the
 # temporary directory at the same time, ten rounds in a row, and both pass: every file a test writes
@@ -575,7 +604,7 @@ GEM_USER_MISTAKE(MalformedConfigFile none
 #
 # The options --start_individual and --best_individual of a run (GStartIndividualExerciser
 # <scenario>): a start individual is evaluated anew, a run without a result leaves no best file of
-# an earlier run, a start individual of another class is refused
+# an earlier run, a start individual of another class is refused, one not used gets a warning
 #
 ADD_EXECUTABLE(GStartIndividualExerciser GStartIndividualExerciser.cpp)
 # The default consumer comes from Geneva's module "threads" (see above)
@@ -584,7 +613,8 @@ TARGET_LINK_LIBRARIES(GStartIndividualExerciser ${GENEVA_LIBRARIES} ${Boost_LIBR
 FOREACH(_case
 		"stored-fitness|zero|the best individual has the fitness of its parameters"
 		"stale-best|zero|the run without a result left no best individual"
-		"foreign-start|1|is of the class FlatSphere<2>, not of the class FlatSphere<3>")
+		"foreign-start|1|is of the class FlatSphere<2>, not of the class FlatSphere<3>"
+		"unused-seed|zero|The run has 2 start individuals, but the algorithm cgd uses 1 of them")
 	STRING(REPLACE "|" ";" _case "${_case}")
 	LIST(GET _case 0 _scenario)
 	LIST(GET _case 1 _exit)

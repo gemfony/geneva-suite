@@ -47,7 +47,6 @@
 #include <limits>
 #include <memory>
 #include <ranges>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <type_traits>
@@ -62,6 +61,7 @@
 #include "common/GExpectationChecksT.hpp"
 #include "common/GFixedSizePriorityQueueT.hpp"
 #include "common/GReflectiveInterfaceT.hpp"
+#include "common/testing/GCapturedStream.hpp"
 
 using namespace Gem::Common;
 
@@ -1600,11 +1600,12 @@ TEMPLATE_TEST_CASE(
     GFSPQ_ALL_HOLDERS
 ) {
     auto const pq = filledQueue<TestType>(SortOrder::HIGHER_IS_BETTER);
-    std::ostringstream const captured;
-    auto *const old_buffer = std::cout.rdbuf(captured.rdbuf());
-    pq.printEvaluations();
-    std::cout.rdbuf(old_buffer);
-    std::string const text = captured.str();
+    std::string text;
+    {
+        Gem::Common::Testing::GCapturedStream const captured(std::cout);
+        pq.printEvaluations();
+        text = captured.text();
+    }
     auto const pos3 = text.find("\n3\n");
     auto const pos2 = text.find("\n2\n");
     auto const pos1 = text.find("\n1\n");

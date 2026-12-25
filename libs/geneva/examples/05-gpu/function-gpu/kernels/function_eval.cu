@@ -27,7 +27,8 @@
  *
  ********************************************************************************/
 
-// CUDA evaluation kernel for the GFunctionIndividual GPU demo (example function-gpu).
+// CUDA evaluation kernel for GFunctionIndividual, of the example function-gpu and of the benchmark
+// GCUDAOptBenchmark.
 //
 // This file is NOT compiled at build time: the CUDA backend of courtier's batch consumer reads it at run time
 // (its path comes from config/GCUDABackend.json) and compiles it with NVRTC. It must follow the
@@ -37,9 +38,8 @@
 // Problem constant: a single int "function id" matching Gem::Geneva::Benchmarks::FUNC_* (0..14). The math
 // below MIRRORS geneva/individuals/GBenchmarkFunctions.hpp -- the SAME shared CPU reference that
 // GFunctionIndividual::evaluate() runs -- so a CPU run (--consumer threads) and a GPU run (--consumer batch)
-// produce the same fitness. The demo's parity-check mode verifies this. (Identical to the GCUDAOptBenchmark
-// kernel; NVRTC has no include path to the Geneva headers, so the math is spelled out standalone. Keep the
-// three in sync if the benchmark functions ever change.)
+// produce the same fitness. The demo's parity-check mode verifies this. (NVRTC has no include path to the
+// Geneva headers, so the math is spelled out standalone. Keep the two in sync if the functions change.)
 //
 // Standalone (no Geneva/std headers) so NVRTC can compile it: constants are spelled out and only CUDA
 // device math intrinsics are used.
@@ -229,8 +229,8 @@ __device__ inline double bm_eval(int fid, const double *x, int n) {
         return bm_michalewicz(x, n);
     case FUNC_ZAKHAROV:
         return bm_zakharov(x, n);
-    default:
-        return 0.;
+    default: // an unknown function: the item reports the NaN as its error (0 would look perfect)
+        return nan("");
     }
 }
 
@@ -247,7 +247,7 @@ extern "C" __global__ void evaluate(
     if(i >= n_items) {
         return;
     }
-    int fid = 0;
+    int fid = -1; // none
     if(pconst_size >= (int)sizeof(int)) {
         fid = *reinterpret_cast<const int *>(pconst);
     }

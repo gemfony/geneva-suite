@@ -339,9 +339,11 @@ std::string octPlotCall(const PadSeries &p, PlotKind k) {
         }
     } break;
     case PlotKind::GRAPH_4D: {
-        // 3-d scatter coloured by the w-component, with a colourbar.
+        // 3-d scatter coloured by the w-component, with a colourbar. The w values are a column (the
+        // transpose '): of three values in a row Octave and MATLAB make one RGB colour.
         call << "scatter3(" << bracketedRow(cols[0]) << ", " << bracketedRow(cols[1]) << ", "
-             << bracketedRow(cols[2]) << ", 36, " << bracketedRow(cols[3]) << ", 'filled');" << '\n'
+             << bracketedRow(cols[2]) << ", 36, " << bracketedRow(cols[3]) << "', 'filled');"
+             << '\n'
              << "colorbar;" << '\n'
              << "cm_ = colormap(); c_ = cm_(round(end / 2), :);" << '\n';
     } break;

@@ -56,6 +56,7 @@
 #include <boost/asio/strand.hpp>
 #include <boost/asio/write.hpp>
 
+#include "GInProcessTestSupport.hpp"
 #include "GMqttTestSupport.hpp"
 #include "GPeerTestRole.hpp"
 #include "GTcpRelay.hpp"
@@ -71,6 +72,7 @@ using Gem::Courtier::Consumers::GPeerClose;
 using Gem::Courtier::Consumers::GPeerEnd;
 using Gem::Courtier::Consumers::GPeerHandlers;
 using Gem::Courtier::Consumers::GPeerI;
+using Gem::Courtier::Tests::GClosedPort;
 using Gem::Courtier::Tests::GIoThreads;
 using Gem::Courtier::Tests::GMqttServer;
 using Gem::Courtier::Tests::GOwnBroker;
@@ -127,27 +129,6 @@ std::size_t residentKiB() {
     }
     return 0;
 }
-
-/**
- * @brief A port that refuses connections for as long as this object lives: it is bound and does
- * not listen
- */
-class GClosedPort {
-public:
-    GClosedPort()
-      : socket_(ctx_) {
-        socket_.open(boost::asio::ip::tcp::v4());
-        socket_.bind(boost::asio::ip::tcp::endpoint(boost::asio::ip::address_v4::loopback(), 0));
-    }
-    /** @brief @return The port */
-    [[nodiscard]] unsigned short port() const {
-        return socket_.local_endpoint().port();
-    }
-
-private:
-    boost::asio::io_context ctx_;
-    boost::asio::ip::tcp::socket socket_;
-};
 
 } /* anonymous namespace */
 

@@ -35,7 +35,9 @@
 
 // Standard headers go here
 #include <chrono>
+#include <source_location>
 #include <span>
+#include <string_view>
 #include <thread>
 
 // MPI headers go here
@@ -75,6 +77,26 @@ void pollUntil(
 }
 
 } // namespace
+
+/******************************************************************************/
+/**
+ * @brief Checks what an MPI call returned. In a member or lead of a cascade's group the exception
+ * ends the MPI job (GMPICascade.hpp).
+ *
+ * @param code What the call returned
+ * @param call The name of the call, for the message
+ * @param place Where it was made, for the message (defaulted to the caller's location)
+ * @throws GException unless @p code is MPI_SUCCESS (seen only on a communicator whose error handler
+ *         returns)
+ */
+void checkMPI(int code, std::string_view call, const std::source_location &place) {
+    Gem::Common::checkThat(
+        Gem::Common::GCheckCondition(code == MPI_SUCCESS, place),
+        call,
+        " failed with the MPI error code ",
+        code
+    );
+}
 
 /******************************************************************************/
 /**
@@ -144,7 +166,7 @@ MPI_Status probePolled(
         pause_min,
         pause_max
     );
-    Gem::Common::checkThat(result == MPI_SUCCESS, "MPI_Iprobe failed with the error code ", result);
+    checkMPI(result, "MPI_Iprobe");
     return status;
 }
 

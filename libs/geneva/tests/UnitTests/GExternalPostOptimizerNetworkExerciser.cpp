@@ -133,12 +133,12 @@ int optimize(Geneva::GOptimizer &go, const std::filesystem::path &self) {
     Geneva::GExternalPostOptimizer post_optimizer(settings);
     post_optimizer.allowPostProcessingFor("ea");
     for(int i = 0; i < 4; ++i) {
-        auto const seed = std::make_shared<GShiftSphere>();
+        auto seed = std::make_unique<GShiftSphere>();
         seed->randomInit(Geneva::ActivityMode::ALL);
         seed->registerPostProcessor(
-            std::make_shared<Geneva::GExternalPostOptimizer>(post_optimizer)
+            std::make_unique<Geneva::GExternalPostOptimizer>(post_optimizer)
         );
-        go.push_back(seed);
+        go.push_back(std::move(seed));
     }
     go.optimize();
 

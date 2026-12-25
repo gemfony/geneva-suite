@@ -31,29 +31,40 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
-#include <fstream>
 #include <functional>
+#include <iostream>
 #include <limits>
+#include <memory>
 #include <ranges>
 #include <string_view>
+#include <thread>
+#include <tuple>
 #include <type_traits>
 #include <variant>
 #include <vector>
 
 #include "common/GExceptions.hpp"
-#include "common/testing/GTestSupport.hpp"
+#include "common/GReflectiveInterfaceT.hpp"
+#include "common/concurrency/GCompletionLatch.hpp"
 #include "geneva/GOptimizationEnums.hpp"
+#include "geneva/genome/GConstraint.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GAdaptionRules.hpp"
+#include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "hap/GRandomT.hpp"
 #include "oa/GAdaptionConfigInternals.hpp" // library-private: what an algorithm does with its configuration
+#include "weft/GArchivePolymorphic.hpp"
+
+#include "GAdaptionFiles.hpp"
 
 using namespace Gem::Geneva;
 using namespace Gem::Geneva::Genome;
@@ -498,19 +509,7 @@ protected:
 
 } // namespace Gem::Tests
 
-namespace {
-/**
- * @brief Writes an adaption file into a scratch directory of this process
- * @param name The file's name @param text Its content @return Its path
- */
-std::filesystem::path adaptionFile(const std::string &name, const std::string &text) {
-    const std::filesystem::path dir =
-        Gem::Common::Testing::processScratchPath("geneva-adaption-files");
-    std::filesystem::create_directories(dir);
-    std::ofstream(dir / name) << text << '\n';
-    return dir / name;
-}
-} // namespace
+using Gem::Tests::adaptionFile;
 
 TEST_CASE(
     "GAdaptionRules: an adaption file gives the configuration gauss() and flip() give in code",
@@ -877,7 +876,7 @@ TEST_CASE(
     refused([&] { cfg.groupDouble(0).gauss({.sigma = 0.}); }, "gauss(): sigma is 0");
     refused(
         [&] { cfg.groupDouble(0).gauss({.sigma = 2.}); },
-        "gauss(): sigma is 2, but must lie in [0.001, 1]"
+        "gauss(): sigma is 2, but must lie in [1e-12, 1]"
     );
     refused(
         [&] { cfg.groupDouble(0).gauss({.min_sigma = 0.5, .max_sigma = 0.4}); },
@@ -945,6 +944,173 @@ TEST_CASE(
 }
 
 /******************************************************************************/
+namespace {
+using Gem::Tests::GOneGroupIndividual;
+
+/**
+ * @brief Adapts an individual once; an adaption that does not return within 20 s ends the program, as
+ * nothing else can end it
+ * @param ind The individual @param scratch Its adaption state @param cfg Its configuration
+ * @return The number of adaptions
+ */
+std::size_t
+adaptInTime(GOneGroupIndividual &ind, GAuxiliaryStore &scratch, OA::GAdaptionConfig const &cfg) {
+    auto const ended = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
+    const std::jthread watchdog([ended] {
+        if(not ended->wait_for(std::chrono::seconds(20))) {
+            std::cerr << "An adaption does not return\n" << std::flush;
+            std::abort();
+        }
+    });
+    std::size_t const n = OA::adaptIndividual(ind, scratch, cfg);
+    ended->count_down();
+    return n;
+}
+
+/** @brief The adaption state a configuration starts with @param cfg It @return The state */
+GAuxiliaryStore startState(OA::GAdaptionConfig const &cfg) {
+    GAuxiliaryStore scratch;
+    OA::seedAdaptionState(scratch, cfg);
+    return scratch;
+}
+} // namespace
+
+namespace {
+/** Refuses every value of the first double parameter but 1 */
+class GOnlyOne final : public Gem::Common::GReflectiveInterfaceT<GOnlyOne, Genome::GConstraint> {
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "AdaptionTestsOnlyOne";
+
+protected:
+    double check_(Genome::GGenome const *individual) const override {
+        return std::abs(individual->parameterValues<double>().at(0) - 1.) > 1e-9 ? 2. : 0.;
+    }
+};
+} // namespace
+
+GEM_REGISTER_ARCHIVABLE(GOnlyOne) // NOLINT
+
+TEST_CASE("an individual that an adaption changed is due for evaluation", "[flat][adaptcfg]") {
+    // A sweep changes the value, the constraint refuses it, and the sweeps after it change nothing up to
+    // the limit. Guards against a count of the last sweep alone, with which the individual kept the fitness
+    // of its former value.
+    using Kind = GOneGroupIndividual::Kind;
+    GOneGroupIndividual ind(Kind::DOUBLE);
+    ind.addConstraint(GOnlyOne());
+    OA::GAdaptionConfig cfg(ind);
+    cfg.groupDouble(0).gauss({.adaption_probability = 0.1});
+    cfg.setMaxUnsuccessfulAdaptions(1);
+    std::size_t n_changed = 0;
+    std::size_t n_wrong = 0;
+    for(std::size_t run = 0; run < 500; ++run) {
+        GOneGroupIndividual child = ind;
+        child.process();
+        REQUIRE_FALSE(child.is_due_for_processing());
+        auto scratch = startState(cfg);
+        std::size_t const n = OA::adaptIndividual(child, scratch, cfg);
+        bool const changed = child.parameterValues<double>() != ind.parameterValues<double>();
+        n_changed += changed ? 1 : 0;
+        n_wrong += changed != (n > 0) or changed != child.is_due_for_processing() ? 1 : 0;
+        CHECK(scratch.nAdaptions() == n);
+    }
+    CHECK(n_changed > 0);
+    CHECK(n_wrong == 0);
+}
+
+/******************************************************************************/
+TEST_CASE("an adaption with the probability 0 and without a limit returns", "[flat][adaptcfg]") {
+    // Guards against the adaption repeating without end sweeps none of which can change a value
+    using Kind = GOneGroupIndividual::Kind;
+    auto const adapts = [](Kind kind, auto const &configure) {
+        GOneGroupIndividual ind(kind);
+        OA::GAdaptionConfig cfg(ind);
+        configure(cfg);
+        cfg.setMaxUnsuccessfulAdaptions(0); // no limit
+        auto scratch = startState(cfg);
+        return adaptInTime(ind, scratch, cfg) > 0;
+    };
+
+    SECTION("the probability of every adaptor") {
+        for(double const p : {0., 0.05}) {
+            CAPTURE(p);
+            bool const changes = p > 0.;
+            CHECK(adapts(Kind::DOUBLE, [p](auto &c) {
+                      c.groupDouble(0).gauss({.adaption_probability = p});
+                  }) == changes);
+            CHECK(adapts(Kind::DOUBLE, [p](auto &c) {
+                      c.groupDouble(0).biGauss({.adaption_probability = p});
+                  }) == changes);
+            CHECK(adapts(Kind::INT32, [p](auto &c) {
+                      c.groupInt32(0).int32Gauss({.adaption_probability = p});
+                  }) == changes);
+            CHECK(adapts(Kind::INT32, [p](auto &c) {
+                      c.groupInt32(0).flip({.adaption_probability = p});
+                  }) == changes);
+            CHECK(adapts(Kind::BOOL, [p](auto &c) {
+                      c.groupBool(0).flip({.adaption_probability = p});
+                  }) == changes);
+        }
+    }
+    SECTION("the self-adaption multiplies, so 0 stays 0") {
+        CHECK_FALSE(adapts(Kind::DOUBLE, [](auto &c) {
+            c.groupDouble(0).gauss({.adaption_probability = 0., .adapt_adaption_probability = 0.5});
+        }));
+    }
+    SECTION("the mode ALWAYS does not ask the probability") {
+        CHECK(adapts(Kind::DOUBLE, [](auto &c) {
+            c.groupDouble(0).gauss({.adaption_probability = 0., .mode = AdaptionMode::ALWAYS});
+        }));
+    }
+    SECTION("the probability of the individual's state decides") {
+        GOneGroupIndividual ind;
+        auto const with = [&ind](OA::GaussSettings const &settings) {
+            OA::GAdaptionConfig cfg(ind);
+            cfg.groupDouble(0).gauss(settings);
+            cfg.setMaxUnsuccessfulAdaptions(0);
+            return cfg;
+        };
+        auto const zero = with({.adaption_probability = 0.});
+        auto const half = with({.adaption_probability = 0.5});
+        auto const lifted = with(
+            {.adaption_probability = 0.5,
+             .adapt_adaption_probability = 0.1,
+             .min_adaption_probability = 0.2}
+        );
+        auto state_of_zero = startState(zero);
+        auto state_of_half = startState(half);
+        CHECK(adaptInTime(ind, state_of_half, zero) > 0);
+        CHECK(adaptInTime(ind, state_of_zero, half) == 0);
+        CHECK(adaptInTime(ind, state_of_zero, lifted) > 0); // the lower bound lifts it above 0
+    }
+    SECTION("a probability that falls to 0 during the adaption") {
+        // Its self-adaption with a huge rate takes it below the smallest number or, as often, to 1
+        for(std::size_t run = 0; run < 50; ++run) {
+            static_cast<void>(adapts(Kind::DOUBLE, [](auto &c) {
+                c.groupDouble(0).gauss(
+                    {.adaption_probability = 1e-300, .adapt_adaption_probability = 100.}
+                );
+            }));
+        }
+    }
+    SECTION("an adaption file") {
+        GOneGroupIndividual ind;
+        auto const cfg = OA::GAdaptionRules(adaptionFile("zero-probability.json", R"({
+            "defaults": { "double": { "adaption_probability": { "value": 0 } } },
+            "max_unsuccessful_adaptions": { "value": 0 } })"))
+                             .resolve(ind);
+        REQUIRE(cfg.maxUnsuccessfulAdaptions() == 0);
+        auto scratch = startState(cfg);
+        CHECK(adaptInTime(ind, scratch, cfg) == 0);
+    }
+}
+
+/******************************************************************************/
 TEST_CASE("GAdaptionConfig: only the configuration makes a handle", "[flat][adaptcfg]") {
     // A handle points into the groups of a configuration; only groupDouble() etc. and forLabel()
     // hand one out
@@ -965,8 +1131,6 @@ TEST_CASE("GAdaptionConfig: only the configuration makes a handle", "[flat][adap
 
 /******************************************************************************/
 namespace {
-using Gem::Tests::GOneGroupIndividual;
-
 /**
  * @brief Adapts an individual once with no limit on unsuccessful adaptions and checks that nothing
  * changed and that the adaption returned
@@ -1058,4 +1222,101 @@ TEST_CASE(
                 .resolve(ind)
         );
     }
+}
+
+/******************************************************************************/
+TEST_CASE(
+    "the adaption files Geneva ships leave the default of min_sigma to the step control",
+    "[adaptcfg]"
+) {
+    // Guards against the number of the default written out: it would hold the step width under ONE_FIFTH and
+    // CSA at 0.001 for everybody who starts from the file. A number of its own is a decision and stays.
+    namespace Fs = std::filesystem;
+    Fs::path const adaption = GENEVA_ADAPTION_DIR;
+    std::vector<Fs::path> files{adaption.parent_path() / "project-template/GStarterAdaption.json"};
+    for(auto const &directory : {adaption, adaption.parent_path() / "examples"}) {
+        for(auto const &entry : Fs::recursive_directory_iterator(directory)) {
+            std::string const name = entry.path().filename().string();
+            if(entry.path().extension() == ".json" and
+               (directory == adaption or name.ends_with("Adaption.json"))) {
+                files.push_back(entry.path());
+            }
+        }
+    }
+    CHECK(files.size() >= 9);
+    std::size_t n_automatic = 0;
+    for(auto const &file : files) {
+        CAPTURE(file);
+        OA::GAdaptionRules const rules(file);
+        for(std::string const type : {"double", "float", "int32"}) {
+            auto const settings = rules.settingsFor(type, "", "");
+            if(auto const *const gauss = std::get_if<OA::GaussSettings>(&settings)) {
+                CHECK(gauss->min_sigma != OA::DEFAULT_MIN_SIGMA);
+                n_automatic += type == "double" and gauss->min_sigma.isAutomatic() ? 1 : 0;
+            }
+        }
+    }
+    CHECK(n_automatic >= 7);
+}
+
+/******************************************************************************/
+TEST_CASE("a start sigma is held against the min_sigma that applies", "[adaptcfg]") {
+    // An automatic min_sigma is 1e-12 under ONE_FIFTH and CSA and 0.001 otherwise. Guards against a refusal
+    // with the limit of another step control, and against a sigma that is lifted without a word.
+    using Catch::Matchers::ContainsSubstring;
+    using enum OA::StepControl;
+    GOneGroupIndividual const ind;
+    auto const with = [&ind](OA::GaussSettings const &settings) {
+        OA::GAdaptionConfig cfg(ind);
+        cfg.groupDouble(0).gauss(settings);
+        return cfg;
+    };
+    auto const run = [&ind](OA::GAdaptionConfig const &cfg, OA::StepControl control) {
+        OA::GEvolutionaryAlgorithm ea;
+        ea.settings().step_control = control;
+        ea.settings().population_size = 4;
+        ea.settings().n_parents = 1;
+        ea.settings().max_iterations = 2;
+        ea.settings().report_interval = 0;
+        ea.setAdaptionConfig(cfg);
+        ea.push_back(ind.clone());
+        ea.optimize();
+    };
+    auto const automatic = with({.sigma = 1e-4});
+    auto const given = with({.sigma = 1e-4, .min_sigma = 1e-5});
+    auto const refused = ContainsSubstring(
+        "sigma is 0.0001 and max_sigma 1, but min_sigma, which is automatic, is 0.001 here"
+    );
+    for(auto const control : {ONE_FIFTH, CSA}) {
+        CHECK_NOTHROW(run(automatic, control));
+        CHECK_NOTHROW(run(given, control));
+    }
+    for(auto const control : {SELF_ADAPT, SELF_ADAPT_SCALED}) {
+        CHECK_THROWS_WITH(run(automatic, control), refused);
+        CHECK_NOTHROW(run(given, control));
+        CHECK_THROWS_WITH(
+            run(with({.sigma = 1e-5, .max_sigma = 1e-4}), control),
+            ContainsSubstring("automatic")
+        );
+    }
+    CHECK_THROWS_WITH(OA::GStandaloneAdaptor(ind, automatic), refused);
+    CHECK_NOTHROW(OA::GStandaloneAdaptor(ind, given));
+    // A given limit, and that of an integer group, are known at once
+    CHECK_THROWS_WITH(
+        with({.sigma = 1e-4, .min_sigma = 0.001}),
+        ContainsSubstring("sigma is 0.0001, but must lie in [0.001, 1]")
+    );
+    GOneGroupIndividual const integers(GOneGroupIndividual::Kind::INT32);
+    OA::GAdaptionConfig of_integers(integers);
+    CHECK_THROWS_WITH(
+        of_integers.groupInt32(0).int32Gauss({.sigma = 1e-4}),
+        ContainsSubstring("int32Gauss(): sigma is 0.0001, but must lie in [0.001, 1]")
+    );
+    // The same through an adaption file
+    OA::GAdaptionRules const rules(adaptionFile(
+        "small-sigma.json",
+        R"({ "defaults": { "double": { "sigma": { "value": 1e-4 } } } })"
+    ));
+    CHECK_NOTHROW(run(rules.resolve(ind), CSA));
+    CHECK_THROWS_WITH(run(rules.resolve(ind), SELF_ADAPT), refused);
 }

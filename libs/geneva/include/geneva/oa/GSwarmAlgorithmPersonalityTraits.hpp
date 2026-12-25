@@ -61,7 +61,7 @@ class GSwarmAlgorithmPersonalityTraits // NOLINT(cppcoreguidelines-special-membe
     /**
      * Single declaration of this class's local data members. It drives the
      * GReflectiveInterfaceT-generated serialize()/load_()/compare_() from one place.
-     * personal_best_ (a std::shared_ptr<Genome::GGenome>) is a deep-cloned
+     * personal_best_ (a std::unique_ptr<Genome::GGenome>) is a deep-cloned
      * pointer with no post-load transform, so makeCloneableMember handles it
      * (deep clone on load, deep compare).
      */
@@ -110,9 +110,9 @@ public:
      */
     void registerPersonalBest(const Genome::GGenome &p);
     /**
-     * @brief Allows to retrieve the personal best individual
+     * @brief The personal best individual, to look at; these traits own it
      */
-    [[nodiscard]] std::shared_ptr<Genome::GGenome> personalBest() const;
+    [[nodiscard]] const Genome::GGenome *personalBest() const;
     /**
      * @brief Whether a personal best was registered (none before the first evaluation of the
      * particle was seen by its swarm) @return true if there is one
@@ -148,7 +148,7 @@ private:
     std::size_t neighborhood_ = 0;
 
     /** @brief Holds the personally best GGenome */
-    std::shared_ptr<Genome::GGenome> personal_best_;
+    std::unique_ptr<Genome::GGenome> personal_best_;
     /** @brief The quality of the personally best individual */
     Fitness personal_best_quality_;
 };

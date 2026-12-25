@@ -44,6 +44,7 @@
 
 #include "common/GCommonEnums.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp"
+#include "common/GStopwatch.hpp"
 #include "geneva/oa/GAdaptionRules.hpp"
 #include "geneva/oa/GParentChildAlgorithm.hpp"
 
@@ -195,9 +196,9 @@ GBenchmarkRunResult GAlgorithmBenchmarkRunner::runOne(
     }
 
     // Time the optimization
-    const auto t0 = std::chrono::steady_clock::now();
+    const Gem::Common::GStopwatch stopwatch;
     alg->optimize();
-    const auto t1 = std::chrono::steady_clock::now();
+    const double wall_time_seconds = stopwatch.elapsedSeconds();
 
     GBenchmarkRunResult result;
     result.algorithm_tag = entry.tag;
@@ -208,7 +209,7 @@ GBenchmarkRunResult GAlgorithmBenchmarkRunner::runOne(
     // algorithm's report_interval is not 0
     result.final_fitness = alg->bestGlobalFitness().raw;
     result.iterations_consumed = alg->iteration();
-    result.wall_time_seconds = std::chrono::duration<double>(t1 - t0).count();
+    result.wall_time_seconds = wall_time_seconds;
     result.termination_reason = terminationReason(*alg);
     result.target_reached = (result.termination_reason == TerminationReason::QUALITY_THRESHOLD);
     return result;

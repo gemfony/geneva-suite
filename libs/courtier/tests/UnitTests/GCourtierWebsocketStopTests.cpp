@@ -43,6 +43,7 @@
 #include <span>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <vector>
 
 #include <boost/asio.hpp>
@@ -284,10 +285,7 @@ public:
                 Gem::Courtier::GWirePeerId id
             ) mutable {
                 entered->store(true);
-                const auto give_up_at = std::chrono::steady_clock::now() + PATIENCE;
-                while(not stopping->load() && std::chrono::steady_clock::now() < give_up_at) {
-                    std::this_thread::sleep_for(1ms);
-                }
+                std::ignore = eventually([&stopping] { return stopping->load(); }, PATIENCE);
                 std::this_thread::sleep_for(200ms);
                 on_peer(std::move(peer), id);
             }

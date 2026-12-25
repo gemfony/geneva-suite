@@ -197,16 +197,9 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// load(shared_ptr) / load(reference)
+// load()
 
-TEST_CASE("GCommonInterfaceT::load(shared_ptr): copies remote state", "[common][interface][load]") {
-    GTestObj a(1);
-    auto const b = std::make_shared<GTestObj>(99);
-    a.load(b);
-    CHECK(a.v() == 99);
-}
-
-TEST_CASE("GCommonInterfaceT::load(reference): copies remote state", "[common][interface][load]") {
+TEST_CASE("GCommonInterfaceT::load(): copies remote state", "[common][interface][load]") {
     GTestObj a(1);
     GTestObj const b(77);
     a.load(b);
@@ -288,22 +281,22 @@ TEST_CASE(
 }
 
 // The object streams and the two free functions write one format: a string of toString() is
-// read by sharedPtrFromString<>(), a string of sharedPtrToString() by fromString(), in both modes.
+// read by objectFromString<>(), a string of objectToString() by fromString(), in both modes.
 TEST_CASE(
-    "GCommonInterfaceT: strings of toString() and sharedPtrToString() are interchangeable",
+    "GCommonInterfaceT: strings of toString() and objectToString() are interchangeable",
     "[common][interface][serialize]"
 ) {
     for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         GTestObj const src(123);
-        auto const restored = sharedPtrFromString<GTestObj>(src.toString(mode), mode);
+        auto const restored = objectFromString<GTestObj>(src.toString(mode), mode);
         REQUIRE(restored);
         CHECK(restored->v() == 123);
 
         GTestObj dst(0);
-        dst.fromString(sharedPtrToString(std::make_shared<GTestObj>(321), mode), mode);
+        dst.fromString(objectToString(GTestObj(321), mode), mode);
         CHECK(dst.v() == 321);
 
-        CHECK(src.toString(mode) == sharedPtrToString(std::make_shared<GTestObj>(123), mode));
+        CHECK(src.toString(mode) == objectToString(src, mode));
     }
 }
 
@@ -314,7 +307,11 @@ TEST_CASE(
     "[common][interface][serialize]"
 ) {
     for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
-        std::string const empty = sharedPtrToString(std::shared_ptr<GTestObj>{}, mode);
+        std::string const empty = archiveToString(
+            Gem::Common::Detail::OBJECT_STRING_TAG,
+            std::unique_ptr<GTestObj>{},
+            mode
+        );
         GTestObj dst(5);
         CHECK_THROWS_AS(dst.fromString(empty, mode), GException);
         CHECK(dst.v() == 5);

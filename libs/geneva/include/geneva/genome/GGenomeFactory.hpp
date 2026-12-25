@@ -117,20 +117,20 @@ public:
     }
 
     /**
-     * @brief The registered pre-processor
-     * @return It, or an empty pointer if none is registered
+     * @brief The registered pre-processor, to look at
+     * @return It, owned by the factory and valid until another one is registered; nullptr if none is
      */
-    [[nodiscard]] const std::shared_ptr<Gem::Common::GSerializableFunctionObjectT<GGenome>> &
+    [[nodiscard]] const Gem::Common::GSerializableFunctionObjectT<GGenome> *
     preProcessor() const noexcept {
-        return pre_processor_;
+        return pre_processor_.get();
     }
     /**
-     * @brief The registered post-processor
-     * @return It, or an empty pointer if none is registered
+     * @brief The registered post-processor, to look at
+     * @return It, owned by the factory and valid until another one is registered; nullptr if none is
      */
-    [[nodiscard]] const std::shared_ptr<Gem::Common::GSerializableFunctionObjectT<GGenome>> &
+    [[nodiscard]] const Gem::Common::GSerializableFunctionObjectT<GGenome> *
     postProcessor() const noexcept {
-        return post_processor_;
+        return post_processor_.get();
     }
 
 protected:
@@ -159,10 +159,10 @@ private:
     GGenomeFactory() = default;
 
     /** @brief A pre-processor for GGenome-derivatives */
-    std::shared_ptr<Gem::Common::GSerializableFunctionObjectT<GGenome>> pre_processor_;
+    std::unique_ptr<Gem::Common::GSerializableFunctionObjectT<GGenome>> pre_processor_;
 
     /** @brief A post-processor for GGenome-derivatives (run after each evaluation) */
-    std::shared_ptr<Gem::Common::GSerializableFunctionObjectT<GGenome>> post_processor_;
+    std::unique_ptr<Gem::Common::GSerializableFunctionObjectT<GGenome>> post_processor_;
 };
 
 /******************************************************************************/

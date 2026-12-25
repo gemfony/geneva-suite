@@ -183,7 +183,7 @@ bool GOptimizer::hasMonitors() const {
 /**
  * @brief Adds a seed of the run; a null pointer is refused (see the declaration).
  */
-void GOptimizer::push_back(std::shared_ptr<Genome::GGenome> seed) {
+void GOptimizer::push_back(std::unique_ptr<Genome::GGenome> seed) {
     Gem::Common::checkThat(
         seed != nullptr,
         "GOptimizer::push_back() was given an empty pointer instead of an individual"
@@ -217,6 +217,7 @@ bool GOptimizer::empty() const noexcept {
  */
 void GOptimizer::clear() noexcept {
     seeds_.clear();
+    n_left_by_run_ = 0;
 }
 
 /******************************************************************************/
@@ -535,14 +536,12 @@ std::uint32_t GOptimizer::prepareInitialPopulation() {
     if(start_individual_file_) {
         auto start = Genome::readIndividualFile(*start_individual_file_);
         // It joins the seeds given in code, or the individuals the content creator makes
-        std::shared_ptr<Genome::GGenome> reference;
-        if(not seeds_.empty()) {
-            reference = seeds_.front();
+        std::unique_ptr<Genome::GGenome> made; // without a seed, one of the content creator
+        if(seeds_.empty() and content_creator_ptr_) {
+            made = content_creator_ptr_->get();
         }
-        else if(content_creator_ptr_) {
-            reference = content_creator_ptr_->get();
-        }
-        if(reference) {
+        Genome::GGenome const *const reference = seeds_.empty() ? made.get() : seeds_.front().get();
+        if(reference != nullptr) {
             Genome::checkIndividualFits(
                 *start,
                 *reference,
@@ -553,7 +552,8 @@ std::uint32_t GOptimizer::prepareInitialPopulation() {
         start->mark_as_due_for_processing();
         seeds_.insert(seeds_.begin(), std::move(start));
     }
-    else {
+    this->warnOfUnusedSeeds_();
+    if(not start_individual_file_) {
         this->fillPopulationFromContentCreator();
     }
     this->checkIndividualRegistered();
@@ -625,6 +625,27 @@ void GOptimizer::validateCheckpointFitsFirstAlgorithm() const {
 
 /******************************************************************************/
 /**
+ * @brief Warns if individuals were given for this run, with push_back() or --start_individual, and the first
+ * algorithm uses fewer than there are. That some are left out is normal for those of a content creator,
+ * which come later, for those an algorithm of a chain hands on, and for the bests of the run before.
+ */
+void GOptimizer::warnOfUnusedSeeds_() const {
+    auto const used = algorithms_cnt_.at(0)->startIndividualsUsed();
+    if(seeds_.size() <= used.n or seeds_.size() <= n_left_by_run_) {
+        return;
+    }
+    GEM_LOGGER
+        << "The run has " << seeds_.size() << " start individuals, but the algorithm "
+        << algorithms_cnt_.at(0)->algorithmMnemonic() << " uses " << used.n << " of them"
+        << (used.setting.empty() ? "" : " (setting " + used.setting + ")")
+        << ". It takes the best of those that are evaluated already first, then the others in "
+           "their order."
+        << '\n'
+        << GEM_WARNING;
+}
+
+/******************************************************************************/
+/**
  * @brief Completes the start population: the individuals given with push_back() are seeds and
  * stay first and unchanged; a content creator fills the rest up to the first algorithm's
  * population size. Without a content creator the algorithm fills up from the seeds; without
@@ -652,9 +673,9 @@ void GOptimizer::fillPopulationFromContentCreator() {
     // creator runs empty, but throw if there is not a single individual
     for(std::size_t ind = seeds_.size(); ind < algorithms_cnt_.at(0)->configuredPopulationSize();
         ind++) {
-        std::shared_ptr<Genome::GGenome> const p_ind = content_creator_ptr_->get();
+        std::unique_ptr<Genome::GGenome> p_ind = content_creator_ptr_->get();
         if(p_ind) {
-            seeds_.push_back(p_ind);
+            seeds_.push_back(std::move(p_ind));
         }
         else {                   // No valid item received, the factory has run empty
             if(seeds_.empty()) { // Still empty?
@@ -753,6 +774,7 @@ void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
             break;
         }
     }
+    n_left_by_run_ = seeds_.size();
 }
 
 /******************************************************************************/
@@ -796,7 +818,7 @@ void GOptimizer::takeOver_(
 ) {
     bool const given = not seeds_.empty(); // not: it was resumed from a checkpoint
     // What the algorithm hands on: the content of its archive
-    std::vector<std::shared_ptr<Genome::GGenome>> bests;
+    std::vector<std::unique_ptr<Genome::GGenome>> bests;
     alg.visitBestGlobalIndividuals([&bests](const Genome::GGenome &best) {
         bests.push_back(best.clone());
         prepareForHandOver(*bests.back());

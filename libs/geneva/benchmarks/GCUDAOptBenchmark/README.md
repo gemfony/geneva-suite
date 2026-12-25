@@ -41,17 +41,18 @@ would arise if each run used its own `GOptimizer` instance.
 
 The benchmark itself builds with an ordinary C++ toolchain — it does **not** require the CUDA
 language at build time. The evaluations run through the batch consumer of
-`gemfony-courtier` and its CUDA backend, which a CUDA toolkit enables. To run on the CPU, use a CPU consumer
-instead (e.g. `--consumer threads`), which evaluates via the individual's own `evaluate()`. The
-kernel is chosen at run time in `config/GCUDABackend.json`, so no
+`gemfony-courtier` and its CUDA backend, which a CUDA toolkit enables. The benchmark always evaluates
+through this consumer; it has no option for another one. The example function-gpu evaluates the same
+individual with the same kernel and can run on the CPU (`--consumer threads`) or compare the two
+(`parity_check_n` in its `GFunctionGPUGeneral.json`). The kernel is chosen at run time in `config/GCUDABackend.json`, so no
 compute-capability list needs editing.
 
 ---
 
 ## Building
 
-The benchmark is built as part of the `benchmarks-geneva` target (and the default build) whenever
-benchmarks are enabled — it does not depend on CUDA being found at configure time.
+The benchmark is built as part of the `benchmarks-geneva` target (and the default build) when
+benchmarks are enabled and the CUDA backend is built, that is, when a CUDA toolkit was found.
 
 ```bash
 # From an existing out-of-source Geneva build directory:
@@ -219,24 +220,24 @@ A human-readable summary table is also printed to stdout at the end of the run.
 ```
 GCUDAOptBenchmarkMain.cpp   (C++23, compiled by GCC)
   main() — parses config, creates GGenevaInitializer, builds a
-           Gem::Courtier::Batch::GBatchConsumerT<GGenome, double> + GBenchmarkGPUMarshaller
+           Gem::Courtier::Batch::GBatchConsumerT<GGenome, double> + GFunctionGPUMarshaller
            and registers it as the process consumer (GConsumerRegistry)
            (the SAME batch consumer example cuda-worker uses), runs
            GAlgorithmBenchmarkRunner, writes output via GBenchmarkResultWriter.
            No CUDA code is compiled at build time.
 
-GBenchmarkGPUMarshaller.hpp
-  GBenchmarkGPUMarshaller — a Gem::Geneva::GGenomeMarshallerT marshaller: packs a batch of
+GFunctionGPUMarshaller.hpp   (of the example examples/05-gpu/function-gpu)
+  GFunctionGPUMarshaller — a Gem::Geneva::GGenomeMarshallerT marshaller: packs a batch of
            GFunctionIndividuals into a row-major device buffer, passes the benchmark function id
            (read from the batch) as the opaque problem constant, and completes each individual
-           with its device-computed fitness. The kernel reuses the shared function math
-           (geneva/individuals/GBenchmarkFunctions.hpp) that the individual's evaluate() also uses, so
-           a CPU run (via a CPU consumer such as --consumer threads) cross-checks the GPU.
+           with its device-computed fitness.
 
-kernels/benchmark_eval.cu
+kernels/function_eval.cu     (of the same example, copied beside the program)
   The evaluation kernel, loaded and compiled at RUN TIME (NVRTC for CUDA) by the consumer's
-           backend. One thread per individual; it mirrors the 15 functions
-           of GBenchmarkFunctions.hpp (funcId 0..14). Edit the kernel + rerun — no rebuild needed.
+           backend. One thread per individual; it repeats the 15 functions
+           of GBenchmarkFunctions.hpp (funcId 0..14), which the individual's evaluate() uses:
+           NVRTC does not find that header. The test GBenchmarkKernelTests compares the two. An edit
+           of the kernel needs a build, which copies it beside the program, and no compiler run.
 
 GAlgorithmBenchmarkRunner.hpp/.cpp   (C++23, CUDA-agnostic)
   GAlgorithmBenchmarkRunner — drives the nested run loop; creates algorithms
@@ -279,8 +280,10 @@ each try to release the process consumer on destruction.
 
 1. Add the function implementation to `GBenchmarkFunctions.hpp` under a new
    `FUNC_*` integer constant and a corresponding `case` in `Benchmarks::eval()`.
-2. Ensure the `SolverFunction` enum in `GFunctionIndividual.hpp` has a matching
+2. Add the same formula, id and `case` to the kernel, `kernels/function_eval.cu` of the example
+   function-gpu. Without them every candidate fails with a NaN.
+3. Ensure the `SolverFunction` enum in `GFunctionIndividual.hpp` has a matching
    entry at the same integer position, so that `demoFunction()` returns the
    correct `funcId` for the kernel.
-3. Use the new `SolverFunction` name as the `benchmark_function` value in the
+4. Use the new `SolverFunction` name as the `benchmark_function` value in the
    top-level config.

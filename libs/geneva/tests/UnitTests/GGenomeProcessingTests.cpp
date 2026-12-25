@@ -63,6 +63,7 @@
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "courtier/GWireSerializationContext.hpp" // the worker-side wire scope
@@ -73,8 +74,9 @@
 #include "geneva/genome/GProblemStoreT.hpp"
 #include "geneva/oa/GParentChildPersonalityTraits.hpp" // the parent id the cross-over keeps
 
-#include "common/GSerializableFunctionObjectT.hpp"    // the pre-processor of process(evaluation)
-#include "common/testing/GTestSupport.hpp"            // eventually()
+#include "common/GSerializableFunctionObjectT.hpp" // the pre-processor of process(evaluation)
+#include "common/testing/GTestSupport.hpp"         // eventually()
+#include "geneva/individuals/GBenchmarkFunctions.hpp"
 #include "geneva/individuals/GFunctionIndividual.hpp" // GSphereConstraint
 
 #include "common/GErrorStreamer.hpp"
@@ -560,7 +562,7 @@ TEST_CASE(
     "GGenome: an infinite result has a transformed fitness that can be ordered",
     "[candidate][status]"
 ) {
-    // An infinite result is a number: it is kept, and under every evaluation policy and direction its
+    // An infinite result of the worst side is kept, and under every evaluation policy and direction its
     // transformed and min-only fitness are numbers too. Guards against the sigmoid turning it into
     // NaN (infinity divided by infinity), which no sort by fitness can order.
     double const inf = std::numeric_limits<double>::infinity();
@@ -569,21 +571,119 @@ TEST_CASE(
          EvaluationPolicy::WORST_CASE_FOR_INVALID,
          EvaluationPolicy::SIGMOID}) {
         for(auto const m : {MaxMode::MINIMIZE, MaxMode::MAXIMIZE}) {
-            for(double const raw : {inf, -inf}) {
-                GNewSphere ind(2, 0, 0);
-                ind.settings().eval_policy = policy;
-                ind.settings().max_mode = m;
-                REQUIRE_NOTHROW(ind.process([raw](const Gem::Geneva::Genome::GGenome &) {
-                    return std::vector<double>{raw};
-                }));
-                CHECK(ind.rawFitness(0) == raw);
-                double const expected = (policy == EvaluationPolicy::SIGMOID)
-                                          ? std::copysign(ind.settings().barrier, raw)
-                                          : raw;
-                CHECK(ind.transformedFitness(0) == expected);
-                CHECK_FALSE(std::isnan(minOnlyTransformedFitness(ind)));
-            }
+            double const raw = m == MaxMode::MINIMIZE ? inf : -inf; // the worst side
+            GNewSphere ind(2, 0, 0);
+            ind.settings().eval_policy = policy;
+            ind.settings().max_mode = m;
+            REQUIRE_NOTHROW(ind.process([raw](const Gem::Geneva::Genome::GGenome &) {
+                return std::vector<double>{raw};
+            }));
+            CHECK(ind.rawFitness(0) == raw);
+            double const expected = (policy == EvaluationPolicy::SIGMOID)
+                                      ? std::copysign(ind.settings().barrier, raw)
+                                      : raw;
+            CHECK(ind.transformedFitness(0) == expected);
+            CHECK_FALSE(std::isnan(minOnlyTransformedFitness(ind)));
         }
+    }
+}
+
+/******************************************************************************/
+/**
+ * The best value possible can be replaced by no other, so that a mistake in evaluate() (the logarithm of
+ * 0, an error code with the wrong sign) would be the result of the run.
+ */
+namespace Gem::Tests {
+
+/** @brief Returns the results it was given */
+class GGivenResults : public GGenomeT<GGivenResults> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "GivenResults";
+
+    explicit GGivenResults(std::vector<double> results = {0.})
+      : results_(std::move(results)) {
+        GGenomeBuilder b;
+        b.add<double>(2, Genome::Bounds{-10., 10.}).init(1.0);
+        this->setGenome(b.build());
+        this->setNumberOfResults(results_.size());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        return results_;
+    }
+
+private:
+    std::vector<double> results_; ///< Test scaffolding, no part of the individual
+};
+
+/** @brief The results as they are handed in from elsewhere */
+std::vector<GIndividualProcessingResult> handedIn(std::vector<double> const &raw) {
+    std::vector<GIndividualProcessingResult> results;
+    results.reserve(raw.size());
+    for(double const x : raw) {
+        results.emplace_back(x);
+    }
+    return results;
+}
+
+} // namespace Gem::Tests
+
+TEST_CASE("GGenome: the best value possible is an evaluation error", "[candidate][status]") {
+    // Guards against a run whose result is a mistake of evaluate() that no candidate can replace.
+    using Catch::Matchers::ContainsSubstring;
+    using Gem::Courtier::GProcessingException;
+    double const inf = std::numeric_limits<double>::infinity();
+    double const largest = std::numeric_limits<double>::max();
+    auto const m = GENERATE(MaxMode::MINIMIZE, MaxMode::MAXIMIZE);
+    double const sign = m == MaxMode::MINIMIZE ? 1. : -1.; // of the worst side
+    std::string const direction = m == MaxMode::MINIMIZE ? "when minimizing" : "when maximizing";
+    double const size = GENERATE_COPY(inf, largest);
+    std::size_t const n = GENERATE(1UZ, 3UZ);
+    CAPTURE(direction, size, n);
+
+    auto const individual = [m](std::vector<double> const &raw) {
+        auto ind = std::make_unique<Gem::Tests::GGivenResults>(raw);
+        ind->settings().max_mode = m;
+        return ind;
+    };
+    for(std::size_t k = 0; k < n; ++k) { // the criterion that has the value
+        std::vector<double> best(n, 1.);
+        best[k] = -sign * size;
+        std::string const named = "Result " + std::to_string(k) + " of the evaluation is ";
+
+        auto const evaluated = individual(best);
+        CHECK_THROWS_WITH(
+            evaluated->process(),
+            ContainsSubstring(named) && ContainsSubstring(direction) &&
+                ContainsSubstring("worstCase()")
+        );
+        CHECK(evaluated->has_errors());
+        CHECK_FALSE(evaluated->is_processed());
+
+        auto const by_function = individual(best);
+        CHECK_THROWS_AS(
+            by_function->process([&best](const GGenome &) { return best; }),
+            GProcessingException
+        );
+        auto const with_results = individual(best);
+        CHECK_THROWS_AS(with_results->process(Gem::Tests::handedIn(best)), GProcessingException);
+        // As a batch (a GPU, an external program) completes it
+        auto const in_batch = individual(best);
+        in_batch->beginProcessing();
+        CHECK_THROWS_AS(
+            in_batch->completeProcessing(Gem::Tests::handedIn(best)),
+            GProcessingException
+        );
+        CHECK(in_batch->has_errors());
+
+        // The worst side is a result
+        std::vector<double> worst(n, 1.);
+        worst[k] = sign * size;
+        auto const without_value = individual(worst);
+        CHECK_NOTHROW(without_value->process());
+        CHECK(without_value->rawFitness(k) == sign * size);
     }
 }
 
@@ -622,7 +722,7 @@ TEST_CASE("GGenome: cross-over with a single value of one type", "[candidate]") 
     b.setParameterValues<double>(std::vector<double>{2., 2., 2.});
     b.setParameterValues<bool>(std::vector<bool>{false});
 
-    std::shared_ptr<Gem::Geneva::Genome::GGenome> child;
+    std::unique_ptr<Gem::Geneva::Genome::GGenome> child;
     REQUIRE_NOTHROW(child = a.crossOverWith(b));
     REQUIRE(child);
 
@@ -734,7 +834,7 @@ TEST_CASE(
     }
 
     SECTION("pre-processing comes first") {
-        ind.registerPreProcessor(std::make_shared<Gem::Tests::GParameterSettingPreProcessor>());
+        ind.registerPreProcessor(std::make_unique<Gem::Tests::GParameterSettingPreProcessor>());
         std::vector<double> seen;
         ind.process([&seen](const GGenome &candidate) {
             supplied_evaluation_log.order.emplace_back("evaluation");
@@ -1031,16 +1131,16 @@ TEST_CASE(
     using Gem::Courtier::GSubmissionPolicy;
     using Gem::Courtier::Batch::GBatchConsumerT;
     GBatchConsumerT<GGenome, double> consumer(
-        std::make_shared<GGenomeMarshallerT<double>>(),
+        std::make_unique<GGenomeMarshallerT<double>>(),
         std::make_unique<Gem::Tests::GSumOfSquaresBackend>()
     );
 
     SECTION("the pre-processor runs before the backend, the post-processor after it") {
         for(auto &item : batch) {
             item->registerPreProcessor(
-                std::make_shared<Gem::Tests::GParameterSettingPreProcessor>()
+                std::make_unique<Gem::Tests::GParameterSettingPreProcessor>()
             );
-            item->registerPostProcessor(std::make_shared<Gem::Tests::GLoggingPostProcessor>());
+            item->registerPostProcessor(std::make_unique<Gem::Tests::GLoggingPostProcessor>());
         }
         consumer.processBatch(batch, GSubmissionPolicy::allValues());
 
@@ -1060,7 +1160,7 @@ TEST_CASE(
         // Each post-processor takes 200 ms; a window per item from its own pre- to its own
         // post-processing would count the post-processors of the items before it (0.2 s, 0.4 s).
         for(auto &item : batch) {
-            item->registerPostProcessor(std::make_shared<Gem::Tests::GSlowPostProcessor>());
+            item->registerPostProcessor(std::make_unique<Gem::Tests::GSlowPostProcessor>());
         }
         consumer.processBatch(batch, GSubmissionPolicy::allValues());
         for(const auto &item : batch) {
@@ -1072,7 +1172,7 @@ TEST_CASE(
     }
 
     SECTION("a pre-processor that changes the dimension is refused before the buffer is written") {
-        batch[0]->registerPreProcessor(std::make_shared<Gem::Tests::GGrowingPreProcessor>());
+        batch[0]->registerPreProcessor(std::make_unique<Gem::Tests::GGrowingPreProcessor>());
         for(auto &item : batch) {
             item->set_processing_status(ProcessingStatus::DO_PROCESS);
         }
@@ -1087,7 +1187,7 @@ TEST_CASE(
     SECTION("results written back through process() are refused on a begun item") {
         for(auto &item : batch) {
             item->registerPreProcessor(
-                std::make_shared<Gem::Tests::GParameterSettingPreProcessor>()
+                std::make_unique<Gem::Tests::GParameterSettingPreProcessor>()
             );
             item->set_processing_status(ProcessingStatus::DO_PROCESS);
         }
@@ -1107,12 +1207,12 @@ TEST_CASE(
 
     SECTION("a failing backend fails the items; they are begun again when resubmitted") {
         GBatchConsumerT<GGenome, double> failing(
-            std::make_shared<GGenomeMarshallerT<double>>(),
+            std::make_unique<GGenomeMarshallerT<double>>(),
             std::make_unique<Gem::Tests::GFailingBackend>()
         );
         for(auto &item : batch) {
             item->registerPreProcessor(
-                std::make_shared<Gem::Tests::GParameterSettingPreProcessor>()
+                std::make_unique<Gem::Tests::GParameterSettingPreProcessor>()
             );
         }
         const Gem::Courtier::GBatchOutcome outcome =
@@ -1153,8 +1253,8 @@ TEST_CASE(
 
     SECTION("an item whose pre- or post-processor throws fails alone") {
         // On the marshaller directly, whose rule this is
-        batch[0]->registerPreProcessor(std::make_shared<Gem::Tests::GThrowingProcessor>());
-        batch[1]->registerPostProcessor(std::make_shared<Gem::Tests::GThrowingProcessor>());
+        batch[0]->registerPreProcessor(std::make_unique<Gem::Tests::GThrowingProcessor>());
+        batch[1]->registerPostProcessor(std::make_unique<Gem::Tests::GThrowingProcessor>());
         for(auto &item : batch) {
             item->set_processing_status(ProcessingStatus::DO_PROCESS);
         }
@@ -1351,7 +1451,7 @@ void checkParallelGatherEqualsSerialGather() {
         const auto threads = std::make_shared<PreProcessingThreads>();
         threads->await_second = n_items >= 100;
         for(auto &item : batch) {
-            item->registerPreProcessor(std::make_shared<GThreadRecordingPreProcessor>(threads));
+            item->registerPreProcessor(std::make_unique<GThreadRecordingPreProcessor>(threads));
         }
         std::vector<std::unique_ptr<GGenome>> singles;
         singles.reserve(batch.size());
@@ -1409,8 +1509,8 @@ TEST_CASE(
     // Two items in different parts of the batch change their dimension in their pre-processors.
     // The pack() call returns (no part is left running) and throws the failure of the first.
     auto batch = Gem::Tests::oneChannelBatch<double>(333, 1000);
-    batch[50]->registerPreProcessor(std::make_shared<Gem::Tests::GGrowingPreProcessor>());
-    batch[300]->registerPreProcessor(std::make_shared<Gem::Tests::GGrowingPreProcessor>());
+    batch[50]->registerPreProcessor(std::make_unique<Gem::Tests::GGrowingPreProcessor>());
+    batch[300]->registerPreProcessor(std::make_unique<Gem::Tests::GGrowingPreProcessor>());
     const GGenomeMarshallerT<double> marshaller;
     std::vector<double> params;
     CHECK_THROWS_WITH(
@@ -1432,7 +1532,7 @@ TEST_CASE(
     // failing step, it is recorded on the item.
     using Gem::Courtier::ProcessingStatus;
     Gem::Tests::GCountingSphere item;
-    item.registerPreProcessor(std::make_shared<Gem::Tests::GUnsubmittingPreProcessor>());
+    item.registerPreProcessor(std::make_unique<Gem::Tests::GUnsubmittingPreProcessor>());
     item.set_processing_status(ProcessingStatus::DO_PROCESS);
     CHECK_THROWS_AS(item.process(), Gem::Courtier::GProcessingException);
     CHECK(item.processingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
@@ -1533,9 +1633,9 @@ TEST_CASE("GGenome: cross-over in place equals the cross-over of a copy", "[cand
 
     GAllChannels best;
     best.fill(1);
-    auto const parent_traits = std::make_shared<ParChild>();
+    auto parent_traits = std::make_unique<ParChild>();
     parent_traits->setParentId(3);
-    best.setPersonality(parent_traits);
+    best.setPersonality(std::move(parent_traits));
     best.scratch().setNAdaptions(9);
     best.process(); // processed: a crossed child must become due for processing again
     REQUIRE_FALSE(best.is_due_for_processing());
@@ -1911,6 +2011,64 @@ TEST_CASE(
 }
 
 /******************************************************************************/
+// A function id that GFunctionIndividual does not know fails the evaluation. Guards against a result
+// of 0, which looks like a perfect one.
+TEST_CASE(
+    "GFunctionIndividual with an unknown function reports an error",
+    "[candidate][processing]"
+) {
+    auto const file = Gem::Common::Testing::scratchPath("unknown-function.json");
+    auto const ind =
+        Individuals::GFunctionIndividualFactory(file).get_as<Individuals::GFunctionIndividual>();
+    CHECK_NOTHROW(ind->clone()->process()); // a known function
+    ind->setDemoFunction(static_cast<Individuals::SolverFunction>(99));
+    CHECK(std::isnan(Gem::Geneva::Benchmarks::eval(99, std::vector{1., 2.}.data(), 2)));
+    CHECK_THROWS_WITH(ind->process(), Catch::Matchers::ContainsSubstring("not a number"));
+    CHECK(ind->has_errors());
+}
+
+/******************************************************************************/
+// An external program that answers NaN for one candidate of a batch fails that candidate alone, as
+// an evaluate() that returns NaN does. Guards against one failed fit of a Python evaluator costing a
+// whole batch.
+TEST_CASE(
+    "A NaN from the program backend fails its candidate alone",
+    "[candidate][batch][program]"
+) {
+    namespace Fs = std::filesystem;
+    const Fs::path base = Gem::Common::Testing::scratchDirectory("geneva-batch-nan-test");
+    const Fs::path config = base / "GProgramBackend.json";
+    std::ofstream(config) << R"({ "program_name": { "value": ")" << GEM_BATCH_TEST_EVALUATOR
+                          << R"(" }, "custom_options": { "value": "--negative-nan" } })" << '\n';
+    using consumer_type = Gem::Courtier::Batch::GBatchConsumerT<GGenome, double>;
+    consumer_type consumer(
+        std::make_unique<GGenomeMarshallerT<double>>(),
+        std::make_unique<Gem::Courtier::Batch::GProgramBackendT<double>>(config)
+    );
+    Individuals::GFunctionIndividualFactory factory(base / "GFunctionIndividual.json");
+    std::vector<std::unique_ptr<GGenome>> batch;
+    for(const double first : {1., -1., 2., 3.}) {
+        auto const ind = factory.get_as<Individuals::GFunctionIndividual>();
+        std::vector<double> values(ind->countParameters<double>(), 0.);
+        values.at(0) = first;
+        ind->setParameterValues<double>(values);
+        batch.push_back(ind->clone());
+    }
+    const Gem::Courtier::GBatchOutcome outcome = consumer.processBatch(
+        std::span<std::unique_ptr<GGenome>>(batch.data(), batch.size()),
+        Gem::Courtier::GSubmissionPolicy::allValues()
+    );
+    CHECK(outcome.count(Gem::Courtier::SlotState::ERROR_REPORTED) == 1);
+    CHECK(batch.at(1)->has_errors());
+    CHECK_THAT(outcome.describe(), Catch::Matchers::ContainsSubstring("not a number (NaN)"));
+    for(const auto &[pos, square] : {std::pair{0, 1.}, std::pair{2, 4.}, std::pair{3, 9.}}) {
+        REQUIRE(batch.at(pos)->is_processed());
+        CHECK(batch.at(pos)->rawFitness(0) == square);
+    }
+    Fs::remove_all(base);
+}
+
+/******************************************************************************/
 // A call of a batch backend that fails as a whole costs its batch one more call, not the run: the
 // batch consumer calls the backend once more before the algorithm sees the batch.
 
@@ -1957,12 +2115,12 @@ TEST_CASE(
     namespace OA = Gem::Geneva::OptimizationAlgorithms;
     using Gem::Courtier::Batch::GBatchConsumerT;
     const auto consumer = std::make_shared<GBatchConsumerT<GGenome, double>>(
-        std::make_shared<GGenomeMarshallerT<double>>(),
+        std::make_unique<GGenomeMarshallerT<double>>(),
         std::make_unique<Gem::Tests::GFailsFirstCallBackend>()
     );
     Gem::Courtier::GConsumerRegistryT<GGenome>::instance().setConsumer(consumer);
 
-    const auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    const auto ea = std::make_unique<OA::GEvolutionaryAlgorithm>();
     ea->settings().population_size = 8;
     ea->settings().n_parents = 2;
     ea->settings().max_iterations = 2;

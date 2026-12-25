@@ -68,7 +68,7 @@ int main() {
         spec.y_label = "y";
         auto const walk = log.declareSeries(spec);
 
-        auto const gti_ptr = std::make_shared<GTestIndividual2>(2, structure);
+        auto const gti_ptr = std::make_unique<GTestIndividual2>(2, structure);
         bool const bounded = structure == ParameterType::BOUNDED_SHARED ||
                              structure == ParameterType::BOUNDED_PER_PARAMETER;
 

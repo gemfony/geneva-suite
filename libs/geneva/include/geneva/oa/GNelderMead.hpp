@@ -111,7 +111,8 @@ struct GNelderMeadSettings : GOptimizationAlgorithmSettings {
                     "restart_threshold",
                     &S::restart_threshold,
                     "0: no restarts. The stall count after which the simplices are restarted\n"
-                    "(oriented, around the best vertex) to escape a degenerate collapse"
+                    "(oriented, around the best vertex) to escape a degenerate collapse.\n"
+                    "An iteration stalls when nothing it evaluates improves on the best known"
                 ),
                 Gem::Common::settingBlock("submission", &S::submission)
             )
@@ -205,6 +206,14 @@ struct GNelderMeadSettings : GOptimizationAlgorithmSettings {
  * simplex around its best vertex, with the edges oriented down the local descent direction, after the run
  * has stalled for that many iterations. It escapes a degenerate simplex collapse (where the vertices
  * become near-coplanar and progress stops); at a genuine optimum it simply re-converges.
+ *
+ * @par What counts for the best
+ * Everything a run evaluates, the trials in the iteration in which they are evaluated: the archives,
+ * the best fitness of an iteration, and with it bestGlobalFitness(), the stall counter and
+ * quality_threshold. A trial counts also when it never becomes a vertex (an inside contraction, say,
+ * that is better than the reflection the simplex takes), and an iteration counts as stalled when
+ * nothing it evaluated improved on the best known. The moves of the simplices do not depend on this;
+ * with a restart_threshold above 0 the restarts do, since they wait for stalled iterations.
  */
 class GNelderMead // NOLINT(cppcoreguidelines-special-member-functions)
   : public GOptimizationAlgorithmT<GNelderMead> {
@@ -325,9 +334,24 @@ private:
     }
     /** @brief Determines the sizes of the population and does some error checks */
     void adjustPopulation_() override;
+    /** @brief One start individual for each @return Their number and the key that sets it */
+    [[nodiscard]] GStartIndividualsUsed startIndividualsUsed_() const override {
+        return {.n = settings_.n_simplices, .setting = "n_simplices"};
+    }
 
     /** @brief Builds the initial (non-degenerate) simplices around the seed vertices */
     void buildInitialSimplices();
+    /**
+     * @brief Places vertex v of simplex s one step beside a point, along coordinate k; a step that
+     * the bounds or the rounding take away is replaced by another one
+     */
+    void placeVertexBeside(
+        std::size_t s,
+        std::size_t v,
+        const std::vector<double> &from,
+        std::size_t k,
+        double step
+    );
     /**
      * @brief Rebuilds every simplex around its best vertex, oriented down the local descent
      *  direction. Used to escape a degenerate collapse once the run has stalled.

@@ -5,7 +5,7 @@
     "double": {
       "sigma": { "value": 0.5 },
       "sigma_sigma": { "value": "auto" },
-      "min_sigma": { "value": 0.001 },
+      "min_sigma": { "value": "auto" },
       "max_sigma": { "value": 2.0 },
       "adaption_probability": { "value": 1.0 }
     }

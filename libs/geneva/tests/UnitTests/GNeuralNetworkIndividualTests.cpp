@@ -45,14 +45,15 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <memory>
+#include <ranges>
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "GNeuralNetworkTestData.hpp"
+#include "common/GCommonHelperFunctions.hpp"
 #include "common/GExceptions.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "dietrich/plotting/GDataLog.hpp"
@@ -207,21 +208,19 @@ TEST_CASE(
     const std::filesystem::path dir = Gem::Common::Testing::processScratchPath("geneva-nn-figure");
     std::filesystem::create_directories(dir);
 
-    const auto text_of = [](const std::filesystem::path &file) {
-        std::ifstream in(file);
-        return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-    };
-
     ind.outputPlot().writeToFile(dir / "visualization.C");
-    CHECK(text_of(dir / "visualization.C").contains("TGraph2D"));
+    CHECK(Gem::Common::loadTextDataFromFile(dir / "visualization.C").contains("TGraph2D"));
 
     ind.outputPlot().writeToFile(dir / "visualization.py", Gem::Dietrich::PlotBackend::MATPLOTLIB);
-    CHECK(text_of(dir / "visualization.py").contains("matplotlib"));
+    CHECK(Gem::Common::loadTextDataFromFile(dir / "visualization.py").contains("matplotlib"));
 
     // A missing directory is created; a file that cannot be written (a file where its directory
     // would be) is refused, not left unwritten in silence
     ind.outputPlot().writeToFile(dir / "no-such-directory" / "visualization.C");
-    CHECK(text_of(dir / "no-such-directory" / "visualization.C").contains("TGraph2D"));
+    CHECK(
+        Gem::Common::loadTextDataFromFile(dir / "no-such-directory" / "visualization.C")
+            .contains("TGraph2D")
+    );
     CHECK_THROWS_AS(
         ind.outputPlot().writeToFile(dir / "visualization.C" / "visualization.C"),
         Gem::Common::GException
@@ -246,9 +245,32 @@ TEST_CASE("The header of the trained network compiles as C++17", "[individuals][
                                 "\" > \"" + log.string() + "\" 2>&1";
     // NOLINTNEXTLINE(bugprone-command-processor,concurrency-mt-unsafe): the build's own compiler, called while no other thread of the test runs
     const int status = std::system(command.c_str());
-    std::ifstream in(log);
-    INFO(std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()));
+    INFO(Gem::Common::loadTextDataFromFile(log));
     CHECK(status == 0);
+    std::filesystem::remove_all(dir);
+}
+
+/******************************************************************************/
+// The header holds the weights of the network, not rounded ones, so that it computes the outputs the
+// fitness was found with.
+TEST_CASE("The header of the trained network holds its weights exactly", "[individuals][nn]") {
+    GNeuralNetworkIndividual ind = makeIndividual();
+    ind.randomInit();
+    const std::filesystem::path dir =
+        Gem::Common::Testing::scratchDirectory("geneva-nn-header-weights");
+    const std::filesystem::path header = dir / "trainedNetwork.hpp";
+    ind.writeTrainedNetwork(header.string());
+
+    const std::string text = Gem::Common::loadTextDataFromFile(header);
+    const std::string start = "const double weights[n_weights] = {";
+    const auto from = text.find(start);
+    REQUIRE(from != std::string::npos);
+    const auto list = std::string_view(text).substr(from + start.size());
+    std::vector<double> weights;
+    for(const auto entry : std::views::split(list.substr(0, list.find('}')), ',')) {
+        weights.push_back(std::stod(std::string(entry.begin(), entry.end())));
+    }
+    CHECK(weights == ind.parameterValues<double>());
     std::filesystem::remove_all(dir);
 }
 

@@ -31,7 +31,6 @@
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 
 #include <algorithm>
-#include <charconv>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -52,6 +51,7 @@
 
 #include "common/GChecks.hpp"
 #include "common/GCommonEnums.hpp"
+#include "common/GCommonHelperFunctionsT.hpp" // parseWhole()
 #include "common/GJsonIO.hpp"
 #include "common/GLogger.hpp"
 #include "geneva/GOptimizationEnums.hpp"
@@ -228,8 +228,8 @@ void GErrorEstimationSettings::check() const {
 
 /******************************************************************************/
 /**
- * @brief The pairs of contour_pairs as indices: each entry is "i,j" (blanks allowed around the
- * numbers), two different indices of the parameters as the result lists them.
+ * @brief The pairs of contour_pairs as indices: each entry is "i,j" (white space allowed around
+ * the numbers), two different indices of the parameters as the result lists them.
  *
  * @return The pairs, in the order given
  */
@@ -238,27 +238,12 @@ GErrorEstimationSettings::contourIndexPairs() const {
     std::vector<std::pair<std::size_t, std::size_t>> pairs;
     for(const std::string &entry : contour_pairs) {
         const auto comma = entry.find(',');
-        const auto index = [&entry](std::string_view text) -> std::optional<std::size_t> {
-            const auto first = text.find_first_not_of(' ');
-            const auto last = text.find_last_not_of(' ');
-            if(first == std::string_view::npos) {
-                return std::nullopt;
-            }
-            text = text.substr(first, last - first + 1);
-            std::size_t value = 0;
-            const auto [end, error] =
-                std::from_chars(text.data(), text.data() + text.size(), value);
-            if(error != std::errc{} || end != text.data() + text.size()) {
-                return std::nullopt;
-            }
-            return value;
-        };
-        const std::optional<std::size_t> i = comma == std::string::npos
-                                               ? std::nullopt
-                                               : index(std::string_view(entry).substr(0, comma));
-        const std::optional<std::size_t> j = comma == std::string::npos
-                                               ? std::nullopt
-                                               : index(std::string_view(entry).substr(comma + 1));
+        std::optional<std::size_t> i;
+        std::optional<std::size_t> j;
+        if(comma != std::string::npos) {
+            i = Gem::Common::parseWhole<std::size_t>(std::string_view(entry).substr(0, comma));
+            j = Gem::Common::parseWhole<std::size_t>(std::string_view(entry).substr(comma + 1));
+        }
         const bool distinct = i && j && *i != *j;
         checkThat(
             distinct,
@@ -331,7 +316,7 @@ void GErrorEstimation::evaluatePopulation_() {
  * MINOS bounds for MINOS, the dimension up to which both are computed, the ellipse check, the
  * contours, and the ranges of the
  * parameters in the normalized coordinate: [-0.5, 0.5) for a bounded one (its upper end excluded, as
- * the genome excludes it), none for an unbounded one.
+ * the genome excludes it), and for an unbounded one the numbers of its type.
  *
  * @param centre The individual the estimate is made at
  * @return The options
@@ -347,11 +332,45 @@ GHesseErrorOptions GErrorEstimation::hesseOptions_(const Genome::GGenome &centre
     opts.contour_pairs = settings_.contourIndexPairs();
     opts.contour_levels = settings_.contour_levels;
     opts.contour_points = settings_.contour_points;
+    // A parameter without bounds ends shortly before its value or its coordinate would leave its type
+    constexpr double MOST = 0.9;
+    const auto [anchor, scale] = userUnits_(centre);
+    const std::vector<double> x = centre.internalFpValues(ActivityMode::ADAPTED);
+    const std::size_t n_double = centre.countParameters<double>(ActivityMode::ADAPTED);
     for(const auto &limits : internalFpLimits(centre, ActivityMode::ADAPTED)) {
-        opts.lower.push_back(limits.lower);
-        opts.upper.push_back(limits.upper);
+        const std::size_t j = opts.lower.size();
+        const double largest = j < n_double
+                                 ? std::numeric_limits<double>::max()
+                                 : static_cast<double>(std::numeric_limits<float>::max());
+        const double room = (MOST * largest) - std::abs(anchor[j]);
+        const double farthest = std::max(room / std::max(scale[j], 1.), std::abs(x[j]));
+        opts.lower.push_back(std::isinf(limits.lower) ? -farthest : limits.lower);
+        opts.upper.push_back(std::isinf(limits.upper) ? farthest : limits.upper);
     }
     return opts;
+}
+
+/******************************************************************************/
+/**
+ * @brief The map from the normalized internal coordinate to the user's value, x = anchor + u * scale:
+ * read off a copy of an individual at the internal points 0 and 1/4.
+ *
+ * @param centre The individual
+ * @return The anchor and the scale of each active floating-point parameter
+ */
+std::pair<std::vector<double>, std::vector<double>>
+GErrorEstimation::userUnits_(const Genome::GGenome &centre) {
+    constexpr double QUARTER = 0.25;
+    const std::size_t n = centre.countFpParameters(ActivityMode::ADAPTED);
+    const auto probe = centre.clone();
+    probe->setInternalFpValues(std::vector<double>(n, 0.), ActivityMode::ADAPTED);
+    std::vector<double> anchor = probe->fpParameterValues(ActivityMode::ADAPTED);
+    probe->setInternalFpValues(std::vector<double>(n, QUARTER), ActivityMode::ADAPTED);
+    std::vector<double> scale = probe->fpParameterValues(ActivityMode::ADAPTED);
+    for(std::size_t j = 0; j < n; ++j) {
+        scale[j] = (scale[j] - anchor[j]) / QUARTER;
+    }
+    return {std::move(anchor), std::move(scale)};
 }
 
 /******************************************************************************/
@@ -454,8 +473,7 @@ Fitness GErrorEstimation::cycleLogic_() {
 /**
  * @brief Converts an estimate made in the normalized internal coordinate to the user's units.
  *
- * The internal coordinate maps to the user's value affinely, x = anchor + u * scale; the anchor and the
- * scale of each parameter are read off a copy of the centre at the internal points 0 and 1/4. The
+ * The internal coordinate maps to the user's value affinely, x = anchor + u * scale (userUnits_()). The
  * errors, the covariance, the MINOS bounds and the axes of the ellipse check are multiplied with the
  * scale, a better point and the points of the contours go through the whole map, and the point of the
  * estimate is the centre's own values. The condition number stays
@@ -466,16 +484,7 @@ Fitness GErrorEstimation::cycleLogic_() {
  */
 void GErrorEstimation::toUserUnits_(GHesseErrorResult &estimate, const Genome::GGenome &centre) {
     const std::size_t n = estimate.parameter_errors.size();
-    constexpr double QUARTER = 0.25;
-    const auto probe = centre.clone();
-    probe->setInternalFpValues(std::vector<double>(n, 0.), ActivityMode::ADAPTED);
-    const std::vector<double> at_zero = probe->fpParameterValues(ActivityMode::ADAPTED);
-    probe->setInternalFpValues(std::vector<double>(n, QUARTER), ActivityMode::ADAPTED);
-    const std::vector<double> at_quarter = probe->fpParameterValues(ActivityMode::ADAPTED);
-    std::vector<double> scale(n, 0.);
-    for(std::size_t j = 0; j < n; ++j) {
-        scale[j] = (at_quarter[j] - at_zero[j]) / QUARTER;
-    }
+    const auto [at_zero, scale] = userUnits_(centre);
 
     estimate.parameters = centre.fpParameterValues(ActivityMode::ADAPTED);
     for(std::size_t j = 0; j < n; ++j) {

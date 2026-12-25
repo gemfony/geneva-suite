@@ -85,7 +85,7 @@ void writeShortRuns() {
 }
 
 /// Delay individuals with the default configuration
-std::shared_ptr<Gem::Geneva::Genome::GGenome>
+std::unique_ptr<Gem::Geneva::Genome::GGenome>
 delayIndividual(const std::chrono::duration<double> &delay) {
     return GDelayIndividual::create(GDelayIndividual::Config{}, delay);
 }

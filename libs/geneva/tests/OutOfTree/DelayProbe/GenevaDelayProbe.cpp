@@ -25,8 +25,7 @@ int main(int argc, char **argv) {
     auto const optimize = [](GOptimizer &go) {
         Individuals::GDelayIndividual::Config cfg;
         cfg.n_variables = 10;
-        auto const gdi =
-            Individuals::GDelayIndividual::create(cfg, std::chrono::duration<double>(0.01));
+        auto gdi = Individuals::GDelayIndividual::create(cfg, std::chrono::duration<double>(0.01));
 
         auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
         auto adaption_config = OA::makeAdaptionConfig(*gdi);
@@ -41,7 +40,7 @@ int main(int argc, char **argv) {
         ea->settings().n_parents = 2;
         go.addAlgorithm(ea);
 
-        go.push_back(gdi);
+        go.push_back(std::move(gdi));
         go.optimize();
         std::cout << "GenevaDelayProbe: " << go.iteration() << " iterations\n";
         return 0;

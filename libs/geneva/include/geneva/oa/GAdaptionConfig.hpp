@@ -106,7 +106,8 @@ using Gem::Common::AUTOMATIC;
  *                       log-normal self-adaption of the floating-point groups is suppressed (a given
  *                       rate is not used, the log says how many); the OA pushes the global sigma into
  *                       every Gauss group's state each generation. A bi-Gauss group is refused. O(1)
- *                       controller state.
+ *                       controller state. The global sigma does not fall below the largest min_sigma of
+ *                       these groups; one left automatic is 1e-12 (GLOBAL_MIN_SIGMA) here.
  * - CSA               : a single GLOBAL sigma driven by cumulative step-size adaptation (an evolution
  *                       path p_sigma), otherwise as ONE_FIFTH. O(n) controller state.
  *
@@ -137,6 +138,17 @@ constexpr auto gem_enum_names(StepControl) {
 // included on its own.
 using Gem::Common::operator<<;
 using Gem::Common::operator>>;
+
+/******************************************************************************/
+/** The lower bound of a sigma that adapts itself, if none is given (a fraction of the range) */
+inline constexpr double DEFAULT_MIN_SIGMA = 0.001;
+/**
+ * The lower bound of the one global sigma of the step controls ONE_FIFTH and CSA, if none is given (a
+ * fraction of the range). Towards the ends of its range a float has a resolution of about 6e-8 of the
+ * range only, and a finer one near the middle. As an adaption moves a value by one step of its
+ * resolution at least, a sigma below it makes such a parameter walk between neighbouring numbers.
+ */
+inline constexpr double GLOBAL_MIN_SIGMA = 1e-12;
 
 /******************************************************************************/
 namespace Detail {
@@ -228,9 +240,13 @@ template <typename adaptor_type>
 struct GaussSettings {
     double sigma = 0.025;                  ///< the start sigma, a fraction of the parameter's range
     GNumberOrAuto sigma_sigma = AUTOMATIC; ///< the self-adaption rate of sigma, or automatic
-    double min_sigma = 0.001;              ///< the lower bound of sigma (fraction of the range)
-    double max_sigma = 1;                  ///< the upper bound of sigma (fraction of the range)
-    double adaption_probability = 1.0;     ///< the probability that a value is changed
+    /**
+     * the lower bound of sigma (fraction of the range), or automatic: DEFAULT_MIN_SIGMA, and
+     * GLOBAL_MIN_SIGMA under the step controls ONE_FIFTH and CSA
+     */
+    GNumberOrAuto min_sigma = AUTOMATIC;
+    double max_sigma = 1;              ///< the upper bound of sigma (fraction of the range)
+    double adaption_probability = 1.0; ///< the probability that a value is changed
     double adapt_adaption_probability =
         0.; ///< the self-adaption rate of the adaption probability (0: fixed)
     std::uint32_t adaption_threshold = DEFAULT_ADAPTION_THRESHOLD; ///< sigma adapts every that many
@@ -241,13 +257,26 @@ struct GaussSettings {
     /**
      * @brief Refuses numbers that do not fit together: a sigma that is not positive or lies outside
      * [min_sigma, max_sigma], bounds below 0 or inverted, probabilities outside [0, 1] or outside
-     * their bounds, negative self-adaption rates
+     * their bounds, negative self-adaption rates. An automatic min_sigma depends on the step control,
+     * which is not known here: it is checked against the smallest number it can stand for, and against the
+     * one that applies when an algorithm adopts the configuration
      * @param adaptor The adaptor, for the message: gauss() or int32Gauss()
+     * @param automatic_min_sigma The smallest number an automatic min_sigma can stand for
      * @throws GException naming the field
      */
-    void check(std::string_view adaptor = "gauss()") const {
+    void check(
+        std::string_view adaptor = "gauss()",
+        double automatic_min_sigma = GLOBAL_MIN_SIGMA
+    ) const {
         Detail::checkSetting(adaptor, "sigma", sigma, DBL_MIN, HUGE_VAL);
-        Detail::checkStepWidth(adaptor, "sigma", sigma, min_sigma, max_sigma, sigma_sigma);
+        Detail::checkStepWidth(
+            adaptor,
+            "sigma",
+            sigma,
+            min_sigma.valueOr(automatic_min_sigma),
+            max_sigma,
+            sigma_sigma
+        );
         Detail::checkProbability(
             adaptor,
             adaption_probability,
@@ -264,7 +293,12 @@ struct GaussSettings {
         return std::make_tuple(
             setting("sigma", &S::sigma, "The start sigma, a fraction of the parameter's range"),
             setting("sigma_sigma", &S::sigma_sigma, "The self-adaption rate of sigma, or \"auto\""),
-            setting("min_sigma", &S::min_sigma, "The lower bound of sigma"),
+            setting(
+                "min_sigma",
+                &S::min_sigma,
+                "The lower bound of sigma, or \"auto\": 0.001, and 1e-12 under the step controls "
+                "ONE_FIFTH and CSA"
+            ),
             setting("max_sigma", &S::max_sigma, "The upper bound of sigma"),
             setting(
                 "adaption_probability",
@@ -543,7 +577,7 @@ public:
             std::is_same_v<T, std::int32_t>,
             "int32Gauss() is only available for int32 groups"
         );
-        g.check("int32Gauss()");
+        g.check("int32Gauss()", DEFAULT_MIN_SIGMA); // no step control changes it here
         setGauss(g);
         return *this;
     }
@@ -607,7 +641,9 @@ private:
             g->start_sigma = static_cast<adaption_value_type>(s.sigma);
             g->start_ad_prob = static_cast<adaption_value_type>(s.adaption_probability);
             setRate(g->gauss.sigma_sigma, g->sigma_sigma_automatic, s.sigma_sigma);
-            g->gauss.min_sigma = static_cast<adaption_value_type>(s.min_sigma);
+            g->min_sigma_automatic = s.min_sigma.isAutomatic();
+            g->gauss.min_sigma =
+                static_cast<adaption_value_type>(s.min_sigma.valueOr(DEFAULT_MIN_SIGMA));
             g->gauss.max_sigma = static_cast<adaption_value_type>(s.max_sigma);
             g->gauss.min_ad_prob = static_cast<adaption_value_type>(s.min_adaption_probability);
             g->gauss.max_ad_prob = static_cast<adaption_value_type>(s.max_adaption_probability);
@@ -902,12 +938,7 @@ public:
      * @return The label's zero-based id, or -1 if the label is not present
      */
     [[nodiscard]] std::int32_t labelId(const std::string &name) const {
-        for(std::size_t k = 0; k < labels_.size(); ++k) {
-            if(labels_[k] == name) {
-                return static_cast<std::int32_t>(k);
-            }
-        }
-        return -1;
+        return Genome::Detail::labelIdIn(labels_, name);
     }
 
     /**
@@ -957,19 +988,23 @@ public:
     // Adaption-retry policy (moved off the individual). Bounds adaptIndividual()'s retry loop.
 
     /**
-     * @brief Sets the max consecutive unsuccessful adaptions per adaption (0 disables the check).
-     * @param max_unsuccessful_adaptions The maximum number of consecutive unsuccessful adaptions
+     * @brief Sets the max unsuccessful adaptions per adaption: the sweeps that change no value, counted
+     * over the whole adaption, also where one between them changed something (0 disables the check: an
+     * adaption then repeats until a value has changed, which takes long with a very small adaption
+     * probability; an individual no value of which can change is left as it is).
+     * @param max_unsuccessful_adaptions The maximum number of unsuccessful adaptions
      */
     void setMaxUnsuccessfulAdaptions(std::size_t max_unsuccessful_adaptions) {
         max_unsuccessful_adaptions_ = max_unsuccessful_adaptions;
     }
-    /** @brief @return The max consecutive unsuccessful adaptions per adaption */
+    /** @brief @return The max unsuccessful adaptions per adaption */
     [[nodiscard]] std::size_t maxUnsuccessfulAdaptions() const {
         return max_unsuccessful_adaptions_;
     }
 
     /**
-     * @brief Sets the max adaption retries until a valid solution is found (0 disables the check).
+     * @brief Sets the max adaption retries until a valid solution is found (0: no retries, the first
+     * adaption stands also if it violates a constraint).
      * @param max_retries_until_valid The maximum number of retries
      */
     void setMaxRetriesUntilValid(std::size_t max_retries_until_valid) {
@@ -1243,9 +1278,9 @@ private:
     // not per-individual data). Bounds the "guarantee a change, then a valid solution" loop in
     // adaptIndividual(). Defaults reproduce the previous per-individual values.
     std::size_t max_unsuccessful_adaptions_ =
-        1000; ///< Max consecutive unsuccessful adaptions per adaption (0 disables)
+        1000; ///< Max unsuccessful adaptions per adaption (0 disables)
     std::size_t max_retries_until_valid_ =
-        10; ///< Max adaption retries until a valid solution is found (0 disables)
+        10; ///< Max adaption retries until a valid solution is found (0: none)
 };
 
 /******************************************************************************/

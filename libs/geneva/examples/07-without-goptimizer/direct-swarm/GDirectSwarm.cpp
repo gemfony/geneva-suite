@@ -252,13 +252,13 @@ int main(int argc, char **argv) {
     }
 
     /****************************************************************************/
-    // We can now start creating populations. We refer to them through the base class
+    // We can now create the population
 
     //! [swarm-direct-setup#1]
-    // This smart pointer will hold the different population types
-    auto const pop_ptr = std::make_shared<OA::GSwarmAlgorithm>();
-    pop_ptr->settings().n_neighborhoods = options.n_neighborhoods;
-    pop_ptr->settings().n_neighborhood_members = options.n_neighborhood_members;
+    // The swarm, empty at first
+    OA::GSwarmAlgorithm pop;
+    pop.settings().n_neighborhoods = options.n_neighborhoods;
+    pop.settings().n_neighborhood_members = options.n_neighborhood_members;
     //! [swarm-direct-setup#1]
 
     // Build and register the ONE process-wide consumer, depending on the requested consumer type.
@@ -298,18 +298,18 @@ int main(int argc, char **argv) {
     Individuals::GFunctionIndividualFactory gfi;
 
     // Create the first set of parent individuals
-    std::vector<std::shared_ptr<Individuals::GFunctionIndividual>> parent_individuals;
+    std::vector<std::unique_ptr<Individuals::GFunctionIndividual>> parent_individuals;
 
     // Create initial individuals for the population
     if(options.all_random_init) { // Random initialization of all individuals in the population
-        for(std::size_t p = 0; p < pop_ptr->configuredPopulationSize(); p++) {
+        for(std::size_t p = 0; p < pop.configuredPopulationSize(); p++) {
             parent_individuals.push_back(gfi.get_as<Individuals::GFunctionIndividual>());
         }
     }
     else { // Individuals of the same neighborhood start from the same location
         for(std::size_t n = 0; n < options.n_neighborhoods; n++) {
             // Initialize the first individual of the neighborhood
-            std::shared_ptr<Individuals::GFunctionIndividual> const function_individual_ptr =
+            std::unique_ptr<Individuals::GFunctionIndividual> function_individual_ptr =
                 gfi.get_as<Individuals::GFunctionIndividual>();
 
             // Now add the required number of clones to the neighborhood
@@ -318,7 +318,7 @@ int main(int argc, char **argv) {
                     function_individual_ptr->clone<Individuals::GFunctionIndividual>()
                 );
             }
-            parent_individuals.push_back(function_individual_ptr);
+            parent_individuals.push_back(std::move(function_individual_ptr));
         }
     }
 
@@ -328,30 +328,30 @@ int main(int argc, char **argv) {
     // Add individuals to the population. Many Geneva classes, such as
     // the optimization classes, feature an interface very similar to std::vector.
     for(const auto &parent_individual : parent_individuals) {
-        pop_ptr->push_back(parent_individual->clone());
+        pop.push_back(parent_individual->clone());
     }
 
     //! [swarm-direct-setup#2]
     // Specify some general population settings
-    pop_ptr->settings().max_iterations = options.max_iterations;
-    pop_ptr->settings().max_duration =
+    pop.settings().max_iterations = options.max_iterations;
+    pop.settings().max_duration =
         Gem::Common::GHmsDuration{std::chrono::minutes(options.max_minutes)};
-    pop_ptr->settings().report_interval = options.report_iteration;
-    pop_ptr->settings().c_personal = options.c_personal;
-    pop_ptr->settings().c_global = options.c_global;
-    pop_ptr->settings().c_neighborhood = options.c_neighborhood;
-    pop_ptr->settings().c_velocity = options.c_velocity;
-    pop_ptr->settings().update_rule = options.ur;
+    pop.settings().report_interval = options.report_iteration;
+    pop.settings().c_personal = options.c_personal;
+    pop.settings().c_global = options.c_global;
+    pop.settings().c_neighborhood = options.c_neighborhood;
+    pop.settings().c_velocity = options.c_velocity;
+    pop.settings().update_rule = options.ur;
     //! [swarm-direct-setup#2]
 
     //! [swarm-direct-setup#3]
     // Do the actual optimization
-    pop_ptr->optimize();
+    pop.optimize();
     //! [swarm-direct-setup#3]
 
     /****************************************************************************/
     // Do something with the best individual found
-    auto const p = pop_ptr->getBestGlobalIndividual<Individuals::GFunctionIndividual>();
+    auto const p = pop.getBestGlobalIndividual<Individuals::GFunctionIndividual>();
 
     // Here you can do something with the best individual ("p") found.
     // We simply print its content here, by means of an operator<< implemented

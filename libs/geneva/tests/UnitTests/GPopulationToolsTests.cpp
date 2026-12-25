@@ -32,6 +32,8 @@
  * the members of the base class), and the hand-over of a population from one run to the next.
  */
 
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
@@ -44,18 +46,19 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
-#include <format>
 #include <fstream>
 #include <functional>
 #include <iostream>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <random>
 #include <ranges>
 #include <set>
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -188,6 +191,77 @@ std::vector<std::vector<double>> criteriaOf(Population const &pop) {
     return points;
 }
 
+/**
+ * The sphere over doubles, or over floats, that start where a test says: within bounds, or without
+ * bounds and with an init range
+ */
+template <typename T>
+class GStartedSphereT : public Genome::GGenomeT<GStartedSphereT<T>> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name =
+        std::is_same_v<T, float> ? "PopulationToolsSphereFloat" : "PopulationToolsSphereDouble";
+
+    GStartedSphereT()
+      : GStartedSphereT({T(1)}, Genome::Bounds{T(-10), T(10)}) { /* nothing */
+    }
+
+    template <typename range_type>
+    GStartedSphereT(
+        std::vector<T> const &start,
+        range_type const &range,
+        MaxMode mode = MaxMode::MINIMIZE
+    ) {
+        this->settings().max_mode = mode;
+        Genome::GGenomeBuilder b;
+        for(T const x : start) {
+            b.add<T>(1, range).init(x);
+        }
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        double sum = 0.;
+        for(double const x : this->template parameterValues<T>()) {
+            sum += x * x;
+        }
+        return {sum};
+    }
+};
+
+/** Runs Nelder-Mead with one simplex from an individual for a number of iterations */
+template <typename individual_type>
+std::unique_ptr<OA::GNelderMead>
+nelderMeadFrom(individual_type const &start, std::uint32_t iterations) {
+    auto nm = std::make_unique<OA::GNelderMead>();
+    nm->settings().max_iterations = iterations;
+    nm->settings().report_interval = 0;
+    nm->push_back(start.clone());
+    nm->optimize();
+    return nm;
+}
+
+/**
+ * The edge of the first simplex along each coordinate (internal): the largest distance of an individual
+ * from the first one, with its sign. The end of a run puts the best individual first, so the start must
+ * be the best vertex; the trial slots of a run of one iteration are copies of it.
+ */
+std::vector<double> edgesOf(OA::GNelderMead &nm) {
+    auto const seed = populationOf(nm).at(0)->internalFpValues();
+    std::vector<double> edges(seed.size(), 0.);
+    for(auto const &ind : populationOf(nm)) {
+        auto const values = ind->internalFpValues();
+        for(std::size_t k = 0; k < seed.size(); ++k) {
+            double const distance = values[k] - seed[k];
+            if(std::abs(distance) > std::abs(edges[k])) {
+                edges[k] = distance;
+            }
+        }
+    }
+    return edges;
+}
+
 /** An evolutionary algorithm that lets a test bring its population to a size */
 class GResizeProbe : public OA::GEvolutionaryAlgorithm {
 public:
@@ -210,15 +284,19 @@ struct GEvolutionaryAlgorithmTestAccess {
     static void sortMetropolis(GEvolutionaryAlgorithm &ea) {
         ea.sortMetropolisMode();
     }
-    /** Measures the success rate of the children against their own parents and returns it */
-    static double offspringSuccess(GEvolutionaryAlgorithm &ea) {
+    /** Measures the success rate of the children against their own parents; none without such a child */
+    static std::optional<double> offspringSuccess(GEvolutionaryAlgorithm &ea) {
         ea.measureOffspringSuccess_();
         return ea.last_p_success_;
     }
 };
 
-/** Ranks the vertices of one simplex of Nelder-Mead with the given fitness and ages */
+/** Ranks the vertices of one simplex of Nelder-Mead with the given fitness and ages, and restarts it */
 struct GNelderMeadTestAccess {
+    /** Rebuilds the simplices of @p nm around their best vertices, as after a stall */
+    static void restart(GNelderMead &nm) {
+        nm.restartSimplices();
+    }
     /** @return The best, the worst and the second-worst vertex */
     static std::array<std::size_t, 3>
     rank(std::vector<double> const &vfit, std::vector<std::uint32_t> const &births) {
@@ -255,7 +333,8 @@ struct GSepCmaEvolutionStrategyTestAccess {
         cma.outcome_.slots.resize(cma.size());
         cma.outcome_.slots.at(pos).filled = true;
     }
-    static std::vector<std::size_t> rank(GSepCmaEvolutionStrategy const &cma) {
+    static std::vector<std::size_t> rank(GSepCmaEvolutionStrategy &cma) {
+        cma.lambda_ = cma.size();
         return cma.rankPopulation();
     }
     /**
@@ -562,6 +641,85 @@ TEST_CASE("Nelder-Mead ranks the newest of tied vertices worse", "[oa][populatio
 }
 
 TEST_CASE(
+    "Nelder-Mead leaves a start whose edge the bounds or the rounding take away",
+    "[oa][population]"
+) {
+    // Guards against a vertex that lies on the start itself: with an edge of 0.1 of the range, a step
+    // from 95 % of the range is reflected at the upper bound onto the start, and a parameter without
+    // bounds that starts at 1e17 with an init range of width 1 does not notice a step of 0.1. The
+    // simplex is flat then, and the parameter keeps its start value for the whole run.
+    constexpr Genome::Bounds BOX{-10., 10.};
+
+    SECTION("a run from half an edge below the upper bound finds the minimum") {
+        auto const start = GENERATE(
+            std::vector<double>{9., 9.},
+            std::vector<double>{9., 3., 3.},
+            std::vector<double>{8.7, 3., 3.}
+        );
+        auto const nm = nelderMeadFrom(GStartedSphereT<double>(start, BOX), 400);
+        CHECK(nm->getBestGlobalIndividual<Genome::GGenome>()->rawFitness() < 1e-6);
+    }
+
+    SECTION("floats") {
+        auto const nm =
+            nelderMeadFrom(GStartedSphereT<float>({9.F, 9.F}, Genome::Bounds{-10.F, 10.F}), 400);
+        CHECK(nm->getBestGlobalIndividual<Genome::GGenome>()->rawFitness() < 1e-6);
+    }
+
+    SECTION("a start without bounds that is large against its init range") {
+        constexpr Genome::Unbounded UNIT{.init_range = {0., 1.}};
+        auto const edges = edgesOf(
+            *nelderMeadFrom(GStartedSphereT<double>({1e17, 0.5}, UNIT, MaxMode::MAXIMIZE), 1)
+        );
+        CHECK(std::abs(edges[0]) == Catch::Approx(1e16));
+        CHECK(edges[1] == Catch::Approx(0.1));
+        auto const nm = nelderMeadFrom(GStartedSphereT<double>({1e17}, UNIT), 400);
+        CHECK(nm->getBestGlobalIndividual<Genome::GGenome>()->rawFitness() < 1.);
+    }
+
+    SECTION("an edge of the whole range, from its centre") {
+        OA::GNelderMead wide;
+        wide.settings().initial_edge = 1.;
+        wide.settings().max_iterations = 1;
+        wide.settings().report_interval = 0;
+        wide.push_back(GStartedSphereT<double>({0., 0.}, BOX).clone());
+        wide.optimize();
+        for(double const edge : edgesOf(wide)) {
+            CHECK(std::abs(edge) >= 0.1);
+        }
+    }
+
+    SECTION("an edge that fits is taken as it is, whether the bound reflects it or not") {
+        // 0.99 of the range: the reflected vertex lies 0.08 below the start, more than half an edge
+        auto const edges = edgesOf(
+            *nelderMeadFrom(GStartedSphereT<double>({9.8, -9., -3.}, BOX, MaxMode::MAXIMIZE), 1)
+        );
+        CHECK(edges[0] == Catch::Approx(-0.08));
+        CHECK(edges[1] == Catch::Approx(0.1));
+        CHECK(edges[2] == Catch::Approx(0.1));
+    }
+
+    SECTION("a restart around a best vertex half an edge from a bound") {
+        auto const nm =
+            nelderMeadFrom(GStartedSphereT<double>({3., 3.}, BOX, MaxMode::MAXIMIZE), 1);
+        // The best vertex at (0.45, -0.45), internal; the others lie towards the centre, so that the
+        // restart steps outwards, over both bounds
+        auto &pop = populationOf(*nm);
+        for(std::size_t i = 0; i < pop.size(); ++i) {
+            bool const worse_vertex = i == 1 or i == 2;
+            pop.at(i)->setInternalFpValues(
+                worse_vertex ? std::vector<double>{0.2, -0.2} : std::vector<double>{0.45, -0.45}
+            );
+            pop.at(i)->process();
+        }
+        OA::GNelderMeadTestAccess::restart(*nm);
+        auto const edges = edgesOf(*nm);
+        CHECK(edges[0] == Catch::Approx(-0.1));
+        CHECK(edges[1] == Catch::Approx(0.1));
+    }
+}
+
+TEST_CASE(
     "the NSGA-II ranking keeps members of equal crowding distance in their order",
     "[oa][population]"
 ) {
@@ -616,9 +774,9 @@ TEST_CASE(
     fill(ea, {1., 2.}, {1., 3., 2., 0.});
     std::vector<std::size_t> const parent_of{0, 1, 1, 0};
     for(std::size_t c = 0; c < parent_of.size(); ++c) {
-        auto const traits = std::make_shared<OA::GParentChildPersonalityTraits>();
+        auto traits = std::make_unique<OA::GParentChildPersonalityTraits>();
         traits->setParentId(parent_of[c]);
-        populationOf(ea).at(2 + c)->setPersonality(traits);
+        populationOf(ea).at(2 + c)->setPersonality(std::move(traits));
     }
     OA::GOptimizationAlgorithmBaseTestAccess::setIteration(ea, 1);
     CHECK(OA::GEvolutionaryAlgorithmTestAccess::offspringSuccess(ea) == 0.75);
@@ -632,7 +790,7 @@ TEST_CASE("the one-fifth rule leaves a child made by cross-over out", "[oa][popu
     ea.settings().step_control = OA::StepControl::ONE_FIFTH;
     fill(ea, {1., 5., 9.}, std::vector<double>(4, 9.));
     for(auto const &ind : ea) {
-        ind->setPersonality(std::make_shared<OA::GParentChildPersonalityTraits>());
+        ind->setPersonality(std::make_unique<OA::GParentChildPersonalityTraits>());
     }
     // The best parent was made as a child of the parent now in the last parent slot
     populationOf(ea).front()->personalityTraits<OA::GParentChildPersonalityTraits>().setParentId(2);
@@ -644,7 +802,92 @@ TEST_CASE("the one-fifth rule leaves a child made by cross-over out", "[oa][popu
         CHECK_FALSE(child.personalityTraits<OA::GParentChildPersonalityTraits>().parentIdSet());
         child.process(); // the best parent's criterion with another parent's tag: fitness 1
     }
-    CHECK(OA::GEvolutionaryAlgorithmTestAccess::offspringSuccess(ea) == 0.);
+    // No child is left to measure, which is no rate of 0
+    CHECK_FALSE(OA::GEvolutionaryAlgorithmTestAccess::offspringSuccess(ea).has_value());
+}
+
+TEST_CASE(
+    "an iteration without a child to measure leaves the global step width",
+    "[oa][population]"
+) {
+    // Every child is made by cross-over and carries no parent of its own, as a late return and the copy in
+    // the slot of a failed evaluation do. Guards against no measurement taken for a success rate of 0,
+    // which shrinks the step width in every iteration.
+    for(auto const control : {OA::StepControl::ONE_FIFTH, OA::StepControl::CSA}) {
+        auto const sigma_after = [control](std::uint32_t iterations, double amalgamation) {
+            OA::GEvolutionaryAlgorithm ea;
+            ea.settings().step_control = control;
+            ea.settings().amalgamation_probability = amalgamation;
+            ea.settings().population_size = 12;
+            ea.settings().n_parents = 3;
+            ea.settings().max_iterations = iterations;
+            ea.settings().max_stall_iterations = 0;
+            ea.settings().report_interval = 0;
+            ea.push_back(
+                std::make_unique<GStartedSphereT<double>>(
+                    std::vector<double>{4., 4.},
+                    Genome::Bounds{-10., 10.}
+                )
+            );
+            ea.optimize();
+            return ea.globalSigma();
+        };
+        CAPTURE(control);
+        CHECK(sigma_after(20, 1.) == sigma_after(1, 1.));
+        CHECK(sigma_after(20, 0.) != sigma_after(1, 0.)); // the children of one parent steer it
+    }
+}
+
+TEMPLATE_TEST_CASE(
+    "the global step width refines down to its lower limit",
+    "[oa][population]",
+    double,
+    float
+) {
+    // Guards against a group that lifts the global sigma to its default min_sigma of 0.001, and against a
+    // globalSigma() below what the groups use where a min_sigma is given
+    auto const run = [](OA::StepControl control, std::optional<double> min_sigma) {
+        OA::GEvolutionaryAlgorithm ea;
+        ea.settings().step_control = control;
+        ea.settings().population_size = 40;
+        ea.settings().n_parents = 2;
+        ea.settings().max_iterations = 150;
+        ea.settings().max_stall_iterations = 0;
+        ea.settings().report_interval = 0;
+        auto start = std::make_unique<GStartedSphereT<TestType>>(
+            std::vector<TestType>{4, 4, 4},
+            Genome::Bounds{TestType(-10), TestType(10)}
+        );
+        if(min_sigma) {
+            OA::GAdaptionConfig cfg(*start);
+            for(std::size_t i = 0; i < 3; ++i) {
+                if constexpr(std::is_same_v<TestType, double>) {
+                    cfg.groupDouble(i).gauss({.min_sigma = i == 1 ? *min_sigma : 1e-9});
+                }
+                else {
+                    cfg.groupFloat(i).gauss({.min_sigma = i == 1 ? *min_sigma : 1e-9});
+                }
+            }
+            ea.setAdaptionConfig(cfg);
+        }
+        ea.push_back(std::move(start));
+        ea.optimize();
+        return std::pair{ea.bestGlobalFitness().raw, ea.globalSigma()};
+    };
+    for(auto const control : {OA::StepControl::ONE_FIFTH, OA::StepControl::CSA}) {
+        CAPTURE(control);
+        // With steps of at least 0.001 of the range, 0.02, the best stays about 1e-5. Best of three
+        double best = 1.;
+        for(std::size_t attempt = 0; attempt < 3 and not(best < 1e-9); ++attempt) {
+            auto const [fitness, sigma] = run(control, std::nullopt);
+            best = std::min(best, fitness);
+            CHECK(sigma < 1e-4);
+        }
+        CHECK(best < 1e-9);
+        // The largest min_sigma given limits the global sigma
+        CHECK(run(control, 0.01).second >= 0.01 * (1. - 1e-6));
+        CHECK(run(control, 0.001).second >= 0.001 * (1. - 1e-6)); // also the number of the default
+    }
 }
 
 TEST_CASE("the one-fifth rule leaves the slot of a failed child out", "[oa][population]") {
@@ -659,9 +902,9 @@ TEST_CASE("the one-fifth rule leaves the slot of a failed child out", "[oa][popu
         fill(ea, {1., 2.}, {0., 3., 0.});
         std::vector<std::size_t> const parent_of{0, 1, 0};
         for(std::size_t c = 0; c < parent_of.size(); ++c) {
-            auto const traits = std::make_shared<OA::GParentChildPersonalityTraits>();
+            auto traits = std::make_unique<OA::GParentChildPersonalityTraits>();
             traits->setParentId(parent_of[c]);
-            populationOf(ea).at(2 + c)->setPersonality(traits);
+            populationOf(ea).at(2 + c)->setPersonality(std::move(traits));
         }
         Gem::Courtier::GBatchOutcome outcome;
         outcome.slots.resize(3);
@@ -779,21 +1022,16 @@ TEST_CASE(
 }
 
 TEST_CASE("sep-CMA-ES ranks a failed slot behind every evaluated offspring", "[oa][population]") {
-    // Pins the ranking of the slot of a failed evaluation in both selection modes: it is the best by its value, but a
-    // copy of another offspring, and comes last; the others keep their order
-    for(bool const pareto : {false, true}) {
-        CAPTURE(pareto);
-        OA::GSepCmaEvolutionStrategy cma;
-        cma.settings().pareto_mode = pareto;
-        for(auto &p : population({2., 1., 3., 0.5, 2.})) {
-            cma.push_back(std::move(p));
-        }
-        OA::GSepCmaEvolutionStrategyTestAccess::setFilled(cma, 3);
-        auto const ranked = OA::GSepCmaEvolutionStrategyTestAccess::rank(cma);
-        REQUIRE(ranked.size() == 5);
-        CHECK(ranked.back() == 3);
-        CHECK(ranked.front() == 1);
+    // Pins the ranking of the slot of a failed evaluation: it is the best by its value, but a copy of another
+    // offspring, and comes last; the others keep their order
+    OA::GSepCmaEvolutionStrategy cma;
+    for(auto &p : population({2., 1., 3., 0.5, 2.})) {
+        cma.push_back(std::move(p));
     }
+    OA::GSepCmaEvolutionStrategyTestAccess::setFilled(cma, 3);
+    CHECK(
+        OA::GSepCmaEvolutionStrategyTestAccess::rank(cma) == std::vector<std::size_t>{1, 0, 4, 2, 3}
+    );
 }
 
 TEST_CASE("sep-CMA-ES gives a failed slot no weight in its update", "[oa][population]") {
@@ -1026,16 +1264,16 @@ private:
 };
 
 /** @return The sphere at the given point, not evaluated */
-std::shared_ptr<GHandOverSphere> sphereAt(std::vector<double> const &point) {
-    auto ind = std::make_shared<GHandOverSphere>();
+std::unique_ptr<GHandOverSphere> sphereAt(std::vector<double> const &point) {
+    auto ind = std::make_unique<GHandOverSphere>();
     ind->setParameterValues<double>(point);
     return ind;
 }
 
 /** @return An evaluated ZDT1 individual with two criteria at the given point */
-std::shared_ptr<Gem::Geneva::Individuals::GParetoBenchmarkIndividual>
+std::unique_ptr<Gem::Geneva::Individuals::GParetoBenchmarkIndividual>
 paretoPoint(std::vector<double> const &point) {
-    auto ind = std::make_shared<Gem::Geneva::Individuals::GParetoBenchmarkIndividual>(
+    auto ind = std::make_unique<Gem::Geneva::Individuals::GParetoBenchmarkIndividual>(
         Gem::Geneva::Individuals::ParetoBenchmark::ZDT1,
         point.size()
     );
@@ -1143,10 +1381,59 @@ private:
         }
     }
 };
+
+/** A monitor that reads the parents of a mu/lambda algorithm through individualAs() */
+class GParentsMonitor final
+  : public Gem::Common::GReflectiveInterfaceT<GParentsMonitor, OA::GMonitorBase> {
+    friend struct Gem::Weft::GAccess;
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "PopulationToolsParentsMonitor";
+
+    std::size_t n_parents = 0;     ///< The parents read, of all iterations
+    std::size_t n_not_parents = 0; ///< Individuals at the place of a parent that are none
+
+private:
+    void
+    observe_(Gem::Geneva::InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override {
+        auto const *const ea = dynamic_cast<OA::GParentChildAlgorithm const *>(&algorithm);
+        if(when != Gem::Geneva::InfoMode::ITERATION || ea == nullptr) {
+            return;
+        }
+        for(std::size_t i = 0; i < ea->nParents(); ++i) {
+            auto const &parent = ea->individualAs<GHandOverSphere>(i);
+            ++n_parents;
+            n_not_parents += Gem::Tests::isParent(parent) ? 0 : 1;
+        }
+    }
+};
 } // namespace
 
 GEM_REGISTER_ARCHIVABLE(GHandOverMonitor) // NOLINT
 GEM_REGISTER_ARCHIVABLE(GPositionMonitor) // NOLINT
+GEM_REGISTER_ARCHIVABLE(GParentsMonitor)  // NOLINT
+
+/******************************************************************************/
+
+TEST_CASE("the first individuals of a population are its parents", "[oa][population]") {
+    // What nParents() promises to a reader of the parents
+    auto const monitor = std::make_shared<GParentsMonitor>();
+    auto const ea = shortRun<OA::GEvolutionaryAlgorithm>(3);
+    ea->settings().report_interval = 1;
+    ea->settings().population_size = 9;
+    ea->settings().n_parents = 4;
+    ea->push_back(std::make_unique<GHandOverSphere>());
+    ea->registerMonitor(monitor);
+    ea->optimize();
+    CHECK(monitor->n_parents == 3UZ * 4UZ);
+    CHECK(monitor->n_not_parents == 0);
+}
 
 /******************************************************************************/
 
@@ -1346,7 +1633,7 @@ TEST_CASE(
     ea->settings().n_parents = 2;
     auto ind = std::make_unique<GHandOverSphere>();
     ind->registerPostProcessor(
-        std::make_shared<Gem::Geneva::GEvolutionaryAlgorithmPostOptimizer>("never-read.json")
+        std::make_unique<Gem::Geneva::GEvolutionaryAlgorithmPostOptimizer>("never-read.json")
     );
     ea->push_back(std::move(ind));
     ea->optimize();
@@ -1463,8 +1750,8 @@ TEST_CASE(
     auto const monitor = std::make_shared<GHandOverMonitor>();
     Gem::Geneva::GOptimizer go;
     go.registerMonitor(monitor);
-    for(auto const &ind : {best, worse, worst}) {
-        go.push_back(ind);
+    for(auto const *const ind : {best.get(), worse.get(), worst.get()}) {
+        go.push_back(ind->clone());
     }
     auto const ea = shortRun<OA::GEvolutionaryAlgorithm>(1);
     ea->settings().population_size = 8;
@@ -1483,7 +1770,10 @@ TEST_CASE(
     }
 
     SECTION("after an early end, with a shortened population") {
-        // The fourth parent fails, which no copy may replace; the others are evaluated
+        // The fourth parent, a given one, fails, which no copy may replace; the others are evaluated
+        auto due = paretoPoint({0.5, 0.95, 0.95});
+        due->mark_as_due_for_processing();
+        go.push_back(std::move(due));
         auto const injected = failWhen([&monitor](Genome::GGenome const &item) {
             return monitor->starts.size() == 1 && Gem::Tests::isParent(item);
         });
@@ -1617,11 +1907,11 @@ TEST_CASE(
         seeds{{0., 0., 1.}, {0., 2., 0.}, {3., 0., 0.}, {0., 0., 4.}, {0., 4.5, 0.}};
     bool const evaluated = GENERATE(true, false);
     for(auto const &seed : seeds) {
-        auto const ind = sphereAt(seed);
+        auto ind = sphereAt(seed);
         if(evaluated) {
             ind->process();
         }
-        go.push_back(ind);
+        go.push_back(std::move(ind));
     }
     auto const run = [&](auto const &halted) {
         halted->settings().n_record_best_individuals = 2;
@@ -1728,6 +2018,10 @@ TEST_CASE(
     CHECK(nm->haltedWithinIteration().has_value());
     CHECK(nm->iteration() == 1);
     CHECK(archiveOf(*nm).contains(evaluated));
+    CHECK(
+        nm->bestGlobalFitness() ==
+        nm->getBestGlobalIndividual<Gem::Geneva::Genome::GGenome>()->fitness()
+    );
 
     std::filesystem::path final_checkpoint;
     for(auto const &entry : std::filesystem::directory_iterator(cp_dir)) {
@@ -1741,6 +2035,67 @@ TEST_CASE(
     CHECK(resumed->iteration() == 0);
     CHECK_FALSE(archiveOf(*resumed).empty());
     CHECK_FALSE(archiveOf(*resumed).contains(evaluated));
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "the best known fitness counts what a halted iteration found",
+    "[oa][population][handover][checkpoint][bests]"
+) {
+    // The trials of the first line search improve on the start; a halt breaks the iteration off
+    // while the point they lead to is evaluated. With checkpoints the state before the iteration
+    // takes its place, and the final checkpoint holds that. Guards against a best known fitness that
+    // is worse than the first entry of the archive.
+    bool const with_checkpoints = GENERATE(false, true);
+    CAPTURE(with_checkpoints);
+    std::filesystem::path const file = haltFile();
+    std::filesystem::path const cp_dir =
+        Gem::Common::Testing::processScratchPath("handover-halted-iteration");
+    Gem::Common::GScopeExitT const clean_up([&] {
+        std::filesystem::remove(file);
+        std::filesystem::remove_all(cp_dir);
+    });
+    auto const cgd = shortRun<OA::GConjugateGradientDescent>(5);
+    cgd->settings().n_starting_points = 1;
+    cgd->settings().checkpoint_interval = with_checkpoints ? 100 : 0; // the final one only
+    cgd->settings().checkpoint_directory = cp_dir;
+    cgd->settings().termination_file = file.string();
+    cgd->push_back(std::make_unique<GHandOverSphere>());
+    double const start = 27.;
+    std::atomic<int> n_calls{0}; // in the second iteration
+    {
+        // The first round of the search has four trials
+        auto const injected = failWhen([&](Genome::GGenome const &item) {
+            if(item.assignedIteration() != 1 || n_calls.fetch_add(1) < 4) {
+                return false;
+            }
+            writeHaltFile(file);
+            return true;
+        });
+        cgd->optimize();
+    }
+    REQUIRE(n_calls > 4);
+    REQUIRE_FALSE(cgd->earlyEnd().has_value());
+    REQUIRE(cgd->haltedWithinIteration().has_value());
+    auto const best = cgd->getBestGlobalIndividual<GHandOverSphere>();
+    REQUIRE(best->rawFitness(0) < start - 1e-3); // more than a difference quotient gives
+    CHECK(cgd->bestGlobalFitness() == best->fitness());
+
+    if(with_checkpoints) {
+        OA::GConjugateGradientDescent resumed;
+        for(auto const &entry : std::filesystem::directory_iterator(cp_dir)) {
+            if(entry.path().filename().string().contains("-final-")) {
+                resumed.loadCheckpoint(entry.path());
+            }
+        }
+        REQUIRE_FALSE(resumed.empty());
+        CHECK(
+            resumed.bestGlobalFitness() ==
+            resumed.getBestGlobalIndividual<GHandOverSphere>()->fitness()
+        );
+        CHECK(resumed.bestGlobalFitness().raw > best->rawFitness(0));
+    }
 }
 
 /******************************************************************************/
@@ -1889,7 +2244,7 @@ TEST_CASE(
     auto const nm = shortRun<OA::GNelderMead>(1);
     nm->push_back(GHandOverSphere(1.).clone());
     auto marked = GHandOverSphere(2.).clone();
-    marked->setPersonality(std::make_shared<OA::GParentChildPersonalityTraits>());
+    marked->setPersonality(std::make_unique<OA::GParentChildPersonalityTraits>());
     nm->push_back(std::move(marked));
     CHECK_THROWS_WITH(
         nm->optimize(),
@@ -1967,14 +2322,8 @@ TEST_CASE(
     CHECK(iterations([](auto &s) { s.quality_threshold = 1000.; }) < 3);
 
     // A file modified after the start of the run: its time of modification lies in the future
-    std::filesystem::path const file =
-        std::filesystem::temp_directory_path() /
-        std::format("geneva-termination-file-{}", std::random_device{}());
-    std::ofstream(file) << "stop\n";
-    std::filesystem::last_write_time(
-        file,
-        std::filesystem::file_time_type::clock::now() + std::chrono::hours(1)
-    );
+    std::filesystem::path const file = haltFile();
+    writeHaltFile(file);
     CHECK(iterations([&file](auto &s) { s.termination_file = file.string(); }) < 3);
     std::filesystem::remove(file);
 }

@@ -36,12 +36,14 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <random>
@@ -151,7 +153,7 @@ std::unique_ptr<GErrorSphere> runChain(
     const std::shared_ptr<OA::GErrorEstimation> &errors
 ) {
     Gem::Geneva::GOptimizer go;
-    go.push_back(std::make_shared<GErrorSphere>());
+    go.push_back(std::make_unique<GErrorSphere>());
     go.addAlgorithm(first);
     go.addAlgorithm(errors);
     return go.optimize().getBestGlobalIndividual<GErrorSphere>();
@@ -279,6 +281,50 @@ protected:
     [[nodiscard]] std::vector<double> evaluate() const override {
         const auto [a, b] = this->parameterValues<double, 2>();
         return {(a + b) * (a + b)};
+    }
+};
+
+/** A minimum in x and y with the errors x_error and 0.3; no value where x exceeds its minimum by edge */
+class GMinimumBesideEdge final : public Genome::GGenomeT<GMinimumBesideEdge> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "GErrorTestsMinimumBesideEdge";
+
+    GMinimumBesideEdge() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(2, Genome::Bounds{-5., 5.}).init(std::vector<double>{x_min, 0.});
+        this->setGenome(b.build());
+    }
+
+    // The evaluated copies of a test share these
+    inline static double x_min = 1.;    ///< The minimum in x
+    inline static double x_error = 0.3; ///< The error of x
+    inline static double edge = 0.;     ///< How far beyond the minimum the values end
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        const auto [x, y] = this->parameterValues<double, 2>();
+        double const a = (x - x_min) / x_error;
+        double const b = y / 0.3;
+        return {x > x_min + edge ? this->worstCase() : (a * a) + (b * b)};
+    }
+};
+
+/** An objective without a value anywhere */
+class GWithoutValue final : public Genome::GGenomeT<GWithoutValue> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "GErrorTestsWithoutValue";
+
+    GWithoutValue() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(2, Genome::Bounds{-5., 5.}).init(3.);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        return {std::numeric_limits<double>::infinity()};
     }
 };
 
@@ -671,6 +717,65 @@ TEST_CASE(
 
 /******************************************************************************/
 
+TEST_CASE("The error estimation keeps an error that it has measured", "[oa][errors]") {
+    // With the default settings. Guards against an error of 0 and no covariance where the step grows
+    // into a region without values after it has measured the curvature.
+    for(double const edge : {0.0012, 0.0015, 0.0018, 0.002, 0.003, 0.01}) {
+        CAPTURE(edge);
+        GMinimumBesideEdge::x_min = 1.;
+        GMinimumBesideEdge::x_error = 0.3;
+        GMinimumBesideEdge::edge = edge;
+        const auto oa =
+            estimateAt(std::make_unique<GMinimumBesideEdge>(), OA::ErrorEstimationMode::FULL);
+        auto const &e = oa->errorEstimate();
+        CHECK(e.problem.empty());
+        CHECK(e.covariance_valid);
+        CHECK(std::abs(e.parameter_errors[0] - 0.3) < 1e-3);
+        CHECK(std::abs(e.parameter_errors[1] - 0.3) < 1e-3);
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "The error estimation beside a bound and an edge does not leave the range",
+    "[oa][errors]"
+) {
+    // The minimum lies 0.0005 below the bound and the values end between the two. Guards against an
+    // exception out of optimize(), which took the result of the search before it with it.
+    using EM = OA::ErrorEstimationMode;
+    for(EM const mode : {EM::FULL, EM::MINOS}) {
+        CAPTURE(mode);
+        GMinimumBesideEdge::x_min = 4.9995;
+        GMinimumBesideEdge::x_error = 0.001;
+        GMinimumBesideEdge::edge = 0.00005;
+        std::shared_ptr<OA::GErrorEstimation> oa;
+        REQUIRE_NOTHROW(oa = estimateAt(std::make_unique<GMinimumBesideEdge>(), mode));
+        auto const &e = oa->errorEstimate();
+        CHECK(e.problem.empty());
+        CHECK(e.covariance_valid);
+        CHECK(std::abs(e.parameter_errors[0] - 0.001) < 1e-6);
+        CHECK(std::abs(e.parameter_errors[1] - 0.3) < 1e-4);
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE("The error estimation at a point without a value says so", "[oa][errors]") {
+    // Guards against an exception out of optimize() in place of an estimate that names the reason.
+    using EM = OA::ErrorEstimationMode;
+    for(EM const mode : {EM::DIAGONAL, EM::FULL, EM::MINOS}) {
+        CAPTURE(mode);
+        const auto oa = estimateAt(std::make_unique<GWithoutValue>(), mode);
+        CHECK_FALSE(oa->errorEstimate().valid);
+        CHECK(oa->errorEstimate().problem.contains("no valid value at the point"));
+        CHECK(oa->errorEstimate().parameters == std::vector<double>{3., 3.});
+        CHECK(oa->errorEstimate().parameter_errors == std::vector<double>{0., 0.});
+    }
+}
+
+/******************************************************************************/
+
 TEST_CASE(
     "The error estimation reports a maximized objective in the user's sign",
     "[oa][errors][config]"
@@ -820,7 +925,7 @@ TEST_CASE(
     auto const cgd = sphereCGD();
     cgd->settings().max_iterations = 2000;
     Gem::Geneva::GOptimizer go;
-    go.push_back(std::make_shared<GDecayFit>());
+    go.push_back(std::make_unique<GDecayFit>());
     go.addAlgorithm(cgd);
     go.addAlgorithm(errors);
     go.optimize();
@@ -1028,4 +1133,65 @@ TEST_CASE("The error estimation warns when its ellipse check fails", "[oa][error
         )
             .size() == 1
     );
+}
+
+/******************************************************************************/
+
+namespace {
+/** A bowl of a double and a float without bounds, whose value has any scale; it counts infinite points */
+class GScaledBowl final : public Genome::GGenomeT<GScaledBowl> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "ErrorEstimationTestsScaledBowl";
+
+    GScaledBowl() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(1, Genome::Unbounded{.init_range = {-1., 1.}}).init(0.);
+        b.add<float>(1, Genome::Unbounded{.init_range = {-1.F, 1.F}}).init(0.F);
+        this->setGenome(b.build());
+    }
+
+    inline static std::atomic<double> scale{1.};            ///< The factor of the value
+    inline static std::atomic<std::size_t> n_not_finite{0}; ///< The points that were not finite
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        double sum = 0.;
+        for(double const x : this->fpParameterValues()) {
+            n_not_finite += std::isfinite(x) ? 0 : 1;
+            sum += scale * x * x;
+        }
+        return {sum};
+    }
+};
+} // namespace
+
+TEST_CASE(
+    "The error estimation stays within the numbers at any scale of the value",
+    "[oa][errors]"
+) {
+    auto const errors = errorsOf(OA::ErrorEstimationMode::MINOS, 2e-6);
+    errors->settings().ellipse_check = true;
+    errors->settings().contour_pairs = {"0,1"};
+    GScaledBowl::n_not_finite = 0;
+    SECTION("a curvature so small that an error leaves the type of its parameter") {
+        // The end of an axis of the error ellipsoid was evaluated at infinity
+        GScaledBowl::scale = 1e-310;
+        errors->push_back(std::make_unique<GScaledBowl>());
+        CHECK_NOTHROW(errors->optimize());
+    }
+    SECTION("a curvature so large that the covariance cannot be inverted") {
+        // The profiles read an inverse that was not there; now they say that they found nothing
+        GScaledBowl::scale = 1e300;
+        errors->push_back(std::make_unique<GScaledBowl>());
+        CHECK_NOTHROW(errors->optimize());
+        auto const &e = errors->errorEstimate();
+        REQUIRE(e.covariance_valid);
+        CHECK_FALSE(e.minos_valid);
+        for(auto const status : e.minos_high_status) {
+            CHECK(status == OA::MinosStatus::NOT_CONVERGED);
+        }
+    }
+    CHECK(GScaledBowl::n_not_finite == 0);
+    CHECK_FALSE(errors->earlyEnd().has_value());
 }

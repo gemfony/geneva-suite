@@ -33,7 +33,6 @@
 
 // Standard headers go here
 #include <algorithm>
-#include <concepts>
 #include <cstddef>
 #include <iterator>
 #include <memory>
@@ -46,7 +45,7 @@
 // Geneva headers go here
 #include "common/GChecks.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp" // ASCENDING_NAN_LAST
-#include "geneva/GenevaHelperFunctions.hpp"       // GBestFirst
+#include "geneva/GenevaHelperFunctions.hpp"       // GBestFirst, genomeOf()
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/oa/GParetoTools.hpp"
 
@@ -61,19 +60,6 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * beside it. Where the standard library has the algorithm, the algorithms call it directly with the
  * order GBestFirst; what is here carries a rule the standard library cannot express.
  */
-
-namespace Detail {
-/** @brief The individual an element of a range is or points to */
-template <typename item_type>
-const Genome::GGenome &genomeOf(const item_type &item) {
-    if constexpr(std::derived_from<item_type, Genome::GGenome>) {
-        return item;
-    }
-    else {
-        return *item;
-    }
-}
-} /* namespace Detail */
 
 /******************************************************************************/
 /**
@@ -97,11 +83,25 @@ template <std::ranges::forward_range range_type>
     Gem::Common::checkThat(
         std::ranges::all_of(
             individuals,
-            [](const auto &item) { return Detail::genomeOf(item).is_processed(); }
+            [](const auto &item) { return Geneva::Detail::genomeOf(item).is_processed(); }
         ),
         "bestFitness(): an individual of the range is not evaluated"
     );
-    return Detail::genomeOf(*std::ranges::min_element(individuals, GBestFirst{})).fitness();
+    return Geneva::Detail::genomeOf(*std::ranges::min_element(individuals, GBestFirst{})).fitness();
+}
+
+/******************************************************************************/
+/**
+ * @brief How many individuals of a range are due for evaluation: what a submission of the range evaluates
+ * @param individuals The individuals, or handles to them
+ * @return Their number
+ */
+template <std::ranges::input_range range_type>
+// NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward): the range is only read, in place
+[[nodiscard]] std::uint64_t countDue(range_type &&individuals) {
+    return static_cast<std::uint64_t>(std::ranges::count_if(individuals, [](const auto &item) {
+        return Geneva::Detail::genomeOf(item).is_due_for_processing();
+    }));
 }
 
 /******************************************************************************/
@@ -158,7 +158,8 @@ inline std::vector<std::size_t> handOverRank(const std::vector<const Genome::GGe
         }
     }
 
-    // The best in the main criterion first
+    // The best in the main criterion first of all; each front ends its removals with the best of each
+    // criterion, that of the first one last
     auto const best = std::ranges::min_element(order, GBestFirst{}, member);
     std::ranges::rotate(order.begin(), best, best + 1);
     return order;
