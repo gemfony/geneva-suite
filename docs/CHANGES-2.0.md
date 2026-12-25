@@ -780,7 +780,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   connection (every transport keeps signs of life), and what it held is handed out again at once.
   For a client that hangs inside an evaluation while its process answers, a networked consumer
   measures the return times of each submitter (a sliding window of at least 100 and at least the
-  submitter's largest batch, from the first hand-out of an item to its result) and calls an item
+  submitter's largest batch, from the hand-out of an item that returned to its result) and calls an item
   overdue after a factor times their longest, median or mean. There is no limit before the
   submitter has completed a batch or half of its largest batch has come back, and no limit is below
   two keep-alive intervals: with websocket's default `--ping_interval` of 15 s that is 30 s, so for

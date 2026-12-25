@@ -797,6 +797,46 @@ TEST_CASE(
 
 /******************************************************************************/
 /**
+ * A session tells the consumer which hand-out its result belongs to: client A holds the item for ever,
+ * the copy of client B comes back at once, and the submitter's return times do not hold the wait for
+ * A (which would make every later limit a multiple of it).
+ */
+TEST_CASE(
+    "GPeerConsumerT: the return time of a copy does not hold the wait for its hanging original",
+    "[courtier][peer][shell]"
+) {
+    constexpr auto LIMIT = 1000ms;
+    const auto listener = std::make_shared<GInProcessListener>(GInProcessListener::Options{});
+    GInProcessConnector connector{std::make_shared<GInProcessRoute>(listener)};
+    GIoThreads clients;
+    GShell shell{listener, 2};
+    shell.startServer();
+    auto policy = Gem::Courtier::GSubmissionPolicy::allValues();
+    policy.overdue_after = Gem::Common::GHmsDuration{LIMIT};
+
+    auto items = makeBatch(1);
+    auto batch = std::async(std::launch::async, [&] {
+        shell.processBatch(std::span(items.data(), items.size()), policy);
+    });
+    const auto hanging = std::make_shared<GScriptedClient>(1, false);
+    hanging->connect(connector, clients.executor());
+    const bool held = eventually([&] { return hanging->nWork() == 1; });
+    const auto worker = std::make_shared<GScriptedClient>(1, true);
+    worker->connect(connector, clients.executor());
+
+    const bool done = batch.wait_for(PATIENCE) == std::future_status::ready;
+    const auto figures = shell.returnTimes(policy.submitter);
+    shell.stopServer(); // ends the batch if it is not done
+    batch.get();
+    REQUIRE(held);
+    REQUIRE(done);
+    CHECK(shell.copyCount() == 1);
+    REQUIRE(figures.has_value());
+    CHECK(figures.value().longest < LIMIT);
+}
+
+/******************************************************************************/
+/**
  * A result whose item another server process handed out (a client that outlived its server) is
  * dropped; when its id happens to match an item this session holds, that item stays in the lease:
  * when the client is then lost, the item is put back and another client evaluates it.

@@ -414,11 +414,14 @@ private:
                     [this, lease](Gem::Courtier::GCommandContainerT<processable_type> &&frame) {
                         // Only a result of this server's item ends the lease's hold: a foreign
                         // one whose id happens to match an item held here is dropped by
-                        // checkin() and must not free that item from the lease.
+                        // checkin() and must not free that item from the lease. The lease
+                        // knows which hand-out it held; not of a result sent once more on a new
+                        // connection, whose session has never held it.
+                        std::optional<std::uint64_t> checkout;
                         if(GNetworkedConsumerT<processable_type>::handedOutHere(frame)) {
-                            static_cast<void>(lease->remove(frame.outcome().correlation_id));
+                            checkout = lease->remove(frame.outcome().correlation_id);
                         }
-                        this->checkin(std::move(frame));
+                        this->checkin(std::move(frame), checkout);
                     },
                 .fail_payload_item =
                     [this, lease](Gem::Courtier::CORRELATION_ID_TYPE id, const std::string &what) {

@@ -49,6 +49,7 @@
 #include <filesystem>
 #include <fstream>
 #include <future>
+#include <limits>
 #include <memory>
 #include <set>
 #include <span>
@@ -70,6 +71,7 @@
 #include "common/testing/GStandardTests.hpp"
 #include "common/testing/GTestSupport.hpp" // eventually()
 #include "courtier/GReturnTimes.hpp"
+#include "courtier/GServerSessionLogic.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/consumers/GNetworkedConsumerT.hpp"
 #include "courtier/consumers/GStdThreadConsumerT.hpp"
@@ -811,6 +813,147 @@ TEST_CASE(
     CHECK(copies_per_batch[3] == 0);
 }
 
+// The return time of an item counts from the hand-out that returned. Guards against a wait for a
+// hanging client that is taken for a long evaluation: the next limit was three times that wait, so
+// that every further hang tripled the wait for its copy.
+TEST_CASE(
+    "courtier(timeout): the return time counts from the hand-out that returned",
+    "[courtier][timeout][estimate][copies]"
+) {
+    constexpr auto LIMIT = 500ms;
+    GSimNetConsumer consumer;
+    auto policy = Courtier::GSubmissionPolicy::allValues();
+    policy.overdue_after = Gem::Common::GHmsDuration{LIMIT};
+    auto batch = makeBatch(1);
+    std::atomic<bool> done{false};
+    Courtier::GBatchOutcome outcome;
+    auto submitter = submitBatch(consumer, batch, policy, done, outcome);
+    const GStopAtEndT stop_at_end(consumer);
+    const auto next = [&consumer] {
+        Courtier::GCheckoutResult<GFaultyContainer> handed_out;
+        static_cast<void>(eventually(
+            [&] {
+                handed_out = consumer.checkoutOrPark([] { return true; });
+                return handed_out.item != nullptr;
+            },
+            5s
+        ));
+        return handed_out;
+    };
+    auto original = next();
+    REQUIRE(original.item);
+    auto copy = next(); // once the original is overdue
+    REQUIRE(copy.item);
+    CHECK(original.checkout == 1);
+    CHECK(copy.checkout == 2);
+    original.item->process();
+    copy.item->process();
+    const auto longest = [&] {
+        return consumer.returnTimes(policy.submitter)
+            .value_or(Courtier::GReturnTimeFigures{})
+            .longest;
+    };
+
+    SECTION("the copy returns: the wait for the hanging original is not learned") {
+        consumer.checkin(std::move(copy.item), copy.checkout);
+        CHECK(longest() > 0s);
+        CHECK(longest() < LIMIT);
+    }
+    SECTION("the slow original returns: its whole time is learned") {
+        consumer.checkin(std::move(original.item), original.checkout);
+        CHECK(longest() >= LIMIT);
+    }
+    SECTION("it is not known which one returned: the first hand-out gives an upper bound") {
+        consumer.checkin(std::move(copy.item));
+        CHECK(longest() >= LIMIT);
+    }
+    REQUIRE(eventually([&] { return done.load(); }, 5s));
+    submitter.join();
+    CHECK(outcome.count(Courtier::SlotState::EVALUATED) == 1);
+}
+
+/******************************************************************************/
+// The client of an overdue item goes while the item's copy still waits for a client: nobody
+// evaluates the item then, so it waits as one that is no copy, for as long as it takes. Guards
+// against a grid point that is given up when its hanging client is killed and replaced.
+TEST_CASE(
+    "courtier(timeout): a pending copy whose original's session ends waits as a plain item",
+    "[courtier][timeout][copies][giveup]"
+) {
+    GSimNetConsumer consumer;
+    auto policy = Courtier::GSubmissionPolicy::grid();
+    policy.overdue_after = Gem::Common::GHmsDuration{300ms};
+    auto batch = makeBatch(1);
+    std::atomic<bool> done{false};
+    Courtier::GBatchOutcome outcome;
+    auto submitter = submitBatch(consumer, batch, policy, done, outcome);
+    const GStopAtEndT stop_at_end(consumer);
+
+    GSimNetConsumer::CheckoutLease lease;
+    lease.on_abandon = [&](Courtier::CORRELATION_ID_TYPE id, std::uint64_t checkout) {
+        consumer.requeue(id, checkout);
+    };
+    Courtier::GCheckoutResult<GFaultyContainer> held;
+    REQUIRE(eventually(
+        [&] {
+            held = consumer.checkoutOrPark([] { return true; }, &lease);
+            return held.item != nullptr;
+        },
+        5s
+    ));
+    lease.add(held.item, held.checkout);
+    REQUIRE(eventually([&] { return consumer.copyCount() == 1; }, 5s));
+    lease.abandonAll(); // the session ends
+    CHECK(consumer.requeuedCount() == 1);
+    CHECK(consumer.copyCount() == 0); // the copy never went out: it is the put-back item now
+
+    std::this_thread::sleep_for(900ms); // three limits without a client
+    CHECK_FALSE(done.load());
+    CHECK(consumer.givenUpCount() == 0);
+    auto again = checkoutWithin(consumer); // a new client
+    REQUIRE(again);
+    CHECK_FALSE(static_cast<bool>(consumer.checkout())); // once, not as a copy as well
+    evaluateAndCheckIn(consumer, std::move(again));
+    REQUIRE(eventually([&] { return done.load(); }, 5s));
+    submitter.join();
+    CHECK(outcome.count(Courtier::SlotState::EVALUATED) == 1);
+}
+
+/******************************************************************************/
+// A very large factor or time means "never". Guards against a limit beyond the range of the clock,
+// which read as one that had passed: everything was copied, or given up, at once.
+TEST_CASE(
+    "courtier(timeout): a very large limit is never reached",
+    "[courtier][timeout][estimate]"
+) {
+    GSimNetConsumer consumer;
+    auto policy = Courtier::GSubmissionPolicy::grid();
+    SECTION("overdue_factor") {
+        policy.overdue_factor =
+            GENERATE(1e11, 1e13, 1e300, std::numeric_limits<double>::infinity());
+        seedReturnTimes(consumer, policy, 2, 50ms);
+    }
+    SECTION("overdue_after") {
+        policy.overdue_after = Gem::Common::GHmsDuration{std::chrono::hours(3'000'000)};
+    }
+    auto batch = makeBatch(1);
+    std::atomic<bool> done{false};
+    Courtier::GBatchOutcome outcome;
+    auto submitter = submitBatch(consumer, batch, policy, done, outcome);
+    const GStopAtEndT stop_at_end(consumer);
+    auto held = checkoutWithin(consumer);
+    REQUIRE(held);
+    std::this_thread::sleep_for(300ms); // the wait looks at the limits several times
+    CHECK(consumer.overdueCount() == 0);
+    CHECK(consumer.copyCount() == 0);
+    CHECK_FALSE(done.load());
+    evaluateAndCheckIn(consumer, std::move(held));
+    REQUIRE(eventually([&] { return done.load(); }, 5s));
+    submitter.join();
+    CHECK(outcome.count(Courtier::SlotState::EVALUATED) == 1);
+}
+
+/******************************************************************************/
 // A submitter whose run has ended is forgotten: its return times and late returns go, a late return
 // for it is dropped and counted, and the consumer does not grow with every run.
 TEST_CASE(
