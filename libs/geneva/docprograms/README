@@ -96,6 +96,28 @@ benchmark_function_plots
                         benchmark-parabola-2d.C
                       Nothing is random; a rerun writes the same figures.
 
+effort_quality_front  A meta-optimization with two criteria: the front between
+                      the effort of an evolutionary algorithm (solver calls)
+                      and the quality it reaches (mean best fitness) on
+                      Ackley's function in five dimensions, over its
+                      population size, parents, iterations and start step
+                      width. Evaluates every point of the front anew, several
+                      times, prints how far each moved, and compares with the
+                      single criterion "calls per success":
+                        effort-quality-front.C
+                      Without an argument it makes a small run (about a second;
+                      the test). The run for the figure is started by hand:
+                        geneva_effort_quality_front full
+                      It uses eight threads (and the producers of random
+                      numbers) and takes three to seven minutes in a Release
+                      build, depending on what else the workstation does. In the
+                      legend, size is the population with its parents, mu the
+                      number of parents, sigma the start step width as a
+                      fraction of the parameters' range. The configuration
+                      files of the sub-runs are written into config/ of the
+                      working directory. The search is stochastic
+                      (Invariant 18).
+
 Listings
 --------
 
