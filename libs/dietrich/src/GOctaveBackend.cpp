@@ -197,7 +197,8 @@ std::string_view octaveLineStyle(LineStyle line_style) {
 
 /**
  * @brief Octave's line specification of a style: its line in its style ("-", "--", ...) with "o"
- * for markers, or "o" alone (also for a style of neither, which drawStyleOf() never gives)
+ * for markers, or "o" alone (also for a style of neither, whose markers octaveColourArguments()
+ * switches off)
  */
 std::string octaveFormat(const GDrawStyle &style) {
     if(style.line) {
@@ -209,10 +210,11 @@ std::string octaveFormat(const GDrawStyle &style) {
 /**
  * @brief The arguments of a series' colours of its own: the line's colour (or, without a line, the
  * markers') as the series' 'Color', and the markers' outline where it differs from the line's;
- * empty for a series drawn in the colour Octave gives it
+ * empty for a series drawn in the colour Octave gives it. A series of neither line nor markers (a pad
+ * without a point to draw) gets no marker.
  */
 std::string octaveColourArguments(const GDrawStyle &style) {
-    std::string args;
+    std::string args = style.line or style.markers ? "" : ", 'Marker', 'none'";
     if(const auto colour = style.line ? style.line_colour : style.marker_colour;
        colour.has_value()) {
         args += ", 'Color', " + octaveColour(*colour);
@@ -226,18 +228,18 @@ std::string octaveColourArguments(const GDrawStyle &style) {
 
 /**
  * @brief The start of a linspace() call for a histogram's bin edges along one axis: over the
- * fixed range when the histogram has one, else from the smallest to the largest of the samples
- * held in @p samples; the caller appends the number of edges and the closing parenthesis.
+ * fixed range when the histogram has one, else from the smallest to the largest of its samples, or
+ * around them if they are all equal (opened()); the caller appends the number of edges and the closing parenthesis.
  */
-std::string
-octaveEdges(const std::optional<std::tuple<double, double>> &range, const std::string &samples) {
+std::string octaveEdges(
+    const std::optional<std::tuple<double, double>> &range,
+    const std::vector<double> &samples
+) {
+    const auto [lo, hi] = range.has_value()
+                            ? PadRange::Span{std::get<0>(*range), std::get<1>(*range)}
+                            : opened(columnRange(samples));
     GClassicStream out;
-    if(range.has_value()) {
-        out << "linspace(" << std::get<0>(*range) << ", " << std::get<1>(*range) << ", ";
-    }
-    else {
-        out << "linspace(min(" << samples << "), max(" << samples << "), ";
-    }
+    out << "linspace(" << lo << ", " << hi << ", ";
     return out.str();
 }
 
@@ -247,14 +249,19 @@ octaveEdges(const std::optional<std::tuple<double, double>> &range, const std::s
  * row-vector literals; bin counts come from the plot spec. The calls end with `c_`, the colour
  * the series is drawn in, for its legend sample. The plotted objects carry no name: the legend
  * is built from samples of its own (with the gnuplot toolkit a named object would enter the
- * key a second time).
+ * key a second time). @p place is the series' place in a pad that holds several: 3-d points and
+ * 1-d histograms, which Octave draws in one colour, then have its colour.
  */
 // NOLINTNEXTLINE(readability-function-size) -- one switch over the plot kinds, each case the call that draws it
-std::string octPlotCall(const PadSeries &p, PlotKind k) {
+std::string octPlotCall(const PadSeries &p, PlotKind k, std::optional<std::size_t> place) {
     GClassicStream call;
     // Columns in the order of the spec's columns; a graph with errors stores (x, ex, y, ey).
     const auto &cols = p.columns;
     const GPlotSpec &spec = p.spec;
+    const auto place_colour = [](std::size_t at) {
+        const auto [r, g, b] = placeColour(at).script.rgb;
+        return std::format("[{} {} {}]", r, g, b);
+    };
     // How the series is drawn: the one description its legend sample comes from as well.
     const GDrawStyle style = scriptStyle(p);
     switch(k) {
@@ -273,12 +280,17 @@ std::string octPlotCall(const PadSeries &p, PlotKind k) {
         }
     } break;
     case PlotKind::GRAPH_2D_ERR: {
-        // Y-error bars only: a single errorbar() carrying BOTH x- and y-error is not
-        // portable across base Octave and MATLAB, so the x-error column is omitted here.
+        // A single errorbar() carrying both x- and y-error is not portable across base Octave and
+        // MATLAB, so the x errors are lines of their own, one per point (a column of each matrix),
+        // without caps.
         call << "h_ = errorbar(" << bracketedRow(cols[0]) << ", " << bracketedRow(cols[2]) << ", "
              << bracketedRow(cols[3]) << ", '" << octaveFormat(style) << "'" << lineWidthArgument(p)
              << octaveColourArguments(style) << ");" << '\n'
-             << "c_ = get(h_, 'Color');" << '\n';
+             << "c_ = get(h_, 'Color');" << '\n'
+             << "x_ = " << bracketedRow(cols[0]) << "; dx_ = " << bracketedRow(cols[1])
+             << "; y_ = " << bracketedRow(cols[2]) << ";" << '\n'
+             << "plot([x_ - dx_; x_ + dx_], [y_; y_], '-', 'Color', c_" << lineWidthArgument(p)
+             << ");" << '\n';
     } break;
     case PlotKind::GRAPH_3D: {
         if(const SurfaceProjection proj = projectionOf(p); proj != SurfaceProjection::NONE) {
@@ -328,7 +340,7 @@ std::string octPlotCall(const PadSeries &p, PlotKind k) {
             // Points (red, as ROOT draws them), a line through them, or a line alone.
             call << "h_ = plot3(" << bracketedRow(cols[0]) << ", " << bracketedRow(cols[1]) << ", "
                  << bracketedRow(cols[2]) << ", '" << octaveFormat(style) << "'"
-                 << (style.line ? "" : ", 'Color', 'r'")
+                 << (style.line ? std::string{} : ", 'Color', " + place_colour(place.value_or(1)))
                  << (style.markers ? ", 'MarkerSize', 3" : "") << lineWidthArgument(p) << ");"
                  << '\n'
                  << "c_ = get(h_, 'Color');"
@@ -354,7 +366,7 @@ std::string octPlotCall(const PadSeries &p, PlotKind k) {
         if(spec.range_x.has_value()) {
             // Binned over the fixed range: hist() takes the bin centres, and the samples outside
             // the range are left out (hist() would count them into the outermost bins).
-            call << "e_ = " << octaveEdges(spec.range_x, "")
+            call << "e_ = " << octaveEdges(spec.range_x, cols[0])
                  << spec.n_bins_x.value_or(DEFAULT_N_BINS) + 1 << ");" << '\n'
                  << "d_ = " << bracketedRow(cols[0]) << "; d_ = d_(d_ >= e_(1) & d_ <= e_(end));"
                  << '\n'
@@ -364,7 +376,11 @@ std::string octPlotCall(const PadSeries &p, PlotKind k) {
             call << "hist(" << bracketedRow(cols[0]) << ", "
                  << spec.n_bins_x.value_or(DEFAULT_N_BINS) << ");" << '\n';
         }
-        call << "b_ = findobj(gca, 'Type', 'patch'); c_ = get(b_(1), 'FaceColor');"
+        call << "b_ = findobj(gca, 'Type', 'patch'); ";
+        if(place.has_value()) {
+            call << "set(b_(1), 'FaceColor', " << place_colour(*place) << "); ";
+        }
+        call << "c_ = get(b_(1), 'FaceColor');"
              << '\n'
              // bars coloured from the colour map name no colour of their own
              << "if ischar(c_), cm_ = colormap(); c_ = cm_(round(end / 2), :); end" << '\n';
@@ -377,8 +393,8 @@ std::string octPlotCall(const PadSeries &p, PlotKind k) {
              << '\n'
              << "nbx_ = " << spec.n_bins_x.value_or(DEFAULT_N_BINS)
              << "; nby_ = " << spec.n_bins_y.value_or(DEFAULT_N_BINS) << ";" << '\n'
-             << "ex_ = " << octaveEdges(spec.range_x, "hx_") << "nbx_ + 1); "
-             << "ey_ = " << octaveEdges(spec.range_y, "hy_") << "nby_ + 1);"
+             << "ex_ = " << octaveEdges(spec.range_x, cols[0]) << "nbx_ + 1); "
+             << "ey_ = " << octaveEdges(spec.range_y, cols[1]) << "nby_ + 1);"
              << '\n'
              // Samples outside a fixed range are left out, as ROOT leaves them out.
              << "in_ = hx_ >= ex_(1) & hx_ <= ex_(end) & hy_ >= ey_(1) & hy_ <= ey_(end); "
@@ -451,10 +467,12 @@ std::string emitOctave(const PlotDocument &document) {
 
         // The primary series, then its overlays in the same pad; the colour
         // each series is drawn in is kept for its legend sample.
-        result << "cs_ = {};" << '\n' << octPlotCall(p, k) << "cs_{end + 1} = c_;" << '\n';
-        for(const auto &sp : plot_pad.series | std::views::drop(1)) {
-            result << octPlotCall(sp, scriptKindOf(sp, OCTAVE_BACKEND)) << "cs_{end + 1} = c_;"
-                   << '\n';
+        result << "cs_ = {};" << '\n';
+        for(const auto &[pos, sp] : Gem::Common::enumerate(plot_pad.series)) {
+            const auto place = plot_pad.series.size() > 1
+                                 ? std::optional(static_cast<std::size_t>(pos))
+                                 : std::nullopt;
+            result << octPlotCall(sp, k, place) << "cs_{end + 1} = c_;" << '\n';
         }
         result << octMarkers(plot_pad, three_d);
         // The legend the description lists (scriptLegendEntries()). Its samples are line objects

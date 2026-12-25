@@ -63,6 +63,7 @@ TEST_CASE(
         GRandomT<RandomSource::QUEUE> proxy;
         std::ignore = proxy();
     }
+    GRandomT<RandomSource::QUEUE> drawing;
     factory->finalize();
     CHECK(factory->finalized());
 
@@ -78,6 +79,17 @@ TEST_CASE(
         what = e.what();
     }
     CHECK(what.contains("has been finalized"));
+
+    // So must every further draw of a proxy that has used up its package: a proxy is handed on to
+    // the next work item after a draw that threw
+    auto const draw_to_the_end = [&drawing] {
+        for(std::size_t i = 0; i <= DEFAULT_ARRAY_SIZE; ++i) {
+            std::ignore = drawing();
+        }
+    };
+    CHECK_THROWS_AS(draw_to_the_end(), Gem::Common::GException);
+    CHECK_THROWS_AS(drawing(), Gem::Common::GException);
+    CHECK_THROWS_AS(drawing(), Gem::Common::GException);
 }
 
 TEST_CASE(

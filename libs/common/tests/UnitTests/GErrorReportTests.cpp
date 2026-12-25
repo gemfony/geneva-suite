@@ -34,6 +34,7 @@
 // handler that ends it (here the thread pool's bulk fork/join).
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <sys/resource.h>
 #include <sys/wait.h>
@@ -369,6 +370,32 @@ TEST_CASE(
     CHECK(occurrences(loadTextDataFromFile("stderr.txt"), "the reason to leave") == 1);
     CHECK(loadTextDataFromFile("atexit.txt") == "ran");
     CHECK_FALSE(std::filesystem::exists(EXCEPTION_LOG));
+}
+
+TEST_CASE("GEM_LOGEXIT prints the message once on the console", "[common][error-report][exit]") {
+    GScratchDirectory const directory("gem_error_report_logexit_console");
+
+    // Without a target (the default is the console), with the console as a target, and with a
+    // default target that is not the console
+    int const setup = GENERATE(0, 1, 2);
+    CAPTURE(setup);
+    int const status = Gem::Common::Testing::inChild([setup] {
+        if(std::freopen("stderr.txt", "w", stderr) == nullptr) {
+            std::_Exit(98);
+        }
+        if(setup == 1) {
+            GEM_LOGGER.addLogTarget(std::make_shared<GConsoleLogger>());
+        }
+        if(setup == 2) {
+            GEM_LOGGER.setDefaultLogTarget(std::make_shared<GFileTarget>());
+        }
+        GEM_LOGGER << "the reason to leave" << GEM_LOGEXIT(3);
+        return 99; // not reached
+    });
+    REQUIRE(WIFEXITED(status));
+    CHECK(WEXITSTATUS(status) == 3);
+    CHECK(occurrences(loadTextDataFromFile("stderr.txt"), "the reason to leave") == 1);
+    CHECK(std::filesystem::exists("targets.txt") == (setup == 2));
 }
 
 TEST_CASE(

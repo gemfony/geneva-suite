@@ -207,6 +207,50 @@ TEST_CASE(
     std::filesystem::remove_all(parent);
 }
 
+// A template that is a kept run directory holds the files of a run: another run must neither overwrite
+// them through a link nor take the old result for its own
+TEST_CASE(
+    "runWithFileExchange: the files of the run are its own however their paths are written",
+    "[common][file-exchange]"
+) {
+    auto const base = scratchDirectory("file-exchange-own");
+    auto const linked = base / "template";
+    std::filesystem::create_directories(linked / "config");
+    for(auto const *const name : {"program-output.txt", "result.txt", "config/a.json"}) {
+        std::ofstream(linked / name) << "of the template";
+    }
+    auto spec = shInside("echo out; test \"$(cat config/a.json)\" = new");
+    spec.link_from = linked;
+    spec.inputs = {{"./config/a.json", "new"}};
+    spec.result = "./result.txt";
+
+    auto const run = runWithFileExchange(spec, base / "runs");
+    CHECK(run.program.code == 0);
+    CHECK(run.output_tail == "out\n");
+    CHECK_FALSE(run.result.has_value());
+    for(auto const *const name : {"program-output.txt", "result.txt", "config/a.json"}) {
+        CAPTURE(name);
+        CHECK(loadTextDataFromFile(linked / name) == "of the template");
+    }
+}
+
+TEST_CASE(
+    "runWithFileExchange: a path that leaves the run directory is refused",
+    "[common][file-exchange]"
+) {
+    auto const base = scratchDirectory("file-exchange-outside");
+    for(auto const *const name : {"../outside.txt", "in/../../outside.txt", "..", "in/", ""}) {
+        CAPTURE(name);
+        auto spec = shInside("exit 0");
+        spec.inputs = {{name, "x"}};
+        CHECK_THROWS_AS(runWithFileExchange(spec, base / "runs"), GException);
+    }
+    auto spec = shInside("echo x > ../outside.txt");
+    spec.result = "../outside.txt";
+    CHECK_THROWS_AS(runWithFileExchange(spec, base / "runs"), GException);
+    CHECK(entriesIn(base / "runs") == 0);
+}
+
 TEST_CASE(
     "runWithFileExchange: concurrent runs get directories and results of their own",
     "[common][file-exchange]"

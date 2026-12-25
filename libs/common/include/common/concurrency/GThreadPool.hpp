@@ -279,7 +279,9 @@ public:
      * @brief As blocking_for_each(items, per_item), and while it waits it calls @p while_waiting on
      * the waiting thread itself, with the number of elements not finished yet: first right away,
      * then after each interval it returns, as long as elements are open (a long wait can say so
-     * without a thread of its own). An interval of std::chrono::milliseconds::max() waits for all.
+     * without a thread of its own). An interval of std::chrono::milliseconds::max() waits for all. If
+     * @p while_waiting throws, no further element is begun, and those that run are waited for before
+     * the exception leaves.
      *
      * @tparam T The element type of the span
      * @tparam fn_type A callable invoked as @c per_item(T&) for each element
@@ -310,8 +312,11 @@ public:
                     batch->tasks.count_down(); // refused (the pool is closing): it never runs
                 }
             }
+            awaitBatch_(*batch, while_waiting);
         }
-        catch(...) { // e.g. out of memory: the queued tasks hold items and per_item, so wait
+        // Out of memory, say, or an exception of while_waiting: the tasks hold items and per_item,
+        // so they are waited for
+        catch(...) {
             batch->next.store(items.size()); // the queued tasks take no further element
             for(; t < n_tasks; ++t) {
                 batch->tasks.count_down();
@@ -319,7 +324,6 @@ public:
             batch->tasks.wait();
             throw;
         }
-        awaitBatch_(*batch, while_waiting);
         // Elements no task took: every task of the batch was refused by a closing pool
         const std::size_t n_not_run = batch->open.load();
         checkThat(

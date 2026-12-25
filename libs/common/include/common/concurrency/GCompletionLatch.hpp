@@ -43,6 +43,7 @@
 
 // Geneva headers go here
 #include "common/GChecks.hpp"
+#include "common/concurrency/GWaitLimit.hpp"
 
 namespace Gem::Common::Concurrency {
 
@@ -119,12 +120,12 @@ public:
 
     /**
      * @brief Blocks until completion or @p d elapses.
-     * @param d The maximum time to wait. @return true if the latch completed, false on timeout.
+     * @param d The maximum time to wait (see waitLimit()). @return true if the latch completed, false on timeout.
      */
     template <typename rep_type, typename period_type>
     bool wait_for(const std::chrono::duration<rep_type, period_type> &d) {
         std::unique_lock<std::mutex> lk(m_);
-        return cv_.wait_for(lk, d, [this] { return remaining_.load() == 0; });
+        return cv_.wait_for(lk, waitLimit(d), [this] { return remaining_.load() == 0; });
     }
 
     /** @brief @return The number of completions still outstanding (a racy snapshot under churn). */

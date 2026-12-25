@@ -45,9 +45,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <format>
 #include <fstream>
+#include <limits>
+#include <memory>
 #include <optional>
 #include <string>
+#include <tuple>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -57,9 +62,12 @@
 #include "common/GCommonEnums.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GJsonIO.hpp"
+#include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
+#include "common/GScopeExitT.hpp"
 #include "common/GSerializationHelperFunctionsT.hpp"
 #include "common/GSettings.hpp"
+#include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "common/testing/GTestSupport.hpp"
 
@@ -1266,4 +1274,282 @@ TEST_CASE("A number of a described struct is set and read by its key", "[common]
     CHECK(derived.population == 40);
     setSettingValue(derived, "population", std::ldexp(1., 63));
     CHECK(derived.population == (std::size_t{1} << 63U));
+}
+
+namespace {
+
+/** Keys that had another name before: a plain one, one of a group and one of a block */
+struct Renamed {
+    std::size_t size = 10;
+    double lower = 1.;
+    double upper = 2.;
+    Inner inner;
+
+    static auto keys() {
+        return std::make_tuple(
+            setting("size", &Renamed::size, "The size").formerly("population"),
+            settingGroup(
+                "range",
+                setting("lower", &Renamed::lower, "The lower end").formerly("low"),
+                setting("upper", &Renamed::upper, "The upper end")
+            ),
+            settingBlock("inner", &Renamed::inner)
+        );
+    }
+    bool operator==(const Renamed &) const = default;
+};
+
+/** Updates the file @p path with @p gpb; returns what was logged */
+std::string logOfUpdate(GParserBuilder &gpb, const std::filesystem::path &path) {
+    const auto log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    const GScopeExitT restore([] { GEM_LOGGER.resetLogTargets(); });
+    gpb.updateConfigFile(path);
+    std::string text;
+    for(const auto &message : log->messages()) {
+        text += message;
+    }
+    return text;
+}
+
+/** Updates the file @p path of a Renamed; returns the values read and what was logged */
+std::pair<Renamed, std::string> updated(const std::filesystem::path &path) {
+    GParserBuilder gpb;
+    Renamed settings;
+    registerFileSettings(gpb, settings);
+    std::string log = logOfUpdate(gpb, path);
+    return {settings, std::move(log)};
+}
+
+} // namespace
+
+// The update must not lose a setting: the old value would be gone from the file itself
+TEST_CASE("Updating a file keeps the values of renamed keys", "[common][settings]") {
+    const auto path = scratchPath("renamed.json");
+    SECTION("the values go to the new names, and each dropped key is named") {
+        writeText(
+            path,
+            R"({ "population": { "value": 500 }, "range": { "low": { "value": 3 },
+                 "uper": { "value": 77 } }, "inner": { "portion": { "value": 0.25 } } })"
+        );
+        const Renamed expected{.size = 500, .lower = 3., .inner = {.share = 0.25}};
+        const auto [read, log] = updated(path);
+        CHECK(read == expected);
+        CHECK(readSettings<Renamed>(path) == expected);
+        CAPTURE(log);
+        CHECK(log.contains("\"population\" is called \"size\" now"));
+        CHECK(log.contains("\"range/low\" is called \"range/lower\" now"));
+        CHECK(log.contains("\"inner/portion\" is called \"inner/share\" now"));
+        CHECK(log.contains("dropping 1 stale key(s) no registered parameter consumes: range/uper"));
+    }
+    SECTION("the value of the new name counts where the file holds both") {
+        writeText(path, R"({ "population": { "value": 500 }, "size": { "value": 7 } })");
+        const auto [read, log] = updated(path);
+        CHECK(read.size == 7);
+        CHECK(log.contains("the file holds both"));
+    }
+    SECTION("a plain read refuses the former key as before") {
+        writeText(path, R"({ "population": { "value": 500 } })");
+        CHECK_THROWS_WITH(readSettings<Renamed>(path), ContainsSubstring("is called \"size\" now"));
+    }
+    SECTION("a key that moved into a group, and one that is gone") {
+        writeText(path, R"({ "low": { "value": 3 }, "speed": { "value": 1 } })");
+        GParserBuilder gpb;
+        Renamed settings;
+        registerFileSettings(gpb, settings);
+        gpb.registerFormerKey("low", "range/lower");
+        gpb.registerRetiredKey("speed", "Nothing takes its place.");
+        const std::string log = logOfUpdate(gpb, path);
+        CHECK(settings.lower == 3.);
+        CHECK(log.contains("speed (Nothing takes its place.)"));
+    }
+}
+
+TEST_CASE("Updating a linked file writes the file behind the link", "[common][settings]") {
+    const auto dir = Gem::Common::Testing::scratchDirectory("linked");
+    const auto shared = dir / "shared.json";
+    const auto link = dir / "link.json";
+    writeText(shared, R"({ "size": { "value": 500 } })");
+    constexpr auto OWNER_ONLY =
+        std::filesystem::perms::owner_read | std::filesystem::perms::owner_write;
+    std::filesystem::permissions(shared, OWNER_ONLY);
+    std::filesystem::create_symlink("shared.json", link);
+
+    CHECK(updated(link).first.size == 500);
+    CHECK(std::filesystem::is_symlink(link));
+    CHECK(parseJsonFile(shared).as_object().contains("range")); // rewritten with every key
+    CHECK(std::filesystem::status(shared).permissions() == OWNER_ONLY);
+}
+
+TEST_CASE("One parser reads two files: a key left out takes its default", "[common][settings]") {
+    const auto first = scratchPath("first.json");
+    const auto second = scratchPath("second.json");
+    writeText(
+        first,
+        R"({ "single": { "value": 5 }, "group": { "a": { "value": 5 } },
+             "list": { "value": [5] }, "pair": { "value": [5, 5] } })"
+    );
+    writeText(second, R"({ "group": { "b": { "value": 6 } } })");
+
+    GParserBuilder gpb;
+    int single = 0;
+    std::pair<int, int> group;
+    std::vector<int> list;
+    std::array<int, 2> pair{};
+    gpb.registerFileParameter<int>("single", single, 1);
+    gpb.registerFileGroup("group", {"a", "b"}, std::tuple(1, 2), [&group](int a, int b) {
+        group = {a, b};
+    });
+    gpb.registerFileParameter<int>("list", list, std::vector<int>{1, 2, 3});
+    gpb.registerFileParameter<int, 2>("pair", pair, std::array<int, 2>{1, 2});
+
+    gpb.parseConfigFile(first);
+    CHECK(single == 5);
+    CHECK(group == std::pair(5, 2));
+    CHECK(list == std::vector<int>{5});
+    CHECK(pair == std::array<int, 2>{5, 5});
+    gpb.parseConfigFile(second);
+    CHECK(single == 1);
+    CHECK(group == std::pair(1, 6));
+    CHECK(list == std::vector<int>{1, 2, 3});
+    CHECK(pair == std::array<int, 2>{1, 2});
+}
+
+// A file that includes another one: a nested read that waited for the lock of the outer one would
+// never return, and the test would end at its time limit
+TEST_CASE("A call-back may read another configuration file", "[common][settings]") {
+    const auto outer = scratchPath("outer.json");
+    const auto inner = scratchPath("inner.json");
+    writeText(outer, R"({ "include": { "value": ")" + inner.string() + R"(" } })");
+    writeText(inner, R"({ "low": { "value": 3 }, "high": { "value": 4 } })");
+
+    std::size_t low = 0;
+    GParserBuilder gpb;
+    gpb.registerFileParameter<std::string>("include", "", [&low](const std::string &file) {
+        low = readSettings<Checked>(file).low;
+    });
+    SECTION("while a file is read") {
+        gpb.parseConfigFile(outer);
+    }
+    SECTION("while a file is updated") {
+        gpb.updateConfigFile(outer);
+    }
+    CHECK(low == 3);
+}
+
+// Otherwise the program refuses the file it has just written, and removing it brings it back
+TEST_CASE(
+    "A default that a file cannot hold is refused at the registration",
+    "[common][settings]"
+) {
+    constexpr double INF = std::numeric_limits<double>::infinity();
+    constexpr double NOT_A_NUMBER = std::numeric_limits<double>::quiet_NaN();
+    GParserBuilder gpb;
+    const auto refused = [&gpb](const auto &def_val) {
+        using value_type = std::remove_cvref_t<decltype(def_val)>;
+        CHECK_THROWS_WITH(
+            gpb.registerFileParameter<value_type>("limit", def_val, [](const value_type &) {}),
+            ContainsSubstring("\"limit\"")
+        );
+    };
+    refused(INF);
+    refused(NOT_A_NUMBER);
+    refused(std::numeric_limits<float>::infinity());
+    refused(std::optional<double>(INF));
+    refused(std::optional<std::string>(""));
+    refused(std::optional<std::filesystem::path>(""));
+    refused(GNumberOrAuto(NOT_A_NUMBER));
+    std::vector<double> list;
+    CHECK_THROWS_WITH(
+        gpb.registerFileParameter<double>("limit", list, std::vector<double>{1., INF}),
+        ContainsSubstring("\"limit\"")
+    );
+    CHECK_THROWS_WITH(
+        gpb.registerFileGroup("group", {"a", "b"}, std::tuple(1, INF), [](int, double) {}),
+        ContainsSubstring("\"group/b\"")
+    );
+    double limit = 0.;
+    gpb.registerFileParameter<double>("limit", limit, 1.);
+    CHECK_THROWS_WITH(
+        gpb.resetFileParameterDefaults<double>("limit", INF),
+        ContainsSubstring("\"limit\"")
+    );
+
+    // What a file can hold is taken: not set, and the infinity of a GNumberOrAuto
+    const auto path = scratchPath("unusual_defaults.json");
+    std::optional<double> none = 1.;
+    GNumberOrAuto any;
+    gpb.registerFileParameter<std::optional<double>>("none", none, std::nullopt);
+    gpb.registerFileParameter<GNumberOrAuto>("any", any, GNumberOrAuto(INF));
+    gpb.parseConfigFile(path);
+    CHECK_FALSE(none.has_value());
+    CHECK(any == GNumberOrAuto(INF));
+}
+
+TEST_CASE("A number or a boolean is no text and no path", "[common][settings]") {
+    const auto path = scratchPath("unquoted.json");
+    GParserBuilder gpb;
+    std::string version;
+    std::filesystem::path file;
+    std::optional<std::string> label;
+    std::vector<std::string> names;
+    gpb.registerFileParameter<std::string>("version", version, "1");
+    gpb.registerFileParameter<std::filesystem::path>("file", file, "f");
+    gpb.registerFileParameter<std::optional<std::string>>("label", label, std::nullopt);
+    gpb.registerFileParameter<std::string>("names", names, std::vector<std::string>{});
+    for(const auto &[key, value] :
+        {std::pair{"version", "1.10"},
+         {"file", "20.0"},
+         {"label", "true"},
+         {"names", "[\"a\", 5]"}}) {
+        writeText(path, std::format(R"({{ "{}": {{ "value": {} }} }})", key, value));
+        CHECK_THROWS_WITH(
+            gpb.parseConfigFile(path),
+            ContainsSubstring(std::format("\"{}\"", key)) &&
+                ContainsSubstring("it is written in quotes")
+        );
+    }
+    writeText(path, R"({ "version": { "value": "1.10" } })");
+    gpb.parseConfigFile(path);
+    CHECK(version == "1.10");
+}
+
+namespace {
+
+/** Command-line defaults of their own in a group and in a block */
+struct BlockWithCLDefault {
+    int depth = 1;
+    static auto keys() {
+        return std::make_tuple(
+            setting("depth", &BlockWithCLDefault::depth, "d").commandLineDefault(8)
+        );
+    }
+};
+struct NestedCLDefaults {
+    int plain = 1;
+    int grouped = 1;
+    int unchanged = 1;
+    BlockWithCLDefault block;
+    static auto keys() {
+        using S = NestedCLDefaults;
+        return std::make_tuple(
+            setting("plain", &S::plain, "p").commandLineDefault(6),
+            settingGroup(
+                "group",
+                setting("grouped", &S::grouped, "g").commandLineDefault(7),
+                setting("unchanged", &S::unchanged, "u")
+            ),
+            settingBlock("block", &S::block)
+        );
+    }
+};
+
+} // namespace
+
+TEST_CASE("commandLineDefaults() knows the entries of groups and blocks", "[common][settings]") {
+    const auto defaults = commandLineDefaults<NestedCLDefaults>();
+    CHECK(defaults.plain == 6);
+    CHECK(defaults.grouped == 7);
+    CHECK(defaults.unchanged == 1);
+    CHECK(defaults.block.depth == 8);
 }

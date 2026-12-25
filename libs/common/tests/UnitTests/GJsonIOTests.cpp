@@ -392,3 +392,45 @@ TEST_CASE(
         ContainsSubstring("The configuration to overlay onto must be a JSON object")
     );
 }
+
+// A block copied by hand of which the first one was edited: the last one would win without a word
+TEST_CASE("parseJsonFile: a key that stands twice in one object is refused", "[common][json-io]") {
+    const auto path = scratchPath("twice.json");
+    const auto parsed = [&path](const std::string &text) {
+        std::ofstream(path) << text;
+        return parseJsonFile(path);
+    };
+    CHECK_THROWS_WITH(
+        parsed("{ \"size\": { \"value\": 500 },\n  \"other\": 1,\n  \"size\": { \"value\": 10 } }"),
+        ContainsSubstring("\"size\" stands twice") && ContainsSubstring("line 3") &&
+            ContainsSubstring(path.string())
+    );
+    CHECK_THROWS_WITH(
+        parsed(R"({ "a": [ { "value": 1, "value": 2 } ] })"),
+        ContainsSubstring("\"value\" stands twice")
+    );
+
+    // One name in several objects, in comments and in texts is none twice in one object
+    CHECK_NOTHROW(parsed(R"({
+        // "a": 1, "a": 2 {
+        /* "b": } */
+        "a": { "value": "x\": \"a\": {", "b\\": "/* \"a\": */" },
+        "b": { "value": [ { "value": 1 }, { "value": 2 } ] }, // the last "a":
+    })"));
+    CHECK_NOTHROW(parsed("[1, 2] // a: comment without an end of line"));
+}
+
+TEST_CASE(
+    "applyConfigOverrides: a group with a parameter named value is a group",
+    "[common][json-io][override]"
+) {
+    auto config = parseJsonString(
+        R"({ "g": { "value": { "comment": ["c"], "value": 1 }, "other": { "value": 2 } } })"
+    );
+    applyConfigOverrides(config, parseJsonString(R"({ "g": { "value": 7, "other": 5 } })"));
+    const auto &group = config.at("g");
+    CHECK(group.at("other").at("value").as_int64() == 5);
+    REQUIRE(group.at("value").is_object());
+    CHECK(group.at("value").at("value").as_int64() == 7);
+    CHECK(group.at("value").as_object().contains("comment"));
+}

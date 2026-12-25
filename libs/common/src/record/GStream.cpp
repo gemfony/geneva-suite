@@ -193,9 +193,9 @@ void GStreamCore::closeOrLog() noexcept {
                    << what << '\n'
                    << GEM_WARNING;
     }
-    catch(...) { // a log target failed as well: this function does not throw, so std::cerr has it
+    catch(...) { // out of memory, say: this function does not throw, so std::cerr has it
         std::cerr << "the stream \"" << info_.name << "\" could not be closed cleanly: " << what
-                  << " (and the log failed)" << '\n';
+                  << " (and the report failed)" << '\n';
     }
 }
 
@@ -234,7 +234,9 @@ std::source_location const &GStreamCore::declarer() const {
 /**
  * Hands the rows held back to the sinks, opening them before the first rows. Called under
  * mutex_. A sink counts as begun once its opening has begun, so that a sink whose open()
- * failed is still closed; the sinks after it are not opened (refuseAfterFailedOpen_()).
+ * failed is still closed; the sinks after it are not opened (refuseAfterFailedOpen_()). A sink that
+ * fails to write does not take the rows from the others: the first failure is thrown once every sink
+ * has been given them.
  */
 void GStreamCore::flushLocked_() {
     if(held_.empty()) {
@@ -249,8 +251,19 @@ void GStreamCore::flushLocked_() {
     }
     std::vector<GRow> rows;
     rows.swap(held_);
+    std::exception_ptr failure;
     for(auto const &sink : sinks_) {
-        sink->write(rows);
+        try {
+            sink->write(rows);
+        }
+        catch(...) {
+            if(not failure) {
+                failure = std::current_exception();
+            }
+        }
+    }
+    if(failure) {
+        std::rethrow_exception(failure);
     }
 }
 

@@ -339,6 +339,38 @@ bool samePointee(const P &a, const P &b) {
     }
 }
 
+/// An enumeration whose underlying type is bool
+enum class YesNo : bool {
+    NO = false,
+    YES = true
+};
+
+/// A class without state: it takes no bytes in the binary archive
+struct Stateless {
+    template <typename archive_type>
+    void serialize(archive_type & /*ar*/, unsigned /*version*/) { /* nothing */
+    }
+    bool operator==(const Stateless &) const = default;
+};
+
+/// A chain of nested objects, with an array in each
+struct Chain {
+    std::vector<double> values{1.5};
+    std::unique_ptr<Chain> next;
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned /*version*/) {
+        ar &makeNvp("values", values);
+        ar &makeNvp("next", next);
+    }
+    [[nodiscard]] std::size_t length() const {
+        std::size_t n = 0;
+        for(const Chain *c = this; c != nullptr; c = c->next.get()) {
+            ++n;
+        }
+        return n;
+    }
+};
+
 /// A class derived from a container, which is archived as a class and not as the container
 struct DerivedVector : std::vector<int> {};
 
@@ -782,4 +814,68 @@ TEST_CASE(
     std::vector<std::int32_t> back{9};
     ia & back;
     CHECK(back == ints);
+}
+
+TEMPLATE_TEST_CASE(
+    "Weft type catalogue: an enumeration over bool and a variant that holds a type twice",
+    "[weft][archive][catalogue]",
+    BinaryFormat,
+    JsonFormat
+) {
+    checkSame<TestType>(YesNo::NO);
+    checkSame<TestType>(YesNo::YES);
+    // The alternative is stored by its index, so two of one type stay apart
+    using V = std::variant<int, std::string, int>;
+    checkSame<TestType>(V{std::in_place_index<0>, 3});
+    checkSame<TestType>(V{std::in_place_index<2>, 3});
+}
+
+TEMPLATE_TEST_CASE(
+    "Weft type catalogue: a value nested as deep as it can be written can be read",
+    "[weft][archive][catalogue]",
+    BinaryFormat,
+    JsonFormat
+) {
+    // An archive nobody can read back must not come into being: at every depth around the limit
+    // either the writer refuses the value or the reader returns it
+    std::size_t refused = 0;
+    std::size_t read = 0;
+    for(std::size_t length = 500; length <= 530; ++length) {
+        Chain chain;
+        Chain *last = &chain;
+        for(std::size_t i = 1; i < length; ++i) {
+            last->next = std::make_unique<Chain>();
+            last = last->next.get();
+        }
+        typename TestType::oarchive oa;
+        try {
+            oa & chain;
+        }
+        catch(const GWeftException &) {
+            ++refused;
+            continue;
+        }
+        const std::string saved = oa.str();
+        typename TestType::iarchive ia(saved);
+        Chain back;
+        REQUIRE_NOTHROW(ia & back);
+        CHECK(back.length() == length);
+        ++read;
+    }
+    CHECK(refused > 0);
+    CHECK(read > 0);
+}
+
+TEST_CASE(
+    "Weft type catalogue: elements that take no bytes are read up to a fixed number",
+    "[weft][archive][catalogue]"
+) {
+    checkSame<BinaryFormat>(std::vector<Stateless>(1000));
+    checkSame<JsonFormat>(std::vector<Stateless>(1000));
+    checkSame<BinaryFormat>(std::list<std::monostate>(1000));
+
+    // The writer refuses what the reader refuses
+    const std::vector<Stateless> too_many(Detail::MAX_EMPTY_ELEMENTS + 1);
+    GBinaryOArchive oa;
+    CHECK_THROWS_AS(oa & too_many, GWeftException);
 }

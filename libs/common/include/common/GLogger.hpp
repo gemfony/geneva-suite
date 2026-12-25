@@ -99,7 +99,8 @@ public:
      *
      * GLogger calls it under its mutex, one message at a time: GEM_LOGGING passes
      * LogType::LOGGING, GEM_WARNING LogType::WARNING, GEM_ERROR LogType::ERROR_REPORT and
-     * GEM_LOGEXIT LogType::EXIT.
+     * GEM_LOGEXIT LogType::EXIT. An exception ends here: GLogger writes the message and the reason to
+     * std::cerr and goes on with the other targets.
      *
      * @param message The message
      * @param severity The kind of message
@@ -382,6 +383,9 @@ private:
     [[nodiscard]] std::unique_lock<std::mutex> lock_() const;
     /** @brief Calls the targets for log() and logWithSource() */
     void deliver_(std::string const &message, std::string const *extension, LogType severity) const;
+    /** @brief Whether one of the targets a message goes to is the console (GEM_LOGEXIT asks) */
+    [[nodiscard]] bool reachesConsole_() const;
+    friend class GLogStreamer;
 
     std::vector<std::shared_ptr<GBaseLogTarget>> log_cnt_; ///< Contains the log targets
     mutable std::mutex logger_mutex_; ///< Needed for concurrent access to the log targets

@@ -307,7 +307,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   dump moved to JSON as well. Configs use native JSON scalars (numbers, booleans).
 - **A number in quotes is refused.** A number or a boolean is written without quotes,
   `"value": 5`; the reader no longer takes `"value": "5"`, the all-strings form of older files,
-  as the number 5, but refuses it with a message that names the key and what is expected.
+  as the number 5, but refuses it with a message that names the key and what is expected. A text
+  or a path is in turn written in quotes: a version `1.10` without them was read as "1.1E0".
 - **Enumerations are written and read by name**: `"sorting_mode": "MU_COMMA_NU_SINGLE"`,
   `"cp_serialization_mode": "JSON"`, `"max_mode": "MINIMIZE"`, and so for every enumeration key
   (`parent_choice`, `step_control`, `direction_rule`, the error estimation's `mode`, `update_rule`,
@@ -329,7 +330,19 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   nearest known key (`Did you mean "max_stall_iterations"?`), since a misspelled key left its
   default in force with only a warning among the start-up notes. A program started with
   `--ignore_unknown_keys` (or `GParserBuilder::setUnknownKeyIsError(false)` in code) warns and
-  ignores the key; `--update_configs` drops stale keys as before.
+  ignores the key; `--update_configs` drops stale keys as before and names each, those of a group
+  included. The value of a key that has a new name is not dropped but moved to that name (the log
+  says so; the new key counts where a file holds both). A configuration file that is a symbolic link
+  stays one, and an updated file keeps its permissions.
+- **A key that stands twice in one object of a configuration file is refused**, naming the key and
+  the line; the last one used to win without a word. This holds for every file read with
+  `Gem::Common::parseJsonFile()`.
+- **A default that a configuration file cannot hold is refused where the parameter is registered**:
+  an infinite or NaN `double` (a limit that may be absent is a `std::optional`), an empty text of a
+  `std::optional`; a `char` does not compile. The program used to refuse the file it had just written.
+- **A key that a file leaves out takes its default at every read**, also when the same
+  `GParserBuilder` read another file before; and the call-back of a parameter may read another
+  configuration file, which hung.
 - **A time is written as hh:mm:ss, mm:ss or seconds wherever it is configured** (a `GHmsDuration`;
   "600", "10:00" and "00:10:00" are the same): the consumers' ping interval, first-contact limit and
   reconnect limit (members `pingInterval`, `clientFirstContactLimit`, `clientReconnectLimit` are
@@ -467,7 +480,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   applied ran on its defaults. Code that tested the result drops the test.
 - **`GParserBuilder::parseCommandLine()` throws `Gem::Common::GCommandLineError`** for a
   malformed command line (an unknown option, a value that does not read as its type, a missing
-  value). It used to print the error and the usage and end the process. The exception carries the
+  value, a word that belongs to no option). It used to print the error and the usage and end the
+  process, and to skip such a word: `--client false` ran as a client, `pop=500` kept the default,
+  `--start 1 2 3` read one value. A flag takes no value (leave it out for "no"), and an option that
+  takes several values is repeated for each. The exception carries the
   help text (`usage()`); a program that does not catch it ends through the fatal report with the
   message and the exit code 1.
 - **`-a` names the whole chain of a run, with named files per entry** (a behaviour change):
@@ -813,7 +829,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   to stop (the program backend's and the external evaluator's end at a stop request by default,
   `end_on_stop_request`); a function in the process cannot be stopped, so the process leaves with
   exit code 0 after an announced end (an MPI rank finalizes MPI first, so the job ends with 0) and
-  with 1 when the server was lost. An external program can be ended by an `output_silence_limit`.
+  with 1 when the server was lost or the client cannot read what it sends (the two use a different
+  `serialization_mode`, say). An external program can be ended by an `output_silence_limit`.
 - **A submitter can demand that its items do not change while they are processed** (behaviour
   change, source-breaking for code that writes through the internal spans). A pre- or post-processor
   may change the individual it runs on; conjugate gradient descent, Nelder-Mead, the error
@@ -1104,6 +1121,14 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   item fails with the reason. Likewise `GThreadGroup::join_all()` from a thread of the group
   and a `GCompletionLatch::count_down()` beyond the armed count throw `gem_exception` (they
   ended in a `std::system_error` and in a latch that never opened again).
+- **`blocking_for_each()` waits for its running elements when `while_waiting` throws** and begins no
+  further one; they went on working on the caller's items after the call had returned.
+- **The longest time limit waits**: `pop_wait(std::chrono::hours::max())`, and so `push_wait()`,
+  `GCompletionLatch::wait_for()` and `GThreadSafeKeyedStoreT::waitUntilEmpty()`, returned at once, as
+  the limit overflowed the clock.
+- **A log target that throws no longer ends the program.** `GLogger` writes the message and the reason
+  to `std::cerr` and goes on with the other targets. `GEM_LOGEXIT` prints its message once on the
+  console, also when no target is registered.
 - **A parallel loop that hands a failure to the caller**: `GThreadPool::for_each_or_rethrow()` runs all
   elements as `blocking_for_each()` does, then rethrows the exception of the first failed element
   with its type; `blocking_for_each()` reports a failure and goes on.
@@ -2051,7 +2076,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   parent)`, which writes the inputs into such a directory, optionally links the entries of a template
   directory into it, runs the program within its limits (inside the directory or not), and returns
   the result file's content only after an exit with 0 -- an interrupted run gives no result -- with
-  the tail of the program's output for messages (`GFileExchangeResult`).
+  the tail of the program's output for messages (`GFileExchangeResult`). The paths of the inputs and
+  of the result stay within the run directory (`../a.json` is refused), and neither they nor the
+  file of the program's output are ever links into the template directory.
 - **geneva: the external evaluator exchanges its files in run directories, has a time limit, and
   counts its results right.** `GExternalEvaluatorIndividual` runs `--setup`, `--evaluate` and
   `--archive` through `runWithFileExchange()`: each exchange gets a directory
@@ -2566,6 +2593,15 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `GGenome::setSettings(s)` | `ind.settings() = s;` and `ind.checkSettings()` |
   | an algorithm's `setSettings(s)` (EA, GSA, ACO, CGD, NM, PS, sepCMA, PSO, swarm) | `alg.settings() = s;` and `alg.checkSettings()` |
   | `std::string` / `std::optional<std::string>` for `cp_directory`, `termination_file`, `GOptimizationDescription::checkpointFile()`, and the files and directories of `GDelayIndividual`, `GLineFitIndividual` and `GMetaOptimizerProgramIndividual` | `std::filesystem::path` / `std::optional<std::filesystem::path>`; a settings struct, a configuration file and the command line take a path as its text, blanks included |
+- **An object equals itself, and objects of different classes are not equal.** `x == x`, two containers
+  that share an element, and `count()` or `find()` of an element of the container threw; objects of
+  two classes compared through their common base threw in a debug build and read foreign memory in a
+  release build. This holds for `==` and for the comparison of smart pointers and containers of them;
+  `compare()` called on an object with itself still throws, to find a test that does so. A container of
+  smart pointers has no `<=>` any more: it ordered the addresses, so that a copy differed from its
+  original (`compare_base()` compares the objects).
+- **`getDataCopy()` of a container copies an empty slot as an empty slot, `clone_at()` refuses one**;
+  both crashed.
 - **An object with one owner is passed as `std::unique_ptr`, one that is only looked at as a plain
   pointer** (source-breaking; a line that is forgotten does not compile, apart from two forms).
   A `std::shared_ptr` that is initialized directly from a function that now gives a plain pointer,
@@ -2662,6 +2698,30 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   (`drawStyleOf()`): a 2-d scatter plot as markers alone, an error-bar curve with its line, a 3-d
   curve as a line through markers. An integer histogram holds whole numbers (a fraction cut off)
   and refuses a value beyond 32 bits.
+- **dietrich: one series without points no longer costs the figure** (behaviour change). A series with
+  too few rows for its kind -- none, none above 0 on a logarithmic axis, or for a surface no three
+  that form a triangle -- is left out with a warning, and a pad left without a series is an empty
+  frame that says "no point to draw", in every backend. ROOT refused such a plot, and gnuplot,
+  matplotlib and Octave could lose the pads beside it. `n_best` of a 4-d graph is followed by every
+  backend, not by ROOT alone; a 4-d graph of one point is drawn. A range or size that is NaN or
+  infinite, a range that runs backwards and a negative marker size are refused, naming the setting;
+  a marker of size 0 is not drawn, only its label. A byte of a label that is no UTF-8 is shown as
+  "?", with a warning. `GPlotSink` counts the bins of a histogram by the finite values.
+- **dietrich: ROOT shows every series and marker of a pad** (behaviour change). The range of a pad --
+  points, error bars, bins and their contents, the ranges of functions, markers, on a logarithmic axis
+  only what lies above 0 -- is computed once, and the macro gives it to ROOT, which otherwise takes
+  that of the first series: overlaid histograms, functions and 3-d points beside the first one were
+  not drawn, and one value of 0 on a logarithmic axis hid most of the others. Overlaid histograms,
+  functions and 3-d points have the colour of their place in the pad, 3-d points in matplotlib and
+  Octave as well (all were red), 1-d histograms in Octave too. An overlay's own ROOT option no longer
+  wipes the pad: "same" is added and the "A" of a 2-d graph dropped. Points or a map of one constant
+  value are drawn. A value on the upper edge of a histogram's fixed range is counted in the last bin,
+  as by the other backends; ROOT left it out. A semicolon in a title no longer becomes the title of the
+  x axis, and the umlauts and accents of Latin-1 are written as ROOT reads them.
+- **dietrich: smaller repairs of the script backends and the export.** matplotlib draws histograms and
+  4-d graphs of whole numbers beyond 64 bits; Octave draws the errors in x (without caps);
+  `gem_plot_render.py` reads a CSV export whose column names are empty or hold a line break (it lost
+  the first row of a column without a name), and an empty name is written as `""`.
 - **dietrich: the data export is two backends, `PlotBackend::CSV` and `PlotBackend::NPZ`**, in
   place of `PlotBackend::DATA` with `setDataFormat()`. The CSV carries the manifest of the `.npz`
   as its first line (`# manifest.json: {...}`; the `# series` lines are gone) and quotes a column
@@ -2781,6 +2841,18 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   hex string), as a malformed binary archive does; no exception of Boost.JSON leaves the codec.
   A JSON archive may nest up to 1024 levels; the parser's default of 32 refused the checkpoint of
   a swarm, which nests about 43.
+- **weft writes no archive it cannot read back or that lost a value.** A second value written to a
+  JSON archive outside any object throws `GWeftException` (it replaced the first), and so does a
+  second read there; write several values as the members of a class. Both writers refuse what is
+  nested deeper than the 1024 levels the readers follow. A binary archive holds at most 1048576
+  elements of containers that take no bytes (an empty class, `std::monostate`): a forged count of
+  them no longer fills the memory. An `enum` over `bool` and a `std::variant` that holds one type
+  twice can be archived.
+- **weft: a JSON archive holds texts of any bytes.** A text that is no UTF-8 (a file name in Latin-1, a
+  text cut in the middle of a character) is stored as `{"not_utf8":"M\\xfcller.dat"}` in the place of
+  its string and read back byte for byte; the archive was written before, but no longer readable. UTF-8
+  texts are stored as before. An older version cannot read the new form. `weft/GUtf8.hpp` is public:
+  `Gem::Weft::isUtf8()`, and `forEachUtf8()`, a walk over the characters and the bytes of none.
 - **weft refuses to archive a smart pointer to a polymorphic, non-final type outside a registered
   hierarchy** at compile time; serialized inline, it lost the derived part of the object.
   `Individuals::TrainingSet` and `Genome::GIndividualFactoryT` are `final`; a courtier work item
@@ -2936,6 +3008,14 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   sink reads the earlier rows of a resumed stream through both. `readRows()` stays.
   `readCsvRow(std::istream &)` reads a CSV text row by row, by the same rules: a row ends with a line
   feed or with CR LF, and a last row without its line break is taken as cut and not returned.
+- **A sink that fails to write takes the rows from no other sink**; `append()` still throws its failure.
+  A resumed stream says in the log how many rows it drops, those written after the checkpoint and those
+  it cannot read. `GJsonLinesSink` takes a text that is not UTF-8 (a program's output in Latin-1) as
+  Latin-1, so that its row stays valid JSON; a resumed stream dropped such a row.
+- **Numbers and random numbers at their limits.** `evenlySpaced()` and `evenlySpacedAt()` give both ends
+  of an interval of 64-bit integers exactly. `stringToDoubleVec("+1,2")` takes a leading plus, as a
+  single number does. A draw after one that failed, because no producer of random numbers was left,
+  throws again; it crashed.
 - **The meta-optimizer's process mode reads the recorded best fitness as the recorder wrote it**, through
   `readCsvRow()`: also with a decimal comma in the program's locale, for a value close to 0 such as
   1e-310 (its evaluation failed) and with a comma in a quoted text. A last row cut before its line
