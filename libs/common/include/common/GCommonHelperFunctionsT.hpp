@@ -304,10 +304,7 @@ std::optional<T> parseWhole(std::string_view text) {
             return std::nullopt;
         }
         else if constexpr(std::is_arithmetic_v<T> && not std::is_same_v<T, char>) {
-            std::string_view number{trimmed};
-            if(number.starts_with('+') && not number.substr(1).starts_with('-')) {
-                number.remove_prefix(1); // std::from_chars knows no '+'
-            }
+            const std::string_view number = Detail::withoutPlus(trimmed);
             T value{};
             const char *const last = number.data() + number.size();
             const auto [end, ec] = std::from_chars(number.data(), last, value);
@@ -865,7 +862,9 @@ bool operator==(const gemfony_common_type &x, const gemfony_common_type &y) {
 
 /******************************************************************************/
 /**
- * @brief Converts integral types (and int-convertible unscoped enums) to std::string.
+ * @brief Converts integral types (and int-convertible unscoped enums) to std::string. parseWhole()
+ * reads the text of a number back; a char gives its number ("65" for 'A'), which parseWhole<char>(),
+ * a reader of one character, does not.
  *
  * @tparam integral_type The integral or implicitly-int-convertible enum type
  * @param val The value to convert

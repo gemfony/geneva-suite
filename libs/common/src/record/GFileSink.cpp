@@ -100,7 +100,8 @@ void GFileSink::open(GStreamInfo const &info) {
  * break (a row cut by a crash) is never data: it is dropped, and the drop is logged. With a
  * resume column, the file is also cut back to its checkpoint: the lines a file begins with and
  * every row whose value in that column is at most the resume value are kept, the rows written
- * after the checkpoint and a row that cannot be read are dropped. The file is rewritten as a
+ * after the checkpoint and a row that cannot be read are dropped, and the log says how many. The file
+ * is rewritten as a
  * whole, so that a crash in the middle leaves the old file or the new one; without a resume
  * column, only if a cut row was dropped.
  *
@@ -110,6 +111,8 @@ void GFileSink::cutBack_(GStreamInfo const &info) const {
     const auto at = std::ranges::find(stream_columns_, info.resume_column, &GColumn::name);
     const auto column = static_cast<std::size_t>(at - stream_columns_.begin());
     std::vector<std::string> kept;
+    std::vector<std::string> unreadable;
+    std::size_t n_later = 0;
     std::string line;
     {
         std::ifstream in(path_);
@@ -119,10 +122,32 @@ void GFileSink::cutBack_(GStreamInfo const &info) const {
                 continue;
             }
             const std::optional<double> value = this->numberIn_(line, column);
-            if(value && *value <= info.resume_after) {
-                kept.push_back(line);
+            if(value) {
+                if(*value <= info.resume_after) {
+                    kept.push_back(line);
+                }
+                else {
+                    ++n_later;
+                }
+            }
+            else {
+                unreadable.push_back(line);
             }
         }
+    }
+    if(n_later > 0) {
+        GEM_LOGGER << "The stream \"" << info.name << "\" resumes: " << n_later << " row(s) of "
+                   << path_.string() << " written after the checkpoint (" << info.resume_column
+                   << " > " << info.resume_after << ") are dropped." << '\n'
+                   << GEM_LOGGING;
+    }
+    if(not unreadable.empty()) {
+        GEM_LOGGER << "The stream \"" << info.name << "\" resumes: " << unreadable.size()
+                   << " row(s) of " << path_.string()
+                   << " are dropped, as they cannot be read or hold no number in the column "
+                   << info.resume_column << ". The first one:" << '\n'
+                   << unreadable.front() << '\n'
+                   << GEM_WARNING;
     }
     // readRecord_() leaves a last row that was cut before its end in line
     if(not line.empty()) {

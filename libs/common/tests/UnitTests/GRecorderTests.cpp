@@ -65,6 +65,7 @@
 #include "common/GExceptions.hpp"
 #include "common/GJsonIO.hpp"
 #include "common/GLogger.hpp"
+#include "common/GScopeExitT.hpp"
 #include "common/record/GCsvSink.hpp"
 #include "common/record/GJsonLinesSink.hpp"
 #include "common/record/GRecorder.hpp"
@@ -80,6 +81,7 @@ using namespace Gem::Common::Record;
 
 namespace {
 
+using Gem::Common::Testing::GCapturedLog;
 using Gem::Common::Testing::GRecordScratch;
 using Gem::Common::Testing::linesOf;
 
@@ -1306,4 +1308,113 @@ TEST_CASE("a file sink reports a write the disk does not take", "[common][record
         return 1; // every write was taken
     });
     CHECK(Gem::Common::Testing::passed(status));
+}
+
+/******************************************************************************/
+// A sink that fails takes the rows from no other sink
+
+namespace {
+/** A sink that fails at one write */
+class GFailingOnceSink final : public GSink {
+public:
+    void open(GStreamInfo const & /*info*/) override { /* nothing */
+    }
+    void write(std::span<GRow const> /*rows*/) override {
+        Gem::Common::checkThat(++n_writes_ != 2, "the second write fails");
+    }
+    void close() override { /* nothing */
+    }
+
+private:
+    int n_writes_ = 0; ///< The writes so far
+};
+} // namespace
+
+TEST_CASE("a sink that fails to write does not take the rows from the others", "[common][record]") {
+    GRecordScratch const dir("gem_record_tests", "failing_sink");
+    {
+        auto s = recorder().stream<int>(
+            "rows",
+            {"n"},
+            WithTime::NONE,
+            GStreamOptions{
+                .sinks =
+                    sinkList(std::make_unique<GFailingOnceSink>(), std::make_unique<GCsvSink>())
+            }
+        );
+        s.append(1);
+        CHECK_THROWS_WITH(
+            s.append(2),
+            Catch::Matchers::ContainsSubstring("the second write fails")
+        );
+        s.append(3);
+    }
+    CHECK(linesOf(dir / "rows.csv") == std::vector<std::string>{"n", "1", "2", "3"});
+}
+
+/******************************************************************************/
+// A text that is not UTF-8 (a program's output in Latin-1) must not make its row unreadable: the
+// resumed stream would drop the row
+
+TEST_CASE("a JSON Lines row with a text that is not UTF-8 reads back", "[common][record]") {
+    GRecordScratch const dir("gem_record_tests", "latin1");
+    auto const append = [](int n, std::string const &text, bool resume) {
+        auto s = recorder().stream<int, std::string>(
+            "latin1",
+            {"n", "note"},
+            WithTime::NONE,
+            GStreamOptions{
+                .sinks = sinkList(std::make_unique<GJsonLinesSink>()),
+                .resume = resume,
+                .resume_column = resume ? "n" : "",
+                .resume_after = 5.
+            }
+        );
+        s.append(n, text);
+    };
+    std::string const utf8 = "Gr\xC3\xBC\xC3\x9F"
+                             "e";
+    append(
+        1,
+        "Gr\xFC\xDF"
+        "e",
+        false
+    );
+    append(2, utf8, true);
+    append(3, "end", true);
+    auto const lines = linesOf(dir / "latin1.jsonl");
+    REQUIRE(lines.size() == 3);
+    CHECK(Gem::Common::parseJsonString(lines[0]).at("note").as_string() == utf8);
+    CHECK(Gem::Common::parseJsonString(lines[1]).at("note").as_string() == utf8);
+}
+
+TEST_CASE("a resuming stream says which rows it drops", "[common][record]") {
+    GRecordScratch const dir("gem_record_tests", "dropped_rows");
+    std::filesystem::create_directories(dir / "");
+    std::ofstream(dir / "dropped.jsonl")
+        << "{\"n\":0}\n{\"n\":1,\n[1]\n{\"n\":7}\n{\"n\":8}\n{\"n\":9}\n";
+    auto const log = std::make_shared<GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    Gem::Common::GScopeExitT const restore([] { GEM_LOGGER.resetLogTargets(); });
+    recorder()
+        .stream<int>(
+            "dropped",
+            {"n"},
+            WithTime::NONE,
+            GStreamOptions{
+                .sinks = sinkList(std::make_unique<GJsonLinesSink>()),
+                .resume = true,
+                .resume_column = "n",
+                .resume_after = 5.
+            }
+        )
+        .append(6);
+    CHECK(linesOf(dir / "dropped.jsonl") == std::vector<std::string>{"{\"n\":0}", "{\"n\":6}"});
+    CHECK(
+        log->messagesWith({"\"dropped\" resumes", "3 row(s)", "after the checkpoint"}).size() == 1
+    );
+    CHECK(
+        log->messagesWith({"\"dropped\" resumes", "2 row(s)", "cannot be read", "{\"n\":1,"})
+            .size() == 1
+    );
 }

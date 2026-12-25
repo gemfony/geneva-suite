@@ -2914,6 +2914,14 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   sink reads the earlier rows of a resumed stream through both. `readRows()` stays.
   `readCsvRow(std::istream &)` reads a CSV text row by row, by the same rules: a row ends with a line
   feed or with CR LF, and a last row without its line break is taken as cut and not returned.
+- **A sink that fails to write takes the rows from no other sink**; `append()` still throws its failure.
+  A resumed stream says in the log how many rows it drops, those written after the checkpoint and those
+  it cannot read. `GJsonLinesSink` takes a text that is not UTF-8 (a program's output in Latin-1) as
+  Latin-1, so that its row stays valid JSON; a resumed stream dropped such a row.
+- **Numbers and random numbers at their limits.** `evenlySpaced()` and `evenlySpacedAt()` give both ends
+  of an interval of 64-bit integers exactly. `stringToDoubleVec("+1,2")` takes a leading plus, as a
+  single number does. A draw after one that failed, because no producer of random numbers was left,
+  throws again; it crashed.
 - **The meta-optimizer's process mode reads the recorded best fitness as the recorder wrote it**, through
   `readCsvRow()`: also with a decimal comma in the program's locale, for a value close to 0 such as
   1e-310 (its evaluation failed) and with a comma in a quoted text. A last row cut before its line

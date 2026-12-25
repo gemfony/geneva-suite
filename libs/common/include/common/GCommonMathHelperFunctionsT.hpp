@@ -860,11 +860,21 @@ num_type evenlySpacedAt(std::size_t n, num_type lower, num_type upper, std::size
         return std::lerp(lower, upper, static_cast<num_type>(i) / static_cast<num_type>(n - 1));
     }
     else {
+        if(i == 0 or i == n - 1) {
+            return i == 0 ? lower : upper; // exact, where double cannot hold the end
+        }
         // The width in double: upper - lower can leave the range of num_type
         const double width = static_cast<double>(upper) - static_cast<double>(lower);
         const double value = static_cast<double>(lower) +
                              (width * static_cast<double>(i) / static_cast<double>(n - 1));
-        return static_cast<num_type>(std::llround(value));
+        // An end rounded to double can lie outside the interval, and outside of num_type
+        if(value <= static_cast<double>(std::min(lower, upper))) {
+            return std::min(lower, upper);
+        }
+        if(value >= static_cast<double>(std::max(lower, upper))) {
+            return std::max(lower, upper);
+        }
+        return static_cast<num_type>(std::round(value));
     }
 }
 
@@ -875,9 +885,10 @@ num_type evenlySpacedAt(std::size_t n, num_type lower, num_type upper, std::size
  *
  * The i-th value is lower + (upper - lower) * i / (n - 1), computed in num_type for a floating-point
  * type by std::lerp (the first value is exactly @p lower, the last exactly @p upper, and the
- * sequence is monotonic). For an integral type it is computed in double
- * and rounded to the nearest integer, so that neighbouring values of a short interval with many
- * steps can be equal.
+ * sequence is monotonic). For an integral type the two ends are exact as well, and the values
+ * between them are computed in double and rounded to the nearest integer, so that neighbouring
+ * values of a short interval with many steps can be equal. They lie within the interval; beyond 2^53
+ * they are as exact as a double.
  *
  * @tparam num_type The type of the values; an integral type or a floating-point type, not bool
  * @param n The number of values; at least 2

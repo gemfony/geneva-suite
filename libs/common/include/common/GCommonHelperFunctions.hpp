@@ -64,6 +64,18 @@
 
 namespace Gem::Common {
 
+namespace Detail {
+/**
+ * @brief The text of a number without a leading '+', which std::from_chars does not know ("+-1" stays
+ * as it is and is refused)
+ * @param number The text @return The text from its sign '-' or its first digit on
+ */
+[[nodiscard]] constexpr std::string_view withoutPlus(std::string_view number) {
+    return number.starts_with('+') && not number.substr(1).starts_with('-') ? number.substr(1)
+                                                                            : number;
+}
+} /* namespace Detail */
+
 /******************************************************************************/
 /**
  * @brief Touches a file in a given path, optionally appending content, and returns its last-write

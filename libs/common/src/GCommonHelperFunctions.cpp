@@ -169,7 +169,8 @@ public:
     }
 
     /**
-     * @brief Moves past whitespace and then reads a number (std::from_chars)
+     * @brief Moves past whitespace and then reads a number (std::from_chars; a leading '+' is
+     * accepted, as by parseWhole())
      * @tparam num_type The arithmetic type of the number
      * @return The number, or none if no number of the type comes next
      */
@@ -177,7 +178,7 @@ public:
     [[nodiscard]] std::optional<num_type> number() {
         skipWhitespace();
         num_type value{};
-        const char *first = text_.data() + pos_;
+        const char *first = Gem::Common::Detail::withoutPlus(rest()).data();
         auto [ptr, ec] = std::from_chars(first, text_.data() + text_.size(), value);
         if(ec != std::errc() || ptr == first) {
             return std::nullopt;

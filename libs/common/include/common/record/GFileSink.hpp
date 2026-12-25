@@ -59,7 +59,8 @@ namespace Gem::Common::Record {
  * whose columns are its own, and backs it up only otherwise. Before it appends, it drops a last
  * row without its final line break (a row cut by a crash; the drop is logged) and, with
  * GStreamInfo::resumeColumn, cuts the file back to the checkpoint: every row whose value in that
- * column is greater than GStreamInfo::resumeAfter, or which cannot be read, is dropped -- a row
+ * column is greater than GStreamInfo::resumeAfter, or which cannot be read, is dropped (the log says
+ * how many, and why) -- a row
  * is read as a whole (readRecord_()), also where it spans several lines -- and the file is rewritten as a whole (Gem::Common::replaceFileAtomically()). Every write
  * is flushed to the file.
  *

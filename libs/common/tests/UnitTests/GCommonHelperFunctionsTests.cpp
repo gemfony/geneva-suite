@@ -1098,3 +1098,14 @@ TEST_CASE(
     CHECK_FALSE(std::filesystem::exists(marker));
     std::filesystem::remove_all(dir);
 }
+
+TEST_CASE(
+    "number lists take a leading plus as a single number does",
+    "[common][helper-nonT][split]"
+) {
+    CHECK(stringToDoubleVec("+1, +2.5,-3") == std::vector<double>{1., 2.5, -3.});
+    CHECK(stringToUIntVec("+1,2") == std::vector<unsigned int>{1u, 2u});
+    CHECK_THROWS_AS(stringToDoubleVec("+-1"), GException);
+    CHECK_THROWS_AS(stringToDoubleVec("++1"), GException);
+    CHECK_THROWS_AS(stringToDoubleVec("1,+"), GException);
+}
