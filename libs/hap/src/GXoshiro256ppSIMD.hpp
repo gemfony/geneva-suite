@@ -48,8 +48,9 @@
  * stream is a full xoshiro256++); Hap has no cross-thread determinism
  * requirement.
  *
- * Algorithm: David Blackman & Sebastiano Vigna, xoshiro256++ 1.0, public domain
- * (CC0). This is an independent SIMD re-implementation; no vendored code.
+ * Algorithm: xoshiro256++ 1.0 by David Blackman and Sebastiano Vigna, who placed
+ * their code in the public domain. The step is theirs, written with SIMD
+ * instructions; the classes were written for Geneva (see licenses/THIRD-PARTY).
  *
  * This file is part of the Geneva library collection. Apache License 2.0
  * applies to this wrapper. See the NOTICE file in the top-level directory.

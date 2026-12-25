@@ -1,43 +1,50 @@
-Third-party software and algorithms
------------------------------------
+Third-party software
+--------------------
 
-The Hap random-number library uses the following third-party algorithms and
-software. Except where noted, Geneva ships no third-party source code; the
-relevant files (under Apache v2) are independent re-implementations or merely call
-an external library's public interface.
+This file names the software of others that Geneva contains or uses. Part 1 lists what
+is distributed as part of Geneva. Part 2 lists what is not distributed with Geneva and
+must be installed separately. The licenses of both apply when Geneva is used with them.
 
-* xoshiro256++, by David Blackman and Sebastiano Vigna, and the splitmix64 seeding
-  routine, by Sebastiano Vigna (after Steele, Lea and Flood). Geneva's scalar and
-  SIMD (AVX2 / NEON) CPU pseudo-random generators implement this algorithm. The
-  reference implementations are released into the public domain under the Creative
-  Commons CC0 1.0 dedication (http://prng.di.unimi.it/). Geneva's versions
-  (libs/hap/include/hap/GXoshiro256pp.hpp and libs/hap/src/GXoshiro256ppSIMD.hpp) are
-  independent C++ re-implementations with no vendored code; the Geneva wrappers
-  themselves are licensed under Apache v2.
 
-* NVIDIA cuRAND, part of the NVIDIA CUDA Toolkit. When Geneva is built with the
-  optional CUDA random-number backend, the Hap library calls the cuRAND host API
-  (using the Philox4x32-10 generator) to produce random numbers on the GPU. cuRAND
-  is proprietary NVIDIA software, supplied by the CUDA Toolkit under NVIDIA's
-  license terms; it is dynamically linked and is not distributed with Geneva. The
-  backend is optional -- builds without CUDA do not use or require it.
+1. Distributed as part of Geneva
+--------------------------------
 
-The libraries of the collection call the following third-party libraries through
-their public interfaces; none of their source code is shipped with Geneva.
+* thread_group of Boost 1.36, (C) Copyright 2007-8 Anthony Williams, Boost Software
+  License 1.0 (see the file BoostSoftwareLicense-1.0). The class GThreadGroup of the
+  common library was adapted from it and stays under that license:
+  libs/common/include/common/concurrency/GThreadGroup.hpp and
+  libs/common/src/concurrency/GThreadGroup.cpp.
 
-* Boost (Boost Software License 1.0, https://www.boost.org): the compiled
-  components json and program_options (every program) and process (the common
-  library), and the header-only Asio, Beast and MQTT5 (the networked consumers),
-  DLL (the module loader) and Locale (the check whether a text is UTF-8), and small
-  headers of Any, Core, CRC and System.
-* An MPI implementation, such as Open MPI, for the optional mpi consumer.
-* The NVIDIA CUDA Toolkit, under NVIDIA's license terms, for the optional CUDA
-  parts: NVRTC and the driver library (loaded at run time) for the CUDA backend
-  of the batch consumer, the CUDA runtime and cuRAND (above) for the CUDA
-  random-number backend.
-* libpng, for the example cuda-worker only.
-* Catch2 (Boost Software License 1.0, https://github.com/catchorg/Catch2), for
-  the unit tests only; a build without tests does not need it.
+* xoshiro256++ 1.0, by David Blackman and Sebastiano Vigna, and splitmix64, by
+  Sebastiano Vigna (https://prng.di.unimi.it). Their authors have dedicated both to the
+  public domain. The few lines that compute the next number follow the authors' C code
+  almost word for word; the classes around them and the versions for AVX2 and NEON were
+  written for Geneva and are under the Apache License 2.0:
+  libs/hap/include/hap/GXoshiro256pp.hpp and libs/hap/src/GXoshiro256ppSIMD.hpp.
 
-The plotting library writes scripts for ROOT, gnuplot, matplotlib and Octave;
-these programs are not called by the libraries and are not build prerequisites.
+
+2. Not distributed with Geneva, to be installed separately
+----------------------------------------------------------
+
+Geneva calls these through their public interfaces. The file INSTALL names the versions.
+
+Always needed:
+
+* Boost (Boost Software License 1.0, https://www.boost.org): the compiled components
+  json and program_options (every program) and process (the common library), and the
+  header-only Asio, Beast and MQTT5 (the networked consumers), DLL (the module loader)
+  and Locale (the check whether a text is UTF-8), and small headers of Any, Config, Core,
+  CRC and System.
+
+Needed only for optional parts:
+
+* The NVIDIA CUDA Toolkit, proprietary software under NVIDIA's license terms, for the
+  parts that use a GPU: NVRTC and the driver library (loaded at run time) for the CUDA
+  backend of the batch consumer, and the CUDA runtime and cuRAND (its Philox4x32-10
+  generator) for random numbers from the GPU. A build without CUDA needs none of it.
+* An MPI implementation, such as Open MPI (under its own license), for the mpi consumer.
+* libpng (PNG Reference Library License), for the example cuda-worker.
+* Catch2 (Boost Software License 1.0, https://github.com/catchorg/Catch2), for the tests.
+
+The plotting library writes scripts for ROOT, gnuplot, matplotlib and Octave. Geneva does
+not contain these programs and is built without them.
