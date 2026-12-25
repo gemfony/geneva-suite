@@ -9,6 +9,4 @@ development of Geneva.
 Geneva is licensed under the Apache License, Version 2.0 (see the file LICENSE).
 
 A small number of files is covered by the Boost Software License, Version 1.0 (see the
-file licenses/BoostSoftwareLicense-1.0); each file names its license. Among them is the
-class GThreadGroup, which was adapted from the thread_group of Boost 1.36:
-(C) Copyright 2007-8 Anthony Williams.
+file licenses/BoostSoftwareLicense-1.0); each file names its license.

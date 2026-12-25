@@ -9,12 +9,6 @@ must be installed separately. The licenses of both apply when Geneva is used wit
 1. Distributed as part of Geneva
 --------------------------------
 
-* thread_group of Boost 1.36, (C) Copyright 2007-8 Anthony Williams, Boost Software
-  License 1.0 (see the file BoostSoftwareLicense-1.0). The class GThreadGroup of the
-  common library was adapted from it and stays under that license:
-  libs/common/include/common/concurrency/GThreadGroup.hpp and
-  libs/common/src/concurrency/GThreadGroup.cpp.
-
 * xoshiro256++ 1.0, by David Blackman and Sebastiano Vigna, and splitmix64, by
   Sebastiano Vigna (https://prng.di.unimi.it). Their authors have dedicated both to the
   public domain. The few lines that compute the next number follow the authors' C code
