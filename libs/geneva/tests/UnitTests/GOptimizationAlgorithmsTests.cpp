@@ -8387,28 +8387,6 @@ TEST_CASE("A run ends after its maximum duration and says so", "[flat][oa]") {
 /******************************************************************************/
 
 TEST_CASE(
-    "Parameter scan: a parameter set prints each of its values with its position",
-    "[flat][oa][ps]"
-) {
-    // The output operator of ParSet lists the parameters by type, each as "position:value", and
-    // leaves out a type without values. A red means that a value is printed at the wrong position or
-    // under the wrong type.
-    OA::ParSet p;
-    p.b_par_vec = {{.value = true, .pos = 0}, {.value = false, .pos = 2}};
-    p.i_par_vec = {{.value = -7, .pos = 1}};
-    p.d_par_vec = {{.value = 0.5, .pos = 3}, {.value = -2.25, .pos = 4}};
-    std::ostringstream out;
-    out << p;
-    std::string const text = out.str();
-    CHECK(text.contains("# Boolean data\n0:true, 2:false\n"));
-    CHECK(text.contains("# std::int32_t data\n1:-7\n"));
-    CHECK(text.contains("# double data\n3:0.5, 4:-2.25\n"));
-    CHECK_FALSE(text.contains("# float data"));
-}
-
-/******************************************************************************/
-
-TEST_CASE(
     "A parameter-scan specification is read into its index bounds and step count",
     "[flat][oa][ps]"
 ) {

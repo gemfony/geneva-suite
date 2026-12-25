@@ -2039,6 +2039,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `GENEVA_ALGO_NM` and `GENEVA_ALGO_PS` were removed.** Every algorithm is always built; an
   algorithm of one's own is added as a loadable module.
 - **geneva: `GEndOfPar` was removed** from `GParameterScan.hpp`; nothing threw or caught it.
+- **geneva: `ParSet`, `SingleParameter` and `singleBPar`, `singleInt32Par`, `singleFPar`, `singleDPar` were
+  removed** from `GParameterScan.hpp`; the scan no longer hands out its points as such sets.
 - **common: one way to raise an error, reported where it is handled** (source-breaking). An
   error is raised with `throw gem_exception(g_error_streamer() << ...)`; the message names the
   time, file, line and function of the throw. `raiseException`, the `GEXCEPTION` manipulator,

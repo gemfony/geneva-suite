@@ -52,7 +52,6 @@
 #include <limits>
 #include <map>
 #include <memory>
-#include <ostream>
 #include <set>
 #include <tuple>
 #include <type_traits>
@@ -63,44 +62,6 @@ GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GParameterScan) // 
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 
-/******************************************************************************/
-/**
- * @brief A simple output operator for ParSet objects, mostly meant for debugging.
- *
- * @param os The output stream to write the human-readable representation to
- * @param p_s The ParSet object whose boolean, integer, float and double parameters are printed
- * @return A reference to the output stream os, to allow chaining
- */
-std::ostream &operator<<(std::ostream &os, const ParSet &p_s) {
-    os << "###########################################################" << '\n'
-       << "# New parSet object:" << '\n';
-
-    // Each entry is printed as "position:value"
-    const auto emit = [&os](std::string_view title, const auto &pars) {
-        if(pars.empty()) {
-            return;
-        }
-        os << "# " << title << '\n';
-        for(std::size_t k = 0; k < pars.size(); ++k) {
-            os << (k == 0 ? "" : ", ") << pars[k].pos << ":";
-            if constexpr(std::is_same_v<std::remove_cvref_t<decltype(pars[k].value)>, bool>) {
-                os << (pars[k].value ? "true" : "false");
-            }
-            else {
-                os << pars[k].value;
-            }
-        }
-        os << '\n';
-    };
-    emit("Boolean data", p_s.b_par_vec);
-    emit("std::int32_t data", p_s.i_par_vec);
-    emit("float data", p_s.f_par_vec);
-    emit("double data", p_s.d_par_vec);
-    return os;
-}
-
-/******************************************************************************/
-////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
  * @brief The default constructor. A parameter scan needs no stall iterations: its maximum number of

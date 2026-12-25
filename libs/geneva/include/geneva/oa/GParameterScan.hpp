@@ -203,39 +203,6 @@ struct ScanAxis {
 
 /******************************************************************************/
 /**
- * @brief A single scanned parameter value together with its position in its value channel.
- *
- * @tparam T The parameter value type (bool, std::int32_t, float, double)
- */
-template <typename T>
-struct SingleParameter {
-    T value{};          ///< The parameter value to be written into the individual
-    std::size_t pos{0}; ///< The parameter's position within its value channel
-};
-
-// Convenience aliases for the value/position descriptor of a single scanned parameter
-using singleBPar = SingleParameter<bool>;
-using singleInt32Par = SingleParameter<std::int32_t>;
-using singleFPar = SingleParameter<float>;
-using singleDPar = SingleParameter<double>;
-
-/******************************************************************************/
-/**
- * This struct holds the entire data to be updated inside of an individual
- */
-struct ParSet {
-    std::vector<singleBPar> b_par_vec;
-    std::vector<singleInt32Par> i_par_vec;
-    std::vector<singleFPar> f_par_vec;
-    std::vector<singleDPar> d_par_vec;
-};
-
-/******************************************************************************/
-/** @brief A simple output operator for ParSet object, mostly meant for debugging */
-std::ostream &operator<<(std::ostream &os, const ParSet &p_s);
-
-/******************************************************************************/
-/**
  * @brief The settings of the parameter scan: the base's, the population size and what is scanned how.
  * A parameter scan needs no stall iterations: its maximum is DEFAULT_MAX_PAR_SCAN_STALL_IT.
  */
