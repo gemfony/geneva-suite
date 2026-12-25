@@ -1550,6 +1550,12 @@ private:
     void updateStallCounter(const Fitness &best_eval);
 
     /**
+     * @brief Says why the run ends, if the settings ask for it, when a halt criterion has triggered.
+     */
+    template <typename... reason_type>
+    bool reached_(bool condition, const reason_type &...reason) const;
+
+    /**
      * @brief This function returns true once the quality has passed a given threshold.
      */
     [[nodiscard]] bool qualityHalt() const;

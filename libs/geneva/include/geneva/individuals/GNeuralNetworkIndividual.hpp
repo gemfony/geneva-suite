@@ -651,51 +651,24 @@ public:
                     t_s.input[1] = local_radius * cos(phi); // y
                 } break;
 
-                default: // dimensions 3 ... inf
-                {
-                    //////////////////////////////////////////////////////////////////
-                    // Create the required random numbers in spherical coordinates.
-                    // n_dim will be at least 3 here.
-                    std::size_t const n_angles = n_dim - 1;
-                    std::vector<double> angle_collection(n_angles);
-                    for(std::size_t i = 0; i < (n_angles - 1); i++) { // Angles in range [0,Pi[
-                        angle_collection[i] = uniform_real_distribution(
+                default: { // dimensions 3 ... inf
+                    // The radius times the sines of the angles so far; each coordinate takes the
+                    // cosine of its own angle
+                    double remaining = local_radius;
+                    for(std::size_t i = 0; i + 1 < n_dim; ++i) {
+                        // The last angle runs over the full circle, the others over half of it
+                        const bool last_angle = i + 2 == n_dim;
+                        const double angle = uniform_real_distribution(
                             gr_l,
-                            std::uniform_real_distribution<double>::param_type(0., std::numbers::pi)
+                            std::uniform_real_distribution<double>::param_type(
+                                0.,
+                                last_angle ? 2 * std::numbers::pi : std::numbers::pi
+                            )
                         );
+                        t_s.input[i] = remaining * cos(angle);
+                        remaining *= sin(angle);
                     }
-                    angle_collection[n_angles - 1] = uniform_real_distribution(
-                        gr_l,
-                        std::uniform_real_distribution<double>::param_type(0., 2 * std::numbers::pi)
-                    ); // Range of last angle is [0, 2.*Pi[
-
-                    //////////////////////////////////////////////////////////////////
-                    // Now we can fill the source-vector itself
-                    std::vector<double> cart_coord(n_dim);
-
-                    for(std::size_t i = 0; i < n_dim; i++) {
-                        cart_coord[i] = local_radius; // They all have that
-                    }
-
-                    cart_coord[0] *= cos(angle_collection[0]); // x_1 / cart_coord[0]
-
-                    for(std::size_t i = 1; i < n_dim - 1;
-                        i++) { // x_2 ... x_(n-1) / cart_coord[1] .... cart_coord[n-2]
-                        for(std::size_t j = 0; j < i; j++) {
-                            cart_coord[i] *= sin(angle_collection[j]);
-                        }
-                        cart_coord[i] *= cos(angle_collection[i]);
-                    }
-
-                    for(std::size_t j = 0; j < n_angles; j++) { // x_n / cart_coord[n-1]
-                        cart_coord[n_dim - 1] *= sin(angle_collection[j]);
-                    }
-
-                    // Transfer the results
-                    for(std::size_t i = 0; i < n_dim; i++) {
-                        t_s.input[i] = cart_coord[i];
-                    }
-
+                    t_s.input[n_dim - 1] = remaining;
                 } break;
                 }
             },

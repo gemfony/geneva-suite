@@ -372,33 +372,26 @@ void GNelderMead::shrinkTowardsBest(std::size_t s, std::size_t b) {
  */
 GNelderMead::VertexRanks
 GNelderMead::rankVertices(std::size_t s, std::span<const double> vfit) const {
+    using Gem::Common::isStrictlyBetter;
+    constexpr auto LOWER = Gem::Common::SortOrder::LOWER_IS_BETTER;
     const std::span<const std::uint32_t> born =
         std::span(vertex_births_).subspan(s * vfit.size(), vfit.size());
-    const auto ranks_worse = [&](std::size_t a, std::size_t b) {
-        using Gem::Common::SortOrder;
-        if(Gem::Common::isStrictlyBetter(vfit[a], vfit[b], SortOrder::LOWER_IS_BETTER)) {
+    auto best_first = std::views::iota(0uz, vfit.size()) | std::ranges::to<std::vector>();
+    std::ranges::sort(best_first, [&](std::size_t a, std::size_t b) {
+        if(isStrictlyBetter(vfit[a], vfit[b], LOWER)) {
+            return true;
+        }
+        if(isStrictlyBetter(vfit[b], vfit[a], LOWER)) {
             return false;
         }
-        return Gem::Common::isStrictlyWorse(vfit[a], vfit[b], SortOrder::LOWER_IS_BETTER) ||
-               born[a] > born[b] || (born[a] == born[b] && a > b);
+        // equal fitness: the older one, then the one with the lower index
+        return std::tie(born[a], a) < std::tie(born[b], b);
+    });
+    return {
+        .best = best_first.front(),
+        .worst = best_first.back(),
+        .second_worst = best_first.rbegin()[1]
     };
-
-    VertexRanks r;
-    for(std::size_t v = 1; v < vfit.size(); v++) {
-        if(ranks_worse(r.best, v)) {
-            r.best = v;
-        }
-        if(ranks_worse(v, r.worst)) {
-            r.worst = v;
-        }
-    }
-    r.second_worst = r.worst == 0 ? 1 : 0;
-    for(std::size_t v = 0; v < vfit.size(); v++) {
-        if(v != r.worst && ranks_worse(v, r.second_worst)) {
-            r.second_worst = v;
-        }
-    }
-    return r;
 }
 
 /******************************************************************************/

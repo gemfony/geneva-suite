@@ -38,6 +38,7 @@
 #include <limits>
 #include <numbers>
 #include <random>
+#include <ranges>
 #include <tuple>
 #include <vector>
 
@@ -300,23 +301,12 @@ void GStandardPSO2011::buildTopology() {
  * @param particle The particle @return The particle whose personal best it is
  */
 std::size_t GStandardPSO2011::localBest(std::size_t particle) const {
-    std::size_t best = particle;
-    double best_fit = std::numeric_limits<double>::max();
-    bool found = false;
-
-    for(std::size_t j = 0; j < settings_.swarm_size; ++j) {
-        if(not informs_[j][particle]) {
-            continue;
-        }
-        const double fit = minOnlyTransformedFitness(*personal_bests_[j]);
-        if(not found || fit < best_fit) {
-            best = j;
-            best_fit = fit;
-            found = true;
-        }
-    }
-
-    return best;
+    // Never empty: a particle informs itself (buildTopology())
+    auto informants = std::views::iota(0uz, settings_.swarm_size) |
+                      std::views::filter([&](std::size_t j) { return informs_[j][particle]; });
+    return *std::ranges::min_element(informants, {}, [this](std::size_t j) {
+        return minOnlyTransformedFitness(*personal_bests_[j]);
+    });
 }
 
 /******************************************************************************/
