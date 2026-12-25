@@ -1095,7 +1095,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `blocking_for_each()` called from a task of the same pool throw `gem_exception` (they could
   deadlock; from a task of another pool they run). `blocking_for_each()` on a pool whose
   destructor runs no longer hangs: it waits for the elements the pool still took and throws,
-  naming how many were left out. Likewise `GThreadGroup::join_all()` from a thread of the group
+  naming how many were left out. A batch that a pre- or post-processor submits to the consumer that is
+  evaluating its item is refused in the same way by the `threads` and the `batch` consumer, and the
+  item fails with the reason. Likewise `GThreadGroup::join_all()` from a thread of the group
   and a `GCompletionLatch::count_down()` beyond the armed count throw `gem_exception` (they
   ended in a `std::system_error` and in a latch that never opened again).
 - **A parallel loop that hands a failure to the caller**: `GThreadPool::for_each_or_rethrow()` runs all

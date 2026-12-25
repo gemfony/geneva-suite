@@ -1814,6 +1814,29 @@ TEST_CASE(
     CHECK(std::ranges::none_of(batch, [](const item_ptr &p) { return p->is_processed(); }));
 }
 
+// A networked consumer neither: a batch submitted after its wait end is not announced to the clients
+// that wait. Guards against evaluations nobody waits for.
+TEST_CASE(
+    "courtier(timeout): a networked consumer announces no batch whose wait end is reached",
+    "[courtier][timeout][waitend]"
+) {
+    GSimNetConsumer consumer;
+    std::atomic<int> woken{0};
+    const auto parked = consumer.checkoutOrPark([&woken] {
+        ++woken;
+        return true;
+    });
+    REQUIRE(parked.parked);
+    auto policy = Courtier::GSubmissionPolicy::allValues();
+    policy.wait_end.deadline = std::chrono::steady_clock::now(); // already passed
+    auto batch = makeBatch(3);
+    const Courtier::GBatchOutcome outcome =
+        consumer.processBatch(std::span<item_ptr>(batch.data(), batch.size()), policy);
+    CHECK(outcome.wait_ended);
+    CHECK(outcome.count(Courtier::SlotState::OUTSTANDING) == 3);
+    CHECK(woken.load() == 0);
+}
+
 /******************************************************************************/
 // An item whose copies are used up is given up when the policy says so: the batch returns without
 // it, its slot "given up". A time the user states replaces the estimate (also before the first

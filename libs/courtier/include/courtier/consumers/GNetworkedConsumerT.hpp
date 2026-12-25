@@ -822,7 +822,8 @@ protected:
     /**
      * Registers @p items as a fresh batch (state lives on the items themselves, the vector is merely
      * borrowed), waits for them to return (or time out), and -- because checkin() writes results
-     * straight into their slots -- simply deregisters and returns. Items that never reached DONE are
+     * straight into their slots -- simply deregisters and returns. A batch whose wait end is reached
+     * already is not registered, so that no client gets an item of it. Items that never reached DONE are
      * left DO_PROCESS (outstanding) for the round loop. Safe to call concurrently from many
      * threads: each call owns a distinct batch_id; the shared client pool is served round-robin.
      *
@@ -837,7 +838,7 @@ protected:
         std::span<Gem::Courtier::GSlotReport> reports
     ) override {
         const std::size_t n = items.size();
-        if(n == 0) {
+        if(n == 0 || policy.wait_end.reached()) {
             return;
         }
         if(n > MAX_BATCH_SIZE) {

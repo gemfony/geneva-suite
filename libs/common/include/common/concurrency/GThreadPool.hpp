@@ -138,6 +138,12 @@ public:
      */
     [[nodiscard]] static bool inWorkerThread() noexcept;
 
+    /**
+     * @brief Refuses the named call if it comes from a task of this pool (see the class comment): for a
+     * function that submits a task here and waits for it, as the pool's own waiting calls do
+     */
+    void refuseFromOwnWorker(std::string_view caller) const;
+
     /***************************************************************************/
     /**
      * Submits a task to the pool and returns immediately, before the task runs.
@@ -453,9 +459,6 @@ private:
     void start_workers(unsigned int n);
     /** @brief Blocks (under counter_mutex_) until no tasks are in flight */
     void drain();
-    /** @brief Refuses the named call from a task of this pool (see the class comment) */
-    void refuseFromOwnWorker(std::string_view caller) const;
-
     /***************************************************************************/
     // The task queue is held in an optional so setNThreads() can replace it (the
     // queue's close() is terminal). It is unbounded (capacity 0): submission never
