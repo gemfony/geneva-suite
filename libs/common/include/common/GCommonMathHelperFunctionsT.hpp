@@ -809,28 +809,29 @@ bool isClose(fp_type val, fp_type target = 0, fp_type margin = static_cast<fp_ty
  * See http://en.wikipedia.org/wiki/File:Gjl-t%28x%29.svg .
  *
  * NOT the logistic sigmoid (1/(1+e^-x)). This is a softsign:
- *   f(var) = barrier * var / (steepness + |var|)
+ *   f(var) = barrier * var / (scale + |var|)
  * which maps ℝ → (-barrier, +barrier) antisymmetrically and approaches its
  * asymptotes polynomially (not exponentially). An infinite input maps to its
  * limit, ±barrier. Uses long double internally for precision near the barrier.
- * Precondition: steepness > 0 (checked).
+ * Precondition: scale > 0 (checked).
  *
  * @tparam fp_type The floating point type of the argument and result
  * @param var       Input value
  * @param barrier   Asymptotic limit; output stays strictly within (-barrier, +barrier)
- * @param steepness Controls convergence speed; larger → slower approach to barrier (must be > 0)
+ * @param scale     The input at which half of the barrier is reached; the larger, the flatter the
+ *                  curve (must be > 0)
  * @return The softsign value, strictly inside (-barrier, +barrier) for a finite input
  */
 template <std::floating_point fp_type>
-fp_type rationalSigmoid(fp_type var, fp_type barrier, fp_type steepness) {
-    checkThat(steepness > fp_type(0), "steepness must be > 0, got ", steepness);
+fp_type rationalSigmoid(fp_type var, fp_type barrier, fp_type scale) {
+    checkThat(scale > fp_type(0), "scale must be > 0, got ", scale);
     if(std::isinf(var)) {
         return std::copysign(barrier, var); // the formula would divide infinity by infinity
     }
     const auto lvar = static_cast<long double>(var);
     const auto lbarrier = static_cast<long double>(barrier);
-    const auto lsteepness = static_cast<long double>(steepness);
-    return static_cast<fp_type>(lbarrier * lvar / (lsteepness + std::abs(lvar)));
+    const auto lscale = static_cast<long double>(scale);
+    return static_cast<fp_type>(lbarrier * lvar / (lscale + std::abs(lvar)));
 }
 
 /******************************************************************************/

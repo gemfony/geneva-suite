@@ -162,7 +162,7 @@ TEST_CASE(
         Gem::Courtier::GWebsocketConsumerConfig{
             .ip = "127.0.0.1",
             .serialization_mode = BIN,
-            .n_threads = 2
+            .n_server_threads = 2
         }
     );
     second->startServer();

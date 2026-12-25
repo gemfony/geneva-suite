@@ -213,7 +213,7 @@ checkProbability(std::string_view adaptor, double p, double min_p, double max_p,
     checkSetting(adaptor, "max_adaption_probability", max_p, 0., 1.);
     checkSetting(adaptor, "min_adaption_probability", min_p, 0., max_p);
     checkSetting(adaptor, "adaption_probability", p, min_p, max_p);
-    checkSetting(adaptor, "adapt_adaption_probability", adapt_p, 0., HUGE_VAL);
+    checkSetting(adaptor, "adaption_probability_rate", adapt_p, 0., HUGE_VAL);
 }
 
 /**
@@ -247,9 +247,10 @@ struct GaussSettings {
     GNumberOrAuto min_sigma = AUTOMATIC;
     double max_sigma = 1;              ///< the upper bound of sigma (fraction of the range)
     double adaption_probability = 1.0; ///< the probability that a value is changed
-    double adapt_adaption_probability =
+    double adaption_probability_rate =
         0.; ///< the self-adaption rate of the adaption probability (0: fixed)
-    std::uint32_t adaption_threshold = DEFAULT_ADAPTION_THRESHOLD; ///< sigma adapts every that many
+    std::uint32_t sigma_adaption_interval =
+        DEFAULT_SIGMA_ADAPTION_INTERVAL; ///< sigma adapts at every that many changed values
     AdaptionMode mode = AdaptionMode::WITH_PROBABILITY; ///< always / with probability / never
     double min_adaption_probability = 0.; ///< the lower bound of the adaption probability
     double max_adaption_probability = 1.; ///< the upper bound of the adaption probability
@@ -282,7 +283,7 @@ struct GaussSettings {
             adaption_probability,
             min_adaption_probability,
             max_adaption_probability,
-            adapt_adaption_probability
+            adaption_probability_rate
         );
     }
 
@@ -306,11 +307,17 @@ struct GaussSettings {
                 "The probability that a value is changed"
             ),
             setting(
-                "adapt_adaption_probability",
-                &S::adapt_adaption_probability,
+                "adaption_probability_rate",
+                &S::adaption_probability_rate,
                 "The self-adaption rate of adaption_probability"
-            ),
-            setting("adaption_threshold", &S::adaption_threshold, "Sigma adapts every that many"),
+            )
+                .formerly("adapt_adaption_probability"),
+            setting(
+                "sigma_adaption_interval",
+                &S::sigma_adaption_interval,
+                "Sigma adapts itself at every that many changed values of the group"
+            )
+                .formerly("adaption_threshold"),
             setting("mode", &S::mode, "ALWAYS, WITH_PROBABILITY or NEVER"),
             setting(
                 "min_adaption_probability",
@@ -353,10 +360,10 @@ struct BiGaussSettings {
     double max_delta = 1;                   ///< the upper bound of delta
     double adaption_probability = 1.0;      ///< the probability that a value is changed
     bool use_symmetric_sigmas = false;      ///< whether both Gaussians use sigma1
-    double adapt_adaption_probability =
+    double adaption_probability_rate =
         0.; ///< the self-adaption rate of the adaption probability (0: fixed)
-    std::uint32_t adaption_threshold =
-        DEFAULT_ADAPTION_THRESHOLD;                     ///< the sigmas adapt every that many
+    std::uint32_t sigma_adaption_interval =
+        DEFAULT_SIGMA_ADAPTION_INTERVAL; ///< the sigmas adapt at every that many changed values
     AdaptionMode mode = AdaptionMode::WITH_PROBABILITY; ///< always / with probability / never
     double min_adaption_probability = 0.; ///< the lower bound of the adaption probability
     double max_adaption_probability = 1.; ///< the upper bound of the adaption probability
@@ -377,7 +384,7 @@ struct BiGaussSettings {
             adaption_probability,
             min_adaption_probability,
             max_adaption_probability,
-            adapt_adaption_probability
+            adaption_probability_rate
         );
     }
 
@@ -405,15 +412,17 @@ struct BiGaussSettings {
             ),
             setting("use_symmetric_sigmas", &S::use_symmetric_sigmas, "Both Gaussians use sigma1"),
             setting(
-                "adapt_adaption_probability",
-                &S::adapt_adaption_probability,
+                "adaption_probability_rate",
+                &S::adaption_probability_rate,
                 "The self-adaption rate of adaption_probability"
-            ),
+            )
+                .formerly("adapt_adaption_probability"),
             setting(
-                "adaption_threshold",
-                &S::adaption_threshold,
-                "The sigmas adapt every that many"
-            ),
+                "sigma_adaption_interval",
+                &S::sigma_adaption_interval,
+                "The sigmas adapt themselves at every that many changed values of the group"
+            )
+                .formerly("adaption_threshold"),
             setting("mode", &S::mode, "ALWAYS, WITH_PROBABILITY or NEVER"),
             setting(
                 "min_adaption_probability",
@@ -435,7 +444,7 @@ struct BiGaussSettings {
  */
 struct FlipSettings {
     double adaption_probability = 0.05; ///< the probability that a value is flipped
-    double adapt_adaption_probability =
+    double adaption_probability_rate =
         0.; ///< the self-adaption rate of the adaption probability (0: fixed)
     double min_adaption_probability = 0.; ///< the lower bound of the adaption probability
     double max_adaption_probability = 1.; ///< the upper bound of the adaption probability
@@ -452,7 +461,7 @@ struct FlipSettings {
             adaption_probability,
             min_adaption_probability,
             max_adaption_probability,
-            adapt_adaption_probability
+            adaption_probability_rate
         );
     }
 
@@ -467,10 +476,11 @@ struct FlipSettings {
                 "The probability that a value is flipped"
             ),
             setting(
-                "adapt_adaption_probability",
-                &S::adapt_adaption_probability,
+                "adaption_probability_rate",
+                &S::adaption_probability_rate,
                 "The self-adaption rate of adaption_probability"
-            ),
+            )
+                .formerly("adapt_adaption_probability"),
             setting(
                 "min_adaption_probability",
                 &S::min_adaption_probability,
@@ -558,9 +568,8 @@ public:
             g->bigauss.max_delta = static_cast<adaption_value_type>(b.max_delta);
             g->bigauss.min_ad_prob = static_cast<adaption_value_type>(b.min_adaption_probability);
             g->bigauss.max_ad_prob = static_cast<adaption_value_type>(b.max_adaption_probability);
-            g->bigauss.adapt_ad_prob =
-                static_cast<adaption_value_type>(b.adapt_adaption_probability);
-            g->bigauss.adaption_threshold = b.adaption_threshold;
+            g->bigauss.ad_prob_rate = static_cast<adaption_value_type>(b.adaption_probability_rate);
+            g->bigauss.sigma_adaption_interval = b.sigma_adaption_interval;
             g->bigauss.use_symmetric_sigmas = b.use_symmetric_sigmas;
             g->bigauss.mode = b.mode;
         }
@@ -599,7 +608,7 @@ public:
             g->start_ad_prob = f.adaption_probability;
             g->flip.min_ad_prob = f.min_adaption_probability;
             g->flip.max_ad_prob = f.max_adaption_probability;
-            g->flip.adapt_ad_prob = f.adapt_adaption_probability;
+            g->flip.ad_prob_rate = f.adaption_probability_rate;
             g->flip.mode = f.mode;
         }
         return *this;
@@ -647,8 +656,8 @@ private:
             g->gauss.max_sigma = static_cast<adaption_value_type>(s.max_sigma);
             g->gauss.min_ad_prob = static_cast<adaption_value_type>(s.min_adaption_probability);
             g->gauss.max_ad_prob = static_cast<adaption_value_type>(s.max_adaption_probability);
-            g->gauss.adapt_ad_prob = static_cast<adaption_value_type>(s.adapt_adaption_probability);
-            g->gauss.adaption_threshold = s.adaption_threshold;
+            g->gauss.ad_prob_rate = static_cast<adaption_value_type>(s.adaption_probability_rate);
+            g->gauss.sigma_adaption_interval = s.sigma_adaption_interval;
             g->gauss.mode = s.mode;
         }
     }

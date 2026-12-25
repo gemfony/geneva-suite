@@ -152,12 +152,12 @@ double GDoubleSumGapConstraint::check_(const Genome::GGenome *p) const {
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
- * @brief Initialization with the diameter.
+ * @brief Initialization with the radius.
  *
- * @param diameter The maximum allowed Euclidean norm of the parameter vector
+ * @param radius The maximum allowed Euclidean norm of the parameter vector
  */
-GSphereConstraint::GSphereConstraint(const double &diameter)
-  : diameter_(diameter) { /* nothing */
+GSphereConstraint::GSphereConstraint(const double &radius)
+  : radius_(radius) { /* nothing */
 }
 
 /******************************************************************************/
@@ -169,7 +169,8 @@ GSphereConstraint::GSphereConstraint(const double &diameter)
  * @brief Checks whether a given individual is valid (its parameter vector lies inside the sphere).
  *
  * @param p A pointer to the individual whose floating-point parameters form the vector whose norm is checked
- * @return 0 if the Euclidean norm of the parameters is at most diameter_; otherwise (norm / diameter_) squared as a penalty measure
+ * @return 0 if the Euclidean norm of the parameters is at most radius_; otherwise
+ *         (norm / radius_) squared as a penalty measure
  */
 double GSphereConstraint::check_(const Genome::GGenome *p) const {
     auto const par_vec = p->fpParameterValues();
@@ -182,10 +183,10 @@ double GSphereConstraint::check_(const Genome::GGenome *p) const {
         )
     );
 
-    if(sum <= diameter_) {
+    if(sum <= radius_) {
         return 0.;
     }
-    return Gem::Common::gsquared(sum / diameter_);
+    return Gem::Common::gsquared(sum / radius_);
 }
 
 /******************************************************************************/

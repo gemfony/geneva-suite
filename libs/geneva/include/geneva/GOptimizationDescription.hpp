@@ -64,6 +64,12 @@ class GOptimizer;
  */
 inline constexpr std::string_view GOPTIMIZER_CONFIG_FILE = "./config/GOptimizer.json";
 
+/**
+ * The stream the key record_best_fitness records into, and the meta-optimizer's process mode reads. It is
+ * not the default stream of GFitnessMonitor, so that a program may register one of its own beside it
+ */
+inline constexpr std::string_view RUN_BEST_FITNESS_STREAM = "run_best_fitness";
+
 /******************************************************************************/
 /**
  * @brief Where Geneva's consumer modules lie: next to libgemfony-geneva, the module of the
@@ -185,7 +191,8 @@ public:
      */
     [[nodiscard]] const std::optional<std::filesystem::path> &bestIndividualFile() const;
     /**
-     * @brief Whether the run records its best fitness (GFitnessMonitor)
+     * @brief Whether the run records its best fitness (a GFitnessMonitor with the stream
+     * RUN_BEST_FITNESS_STREAM)
      * @return The key record_best_fitness
      */
     [[nodiscard]] bool recordBestFitness() const;

@@ -141,6 +141,16 @@ public:
         return 0;
     }
 
+    /**
+     * @brief How many clients can ever be connected to this consumer, where that is fixed from the
+     * start (an MPI job keeps the ranks it was started with). The default: no such number, further
+     * clients may come. From any thread.
+     * @return The number, or std::nullopt if there is none
+     */
+    [[nodiscard]] virtual std::optional<std::size_t> maxClients() const {
+        return std::nullopt;
+    }
+
     /***************************************************************************/
     /**
      * @brief The figures of a submitter's recent return times, as the consumer measures them (from
@@ -295,7 +305,9 @@ public:
      *
      * An item whose evaluation reports an error is evaluated again, in a further round, up to
      * policy.max_failed_retries times; then its slot is "error reported", with what each attempt
-     * reported. A slot that the consumer leaves outstanding (a networked consumer closes a batch
+     * reported. Every attempt evaluates the item as it was submitted: where a pre-processor would run
+     * again on what it has changed already, a copy of the item is kept while there are retries, and
+     * the item takes its content back from it (keepOrRestore_()). A slot that the consumer leaves outstanding (a networked consumer closes a batch
      * by the policy, see GNetworkedConsumerT) is "outstanding". When the producer's wait end
      * (policy.wait_end: a stop request, a deadline, a termination file) is reached, the call
      * returns after the round that saw it: nothing is retried, the slots not evaluated yet are
@@ -315,10 +327,10 @@ public:
      * after which no item is due. The callable runs in the submitter's thread; an exception it throws
      * leaves this function.
      *
-     * If the policy lets a batch close early (min_returned_share below 1), a few items must not hold
-     * it: in every round after the first, of retries or of repairs, an overdue item is given up, and
-     * a round for which the consumer has no limit is not begun (laterRoundPolicy_()). An item that no
-     * client has taken yet is not overdue, as in the first round.
+     * If the policy lets a batch close early (min_evaluated_share below 1), a few items must not
+     * hold it: in every round after the first, of retries or of repairs, an overdue item is given
+     * up, and a round for which the consumer has no limit is not begun (laterRoundPolicy_()). An
+     * item that no client has taken yet is not overdue, as in the first round.
      *
      * @param items The batch of (uniquely owned) work items to evaluate, in place
      * @param policy How slow, missing and failed evaluations are treated
@@ -387,14 +399,24 @@ public:
         }
 
         std::vector<GSlotReport> reports(n);
+        std::vector<item_ptr> submitted(n); // per slot: the item as submitted, if a retry needs it
         RepairRounds repairs{.policy = policy, .earlier_attempts = std::vector<std::size_t>(n, 0)};
         while(std::ranges::any_of(pending, std::identity{})) {
             // Consumer-specific evaluation of this round, directly over the batch span: only the
             // DO_PROCESS slots are evaluated, each result written into its own slot
             std::ranges::fill(reports, GSlotReport{});
+            if(policy.max_failed_retries > 0) {
+                for(std::size_t k = 0; k < n; ++k) {
+                    if(pending[k]) {
+                        const bool first_attempt =
+                            outcome.slots[k].attempts.size() == repairs.earlier_attempts[k];
+                        keepOrRestore_(items[k], submitted[k], first_attempt);
+                    }
+                }
+            }
             this->dispatch_(items, repairs.policy, reports);
             const bool wait_over = policy.wait_end.reached();
-            const std::optional<GSubmissionPolicy> later = policy.min_returned_share < 1.
+            const std::optional<GSubmissionPolicy> later = policy.min_evaluated_share < 1.
                                                              ? this->laterRoundPolicy_(policy)
                                                              : std::optional(policy);
             const bool last_round = wait_over || not later;
@@ -494,7 +516,7 @@ protected:
     /**
      * @brief For a consumer that evaluates in this process: says once, with the first batch, that
      * the time fields of a submission policy (overdue_basis, overdue_factor, overdue_after,
-     * max_copies, on_copies_used_up, min_returned_share) have no effect here -- it waits for every
+     * max_copies, on_copies_used_up, min_evaluated_share) have no effect here -- it waits for every
      * evaluation, since one that runs in this process cannot be left behind
      * @param consumer The name of the consumer, for the line
      */
@@ -503,7 +525,7 @@ protected:
             GEM_LOGGER << "The " << consumer << " consumer evaluates in this process and waits "
                        << "for every evaluation: the time fields of a submission policy" << '\n'
                        << "(overdue_basis, overdue_factor, overdue_after, max_copies, "
-                       << "on_copies_used_up, min_returned_share) have no effect here" << '\n'
+                       << "on_copies_used_up, min_evaluated_share) have no effect here" << '\n'
                        << GEM_LOGGING;
         });
     }
@@ -637,6 +659,39 @@ private:
         std::vector<std::size_t> earlier_attempts; ///< Per slot: the attempts of replaced items
         std::size_t n_rounds = 0;                  ///< The repair rounds begun
     };
+
+    /**
+     * @brief Before the first attempt of an item with a pre-processor, keeps a copy of it; before a
+     * retry, gives the item its content back from that copy, so that the pre-processor does not run on
+     * what it has changed already. The object stays the same where its type can be loaded
+     * (a user such as Geneva's GGenome) or assigned; one that can only be cloned is replaced by the copy.
+     * @param item The item, due for processing @param submitted Its copy, if one is kept
+     * @param first_attempt Whether the item was not evaluated yet as it is now
+     */
+    void keepOrRestore_(item_ptr &item, item_ptr &submitted, bool first_attempt) const {
+        if constexpr(requires { hasActivePreProcessor(*item); }) {
+            if(first_attempt) {
+                submitted = hasActivePreProcessor(*item) ? this->clone_item_(item) : nullptr;
+            }
+            else if(submitted) {
+                const bool may_change = contentMayChange(*item); // the submission's demand
+                if constexpr(requires { item->load(*submitted); }) {
+                    item->load(*submitted);
+                }
+                else if constexpr(std::is_copy_assignable_v<processable_type> && not requires {
+                                      item->clone();
+                                  }) {
+                    *item = *submitted;
+                }
+                else {
+                    item = this->clone_item_(submitted);
+                }
+                // A clone function of the user may build a fresh item, which knows neither
+                item->set_processing_status(ProcessingStatus::DO_PROCESS);
+                setContentMayChange(*item, may_change);
+            }
+        }
+    }
 
     /**
      * @brief Has the submitter repair the slots without a result and makes the items it marked due

@@ -195,8 +195,8 @@ void checkSphereEstimate(
         // sqrt(UP) when the centre is the minimum
         const double reach = std::sqrt(e.f_min + up);
         for(std::size_t j = 0; j < N_SPHERE; ++j) {
-            CHECK(std::abs(e.minos_low[j] - (reach + e.parameters[j])) < 1e-6);
-            CHECK(std::abs(e.minos_high[j] - (reach - e.parameters[j])) < 1e-6);
+            CHECK(std::abs(e.minos_error_low[j] - (reach + e.parameters[j])) < 1e-6);
+            CHECK(std::abs(e.minos_error_high[j] - (reach - e.parameters[j])) < 1e-6);
         }
     }
 }
@@ -647,8 +647,8 @@ TEST_CASE("The error estimation writes its estimate to its result file", "[oa][e
     CHECK(matrix("covariance") == e.covariance);
     CHECK(doc.at("condition_number").to_number<double>() == e.condition_number);
     CHECK(doc.at("minos_valid").as_bool() == e.minos_valid);
-    CHECK(vector("minos_low") == e.minos_low);
-    CHECK(vector("minos_high") == e.minos_high);
+    CHECK(vector("minos_error_low") == e.minos_error_low);
+    CHECK(vector("minos_error_high") == e.minos_error_high);
     CHECK(doc.at("n_evaluations").to_number<std::size_t>() == e.n_evaluations);
     CHECK(doc.at("minimum_not_reached").as_bool() == e.minimum_not_reached);
     CHECK(vector("better_point") == e.better_point);
@@ -905,7 +905,7 @@ TEST_CASE(
     CHECK(std::abs(e.parameter_errors[0] - 1.) < 1e-6);
     CHECK(std::abs(e.parameter_errors[1] - 1.) < 1e-6);
     CHECK(e.minos_low_status[0] == OA::MinosStatus::AT_LIMIT);
-    CHECK(e.minos_low[0] == 0.);
+    CHECK(e.minos_error_low[0] == 0.);
     CHECK_FALSE(e.minos_valid);
     CHECK(log->messagesWith({"one-sided at a bound", "the limit of the range"}).size() == 1);
 }
@@ -972,8 +972,8 @@ TEST_CASE(
             return 0.5 * (inside + outside);
         };
         const double sigma = e.parameter_errors[j];
-        CHECK(std::abs(e.minos_low[j] - (x0 - crossing(x0 - (5. * sigma)))) < 1e-4 * sigma);
-        CHECK(std::abs(e.minos_high[j] - (crossing(x0 + (5. * sigma)) - x0)) < 1e-4 * sigma);
+        CHECK(std::abs(e.minos_error_low[j] - (x0 - crossing(x0 - (5. * sigma)))) < 1e-4 * sigma);
+        CHECK(std::abs(e.minos_error_high[j] - (crossing(x0 + (5. * sigma)) - x0)) < 1e-4 * sigma);
     }
 }
 

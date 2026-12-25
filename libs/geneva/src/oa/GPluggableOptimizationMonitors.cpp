@@ -89,6 +89,21 @@ std::string_view channelName(Genome::ChannelTag channel) {
     }
     return "unknown";
 }
+
+/**
+ * @brief The range of a profiled variable on the landscape: the profiled range, narrowed to the one the
+ * parameter itself may take (without bounds it stays as it is)
+ * @param var The profiled variable @param bounds The bounds of its parameter, if it has any
+ * @return The lower and the upper end; a profiled range outside the bounds leaves none (lower >= upper)
+ */
+std::pair<double, double> landscapeRange(
+    Genome::ScanSpec<double> const &var,
+    std::optional<Genome::Bounds<double>> const &bounds
+) {
+    auto const [lower, upper] = std::minmax(var.lower_boundary, var.upper_boundary);
+    return bounds ? std::pair{std::max(lower, bounds->lower), std::min(upper, bounds->upper)}
+                  : std::pair{lower, upper};
+}
 } // namespace
 
 /******************************************************************************/
@@ -183,8 +198,9 @@ std::size_t GFitnessMonitor::nMonitorIndividuals() const {
  *
  * INIT declares the stream, unless it is open (in a GOptimizer chain the first algorithm
  * declares it); ITERATION appends one row per rank of the globally best and the iteration's
- * best individuals, up to the monitored number; END does nothing (the stream ends with the
- * run).
+ * best individuals, up to the monitored number. END does so for the last iteration, if it was not
+ * a reported one, so that the last rows of an algorithm hold its result with every report_interval
+ * but 0. The stream ends with the run.
  *
  * @param when The stage of the information cycle (INIT, ITERATION or END)
  * @param algorithm The optimization algorithm calling this function; queried for best individuals and the iteration
@@ -204,30 +220,49 @@ void GFitnessMonitor::observe_(InfoMode when, OA::GOptimizationAlgorithmBase con
         }
         break;
 
-    case Gem::Geneva::InfoMode::ITERATION: {
-        // The fitness of the best entries of both archives, read in place
-        const auto collect = [this](std::vector<double> &fitnesses) {
-            return [this, &fitnesses](Genome::GGenome const &ind) {
-                fitnesses.push_back(ind.rawFitness(0));
-                return fitnesses.size() < n_monitor_inds_;
-            };
-        };
-        std::vector<double> global_bests;
-        std::vector<double> iter_bests;
-        algorithm.visitBestGlobalIndividuals(collect(global_bests));
-        algorithm.visitBestIterationIndividuals(collect(iter_bests));
-        const std::size_t n = std::min(global_bests.size(), iter_bests.size());
-        for(std::size_t rank = 0; rank < n; ++rank) {
-            Gem::Common::Record::GRow row = stream_.row(algorithm);
-            row.emplace_back(static_cast<std::uint64_t>(rank));
-            row.emplace_back(global_bests[rank]);
-            row.emplace_back(iter_bests[rank]);
-            stream_.append(std::move(row));
+    case Gem::Geneva::InfoMode::ITERATION:
+        this->recordBests_(algorithm, stream_.row(algorithm));
+        break;
+
+    case Gem::Geneva::InfoMode::END: {
+        // iteration() stands one past the last iteration that ran, if one ran in this job
+        const std::uint32_t interval = algorithm.settings().report_interval;
+        if(algorithm.iteration() > algorithm.startIteration() && interval != 0 &&
+           (algorithm.iteration() - 1) % interval != 0) {
+            this->recordBests_(algorithm, stream_.lastRow(algorithm));
         }
     } break;
+    }
+}
 
-    case Gem::Geneva::InfoMode::END:
-        break;
+/******************************************************************************/
+/**
+ * @brief Appends one row per rank: the fitness of the best entries of both archives, read in place.
+ *
+ * @param algorithm The algorithm
+ * @param start_of_row The values of the three first columns
+ */
+void GFitnessMonitor::recordBests_(
+    OA::GOptimizationAlgorithmBase const &algorithm,
+    Gem::Common::Record::GRow const &start_of_row
+) {
+    const auto collect = [this](std::vector<double> &fitnesses) {
+        return [this, &fitnesses](Genome::GGenome const &ind) {
+            fitnesses.push_back(ind.rawFitness(0));
+            return fitnesses.size() < n_monitor_inds_;
+        };
+    };
+    std::vector<double> global_bests;
+    std::vector<double> iter_bests;
+    algorithm.visitBestGlobalIndividuals(collect(global_bests));
+    algorithm.visitBestIterationIndividuals(collect(iter_bests));
+    const std::size_t n = std::min(global_bests.size(), iter_bests.size());
+    for(std::size_t rank = 0; rank < n; ++rank) {
+        Gem::Common::Record::GRow row = start_of_row;
+        row.emplace_back(static_cast<std::uint64_t>(rank));
+        row.emplace_back(global_bests[rank]);
+        row.emplace_back(iter_bests[rank]);
+        stream_.append(std::move(row));
     }
 }
 //! [monitors:record-body]
@@ -503,8 +538,10 @@ std::vector<std::string> const &GProgressPlotMonitor::variableNames() const {
  * profiled ranges: the plotter evaluates a copy of the best candidate at every grid point, with the
  * profiled variables set to the grid values and all others left as they are -- so the map is the
  * slice through the best solution, and it costs points_per_axis^2 evaluations, made locally, at the
- * end of each algorithm (in a GOptimizer chain the last grid is drawn). The grid is part of the
- * plot, not of the stream. 0 (the default) draws the candidates alone. With the map the pad has a
+ * end of each algorithm (in a GOptimizer chain the last grid is drawn). A post-processor of the
+ * candidate does not run on them, and a grid point whose evaluation fails is left out of the map. A
+ * profiled range without a value the parameter may take is refused when the run starts. The grid is part of
+ * the plot, not of the stream. 0 (the default) draws the candidates alone. With the map the pad has a
  * legend (the map and the candidates), and the canvas label (setCanvasLabel()) is the title of the
  * one pad rather than a label above it, so that no text is shown twice.
  *
@@ -685,9 +722,10 @@ std::string GProgressPlotMonitor::label_(std::size_t position) const {
 /**
  * @brief Declares the stream (a CSV file, and for one to three profiled variables a plot) and the
  * plot: fitness over one variable, over two (with the landscape under it, if asked for) or
- * colour-coded over three
+ * colour-coded over three. A profile of a parameter the individuals do not have is refused, and with
+ * a landscape a profiled range that lies outside the bounds of its parameter.
  *
- * @param algorithm The algorithm, for the resume of its run
+ * @param algorithm The algorithm, for the resume of its run and for its individuals
  */
 // NOLINTNEXTLINE(readability-function-size) -- one plot layout per number of profiled variables
 void GProgressPlotMonitor::declareStream_(OA::GOptimizationAlgorithmBase const &algorithm) {
@@ -695,6 +733,40 @@ void GProgressPlotMonitor::declareStream_(OA::GOptimizationAlgorithmBase const &
     using Gem::Common::Record::GColumn;
     using Gem::Dietrich::GPlotSpec;
     using Gem::Dietrich::PlotKind;
+
+    bool const with_landscape = this->nProfileVars() == 2 && landscape_resolution_ >= 2;
+    auto const &first = algorithm.individualAs<Genome::GGenome>(0);
+    auto const bounds = first.bounds<double>();
+    for(auto const &var : fp_prof_var_vec_) {
+        Gem::Common::checkThat(
+            var.index < bounds.size(),
+            "GProgressPlotMonitor: the profile d(",
+            var.index,
+            ", ",
+            var.lower_boundary,
+            ", ",
+            var.upper_boundary,
+            ") names double parameter ",
+            var.index,
+            ", but the individuals have ",
+            bounds.size(),
+            " double parameter(s), counted from 0"
+        );
+        if(with_landscape) {
+            auto const [lower, upper] = landscapeRange(var, bounds[var.index]);
+            Gem::Common::checkThat(
+                lower < upper,
+                "GProgressPlotMonitor: the profile d(",
+                var.index,
+                ", ",
+                var.lower_boundary,
+                ", ",
+                var.upper_boundary,
+                ") leaves no range to draw a landscape over: it lies outside the bounds of the "
+                "parameter"
+            );
+        }
+    }
 
     std::vector<GColumn> columns;
     std::vector<std::string> names;
@@ -731,7 +803,7 @@ void GProgressPlotMonitor::declareStream_(OA::GOptimizationAlgorithmBase const &
         spec.y_label = names[1];
         spec.z_label = "Fitness";
         spec.columns = {names[0], names[1], "fitness"};
-        if(landscape_resolution_ < 2) {
+        if(not with_landscape) {
             layout.declareSeries(spec);
             plot = std::make_unique<Gem::Dietrich::GPlotSink>(std::move(layout));
         }
@@ -792,7 +864,8 @@ void GProgressPlotMonitor::declareStream_(OA::GOptimizationAlgorithmBase const &
  *
  * A copy of the best candidate is evaluated at every grid point, with the two profiled variables
  * set to the grid values and all other parameters left as they are; the evaluation is made here,
- * locally, not through the consumer.
+ * locally, not through the consumer. A point without a value is left out: the picture must not end a
+ * run that has its result.
  *
  * @param algorithm The optimization algorithm whose best candidate the landscape is a slice through
  * @return The grid points (x, y, fitness); none if there is no best candidate yet
@@ -808,33 +881,21 @@ GProgressPlotMonitor::scanLandscape_(OA::GOptimizationAlgorithmBase const &algor
     if(not probe) {
         return grid;
     }
-    probe->resetPersonality(); // the probe is evaluated here, outside the algorithm
-    if(probe->countParameters<double>() == 0) {
-        return grid; // the genome has no floating-point parameters
-    }
+    probe->resetPersonality();   // the probe is evaluated here, outside the algorithm
+    probe->clearPostProcessor(); // the map shows the function, not what a post-processor finds
 
+    // declareStream_() has checked that both parameters exist and that their ranges are not empty. The
+    // points sit at the centres of n x n cells, so none lies on the excluded upper boundary of a
+    // half-open parameter range.
     auto values = probe->parameterValues<double>();
     const std::size_t ix = fp_prof_var_vec_[0].index;
     const std::size_t iy = fp_prof_var_vec_[1].index;
-    if(ix >= values.size() || iy >= values.size()) {
-        return grid;
-    }
-
-    // The grid covers the profiled range, narrowed to the range the parameter itself may take.
-    // Its points sit at the centres of n x n cells, so none lies on the excluded upper boundary
-    // of a half-open parameter range.
     const auto bounds = probe->bounds<double>();
-    const auto narrowed = [&](std::size_t i, auto const &var) {
-        const auto &b = bounds.at(i); // without bounds the profiled range stays as it is
-        return std::pair{
-            b ? std::max<double>(var.lower_boundary, b->lower) : var.lower_boundary,
-            b ? std::min<double>(var.upper_boundary, b->upper) : var.upper_boundary
-        };
-    };
-    const auto [x_lo, x_hi] = narrowed(ix, fp_prof_var_vec_[0]);
-    const auto [y_lo, y_hi] = narrowed(iy, fp_prof_var_vec_[1]);
+    const auto [x_lo, x_hi] = landscapeRange(fp_prof_var_vec_[0], bounds.at(ix));
+    const auto [y_lo, y_hi] = landscapeRange(fp_prof_var_vec_[1], bounds.at(iy));
     const auto n = static_cast<double>(landscape_resolution_);
     grid.reserve(landscape_resolution_ * landscape_resolution_);
+    std::size_t n_without_value = 0;
     for(std::size_t i = 0; i < landscape_resolution_; ++i) {
         const double x = x_lo + (x_hi - x_lo) * (static_cast<double>(i) + 0.5) / n;
         for(std::size_t j = 0; j < landscape_resolution_; ++j) {
@@ -842,11 +903,23 @@ GProgressPlotMonitor::scanLandscape_(OA::GOptimizationAlgorithmBase const &algor
             values[ix] = x;
             values[iy] = y;
             probe->setParameterValues<double>(values);
-            probe->process();
+            try {
+                probe->process();
+            }
+            catch(Gem::Courtier::GProcessingException const &) {
+                ++n_without_value;
+                continue;
+            }
             const double f = OA::GMonitorBase::use_raw_evaluation_ ? probe->rawFitness(0)
                                                                    : probe->transformedFitness(0);
             grid.push_back({x, y, f});
         }
+    }
+    if(n_without_value > 0) {
+        GEM_LOGGER << "The landscape of the stream \"" << this->streamName() << "\" leaves out "
+                   << n_without_value << " of " << landscape_resolution_ * landscape_resolution_
+                   << " grid points, whose evaluation failed" << '\n'
+                   << GEM_WARNING;
     }
     return grid;
 }
@@ -854,7 +927,7 @@ GProgressPlotMonitor::scanLandscape_(OA::GOptimizationAlgorithmBase const &algor
 /******************************************************************************/
 /**
  * @brief Records one individual's profiled variables and its primary fitness, applying the
- * validity and boundary filters.
+ * validity and boundary filters. One without a value (a gap of a parameter scan) is not recorded.
  *
  * @param algorithm The algorithm, for the name and the iteration of the row
  * @param ind The individual whose profiled variables are recorded
@@ -863,14 +936,16 @@ void GProgressPlotMonitor::logIndividual_(
     OA::GOptimizationAlgorithmBase const &algorithm,
     Genome::GGenome const &ind
 ) {
-    if(monitor_valid_only_ && not ind.isValid()) {
+    if(not ind.is_processed() || (monitor_valid_only_ && not ind.isValid())) {
         return;
     }
 
     // Read the profiled values; with the boundary filter on, an individual outside any
     // observed window is not recorded at all.
     Gem::Common::Record::GRow row = stream_.row(algorithm);
-    const auto values = ind.GGenome::parameterValues<double>(); // once per individual
+    // Once per individual, and only for a profile: a genome need not have double parameters
+    const auto values =
+        fp_prof_var_vec_.empty() ? std::vector<double>{} : ind.GGenome::parameterValues<double>();
     for(auto const &spec : fp_prof_var_vec_) {
         const auto v = values.at(spec.index);
         if(observe_boundaries_ && (v < spec.lower_boundary || v > spec.upper_boundary)) {
@@ -909,7 +984,8 @@ GAllSolutionsMonitor::GAllSolutionsMonitor(std::vector<double> fitness_threshold
 /******************************************************************************/
 /**
  * @brief Sets the fitness thresholds: with thresholds, only a solution at least as good as them in
- * every evaluation criterion is recorded (as the individual's maximization mode says), raw fitness
+ * every evaluation criterion is recorded (as the individual's maximization mode says), raw fitness;
+ * an individual that was not evaluated is not, nor is it as part of the initial population
  *
  * @param fitness_thresholds One threshold per evaluation criterion (not set: every solution is recorded)
  */
@@ -1093,8 +1169,9 @@ void GAllSolutionsMonitor::recordPopulation_(OA::GOptimizationAlgorithmBase cons
     for(std::size_t pos = 0; pos < algorithm.size(); pos++) {
         auto const &ind = algorithm.individualAs<Genome::GGenome>(pos);
 
-        // Note that isGoodEnough may throw if it acts on an individual that was not evaluated
-        if(fitness_thresholds_ && not ind.isGoodEnough(*fitness_thresholds_)) {
+        // An individual that was not evaluated has no fitness that could pass a threshold
+        if(fitness_thresholds_ &&
+           not(ind.is_processed() && ind.isGoodEnough(*fitness_thresholds_))) {
             continue;
         }
 

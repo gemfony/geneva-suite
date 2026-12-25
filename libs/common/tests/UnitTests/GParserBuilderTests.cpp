@@ -2094,12 +2094,12 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// GEM_CONFIG_BASENAME: the environment variable places the configuration files of a
+// GEM_CONFIG_BASE_DIR: the environment variable places the configuration files of a
 // process below one directory, for writeConfigFile() as for parseConfigFile(): a file a program
 // writes is the file parseConfigFile() then reads below that directory.
 
 TEST_CASE(
-    "GParserBuilder: GEM_CONFIG_BASENAME places the configuration files below its directory",
+    "GParserBuilder: GEM_CONFIG_BASE_DIR places the configuration files below its directory",
     "[common][parser-builder]"
 ) {
     // The working directory: a relative path that misses the base lands here
@@ -2108,7 +2108,7 @@ TEST_CASE(
     auto const base = top / "configs";
 
     {
-        GScopedEnvironmentVariable const env("GEM_CONFIG_BASENAME", base.string());
+        GScopedEnvironmentVariable const env("GEM_CONFIG_BASE_DIR", base.string());
         GParserBuilder gpb;
         int answer = 0;
         gpb.registerFileParameter<int>("answer", answer, 42);
@@ -2150,9 +2150,9 @@ TEST_CASE(
     std::filesystem::create_directories(top / "a-directory.json");
     std::ofstream(top / "settings.txt") << "{}\n";
 
-    SECTION("GEM_CONFIG_BASENAME names a directory that cannot be created") {
+    SECTION("GEM_CONFIG_BASE_DIR names a directory that cannot be created") {
         GScopedEnvironmentVariable const env(
-            "GEM_CONFIG_BASENAME",
+            "GEM_CONFIG_BASE_DIR",
             (top / "plain-file" / "below").string()
         );
         GParserBuilder gpb;
@@ -2162,13 +2162,18 @@ TEST_CASE(
                 ContainsSubstring("plain-file/below")
         );
     }
-    SECTION("GEM_CONFIG_BASENAME names a file") {
-        GScopedEnvironmentVariable const env("GEM_CONFIG_BASENAME", (top / "plain-file").string());
+    SECTION("GEM_CONFIG_BASE_DIR names a file") {
+        GScopedEnvironmentVariable const env("GEM_CONFIG_BASE_DIR", (top / "plain-file").string());
         GParserBuilder gpb;
         CHECK_THROWS_WITH(
             gpb.parseConfigFile("answer.json"),
             ContainsSubstring("plain-file is not a directory")
         );
+    }
+    SECTION("the variable is set under its former name GEM_CONFIG_BASENAME") {
+        // Ignored, it would have the files read from the working directory without a word
+        GScopedEnvironmentVariable const env("GEM_CONFIG_BASENAME", (top / "configs").string());
+        CHECK_THROWS_WITH(GParserBuilder(), ContainsSubstring("is called GEM_CONFIG_BASE_DIR now"));
     }
     SECTION("the configuration path is a directory") {
         GParserBuilder gpb;

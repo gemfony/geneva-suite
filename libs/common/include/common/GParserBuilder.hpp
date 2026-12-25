@@ -1371,7 +1371,7 @@ private:
  * The name of the environment variable that names a directory below which GParserBuilder places the
  * configuration files of a process (see the comment of GParserBuilder)
  */
-inline constexpr std::string_view CONFIG_BASENAME_ENV = "GEM_CONFIG_BASENAME";
+inline constexpr std::string_view CONFIG_BASE_DIR_ENV = "GEM_CONFIG_BASE_DIR";
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
@@ -1387,11 +1387,13 @@ inline constexpr std::string_view CONFIG_BASENAME_ENV = "GEM_CONFIG_BASENAME";
  * A program that registers command-line options includes common/GCommandLineParser.hpp, which holds
  * the command-line proxies and Boost.ProgramOptions; the configuration files need only this header.
  *
- * The environment variable GEM_CONFIG_BASENAME (CONFIG_BASENAME_ENV), if it is set and not empty when a GParserBuilder is
- * constructed, names a directory below which parseConfigFile(), updateConfigFile() and
- * writeConfigFile() place their files: a relative path is resolved against it, an absolute one is
- * used as given. The directory is created if it does not exist. It lets the processes of a job keep
- * their configuration files outside their working directory without a change of the program.
+ * The environment variable GEM_CONFIG_BASE_DIR (CONFIG_BASE_DIR_ENV), if it is set and not empty
+ * when a GParserBuilder is constructed, names a directory below which parseConfigFile(),
+ * updateConfigFile() and writeConfigFile() place their files: a relative path is resolved against
+ * it, an absolute one is used as given. The directory is created if it does not exist. The
+ * variable's name in an earlier version, GEM_CONFIG_BASENAME, is refused, since the files would
+ * silently be read elsewhere. It lets the processes of a job keep their configuration files outside
+ * their working directory without a change of the program.
  */
 class GParserBuilder {
     // Registers the options whose value goes to a call-back (registerCLParameter())
@@ -1399,7 +1401,7 @@ class GParserBuilder {
     friend struct Detail::GCLCallBackOptionT;
 
 public:
-    /** @brief The default constructor; reads GEM_CONFIG_BASENAME (see the class comment) */
+    /** @brief The default constructor; reads GEM_CONFIG_BASE_DIR (see the class comment) */
     GParserBuilder();
 
     /** @brief The destructor */
@@ -1422,7 +1424,7 @@ public:
     );
     /**
      * @brief Whether a configuration file exists, at the place parseConfigFile() reads it from
-     * (below the directory GEM_CONFIG_BASENAME names, if it is set); nothing is created
+     * (below the directory GEM_CONFIG_BASE_DIR names, if it is set); nothing is created
      */
     [[nodiscard]] bool configFileExists(std::filesystem::path const &config_file) const;
     /**
@@ -2107,7 +2109,7 @@ private:
         given_explicitly_; ///< The options the last parse found on the command line (long names)
 
     std::filesystem::path
-        config_base_dir_; ///< The directory GEM_CONFIG_BASENAME names; empty if it was not set
+        config_base_dir_; ///< The directory GEM_CONFIG_BASE_DIR names; empty if it was not set
 
     /** @brief The path of a configuration file below config_base_dir_ (as given if it is empty) */
     [[nodiscard]] std::filesystem::path

@@ -53,13 +53,13 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 
 /******************************************************************************/
 /**
- * @brief The settings of the standard particle swarm optimization 2011: the base's, the swarm and its
- * informants.
+ * @brief The settings of the standard particle swarm optimization 2011: the base's, the swarm and
+ * the number of particles each one informs.
  */
 struct GStandardPSO2011Settings : GOptimizationAlgorithmSettings {
     /// The number of particles (at least 2): the population size
     std::size_t swarm_size = 40;
-    std::size_t n_informants = 3; ///< The number of particles each particle informs (> 0)
+    std::size_t n_informed = 3; ///< The number of particles each particle informs (> 0)
 
     /**
      * How slow, missing and failed evaluations are treated (the all-values preset: the algorithm
@@ -83,10 +83,11 @@ struct GStandardPSO2011Settings : GOptimizationAlgorithmSettings {
                     "The number of particles in the swarm (at least 2)."
                 ),
                 setting(
-                    "n_informants",
-                    &S::n_informants,
+                    "n_informed",
+                    &S::n_informed,
                     "The number of particles each particle informs (K, default 3)."
-                ),
+                )
+                    .formerly("n_informants"),
                 Gem::Common::settingBlock("submission", &S::submission)
             )
         );
@@ -131,10 +132,11 @@ struct GStandardPSO2011Settings : GOptimizationAlgorithmSettings {
  *
  * @par Adaptive random informant topology
  * The swarm communicates through an adaptive random topology. Each particle \f$i\f$ informs \f$K\f$
- * other particles drawn uniformly at random <em>with replacement</em>, plus itself, giving up to
- * \f$K+1\f$ informants (default \f$K = 3\f$). This induces a directed adjacency: particle \f$j\f$ is an
- * informant of particle \f$i\f$ if \f$j\f$ chose \f$i\f$ (and every particle is its own informant). The
- * <em>local best</em> of particle \f$i\f$ is
+ * other particles drawn uniformly at random <em>with replacement</em>, plus itself, so it informs
+ * up to \f$K+1\f$ particles (default \f$K = 3\f$). This induces a directed adjacency: particle
+ * \f$j\f$ is an informant of particle \f$i\f$ if \f$j\f$ chose \f$i\f$ (and every particle is its
+ * own informant). The number of informants of a particle is therefore random, from itself alone to
+ * the whole swarm. The <em>local best</em> of particle \f$i\f$ is
  * \f[
  *   l_i = \arg\min_{p_j,\; j \in \mathrm{informants}(i)} f(p_j),
  * \f]
@@ -278,7 +280,8 @@ public:
     }
 
     /**
-     * @brief Changes this algorithm for the standard tests: the base's change and its number of informants.
+     * @brief Changes this algorithm for the standard tests: the base's change and the number of
+     * particles each one informs.
      * @return Whether the algorithm was changed (always true)
      */
     // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): it calls the base's

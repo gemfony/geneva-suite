@@ -110,6 +110,66 @@ protected:
 };
 
 /******************************************************************************/
+/// How many evaluations of a GTransientItem, or of its batch, are still to fail
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
+std::atomic<int> transient_faults{0};
+
+/** @brief Uses up one fault @return Whether one was left */
+bool consumeTransientFault() {
+    int left = transient_faults.load();
+    while(left > 0 && not transient_faults.compare_exchange_weak(left, left - 1)) {
+    }
+    return left > 0;
+}
+
+/** An individual with one parameter, started at 7, that evaluates to twice its value */
+class GTransientItem final : public Genome::GGenomeT<GTransientItem> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "ContentTestsTransientItem";
+
+    GTransientItem() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(1, Genome::Bounds{-100., 100.}).init(7.);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        if(consumeTransientFault()) {
+            throw std::runtime_error("a transient fault");
+        }
+        return {2. * this->parameterValues<double>()[0]};
+    }
+};
+
+/** A pre-processor that adds 1 to every parameter */
+class GAddingPreProcessor final
+  : public Gem::Common::GReflectiveInterfaceT<
+        GAddingPreProcessor,
+        Gem::Common::GSerializableFunctionObjectT<GGenome>> {
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "ContentTestsAddingPreProcessor";
+
+protected:
+    bool process_(GGenome &p) override {
+        auto v = p.parameterValues<double>();
+        for(double &x : v) {
+            x += 1.;
+        }
+        p.setParameterValues<double>(v);
+        return true;
+    }
+};
+
+/******************************************************************************/
 /** @brief How often a processor of these tests was called, and how often its write went through */
 struct ProcessorCalls {
     std::atomic<std::size_t> called{0};
@@ -242,6 +302,8 @@ bool returnsWhole(GGenome const &item) {
 
 GEM_REGISTER_ARCHIVABLE(Gem::Tests::GContentSphere)        // NOLINT
 GEM_REGISTER_ARCHIVABLE(Gem::Tests::GHalvingPreProcessor)  // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Tests::GTransientItem)        // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Tests::GAddingPreProcessor)   // NOLINT
 GEM_REGISTER_ARCHIVABLE(Gem::Tests::GHalvingPostProcessor) // NOLINT
 
 using namespace Gem::Tests;
@@ -776,7 +838,94 @@ void checkConsumer(Gem::Courtier::GBaseConsumerT<GGenome> &consumer) {
     }
 }
 
+/** A host backend: the fitness of an item is twice its first parameter; it fails while faults are left */
+class GTransientBackend final : public Gem::Courtier::Batch::GEvaluationBackendIT<double> {
+public:
+    void initialize(const Gem::Courtier::Batch::GMarshallerBase & /*marshaller*/) override {
+        /* nothing to prepare */
+    }
+    void evaluate(const Gem::Courtier::Batch::BatchView<double> &batch) override {
+        for(std::size_t i = 0; i < batch.n_items; ++i) {
+            if(consumeTransientFault()) {
+                batch.failures[i] = "a transient fault";
+            }
+            batch.results[i] = 2. * batch.parameters[i * batch.dim];
+        }
+    }
+    [[nodiscard]] std::string name() const override {
+        return "content-tests-transient";
+    }
+};
+
+/**
+ * @brief Submits an individual at 7 with a pre-processor x -> x + 1, whose first evaluation fails,
+ * with one retry, and checks that the retry evaluated 8 and not 9
+ * @param consumer The consumer
+ */
+void checkRetry(Gem::Courtier::GBaseConsumerT<GGenome> &consumer) {
+    std::vector<std::unique_ptr<GGenome>> items;
+    items.push_back(std::make_unique<GTransientItem>());
+    items.front()->registerPreProcessor(std::make_unique<GAddingPreProcessor>());
+    GGenome const *const kept = items.front().get();
+    transient_faults = 1;
+    auto policy = Gem::Courtier::GSubmissionPolicy::allValues();
+    policy.max_copies = 0;
+    policy.max_failed_retries = 1;
+    auto const outcome = consumer.processBatch(items, policy);
+    CHECK(transient_faults.load() == 0);
+    REQUIRE(outcome.slots[0].state == Gem::Courtier::SlotState::EVALUATED);
+    CHECK(outcome.slots[0].attempts.size() == 1);
+    CHECK(items.front().get() == kept);
+    CHECK(items.front()->parameterValues<double>() == std::vector<double>{8.});
+    CHECK(items.front()->rawFitness(0) == 16.);
+}
+
+/**
+ * @brief Calls @p check with a peer consumer that serves one in-process client
+ * @param check What is done with the consumer
+ */
+void overTheNetwork(std::function<void(Gem::Courtier::GBaseConsumerT<GGenome> &)> const &check) {
+    using Gem::Courtier::Tests::GInProcessConnector;
+    using Gem::Courtier::Tests::GInProcessListener;
+    using Gem::Courtier::Tests::GInProcessListenerRef;
+    using Gem::Courtier::Tests::GInProcessRoute;
+    constexpr auto BIN = Gem::Common::SerializationMode::BINARY;
+    auto const listener = std::make_shared<GInProcessListener>(GInProcessListener::Options{});
+    Gem::Courtier::GPeerConsumerT<GGenome>
+        consumer("ContentShell", std::make_unique<GInProcessListenerRef>(listener), 2, BIN);
+    consumer.startServer();
+    auto const client = std::make_shared<Gem::Courtier::Consumers::GPeerClientT<GGenome>>(
+        std::make_unique<GInProcessConnector>(std::make_shared<GInProcessRoute>(listener)),
+        Gem::Courtier::Consumers::GPeerClientOptions{.name = "ContentClient", .mode = BIN}
+    );
+    std::jthread const client_thread([client] { client->run(); });
+    Gem::Common::GScopeExitT const stop([&consumer] { consumer.stopServer(); });
+    check(consumer);
+}
+
 } // namespace Gem::Tests
+
+// A retry evaluates the individual as it was submitted. Guards against a pre-processor that runs once
+// more on what it has changed: on a client too, since a changed individual goes back whole, also
+// when its evaluation failed.
+TEST_CASE("a retry starts from the individual as it was submitted", "[content][retry]") {
+    SECTION("threads") {
+        Gem::Courtier::GStdThreadConsumerT<GGenome> consumer(
+            Gem::Courtier::GStdThreadConsumerConfig{.n_threads = 2}
+        );
+        checkRetry(consumer);
+    }
+    SECTION("batch") {
+        Gem::Courtier::Batch::GBatchConsumerT<GGenome, double> consumer(
+            std::make_unique<Gem::Geneva::GGenomeMarshallerT<double>>(),
+            std::make_unique<GTransientBackend>()
+        );
+        checkRetry(consumer);
+    }
+    SECTION("network") {
+        overTheNetwork(checkRetry);
+    }
+}
 
 TEST_CASE("the demand holds on threads and in a batch and over the network", "[content]") {
     SECTION("threads") {
@@ -793,22 +942,7 @@ TEST_CASE("the demand holds on threads and in a batch and over the network", "[c
         checkConsumer(consumer);
     }
     SECTION("network") {
-        using Gem::Courtier::Tests::GInProcessConnector;
-        using Gem::Courtier::Tests::GInProcessListener;
-        using Gem::Courtier::Tests::GInProcessListenerRef;
-        using Gem::Courtier::Tests::GInProcessRoute;
-        constexpr auto BIN = Gem::Common::SerializationMode::BINARY;
-        auto const listener = std::make_shared<GInProcessListener>(GInProcessListener::Options{});
-        Gem::Courtier::GPeerConsumerT<GGenome>
-            consumer("ContentShell", std::make_unique<GInProcessListenerRef>(listener), 2, BIN);
-        consumer.startServer();
-        auto const client = std::make_shared<Gem::Courtier::Consumers::GPeerClientT<GGenome>>(
-            std::make_unique<GInProcessConnector>(std::make_shared<GInProcessRoute>(listener)),
-            Gem::Courtier::Consumers::GPeerClientOptions{.name = "ContentClient", .mode = BIN}
-        );
-        std::jthread const client_thread([client] { client->run(); });
-        Gem::Common::GScopeExitT const stop([&consumer] { consumer.stopServer(); });
-        checkConsumer(consumer);
+        overTheNetwork(checkConsumer);
     }
 }
 

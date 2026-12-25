@@ -164,9 +164,9 @@ void GConjugateGradientDescentSettings::check() const {
         "; it must lie in ]0, 1000]"
     );
     checkThat(
-        step_size > 0. && step_size <= 1000.,
-        "step_size is ",
-        step_size,
+        first_step > 0. && first_step <= 1000.,
+        "first_step is ",
+        first_step,
         "; it must lie in ]0, 1000]"
     );
     checkThat(lbfgs_memory > 0, "lbfgs_memory is ", lbfgs_memory, "; it must be at least 1");
@@ -474,7 +474,7 @@ void GConjugateGradientDescent::updateParentIndividuals() {
         //    steepest-descent / conjugate-gradient-family direction.
         const bool history_valid = prev_length > 0.;
         std::vector<double> direction =
-            (settings_.gradient_method == GradientMethod::LBFGS)
+            (settings_.direction_rule == DirectionRule::LBFGS)
                 ? this->lbfgsDirection_(cg_scratch, parm_vec, gradient, history_valid)
                 : this->conjugateDirection_(
                       gradient,
@@ -594,7 +594,7 @@ std::vector<bool> GConjugateGradientDescent::holdParameters_(
  *  - otherwise, after a step of length alpha_{k-1}, the length that promises the same first-order
  *    change as that step, alpha_{k-1} (g_{k-1} . d_{k-1}) / (g_k . d_k),
  *  - without a step before, the length that changes the parameter that changes most by
- *    settings_.step_size per mill of its value range
+ *    settings_.first_step per mill of its value range
  *
  * (the first two: Nocedal and Wright, "Numerical Optimization", 2nd ed., section 3.5, "Initial step
  * length"). The limits of the length are likewise stated as the size of the step, so that the path of
@@ -624,7 +624,7 @@ GLineSearchOptions GConjugateGradientDescent::lineSearchOptions_(
     opts.alpha_max = largest_step / largest;
 
     const auto prev_length = cg_scratch.metaScalar<double>(AUX_KEY_CGD_PREV_LENGTH);
-    if(settings_.gradient_method == GradientMethod::LBFGS and
+    if(settings_.direction_rule == DirectionRule::LBFGS and
        cg_scratch.metaScalar<std::uint32_t>(AUX_KEY_CGD_LBFGS_COUNT) > 0) {
         opts.alpha_init = 1.;
     }
@@ -638,7 +638,7 @@ GLineSearchOptions GConjugateGradientDescent::lineSearchOptions_(
     }
     // No step before, or a step before that says nothing about this one
     if(not(opts.alpha_init >= opts.alpha_min)) {
-        opts.alpha_init = settings_.step_size / 1000. / largest;
+        opts.alpha_init = settings_.first_step / 1000. / largest;
     }
     return opts;
 }
@@ -654,7 +654,7 @@ GLineSearchOptions GConjugateGradientDescent::lineSearchOptions_(
  */
 void GConjugateGradientDescent::ensureGradientScratch_(Genome::GAuxiliaryStore &cg_scratch) const {
     if(not cg_scratch.hasAux(AUX_KEY_CGD_PREV_LENGTH) or
-       (settings_.gradient_method == GradientMethod::LBFGS and
+       (settings_.direction_rule == DirectionRule::LBFGS and
         not cg_scratch.hasAux(AUX_KEY_CGD_LBFGS_COUNT))) {
         installGradientScratch_(cg_scratch);
     }
@@ -682,7 +682,7 @@ void GConjugateGradientDescent::installGradientScratch_(Genome::GAuxiliaryStore 
         AuxScope::PER_INDIVIDUAL
     );
     cg_scratch.installAuxBlock<double>(AUX_KEY_CGD_PREV_LENGTH, 1, AuxScope::PER_INDIVIDUAL);
-    if(settings_.gradient_method == GradientMethod::LBFGS) {
+    if(settings_.direction_rule == DirectionRule::LBFGS) {
         const std::size_t history_size = settings_.lbfgs_memory * n_fp_parms_first_;
         cg_scratch
             .installAuxBlock<double>(AUX_KEY_CGD_LBFGS_S, history_size, AuxScope::PER_INDIVIDUAL);
@@ -896,7 +896,7 @@ std::vector<double> GConjugateGradientDescent::conjugateDirection_(
     bool periodic_restart
 ) const {
     double beta = 0.;
-    const bool want_conjugate = (settings_.gradient_method != GradientMethod::STEEPEST_DESCENT) &&
+    const bool want_conjugate = (settings_.direction_rule != DirectionRule::STEEPEST_DESCENT) &&
                                 history_valid && not periodic_restart;
     if(want_conjugate) {
         long double g_dot_g = 0.L;         // g_k . g_k
@@ -925,20 +925,20 @@ std::vector<double> GConjugateGradientDescent::conjugateDirection_(
         //   HS+ : g.(g-g_prev) / d_prev.(g-g_prev) DY : g.g / d_prev.(g-g_prev)
         long double num = 0.L;
         long double den = 0.L;
-        switch(settings_.gradient_method) {
-        case GradientMethod::CONJUGATE_FR:
+        switch(settings_.direction_rule) {
+        case DirectionRule::CONJUGATE_FR:
             num = g_dot_g;
             den = gprev_dot_gprev;
             break;
-        case GradientMethod::CONJUGATE_HS:
+        case DirectionRule::CONJUGATE_HS:
             num = g_dot_y;
             den = d_dot_y;
             break;
-        case GradientMethod::CONJUGATE_DY:
+        case DirectionRule::CONJUGATE_DY:
             num = g_dot_g;
             den = d_dot_y;
             break;
-        case GradientMethod::CONJUGATE_PR_PLUS:
+        case DirectionRule::CONJUGATE_PR_PLUS:
         default:
             num = g_dot_y;
             den = gprev_dot_gprev;

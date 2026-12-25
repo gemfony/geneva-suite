@@ -89,7 +89,7 @@ public:
      *        (m; between 1 and n, else the client is refused), client_first_contact_limit and
      *        client_end_grace (not on a cascade's lead, which waits for its evaluations without
      *        end: GMPIEnvironment::othersOutsideProtocol()).
-     *        n_threads is the server's.
+     *        n_server_threads is the server's.
      * @throws GException if @p environment is null or the role of this process is not
      *         CLIENT
      */

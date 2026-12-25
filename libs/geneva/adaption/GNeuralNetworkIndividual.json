@@ -9,7 +9,7 @@
       "min_sigma": { "value": 0.01 },
       "max_sigma": { "value": 0.2 },
       "adaption_probability": { "value": 0.05 },
-      "adapt_adaption_probability": { "value": 0.1 },
+      "adaption_probability_rate": { "value": 0.1 },
       "min_adaption_probability": { "value": 0.05 },
       "max_adaption_probability": { "value": 1.0 }
     }

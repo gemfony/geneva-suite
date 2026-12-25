@@ -450,7 +450,7 @@ private:
         return std::make_tuple(
             Gem::Common::makeMember("settings_", self.settings_),
             Gem::Common::makeMember("simple_scan_items_", self.simple_scan_items_),
-            Gem::Common::makeMember("scans_performed_", self.scans_performed_),
+            Gem::Common::makeMember("points_evaluated_", self.points_evaluated_),
             Gem::Common::makeMember("cycle_logic_halt_", self.cycle_logic_halt_),
             Gem::Common::makeMember("b_axes_", self.b_axes_),
             Gem::Common::makeMember("i_axes_", self.i_axes_),
@@ -489,8 +489,11 @@ public:
      * setting parameter_options, read at the start of a new run
      */
     std::size_t nSimpleScans() const;
-    /** @brief Retrieves the number of scans performed so far */
-    std::size_t nScansPerformed() const;
+    /**
+     * @brief Retrieves the number of points of the scan evaluated so far, in every mode; a point
+     * whose evaluation gave no result (a gap) counts as well
+     */
+    std::size_t nPointsEvaluated() const;
 
 protected:
     /***************************************************************************/
@@ -512,7 +515,7 @@ private:
 
     /**
      * @brief A point without a result is a gap of the scan, never filled with a copy of another
-     * point (evaluatePopulation_() takes it out of the population)
+     * point (evaluatePoints_() takes it out of the population)
      * @return true
      */
     [[nodiscard]] bool leavesGaps_() const override {
@@ -546,6 +549,16 @@ private:
     Fitness cycleLogic_() override;
     /** @brief Triggers fitness calculation of a number of individuals */
     void evaluatePopulation_() override;
+    /**
+     * @brief Evaluates the points of the population and takes those without a result out of it; if none
+     * has one, a single point stays, unevaluated, as a population is never empty
+     * @return What became of the points
+     */
+    Gem::Courtier::GBatchOutcome evaluatePoints_();
+    /** @brief Offers an iteration's points to the bests of the run, if any of them has a value */
+    void updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
+    /** @brief The bests of an iteration: none if none of its points has a value */
+    void updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
 
     /** @brief A custom halt criterion for the optimization, allowing to stop the loop when no items are left to be scanned */
     bool customHalt_() const override;
@@ -617,7 +630,7 @@ private:
      * setting parameter_options (0: the parameters are scanned individually)
      */
     std::size_t simple_scan_items_ = 0;
-    std::size_t scans_performed_ = 0; ///< The random scans of a simple scan performed so far
+    std::size_t points_evaluated_ = 0; ///< The points of the scan evaluated so far, in every mode
 
     /***************************************************************************/
 

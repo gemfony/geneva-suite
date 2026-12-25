@@ -86,7 +86,9 @@ namespace Gem::Courtier::Batch {
  * batch is queued to that evaluation thread and its submitter waits for it, so batches reach the
  * backend one after another, in the order they were submitted, and always from the same thread --
  * whatever a backend's rules about threads are (a CUDA context, for one). The buffers and the
- * backend are touched by the evaluation thread only and need no lock.
+ * backend are touched by the evaluation thread only and need no lock. A batch submitted from the
+ * evaluation thread itself (by a pre- or post-processor of an item) is refused with a GException, as
+ * the thread pool consumer refuses it: it would wait for the batch that waits for it.
  *
  * A batch is evaluated as: the due slots are selected; every item must have the same dimension
  * and number of results (a batch that mixes them is refused); pack(); the problem constants (once
@@ -160,6 +162,7 @@ public:
      * @return The backend's name, or "(uninitialised)" before its initialization succeeded
      */
     [[nodiscard]] std::string activeBackendName() const {
+        evaluation_thread_.refuseFromOwnWorker("activeBackendName()");
         // Asked on the evaluation thread, like everything that reads the backend.
         return evaluation_thread_
             .async_schedule([this] {
@@ -176,15 +179,18 @@ protected:
      * comes back with its due items failed (evaluateOrFail_()).
      *
      * @param items The whole round's batch of work items, evaluated in place
-     * @param policy The submitter's policy: a batch whose wait end is reached is not begun
+     * @param policy The submitter's policy: a batch whose wait end is reached, also while it waits
+     *        for its turn, is not begun
      * @param reports Receives the time of the round for every slot it evaluated: the batch is
      *        evaluated at once
+     * @throws GException on the evaluation thread (see the class comment)
      */
     void dispatch_(
         std::span<item_ptr> items,
         const Gem::Courtier::GSubmissionPolicy &policy,
         std::span<Gem::Courtier::GSlotReport> reports
     ) override {
+        evaluation_thread_.refuseFromOwnWorker("processBatch() of the batch consumer");
         if(items.empty() || policy.wait_end.reached()) {
             return; // a batch whose wait has ended is not begun: its slots stay outstanding
         }
@@ -195,8 +201,14 @@ protected:
         }
         this->sayTimeFieldsHaveNoEffect_("batch");
         const Gem::Common::GStopwatch round;
-        auto evaluated =
-            evaluation_thread_.async_schedule([this, items] { this->evaluateBatch_(items); });
+        // The wait may end while the batch waits for its turn behind another submitter's
+        auto evaluated = evaluation_thread_.async_schedule([this, items, &policy] {
+            if(policy.wait_end.reached()) {
+                return false;
+            }
+            this->evaluateBatch_(items);
+            return true;
+        });
         // A batch that runs long says so, at a growing interval
         auto intervals = this->lineIntervals_();
         while(evaluated.wait_for(intervals.next()) != std::future_status::ready) {
@@ -207,7 +219,9 @@ protected:
                 round.elapsed()
             );
         }
-        evaluated.get();
+        if(not evaluated.get()) {
+            return; // not begun
+        }
         const std::chrono::duration<double> took(round.elapsedSeconds());
         for(std::size_t i = 0; i < items.size(); ++i) {
             if(due[i]) {

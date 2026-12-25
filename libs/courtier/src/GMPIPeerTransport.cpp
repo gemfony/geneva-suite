@@ -702,6 +702,12 @@ std::chrono::milliseconds GMPIListener::stopGrace() const {
 }
 
 /******************************************************************************/
+/** @return The number of ranks of the communicator without this one */
+std::optional<std::size_t> GMPIListener::maxClients() const {
+    return static_cast<std::size_t>(std::max(calls_->size() - 1, 0));
+}
+
+/******************************************************************************/
 /** @return The keep-alive interval of the poll, which the sessions name to their clients */
 std::chrono::milliseconds GMPIListener::keepAlive() const {
     return options_.poll.keep_alive;

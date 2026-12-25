@@ -131,6 +131,11 @@ struct GSettingAccess {
     static void registerFile(const entry_type &entry, args_type &&...args) {
         entry.registerFile(std::forward<args_type>(args)...);
     }
+    /** @brief Registers the entry's former key @param entry The entry @param args gpb, prefix */
+    template <typename entry_type, typename... args_type>
+    static void registerFormer(const entry_type &entry, args_type &&...args) {
+        entry.registerFormer(std::forward<args_type>(args)...);
+    }
     /** @brief Registers the entry's option @param entry The entry @param args gpb, settings, prefix */
     template <typename entry_type, typename... args_type>
     static void registerCL(const entry_type &entry, args_type &&...args) {
@@ -274,9 +279,7 @@ private:
     registerFile(GParserBuilder &gpb, target_type &settings, const target_type &defaults) const {
         auto &member = settings.*member_;
         const auto &def_val = defaults.*member_;
-        if(former_) {
-            gpb.registerFormerKey(*former_, key_);
-        }
+        registerFormer(gpb, "");
         if constexpr(Gem::Weft::InstanceOf<value_type, std::vector>) {
             gpb.registerFileParameter<typename value_type::value_type>(
                 key_,
@@ -293,6 +296,17 @@ private:
         }
         else {
             gpb.registerFileParameter<value_type>(key_, member, def_val, essential_, comment_);
+        }
+    }
+
+    /**
+     * @brief Records the key of an earlier version, if the entry has one (formerly())
+     * @param gpb The parser
+     * @param prefix Put before both keys: empty, or the key of the entry's group and a slash
+     */
+    void registerFormer(GParserBuilder &gpb, const std::string &prefix) const {
+        if(former_) {
+            gpb.registerFormerKey(prefix + *former_, prefix + key_);
         }
     }
 
@@ -477,6 +491,7 @@ private:
         each([&](const auto &entry) {
             names.push_back(entry.key());
             comments.push_back(entry.comment());
+            Detail::GSettingAccess::registerFormer(entry, gpb, label_ + "/");
         });
         gpb.registerFileGroup<typename entry_type::member_type...>(
             label_,
@@ -606,6 +621,9 @@ private:
     template <typename target_type>
     void
     registerFile(GParserBuilder &gpb, target_type &settings, const target_type &defaults) const {
+        each([&](const auto &entry) {
+            Detail::GSettingAccess::registerFormer(entry, gpb, label_ + "/");
+        });
         std::apply(
             [&](const auto &...entry) {
                 const std::vector<std::string> names{entry.key()...};

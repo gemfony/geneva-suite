@@ -79,13 +79,13 @@ TEST_CASE(
     "[common][math][rationalSigmoid]"
 ) {
     const double barrier = 10.;
-    const double steepness = 1.;
-    double const large_pos = Gem::Common::rationalSigmoid(1e6, barrier, steepness);
+    const double scale = 1.;
+    double const large_pos = Gem::Common::rationalSigmoid(1e6, barrier, scale);
     REQUIRE(large_pos > 0.);
     REQUIRE(large_pos < barrier);
     REQUIRE(large_pos == Approx(barrier).epsilon(0.01));
 
-    double const large_neg = Gem::Common::rationalSigmoid(-1e6, barrier, steepness);
+    double const large_neg = Gem::Common::rationalSigmoid(-1e6, barrier, scale);
     REQUIRE(large_neg < 0.);
     REQUIRE(large_neg > -barrier);
     REQUIRE(large_neg == Approx(-barrier).epsilon(0.01));
@@ -96,13 +96,13 @@ TEST_CASE(
     "[common][math][rationalSigmoid]"
 ) {
     const float barrier = 5.f;
-    const float steepness = 1.f;
-    float const large_pos = Gem::Common::rationalSigmoid(1e5f, barrier, steepness);
+    const float scale = 1.f;
+    float const large_pos = Gem::Common::rationalSigmoid(1e5f, barrier, scale);
     REQUIRE(large_pos > 0.f);
     REQUIRE(large_pos < barrier);
     REQUIRE(large_pos == Approx(barrier).epsilon(0.01));
 
-    float const large_neg = Gem::Common::rationalSigmoid(-1e5f, barrier, steepness);
+    float const large_neg = Gem::Common::rationalSigmoid(-1e5f, barrier, scale);
     REQUIRE(large_neg < 0.f);
     REQUIRE(large_neg > -barrier);
     REQUIRE(large_neg == Approx(-barrier).epsilon(0.01));
@@ -126,11 +126,11 @@ TEST_CASE(
     "[common][math][rationalSigmoid]"
 ) {
     const double barrier = 10.;
-    const double steepness = 1.;
+    const double scale = 1.;
     for(double const v : {0.1, 1.0, 5.0, 100.0}) {
         REQUIRE(
-            Gem::Common::rationalSigmoid(-v, barrier, steepness) ==
-            Approx(-Gem::Common::rationalSigmoid(v, barrier, steepness))
+            Gem::Common::rationalSigmoid(-v, barrier, scale) ==
+            Approx(-Gem::Common::rationalSigmoid(v, barrier, scale))
         );
     }
 }
@@ -140,11 +140,11 @@ TEST_CASE(
     "[common][math][rationalSigmoid]"
 ) {
     const float barrier = 3.f;
-    const float steepness = 2.f;
+    const float scale = 2.f;
     for(float const v : {0.1f, 1.0f, 5.0f}) {
         REQUIRE(
-            Gem::Common::rationalSigmoid(-v, barrier, steepness) ==
-            Approx(-Gem::Common::rationalSigmoid(v, barrier, steepness))
+            Gem::Common::rationalSigmoid(-v, barrier, scale) ==
+            Approx(-Gem::Common::rationalSigmoid(v, barrier, scale))
         );
     }
 }
@@ -164,16 +164,13 @@ TEST_CASE(
     REQUIRE(fast > slow);
 }
 
-TEST_CASE(
-    "rationalSigmoid<double>: known value at v==steepness",
-    "[common][math][rationalSigmoid]"
-) {
+TEST_CASE("rationalSigmoid<double>: known value at v==scale", "[common][math][rationalSigmoid]") {
     for(double const s : {1., 2., 5.}) {
         REQUIRE(Gem::Common::rationalSigmoid(s, 10., s) == Approx(5.));
     }
 }
 
-TEST_CASE("rationalSigmoid: zero steepness throws", "[common][math][rationalSigmoid]") {
+TEST_CASE("rationalSigmoid: zero scale throws", "[common][math][rationalSigmoid]") {
     REQUIRE_THROWS_AS(Gem::Common::rationalSigmoid(1., 10., 0.), Gem::Common::GException);
     REQUIRE_THROWS_AS(Gem::Common::rationalSigmoid(1., 10., -1.), Gem::Common::GException);
 }

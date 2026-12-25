@@ -975,14 +975,13 @@ TEST_CASE(
 
 /******************************************************************************/
 /**
- * A client that reaches its item limit starts no evaluation after it, sends the results of those
- * that run as they finish, and closes when none runs: nothing it evaluated is put back. Depth 4,
- * two parallel evaluations, limit 2: two items are evaluated and two held; the first result lets a held item start,
- * the second reaches the limit and the other held item is dropped; the third result is sent before
- * the close. A second client then evaluates the rest; no item is evaluated twice.
+ * A client asks for no more items than its item limit still allows, whatever its prefetch depth, and
+ * closes when it has returned them: no item waits at a client that will not evaluate it while others
+ * are idle. Depth 4, two parallel evaluations, limit 2: two items are asked for and evaluated. A
+ * second client then evaluates the rest; no item is evaluated twice.
  */
 TEST_CASE(
-    "GPeerClientT: at its item limit a client starts nothing new and sends what it evaluates",
+    "GPeerClientT: a client asks for no more items than its item limit allows",
     "[courtier][peer][client]"
 ) {
     const auto limited = std::make_shared<Evaluations>();
@@ -1007,6 +1006,7 @@ TEST_CASE(
     // order: once the client's session has left the shell, every RESULT it sent has been counted.
     const bool limited_closed = eventually([&] { return world.shell().nActiveSessions() == 0; });
     const std::size_t n_results = world.counts().n_results.load();
+    const std::size_t n_pulls = world.counts().n_pulls.load();
     world.client(
         GPeerClientOptions{.name = "other client", .mode = BIN},
         other,
@@ -1017,8 +1017,9 @@ TEST_CASE(
     REQUIRE(batch.get());
     REQUIRE(limited_done);
     REQUIRE(limited_closed);
-    CHECK(limited->total.load() == 3);
-    CHECK(n_results == 3);
+    CHECK(n_pulls == 2);
+    CHECK(limited->total.load() == 2);
+    CHECK(n_results == 2);
     for(std::size_t i = 0; i < items.size(); ++i) {
         INFO("item " << i);
         CHECK(limited->of(i) + other->of(i) == 1);
@@ -1993,10 +1994,38 @@ TEST_CASE(
         }));
         permits->release(3);
         REQUIRE(eventually([&] { return world.clientDone(); }));
+        CHECK(world.client().terminalErrorFlagged()); // a program that runs it ends with a failure
         world.shell().stopServer();
         batch.get();
     }
     CHECK(started->load() == 1);
+}
+
+/**
+ * A client that uses another serialization mode than its server cannot read the server's first
+ * message: it ends with a terminal error, and its log names the likely cause. Guards against a job
+ * script that takes such clients for finished while the server waits for them.
+ */
+TEST_CASE(
+    "GPeerClientT: a client with another serialization mode ends with an error that names it",
+    "[courtier][peer][client]"
+) {
+    const auto log = std::make_shared<GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    const Gem::Common::GScopeExitT reset_log([] { GEM_LOGGER.resetLogTargets(); });
+    const auto evaluations = std::make_shared<Evaluations>();
+    GWorld world; // its server uses the binary mode
+    const auto client = world.client(
+        GPeerClientOptions{.name = "client", .mode = Gem::Common::SerializationMode::JSON},
+        evaluations,
+        0ms,
+        nullptr,
+        AS_IS
+    );
+    REQUIRE(eventually([&] { return world.clientsDone(); }));
+    CHECK(client->terminalErrorFlagged());
+    CHECK(client->nProcessed() == 0);
+    CHECK(log->messagesWith({"cannot be handled", "serialization_mode", "JSON"}).size() == 1);
 }
 
 namespace {

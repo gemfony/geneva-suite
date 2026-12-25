@@ -12,10 +12,10 @@
       "min_sigma": { "value": "auto" },
       "max_sigma": { "value": 1.0 },
       "adaption_probability": { "value": 1.0 },
-      "adapt_adaption_probability": { "value": 0.1 },
+      "adaption_probability_rate": { "value": 0.1 },
       "min_adaption_probability": { "value": 0.05 },
       "max_adaption_probability": { "value": 1.0 },
-      "adaption_threshold": { "value": 1 }
+      "sigma_adaption_interval": { "value": 1 }
     }
   }
 }

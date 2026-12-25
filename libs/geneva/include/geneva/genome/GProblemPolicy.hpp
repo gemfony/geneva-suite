@@ -58,22 +58,22 @@ class GGenome;
 /******************************************************************************/
 /**
  * @brief The settings of a genome: the optimization direction and the treatment of invalid
- * solutions (the keys eval_policy, steepness, barrier and max_mode of an individual's configuration
- * file). Every individual has them (GGenome::settings()). They live in the problem policy that an
- * individual shares with its clones, so a change made through one individual reaches all of them;
- * it is made before a run only (GGenome::settings()) and checked when a run starts, or at once by
- * GGenome::checkSettings().
+ * solutions (the keys eval_policy, sigmoid_scale, barrier and max_mode of an individual's
+ * configuration file). Every individual has them (GGenome::settings()). They live in the problem
+ * policy that an individual shares with its clones, so a change made through one individual reaches
+ * all of them; it is made before a run only (GGenome::settings()) and checked when a run starts, or
+ * at once by GGenome::checkSettings().
  */
 struct GGenomeSettings {
     /// What to do with a solution flagged invalid by the constraint
     EvaluationPolicy eval_policy = EvaluationPolicy::SIMPLE;
-    /// The steepness of the sigmoid transform at its centre (> 0)
-    double steepness = 1000.;
+    /// The raw fitness at which the sigmoid transform reaches half of the barrier (> 0)
+    double sigmoid_scale = 1000.;
     /// The extreme (barrier) values of the sigmoid transform (> 0)
     double barrier = 10000.;
     /// The optimization direction (the algorithms always see a minimization problem)
     MaxMode max_mode = MaxMode::MINIMIZE;
-    /// How the validity levels of several violated constraints (GGenome::addConstraint()) combine
+    /// How the invalidities of several violated constraints (GGenome::addConstraint()) combine
     ConstraintCombinerPolicy constraint_combiner_policy =
         ConstraintCombinerPolicy::MULTIPLY_INVALID;
 
@@ -93,17 +93,18 @@ struct GGenomeSettings {
                 "solutions\n"
                 "WORST_CASE_FOR_INVALID: Assign the worst possible value to our fitness and "
                 "evaluate only valid solutions\n"
-                "SIGMOID: Assign a multiple of validity_level_ and sigmoid barrier to "
+                "SIGMOID: Assign the invalidity times the sigmoid barrier to "
                 "invalid solutions, apply a sigmoid function to valid evaluations\n"
             ),
             setting(
-                "steepness",
-                &S::steepness,
+                "sigmoid_scale",
+                &S::sigmoid_scale,
                 "When using a sigmoid function to transform the individual's fitness,\n"
-                "this parameter influences the steepness of the function at the center of the "
-                "sigmoid.\n"
+                "this parameter is the raw fitness at which half of the barrier is reached: the\n"
+                "larger it is, the flatter is the curve.\n"
                 "The parameter must have a value > 0."
-            ),
+            )
+                .formerly("steepness"),
             setting(
                 "barrier",
                 &S::barrier,
@@ -121,15 +122,20 @@ struct GGenomeSettings {
             setting(
                 "constraint_combiner_policy",
                 &S::constraint_combiner_policy,
-                "How the validity levels of several violated constraints are combined:\n"
+                "How the invalidities of several violated constraints are combined:\n"
                 "MULTIPLY_INVALID: their product; ADD_INVALID: their sum"
             )
         );
     }
 
-    /** @brief Refuses settings that do not fit: the steepness and the barrier must be > 0 */
+    /** @brief Refuses settings that do not fit: the scale of the sigmoid and its barrier must be > 0 */
     void check() const {
-        Gem::Common::checkThat(steepness > 0., "steepness is ", steepness, "; it must be > 0");
+        Gem::Common::checkThat(
+            sigmoid_scale > 0.,
+            "sigmoid_scale is ",
+            sigmoid_scale,
+            "; it must be > 0"
+        );
         Gem::Common::checkThat(barrier > 0., "barrier is ", barrier, "; it must be > 0");
     }
 
@@ -161,7 +167,7 @@ struct GGenomeSettings {
  * worker receives the current rules with each work item (so no synchronization is needed), and
  * GOptimizationAlgorithmBase::loadCheckpoint() re-shares one policy across the restored population.
  *
- * The per-individual state that genuinely differs (the computed validity level and the stored results)
+ * The per-individual state that genuinely differs (the computed invalidity and the stored results)
  * stays on GGenome. Only the population-uniform rules live here.
  *
  * A constraint reads parameter values via the genome value API (e.g. fpParameterValues) declared on
@@ -257,13 +263,13 @@ public:
 
     /**
      * @brief Applies the rational sigmoid transform to a raw fitness value, using this policy's barrier
-     * and steepness. Used to map a valid solution's raw fitness to its transformed (ranked) value when
+     * and scale. Used to map a valid solution's raw fitness to its transformed (ranked) value when
      * the evaluation policy is SIGMOID.
      * @param raw_value The raw fitness value to transform
      * @return The sigmoid-transformed fitness value
      */
     [[nodiscard]] double sigmoidTransform(double raw_value) const {
-        return Gem::Common::rationalSigmoid(raw_value, settings_.barrier, settings_.steepness);
+        return Gem::Common::rationalSigmoid(raw_value, settings_.barrier, settings_.sigmoid_scale);
     }
 
     /***************************************************************************/
@@ -287,7 +293,7 @@ public:
     }
 
     /**
-     * @brief The validity level of a candidate: its constraints, combined by the setting
+     * @brief The invalidity of a candidate: its constraints, combined by the setting
      * constraint_combiner_policy (combineConstraints()); <= 1 is feasible. Without constraints the
      * level is 0. Defined in the .cpp, where GGenome is a complete type.
      */

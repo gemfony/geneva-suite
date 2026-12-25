@@ -294,7 +294,8 @@ protected:
 
         p->setGenome(genome);
 
-        // The genome's settings just read (eval_policy, steepness, ...) are refused if they do not fit
+        // The genome's settings just read (eval_policy, sigmoid_scale, ...) are refused if they do
+        // not fit
         p->settings().check();
 
         // Optional per-object configuration hook: lets a derived_type individual apply its own non-genome

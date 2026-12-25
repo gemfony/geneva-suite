@@ -30,25 +30,29 @@
 /**
  * @file
  * @brief Tests of GExternalPostOptimizer against small sh scripts as the external program: the
- * individual takes the program's best; a program that fails, is ended or hands back no usable best
- * makes the post-processing fail and leaves the individual as it was; the post-optimizer travels
- * with its individual. The runs of a real Geneva program are the tests of the example
- * external-post-optimization.
+ * individual takes the program's best unless it is worse; a program that fails, is ended or hands back
+ * no usable best makes the post-processing fail and leaves the individual as it was; the
+ * post-optimizer travels with its individual. The runs of a real Geneva program are the tests of the
+ * example external-post-optimization.
  */
 
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GJsonIO.hpp"
+#include "common/GLogger.hpp"
 #include "common/GStopRequest.hpp"
+#include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GScratchDirectory.hpp"
 #include "geneva/genome/GIndividualFile.hpp"
 #include "geneva/oa/GExternalPostOptimizer.hpp"
@@ -97,18 +101,24 @@ GSphere3 evaluatedAt(const std::vector<double> &values) {
 }
 
 /** @brief The fitness of the prepared best, which is not the sphere value of its parameters */
-constexpr double PROGRAM_FITNESS = 42.;
+constexpr double PROGRAM_FITNESS = 2.;
 
 /**
  * @brief Writes a sphere individual at (0.1, 0.2, 0.3) to the file "prepared.json", as a program
- * writes its best, evaluated by the program to PROGRAM_FITNESS
+ * writes its best, evaluated by the program
+ * @param fitness The fitness the program found
+ * @param max_mode The direction of the program's optimization
  * @return The file's absolute path
  */
-Fs::path preparedBest() {
+Fs::path preparedBest(
+    double fitness = PROGRAM_FITNESS,
+    Gem::Geneva::MaxMode max_mode = Gem::Geneva::MaxMode::MINIMIZE
+) {
     const Fs::path file = Fs::absolute("prepared.json");
     GSphere3 best;
+    best.settings().max_mode = max_mode;
     best.setParameterValues<double>(std::vector<double>{0.1, 0.2, 0.3});
-    best.process([](const Genome::GGenome &) { return std::vector<double>{PROGRAM_FITNESS}; });
+    best.process([fitness](const Genome::GGenome &) { return std::vector<double>{fitness}; });
     Genome::writeIndividualFile(file, best);
     return file;
 }
@@ -152,6 +162,57 @@ TEST_CASE(
     CHECK(start->is_due_for_processing());
     CHECK(start->postProcessor() == nullptr);
     CHECK(start->parameterValues<double>() == std::vector<double>{3., 3., 3.});
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "GExternalPostOptimizer takes the program's best only if it is not worse",
+    "[geneva][post-optimizer]"
+) {
+    // A program need not evaluate its start, as a parameter scan does not. Guards against an individual
+    // that is replaced by a worse one, with a log line at the most.
+    using enum Gem::Geneva::MaxMode;
+    constexpr double WORST = std::numeric_limits<double>::max();
+    struct Case {
+        Gem::Geneva::MaxMode max_mode;
+        double own;
+        double of_the_program;
+        bool taken;
+    };
+    auto const c = GENERATE(
+        Case{.max_mode = MINIMIZE, .own = 27., .of_the_program = 26., .taken = true},
+        Case{.max_mode = MINIMIZE, .own = 27., .of_the_program = 27., .taken = true},
+        Case{.max_mode = MINIMIZE, .own = 27., .of_the_program = 28., .taken = false},
+        Case{.max_mode = MAXIMIZE, .own = 27., .of_the_program = 28., .taken = true},
+        Case{.max_mode = MAXIMIZE, .own = 27., .of_the_program = 26., .taken = false},
+        // Without a value: the worst case
+        Case{.max_mode = MINIMIZE, .own = 27., .of_the_program = WORST, .taken = false},
+        Case{.max_mode = MAXIMIZE, .own = 27., .of_the_program = -WORST, .taken = false},
+        Case{.max_mode = MINIMIZE, .own = WORST, .of_the_program = 1e9, .taken = true}
+    );
+    CAPTURE(c.own, c.of_the_program, c.taken);
+    const GScratchDirectory dir("geneva-external-post-optimizer-worse");
+    GExternalPostOptimizer post(
+        scriptSettings("cp " + preparedBest(c.of_the_program, c.max_mode).string() + " \"$4\"\n")
+    );
+    GSphere3 ind;
+    ind.settings().max_mode = c.max_mode;
+    ind.setParameterValues<double>(std::vector<double>{3., 3., 3.});
+    ind.process([&c](const Genome::GGenome &) { return std::vector<double>{c.own}; });
+
+    auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    CHECK(post(ind));
+    GEM_LOGGER.resetLogTargets();
+    CHECK(ind.is_processed());
+    CHECK(ind.rawFitness(0) == (c.taken ? c.of_the_program : c.own));
+    CHECK(
+        ind.parameterValues<double>() ==
+        (c.taken ? std::vector<double>{0.1, 0.2, 0.3} : std::vector<double>{3., 3., 3.})
+    );
+    CHECK(log->messagesWith({"the individual stays as it is"}).size() == (c.taken ? 0 : 1));
+    CHECK(noRunLeft(post.settings()));
 }
 
 /******************************************************************************/

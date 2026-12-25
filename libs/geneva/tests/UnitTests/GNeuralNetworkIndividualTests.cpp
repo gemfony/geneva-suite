@@ -45,6 +45,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <ranges>
 #include <set>
@@ -243,6 +244,39 @@ TEST_CASE("The header of the trained network compiles as C++17", "[individuals][
     const std::string command = std::string("\"") + GENEVA_TEST_CXX_COMPILER +
                                 "\" -std=c++17 -fsyntax-only -Werror -x c++ \"" + header.string() +
                                 "\" > \"" + log.string() + "\" 2>&1";
+    // NOLINTNEXTLINE(bugprone-command-processor,concurrency-mt-unsafe): the build's own compiler, called while no other thread of the test runs
+    const int status = std::system(command.c_str());
+    INFO(Gem::Common::loadTextDataFromFile(log));
+    CHECK(status == 0);
+    std::filesystem::remove_all(dir);
+}
+
+/******************************************************************************/
+// A program may include the header in more than one of its source files. Guards against functions
+// that each of them defines, which the linker refuses.
+TEST_CASE("Two source files may include the header of the trained network", "[individuals][nn]") {
+    GNeuralNetworkIndividual ind = makeIndividual();
+    const std::filesystem::path dir =
+        Gem::Common::Testing::scratchDirectory("geneva-nn-header-twice");
+    const std::filesystem::path log = dir / "link.log";
+    ind.writeTrainedNetwork((dir / "trainedNetwork.hpp").string());
+    std::ofstream(dir / "one.cpp") << "#include \"trainedNetwork.hpp\"\n"
+                                   << "bool one(std::vector<double> const &in) {\n"
+                                   << "    std::vector<double> out;\n"
+                                   << "    return Gem::NeuralNetwork::network(in, out);\n"
+                                   << "}\n";
+    std::ofstream(dir / "main.cpp")
+        << "#include \"trainedNetwork.hpp\"\n"
+        << "bool one(std::vector<double> const &in);\n"
+        << "int main() {\n"
+        << "    std::vector<double> out;\n"
+        << "    return one({}) || Gem::NeuralNetwork::network({}, out);\n"
+        << "}\n";
+
+    const std::string command = std::string("\"") + GENEVA_TEST_CXX_COMPILER + "\" -std=c++17 \"" +
+                                (dir / "one.cpp").string() + "\" \"" + (dir / "main.cpp").string() +
+                                "\" -o \"" + (dir / "program").string() + "\" > \"" + log.string() +
+                                "\" 2>&1";
     // NOLINTNEXTLINE(bugprone-command-processor,concurrency-mt-unsafe): the build's own compiler, called while no other thread of the test runs
     const int status = std::system(command.c_str());
     INFO(Gem::Common::loadTextDataFromFile(log));

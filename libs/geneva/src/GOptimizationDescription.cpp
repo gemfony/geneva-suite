@@ -277,10 +277,13 @@ void GOptimizationDescription::addConfiguration(Gem::Common::GParserBuilder &gpb
         "record_best_fitness",
         false,
         [this](bool record) { record_best_fitness_ = record; }
-    ) << "Whether the run records the best fitness of every iteration in the stream best_fitness"
+    ) << "Whether the run records its best fitness in every reported iteration and in the last one,"
       << '\n'
-      << "(records/best_fitness.csv, the monitor GFitnessMonitor), as the meta-optimizer's" << '\n'
-      << "process mode reads it";
+      << "in the stream " << RUN_BEST_FITNESS_STREAM << " (records/" << RUN_BEST_FITNESS_STREAM
+      << ".csv, the monitor" << '\n'
+      << "GFitnessMonitor), as the meta-optimizer's process mode reads it. A program may register"
+      << '\n'
+      << "a GFitnessMonitor of its own beside it";
     gpb.registerFileParameter<bool>(
         "gpu_random_numbers",
         false,
@@ -383,8 +386,10 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
         "A file (including its path) holding a checkpoint for the first optimization algorithm. "
         "The run continues from the state it holds, with the settings of this job: halt criteria, "
         "checkpoint settings, threads and report interval come from this job's configuration, and "
-        "only the optimization monitors registered by this job observe the run. Overrides the "
-        "checkpoint config-file setting"
+        "only the optimization monitors registered by this job observe the run. Its individuals "
+        "must "
+        "be of the class and layout (parameters, groups, bounds) of the program's individuals. "
+        "Overrides the checkpoint config-file setting"
     );
     gpb.registerCLParameter(
         "start_individual",
@@ -400,7 +405,8 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
         best_individual_,
         "A file the best individual of the run is written to at its end (replaced as a whole). A "
         "file of that name is removed when the run starts, so a run without a result leaves "
-        "none. --start_individual reads it"
+        "none. --start_individual reads it and may name the same file, to improve it run by run: "
+        "the file then stays until the best of the run replaces it"
     );
     // The configuration file has been read: its value is the default of the option
     gpb.registerCLParameter<bool>(

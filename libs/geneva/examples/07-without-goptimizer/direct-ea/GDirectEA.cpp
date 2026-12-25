@@ -93,7 +93,7 @@ struct ProgramOptions {
     std::uint32_t max_iterations = 200;
     std::uint32_t report_iteration = 1;
     long max_minutes = 10;
-    OA::DuplicationScheme r_scheme = OA::DuplicationScheme::BY_FITNESS;
+    OA::ParentChoice parent_choice = OA::ParentChoice::BY_RANK;
     OA::SortingMode smode = OA::SortingMode::MU_COMMA_NU_SINGLE;
 
     /** @brief The options, on the command line and in its help text @return The description */
@@ -153,9 +153,9 @@ struct ProgramOptions {
                 "The maximum number of minutes the optimization of the population should run"
             ),
             setting(
-                "r_scheme",
-                &ProgramOptions::r_scheme,
-                "The recombination scheme of the evolutionary algorithm"
+                "parent_choice",
+                &ProgramOptions::parent_choice,
+                "How the evolutionary algorithm chooses the parent of a copied child"
             ),
             setting(
                 "smode",
@@ -272,7 +272,7 @@ int main(int argc, char **argv) {
     pop.settings().max_duration =
         Gem::Common::GHmsDuration{std::chrono::minutes(options.max_minutes)};
     pop.settings().report_interval = options.report_iteration;
-    pop.settings().recombination_method = options.r_scheme;
+    pop.settings().parent_choice = options.parent_choice;
     pop.settings().sorting_mode = options.smode;
 
     // Add individuals to the population.
@@ -289,7 +289,7 @@ int main(int argc, char **argv) {
             {.sigma = 0.025,
              .min_sigma = 0.001,
              .max_sigma = 1.,
-             .adapt_adaption_probability = 0.1,
+             .adaption_probability_rate = 0.1,
              .min_adaption_probability = 0.05}
         );
     }

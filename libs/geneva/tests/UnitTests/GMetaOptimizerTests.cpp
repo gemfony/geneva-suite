@@ -129,7 +129,7 @@ Fs::path inProcessConfig(
     );
     writeFile(
         dir / "GMetaOptimizerIndividual.json",
-        R"({ "n_runs_per_optimization": { "value": 1 }, "fitness_target": { "value": -1.0 },
+        R"({ "n_runs_per_candidate": { "value": 1 }, "fitness_target": { "value": -1.0 },
              "meta_optimization_target": { "value": "MIN_SOLVER_CALLS" },
              "tuning_file": { "value": ")" +
             (dir / "GMetaOptimizerTuning.json").string() + R"(" },
@@ -439,7 +439,7 @@ std::unique_ptr<Individuals::GMetaOptimizerIndividualT<GScripted>> scripted(
     auto const set = [&doc](std::string_view key, boost::json::value const &value) {
         doc.as_object()[key] = boost::json::object{{"value", value}};
     };
-    set("n_runs_per_optimization", runs.size());
+    set("n_runs_per_candidate", runs.size());
     set("fitness_target", maximize ? -1. : 1.);
     set("meta_optimization_target", boost::json::value(target));
     Gem::Common::writeJsonFile(config, doc);
@@ -515,7 +515,7 @@ TEST_CASE(
     "[geneva][meta][settings]"
 ) {
     Individuals::GMetaOptimizerSettings values;
-    values.n_runs_per_optimization = 3;
+    values.n_runs_per_candidate = 3;
     values.fitness_target = -1.5;
     values.mo_target = Individuals::MetaOptimizationTarget::MIN_SOLVER_CALLS;
     values.sub_ea_config = "./elsewhere/GSubEA.json";
@@ -533,7 +533,7 @@ TEST_CASE(
 
     SECTION("through the factory, which reads the individual's file") {
         auto umbrella = inProcessUmbrella(dir.path(), "{}");
-        CHECK(umbrella->metaSettings().n_runs_per_optimization == 1);
+        CHECK(umbrella->metaSettings().n_runs_per_candidate == 1);
         CHECK(umbrella->metaSettings().fitness_target == -1.);
         CHECK(
             umbrella->metaSettings().mo_target ==
@@ -565,7 +565,7 @@ TEST_CASE(
 ) {
     meta_type meta;
     Individuals::GMetaOptimizerSettings bad;
-    bad.n_runs_per_optimization = 0;
+    bad.n_runs_per_candidate = 0;
     CHECK_THROWS_WITH(bad.check(), ContainsSubstring("sub-optimizations is 0"));
     CHECK_THROWS_WITH(meta.setMetaSettings(bad), ContainsSubstring("sub-optimizations is 0"));
     CHECK(meta.metaSettings() == Individuals::GMetaOptimizerSettings{}); // nothing taken over
@@ -582,10 +582,16 @@ TEST_CASE(
     Gem::Common::GRunDirectory const dir(Fs::temp_directory_path(), "geneva-meta-bad-settings");
     writeFile(
         dir.path() / "GMetaOptimizerIndividual.json",
-        R"({ "n_runs_per_optimization": { "value": 0 } })"
+        R"({ "n_runs_per_candidate": { "value": 0 } })"
     );
     meta_factory_type factory(dir.path() / "GMetaOptimizerIndividual.json");
     CHECK_THROWS_WITH(factory.get_as<meta_type>(), ContainsSubstring("sub-optimizations is 0"));
+    // The key of an earlier version is refused with its name now
+    writeFile(dir.path() / "former.json", R"({ "n_runs_per_optimization": { "value": 1 } })");
+    CHECK_THROWS_WITH(
+        Gem::Common::readSettings<Individuals::GMetaOptimizerSettings>(dir.path() / "former.json"),
+        ContainsSubstring("is called \"n_runs_per_candidate\" now")
+    );
 
     // A target changed through metaSettings() alone is refused when the individual is evaluated,
     // and so is a value that does not fit
@@ -594,7 +600,7 @@ TEST_CASE(
         Individuals::MetaOptimizationTarget::MC_MIN_SOLVER_BEST_FITNESS;
     CHECK_THROWS_WITH(umbrella->process(), ContainsSubstring("setMetaSettings()"));
     auto second = inProcessUmbrella(dir.path(), "{}");
-    second->metaSettings().n_runs_per_optimization = 0;
+    second->metaSettings().n_runs_per_candidate = 0;
     CHECK_THROWS_WITH(second->process(), ContainsSubstring("sub-optimizations is 0"));
 }
 
@@ -659,7 +665,7 @@ constexpr std::string_view BUDGET_AS_FITNESS =
 li=$(tr -d ' \n' < config/T.json | sed -n 's/.*"log_images":{"value":\([a-z]*\)}.*/\1/p')
 echo "start $b log_images=$li" >> ../../runs.log
 mkdir -p records
-printf 'rank,global_best\n0,%s\n' "$b" > records/best_fitness.csv
+printf 'rank,global_best\n0,%s\n' "$b" > records/run_best_fitness.csv
 sleep 0.05
 echo end >> ../../runs.log
 )";
@@ -671,7 +677,7 @@ echo end >> ../../runs.log
 constexpr std::string_view KNOB_AS_FITNESS =
     R"(k=$(tr -d ' \n' < config/T.json | sed -n 's/.*"knob":{"value":\([-+.0-9eE]*\)}.*/\1/p')
 mkdir -p records
-printf 'rank,global_best\n0,%s\n' "$k" > records/best_fitness.csv
+printf 'rank,global_best\n0,%s\n' "$k" > records/run_best_fitness.csv
 )";
 
 /** @brief The knob of programFactory() unless a test names another: a double in [0, 1) */
@@ -984,16 +990,18 @@ TEST_CASE(
 ) {
     const auto none = [](Fs::path const &, boost::json::object &) {};
     CHECK_THAT(
-        tuningRefusal("runs", none, R"(, "n_runs_per_optimization": { "value": 0 })"),
-        ContainsSubstring("n_runs_per_optimization must be at least 1")
+        tuningRefusal("runs", none, R"(, "n_runs_per_candidate": { "value": 0 })"),
+        ContainsSubstring("n_runs_per_candidate must be at least 1")
     );
     CHECK_THAT(
         tuningRefusal("concurrent", none, R"(, "max_concurrent_runs": { "value": 0 })"),
         ContainsSubstring("max_concurrent_runs must be at least 1")
     );
     CHECK_THAT(
-        tuningRefusal("time", none, R"(, "sub_run_start_time": { "value": -1 })"),
-        ContainsSubstring("sub_run_start_time and sub_run_time_per_iteration must not be negative")
+        tuningRefusal("time", none, R"(, "sub_run_startup_allowance": { "value": -1 })"),
+        ContainsSubstring(
+            "sub_run_startup_allowance and sub_run_time_per_iteration must not be negative"
+        )
     );
 }
 
@@ -1214,7 +1222,7 @@ TEST_CASE(
         "exec sleep 30\n",
         LINEAR_KNOB,
         1,
-        R"(, "sub_run_start_time": { "value": 0.5 }, "sub_run_time_per_iteration": { "value": 0.25 })"
+        R"(, "sub_run_startup_allowance": { "value": 0.5 }, "sub_run_time_per_iteration": { "value": 0.25 })"
     );
     auto umbrella = factory->get_as<Individuals::GMetaOptimizerProgramIndividual>();
 
@@ -1236,7 +1244,7 @@ namespace {
 
 /**
  * @brief The fitness a process umbrella reads from a run that records @p csv
- * @param csv The content of records/best_fitness.csv
+ * @param csv The content of records/run_best_fitness.csv
  * @return The fitness
  * @throws GException if the umbrella refuses the file
  */
@@ -1246,7 +1254,7 @@ double fitnessRecordedAs(std::string const &csv) {
     auto factory = programFactory(
         dir.path(),
         "mkdir -p records\ncp " + (dir.path() / "recorded.csv").string() +
-            " records/best_fitness.csv\n"
+            " records/run_best_fitness.csv\n"
     );
     auto const umbrella = factory->get_as<Individuals::GMetaOptimizerProgramIndividual>();
     umbrella->process();
@@ -1269,7 +1277,7 @@ TEST_CASE(
         CHECK(fitnessRecordedAs("rank,global_best\n0,2.5\n0,1") == 2.5);
         CHECK_THROWS_WITH(
             fitnessRecordedAs("rank,global_best\n0,1"),
-            ContainsSubstring("best_fitness.csv") && ContainsSubstring("holds no row of rank 0")
+            ContainsSubstring("run_best_fitness.csv") && ContainsSubstring("holds no row of rank 0")
         );
     }
     SECTION("a comma inside a quoted text does not separate fields") {
@@ -1278,7 +1286,7 @@ TEST_CASE(
     SECTION("a field that is no number is refused with the file and the field") {
         CHECK_THROWS_WITH(
             fitnessRecordedAs("rank,global_best\n0,2.5x\n"),
-            ContainsSubstring("best_fitness.csv") && ContainsSubstring("\"2.5x\"")
+            ContainsSubstring("run_best_fitness.csv") && ContainsSubstring("\"2.5x\"")
         );
     }
     SECTION("a file without the two columns is refused") {

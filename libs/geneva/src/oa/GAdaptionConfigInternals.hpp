@@ -425,6 +425,26 @@ inline void suppressPerGroupSigmaSelfAdaption(GAdaptionConfig &cfg) {
 
 /******************************************************************************/
 /**
+ * @brief Seeds the adaption state of the int32 and bool groups alone (see seedAdaptionState()): they
+ * adapt themselves under every step control, also where one global step width steers the
+ * floating-point groups.
+ *
+ * @param scratch The auxiliary store of the individual
+ * @param cfg The configuration
+ */
+inline void
+seedDiscreteAdaptionState(Genome::GAuxiliaryStore &scratch, const GAdaptionConfig &cfg) {
+    using namespace Gem::Geneva::Genome;
+    const auto gauss = [](const auto &g) { return g.has_gauss; };
+    const auto flip = [](const auto &g) { return g.has_flip; };
+    // An int32 group adapts with a double sigma: GaussState<adaption_fp_t<int32>> is GaussState<double>
+    Detail::seedBlock<GaussState<double>>(scratch, cfg.int32Groups(), AUX_KEY_GAUSS_INT, gauss);
+    Detail::seedBlock<FlipState>(scratch, cfg.int32Groups(), AUX_KEY_FLIP_INT, flip);
+    Detail::seedBlock<FlipState>(scratch, cfg.boolGroups(), AUX_KEY_FLIP_BOOL, flip);
+}
+
+/******************************************************************************/
+/**
  * @brief Seeds the per-group adaption state of an individual from a configuration: one state block
  * per adaptor kind and channel that a group uses, in the individual's scratch (an OA-owned
  * auxiliary store), each record set to the start values of its group's adaptor. The same start
@@ -437,11 +457,8 @@ inline void seedAdaptionState(Genome::GAuxiliaryStore &scratch, const GAdaptionC
     using namespace Gem::Geneva::Genome;
     const auto gauss = [](const auto &g) { return g.has_gauss; };
     const auto bigauss = [](const auto &g) { return g.has_bigauss; };
-    const auto flip = [](const auto &g) { return g.has_flip; };
     Detail::seedBlock<GaussState<double>>(scratch, cfg.doubleGroups(), AUX_KEY_GAUSS_DOUBLE, gauss);
     Detail::seedBlock<GaussState<float>>(scratch, cfg.floatGroups(), AUX_KEY_GAUSS_FLOAT, gauss);
-    // An int32 group adapts with a double sigma: GaussState<adaption_fp_t<int32>> is GaussState<double>
-    Detail::seedBlock<GaussState<double>>(scratch, cfg.int32Groups(), AUX_KEY_GAUSS_INT, gauss);
     Detail::seedBlock<BiGaussState<double>>(
         scratch,
         cfg.doubleGroups(),
@@ -454,8 +471,7 @@ inline void seedAdaptionState(Genome::GAuxiliaryStore &scratch, const GAdaptionC
         AUX_KEY_BI_GAUSS_FLOAT,
         bigauss
     );
-    Detail::seedBlock<FlipState>(scratch, cfg.int32Groups(), AUX_KEY_FLIP_INT, flip);
-    Detail::seedBlock<FlipState>(scratch, cfg.boolGroups(), AUX_KEY_FLIP_BOOL, flip);
+    seedDiscreteAdaptionState(scratch, cfg);
 }
 
 /******************************************************************************/

@@ -27,7 +27,7 @@ minimum. Run the minimizer again from that point and estimate there.
 
 Its settings are in ./config/GErrorEstimation.json: mode (DIAGONAL, FULL, MINOS),
 error_definition (1 for a chi^2 as here, 0.5 for a negative log-likelihood),
-finite_step, max_full_dimension and result_file (null: no file).
+first_step, max_full_dimension and result_file (null: no file).
 
 Run it with
 

@@ -106,7 +106,7 @@ mqttTestOptions(std::chrono::seconds keep_alive = std::chrono::seconds(15)) {
         .name = "MQTT test",
         .host = "127.0.0.1",
         .port = mqttBrokerPort(),
-        .topic = "courtier-test-" + std::to_string(salt),
+        .topic_prefix = "courtier-test-" + std::to_string(salt),
         .keep_alive = keep_alive
     };
 }

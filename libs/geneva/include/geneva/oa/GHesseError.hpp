@@ -273,14 +273,15 @@ struct GHesseErrorResult {
      */
     std::vector<bool> at_bound;
     /**
-     * @brief MINOS asymmetric errors. Only meaningful when minos_valid is true: minos_low[j] /
-     * minos_high[j] are then the POSITIVE distances from x_min[j] to where the profiled objective rises
-     * by UP on the low / high side (both approach the symmetric parameter_errors[j] for a parabolic,
-     * uncorrelated minimum). When minos_valid is false these are not a reliable confidence interval and
-     * should be ignored (an entry is left 0 for any side/parameter that could not be bracketed).
+     * @brief MINOS asymmetric errors. Only meaningful when minos_valid is true: minos_error_low[j]
+     * / minos_error_high[j] are then the POSITIVE distances from x_min[j] to where the profiled
+     * objective rises by UP on the low / high side (both approach the symmetric parameter_errors[j]
+     * for a parabolic, uncorrelated minimum). When minos_valid is false these are not a reliable
+     * confidence interval and should be ignored (an entry is left 0 for any side/parameter that
+     * could not be bracketed).
      */
-    std::vector<double> minos_low;
-    std::vector<double> minos_high;
+    std::vector<double> minos_error_low;
+    std::vector<double> minos_error_high;
     /** @brief Per parameter: how the low side of its MINOS interval ended */
     std::vector<MinosStatus> minos_low_status;
     /** @brief Per parameter: how the high side of its MINOS interval ended */
@@ -346,8 +347,8 @@ void gem_archive_serialize(archive_type &ar, GHesseErrorResult &r) {
     ar &Gem::Weft::makeNvp("covariance", r.covariance);
     ar &Gem::Weft::makeNvp("covariance_valid", r.covariance_valid);
     ar &Gem::Weft::makeNvp("condition_number", r.condition_number);
-    ar &Gem::Weft::makeNvp("minos_low", r.minos_low);
-    ar &Gem::Weft::makeNvp("minos_high", r.minos_high);
+    ar &Gem::Weft::makeNvp("minos_error_low", r.minos_error_low);
+    ar &Gem::Weft::makeNvp("minos_error_high", r.minos_error_high);
     ar &Gem::Weft::makeNvp("minos_valid", r.minos_valid);
     ar &Gem::Weft::makeNvp("n_evaluations", r.n_evaluations);
     ar &Gem::Weft::makeNvp("minimum_not_reached", r.minimum_not_reached);

@@ -65,8 +65,8 @@ const double SPSO_C = 0.5 + std::numbers::ln2; ///< acceleration c = 1/2 + ln 2
 
 /******************************************************************************/
 /**
- * Refuses settings that do not fit: the base's, a swarm of fewer than two particles and no
- * informants.
+ * Refuses settings that do not fit: the base's, a swarm of fewer than two particles and
+ * particles that inform none.
  */
 void GStandardPSO2011Settings::check() const {
     GOptimizationAlgorithmSettings::check();
@@ -76,12 +76,7 @@ void GStandardPSO2011Settings::check() const {
         swarm_size,
         "; it must be at least 2"
     );
-    Gem::Common::checkThat(
-        n_informants > 0,
-        "n_informants is ",
-        n_informants,
-        "; it must be at least 1"
-    );
+    Gem::Common::checkThat(n_informed > 0, "n_informed is ", n_informed, "; it must be at least 1");
     submission.checkWaitsForAll("PSO 2011");
 }
 
@@ -278,7 +273,7 @@ void GStandardPSO2011::buildTopology() {
 
     for(std::size_t i = 0; i < settings_.swarm_size; ++i) {
         informs_[i][i] = true; // a particle always informs itself
-        for(std::size_t k = 0; k < settings_.n_informants; ++k) {
+        for(std::size_t k = 0; k < settings_.n_informed; ++k) {
             // Draw a target uniformly at random in [0, settings_.swarm_size) (with replacement).
             const double u = uniform_real_distribution_(
                 gr_,
@@ -480,13 +475,14 @@ Fitness GStandardPSO2011::cycleLogic_() {
 
 /******************************************************************************/
 /**
- * Changes this algorithm for the standard tests: the base's change and its number of informants.
+ * Changes this algorithm for the standard tests: the base's change and the number of particles each
+ * one informs.
  *
  * @return Whether the algorithm was changed (always true)
  */
 bool GStandardPSO2011::modifyForTest() {
     GOptimizationAlgorithmBase::modifyForTest();
-    settings_.n_informants = settings_.n_informants + 1;
+    settings_.n_informed = settings_.n_informed + 1;
     return true;
 }
 

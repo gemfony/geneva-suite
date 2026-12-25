@@ -95,8 +95,8 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
     /// The acceptance parameter q_a (1: Metropolis acceptance; -5: GenSA's default)
     double qa = -5.0;
     double t0 = 0.; ///< The initial visiting temperature (0: derived from the ranges)
-    /// The per-chain stall steps before a cooling-clock restart (0: none)
-    std::uint32_t reannealing_steps = 0;
+    /// The steps of a chain without improvement after which its cooling clock restarts (0: never)
+    std::uint32_t reannealing_threshold = 0;
     /// Divides the step counter of the schedule (1: strict Tsallis; larger cools slower; >= 1)
     double cooling_timescale = 3.;
     /// How the visiting temperature falls
@@ -139,10 +139,12 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
                     "(0 => derive from the parameter ranges)"
                 ),
                 setting(
-                    "reannealing_steps",
-                    &S::reannealing_steps,
-                    "Per-chain stall steps before a cooling-clock restart (0 = disabled)"
-                ),
+                    "reannealing_threshold",
+                    &S::reannealing_threshold,
+                    "0: never. The number of steps of a chain without improvement after which\n"
+                    "its cooling clock starts again"
+                )
+                    .formerly("reannealing_steps"),
                 setting(
                     "cooling_timescale",
                     &S::cooling_timescale,
@@ -328,7 +330,7 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
  *
  * \par Reannealing
  * If a chain fails to improve its own best energy for a configurable number of
- * steps (\c reannealing_steps, 0 = disabled), that chain's cooling clock is
+ * steps (\c reannealing_threshold, 0 = disabled), that chain's cooling clock is
  * reset toward \f$T_{q_v}(1)\f$ (its step index \f$t\f$ is sent back to 1),
  * re-enabling large exploratory jumps -- a per-chain restart of the schedule.
  *

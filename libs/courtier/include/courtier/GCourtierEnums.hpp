@@ -161,7 +161,7 @@ constexpr auto gem_enum_names(ProcessRole) {
  * Defaults of the socket consumers and their clients.
  */
 inline constexpr unsigned short CONSUMER_DEFAULT_PORT = 10000;
-inline constexpr std::uint16_t CONSUMER_LISTENER_THREADS = 4;
+inline constexpr std::uint16_t CONSUMER_SERVER_THREADS = 4;
 const Gem::Common::SerializationMode CONSUMER_SERIALIZATION_MODE =
     Gem::Common::SerializationMode::BINARY;
 /**

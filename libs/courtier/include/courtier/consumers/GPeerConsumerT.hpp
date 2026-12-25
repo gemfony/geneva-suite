@@ -158,6 +158,8 @@ public:
         }
         // No time limit is below twice the keep-alive: a lost client is found by its connection
         this->setKeepAlive(keep_alive_);
+        // The transport's clients come once: when the last of them has ended, no batch may wait
+        this->setClientLimit(listener_->maxClients());
     }
 
     /** @brief The destructor stops the server if that has not been done already. */
@@ -198,6 +200,11 @@ public:
      */
     [[nodiscard]] std::optional<std::size_t> connectedClients() const override {
         return n_connected_.load();
+    }
+
+    /** @brief How many clients the transport can have (GListenerI::maxClients()) @return It */
+    [[nodiscard]] std::optional<std::size_t> maxClients() const override {
+        return listener_->maxClients();
     }
 
     /**
@@ -414,11 +421,14 @@ private:
                     [this, lease](Gem::Courtier::GCommandContainerT<processable_type> &&frame) {
                         // Only a result of this server's item ends the lease's hold: a foreign
                         // one whose id happens to match an item held here is dropped by
-                        // checkin() and must not free that item from the lease.
+                        // checkin() and must not free that item from the lease. The lease
+                        // knows which hand-out it held; not of a result sent once more on a new
+                        // connection, whose session has never held it.
+                        std::optional<std::uint64_t> checkout;
                         if(GNetworkedConsumerT<processable_type>::handedOutHere(frame)) {
-                            static_cast<void>(lease->remove(frame.outcome().correlation_id));
+                            checkout = lease->remove(frame.outcome().correlation_id);
                         }
-                        this->checkin(std::move(frame));
+                        this->checkin(std::move(frame), checkout);
                     },
                 .fail_payload_item =
                     [this, lease](Gem::Courtier::CORRELATION_ID_TYPE id, const std::string &what) {
@@ -440,6 +450,7 @@ private:
                             if(*spoke) {
                                 n_connected_.fetch_sub(1);
                             }
+                            this->noteClientEnded();
                         }
                     },
                 .client_spoke =

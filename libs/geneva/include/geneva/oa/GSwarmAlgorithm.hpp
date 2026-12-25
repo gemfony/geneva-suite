@@ -62,8 +62,8 @@ struct GSwarmAlgorithmSettings : GOptimizationAlgorithmSettings {
     double c_neighborhood = 1.49; ///< The factor of the neighborhood best distances
     double c_global = 1.;         ///< The factor of the global best distances
     double c_velocity = 0.72;     ///< The factor of the velocities
-    /// The fraction of a value range used for the initialization of the velocity, in ]0, 1]
-    double velocity_range_percentage = 0.15;
+    /// The largest component of a velocity, a fraction of the value range, in ]0, 1]
+    double velocity_range_fraction = 0.15;
     UpdateRule update_rule = DEFAULT_UPDATE_RULE; ///< How the parameters are updated
     /// Whether neighborhoods are filled up randomly (true) or with equal values (false)
     bool random_fill_up = true;
@@ -121,10 +121,12 @@ struct GSwarmAlgorithmSettings : GOptimizationAlgorithmSettings {
                     "A constant to be multiplied with the old velocity vector"
                 ),
                 setting(
-                    "velocity_range_percentage",
-                    &S::velocity_range_percentage,
-                    "Sets the velocity-range percentage"
-                ),
+                    "velocity_range_fraction",
+                    &S::velocity_range_fraction,
+                    "The largest component of a particle's velocity, as a fraction of the\n"
+                    "parameter's value range, in ]0, 1] (0.15: 15 %)"
+                )
+                    .formerly("velocity_range_percentage"),
                 setting(
                     "update_rule",
                     &S::update_rule,
@@ -193,10 +195,11 @@ struct GSwarmAlgorithmSettings : GOptimizationAlgorithmSettings {
  *
  * @par Velocity clamping
  * After the update each velocity component is clamped (pruneVelocity()) so that it stays within a
- * per-dimension cap proportional to that parameter's value range (a configurable percentage,
- * settings_.velocity_range_percentage); if any component overflows, the whole velocity vector is scaled down by
- * the largest overflow ratio, preserving its direction. A frozen (equal-bound) parameter has a zero
- * range and hence a zero velocity cap, which is handled without dividing by the zero range.
+ * per-dimension cap proportional to that parameter's value range (a configurable fraction,
+ * settings_.velocity_range_fraction); if any component overflows, the whole velocity vector is
+ * scaled down by the largest overflow ratio, preserving its direction. A frozen (equal-bound)
+ * parameter has a zero range and hence a zero velocity cap, which is handled without dividing by
+ * the zero range.
  *
  * @par Repulsion (stall escape)
  * With a non-zero repulsion threshold (the setting repulsion_threshold) the swarm flips the move to

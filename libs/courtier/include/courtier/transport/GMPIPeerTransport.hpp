@@ -341,6 +341,8 @@ public:
     void endWork() override;
     /** @brief A constant bound: an end finishes as soon as its close has been handed to the poll */
     [[nodiscard]] std::chrono::milliseconds stopGrace() const override;
+    /** @brief One for every client rank: each connects once, and no rank joins an MPI job */
+    [[nodiscard]] std::optional<std::size_t> maxClients() const override;
     /** @brief The keep-alive interval of the poll (GMPIPollTiming::keepAlive; 0: none) */
     [[nodiscard]] std::chrono::milliseconds keepAlive() const override;
     /**

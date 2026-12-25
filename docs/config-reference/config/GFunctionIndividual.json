@@ -71,7 +71,7 @@
             "Specifies which strategy should be used to calculate the evaluation:",
             "SIMPLE: Always call the evaluation function, even for invalid solutions",
             "WORST_CASE_FOR_INVALID: Assign the worst possible value to our fitness and evaluate only valid solutions",
-            "SIGMOID: Assign a multiple of validity_level_ and sigmoid barrier to invalid solutions, apply a sigmoid function to valid evaluations"
+            "SIGMOID: Assign the invalidity times the sigmoid barrier to invalid solutions, apply a sigmoid function to valid evaluations"
         ],
         "names": [
             "SIMPLE",
@@ -81,10 +81,11 @@
         "default": "SIMPLE",
         "value": "SIMPLE"
     },
-    "steepness": {
+    "sigmoid_scale": {
         "comment": [
             "When using a sigmoid function to transform the individual's fitness,",
-            "this parameter influences the steepness of the function at the center of the sigmoid.",
+            "this parameter is the raw fitness at which half of the barrier is reached: the",
+            "larger it is, the flatter is the curve.",
             "The parameter must have a value > 0."
         ],
         "default": 1E3,
@@ -113,7 +114,7 @@
     },
     "constraint_combiner_policy": {
         "comment": [
-            "How the validity levels of several violated constraints are combined:",
+            "How the invalidities of several violated constraints are combined:",
             "MULTIPLY_INVALID: their product; ADD_INVALID: their sum"
         ],
         "names": [

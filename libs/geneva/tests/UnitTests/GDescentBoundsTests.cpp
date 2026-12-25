@@ -132,13 +132,13 @@ private:
 
 /** One way to descend */
 struct Descent {
-    OA::GradientMethod method;
+    OA::DirectionRule method;
     bool central;
 };
 
 /** @brief Every way to descend that the cases run @return A generator of them */
 auto everyDescent() {
-    using gm = OA::GradientMethod;
+    using gm = OA::DirectionRule;
     return GENERATE(
         Descent{gm::STEEPEST_DESCENT, false},
         Descent{gm::STEEPEST_DESCENT, true},
@@ -159,7 +159,7 @@ point_type run(Problem const &p, Descent const &descent, std::uint32_t iteration
     problem = p;
     evaluated.clear();
     OA::GConjugateGradientDescent cgd;
-    cgd.settings().gradient_method = descent.method;
+    cgd.settings().direction_rule = descent.method;
     cgd.settings().central_differences = descent.central;
     cgd.settings().max_iterations = iterations;
     cgd.settings().report_interval = 0;
@@ -318,7 +318,7 @@ TEST_CASE("a descent begins anew when a parameter reaches its bound", "[oa][cgd]
         double const ratio = (4. * (point[1] - 2.)) / (6. * (point[2] + 1.));
         CHECK(std::abs(dx - (ratio * dy)) < 6e-5);
     }
-    double const first = 20. * OA::GConjugateGradientDescentSettings{}.step_size / 1000.;
+    double const first = 20. * OA::GConjugateGradientDescentSettings{}.first_step / 1000.;
     CHECK(std::abs(longest - (4. * first)) < 0.05 * first); // the first trial is a longer one
 }
 
@@ -453,7 +453,7 @@ TEST_CASE("CGD stops at an invalid region without an exception", "[oa][cgd][boun
 
 TEST_CASE("CGD probes on the valid side of an invalid region", "[oa][cgd][bounds]") {
     // With central differences only; the one probe of a forward difference lies in the invalid region
-    using gm = OA::GradientMethod;
+    using gm = OA::DirectionRule;
     for(auto const method : {gm::STEEPEST_DESCENT, gm::CONJUGATE_PR_PLUS, gm::LBFGS}) {
         CAPTURE(static_cast<int>(method));
         auto const end =

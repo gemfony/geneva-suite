@@ -44,9 +44,12 @@
 #include <atomic>
 #include <chrono>
 #include <cstddef>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <future>
+#include <iostream>
 #include <map>
 #include <memory>
 #include <set>
@@ -907,6 +910,124 @@ TEST_CASE(
 // The CUDA backend refuses, before the launch, more threads per item than a block of the kernel
 // holds on the device, and more shared memory per block than a launch gets (48 KB); the limits
 // themselves are accepted. The decision needs no device.
+namespace {
+
+/** @brief A post-processor that submits a batch of its own to a consumer, for a refinement, say */
+class GSubmittingPostProcessor final
+  : public Gem::Common::GSerializableFunctionObjectT<GFaultyContainer> {
+public:
+    GSubmittingPostProcessor() = default;
+    /// The consumer it submits to; outlives the batch
+    static inline Gem::Courtier::GBaseConsumerT<GFaultyContainer> *consumer = nullptr;
+
+protected:
+    bool process_(GFaultyContainer & /*p*/) override {
+        auto inner = makeBatch(2, 100);
+        consumer->processBatch(
+            std::span<item_ptr>(inner.data(), inner.size()),
+            Gem::Courtier::waitForAll()
+        );
+        return true;
+    }
+
+private:
+    [[nodiscard]] Gem::Common::GSerializableFunctionObjectT<GFaultyContainer> *
+    clone_() const override {
+        // The raw return is the clone_() contract.
+        return new GSubmittingPostProcessor(*this);
+    }
+};
+
+/** @brief A backend whose first call waits until the test lets it go */
+class GHeldBackend final : public GEvaluationBackendIT<double> {
+public:
+    using latch_type = Gem::Common::Concurrency::GCompletionLatch;
+    /** @brief @param entered Counted down in the first call @param release Ends its wait */
+    GHeldBackend(std::shared_ptr<latch_type> entered, std::shared_ptr<latch_type> release)
+      : entered_(std::move(entered))
+      , release_(std::move(release)) { /* nothing */
+    }
+    void initialize(const GMarshallerBase & /*marshaller*/) override { /* nothing to prepare */
+    }
+    void evaluate(const BatchView<double> &batch) override {
+        if(calls_++ == 0) {
+            entered_->count_down();
+            std::ignore = release_->wait_for(10s);
+        }
+        firstParameterAsResults(batch);
+    }
+    [[nodiscard]] std::string name() const override {
+        return "held";
+    }
+
+private:
+    std::shared_ptr<latch_type> entered_;
+    std::shared_ptr<latch_type> release_;
+    std::size_t calls_ = 0;
+};
+
+} // namespace
+
+// A pre- or post-processor runs on the one evaluation thread. A batch it submits to the same consumer
+// is refused, and the item fails with the reason. Guards against a batch that waits for itself.
+TEST_CASE(
+    "courtier(batch): a batch submitted from the evaluation of a batch is refused",
+    "[courtier][batch]"
+) {
+    GBatchConsumerT<GFaultyContainer, double> consumer{
+        std::make_unique<GLifecycleMarshaller>(),
+        std::make_unique<GRowsBackend>()
+    };
+    GSubmittingPostProcessor::consumer = &consumer;
+    auto batch = makeBatch(1);
+    batch.front()->registerPostProcessor(std::make_unique<GSubmittingPostProcessor>());
+    auto failure = std::async(std::launch::async, [&] { return failureOf(consumer, batch); });
+    if(failure.wait_for(20s) != std::future_status::ready) {
+        // The consumer waits for itself, so neither it nor the future can be destroyed
+        std::cerr << "the inner batch was not refused: the consumer waits for itself" << '\n';
+        std::abort();
+    }
+    const std::string reason = failure.get();
+    INFO(reason);
+    CHECK(reason.contains(
+        "processBatch() of the batch consumer was called from a task of the same GThreadPool"
+    ));
+}
+
+// The wait of a submitter ends while its batch is queued behind another one: the batch is not begun
+// when its turn comes. Guards against a stop request or a deadline after which every queued batch is
+// still evaluated.
+TEST_CASE(
+    "courtier(batch): a queued batch is not begun once its wait end is reached",
+    "[courtier][batch][waitend]"
+) {
+    using latch_type = Gem::Common::Concurrency::GCompletionLatch;
+    const auto entered = std::make_shared<latch_type>(1);
+    const auto release = std::make_shared<latch_type>(1);
+    GBatchConsumerT<GFaultyContainer, double> consumer{
+        std::make_unique<GLifecycleMarshaller>(),
+        std::make_unique<GHeldBackend>(entered, release)
+    };
+    auto first = makeBatch(1);
+    auto running = std::async(std::launch::async, [&] { return failureOf(consumer, first); });
+    const bool in_backend = entered->wait_for(10s);
+
+    auto queued = makeBatch(2, 10);
+    auto policy = Gem::Courtier::GSubmissionPolicy::allValues();
+    policy.wait_end.deadline = std::chrono::steady_clock::now() + 300ms;
+    auto waiting = std::async(std::launch::async, [&] {
+        return consumer.processBatch(std::span<item_ptr>(queued.data(), queued.size()), policy);
+    });
+    std::this_thread::sleep_until(*policy.wait_end.deadline + 10ms);
+    release->count_down(); // the first batch ends, and the turn of the second one comes
+    const Gem::Courtier::GBatchOutcome outcome = waiting.get();
+    CHECK(running.get().empty());
+    REQUIRE(in_backend);
+    CHECK(outcome.wait_ended);
+    CHECK(outcome.count(Gem::Courtier::SlotState::OUTSTANDING) == 2);
+    CHECK(std::ranges::none_of(queued, [](const item_ptr &p) { return p->is_processed(); }));
+}
+
 TEST_CASE("courtier(batch): a CUDA launch the device cannot run is refused", "[courtier][batch]") {
     using Catch::Matchers::ContainsSubstring;
     using Gem::Courtier::Batch::checkCudaLaunch;
