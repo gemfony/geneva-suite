@@ -374,6 +374,24 @@ TEST_CASE("GJsonArchive: two unnamed members of one object are refused", "[weft]
     CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive>(pair) == pair);
 }
 
+TEST_CASE("GJsonArchive: a second value outside any object is refused", "[weft][archive][json]") {
+    // A JSON document is one value: a second one would replace the first, and both reads would
+    // return it
+    const double a = 1.5;
+    const std::vector<Point> b(1);
+    GJsonOArchive oa;
+    oa &Gem::Weft::makeNvp("a", a);
+    CHECK_THROWS_AS(oa & Gem::Weft::makeNvp("b", a), Gem::Weft::GWeftException);
+    CHECK_THROWS_AS(oa & Gem::Weft::makeNvp("b", b), Gem::Weft::GWeftException);
+    CHECK(oa.str() == R"("1.5")");
+
+    GJsonIArchive ia(std::string_view{R"("1.5")"});
+    double read = 0.;
+    ia & read;
+    CHECK(read == a);
+    CHECK_THROWS_AS(ia & read, Gem::Weft::GWeftException);
+}
+
 TEST_CASE(
     "GJsonArchive: an inline base member with the name of a derived member is refused",
     "[weft][archive][json]"

@@ -107,12 +107,15 @@ namespace Detail {
  * @c GWeftException naming the key: two values written without a name, or an
  * inline base (@ref Gem::Weft::baseObject) with a member of the same name as one of
  * the derived class, cannot share one JSON object (the binary format has no keys
- * and stores them all).
+ * and stores them all). A second value outside any object throws as well: a JSON
+ * document is one value. Objects and arrays nested deeper than the reader follows
+ * (Detail::MAX_ARCHIVE_DEPTH) are refused.
  *
  * @par Navigation (load)
  * The loader walks the parsed tree in the same fixed member order: object
  * members are looked up by name (order-tolerant), array elements by an advancing
- * per-level cursor.
+ * per-level cursor. The document is one value, so a second read outside any object
+ * throws @c GWeftException.
  *
  * @par A malformed archive
  * The loading codec reports every flaw of the document as @c GWeftException, with
@@ -205,6 +208,7 @@ public:
                 a.emplace_back(static_cast<std::uint64_t>(v));
             }
         }
+        require_depth(stack_.size() + 1);
         place(boost::json::value(std::move(a)));
     }
 
@@ -269,14 +273,38 @@ private:
 
     void place(boost::json::value v) {
         if(stack_.empty()) {
-            root_ = std::move(v);
+            set_root(std::move(v));
         }
         else {
             attach(stack_.back().node, std::move(v), pending_key_);
         }
     }
 
+    // A JSON document is one value: a second one would replace the first
+    void set_root(boost::json::value v) {
+        if(root_written_) {
+            throw GWeftException(
+                GWeftErrorStreamer()
+                << "In GJsonOArchive: a second value outside any object: a JSON archive holds one "
+                << "value, several are written as the members of a class\n"
+            );
+        }
+        root_ = std::move(v);
+        root_written_ = true;
+    }
+
+    static void require_depth(std::size_t depth) {
+        if(depth > Detail::MAX_ARCHIVE_DEPTH) {
+            throw GWeftException(
+                GWeftErrorStreamer()
+                << "In GJsonOArchive: the value is nested deeper than " << Detail::MAX_ARCHIVE_DEPTH
+                << " objects and arrays, no archive could be read back\n"
+            );
+        }
+    }
+
     void open(boost::json::value container) {
+        require_depth(stack_.size() + 1);
         stack_.push_back(Frame{.node = std::move(container), .key = pending_key_});
     }
 
@@ -284,7 +312,7 @@ private:
         Frame f = std::move(stack_.back());
         stack_.pop_back();
         if(stack_.empty()) {
-            root_ = std::move(f.node);
+            set_root(std::move(f.node));
         }
         else {
             attach(stack_.back().node, std::move(f.node), f.key);
@@ -334,6 +362,7 @@ private:
     }
 
     boost::json::value root_;
+    bool root_written_ = false; // whether root_ holds the archive's one value
     std::string_view pending_key_;
     std::vector<Frame>
         stack_; // the open nodes; popping keeps the capacity, so no allocation per node
@@ -596,6 +625,10 @@ private:
     // remembers what was taken, the path of a failure message is built from it.
     const boost::json::value &slot() {
         if(stack_.empty()) {
+            if(root_read_) {
+                fail("a second value was read outside any object, a JSON archive holds one value");
+            }
+            root_read_ = true;
             return root_;
         }
         Cursor &c = stack_.back();
@@ -620,6 +653,7 @@ private:
     }
 
     boost::json::value root_;
+    bool root_read_ = false; // whether the archive's one value has been read
     std::string_view pending_key_;
     std::vector<Cursor> stack_;
 };

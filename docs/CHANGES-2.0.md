@@ -2765,6 +2765,13 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   hex string), as a malformed binary archive does; no exception of Boost.JSON leaves the codec.
   A JSON archive may nest up to 1024 levels; the parser's default of 32 refused the checkpoint of
   a swarm, which nests about 43.
+- **weft writes no archive it cannot read back or that lost a value.** A second value written to a
+  JSON archive outside any object throws `GWeftException` (it replaced the first), and so does a
+  second read there; write several values as the members of a class. Both writers refuse what is
+  nested deeper than the 1024 levels the readers follow. A binary archive holds at most 1048576
+  elements of containers that take no bytes (an empty class, `std::monostate`): a forged count of
+  them no longer fills the memory. An `enum` over `bool` and a `std::variant` that holds one type
+  twice can be archived.
 - **weft refuses to archive a smart pointer to a polymorphic, non-final type outside a registered
   hierarchy** at compile time; serialized inline, it lost the derived part of the object.
   `Individuals::TrainingSet` and `Genome::GIndividualFactoryT` are `final`; a courtier work item
