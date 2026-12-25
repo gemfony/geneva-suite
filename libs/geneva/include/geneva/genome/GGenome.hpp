@@ -187,7 +187,7 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
             self.vetoMembersForCompare_(),
             std::make_tuple(
                 Gem::Common::makeMember("assigned_iteration_", self.assigned_iteration_),
-                Gem::Common::makeMember("validity_level_", self.validity_level_),
+                Gem::Common::makeMember("invalidity_", self.invalidity_),
                 Gem::Common::makeUncomparedMember("policy_", self.policy_),
                 Gem::Courtier::makeWireOmittedPtrMember("scratch_", self.scratch_),
                 Gem::Common::makeMember("dv_", self.dv_),
@@ -1108,18 +1108,18 @@ public:
     }
 
     /**
-     * @brief @return The validity level stored by the last evaluation (<= 1 means feasible), as
+     * @brief @return The invalidity stored by the last evaluation (<= 1 means feasible), as
      * checkConstraints() computed it then
      */
-    [[nodiscard]] double validityLevel() const {
-        return validity_level_;
+    [[nodiscard]] double invalidity() const {
+        return invalidity_;
     }
     /**
-     * @brief @return Whether the validity level stored by the last evaluation is feasible (<= 1);
+     * @brief @return Whether the invalidity stored by the last evaluation is feasible (<= 1);
      * for a candidate whose values changed since, checkConstraints() says it anew
      */
     [[nodiscard]] bool isFeasible() const {
-        return validity_level_ <= 1.;
+        return invalidity_ <= 1.;
     }
     /**
      * @brief @return Whether this candidate is processed and feasible: evaluated without error, not
@@ -1151,10 +1151,10 @@ public:
     }
 
     /**
-     * @brief Computes the validity level of the current parameter values from the constraints of the
+     * @brief Computes the invalidity of the current parameter values from the constraints of the
      * shared policy, combined by its settings, without storing it (the evaluation stores it, see
-     * validityLevel()). The adaption retry loop of the algorithms uses it.
-     * @return The validity level: 0 without constraints, <= 1 when every constraint holds
+     * invalidity()). The adaption retry loop of the algorithms uses it.
+     * @return The invalidity: 0 without constraints, <= 1 when every constraint holds
      */
     [[nodiscard]] double checkConstraints() const {
         return policy_->checkConstraints(*this);
@@ -1630,12 +1630,12 @@ protected:
     void setFitness_(std::vector<double> const &f_cnt);
 
     /**
-     * @brief Records the feasibility (validity) level -- normally filled by checkConstraints() during
+     * @brief Records the invalidity -- normally filled by checkConstraints() during
      * evaluation; exposed here so a return reconciliation can carry the worker-computed value.
-     * @param validity_level The validity level (<= 1 == feasible)
+     * @param invalidity The invalidity (<= 1 == feasible)
      */
-    void setValidityLevel(double validity_level) {
-        validity_level_ = validity_level;
+    void setInvalidity(double invalidity) {
+        invalidity_ = invalidity;
     }
 
     /***************************************************************************/
@@ -1799,11 +1799,11 @@ private:
 
     /** @brief What setFitness_() assigns, found before anything is assigned */
     struct PreparedFitness {
-        double validity_level = 0.; ///< The validity level of the values
+        double invalidity = 0.; ///< The invalidity of the values
         /// The results of the raw values; empty for an infeasible candidate under a policy for it
         std::vector<GIndividualProcessingResult> results;
     };
-    /** @brief The validity level and the results of raw values, changing nothing */
+    /** @brief The invalidity and the results of raw values, changing nothing */
     [[nodiscard]] PreparedFitness prepareFitness_(std::vector<double> const &f_cnt) const;
     /** @brief Assigns what prepareFitness_() found */
     void commitFitness_(PreparedFitness const &prepared);
@@ -1825,7 +1825,7 @@ private:
     std::shared_ptr<GProblemPolicy> policy_ = std::make_shared<GProblemPolicy>();
 
     std::uint32_t assigned_iteration_ = 0; ///< The parent algorithm's optimization-cycle iteration
-    double validity_level_ = 0.;           ///< How valid the current solution is (<= 1 == feasible)
+    double invalidity_ = 0.;               ///< How invalid the current solution is (<= 1: feasible)
 
     /**
      * @brief The OA-owned scratch (personality object + per-group adaption POD blocks). Always allocated

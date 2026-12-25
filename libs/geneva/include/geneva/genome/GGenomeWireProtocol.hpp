@@ -85,7 +85,7 @@ enum class GenevaCommand : std::uint32_t {
  *
  * Courtier never reads this: it is the library payload of a RESULT frame, relayed as opaque content.
  *
- * `results` holds one {raw, transformed, set} entry per criterion; `validity_level` is the computed
+ * `results` holds one {raw, transformed, set} entry per criterion; `invalidity` is the computed
  * feasibility level (<= 1 means feasible).
  */
 //! [courtier-geneva-commands#2]
@@ -94,7 +94,7 @@ struct GEvaluationResults {
     friend struct Gem::Weft::GAccess;
 
     /**
-     * @brief (De)serialises the results and the validity level.
+     * @brief (De)serialises the results and the invalidity.
      * @tparam archive_type The GArchive codec type
      * @param ar The archive to read from / write to
      * @param version The (unused) serialization version number
@@ -102,12 +102,12 @@ struct GEvaluationResults {
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] unsigned version) {
         Gem::Common::archiveNamed(ar, "results", results);
-        Gem::Common::archiveNamed(ar, "validity_level", validity_level);
+        Gem::Common::archiveNamed(ar, "invalidity", invalidity);
     }
     ///////////////////////////////////////////////////////////////////////
 
     std::vector<GIndividualProcessingResult> results; ///< per criterion
-    double validity_level = 0.;                       ///< feasibility
+    double invalidity = 0.; ///< How invalid the candidate is (<= 1: feasible)
 };
 //! [courtier-geneva-commands#2]
 
@@ -165,7 +165,7 @@ struct GWireProtocolT<Gem::Geneva::Genome::GGenome> {
         }
         tag = static_cast<std::uint32_t>(Gem::Geneva::Genome::GenevaCommand::EVALUATION);
         payload.results = item.storedResults();
-        payload.validity_level = item.validityLevel();
+        payload.invalidity = item.invalidity();
         return false;
     }
 
@@ -195,7 +195,7 @@ struct GWireProtocolT<Gem::Geneva::Genome::GGenome> {
                 // The genome, the layout and the algorithm-owned scratch stay the element's own: the
                 // worker changed none of them, and the server has held them correctly all along.
                 slot.setStoredResults(payload->results);
-                slot.setValidityLevel(payload->validity_level);
+                slot.setInvalidity(payload->invalidity);
             }
             break;
 

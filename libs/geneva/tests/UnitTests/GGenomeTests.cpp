@@ -2300,7 +2300,7 @@ TEST_CASE("An evaluation return is small and does not scale with the individual"
 
 /******************************************************************************/
 TEST_CASE("An evaluation return carries the computed results to the live slot", "[flat][wire]") {
-    // The round-trip contract of the `evaluation` message: the worker's results and validity level
+    // The round-trip contract of the `evaluation` message: the worker's results and invalidity
     // arrive, and NOTHING else about the server-side element is disturbed -- its parameters, its shared
     // layout and its lifecycle stay the server's own.
     namespace Courtier = Gem::Courtier;
@@ -4288,16 +4288,16 @@ TEST_CASE("GGenome: individuals that share a problem policy follow one set of ru
     GSphere a(3);
     GSphere b(3);
     CHECK(a.policy() != b.policy()); // made one by one: rules of their own
-    b.settings().steepness = 7.;
-    CHECK(a.settings().steepness != 7.);
+    b.settings().sigmoid_scale = 7.;
+    CHECK(a.settings().sigmoid_scale != 7.);
 
     b.sharePolicyOf(a);
     CHECK(b.policy() == a.policy());
-    CHECK(b.settings().steepness == a.settings().steepness); // a's rules, not b's
+    CHECK(b.settings().sigmoid_scale == a.settings().sigmoid_scale); // a's rules, not b's
     CHECK(a.clone<GGenome>()->policy() == a.policy());
 
-    b.settings().steepness = 9.;
-    CHECK(a.settings().steepness == 9.);
+    b.settings().sigmoid_scale = 9.;
+    CHECK(a.settings().sigmoid_scale == 9.);
     a.settings().max_mode = Gem::Geneva::MaxMode::MAXIMIZE;
     CHECK(b.settings().max_mode == Gem::Geneva::MaxMode::MAXIMIZE);
 
@@ -4334,7 +4334,7 @@ TEST_CASE(
 ) {
     GGenomeSettings values;
     values.eval_policy = EvaluationPolicy::SIGMOID;
-    values.steepness = 2.5;
+    values.sigmoid_scale = 2.5;
     values.barrier = 123.;
     values.max_mode = MaxMode::MAXIMIZE;
     REQUIRE(not(values == GGenomeSettings{}));
@@ -4404,15 +4404,15 @@ TEST_CASE(
         ind.settings() = before;
         CHECK_NOTHROW(ind.checkSettings());
     };
-    refused([](auto &s) { s.steepness = 0.; }, "steepness is 0; it must be > 0");
-    refused([](auto &s) { s.steepness = -1.; }, "steepness is -1; it must be > 0");
+    refused([](auto &s) { s.sigmoid_scale = 0.; }, "sigmoid_scale is 0; it must be > 0");
+    refused([](auto &s) { s.sigmoid_scale = -1.; }, "sigmoid_scale is -1; it must be > 0");
     refused([](auto &s) { s.barrier = 0.; }, "barrier is 0; it must be > 0");
     refused([](auto &s) { s.barrier = -5.; }, "barrier is -5; it must be > 0");
 
     // A change through one individual reaches its clones, which share the settings
     const auto clone = ind.clone();
-    ind.settings().steepness = 7.;
-    CHECK(clone->settings().steepness == 7.);
+    ind.settings().sigmoid_scale = 7.;
+    CHECK(clone->settings().sigmoid_scale == 7.);
     ind.settings() = GGenomeSettings{};
 
     // A value written into settings() directly is refused when a run starts
@@ -4431,13 +4431,22 @@ TEST_CASE("GIndividualFactoryT: a genome setting that does not fit is refused", 
     namespace Fs = std::filesystem;
     const Fs::path base = Gem::Common::Testing::processScratchPath("geneva_flat_factory_tests");
     Fs::create_directories(base);
-    const Fs::path cfg = base / "FactorySphereBadSteepness.json";
+    const Fs::path cfg = base / "FactorySphereBadSigmoidScale.json";
     {
         std::ofstream out(cfg);
-        out << R"({ "steepness": { "value": -2.0 } })";
+        out << R"({ "sigmoid_scale": { "value": -2.0 } })";
     }
     GIndividualFactoryT<GFactorySphere> f(cfg);
-    CHECK_THROWS_WITH(f.get_as<GFactorySphere>(), Catch::Matchers::ContainsSubstring("steepness"));
+    CHECK_THROWS_WITH(
+        f.get_as<GFactorySphere>(),
+        Catch::Matchers::ContainsSubstring("sigmoid_scale")
+    );
+    // The key of an earlier version is refused with its name now
+    std::ofstream(cfg) << R"({ "steepness": { "value": 2.0 } })";
+    CHECK_THROWS_WITH(
+        GIndividualFactoryT<GFactorySphere>(cfg).get_as<GFactorySphere>(),
+        Catch::Matchers::ContainsSubstring("is called \"sigmoid_scale\" now")
+    );
     Fs::remove(cfg);
 }
 

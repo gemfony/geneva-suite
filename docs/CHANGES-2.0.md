@@ -407,13 +407,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   struct (`alg.settings() = s;`). A size they replaced silently when it was too small (an archive or
   swarm below 2, no chain, no neighborhood, fewer than two members) is refused by `check()`.
 - **An individual's own settings are a struct too** (a breaking change): `GGenomeSettings`
-  (`eval_policy`, `steepness`, `barrier`, `max_mode`; members `eval_policy`, `steepness`, `barrier`,
-  `max_mode`) lives in the problem policy an individual shares with its clones, so a change through
+  (`eval_policy`, `sigmoid_scale`, `barrier`, `max_mode`, keys and members alike) lives in the problem policy an individual shares with its clones, so a change through
   one reaches them all; `ind.settings().max_mode = MaxMode::MAXIMIZE;` sets a value (one way: there
   is no `setSettings()`), `ind.checkSettings()` checks the values at once, the start of a run checks
   them anyway.
   `setMaxMode()`/`getMaxMode()`, `setEvaluationPolicy()`, `setSteepness()`, `setBarrier()` and their
-  getters are gone. `check()` refuses a steepness or barrier that is not positive, after the factory
+  getters are gone. `check()` refuses a scale or barrier that is not positive, after the factory
   read the file and at the start of every run.
   The meta-optimizer individual's own keys are `GMetaOptimizerSettings` (`metaSettings()`,
   `setMetaSettings()`, which also sets the number of results the target needs; members
@@ -740,7 +739,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `Gem::Courtier::GWireProtocolT<work_item_type>`; courtier links no Geneva code and knows no Geneva
   vocabulary.
 - **A processed item returns its RESULTS, not a hollowed-out copy of itself.** The ordinary
-  return is an `evaluation` carrying the computed result store plus the validity level --
+  return is an `evaluation` carrying the computed result store plus the invalidity --
   a few hundred bytes whose size does not grow with the individual, its parameters or any
   data the problem definition carries. A worker that genuinely modified the genome answers
   `evaluated_and_modified` with the whole individual instead; the choice is a message type,
@@ -1283,6 +1282,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | key, option and member `n_threads` of the websocket, MPI and MQTT consumers; `CONSUMER_LISTENER_THREADS` | `n_server_threads`; `CONSUMER_SERVER_THREADS` | the threads that serve the clients; the consumer `threads` keeps `n_threads`, a client's evaluations are `parallel_evaluations` |
   | key `min_returned_share` of the block `submission` | `min_evaluated_share` | an item that came back with an error does not count |
   | key and option `mqtt_topic`, members `GMqttConsumerConfig::topic`, `GMqttOptions::topic` | `mqtt_topic_prefix`, `topic_prefix` | every topic of a run begins with it |
+  | key and member `steepness` of an individual's settings | `sigmoid_scale` | the raw fitness at which half of `barrier` is reached; the larger, the flatter the curve |
+  | `GGenome::validityLevel()`, `setValidityLevel()` | `invalidity()`, `setInvalidity()` | above 1 the individual is invalid; the larger, the further from valid |
+  | `transformationPolicy` in `GGenome::toJSON()` | `eval_policy` | the name of the setting it holds |
 
 - **The API is frozen for 2.0** (stage 2 of the API freeze, 2026-12-07). The names that the lists in
   `docs/api-surface/` record -- public classes and members, configuration keys and their values,
@@ -2425,7 +2427,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `getFitnessTuple(id)`, `std::get<G_RAW_FITNESS>(...)` | `fitness(criterion)`, a `Gem::Geneva::Fitness{raw, transformed}` (`auto [raw, transformed] = ...` keeps working); `G_RAW_FITNESS` / `G_TRANSFORMED_FITNESS` are gone |
   | `raw_fitness(i)` / `transformed_fitness(i)` / `raw_fitness_vec()` / `transformed_fitness_vec()` | `rawFitness(i)` / `transformedFitness(i)` / `rawFitnesses()` / `transformedFitnesses()` (one index type, `std::size_t`) |
   | `getBestKnownPrimaryFitness()` / `getBestCurrentPrimaryFitness()` and an algorithm's `cycleLogic_()` return `std::tuple<double, double>` | `bestGlobalFitness()` / `bestIterationFitness()` and `cycleLogic_()` return `Fitness` |
-  | `constraintsFulfilled()` / `getValidityLevel()` | `isFeasible()` / `validityLevel()` (what the last evaluation stored) |
+  | `constraintsFulfilled()` / `getValidityLevel()` | `isFeasible()` / `invalidity()` (what the last evaluation stored) |
   | `fulfillsConstraints(double &level)` | `double checkConstraints()` (the level of the current values, not stored; feasible when <= 1) |
   | `isInValid()` | `not isValid()`; `isValid()` means "processed and feasible" |
 

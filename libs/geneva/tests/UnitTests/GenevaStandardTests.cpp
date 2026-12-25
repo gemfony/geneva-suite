@@ -452,7 +452,7 @@ TEST_CASE("GSphereConstraint round-trips in BINARY/JSON", "[geneva][serializatio
     using Gem::Common::SerializationMode;
 
     for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
-        // Non-default value (default 1.0): GSphereConstraint::serialize() must store diameter_.
+        // Non-default value (default 1.0): GSphereConstraint::serialize() must store radius_.
         Individuals::GSphereConstraint const original(3.5);
         Individuals::GSphereConstraint restored(2.0);
 
@@ -1173,5 +1173,5 @@ TEST_CASE("geneva's enums: every value has its name", "[geneva][names]") {
     using Meta = Individuals::GMetaOptimizerIndividualT<Individuals::GFunctionIndividual>;
     auto const p = std::make_unique<Meta>();
     CHECK(p->print(false).contains("Optimization target: \"BEST_FITNESS\""));
-    CHECK(p->toJSON().at("transformationPolicy").as_string() == "SIMPLE");
+    CHECK(p->toJSON().at("eval_policy").as_string() == "SIMPLE");
 }

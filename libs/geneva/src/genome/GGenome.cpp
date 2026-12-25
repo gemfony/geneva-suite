@@ -527,7 +527,7 @@ boost::json::object GGenome::toJSON() const {
     emit(b_data, "bool");
     body["vars"] = std::move(vars);
 
-    body["transformationPolicy"] = Gem::Common::enumName(this->settings().eval_policy);
+    body["eval_policy"] = Gem::Common::enumName(this->settings().eval_policy);
 
     body["n_results"] = this->numberOfResults();
     Json::array results;
@@ -780,8 +780,8 @@ void GGenome::runEvaluation_(
     const std::vector<GIndividualProcessingResult> &res_vec,
     evaluation_function *evaluation
 ) {
-    // Find out whether this is a valid solution (must be called first, to fill validity_level_).
-    validity_level_ = this->checkConstraints();
+    // Find out whether this is a valid solution (must be called first, to fill invalidity_).
+    invalidity_ = this->checkConstraints();
     if(this->isFeasible() || EvaluationPolicy::SIMPLE == this->settings().eval_policy) {
         this->finalizeFeasibleEvaluation_(res_vec, evaluation);
     }
@@ -836,7 +836,7 @@ void GGenome::setFitness_(std::vector<double> const &f_cnt) {
 
 /******************************************************************************/
 /**
- * @brief The first step of setFitness_(): the validity level of the current values and, for a
+ * @brief The first step of setFitness_(): the invalidity of the current values and, for a
  * feasible candidate (or the policy SIMPLE), the results of the raw values. Changes nothing.
  * @param f_cnt The raw values, one per criterion
  * @return What commitFitness_() assigns
@@ -852,8 +852,8 @@ GGenome::PreparedFitness GGenome::prepareFitness_(std::vector<double> const &f_c
     );
 
     PreparedFitness prepared;
-    prepared.validity_level = this->checkConstraints();
-    if(prepared.validity_level <= 1. || EvaluationPolicy::SIMPLE == this->settings().eval_policy) {
+    prepared.invalidity = this->checkConstraints();
+    if(prepared.invalidity <= 1. || EvaluationPolicy::SIMPLE == this->settings().eval_policy) {
         prepared.results.assign(f_cnt.size(), GIndividualProcessingResult());
         for(auto &&[p, f] : std::views::zip(prepared.results, f_cnt)) {
             p.reset(f);
@@ -865,12 +865,13 @@ GGenome::PreparedFitness GGenome::prepareFitness_(std::vector<double> const &f_c
 
 /******************************************************************************/
 /**
- * @brief The second step of setFitness_(): assigns what prepareFitness_() found -- the validity
- * level and the results, which mark the candidate PROCESSED, or the invalidity policy's values.
+ * @brief The second step of setFitness_(): assigns what prepareFitness_() found -- the
+ * invalidity and the results, which mark the candidate PROCESSED, or the invalidity policy's
+ * values.
  * @param prepared What prepareFitness_() returned
  */
 void GGenome::commitFitness_(PreparedFitness const &prepared) {
-    validity_level_ = prepared.validity_level;
+    invalidity_ = prepared.invalidity;
     if(not prepared.results.empty()) {
         this->markAsProcessedWith(prepared.results);
     }
@@ -883,7 +884,7 @@ void GGenome::commitFitness_(PreparedFitness const &prepared) {
 /**
  * @brief Applies the configured invalidity policy to a constraint-violating candidate: worst-case
  * the whole quality surface (WORST_CASE_FOR_INVALID), or assign the sigmoid barrier value derived
- * from the validity level (SIGMOID). Shared by runEvaluation_() and setFitness_().
+ * from the invalidity (SIGMOID). Shared by runEvaluation_() and setFitness_().
  */
 void GGenome::applyInvalidityPolicy_() {
     if(EvaluationPolicy::WORST_CASE_FOR_INVALID == this->settings().eval_policy) {
@@ -891,9 +892,9 @@ void GGenome::applyInvalidityPolicy_() {
     }
     else if(EvaluationPolicy::SIGMOID == this->settings().eval_policy) {
         const double sign = MaxMode::MAXIMIZE == this->settings().max_mode ? -1. : 1.;
-        const double uniform_fitness_value = std::numeric_limits<double>::max() == validity_level_
+        const double uniform_fitness_value = std::numeric_limits<double>::max() == invalidity_
                                                ? this->worstCase()
-                                               : sign * validity_level_ * this->settings().barrier;
+                                               : sign * invalidity_ * this->settings().barrier;
         this->setAllFitnessTo(this->worstCase(), uniform_fitness_value);
     }
 }
@@ -937,7 +938,7 @@ bool GGenome::isGoodEnough(std::vector<double> const &boundaries) const {
 /******************************************************************************/
 /**
  * @brief Checks whether this candidate is processed and feasible.
- * @return true if the validity level stored by the evaluation is <= 1 (all constraints fulfilled)
+ * @return true if the invalidity stored by the evaluation is <= 1 (all constraints fulfilled)
  */
 bool GGenome::isValid() const {
     checkThat(
@@ -945,7 +946,7 @@ bool GGenome::isValid() const {
         "Function was called for unprocessed or erroneous individual"
     );
 
-    return validity_level_ <= 1.;
+    return invalidity_ <= 1.;
 }
 
 /******************************************************************************/
@@ -1021,10 +1022,10 @@ void GGenome::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
  *
  * The pointer-preserving counterpart of a networked return: the server keeps the originally-submitted
  * population element (its address, its genome, its evolved OA scratch) and copies in only what the worker
- * computed -- the processing lifecycle (via the base), the evaluation-derived local state (validity level,
- * …) and the result store. Deliberately NOT copied: the genome value channels (absorbed separately, and
- * only for an `evaluated_and_modified` return) and the OA scratch. This mirrors the subset of load_()
- * that a return legitimately carries, minus the genome and scratch.
+ * computed -- the processing lifecycle (via the base), the evaluation-derived local state
+ * (invalidity, …) and the result store. Deliberately NOT copied: the genome value channels
+ * (absorbed separately, and only for an `evaluated_and_modified` return) and the OA scratch. This
+ * mirrors the subset of load_() that a return legitimately carries, minus the genome and scratch.
  *
  * @param src The returned, evaluated item whose results + lifecycle are absorbed
  */
@@ -1040,10 +1041,10 @@ void GGenome::absorbResultsFrom_(const Gem::Courtier::GProcessable &src) {
     }
 
     // An `evaluation` return carries exactly the two evaluation OUTPUTS a worker computes: the result store
-    // (taken by the base above) and the feasibility (validity) level. Everything else the server already
+    // (taken by the base above) and the invalidity. Everything else the server already
     // holds correctly and keeps: the genome and OA scratch (kept by not re-copying them), and the config
     // veto flags / assigned iteration (unchanged by processing, so identical on both sides).
-    this->setValidityLevel(p_load->validityLevel());
+    this->setInvalidity(p_load->invalidity());
 }
 
 /******************************************************************************/

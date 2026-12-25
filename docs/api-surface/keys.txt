@@ -149,7 +149,7 @@ GFunctionIndividual.json: max_var number
 GFunctionIndividual.json: min_var number
 GFunctionIndividual.json: par_dim integer
 GFunctionIndividual.json: parameter_type enum UNBOUNDED_SHARED|BOUNDED_SHARED|UNBOUNDED_PER_PARAMETER|BOUNDED_PER_PARAMETER
-GFunctionIndividual.json: steepness number
+GFunctionIndividual.json: sigmoid_scale number
 GGeneralizedSimulatedAnnealing.json: alpha number
 GGeneralizedSimulatedAnnealing.json: checkpoint.base_name string
 GGeneralizedSimulatedAnnealing.json: checkpoint.directory string

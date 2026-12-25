@@ -56,7 +56,7 @@ class GGenome;
  *
  * A problem with conditions that bounds alone cannot express (the sum of the parameters below a
  * constant, a point inside a sphere) derives a class from GConstraint and implements check_(),
- * which returns the candidate's validity level: a value in [0, 1] means valid, a value above 1
+ * which returns the candidate's invalidity: a value in [0, 1] means valid, a value above 1
  * invalid, the larger the further from valid. A negative value is valid when setAllowNegative(true)
  * was called and is otherwise taken as an invalidity of 1 plus its magnitude. NaN is the worst
  * invalidity, the largest double.
@@ -88,7 +88,7 @@ public:
     ~GConstraint() override = default;
 
     /**
-     * @brief The validity level of a candidate: 0 if it is valid, otherwise a value > 1 that grows
+     * @brief The invalidity of a candidate: 0 if it is valid, otherwise a value > 1 that grows
      * with the extent of the invalidity (see the class comment for negative values and NaN of check_())
      *
      * @param cp The candidate whose parameters are checked
@@ -100,20 +100,20 @@ public:
      * @brief Checks whether the constraint holds for a candidate
      *
      * @param cp The candidate to be checked
-     * @param validity_level Output parameter, filled with the validity level of the candidate (check())
+     * @param invalidity Output parameter, filled with the invalidity of the candidate (check())
      * @return Whether the constraint holds
      */
-    bool isValid(const GGenome *cp, double &validity_level) const;
+    bool isValid(const GGenome *cp, double &invalidity) const;
 
     /**
      * @brief Checks whether the constraint is violated by a candidate (the negation of isValid())
      *
      * @param cp The candidate to be checked
-     * @param validity_level Output parameter, filled with the validity level of the candidate
+     * @param invalidity Output parameter, filled with the invalidity of the candidate
      * @return Whether the constraint is violated
      */
-    bool isInvalid(const GGenome *cp, double &validity_level) const {
-        return not this->isValid(cp, validity_level);
+    bool isInvalid(const GGenome *cp, double &invalidity) const {
+        return not this->isValid(cp, invalidity);
     }
 
     /** @brief @return Whether negative values of check_() are valid */
@@ -138,10 +138,10 @@ public:
 
 protected:
     /**
-     * @brief The raw validity level of a candidate, implemented by each constraint: [0, 1] valid,
+     * @brief The raw invalidity of a candidate, implemented by each constraint: [0, 1] valid,
      * above 1 invalid, NaN invalid without a level
      *
-     * @return The raw validity level
+     * @return The raw invalidity
      */
     virtual double check_(const GGenome *) const = 0;
 
@@ -164,14 +164,14 @@ private:
 
 /******************************************************************************/
 /**
- * @brief Combines the validity levels of several constraints by a policy: 0 if every constraint
+ * @brief Combines the invalidities of several constraints by a policy: 0 if every constraint
  * holds, otherwise the product (MULTIPLY_INVALID) or the sum (ADD_INVALID) of the levels of the
  * violated ones, the largest double if one of them is at the numeric limits.
  *
  * @param constraints The constraints
  * @param policy How the levels of the violated constraints are combined
  * @param cp The candidate whose parameters are checked
- * @return The combined validity level: 0 (valid) or a value > 1
+ * @return The combined invalidity: 0 (valid) or a value > 1
  */
 double combineConstraints(
     std::span<const std::unique_ptr<GConstraint>> constraints,
@@ -232,7 +232,7 @@ public:
 
 protected:
     /**
-     * @brief The combined validity level of the group (combineConstraints())
+     * @brief The combined invalidity of the group (combineConstraints())
      * @param cp The candidate whose parameters are checked
      * @return 0 if every constraint holds, otherwise a value > 1
      */
@@ -252,7 +252,7 @@ protected:
 
 private:
     std::vector<std::unique_ptr<GConstraint>> constraints_; ///< The constraints of the group
-    /// How the validity levels of the violated constraints are combined
+    /// How the invalidities of the violated constraints are combined
     ConstraintCombinerPolicy combiner_policy_ = ConstraintCombinerPolicy::MULTIPLY_INVALID;
 };
 

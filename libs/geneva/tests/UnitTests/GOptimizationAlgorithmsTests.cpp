@@ -866,7 +866,7 @@ TEST_CASE(
     }
     REQUIRE(pop->size() == 4);
     populationOf(*pop).at(0)->settings().max_mode = Gem::Geneva::MaxMode::MAXIMIZE;
-    populationOf(*pop).at(0)->settings().steepness = 2.5;
+    populationOf(*pop).at(0)->settings().sigmoid_scale = 2.5;
     for(auto const &ind : *pop) {
         REQUIRE(
             ind->policy() == populationOf(*pop).at(0)->policy()
@@ -888,7 +888,7 @@ TEST_CASE(
         CHECK(
             ind->settings().max_mode == Gem::Geneva::MaxMode::MAXIMIZE
         ); // the saved settings survived
-        CHECK(ind->settings().steepness == 2.5);
+        CHECK(ind->settings().sigmoid_scale == 2.5);
     }
 
     populationOf(*resumed).at(3)->settings().max_mode = Gem::Geneva::MaxMode::MINIMIZE;

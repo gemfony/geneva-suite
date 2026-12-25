@@ -786,7 +786,7 @@ Gem::Geneva::Genome::GGenomeSettings: public variable ConstraintCombinerPolicy c
 Gem::Geneva::Genome::GGenomeSettings: public variable EvaluationPolicy eval_policy = EvaluationPolicy::SIMPLE
 Gem::Geneva::Genome::GGenomeSettings: public variable MaxMode max_mode = MaxMode::MINIMIZE
 Gem::Geneva::Genome::GGenomeSettings: public variable double barrier = 10000.
-Gem::Geneva::Genome::GGenomeSettings: public variable double steepness = 1000.
+Gem::Geneva::Genome::GGenomeSettings: public variable double sigmoid_scale = 1000.
 Gem::Geneva::Genome::GGenomeSettings: public void check() const
 Gem::Geneva::Genome::GGenomeT: base public Gem::Common::GReflectiveInterfaceT<derived_type, GGenome>
 Gem::Geneva::Genome::GGenomeT: protected GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)

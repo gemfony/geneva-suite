@@ -157,7 +157,7 @@ enum class EvaluationPolicy : Gem::Common::ENUMBASETYPE {
         1 // Assign the worst possible value to invalid individuals, evaluate valid solutions as usual
         ,
     SIGMOID =
-        2 // Assign a multiple of validity_level_ and sigmoid barrier to invalid solutions, apply a sigmoid function to valid evaluations
+        2 // Assign the invalidity times the sigmoid barrier to invalid solutions, apply a sigmoid function to valid evaluations
 };
 
 /**
