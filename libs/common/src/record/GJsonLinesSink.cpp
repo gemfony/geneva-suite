@@ -30,10 +30,14 @@
 #include "common/record/GJsonLinesSink.hpp"
 
 // Standard header files go here
+#include <algorithm>
 #include <cmath>
 #include <format>
 #include <fstream>
+#include <string>
 #include <string_view>
+#include <system_error>
+#include <tuple>
 #include <type_traits>
 #include <variant>
 
@@ -44,6 +48,45 @@
 #include "common/GJsonIO.hpp" // parseJsonString()
 
 namespace Gem::Common::Record {
+
+namespace {
+
+/******************************************************************************/
+/**
+ * A text as a JSON string. JSON is UTF-8: a text that is not (the output of a program in Latin-1,
+ * say) would make the whole row unreadable. It is taken as Latin-1, of which every byte is a
+ * character.
+ *
+ * @param text The text
+ * @return The JSON string, with its quotes
+ */
+std::string jsonText(std::string const &text) {
+    std::string json = boost::json::serialize(boost::json::string_view(text));
+    constexpr unsigned char FIRST_NON_ASCII = 0x80;
+    auto const is_ascii = [](unsigned char c) { return c < FIRST_NON_ASCII; };
+    if(std::ranges::all_of(text, is_ascii)) {
+        return json;
+    }
+    std::error_code not_utf8;
+    std::ignore = boost::json::parse(json, not_utf8);
+    if(not not_utf8) {
+        return json;
+    }
+    std::string utf8;
+    for(unsigned char const c : text) {
+        if(is_ascii(c)) {
+            utf8 += static_cast<char>(c);
+        }
+        else { // the two bytes of U+0080 to U+00FF
+            unsigned int const code = c;
+            utf8 += static_cast<char>(0xC0U | (code >> 6U));
+            utf8 += static_cast<char>(0x80U | (code & 0x3FU));
+        }
+    }
+    return boost::json::serialize(boost::json::string_view(utf8));
+}
+
+} // namespace
 
 /******************************************************************************/
 /**
@@ -75,7 +118,7 @@ void GJsonLinesSink::writeRow_(std::ostream &out, GRow const &row) {
                     line += value ? "true" : "false";
                 }
                 else if constexpr(std::is_same_v<V, std::string>) {
-                    line += boost::json::serialize(boost::json::string_view(value));
+                    line += jsonText(value);
                 }
                 else if constexpr(std::is_same_v<V, GTimeStamp>) {
                     line += boost::json::serialize(

@@ -101,8 +101,8 @@ std::string datasetSpec(const PadSeries &p, PlotKind k, const std::string &title
     // How the series is drawn (PadSeries::style); gnuplot's key draws its sample from it.
     const GDrawStyle &style = p.style;
     const std::string lines_points = [&style] -> std::string {
-        if(not style.line) {
-            return "points pointtype 7";
+        if(not style.line) { // points, or for a style of neither points of no size
+            return style.markers ? "points pointtype 7" : "points pointsize 0";
         }
         return style.markers ? "linespoints" : "lines";
     }();

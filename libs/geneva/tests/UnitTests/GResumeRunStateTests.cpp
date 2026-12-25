@@ -206,6 +206,38 @@ protected:
     }
 };
 
+/** @brief An individual that names a data file, in whatever encoding its path has. */
+class GNamedData : public Gem::Geneva::Genome::GGenomeT<GNamedData> {
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+public:
+    static constexpr std::string_view class_name = "ResumeTestsNamedData";
+    GNamedData() = default;
+    explicit GNamedData(std::string data_file)
+      : data_file_(std::move(data_file)) {
+        Gem::Geneva::Genome::GGenomeBuilder b;
+        b.add<double>(1, Gem::Geneva::Genome::Bounds{-5., 5.}).init(1.);
+        this->setGenome(b.build());
+    }
+    [[nodiscard]] std::string const &dataFile() const {
+        return data_file_;
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        auto const x = this->parameterValues<double>().at(0);
+        return {x * x};
+    }
+
+private:
+    template <typename self_type>
+    auto localMembers_(this self_type &self) {
+        return std::make_tuple(Gem::Common::makeMember("data_file_", self.data_file_));
+    }
+
+    std::string data_file_;
+};
+
 /** Two double parameters, each a group of its own */
 class GTwoGroups : public Gem::Geneva::Genome::GGenomeT<GTwoGroups> {
 public:
@@ -983,6 +1015,17 @@ TEST_CASE("A resumed run keeps the submission policy of its job", "[oa][resume][
 // An algorithm used without GOptimizer is resumed with loadCheckpoint(path) and optimize(). Guards
 // against a resumed run that counts from 0 again and makes all its iterations a second time, and
 // against a checkpoint of the iteration before the first one.
+TEST_CASE("a checkpoint keeps a file name that is no UTF-8", "[oa][resume]") {
+    // The checkpoint is JSON, which is UTF-8. Guards against a run whose last state cannot be read
+    // because an individual names a file in Latin-1
+    std::string const latin_1 = "M\xfcller.dat";
+    OA::GEvolutionaryAlgorithm run;
+    auto const cp = runToCheckpoint(run, std::make_unique<GNamedData>(latin_1));
+    OA::GEvolutionaryAlgorithm resumed;
+    REQUIRE_NOTHROW(resumed.loadCheckpoint(cp));
+    CHECK(resumed.getBestGlobalIndividual<GNamedData>()->dataFile() == latin_1);
+}
+
 TEST_CASE("optimize() after loadCheckpoint() goes on after its iteration", "[oa][resume]") {
     auto const check = []<typename oa_type>(std::type_identity<oa_type>) {
         CAPTURE(oa_type::class_name);

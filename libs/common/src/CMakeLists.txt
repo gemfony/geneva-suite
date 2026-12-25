@@ -119,7 +119,11 @@ TARGET_COMPILE_DEFINITIONS(${COMMON_LIBNAME} PRIVATE BOOST_PROCESS_USE_STD_FS)
 # dependencies, which common does not use. --as-needed keeps them out of libgemfony-common's NEEDED
 # entries; Ubuntu's gcc links so by default, its clang does not.
 IF (UNIX AND NOT APPLE)
-	TARGET_LINK_OPTIONS(${COMMON_LIBNAME} PRIVATE "LINKER:--as-needed")
+	# weft is excepted: it is mostly headers, so that common may use none of its compiled functions
+	# itself. A module (GENEVA_DECLARE_MODULE, a consumer module) links no library of the collection
+	# and resolves their functions in the program that loads it, which has them all through common.
+	TARGET_LINK_OPTIONS(${COMMON_LIBNAME} PRIVATE
+		"LINKER:--no-as-needed,$<TARGET_FILE:${WEFT_LIBNAME}>,--as-needed")
 ENDIF ()
 
 # The module loader (GModuleLoader) uses Boost.DLL, which is header-only here and needs only

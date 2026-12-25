@@ -208,9 +208,22 @@ public:
 
     // --- framing hooks (structure is implicit in binary -> mostly no-ops) --
 
+    /** @brief The number of bytes written so far. */
+    [[nodiscard]] std::size_t position() const {
+        return buffer_.size();
+    }
+    /** @brief Opens a nested object; one nested deeper than Detail::MAX_ARCHIVE_DEPTH throws. */
     void begin_object() {
+        if(++depth_ > Detail::MAX_ARCHIVE_DEPTH) {
+            throw GWeftException(
+                GWeftErrorStreamer()
+                << "In GBinaryOArchive: the value is nested deeper than "
+                << Detail::MAX_ARCHIVE_DEPTH << " objects, no archive could be read back." << '\n'
+            );
+        }
     }
     void end_object() {
+        --depth_;
     }
     void member(const char * /*name*/) {
     }
@@ -238,6 +251,7 @@ public:
 
 private:
     std::string buffer_;
+    std::size_t depth_ = 0; // the number of objects opened and not yet closed
 };
 
 /******************************************************************************/
@@ -334,6 +348,10 @@ public:
 
     // --- framing hooks ----------------------------------------------------
 
+    /** @brief The number of bytes read so far. */
+    [[nodiscard]] std::size_t position() const {
+        return pos_;
+    }
     /** @brief Enters a nested object; one nested deeper than Detail::MAX_ARCHIVE_DEPTH throws. */
     void enter_object() {
         if(++depth_ > Detail::MAX_ARCHIVE_DEPTH) {

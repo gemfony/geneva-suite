@@ -557,6 +557,24 @@ TEST_CASE(
 }
 
 TEST_CASE(
+    "replaceFileAtomically: a file that is replaced keeps its permissions",
+    "[common][helper-nonT][replace-file]"
+) {
+    auto const dir = scratchDirectory("replace-permissions");
+    auto const target = dir / "data.txt";
+    replaceWith(target, "old");
+    constexpr auto OWNER_ONLY =
+        std::filesystem::perms::owner_read | std::filesystem::perms::owner_write;
+    std::filesystem::permissions(target, OWNER_ONLY);
+
+    replaceWith(target, "new");
+    CHECK(wholeFile(target) == "new");
+    CHECK(std::filesystem::status(target).permissions() == OWNER_ONLY);
+
+    std::filesystem::remove_all(dir);
+}
+
+TEST_CASE(
     "replaceFileAtomically: a throwing writer leaves the target as it was",
     "[common][helper-nonT][replace-file]"
 ) {
@@ -1079,4 +1097,15 @@ TEST_CASE(
     );
     CHECK_FALSE(std::filesystem::exists(marker));
     std::filesystem::remove_all(dir);
+}
+
+TEST_CASE(
+    "number lists take a leading plus as a single number does",
+    "[common][helper-nonT][split]"
+) {
+    CHECK(stringToDoubleVec("+1, +2.5,-3") == std::vector<double>{1., 2.5, -3.});
+    CHECK(stringToUIntVec("+1,2") == std::vector<unsigned int>{1u, 2u});
+    CHECK_THROWS_AS(stringToDoubleVec("+-1"), GException);
+    CHECK_THROWS_AS(stringToDoubleVec("++1"), GException);
+    CHECK_THROWS_AS(stringToDoubleVec("1,+"), GException);
 }

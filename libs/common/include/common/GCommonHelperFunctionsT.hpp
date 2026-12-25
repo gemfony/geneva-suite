@@ -304,10 +304,7 @@ std::optional<T> parseWhole(std::string_view text) {
             return std::nullopt;
         }
         else if constexpr(std::is_arithmetic_v<T> && not std::is_same_v<T, char>) {
-            std::string_view number{trimmed};
-            if(number.starts_with('+') && not number.substr(1).starts_with('-')) {
-                number.remove_prefix(1); // std::from_chars knows no '+'
-            }
+            const std::string_view number = Detail::withoutPlus(trimmed);
             T value{};
             const char *const last = number.data() + number.size();
             const auto [end, ec] = std::from_chars(number.data(), last, value);
@@ -836,7 +833,8 @@ decltype(auto) getMapItem(map_type &&m, const std::string &key) {
 /******************************************************************************/
 /**
  * @brief Adds an operator== to every object with a Gemfony-common interface; the language
- * rewrites x != y to not(x == y).
+ * rewrites x != y to not(x == y). An object equals itself, and two objects of different dynamic
+ * types are not equal, whatever they hold.
  *
  * @tparam gemfony_common_type The compared type (must satisfy CommonInterface)
  * @param x The left-hand operand
@@ -846,6 +844,13 @@ decltype(auto) getMapItem(map_type &&m, const std::string &key) {
 template <class gemfony_common_type>
     requires Gem::Common::CommonInterface<gemfony_common_type>
 bool operator==(const gemfony_common_type &x, const gemfony_common_type &y) {
+    // Both are settled here: compare() refuses one object, and converts y to the type of x
+    if(&x == &y) {
+        return true;
+    }
+    if(typeid(x) != typeid(y)) {
+        return false;
+    }
     try {
         x.compare(y, Gem::Common::Expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
         return true;
@@ -857,7 +862,9 @@ bool operator==(const gemfony_common_type &x, const gemfony_common_type &y) {
 
 /******************************************************************************/
 /**
- * @brief Converts integral types (and int-convertible unscoped enums) to std::string.
+ * @brief Converts integral types (and int-convertible unscoped enums) to std::string. parseWhole()
+ * reads the text of a number back; a char gives its number ("65" for 'A'), which parseWhole<char>(),
+ * a reader of one character, does not.
  *
  * @tparam integral_type The integral or implicitly-int-convertible enum type
  * @param val The value to convert

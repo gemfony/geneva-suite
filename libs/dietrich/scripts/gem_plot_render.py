@@ -84,17 +84,20 @@ def _load_csv(path):
     """Load a .csv export into (manifest, {"series_<k>": array})."""
     import numpy
 
-    with open(path) as f:
-        lines = f.read().split("\n")
-    if not lines[0].startswith(_MANIFEST_LINE):
-        raise ValueError(path + " does not start with the manifest line (" + _MANIFEST_LINE + "{...})")
-    manifest = json.loads(lines[0][len(_MANIFEST_LINE):])
+    with open(path, encoding="utf-8", newline="") as f:
+        first = f.readline()
+        if not first.startswith(_MANIFEST_LINE):
+            raise ValueError(path + " does not start with the manifest line (" + _MANIFEST_LINE + "{...})")
+        # The names are quoted as RFC 4180 has it, a quoted name may hold a line break; the csv module
+        # returns a blank line as a row without a field
+        rows = list(csv.reader(f))
+    manifest = json.loads(first[len(_MANIFEST_LINE):])
 
     # The sections: a column-name row and its rows each, separated by a blank line.
     sections = [[]]
-    for line in lines[1:]:
-        if line.strip():
-            sections[-1].append(line)
+    for row in rows:
+        if row:
+            sections[-1].append(row)
         elif sections[-1]:
             sections.append([])
     sections = [s for s in sections if s]
@@ -106,10 +109,8 @@ def _load_csv(path):
 
     data = {"series_%d" % k: numpy.zeros((0, 0)) for k in range(len(manifest["series"]))}
     for k, section in zip(with_data, sections):
-        # The names are quoted as RFC 4180 has it; the values are plain numbers
-        n_columns = len(next(csv.reader([section[0]])))
-        rows = [[float(v) for v in line.split(",")] for line in section[1:]]
-        data["series_%d" % k] = numpy.array(rows, dtype=float).reshape(len(rows), n_columns)
+        names, values = section[0], [[float(v) for v in row] for row in section[1:]]
+        data["series_%d" % k] = numpy.array(values, dtype=float).reshape(len(values), len(names))
     return manifest, data
 
 

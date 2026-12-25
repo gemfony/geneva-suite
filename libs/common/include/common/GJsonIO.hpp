@@ -93,7 +93,9 @@ boost::json::value parseJsonString(
  * @brief Reads and parses a JSON document from a file, tolerating comments and trailing commas.
  *
  * A thin convenience wrapper around the Boost.JSON parser: it accepts a std::filesystem::path (which
- * Boost.JSON's parser does not) and reports the file name on error.
+ * Boost.JSON's parser does not) and reports the file name on error. A key that stands twice in one
+ * object is refused (a block copied by hand of which one copy was edited): Boost.JSON would keep the
+ * last one without a word.
  */
 boost::json::value parseJsonFile(std::filesystem::path const &path);
 
@@ -133,8 +135,8 @@ void writeJsonFile(std::filesystem::path const &path, boost::json::value const &
  * set of intentional non-default values on top, keyed by parameter name.
  *
  * A configuration is a JSON object whose members are either **parameter nodes** (objects carrying a
- * @c "value" member) or **groups** (objects whose members are themselves parameter nodes or nested
- * groups, e.g. @c checkpoint). An override document mirrors that shape but carries, for
+ * @c "value" member that is no object itself) or **groups** (objects whose members are themselves
+ * parameter nodes or nested groups, e.g. @c checkpoint; one of them may be called "value"). An override document mirrors that shape but carries, for
  * each parameter it changes, only the bare replacement value (a group is a nested object recursing
  * into it). For every key in @p overrides:
  *

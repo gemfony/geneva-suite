@@ -1443,50 +1443,49 @@ TEST_CASE("The cause of an unwritten image is the one libpng names", "[examples]
     }
 }
 
-TEST_CASE("The image writer goes on after a log target has thrown", "[examples][monalisa]") {
-    // A log target of the program that fails once, while the writer reports a lost image
-    class GFailingOnce : public Gem::Common::GBaseLogTarget {
+TEST_CASE("The image writer goes on while a log target throws", "[examples][monalisa]") {
+    // A log target of the program that cannot write, while the writer reports a lost image
+    class GThrowingTarget : public Gem::Common::GBaseLogTarget {
     public:
         void log(
             std::string const & /* message */,
             Gem::Common::LogType /* severity */,
             std::string const & /* source */
         ) const override {
-            if(n_++ == 0) {
-                throw std::runtime_error("the log target failed");
-            }
+            ++n_calls_;
+            throw std::runtime_error("the log target failed");
+        }
+        [[nodiscard]] int calls() const {
+            return n_calls_.load();
         }
 
     private:
-        mutable std::atomic<int> n_{0};
+        mutable std::atomic<int> n_calls_{0};
     };
     const Gem::Common::GScopeExitT reset([] { GEM_LOGGER.resetLogTargets(); });
     const auto lost = [] { throw std::runtime_error("the image is lost"); };
 
     // Collected by waitAll(), and by submit() once the task has ended
     for(bool const by_submit : {false, true}) {
+        const auto target = std::make_shared<GThrowingTarget>();
         GEM_LOGGER.resetLogTargets();
-        GEM_LOGGER.addLogTarget(std::make_shared<GFailingOnce>());
+        GEM_LOGGER.addLogTarget(target);
         GAsyncImageWriter writer;
         writer.submit(lost);
         if(by_submit) {
-            CHECK(Gem::Common::Testing::eventually([&writer] {
-                try {
-                    writer.submit([] {});
-                }
-                catch(std::runtime_error const &) {
-                    return true;
-                }
-                return false;
+            CHECK(Gem::Common::Testing::eventually([&writer, &target] {
+                writer.submit([] {});
+                return target->calls() > 0;
             }));
         }
         else {
-            CHECK_THROWS_AS(writer.waitAll(), std::runtime_error);
+            CHECK_NOTHROW(writer.waitAll());
         }
         std::atomic<int> n_run{0};
         CHECK_NOTHROW(writer.submit([&n_run] { ++n_run; }));
         CHECK_NOTHROW(writer.waitAll());
         CHECK(n_run.load() == 1);
+        CHECK(target->calls() == 1); // the lost image was reported once
     }
 }
 

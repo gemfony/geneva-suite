@@ -360,11 +360,34 @@ concept NumberVector = InstanceOf<T, std::vector> && std::is_arithmetic_v<typena
                        not std::same_as<typename T::value_type, bool>;
 
 /**
- * The deepest nesting of objects a loading archive follows. An archive nests as deep as the object
- * graph that wrote it (a swarm's checkpoint about 43 levels); a deeper one is refused, as the reader
- * would otherwise follow a forged archive of nested pointers until the stack ends.
+ * The deepest nesting of objects of an archive (in JSON: of objects and arrays). An archive nests as
+ * deep as the object graph that wrote it (a swarm's checkpoint about 43 levels); a deeper one is
+ * refused by the reader, which would otherwise follow a forged archive of nested pointers until the
+ * stack ends, and by the writer, as nothing could read it back.
  */
 inline constexpr std::size_t MAX_ARCHIVE_DEPTH = 1024;
+
+/**
+ * The most elements of containers that take no bytes (an empty class, std::monostate) in one archive
+ * whose codec reports its position(). The length of the input does not bound a forged count of them, so
+ * the reader refuses more, and the writer as well.
+ */
+inline constexpr std::size_t MAX_EMPTY_ELEMENTS = std::size_t{1} << 20U;
+
+/**
+ * @brief Counts an element that took no bytes; one beyond MAX_EMPTY_ELEMENTS throws
+ * @param n_empty The number of such elements of the archive so far
+ */
+inline void countEmptyElement(std::size_t &n_empty) {
+    if(++n_empty > MAX_EMPTY_ELEMENTS) {
+        throw GWeftException(
+            GWeftErrorStreamer()
+            << "In GArchive: more than " << MAX_EMPTY_ELEMENTS
+            << " elements of containers take no bytes in the archive. Too many "
+            << "elements of an empty type, or malformed archive." << '\n'
+        );
+    }
+}
 
 template <typename T>
 inline constexpr bool is_string_v = std::is_same_v<T, std::string>;
@@ -416,6 +439,9 @@ concept SerializableClass =
  *   - @c put_string(std::string_view)
  *   - @c begin_object() / @c end_object() / @c member(const char*)
  *   - @c begin_seq(std::size_t) / @c end_seq() / @c begin_elem() / @c end_elem()
+ *
+ * It may provide @c position(), the number of bytes written so far; a container then holds at most
+ * Detail::MAX_EMPTY_ELEMENTS elements that take no bytes, as the reader accepts no more.
  *
  * It may provide @c put_array(std::span<const T>) for a std::vector of numbers; without it the
  * default below writes the vector as any other sequence (see @ref put_array).
@@ -525,6 +551,28 @@ private:
         return const_cast<base_type &>(static_cast<const base_type &>(derived));
     }
 
+    // The elements of a container, each written by put_one
+    template <typename container_type, typename F>
+    void put_elements(container_type &v, F put_one) {
+        // std::ranges::distance is size() for a sized container and the walk for forward_list
+        d().begin_seq(static_cast<std::size_t>(std::ranges::distance(v)));
+        for(auto &e : v) {
+            d().begin_elem();
+            if constexpr(requires { d().position(); }) {
+                const std::size_t before = d().position();
+                put_one(e);
+                if(d().position() == before) {
+                    Detail::countEmptyElement(n_empty_);
+                }
+            }
+            else {
+                put_one(e);
+            }
+            d().end_elem();
+        }
+        d().end_seq();
+    }
+
     // An optional or an owning pointer outside a hierarchy: an object {present[, value]}
     template <typename T>
     void put_present(T &v) {
@@ -554,8 +602,8 @@ private:
             d().put_bool(v);
         }
         else if constexpr(std::is_enum_v<U>) {
-            const auto raw = std::to_underlying(v);
-            d().put_scalar(raw);
+            auto raw = std::to_underlying(v);
+            process(raw); // an integer, or a bool
         }
         else if constexpr(std::is_integral_v<U>) {
             d().put_scalar(v);
@@ -629,18 +677,14 @@ private:
             d().end_seq();
         }
         else if constexpr(Detail::MapContainer<U>) {
-            d().begin_seq(v.size());
-            for(auto &kv : v) {
-                d().begin_elem();
+            put_elements(v, [this](auto &kv) {
                 d().begin_object();
                 d().member("key");
                 process(kv.first);
                 d().member("value");
                 process(kv.second);
                 d().end_object();
-                d().end_elem();
-            }
-            d().end_seq();
+            });
         }
         else if constexpr(Detail::is_vector_bool_v<U>) {
             d().begin_seq(v.size());
@@ -657,14 +701,7 @@ private:
         else if constexpr(
             Detail::SequenceContainer<U> || is_std_array_v<U> || InstanceOf<U, std::forward_list>
         ) {
-            // std::ranges::distance is size() for a sized container and the walk for forward_list
-            d().begin_seq(static_cast<std::size_t>(std::ranges::distance(v)));
-            for(auto &e : v) {
-                d().begin_elem();
-                process(e);
-                d().end_elem();
-            }
-            d().end_seq();
+            put_elements(v, [this](auto &e) { process(e); });
         }
         else if constexpr(InstanceOf<U, std::unique_ptr, std::shared_ptr>) {
             if constexpr(Detail::HasCommonRoot<typename U::element_type>) {
@@ -714,6 +751,8 @@ private:
         }
         return d();
     }
+
+    std::size_t n_empty_ = 0; // the elements of containers so far that took no bytes
 };
 
 /******************************************************************************/
@@ -725,6 +764,9 @@ private:
  *   - @c get_string(std::string&)
  *   - @c enter_object() / @c leave_object() / @c member(const char*)
  *   - @c begin_seq() -> std::size_t / @c end_seq() / @c begin_elem() / @c end_elem()
+ *
+ * It may provide @c position(), the number of bytes read so far, if its element counts are not bounded
+ * by the input (see Detail::MAX_EMPTY_ELEMENTS).
  *
  * It may provide @c get_array(std::vector<T, allocator_type>&) for a std::vector of numbers; without
  * it the default below reads the vector as any other sequence (see @ref get_array).
@@ -849,6 +891,27 @@ private:
         }
     }
 
+    // The elements of a container: as many as the archive says, each read by read_one, which adds it
+    template <typename F>
+    void read_elements(F read_one) {
+        const std::size_t n = d().begin_seq();
+        for(std::size_t i = 0; i < n; ++i) {
+            d().begin_elem();
+            if constexpr(requires { d().position(); }) {
+                const std::size_t before = d().position();
+                read_one();
+                if(d().position() == before) {
+                    Detail::countEmptyElement(n_empty_);
+                }
+            }
+            else {
+                read_one();
+            }
+            d().end_elem();
+        }
+        d().end_seq();
+    }
+
     template <typename T>
     // One if-constexpr arm per value shape; a type instantiates only its own arm.
     // NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity)
@@ -859,7 +922,7 @@ private:
         }
         else if constexpr(std::is_enum_v<U>) {
             std::underlying_type_t<U> raw{};
-            d().get_scalar(raw);
+            process(raw); // an integer, or a bool
             v = static_cast<U>(raw);
         }
         else if constexpr(std::is_integral_v<U>) {
@@ -963,7 +1026,7 @@ private:
                 (((INDICES == idx) ? (void)[&] {
                      std::variant_alternative_t<INDICES, U> alt{};
                      process(alt);
-                     v = std::move(alt);
+                     v.template emplace<INDICES>(std::move(alt)); // by index: a type may occur twice
                  }()
                                    : (void)0),
                  ...);
@@ -971,17 +1034,13 @@ private:
             d().leave_object();
         }
         else if constexpr(InstanceOf<U, std::forward_list>) {
-            const std::size_t n = d().begin_seq();
             v.clear();
             auto it = v.before_begin();
-            for(std::size_t i = 0; i < n; ++i) {
-                d().begin_elem();
+            read_elements([&] {
                 typename U::value_type e{};
                 process(e);
-                d().end_elem();
                 it = v.insert_after(it, std::move(e));
-            }
-            d().end_seq();
+            });
         }
         else if constexpr(InstanceOf<U, std::pair>) {
             d().enter_object();
@@ -1009,10 +1068,8 @@ private:
             d().end_seq();
         }
         else if constexpr(Detail::MapContainer<U>) {
-            const std::size_t n = d().begin_seq();
             v.clear();
-            for(std::size_t i = 0; i < n; ++i) {
-                d().begin_elem();
+            read_elements([&] {
                 d().enter_object();
                 typename U::key_type key{};
                 typename U::mapped_type mapped{};
@@ -1021,10 +1078,8 @@ private:
                 d().member("value");
                 process(mapped);
                 d().leave_object();
-                d().end_elem();
                 v.emplace(std::move(key), std::move(mapped));
-            }
-            d().end_seq();
+            });
         }
         else if constexpr(Detail::NumberVector<U>) {
             d().get_array(v);
@@ -1033,18 +1088,15 @@ private:
             // Serves std::vector<bool> as well: each element is built as a value, never bound to a
             // proxy reference. No reserve(n): n is read from the stream, and a forged count would
             // become a huge allocation. The container grows only by elements actually read, so a
-            // count larger than the input ends in the codec's underflow exception.
-            const std::size_t n = d().begin_seq();
+            // count larger than the input ends in the codec's underflow exception, one of elements
+            // without bytes at Detail::MAX_EMPTY_ELEMENTS.
             v.clear();
-            for(std::size_t i = 0; i < n; ++i) {
-                d().begin_elem();
+            read_elements([&] {
                 typename U::value_type elem{};
                 process(elem);
-                d().end_elem();
                 // At the end of a sequence; for a set the hint of input written in order
                 v.insert(v.end(), std::move(elem));
-            }
-            d().end_seq();
+            });
         }
         else if constexpr(InstanceOf<U, std::unique_ptr, std::shared_ptr>) {
             if constexpr(Detail::HasCommonRoot<typename U::element_type>) {
@@ -1102,6 +1154,8 @@ private:
         }
         return d();
     }
+
+    std::size_t n_empty_ = 0; // the elements of containers so far that took no bytes
 };
 
 /******************************************************************************/

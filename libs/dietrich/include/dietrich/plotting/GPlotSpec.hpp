@@ -133,8 +133,8 @@ struct PlotMarker {
     std::optional<double> z;              ///< its height on a 3-d pad (a 2-d pad refuses it)
     Marker shape = Marker::CLOSED_CIRCLE; ///< its shape (NONE: the label alone)
     Color colour = Color::BLACK;          ///< its colour and that of its label
-    double size = 1.;                     ///< its size, relative to the backend's default marker
-    std::string label;                    ///< the text beside it (empty: none)
+    double size = 1.;  ///< its size, relative to the backend's default marker (0: none)
+    std::string label; ///< the text beside it (empty: none)
 
     /**
      * @brief Describes this marker as a JSON object: x, y, z (if set), shape, colour, size and

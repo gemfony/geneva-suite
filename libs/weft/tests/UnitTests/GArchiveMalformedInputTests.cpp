@@ -551,3 +551,20 @@ TEST_CASE(
     std::unique_ptr<Link> deep_back;
     CHECK_THROWS_WITH(deep_ia & deep_back, ContainsSubstring("nested deeper than"));
 }
+
+TEST_CASE(
+    "Weft malformed input: a forged count of elements that take no bytes is refused",
+    "[weft][archive][malformed]"
+) {
+    // The length of the input does not bound such a count; the reader would build elements until
+    // the memory ends
+    GBinaryOArchive oa;
+    oa &(std::uint64_t{1} << 40U);
+    const std::string &forged = oa.str();
+    CHECK_THROWS_AS((load<BinaryFormat, std::vector<std::monostate>>(forged)), GWeftException);
+    CHECK_THROWS_AS(
+        (load<BinaryFormat, std::forward_list<std::monostate>>(forged)),
+        GWeftException
+    );
+    CHECK_THROWS_AS((load<BinaryFormat, std::set<std::tuple<>>>(forged)), GWeftException);
+}

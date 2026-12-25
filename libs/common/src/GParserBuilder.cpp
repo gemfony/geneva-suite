@@ -487,7 +487,7 @@ void GParserBuilder::loadFromDocument(
 void GParserBuilder::registerFormerKey(std::string former, std::string key) {
     former_keys_.insert_or_assign(
         std::move(former),
-        std::format("The key is called \"{}\" now.", key)
+        FormerKey{.message = std::format("The key is called \"{}\" now.", key), .key = key}
     );
 }
 
@@ -499,7 +499,94 @@ void GParserBuilder::registerFormerKey(std::string former, std::string key) {
  * @param where_now What took its place, a sentence
  */
 void GParserBuilder::registerRetiredKey(std::string key, std::string where_now) {
-    former_keys_.insert_or_assign(std::move(key), std::move(where_now));
+    former_keys_.insert_or_assign(
+        std::move(key),
+        FormerKey{.message = std::move(where_now), .key = {}}
+    );
+}
+
+/******************************************************************************/
+/**
+ * Finds the keys of a configuration document that no registered parameter reads. The object of a
+ * known group is searched as well; an unknown object is reported as a whole.
+ *
+ * @param obj The root object of the document
+ * @return The keys, in the order of the document
+ */
+std::vector<GParserBuilder::UnknownKey>
+GParserBuilder::unknownKeys_(boost::json::object const &obj) const {
+    auto const known_keys = this->knownConfigKeys_();
+    std::vector<UnknownKey> unknown;
+    for(auto const &key_value : obj) {
+        const std::string key(key_value.key());
+        auto const known = known_keys.find(key);
+        if(key == "header") {
+            continue;
+        }
+        if(known == known_keys.end()) {
+            unknown.push_back(
+                {.key = key,
+                 .known = known_keys | std::views::keys | std::ranges::to<std::vector>()}
+            );
+            continue;
+        }
+        if(known->second.empty() || not key_value.value().is_object()) {
+            continue; // not a group, or a malformed one, which its parameter refuses
+        }
+        for(auto const &member : key_value.value().get_object()) {
+            const std::string sub_key(member.key());
+            if(std::ranges::find(known->second, sub_key) == known->second.end()) {
+                unknown.push_back(
+                    {.key = std::format("{}/{}", key, sub_key), .known = known->second}
+                );
+            }
+        }
+    }
+    return unknown;
+}
+
+/******************************************************************************/
+/**
+ * Moves the value of every former key of a document to the name the key has now, so that an update of
+ * the file keeps it. A new key that the file holds already counts, and the value of the former one is
+ * dropped. Each former key found is logged, before its value is read: a value the new key refuses is
+ * then known by the name the file has it under.
+ *
+ * @param obj The root object of the document
+ * @param config_path The file, for the message
+ */
+void GParserBuilder::carryOverFormerKeys_(
+    boost::json::object &obj,
+    std::filesystem::path const &config_path
+) const {
+    // The object that holds a key (the root, or the group of "group/key", made if it is missing) --
+    // none if the entry of the group is no object -- and the key's name there
+    auto const place = [&obj](std::string const &key) {
+        auto const slash = key.find('/');
+        if(slash == std::string::npos) {
+            return std::pair(&obj, key);
+        }
+        auto *const group = obj.emplace(key.substr(0, slash), boost::json::object{}).first;
+        return std::pair(group->value().if_object(), key.substr(slash + 1));
+    };
+    for(auto const &unknown : this->unknownKeys_(obj)) {
+        auto const former = former_keys_.find(unknown.key);
+        if(former == former_keys_.end() || former->second.key.empty()) {
+            continue;
+        }
+        auto const [from, old_name] = place(unknown.key);
+        boost::json::value value = from->at(old_name);
+        from->erase(old_name);
+        // Only now: a group made for the new key may move the objects of the root
+        auto const [to, new_name] = place(former->second.key);
+        bool const moved = to != nullptr && to->emplace(new_name, std::move(value)).second;
+        GEM_LOGGER << "Note: " << config_path.string() << ": the key \"" << unknown.key
+                   << "\" is called \"" << former->second.key << "\" now; "
+                   << (moved ? "its value is kept under the new name."
+                             : "the file holds both, and the value of the new one counts.")
+                   << '\n'
+                   << GEM_LOGGING;
+    }
 }
 
 /******************************************************************************/
@@ -516,41 +603,13 @@ void GParserBuilder::checkUnknownKeys_(
     boost::json::object const &obj,
     std::filesystem::path const &config_path
 ) const {
-    auto const known_keys = this->knownConfigKeys_();
-    std::vector<std::string> known_list;
-    known_list.reserve(known_keys.size());
-    for(auto const &entry : known_keys) {
-        known_list.push_back(entry.first);
-    }
-    // An unknown key, as the message shows it, and the names it is compared with
-    std::vector<std::pair<std::string, std::vector<std::string> const *>> unknown;
-    for(auto const &key_value : obj) {
-        const std::string key(key_value.key());
-        auto const known = known_keys.find(key);
-        if(key == "header") {
-            continue;
-        }
-        if(known == known_keys.end()) {
-            unknown.emplace_back(key, &known_list);
-            continue;
-        }
-        if(known->second.empty() || not key_value.value().is_object()) {
-            continue; // not a group, or a malformed one, which its parameter refuses
-        }
-        for(auto const &member : key_value.value().get_object()) {
-            const std::string sub_key(member.key());
-            if(std::ranges::find(known->second, sub_key) == known->second.end()) {
-                unknown.emplace_back(std::format("{}/{}", key, sub_key), &known->second);
-            }
-        }
-    }
-    for(auto const &[key, names] : unknown) {
+    for(auto const &[key, names] : this->unknownKeys_(obj)) {
         const std::string word = key.substr(key.find('/') + 1);
-        const std::optional<std::string> nearest = nearestName(word, *names);
+        const std::optional<std::string> nearest = nearestName(word, names);
         std::string proposal =
             nearest ? std::format("Did you mean \"{}\"?", *nearest) : "No known key is similar.";
         if(const auto former = former_keys_.find(key); former != former_keys_.end()) {
-            proposal = former->second;
+            proposal = former->second.message;
         }
         if(unknown_key_is_error_) {
             throw GException(
@@ -575,7 +634,8 @@ void GParserBuilder::checkUnknownKeys_(
  * Shared implementation of parseConfigFile() and updateConfigFile(): reads @p config_file (creating it
  * from defaults if absent), applies its values to the registered options and, when @p do_rewrite is set
  * and the file already existed, rewrites it in canonical form (stale keys dropped, existing values kept,
- * new keys defaulted). The whole operation is serialized by the config-file mutex.
+ * new keys defaulted). The access to the file is serialized by the config-file mutex; the call-backs
+ * run without it, so that one of them may read another configuration file.
  *
  * @param config_file The path to the configuration file that should be parsed (and, when do_rewrite, rewritten)
  * @param captured An optional pointer to a JSON document that, if non-null, receives the parsed options
@@ -591,12 +651,6 @@ void GParserBuilder::doParseConfigFile_(
     bool do_rewrite,
     std::string const &rewrite_header
 ) {
-    // Make sure only one entity is parsed at once. This allows us to
-    // concurrently create several objects that
-    // parse the same config file. The update-in-place rewrite happens under
-    // the same lock, so it is serialized against every other config access.
-    std::scoped_lock const lk(GParserBuilder::configfile_parser_mutex_);
-
     boost::json::value root; // holds the parsed configuration document
 
     std::filesystem::path config_path = config_file; // the resolved path, once it is known
@@ -604,10 +658,18 @@ void GParserBuilder::doParseConfigFile_(
     try {
         // Resolve the path (creating the base directory if needed) and ensure the file exists.
         bool file_existed = false;
-        config_path = this->resolveConfigPathAndEnsureFile(config_file, file_existed);
+        {
+            // One access at a time, so that several objects that read the same file may be created
+            // concurrently
+            std::scoped_lock const lk(GParserBuilder::configfile_parser_mutex_);
+            config_path = this->resolveConfigPathAndEnsureFile(config_file, file_existed);
 
-        // Parse the configuration document (Boost.JSON's parser does not accept a path directly).
-        root = Gem::Common::parseJsonFile(config_path);
+            // Parse the configuration document (Boost.JSON's parser does not accept a path directly).
+            root = Gem::Common::parseJsonFile(config_path);
+        }
+        if(do_rewrite && root.is_object()) {
+            this->carryOverFormerKeys_(root.get_object(), config_path);
+        }
 
         // Optionally hand the parsed document back to the caller (e.g. GFactoryT) so
         // it can cache it and avoid re-reading + re-parsing the file on every
@@ -734,14 +796,15 @@ void GParserBuilder::reportAndRewriteConfigFile(
     std::string const &rewrite_header
 ) {
     // Report which on-disk keys are being dropped because no registered parameter consumes them.
-    auto const known_keys = this->knownConfigKeys_();
     // root is an object: loadFromDocument() refused anything else before this call
     std::vector<std::string> dropped;
-    for(auto const &key_value : root.get_object()) {
-        const std::string key(key_value.key());
-        if(key != "header" and not known_keys.contains(key)) {
-            dropped.push_back(key);
-        }
+    for(auto const &unknown : this->unknownKeys_(root.get_object())) {
+        auto const former = former_keys_.find(unknown.key);
+        dropped.push_back(
+            former == former_keys_.end()
+                ? unknown.key
+                : std::format("{} ({})", unknown.key, former->second.message)
+        );
     }
     if(not dropped.empty()) {
         GEM_LOGGER << "Note: In GParserBuilder::reportAndRewriteConfigFile(): "
@@ -756,6 +819,7 @@ void GParserBuilder::reportAndRewriteConfigFile(
 
     std::string const header =
         rewrite_header.empty() ? std::string(DEFAULT_CONFIG_HEADER) : rewrite_header;
+    std::scoped_lock const lk(GParserBuilder::configfile_parser_mutex_);
     this->atomicReplaceConfigFile_(
         config_path,
         this->buildConfigDocument_(header, true /* write_all */)
@@ -782,8 +846,8 @@ void GParserBuilder::parseConfigFile(
 /******************************************************************************/
 /**
  * Update-in-place: parse @p config_file (if it exists) into the registered options and rewrite it in
- * canonical form -- stale keys dropped, existing values preserved, newly-registered parameters defaulted,
- * comments/order refreshed. Unconditional (independent of the global update-in-place flag). A missing file
+ * canonical form -- stale keys dropped, existing values preserved (also that of a key's former name),
+ * newly-registered parameters defaulted, comments/order refreshed. Unconditional (independent of the global update-in-place flag). A missing file
  * is created from defaults. The rewrite is atomic.
  *
  * @param config_file The path of the configuration file to update in place
@@ -1006,7 +1070,8 @@ GParserBuilder::buildConfigDocument_(std::string const &header, bool write_all) 
  * (Gem::Common::replaceFileAtomically()). It serves the creation of a missing file and the update of an
  * existing one (writeConfigFile() deliberately refuses an existing file), so an interrupted write can
  * never truncate a live config and a reader never sees a part of one. Its callers have checked the
- * .json extension (createConfigFile_(), resolveConfigPathAndEnsureFile()).
+ * .json extension (createConfigFile_(), resolveConfigPathAndEnsureFile()). A symbolic link to a file
+ * is followed, so that a configuration file several programs share stays shared.
  *
  * @param config_file The target configuration file (.json) to replace
  * @param document The JSON document to serialize
@@ -1016,7 +1081,8 @@ void GParserBuilder::atomicReplaceConfigFile_(
     boost::json::value const &document
 ) const {
     Gem::Common::replaceFileAtomically(
-        config_file,
+        std::filesystem::exists(config_file) ? std::filesystem::canonical(config_file)
+                                             : config_file,
         [&document](std::ostream &os) {
             Gem::Common::prettyPrintJson(os, document);
             os << '\n';
@@ -1102,7 +1168,8 @@ void GParserBuilder::resetProcessSettings() {
  * @param verbose If set to true, the function will emit information about the parsed parameters
  * @return A boolean indicating whether help was requested (true) or not (false)
  * @throws GCommandLineError if the command line is malformed (an unknown option, a value that does
- *         not read as its type, a missing value); it carries the help text
+ *         not read as its type, a missing value, a word that belongs to no option); it carries the
+ *         help text
  */
 bool GParserBuilder::parseCommandLine(int argc, char **argv, bool verbose) {
     // All options, the hidden ones included: what is parsed, and what --show_all lists
@@ -1135,7 +1202,7 @@ bool GParserBuilder::parseCommandLine(int argc, char **argv, bool verbose) {
 
 /******************************************************************************/
 /**
- * Reads the command-line options registered so far and ignores all others (--help among them),
+ * Reads the command-line options registered so far and ignores everything else (--help among it),
  * without error: an early parse, for a program that learns from a few options (--module) which
  * further options exist. parseCommandLine() later reads the same command line with all options. An
  * abbreviated long name is matched against the options known so far only.
@@ -1286,6 +1353,34 @@ void GParserBuilder::describeCLOptions_(
 }
 
 /******************************************************************************/
+namespace {
+/**
+ * Refuses a word of the command line that belongs to no option: Boost.ProgramOptions skips it, so
+ * that the run would go on with other settings than those typed.
+ *
+ * @param parsed The words of the command line, as Boost.ProgramOptions assigned them to the options
+ * @throws boost::program_options::error naming the first such word and the option before it
+ */
+void refuseLeftoverWord(boost::program_options::parsed_options const &parsed) {
+    std::string place;
+    for(auto const &option : parsed.options) {
+        if(option.position_key >= 0) { // set for a word that stands for itself only
+            throw boost::program_options::error(
+                std::format(
+                    "the word \"{}\"{} belongs to no option; an option begins with -- and takes "
+                    "one "
+                    "value (repeat it for more), a flag takes none",
+                    option.original_tokens.empty() ? "" : option.original_tokens.front(),
+                    place
+                )
+            );
+        }
+        place = std::format(" after --{}", option.string_key);
+    }
+}
+} // namespace
+
+/******************************************************************************/
 /**
  * Parses the command line against an options description, records which options were given (not
  * defaulted; by their long names, the keys of the variables map) and assigns the values.
@@ -1294,7 +1389,8 @@ void GParserBuilder::describeCLOptions_(
  * @param argv The argument vector
  * @param desc The options to read
  * @param usage_string The usage line, for the help text of an error
- * @param permissive Whether options @p desc does not know are ignored instead of refused
+ * @param permissive Whether options @p desc does not know, and words that belong to no option, are
+ *        ignored instead of refused
  * @return The variables map of the parse
  * @throws GCommandLineError if the command line is malformed; a malformed command line is the
  *         user's error, so the caller decides what happens (uncaught: the fatal report, exit code 1)
@@ -1315,7 +1411,11 @@ boost::program_options::variables_map GParserBuilder::parseAgainst_(
         if(permissive) {
             parser.allow_unregistered();
         }
-        ProgramOptions::store(parser.run(), vm);
+        auto const parsed = parser.run();
+        if(not permissive) {
+            refuseLeftoverWord(parsed);
+        }
+        ProgramOptions::store(parsed, vm);
         ProgramOptions::notify(vm);
     }
     catch(ProgramOptions::error const &e) {

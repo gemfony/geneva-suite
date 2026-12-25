@@ -1078,13 +1078,16 @@ public:
      * @param pos The zero-based index.
      * @return An independent clone, owned by the caller.
      * @throws std::out_of_range when @p pos >= size().
+     * @throws GException when the slot at @p pos is empty (see resize_empty()).
      * @note Only available for pointer storage (SharedPtrStorage / UniquePtrStorage).
      */
     template <typename target_type = ValueType>
     [[nodiscard]] std::unique_ptr<target_type> clone_at(std::size_t pos) const
         requires (!std::same_as<StoredType, ValueType>)
     {
-        return data_cnt_.at(pos)->template clone<target_type>();
+        auto const &item = data_cnt_.at(pos);
+        checkThat(item != nullptr, "clone_at(): the slot at position ", pos, " is empty");
+        return item->template clone<target_type>();
     }
 
     /**
@@ -1157,39 +1160,22 @@ public:
     }
 
     // ------------------------------------------------------------------
-    // SharedPtrStorage-specific: getDataCopy (deep clone)
+    // getDataCopy (deep copy)
     // ------------------------------------------------------------------
 
     /**
-     * @brief Creates a deep copy of the internal data container into @p cp.
+     * @brief Creates a deep copy of the internal data container into @p cp, through the storage
+     *        policy, as the copy constructor does.
      *
-     * For ValueStorage, a plain assignment suffices.
-     * For SharedPtrStorage, every element is cloned independently.
+     * For ValueStorage, a plain assignment suffices. For pointer storage (SharedPtrStorage /
+     * UniquePtrStorage) every element is cloned independently, so that @p cp shares no ownership
+     * with this container; an empty slot stays empty.
      *
      * @param cp The destination container. Its previous content is discarded.
      */
-    void getDataCopy(ContainerType &cp) const
-        requires std::same_as<StoredType, ValueType>
-    {
-        cp = data_cnt_;
-    }
-
-    /**
-     * @brief Creates a deep copy of the internal data container into @p cp.
-     *
-     * Every element is individually cloned so that @p cp has no shared
-     * ownership with this container.
-     *
-     * @param cp The destination container. Its previous content is discarded.
-     * @note Only available for pointer storage (SharedPtrStorage / UniquePtrStorage).
-     */
-    void getDataCopy(ContainerType &cp) const
-        requires (!std::same_as<StoredType, ValueType>)
-    {
+    void getDataCopy(ContainerType &cp) const {
         cp.clear();
-        for(const auto &item : data_cnt_) {
-            cp.push_back(clone_into_stored(item));
-        }
+        storage_policy_type::deepCopy(data_cnt_, cp);
     }
 
     // ------------------------------------------------------------------
@@ -1272,13 +1258,15 @@ public:
     /**
      * @brief Three-way lexicographic comparison.
      *
-     * @note Only available when ContainerType satisfies HasRandomAccess and
-     *       StoredType is three-way comparable.
+     * @note Only available for value storage, when ContainerType satisfies HasRandomAccess and
+     *       StoredType is three-way comparable. Handles would be ordered by their addresses, so that
+     *       a copy of a container would not compare equal to it; compare_base() compares the objects.
      * @param other The container to compare against.
      * @return The result of std::lexicographical_compare_three_way.
      */
     [[nodiscard]] auto operator<=>(const GContainerT &other) const
-        requires HasRandomAccess<ContainerType> && std::three_way_comparable<StoredType>
+        requires HasRandomAccess<ContainerType> && std::same_as<StoredType, ValueType> &&
+                 std::three_way_comparable<StoredType>
     {
         return std::lexicographical_compare_three_way(
             data_cnt_.begin(),

@@ -34,8 +34,8 @@
 // write and read again to the same archive.
 //
 // The record holds no container whose elements take no bytes in the binary format (an empty
-// class, std::monostate): a forged count of such elements is not bounded by the length of the
-// input, so a reader would count up to it.
+// class, std::monostate): the reader builds up to Detail::MAX_EMPTY_ELEMENTS of them from a few
+// bytes, which would only slow the run.
 //
 // With GEM_FUZZ_WRITE_SEEDS=<directory> in the environment the program writes the archives of a
 // default record (the seeds in corpus/) into that directory and ends. Otherwise it first checks that

@@ -1009,6 +1009,7 @@ class GToOrigin final
 
 public:
     static constexpr std::string_view class_name = "MonitorTestsToOrigin";
+    inline static std::atomic<std::size_t> evaluations{0}; ///< The evaluations it made so far
 
 protected:
     bool raw_processing_(Genome::GGenome &p) override {
@@ -1016,6 +1017,7 @@ protected:
         origin->clearPostProcessor();
         origin->setParameterValues<double>(std::vector<double>{0., 0.});
         origin->process();
+        ++evaluations;
         p.cannibalize(*origin);
         return true;
     }
@@ -1047,12 +1049,13 @@ TEST_CASE(
     monitor->setLandscapeResolution(10);
     ea->registerMonitor(monitor);
     GPartialSphere::evaluations = 0;
+    GToOrigin::evaluations = 0;
     // The last column of the grid, x = 4.5, has no values; the search does not come near it
     REQUIRE_NOTHROW(ea->optimize());
     recorder().closeAll();
 
     // One evaluation per grid point, whatever a post-processor does with the individuals of the run
-    auto const of_the_search = ea->nEvaluations() * (post_processed ? 2 : 1);
+    auto const of_the_search = ea->nEvaluations() + GToOrigin::evaluations;
     CHECK(GPartialSphere::evaluations == of_the_search + 100);
     std::string const content = loadTextDataFromFile(dir / "progress.C");
     CHECK(content.contains("TGraph2D *graph__0 = new TGraph2D(90,"));
