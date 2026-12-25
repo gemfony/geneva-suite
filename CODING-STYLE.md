@@ -428,7 +428,7 @@ configuration file as the key:
 
 ```cpp
 // Not this:  sortingMode::MUPLUSNU_SINGLEEVAL, duplicationScheme::RANDOMDUPLICATIONSCHEME
-// but this:  SortingMode::MU_PLUS_NU_SINGLE,   DuplicationScheme::RANDOM
+// but this:  SortingMode::MU_PLUS_NU_SINGLE,   ParentChoice::RANDOM
 ```
 
 An enumerator that a configuration file names is a configuration value: the file spells it exactly as

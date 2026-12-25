@@ -46,7 +46,7 @@
           "lower": 0.0005, "upper": 0.025, "init": 0.003 },
         { "file": "GImageAdaption.json", "key": "labels/main/min_adaption_probability", "type": "double", "scale": "log",
           "lower": 0.00002, "upper": 0.0005, "init": 0.0005 },
-        { "file": "GImageAdaption.json", "key": "labels/main/adapt_adaption_probability", "type": "double",
+        { "file": "GImageAdaption.json", "key": "labels/main/adaption_probability_rate", "type": "double",
           "lower": 0.0, "upper": 0.5, "init": 0.1 },
         { "file": "GImageAdaption.json", "key": "labels/loc/adaption_probability", "type": "double", "scale": "log",
           "lower": 0.0005, "upper": 0.033, "init": 0.003 },

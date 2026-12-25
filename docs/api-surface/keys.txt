@@ -120,12 +120,12 @@ GEvolutionaryAlgorithm.json: min_iterations integer
 GEvolutionaryAlgorithm.json: n_adaption_threads integer
 GEvolutionaryAlgorithm.json: n_record_best_individuals integer
 GEvolutionaryAlgorithm.json: on_unresolved enum END_ALGORITHM|END_RUN
+GEvolutionaryAlgorithm.json: parent_choice enum RANDOM|BY_RANK
 GEvolutionaryAlgorithm.json: population.n_parents integer
 GEvolutionaryAlgorithm.json: population.size integer
 GEvolutionaryAlgorithm.json: population_growth.growth_rate integer
 GEvolutionaryAlgorithm.json: population_growth.max_population_size integer
 GEvolutionaryAlgorithm.json: quality_threshold null
-GEvolutionaryAlgorithm.json: recombination_method enum RANDOM|BY_FITNESS
 GEvolutionaryAlgorithm.json: recombine_sigma bool
 GEvolutionaryAlgorithm.json: report_interval integer
 GEvolutionaryAlgorithm.json: sorting_mode enum MU_PLUS_NU_SINGLE|MU_COMMA_NU_SINGLE|MU_COMMA_NU_KEEP_BEST_SINGLE|MU_PLUS_NU_PARETO|MU_COMMA_NU_PARETO|METROPOLIS_SINGLE

@@ -36,6 +36,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <format>
 #include <functional>
 #include <iostream>
 #include <limits>
@@ -522,14 +523,14 @@ TEST_CASE(
         "double": { "adaptor": { "value": "gauss" }, "sigma": { "value": 0.2 },
                     "sigma_sigma": { "value": 0.3 }, "min_sigma": { "value": 0.01 },
                     "max_sigma": { "value": 0.9 }, "adaption_probability": { "value": 0.8 },
-                    "adaption_threshold": { "value": 2 } },
+                    "sigma_adaption_interval": { "value": 2 } },
         "bool": { "adaptor": { "value": "flip" }, "adaption_probability": { "value": 0.07 },
                   "mode": { "value": "ALWAYS" } }
       },
       "labels": {
         "position": { "sigma": { "value": 0.11 }, "adaption_probability": { "value": 0.0041 },
                       "sigma_sigma": { "value": "auto" }, "mode": { "value": "NEVER" } },
-        "flags": { "adaption_probability": { "value": 0.3 }, "adapt_adaption_probability": { "value": 0.1 },
+        "flags": { "adaption_probability": { "value": 0.3 }, "adaption_probability_rate": { "value": 0.1 },
                    "min_adaption_probability": { "value": 0.05 }, "max_adaption_probability": { "value": 0.6 } }
       },
       "max_unsuccessful_adaptions": { "value": 7 },
@@ -545,7 +546,7 @@ TEST_CASE(
              .min_sigma = 0.01,
              .max_sigma = 0.9,
              .adaption_probability = 0.0041,
-             .adaption_threshold = 2,
+             .sigma_adaption_interval = 2,
              .mode = AdaptionMode::NEVER}
         );
     const OA::GaussSettings unlabelled{
@@ -554,12 +555,12 @@ TEST_CASE(
         .min_sigma = 0.01,
         .max_sigma = 0.9,
         .adaption_probability = 0.8,
-        .adaption_threshold = 2
+        .sigma_adaption_interval = 2
     };
     in_code.groupDouble(2).gauss(unlabelled);
     in_code.forLabel("flags").flip(
         {.adaption_probability = 0.3,
-         .adapt_adaption_probability = 0.1,
+         .adaption_probability_rate = 0.1,
          .min_adaption_probability = 0.05,
          .max_adaption_probability = 0.6,
          .mode = AdaptionMode::ALWAYS}
@@ -580,13 +581,13 @@ TEST_CASE(
          .min_sigma = 0.01,
          .max_sigma = 0.9,
          .adaption_probability = 0.8,
-         .adapt_adaption_probability = 0.,
-         .adaption_threshold = 2}
+         .adaption_probability_rate = 0.,
+         .sigma_adaption_interval = 2}
     );
     named.groupBool(1).flip({.adaption_probability = 0.07, .mode = AdaptionMode::ALWAYS});
     positional.groupBool(1).flip(
         {.adaption_probability = 0.07,
-         .adapt_adaption_probability = 0.,
+         .adaption_probability_rate = 0.,
          .min_adaption_probability = 0.,
          .max_adaption_probability = 1.,
          .mode = AdaptionMode::ALWAYS}
@@ -634,6 +635,32 @@ TEST_CASE(
                 ContainsSubstring("the unknown key \"sigam\"") and
                 ContainsSubstring("Did you mean \"sigma\"?")
         );
+    }
+
+    SECTION("a key of an earlier version, with its name now") {
+        for(const auto &[former, key] : {
+                std::pair<std::string, std::string>{
+                    "adapt_adaption_probability",
+                    "adaption_probability_rate"
+                },
+                std::pair<std::string, std::string>{"adaption_threshold", "sigma_adaption_interval"}
+            }) {
+            for(const std::string adaptor : {"gauss", "bigauss"}) {
+                CAPTURE(former, adaptor);
+                const auto file = adaptionFile(
+                    "former.json",
+                    std::format(
+                        R"({{ "defaults": {{ "double": {{ "adaptor": {{ "value": "{}" }}, "{}": {{ "value": 1 }} }} }} }})",
+                        adaptor,
+                        former
+                    )
+                );
+                CHECK_THROWS_WITH(
+                    OA::GAdaptionRules(file),
+                    ContainsSubstring("is called \"" + key + "\" now")
+                );
+            }
+        }
     }
 
     SECTION("a value of the wrong type") {
@@ -908,8 +935,8 @@ TEST_CASE(
         "gauss(): adaption_probability is 0.5"
     );
     refused(
-        [&] { cfg.groupDouble(0).gauss({.adapt_adaption_probability = -0.1}); },
-        "gauss(): adapt_adaption_probability is -0.1"
+        [&] { cfg.groupDouble(0).gauss({.adaption_probability_rate = -0.1}); },
+        "gauss(): adaption_probability_rate is -0.1"
     );
     refused([&] { cfg.groupDouble(0).biGauss({.sigma2 = 0.}); }, "biGauss(): sigma2 is 0");
     refused([&] { cfg.groupDouble(0).biGauss({.delta = 3.}); }, "biGauss(): delta is 3");
@@ -1059,7 +1086,7 @@ TEST_CASE("an adaption with the probability 0 and without a limit returns", "[fl
     }
     SECTION("the self-adaption multiplies, so 0 stays 0") {
         CHECK_FALSE(adapts(Kind::DOUBLE, [](auto &c) {
-            c.groupDouble(0).gauss({.adaption_probability = 0., .adapt_adaption_probability = 0.5});
+            c.groupDouble(0).gauss({.adaption_probability = 0., .adaption_probability_rate = 0.5});
         }));
     }
     SECTION("the mode ALWAYS does not ask the probability") {
@@ -1079,7 +1106,7 @@ TEST_CASE("an adaption with the probability 0 and without a limit returns", "[fl
         auto const half = with({.adaption_probability = 0.5});
         auto const lifted = with(
             {.adaption_probability = 0.5,
-             .adapt_adaption_probability = 0.1,
+             .adaption_probability_rate = 0.1,
              .min_adaption_probability = 0.2}
         );
         auto state_of_zero = startState(zero);
@@ -1093,7 +1120,7 @@ TEST_CASE("an adaption with the probability 0 and without a limit returns", "[fl
         for(std::size_t run = 0; run < 50; ++run) {
             static_cast<void>(adapts(Kind::DOUBLE, [](auto &c) {
                 c.groupDouble(0).gauss(
-                    {.adaption_probability = 1e-300, .adapt_adaption_probability = 100.}
+                    {.adaption_probability = 1e-300, .adaption_probability_rate = 100.}
                 );
             }));
         }

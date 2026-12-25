@@ -1597,7 +1597,8 @@ TEST_CASE("GGenome: OA stall-reset restores sigma to its seed", "[flat][oa]") {
     GAuxiliaryStore scratch;
     OA::seedAdaptionState(scratch, cfg);
 
-    // Drive the sigma self-adaption (adaption_threshold defaults to 1 -> sigma adapts every step).
+    // Drive the sigma self-adaption (sigma_adaption_interval defaults to 1 -> sigma adapts every
+    // step).
     for(int i = 0; i < 30; ++i) {
         OA::adaptIndividual(ind, scratch, cfg);
     }

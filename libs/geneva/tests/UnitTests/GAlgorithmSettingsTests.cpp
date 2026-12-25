@@ -32,7 +32,7 @@
  * file and through the serialization of its algorithm, check() refuses what does not fit (and never
  * corrects it), checkSettings() and the start of a run check, the factory's configuration file holds
  * the defaults of a default-constructed algorithm, and the factory's command-line limits are set
- * only when they are given.
+ * only when they are given. A key of an earlier version is refused with the key's name now.
  */
 
 #include <catch2/catch_template_test_macros.hpp>
@@ -544,6 +544,39 @@ TEST_CASE(
 }
 
 /******************************************************************************/
+
+namespace {
+
+/**
+ * Checks that a file of @p settings_type that holds the entry @p former_entry is refused with a
+ * message that calls the key @p key
+ */
+template <typename settings_type>
+void formerKeyRefused(const std::string &former_entry, const std::string &key) {
+    CAPTURE(former_entry);
+    const auto path = scratchPath("former_key.json");
+    std::ofstream(path) << "{ " << former_entry << " }";
+    CHECK_THROWS_WITH(
+        Gem::Common::readSettings<settings_type>(path),
+        ContainsSubstring("is called \"" + key + "\" now")
+    );
+    std::filesystem::remove(path);
+}
+
+} // namespace
+
+// Guards against a key that has a new name being dropped from the description, so that the file of a
+// user who comes from an earlier version is refused without the name to write.
+TEST_CASE("A key of an earlier version is refused with its name now", "[oa][settings]") {
+    formerKeyRefused<OA::GEvolutionaryAlgorithmSettings>(
+        R"("recombination_method": { "value": "RANDOM" })",
+        "parent_choice"
+    );
+    formerKeyRefused<OA::GEvolutionaryAlgorithmSettings>(
+        R"("submission": { "min_returned_share": { "value": 0.5 } })",
+        "submission/min_evaluated_share"
+    );
+}
 
 TEST_CASE(
     "A factory's configuration file holds the defaults of a default-constructed algorithm",

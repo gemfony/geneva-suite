@@ -177,20 +177,21 @@ constexpr auto gem_enum_names(EvaluationPolicy) {
 namespace OptimizationAlgorithms {
 
 /**
- * Two duplication schemes are supported:
- * - RANDOM (the default) chooses the parents to be replicated randomly from all
- *   parents
- * - BY_FITNESS prefers parents with a higher fitness
+ * How an algorithm with parents chooses the parent of a child that is a copy of one parent (a
+ * cross-over child has its own rule: the best parent and another one):
+ * - RANDOM (the default) draws it from all parents, each equally likely
+ * - BY_RANK draws it by its rank: the better the rank, the more likely; the distance of the
+ *   fitness values has no influence
  */
-enum class DuplicationScheme : Gem::Common::ENUMBASETYPE {
+enum class ParentChoice : Gem::Common::ENUMBASETYPE {
     RANDOM = 1,
-    BY_FITNESS = 2
+    BY_RANK = 2
 };
 
-/** @brief The names of the recombination methods, as a configuration file holds them */
-constexpr auto gem_enum_names(DuplicationScheme) {
-    return std::to_array<std::pair<DuplicationScheme, std::string_view>>(
-        {{DuplicationScheme::RANDOM, "RANDOM"}, {DuplicationScheme::BY_FITNESS, "BY_FITNESS"}}
+/** @brief The names of the parent choices, as a configuration file holds them */
+constexpr auto gem_enum_names(ParentChoice) {
+    return std::to_array<std::pair<ParentChoice, std::string_view>>(
+        {{ParentChoice::RANDOM, "RANDOM"}, {ParentChoice::BY_RANK, "BY_RANK"}}
     );
 }
 
@@ -254,8 +255,8 @@ constexpr auto gem_enum_names(SortingMode) {
 
 inline constexpr double DEFAULT_SIGMA_SIGMA =
     0.2; ///< Default width of the gaussian used for sigma adaption
-inline constexpr std::uint32_t DEFAULT_ADAPTION_THRESHOLD =
-    1; // Adaption parameters should be adapted whenever an adaption takes place
+inline constexpr std::uint32_t DEFAULT_SIGMA_ADAPTION_INTERVAL =
+    1; ///< Sigma adapts itself at every that many changed values of a group
 
 /******************************************************************************/
 // Adaption modes

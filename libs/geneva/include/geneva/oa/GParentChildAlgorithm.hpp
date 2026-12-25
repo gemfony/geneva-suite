@@ -83,8 +83,8 @@ struct GParentChildSettings : GOptimizationAlgorithmSettings {
     /// The size of the population (parents and children); a scheduled growth raises it in a run
     std::size_t population_size = 42;
     std::size_t n_parents = 2; ///< The number of parents
-    /// The recombination method
-    DuplicationScheme recombination_method = DuplicationScheme::RANDOM;
+    /// How the parent of a child is chosen that is a copy of one parent (no cross-over)
+    ParentChoice parent_choice = ParentChoice::RANDOM;
     std::size_t growth_rate = 0; ///< The number of individuals added per iteration (0: none)
     /// The size the population does not grow beyond, by whole steps, if growth_rate is set
     std::size_t max_population_size = 0;
@@ -109,7 +109,7 @@ struct GParentChildSettings : GOptimizationAlgorithmSettings {
                     "amalgamation_probability",
                     &S::amalgamation_probability,
                     "The probability for parent individuals to be \"fused\" together\n"
-                    "rather than \"just\" being created through duplication schemes"
+                    "rather than \"just\" being created as a copy of one parent"
                 ),
                 settingGroup(
                     "population",
@@ -117,13 +117,16 @@ struct GParentChildSettings : GOptimizationAlgorithmSettings {
                     setting("n_parents", &S::n_parents, "The number of parents in the population")
                 ),
                 setting(
-                    "recombination_method",
-                    &S::recombination_method,
-                    "The recombination method. Options\n"
-                    "RANDOM: random selection from available parents (the "
-                    "default)\n"
-                    "BY_FITNESS: selection according to the parent's value"
-                ),
+                    "parent_choice",
+                    &S::parent_choice,
+                    "How the parent of a child is chosen that is a copy of one parent. It has no\n"
+                    "influence on a cross-over child, which is made from the best parent and\n"
+                    "another one drawn at random. Options\n"
+                    "RANDOM: every parent is equally likely (the default)\n"
+                    "BY_RANK: the better the rank of a parent, the more likely it is; the\n"
+                    "distance of the values has no influence"
+                )
+                    .formerly("recombination_method"),
                 settingGroup(
                     "population_growth",
                     setting(

@@ -861,7 +861,7 @@ randomSettings(engine_type &engine, std::string const &mnemonic, StressProblem c
             )
         );
         s.set("step_control", one_of({"SELF_ADAPT", "SELF_ADAPT_SCALED", "ONE_FIFTH", "CSA"}));
-        s.set("recombination_method", one_of({"RANDOM", "BY_FITNESS"}));
+        s.set("parent_choice", one_of({"RANDOM", "BY_RANK"}));
         s.set("recombine_sigma", flag());
         s.set("amalgamation_probability", flag() ? 0. : real(0., 1.));
         s.set("learning_rate_c", magnitude(-1., 1.));

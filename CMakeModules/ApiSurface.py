@@ -260,7 +260,7 @@ ENTRIES = {
                     "GEM_MODULE_MANIFEST_SYMBOL", "CONFIG_REFERENCE_ENV", "CONFIG_BASENAME_ENV"),
     "Gem::Common::GSettingT": None, "Gem::Common::GReflectiveInterfaceAccess": None,
     OA: ("makeAdaptionConfig", "defaultAdaptionConfig", "AUTOMATIC", "StepControl", "SortingMode",
-         "DuplicationScheme", "UpdateRule"),
+         "ParentChoice", "UpdateRule"),
     f"{OA}::GOptimizationAlgorithmBase": None, f"{OA}::GOptimizationAlgorithmSettings": None,
     f"{OA}::GParentChildSettings": None, f"{OA}::GAdaptionConfig": None,
     f"{OA}::GaussSettings": None, f"{OA}::BiGaussSettings": None, f"{OA}::FlipSettings": None,
@@ -311,7 +311,7 @@ ROLES = {
                     "GEM_MODULE_MANIFEST_SYMBOL": PROGRAM, "CONFIG_REFERENCE_ENV": PROGRAM,
                     "CONFIG_BASENAME_ENV": PROGRAM},
     OA: {"makeAdaptionConfig": PROGRAM, "defaultAdaptionConfig": PROGRAM, "StepControl": PROGRAM,
-         "SortingMode": PROGRAM, "DuplicationScheme": PROGRAM, "UpdateRule": PROGRAM,
+         "SortingMode": PROGRAM, "ParentChoice": PROGRAM, "UpdateRule": PROGRAM,
          "AUTOMATIC": PROGRAM},
 }
 THIS_ROOT = f"{GENOME}::GGenomeT"

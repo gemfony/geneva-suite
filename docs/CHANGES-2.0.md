@@ -203,7 +203,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `FlipSettings`, whose fields carry the library defaults: `gauss({.sigma = 0.1})`. The positional
   overloads are gone, and `OA::AdaptionDefaults` with them (`defaultAdaptionConfig(genome, gauss,
   flip)` takes the aggregates). The probabilities are spelled out: `adaption_probability`,
-  `adapt_adaption_probability`, `min_adaption_probability`, `max_adaption_probability`; an adaption
+  `adaption_probability_rate`, `min_adaption_probability`, `max_adaption_probability`; an adaption
   file has the same keys. A sigma (and a bi-Gauss delta) is a fraction of the parameter's range.
   *Migration:* `gauss(s, ss, lo, hi, p)` becomes `gauss({.sigma = s, .sigma_sigma = ss,
   .min_sigma = lo, .max_sigma = hi, .adaption_probability = p})`.
@@ -310,7 +310,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   as the number 5, but refuses it with a message that names the key and what is expected.
 - **Enumerations are written and read by name**: `"sorting_mode": "MU_COMMA_NU_SINGLE"`,
   `"cp_serialization_mode": "JSON"`, `"max_mode": "MINIMIZE"`, and so for every enumeration key
-  (`recombination_method`, `step_control`, `gradient_method`, the error estimation's `mode`, `update_rule`,
+  (`parent_choice`, `step_control`, `gradient_method`, the error estimation's `mode`, `update_rule`,
   `eval_policy`, `parameter_type`, `demo_function`, `transfer_function`, `target_function`,
   `meta_optimization_target`). The number of a value, without quotes,
   is still read, so files of earlier runs work and `--update_configs` rewrites them with names; a
@@ -1284,6 +1284,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | key and option `mqtt_topic`, members `GMqttConsumerConfig::topic`, `GMqttOptions::topic` | `mqtt_topic_prefix`, `topic_prefix` | every topic of a run begins with it |
   | key and member `steepness` of an individual's settings | `sigmoid_scale` | the raw fitness at which half of `barrier` is reached; the larger, the flatter the curve |
   | `GGenome::validityLevel()`, `setValidityLevel()` | `invalidity()`, `setInvalidity()` | above 1 the individual is invalid; the larger, the further from valid |
+  | key and member `recombination_method` of the algorithms with parents; the type `DuplicationScheme`, its value `BY_FITNESS`; the option `r_scheme` of the examples GMPIConsumer and GDirectEA | `parent_choice`; `ParentChoice`, `BY_RANK`; `parent_choice` | how the parent of a copied child is chosen; without influence on a cross-over |
+  | key and member `adapt_adaption_probability` of an adaptor, `adapt_ad_prob` of the kernels | `adaption_probability_rate`, `ad_prob_rate` | the self-adaption rate of `adaption_probability`, no probability itself |
+  | key and member `adaption_threshold` of an adaptor; `DEFAULT_ADAPTION_THRESHOLD` | `sigma_adaption_interval`; `DEFAULT_SIGMA_ADAPTION_INTERVAL` | sigma adapts itself at every that many changed values |
   | `transformationPolicy` in `GGenome::toJSON()` | `eval_policy` | the name of the setting it holds |
 
 - **The API is frozen for 2.0** (stage 2 of the API freeze, 2026-12-07). The names that the lists in
@@ -2362,7 +2365,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `GOptimizer::operator&(alg)`, `operator&(mnemonic)` | `addAlgorithm(alg)`, `addAlgorithm(mnemonic)` (`go & "ea" & "cgd"` is two calls) |
   | `GOptimizer::setAlgorithmChain({...})`, `getAlgorithmChain()` | one `addAlgorithm(mnemonic)` per entry, in the order of the chain |
   | `GOptimizer::registerFaultInjector(injector)` (a test hook) | `GFaultInjectorRegistry::set(injector)`, `clear()` |
-  | `duplicationScheme::DEFAULTDUPLICATIONSCHEME` (key `recombination_method`) | `DuplicationScheme::RANDOM`, which it meant and which is the default now |
+  | `duplicationScheme::DEFAULTDUPLICATIONSCHEME` (its key is `parent_choice` now) | `ParentChoice::RANDOM`, which it meant and which is the default now |
   | `OA::GAdaptionConfigBase`, `OA::GEAAdaptionConfig` (an empty derived class) | `OA::GAdaptionConfig`, one class |
   | `OA::makeAdaptionConfig<config_type>(genome)` | `OA::makeAdaptionConfig(genome)`, returning a `GAdaptionConfig` |
   | `GGenome::getVarVal<T>(idx)` | `parameterValues<T>()[idx]` (read the vector once for several values) |
@@ -2386,7 +2389,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | key `maxmode` | `max_mode` (as the member) |
   | the `get` of a property: `getIteration()`, `getNThreads()`, `getPort()`, `getMnemonic()`, `getName()` ... (193 accessors) | the name alone: `iteration()`, `nThreads()`, `port()`, `mnemonic()`, `name()`; a bool property with a setter reads by the setter's word; `get` stays where the call computes, draws, hands over or copies (`getBestGlobalIndividual()`); `getNProducerThreads()`, `setNProducerThreads()` and `GOptimizationDescription::nProducerThreads()` are `nRandomNumberThreads()`, `setNRandomNumberThreads()`, and `GGenome::getPolicy()`, `setPolicy()` are `policy()`, `setPolicy()` (the one policy every candidate shares; the protected reference overloads of `policy()` are gone) |
   | `MPIConsumerConfig::n_handler_threads` | `n_server_threads` (as the key, the option and the members of the other networked consumers) |
-  | enumeration types in lower case (`sortOrder`, `serializationMode`, `plotKind`, ...), enumerators such as `LOWERISBETTER`, `GEM_BINARY`, `MUPLUSNU_SINGLEEVAL`, `Dim1`, and name table strings such as `scatter`, `graph_2d`, `cuda`, `around_start` | CamelCase types, `UPPER_CASE` enumerators with separated words and without the type's name (`SortOrder::LOWER_IS_BETTER`, `SerializationMode::BINARY`, `SortingMode::MU_PLUS_NU_SINGLE`); the strings of a name table are the C++ names (`SCATTER`, `GRAPH_2D`, `CUDA`, `AROUND_START`); `SortingMode`, `DuplicationScheme` and `UpdateRule` are in `OptimizationAlgorithms`; `consumerType::LAST` is gone |
+  | enumeration types in lower case (`sortOrder`, `serializationMode`, `plotKind`, ...), enumerators such as `LOWERISBETTER`, `GEM_BINARY`, `MUPLUSNU_SINGLEEVAL`, `Dim1`, and name table strings such as `scatter`, `graph_2d`, `cuda`, `around_start` | CamelCase types, `UPPER_CASE` enumerators with separated words and without the type's name (`SortOrder::LOWER_IS_BETTER`, `SerializationMode::BINARY`, `SortingMode::MU_PLUS_NU_SINGLE`); the strings of a name table are the C++ names (`SCATTER`, `GRAPH_2D`, `CUDA`, `AROUND_START`); `SortingMode`, `ParentChoice` and `UpdateRule` are in `OptimizationAlgorithms`; `consumerType::LAST` is gone |
   | the constants `DEFAULTSIGMA`, `GCONSUMERDEFAULTPORT`, `DEFAULTPOPULATIONSIZE`, ... | a default is the number in its settings struct, a constant with one use is written at its use, the others are `inline constexpr` with separated words and no library letter (`CONSUMER_DEFAULT_PORT`); the general population size is `OA::DEFAULT_POPULATION_SIZE` |
   | `gem_exception`, `GGPUEvaluableI`, `GGPUDeviceBackendI` | `GException`, `GGPUEvaluableIT`, `GGPUDeviceBackendIT` (the headers follow) |
   | every `class` without a G (test, example and benchmark classes too), class templates without a T, and the names that carried a "frozen public name" marker: `g_error_streamer`, `g_ptr_conversion`, `identity`, `ea_tunable`, weft's `nvp`, `make_nvp`, `access`, hap's `g_normal_distribution` | `GErrorStreamer`, `ptrConversion`, `Identity`, `EaTunable`, `Nvp`, `makeNvp`, `GAccess`, `GNormalDistributionT`; public members of settings structs are snake_case; clang-tidy checks the G, the tests `ClassTemplatesEndInT` and `EnumeratorsNotRepeatingType` the rest |

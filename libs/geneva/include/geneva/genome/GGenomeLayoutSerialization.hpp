@@ -74,9 +74,9 @@ void gem_archive_serialize(archive_type &ar, GaussConfig<T> &g) {
     archiveNamed(ar, "max_sigma", g.max_sigma);
     archiveNamed(ar, "min_ad_prob", g.min_ad_prob);
     archiveNamed(ar, "max_ad_prob", g.max_ad_prob);
-    archiveNamed(ar, "adapt_ad_prob", g.adapt_ad_prob);
+    archiveNamed(ar, "ad_prob_rate", g.ad_prob_rate);
     archiveNamed(ar, "adapt_sigma_prob", g.adapt_sigma_prob);
-    archiveNamed(ar, "adaption_threshold", g.adaption_threshold);
+    archiveNamed(ar, "sigma_adaption_interval", g.sigma_adaption_interval);
     archiveNamed(ar, "mode", g.mode);
 }
 
@@ -101,9 +101,9 @@ void gem_archive_serialize(archive_type &ar, BiGaussConfig<T> &g) {
     archiveNamed(ar, "max_delta", g.max_delta);
     archiveNamed(ar, "min_ad_prob", g.min_ad_prob);
     archiveNamed(ar, "max_ad_prob", g.max_ad_prob);
-    archiveNamed(ar, "adapt_ad_prob", g.adapt_ad_prob);
+    archiveNamed(ar, "ad_prob_rate", g.ad_prob_rate);
     archiveNamed(ar, "adapt_sigma_prob", g.adapt_sigma_prob);
-    archiveNamed(ar, "adaption_threshold", g.adaption_threshold);
+    archiveNamed(ar, "sigma_adaption_interval", g.sigma_adaption_interval);
     archiveNamed(ar, "use_symmetric_sigmas", g.use_symmetric_sigmas);
     archiveNamed(ar, "mode", g.mode);
 }
@@ -119,7 +119,7 @@ void gem_archive_serialize(archive_type &ar, FlipConfig &g) {
     using Gem::Common::archiveNamed;
     archiveNamed(ar, "min_ad_prob", g.min_ad_prob);
     archiveNamed(ar, "max_ad_prob", g.max_ad_prob);
-    archiveNamed(ar, "adapt_ad_prob", g.adapt_ad_prob);
+    archiveNamed(ar, "ad_prob_rate", g.ad_prob_rate);
     archiveNamed(ar, "mode", g.mode);
 }
 

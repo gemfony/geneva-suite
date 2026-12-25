@@ -586,22 +586,22 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "an algorithm with parents chooses a parent by the recombination scheme",
+    "an algorithm with parents chooses the parent of a copy as the setting says",
     "[oa][population]"
 ) {
-    // Guards against a parent choice that does not follow the scheme. The shares are checked
+    // Guards against a parent choice that does not follow the setting. The shares are checked
     // within a band (about four standard deviations), as every draw is random.
-    using Gem::Geneva::OptimizationAlgorithms::DuplicationScheme;
+    using Gem::Geneva::OptimizationAlgorithms::ParentChoice;
     std::size_t const n_children = 900;
     std::size_t const n_rounds = 8;
     double const w = 1. / 2. + 1. / 3. + 1. / 4.;
-    std::vector<double> const by_value{(1. / 2.) / w, (1. / 3.) / w, (1. / 4.) / w};
+    std::vector<double> const by_rank{(1. / 2.) / w, (1. / 3.) / w, (1. / 4.) / w};
     std::vector<double> const uniform(3, 1. / 3.);
 
-    for(auto const scheme : {DuplicationScheme::BY_FITNESS, DuplicationScheme::RANDOM}) {
+    for(auto const choice : {ParentChoice::BY_RANK, ParentChoice::RANDOM}) {
         for(std::uint32_t const iteration : {0U, 1U}) {
             OA::GEvolutionaryAlgorithm ea;
-            ea.settings().recombination_method = scheme;
+            ea.settings().parent_choice = choice;
             fill(ea, {1., 2., 3.}, std::vector<double>(n_children, 9.));
             OA::GOptimizationAlgorithmBaseTestAccess::setIteration(ea, iteration);
 
@@ -613,9 +613,8 @@ TEST_CASE(
                 }
             }
 
-            // The value scheme favours the best parents, except in the first iteration
-            auto const &want =
-                scheme == DuplicationScheme::BY_FITNESS && iteration > 0 ? by_value : uniform;
+            // The choice by rank favours the best parents, except in the first iteration
+            auto const &want = choice == ParentChoice::BY_RANK && iteration > 0 ? by_rank : uniform;
             for(std::size_t p = 0; p < 3; ++p) {
                 double const share =
                     static_cast<double>(counts[p]) / static_cast<double>(n_children * n_rounds);
