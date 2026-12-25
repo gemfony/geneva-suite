@@ -1691,7 +1691,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   or recombined all slots but those of the start parents, or but the first, before the first evaluation, so that
   start individuals given with `push_back()`, by a content creator or by the algorithm before in a chain
   were lost. They now take part in the first iteration unchanged, as many as the population holds; one that
-  repeats another is used once. *What it means*: with a content creator that spreads its individuals the
+  repeats another before it is left out, except among the start parents of `ea` (`swarm` keeps every one). *What it means*: with a content creator that spreads its individuals the
   first iteration of `ea` is a sample of them instead of steps around the first two, a wider start and one
   generation of refinement less. Nothing changes if it makes the same individual every time. The same holds for
   the sub-runs of the in-process meta-optimizer, whose results shift if its individuals start at random.
