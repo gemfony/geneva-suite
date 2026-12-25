@@ -467,7 +467,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   applied ran on its defaults. Code that tested the result drops the test.
 - **`GParserBuilder::parseCommandLine()` throws `Gem::Common::GCommandLineError`** for a
   malformed command line (an unknown option, a value that does not read as its type, a missing
-  value). It used to print the error and the usage and end the process. The exception carries the
+  value, a word that belongs to no option). It used to print the error and the usage and end the
+  process, and to skip such a word: `--client false` ran as a client, `pop=500` kept the default,
+  `--start 1 2 3` read one value. A flag takes no value (leave it out for "no"), and an option that
+  takes several values is repeated for each. The exception carries the
   help text (`usage()`); a program that does not catch it ends through the fatal report with the
   message and the exit code 1.
 - **`-a` names the whole chain of a run, with named files per entry** (a behaviour change):
@@ -813,7 +816,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   to stop (the program backend's and the external evaluator's end at a stop request by default,
   `end_on_stop_request`); a function in the process cannot be stopped, so the process leaves with
   exit code 0 after an announced end (an MPI rank finalizes MPI first, so the job ends with 0) and
-  with 1 when the server was lost. An external program can be ended by an `output_silence_limit`.
+  with 1 when the server was lost or the client cannot read what it sends (the two use a different
+  `serialization_mode`, say). An external program can be ended by an `output_silence_limit`.
 - **A submitter can demand that its items do not change while they are processed** (behaviour
   change, source-breaking for code that writes through the internal spans). A pre- or post-processor
   may change the individual it runs on; conjugate gradient descent, Nelder-Mead, the error

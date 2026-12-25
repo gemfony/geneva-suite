@@ -549,8 +549,8 @@ inline constexpr bool GCL_IMPLICIT_NOT_ALLOWED = false;
 /******************************************************************************/
 /**
  * The exception GParserBuilder throws for a command line it cannot read: an unknown option, a value
- * that does not read as its type, a missing value, a flag given a value. A malformed command line is
- * the user's error, so the parser does not end the process: the caller decides. A program that does
+ * that does not read as its type, a missing value, a flag given a value, any other word that belongs
+ * to no option. A malformed command line is the user's error, so the parser does not end the process: the caller decides. A program that does
  * not catch it ends through the fatal report (common/GFatalReport.hpp) with its message and the exit
  * code 1; a caller that catches it can print usage(), the text --help prints, and return.
  */

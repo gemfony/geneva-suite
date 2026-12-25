@@ -1102,7 +1102,8 @@ void GParserBuilder::resetProcessSettings() {
  * @param verbose If set to true, the function will emit information about the parsed parameters
  * @return A boolean indicating whether help was requested (true) or not (false)
  * @throws GCommandLineError if the command line is malformed (an unknown option, a value that does
- *         not read as its type, a missing value); it carries the help text
+ *         not read as its type, a missing value, a word that belongs to no option); it carries the
+ *         help text
  */
 bool GParserBuilder::parseCommandLine(int argc, char **argv, bool verbose) {
     // All options, the hidden ones included: what is parsed, and what --show_all lists
@@ -1135,7 +1136,7 @@ bool GParserBuilder::parseCommandLine(int argc, char **argv, bool verbose) {
 
 /******************************************************************************/
 /**
- * Reads the command-line options registered so far and ignores all others (--help among them),
+ * Reads the command-line options registered so far and ignores everything else (--help among it),
  * without error: an early parse, for a program that learns from a few options (--module) which
  * further options exist. parseCommandLine() later reads the same command line with all options. An
  * abbreviated long name is matched against the options known so far only.
@@ -1286,6 +1287,34 @@ void GParserBuilder::describeCLOptions_(
 }
 
 /******************************************************************************/
+namespace {
+/**
+ * Refuses a word of the command line that belongs to no option: Boost.ProgramOptions skips it, so
+ * that the run would go on with other settings than those typed.
+ *
+ * @param parsed The words of the command line, as Boost.ProgramOptions assigned them to the options
+ * @throws boost::program_options::error naming the first such word and the option before it
+ */
+void refuseLeftoverWord(boost::program_options::parsed_options const &parsed) {
+    std::string place;
+    for(auto const &option : parsed.options) {
+        if(option.position_key >= 0) { // set for a word that stands for itself only
+            throw boost::program_options::error(
+                std::format(
+                    "the word \"{}\"{} belongs to no option; an option begins with -- and takes "
+                    "one "
+                    "value (repeat it for more), a flag takes none",
+                    option.original_tokens.empty() ? "" : option.original_tokens.front(),
+                    place
+                )
+            );
+        }
+        place = std::format(" after --{}", option.string_key);
+    }
+}
+} // namespace
+
+/******************************************************************************/
 /**
  * Parses the command line against an options description, records which options were given (not
  * defaulted; by their long names, the keys of the variables map) and assigns the values.
@@ -1294,7 +1323,8 @@ void GParserBuilder::describeCLOptions_(
  * @param argv The argument vector
  * @param desc The options to read
  * @param usage_string The usage line, for the help text of an error
- * @param permissive Whether options @p desc does not know are ignored instead of refused
+ * @param permissive Whether options @p desc does not know, and words that belong to no option, are
+ *        ignored instead of refused
  * @return The variables map of the parse
  * @throws GCommandLineError if the command line is malformed; a malformed command line is the
  *         user's error, so the caller decides what happens (uncaught: the fatal report, exit code 1)
@@ -1315,7 +1345,11 @@ boost::program_options::variables_map GParserBuilder::parseAgainst_(
         if(permissive) {
             parser.allow_unregistered();
         }
-        ProgramOptions::store(parser.run(), vm);
+        auto const parsed = parser.run();
+        if(not permissive) {
+            refuseLeftoverWord(parsed);
+        }
+        ProgramOptions::store(parsed, vm);
         ProgramOptions::notify(vm);
     }
     catch(ProgramOptions::error const &e) {
