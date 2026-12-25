@@ -44,6 +44,7 @@
 #include <memory>
 #include <stdexcept>
 #include <thread>
+#include <utility>
 #include <vector>
 
 // Catch2 headers go here
@@ -582,4 +583,86 @@ TEMPLATE_TEST_CASE("GMPMCQueueT MPMC conservation", "[GMPMCQueueT]", MPMC_THREAD
     REQUIRE(total_count.load() == EXPECTED_COUNT);
     REQUIRE(total_sum.load() == expected_sum);
     REQUIRE(q.empty());
+}
+
+/******************************************************************************/
+// The longest time limits: added to the time now they overflow the clock, and the wait must not end
+// at once for it
+
+TEST_CASE("waitLimit() cuts a limit to what the clock can hold", "[GMPMCQueueT]") {
+    using Gem::Common::Concurrency::waitLimit;
+    using clock_duration = std::chrono::steady_clock::duration;
+    constexpr auto LONGEST = clock_duration::max() / 2;
+    STATIC_REQUIRE(waitLimit(std::chrono::hours::max()) == LONGEST);
+    STATIC_REQUIRE(waitLimit(std::chrono::nanoseconds::max()) == LONGEST);
+    STATIC_REQUIRE(waitLimit(std::chrono::duration<double>::max()) == LONGEST);
+    STATIC_REQUIRE(waitLimit(250ms) == 250ms);
+    STATIC_REQUIRE(waitLimit(std::chrono::duration<double>(0.5)) == 500ms);
+    STATIC_REQUIRE(waitLimit(std::chrono::hours::min()) == clock_duration::zero());
+    STATIC_REQUIRE(waitLimit(-1ms) == clock_duration::zero());
+}
+
+TEMPLATE_TEST_CASE(
+    "GMPMCQueueT the longest wait waits for an item",
+    "[GMPMCQueueT]",
+    MPMC_THREADED_BACKENDS
+) {
+    typename TestType::template queue<int, 1> q;
+    {
+        std::jthread const producer([&q] {
+            std::this_thread::sleep_for(50ms);
+            (void)q.push(1);
+        });
+        CHECK(q.pop_wait(std::chrono::hours::max()) == 1);
+    }
+    REQUIRE(q.push(2));
+    std::jthread const consumer([&q] {
+        std::this_thread::sleep_for(50ms);
+        (void)q.pop();
+    });
+    CHECK(q.push_wait(3, std::chrono::hours::max()));
+}
+
+namespace {
+/** A payload whose first move throws; a copy starts anew, what was moved moves on without a throw */
+struct GThrowingMove {
+    explicit GThrowingMove(int v)
+      : v(v) {
+    }
+    GThrowingMove(GThrowingMove const &) = default;
+    // NOLINTNEXTLINE(performance-noexcept-move-constructor,bugprone-exception-escape): a move that throws is tested
+    GThrowingMove(GThrowingMove &&cp)
+      : v(cp.v)
+      , armed(false) {
+        if(std::exchange(cp.armed, false)) {
+            throw std::runtime_error("the move fails");
+        }
+    }
+    GThrowingMove &operator=(GThrowingMove const &) = delete;
+    GThrowingMove &operator=(GThrowingMove &&) = delete;
+    ~GThrowingMove() = default;
+
+    int v;
+    bool armed = true;
+};
+} // namespace
+
+TEMPLATE_TEST_CASE(
+    "GMPMCQueueT an item whose move throws at a pop stays in the queue",
+    "[GMPMCQueueT]",
+    MPMC_BACKENDS
+) {
+    typename TestType::template queue<GThrowingMove, 4> q;
+    GThrowingMove const first(1);
+    GThrowingMove const second(2);
+    REQUIRE(q.push(first)); // copied, so still armed
+    REQUIRE(q.push(second));
+    CHECK_THROWS_AS(q.try_pop(), std::runtime_error);
+    CHECK(q.size() == 2);
+    auto const again = q.try_pop();
+    REQUIRE(again.has_value());
+    CHECK(again.value().v == 1);
+    CHECK_THROWS_AS(q.try_pop(), std::runtime_error);
+    CHECK(q.try_pop().has_value());
+    CHECK(q.empty());
 }

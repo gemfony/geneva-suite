@@ -1121,6 +1121,14 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   item fails with the reason. Likewise `GThreadGroup::join_all()` from a thread of the group
   and a `GCompletionLatch::count_down()` beyond the armed count throw `gem_exception` (they
   ended in a `std::system_error` and in a latch that never opened again).
+- **`blocking_for_each()` waits for its running elements when `while_waiting` throws** and begins no
+  further one; they went on working on the caller's items after the call had returned.
+- **The longest time limit waits**: `pop_wait(std::chrono::hours::max())`, and so `push_wait()`,
+  `GCompletionLatch::wait_for()` and `GThreadSafeKeyedStoreT::waitUntilEmpty()`, returned at once, as
+  the limit overflowed the clock.
+- **A log target that throws no longer ends the program.** `GLogger` writes the message and the reason
+  to `std::cerr` and goes on with the other targets. `GEM_LOGEXIT` prints its message once on the
+  console, also when no target is registered.
 - **A parallel loop that hands a failure to the caller**: `GThreadPool::for_each_or_rethrow()` runs all
   elements as `blocking_for_each()` does, then rethrows the exception of the first failed element
   with its type; `blocking_for_each()` reports a failure and goes on.

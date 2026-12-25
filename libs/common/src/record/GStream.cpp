@@ -193,9 +193,9 @@ void GStreamCore::closeOrLog() noexcept {
                    << what << '\n'
                    << GEM_WARNING;
     }
-    catch(...) { // a log target failed as well: this function does not throw, so std::cerr has it
+    catch(...) { // out of memory, say: this function does not throw, so std::cerr has it
         std::cerr << "the stream \"" << info_.name << "\" could not be closed cleanly: " << what
-                  << " (and the log failed)" << '\n';
+                  << " (and the report failed)" << '\n';
     }
 }
 
