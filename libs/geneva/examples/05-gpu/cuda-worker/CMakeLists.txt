@@ -186,7 +186,7 @@ INSTALL ( CODE "
 " )
 
 # The individual on its own, without a device: what its configuration makes of a produced genome
-# (start_size), and the problem-class tests against the example's small target image. The
+# (start_radius), and the problem-class tests against the example's small target image. The
 # configuration the meta-optimization generates for its sub-runs is checked here too, from the
 # build tree's tuning description and the materialized configuration (hence the dependency on
 # GCUDAWorker), without running the program.

@@ -218,7 +218,7 @@ std::shared_ptr<GWebsocketConsumerT<item_type>> startedServer(std::size_t n_thre
     auto consumer =
         std::make_shared<GWebsocketConsumerT<item_type>>(Gem::Courtier::GWebsocketConsumerConfig{
             .serialization_mode = BIN,
-            .n_threads = n_threads,
+            .n_server_threads = n_threads,
             .ping_interval = {PING_INTERVAL_S},
         });
     consumer->startServer();
@@ -788,7 +788,7 @@ namespace {
 /** @brief One case of slow codec work: which run is slow, and the shape of the server. */
 struct SlowCodecCase {
     CodecRun run;               ///< The codec run of every item that is slow
-    std::size_t server_threads; ///< The server's io threads (n_threads)
+    std::size_t server_threads; ///< The server's io threads (n_server_threads)
     std::size_t clients;        ///< How many clients take part, each with its own connection
 };
 

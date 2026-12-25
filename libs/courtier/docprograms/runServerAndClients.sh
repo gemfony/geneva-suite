@@ -70,7 +70,7 @@ choose_address() {
     case $consumer in
         websocket) where=(--websocket_ip 127.0.0.1 --websocket_port "$port") ;;
         mqtt)  where=(--mqtt_ip 127.0.0.1 --mqtt_port "$(cat "$broker_dir/port")"
-                      --mqtt_topic "gridmin$$-$RANDOM") ;;
+                      --mqtt_topic_prefix "gridmin$$-$RANDOM") ;;
         *)     echo "runServerAndClients.sh: no networked consumer: $consumer"; exit 2 ;;
     esac
 }

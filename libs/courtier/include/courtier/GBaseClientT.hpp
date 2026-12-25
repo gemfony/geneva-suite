@@ -92,9 +92,8 @@ public:
 	  * @brief Allows to set a maximum number of processing steps.
 	  *
 	  * If set to 0 or left unset, there is no processing-count limit (the client runs until another halt condition triggers).
-	  * A client that evaluates several items at a time starts no evaluation once the limit is reached,
-	  * but the evaluations that run then are finished and counted: the count may pass the limit by
-	  * them.
+	  * A client asks for no more items than it may still process, so that the count does not pass the
+	  * limit and no item waits at a client that will not evaluate it.
 	  *
 	  * @param process_max Desired value for the process_max_ variable (maximum number of items to process; 0 == unlimited)
 	  */

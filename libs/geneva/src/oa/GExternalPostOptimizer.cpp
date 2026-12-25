@@ -43,6 +43,7 @@
 #include "common/GFileExchangeRun.hpp"
 #include "common/GJsonIO.hpp"
 #include "common/GLogger.hpp"
+#include "geneva/GenevaHelperFunctions.hpp" // isStrictlyWorse()
 #include "geneva/genome/GIndividualFile.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 
@@ -114,12 +115,12 @@ void GExternalPostOptimizer::setSettings(GExternalPostOptimizerSettings settings
 /******************************************************************************/
 /**
  * Runs the program on a copy of the individual in a run directory of its own and gives the individual
- * the parameters and the fitness of the program's best. The individual is changed only once the best
- * has been read and checked: a failed run leaves it as it was.
+ * the parameters and the fitness of the program's best, if that is not worse. The individual is changed
+ * only once the best has been read and checked: a failed run leaves it as it was.
  *
- * @param p The evaluated individual; on return it carries the program's best
- * @return true: the individual has been post-processed (its parameters are unchanged if the
- *         program found nothing better)
+ * @param p The evaluated individual; on return it carries the program's best, or is as it was if that
+ *        is worse
+ * @return true: the individual has been post-processed
  * @throws GProgramFailure if the program fails, is ended or writes no best individual;
  *         GException if the best cannot be read or does not fit the individual
  */
@@ -190,6 +191,21 @@ bool GExternalPostOptimizer::raw_processing_(Genome::GGenome &p) {
         p.numberOfResults()
     );
 
+    // A program need not evaluate its start (a parameter scan does not), or not get there in its time.
+    // Compared as the algorithms compare, by the fitness of the first criterion under the individual's own
+    // direction; a best without a value is worse than every individual that has one
+    double const before = p.rawFitness(0);
+    if(isStrictlyWorse(
+           best.transformedFitness(0),
+           p.transformedFitness(0),
+           p.settings().max_mode
+       )) {
+        GEM_LOGGER << "GExternalPostOptimizer: the individual stays as it is, raw fitness "
+                   << before << "; the program's best is worse, " << best.rawFitness(0) << '\n'
+                   << GEM_LOGGING;
+        return true;
+    }
+
     // A changed individual is logged: the client's log shows that the program's best was taken
     auto const same = [&best, &p]<typename T> {
         auto const n = p.countParameters<T>(ActivityMode::ALL);
@@ -199,7 +215,6 @@ bool GExternalPostOptimizer::raw_processing_(Genome::GGenome &p) {
     bool const changed =
         not(same.template operator()<double>() and same.template operator()<float>() and
             same.template operator()<std::int32_t>() and same.template operator()<bool>());
-    double const before = p.rawFitness(0);
     p.cannibalize(best);
     if(changed) {
         GEM_LOGGER

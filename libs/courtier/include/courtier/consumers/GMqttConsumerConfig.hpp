@@ -75,7 +75,7 @@ struct GMqttConsumerConfig : PeerClientConfig<1> {
      * Both: the prefix of the topics; a server and its clients use the same one, and servers on
      * one broker use different ones
      */
-    std::string topic = "gem";
+    std::string topic_prefix = "gem";
     /// Both: the serialization of work items on the wire
     Gem::Common::SerializationMode serialization_mode = CONSUMER_SERIALIZATION_MODE;
     /**
@@ -83,7 +83,7 @@ struct GMqttConsumerConfig : PeerClientConfig<1> {
      * as many as the hardware threads assigned to the process. The transport moves the bytes on one
      * thread of its own.
      */
-    std::size_t n_threads = CONSUMER_LISTENER_THREADS;
+    std::size_t n_server_threads = CONSUMER_SERVER_THREADS;
     /**
      * Both: the MQTT keep-alive, whole seconds (a fraction is rounded up; 0: off). The broker
      * publishes the will of an end it has not heard from within one and a half intervals, which
@@ -112,23 +112,24 @@ struct GMqttConsumerConfig : PeerClientConfig<1> {
                 setting("mqtt_ip", &config_type::ip, "The name or ip of the MQTT broker"),
                 setting("mqtt_port", &config_type::port, "The port of the MQTT broker"),
                 setting(
-                    "mqtt_topic",
-                    &config_type::topic,
+                    "mqtt_topic_prefix",
+                    &config_type::topic_prefix,
                     "The prefix of the topics: a server and its clients use the same one, servers "
                     "on one broker different ones"
-                ),
+                )
+                    .formerly("mqtt_topic"),
                 setting(
                     "serialization_mode",
                     &config_type::serialization_mode,
                     "The serialization of the items"
                 ),
                 setting(
-                    "n_threads",
-                    &config_type::n_threads,
+                    "n_server_threads",
+                    &config_type::n_server_threads,
                     "The number of threads the server's sessions run on (0: as many as the "
                     "hardware threads assigned to the process)"
                 )
-                    .formerly("nThreads"),
+                    .formerly("n_threads"),
                 setting(
                     "ping_interval",
                     &config_type::ping_interval,

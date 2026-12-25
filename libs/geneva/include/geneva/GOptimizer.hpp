@@ -137,6 +137,8 @@ public:
      * of the run (registerContentCreator() says how the rest is filled). GOptimizer owns it from then
      * on; a null pointer is refused. The run works on copies, so a seed holds no result: results come
      * from getBestGlobalIndividual(s)(). One individual for several runs: push_back(p->clone()).
+     * All start individuals, those of a content creator included, are of one class and layout
+     * (parameters, groups and bounds); a run with others is refused before its first evaluation.
      * An algorithm with a population evaluates as many seeds as it holds, one that searches from points
      * as many as it has points (its startIndividualsUsed()); a warning says how many of more are used.
      * A seed that is due is evaluated in the first
@@ -177,7 +179,9 @@ public:
      *
      * The object is shared: a program keeps it to read from it what only this algorithm knows (e.g.
      * the errors of an error estimate), after optimize() has returned. While optimize() runs, only its
-     * thread uses the algorithm. One algorithm object is not used in two runs at the same time.
+     * thread uses the algorithm. One algorithm object is not used in two runs at the same time. After
+     * the run, also one that ended with an exception, it holds no individuals, and the monitors
+     * registered with it are those the program registered.
      */
     void addAlgorithm(const std::shared_ptr<OA::GOptimizationAlgorithmBase> &alg);
     /**
@@ -218,7 +222,8 @@ public:
     /***************************************************************************/
     /**
      * @brief Allows to register a default algorithm via a shared pointer (one that carries
-     * individuals is refused, as by addAlgorithm())
+     * individuals is refused, as by addAlgorithm()). The object is shared, as there: if the
+     * default runs, this object runs, and a program reads its results and its monitors.
      */
     void registerDefaultAlgorithm(
         const std::shared_ptr<OA::GOptimizationAlgorithmBase> &default_algorithm
@@ -323,6 +328,11 @@ private:
     void refreshAllConfigs_();
 
     // --- optimize_ sub-steps (decomposition) ---
+    /**
+     * @brief Refuses a file of --best_individual that cannot be written, and removes one an earlier
+     * run left, unless the run starts from it
+     */
+    void prepareBestIndividualFile_() const;
     /** @brief Adds the Geneva default algorithm if none have been registered */
     void ensureAlgorithmPresent();
     /**
@@ -330,6 +340,10 @@ private:
      * population from the content creator.
      */
     std::uint32_t prepareInitialPopulation();
+    /** @brief An individual of the program's problem, from a seed or the content creator, if it has either */
+    [[nodiscard]] std::unique_ptr<Genome::GGenome> referenceIndividual_() const;
+    /** @brief Throws if the loaded checkpoint holds individuals of another class or layout */
+    void refuseCheckpointOfAnotherProblem_();
     /** @brief Throws if a configured checkpoint file does not fit the first algorithm in the chain. */
     void validateCheckpointFitsFirstAlgorithm() const;
     /**

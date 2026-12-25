@@ -185,6 +185,12 @@ struct GExternalPostOptimizerSettings {
  * (Genome::GenevaCommand::EVALUATED_AND_MODIFIED); the process that post-processed logs one line
  * for it.
  *
+ * The program's best is taken only if it is not worse than the individual, by the fitness of the first
+ * criterion and in the individual's own direction (MaxMode); otherwise the individual stays as it is, and
+ * one line is logged. Two evaluations are compared, that of this process and that of the program: where
+ * config_overrides changes how the program evaluates, or the evaluation is noisy, the comparison is
+ * inexact.
+ *
  * The individual the program starts from carries no post-processor and no algorithm scratch, and is
  * evaluated there once more, so that every fitness of the program's run comes from the program
  * itself. The program needs the individual's class (linked in, or loaded from a module).

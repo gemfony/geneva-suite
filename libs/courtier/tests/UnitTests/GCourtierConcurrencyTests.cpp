@@ -594,7 +594,7 @@ TEST_CASE("courtier(park): a late return is kept when its caller parks next", "[
     );
 
     auto policy = Courtier::waitForAll();
-    policy.min_returned_share = 0.5;
+    policy.min_evaluated_share = 0.5;
     policy.keep_late_returns = true;
     {
         // A complete first batch gives the submitter return times it may take a limit from

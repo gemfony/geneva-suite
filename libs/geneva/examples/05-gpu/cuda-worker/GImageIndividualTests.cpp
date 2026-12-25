@@ -98,11 +98,11 @@ static std::vector<double> radiiOf(GImageIndividual::Config const &c) {
 
 /******************************************************************************/
 
-TEST_CASE("GImageIndividual: start_size sets every radius", "[examples][monalisa]") {
+TEST_CASE("GImageIndividual: start_radius sets every radius", "[examples][monalisa]") {
     for(bool const mutate_alpha : {false, true}) {
         GImageIndividual::Config c;
         c.n_triangles = 20;
-        c.start_size = 0.1;
+        c.start_radius = 0.1;
         c.mutate_alpha_channel = mutate_alpha;
         for(double const r : radiiOf(c)) {
             CHECK(std::abs(r - 0.1) < 1e-6);
@@ -110,16 +110,16 @@ TEST_CASE("GImageIndividual: start_size sets every radius", "[examples][monalisa
     }
 }
 
-TEST_CASE("GImageIndividual: a negative start_size draws the radii", "[examples][monalisa]") {
-    CHECK(GImageIndividual::Config{}.start_size == -1.);
+TEST_CASE("GImageIndividual: a negative start_radius draws the radii", "[examples][monalisa]") {
+    CHECK(GImageIndividual::Config{}.start_radius == -1.);
 
     GImageIndividual::Config c;
     c.n_triangles = 20;
-    c.start_size = -1.;
+    c.start_radius = -1.;
     auto const radii = radiiOf(c);
     for(double const r : radii) {
-        CHECK(r >= c.min_size);
-        CHECK(r < c.max_size);
+        CHECK(r >= c.min_radius);
+        CHECK(r < c.max_radius);
     }
     CHECK(std::set<double>(radii.begin(), radii.end()).size() > 1);
 }
@@ -155,8 +155,8 @@ TEST_CASE(
     std::vector<std::pair<std::string, boost::json::value>> const cases{
         {"n_triangles", 0},
         {"n_triangles", 501},
-        {"min_size", -0.1},
-        {"start_size", 0.5},
+        {"min_radius", -0.1},
+        {"start_radius", 0.5},
         {"min_opaqueness", -0.1},
         {"max_opaqueness", 1.5},
         {"bg_red", 2.}
@@ -170,13 +170,28 @@ TEST_CASE(
 }
 
 TEST_CASE(
+    "GImageIndividual: a key of an earlier version is refused with its name now",
+    "[examples][monalisa]"
+) {
+    auto const file = Gem::Common::Testing::scratchPath("former.json");
+    for(std::string const which : {"min", "max", "start"}) {
+        std::ofstream(file) << R"({ ")" << which << R"(_size": { "value": 0.1 } })";
+        CHECK_THROWS_WITH(
+            GImageIndividualFactory(file).get(),
+            Catch::Matchers::ContainsSubstring("is called \"" + which + "_radius\" now")
+        );
+        std::filesystem::remove(file);
+    }
+}
+
+TEST_CASE(
     "GImageIndividual: the documented boundary values of the configuration file are accepted",
     "[examples][monalisa]"
 ) {
     std::vector<std::pair<std::string, boost::json::value>> const cases{
         {"bg_red", -1.},
         {"bg_green", 1.},
-        {"max_size", 1.},
+        {"max_radius", 1.},
         {"max_opaqueness", 1.},
         {"n_triangles", 500}
     };

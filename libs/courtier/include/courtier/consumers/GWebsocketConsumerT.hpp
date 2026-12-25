@@ -52,9 +52,9 @@ namespace Gem::Courtier {
  * current batch and collects results. Its client is GWebsocketClientT; both are configured by a
  * GWebsocketConsumerConfig.
  *
- * Threads. n_threads I/O threads (the listener's) move the bytes and run nothing else; the sessions
- * run on as many threads of the shell's (0: one of each per hardware thread). A session may take
- * as long as it likes over a message without its connection, or any other, missing a ping.
+ * Threads. n_server_threads I/O threads (the listener's) move the bytes and run nothing else; the
+ * sessions run on as many threads of the shell's (0: one of each per hardware thread). A session
+ * may take as long as it likes over a message without its connection, or any other, missing a ping.
  *
  * The end of a run (stopServer()): every client is told that the run has ended (close code
  * CONSUMER_CLOSE_CODE_RUN_ENDED) and the server waits for the connections to end, at most the stop
@@ -80,13 +80,13 @@ public:
      * @brief Constructs the websocket consumer from the configuration of its family.
      *
      * @param config Reads listen_address (the IP address to listen on), port (0 lets the OS
-     *        pick; the chosen port is read back with port() after startServer()), n_threads (the I/O threads, and as many threads for the
-     *        sessions; 0 selects getNHardwareThreads()), serialization_mode (the wire format),
-     *        ping_interval (seconds of silence after which a ping is sent; after twice that time
-     *        without any inbound data the client is presumed gone; 0 switches this off) and
-     *        verbose_control_frames, and the settings of every networked consumer (its base,
-     *        applyNetworkedConfig()). The client members (ip, client_prefetch_depth, ...) are
-     *        ignored.
+     *        pick; the chosen port is read back with port() after startServer()), n_server_threads
+     *        (the I/O threads, and as many threads for the sessions; 0 selects
+     *        getNHardwareThreads()), serialization_mode (the wire format), ping_interval (seconds
+     *        of silence after which a ping is sent; after twice that time without any inbound data
+     *        the client is presumed gone; 0 switches this off) and verbose_control_frames, and the
+     *        settings of every networked consumer (its base, applyNetworkedConfig()). The client
+     *        members (ip, client_prefetch_depth, ...) are ignored.
      * @param stop_grace How long stopServer() waits for the connections to end
      */
     explicit GWebsocketConsumerT(
@@ -105,10 +105,10 @@ public:
                     .verbose_control_frames = config.verbose_control_frames,
                     .ping_interval = config.ping_interval.value
                 },
-                config.n_threads,
+                config.n_server_threads,
                 stop_grace
             ),
-            config.n_threads,
+            config.n_server_threads,
             config.serialization_mode
         ) {
         this->applyNetworkedConfig(config);

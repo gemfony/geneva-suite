@@ -51,7 +51,8 @@
 #include "geneva/GOptimizationDescription.hpp" // consumerModules() -- where the default consumer lies
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
-#include "geneva/oa/GPopulationTools.hpp" // orderForHandOver()
+#include "geneva/genome/GIndividualFile.hpp" // checkIndividualFits()
+#include "geneva/oa/GPopulationTools.hpp"    // orderForHandOver()
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include "geneva/oa/GPostProcessorT.hpp"
 #include "weft/GArchive.hpp" // makeNvp()
@@ -920,8 +921,9 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
     // resume (GOptimizer: the checkpoint's iteration + 1) starts right after it instead of
     // skipping one.
     // An algorithm that ended early has no iteration to add: the one that broke off is not
-    // checkpointed, and iteration_ already stands one past the last iteration that ran.
-    if(not early_end_ && not iteration_dropped) {
+    // checkpointed, and iteration_ already stands one past the last iteration that ran. A resumed
+    // run that was told to count from 0 and halts at once has no iteration to name.
+    if(not early_end_ && not iteration_dropped && iteration_ != 0) {
         --iteration_;
         checkpoint(progress());
         ++iteration_;
@@ -989,18 +991,21 @@ void GOptimizationAlgorithmBase::warnOfIgnoredCriteria_() const {
 
 /******************************************************************************/
 /**
- * @brief The run of optimize() without an offset
+ * @brief The run of optimize() without an offset: a new run starts at 0, one resumed with
+ * loadCheckpoint() after the checkpoint's iteration
  * @return This object, after the optimization run has completed
  */
 GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_() {
-    return this->optimize(0);
+    return this->optimize(resumed_from_checkpoint_ ? iteration_ + 1 : 0);
 }
 
 /******************************************************************************/
 /**
- * @brief Takes over the individuals a new run starts from: refuses an empty population and an
+ * @brief Takes over the individuals a new run starts from: refuses an empty population, an
  * individual that carries an algorithm's scratch (a giver must clear it, see handOver_() and the
- * accessors of the bests), and brings them into hand-over order. A set handed over by another run is in that order already; the
+ * accessors of the bests) and one of another class or layout than the first (an algorithm combines the
+ * values of its individuals, and takes the first one's layout for that of all), and brings them into
+ * hand-over order. A set handed over by another run is in that order already; the
  * individuals a user adds may stand in any order.
  */
 void GOptimizationAlgorithmBase::acceptHandOver_() {
@@ -1016,8 +1021,16 @@ void GOptimizationAlgorithmBase::acceptHandOver_() {
         std::distance(population_.begin(), with_scratch),
         " that carries the scratch of an optimization algorithm. A run hands its individuals on "
         "without it; an individual taken from a running algorithm is cleared with "
-        "prepareForHandOver()."
+        "prepareForHandOver(). An algorithm whose run ended with an exception still holds that "
+        "run's individuals: resetToOptimizationStart() removes them."
     );
+    for(auto const &[pos, ind] : Gem::Common::enumerate(population_)) {
+        Genome::checkIndividualFits(
+            *ind,
+            *population_.front(),
+            std::format("Algorithm \"{}\": the start individual {}", this->algorithmName(), pos)
+        );
+    }
     orderForHandOver(population_);
 }
 
@@ -1722,15 +1735,17 @@ void GOptimizationAlgorithmBase::concludeSubmission_(const Gem::Courtier::GBatch
         // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal to optimize(), see the type
         throw GAlgorithmEndsEarly{.reason = outcome.describe(), .stopped = true};
     }
+    if(this->leavesGaps_()) {
+        // The algorithm takes the gaps out itself, also where they are the whole submission: its
+        // points are given beforehand, so it ends by itself even if every evaluation fails
+        return;
+    }
     // A submission of which nothing was evaluated ends the algorithm also when its slots could be
     // filled from elsewhere: evaluations that all fail would otherwise keep it running for nothing
     if(not halting && outcome.count(EVALUATED) == 0) {
         endEarly_(
             "No individual of the submission could be evaluated at all.\n" + outcome.describe()
         );
-    }
-    if(this->leavesGaps_()) {
-        return; // the algorithm takes the gaps out itself
     }
     if(outcome.anyUnresolved()) {
         std::string reason;
@@ -1797,8 +1812,14 @@ bool GOptimizationAlgorithmBase::haltMidIteration_(
                    << "the state before it" << '\n'
                    << GEM_LOGGING;
         const std::uint32_t interrupted = iteration_;
+        const std::uint32_t offset = offset_;
         broken_off = std::exchange(population_, {});
+        // The state before the iteration is a copy: its monitors are clones, and it starts anew. The
+        // registered monitors go on, taken out so that the load does not write into them
+        auto monitors = std::exchange(pluggable_monitors_cnt_, {});
         this->load(*before_iteration);
+        pluggable_monitors_cnt_ = std::move(monitors);
+        offset_ = offset;
         iteration_ = interrupted; // one past the last iteration that ran
         halted_ = true;
         return false;

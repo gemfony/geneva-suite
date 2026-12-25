@@ -30,10 +30,13 @@
 #include "geneva/genome/GIndividualFile.hpp"
 
 // Standard header files go here
+#include <cstddef>
 #include <cstdint>
 #include <exception>
 #include <format>
+#include <optional>
 #include <ostream>
+#include <string>
 #include <typeinfo>
 
 // Geneva header files go here
@@ -114,6 +117,36 @@ std::unique_ptr<GGenome> readIndividualFile(const std::filesystem::path &file) {
 }
 
 /******************************************************************************/
+namespace {
+/**
+ * @brief Names the first parameter of a type whose bounds differ between two individuals with the same
+ * number of parameters
+ * @param individual The one individual @param reference The other one
+ * @return The parameter with both bounds, empty if all are equal
+ */
+template <typename T>
+std::string differingBounds(const GGenome &individual, const GGenome &reference) {
+    auto const text = [](std::optional<Bounds<T>> const &b) {
+        return b ? std::format("the bounds {} to {}", b->lower, b->upper) : "no bounds";
+    };
+    auto const one = individual.bounds<T>();
+    auto const other = reference.bounds<T>();
+    for(std::size_t k = 0; k < one.size(); ++k) {
+        if(text(one[k]) != text(other[k])) {
+            return std::format(
+                "{} parameter {} has {}, not {}",
+                CHANNEL_NAME<T>,
+                k,
+                text(one[k]),
+                text(other[k])
+            );
+        }
+    }
+    return {};
+}
+} // namespace
+
+/******************************************************************************/
 /**
  * Refuses an individual that another program handed over when it is not of the class and the
  * layout of the individuals it is to join.
@@ -121,7 +154,7 @@ std::unique_ptr<GGenome> readIndividualFile(const std::filesystem::path &file) {
  * @param individual The individual handed over
  * @param reference An individual of those it is to join
  * @param what What the individual is, for the message (e.g. "the start individual of the file x")
- * @throws GException if the class or the layout differs
+ * @throws GException if the class or the layout differs, naming the difference
  */
 void checkIndividualFits(
     const GGenome &individual,
@@ -148,14 +181,27 @@ void checkIndividualFits(
         reference.name(),
         " of the individuals it is to join"
     );
-    Gem::Common::checkThat(
-        individual.layout()->sameStructure(*reference.layout()),
-        what,
-        " has another layout than the individuals it is to join: ",
-        counts(individual),
-        " against ",
-        counts(reference),
-        ", or other groups or bounds"
+    if(individual.layout()->sameStructure(*reference.layout())) {
+        return;
+    }
+    std::string difference = counts(individual) + " against " + counts(reference);
+    if(counts(individual) == counts(reference)) {
+        difference = differingBounds<double>(individual, reference);
+        if(difference.empty()) {
+            difference = differingBounds<float>(individual, reference);
+        }
+        if(difference.empty()) {
+            difference = differingBounds<std::int32_t>(individual, reference);
+        }
+        if(difference.empty()) {
+            difference =
+                "the same parameters and bounds, but other groups, initialization ranges or "
+                "fixed parameters";
+        }
+    }
+    throw Gem::Common::GException(
+        Gem::Common::GErrorStreamer()
+        << what << " has another layout than the individuals it is to join: " << difference << '\n'
     );
 }
 

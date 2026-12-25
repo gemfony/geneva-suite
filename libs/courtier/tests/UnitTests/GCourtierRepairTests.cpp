@@ -330,7 +330,7 @@ item_ptr closeWithoutSlot2(
     repair_type repair
 ) {
     auto policy = GSubmissionPolicy::population();
-    policy.min_returned_share = 0.6;
+    policy.min_evaluated_share = 0.6;
     submitter = std::jthread([&, policy, repair] {
         outcome = consumer.processBatch(items_type(batch), policy, repair);
         done.store(true);

@@ -43,7 +43,7 @@
  *      (startIndividualsUsed()), except by the parameter scan, whose points are those of its scan.
  *   3. The best individual reported was evaluated, with the fitness it reports, no evaluation gave a
  *      better one, and bestGlobalFitness() is its fitness; the same agreement holds for the best of the
- *      last iteration. With two criteria and a Pareto mode, no
+ *      last iteration, except of a scan whose last points all failed. With two criteria and a Pareto mode, no
  *      evaluation dominates a member of an archive without a limit; one with a limit forgets. The error
  *      estimation hands on the best it was given, and its probes are not among the bests (its class
  *      documentation): of it the best is only asked not to be worse than the start. A run whose
@@ -478,7 +478,7 @@ void checkState(OA::GOptimizationAlgorithmBase const &algorithm, RunRecord &r) {
     checkArchivedState(algorithm, r);
     if(auto const *const swarm = dynamic_cast<OA::GSwarmAlgorithm const *>(&algorithm)) {
         constexpr Genome::AuxKey VELOCITY = 8; // AUX_KEY_SWARM_VELOCITY of GSwarmAlgorithm.cpp
-        double const largest = swarm->settings().velocity_range_percentage * (1. + 1e-12);
+        double const largest = swarm->settings().velocity_range_fraction * (1. + 1e-12);
         for(auto const &particle : Gem::Tests::populationOf(algorithm)) {
             for(double const v : particle->scratch().metaRecords<double>(VELOCITY)) {
                 checkNumber(r, "a velocity", v, -largest, largest);
@@ -579,8 +579,12 @@ void runAndCheck(
     }
     if(r.failures.empty()) {
         checkBest(algorithm, r);
-        // An iteration that broke off leaves no bests of its own, nor does a resumed run at its limit
-        if(not algorithm.earlyEnd() and algorithm.iteration() > offset) {
+        // An iteration that broke off leaves no bests of its own, nor does a resumed run at its limit, nor
+        // an iteration of a scan none of whose points has a value
+        bool const only_gaps =
+            r.run.mnemonic == "ps" and
+            std::ranges::none_of(algorithm, [](auto const &ind) { return ind->is_processed(); });
+        if(not algorithm.earlyEnd() and algorithm.iteration() > offset and not only_gaps) {
             checkIterationBest(algorithm, r);
         }
     }
@@ -861,7 +865,7 @@ randomSettings(engine_type &engine, std::string const &mnemonic, StressProblem c
             )
         );
         s.set("step_control", one_of({"SELF_ADAPT", "SELF_ADAPT_SCALED", "ONE_FIFTH", "CSA"}));
-        s.set("recombination_method", one_of({"RANDOM", "BY_FITNESS"}));
+        s.set("parent_choice", one_of({"RANDOM", "BY_RANK"}));
         s.set("recombine_sigma", flag());
         s.set("amalgamation_probability", flag() ? 0. : real(0., 1.));
         s.set("learning_rate_c", magnitude(-1., 1.));
@@ -879,14 +883,14 @@ randomSettings(engine_type &engine, std::string const &mnemonic, StressProblem c
         for(auto const *const factor : {"c_personal", "c_neighborhood", "c_global", "c_velocity"}) {
             s.set(factor, real(0., 3.));
         }
-        s.set("velocity_range_percentage", real(0.001, 1.));
+        s.set("velocity_range_fraction", real(0.001, 1.));
         s.set("update_rule", one_of({"LINEAR", "CLASSIC"}));
         s.set("random_fill_up", flag());
         s.set("repulsion_threshold", uniformInt(engine, 0, 3));
     }
     else if(mnemonic == "spso2011") {
         s.set("swarm_size", size(2, 12));
-        s.set("n_informants", size(1, 5));
+        s.set("n_informed", size(1, 5));
     }
     else if(mnemonic == "sepcma") {
         auto const lambda = size(4, 12);
@@ -900,7 +904,7 @@ randomSettings(engine_type &engine, std::string const &mnemonic, StressProblem c
         s.set("qv", smallest ? 1. : real(1., 2.99));
         s.set("qa", smallest ? 1. : real(-10., 3.));
         s.set("t0", flag() ? 0. : magnitude(-6., 6.));
-        s.set("reannealing_steps", uniformInt(engine, 0, 5));
+        s.set("reannealing_threshold", uniformInt(engine, 0, 5));
         s.set("cooling_timescale", smallest ? 1. : real(1., 10.));
         s.set("cooling", one_of({"TSALLIS", "GEOMETRIC"}));
         s.set("alpha", real(0.01, 0.99));
@@ -917,9 +921,9 @@ randomSettings(engine_type &engine, std::string const &mnemonic, StressProblem c
     else if(mnemonic == "cgd") {
         s.set("n_starting_points", size(1, 3));
         s.set("finite_step", magnitude(-9., 3.));
-        s.set("step_size", magnitude(-9., 3.));
+        s.set("first_step", magnitude(-9., 3.));
         s.set(
-            "gradient_method",
+            "direction_rule",
             one_of(
                 {"CONJUGATE_PR_PLUS",
                  "STEEPEST_DESCENT",
@@ -937,7 +941,7 @@ randomSettings(engine_type &engine, std::string const &mnemonic, StressProblem c
         auto const mode = one_of({"DIAGONAL", "FULL", "MINOS"});
         s.set("mode", mode);
         s.set("error_definition", magnitude(-6., 6.));
-        s.set("finite_step", magnitude(-6., 3.));
+        s.set("first_step", magnitude(-6., 3.));
         s.set("ellipse_check", flag());
         auto const n_fp = std::ranges::count_if(problem.parameters, [](StressParameter const &p) {
             return p.type <= NumberType::FLOAT and not p.fixed;

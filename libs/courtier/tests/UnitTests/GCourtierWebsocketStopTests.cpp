@@ -83,7 +83,7 @@ serverConfig(std::size_t n_threads, std::chrono::seconds ping = std::chrono::sec
         .ip = "127.0.0.1",
         .port = 0,
         .serialization_mode = BIN,
-        .n_threads = n_threads,
+        .n_server_threads = n_threads,
         .ping_interval = {ping},
     };
 }

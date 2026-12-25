@@ -183,7 +183,7 @@ std::size_t GParentChildAlgorithm::firstMadeChild_() const {
  * @brief Draws the origin of every child that is made, on the calling thread, so all random numbers of the
  * recombination come from the algorithm's generator in one place. With the probability
  * @p amalgamation_probability (and more than one parent) a child is a cross-over of the best parent
- * with another parent drawn uniformly; otherwise it is a copy of one parent. Under BY_FITNESS that
+ * with another parent drawn uniformly; otherwise it is a copy of one parent. Under BY_RANK that
  * parent is drawn with the weight 1/(i+2) of its position i in the parent block (the best most
  * likely); in the first iteration the parents carry no comparable fitness yet, so the choice is
  * uniform there, as it always is under RANDOM.
@@ -194,16 +194,15 @@ std::size_t GParentChildAlgorithm::firstMadeChild_() const {
 std::vector<GParentChildAlgorithm::Origin>
 GParentChildAlgorithm::drawOrigins_(double amalgamation_probability) {
     const std::size_t n_parents = this->settings().n_parents;
-    const bool by_fitness =
-        DuplicationScheme::BY_FITNESS == this->settings().recombination_method &&
-        not GOptimizationAlgorithmBase::inFirstIteration();
+    const bool by_rank = ParentChoice::BY_RANK == this->settings().parent_choice &&
+                         not GOptimizationAlgorithmBase::inFirstIteration();
     std::vector<double> weights(n_parents, 1.);
-    if(by_fitness) {
+    if(by_rank) {
         for(auto &&[i, w] : Gem::Common::enumerate(weights)) {
             w = 1. / (static_cast<double>(i) + 2.);
         }
     }
-    std::discrete_distribution<std::size_t> parent_choice(weights.begin(), weights.end());
+    std::discrete_distribution<std::size_t> copied_parent(weights.begin(), weights.end());
     std::uniform_int_distribution<std::size_t> other_parent(
         1,
         std::max<std::size_t>(n_parents, 2) - 1
@@ -216,7 +215,7 @@ GParentChildAlgorithm::drawOrigins_(double amalgamation_probability) {
             origin = {.parent = 0, .combiner = other_parent(this->gr_)};
         }
         else {
-            origin = {.parent = parent_choice(this->gr_), .combiner = std::nullopt};
+            origin = {.parent = copied_parent(this->gr_), .combiner = std::nullopt};
         }
     }
     return origins;

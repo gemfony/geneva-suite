@@ -75,10 +75,11 @@ public:
     /**
      * @brief Initialization from the configuration of the MQTT family.
      *
-     * @param config Reads ip, port and topic (the broker and the topic prefix of its server),
-     *        serializationMode, pingInterval (the MQTT keep-alive of its connections, in seconds;
-     *        0: off), client_prefetch_depth, client_parallel_evaluations, client_first_contact_limit and
-     *        client_reconnect_limit (see GMqttConsumerConfig). n_threads is ignored.
+     * @param config Reads ip, port and topic_prefix (the broker and the prefix of the topics of its
+     *        server), serializationMode, pingInterval (the MQTT keep-alive of its connections, in
+     *        seconds; 0: off), client_prefetch_depth, client_parallel_evaluations,
+     *        client_first_contact_limit and client_reconnect_limit (see GMqttConsumerConfig).
+     *        n_server_threads is ignored.
      */
     explicit GMqttClientT(const config_type &config)
       : GPeerClientT<processable_type>(
@@ -86,7 +87,7 @@ public:
                 .name = "GMqttClientT<> client",
                 .host = config.ip,
                 .port = config.port,
-                .topic = config.topic,
+                .topic_prefix = config.topic_prefix,
                 .keep_alive = std::chrono::ceil<std::chrono::seconds>(config.ping_interval.value)
             }),
             GPeerClientOptions{

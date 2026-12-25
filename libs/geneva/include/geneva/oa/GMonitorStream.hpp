@@ -98,6 +98,11 @@ public:
     );
     /** @brief The start of a row: the values of the three first columns */
     [[nodiscard]] Gem::Common::Record::GRow row(GOptimizationAlgorithmBase const &goa);
+    /**
+     * @brief The start of a row of the last iteration that ran, for a monitor called at END: the
+     * algorithm has counted on by then
+     */
+    [[nodiscard]] Gem::Common::Record::GRow lastRow(GOptimizationAlgorithmBase const &goa);
     /** @brief Appends a row that begins with row() */
     void append(Gem::Common::Record::GRow row);
     /** @brief Whether the holder has a stream that is open */

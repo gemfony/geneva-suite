@@ -168,7 +168,7 @@ struct GEvolutionaryAlgorithmSettings : GParentChildSettings {
  * @par Generational loop
  * With \f$\mu\f$ parents and \f$\lambda\f$ offspring (population size \f$\lambda\f$, @c n_parents
  * \f$=\mu\f$), each generation performs:
- * -# @b Recombination — every child is filled from the parents under the chosen duplication scheme
+ * -# @b Recombination — every child is filled from the parents under the chosen parent choice
  *    (default / random / value-weighted-by-rank); the base scheme copies one parent's whole slot (genome
  *    and its \f$\sigma\f$ scratch) into each child.
  * -# @b Mutation — each child's genome is perturbed coordinate-wise and its per-individual \f$\sigma\f$
@@ -323,6 +323,13 @@ struct GEvolutionaryAlgorithmSettings : GParentChildSettings {
  *   the largest @c min_sigma given for a group, \f$10^{-12}\f$ if none is given. (The scalar analogue of the vector evolution-path
  *   step control of Hansen & Ostermeier 2001 — the same principle used at covariance level 0 in
  *   GSepCmaEvolutionStrategy.)
+ *
+ * @par The stall action
+ * After @c stall_counter_threshold iterations without improvement the adaption state of the parents, all
+ * but the best, returns to its start values (0: never). Under @b ONE_FIFTH and @b CSA this holds for the
+ * int32 and bool groups only, which adapt themselves under every step control: the common \f$\sigma\f$ of
+ * the floating-point groups stays, as the controller itself reacts to a stall, and a run says so in a
+ * warning at its start.
  *
  * @par Intermediate recombination of \f$\sigma\f$
  * For the per-individual-\f$\sigma\f$ modes (SELF_ADAPT / SELF_ADAPT_SCALED), when @c recombine_sigma is
@@ -539,6 +546,14 @@ private:
      * @param cfg The configuration of the run
      */
     void adoptAdaptionRates_(GAdaptionConfig &cfg) const override;
+
+    /**
+     * @brief Resets the adaption state of the parents, all but the best; under ONE_FIFTH and CSA that of
+     * their int32 and bool groups only
+     */
+    void actOnStalls_() override;
+    /** @brief Whether the step control is ONE_FIFTH or CSA @return It */
+    [[nodiscard]] bool globalStepWidth_() const;
 
     /**
      * @brief Installs the step-size controller onto the OA-owned adaption config at init() (rescales /

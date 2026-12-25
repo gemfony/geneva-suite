@@ -81,16 +81,16 @@
  * receiver it arrives in order, and what a disturbance loses ends the connection; courtier's lease
  * and resend cover it as for websocket.
  *
- * **Topics and the handshake.** With the prefix P (GMqttOptions::topic) and a random id I chosen by
- * the connector: the listener's client subscribes to P/join before the listener's start() returns.
- * A connector's end subscribes to P/I/down, waits for the broker's acknowledgement and only then
- * publishes I on P/join. On a join the listener makes the server's end, which subscribes to P/I/up
- * and is handed to the shell only when the broker has acknowledged that; its session greets first.
- * A client's role sends nothing before the server's greeting, so nothing is published to a topic
- * whose reader has not subscribed yet (the broker would drop it). A join for an id already seen is
- * ignored. An end that is not subscribed (and on the client, has not joined) within the handshake
- * limit is given up; a client's end that hears nothing of a server within the limit after its
- * join ends SILENT (nobody took the join), and its client connects again.
+ * **Topics and the handshake.** With the prefix P (GMqttOptions::topic_prefix) and a random id I
+ * chosen by the connector: the listener's client subscribes to P/join before the listener's start()
+ * returns. A connector's end subscribes to P/I/down, waits for the broker's acknowledgement and
+ * only then publishes I on P/join. On a join the listener makes the server's end, which subscribes
+ * to P/I/up and is handed to the shell only when the broker has acknowledged that; its session
+ * greets first. A client's role sends nothing before the server's greeting, so nothing is published
+ * to a topic whose reader has not subscribed yet (the broker would drop it). A join for an id
+ * already seen is ignored. An end that is not subscribed (and on the client, has not joined) within
+ * the handshake limit is given up; a client's end that hears nothing of a server within the limit
+ * after its join ends SILENT (nobody took the join), and its client connects again.
  *
  * **What travels.** Every payload on P/I/up and P/I/down ends with one byte, its kind: DATA (a
  * message of the role precedes it), CLOSE (one byte, the GPeerClose, precedes it), or gone (the
@@ -131,14 +131,14 @@ namespace Gem::Courtier::Consumers {
 /******************************************************************************/
 /**
  * @brief Where the ends of the MQTT transport find their broker, and how they name their topics.
- * The server and its clients must agree on host, port and topic. The place where the settings of
- * an encrypted broker connection (TLS) or of a login would join; there are none yet.
+ * The server and its clients must agree on host, port and topic prefix. The place where the
+ * settings of an encrypted broker connection (TLS) or of a login would join; there are none yet.
  */
 struct GMqttOptions {
-    std::string name = "GMqttPeer"; ///< Who uses the transport, for the log
-    std::string host = "127.0.0.1"; ///< The broker's name or address
-    unsigned short port = 1883;     ///< The broker's port
-    std::string topic = "gem";      ///< The prefix of every topic
+    std::string name = "GMqttPeer";   ///< Who uses the transport, for the log
+    std::string host = "127.0.0.1";   ///< The broker's name or address
+    unsigned short port = 1883;       ///< The broker's port
+    std::string topic_prefix = "gem"; ///< The prefix of every topic
     /**
      * The MQTT keep-alive of every broker connection of these ends (0: none). The server names
      * it to its clients; a client's end keeps its own (see the file comment). Twice the interval

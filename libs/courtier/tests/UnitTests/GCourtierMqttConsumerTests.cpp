@@ -83,8 +83,8 @@ GMqttConsumerConfig testConfig() {
     return GMqttConsumerConfig{
         .ip = options.host,
         .port = options.port,
-        .topic = options.topic,
-        .n_threads = 2,
+        .topic_prefix = options.topic_prefix,
+        .n_server_threads = 2,
         .ping_interval = {std::chrono::seconds(1)}
     };
 }

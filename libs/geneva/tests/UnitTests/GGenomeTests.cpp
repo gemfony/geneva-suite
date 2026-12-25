@@ -50,6 +50,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <random>
@@ -1597,7 +1598,8 @@ TEST_CASE("GGenome: OA stall-reset restores sigma to its seed", "[flat][oa]") {
     GAuxiliaryStore scratch;
     OA::seedAdaptionState(scratch, cfg);
 
-    // Drive the sigma self-adaption (adaption_threshold defaults to 1 -> sigma adapts every step).
+    // Drive the sigma self-adaption (sigma_adaption_interval defaults to 1 -> sigma adapts every
+    // step).
     for(int i = 0; i < 30; ++i) {
         OA::adaptIndividual(ind, scratch, cfg);
     }
@@ -2300,7 +2302,7 @@ TEST_CASE("An evaluation return is small and does not scale with the individual"
 
 /******************************************************************************/
 TEST_CASE("An evaluation return carries the computed results to the live slot", "[flat][wire]") {
-    // The round-trip contract of the `evaluation` message: the worker's results and validity level
+    // The round-trip contract of the `evaluation` message: the worker's results and invalidity
     // arrive, and NOTHING else about the server-side element is disturbed -- its parameters, its shared
     // layout and its lifecycle stay the server's own.
     namespace Courtier = Gem::Courtier;
@@ -2522,7 +2524,7 @@ TEST_CASE(
     std::atomic<bool> finished{false};
     std::jthread driver([&] {
         auto policy = Courtier::GSubmissionPolicy::population();
-        policy.min_returned_share = 0.5;
+        policy.min_evaluated_share = 0.5;
         consumer.processBatch(
             std::span<std::unique_ptr<GGenome>>(batch.data(), batch.size()),
             policy
@@ -2710,7 +2712,7 @@ TEST_CASE(
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
         .serialization_mode = BIN,
-        .n_threads = 2,
+        .n_server_threads = 2,
     };
     config.client_prefetch_depth = 4;
     auto const consumer = std::make_shared<Courtier::GWebsocketConsumerT<GGenome>>(config);
@@ -2800,7 +2802,7 @@ TEST_CASE(
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
         .serialization_mode = BIN,
-        .n_threads = 2,
+        .n_server_threads = 2,
     };
     config.client_prefetch_depth = 4;
     auto const consumer = std::make_shared<Courtier::GWebsocketConsumerT<GGenome>>(config);
@@ -2888,7 +2890,7 @@ TEST_CASE(
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
         .serialization_mode = BIN,
-        .n_threads = 2,
+        .n_server_threads = 2,
     };
     config.client_prefetch_depth = 4;
     auto const consumer = std::make_shared<Courtier::GWebsocketConsumerT<GGenome>>(config);
@@ -3136,7 +3138,7 @@ TEST_CASE(
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
         .serialization_mode = BIN,
-        .n_threads = 2,
+        .n_server_threads = 2,
     };
     config.client_prefetch_depth = 2;
     auto const consumer = std::make_shared<Courtier::GWebsocketConsumerT<GGenome>>(config);
@@ -3225,7 +3227,7 @@ TEST_CASE(
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
         .serialization_mode = BIN,
-        .n_threads = 2,
+        .n_server_threads = 2,
     };
     config.client_prefetch_depth = 2;
     auto const consumer = std::make_shared<Courtier::GWebsocketConsumerT<GGenome>>(config);
@@ -3342,7 +3344,7 @@ TEST_CASE(
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
         .serialization_mode = BIN,
-        .n_threads = 4,
+        .n_server_threads = 4,
     };
     config.client_prefetch_depth = 4;
     auto const consumer = std::make_shared<Courtier::GWebsocketConsumerT<GGenome>>(config);
@@ -3635,7 +3637,7 @@ TEST_CASE("The mpi consumer's options default to MPIConsumerConfig", "[genome][m
     );
     const Gem::Courtier::Consumers::MPIConsumerConfig defaults;
     CHECK(config.serialization_mode == defaults.serialization_mode);
-    CHECK(config.n_threads == defaults.n_threads);
+    CHECK(config.n_server_threads == defaults.n_server_threads);
     CHECK(config.client_prefetch_depth == defaults.client_prefetch_depth);
     CHECK(config.client_parallel_evaluations == defaults.client_parallel_evaluations);
     CHECK(config.client_first_contact_limit == defaults.client_first_contact_limit);
@@ -4288,16 +4290,16 @@ TEST_CASE("GGenome: individuals that share a problem policy follow one set of ru
     GSphere a(3);
     GSphere b(3);
     CHECK(a.policy() != b.policy()); // made one by one: rules of their own
-    b.settings().steepness = 7.;
-    CHECK(a.settings().steepness != 7.);
+    b.settings().sigmoid_scale = 7.;
+    CHECK(a.settings().sigmoid_scale != 7.);
 
     b.sharePolicyOf(a);
     CHECK(b.policy() == a.policy());
-    CHECK(b.settings().steepness == a.settings().steepness); // a's rules, not b's
+    CHECK(b.settings().sigmoid_scale == a.settings().sigmoid_scale); // a's rules, not b's
     CHECK(a.clone<GGenome>()->policy() == a.policy());
 
-    b.settings().steepness = 9.;
-    CHECK(a.settings().steepness == 9.);
+    b.settings().sigmoid_scale = 9.;
+    CHECK(a.settings().sigmoid_scale == 9.);
     a.settings().max_mode = Gem::Geneva::MaxMode::MAXIMIZE;
     CHECK(b.settings().max_mode == Gem::Geneva::MaxMode::MAXIMIZE);
 
@@ -4334,7 +4336,7 @@ TEST_CASE(
 ) {
     GGenomeSettings values;
     values.eval_policy = EvaluationPolicy::SIGMOID;
-    values.steepness = 2.5;
+    values.sigmoid_scale = 2.5;
     values.barrier = 123.;
     values.max_mode = MaxMode::MAXIMIZE;
     REQUIRE(not(values == GGenomeSettings{}));
@@ -4404,15 +4406,15 @@ TEST_CASE(
         ind.settings() = before;
         CHECK_NOTHROW(ind.checkSettings());
     };
-    refused([](auto &s) { s.steepness = 0.; }, "steepness is 0; it must be > 0");
-    refused([](auto &s) { s.steepness = -1.; }, "steepness is -1; it must be > 0");
+    refused([](auto &s) { s.sigmoid_scale = 0.; }, "sigmoid_scale is 0; it must be > 0");
+    refused([](auto &s) { s.sigmoid_scale = -1.; }, "sigmoid_scale is -1; it must be > 0");
     refused([](auto &s) { s.barrier = 0.; }, "barrier is 0; it must be > 0");
     refused([](auto &s) { s.barrier = -5.; }, "barrier is -5; it must be > 0");
 
     // A change through one individual reaches its clones, which share the settings
     const auto clone = ind.clone();
-    ind.settings().steepness = 7.;
-    CHECK(clone->settings().steepness == 7.);
+    ind.settings().sigmoid_scale = 7.;
+    CHECK(clone->settings().sigmoid_scale == 7.);
     ind.settings() = GGenomeSettings{};
 
     // A value written into settings() directly is refused when a run starts
@@ -4431,13 +4433,22 @@ TEST_CASE("GIndividualFactoryT: a genome setting that does not fit is refused", 
     namespace Fs = std::filesystem;
     const Fs::path base = Gem::Common::Testing::processScratchPath("geneva_flat_factory_tests");
     Fs::create_directories(base);
-    const Fs::path cfg = base / "FactorySphereBadSteepness.json";
+    const Fs::path cfg = base / "FactorySphereBadSigmoidScale.json";
     {
         std::ofstream out(cfg);
-        out << R"({ "steepness": { "value": -2.0 } })";
+        out << R"({ "sigmoid_scale": { "value": -2.0 } })";
     }
     GIndividualFactoryT<GFactorySphere> f(cfg);
-    CHECK_THROWS_WITH(f.get_as<GFactorySphere>(), Catch::Matchers::ContainsSubstring("steepness"));
+    CHECK_THROWS_WITH(
+        f.get_as<GFactorySphere>(),
+        Catch::Matchers::ContainsSubstring("sigmoid_scale")
+    );
+    // The key of an earlier version is refused with its name now
+    std::ofstream(cfg) << R"({ "steepness": { "value": 2.0 } })";
+    CHECK_THROWS_WITH(
+        GIndividualFactoryT<GFactorySphere>(cfg).get_as<GFactorySphere>(),
+        Catch::Matchers::ContainsSubstring("is called \"sigmoid_scale\" now")
+    );
     Fs::remove(cfg);
 }
 
@@ -4543,6 +4554,118 @@ TEST_CASE(
         Genome::checkIndividualFits(Gem::Tests::GFactorySphere(), three, "the individual"),
         ContainsSubstring("the individual is of the class")
     );
+
+    // With the same number of parameters the message names the first one that differs
+    auto const with = [](auto const &group) {
+        GSphere sphere(3);
+        Genome::GGenomeBuilder b;
+        b.add<double>(1, Genome::Bounds{-1., 1.});
+        group(b);
+        sphere.setGenome(b.build());
+        return sphere;
+    };
+    GSphere const reference =
+        with([](auto &b) { b.template add<double>(2, Genome::Bounds{-5., 5.}); });
+    CHECK_THROWS_WITH(
+        Genome::checkIndividualFits(
+            with([](auto &b) { b.template add<double>(2, Genome::Bounds{-5., 9.5}); }),
+            reference,
+            "the individual"
+        ),
+        ContainsSubstring("double parameter 1 has the bounds -5 to 9.5, not the bounds -5 to 5")
+    );
+    CHECK_THROWS_WITH(
+        Genome::checkIndividualFits(
+            with([](auto &b) {
+                b.template add<double>(2, Genome::Unbounded<double>{.init_range = {-5., 5.}});
+            }),
+            reference,
+            "the individual"
+        ),
+        ContainsSubstring("double parameter 1 has no bounds, not the bounds -5 to 5")
+    );
+    CHECK_THROWS_WITH(
+        Genome::checkIndividualFits(
+            with([](auto &b) {
+                b.template add<double>(2, Genome::Bounds{-5., 5.}).separateGroups();
+            }),
+            reference,
+            "the individual"
+        ),
+        ContainsSubstring("the same parameters and bounds, but other groups")
+    );
+}
+
+/******************************************************************************/
+namespace {
+/** Two doubles, two floats and two integers in [-5, 5], 1 at the start; the sum of their values */
+class GThreeTypes : public Genome::GGenomeT<GThreeTypes> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "GenomeTestsThreeTypes";
+
+    GThreeTypes() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(2, Genome::Bounds<double>{.lower = -5., .upper = 5.}).init(1.);
+        b.add<float>(2, Genome::Bounds<float>{.lower = -5.F, .upper = 5.F}).init(1.F);
+        b.add<std::int32_t>(2, Genome::Bounds<std::int32_t>{.lower = -5, .upper = 5}).init(1);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        double sum = 0.;
+        for(double const x : this->fpParameterValues()) {
+            sum += x;
+        }
+        for(std::int32_t const x : this->parameterValues<std::int32_t>()) {
+            sum += x;
+        }
+        return {sum};
+    }
+};
+} // namespace
+
+TEST_CASE("a refused write of parameter values changes nothing", "[flat][regression]") {
+    // Guards against an individual that holds the values before the refused one beside its old fitness
+    GThreeTypes p;
+    p.process();
+    double const fitness = p.rawFitness(0);
+    auto const fp_values = p.fpParameterValues();
+    auto const integers = p.parameterValues<std::int32_t>();
+    double const nan = std::numeric_limits<double>::quiet_NaN();
+    auto const check_unchanged = [&] {
+        CHECK(p.fpParameterValues() == fp_values);
+        CHECK(p.parameterValues<std::int32_t>() == integers);
+        CHECK(p.is_processed());
+        CHECK(p.rawFitness(0) == fitness);
+    };
+    CHECK_THROWS(p.setParameterValues<double>(std::vector<double>{3., 7.}));
+    check_unchanged();
+    CHECK_THROWS(p.setParameterValues<double>(std::vector<double>{3., nan}));
+    check_unchanged();
+    CHECK_THROWS(p.setParameterValues<float>(std::vector<float>{3.F, 7.F}));
+    check_unchanged();
+    CHECK_THROWS(p.setParameterValues<std::int32_t>(std::vector<std::int32_t>{3, 6}));
+    check_unchanged();
+    CHECK_THROWS(p.setFpParameterValues(std::vector<double>{3., 7., 2., 2.}));
+    check_unchanged();
+    CHECK_THROWS(p.setFpParameterValues(std::vector<double>{3., 3., 2., 7.})); // a float refused
+    check_unchanged();
+
+    // A write that is taken makes the individual due
+    p.setFpParameterValues(std::vector<double>{3., 3., 2., 2.});
+    CHECK(p.is_due_for_processing());
+    CHECK(p.fpParameterValues() == std::vector<double>{3., 3., 2., 2.});
+}
+
+TEST_CASE("a refused write of internal values leaves the individual due", "[flat][regression]") {
+    // The algorithms' write folds value by value; the fold refuses NaN
+    GThreeTypes p;
+    p.process();
+    double const nan = std::numeric_limits<double>::quiet_NaN();
+    CHECK_THROWS(p.setInternalFpValues(std::vector<double>{0.25, nan, 0., 0.}));
+    CHECK(p.is_due_for_processing());
 }
 
 /******************************************************************************/

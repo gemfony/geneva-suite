@@ -40,10 +40,10 @@
  *
  *   GExternalPostOptimizerNetworkExerciser --shift --start_individual <file> --best_individual <file>
  *
- * which adds SHIFT to every parameter of the start individual, evaluates it and writes it as its
- * best. At the end the server checks that every best individual it holds carries the change --
- * every parameter at least SHIFT - 100, which no individual it sent reaches -- and has the fitness of
- * its parameters.
+ * which adds SHIFT to every parameter of the start individual, where the minimum of the function lies,
+ * evaluates it and writes it as its best, which is better than any individual the server sends. At the
+ * end the server checks that every best individual it holds carries the change -- every parameter at
+ * least SHIFT - 100, which no individual it sent reaches -- and has the fitness of its parameters.
  */
 
 #include <cstdlib>
@@ -69,7 +69,16 @@ namespace {
 /** @brief What the external program adds to every parameter */
 constexpr double SHIFT = 1000.;
 
-/** @brief A sphere of three doubles without bounds, started in [-1, 1] */
+/** @brief The squared distance of an individual's parameters from SHIFT @param g It @return The value */
+double sphereOf(const Genome::GGenome &g) {
+    double sum = 0.;
+    for(const double x : g.parameterValues<double>()) {
+        sum += (x - SHIFT) * (x - SHIFT);
+    }
+    return sum;
+}
+
+/** @brief A sphere around (SHIFT, SHIFT, SHIFT) of three doubles without bounds, started in [-1, 1] */
 class GShiftSphere final : public Genome::GGenomeT<GShiftSphere> {
 public:
     static constexpr bool genome_only = true;
@@ -83,24 +92,11 @@ public:
     }
 
 protected:
-    /** @brief The sphere value @return The sum of the squares */
+    /** @brief The sphere value @return It */
     [[nodiscard]] std::vector<double> evaluate() const override {
-        double sum = 0.;
-        for(const double x : this->parameterValues<double>()) {
-            sum += x * x;
-        }
-        return {sum};
+        return {sphereOf(*this)};
     }
 };
-
-/** @brief The sphere value of an individual's parameters @param g It @return The value */
-double sphereOf(const Genome::GGenome &g) {
-    double sum = 0.;
-    for(const double x : g.parameterValues<double>()) {
-        sum += x * x;
-    }
-    return sum;
-}
 
 /**
  * @brief The external program: shifts the start individual and writes it as its best

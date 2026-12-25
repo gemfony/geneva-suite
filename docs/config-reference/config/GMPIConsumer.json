@@ -4,7 +4,7 @@
             "This configuration file was automatically created by GParserBuilder"
         ]
     },
-    "n_threads": {
+    "n_server_threads": {
         "comment": [
             "The number of threads the submitter's sessions run on (0: as many as the hardware threads assigned to the process); one more thread polls for every client"
         ],

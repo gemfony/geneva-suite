@@ -38,6 +38,7 @@
 #include <functional>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -358,6 +359,15 @@ public:
      * server alone sets it.
      */
     [[nodiscard]] virtual std::chrono::milliseconds keepAlive() const = 0;
+
+    /**
+     * @brief How many peers this listener makes at most, over its whole life, where that is fixed from
+     * the start (MPI: one for every client rank). The default: no such number, clients may always
+     * come. Any thread. @return The number, or std::nullopt
+     */
+    [[nodiscard]] virtual std::optional<std::size_t> maxClients() const {
+        return std::nullopt;
+    }
 
     /**
      * @brief Tells the clients that are waiting for a server which will never start that the run

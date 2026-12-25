@@ -59,7 +59,7 @@ namespace Gem::Geneva::Individuals {
  * An umbrella-individual of the meta-optimization whose every sub-optimization is a run of a finished
  * program -- typically a Geneva program -- with generated configuration files. Its genome holds the
  * settings ("knobs") the meta-EA searches, one labelled group per knob (label "FILE:KEY"); its
- * fitness is the mean over n_runs_per_optimization runs of the best fitness each run recorded. The
+ * fitness is the mean over n_runs_per_candidate runs of the best fitness each run recorded. The
  * runs of one evaluation follow each other; GMetaEvolutionaryAlgorithm runs at most
  * max_concurrent_runs evaluations at once (maxConcurrentEvaluations()).
  *
@@ -76,15 +76,16 @@ namespace Gem::Geneva::Individuals {
  *    "log" (lower > 0) is searched as log10 of its value, each decade alike (0.0005 to 0.05: two);
  *  - "budget": { "file", "key", "start", "factor", "cap" }: the key holds
  *    OA::GMetaBudget::iterations() of the meta-iteration, the same for every candidate of it.
- * GOptimizer.json gets record_best_fitness = true: the run writes records/best_fitness.csv, whose last
- * row of rank 0 gives its best fitness (column global_best). The meta-optimization minimizes that
+ * GOptimizer.json gets record_best_fitness = true: the run writes records/run_best_fitness.csv, whose
+ * last row of rank 0 gives its best fitness (column global_best), whatever the report_interval of its
+ * algorithms (but 0, with which they report nothing). The meta-optimization minimizes that
  * value; a maximizing program is not supported yet.
  *
  * Each run takes place in a directory of its own below run_directory (Gem::Common::runWithFileExchange()),
- * which is removed afterwards; it may take sub_run_start_time + sub_run_time_per_iteration * budget
- * seconds (subRunTimeLimit()). A stop request ends a running program, and the evaluation then ends
- * with OA::throwSubRunInterrupted(); a run that fails or writes no best fitness ends it with an error
- * that names the command and the program's last output.
+ * which is removed afterwards; it may take sub_run_startup_allowance + sub_run_time_per_iteration *
+ * budget seconds (subRunTimeLimit()). A stop request ends a running program, and the evaluation
+ * then ends with OA::throwSubRunInterrupted(); a run that fails or writes no best fitness ends it
+ * with an error that names the command and the program's last output.
  */
 class GMetaOptimizerProgramIndividual // NOLINT(cppcoreguidelines-special-member-functions)
   : public Genome::GGenomeT<GMetaOptimizerProgramIndividual>
@@ -97,9 +98,9 @@ class GMetaOptimizerProgramIndividual // NOLINT(cppcoreguidelines-special-member
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
             Gem::Common::makeMember("tuning_", self.tuning_),
-            Gem::Common::makeMember("n_runs_per_optimization_", self.n_runs_per_optimization_),
+            Gem::Common::makeMember("n_runs_per_candidate_", self.n_runs_per_candidate_),
             Gem::Common::makeMember("max_concurrent_runs_", self.max_concurrent_runs_),
-            Gem::Common::makeMember("sub_run_start_time_", self.sub_run_start_time_),
+            Gem::Common::makeMember("sub_run_startup_allowance_", self.sub_run_startup_allowance_),
             Gem::Common::makeMember(
                 "sub_run_time_per_iteration_",
                 self.sub_run_time_per_iteration_
@@ -123,9 +124,9 @@ public:
     struct Config {
         std::filesystem::path tuning_file =
             "./config/GMetaOptimizerTuning.json"; ///< the tuning description
-        std::size_t n_runs_per_optimization = 1;  ///< the runs whose mean is the fitness
-        std::size_t max_concurrent_runs = 1; ///< evaluations at once (maxConcurrentEvaluations())
-        double sub_run_start_time = 0.;      ///< seconds a run may take beyond its budget's share
+        std::size_t n_runs_per_candidate = 1;     ///< the runs whose mean is the fitness
+        std::size_t max_concurrent_runs = 1;   ///< evaluations at once (maxConcurrentEvaluations())
+        double sub_run_startup_allowance = 0.; ///< seconds a run may take beyond its budget's share
         double sub_run_time_per_iteration = 0.; ///< seconds per iteration of the budget; 0: none
         std::filesystem::path run_directory = "./meta-runs"; ///< where the run directories are made
 
@@ -143,24 +144,25 @@ public:
                     "the budget"
                 ),
                 setting(
-                    "n_runs_per_optimization",
-                    &Config::n_runs_per_optimization,
+                    "n_runs_per_candidate",
+                    &Config::n_runs_per_candidate,
                     "The runs of the program per candidate, one after the other; their mean is its "
                     "fitness"
-                ),
+                )
+                    .formerly("n_runs_per_optimization"),
                 setting(
                     "max_concurrent_runs",
                     &Config::max_concurrent_runs,
                     "The candidates evaluated at once (each run sees every device of the host)"
                 ),
                 setting(
-                    "sub_run_start_time",
-                    &Config::sub_run_start_time,
+                    "sub_run_startup_allowance",
+                    &Config::sub_run_startup_allowance,
                     "The seconds a run may take beyond sub_run_time_per_iteration times its budget "
-                    "(the start "
-                    "of "
-                    "the program)"
-                ),
+                    "(what the "
+                    "program needs for its start)"
+                )
+                    .formerly("sub_run_start_time"),
                 setting(
                     "sub_run_time_per_iteration",
                     &Config::sub_run_time_per_iteration,
@@ -202,10 +204,11 @@ protected:
     [[nodiscard]] std::vector<double> evaluate() const override;
 
 private:
-    std::string tuning_;                      ///< The tuning description, as JSON text
-    std::size_t n_runs_per_optimization_ = 1; ///< The runs whose mean is the fitness
-    std::size_t max_concurrent_runs_ = 1;     ///< The evaluations that may run at once
-    double sub_run_start_time_ = 0.; ///< The seconds a run may take beyond its budget's share
+    std::string tuning_;                   ///< The tuning description, as JSON text
+    std::size_t n_runs_per_candidate_ = 1; ///< The runs whose mean is the fitness
+    std::size_t max_concurrent_runs_ = 1;  ///< The evaluations that may run at once
+    double sub_run_startup_allowance_ =
+        0.; ///< The seconds a run may take beyond its budget's share
     double sub_run_time_per_iteration_ =
         0.; ///< The seconds per iteration of the budget (0: no limit)
     std::filesystem::path run_directory_ = "./meta-runs"; ///< Where the run directories are made

@@ -486,8 +486,8 @@ TEST_CASE(
         s.max_sigma = min_sigma * std::pow(10., uniform(engine, 0.3, 2.5));
         s.sigma = std::exp(uniform(engine, std::log(min_sigma), std::log(s.max_sigma)));
         s.adaption_probability = uniform(engine, 0.05, 1.);
-        s.adapt_adaption_probability = chance(engine, 0.5) ? uniform(engine, 0., 0.5) : 0.;
-        s.adaption_threshold = uniformInt<std::uint32_t>(engine, 1, 3);
+        s.adaption_probability_rate = chance(engine, 0.5) ? uniform(engine, 0., 0.5) : 0.;
+        s.sigma_adaption_interval = uniformInt<std::uint32_t>(engine, 1, 3);
         s.mode = chance(engine, 0.5) ? AdaptionMode::ALWAYS : AdaptionMode::WITH_PROBABILITY;
         return s;
     };
@@ -545,8 +545,8 @@ TEST_CASE(
         cfg.sigma_sigma = uniform(engine, 0.01, 3.);
         cfg.min_ad_prob = uniform(engine, 0., 0.5);
         cfg.max_ad_prob = uniform(engine, cfg.min_ad_prob, 1.);
-        cfg.adapt_ad_prob = uniform(engine, 0., 2.);
-        cfg.adaption_threshold = uniformInt<std::uint32_t>(engine, 1, 3);
+        cfg.ad_prob_rate = uniform(engine, 0., 2.);
+        cfg.sigma_adaption_interval = uniformInt<std::uint32_t>(engine, 1, 3);
         cfg.mode = chance(engine, 0.5) ? AdaptionMode::ALWAYS : AdaptionMode::WITH_PROBABILITY;
         Genome::GaussState<double> st;
         st.sigma = std::exp(uniform(engine, std::log(cfg.min_sigma), std::log(cfg.max_sigma)));

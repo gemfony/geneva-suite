@@ -18,7 +18,7 @@
         "default": 1883,
         "value": 1883
     },
-    "mqtt_topic": {
+    "mqtt_topic_prefix": {
         "comment": [
             "The prefix of the topics: a server and its clients use the same one, servers on one broker different ones"
         ],
@@ -36,7 +36,7 @@
         "default": "BINARY",
         "value": "BINARY"
     },
-    "n_threads": {
+    "n_server_threads": {
         "comment": [
             "The number of threads the server's sessions run on (0: as many as the hardware threads assigned to the process)"
         ],

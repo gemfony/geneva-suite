@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: checkpointRestart.sh limit|kill|HUP|USR1 <limit> [+]<mnemonic> json|binary|json,binary
+# Usage: checkpointRestart.sh limit|kill|HUP|USR1|leave <limit> [+]<mnemonic> json|binary|json,binary
 #            <oa-config> <checkpoint-dir> [<config-dir>] -- <command> [arguments...]
 #
 # A batch job that is started again from its last checkpoint. <command> is the job: a program, or an
@@ -22,6 +22,10 @@
 #          checkpoint, as a batch system warns a job before it ends it. It must end with 0, report
 #          the stop request and leave a final checkpoint of its last iteration; job 2 starts from
 #          it, as after kill.
+#   leave: job 1, an MPI job, has no reachable limit, but its clients leave after two seconds
+#          (--max_client_duration), and no rank can join it. It must end by itself with 0, say why and
+#          leave a final checkpoint of its last iteration; job 2, whose clients stay, starts from it,
+#          as after kill.
 #
 # Job 2 must end with 0, start at the iteration after the checkpoint's and run on to its own limit.
 # Its best result must not be worse than the checkpoint's (minimisation) already in its first
@@ -43,9 +47,9 @@ esac
 shift 6
 config_dir=
 if [ "$1" != "--" ]; then config_dir=$1; shift; fi
-case $mode in limit|kill|HUP|USR1) ;; *) set -- usage ;; esac
+case $mode in limit|kill|HUP|USR1|leave) ;; *) set -- usage ;; esac
 [ -n "$ser_mode" ] && [ "$1" = "--" ] && [ $# -gt 1 ] || {
-    echo "FAIL: usage: $0 limit|kill|HUP|USR1 <limit> [+]<mnemonic> json|binary|json,binary <oa-config> <checkpoint-dir> [<config-dir>] -- <command>"
+    echo "FAIL: usage: $0 limit|kill|HUP|USR1|leave <limit> [+]<mnemonic> json|binary|json,binary <oa-config> <checkpoint-dir> [<config-dir>] -- <command>"
     exit 2
 }
 shift
@@ -92,6 +96,11 @@ cp_fitness() { basename "$1" | sed -e 's/^checkpoint-[^-]*-[^-]*-//' -e 's/-[^-]
 if [ "$mode" = limit ]; then
     write_oa_config "$limit"
     timeout -k 10 60 "$@" $algorithm > job1.log 2>&1 || fail "job 1 ended with $?"
+elif [ "$mode" = leave ]; then
+    write_oa_config 1000000
+    timeout -k 10 60 "$@" $algorithm --max_client_duration 2 > job1.log 2>&1 || fail "job 1 ended with $?"
+    grep -q 'The last client of this job has ended' job1.log || fail "job 1 did not say why it ended"
+    checkpoints "$cp_dir" | grep -q -e '-final-' || fail "job 1 left no final checkpoint"
 elif [ "$mode" != kill ]; then
     write_oa_config 1000000
     timeout -k 10 60 sh -c 'echo $$ > launcher.pid; exec "$@"' sh "$@" $algorithm > job1.log 2>&1 &
