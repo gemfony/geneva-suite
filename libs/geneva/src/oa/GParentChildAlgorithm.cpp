@@ -45,6 +45,7 @@
 #include "geneva/oa/GAdaptionRules.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 #include "geneva/oa/GParentChildPersonalityTraits.hpp"
+#include "geneva/oa/GPopulationTools.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -765,11 +766,8 @@ std::optional<std::uint64_t> GParentChildAlgorithm::nextIterationEvaluations_() 
         return n;
     }
     // The start parents and the given children keep the result they arrived with
-    auto const n_evaluated = std::ranges::count_if(
-        population() | std::views::take(this->firstMadeChild_()),
-        [](auto const &p) { return not p->is_due_for_processing(); }
-    );
-    return n - static_cast<std::uint64_t>(n_evaluated);
+    std::size_t const n_kept = this->firstMadeChild_();
+    return n - n_kept + countDue(population() | std::views::take(n_kept));
 }
 
 /******************************************************************************/

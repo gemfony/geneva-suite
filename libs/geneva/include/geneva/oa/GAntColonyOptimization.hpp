@@ -455,8 +455,8 @@ private:
     std::size_t getNProcessableItems_() const override;
 
     /**
-     * @brief The evaluations of the next iteration: the seeded archive in the first iteration of a
-     * run, the new ants afterwards (exact)
+     * @brief The evaluations of the next iteration (exact): the seeds of the archive in the first
+     * iteration of a run, without those that arrived evaluated, the new ants afterwards
      * @return The number of evaluations of the next iteration
      */
     [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override;

@@ -567,6 +567,18 @@ void GSwarmAlgorithm::pruneVelocity(std::vector<double> &vel_vec) const {
 
 /******************************************************************************/
 /**
+ * The evaluations the next iteration requests: every particle moves, but the first iteration evaluates the
+ * start points, of which one that arrived evaluated keeps its result.
+ *
+ * @return The number of evaluations of the next iteration
+ */
+std::optional<std::uint64_t> GSwarmAlgorithm::nextIterationEvaluations_() const {
+    return this->afterFirstIteration() ? static_cast<std::uint64_t>(this->size())
+                                       : countDue(population());
+}
+
+/******************************************************************************/
+/**
  * Triggers the fitness calculation of all individuals
  */
 void GSwarmAlgorithm::evaluatePopulation_() {

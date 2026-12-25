@@ -242,22 +242,23 @@ TEST_CASE(
 
 TEST_CASE("a start individual that arrives evaluated keeps its result and counts", "[oa][start]") {
     for(auto const &c : populationCases()) {
-        CAPTURE(c.name);
-        for(std::size_t const n_seeds :
-            {3, 8}) { // with 8 nothing is left to evaluate but proposals
-            CAPTURE(n_seeds);
-            GSeed::reset();
-            // The announced evaluations are exact: a limit of just what is needed is kept
-            auto const algorithm = firstIteration(c, n_seeds, true, [&](auto &a) {
-                a.settings().max_evaluations = std::max<std::size_t>(c.n_first, 1);
-            });
-            for(std::size_t k = 0; k < n_seeds; ++k) {
-                CHECK(GSeed::timesAt(seedPoint(k)) == 1); // by process() above
+        DYNAMIC_SECTION(c.name) {
+            for(std::size_t const n_seeds :
+                {3, 8}) { // with 8 nothing is left to evaluate but proposals
+                CAPTURE(n_seeds);
+                GSeed::reset();
+                // The announced evaluations are exact: a limit of just what is needed leaves room
+                auto const algorithm = firstIteration(c, n_seeds, true, [&](auto &a) {
+                    a.settings().max_evaluations = std::max<std::size_t>(c.n_first - n_seeds, 1);
+                });
+                for(std::size_t k = 0; k < n_seeds; ++k) {
+                    CHECK(GSeed::timesAt(seedPoint(k)) == 1); // by process() above
+                }
+                CHECK(algorithm->nEvaluations() == c.n_first - n_seeds);
+                CHECK_FALSE(algorithm->earlyEnd().has_value());
+                CHECK(algorithm->iteration() == 1);
+                CHECK(algorithm->bestGlobalFitness().raw <= 1.);
             }
-            CHECK(algorithm->nEvaluations() == c.n_first - n_seeds);
-            CHECK_FALSE(algorithm->earlyEnd().has_value());
-            CHECK(algorithm->iteration() == 1);
-            CHECK(algorithm->bestGlobalFitness().raw <= 1.);
         }
     }
 }

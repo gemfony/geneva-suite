@@ -218,6 +218,18 @@ void GStandardPSO2011::initRunState_() {
 
 /******************************************************************************/
 /**
+ * The evaluations the next iteration requests: every particle moves, but the first iteration evaluates the
+ * start points, of which one that arrived evaluated keeps its result.
+ *
+ * @return The number of evaluations of the next iteration
+ */
+std::optional<std::uint64_t> GStandardPSO2011::nextIterationEvaluations_() const {
+    return this->afterFirstIteration() ? static_cast<std::uint64_t>(this->size())
+                                       : countDue(population());
+}
+
+/******************************************************************************/
+/**
  * Submits all particles to the one process consumer and waits for processed items. Mirrors the stock
  * EA's submission path (workOnPopulation reconciles the range in place).
  */

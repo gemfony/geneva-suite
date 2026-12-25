@@ -91,6 +91,20 @@ template <std::ranges::forward_range range_type>
 }
 
 /******************************************************************************/
+/**
+ * @brief How many individuals of a range are due for evaluation: what a submission of the range evaluates
+ * @param individuals The individuals, or handles to them
+ * @return Their number
+ */
+template <std::ranges::input_range range_type>
+// NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward): the range is only read, in place
+[[nodiscard]] std::uint64_t countDue(range_type &&individuals) {
+    return static_cast<std::uint64_t>(std::ranges::count_if(individuals, [](const auto &item) {
+        return Geneva::Detail::genomeOf(item).is_due_for_processing();
+    }));
+}
+
+/******************************************************************************/
 namespace Detail {
 /**
  * @brief The positions of evaluated individuals in the order in which one optimization algorithm hands
