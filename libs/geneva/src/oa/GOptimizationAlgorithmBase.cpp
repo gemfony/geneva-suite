@@ -1318,27 +1318,6 @@ Fitness GOptimizationAlgorithmBase::bestIterationFitness() const {
 
 /******************************************************************************/
 /**
- * @brief Retrieve the number of processable items in the current iteration.
- *
- * @return The number of processable items in the current iteration
- */
-std::size_t GOptimizationAlgorithmBase::getNProcessableItems() const {
-    return getNProcessableItems_();
-}
-
-/******************************************************************************/
-/**
- * Retrieve the number of processable items in the current iteration (the whole population;
- * an algorithm that evaluates fewer may say so).
- *
- * @return The number of processable items in the current iteration
- */
-std::size_t GOptimizationAlgorithmBase::getNProcessableItems_() const {
-    return this->size();
-}
-
-/******************************************************************************/
-/**
 	 * @brief Adds the individuals of this iteration to a (global) priority queue. The
 	 * queue will be sorted by the first evaluation criterion of the individuals
 	 * and may either have a limited or unlimited size, depending on user-settings

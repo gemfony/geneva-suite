@@ -77,16 +77,6 @@ void GRandomSearch::evaluatePopulation_() {
 
 /******************************************************************************/
 /**
- * @brief Retrieves the number of processable items for the current iteration (the whole population).
- *
- * @return The population size (every individual is (re-)evaluated each iteration)
- */
-std::size_t GRandomSearch::getNProcessableItems_() const {
-    return this->size();
-}
-
-/******************************************************************************/
-/**
  * @brief Brings the population to the configured size: keeps the first individuals, or adds clones
  * of the first one (each iteration draws every individual anew).
  */

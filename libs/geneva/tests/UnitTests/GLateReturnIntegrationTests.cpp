@@ -51,24 +51,34 @@
 #include <ranges>
 #include <set>
 #include <string_view>
+#include <utility>
 #include <vector>
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
+#include "GLateReturnTestSupport.hpp"
+#include "common/GCommonEnums.hpp"
 #include "common/GScopeExitT.hpp"
+#include "courtier/GCommandContainerT.hpp"
 #include "courtier/GConsumerRegistry.hpp"
 #include "courtier/GCourtierEnums.hpp" // SUBMISSION_UUID_TYPE
 #include "courtier/GSlotOutcome.hpp"   // GBatchOutcome
+#include "courtier/GWireSerializationContext.hpp"
+#include "courtier/consumers/GNetworkedConsumerT.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
-#include "geneva/oa/GAdaption.hpp" // makeAdaptionConfig
+#include "geneva/individuals/GFunctionIndividual.hpp" // GSphereConstraint
+#include "geneva/oa/GAdaption.hpp"                    // makeAdaptionConfig
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GNelderMead.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 #include "geneva/oa/GParentChildPersonalityTraits.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
+#include "geneva/oa/GSwarmAlgorithmPersonalityTraits.hpp"
 
 #include "GOptimizationAlgorithmBaseTestAccess.hpp"
 
@@ -538,4 +548,140 @@ TEST_CASE("an outstanding parent is replaced and one that reported an error ends
         GOptimizationAlgorithmBaseTestAccess::settleOutcome(ea, halted, 0, halted_outcome)
     );
     CHECK(halted[0]->is_processed());
+}
+
+/******************************************************************************/
+// What a networked consumer hands an algorithm of an individual that a client evaluated: over the
+// wire go the results or the individual, never the algorithm's private data (step widths, personal
+// best, velocity), which stay with the submitter. A late return must get them back from the
+// original the consumer kept: without them the adaption of a late individual would begin anew.
+namespace {
+
+/** @brief A networked consumer without a server; the test plays its sessions */
+class GSessionlessConsumer final : public Gem::Courtier::GNetworkedConsumerT<GGenome> {};
+
+/** @brief A frame as it arrives at the other end: written and read as on the wire */
+Gem::Courtier::GCommandContainerT<GGenome>
+overTheWire(Gem::Courtier::GCommandContainerT<GGenome> const &frame) {
+    constexpr auto BINARY = Gem::Common::SerializationMode::BINARY;
+    Gem::Courtier::GWireBlobRegistry registry;
+    Gem::Courtier::GWireSerializationContext const
+        context{.enabled = true, .mode = BINARY, .registry = &registry, .may_intern_blobs = false};
+    Gem::Courtier::GWireSerializationScope const scope(&context);
+    Gem::Courtier::GCommandContainerT<GGenome> received{Gem::Courtier::GFrameKind::NONE};
+    Gem::Courtier::containerFromString(
+        Gem::Courtier::containerToString(frame, BINARY),
+        received,
+        BINARY
+    );
+    return received;
+}
+
+/** @brief What a client does with an item: evaluates it, and returns it whole if it @p changes it */
+Gem::Courtier::GCommandContainerT<GGenome>
+evaluatedByClient(std::unique_ptr<GGenome> item, bool changes) {
+    using namespace Gem::Courtier;
+    auto work = overTheWire(GCommandContainerT<GGenome>{GFrameKind::WORK, std::move(item)});
+    auto held = work.releaseItem();
+    CHECK(held->scratch().personalityRef() == nullptr); // it did not travel
+    if(changes) { // as a post-processor that improves the individual does
+        held->setParameterValues<double>(std::vector<double>{0.5, 0.25});
+    }
+    held->process();
+    if(not changes) {
+        GCommandContainerT<GGenome> result{GFrameKind::WORK, std::move(held)};
+        makeReturnFrame(result);
+        return overTheWire(result);
+    }
+    GCommandContainerT<GGenome> result{GFrameKind::RESULT};
+    result.setTag(static_cast<std::uint32_t>(GenevaCommand::EVALUATED_AND_MODIFIED));
+    result.setOutcome(held->processingOutcome());
+    result.setItem(std::move(held));
+    return overTheWire(result);
+}
+
+} // namespace
+
+TEST_CASE("a late individual keeps the private data of its algorithm", "[lateret][scratch]") {
+    constexpr Genome::AuxKey KEY = 8;
+    bool const changes = GENERATE(false, true);
+    CAPTURE(changes);
+    std::vector<std::unique_ptr<GGenome>> items;
+    for(std::size_t i = 0; i < 2; ++i) {
+        auto item = std::make_unique<GLRSphere>();
+        item->mark_as_due_for_processing();
+        auto traits = std::make_unique<OA::GSwarmAlgorithmPersonalityTraits>();
+        traits->setNeighborhood(3 + i);
+        item->setPersonality(std::move(traits));
+        item->scratch().installAuxBlock<double>(KEY, 2, Genome::AuxScope::PER_INDIVIDUAL);
+        std::ranges::fill(
+            item->scratch().metaRecords<double>(KEY),
+            0.125 * static_cast<double>(i + 1)
+        );
+        items.push_back(std::move(item));
+    }
+
+    GSessionlessConsumer consumer;
+    auto const late = Gem::Courtier::Tests::returnLate<GGenome>(
+        consumer,
+        items,
+        [changes](std::unique_ptr<GGenome> item) {
+            return evaluatedByClient(std::move(item), changes);
+        }
+    );
+    REQUIRE(late.size() == 2);
+    for(auto const &item : late) {
+        CHECK(item->is_processed());
+        CHECK(item->rawFitness(0) == Catch::Approx(changes ? 0.3125 : 2.));
+        auto const *const traits = dynamic_cast<OA::GSwarmAlgorithmPersonalityTraits const *>(
+            item->scratch().personalityRef().get()
+        );
+        REQUIRE(traits != nullptr);
+        auto const i = traits->neighborhood() - 3;
+        REQUIRE(i < 2);
+        REQUIRE(item->scratch().hasAux(KEY));
+        for(double const v : std::as_const(*item).scratch().metaRecords<double>(KEY)) {
+            CHECK(v == 0.125 * static_cast<double>(i + 1));
+        }
+    }
+    CHECK(
+        late[0]->personalityTraits<OA::GSwarmAlgorithmPersonalityTraits>().neighborhood() !=
+        late[1]->personalityTraits<OA::GSwarmAlgorithmPersonalityTraits>().neighborhood()
+    );
+}
+
+/******************************************************************************/
+// The invalidity a client computes reaches the submitter with the results; an infeasible individual
+// that came home as feasible would win against valid ones.
+TEST_CASE(
+    "an individual evaluated elsewhere is as infeasible as at home",
+    "[lateret][constraint]"
+) {
+    using Gem::Geneva::Individuals::GSphereConstraint;
+    for(double const radius :
+        {0.5, 5.}) { // the norm of (1, 1) is beyond the first, within the second
+        CAPTURE(radius);
+        GLRSphere home;
+        home.settings().eval_policy = EvaluationPolicy::WORST_CASE_FOR_INVALID;
+        home.addConstraint(GSphereConstraint(radius));
+        home.mark_as_due_for_processing();
+        auto local = home.clone<GLRSphere>();
+        local->process();
+
+        auto const received = evaluatedByClient(home.clone<GGenome>(), false);
+        REQUIRE(received.libraryPayload() != nullptr);
+        home.applyProcessingOutcome(received.outcome());
+        Gem::Courtier::GWireProtocolT<GGenome>::applyReturn(
+            home,
+            received.tag(),
+            received.libraryPayload(),
+            nullptr
+        );
+        CHECK(home.isFeasible() == (radius > 2.));
+        CHECK(home.isFeasible() == local->isFeasible());
+        CHECK(home.isValid() == local->isValid());
+        CHECK(home.invalidity() == local->invalidity());
+        CHECK(home.invalidity() == home.checkConstraints());
+        CHECK(home.transformedFitness(0) == local->transformedFitness(0));
+    }
 }

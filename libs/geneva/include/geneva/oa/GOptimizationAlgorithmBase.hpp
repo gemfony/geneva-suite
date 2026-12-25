@@ -1320,11 +1320,6 @@ private:
     );
 
     /**
-     * @brief Retrieve the number of processable items in the current iteration.
-     */
-    [[nodiscard]] std::size_t getNProcessableItems() const;
-
-    /**
      * @brief If individuals have been stored in this population, they are added to the priority queue.
      */
     void addCleanStoredBests(Genome::GGenomeFixedSizePriorityQueue &best_individuals);
@@ -1433,11 +1428,6 @@ private:
      * @brief Retrieves a list of the best individuals found in the current iteration.
      */
     std::vector<std::unique_ptr<Genome::GGenome>> getBestIterationIndividuals_() const final;
-
-    /**
-     * @brief Retrieve the number of processable items in the current iteration.
-     */
-    virtual std::size_t getNProcessableItems_() const;
 
     /**
      * @brief The submission policy of this algorithm: how slow, missing and failed evaluations of

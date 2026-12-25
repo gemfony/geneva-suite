@@ -472,9 +472,6 @@ private:
      */
     std::string getAlgorithmName_() const override = 0;
 
-    /** @brief Retrieve the number of processible items in the current iteration. */
-    std::size_t getNProcessableItems_() const override;
-
     /**
      * @brief The nominal size of the population: the setting population_size
      * @return The nominal size

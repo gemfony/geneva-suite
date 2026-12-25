@@ -2536,8 +2536,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
     private. `applyScaledSelfAdaptionRate(c)`, which writes the scaled rates as given numbers,
     stays. `GStandaloneAdaptor` seeds its own state as before.
   - The calls of an algorithm's run loop are private: `checkpoint()`, `informationUpdate()`,
-    `addCleanStoredBests()`, `getNProcessableItems()` and `retainIntegrableLateReturns()`; a program
+    `addCleanStoredBests()` and `retainIntegrableLateReturns()`; a program
     or a monitor that called them ran the monitors or wrote a checkpoint out of turn.
+    `getNProcessableItems()` and its hook `getNProcessableItems_()` are gone: nothing asked them (an
+    algorithm of your own drops its override).
     `cp_mnemonic_fits()` is the private `checkpointFits()`, which GOptimizer asks.
   - **The algorithms are no containers of individuals**, as `GOptimizer` before them: the base
     `GOptimizationAlgorithmBase` no longer derives from `Gem::Common::GUniquePtrContainerT<GGenome>`

@@ -57,6 +57,7 @@
 #include "geneva/individuals/GNeuralNetworkIndividual.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (probe types)
 // Optimization algorithms (each names its personality traits) and the store they register in
+#include "geneva/individuals/GParetoBenchmarkIndividual.hpp"
 #include "geneva/oa/GAntColonyOptimization.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GErrorEstimation.hpp"
@@ -1126,6 +1127,33 @@ TEST_CASE("The meta-optimizer's default search space fits every sorting mode", "
 // The names of geneva's enums (gem_enum_names()): every name is pinned, as reports and benchmark
 // configurations quote them, and each name leads back to its value.
 // ============================================================================
+
+TEST_CASE("geneva's enums: each name is the spelling of its value", "[geneva][names]") {
+    using Gem::Common::Testing::checkEnumNamesAreSpellings;
+    checkEnumNamesAreSpellings<MaxMode>();
+    checkEnumNamesAreSpellings<ActivityMode>();
+    checkEnumNamesAreSpellings<ConstraintCombinerPolicy>();
+    checkEnumNamesAreSpellings<EvaluationPolicy>();
+    checkEnumNamesAreSpellings<OA::ParentChoice>();
+    checkEnumNamesAreSpellings<InfoMode>();
+    checkEnumNamesAreSpellings<OA::SortingMode>();
+    checkEnumNamesAreSpellings<AdaptionMode>();
+    checkEnumNamesAreSpellings<OA::UpdateRule>();
+    checkEnumNamesAreSpellings<Individuals::SolverFunction>();
+    checkEnumNamesAreSpellings<Individuals::ParameterType>();
+    checkEnumNamesAreSpellings<Individuals::MetaOptimizationTarget>();
+    checkEnumNamesAreSpellings<Individuals::TrainingDataType>();
+    checkEnumNamesAreSpellings<Individuals::TransferFunction>();
+    checkEnumNamesAreSpellings<Individuals::ParetoBenchmark>();
+    checkEnumNamesAreSpellings<OA::StepControl>();
+    checkEnumNamesAreSpellings<OA::DirectionRule>();
+    checkEnumNamesAreSpellings<OA::ErrorEstimationMode>();
+    checkEnumNamesAreSpellings<OA::CoolingSchedule>();
+    checkEnumNamesAreSpellings<OA::MinosStatus>();
+    checkEnumNamesAreSpellings<OA::EllipseEndStatus>();
+    checkEnumNamesAreSpellings<OA::OnUnresolved>();
+    checkEnumNamesAreSpellings<OA::ScanMode>();
+}
 
 TEST_CASE("geneva's enums: every value has its name", "[geneva][names]") {
     using Gem::Common::Testing::checkEnumNames;

@@ -47,20 +47,28 @@
 #include <utility>
 #include <vector>
 
+#include "common/GArchiveNamed.hpp"
+#include "common/GCommonEnums.hpp"
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GJsonIO.hpp"
+#include "common/GSerializableFunctionObjectT.hpp"
+#include "common/GSerializationHelperFunctionsT.hpp"
 #include "common/GSettings.hpp"
+#include "common/testing/GSettingsKeyTests.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "common/testing/GTestSupport.hpp"
+#include "geneva/genome/GProblemPolicy.hpp"
 #include "geneva/individuals/GDelayIndividual.hpp"
 #include "geneva/individuals/GExternalEvaluatorIndividual.hpp"
 #include "geneva/individuals/GFunctionIndividual.hpp"
 #include "geneva/individuals/GLineFitIndividual.hpp"
+#include "geneva/individuals/GMetaOptimizerIndividualT.hpp"
 #include "geneva/individuals/GMetaOptimizerProgramIndividual.hpp"
 #include "geneva/individuals/GNeuralNetworkIndividual.hpp"
 #include "geneva/individuals/GParetoBenchmarkIndividual.hpp"
 #include "geneva/oa/GAdaptionRules.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
+#include "weft/GArchivePolymorphic.hpp"
 
 namespace Individuals = Gem::Geneva::Individuals;
 using Catch::Matchers::ContainsSubstring;
@@ -376,4 +384,170 @@ TEST_CASE("The fitness of the line fit is the root of the summed squares", "[gen
     CHECK(fitness(2., 3.) == 0.);
     CHECK(fitness(3., 3.) == Catch::Approx(2.));             // four deviations of 1
     CHECK(fitness(2., 4.) == Catch::Approx(std::sqrt(18.))); // deviations x: 0, 1, -1, 4
+}
+
+// The key a user writes reaches the member it names: of two members of one type exchanged between
+// their keys the problem would take each value for the other, without a word.
+TEST_CASE("Each key of the individuals' settings holds its member", "[geneva][settings]") {
+    using Gem::Common::Testing::checkSettingKeys;
+    {
+        using S = Gem::Geneva::Genome::GGenomeSettings;
+        checkSettingKeys<S>(
+            std::pair("eval_policy", &S::eval_policy),
+            std::pair("sigmoid_scale", &S::sigmoid_scale),
+            std::pair("barrier", &S::barrier),
+            std::pair("max_mode", &S::max_mode),
+            std::pair("constraint_combiner_policy", &S::constraint_combiner_policy)
+        );
+    }
+    {
+        using S = Individuals::GDelayIndividual::Config;
+        checkSettingKeys<S>(
+            std::pair("n_variables", &S::n_variables),
+            std::pair("delays", &S::delays),
+            std::pair("sleep_randomly", &S::sleep_randomly),
+            std::pair("lower_rand_sleep_boundary", &S::lower_rand_sleep_boundary),
+            std::pair("upper_rand_sleep_boundary", &S::upper_rand_sleep_boundary),
+            std::pair("result_file", &S::result_file),
+            std::pair("short_result_file", &S::short_result_file),
+            std::pair("n_measurements", &S::n_measurements),
+            std::pair("inter_measurement_delay", &S::inter_measurement_delay),
+            std::pair("throw_behaviour/may_throw", &S::may_crash),
+            std::pair("throw_behaviour/throw_probability", &S::throw_probability)
+        );
+    }
+    {
+        using S = Individuals::GExternalEvaluatorIndividual::Config;
+        checkSettingKeys<S>(
+            std::pair("program_name", &S::program_name),
+            std::pair("custom_options", &S::custom_options),
+            std::pair("parameter_file", &S::parameter_file_base_name),
+            std::pair("init_values", &S::init_values),
+            std::pair("remove_exec_temporaries", &S::remove_exec_temporaries),
+            std::pair("evaluation_time_limit", &S::evaluation_time_limit),
+            std::pair("output_silence_limit", &S::output_silence_limit),
+            std::pair("end_on_stop_request", &S::end_on_stop_request)
+        );
+    }
+    {
+        using S = Individuals::GFunctionIndividual::Config;
+        checkSettingKeys<S>(
+            std::pair("par_dim", &S::par_dim),
+            std::pair("min_var", &S::min_var),
+            std::pair("max_var", &S::max_var),
+            std::pair("parameter_type", &S::p_t),
+            std::pair("demo_function", &S::demo_function)
+        );
+    }
+    {
+        using S = Individuals::GLineFitIndividual::Config;
+        checkSettingKeys<S>(std::pair("data_file", &S::data_file));
+    }
+    {
+        using S = Individuals::GMetaOptimizerSettings;
+        checkSettingKeys<S>(
+            std::pair("tuning_file", &S::tuning_file),
+            std::pair("n_runs_per_candidate", &S::n_runs_per_candidate),
+            std::pair("fitness_target", &S::fitness_target),
+            std::pair("meta_optimization_target", &S::mo_target),
+            std::pair("sub_ea_config", &S::sub_ea_config),
+            std::pair("sub_adaption_config", &S::sub_adaption_config),
+            std::pair("sub_individual_config", &S::sub_individual_config)
+        );
+    }
+    {
+        using S = Individuals::GMetaOptimizerProgramIndividual::Config;
+        checkSettingKeys<S>(
+            std::pair("tuning_file", &S::tuning_file),
+            std::pair("n_runs_per_candidate", &S::n_runs_per_candidate),
+            std::pair("max_concurrent_runs", &S::max_concurrent_runs),
+            std::pair("sub_run_startup_allowance", &S::sub_run_startup_allowance),
+            std::pair("sub_run_time_per_iteration", &S::sub_run_time_per_iteration),
+            std::pair("run_directory", &S::run_directory)
+        );
+    }
+    {
+        using S = Individuals::GNeuralNetworkIndividual::Config;
+        checkSettingKeys<S>(
+            std::pair("min_var", &S::min_var),
+            std::pair("max_var", &S::max_var),
+            std::pair("transfer_function", &S::t_f)
+        );
+    }
+}
+
+/******************************************************************************/
+// A factory travels in the archive of what holds it (a meta-optimizer's individual) and takes its
+// file and its processors along; the products of the copy would otherwise lack them.
+namespace {
+/** Notes that it ran, with a number of its own */
+class GNotingProcessor final
+  : public Gem::Common::GSerializableFunctionObjectT<Gem::Geneva::Genome::GGenome> {
+    friend struct Gem::Weft::GAccess;
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned int) {
+        using base_type = Gem::Common::GSerializableFunctionObjectT<Gem::Geneva::Genome::GGenome>;
+        Gem::Common::archiveNamedBase<base_type>(ar, "GSerializableFunctionObjectT", *this);
+        Gem::Common::archiveNamed(ar, "by_", by_);
+    }
+
+public:
+    GNotingProcessor() = default;
+    explicit GNotingProcessor(double by)
+      : by_(by) {
+    }
+    [[nodiscard]] double by() const {
+        return by_;
+    }
+    inline static std::vector<double> ran; ///< The numbers of those that ran, in their order
+
+protected:
+    bool process_(Gem::Geneva::Genome::GGenome &) override {
+        ran.push_back(by_);
+        return true;
+    }
+
+private:
+    [[nodiscard]] GNotingProcessor *clone_() const override {
+        return new GNotingProcessor(*this);
+    }
+    double by_ = 0.;
+};
+} // namespace
+
+GEM_REGISTER_ARCHIVABLE(GNotingProcessor) // NOLINT
+
+TEST_CASE("A factory survives an archive with its file and its processors", "[geneva][settings]") {
+    using factory_type = Individuals::GFunctionIndividualFactory;
+    const auto file = scratchPath("archived-factory.json");
+    std::ofstream(file) << R"({ "par_dim": { "value": 7 } })";
+    factory_type original(file);
+    original.registerPreProcessor(GNotingProcessor(1.5));
+    original.registerPostProcessor(GNotingProcessor(2.5));
+
+    const auto by = [](auto const *processor) {
+        auto const *const noting = dynamic_cast<GNotingProcessor const *>(processor);
+        return noting == nullptr ? 0. : noting->by();
+    };
+    for(const auto mode :
+        {Gem::Common::SerializationMode::BINARY, Gem::Common::SerializationMode::JSON}) {
+        CAPTURE(Gem::Common::enumName(mode));
+        factory_type restored;
+        Gem::Common::archiveFromString(
+            "factory",
+            restored,
+            Gem::Common::archiveToString("factory", original, mode),
+            mode
+        );
+        CHECK(restored.configFile() == file);
+        CHECK(by(restored.preProcessor()) == 1.5);
+        CHECK(by(restored.postProcessor()) == 2.5);
+        const auto product = restored.get();
+        CHECK(product->parameterValues<double>().size() == 7);
+        GNotingProcessor::ran.clear();
+        product->process();
+        CHECK(
+            GNotingProcessor::ran == std::vector<double>{1.5, 2.5}
+        ); // before and after the evaluation
+    }
 }

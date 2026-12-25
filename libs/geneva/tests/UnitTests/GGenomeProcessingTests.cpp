@@ -2145,3 +2145,74 @@ TEST_CASE(
         CHECK(ind->is_processed());
     }
 }
+
+/******************************************************************************/
+// A derived individual may take its fitness from outside (setFitness_()). The rules of its problem
+// apply as in an evaluation: a candidate that violates a constraint gets the value the policy names,
+// a feasible one the transform of the policy.
+namespace {
+class GGivenFitness : public Genome::GGenomeT<GGivenFitness> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "ProcessingTestsGivenFitness";
+
+    GGivenFitness() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(2, Genome::Bounds{-10., 10.}).init(3.);
+        this->setGenome(b.build());
+        this->setNumberOfResults(2);
+    }
+    void take(std::vector<double> const &fitness) {
+        this->setFitness_(fitness);
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        throw std::logic_error("not evaluated here");
+    }
+};
+} // namespace
+
+TEST_CASE("GGenome: a fitness given from outside follows the evaluation policy", "[candidate]") {
+    using Gem::Geneva::EvaluationPolicy;
+    using Gem::Geneva::Individuals::GSphereConstraint;
+    GGivenFitness ind;
+    ind.take({5., 7.});
+    CHECK(ind.is_processed());
+    CHECK(ind.rawFitness(0) == 5.);
+    CHECK(ind.rawFitness(1) == 7.);
+    CHECK(ind.transformedFitness(1) == 7.);
+
+    CHECK_THROWS_AS(ind.take({5.}), Gem::Common::GException);
+    CHECK_THROWS_AS(ind.take({5., 7., 9.}), Gem::Common::GException);
+    CHECK(ind.rawFitness(1) == 7.); // a refused fitness changes nothing
+
+    // The norm of (3, 3) lies beyond the radius 2: infeasible
+    ind.addConstraint(GSphereConstraint(2.));
+    ind.settings().eval_policy = EvaluationPolicy::WORST_CASE_FOR_INVALID;
+    ind.take({5., 7.});
+    CHECK_FALSE(ind.isFeasible());
+    CHECK(ind.rawFitness(0) == ind.worstCase());
+    CHECK(ind.transformedFitness(1) == ind.worstCase());
+
+    ind.settings().eval_policy = EvaluationPolicy::SIGMOID;
+    ind.take({5., 7.});
+    CHECK(ind.rawFitness(0) == ind.worstCase());
+    CHECK(
+        ind.transformedFitness(0) == Catch::Approx(ind.checkConstraints() * ind.settings().barrier)
+    );
+
+    // Within the radius: the sigmoid of the value given
+    ind.setParameterValues<double>(std::vector<double>{1., 1.});
+    ind.take({5., 1000.});
+    CHECK(ind.isFeasible());
+    CHECK(ind.rawFitness(1) == 1000.);
+    // At the scale of the sigmoid (1000) half of the barrier (10000) is reached
+    CHECK(ind.transformedFitness(1) == Catch::Approx(5000.));
+
+    ind.setParameterValues<double>(std::vector<double>{3., 3.});
+    ind.settings().eval_policy = EvaluationPolicy::SIMPLE; // the constraint is looked at only
+    ind.take({5., 7.});
+    CHECK_FALSE(ind.isFeasible());
+    CHECK(ind.rawFitness(0) == 5.);
+}

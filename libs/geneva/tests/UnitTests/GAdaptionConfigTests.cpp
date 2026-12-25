@@ -1349,3 +1349,80 @@ TEST_CASE("a start sigma is held against the min_sigma that applies", "[adaptcfg
     CHECK_NOTHROW(run(rules.resolve(ind), CSA));
     CHECK_THROWS_WITH(run(rules.resolve(ind), SELF_ADAPT), refused);
 }
+
+/******************************************************************************/
+TEST_CASE(
+    "the limit on unsuccessful adaptions is the one that ends an adaption",
+    "[flat][adaptcfg]"
+) {
+    // Every value of a sweep changes with the probability p, so a sweep of three changes nothing with
+    // q = (1 - p)^3, and an adaption that may be unsuccessful n times ends without a change after the
+    // next one: with q^(n + 1). For p = 0.2 that is 0.512^(n + 1): one limit apart is a factor of 2.
+    // Of 20000 runs the share lies within 0.02 of it; the standard deviation is at most 0.0036.
+    using Kind = GOneGroupIndividual::Kind;
+    GOneGroupIndividual const ind(Kind::DOUBLE);
+    OA::GAdaptionConfig cfg(ind);
+    cfg.groupDouble(0).gauss({.adaption_probability = 0.2});
+    constexpr std::size_t N_RUNS = 20000;
+    for(std::size_t const limit : {1UZ, 2UZ, 3UZ}) {
+        CAPTURE(limit);
+        cfg.setMaxUnsuccessfulAdaptions(limit);
+        CHECK(cfg.maxUnsuccessfulAdaptions() == limit);
+        std::size_t n_unchanged = 0;
+        for(std::size_t run = 0; run < N_RUNS; ++run) {
+            GOneGroupIndividual child = ind;
+            auto scratch = startState(cfg);
+            n_unchanged += OA::adaptIndividual(child, scratch, cfg) == 0 ? 1 : 0;
+        }
+        double const share = static_cast<double>(n_unchanged) / static_cast<double>(N_RUNS);
+        CHECK(std::abs(share - std::pow(0.512, static_cast<double>(limit) + 1.)) < 0.02);
+    }
+    // 0: no limit, so every adaption changes something
+    cfg.setMaxUnsuccessfulAdaptions(0);
+    for(std::size_t run = 0; run < 1000; ++run) {
+        GOneGroupIndividual child = ind;
+        auto scratch = startState(cfg);
+        REQUIRE(OA::adaptIndividual(child, scratch, cfg) > 0);
+    }
+}
+
+/******************************************************************************/
+namespace {
+/** Doubles and floats, for a configuration that adapts only one of them with a Gauss adaptor */
+class GTwoChannels : public GGenomeT<GTwoChannels> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "AdaptionTestsTwoChannels";
+
+    GTwoChannels() {
+        GGenomeBuilder b;
+        b.add<double>(2, Genome::Bounds{-5., 5.});
+        b.add<double>(2, Genome::Bounds{-5., 5.});
+        b.add<float>(2, Genome::Bounds{-5.F, 5.F});
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        return {0.};
+    }
+};
+} // namespace
+
+TEST_CASE(
+    "the ceiling of a common step width is the first authored max_sigma",
+    "[flat][adaptcfg]"
+) {
+    // A ceiling taken from elsewhere lets the controller step farther than the user allowed
+    GTwoChannels const ind;
+    OA::GAdaptionConfig const none(ind);
+    CHECK(OA::readRepresentativeMaxSigma(none, 0.625) == 0.625); // no Gauss group: the fallback
+
+    OA::GAdaptionConfig floats(ind);
+    floats.groupFloat(0).gauss({.sigma = 0.1, .max_sigma = 0.25});
+    CHECK(OA::readRepresentativeMaxSigma(floats, 0.625) == 0.25);
+
+    OA::GAdaptionConfig both = floats;
+    both.groupDouble(1).gauss({.sigma = 0.1, .max_sigma = 0.375});
+    CHECK(OA::readRepresentativeMaxSigma(both, 0.625) == 0.375); // doubles come first
+}

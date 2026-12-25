@@ -503,6 +503,8 @@ TEST_CASE(
     auto const complete = scripted({MISSES, MISSES, FAILS}, "MC_MIN_SOLVER_BEST_FITNESS");
     CHECK(complete->rawFitness(0) == 5.);
     CHECK(complete->rawFitness(1) == 16.);
+    // BEST_FITNESS alone: the mean of the best values, 5, 1 and 5, in the direction of the problem
+    CHECK(scripted({MISSES, REACHES, MISSES}, "BEST_FITNESS")->rawFitness(0) == 11. / 3.);
     auto const none = scripted({FAILS}, "MC_MIN_SOLVER_BEST_FITNESS");
     CHECK(none->rawFitness(0) == WORST);
     CHECK(none->rawFitness(1) == WORST);
