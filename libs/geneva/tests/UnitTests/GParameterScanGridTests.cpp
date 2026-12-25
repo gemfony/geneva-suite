@@ -30,11 +30,14 @@
 /**
  * The grid of the parameter scan, whose values are computed from the position: they are those of the
  * list evenlySpaced() makes, a resumed scan goes on where the checkpoint was written, and a scan with
- * more points than 64 bits can count runs until another limit ends it.
+ * more points than 64 bits can count runs until another limit ends it. Points without a value are gaps
+ * of the scan, however many of them follow each other.
  */
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <catch2/matchers/catch_matchers.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
 #include <bit>
@@ -42,20 +45,27 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <mutex>
 #include <ranges>
+#include <set>
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "common/GCommonMathHelperFunctionsT.hpp"
+#include "common/GExceptions.hpp"
+#include "common/testing/GRecordScratch.hpp"
 #include "common/testing/GTestSupport.hpp"
+#include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GParameterScan.hpp"
+#include "geneva/oa/GPluggableOptimizationMonitors.hpp"
 #include "hap/GRandomT.hpp"
 
 namespace Genome = Gem::Geneva::Genome;
@@ -275,4 +285,175 @@ TEST_CASE("a limit on evaluations counts the points left of a scan", "[oa][ps][g
     auto const points = GGridPoint::takePoints();
     CHECK(points.size() == 12);
     CHECK(std::ranges::adjacent_find(points) == points.end()); // each once
+}
+
+/******************************************************************************/
+namespace {
+/** (x-1)^2 + (y-1)^2 over [-5, 5)^2, without a value in a region; records the points asked for */
+class GPointWithRegion final : public Genome::GGenomeT<GPointWithRegion> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "ParameterScanGridTestsPointWithRegion";
+    using region_type = std::function<bool(double, double)>;
+
+    GPointWithRegion() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(2, Genome::Bounds{-5., 5.}).init(3.);
+        this->setGenome(b.build());
+    }
+
+    /** @brief Forgets the points @param no_value Where evaluate() has no value */
+    static void reset(region_type no_value) {
+        std::scoped_lock const lock(mutex_);
+        points_.clear();
+        no_value_ = std::move(no_value);
+    }
+    /** @brief The number of different points asked for @return It */
+    static std::size_t nPoints() {
+        std::scoped_lock const lock(mutex_);
+        return points_.size();
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        auto const x = this->parameterValues<double>();
+        std::scoped_lock const lock(mutex_);
+        points_.insert({std::round(x[0]), std::round(x[1])}); // the genome holds normalized values
+        if(no_value_(std::round(x[0]), std::round(x[1]))) {
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer() << "no value in this region" << '\n'
+            );
+        }
+        return {((x[0] - 1.) * (x[0] - 1.)) + ((x[1] - 1.) * (x[1] - 1.))};
+    }
+
+private:
+    inline static std::mutex mutex_;
+    inline static std::set<std::pair<double, double>> points_;
+    inline static region_type no_value_;
+};
+
+/** @brief A grid of 9 x 9 points over [-4, 4]^2, x the fastest, nine points per iteration */
+void setRegionScan(OA::GParameterScan &scan) {
+    scan.settings().parameter_options = "d(0, -4., 4., 9), d(1, -4., 4., 9)";
+    scan.settings().scan_mode = OA::ScanMode::GRID;
+    scan.settings().population_size = 9;
+    scan.settings().report_interval = 0;
+    scan.settings().emit_termination_reason = false;
+}
+} // namespace
+
+/******************************************************************************/
+TEST_CASE("a scan goes on after an iteration none of whose points has a value", "[oa][ps][grid]") {
+    // A region without a value easily fills whole batches of neighbouring points. Guards against a
+    // scan that ends at the first such batch and leaves the rest of the grid out.
+    using region_type = GPointWithRegion::region_type;
+    auto const &[where, no_value] = GENERATE(
+        table<std::string, region_type>(
+            {{"one point of every iteration", [](double x, double) { return x == -4.; }},
+             {"an iteration in the middle", [](double, double y) { return y == 0.; }},
+             {"the first iteration", [](double, double y) { return y == -4.; }},
+             {"the last iteration", [](double, double y) { return y == 4.; }},
+             {"all but one iteration", [](double, double y) { return y != 1.; }}}
+        )
+    );
+    CAPTURE(where);
+    GPointWithRegion::reset(no_value);
+
+    // The monitors see every iteration, also one without a value
+    Gem::Common::Testing::GRecordScratch const dir("geneva_scan_tests", "regions");
+    auto const scan = std::make_shared<OA::GParameterScan>();
+    setRegionScan(*scan);
+    scan->settings().report_interval = 1;
+    scan->registerMonitor(std::make_shared<Gem::Geneva::GFitnessMonitor>());
+    scan->registerMonitor(std::make_shared<Gem::Geneva::GAllSolutionsMonitor>());
+    Gem::Geneva::GOptimizer go;
+    go.push_back(std::make_unique<GPointWithRegion>());
+    go.addAlgorithm(scan);
+    go.optimize();
+
+    CHECK(GPointWithRegion::nPoints() == 81);
+    CHECK(scan->iteration() == 9);
+    CHECK(go.earlyEnds().empty());
+    CHECK(go.getBestGlobalIndividual<GPointWithRegion>()->rawFitness(0) < 1e-20);
+}
+
+/******************************************************************************/
+TEST_CASE("a scan of which no point has a value ends without a result", "[oa][ps][grid]") {
+    using Catch::Matchers::ContainsSubstring;
+    GPointWithRegion::reset([](double, double) { return true; });
+    auto const scan = std::make_shared<OA::GParameterScan>();
+    setRegionScan(*scan);
+    SECTION("the early end says why, after the last point") {
+        Gem::Geneva::GOptimizer go;
+        go.push_back(std::make_unique<GPointWithRegion>());
+        go.addAlgorithm(scan);
+        go.optimize();
+        CHECK(GPointWithRegion::nPoints() == 81);
+        REQUIRE(go.earlyEnds().size() == 1);
+        CHECK_THAT(
+            go.earlyEnds().front().reason,
+            ContainsSubstring("No point of the parameter scan could be evaluated") &&
+                ContainsSubstring("no value in this region")
+        );
+        CHECK_THROWS(go.getBestGlobalIndividual<GPointWithRegion>());
+    }
+    SECTION("with on_unresolved END_RUN the run ends") {
+        scan->settings().on_unresolved = OA::OnUnresolved::END_RUN;
+        scan->push_back(std::make_unique<GPointWithRegion>());
+        CHECK_THROWS_WITH(scan->optimize(), ContainsSubstring("No point of the parameter scan"));
+        CHECK(GPointWithRegion::nPoints() == 81);
+    }
+}
+
+/******************************************************************************/
+TEST_CASE("a scan resumed among points without a value goes on", "[oa][ps][grid]") {
+    // Values at y = -4 only: the checkpoint is written after an iteration without one, and the resumed
+    // job evaluates none itself; that is no scan without a result
+    namespace Fs = std::filesystem;
+    auto const directory = Gem::Common::Testing::scratchPath("geneva-scan-region-resume");
+    GPointWithRegion::reset([](double, double y) { return y != -4.; });
+    {
+        OA::GParameterScan scan;
+        setRegionScan(scan);
+        scan.settings().max_iterations = 4;
+        scan.settings().checkpoint_interval = 1;
+        scan.settings().checkpoint_directory = directory;
+        scan.push_back(std::make_unique<GPointWithRegion>());
+        scan.optimize();
+    }
+    CHECK(GPointWithRegion::nPoints() == 36);
+    Fs::path checkpoint;
+    for(auto const &entry : Fs::directory_iterator(directory)) {
+        if(entry.path().filename().string().contains("-final-")) {
+            checkpoint = entry.path();
+        }
+    }
+    REQUIRE_FALSE(checkpoint.empty());
+    OA::GParameterScan resumed;
+    setRegionScan(resumed);
+    resumed.loadCheckpoint(checkpoint);
+    resumed.optimize(resumed.iteration() + 1);
+    CHECK(GPointWithRegion::nPoints() == 81);
+    CHECK_FALSE(resumed.earlyEnd().has_value());
+    CHECK(resumed.getBestGlobalIndividual<GPointWithRegion>()->rawFitness(0) > 24.);
+    Fs::remove_all(directory);
+}
+
+/******************************************************************************/
+TEST_CASE("a scan refuses a specification that names a parameter twice", "[oa][ps][grid]") {
+    // Guards against 81 evaluations of 9 points: only the last range of a parameter took effect
+    using Catch::Matchers::ContainsSubstring;
+    OA::GParameterScan scan;
+    for(std::string const twice :
+        {"d(0, -4, 4, 9), d(0, -1, 1, 9)",
+         "i(2, 0, 3), d(0, 0, 1), i(2, 0, 3)",
+         "b(1), b(1)",
+         "f(3, 0, 1), f(3, 0, 1)"}) {
+        CAPTURE(twice);
+        scan.settings().parameter_options = twice;
+        CHECK_THROWS_WITH(scan.checkSettings(), ContainsSubstring("twice"));
+    }
+    scan.settings().parameter_options = "d(0, -4, 4, 9), d(1, -4, 4, 9), f(0, 0, 1), b(0)";
+    CHECK_NOTHROW(scan.checkSettings()); // each type counts its parameters by itself
 }

@@ -602,7 +602,7 @@ Gem::Dietrich::GDataLog GNeuralNetworkIndividual::outputPlot() const {
 /******************************************************************************/
 /**
  * @brief Creates a C++ output file for the trained network, suitable for usage in
- * other projects.
+ * other projects: a header that any number of the source files of a program may include.
  *
  * @param header_file The name of the header file the network should be saved in
  */
@@ -639,7 +639,7 @@ void GNeuralNetworkIndividual::writeTrainedNetwork(const std::string &header_fil
         << "{" << '\n'
         << "  namespace NeuralNetwork" << '\n'
         << "  {" << '\n'
-        << "    double transfer(double value) {" << '\n';
+        << "    inline double transfer(double value) {" << '\n';
 
     switch(t_f_) {
     case TransferFunction::SIGMOID:
@@ -652,7 +652,8 @@ void GNeuralNetworkIndividual::writeTrainedNetwork(const std::string &header_fil
 
     header << "    }" << '\n'
            << '\n'
-           << "    bool network(const std::vector<double>& in, std::vector<double>& out){" << '\n'
+           << "    inline bool network(const std::vector<double>& in, std::vector<double>& out){"
+           << '\n'
            << "      double node_result=0.;" << '\n'
            << '\n'
            << "      std::size_t node_counter = 0;" << '\n'

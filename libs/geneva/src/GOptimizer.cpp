@@ -38,6 +38,7 @@
 #include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
 #include "common/GProviderT.hpp"
+#include "common/GScopeExitT.hpp"
 #include "common/GStopRequest.hpp"
 #include "common/GTypeToStringT.hpp"
 #include "geneva/GOptimizationEnums.hpp"
@@ -57,8 +58,10 @@
 #include <format>
 #include <memory>
 #include <optional>
+#include <ostream>
 #include <ranges>
 #include <string>
+#include <system_error>
 #include <typeindex>
 #include <typeinfo>
 #include <utility>
@@ -86,7 +89,9 @@ GOptimizer::GOptimizer(const GOptimizationDescription &description)
         this->claimContentCreator_(individual, IndividualSource::LOADED);
     }
     if(description.recordBestFitness()) {
-        this->registerMonitor(std::make_shared<GFitnessMonitor>());
+        auto const monitor = std::make_shared<GFitnessMonitor>();
+        monitor->setStreamName(std::string(RUN_BEST_FITNESS_STREAM));
+        this->registerMonitor(monitor);
     }
 }
 
@@ -109,8 +114,8 @@ void GOptimizer::registerDefaultAlgorithm(std::string const &mn) {
 /**
  * @brief Allows to register a default algorithm to be used when no other algorithms have been specified.
  *
- * When others have been specified, this algorithm will not be used. An algorithm object that
- * carries individuals is refused (refuseIndividualsIn_()).
+ * When others have been specified, this algorithm will not be used. The object itself runs, as with
+ * addAlgorithm(). An algorithm object that carries individuals is refused (refuseIndividualsIn_()).
  *
  * @param default_algorithm A smart pointer to the optimization algorithm to use as the default
  */
@@ -390,10 +395,7 @@ GOptimizer &GOptimizer::optimize_() {
         std::exit(0);
     }
     this->ensureAlgorithmPresent();
-    // --best_individual: a file an earlier run left would pass for the best of a run without one
-    if(best_individual_file_) {
-        std::filesystem::remove(*best_individual_file_);
-    }
+    this->prepareBestIndividualFile_();
     std::uint32_t const first_algorithm_offset = this->prepareInitialPopulation();
     this->refuseNamedPostProcessors_();
     this->runAlgorithmChain(first_algorithm_offset);
@@ -411,11 +413,51 @@ GOptimizer &GOptimizer::optimize_() {
     }
 
     // --best_individual: the best of a run with a result, for the program that started this one.
-    // After the report, which says why a run has none
-    if(best_individual_file_ and not seeds_.empty()) {
+    // After the report, which says why a run has none. Individuals held without a result do not
+    // count: after a run that evaluated nothing they are those it was given
+    bool has_best = false;
+    this->lastAlgorithm_().visitBestGlobalIndividuals([&has_best](Genome::GGenome const &) {
+        has_best = true;
+        return false; // the best only
+    });
+    if(best_individual_file_ and has_best and not seeds_.empty()) {
         Genome::writeIndividualFile(*best_individual_file_, *this->getBestGlobalIndividual_());
     }
     return *this;
+}
+
+/******************************************************************************/
+/**
+ * @brief Prepares the file of --best_individual before the run: a place that cannot be written is
+ * refused now, not after the run, and a file an earlier run left is removed, since it would pass for
+ * the best of a run without one. A file that is the start individual as well stays, whatever the
+ * spelling of its two names: it may be the only copy, and a run with a result replaces it as a whole.
+ */
+void GOptimizer::prepareBestIndividualFile_() const {
+    if(not best_individual_file_) {
+        return;
+    }
+    auto const &file = *best_individual_file_;
+    // The trial has a name of its own beside the file, so that neither the file nor another is touched
+    std::filesystem::path trial = file;
+    trial += std::format(".{:016x}.trial", Gem::Common::randomBits64());
+    Gem::Common::replaceFileAtomically(
+        trial,
+        [](std::ostream &) { /* an empty file */ },
+        "--best_individual " + file.string()
+    );
+    std::filesystem::remove(trial);
+    Gem::Common::checkThat(
+        file.has_filename() and not std::filesystem::is_directory(file),
+        "--best_individual ",
+        file.string(),
+        " names a directory, not a file"
+    );
+    std::error_code none; // one of the two does not exist: they are not the same file
+    if(not start_individual_file_ or
+       not std::filesystem::equivalent(file, *start_individual_file_, none)) {
+        std::filesystem::remove(file);
+    }
 }
 
 /******************************************************************************/
@@ -489,7 +531,7 @@ void GOptimizer::ensureAlgorithmPresent() {
                        << GEM_LOGGING;
         }
 
-        algorithms_cnt_.push_back(default_algorithm_->clone<OA::GOptimizationAlgorithmBase>());
+        algorithms_cnt_.push_back(default_algorithm_); // the object itself, as addAlgorithm() does
     }
 }
 
@@ -718,6 +760,14 @@ void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
         // by the launcher). A standalone algorithm with none set builds the default consumer on
         // first use.
 
+        // On every way out, an exception included, the algorithm gives its individuals back and keeps
+        // the monitors the program registered with it, not those added here
+        auto own_monitors = alg_ptr->pluggable_monitors_cnt_;
+        Gem::Common::GScopeExitT const leave_algorithm([&alg_ptr, &own_monitors] {
+            alg_ptr->clear();
+            alg_ptr->pluggable_monitors_cnt_ = std::move(own_monitors);
+        });
+
         // Add the pluggable optimization monitors to the algorithm
         for(auto const &pm_ptr : pluggable_monitors_cnt_) {
             alg_ptr->registerMonitor(pm_ptr);
@@ -760,9 +810,6 @@ void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
             });
 
         this->takeOver_(*alg_ptr, static_cast<std::size_t>(alg_index), stopped_unevaluated);
-
-        alg_ptr->clear();         // Get rid of local individuals in the algorithm
-        alg_ptr->resetMonitors(); // Get rid of the algorithm's pluggable optimization monitors
 
         // A stop request that ended the algorithm before it evaluated anything leaves no result: the
         // chain ends here, a regular end without one (GOptimizer then holds no individual)

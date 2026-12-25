@@ -43,7 +43,7 @@
  *      (startIndividualsUsed()), except by the parameter scan, whose points are those of its scan.
  *   3. The best individual reported was evaluated, with the fitness it reports, no evaluation gave a
  *      better one, and bestGlobalFitness() is its fitness; the same agreement holds for the best of the
- *      last iteration. With two criteria and a Pareto mode, no
+ *      last iteration, except of a scan whose last points all failed. With two criteria and a Pareto mode, no
  *      evaluation dominates a member of an archive without a limit; one with a limit forgets. The error
  *      estimation hands on the best it was given, and its probes are not among the bests (its class
  *      documentation): of it the best is only asked not to be worse than the start. A run whose
@@ -579,8 +579,12 @@ void runAndCheck(
     }
     if(r.failures.empty()) {
         checkBest(algorithm, r);
-        // An iteration that broke off leaves no bests of its own, nor does a resumed run at its limit
-        if(not algorithm.earlyEnd() and algorithm.iteration() > offset) {
+        // An iteration that broke off leaves no bests of its own, nor does a resumed run at its limit, nor
+        // an iteration of a scan none of whose points has a value
+        bool const only_gaps =
+            r.run.mnemonic == "ps" and
+            std::ranges::none_of(algorithm, [](auto const &ind) { return ind->is_processed(); });
+        if(not algorithm.earlyEnd() and algorithm.iteration() > offset and not only_gaps) {
             checkIterationBest(algorithm, r);
         }
     }

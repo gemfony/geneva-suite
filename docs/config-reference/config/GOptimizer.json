@@ -56,9 +56,10 @@
     },
     "record_best_fitness": {
         "comment": [
-            "Whether the run records the best fitness of every iteration in the stream best_fitness",
-            "(records/best_fitness.csv, the monitor GFitnessMonitor), as the meta-optimizer's",
-            "process mode reads it"
+            "Whether the run records its best fitness in every reported iteration and in the last one,",
+            "in the stream run_best_fitness (records/run_best_fitness.csv, the monitor",
+            "GFitnessMonitor), as the meta-optimizer's process mode reads it. A program may register",
+            "a GFitnessMonitor of its own beside it"
         ],
         "default": false,
         "value": false

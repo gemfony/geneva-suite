@@ -978,3 +978,60 @@ TEST_CASE("A resumed run keeps the submission policy of its job", "[oa][resume][
     CHECK(resumed.settings().submission.max_failed_retries == 7);
     CHECK(resumed.settings().submission.max_copies == 1);
 }
+
+/******************************************************************************/
+// An algorithm used without GOptimizer is resumed with loadCheckpoint(path) and optimize(). Guards
+// against a resumed run that counts from 0 again and makes all its iterations a second time, and
+// against a checkpoint of the iteration before the first one.
+TEST_CASE("optimize() after loadCheckpoint() goes on after its iteration", "[oa][resume]") {
+    auto const check = []<typename oa_type>(std::type_identity<oa_type>) {
+        CAPTURE(oa_type::class_name);
+        oa_type run;
+        auto const cp = runToCheckpoint(run); // iterations 0 to 3
+        auto const job = [&cp](std::uint32_t max_iterations) {
+            auto resumed = std::make_unique<oa_type>();
+            resumed->settings().max_iterations = max_iterations;
+            resumed->settings().max_stall_iterations = 0;
+            resumed->settings().report_interval = 0;
+            resumed->settings().checkpoint_interval = 1000;
+            resumed->settings().checkpoint_directory = cp.parent_path() / "resumed";
+            resumed->loadCheckpoint(cp);
+            return resumed;
+        };
+
+        // Under the limit the run ended by, nothing is left to do, and the checkpoint says so
+        auto const ended = job(4);
+        ended->optimize();
+        CHECK(ended->nEvaluations() == run.nEvaluations());
+        CHECK(ended->iteration() == 4);
+        oa_type reloaded;
+        for(auto const &entry : Fs::directory_iterator(cp.parent_path() / "resumed")) {
+            reloaded.loadCheckpoint(entry.path());
+        }
+        CHECK(reloaded.iteration() == 3);
+
+        // Under a higher one it makes the iterations that are left
+        auto const longer = job(6);
+        longer->optimize();
+        CHECK(longer->startIteration() == 4);
+        CHECK(longer->iteration() == 6);
+
+        // A run told to count from 0 that halts at once writes no checkpoint
+        Fs::remove_all(cp.parent_path() / "resumed");
+        auto const from_0 = job(6);
+        from_0->settings().quality_threshold = 1e9;
+        from_0->optimize(0);
+        CHECK_FALSE(Fs::exists(cp.parent_path() / "resumed"));
+
+        // The run after it is a new one
+        from_0->settings().quality_threshold.reset();
+        from_0->settings().max_iterations = 1;
+        from_0->optimize();
+        CHECK(from_0->startIteration() == 0);
+        CHECK(from_0->iteration() == 1);
+        Fs::remove_all(cp.parent_path());
+    };
+    check(std::type_identity<OA::GEvolutionaryAlgorithm>{});
+    check(std::type_identity<OA::GNelderMead>{});
+    check(std::type_identity<OA::GSwarmAlgorithm>{});
+}

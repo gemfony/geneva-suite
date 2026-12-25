@@ -76,8 +76,9 @@ namespace Gem::Geneva::Individuals {
  *    "log" (lower > 0) is searched as log10 of its value, each decade alike (0.0005 to 0.05: two);
  *  - "budget": { "file", "key", "start", "factor", "cap" }: the key holds
  *    OA::GMetaBudget::iterations() of the meta-iteration, the same for every candidate of it.
- * GOptimizer.json gets record_best_fitness = true: the run writes records/best_fitness.csv, whose last
- * row of rank 0 gives its best fitness (column global_best). The meta-optimization minimizes that
+ * GOptimizer.json gets record_best_fitness = true: the run writes records/run_best_fitness.csv, whose
+ * last row of rank 0 gives its best fitness (column global_best), whatever the report_interval of its
+ * algorithms (but 0, with which they report nothing). The meta-optimization minimizes that
  * value; a maximizing program is not supported yet.
  *
  * Each run takes place in a directory of its own below run_directory (Gem::Common::runWithFileExchange()),

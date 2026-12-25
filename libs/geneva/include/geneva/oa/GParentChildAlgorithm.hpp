@@ -360,6 +360,16 @@ protected:
      */
     void fixAfterJobSubmission();
 
+    /**
+     * @brief Takes over the adaption configuration, or the rules of an adaption file, that another
+     * algorithm was given; load_() does not, as they are no part of a checkpoint
+     * @param cp The other algorithm
+     */
+    void takeAdaptionFrom_(const GParentChildAlgorithm &cp) {
+        provided_adaption_config_ = cp.provided_adaption_config_;
+        adaption_rules_ = cp.adaption_rules_;
+    }
+
     /** @brief Increases the population size if requested by the user */
     void performScheduledPopulationGrowth();
     /**

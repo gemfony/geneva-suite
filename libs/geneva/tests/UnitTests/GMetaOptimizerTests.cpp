@@ -665,7 +665,7 @@ constexpr std::string_view BUDGET_AS_FITNESS =
 li=$(tr -d ' \n' < config/T.json | sed -n 's/.*"log_images":{"value":\([a-z]*\)}.*/\1/p')
 echo "start $b log_images=$li" >> ../../runs.log
 mkdir -p records
-printf 'rank,global_best\n0,%s\n' "$b" > records/best_fitness.csv
+printf 'rank,global_best\n0,%s\n' "$b" > records/run_best_fitness.csv
 sleep 0.05
 echo end >> ../../runs.log
 )";
@@ -677,7 +677,7 @@ echo end >> ../../runs.log
 constexpr std::string_view KNOB_AS_FITNESS =
     R"(k=$(tr -d ' \n' < config/T.json | sed -n 's/.*"knob":{"value":\([-+.0-9eE]*\)}.*/\1/p')
 mkdir -p records
-printf 'rank,global_best\n0,%s\n' "$k" > records/best_fitness.csv
+printf 'rank,global_best\n0,%s\n' "$k" > records/run_best_fitness.csv
 )";
 
 /** @brief The knob of programFactory() unless a test names another: a double in [0, 1) */
@@ -1244,7 +1244,7 @@ namespace {
 
 /**
  * @brief The fitness a process umbrella reads from a run that records @p csv
- * @param csv The content of records/best_fitness.csv
+ * @param csv The content of records/run_best_fitness.csv
  * @return The fitness
  * @throws GException if the umbrella refuses the file
  */
@@ -1254,7 +1254,7 @@ double fitnessRecordedAs(std::string const &csv) {
     auto factory = programFactory(
         dir.path(),
         "mkdir -p records\ncp " + (dir.path() / "recorded.csv").string() +
-            " records/best_fitness.csv\n"
+            " records/run_best_fitness.csv\n"
     );
     auto const umbrella = factory->get_as<Individuals::GMetaOptimizerProgramIndividual>();
     umbrella->process();
@@ -1277,7 +1277,7 @@ TEST_CASE(
         CHECK(fitnessRecordedAs("rank,global_best\n0,2.5\n0,1") == 2.5);
         CHECK_THROWS_WITH(
             fitnessRecordedAs("rank,global_best\n0,1"),
-            ContainsSubstring("best_fitness.csv") && ContainsSubstring("holds no row of rank 0")
+            ContainsSubstring("run_best_fitness.csv") && ContainsSubstring("holds no row of rank 0")
         );
     }
     SECTION("a comma inside a quoted text does not separate fields") {
@@ -1286,7 +1286,7 @@ TEST_CASE(
     SECTION("a field that is no number is refused with the file and the field") {
         CHECK_THROWS_WITH(
             fitnessRecordedAs("rank,global_best\n0,2.5x\n"),
-            ContainsSubstring("best_fitness.csv") && ContainsSubstring("\"2.5x\"")
+            ContainsSubstring("run_best_fitness.csv") && ContainsSubstring("\"2.5x\"")
         );
     }
     SECTION("a file without the two columns is refused") {

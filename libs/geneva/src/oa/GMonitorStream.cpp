@@ -91,6 +91,17 @@ Gem::Common::Record::GRow GMonitorStream::row(GOptimizationAlgorithmBase const &
 
 /******************************************************************************/
 /**
+ * The values of the three first columns for the last iteration that ran, at END (see the header).
+ *
+ * @param goa The algorithm, whose iteration() stands one past it
+ * @return The start of the row
+ */
+Gem::Common::Record::GRow GMonitorStream::lastRow(GOptimizationAlgorithmBase const &goa) {
+    return {goa.algorithmName(), std::uint64_t{goa.iteration()} - 1, chainIteration(goa) - 1};
+}
+
+/******************************************************************************/
+/**
  * The algorithm's current iteration counted through a GOptimizer chain.
  *
  * @param goa The algorithm

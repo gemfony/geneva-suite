@@ -1716,6 +1716,28 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **sep-CMA-ES evaluates its start individual** (behaviour change): in the first iteration, beside the `lambda`
   offspring, as the other algorithms do. It counts for the best individuals, `quality_threshold` and
   `max_evaluations`, and takes no part in the update of the distribution.
+- **`--start_individual` and `--best_individual` may name one file**, which a run then improves: the file
+  was deleted before it was read. It stays until the best of the run replaces it. A run in which every
+  evaluation fails ends regularly with `--best_individual`, too (`optimize()` threw), and a best file that
+  cannot be written is refused when the run starts, not at its end.
+- **A parameter scan goes on after an iteration none of whose points has a value** (behaviour change): it
+  ended there, and the rest of the grid was left out. Such an iteration has no best individual and reports the
+  worst case. A scan of which no point at all has a value ends early after its last point, and
+  `on_unresolved` applies to that end. A `parameter_options` that names a parameter twice is refused.
+- **Start individuals of different classes or layouts are refused** (behaviour change), whether `push_back()`, a
+  content creator or a program that uses an algorithm alone gives them: parameters, groups and
+  bounds must be the same, as for `--start_individual`. Values of two problems were mixed, or read past the end of
+  the shorter one. *Migration*: build all start individuals with the same genome.
+- **`registerDefaultAlgorithm(object)` runs the object**, as `addAlgorithm(object)` does; it ran a copy, whose
+  results and monitors the program could not reach.
+- **`GMetaEvolutionaryAlgorithm(ea)` takes over the adaption configuration of `ea`**, or the rules of its
+  adaption file; the meta-EA derived a default instead.
+- **`GOptimizer::optimize()` can be called again after it threw**: the individuals of the broken run stayed in
+  the algorithm, which the next run refused.
+- **`setParameterValues()` and `setFpParameterValues()` are all or nothing**: when one value was refused, those
+  before it were already written, beside the fitness of the old ones.
+- **The header of `GNeuralNetworkIndividual::writeTrainedNetwork()` may be included in several source files** of a
+  program; its functions are `inline` now.
 - **Every start individual that fits is evaluated** (behaviour change): `ea`, `spso2011`, `acor` and `gsa` drew
   or recombined all slots but those of the start parents, or but the first, before the first evaluation, so that
   start individuals given with `push_back()`, by a content creator or by the algorithm before in a chain
@@ -2656,6 +2678,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **A final checkpoint is written when a run halts** (file name tagged `final`) whenever
   checkpointing is enabled (`cp_interval != 0`); with checkpointing disabled a run
   performs no checkpoint I/O at all.
+- **An algorithm used without `GOptimizer` goes on after the checkpoint's iteration** (behaviour change):
+  `loadCheckpoint(path)` and `optimize()` counted from 0 again and made up to `max_iterations` further
+  iterations. `max_iterations` now counts those before the checkpoint, as in a run resumed with
+  `--checkpoint`. *Migration*: `optimize(iteration() + 1)` still works; to have more iterations, raise
+  `max_iterations`.
 - **SIGHUP and SIGUSR1 end a run cleanly** (Slurm: `--signal=USR1@<s>`): after the current
   iteration, with its final checkpoint; SIGTERM still ends it at once. The launcher installs the
   handlers in every process (`common/GStopRequest.hpp`); a program no longer registers one itself.
@@ -2821,7 +2848,22 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **A plot leaves out the points and markers that hold NaN or infinity**, with a warning: such a
   value made a ROOT macro or a Python script fail. The data exports (CSV, NPZ) keep every row.
 - **`record_best_fitness` in `GOptimizer.json`** (default `false`) registers a `GFitnessMonitor`
-  in every Geneva program, which then writes `records/best_fitness.csv` without code of its own.
+  in every Geneva program, which then writes `records/run_best_fitness.csv` without code of its own. Up to
+  2.0.0-beta1 the file was `records/best_fitness.csv`, the default of `GFitnessMonitor`, and a program that
+  registered such a monitor itself ended with an error under the key, so that it could not be tuned in the
+  meta-optimizer's process mode. *Migration*: read the new file; a program tuned in the process mode that is
+  no Geneva program writes its result there.
+- **`GFitnessMonitor` records the last iteration of an algorithm** whatever its `report_interval` (but 0): the
+  process mode of the meta-optimizer took the fitness of the last reported iteration, which may be the
+  first, for the result of a run. The other monitors record the reported iterations only.
+- **A monitor does not end a run over what it does not need or cannot draw.** `GProgressPlotMonitor` without a
+  profile watches a problem without `double` parameters; its landscape leaves out grid points whose
+  evaluation fails, and is that of the function itself, without a post-processor of the individuals.
+  `GAllSolutionsMonitor` with fitness thresholds leaves out an individual that was not evaluated, as those of
+  the initial population. A profile of a parameter the individuals do not have, and for a
+  landscape a range outside the parameter's bounds, is refused when the run starts, by name.
+- **The monitors registered with an algorithm object stay registered** after a run of `GOptimizer`, which
+  removes only its own, and see the end of a run that a halt broke off within an iteration.
 - **`GIterationResultsFileLogger` is gone**; it recorded a part of what `GAllSolutionsMonitor`
   records. `GAllSolutionsMonitor::setFitnessOnly()` records what it did: the individual and its
   fitness values (raw or transformed, `setUseRawFitness()`), without parameters and validity.

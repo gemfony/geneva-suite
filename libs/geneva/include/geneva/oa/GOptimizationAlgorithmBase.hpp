@@ -553,7 +553,9 @@ public:
     using Gem::Common::GCommonInterfaceT<GOptimizationAlgorithmBase>::load;
 
     /**
-     * @brief optimize() of the interface: a run that starts counting at iteration 0. A second call on the
+     * @brief optimize() of the interface: a new run, which starts counting at iteration 0, or, after
+     * loadCheckpoint(), the rest of the run the checkpoint holds, which goes on counting after its
+     * iteration, as GOptimizer resumes it. A second call on the
      * same object is a new run from the individuals the first one left. Its iterations, evaluations,
      * time, stall counter and bestGlobalFitness() start anew, but the archive of the best individuals
      * carries over: getBestGlobalIndividual() may then be better than bestGlobalFitness(), which is the
@@ -632,7 +634,8 @@ public:
      * written by another version or commit of Geneva is read all the same; if it cannot be read,
      * the message begins with both ("written by Geneva <version> (<commit>), this is ...").
      * The run resumed from it asks its halt criteria before its first iteration: under the limits
-     * a run ended by, its final checkpoint leads to no further iteration.
+     * a run ended by, its final checkpoint leads to no further iteration. optimize() goes on after
+     * the checkpoint's iteration.
      */
     void loadCheckpoint(std::filesystem::path const &cp_file);
 
@@ -1188,7 +1191,8 @@ protected:
      * @brief Whether this algorithm leaves a slot without an evaluated individual as a gap instead
      * of having it repaired (repairSlots_()): a parameter scan, whose
      * results must hold each point once and as it was evaluated. Such an algorithm takes the gaps
-     * out of its population itself. Default: false.
+     * out of its population itself, and goes on after a submission of which nothing was evaluated:
+     * whether it then has a result at all is for it to say (endEarly_()). Default: false.
      * @return true if it leaves gaps
      */
     [[nodiscard]] virtual bool leavesGaps_() const {
@@ -1389,7 +1393,7 @@ private:
     // Overloaded or virtual base functions
 
     /**
-     * @brief The run of optimize(): optimize(0)
+     * @brief The run of optimize(): from iteration 0, or after that of a loaded checkpoint
      * @return This algorithm, once the run has completed
      */
     GOptimizationAlgorithmBase &optimize_() final;

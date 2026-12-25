@@ -38,23 +38,34 @@
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/matchers/catch_matchers.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <format>
+#include <fstream>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "common/GCommonHelperFunctions.hpp"
+#include "common/GExceptions.hpp"
+#include "common/GParserBuilder.hpp"
 #include "common/record/GRecorder.hpp"
 #include "common/testing/GRecordScratch.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "common/testing/GTestSupport.hpp"
+#include "geneva/GOptimizationDescription.hpp"
+#include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/individuals/GFunctionIndividual.hpp"
@@ -65,6 +76,7 @@
 #include "geneva/oa/GMonitorBase.hpp"
 #include "geneva/oa/GMonitorStream.hpp"
 #include "geneva/oa/GPluggableOptimizationMonitors.hpp"
+#include "geneva/oa/GPostProcessorT.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE
 
 namespace Genome = Gem::Geneva::Genome;
@@ -793,3 +805,302 @@ TEST_CASE(
         GProgressPlotMonitorTestAccess::landscapeSink(source)
     );
 }
+
+/******************************************************************************/
+/******************************************************************************/
+
+TEST_CASE(
+    "GFitnessMonitor records the last iteration with every report interval",
+    "[monitor][oa]"
+) {
+    // A reader of the result (the meta-optimizer's process mode) takes the last row of rank 0. Guards
+    // against a run reported every tenth iteration whose record ends up to nine iterations early.
+    struct Case {
+        std::uint32_t interval;
+        std::uint32_t max_iterations;
+        std::vector<int> recorded;
+    };
+    for(auto const &c : std::vector<Case>{
+            {.interval = 10, .max_iterations = 25, .recorded = {0, 10, 20, 24}},
+            {.interval = 10, .max_iterations = 21, .recorded = {0, 10, 20}},
+            {.interval = 50, .max_iterations = 5, .recorded = {0, 4}},
+            {.interval = 1, .max_iterations = 3, .recorded = {0, 1, 2}},
+            {.interval = 0, .max_iterations = 3, .recorded = {}}
+        }) {
+        CAPTURE(c.interval, c.max_iterations);
+        GRecordScratch const dir("geneva_monitor_tests", "fitness_last");
+        OA::GEvolutionaryAlgorithm ea;
+        ea.settings().population_size = 12;
+        ea.settings().n_parents = 4;
+        ea.settings().max_iterations = c.max_iterations;
+        ea.settings().max_stall_iterations = 0;
+        ea.settings().report_interval = c.interval;
+        ea.push_back(std::make_unique<GSphere3>());
+        ea.registerMonitor(std::make_shared<Gem::Geneva::GFitnessMonitor>());
+        ea.optimize();
+        recorder().closeAll();
+
+        auto const rows = linesOf(dir / "best_fitness.csv");
+        REQUIRE(rows.size() == (c.recorded.empty() ? 0 : 1 + c.recorded.size()));
+        for(std::size_t k = 0; k < c.recorded.size(); ++k) {
+            int const at = c.recorded[k];
+            CHECK(rows[k + 1].starts_with(std::format("Evolutionary Algorithm,{0},{0},0,", at)));
+        }
+        if(not rows.empty()) {
+            // The fifth column of the last row is the result of the run
+            std::string_view row = rows.back();
+            for(int skip = 0; skip < 4; ++skip) {
+                row.remove_prefix(row.find(',') + 1);
+            }
+            CHECK(
+                std::stod(std::string(row.substr(0, row.find(',')))) ==
+                Catch::Approx(ea.bestGlobalFitness().raw)
+            );
+        }
+    }
+}
+
+/******************************************************************************/
+
+namespace {
+/** Eight parameters of type T, float, std::int32_t or bool, and none of type double */
+template <typename T>
+class GOnlyT : public Genome::GGenomeT<GOnlyT<T>> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = [] {
+        if constexpr(std::is_same_v<T, float>) {
+            return "MonitorTestsOnlyFloat";
+        }
+        else if constexpr(std::is_same_v<T, bool>) {
+            return "MonitorTestsOnlyBool";
+        }
+        else {
+            return "MonitorTestsOnlyInt32";
+        }
+    }();
+
+    GOnlyT() {
+        Genome::GGenomeBuilder b;
+        if constexpr(std::is_same_v<T, bool>) {
+            b.add<bool>(8);
+        }
+        else {
+            b.add<T>(8, Genome::Bounds<T>{.lower = T(-5), .upper = T(5)});
+        }
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        double s = 0.;
+        for(T const x : this->template parameterValues<T>()) {
+            s += static_cast<double>(x) * static_cast<double>(x);
+        }
+        return {s};
+    }
+};
+
+/** @brief A short EA that reports every iteration @param start Its start individual @return It */
+std::unique_ptr<OA::GEvolutionaryAlgorithm> shortRunFrom(std::unique_ptr<Genome::GGenome> start) {
+    auto ea = std::make_unique<OA::GEvolutionaryAlgorithm>();
+    ea->settings().population_size = 8;
+    ea->settings().n_parents = 2;
+    ea->settings().max_iterations = 3;
+    ea->settings().report_interval = 1;
+    ea->push_back(std::move(start));
+    return ea;
+}
+} // namespace
+
+TEST_CASE(
+    "GProgressPlotMonitor without a profile watches a problem without double parameters",
+    "[monitor][plot][oa]"
+) {
+    // A monitor observes: guards against one that ends the run over a type it does not need
+    auto const watched = []<typename individual_type>(std::type_identity<individual_type>) {
+        GRecordScratch const dir("geneva_monitor_tests", "no_doubles");
+        auto const ea = shortRunFrom(std::make_unique<individual_type>());
+        ea->registerMonitor(std::make_shared<Gem::Geneva::GProgressPlotMonitor>());
+        CHECK_NOTHROW(ea->optimize());
+        recorder().closeAll();
+        CHECK(linesOf(dir / "progress.csv").size() == 1 + (3 * 8));
+    };
+    watched(std::type_identity<GOnlyT<float>>{});
+    watched(std::type_identity<GOnlyT<std::int32_t>>{});
+    watched(std::type_identity<GOnlyT<bool>>{});
+}
+
+TEST_CASE(
+    "GProgressPlotMonitor refuses a profile the individuals do not have when the run starts",
+    "[monitor][plot][oa]"
+) {
+    using Catch::Matchers::ContainsSubstring;
+    GRecordScratch const dir("geneva_monitor_tests", "profile_refused");
+    auto const refusal_of = [](std::string const &profile, std::size_t landscape) {
+        auto const ea = shortRunFrom(std::make_unique<GSphere3>());
+        auto const monitor = std::make_shared<Gem::Geneva::GProgressPlotMonitor>();
+        monitor->setProfileSpec(profile);
+        monitor->setLandscapeResolution(landscape);
+        ea->registerMonitor(monitor);
+        std::string text;
+        try {
+            ea->optimize();
+        }
+        catch(Gem::Common::GException const &e) {
+            text = e.what();
+        }
+        recorder().closeAll();
+        CHECK(ea->nEvaluations() == (text.empty() ? 8 + (2 * 6) : 0)); // refused before the first
+        return text;
+    };
+    CHECK_THAT(
+        refusal_of("d(0, -1, 1), d(5, -1, 1)", 0),
+        ContainsSubstring("the profile d(5, -1, 1)") && ContainsSubstring("have 3 double")
+    );
+    // The parameters lie in [-5, 5): only a landscape evaluates points of the profiled range
+    CHECK_THAT(
+        refusal_of("d(0, -10, -6), d(1, -5, 5)", 4),
+        ContainsSubstring("the profile d(0, -10, -6)") && ContainsSubstring("outside the bounds")
+    );
+    CHECK(refusal_of("d(0, -10, -6), d(1, -5, 5)", 0).empty());
+    CHECK(refusal_of("d(0, -10, -4), d(1, -5, 5)", 4).empty());
+}
+
+/******************************************************************************/
+
+namespace {
+/** x^2 + y^2 in [-5, 5)^2, without a value for x > 4; counts its evaluations */
+class GPartialSphere : public Genome::GGenomeT<GPartialSphere> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "MonitorTestsPartialSphere";
+    inline static std::atomic<std::size_t> evaluations{0}; ///< The evaluations so far
+
+    GPartialSphere() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(2, Genome::Bounds{-5., 5.}).initRange(0.5, 1.5); // the search stays there
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        ++evaluations;
+        auto const x = this->parameterValues<double>();
+        if(x[0] > 4.) {
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer() << "no value for x > 4" << '\n'
+            );
+        }
+        return {(x[0] * x[0]) + (x[1] * x[1])};
+    }
+};
+
+/** A post-processor that moves an individual to the origin, the optimum, and evaluates it there */
+class GToOrigin final
+  : public Gem::Common::
+        GReflectiveInterfaceT<GToOrigin, Gem::Geneva::GPostProcessorBaseT<Genome::GGenome>> {
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "MonitorTestsToOrigin";
+
+protected:
+    bool raw_processing_(Genome::GGenome &p) override {
+        auto origin = p.clone<Genome::GGenome>();
+        origin->clearPostProcessor();
+        origin->setParameterValues<double>(std::vector<double>{0., 0.});
+        origin->process();
+        p.cannibalize(*origin);
+        return true;
+    }
+};
+} // namespace
+
+GEM_REGISTER_ARCHIVABLE(GToOrigin) // NOLINT
+
+TEST_CASE(
+    "The landscape draws the function itself and leaves out points without a value",
+    "[monitor][plot][oa]"
+) {
+    GRecordScratch const dir("geneva_monitor_tests", "landscape_partial");
+    bool const post_processed = GENERATE(false, true);
+    CAPTURE(post_processed);
+    auto start = std::make_unique<GPartialSphere>();
+    if(post_processed) {
+        auto to_origin = std::make_unique<GToOrigin>();
+        to_origin->allowPostProcessingFor("ea");
+        start->registerPostProcessor(std::move(to_origin));
+    }
+    auto const ea = shortRunFrom(std::move(start));
+    auto const monitor = std::make_shared<Gem::Geneva::GProgressPlotMonitor>();
+    monitor->setProfileSpec("d(0, -5, 5), d(1, -5, 5)");
+    monitor->setLandscapeResolution(10);
+    ea->registerMonitor(monitor);
+    GPartialSphere::evaluations = 0;
+    // The last column of the grid, x = 4.5, has no values; the search does not come near it
+    REQUIRE_NOTHROW(ea->optimize());
+    recorder().closeAll();
+
+    // One evaluation per grid point, whatever a post-processor does with the individuals of the run
+    auto const of_the_search = ea->nEvaluations() * (post_processed ? 2 : 1);
+    CHECK(GPartialSphere::evaluations == of_the_search + 100);
+    std::string const content = loadTextDataFromFile(dir / "progress.C");
+    CHECK(content.contains("TGraph2D *graph__0 = new TGraph2D(90,"));
+    CHECK(content.contains("40.5")); // the function at (-4.5, -4.5)
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "GAllSolutionsMonitor with thresholds leaves out an initial population without a value",
+    "[monitor][oa]"
+) {
+    // Guards against the two settings ending the run together, where each alone works
+    GRecordScratch const dir("geneva_monitor_tests", "thresholds_initial");
+    auto const monitor =
+        std::make_shared<Gem::Geneva::GAllSolutionsMonitor>(std::vector<double>{1e9});
+    monitor->setRecordInitial(true);
+    REQUIRE_NOTHROW(runUnder(monitor));
+    auto const rows = linesOf(dir / "all_solutions.csv");
+    CHECK(rows.size() == 1 + (4 * 12)); // the evaluated ones only
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "record_best_fitness works beside a GFitnessMonitor of the program",
+    "[monitor][oa][goptimizer]"
+) {
+    // The meta-optimizer's process mode sets the key in the program it tunes. Guards against a program
+    // with a fitness monitor of its own that cannot be tuned, since both record into one stream.
+    GRecordScratch const dir("geneva_monitor_tests", "key_and_own");
+    auto const config = Gem::Common::Testing::scratchPath("geneva-record-best-fitness.json");
+    std::ofstream(config) << R"({ "record_best_fitness": { "value": true } })" << '\n';
+    Gem::Geneva::GOptimizationDescription description;
+    Gem::Common::GParserBuilder gpb;
+    description.addConfiguration(gpb);
+    gpb.parseConfigFile(config);
+    REQUIRE(description.recordBestFitness());
+    {
+        Gem::Geneva::GOptimizer go(description);
+        go.registerMonitor(std::make_shared<Gem::Geneva::GFitnessMonitor>());
+        auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        ea->settings().max_iterations = 2;
+        ea->settings().report_interval = 1;
+        go.addAlgorithm(ea);
+        go.push_back(std::make_unique<GSphere3>());
+        REQUIRE_NOTHROW(go.optimize());
+    }
+    recorder().closeAll();
+    CHECK(linesOf(dir / "best_fitness.csv").size() == 1 + 2);
+    CHECK(linesOf(dir / "run_best_fitness.csv") == linesOf(dir / "best_fitness.csv"));
+    std::filesystem::remove(config);
+}
+
+/******************************************************************************/

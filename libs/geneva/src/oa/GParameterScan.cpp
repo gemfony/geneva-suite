@@ -53,6 +53,7 @@
 #include <map>
 #include <memory>
 #include <ostream>
+#include <set>
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -147,11 +148,14 @@ void GParameterScan::resetToOptimizationStart_() {
  * @brief The actual business logic to be performed during each iteration: fills the points, has
  * them evaluated and adds the late results of earlier points. Returns the best achieved fitness.
  *
+ * An iteration none of whose points has a value is a gap as a whole: it reports the worst case, and the
+ * scan goes on. A scan of which no point has a value ends early after its last one.
+ *
  * @return A tuple holding the best raw and transformed fitness achieved this iteration
  */
 Fitness GParameterScan::cycleLogic_() {
     this->fillPopulation_();
-    evaluatePopulation_();
+    const Gem::Courtier::GBatchOutcome outcome = this->evaluatePoints_();
 
     // The results of points that came back after their batch had closed join this iteration's
     // population, so that the archive sees them; the next iteration fills only its own points.
@@ -174,6 +178,24 @@ Fitness GParameterScan::cycleLogic_() {
         GEM_LOGGER << "The parameter scan ends with " << n_open_gaps_
                    << " point(s) without a result: they are gaps in its results" << '\n'
                    << GEM_WARNING;
+    }
+
+    if(not population().front()->is_processed()) {
+        // None of this iteration's points has a value: one of them holds the place
+        if(population().size() == 1) {
+            double const worst = population().front()->worstCase();
+            // The best known fitness is part of a checkpoint: a resumed scan knows by it that a
+            // point had a value before
+            if(cycle_logic_halt_ && not this->evaluatedAnything() &&
+               this->bestGlobalFitness().transformed == worst) {
+                endEarly_(
+                    "No point of the parameter scan could be evaluated. The last ones:\n" +
+                    outcome.describe()
+                );
+            }
+            return Fitness{.raw = worst, .transformed = worst};
+        }
+        population().erase(population().begin()); // the late results take over
     }
 
     // The best fitness found in this iteration (an individual that is not evaluated is refused)
@@ -340,12 +362,20 @@ bool GParameterScan::customHalt_() const {
  * consumer.
  *
  * Items are evaluated up to a maximum position in the vector. Note that we always start the
- * evaluation with the first item in the vector. A point without a result is a gap of the scan:
- * logged and taken out of the population of this iteration.
+ * evaluation with the first item in the vector.
  */
 void GParameterScan::evaluatePopulation_() {
-    using namespace Gem::Courtier;
+    static_cast<void>(this->evaluatePoints_());
+}
 
+/******************************************************************************/
+/**
+ * A point without a result is a gap of the scan: logged and taken out of the population of this
+ * iteration (see the header).
+ *
+ * @return What became of the points
+ */
+Gem::Courtier::GBatchOutcome GParameterScan::evaluatePoints_() {
     GEM_DEBUG_CHECK(
         std::ranges::all_of(population(), [](auto const &p) { return p->is_due_for_processing(); }),
         "an individual is not due for processing"
@@ -366,23 +396,84 @@ void GParameterScan::evaluatePopulation_() {
         for(std::size_t k = outcome.slots.size(); k-- > 0;) {
             if(outcome.slots[k].unresolved()) {
                 ++n_open_gaps_;
-                population().erase(population().begin() + static_cast<std::ptrdiff_t>(k));
+                if(population().size() > 1) { // the last one left has no value either: it stays
+                    population().erase(population().begin() + static_cast<std::ptrdiff_t>(k));
+                }
             }
         }
+    }
+    return outcome;
+}
+
+/******************************************************************************/
+/**
+ * An iteration none of whose points has a value has nothing to offer.
+ *
+ * @param best_individuals The bests of the run
+ */
+void GParameterScan::updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) {
+    if(population().front()->is_processed()) {
+        GOptimizationAlgorithmBase::updateGlobalBestsPQ_(best_individuals);
     }
 }
 
 /******************************************************************************/
 /**
+ * An iteration none of whose points has a value has no best individual; those of the iteration before are
+ * not kept as its own.
+ *
+ * @param best_individuals The iteration's bests
+ */
+void GParameterScan::updateIterationBestsPQ_(
+    Genome::GGenomeFixedSizePriorityQueue &best_individuals
+) {
+    if(population().front()->is_processed()) {
+        GOptimizationAlgorithmBase::updateIterationBestsPQ_(best_individuals);
+    }
+    else {
+        best_individuals.clear();
+    }
+}
+
+/******************************************************************************/
+namespace {
+/**
+ * @brief Refuses specifications that name one parameter twice: only the last of its ranges would count,
+ * and each of its points would be evaluated once for every value of the others.
+ * @param specs The specifications of one type
+ */
+template <typename T>
+void checkNamedOnce(std::vector<Genome::ScanSpec<T>> const &specs) {
+    std::set<std::size_t> named;
+    for(auto const &spec : specs) {
+        Gem::Common::checkThat(
+            named.insert(spec.index).second,
+            "The parameter scan's parameter_options names ",
+            Genome::CHANNEL_NAME<T>,
+            " parameter ",
+            spec.index,
+            " twice; each parameter has one range"
+        );
+    }
+}
+} // namespace
+
+/******************************************************************************/
+/**
  * @brief Refuses settings that do not fit: the base's, a parameter specification that cannot be
- * parsed (an empty one scans every parameter within its bounds), a scan mode that is none of the
- * modes, a standard deviation that is not positive and finite and a flip probability outside [0, 1].
+ * parsed (an empty one scans every parameter within its bounds) or that names a parameter twice, a
+ * scan mode that is none of the modes, a standard deviation that is not positive and finite and a flip
+ * probability outside [0, 1].
  */
 void GParameterScanSettings::check() const {
     GOptimizationAlgorithmSettings::check();
     if(not parameter_options.empty()) {
         // Throws if the specification cannot be parsed
-        static_cast<void>(Genome::parseScanSpecs(parameter_options));
+        const Genome::ScanSpecs specs = Genome::parseScanSpecs(parameter_options);
+        checkNamedOnce(specs.d);
+        checkNamedOnce(specs.f);
+        checkNamedOnce(specs.i);
+        checkNamedOnce(specs.b);
     }
     Gem::Common::checkThat(
         std::ranges::contains(Gem::Common::Detail::enum_values_v<ScanMode>, scan_mode),

@@ -515,7 +515,7 @@ private:
 
     /**
      * @brief A point without a result is a gap of the scan, never filled with a copy of another
-     * point (evaluatePopulation_() takes it out of the population)
+     * point (evaluatePoints_() takes it out of the population)
      * @return true
      */
     [[nodiscard]] bool leavesGaps_() const override {
@@ -549,6 +549,16 @@ private:
     Fitness cycleLogic_() override;
     /** @brief Triggers fitness calculation of a number of individuals */
     void evaluatePopulation_() override;
+    /**
+     * @brief Evaluates the points of the population and takes those without a result out of it; if none
+     * has one, a single point stays, unevaluated, as a population is never empty
+     * @return What became of the points
+     */
+    Gem::Courtier::GBatchOutcome evaluatePoints_();
+    /** @brief Offers an iteration's points to the bests of the run, if any of them has a value */
+    void updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
+    /** @brief The bests of an iteration: none if none of its points has a value */
+    void updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
 
     /** @brief A custom halt criterion for the optimization, allowing to stop the loop when no items are left to be scanned */
     bool customHalt_() const override;

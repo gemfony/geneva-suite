@@ -578,25 +578,22 @@ private:
     }
 
     /**
-     * @brief The per-element EXTERNAL->INTERNAL map for a floating-point external write (§2.2).
-     * @tparam T The floating-point channel's value type (double / float)
+     * @brief Refuses an external value outside the bounds of its parameter; a parameter without bounds,
+     * or with a range of one value, takes any. An integer's bounds are both included.
+     * @tparam T The channel's value type (double, float or std::int32_t)
      * @param ch The channel layout. @param x The external value. @param k The index
-     * @param allow_upper_bound Whether a value exactly on the (inclusive) upper bound is accepted
-     * @return The normalized internal coordinate to store
+     * @param allow_upper_bound Whether a floating-point value exactly on the upper bound is accepted
      */
     template <typename T>
-    static T externalToInternalChecked(
+    static void requireInBounds_(
         ChannelLayout<T> const &ch,
         T x,
         std::size_t k,
         bool allow_upper_bound = false
     ) {
-        static_assert(std::is_floating_point_v<T>, "FP-only external write");
-        const T scale = ngScale<T>(ch, k);
-        const T anchor = ngAnchor<T>(ch, k);
-        if(ch.fold[k]) {
-            if(scale <= T(0)) {
-                return T(0);
+        if constexpr(std::is_floating_point_v<T>) {
+            if(not ch.fold[k] || ngScale<T>(ch, k) <= T(0)) {
+                return;
             }
             const bool below = x < ch.lower[k];
             // Written so that NaN is outside
@@ -610,9 +607,58 @@ private:
                     << k << '\n'
                 );
             }
+        }
+        else {
+            Gem::Common::checkThat(
+                not ch.fold[k] || (x >= ch.lower[k] && x <= ch.upper[k]),
+                "External value ",
+                x,
+                " is outside the range [",
+                ch.lower[k],
+                ", ",
+                ch.upper[k],
+                "] of bounded parameter ",
+                k
+            );
+        }
+    }
+
+    /**
+     * @brief The per-element EXTERNAL->INTERNAL map for a floating-point external write (§2.2), of a
+     * value that was checked (requireInBounds_()).
+     * @tparam T The floating-point channel's value type (double / float)
+     * @param ch The channel layout. @param x The external value. @param k The index
+     * @return The normalized internal coordinate to store
+     */
+    template <std::floating_point T>
+    static T externalToInternal(ChannelLayout<T> const &ch, T x, std::size_t k) {
+        const T scale = ngScale<T>(ch, k);
+        const T anchor = ngAnchor<T>(ch, k);
+        if(ch.fold[k]) {
+            if(scale <= T(0)) {
+                return T(0);
+            }
             return ngClampHalfOpen<T>(ngExternalToInternal<T>(x, scale, anchor), T(-0.5), T(0.5));
         }
         return ngExternalToInternal<T>(x, scale, anchor);
+    }
+
+    /**
+     * @brief The check of an external value and its map into the internal coordinate, for a single write.
+     * @tparam T The floating-point channel's value type (double / float)
+     * @param ch The channel layout. @param x The external value. @param k The index
+     * @param allow_upper_bound Whether a value exactly on the (inclusive) upper bound is accepted
+     * @return The normalized internal coordinate to store
+     */
+    template <std::floating_point T>
+    static T externalToInternalChecked(
+        ChannelLayout<T> const &ch,
+        T x,
+        std::size_t k,
+        bool allow_upper_bound = false
+    ) {
+        requireInBounds_<T>(ch, x, k, allow_upper_bound);
+        return externalToInternal<T>(ch, x, k);
     }
 
     /***************************************************************************/
@@ -718,7 +764,26 @@ private:
     }
 
     /**
-     * @brief Writes a vector of EXTERNAL values back into the active slots of a channel (§2.2).
+     * @brief Refuses a vector of EXTERNAL values of which one may not be written, before any is: a write is
+     * all or nothing.
+     * @tparam T The channel's value type. @param in The values, one per selected slot
+     * @param ch The channel layout. @param am The activity mode
+     * @throws GException naming the first such parameter
+     */
+    template <typename T>
+    static void
+    requireWritable_(std::span<T const> in, ChannelLayout<T> const &ch, ActivityMode am) {
+        if constexpr(std::is_floating_point_v<T>) {
+            requireFinite_<T>(in, ch, am);
+        }
+        forSelected(ch.size(), ch.active, am, [&](std::size_t k, std::size_t pos) {
+            requireInBounds_<T>(ch, in[pos], k);
+        });
+    }
+
+    /**
+     * @brief Writes a vector of EXTERNAL values, checked by requireWritable_(), back into the active slots
+     * of a channel (§2.2).
      * @tparam T The channel's value type. @param in The incoming external values, one per selected slot
      * @param ch The channel layout. @param store The storage to update. @param am The activity mode
      */
@@ -730,26 +795,11 @@ private:
         ActivityMode am
     ) {
         // The length of in was checked once for the whole channel by the caller (setParameterValues())
-        if constexpr(std::is_floating_point_v<T>) {
-            requireFinite_<T>(in, ch, am);
-        }
         forSelected(store.size(), ch.active, am, [&](std::size_t k, std::size_t pos) {
             if constexpr(std::is_floating_point_v<T>) {
-                store[k] = externalToInternalChecked<T>(ch, in[pos], k);
+                store[k] = externalToInternal<T>(ch, in[pos], k);
             }
             else {
-                // An integer's bounds are both included
-                Gem::Common::checkThat(
-                    not ch.fold[k] || (in[pos] >= ch.lower[k] && in[pos] <= ch.upper[k]),
-                    "External value ",
-                    in[pos],
-                    " is outside the range [",
-                    ch.lower[k],
-                    ", ",
-                    ch.upper[k],
-                    "] of bounded parameter ",
-                    k
-                );
                 store[k] = in[pos];
             }
         });
@@ -1429,7 +1479,8 @@ public:
      * returns
      * @param am The activity mode controlling which parameters are written
      * @throws GException if the number of values is not the number of parameters am selects, or a
-     *         value lies outside the bounds of its parameter or is not finite
+     *         value lies outside the bounds of its parameter or is not finite; the individual then
+     *         keeps all its values and its result
      */
     template <typename par_type>
     void
@@ -1441,6 +1492,9 @@ public:
             " / ",
             values.size()
         );
+        if constexpr(not std::is_same_v<par_type, bool>) {
+            requireWritable_<par_type>(values, channelLayout<par_type>(), am);
+        }
         this->beforeContentChange_("setParameterValues()");
         if constexpr(std::is_same_v<par_type, bool>) {
             assignBool(values, am);
@@ -1515,15 +1569,13 @@ public:
             " / ",
             values.size()
         );
-        this->beforeContentChange_("setFpParameterValues()");
-
+        // The double values are the head of values, whose length was checked above; both channels are
+        // checked before either is written
+        std::vector<float> float_vec;
         if(n_double > 0) {
-            // The double values are the head of values, whose length was checked above: written in place
-            assignImpl<double>(values.first(n_double), layout_->d, dv_, am);
-            this->mark_as_due_for_processing();
+            requireWritable_<double>(values.first(n_double), layout_->d, am);
         }
         if(n_float > 0) {
-            std::vector<float> float_vec;
             float_vec.append_range(
                 values | std::views::drop(n_double)
             ); // each double narrowed to float
@@ -1536,8 +1588,15 @@ public:
                     float_vec[pos] = std::nextafter(ch.upper[k], ch.lower[k]);
                 }
             });
-            this->setParameterValues<float>(float_vec, am);
+            requireWritable_<float>(float_vec, ch, am);
         }
+        if(values.empty()) {
+            return;
+        }
+        this->beforeContentChange_("setFpParameterValues()");
+        assignImpl<double>(values.first(n_double), layout_->d, dv_, am);
+        assignImpl<float>(float_vec, layout_->f, fv_, am);
+        this->mark_as_due_for_processing();
     }
 
     /**
@@ -1588,6 +1647,9 @@ public:
             values.size()
         );
         this->beforeContentChange_("setInternalFpValues()");
+        // As with the external write, modifying the parameters marks the item for reprocessing. Before
+        // the write: the fold refuses NaN, and what was written up to there has no result
+        this->mark_as_due_for_processing();
 
         if(n_double > 0) {
             assignInternalImpl<double>(values.first(n_double), layout_->d, dv_, am);
@@ -1599,8 +1661,6 @@ public:
             ); // each double narrowed to float
             assignInternalImpl<float>(float_vec, layout_->f, fv_, am);
         }
-        // As with the external write, modifying the parameters marks the item for reprocessing.
-        this->mark_as_due_for_processing();
     }
 
     /***************************************************************************/
