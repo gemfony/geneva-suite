@@ -449,6 +449,8 @@ private:
         bool more_rounds
     ) override;
 
+    /** @brief Fills the archive of the iteration with the individuals it evaluated */
+    void updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
     /** @brief Retrieves the number of processable items for the current iteration */
     std::size_t getNProcessableItems_() const override;
 
@@ -463,6 +465,10 @@ private:
     void adjustPopulation_() override;
     /** @brief The nominal size of the population: the archive size @return It */
     [[nodiscard]] std::size_t configuredPopulationSize_() const override;
+    /** @brief The start individuals a new run uses @return Their number and the key that sets it */
+    [[nodiscard]] GStartIndividualsUsed startIndividualsUsed_() const override {
+        return {.n = settings_.archive_size, .setting = "archive_size"};
+    }
 
     /***************************************************************************/
     // Algorithm-internal helpers

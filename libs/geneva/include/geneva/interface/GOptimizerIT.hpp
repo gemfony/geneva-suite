@@ -101,7 +101,8 @@ public:
 	  * individual_type fails.
 	  *
 	  * @tparam individual_type The concrete individual type to cast the best individual to (must derive from Genome::GGenome)
-	  * @return A copy of the best individual found in the optimization run
+	  * @return A copy of the best individual found in the optimization run; with several criteria the
+	  * best by the first one
 	  */
     //! [results-accessor-signatures#1]
     template <typename individual_type>

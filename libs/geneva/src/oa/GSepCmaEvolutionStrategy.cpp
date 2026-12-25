@@ -36,9 +36,12 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <numeric>
+#include <optional>
 #include <random>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "common/GChecks.hpp"
@@ -50,7 +53,6 @@
 #include "geneva/GPersonalityTraits.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
 #include "geneva/genome/GGenome.hpp"
-#include "geneva/oa/GParetoTools.hpp"
 #include "geneva/oa/GPopulationTools.hpp"
 
 GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategy) // NOLINT
@@ -58,6 +60,24 @@ GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStr
 namespace Gem::Geneva::OptimizationAlgorithms {
 
 using Gem::Geneva::ActivityMode;
+
+/******************************************************************************/
+namespace {
+/**
+ * @brief Refuses more parents than offspring
+ * @param mu The setting mu @param lambda The number of offspring in effect
+ */
+void checkParentsFit(std::size_t mu, std::size_t lambda) {
+    Gem::Common::checkThat(
+        mu <= lambda,
+        "mu is ",
+        mu,
+        "; it must be at most lambda (",
+        lambda,
+        "), or 0 for lambda/2"
+    );
+}
+} // namespace
 
 /******************************************************************************/
 /**
@@ -72,7 +92,9 @@ GSepCmaEvolutionStrategy::GSepCmaEvolutionStrategy() {
 
 /******************************************************************************/
 /**
- * Refuses settings that do not fit: the base's and an initial step size that is not positive.
+ * Refuses settings that do not fit: the base's, a lambda of 1 to 3, a mu above lambda (above an automatic
+ * lambda, which depends on the problem, when the run starts) and an initial step size that is not
+ * positive.
  */
 void GSepCmaEvolutionStrategySettings::check() const {
     GOptimizationAlgorithmSettings::check();
@@ -82,6 +104,15 @@ void GSepCmaEvolutionStrategySettings::check() const {
         initial_sigma,
         "; it must be > 0"
     );
+    Gem::Common::checkThat(
+        lambda == 0 || lambda >= 4,
+        "lambda is ",
+        lambda,
+        "; it must be at least 4, or 0 for the textbook default"
+    );
+    if(lambda != 0) {
+        checkParentsFit(mu, lambda);
+    }
     submission.checkWaitsForAll("sep-CMA-ES");
 }
 
@@ -156,21 +187,12 @@ void GSepCmaEvolutionStrategy::setUpStrategyParameters() {
     const auto n = static_cast<double>(n_);
 
     // --- lambda (population size). Textbook default 4 + floor(3 ln n). -----------
-    std::size_t lambda = settings_.lambda;
-    if(lambda == 0) {
-        lambda = static_cast<std::size_t>(4 + std::floor(3. * std::log(n)));
-    }
-    lambda = std::max<std::size_t>(lambda, 4);
-    lambda_ = lambda;
+    lambda_ = settings_.lambda != 0 ? settings_.lambda
+                                    : static_cast<std::size_t>(4 + std::floor(3. * std::log(n)));
 
     // --- mu (parents) and the positive log recombination weights ----------------
-    std::size_t mu = settings_.mu;
-    if(mu == 0) {
-        mu = lambda_ / 2;
-    }
-    mu = std::max<std::size_t>(mu, 1);
-    mu = std::min(mu, lambda_);
-    mu_ = mu;
+    mu_ = settings_.mu != 0 ? settings_.mu : lambda_ / 2;
+    checkParentsFit(mu_, lambda_); // lambda may be automatic
 
     // Preliminary (unnormalized) weights w_i' = ln(mu + 0.5) - ln(i), i = 1..mu .
     weights_.assign(mu_, 0.);
@@ -274,10 +296,13 @@ void GSepCmaEvolutionStrategy::initRunState_() {
  *   x_k = m + sigma * sqrt(C) o N(0,I)
  */
 void GSepCmaEvolutionStrategy::sampleOffspring() {
+    // The first iteration left the start individual behind the offspring
+    population().resize(lambda_);
+
     Gem::Hap::GNormalDistributionT<double> norm(0., 1.);
     std::vector<double> z(n_, 0.); // current standard-normal draw; mirrored on the odd offspring
 
-    for(std::size_t k = 0; k < this->size(); ++k) {
+    for(std::size_t k = 0; k < lambda_; ++k) {
         // Mirrored sampling (Brockhoff et al. 2010; with weighted recombination Auger et al. 2011):
         // offspring come in antithetic pairs x = m +/- sigma*sqrt(C)*z. Every pair is mirrored; the
         // pairwise selection of Auger et al. is not applied (see the class documentation).
@@ -305,54 +330,45 @@ void GSepCmaEvolutionStrategy::sampleOffspring() {
 
 /******************************************************************************/
 /**
- * Submits all offspring to the one process consumer and waits for processed items. Mirrors the stock
- * EA's submission path (workOnPopulation reconciles the range in place): the slot of a failed
- * offspring comes back with a copy of an evaluated one, so the population keeps its lambda members;
- * the outcome says which slots these are.
+ * The evaluations the next iteration requests: the offspring, and in the first iteration of a run the
+ * start individual, which stands in the first slot until it is sampled anew, if it is due.
+ *
+ * @return The number of evaluations of the next iteration
  */
-void GSepCmaEvolutionStrategy::evaluatePopulation_() {
-    outcome_ = this->workOnPopulation(0, this->size());
+std::optional<std::uint64_t> GSepCmaEvolutionStrategy::nextIterationEvaluations_() const {
+    bool const with_start = this->inFirstIteration() && population().at(0)->is_due_for_processing();
+    return static_cast<std::uint64_t>(lambda_) + (with_start ? 1 : 0);
 }
 
 /******************************************************************************/
 /**
- * Returns the indices of the population sorted best-first for selection. The copy of another
+ * Submits the population to the one process consumer and waits for processed items. Mirrors the stock
+ * EA's submission path (workOnPopulation reconciles the range in place): the slot of a failed
+ * individual comes back with a copy of an evaluated one, so the population keeps its size; the
+ * outcome says which slots these are. It is kept for the offspring alone.
+ */
+void GSepCmaEvolutionStrategy::evaluatePopulation_() {
+    outcome_ = this->workOnPopulation(0, this->size());
+    outcome_.slots.resize(lambda_);
+}
+
+/******************************************************************************/
+/**
+ * Returns the indices of the lambda offspring sorted best-first for selection. The copy of another
  * offspring in the slot of a failed evaluation is ranked behind every offspring that was evaluated,
  * in its order otherwise: it is no sample of the distribution, and as a copy it would take a second
  * weight for the point it copies.
  */
 std::vector<std::size_t> GSepCmaEvolutionStrategy::rankPopulation() const {
-    std::vector<std::size_t> idx;
-    if(settings_.pareto_mode) {
-        idx = rankPopulationPareto();
-    }
-    else {
-        idx.resize(this->size());
-        std::ranges::iota(idx, 0);
-        std::ranges::stable_sort(idx, GBestFirst{}, [this](std::size_t i) {
-            return population().at(i).get();
-        });
-    }
+    std::vector<std::size_t> idx(lambda_);
+    std::ranges::iota(idx, 0);
+    std::ranges::stable_sort(idx, GBestFirst{}, [this](std::size_t i) {
+        return population().at(i).get();
+    });
     std::ranges::stable_partition(idx, [this](std::size_t i) {
         return i >= outcome_.slots.size() || not outcome_.slots[i].filled;
     });
     return idx;
-}
-
-/******************************************************************************/
-/**
- * Computes an NSGA-II ranking order (best-first): individuals are first grouped into non-domination
- * fronts (fast non-dominated sort), then within each front ordered by decreasing crowding distance. The
- * leading mu indices are used as the recombination parents, so the distribution is pulled toward the
- * Pareto front.
- */
-std::vector<std::size_t> GSepCmaEvolutionStrategy::rankPopulationPareto() const {
-    std::vector<const Genome::GGenome *> pop;
-    pop.reserve(this->size());
-    for(const auto &i : population()) {
-        pop.push_back(&(*i));
-    }
-    return nonDominatedRank(pop);
 }
 
 /******************************************************************************/
@@ -451,18 +467,19 @@ void GSepCmaEvolutionStrategy::updateDistribution(const std::vector<std::size_t>
  */
 //! [algo-ea:sepcma-cycle]
 Fitness GSepCmaEvolutionStrategy::cycleLogic_() {
-    // 1) Sample lambda offspring from the current distribution.
+    // 1) Sample lambda offspring from the current distribution. The start individual, whose slot
+    // they take, goes behind them in the first iteration of a run.
+    std::unique_ptr<Genome::GGenome> start;
+    if(this->inFirstIteration()) {
+        start = population().at(0)->clone();
+    }
     sampleOffspring();
+    if(start) {
+        population().push_back(std::move(start));
+    }
 
-    // 2) Evaluate them through the one process consumer.
+    // 2) Evaluate the population through the one process consumer.
     evaluatePopulation_();
-    Gem::Common::checkThat(
-        this->size() == lambda_,
-        "the population holds ",
-        this->size(),
-        " offspring after the evaluation, expected ",
-        lambda_
-    );
 
     // 3) Rank and select; update the search distribution. The update needs mu different samples:
     // with fewer the copies would pull the mean and shrink the variances, so the distribution
@@ -471,7 +488,7 @@ Fitness GSepCmaEvolutionStrategy::cycleLogic_() {
         updateDistribution(rankPopulation());
     }
 
-    // 4) Report the best fitness of this iteration by the first criterion.
+    // 4) Report the best fitness of this iteration by the first criterion, the start included.
     return bestFitness(population());
 }
 //! [algo-ea:sepcma-cycle]

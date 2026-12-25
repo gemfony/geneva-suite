@@ -535,6 +535,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `RANDOM`, the default, and `AROUND_START`) 10000 points (`DEFAULT_PAR_SCAN_POINTS`), each drawing
   every parameter, on a `GRID` the full grid, whatever its size -- 100 points per floating-point
   parameter, every integer value, both booleans. An own specification is used as before.
+  A grid takes no memory: its values are computed from the position (`evenlySpacedAt()`), and
+  `ScanAxis::grid` is gone, also from a checkpoint; the full range of an int32 took 16 GiB. Under
+  `max_evaluations` a scan with more points than 64 bits can count runs as well.
 - **The parameter scan's `scan_mode` replaces `scan_randomly`** (`ScanMode`; in a file `RANDOM`,
   `GRID` or `AROUND_START`): `AROUND_START` scatters the points around the start individual -- the
   first one given, the best of those a chain hands over -- a numeric parameter normally distributed
@@ -1660,6 +1663,59 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   moved under `geneva/oa/`.
 - **The vestigial "Flat" qualifier was dropped from the genome layer** (source-breaking;
   update any references to the old `*Flat*` names).
+- **`METROPOLIS_SINGLE` keeps the best it evaluated** (behaviour change): a start parent that a worse child
+  replaced in the first iteration was lost to the archive of the best individuals and to `bestGlobalFitness()`.
+- **The best individual of an iteration of the ant colony optimization is one it evaluated** (behaviour
+  change): `getBestIterationIndividual()` could return a start point of the archive that no ant of the
+  iteration had reached, while `bestIterationFitness()` was that of the best ant.
+- **A Pareto mode with one criterion ends**: once more candidates tied for the best than the archive holds,
+  `trimByHypervolume()` did not return.
+- **A finished parameter scan is not repeated when it is resumed** (behaviour change): a run resumed from the
+  final checkpoint of a grid scan made the whole scan again.
+- **A second `optimize()` of one meta-EA object is a run of its own**: the look-ahead of `max_duration` counted
+  the time of the runs before, and the number of orchestration threads stayed that of the first run.
+- **`ONE_FIFTH` and `CSA` leave the step width of an iteration without a measurable child as it is** (behaviour
+  change): with cross-over alone (`amalgamation_probability` 1) it shrank in every iteration.
+- **Settings that were corrected or ignored are refused** (behaviour change): a `lambda` of 1 to 3 and a `mu`
+  above `lambda` of sep-CMA-ES, a `growth_rate` with a `max_population_size` below the population size, and
+  a profile specification of `GProgressPlotMonitor` for a parameter that is not of type `double`.
+  *Migration*: 0 leaves `lambda` and `mu` automatic; set `max_population_size` where the population is to grow.
+- **An adaption with the probability 0 returns** where `max_unsuccessful_adaptions` is 0 (no limit): it repeated
+  without end. The individual is left as it is.
+- **sep-CMA-ES evaluates its start individual** (behaviour change): in the first iteration, beside the `lambda`
+  offspring, as the other algorithms do. It counts for the best individuals, `quality_threshold` and
+  `max_evaluations`, and takes no part in the update of the distribution.
+- **Every start individual that fits is evaluated** (behaviour change): `ea`, `spso2011`, `acor` and `gsa` drew
+  or recombined all slots but those of the start parents, or but the first, before the first evaluation, so that
+  start individuals given with `push_back()`, by a content creator or by the algorithm before in a chain
+  were lost. They now take part in the first iteration unchanged, as many as the population holds; one that
+  repeats another is used once. *What it means*: with a content creator that spreads its individuals the
+  first iteration of `ea` is a sample of them instead of steps around the first two, a wider start and one
+  generation of refinement less. Nothing changes if it makes the same individual every time. The same holds for
+  the sub-runs of the in-process meta-optimizer, whose results shift if its individuals start at random.
+  Algorithms that search from points (`cgd`, `nm`, `sepcma`) take as many as their settings say
+  (`startIndividualsUsed()`); `GOptimizer` warns if more were given.
+- **The Pareto modes of `ea` report the best fitness of the front they archive** (behaviour change):
+  `bestIterationFitness()` was that of the best parent, while `getBestIterationIndividual()` comes from the front of
+  the whole population. Both are the best of the front by the first criterion now. The stall counter, which
+  follows this fitness, may run a little differently.
+- **`ONE_FIFTH` and `CSA` refine below 0.001 of the range** (behaviour change): the global step width could fall
+  to 1e-12, but every group lifted it to its `min_sigma`, 0.001 by default. `GaussSettings::min_sigma` may be
+  automatic now (`OA::AUTOMATIC`, `"auto"` in an adaption file), which is the default: 0.001 under the
+  self-adaptive controls, as before, and 1e-12 under these two. A given number applies under every control,
+  also to the global step width, so that `globalSigma()` is what the groups use. *Migration*: code that reads
+  the field takes `min_sigma.valueOr(OA::DEFAULT_MIN_SIGMA)`; an adaption file that states 0.001 keeps that
+  limit, so remove the line to refine further.
+- **`pareto_mode` of sep-CMA-ES is removed** (key `pareto_mode`; source- and
+  configuration-breaking): it ranked the offspring by their dominance, but what the run gave back was ordered by
+  the first criterion and no front. *Migration*: take `ea` with `sorting_mode` `MU_PLUS_NU_PARETO` or
+  `MU_COMMA_NU_PARETO`. Every algorithm that optimizes the first of several criteria alone, `ea` in its other
+  sorting modes included, says so in a warning at the start of its run; only `swarm` did.
+- **A full Pareto archive keeps the best individual of each criterion** (behaviour change): the trim removed the
+  individual with the smallest share of the hypervolume, which could be an end of the front that lies close to
+  its neighbour. `getBestGlobalIndividual()` is now always the best by the first criterion. With fewer places
+  than criteria the first criteria come first. The order in which an algorithm hands a front on follows the
+  same rule: in a chain an algorithm that takes only a few individuals starts from the bests of the criteria.
 - **The parameter-error estimate is an algorithm of its own: `errors` (`GErrorEstimation`).** It
   searches nothing: it takes the best individual of the algorithm before it in a chain (or of the
   start population), measures the curvature there through the process's consumer and gives the
@@ -2301,7 +2357,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `hasOptimizationMonitors()` (GOptimizer, `GCollectiveMonitor`), `hasPluggableOptimizationMonitors()` (the algorithms) | `hasMonitors()` |
   | "plugin": the key `individual_plugin_path`, the headers `geneva/genome/GIndividualPlugin.hpp`, `geneva/oa/GOAPlugin.hpp`, `geneva/GMarshallerPlugin.hpp`, `courtier/GConsumerPlugin.hpp`, the keyword `PLUGIN` of `GENEVA_DECLARE_INDIVIDUAL()`, the glue sources `*Plugin.cpp` | "module": `individual_module_path`, `GIndividualModule.hpp`, `GOAModule.hpp`, `GMarshallerModule.hpp`, `GConsumerModule.hpp`, `MODULE`, `*Module.cpp` |
   | the long options in camelCase or with hyphens: `--showAll`, `--update-configs`, `--ignore-unknown-keys`, `--waitForClients`, `--clientWaitLimit`, `--recordDir`, `--nWorkerThreads`, `--optimizationAlgorithms`, the consumers' `--beast_serializationMode`, `--beast_listenAddress`, `--beast_nListenerThreads`, `--beast_prefetchDepth`, ... (`mqtt_`, `mpi_` alike; they are keys of the files as well), and the options of the examples, benchmarks and test programs | snake_case: `--show_all`, `--update_configs`, `--ignore_unknown_keys`, `--wait_for_clients`, `--client_wait_limit`, `--record_dir`, `--n_threads`, `--optimization_algorithms`, `--serialization_mode`, `--websocket_listen_address`, `--prefetch_depth`, ...; an option that is a key has the key's name; the short forms `-a -c -i -m -f -h` stay |
-  | the keys `useDiagonalCMA`, `paretoMode`, `initialSigma` of sep-CMA-ES | `use_diagonal_cma`, `pareto_mode`, `initial_sigma` |
+  | the keys `useDiagonalCMA`, `initialSigma` of sep-CMA-ES | `use_diagonal_cma`, `initial_sigma` |
   | key `n_adaption_threads`, member `n_threads` | `n_adaption_threads` (key and member) |
   | keys `touched_termination/termination_file`, `touched_termination/touched_termination_active` | `termination_file` (null: none; set, it acts), no switch |
   | key `individual_update_stall_counter_threshold` | `stall_counter_threshold` (as the member) |
@@ -2597,7 +2653,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `GMetaOptimizerIndividual.json` (and `setIterationThreshold()` / `getIterationThreshold()`) is
   removed: the length of a sub-run is the sub-EA's `max_iterations` alone. The solver calls of a sub-run
   are those it made (behaviour change): the number was computed with one iteration too many, which made
-  configurations with many children look dearer than they are.
+  configurations with many children look dearer than they are. The target `MIN_SOLVER_CALLS` is the number of
+  solver calls per success (behaviour change): the calls of all sub-runs divided by the number of those that
+  reached `fitness_target`, and the worst value if none did. It was the mean of the calls, which made a
+  configuration that fails early the best. `MC_MIN_SOLVER_BEST_FITNESS` takes both means over the sub-runs
+  that did not end early. The best fitness of a sub-individual that is maximized enters negated: the search
+  went for the worst one.
 - **The meta-optimizer's process mode**: `GMetaOptimizerProgramIndividual` (object library of the
   same name; example meta-optimizer with `--tune_program`) runs a finished program per
   sub-optimization with configuration files generated from a tuning description, and reads the

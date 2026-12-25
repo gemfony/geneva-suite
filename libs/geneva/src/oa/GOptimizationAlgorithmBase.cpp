@@ -65,6 +65,7 @@
 #include <filesystem>
 #include <format>
 #include <iostream>
+#include <iterator>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -74,6 +75,7 @@
 #include <string>
 #include <system_error>
 #include <tuple>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -559,6 +561,39 @@ void GOptimizationAlgorithmBase::requireIndividuals_() const {
 
 /******************************************************************************/
 /**
+ * @brief Leaves out the given individuals that repeat one before them (see the header).
+ *
+ * @param n_kept The first ones stay in any case
+ */
+void GOptimizationAlgorithmBase::leaveOutRepeatedGiven_(std::size_t n_kept) {
+    if(n_given_ <= n_kept) {
+        return;
+    }
+    auto const values_of = [](Genome::GGenome const &ind) {
+        auto const of = [&ind]<typename T>(std::type_identity<T>) {
+            return ind.countParameters<T>() > 0 ? ind.parameterValues<T>() : std::vector<T>{};
+        };
+        return std::tuple{
+            of(std::type_identity<double>{}),
+            of(std::type_identity<float>{}),
+            of(std::type_identity<std::int32_t>{}),
+            of(std::type_identity<bool>{})
+        };
+    };
+    std::set<decltype(values_of(*population_.front()))> seen;
+    std::vector<std::unique_ptr<Genome::GGenome>> kept;
+    std::vector<std::unique_ptr<Genome::GGenome>> repeated;
+    for(auto &ind : population_) { // a new run holds nothing else yet
+        bool const is_new = seen.insert(values_of(*ind)).second;
+        (is_new or kept.size() < n_kept ? kept : repeated).push_back(std::move(ind));
+    }
+    n_given_ = kept.size();
+    std::ranges::move(repeated, std::back_inserter(kept));
+    population_ = std::move(kept);
+}
+
+/******************************************************************************/
+/**
  * @brief Brings the population to @p n_slots individuals: cuts slots from the end, or appends clones
  * of the first individual, due for evaluation, and with SlotFill::RANDOM randomly initialised. The
  * slots that stay are not touched.
@@ -668,6 +703,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
         acceptHandOver_();
         addCleanStoredBests(best_global_individuals_pq_);
     }
+    n_given_ = resumed_from_checkpoint_ ? 0 : population_.size();
 
     // An individual that arrives evaluated (a seed, a population handed over, a checkpoint) keeps
     // its result and is not evaluated again, so its result must be complete
@@ -707,6 +743,8 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
     // the required functionality.)
     setIndividualPersonalities();
     markIndividualPositions();
+
+    this->warnOfIgnoredCriteria_();
 
     // Emit the info header, unless we do not want any info (parameter 0).
     // Note that this call needs to come after the initialization, so we have the
@@ -930,6 +968,23 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
     handOver_();
 
     return *this;
+}
+
+/******************************************************************************/
+/**
+ * @brief Says at the start of a run that the algorithm uses the first of several criteria alone, so that the
+ * run is not mistaken for a multi-objective one.
+ */
+void GOptimizationAlgorithmBase::warnOfIgnoredCriteria_() const {
+    if(population_.at(0)->hasMultipleFitnessCriteria() && not this->usesEveryCriterion_()) {
+        GEM_LOGGER << "The individuals have " << population_.at(0)->numberOfResults()
+                   << " fitness criteria, but the algorithm " << this->algorithmMnemonic()
+                   << " optimizes the first one only and ignores the others." << '\n'
+                   << "For a front of trade-offs take the algorithm ea with one of the PARETO "
+                      "sorting modes."
+                   << '\n'
+                   << GEM_WARNING;
+    }
 }
 
 /******************************************************************************/

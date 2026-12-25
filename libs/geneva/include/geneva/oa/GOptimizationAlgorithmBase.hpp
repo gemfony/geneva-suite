@@ -148,8 +148,9 @@ struct GOptimizationAlgorithmSettings {
     std::uint32_t max_stall_iterations = 20;
     /**
      * The maximum number of evaluations of the run (0: no limit). It ends before an iteration that
-     * would exceed it, never within one. min_iterations and min_duration come first: until both are
-     * reached the run goes on, beyond this limit if need be
+     * would exceed it, never within one; a repeated evaluation of an item (max_failed_retries) is
+     * not counted. min_iterations and min_duration come first: until both are reached the run goes
+     * on, beyond this limit if need be
      */
     std::uint64_t max_evaluations = 0;
     /// A file which, when modified after the start of the run, ends it (not set: none)
@@ -239,6 +240,7 @@ struct GOptimizationAlgorithmSettings {
                 &S::max_evaluations,
                 "0: none. The maximum number of evaluations of the run. It ends\n"
                 "after the last iteration that keeps within it; an iteration is never cut.\n"
+                "A repeated evaluation of an item (max_failed_retries) is not counted.\n"
                 "min_iterations and min_duration come first: until both are reached the\n"
                 "run goes on, beyond this limit if need be"
             ),
@@ -260,7 +262,9 @@ struct GOptimizationAlgorithmSettings {
                 "0: no limit. How many \"best\" individuals are recorded in each iteration.\n"
                 "Without a limit the global archive keeps every distinct individual\n"
                 "offered to it, in the Pareto modes of the evolutionary algorithm the\n"
-                "non-dominated individuals of the whole run."
+                "non-dominated individuals of the whole run. With a limit it keeps the\n"
+                "best ones, in the Pareto modes the best of each criterion (with fewer\n"
+                "places than criteria those of the first) and an even spread between them."
             ),
             settingGroup(
                 "checkpoint",
@@ -351,6 +355,16 @@ protected:
      * runs the most derived struct's check(). A derived struct's check() calls this one first.
      */
     void check() const;
+};
+
+/******************************************************************************/
+/**
+ * @brief How many start individuals a new run of an algorithm uses, and the setting that says so
+ * (GOptimizationAlgorithmBase::startIndividualsUsed())
+ */
+struct GStartIndividualsUsed {
+    std::size_t n = 0;   ///< The number; of more, the first ones are used
+    std::string setting; ///< The key of the setting that changes it (empty: none does)
 };
 
 /******************************************************************************/
@@ -537,7 +551,14 @@ public:
     // the standard unit tests) can load one GOptimizationAlgorithmBase from another.
     using Gem::Common::GCommonInterfaceT<GOptimizationAlgorithmBase>::load;
 
-    /** @brief optimize() of the interface: a run that starts counting at iteration 0 */
+    /**
+     * @brief optimize() of the interface: a run that starts counting at iteration 0. A second call on the
+     * same object is a new run from the individuals the first one left. Its iterations, evaluations,
+     * time, stall counter and bestGlobalFitness() start anew, but the archive of the best individuals
+     * carries over: getBestGlobalIndividual() may then be better than bestGlobalFitness(), which is the
+     * best value of the new run alone. resetToOptimizationStart() removes the individuals and the
+     * archive, so that a run with newly added individuals starts afresh.
+     */
     using Interface::GOptimizerIT<GOptimizationAlgorithmBase>::optimize;
     /**
      * @brief Runs the optimization, counting the iterations from an offset: a GOptimizer chain
@@ -752,6 +773,17 @@ public:
     [[nodiscard]] std::size_t configuredPopulationSize() const;
 
     /**
+     * @brief How many of the individuals it is given a new run starts from. An algorithm with a
+     * population evaluates as many as it holds, unchanged, in its first iteration (one that arrives
+     * evaluated keeps its result); an algorithm that searches from points takes one for each. The others are not
+     * used. GOptimizer warns about them; who gives individuals to an algorithm itself asks here.
+     * @return Their number under the current settings, and the setting that changes it
+     */
+    [[nodiscard]] GStartIndividualsUsed startIndividualsUsed() const {
+        return this->startIndividualsUsed_();
+    }
+
+    /**
      * @brief Retrieves the number of evaluations this run has requested so far.
      */
     [[nodiscard]] std::uint64_t nEvaluations() const;
@@ -862,6 +894,23 @@ protected:
      * ride along (they are left unchanged by such an algorithm).
      */
     std::size_t requireFloatingPointGenome_(const std::string &algorithm_name) const;
+
+    /**
+     * @brief The individuals a new run was given: they stand first in the population until the first
+     * iteration changes it, and are set before adjustPopulation_()
+     * @return Their number, 0 for a run resumed from a checkpoint
+     */
+    [[nodiscard]] std::size_t nGiven_() const noexcept {
+        return n_given_;
+    }
+    /**
+     * @brief Leaves out the given individuals that repeat the parameter values of one before them: they go
+     * behind the others and count as not given, so that the algorithm fills their slots as it fills free
+     * ones. A content creator may make the same individual every time; its evaluations would tell
+     * nothing new. For an algorithm that keeps every individual given; to be called in adjustPopulation_()
+     * @param n_kept The first ones stay in any case
+     */
+    void leaveOutRepeatedGiven_(std::size_t n_kept);
 
     /**
      * @brief Brings the population to @p n_slots individuals: cuts slots from the end, or appends
@@ -1300,6 +1349,7 @@ private:
      * it announced; the repair of failed slots draws on them (without a limit: the largest number)
      */
     std::uint64_t spare_evaluations_ = std::numeric_limits<std::uint64_t>::max();
+    std::size_t n_given_ = 0; ///< transient: the individuals a new run was given (nGiven_())
     /// transient: whether this run evaluated an individual itself (evaluatedAnything())
     bool evaluated_anything_ = false;
     /// transient: what a halt broke off in this run (haltedWithinIteration()); not set: nothing
@@ -1314,6 +1364,9 @@ private:
 
     /** @brief Notes whether a submission evaluated anything and whether a halt broke it off */
     void noteOutcome_(const Gem::Courtier::GBatchOutcome &outcome);
+
+    /** @brief Warns if the algorithm uses the first of several criteria alone (usesEveryCriterion_()) */
+    void warnOfIgnoredCriteria_() const;
 
     /** @brief The evaluations the limit leaves an iteration beside those it announced */
     [[nodiscard]] std::uint64_t spareEvaluations_(std::uint64_t announced) const;
@@ -1419,6 +1472,24 @@ private:
      */
     [[nodiscard]] virtual std::size_t configuredPopulationSize_() const {
         return default_population_size_;
+    }
+
+    /**
+     * @brief The start individuals a new run uses (startIndividualsUsed()); by default one, which an
+     * algorithm that takes more overrides
+     * @return Their number and the setting that changes it
+     */
+    [[nodiscard]] virtual GStartIndividualsUsed startIndividualsUsed_() const {
+        return {.n = 1};
+    }
+
+    /**
+     * @brief Whether the search of this algorithm uses every fitness criterion of its individuals. If not, a
+     * run with individuals of several criteria begins with a warning that only the first one counts
+     * @return false by default; an algorithm with a multi-objective selection overrides it
+     */
+    [[nodiscard]] virtual bool usesEveryCriterion_() const {
+        return false;
     }
 
     /** @brief The check() of the most derived settings struct (checkSettings()) */

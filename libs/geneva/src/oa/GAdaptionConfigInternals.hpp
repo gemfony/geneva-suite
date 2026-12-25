@@ -335,6 +335,46 @@ resolveAutomaticRates(GAdaptionConfig &cfg, std::optional<double> scaled_c = std
 
 /******************************************************************************/
 /**
+ * @brief Lowers the automatic min_sigma of every floating-point Gauss group to GLOBAL_MIN_SIGMA, for an
+ * algorithm whose one global sigma steers them (ONE_FIFTH / CSA); a given min_sigma stays
+ *
+ * @param cfg The configuration the algorithm adopted
+ */
+inline void lowerAutomaticMinSigma(GAdaptionConfig &cfg) {
+    const auto lower = []<typename T>(std::vector<GroupSpec<T>> &groups) {
+        for(GroupSpec<T> &g : groups) {
+            if(g.has_gauss and g.min_sigma_automatic) {
+                g.gauss.min_sigma = static_cast<adaption_fp_t<T>>(GLOBAL_MIN_SIGMA);
+            }
+        }
+    };
+    lower(GAdaptionConfigAccess::doubleGroups(cfg));
+    lower(GAdaptionConfigAccess::floatGroups(cfg));
+}
+
+/**
+ * @brief The lower limit of the global sigma: the largest min_sigma of the floating-point Gauss groups it
+ * steers, at least GLOBAL_MIN_SIGMA. With it no group lifts the global sigma, so that all use the same
+ *
+ * @param cfg The configuration, after lowerAutomaticMinSigma()
+ * @return The limit
+ */
+[[nodiscard]] inline double globalMinSigma(const GAdaptionConfig &cfg) {
+    double limit = GLOBAL_MIN_SIGMA;
+    const auto raise = [&limit]<typename T>(const std::vector<GroupSpec<T>> &groups) {
+        for(const GroupSpec<T> &g : groups) {
+            if(g.has_gauss and g.active) {
+                limit = std::max(limit, static_cast<double>(g.gauss.min_sigma));
+            }
+        }
+    };
+    raise(cfg.doubleGroups());
+    raise(cfg.floatGroups());
+    return limit;
+}
+
+/******************************************************************************/
+/**
  * @brief Suppresses the per-group log-normal σ self-adaption on every Gauss / bi-Gauss group, so
  * an external controller (ONE_FIFTH / CSA) owns σ alone. Implemented by setting sigma_sigma to 0
  * (a zero-rate log-normal step is the identity) — the group still applies its `N(0, σ)` value step

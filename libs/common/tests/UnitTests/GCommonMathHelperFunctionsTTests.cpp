@@ -1114,6 +1114,20 @@ TEST_CASE(
     CHECK(full.back() == std::numeric_limits<std::int32_t>::max());
 }
 
+TEST_CASE("evenlySpacedAt: one value of a grid too large to hold", "[common][math][evenlySpaced]") {
+    using Gem::Common::evenlySpacedAt;
+    // Every integer of the type, each at its place
+    constexpr std::int32_t MIN = std::numeric_limits<std::int32_t>::min();
+    constexpr std::int32_t MAX = std::numeric_limits<std::int32_t>::max();
+    constexpr std::size_t N = std::size_t{1} << 32U;
+    CHECK(evenlySpacedAt(N, MIN, MAX, 0) == MIN);
+    CHECK(evenlySpacedAt(N, MIN, MAX, 1) == MIN + 1);
+    CHECK(evenlySpacedAt(N, MIN, MAX, N / 2) == 0);
+    CHECK(evenlySpacedAt(N, MIN, MAX, N - 1) == MAX);
+    CHECK_THROWS_AS(evenlySpacedAt(3, 0., 1., 3), Gem::Common::GException);
+    CHECK_THROWS_AS(evenlySpacedAt(1, 0., 1., 0), Gem::Common::GException);
+}
+
 TEST_CASE("evenlySpaced: fewer than two values are refused", "[common][math][evenlySpaced]") {
     CHECK_THROWS_AS(Gem::Common::evenlySpaced<double>(1, 0., 1.), Gem::Common::GException);
     CHECK_THROWS_AS(Gem::Common::evenlySpaced<double>(0, 0., 1.), Gem::Common::GException);

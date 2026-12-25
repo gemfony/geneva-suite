@@ -277,23 +277,6 @@ void GSwarmAlgorithm::init() {
 
     // Make sure the n_neighborhood_members_cnt_ vector has the correct size
     n_neighborhood_members_cnt_.resize(settings_.n_neighborhoods, settings_.n_neighborhood_members);
-
-    // This swarm is a SINGLE-objective optimizer: personal-, neighborhood- and global-best are all
-    // compared on transformedFitness(0) (the master criterion). Multi-objective PSO (Pareto archive /
-    // dominance) is not implemented. If the individuals expose more than one fitness criterion, only the
-    // first is optimized and the others are silently ignored -- warn once so this is not mistaken for a
-    // multi-objective run.
-    if(population().at(0)->hasMultipleFitnessCriteria()) {
-        GEM_LOGGER << "The individuals expose more than one fitness criterion, but the swarm"
-                   << '\n'
-                   << "algorithm is single-objective: it optimizes only the first criterion" << '\n'
-                   << "(transformedFitness(0)) and ignores the rest. Multi-objective PSO is not"
-                   << '\n'
-                   << "implemented. Use an evolutionary algorithm in a PARETO sorting mode for true"
-                   << '\n'
-                   << "multi-objective optimization." << '\n'
-                   << GEM_WARNING;
-    }
 }
 
 /******************************************************************************/

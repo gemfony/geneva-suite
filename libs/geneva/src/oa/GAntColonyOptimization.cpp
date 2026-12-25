@@ -118,6 +118,7 @@ void GAntColonyOptimization::adjustPopulation_() {
         );
     }
 
+    this->leaveOutRepeatedGiven_(1);
     this->resizePopulation_(settings_.archive_size, SlotFill::CLONE);
 }
 
@@ -156,8 +157,8 @@ void GAntColonyOptimization::init() {
 
 /******************************************************************************/
 /**
- * Builds the run state of a new run: seeds the initial archive into the first k population slots (member
- * 0 keeps the registered start individual; the rest are randomized uniformly inside the box).
+ * Builds the run state of a new run: seeds the initial archive into the first k population slots (the
+ * first ones keep the individuals the run was given; the rest are randomized uniformly inside the box).
  */
 void GAntColonyOptimization::initRunState_() {
     GOptimizationAlgorithmT<GAntColonyOptimization>::initRunState_();
@@ -166,8 +167,8 @@ void GAntColonyOptimization::initRunState_() {
 
 /******************************************************************************/
 /**
- * Seeds the k initial candidates into the first k population slots: slot 0 keeps the registered start
- * individual unchanged, the remaining k-1 are randomized uniformly within the parameter bounds. The
+ * Seeds the k initial candidates into the first k population slots: the first ones keep the individuals
+ * the run was given unchanged, the others are randomized uniformly within the parameter bounds. The
  * archive itself starts EMPTY and is sized to k here; it is filled from those slots once the first
  * cycleLogic_() iteration has evaluated them (an unevaluated seed has no fitness to be ranked by).
  */
@@ -175,9 +176,9 @@ void GAntColonyOptimization::seedInitialArchive() {
     archive_.clear();
     archive_.setMaxSize(settings_.archive_size);
 
-    // Members 1..k-1: random restarts within the bounds (reuses the genome's randomInit channel).
-    // Member 0 is the (user-supplied) start individual and stays untouched.
-    for(std::size_t l = 1; l < settings_.archive_size; ++l) {
+    // The first members are the individuals given and stay untouched; the others are drawn within the
+    // bounds (reuses the genome's randomInit channel).
+    for(std::size_t l = this->nGiven_(); l < settings_.archive_size; ++l) {
         population().at(l)->randomInit(ActivityMode::ADAPTED);
     }
 }
@@ -319,6 +320,25 @@ void GAntColonyOptimization::updateArchive() {
  */
 void GAntColonyOptimization::evaluatePopulation_() {
     outcome_ = this->workOnPopulation(0, this->getNProcessableItems_());
+}
+
+/******************************************************************************/
+/**
+ * The bests of an iteration are those it evaluated, as cycleLogic_() reports them: the seeds in the first
+ * one, afterwards the ants, which stand in the first slots. The slots behind the ants still hold seeds of
+ * the first iteration.
+ *
+ * @param best_individuals The archive of the iteration
+ */
+void GAntColonyOptimization::updateIterationBestsPQ_(
+    Genome::GGenomeFixedSizePriorityQueue &best_individuals
+) {
+    auto const n_evaluated = static_cast<std::ptrdiff_t>(outcome_.slots.size());
+    best_individuals.addClone(
+        population().begin(),
+        population().begin() + n_evaluated,
+        /* replace = */ true
+    );
 }
 
 /******************************************************************************/

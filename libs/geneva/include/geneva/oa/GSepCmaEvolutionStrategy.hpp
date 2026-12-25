@@ -57,11 +57,10 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * and parents, the covariance adaptation, the selection and the initial step size.
  */
 struct GSepCmaEvolutionStrategySettings : GOptimizationAlgorithmSettings {
-    /// The number of offspring per generation (0: the textbook default 4 + floor(3 ln n))
+    /// The number of offspring per generation, at least 4 (0: the textbook default 4 + floor(3 ln n))
     std::size_t lambda = 0;
-    std::size_t mu = 0;           ///< The number of selected parents (0: lambda/2)
+    std::size_t mu = 0;           ///< The number of selected parents, at most lambda (0: lambda/2)
     bool use_diagonal_cma = true; ///< Whether to run the diagonal covariance update
-    bool pareto_mode = false;     ///< Whether to use NSGA-II-style multi-objective selection
     double initial_sigma = 0.3;   ///< The initial global step size, a fraction of the range (> 0)
 
     /**
@@ -84,20 +83,18 @@ struct GSepCmaEvolutionStrategySettings : GOptimizationAlgorithmSettings {
                     "lambda",
                     &S::lambda,
                     "0: the textbook default 4 + floor(3*ln(n)). The number of offspring\n"
-                    "sampled per generation (lambda)"
+                    "sampled per generation (lambda), at least 4"
                 ),
-                setting("mu", &S::mu, "0: lambda/2. The number of selected parents (mu)"),
+                setting(
+                    "mu",
+                    &S::mu,
+                    "0: lambda/2. The number of selected parents (mu), at most lambda"
+                ),
                 setting(
                     "use_diagonal_cma",
                     &S::use_diagonal_cma,
                     "Whether to run the separable (diagonal) covariance adaptation.\n"
                     "If false, the algorithm is a pure CSA-ES (step-size control only)."
-                ),
-                setting(
-                    "pareto_mode",
-                    &S::pareto_mode,
-                    "Whether to use NSGA-II-style multi-objective selection (non-dominated\n"
-                    "sort + crowding distance) as the recombination ranking key."
                 ),
                 setting(
                     "initial_sigma",
@@ -168,6 +165,14 @@ struct GSepCmaEvolutionStrategySettings : GOptimizationAlgorithmSettings {
  * \f$\langle\mathbf{y}\rangle_{w}=\sum_{i=1}^{\mu}w_{i}\mathbf{y}_{i}\f$, the mean moves as
  * \f$ \mathbf{m}\leftarrow\mathbf{m}+\sigma\,\langle\mathbf{y}\rangle_{w} \f$.
  *
+ * @par The start individual
+ * The start individual is the first mean. The first iteration of a run evaluates it beside the
+ * \f$\lambda\f$ offspring, in the same submission; one that arrives evaluated keeps its result. It counts
+ * for the archives of the best individuals, the best fitness, the stall counter and the quality
+ * threshold, but takes no part in the ranking and the update, so that the search is the published one.
+ * The population has \f$\lambda+1\f$ members in that iteration. If its evaluation fails, the run goes on
+ * with the offspring.
+ *
  * @par Step-size control (CSA)
  * \f[
  *   \mathbf{p}_{\sigma}\leftarrow(1-c_{\sigma})\,\mathbf{p}_{\sigma}
@@ -211,8 +216,8 @@ struct GSepCmaEvolutionStrategySettings : GOptimizationAlgorithmSettings {
  * multiplied by the separable factor \f$\tfrac{n+2}{3}\f$ (Ros & Hansen 2008), which lets the diagonal
  * model adapt fast enough to be worthwhile at large \f$n\f$.
  *
- * A multi-objective mode replaces the scalar ranking with an NSGA-II fast-non-dominated-sort + crowding
- * distance key (Deb et al. 2002), used as the selection order for recombination.
+ * With several fitness criteria the first one alone is used (a warning says so); for a front of trade-offs
+ * take GEvolutionaryAlgorithm in one of its Pareto modes.
  *
  * @note Clean-room implementation: derived solely from the cited publications (the equations above), not
  * adapted from any existing CMA-ES codebase — keeping it free of copyleft entanglement with Geneva's
@@ -226,8 +231,6 @@ struct GSepCmaEvolutionStrategySettings : GOptimizationAlgorithmSettings {
  *   except c_c, which is that of Ros & Hansen 2008).
  * - R. Ros, N. Hansen, "A Simple Modification in CMA-ES Achieving Linear Time and Space Complexity",
  *   Parallel Problem Solving from Nature (PPSN X), LNCS 5199:296-305, 2008.
- * - K. Deb, A. Pratap, S. Agarwal, T. Meyarivan, "A Fast and Elitist Multiobjective Genetic Algorithm:
- *   NSGA-II", IEEE Trans. Evolutionary Computation 6(2):182-197, 2002.
  * - D. Brockhoff, A. Auger, N. Hansen, D. V. Arnold, T. Hohm, "Mirrored Sampling and Sequential
  *   Selection for Evolution Strategies", Parallel Problem Solving from Nature (PPSN XI), LNCS
  *   6238:11-21, 2010.
@@ -325,16 +328,14 @@ private:
 
     /** @brief The actual business logic performed during each iteration */
     Fitness cycleLogic_() override;
-    /** @brief Submits offspring to the one process consumer and waits for processed items */
+    /** @brief Submits the population to the one process consumer and waits for processed items */
     void evaluatePopulation_() override;
 
     /**
-     * @brief The evaluations of the next iteration: the lambda offspring, each iteration (exact)
-     * @return The population size
+     * @brief The evaluations of the next iteration (exact)
+     * @return The lambda offspring, and in the first iteration of a run the start, if it is due
      */
-    [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override {
-        return static_cast<std::uint64_t>(this->size());
-    }
+    [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override;
 
     /** @brief Sizes the population to lambda offspring (and derives n / constants) and does error checks */
     void adjustPopulation_() override;
@@ -349,15 +350,10 @@ private:
     /** @brief Samples lambda offspring from the current distribution into the population */
     void sampleOffspring();
     /**
-     * @brief Returns the indices of the population sorted best-first for selection, the slots
+     * @brief Returns the indices of the lambda offspring sorted best-first for selection, the slots
      * whose evaluation failed (they hold copies, see repairSlots_()) last
      */
     std::vector<std::size_t> rankPopulation() const;
-    /**
-     * @brief Computes the NSGA-II crowding/non-dominated ranking order (best-first) via the shared
-     * OptimizationAlgorithms::nonDominatedRank helper
-     */
-    std::vector<std::size_t> rankPopulationPareto() const;
     /** @brief Performs the mean / sigma / C / path updates from the ranked offspring */
     void updateDistribution(const std::vector<std::size_t> &ranked);
 

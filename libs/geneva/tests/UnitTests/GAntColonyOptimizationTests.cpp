@@ -102,3 +102,23 @@ TEST_CASE("Ant Colony Optimization constructs ten ants per iteration by default"
 }
 
 /******************************************************************************/
+
+/******************************************************************************/
+
+TEST_CASE("ACO: the best of an iteration is an ant of it", "[oa][aco]") {
+    // One ant against an archive of eight: the seeds of the first iteration stay in the population and
+    // are mostly better than the ant. Guards against a seed that is reported as the best of a later one.
+    for(std::size_t run = 0; run < 20; ++run) {
+        Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimization aco;
+        aco.settings().archive_size = 8;
+        aco.settings().n_ants = 1;
+        aco.settings().max_iterations = 3;
+        aco.settings().report_interval = 0;
+        aco.push_back(std::make_unique<Gem::Geneva::Tests::GFlatSphereT<2>>());
+        aco.optimize();
+        CHECK(
+            aco.getBestIterationIndividual<Gem::Geneva::Tests::GFlatSphereT<2>>()->rawFitness(0) ==
+            aco.bestIterationFitness().raw
+        );
+    }
+}

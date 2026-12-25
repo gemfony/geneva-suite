@@ -455,15 +455,22 @@ GProgressPlotMonitor &GProgressPlotMonitor::operator=(const GProgressPlotMonitor
 
 /******************************************************************************/
 /**
- * @brief Sets the specifications of the variables to be profiled; boolean and integer variables
- * in it are ignored
+ * @brief Sets the specifications of the variables to be profiled. Only parameters of type double can be
+ * profiled; a specification that names another type, or a simple scan, is refused as a whole.
  *
- * @param par_str A non-empty parameter-property specification of the floating-point variables to
- * profile
+ * @param par_str A non-empty parameter-property specification of the double parameters to profile
  */
 void GProgressPlotMonitor::setProfileSpec(std::string const &par_str) {
     Gem::Common::checkThat(not par_str.empty(), "The profile specification is empty");
     const Genome::ScanSpecs specs = Genome::parseScanSpecs(par_str);
+    Gem::Common::checkThat(
+        specs.of<float>().empty() and specs.of<std::int32_t>().empty() and
+            specs.of<bool>().empty() and not specs.simple_scan_items,
+        "The profile specification \"",
+        par_str,
+        "\" names something else than parameters of type double (d(...)); only these can be "
+        "profiled"
+    );
     fp_prof_var_vec_ = specs.of<double>();
 }
 

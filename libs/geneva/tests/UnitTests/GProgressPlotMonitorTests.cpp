@@ -235,6 +235,25 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE(
+    "GProgressPlotMonitor refuses to profile what is no double parameter",
+    "[monitor][plot]"
+) {
+    // Guards against a specification of another type that is dropped without a word
+    using Catch::Matchers::ContainsSubstring;
+    Gem::Geneva::GProgressPlotMonitor monitor;
+    monitor.setProfileSpec("d(0, -1, 1)");
+    for(std::string const spec :
+        {"f(0, -1, 1)", "i(0, 0, 5)", "b(0)", "d(1, -1, 1), f(0, -1, 1)"}) {
+        CAPTURE(spec);
+        CHECK_THROWS_WITH(monitor.setProfileSpec(spec), ContainsSubstring("double"));
+        CHECK(monitor.nProfileVars() == 1); // the specification before is kept
+    }
+    CHECK_THROWS_WITH(monitor.setProfileSpec("s(10)"), ContainsSubstring("double"));
+}
+
+/******************************************************************************/
+
+TEST_CASE(
     "GProgressPlotMonitor with no profiled variable records the fitness without a plot",
     "[monitor][plot][oa]"
 ) {

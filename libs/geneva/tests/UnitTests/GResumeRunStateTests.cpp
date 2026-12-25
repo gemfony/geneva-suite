@@ -54,6 +54,7 @@
 #include <boost/json.hpp>
 
 #include "GAdaptionFiles.hpp"
+#include "GArchiveNumbers.hpp"
 #include "GPositionInjector.hpp"
 #include "common/GCommonEnums.hpp"
 #include "common/GScopeExitT.hpp"
@@ -75,6 +76,8 @@
 namespace Fs = std::filesystem;
 namespace Individuals = Gem::Geneva::Individuals;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
+using Gem::Geneva::Tests::collectNumbers;
+using Gem::Geneva::Tests::findMember;
 
 namespace {
 
@@ -116,28 +119,6 @@ oa_type setupOf(GSetupProbeT<oa_type> &probe, std::uint32_t offset) {
     return probe.after_setup.value();
 }
 
-/** @brief The first member named key in a JSON document (depth first), or nullptr */
-boost::json::value const *findMember(boost::json::value const &doc, std::string const &key) {
-    if(doc.is_object()) {
-        for(auto const &[name, value] : doc.as_object()) {
-            if(name == key) {
-                return &value;
-            }
-            if(auto const *found = findMember(value, key)) {
-                return found;
-            }
-        }
-    }
-    else if(doc.is_array()) {
-        for(auto const &value : doc.as_array()) {
-            if(auto const *found = findMember(value, key)) {
-                return found;
-            }
-        }
-    }
-    return nullptr;
-}
-
 /**
  * @brief A member of an algorithm as the checkpoint codec (JSON) writes it.
  * @param alg The algorithm
@@ -150,26 +131,6 @@ std::string member(oa_type const &alg, std::string const &key) {
     auto const *found = findMember(doc, key);
     REQUIRE(found != nullptr);
     return boost::json::serialize(*found);
-}
-
-/** @brief Appends every number of a JSON value (the codec writes a double as a string) */
-void collectNumbers(boost::json::value const &v, std::vector<double> &numbers) {
-    if(v.is_array()) {
-        for(auto const &e : v.as_array()) {
-            collectNumbers(e, numbers);
-        }
-    }
-    else if(v.is_object()) {
-        for(auto const &member : v.as_object()) {
-            collectNumbers(member.value(), numbers);
-        }
-    }
-    else if(v.is_string()) {
-        numbers.push_back(std::stod(std::string(v.as_string())));
-    }
-    else if(v.is_number()) {
-        numbers.push_back(v.to_number<double>());
-    }
 }
 
 /**
@@ -782,6 +743,52 @@ TEST_CASE("A resumed random parameter scan goes on with its count", "[oa][resume
 
     // A new run counts from zero
     CHECK(newSetupOf(run).nScansPerformed() == 0);
+}
+
+/******************************************************************************/
+
+TEST_CASE("A parameter scan that has ended does not run again when it is resumed", "[oa][resume]") {
+    // The mark of the end belongs to the run state. A scan that a limit ended goes on with its next point.
+    for(std::string const options : {"d(0,-1,1,4),d(1,-1,1,5)", "s(20)"}) {
+        for(std::size_t const batch : {5, 10}) { // 20 points: in four iterations, or in two
+            CAPTURE(options, batch);
+            OA::GParameterScan run;
+            run.settings().parameter_options = options;
+            run.settings().scan_mode = OA::ScanMode::GRID;
+            run.settings().population_size = batch;
+            auto const cp = runToCheckpoint(run);
+            REQUIRE(run.nEvaluations() == 20);
+
+            OA::GParameterScan resumed;
+            resumed.loadCheckpoint(cp);
+            resumed.settings().checkpoint_interval = 0;
+            resumed.settings().report_interval = 0;
+            resumed.settings().max_iterations = 100;
+            resumed.optimize(resumed.iteration() + 1);
+            CHECK(resumed.nEvaluations() == 20);
+            CHECK(resumed.iteration() == run.iteration());
+
+            // A new run of the same object scans again
+            resumed.optimize();
+            CHECK(resumed.nEvaluations() == 20);
+        }
+
+        CAPTURE(options);
+        OA::GParameterScan cut;
+        cut.settings().parameter_options = options;
+        cut.settings().scan_mode = OA::ScanMode::GRID;
+        cut.settings().population_size = 3; // 12 of the 20 points in the four iterations allowed
+        auto const cp = runToCheckpoint(cut);
+        REQUIRE(cut.nEvaluations() == 12);
+        OA::GParameterScan resumed;
+        resumed.loadCheckpoint(cp);
+        Fs::remove_all(cp.parent_path());
+        resumed.settings().checkpoint_interval = 0;
+        resumed.settings().report_interval = 0;
+        resumed.settings().max_iterations = 100;
+        resumed.optimize(resumed.iteration() + 1);
+        CHECK(resumed.nEvaluations() == 20);
+    }
 }
 
 /******************************************************************************/

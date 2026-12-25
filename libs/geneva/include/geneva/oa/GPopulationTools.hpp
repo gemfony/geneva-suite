@@ -144,7 +144,8 @@ inline std::vector<std::size_t> handOverRank(const std::vector<const Genome::GGe
         }
     }
 
-    // The best in the main criterion first
+    // The best in the main criterion first of all; each front ends its removals with the best of each
+    // criterion, that of the first one last
     auto const best = std::ranges::min_element(order, GBestFirst{}, member);
     std::ranges::rotate(order.begin(), best, best + 1);
     return order;

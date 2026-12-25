@@ -35,8 +35,12 @@
 
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -44,19 +48,25 @@
 #include <limits>
 #include <memory>
 #include <random>
+#include <string>
 #include <string_view>
 #include <type_traits>
 #include <vector>
+
+#include <boost/json.hpp>
 
 #include "common/testing/GTestSupport.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
 
+#include "GArchiveNumbers.hpp"
+#include "GOptimizationAlgorithmBaseTestAccess.hpp"
 #include "GSphereTestIndividual.hpp"
 
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 using Gem::Geneva::Tests::GFlatSphereT;
+using Gem::Tests::populationOf;
 
 namespace {
 /// The iterations of a run of evaluationsOfFourIterations()
@@ -116,13 +126,178 @@ TEST_CASE(
     "[geneva][sepcma]"
 ) {
     // Every iteration samples lambda offspring anew. lambda 0 derives the textbook default
-    // 4 + floor(3 ln n), 8 for n = 5; a lambda below 4 is raised to 4. mu 0 takes lambda / 2, and a
-    // mu above lambda is lowered to lambda -- a run with either must work. A red means that the
-    // population size of a run is not the one the settings describe.
-    CHECK(evaluationsOfFourIterations(6, 3) == std::uint64_t{ITERATIONS} * 6);
-    CHECK(evaluationsOfFourIterations(0, 0) == std::uint64_t{ITERATIONS} * 8);
-    CHECK(evaluationsOfFourIterations(2, 1) == std::uint64_t{ITERATIONS} * 4);
-    CHECK(evaluationsOfFourIterations(10, 30) == std::uint64_t{ITERATIONS} * 10);
+    // 4 + floor(3 ln n), 8 for n = 5; mu 0 takes lambda / 2. A red means that the population size of a
+    // run is not the one the settings describe. The first iteration evaluates the start beside them.
+    CHECK(evaluationsOfFourIterations(6, 3) == (std::uint64_t{ITERATIONS} * 6) + 1);
+    CHECK(evaluationsOfFourIterations(0, 0) == (std::uint64_t{ITERATIONS} * 8) + 1);
+    CHECK(evaluationsOfFourIterations(4, 4) == (std::uint64_t{ITERATIONS} * 4) + 1);
+}
+
+namespace {
+/** The sphere over two doubles in [-5, 5), started at its minimum; counts, and fails where it is told */
+class GSphereFromMinimum : public Gem::Geneva::Genome::GGenomeT<GSphereFromMinimum> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "SepCmaSphereFromMinimum";
+    /// Which evaluations fail
+    enum class Fails : std::uint8_t {
+        NONE,
+        START,
+        OTHERS
+    };
+    static inline std::atomic<Fails> fails{Fails::NONE};
+    static inline std::atomic<int> n_at_start{0}; ///< The evaluations of the start
+
+    GSphereFromMinimum() {
+        Gem::Geneva::Genome::GGenomeBuilder b;
+        b.add<double>(2, Gem::Geneva::Genome::Bounds{-5., 5.}).init(0.);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        auto const x = this->parameterValues<double>();
+        bool const at_start = x[0] == 0. and x[1] == 0.;
+        n_at_start += at_start ? 1 : 0;
+        if(fails == (at_start ? Fails::START : Fails::OTHERS)) {
+            return {std::numeric_limits<double>::quiet_NaN()};
+        }
+        return {(x[0] * x[0]) + (x[1] * x[1])};
+    }
+};
+
+/** @brief A sep-CMA-ES of six offspring that starts at the minimum @param iterations Its iterations */
+std::unique_ptr<OA::GSepCmaEvolutionStrategy> fromMinimum(std::uint32_t iterations) {
+    GSphereFromMinimum::fails = GSphereFromMinimum::Fails::NONE;
+    GSphereFromMinimum::n_at_start = 0;
+    auto cma = std::make_unique<OA::GSepCmaEvolutionStrategy>();
+    cma->settings().lambda = 6;
+    cma->settings().max_iterations = iterations;
+    cma->settings().max_stall_iterations = 0;
+    cma->settings().report_interval = 0;
+    cma->push_back(std::make_unique<GSphereFromMinimum>());
+    return cma;
+}
+} // namespace
+
+TEST_CASE(
+    "GSepCmaEvolutionStrategy: a run evaluates its start and knows its value",
+    "[sepcma][oa]"
+) {
+    using Catch::Matchers::ContainsSubstring;
+    using Fails = GSphereFromMinimum::Fails;
+
+    SECTION("a start that is due is evaluated once and is among the bests") {
+        for(std::uint32_t const iterations : {1U, 5U}) {
+            CAPTURE(iterations);
+            auto const cma = fromMinimum(iterations);
+            cma->optimize();
+            CHECK(GSphereFromMinimum::n_at_start == 1);
+            CHECK(cma->nEvaluations() == (std::uint64_t{iterations} * 6) + 1);
+            CHECK(cma->bestGlobalFitness().raw == 0.);
+            CHECK(cma->getBestGlobalIndividual<GSphereFromMinimum>()->rawFitness(0) == 0.);
+            CHECK(cma->stallCounter() == iterations - 1); // nothing is better than the start
+            // It counts for the first iteration only; the later ones hold the offspring alone
+            CHECK((cma->bestIterationFitness().raw == 0.) == (iterations == 1));
+            CHECK(cma->size() == (iterations == 1 ? 7 : 6));
+        }
+    }
+    SECTION("a start that arrives evaluated is not evaluated again, and its value counts") {
+        auto const cma = fromMinimum(50);
+        populationOf(*cma).at(0)->process();
+        cma->settings().quality_threshold = 0.;
+        cma->optimize();
+        CHECK(GSphereFromMinimum::n_at_start == 1);
+        CHECK(cma->iteration() == 1); // the threshold was reached before the run
+        CHECK(cma->nEvaluations() == 6);
+    }
+    SECTION("the start is part of the limit on evaluations") {
+        auto const cma = fromMinimum(50);
+        cma->settings().max_evaluations = 13;
+        cma->optimize();
+        CHECK(cma->nEvaluations() == 13);
+        CHECK(cma->iteration() == 2);
+
+        auto const too_few = fromMinimum(50);
+        too_few->settings().max_evaluations = 6;
+        CHECK_THROWS_WITH(too_few->optimize(), ContainsSubstring("leaves no room"));
+    }
+    SECTION("a start whose evaluation fails does not end the run") {
+        auto const cma = fromMinimum(5);
+        GSphereFromMinimum::fails = Fails::START;
+        cma->optimize();
+        CHECK_FALSE(cma->earlyEnd().has_value());
+        CHECK(cma->iteration() == 5);
+        CHECK(cma->bestGlobalFitness().raw > 0.);
+    }
+    SECTION("a run whose offspring all fail hands its start on") {
+        auto const cma = fromMinimum(5);
+        GSphereFromMinimum::fails = Fails::OTHERS;
+        cma->optimize();
+        CHECK(cma->earlyEnd().has_value()); // the second iteration has no value at all
+        CHECK(cma->iteration() == 1);
+        CHECK(cma->getBestGlobalIndividual<GSphereFromMinimum>()->rawFitness(0) == 0.);
+    }
+    SECTION("the start does not take part in the update") {
+        // It has the best value of all, but the mean moves away from it as the offspring say
+        auto const cma = fromMinimum(1);
+        cma->optimize();
+        auto const doc = boost::json::parse(cma->toString(Gem::Common::SerializationMode::JSON));
+        std::vector<double> mean;
+        Gem::Geneva::Tests::collectNumbers(*Gem::Geneva::Tests::findMember(doc, "m_"), mean);
+        REQUIRE(mean.size() == 2);
+        std::vector<double> expected(2, 0.);
+        std::vector<Gem::Geneva::Genome::GGenome const *> offspring;
+        for(auto const &p : populationOf(*cma)) {
+            if(p->rawFitness(0) > 0.) {
+                offspring.push_back(p.get());
+            }
+        }
+        REQUIRE(offspring.size() == 6);
+        std::ranges::sort(offspring, {}, [](auto const *p) { return p->rawFitness(0); });
+        double sum = 0.;
+        for(std::size_t i = 0; i < 3; ++i) { // the weights ln(mu + 1/2) - ln i, normalized
+            double const w = std::log(3.5) - std::log(static_cast<double>(i + 1));
+            sum += w;
+            for(std::size_t j = 0; j < 2; ++j) {
+                expected[j] += w * offspring[i]->internalFpValues()[j];
+            }
+        }
+        for(std::size_t j = 0; j < 2; ++j) {
+            CHECK(std::abs(mean[j] - (expected[j] / sum)) < 1e-12);
+        }
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "GSepCmaEvolutionStrategy: a lambda or mu that does not fit is refused and not corrected",
+    "[geneva][sepcma][settings]"
+) {
+    using Catch::Matchers::ContainsSubstring;
+    OA::GSepCmaEvolutionStrategy cma;
+    for(std::size_t const lambda : {1, 2, 3}) {
+        cma.settings().lambda = lambda;
+        CHECK_THROWS_WITH(
+            cma.checkSettings(),
+            ContainsSubstring("lambda is " + std::to_string(lambda))
+        );
+    }
+    cma.settings().lambda = 6;
+    cma.settings().mu = 7;
+    CHECK_THROWS_WITH(
+        cma.checkSettings(),
+        ContainsSubstring("mu is 7") && ContainsSubstring("lambda (6)")
+    );
+    cma.settings().mu = 6;
+    CHECK_NOTHROW(cma.checkSettings());
+
+    // The automatic lambda depends on the problem: 8 for five parameters
+    CHECK_THROWS_WITH(
+        evaluationsOfFourIterations(0, 9),
+        ContainsSubstring("mu is 9") && ContainsSubstring("lambda (8)")
+    );
 }
 
 /******************************************************************************/
@@ -153,7 +328,7 @@ TEST_CASE(
     CHECK(cma->iteration() == 0);
     cma->push_back(GFlatSphereT<3>().clone()); // another dimension: the state is built anew
     REQUIRE_NOTHROW(cma->optimize());
-    CHECK(cma->nEvaluations() == std::uint64_t{30} * 6);
+    CHECK(cma->nEvaluations() == (std::uint64_t{30} * 6) + 1);
     CHECK(cma->bestGlobalFitness().raw < 3. * 9.); // the 3-dimensional start is f = 27
 }
 
@@ -197,6 +372,8 @@ TEST_CASE(
     resumed->settings().checkpoint_interval = 0;
     REQUIRE_NOTHROW(resumed->optimize(resumed->iteration() + 1));
     CHECK(resumed->iteration() == 40);
+    // The start was evaluated once, by the run that wrote the checkpoint
+    CHECK(resumed->nEvaluations() == (std::uint64_t{40} * 8) + 1);
     CHECK(resumed->bestGlobalFitness().raw <= first_best);
 }
 

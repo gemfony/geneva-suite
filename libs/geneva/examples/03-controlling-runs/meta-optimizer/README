@@ -1,10 +1,12 @@
 This directory contains a performance tuning application that
 allows to find optimal configuration parameters for a given individual 
-type. The target function may be
-- the average amount of calls to the individual's objective function over the course of an optimization
-run, which needs to be minimized, until a given target fitness is surpassed
-- the mean "best fitness" found in a number of consecutive runs
-- A combination of both --> multi-criterion optimization
+type. The key meta_optimization_target of config/GMetaOptimizerIndividual.json chooses the target:
+- BEST_FITNESS: the mean "best fitness" found in a number of consecutive runs (the default)
+- MIN_SOLVER_CALLS: the number of calls to the individual's objective function per success, i.e. the calls
+of all runs divided by the number of runs that reached a given fitness (fitness_target)
+- MC_MIN_SOLVER_BEST_FITNESS: two criteria, the mean best fitness and the mean number of calls. Set
+sorting_mode in config/GEvolutionaryAlgorithm.json to one of the two PARETO modes as well; with the
+others the first criterion alone decides.
 Thus, with this application, you can tune the parameters of optimization algorithms themselves.
 
 The example uses the GMetaOptimizerIndividualT, which optimizes settings of an evolutionary
@@ -17,14 +19,12 @@ is written with the default: the number of parents, the population size and the 
 likelihood. GMetaOptimizerIndividualT may be combined with other individual types that
 Genome::GIndividualFactoryT produces.
 
-NOTE that the GMetaOptimizerIndividualT currently assumes by default that the 
-target individual needs to be minimized. It will not currently set its mode automatically.
+The target individual may be minimized or maximized. The meta-optimization always minimizes: the best
+fitness of an individual that is maximized enters negated. Of a target individual with several criteria
+only the first one counts.
 
-NOTE that GMetaOptimizerIndividualT currently only covers the optimization of
-the parameters of evolutionary algorithms, but that it can easily
-be extended to other algorithm types. Also, this example only takes
-into account the primary fitness value and is not suitable for multi-criterion 
-optimization yet.
+NOTE that GMetaOptimizerIndividualT only covers the parameters of evolutionary algorithms. The process mode
+below reaches every setting of a program.
 
 NOTE that this example can be computationally *very* expensive. 
 Finding good configuration options may well take a day or more.

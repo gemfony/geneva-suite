@@ -499,6 +499,10 @@ private:
     void adjustPopulation_() override;
     /** @brief The nominal size of the population: two slots per chain @return It */
     [[nodiscard]] std::size_t configuredPopulationSize_() const override;
+    /** @brief The start individuals a new run uses @return Their number and the key that sets it */
+    [[nodiscard]] GStartIndividualsUsed startIndividualsUsed_() const override {
+        return {.n = settings_.n_chains, .setting = "n_chains"};
+    }
 
     /***************************************************************************/
     // Algorithm-internal helpers
