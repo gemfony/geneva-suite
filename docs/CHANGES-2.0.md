@@ -2670,7 +2670,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   functions and 3-d points have the colour of their place in the pad, 3-d points in matplotlib and
   Octave as well (all were red), 1-d histograms in Octave too. An overlay's own ROOT option no longer
   wipes the pad: "same" is added and the "A" of a 2-d graph dropped. Points or a map of one constant
-  value are drawn.
+  value are drawn. A value on the upper edge of a histogram's fixed range is counted in the last bin,
+  as by the other backends; ROOT left it out.
 - **dietrich: the data export is two backends, `PlotBackend::CSV` and `PlotBackend::NPZ`**, in
   place of `PlotBackend::DATA` with `setDataFormat()`. The CSV carries the manifest of the `.npz`
   as its first line (`# manifest.json: {...}`; the `# series` lines are gone) and quotes a column

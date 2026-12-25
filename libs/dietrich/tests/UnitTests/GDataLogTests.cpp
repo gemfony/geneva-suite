@@ -3430,9 +3430,7 @@ TEST_CASE("every backend bins a histogram over its fixed range", "[plotting]") {
     const std::string oct2 = render(h2, PlotBackend::OCTAVE);
     CHECK(oct2.contains("ex_ = linspace(-2, 2, nbx_ + 1)"));
     CHECK(oct2.contains("ey_ = linspace(0, 6, nby_ + 1)"));
-    CHECK(
-        render(h2x, PlotBackend::OCTAVE).contains("ey_ = linspace(min(hy_), max(hy_), nby_ + 1)")
-    );
+    CHECK(render(h2x, PlotBackend::OCTAVE).contains("ey_ = linspace(0.5, 1.5, nby_ + 1)"));
     CHECK_FALSE(render(h1a, PlotBackend::OCTAVE).contains("linspace("));
 
     // The data export carries the range for the external renderer, in the CSV's manifest
@@ -3443,6 +3441,46 @@ TEST_CASE("every backend bins a histogram over its fixed range", "[plotting]") {
     const auto h2x_series = firstSeriesOf(render(h2x, PlotBackend::CSV));
     CHECK(h2x_series.at("range_x").as_array() == boost::json::array{-2., 2.});
     CHECK_FALSE(h2x_series.contains("range_y"));
+}
+
+/******************************************************************************/
+// ROOT counts a value on the upper edge of a range as beyond it, the other backends into the last bin:
+// the macro fills such a value into the middle of that bin. Guards against a histogram of 0..10 over
+// (0, 10) whose largest values are missing.
+TEST_CASE("ROOT counts a value on the upper edge of a fixed range", "[plotting]") {
+    const std::tuple range{0., 10.};
+    const auto macro = [](const GPlotSpec &spec, const std::vector<std::vector<double>> &rows) {
+        return render({Series{spec, rows}}, PlotBackend::ROOT);
+    };
+    const std::string reals =
+        macro(histogramOf(PlotKind::HIST_1D, 5, range), {{0.}, {10.}, {10.5}});
+    CHECK(reals.contains("histD_0->Fill(0.0000000000000000);"));
+    CHECK(reals.contains("histD_0->Fill(9.0000000000000000);"));
+    CHECK(reals.contains("histD_0->Fill(10.500000000000000);")); // beyond the range as before
+    CHECK(macro(histogramOf(PlotKind::HIST_1I, 10, range), {{3.}, {10.}})
+              .contains("histI_0->Fill(9.5);"));
+    GPlotSpec map = histogramOf(PlotKind::HIST_2D, 5, range);
+    map.n_bins_y = 2;
+    map.range_y = std::tuple{0., 4.};
+    CHECK(
+        macro(map, {{1., 4.}, {10., 1.}}).contains("Fill(1.0000000000000000, 3.0000000000000000)")
+    );
+    CHECK(
+        macro(map, {{1., 4.}, {10., 1.}}).contains("Fill(9.0000000000000000, 1.0000000000000000)")
+    );
+    // A range from the data ends above the largest value
+    CHECK(
+        macro(histogramOf(PlotKind::HIST_1D, 5), {{0.}, {10.}}).contains("Fill(10.000000000000000)")
+    );
+}
+
+TEST_CASE("Octave shows the bin of a 2-d histogram of equal values", "[plotting]") {
+    const std::string octave = render(
+        {Series{histogramOf(PlotKind::HIST_2D, 10), {{3., 7.}, {3., 7.}}}},
+        PlotBackend::OCTAVE
+    );
+    CHECK(octave.contains("ex_ = linspace(2.5, 3.5, "));
+    CHECK(octave.contains("ey_ = linspace(6.5, 7.5, "));
 }
 
 /******************************************************************************/

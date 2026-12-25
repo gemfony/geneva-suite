@@ -1402,6 +1402,28 @@ std::string histogramHeader(const RootSeries &s, const std::string &indent) {
 }
 
 /**
+ * The value a histogram is filled with: the entry itself, but for one on the upper edge of a fixed
+ * range, which ROOT would count as beyond it; it gets the middle of the last bin, as the other backends
+ * count it there.
+ *
+ * @param value The entry
+ * @param range The fixed range of the axis, if it has one
+ * @param n_bins The number of its bins
+ * @return The value
+ */
+double filledValue(
+    double value,
+    const std::optional<std::tuple<double, double>> &range,
+    std::optional<std::size_t> n_bins
+) {
+    if(not range.has_value() or value != std::get<1>(*range)) {
+        return value;
+    }
+    const auto [lo, hi] = *range;
+    return hi - ((hi / 2. - lo / 2.) / static_cast<double>(n_bins.value_or(DEFAULT_N_BINS)));
+}
+
+/**
  * @param s A histogram
  * @param indent The indentation of every line
  * @return The statements that fill it, an entry per line
@@ -1410,17 +1432,19 @@ std::string histogramBody(const RootSeries &s, const std::string &indent) {
     GClassicStream out;
     const std::string hist = legendObjectOf(s);
     for(std::size_t i = 0; i < pointsOf(s); ++i) {
+        const double x = filledValue(doublesOf(s, 0)[i], s.spec.range_x, s.spec.n_bins_x);
         out << indent << hist << "->Fill(";
         switch(s.spec.kind) {
         case PlotKind::HIST_1I:
             // A whole number, as the int32 the series holds
-            out << doublesOf(s, 0)[i];
+            out << x;
             break;
         case PlotKind::HIST_2D:
-            out << std::showpoint << doublesOf(s, 0)[i] << ", " << doublesOf(s, 1)[i];
+            out << std::showpoint << x << ", "
+                << filledValue(doublesOf(s, 1)[i], s.spec.range_y, s.spec.n_bins_y);
             break;
         default:
-            out << std::showpoint << doublesOf(s, 0)[i];
+            out << std::showpoint << x;
             break;
         }
         out << ");" << '\n';

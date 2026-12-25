@@ -228,18 +228,18 @@ std::string octaveColourArguments(const GDrawStyle &style) {
 
 /**
  * @brief The start of a linspace() call for a histogram's bin edges along one axis: over the
- * fixed range when the histogram has one, else from the smallest to the largest of the samples
- * held in @p samples; the caller appends the number of edges and the closing parenthesis.
+ * fixed range when the histogram has one, else from the smallest to the largest of its samples, or
+ * around them if they are all equal (opened()); the caller appends the number of edges and the closing parenthesis.
  */
-std::string
-octaveEdges(const std::optional<std::tuple<double, double>> &range, const std::string &samples) {
+std::string octaveEdges(
+    const std::optional<std::tuple<double, double>> &range,
+    const std::vector<double> &samples
+) {
+    const auto [lo, hi] = range.has_value()
+                            ? PadRange::Span{std::get<0>(*range), std::get<1>(*range)}
+                            : opened(columnRange(samples));
     GClassicStream out;
-    if(range.has_value()) {
-        out << "linspace(" << std::get<0>(*range) << ", " << std::get<1>(*range) << ", ";
-    }
-    else {
-        out << "linspace(min(" << samples << "), max(" << samples << "), ";
-    }
+    out << "linspace(" << lo << ", " << hi << ", ";
     return out.str();
 }
 
@@ -361,7 +361,7 @@ std::string octPlotCall(const PadSeries &p, PlotKind k, std::optional<std::size_
         if(spec.range_x.has_value()) {
             // Binned over the fixed range: hist() takes the bin centres, and the samples outside
             // the range are left out (hist() would count them into the outermost bins).
-            call << "e_ = " << octaveEdges(spec.range_x, "")
+            call << "e_ = " << octaveEdges(spec.range_x, cols[0])
                  << spec.n_bins_x.value_or(DEFAULT_N_BINS) + 1 << ");" << '\n'
                  << "d_ = " << bracketedRow(cols[0]) << "; d_ = d_(d_ >= e_(1) & d_ <= e_(end));"
                  << '\n'
@@ -388,8 +388,8 @@ std::string octPlotCall(const PadSeries &p, PlotKind k, std::optional<std::size_
              << '\n'
              << "nbx_ = " << spec.n_bins_x.value_or(DEFAULT_N_BINS)
              << "; nby_ = " << spec.n_bins_y.value_or(DEFAULT_N_BINS) << ";" << '\n'
-             << "ex_ = " << octaveEdges(spec.range_x, "hx_") << "nbx_ + 1); "
-             << "ey_ = " << octaveEdges(spec.range_y, "hy_") << "nby_ + 1);"
+             << "ex_ = " << octaveEdges(spec.range_x, cols[0]) << "nbx_ + 1); "
+             << "ey_ = " << octaveEdges(spec.range_y, cols[1]) << "nby_ + 1);"
              << '\n'
              // Samples outside a fixed range are left out, as ROOT leaves them out.
              << "in_ = hx_ >= ex_(1) & hx_ <= ex_(end) & hy_ >= ey_(1) & hy_ <= ey_(end); "
