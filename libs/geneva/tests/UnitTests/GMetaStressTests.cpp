@@ -62,6 +62,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <span>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -164,7 +165,9 @@ std::optional<double> bestOf(GEvaluationRecorder const &r) {
  */
 double meanOfBests(GEvaluationRecorder const &r) {
     std::vector<double> bests;
-    for(auto const sub_run : r.evaluations() | std::views::chunk(COMPLETE_RUN)) {
+    std::span<Evaluation const> const all = r.evaluations();
+    for(std::size_t from = 0; from < all.size(); from += COMPLETE_RUN) {
+        auto const sub_run = all.subspan(from, std::min(COMPLETE_RUN, all.size() - from));
         bests.push_back(bestOf(r.problem().max_mode, sub_run).value_or(NAN));
     }
     return Gem::Common::mean(bests);
