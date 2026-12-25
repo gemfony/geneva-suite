@@ -104,20 +104,6 @@ std::string rootEscape(const std::string &in) {
 
 /******************************************************************************/
 /**
- * The ROOT colour of the n-th series of a pad that holds several: the primary series is series 0,
- * its overlays follow. ROOT draws every graph in black unless it is told otherwise; the other
- * backends choose their colours themselves.
- *
- * @param series The position of the series in its pad
- * @return A ROOT colour index
- */
-int rootSeriesColour(std::size_t series) {
-    static constexpr std::array<int, 8> COLOURS{4, 2, 8, 6, 7, 9, 28, 1}; // blue, red, green, ...
-    return COLOURS.at(series % COLOURS.size());
-}
-
-/******************************************************************************/
-/**
  * Emits the ROOT lines that give an object the colours of its series: its line's and its markers'
  * own colours where the series has them (GDrawStyle::line_colour, GDrawStyle::marker_colour), else,
  * in a pad that holds several series, the colour of the series' place; an object alone in its pad
@@ -141,7 +127,7 @@ void emitRootSeriesColour(
             return std::to_underlying(*own);
         }
         if(place.has_value()) {
-            return rootSeriesColour(*place);
+            return placeColour(*place).root;
         }
         return std::nullopt;
     };
@@ -456,120 +442,89 @@ void emitRootPadTitle(std::ostream &s, const std::string &indent, const std::str
 
 /******************************************************************************/
 /**
- * Emits what a ROOT pad with overlaid graphs needs after all of them are drawn: one frame that
- * holds every graph, and a legend. ROOT takes the frame from the first graph alone, so a graph
- * drawn "same" that reaches beyond it would be cut off. The emitted block looks at the graphs of
- * the current pad (it needs no names), takes in their points and their error bars, widens the
- * first one's frame by a twentieth -- by a factor on a logarithmic axis -- and, if the pad's
- * legend has entries, builds it (see emitRootLegend()).
+ * The ends of an axis that leaves some room around what the pad holds: a twentieth of it, or on a
+ * logarithmic axis a factor.
+ *
+ * @param span The lowest and the highest value on the axis
+ * @param log Whether the axis is logarithmic
+ * @return The ends of the axis
+ */
+PadRange::Span withRoom(PadRange::Span span, bool log) {
+    const auto [lo, hi] = span;
+    if(log) {
+        return {lo / 1.1, hi * 1.1};
+    }
+    const double room = 0.05 * (hi - lo);
+    return {lo - room, hi + room};
+}
+
+/******************************************************************************/
+/**
+ * Emits what a ROOT pad of 2-d graphs needs after all of them are drawn where they do not all lie in
+ * the frame of the first: a frame that holds the range of the pad (rangeOf()). ROOT takes the frame from
+ * the first graph alone, and begins a logarithmic axis at a thousandth of its upper end if a value
+ * is 0.
  *
  * @param s The stream the ROOT macro lines are written to
  * @param indent The indentation prefix of the emitted lines
- * @param position Where the legend lies (AUTO: where ROOT puts it)
- * @param entries The entries of the pad's legend (PlotPad::legend); none: the pad
- *        gets no legend
- * @param three_d Whether the pad is a 3-d box (isThreeDimensional()), for where AUTO puts the legend
+ * @param first The name of the pad's first graph, whose frame is the pad's
+ * @param pad The pad
  * @param room Whether the frame leaves a legend in a corner a band of its own below or above the
  *        data (GPlotSpec::legend_room)
  */
-void emitRootOverlayFrameAndLegend(
+void emitRootGraphFrame(
     std::ostream &s,
     const std::string &indent,
-    LegendPosition position,
-    const std::vector<RootLegendEntry> &entries,
-    bool three_d,
-    bool room = false
+    const std::string &first,
+    const PlotPad &pad,
+    bool room
 ) {
-    s << indent << "{ // one frame for all graphs of this pad"
-      << (entries.empty() ? "" : ", and a legend") << '\n'
-      << indent << "   TGraph *first = nullptr;" << '\n'
-      << indent << "   double xlo = 0., xhi = 0., ylo = 0., yhi = 0.;" << '\n'
-      << indent << "   TIter next(gPad->GetListOfPrimitives());" << '\n'
-      << indent << "   while(TObject *o = next()) {" << '\n'
-      << indent << "      TGraph *g = dynamic_cast<TGraph *>(o);" << '\n'
-      << indent << "      if(!g || g->GetN() == 0) continue;" << '\n'
-      << indent << "      double gxlo = 0., gxhi = 0., gylo = 0., gyhi = 0.;" << '\n'
-      << indent << "      for(int i = 0; i < g->GetN(); ++i) {" << '\n'
-      << indent
-      << "         // the error bars belong into the frame (a graph without them reports -1)"
+    const GPlotSpec &axes = pad.primary().spec;
+    const LegendPosition position = pad.legend_place;
+    const PadRange range = rangeOf(pad);
+    const auto [x_lo, x_hi] = withRoom(range.x, axes.x_log);
+    const auto [y_lo, y_hi] = withRoom(range.y, axes.y_log);
+    s << indent << "{ // one frame for all graphs and markers of this pad" << '\n'
+      << indent << "   " << first << "->GetXaxis()->SetLimits(" << x_lo << ", " << x_hi << ");"
       << '\n'
-      << indent << "         const double x = g->GetX()[i], y = g->GetY()[i];" << '\n'
-      << indent << "         double xl = x - TMath::Max(0., g->GetErrorXlow(i));" << '\n'
-      << indent << "         double yl = y - TMath::Max(0., g->GetErrorYlow(i));" << '\n'
-      << indent << "         const double xh = x + TMath::Max(0., g->GetErrorXhigh(i));" << '\n'
-      << indent << "         const double yh = y + TMath::Max(0., g->GetErrorYhigh(i));" << '\n'
-      << indent << "         if(gPad->GetLogx() && xl <= 0.) xl = x; // no room below zero" << '\n'
-      << indent << "         if(gPad->GetLogy() && yl <= 0.) yl = y;" << '\n'
-      << indent << "         if(i == 0) { gxlo = xl; gxhi = xh; gylo = yl; gyhi = yh; continue; }"
-      << '\n'
-      << indent << "         gxlo = TMath::Min(gxlo, xl); gxhi = TMath::Max(gxhi, xh);" << '\n'
-      << indent << "         gylo = TMath::Min(gylo, yl); gyhi = TMath::Max(gyhi, yh);" << '\n'
-      << indent << "      }" << '\n'
-      << indent << "      if(!first) { first = g; xlo = gxlo; xhi = gxhi; ylo = gylo; yhi = gyhi; }"
-      << '\n'
-      << indent << "      xlo = TMath::Min(xlo, gxlo); xhi = TMath::Max(xhi, gxhi);" << '\n'
-      << indent << "      ylo = TMath::Min(ylo, gylo); yhi = TMath::Max(yhi, gyhi);" << '\n'
-      << indent << "   }" << '\n'
-      << indent << "   if(first) {" << '\n'
-      << indent << "      if(gPad->GetLogx()) first->GetXaxis()->SetLimits(xlo / 1.1, xhi * 1.1);"
-      << '\n'
-      << indent
-      << "      else first->GetXaxis()->SetLimits(xlo - 0.05 * (xhi - xlo), xhi + 0.05 * (xhi - "
-         "xlo));"
-      << '\n'
-      << indent
-      << "      if(gPad->GetLogy()) { first->SetMinimum(ylo / 1.1); first->SetMaximum(yhi * 1.1); }"
-      << '\n'
-      << indent
-      << "      else { first->SetMinimum(ylo - 0.05 * (yhi - ylo)); first->SetMaximum(yhi + 0.05 * "
-         "(yhi - ylo)); }"
-      << '\n';
+      << indent << "   " << first << "->SetMinimum(" << y_lo << ");" << '\n'
+      << indent << "   " << first << "->SetMaximum(" << y_hi << ");" << '\n';
     const bool bottom =
         position == LegendPosition::BOTTOM_LEFT or position == LegendPosition::BOTTOM_RIGHT;
     const bool top = position == LegendPosition::TOP_LEFT or position == LegendPosition::TOP_RIGHT;
-    if(room and not entries.empty() and not three_d and (bottom or top)) {
+    if(room and not pad.legend.empty() and (bottom or top)) {
         // A band of the legend's own: the frame is extended so that the data lie above (or below)
         // the legend's box and a little air, whatever the data are.
-        const auto [x1, y1, x2, y2] = legendBox(position, entries.size());
+        const auto [x1, y1, x2, y2] = legendBox(position, pad.legend.size());
+        const auto &[lowest, highest] = range.y;
         std::ostringstream edge;
         edge.imbue(std::locale::classic());
         edge << (bottom ? y2 + 0.02 : y1 - 0.02);
-        s << indent << "      { // the legend's band: no data under the legend, by construction"
+        s << indent << "   { // the legend's band: no data under the legend, by construction"
           << '\n'
-          << indent << "         const double edge = " << edge.str() << "; // of the pad" << '\n'
+          << indent << "      const double edge = " << edge.str() << "; // of the pad" << '\n'
           << indent
-          << "         const double r = (edge - gPad->GetBottomMargin()) / (1. - "
+          << "      const double r = (edge - gPad->GetBottomMargin()) / (1. - "
              "gPad->GetBottomMargin() - gPad->GetTopMargin());"
           << '\n'
-          << indent << "         const bool log_y = gPad->GetLogy();" << '\n'
-          << indent
-          << "         const auto f = [&](double v) { return log_y ? TMath::Log10(v) : v; };"
+          << indent << "      const bool log_y = gPad->GetLogy();" << '\n'
+          << indent << "      const auto f = [&](double v) { return log_y ? TMath::Log10(v) : v; };"
           << '\n'
           << indent
-          << "         const auto g = [&](double v) { return log_y ? TMath::Power(10., v) : v; };"
+          << "      const auto g = [&](double v) { return log_y ? TMath::Power(10., v) : v; };"
           << '\n'
-          << indent
-          << "         const double lo = f(first->GetMinimum()), hi = f(first->GetMaximum());"
-          << '\n';
+          << indent << "      const double lo = f(" << y_lo << "), hi = f(" << y_hi << ");" << '\n';
         if(bottom) {
-            s << indent
-              << "         const double new_lo = (f(ylo) - r * hi) / (1. - r); // the lowest datum "
-                 "at the band's top"
-              << '\n'
-              << indent << "         if(new_lo < lo) first->SetMinimum(g(new_lo));" << '\n';
+            s << indent << "      const double new_lo = (f(" << lowest
+              << ") - r * hi) / (1. - r); // the lowest datum at the band's top" << '\n'
+              << indent << "      if(new_lo < lo) " << first << "->SetMinimum(g(new_lo));" << '\n';
         }
         else {
-            s << indent
-              << "         const double new_hi = lo + ((f(yhi) - lo) / r); // the highest datum at "
-                 "the band's bottom"
-              << '\n'
-              << indent << "         if(new_hi > hi) first->SetMaximum(g(new_hi));" << '\n';
+            s << indent << "      const double new_hi = lo + ((f(" << highest
+              << ") - lo) / r); // the highest datum at the band's bottom" << '\n'
+              << indent << "      if(new_hi > hi) " << first << "->SetMaximum(g(new_hi));" << '\n';
         }
-        s << indent << "      }" << '\n';
-    }
-    s << indent << "   }" << '\n';
-    if(not entries.empty()) {
-        emitRootLegend(s, indent + "   ", position, entries, three_d);
+        s << indent << "   }" << '\n';
     }
     s << indent << "   gPad->Modified();" << '\n' << indent << "}" << '\n';
 }
@@ -654,6 +609,7 @@ struct RootSeries {
     std::size_t own_id =
         0; ///< the place of the pad (a primary), or of the overlay among the overlays
     bool shares_pad = false; ///< the pad holds several series
+    bool on_frame = false;   ///< it is drawn into the pad's empty frame (emitRootFlatFrame())
 };
 
 /**
@@ -699,24 +655,6 @@ const std::vector<double> &doublesOf(const RootSeries &s, std::size_t i) {
  */
 bool curveOf(const RootSeries &s) {
     return s.spec.plot_mode == GraphPlotMode::CURVE and pointsOf(s) >= 2;
-}
-
-/**
- * The automatic range of a histogram axis: from the smallest value to one bin width above the
- * largest, since ROOT's upper edge is exclusive -- a range that ended at the largest value would put
- * every entry equal to it into the overflow bin, which is not drawn. One value alone gets the range
- * [value - 0.5, value + 0.5].
- *
- * @param column The values of the axis (not empty)
- * @param n_bins The number of bins of the axis
- * @return The lower and the upper edge
- */
-std::tuple<double, double> rangeHolding(const std::vector<double> &column, std::size_t n_bins) {
-    const auto [lo, hi] = columnRange(column);
-    if(hi <= lo) {
-        return {lo - 0.5, hi + 0.5};
-    }
-    return {lo, hi + ((hi - lo) / static_cast<double>(std::max<std::size_t>(n_bins, 1)))};
 }
 
 /******************************************************************************/
@@ -766,54 +704,48 @@ bool holdsSame(const std::string &option) {
 
 /**
  * ROOT's draw option of a series: its spec's drawing arguments, or one made from its draw
- * style or its kind, with "same" for an overlay where ROOT needs it.
+ * style or its kind. An overlay, and a series in the pad's empty frame, is drawn with "same" and
+ * without axes of its own, whatever its drawing arguments say: ROOT would clear the pad first.
  *
  * @param s The series
  * @return The draw option
  */
 std::string drawOptionOf(const RootSeries &s) {
-    const std::string &own = s.spec.drawing_args;
-    switch(s.spec.kind) {
-    case PlotKind::GRAPH_2D:
-    case PlotKind::GRAPH_2D_ERR: {
-        if(not own.empty()) {
-            return own;
-        }
+    const PlotKind kind = s.spec.kind;
+    if(kind == PlotKind::GRAPH_4D) {
+        return {}; // drawn marker by marker
+    }
+    const bool graph_2d = kind == PlotKind::GRAPH_2D or kind == PlotKind::GRAPH_2D_ERR;
+    const bool over = s.secondary or s.on_frame;
+    std::string option = s.spec.drawing_args;
+    if(option.empty() and graph_2d) {
         // Markers, and a line through them for a curve, as the series' draw style says. ROOT draws
         // no axes for a graph of neither (a pad without a point to draw), so its markers are drawn,
         // in white (graph2DLook()).
         const GDrawStyle style = s.series->style;
-        const std::string d_a =
-            std::string(style.markers or not style.line ? "P" : "") + (style.line ? "L" : "");
-        return s.secondary ? d_a + ",same" : "A" + d_a;
+        option = std::string(over ? "" : "A") + (style.markers or not style.line ? "P" : "") +
+                 (style.line ? "L" : "");
     }
-    case PlotKind::GRAPH_3D:
-        if(not own.empty()) {
-            return own;
-        }
-        return s.secondary ? "P,same" : "P";
-    case PlotKind::GRAPH_4D:
-        return {}; // drawn marker by marker
-    case PlotKind::HIST_1D:
-    case PlotKind::HIST_1I:
-        if(not own.empty()) {
-            return own;
-        }
-        return s.secondary ? "same" : "";
-    case PlotKind::HIST_2D:
-        // An overlay is laid over the pad's primary: without "same" ROOT would clear the pad first
-        if(s.secondary and not holdsSame(own)) {
-            return own + ",same";
-        }
-        return own;
-    case PlotKind::FUNCTION_1D:
-    case PlotKind::FUNCTION_2D:
-        if(not s.secondary) {
-            return own;
-        }
-        return own.empty() ? "same" : own + ",same";
+    else if(option.empty() and kind == PlotKind::GRAPH_3D) {
+        option = "P";
     }
-    return own;
+    if(not over) {
+        return option;
+    }
+    if(graph_2d) {
+        // "A" draws axes; the "a" of "same" is none
+        std::string bare = option;
+        if(const auto same = Detail::upperCase(bare).find("SAME"); same != std::string::npos) {
+            bare.erase(same, 4);
+        }
+        if(std::erase_if(bare, [](char c) { return c == 'A' or c == 'a'; }) > 0) {
+            option = bare.substr(0, bare.find_last_not_of(", ") + 1);
+        }
+    }
+    if(not holdsSame(option)) {
+        option += option.empty() ? "same" : ",same";
+    }
+    return option;
 }
 
 /******************************************************************************/
@@ -930,7 +862,11 @@ void graph2DLook(
     // The points of a scatter plot are small filled circles. ROOT's own default marker is a dot of
     // one pixel: a cloud of points came out faint and its legend sample invisible. A draw option of
     // the spec's own that names ROOT's star marker ("*") still decides, in shape and size.
-    if(style.markers and not style.line and not s.spec.drawing_args.contains('*')) {
+    // A curve whose points all lie at one place would be such a dot as well.
+    const bool one_place = std::ranges::all_of(s.columns, [](const std::vector<double> &c) {
+        return std::ranges::adjacent_find(c, std::ranges::not_equal_to{}) == c.end();
+    });
+    if(style.markers and (one_place or not style.line) and not s.spec.drawing_args.contains('*')) {
         out << indent << graph << "->SetMarkerStyle(" << 20 << ");" << '\n'
             << indent << graph << "->SetMarkerSize(" << 0.5 << ");" << '\n';
     }
@@ -1014,6 +950,60 @@ std::string floorShadow(const RootSeries &s, const std::string &graph, const std
 }
 
 /**
+ * The box of a pad of 3-d graphs. ROOT makes it for the primary alone and leaves out the points of an
+ * overlay, and the markers, that lie beside it.
+ */
+struct RootBox {
+    PadRange range;     ///< what the box holds (rangeOf())
+    PadRange data;      ///< the range of the primary's points
+    bool wider = false; ///< whether the box reaches beyond the primary's points along x or y
+};
+
+/**
+ * @param pad A pad of 3-d graphs
+ * @return Its box
+ */
+RootBox boxOf(const PlotPad &pad) {
+    RootBox box{.range = rangeOf(pad), .data = rangeOf(pad, false)};
+    box.wider = box.range.x != box.data.x or box.range.y != box.data.y;
+    return box;
+}
+
+/**
+ * The statements that give a 3-d graph a box that reaches beyond its points along x or y: the empty
+ * histogram ROOT interpolates it onto, in cells of the size it would have over the points alone.
+ *
+ * @param s The primary of the pad
+ * @param graph The name of its graph
+ * @param box The box
+ * @param indent The indentation of every line
+ * @return The statements
+ */
+std::string widerBox(
+    const RootSeries &s,
+    const std::string &graph,
+    const RootBox &box,
+    const std::string &indent
+) {
+    const auto cells = [](std::optional<std::size_t> n, PadRange::Span whole, PadRange::Span data) {
+        constexpr std::size_t ROOTS_OWN = 40;
+        constexpr double MOST_CELLS = 500.; // ROOT's limit
+        const double ratio = (whole.second - whole.first) / (data.second - data.first);
+        const double wanted = static_cast<double>(n.value_or(ROOTS_OWN)) * ratio;
+        return static_cast<std::size_t>(std::ceil(std::min(wanted, MOST_CELLS)));
+    };
+    const auto &[x, y, z, leaves_out] = box.range;
+    GClassicStream out;
+    out << indent << "TH2D *box_" << graph << " = new TH2D(\"box_" << graph << R"(", "", )"
+        << cells(s.spec.n_bins_x, x, box.data.x) << ", " << x.first << ", " << x.second << ", "
+        << cells(s.spec.n_bins_y, y, box.data.y) << ", " << y.first << ", " << y.second << ");"
+        << '\n'
+        << indent << "box_" << graph << "->SetDirectory(nullptr);" << '\n'
+        << indent << graph << "->SetHistogram(box_" << graph << ");" << '\n';
+    return out.str();
+}
+
+/**
  * A projected surface: the data as a colour-mapped surface, and its colour map on the ceiling
  * (ROOT's own SURF3 option) or on the floor of the plot box.
  *
@@ -1022,19 +1012,21 @@ std::string floorShadow(const RootSeries &s, const std::string &graph, const std
  * onto the floor plane through the view and filled with the palette colour of its value. The surface
  * is then painted again on top, so it hides the parts of the map that lie behind it.
  *
- * The z range of the box is pinned to the lowest and highest value of the pad's 3-d graphs, so that
- * the map lies at exactly those heights and an overlay drawn there sits on it.
+ * The z range of the box is pinned to the lowest and highest value of the pad's 3-d graphs and markers,
+ * so that the map lies at exactly those heights and an overlay drawn there sits on it. In a box wider
+ * than the surface (RootBox::wider) its triangles are drawn (TRI1), as ROOT would continue an
+ * interpolated surface at 0 to the walls of the box.
  *
  * @param s A 3-d graph with a projection (the primary of its pad)
  * @param graph The name of its graph
- * @param z_range The lowest and highest value of the pad's 3-d graphs (zRangeOfPad())
+ * @param box The box of the pad (boxOf())
  * @param indent The indentation of every line
  * @return The statements that draw the projected surface
  */
 std::string projectedSurface(
     const RootSeries &s,
     const std::string &graph,
-    std::pair<double, double> z_range,
+    const RootBox &box,
     const std::string &indent
 ) {
     Gem::Common::checkThat(
@@ -1050,7 +1042,7 @@ std::string projectedSurface(
         "\""
     );
 
-    const auto [z_min, z_max] = z_range;
+    const auto [z_min, z_max] = box.range.z;
     const SurfaceProjection projection = s.spec.projection.value_or(SurfaceProjection::NONE);
     const bool surface = s.spec.surface.value_or(true);
 
@@ -1058,7 +1050,7 @@ std::string projectedSurface(
     out << indent << graph << "->SetMinimum(" << z_min << ");" << '\n'
         << indent << graph << "->SetMaximum(" << z_max << ");" << '\n';
 
-    if(projection == SurfaceProjection::CEILING && surface) {
+    if(projection == SurfaceProjection::CEILING and surface and not box.wider) {
         out << indent << graph << "->Draw(\"SURF3Z\");" << '\n';
         return out.str();
     }
@@ -1071,7 +1063,7 @@ std::string projectedSurface(
     const std::string h = "h_" + graph;
     const std::string v = "v_" + graph;
     if(surface) {
-        out << indent << graph << "->Draw(\"SURF1Z\");" << '\n';
+        out << indent << graph << "->Draw(\"" << (box.wider ? "TRI1Z" : "SURF1Z") << "\");" << '\n';
     }
     else {
         out << indent << graph << "->SetMarkerSize(0);" << '\n'
@@ -1090,8 +1082,15 @@ std::string projectedSurface(
         << indent << "         const double x1 = " << h << "->GetXaxis()->GetBinUpEdge(i);" << '\n'
         << indent << "         const double y0 = " << h << "->GetYaxis()->GetBinLowEdge(j);" << '\n'
         << indent << "         const double y1 = " << h << "->GetYaxis()->GetBinUpEdge(j);" << '\n'
-        << indent << "         const double z_p = " << plane << ";" << '\n'
-        << indent
+        << indent << "         const double z_p = " << plane << ";" << '\n';
+    if(box.wider) {
+        // Beside the data the interpolation has no value
+        out << indent << "         const double x_c = (x0 + x1) / 2., y_c = (y0 + y1) / 2.;" << '\n'
+            << indent << "         if(x_c < " << box.data.x.first << " || x_c > "
+            << box.data.x.second << " || y_c < " << box.data.y.first << " || y_c > "
+            << box.data.y.second << ") continue;" << '\n';
+    }
+    out << indent
         << "         const double corners[4][3] = {{x0, y0, z_p}, {x1, y0, z_p}, {x1, y1, z_p}, "
            "{x0, y1, z_p}};"
         << '\n'
@@ -1119,33 +1118,10 @@ std::string projectedSurface(
         << indent << "   }" << '\n'
         << indent << "}" << '\n';
     if(surface) {
-        out << indent << graph << "->Draw(\"SURF1 same\");" << '\n';
+        out << indent << graph << "->Draw(\"" << (box.wider ? "TRI1 same" : "SURF1 same") << "\");"
+            << '\n';
     }
     return out.str();
-}
-
-/**
- * The z range of a pad whose primary is a 3-d graph: from the lowest to the highest value of the
- * primary and of the 3-d graphs laid over it. ROOT draws a pad's box over the primary's values alone
- * and leaves out the points of an overlay that lie below or above it.
- *
- * @param pad The series of the pad, the primary first
- * @return The lowest and the highest value (0 and 0 for a primary without a z column)
- */
-std::pair<double, double> zRangeOfPad(const std::vector<RootSeries> &pad) {
-    if(pad.empty() or pad.front().columns.size() < 3) {
-        return {0., 0.};
-    }
-    auto [z_lo, z_hi] = columnRange(pad.front().columns[2]);
-    for(const auto &overlay : pad | std::views::drop(1)) {
-        if(overlay.spec.kind != PlotKind::GRAPH_3D or pointsOf(overlay) == 0) {
-            continue;
-        }
-        const auto [o_lo, o_hi] = columnRange(overlay.columns[2]);
-        z_lo = std::min(z_lo, o_lo);
-        z_hi = std::max(z_hi, o_hi);
-    }
-    return {z_lo, z_hi};
 }
 
 /**
@@ -1189,13 +1165,11 @@ std::string graph3DCurve(
 
 /**
  * @param s A 3-d graph
- * @param pad The series of its pad (the box of the primary holds the points of its overlays)
  * @param indent The indentation of every line
  * @return The statements that draw it: its points, their shadows, a projected surface, a line
  *         through the points
  */
-std::string
-graph3DFooter(const RootSeries &s, const std::vector<RootSeries> &pad, const std::string &indent) {
+std::string graph3DFooter(const RootSeries &s, const std::string &indent) {
     GClassicStream out;
     const auto arrays = arraysOf(s);
     const std::string graph = "graph_" + suffixOf(s);
@@ -1209,13 +1183,25 @@ graph3DFooter(const RootSeries &s, const std::vector<RootSeries> &pad, const std
         << indent << graph << "->SetName(\"" << graph << "\");" << '\n'
         << indent << graph << "->SetMarkerStyle(20);" << '\n'
         << indent << graph << "->SetMarkerSize(1);" << '\n'
-        << indent << graph << "->SetMarkerColor(2);" << '\n';
+        << indent << graph << "->SetMarkerColor(" << placeColour(placeOf(s).value_or(1)).root
+        << ");" << '\n';
     // The grid a surface, colour map or contour is interpolated onto (ROOT's default: 40 x 40).
     if(s.spec.n_bins_x.has_value()) {
         out << indent << graph << "->SetNpx(" << *s.spec.n_bins_x << ");" << '\n';
     }
     if(s.spec.n_bins_y.has_value()) {
         out << indent << graph << "->SetNpy(" << *s.spec.n_bins_y << ");" << '\n';
+    }
+    const RootBox box = boxOf(*s.plot_pad);
+    std::string option = drawOptionOf(s);
+    const std::string view = Detail::upperCase(option);
+    const bool flat = view.starts_with("COL") or view.starts_with("CONT");
+    const bool wider = box.wider and not flat and not s.secondary;
+    if(wider) {
+        out << widerBox(s, graph, box, indent);
+        if(view.starts_with("SURF")) { // see projectedSurface()
+            option = view.contains('Z') ? "TRI1Z" : "TRI1";
+        }
     }
     emitRootTitle(out, indent, graph, s.spec.name);
 
@@ -1231,26 +1217,20 @@ graph3DFooter(const RootSeries &s, const std::vector<RootSeries> &pad, const std
     // the points painted again on top.
     // Seen from above (COL*, CONT*) the box is a flat frame; its colour scale ("Z") stands in the
     // pad's right margin, which by default is too narrow for labels of four digits.
-    const std::string view = Detail::upperCase(drawOptionOf(s));
-    const bool flat = view.starts_with("COL") or view.starts_with("CONT");
     if(flat and view.contains('Z') and not s.secondary) {
         out << indent << "gPad->SetRightMargin(" << "0.17" << ");" << '\n';
     }
     if(s.spec.projection.value_or(SurfaceProjection::NONE) == SurfaceProjection::NONE) {
-        // The box of a primary is widened where an overlay's points lie below or above it; otherwise
-        // ROOT keeps its own range.
-        if(not s.secondary and n > 0) {
-            const auto own = columnRange(s.columns[2]);
-            const auto all = zRangeOfPad(pad);
-            if(all != own) {
-                out << indent << graph << "->SetMinimum(" << all.first << ");" << '\n'
-                    << indent << graph << "->SetMaximum(" << all.second << ");" << '\n';
-            }
+        // The box of a primary is widened where something lies below or above it; otherwise ROOT
+        // keeps its own range.
+        if(not s.secondary and box.range.z != box.data.z) {
+            out << indent << graph << "->SetMinimum(" << box.range.z.first << ");" << '\n'
+                << indent << graph << "->SetMaximum(" << box.range.z.second << ");" << '\n';
         }
         if(shadow and s.secondary) {
             out << floorShadow(s, graph, indent);
         }
-        out << indent << graph << "->Draw(\"" << drawOptionOf(s) << "\");" << '\n';
+        out << indent << graph << "->Draw(\"" << option << "\");" << '\n';
         if(shadow and not s.secondary) {
             out << indent << "gPad->Update();" << '\n'
                 << floorShadow(s, graph, indent) << indent << graph << "->Draw(\"P,same\");"
@@ -1258,7 +1238,7 @@ graph3DFooter(const RootSeries &s, const std::vector<RootSeries> &pad, const std
         }
     }
     else {
-        out << projectedSurface(s, graph, zRangeOfPad(pad), indent);
+        out << projectedSurface(s, graph, box, indent);
     }
     // The titles of the two floor axes are centred on their axis and set clear of the tick labels:
     // ROOT puts them at the far end of the axis by default, where the x title ran into the colour
@@ -1292,13 +1272,12 @@ graph3DFooter(const RootSeries &s, const std::vector<RootSeries> &pad, const std
  * and blue.
  *
  * @param s A 4-d graph
- * @param pad The series of its pad (the frame of the primary holds the points of its overlays)
  * @param indent The indentation of every line
  * @return The statements that draw it
  */
 std::string
 // NOLINTNEXTLINE(readability-function-size) -- one ROOT block, emitted line by line in the order ROOT reads it
-graph4DFooter(const RootSeries &s, const std::vector<RootSeries> &pad, const std::string &indent) {
+graph4DFooter(const RootSeries &s, const std::string &indent) {
     const auto &x_col = doublesOf(s, 0);
     const auto &y_col = doublesOf(s, 1);
     const auto &z_col = doublesOf(s, 2);
@@ -1320,32 +1299,17 @@ graph4DFooter(const RootSeries &s, const std::vector<RootSeries> &pad, const std
 
     GClassicStream out;
 
-    // The frame of a pad's primary holds the points of every 4-d graph laid over it: an overlay
-    // draws no frame of its own, and its points outside the primary's would lie outside the box.
+    // The frame of a pad's primary holds the points of every 4-d graph laid over it, and the markers:
+    // an overlay draws no frame of its own, and its points outside the primary's would lie outside
+    // the box.
     if(not s.secondary) {
-        auto [x_lo, x_hi] = columnRange(s.columns[0]);
-        auto [y_lo, y_hi] = columnRange(s.columns[1]);
-        auto [z_lo, z_hi] = columnRange(s.columns[2]);
-        for(const auto &overlay : pad | std::views::drop(1)) {
-            if(overlay.columns.size() != 4) {
-                continue;
-            }
-            const auto [sx_lo, sx_hi] = columnRange(overlay.columns[0]);
-            const auto [sy_lo, sy_hi] = columnRange(overlay.columns[1]);
-            const auto [sz_lo, sz_hi] = columnRange(overlay.columns[2]);
-            x_lo = std::min(x_lo, sx_lo);
-            x_hi = std::max(x_hi, sx_hi);
-            y_lo = std::min(y_lo, sy_lo);
-            y_hi = std::max(y_hi, sy_hi);
-            z_lo = std::min(z_lo, sz_lo);
-            z_hi = std::max(z_hi, sz_hi);
-        }
+        const auto &[x, y, z, leaves_out] = rangeOf(*s.plot_pad);
         // The frame's name carries the plot's suffix, so two 4-d plots on one canvas do not collide.
         const std::string frame = "fr_" + suffix;
         out << indent << "TH3F *" << frame << " = new TH3F(\"" << frame << "\",\"" << frame << "\","
-            << "10, " << x_lo << ", " << x_hi << ", "
-            << "10, " << y_lo << ", " << y_hi << ", "
-            << "10, " << z_lo << ", " << z_hi << ");" << '\n'
+            << "10, " << x.first << ", " << x.second << ", "
+            << "10, " << y.first << ", " << y.second << ", "
+            << "10, " << z.first << ", " << z.second << ");" << '\n'
             << indent << frame << "->SetTitle(\" \");" << '\n'
             << indent << frame << "->GetXaxis()->SetTitle(\"" << rootEscape(s.spec.x_label)
             << "\");" << '\n'
@@ -1360,6 +1324,11 @@ graph4DFooter(const RootSeries &s, const std::vector<RootSeries> &pad, const std
             << indent << frame << "->Draw();" << '\n';
     }
 
+    // The best point is blue and the others red; in a pad of several graphs each has the colour of its
+    // place, and its best point is told by its size
+    const std::optional<std::size_t> place = placeOf(s);
+    const int best_colour = placeColour(place.value_or(0)).root;
+    const int colour = placeColour(place.value_or(1)).root;
     const double w_range = w_max - w_min;
     // Where every w is the same, every point is as good as the best and gets the largest marker
     const double share_of_equals = small_w_large_marker ? 0. : 1.;
@@ -1389,7 +1358,8 @@ graph4DFooter(const RootSeries &s, const std::vector<RootSeries> &pad, const std
             << indent << marker << "->SetPoint(0, " << x_col[idx] << ", " << y_col[idx] << ", "
             << z_col[idx] << "); // w = " << w << '\n'
             << indent << marker << "->SetMarkerSize(" << marker_size << ");" << '\n'
-            << indent << marker << "->SetMarkerColor(" << (0 == pos ? 4 : 2) << ");" << '\n'
+            << indent << marker << "->SetMarkerColor(" << (0 == pos ? best_colour : colour) << ");"
+            << '\n'
             << indent << marker << "->SetMarkerStyle(8);" << '\n'
             << indent << marker << "->Draw();" << '\n'
             << '\n';
@@ -1413,28 +1383,16 @@ std::string histogramHeader(const RootSeries &s, const std::string &indent) {
     GClassicStream out;
     const std::string hist = legendObjectOf(s);
     const std::size_t n_x = s.spec.n_bins_x.value_or(DEFAULT_N_BINS);
-    const auto range = [&s](
-                           const std::optional<std::tuple<double, double>> &fixed,
-                           std::size_t column,
-                           std::size_t n_bins
-                       ) {
-        if(fixed.has_value()) {
-            return *fixed;
-        }
-        return rangeHolding(s.columns[column], n_bins);
-    };
+    const auto [lo_x, hi_x] = binnedRange(*s.series);
     if(s.spec.kind == PlotKind::HIST_2D) {
         const std::size_t n_y = s.spec.n_bins_y.value_or(DEFAULT_N_BINS);
-        // Each axis has its fixed range or that of its data
-        const auto [lo_x, hi_x] = range(s.spec.range_x, 0, n_x);
-        const auto [lo_y, hi_y] = range(s.spec.range_y, 1, n_y);
+        const auto [lo_y, hi_y] = binnedRange(*s.series, true);
         out << indent << "TH2D *" << hist << " = new TH2D(\"" << hist << "\", \"" << hist << "\","
             << n_x << ", " << lo_x << ", " << hi_x << "," << n_y << ", " << lo_y << ", " << hi_y
             << ");" << '\n'
             << '\n';
     }
     else {
-        const auto [lo_x, hi_x] = range(s.spec.range_x, 0, n_x);
         out << indent << (s.spec.kind == PlotKind::HIST_1I ? "TH1I *" : "TH1D *") << hist
             << " = new " << (s.spec.kind == PlotKind::HIST_1I ? "TH1I" : "TH1D") << "(\"" << hist
             << "\", \"" << hist << "\"," << n_x << ", " << lo_x << ", " << hi_x << ");" << '\n'
@@ -1480,6 +1438,8 @@ std::string histogramFooter(const RootSeries &s, const std::string &indent) {
     GClassicStream out;
     const std::string hist = legendObjectOf(s);
     emitRootTitle(out, indent, hist, s.spec.name);
+    // Of several histograms in a pad each has the colour of its place
+    emitRootSeriesColour(out, indent, hist, s.series->style, placeOf(s));
     out << indent << hist << "->GetXaxis()->SetTitle(\"" << rootEscape(s.spec.x_label) << "\");"
         << '\n'
         << indent << hist << "->GetYaxis()->SetTitle(\"" << rootEscape(s.spec.y_label) << "\");"
@@ -1565,11 +1525,77 @@ std::string functionFooter(const RootSeries &s, const std::string &indent) {
             << ");" << '\n';
     }
     emitRootLineStyle(out, indent, function, s.series->style.line_style);
-    // A function takes colours of its own only; ROOT draws it in its own colour otherwise.
-    emitRootSeriesColour(out, indent, function, s.series->style, std::nullopt);
+    // A function alone in its pad without a colour of its own keeps ROOT's.
+    emitRootSeriesColour(out, indent, function, s.series->style, placeOf(s));
     emitRootTitle(out, indent, function, s.spec.name);
     out << indent << function << "->Draw(\"" << drawOptionOf(s) << "\");" << '\n' << '\n';
     return out.str();
+}
+
+/******************************************************************************/
+/**
+ * Emits the empty frame of a pad of flat histograms or functions, into which all of its series are
+ * drawn: ROOT would take the axes of the first and cut the others off. The frame holds the range of the
+ * pad (rangeOf()); the values of 1-d functions, whose formulas ROOT alone can compute, are looked up
+ * by the macro.
+ *
+ * @param s The stream the ROOT macro lines are written to
+ * @param indent The indentation prefix of the emitted lines
+ * @param pad The series of the pad
+ */
+void emitRootFlatFrame(
+    std::ostream &s,
+    const std::string &indent,
+    const std::vector<RootSeries> &pad
+) {
+    const GPlotSpec &spec = pad[0].spec;
+    const PadRange range = rangeOf(*pad[0].plot_pad);
+    const auto [x_lo, x_hi] = withRoom(range.x, spec.x_log);
+    const auto [y_lo, y_hi] = withRoom(range.y, spec.y_log);
+    const bool histogram = spec.kind == PlotKind::HIST_1D or spec.kind == PlotKind::HIST_1I;
+    s << indent << "{ // one frame for all series and markers of this pad" << '\n';
+    if(spec.kind == PlotKind::FUNCTION_1D) {
+        // The markers' heights, if there are any, and the functions' values
+        const bool known = range.y != PadRange::NOTHING;
+        s << indent << "   double y_lo = " << (known ? range.y.first : 1e300)
+          << ", y_hi = " << (known ? range.y.second : -1e300) << ";" << '\n'
+          << indent << "   for(TF1 *f : {";
+        for(const auto &[pos, function] : Gem::Common::enumerate(pad)) {
+            s << (pos == 0 ? "" : ", ") << legendObjectOf(function);
+        }
+        s << "}) {" << '\n'
+          << indent << "      for(int i = 0; i <= 1000; ++i) {" << '\n'
+          << indent
+          << "         const double y = f->Eval(f->GetXmin() + i * (f->GetXmax() - f->GetXmin()) / "
+             "1000.);"
+          << '\n'
+          << indent << "         if(!TMath::Finite(y)" << (spec.y_log ? " || y <= 0." : "")
+          << ") continue;" << '\n'
+          << indent << "         y_lo = TMath::Min(y_lo, y); y_hi = TMath::Max(y_hi, y);" << '\n'
+          << indent << "      }" << '\n'
+          << indent << "   }" << '\n'
+          << indent << "   if(y_lo >= y_hi) { y_lo "
+          << (spec.y_log ? "/= 2.; y_hi *= 2." : "-= .5; y_hi += .5") << "; }" << '\n'
+          << indent << "   const double room = "
+          << (spec.y_log ? "0.05 * TMath::Log10(y_hi / y_lo)" : "0.05 * (y_hi - y_lo)") << ";"
+          << '\n';
+    }
+    s << indent << "   TH1F *frame = gPad->DrawFrame(" << x_lo << ", ";
+    if(spec.kind != PlotKind::FUNCTION_1D) {
+        // The bars of a histogram stand on the axis
+        s << (histogram ? range.y.first : y_lo) << ", " << x_hi << ", " << y_hi;
+    }
+    else if(spec.y_log) {
+        s << "y_lo * TMath::Power(10., -room), " << x_hi << ", y_hi * TMath::Power(10., room)";
+    }
+    else {
+        s << "y_lo - room, " << x_hi << ", y_hi + room";
+    }
+    s << ");" << '\n';
+    emitRootTitle(s, indent + "   ", "frame", spec.name);
+    s << indent << "   frame->GetXaxis()->SetTitle(\"" << rootEscape(spec.x_label) << "\");" << '\n'
+      << indent << "   frame->GetYaxis()->SetTitle(\"" << rootEscape(spec.y_label) << "\");" << '\n'
+      << indent << "}" << '\n';
 }
 
 /******************************************************************************/
@@ -1625,21 +1651,19 @@ std::string bodyOf(const RootSeries &s, const std::string &indent) {
 
 /**
  * @param s The series
- * @param pad The series of its pad
  * @param indent The indentation of every line
  * @return The statements that draw the series
  */
-std::string
-footerOf(const RootSeries &s, const std::vector<RootSeries> &pad, const std::string &indent) {
+std::string footerOf(const RootSeries &s, const std::string &indent) {
     switch(s.spec.kind) {
     case PlotKind::GRAPH_2D:
         return graph2DFooter(s, indent);
     case PlotKind::GRAPH_2D_ERR:
         return graph2EDFooter(s, indent);
     case PlotKind::GRAPH_3D:
-        return graph3DFooter(s, pad, indent);
+        return graph3DFooter(s, indent);
     case PlotKind::GRAPH_4D:
-        return graph4DFooter(s, pad, indent);
+        return graph4DFooter(s, indent);
     case PlotKind::HIST_1D:
     case PlotKind::HIST_1I:
     case PlotKind::HIST_2D:
@@ -1652,6 +1676,23 @@ footerOf(const RootSeries &s, const std::vector<RootSeries> &pad, const std::str
 }
 
 /******************************************************************************/
+/**
+ * Whether a pad is drawn into an empty frame of its range (emitRootFlatFrame()): one of 1-d or flat 2-d
+ * histograms or functions that hold more than the primary's own axes show -- several series, or a
+ * marker beside the first.
+ *
+ * @param pad The pad
+ * @return true for such a pad
+ */
+bool needsFlatFrame(const PlotPad &pad) {
+    const GPlotSpec &spec = pad.primary().spec;
+    if(spec.kind == PlotKind::GRAPH_2D or spec.kind == PlotKind::GRAPH_2D_ERR or
+       isThreeDimensional(spec)) {
+        return false;
+    }
+    return pad.series.size() > 1 or rangeOf(pad) != rangeOf(pad, false);
+}
+
 /**
  * The series of a pad: the primary first, then its overlays in their order.
  *
@@ -1670,7 +1711,8 @@ std::vector<RootSeries> padOf(const PlotPad &plot_pad, std::size_t place) {
          .secondary = false,
          .parent_id = 0,
          .own_id = place,
-         .shares_pad = plot_pad.series.size() > 1}
+         .shares_pad = plot_pad.series.size() > 1,
+         .on_frame = needsFlatFrame(plot_pad)}
     );
     for(const auto &[pos, overlay] :
         Gem::Common::enumerate(plot_pad.series | std::views::drop(1))) {
@@ -1727,27 +1769,31 @@ std::string padFinish(const std::vector<RootSeries> &pad, const std::string &ind
     GClassicStream out;
     const PlotPad &plot_pad = *pad[0].plot_pad;
     const GPlotSpec &spec = pad[0].spec;
-    const bool three_d = isThreeDimensional(spec);
-    const bool room = spec.legend_room.value_or(false);
-    // Several series share this pad: give them one frame, and the legend the description lists,
-    // each sample drawn from its series' object.
-    const auto &entries = plot_pad.legend;
-    if(pad.size() > 1) {
+    // Graphs that do not all lie in the frame of the first, on a logarithmic axis or beside it, and
+    // several graphs in any case, get one frame.
+    if(spec.kind == PlotKind::GRAPH_2D or spec.kind == PlotKind::GRAPH_2D_ERR) {
+        const PadRange range = rangeOf(plot_pad);
+        if(pad.size() > 1 or range.leaves_out or range != rangeOf(plot_pad, false)) {
+            emitRootGraphFrame(
+                out,
+                indent,
+                legendObjectOf(pad[0]),
+                plot_pad,
+                spec.legend_room.value_or(false)
+            );
+        }
+    }
+    // The legend the description lists, each sample drawn from its series' object
+    if(not plot_pad.legend.empty()) {
         std::vector<RootLegendEntry> root_entries;
-        root_entries.reserve(entries.size());
-        for(const auto &e : entries) {
+        root_entries.reserve(plot_pad.legend.size());
+        for(const auto &e : plot_pad.legend) {
             root_entries.push_back(
                 {.object = legendObjectOf(pad.at(e.series)), .label = e.label, .sample = e.sample}
             );
         }
-        emitRootOverlayFrameAndLegend(
-            out,
-            indent,
-            plot_pad.legend_place,
-            root_entries,
-            three_d,
-            room
-        );
+        emitRootLegend(out, indent, plot_pad.legend_place, root_entries, isThreeDimensional(spec));
+        out << indent << "gPad->Modified();" << '\n';
     }
     // A pad title set apart from the first series' label replaces that label as the title, once
     // the legend has taken the label.
@@ -1962,10 +2008,10 @@ std::string emitRoot(const PlotDocument &document, const std::filesystem::path &
         if(spec.y_log) {
             result << indent << "gPad->SetLogy(1);" << '\n';
         }
-        const auto footer = [&pad](const RootSeries &s, const std::string &in) {
-            return footerOf(s, pad, in);
-        };
-        result << padSection(pad, "Footer", footer, indent)
+        if(pad[0].on_frame) {
+            emitRootFlatFrame(result, indent, pad);
+        }
+        result << padSection(pad, "Footer", footerOf, indent)
                << rootMarkers(*pad[0].plot_pad, static_cast<std::size_t>(idx), indent)
                << padFinish(pad, indent);
         // The labels of such an axis can only be arranged once the pad knows its range.

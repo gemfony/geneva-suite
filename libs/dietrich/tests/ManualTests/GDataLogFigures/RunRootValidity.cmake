@@ -26,7 +26,8 @@ figure_run_generator(result.C)
 #    whether each label fits into the box. It also counts the markers ROOT drew in the sub-pads:
 #    the filled stars of 2-d pads (TMarker, style 29), the open stars of 3-d pads (TPolyMarker3D,
 #    style 30) and their labels ("FIG-MARKERS n2d n3d nlabels"); the generator marks one point of
-#    each and labels both.
+#    each and labels both. It counts the points, filled bins and markers of 2-d pads that lie outside
+#    their pad's frame ("FIG-HIDDEN n of m"); there must be none.
 file(READ "${WORKDIR}/result.C" _macro)
 string(FIND "${_macro}" "}" _last_brace REVERSE)
 if(_last_brace LESS 0)
@@ -109,6 +110,44 @@ set(_legend_probe [=[
       }
    }
 ]=])
+set(_frame_probe [=[
+   { // the points of the graphs and the filled bins of the histograms outside the frame of a 2-d pad
+      int hidden = 0, seen = 0;
+      TIter l1(cc->GetListOfPrimitives());
+      while(TObject *o1 = l1()) {
+         TPad *p1 = dynamic_cast<TPad *>(o1); if(!p1) continue;
+         TIter l2(p1->GetListOfPrimitives());
+         while(TObject *o2 = l2()) {
+            TPad *p2 = dynamic_cast<TPad *>(o2); if(!p2 || p2->GetView()) continue;
+            const double air = 1e-9 * (p2->GetUxmax() - p2->GetUxmin() + p2->GetUymax() - p2->GetUymin());
+            const auto check = [&](double x, double y) {
+               if((p2->GetLogx() && x <= 0.) || (p2->GetLogy() && y <= 0.)) return; // no place on the axis
+               if(p2->GetLogx()) x = TMath::Log10(x);
+               if(p2->GetLogy()) y = TMath::Log10(y);
+               ++seen;
+               if(x < p2->GetUxmin() - air || x > p2->GetUxmax() + air || y < p2->GetUymin() - air || y > p2->GetUymax() + air) ++hidden;
+            };
+            TIter l3(p2->GetListOfPrimitives());
+            while(TObject *o3 = l3()) {
+               if(TGraph *g = dynamic_cast<TGraph *>(o3)) {
+                  for(int i = 0; i < g->GetN(); ++i) check(g->GetX()[i], g->GetY()[i]);
+               }
+               if(TMarker *m = dynamic_cast<TMarker *>(o3)) check(m->GetX(), m->GetY());
+               TH1 *h = dynamic_cast<TH1 *>(o3);
+               if(!h || h->GetEntries() == 0) continue;
+               for(int i = 1; i <= h->GetNbinsX(); ++i) {
+                  for(int j = 1; j <= h->GetNbinsY(); ++j) {
+                     const double content = h->GetBinContent(h->GetBin(i, j));
+                     if(content == 0.) continue;
+                     check(h->GetXaxis()->GetBinCenter(i), h->GetDimension() == 1 ? content : h->GetYaxis()->GetBinCenter(j));
+                  }
+               }
+            }
+         }
+      }
+      printf("FIG-HIDDEN %d of %d\n", hidden, seen);
+   }
+]=])
 set(_marker_probe [=[
    {
       int stars_2d = 0, stars_3d = 0, labels = 0;
@@ -133,7 +172,7 @@ set(_marker_probe [=[
    }
 ]=])
 file(WRITE "${WORKDIR}/figure_validate.C"
-	"${_head}   cc->SaveAs(\"figure_validated.pdf\");\n${_legend_probe}${_marker_probe}   printf(\"FIG-ROOT-VALID\\n\");\n}\n")
+	"${_head}   cc->SaveAs(\"figure_validated.pdf\");\n${_legend_probe}${_marker_probe}${_frame_probe}   printf(\"FIG-ROOT-VALID\\n\");\n}\n")
 file(REMOVE "${WORKDIR}/figure_validated.pdf")
 
 # 3. Run it through ROOT headless.
@@ -302,6 +341,11 @@ if(NOT _out MATCHES "FIG-CROWDED-BAND 7")
 endif()
 if(NOT _macro MATCHES "and 3 more series")
 	message(FATAL_ERROR "The macro has no summing row for the crowded band.\nstdout:\n${_out}")
+endif()
+# Every point, filled bin and marker of a 2-d pad lies in the pad's frame
+if(NOT _out MATCHES "FIG-HIDDEN 0 of [1-9]")
+	string(REGEX MATCH "FIG-HIDDEN [0-9]+ of [0-9]+" _hidden "${_out}")
+	message(FATAL_ERROR "Points, bins or markers lie outside the frame of their pad: \"${_hidden}\".\nstdout:\n${_out}")
 endif()
 # The markers: one filled star with its label on a 2-d pad, one open star with its label on a 3-d pad
 if(NOT _out MATCHES "FIG-MARKERS 1 1 2")

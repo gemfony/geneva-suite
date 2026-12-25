@@ -2662,6 +2662,15 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   infinite, a range that runs backwards and a negative marker size are refused, naming the setting;
   a marker of size 0 is not drawn, only its label. A byte of a label that is no UTF-8 is shown as
   "?", with a warning. `GPlotSink` counts the bins of a histogram by the finite values.
+- **dietrich: ROOT shows every series and marker of a pad** (behaviour change). The range of a pad --
+  points, error bars, bins and their contents, the ranges of functions, markers, on a logarithmic axis
+  only what lies above 0 -- is computed once, and the macro gives it to ROOT, which otherwise takes
+  that of the first series: overlaid histograms, functions and 3-d points beside the first one were
+  not drawn, and one value of 0 on a logarithmic axis hid most of the others. Overlaid histograms,
+  functions and 3-d points have the colour of their place in the pad, 3-d points in matplotlib and
+  Octave as well (all were red), 1-d histograms in Octave too. An overlay's own ROOT option no longer
+  wipes the pad: "same" is added and the "A" of a 2-d graph dropped. Points or a map of one constant
+  value are drawn.
 - **dietrich: the data export is two backends, `PlotBackend::CSV` and `PlotBackend::NPZ`**, in
   place of `PlotBackend::DATA` with `setDataFormat()`. The CSV carries the manifest of the `.npz`
   as its first line (`# manifest.json: {...}`; the `# series` lines are gone) and quotes a column

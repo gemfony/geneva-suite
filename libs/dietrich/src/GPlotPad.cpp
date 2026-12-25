@@ -472,6 +472,19 @@ std::size_t yColumnOf(PlotKind kind) {
 
 /******************************************************************************/
 /**
+ * Whether a point has a place in a 2-d pad: a logarithmic axis has none for a value at or below 0
+ *
+ * @param x Its x value
+ * @param y Its y value
+ * @param axes The spec of the pad's primary series, which names the logarithmic axes
+ * @return true if it has one
+ */
+bool hasPlace(double x, double y, const GPlotSpec &axes) {
+    return (not axes.x_log or x > 0.) and (not axes.y_log or y > 0.);
+}
+
+/******************************************************************************/
+/**
  * Where the legend of a pad lies, as the backends place it: the primary's choice, with FREEST
  * resolved from the data of the pad's series -- those drawn with a line as curves, the others as
  * points, each by its x and y values -- into the corner that covers the fewest of them; on a 3-d
@@ -591,6 +604,174 @@ std::vector<std::string> columnsOf(PlotKind kind) {
         break;
     }
     return {};
+}
+
+/******************************************************************************/
+/*
+ * A span that is not empty (see the declaration).
+ */
+PadRange::Span opened(PadRange::Span span, bool log) {
+    const auto [lo, hi] = span;
+    // Values that differ in their last digits only are one value to an axis
+    if(not(lo <= hi) or hi / 2. - lo / 2. > 1e-12 * std::max(std::abs(lo), std::abs(hi))) {
+        return span;
+    }
+    if(log) {
+        return {lo / 2., hi * 2.};
+    }
+    const double half = std::max(0.5, std::abs(lo) * 0.05);
+    return {lo - half, hi + half};
+}
+
+/******************************************************************************/
+/*
+ * The range of a histogram's axis (see the declaration).
+ */
+PadRange::Span binnedRange(const PadSeries &s, bool y) {
+    if(const auto &fixed = y ? s.spec.range_y : s.spec.range_x; fixed.has_value()) {
+        return {std::get<0>(*fixed), std::get<1>(*fixed)};
+    }
+    const auto [lo, hi] = columnRange(s.columns[y ? 1 : 0]);
+    if(const auto around = opened({lo, hi}); around != PadRange::Span{lo, hi}) {
+        return around;
+    }
+    const std::size_t n_bins = (y ? s.spec.n_bins_y : s.spec.n_bins_x).value_or(DEFAULT_N_BINS);
+    return {lo, hi + ((hi - lo) / static_cast<double>(n_bins))};
+}
+
+/******************************************************************************/
+namespace {
+
+/**
+ * Widens a span so that it holds a value.
+ *
+ * @param span The span
+ * @param value The value
+ */
+void include(PadRange::Span &span, double value) {
+    span = {std::min(span.first, value), std::max(span.second, value)};
+}
+
+/**
+ * The contents of the bins of a 1-d histogram, counted as ROOT counts them (binnedRange()); the upper
+ * edge of a fixed range belongs to the last bin.
+ *
+ * @param s The histogram
+ * @return The number of entries of each bin
+ */
+std::vector<double> binContents(const PadSeries &s) {
+    const auto [lo, hi] = binnedRange(s);
+    std::vector<double> contents(s.spec.n_bins_x.value_or(DEFAULT_N_BINS), 0.);
+    for(const double v : s.columns[0]) {
+        if(v >= lo and v <= hi) {
+            const double share = (v / 2. - lo / 2.) / (hi / 2. - lo / 2.);
+            const auto bin = static_cast<std::size_t>(share * static_cast<double>(contents.size()));
+            contents[std::min(bin, contents.size() - 1)] += 1.;
+        }
+    }
+    return contents;
+}
+
+} // anonymous namespace
+
+/******************************************************************************/
+/*
+ * The range of a pad (see the declaration).
+ */
+// NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity) -- one case per plot kind, each a few lines
+PadRange rangeOf(const PlotPad &pad, bool whole) {
+    const GPlotSpec &axes = pad.primary().spec;
+    PadRange range;
+    // A value at or below 0 has no place on a logarithmic axis
+    const auto take = [&range](PadRange::Span &span, double value, bool log) {
+        if(log and value <= 0.) {
+            range.leaves_out = true;
+        }
+        else {
+            include(span, value);
+        }
+    };
+    const auto take_x = [&](double v) { take(range.x, v, axes.x_log); };
+    const auto take_y = [&](double v) { take(range.y, v, axes.y_log); };
+
+    for(const PadSeries &s : pad.series | std::views::take(whole ? pad.series.size() : 1)) {
+        switch(s.spec.kind) {
+        case PlotKind::GRAPH_2D:
+        case PlotKind::GRAPH_2D_ERR: {
+            const bool errors = s.spec.kind == PlotKind::GRAPH_2D_ERR;
+            const auto &x = s.columns[0];
+            const auto &y = s.columns[yColumnOf(s.spec.kind)];
+            for(std::size_t i = 0; i < x.size(); ++i) {
+                take_x(x[i]);
+                take_y(y[i]);
+                if(errors and hasPlace(x[i], y[i], axes)) {
+                    // A bar that reaches 0 on a logarithmic axis ends at its frame
+                    const double ex = std::abs(s.columns[1][i]);
+                    const double ey = std::abs(s.columns[3][i]);
+                    take_x(x[i] - ex);
+                    take_x(x[i] + ex);
+                    take_y(y[i] - ey);
+                    take_y(y[i] + ey);
+                }
+            }
+        } break;
+        case PlotKind::GRAPH_3D:
+        case PlotKind::GRAPH_4D:
+            for(const auto &[span, column] :
+                {std::pair{&range.x, 0UZ}, std::pair{&range.y, 1UZ}, std::pair{&range.z, 2UZ}}) {
+                const auto [lo, hi] = columnRange(s.columns[column]);
+                include(*span, lo);
+                include(*span, hi);
+            }
+            break;
+        case PlotKind::HIST_1D:
+        case PlotKind::HIST_1I:
+        case PlotKind::HIST_2D: {
+            const auto [x_lo, x_hi] = binnedRange(s);
+            take_x(x_lo);
+            take_x(x_hi);
+            if(s.spec.kind == PlotKind::HIST_2D) {
+                const auto [y_lo, y_hi] = binnedRange(s, true);
+                take_y(y_lo);
+                take_y(y_hi);
+                break;
+            }
+            for(const double content : binContents(s)) {
+                include(range.y, content + (s.style.error_bars ? std::sqrt(content) : 0.));
+            }
+            // On a logarithmic axis a bar of one entry still has a height
+            range.y.first = axes.y_log ? 0.5 : 0.;
+        } break;
+        case PlotKind::FUNCTION_1D:
+        case PlotKind::FUNCTION_2D: {
+            const auto [x_lo, x_hi] = s.spec.range_x.value_or(std::tuple{0., 1.});
+            take_x(x_lo);
+            take_x(x_hi);
+            if(s.spec.range_y.has_value()) {
+                take_y(std::get<0>(*s.spec.range_y));
+                take_y(std::get<1>(*s.spec.range_y));
+            }
+        } break;
+        }
+    }
+    if(whole) {
+        const bool three_d = isThreeDimensional(axes);
+        for(const PlotMarker &m : padMarkers(pad)) {
+            if(three_d) {
+                include(range.x, m.x);
+                include(range.y, m.y);
+                include(range.z, m.z.value_or(0.));
+            }
+            else if(hasPlace(m.x, m.y, axes)) {
+                include(range.x, m.x);
+                include(range.y, m.y);
+            }
+        }
+    }
+    range.x = opened(range.x, axes.x_log);
+    range.y = opened(range.y, axes.y_log);
+    range.z = opened(range.z);
+    return range;
 }
 
 /******************************************************************************/
@@ -741,18 +922,6 @@ bool spanPlane(const std::vector<double> &x, const std::vector<double> &y) {
         const auto [dx, dy] = from_first(i);
         return std::abs((far_x * dy) - (far_y * dx)) > 1e-9;
     });
-}
-
-/**
- * Whether a point has a place in a 2-d pad: a logarithmic axis has none for a value at or below 0
- *
- * @param x Its x value
- * @param y Its y value
- * @param axes The spec of the pad's primary series, which names the logarithmic axes
- * @return true if it has one
- */
-bool hasPlace(double x, double y, const GPlotSpec &axes) {
-    return (not axes.x_log or x > 0.) and (not axes.y_log or y > 0.);
 }
 
 /**

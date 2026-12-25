@@ -343,6 +343,34 @@ inline ScriptColour scriptColour(Color c) {
     return {.hex = "#000000", .rgb = {0., 0., 0.}};
 }
 
+/** @brief The colour of a place in a pad, for ROOT and for the script backends */
+struct PlaceColour {
+    int root = 0;          ///< ROOT's colour index
+    ScriptColour script{}; ///< the same colour for the script backends
+};
+
+/**
+ * @brief The colour of the n-th series of a pad that holds several: the primary series is series 0, its
+ * overlays follow. ROOT draws every series of a kind in one colour unless it is told otherwise; the
+ * script backends use it for what their programs draw in one colour (3-d points, Octave's histograms).
+ *
+ * @param place The position of the series in its pad
+ * @return The colour
+ */
+inline const PlaceColour &placeColour(std::size_t place) {
+    static constexpr std::array<PlaceColour, 8> COLOURS{{
+        {.root = 4, .script = {.hex = "#0000ff", .rgb = {0., 0., 1.}}},
+        {.root = 2, .script = {.hex = "#ff0000", .rgb = {1., 0., 0.}}},
+        {.root = 8, .script = {.hex = "#59d354", .rgb = {.35, .83, .33}}},
+        {.root = 6, .script = {.hex = "#ff00ff", .rgb = {1., 0., 1.}}},
+        {.root = 7, .script = {.hex = "#00ffff", .rgb = {0., 1., 1.}}},
+        {.root = 9, .script = {.hex = "#5954d8", .rgb = {.35, .33, .85}}},
+        {.root = 28, .script = {.hex = "#876656", .rgb = {.53, .4, .34}}},
+        {.root = 1, .script = {.hex = "#000000", .rgb = {0., 0., 0.}}},
+    }};
+    return COLOURS.at(place % COLOURS.size());
+}
+
 /**
  * @brief Whether a series' markers are drawn in a colour of their own, apart from its line's (the
  * script backends draw a series in one colour otherwise)

@@ -249,14 +249,19 @@ octaveEdges(const std::optional<std::tuple<double, double>> &range, const std::s
  * row-vector literals; bin counts come from the plot spec. The calls end with `c_`, the colour
  * the series is drawn in, for its legend sample. The plotted objects carry no name: the legend
  * is built from samples of its own (with the gnuplot toolkit a named object would enter the
- * key a second time).
+ * key a second time). @p place is the series' place in a pad that holds several: 3-d points and
+ * 1-d histograms, which Octave draws in one colour, then have its colour.
  */
 // NOLINTNEXTLINE(readability-function-size) -- one switch over the plot kinds, each case the call that draws it
-std::string octPlotCall(const PadSeries &p, PlotKind k) {
+std::string octPlotCall(const PadSeries &p, PlotKind k, std::optional<std::size_t> place) {
     GClassicStream call;
     // Columns in the order of the spec's columns; a graph with errors stores (x, ex, y, ey).
     const auto &cols = p.columns;
     const GPlotSpec &spec = p.spec;
+    const auto place_colour = [](std::size_t at) {
+        const auto [r, g, b] = placeColour(at).script.rgb;
+        return std::format("[{} {} {}]", r, g, b);
+    };
     // How the series is drawn: the one description its legend sample comes from as well.
     const GDrawStyle style = scriptStyle(p);
     switch(k) {
@@ -330,7 +335,7 @@ std::string octPlotCall(const PadSeries &p, PlotKind k) {
             // Points (red, as ROOT draws them), a line through them, or a line alone.
             call << "h_ = plot3(" << bracketedRow(cols[0]) << ", " << bracketedRow(cols[1]) << ", "
                  << bracketedRow(cols[2]) << ", '" << octaveFormat(style) << "'"
-                 << (style.line ? "" : ", 'Color', 'r'")
+                 << (style.line ? std::string{} : ", 'Color', " + place_colour(place.value_or(1)))
                  << (style.markers ? ", 'MarkerSize', 3" : "") << lineWidthArgument(p) << ");"
                  << '\n'
                  << "c_ = get(h_, 'Color');"
@@ -366,7 +371,11 @@ std::string octPlotCall(const PadSeries &p, PlotKind k) {
             call << "hist(" << bracketedRow(cols[0]) << ", "
                  << spec.n_bins_x.value_or(DEFAULT_N_BINS) << ");" << '\n';
         }
-        call << "b_ = findobj(gca, 'Type', 'patch'); c_ = get(b_(1), 'FaceColor');"
+        call << "b_ = findobj(gca, 'Type', 'patch'); ";
+        if(place.has_value()) {
+            call << "set(b_(1), 'FaceColor', " << place_colour(*place) << "); ";
+        }
+        call << "c_ = get(b_(1), 'FaceColor');"
              << '\n'
              // bars coloured from the colour map name no colour of their own
              << "if ischar(c_), cm_ = colormap(); c_ = cm_(round(end / 2), :); end" << '\n';
@@ -453,10 +462,12 @@ std::string emitOctave(const PlotDocument &document) {
 
         // The primary series, then its overlays in the same pad; the colour
         // each series is drawn in is kept for its legend sample.
-        result << "cs_ = {};" << '\n' << octPlotCall(p, k) << "cs_{end + 1} = c_;" << '\n';
-        for(const auto &sp : plot_pad.series | std::views::drop(1)) {
-            result << octPlotCall(sp, scriptKindOf(sp, OCTAVE_BACKEND)) << "cs_{end + 1} = c_;"
-                   << '\n';
+        result << "cs_ = {};" << '\n';
+        for(const auto &[pos, sp] : Gem::Common::enumerate(plot_pad.series)) {
+            const auto place = plot_pad.series.size() > 1
+                                 ? std::optional(static_cast<std::size_t>(pos))
+                                 : std::nullopt;
+            result << octPlotCall(sp, k, place) << "cs_{end + 1} = c_;" << '\n';
         }
         result << octMarkers(plot_pad, three_d);
         // The legend the description lists (scriptLegendEntries()). Its samples are line objects
