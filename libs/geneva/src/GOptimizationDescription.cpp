@@ -400,7 +400,8 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
         best_individual_,
         "A file the best individual of the run is written to at its end (replaced as a whole). A "
         "file of that name is removed when the run starts, so a run without a result leaves "
-        "none. --start_individual reads it"
+        "none. --start_individual reads it and may name the same file, to improve it run by run: "
+        "the file then stays until the best of the run replaces it"
     );
     // The configuration file has been read: its value is the default of the option
     gpb.registerCLParameter<bool>(

@@ -1688,6 +1688,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **sep-CMA-ES evaluates its start individual** (behaviour change): in the first iteration, beside the `lambda`
   offspring, as the other algorithms do. It counts for the best individuals, `quality_threshold` and
   `max_evaluations`, and takes no part in the update of the distribution.
+- **`--start_individual` and `--best_individual` may name one file**, which a run then improves: the file
+  was deleted before it was read. It stays until the best of the run replaces it. A run in which every
+  evaluation fails ends regularly with `--best_individual`, too (`optimize()` threw), and a best file that
+  cannot be written is refused when the run starts, not at its end.
 - **Every start individual that fits is evaluated** (behaviour change): `ea`, `spso2011`, `acor` and `gsa` drew
   or recombined all slots but those of the start parents, or but the first, before the first evaluation, so that
   start individuals given with `push_back()`, by a content creator or by the algorithm before in a chain

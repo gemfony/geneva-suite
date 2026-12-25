@@ -42,20 +42,33 @@
  *                     request before it has a result: the file is gone afterwards.
  *   foreign-start  -- the start individual is of another class than the individuals of the
  *                     program: the run is refused, naming both classes.
+ *   same-file      -- both options name one file, spelled in two ways: the run starts from it and
+ *                     replaces it with its best.
+ *   same-file-stop -- as same-file, but the run ends at a stop request before it has a result: the
+ *                     start individual is still there.
+ *   all-fail       -- every evaluation fails: optimize() returns, earlyEnds() says why, and there is
+ *                     no best file.
+ *   unwritable     -- the best file lies in a directory that takes no file: refused before the first
+ *                     evaluation.
  *   unused-seed    -- conjugate gradient descent, which searches from one point, gets the start individual
  *                     beside a seed of the program: a warning says that one of them is not used.
  */
 
+#include <atomic>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
+#include "common/GExceptions.hpp"
 #include "common/GStopRequest.hpp"
 #include "geneva/GOptimizer.hpp"
+#include "geneva/genome/GGenomeBuilder.hpp"
+#include "geneva/genome/GGenomeT.hpp"
 #include "geneva/genome/GIndividualFile.hpp"
 
 #include "GSphereTestIndividual.hpp"
@@ -70,6 +83,69 @@ namespace {
 constexpr char START_FILE[] = "start.json";
 /** @brief The file the run writes its best to */
 constexpr char BEST_FILE[] = "best.json";
+
+/** @brief Whether both options name one file */
+bool sameFile(const std::string &scenario) {
+    return scenario.starts_with("same-file");
+}
+
+/** The sphere of the runs, whose evaluation fails when it is told to; counts its evaluations */
+class GSphereThatMayFail : public Genome::GGenomeT<GSphereThatMayFail> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "StartIndividualSphereThatMayFail";
+    inline static std::atomic<int> evaluations{0}; ///< The evaluations so far
+    inline static std::atomic<bool> fails{false};  ///< Whether an evaluation fails
+
+    GSphereThatMayFail() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(3, Genome::Bounds{-5., 5.}).init(3.0);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        ++evaluations;
+        if(fails) {
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer() << "no value for this point" << '\n'
+            );
+        }
+        return {Gem::Geneva::Tests::squareSum(this->parameterValues<double>())};
+    }
+};
+
+/**
+ * @brief The run of a scenario in which every evaluation may fail
+ * @param go The GOptimizer
+ * @param scenario The scenario: all-fail or unwritable
+ * @return The exit code
+ */
+int optimizeMayFail(Geneva::GOptimizer &go, const std::string &scenario) {
+    go.push_back(std::make_unique<GSphereThatMayFail>());
+    if(scenario == "all-fail") {
+        GSphereThatMayFail::fails = true;
+        go.optimize();
+        const bool left = std::filesystem::exists(BEST_FILE);
+        if(left or go.earlyEnds().size() != 1) {
+            std::cout << "FAIL: " << go.earlyEnds().size() << " early end(s), best file: " << left
+                      << '\n';
+            return EXIT_FAILURE;
+        }
+        std::cout << "the run without a result returned and says why\n";
+        return EXIT_SUCCESS;
+    }
+    try {
+        go.optimize();
+    }
+    catch(const Gem::Common::GException &e) {
+        std::cout << e.what() << '\n'
+                  << "refused after " << GSphereThatMayFail::evaluations << " evaluations\n";
+        return EXIT_SUCCESS;
+    }
+    std::cout << "FAIL: the run was not refused\n";
+    return EXIT_FAILURE;
+}
 
 /**
  * @brief Writes the start individual of the scenario
@@ -97,12 +173,24 @@ void writeStart(const std::string &scenario) {
  * @return The exit code
  */
 int optimize(Geneva::GOptimizer &go, const std::string &scenario) {
+    if(scenario == "all-fail" or scenario == "unwritable") {
+        return optimizeMayFail(go, scenario);
+    }
     // A seed of the program's class: the start individual must be of its class and layout
     go.push_back(std::make_unique<GSphere3>());
-    if(scenario == "stale-best") {
+    if(scenario == "stale-best" or scenario == "same-file-stop") {
         Gem::Common::requestStop(); // the run ends before it has a result
     }
     go.optimize();
+
+    if(scenario == "same-file-stop") {
+        const auto start = Genome::readIndividualFile(START_FILE);
+        const bool kept = start->parameterValues<double>() == std::vector<double>{1., 1., 1.};
+        std::cout
+            << (kept ? "the start individual is still there\n"
+                     : "FAIL: the file holds another individual\n");
+        return kept ? EXIT_SUCCESS : EXIT_FAILURE;
+    }
 
     if(scenario == "stale-best") {
         const bool left = std::filesystem::exists(BEST_FILE);
@@ -111,11 +199,8 @@ int optimize(Geneva::GOptimizer &go, const std::string &scenario) {
                      : "the run without a result left no best individual\n");
         return left ? EXIT_FAILURE : EXIT_SUCCESS;
     }
-    const auto best = Genome::readIndividualFile(BEST_FILE);
-    double sphere = 0.;
-    for(const double x : best->parameterValues<double>()) {
-        sphere += x * x;
-    }
+    const auto best = Genome::readIndividualFile(sameFile(scenario) ? START_FILE : BEST_FILE);
+    const double sphere = Gem::Geneva::Tests::squareSum(best->parameterValues<double>());
     if(best->rawFitness(0) != sphere) {
         std::cout << "FAIL: the best individual has the fitness " << best->rawFitness(0)
                   << ", its parameters have " << sphere << '\n';
@@ -144,16 +229,24 @@ int main(int argc, char **argv) {
     std::ofstream("cgd-one-iteration.json") << R"({ "max_iterations": { "value": 1 } })" << '\n';
 
     // The program's options: the run of one iteration from the start individual
+    std::string best_file = BEST_FILE;
+    if(sameFile(scenario)) {
+        best_file = (std::filesystem::current_path() / START_FILE).string();
+    }
+    if(scenario == "unwritable") {
+        best_file = "/proc/geneva-best.json"; // nobody can create a file there, not even root
+    }
     std::vector<std::string> options{
         argv[0],
         "-a",
         scenario == "unused-seed" ? "cgd(settings=cgd-one-iteration.json)"
                                   : "ea(settings=ea-one-iteration.json)",
-        "--start_individual",
-        START_FILE,
         "--best_individual",
-        BEST_FILE
+        best_file
     };
+    if(scenario != "all-fail" and scenario != "unwritable") {
+        options.insert(options.end(), {"--start_individual", START_FILE});
+    }
     std::vector<char *> args;
     args.reserve(options.size());
     for(auto &option : options) {

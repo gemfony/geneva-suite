@@ -323,6 +323,11 @@ private:
     void refreshAllConfigs_();
 
     // --- optimize_ sub-steps (decomposition) ---
+    /**
+     * @brief Refuses a file of --best_individual that cannot be written, and removes one an earlier
+     * run left, unless the run starts from it
+     */
+    void prepareBestIndividualFile_() const;
     /** @brief Adds the Geneva default algorithm if none have been registered */
     void ensureAlgorithmPresent();
     /**

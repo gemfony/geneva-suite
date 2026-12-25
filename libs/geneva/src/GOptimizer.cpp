@@ -57,8 +57,10 @@
 #include <format>
 #include <memory>
 #include <optional>
+#include <ostream>
 #include <ranges>
 #include <string>
+#include <system_error>
 #include <typeindex>
 #include <typeinfo>
 #include <utility>
@@ -390,10 +392,7 @@ GOptimizer &GOptimizer::optimize_() {
         std::exit(0);
     }
     this->ensureAlgorithmPresent();
-    // --best_individual: a file an earlier run left would pass for the best of a run without one
-    if(best_individual_file_) {
-        std::filesystem::remove(*best_individual_file_);
-    }
+    this->prepareBestIndividualFile_();
     std::uint32_t const first_algorithm_offset = this->prepareInitialPopulation();
     this->refuseNamedPostProcessors_();
     this->runAlgorithmChain(first_algorithm_offset);
@@ -411,11 +410,51 @@ GOptimizer &GOptimizer::optimize_() {
     }
 
     // --best_individual: the best of a run with a result, for the program that started this one.
-    // After the report, which says why a run has none
-    if(best_individual_file_ and not seeds_.empty()) {
+    // After the report, which says why a run has none. Individuals held without a result do not
+    // count: after a run that evaluated nothing they are those it was given
+    bool has_best = false;
+    this->lastAlgorithm_().visitBestGlobalIndividuals([&has_best](Genome::GGenome const &) {
+        has_best = true;
+        return false; // the best only
+    });
+    if(best_individual_file_ and has_best and not seeds_.empty()) {
         Genome::writeIndividualFile(*best_individual_file_, *this->getBestGlobalIndividual_());
     }
     return *this;
+}
+
+/******************************************************************************/
+/**
+ * @brief Prepares the file of --best_individual before the run: a place that cannot be written is
+ * refused now, not after the run, and a file an earlier run left is removed, since it would pass for
+ * the best of a run without one. A file that is the start individual as well stays, whatever the
+ * spelling of its two names: it may be the only copy, and a run with a result replaces it as a whole.
+ */
+void GOptimizer::prepareBestIndividualFile_() const {
+    if(not best_individual_file_) {
+        return;
+    }
+    auto const &file = *best_individual_file_;
+    // The trial has a name of its own beside the file, so that neither the file nor another is touched
+    std::filesystem::path trial = file;
+    trial += std::format(".{:016x}.trial", Gem::Common::randomBits64());
+    Gem::Common::replaceFileAtomically(
+        trial,
+        [](std::ostream &) { /* an empty file */ },
+        "--best_individual " + file.string()
+    );
+    std::filesystem::remove(trial);
+    Gem::Common::checkThat(
+        file.has_filename() and not std::filesystem::is_directory(file),
+        "--best_individual ",
+        file.string(),
+        " names a directory, not a file"
+    );
+    std::error_code none; // one of the two does not exist: they are not the same file
+    if(not start_individual_file_ or
+       not std::filesystem::equivalent(file, *start_individual_file_, none)) {
+        std::filesystem::remove(file);
+    }
 }
 
 /******************************************************************************/
