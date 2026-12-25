@@ -305,7 +305,9 @@ public:
      *
      * An item whose evaluation reports an error is evaluated again, in a further round, up to
      * policy.max_failed_retries times; then its slot is "error reported", with what each attempt
-     * reported. A slot that the consumer leaves outstanding (a networked consumer closes a batch
+     * reported. Every attempt evaluates the item as it was submitted: where a pre-processor would run
+     * again on what it has changed already, a copy of the item is kept while there are retries, and
+     * the item takes its content back from it (keepOrRestore_()). A slot that the consumer leaves outstanding (a networked consumer closes a batch
      * by the policy, see GNetworkedConsumerT) is "outstanding". When the producer's wait end
      * (policy.wait_end: a stop request, a deadline, a termination file) is reached, the call
      * returns after the round that saw it: nothing is retried, the slots not evaluated yet are
@@ -397,11 +399,21 @@ public:
         }
 
         std::vector<GSlotReport> reports(n);
+        std::vector<item_ptr> submitted(n); // per slot: the item as submitted, if a retry needs it
         RepairRounds repairs{.policy = policy, .earlier_attempts = std::vector<std::size_t>(n, 0)};
         while(std::ranges::any_of(pending, std::identity{})) {
             // Consumer-specific evaluation of this round, directly over the batch span: only the
             // DO_PROCESS slots are evaluated, each result written into its own slot
             std::ranges::fill(reports, GSlotReport{});
+            if(policy.max_failed_retries > 0) {
+                for(std::size_t k = 0; k < n; ++k) {
+                    if(pending[k]) {
+                        const bool first_attempt =
+                            outcome.slots[k].attempts.size() == repairs.earlier_attempts[k];
+                        keepOrRestore_(items[k], submitted[k], first_attempt);
+                    }
+                }
+            }
             this->dispatch_(items, repairs.policy, reports);
             const bool wait_over = policy.wait_end.reached();
             const std::optional<GSubmissionPolicy> later = policy.min_evaluated_share < 1.
@@ -647,6 +659,39 @@ private:
         std::vector<std::size_t> earlier_attempts; ///< Per slot: the attempts of replaced items
         std::size_t n_rounds = 0;                  ///< The repair rounds begun
     };
+
+    /**
+     * @brief Before the first attempt of an item with a pre-processor, keeps a copy of it; before a
+     * retry, gives the item its content back from that copy, so that the pre-processor does not run on
+     * what it has changed already. The object stays the same where its type can be loaded
+     * (a user such as Geneva's GGenome) or assigned; one that can only be cloned is replaced by the copy.
+     * @param item The item, due for processing @param submitted Its copy, if one is kept
+     * @param first_attempt Whether the item was not evaluated yet as it is now
+     */
+    void keepOrRestore_(item_ptr &item, item_ptr &submitted, bool first_attempt) const {
+        if constexpr(requires { hasActivePreProcessor(*item); }) {
+            if(first_attempt) {
+                submitted = hasActivePreProcessor(*item) ? this->clone_item_(item) : nullptr;
+            }
+            else if(submitted) {
+                const bool may_change = contentMayChange(*item); // the submission's demand
+                if constexpr(requires { item->load(*submitted); }) {
+                    item->load(*submitted);
+                }
+                else if constexpr(std::is_copy_assignable_v<processable_type> && not requires {
+                                      item->clone();
+                                  }) {
+                    *item = *submitted;
+                }
+                else {
+                    item = this->clone_item_(submitted);
+                }
+                // A clone function of the user may build a fresh item, which knows neither
+                item->set_processing_status(ProcessingStatus::DO_PROCESS);
+                setContentMayChange(*item, may_change);
+            }
+        }
+    }
 
     /**
      * @brief Has the submitter repair the slots without a result and makes the items it marked due

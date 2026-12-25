@@ -266,6 +266,15 @@ public:
         }
     }
 
+    /**
+     * @brief Whether a pre-processor would run when @p item is processed: one is registered and not
+     * vetoed. A consumer keeps a copy of such an item for a retry (GBaseConsumerT::processBatch()).
+     * @param item The item @return true if so
+     */
+    [[nodiscard]] friend bool hasActivePreProcessor(const GTypedProcessableT &item) noexcept {
+        return item.mayBePreProcessed() && item.pre_processor_ptr_;
+    }
+
     /***************************************************************************/
     /**
      * @brief Allows to check whether any user-defined post-processing after the processing step

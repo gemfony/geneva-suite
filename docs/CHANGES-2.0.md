@@ -989,7 +989,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   evaluated (also one whose items do not fit together, or whose backend cannot be made) fails its
   items with the reason, the batch consumer never throws to the algorithm; an item is retried only by its
   policy's `max_failed_retries` (Nelder-Mead's and the scan's own keys of that name moved into the
-  block). `SubmissionStatus`, `OnUnresolved::CLONE`, the clone template, `max_resubmissions`,
+  block), and each attempt starts from the item as it was submitted, before its pre-processor ran. `SubmissionStatus`, `OnUnresolved::CLONE`, the clone template, `max_resubmissions`,
   `getSubmissionPolicy_()`, `reapsLateReturns()` and the old presets of `GSubmissionPolicy` are gone.
   The algorithm base repairs the slots without a result during the submission (`repairSlots_()`, which
   an algorithm overrides that knows better) and settles the outcome: an algorithm that needs every value (CGD, Nelder-Mead)
