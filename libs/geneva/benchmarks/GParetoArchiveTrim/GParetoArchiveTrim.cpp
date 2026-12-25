@@ -47,7 +47,6 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
 #include <format>
 #include <iostream>
 #include <memory>
@@ -58,6 +57,7 @@
 #include <utility>
 #include <vector>
 
+#include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp"
 #include "common/GStopwatch.hpp"
 #include "courtier/GLauncherT.hpp"
@@ -253,8 +253,8 @@ std::size_t argOr(int argc, char *const *argv, int i, std::size_t def) {
     if(argc <= i) {
         return def;
     }
-    long const v = std::strtol(argv[i], nullptr, 10);
-    return v > 0 ? static_cast<std::size_t>(v) : def;
+    auto const v = Gem::Common::from_string<std::size_t>(argv[i]);
+    return v > 0 ? v : def;
 }
 
 } // namespace

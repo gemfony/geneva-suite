@@ -51,6 +51,7 @@
 #include <utility>
 #include <vector>
 
+#include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GStopwatch.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "geneva/GGenevaInitializer.hpp"
@@ -129,7 +130,7 @@ std::pair<double, std::vector<float>> timePack(
 int main(int argc, char **argv) {
     GGenevaInitializer const gi;
     const auto arg = [&](int k, std::size_t fallback) {
-        return argc > k ? static_cast<std::size_t>(std::stoul(argv[k])) : fallback;
+        return argc > k ? Gem::Common::from_string<std::size_t>(argv[k]) : fallback;
     };
     const std::size_t n_triangles = arg(1, 300);
     const std::size_t n_items = arg(2, 768);

@@ -2148,6 +2148,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   change accordingly.
   `touch_time()` appends its content to an existing file and sets its last-write time; it used to
   empty the file.
+- A line of a data file is read as a whole as well, by the new `Gem::Common::parseNumbers<T>()`: the data file of
+  `GLineFitIndividual`, the tables `GSpeedupFigure` draws, the stored serial reference of the speed-up benchmarks and the
+  start population of the example `cuda-worker` refuse a line with a decimal comma, trailing text or a number too many
+  ("1 2,5", "1 2abc", "1 2 3"), which was read as other numbers before.
 - **common: `narrow<>()` throws `Gem::Common::GNarrowingError`**, a `gem_exception`, where it
   threw `std::overflow_error`; a caller that catches `gem_exception` catches it. Code that caught
   `std::overflow_error` catches `GNarrowingError` (or `gem_exception`) instead.

@@ -195,6 +195,16 @@ def check_figure(program, workdir):
                          check=False)
     if bad.returncode == 0 or 'missing.txt' not in bad.stderr:
         fail('a missing table is not refused with its name')
+    # A row with a decimal comma, trailing text, a number too few or one too many is no row of a
+    # table; the first of them would otherwise be read as another speed-up
+    row = '0.01\t1\t0.1\t1\t0.1\t3\t0.1'
+    for line in (row[:-3] + '0,1', row + ' x', row[:-4], row + '\t1'):
+        with open('malformed.txt', 'w', encoding='utf-8') as out:
+            out.write(HEADER + row + '\n' + line + '\n')
+        malformed = subprocess.run([program, '--table', 'fast=malformed.txt', '--figure', 'bad.C'],
+                                   capture_output=True, text=True, check=False)
+        if malformed.returncode == 0 or line not in malformed.stderr:
+            fail(f'the row "{line}" is not refused with its text: {malformed.stderr}')
     none = subprocess.run([program, '--figure', 'none.C'], capture_output=True, text=True,
                           check=False)
     if none.returncode == 0 or '--table' not in none.stderr:

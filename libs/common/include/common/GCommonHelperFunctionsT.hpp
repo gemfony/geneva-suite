@@ -33,6 +33,7 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers go here
+#include <algorithm>
 #include <atomic>
 #include <charconv>
 #include <chrono>
@@ -324,6 +325,33 @@ std::optional<T> parseWhole(std::string_view text) {
             return value;
         }
     }
+}
+
+/******************************************************************************/
+/**
+ * @brief Reads the numbers of a text that separates them by white space, such as a line of a data
+ * file ("0.5  1.25"). Each word must be a number as parseWhole() reads it, so that a decimal comma
+ * or a remainder ("2,5", "2abc", "1.5.5") makes the result empty instead of giving other numbers.
+ * How many numbers a line must hold is for the caller to check.
+ *
+ * @tparam T The arithmetic type of the numbers
+ * @param text The text to read; runs of blanks and tabs separate like one, line ends as well
+ * @return The numbers in order (none for a blank text), or nothing if a word is no number of T
+ */
+template <typename T>
+    requires std::is_arithmetic_v<T>
+std::optional<std::vector<T>> parseNumbers(std::string_view text) {
+    std::vector<T> numbers;
+    for(std::size_t begin = text.find_first_not_of(WHITE_SPACE); begin != std::string_view::npos;) {
+        const std::size_t end = std::min(text.find_first_of(WHITE_SPACE, begin), text.size());
+        const std::optional<T> number = parseWhole<T>(text.substr(begin, end - begin));
+        if(not number) {
+            return std::nullopt;
+        }
+        numbers.push_back(*number);
+        begin = text.find_first_not_of(WHITE_SPACE, end);
+    }
+    return numbers;
 }
 
 /******************************************************************************/

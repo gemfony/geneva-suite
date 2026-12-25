@@ -33,14 +33,17 @@
  * file the tree ships is read by the class that owns it.
  */
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <chrono>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <set>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -331,4 +334,46 @@ TEST_CASE(
         GParetoBenchmarkIndividual(ParetoBenchmark::DTLZ2, 5, 1),
         ContainsSubstring("the problem DTLZ2 does not take 1 criteria")
     );
+}
+
+TEST_CASE("The line fit reads its data points from its file", "[geneva][settings][linefit]") {
+    using Individuals::GLineFitIndividual;
+    using Points = std::vector<std::tuple<double, double>>;
+    const auto file = scratchPath("line-fit-points.dat");
+    std::ofstream(file) << "# x y\n0 2\n\n  1\t 5.5  \n   # an indented comment\n\t\n-2.5e0 +8\r\n";
+    GLineFitIndividual ind(Points{{7., 7.}}); // replaced, not kept
+    GLineFitIndividual::applyConfig(ind, {.data_file = file});
+    CHECK(ind == GLineFitIndividual(Points{{0., 2.}, {1., 5.5}, {-2.5, 8.}}));
+
+    // An empty path is a dry run without points
+    GLineFitIndividual::applyConfig(ind, {});
+    CHECK(ind == GLineFitIndividual(Points{}));
+
+    // A line that is not two numbers: taking the first two for the point would fit another line
+    // than the user's data give
+    for(std::string const line :
+        {"1", "1 2,5", "1,5 2", "1 2 3", "1 2abc", "x y", "1 2 # a comment behind the point"}) {
+        std::ofstream(file) << "0 2\n" << line << "\n3 4\n";
+        CHECK_THROWS_WITH(
+            GLineFitIndividual::applyConfig(ind, {.data_file = file}),
+            ContainsSubstring("\"" + line + "\"") && ContainsSubstring(file.string())
+        );
+    }
+}
+
+TEST_CASE("The fitness of the line fit is the root of the summed squares", "[geneva][linefit]") {
+    using Individuals::GLineFitIndividual;
+    const auto fitness = [](double offset, double slope) {
+        // Four points on y = 2 + 3x
+        GLineFitIndividual ind(
+            std::vector<std::tuple<double, double>>{{0., 2.}, {1., 5.}, {-1., -1.}, {4., 14.}}
+        );
+        ind.setParameterValues<double>(std::vector{offset, slope}, Gem::Geneva::ActivityMode::ALL);
+        CHECK(ind.getLine() == std::tuple{offset, slope});
+        ind.process();
+        return ind.rawFitness(0);
+    };
+    CHECK(fitness(2., 3.) == 0.);
+    CHECK(fitness(3., 3.) == Catch::Approx(2.));             // four deviations of 1
+    CHECK(fitness(2., 4.) == Catch::Approx(std::sqrt(18.))); // deviations x: 0, 1, -1, 4
 }

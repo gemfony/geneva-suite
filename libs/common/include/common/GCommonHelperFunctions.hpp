@@ -279,6 +279,10 @@ constexpr std::string_view serializationModeToString(SerializationMode s) noexce
 }
 
 /******************************************************************************/
+/// The characters trimWhitespace() removes and parseNumbers() reads as separators
+inline constexpr std::string_view WHITE_SPACE = " \t\r\n";
+
+/******************************************************************************/
 /**
  * @brief Trims leading and trailing whitespace (spaces, tabs, CR, LF) from a string.
  */
