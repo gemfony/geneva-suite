@@ -266,11 +266,26 @@ public:
         }
     }
 
+    /**
+     * @brief Whether a pre-processor would run when @p item is processed: one is registered and not
+     * vetoed. A consumer keeps a copy of such an item for a retry (GBaseConsumerT::processBatch()).
+     * @param item The item @return true if so
+     */
+    [[nodiscard]] friend bool hasActivePreProcessor(const GTypedProcessableT &item) noexcept {
+        return item.mayBePreProcessed() && item.pre_processor_ptr_;
+    }
+
     /***************************************************************************/
     /**
      * @brief Allows to check whether any user-defined post-processing after the processing step
-     * may occur. This matters, e.g., when a post-processor submits work of its own to the process
-     * consumer (e.g. a refinement of the item). This may alter the item's data.
+     * may occur. This may alter the item's data. It matters, e.g., when a post-processor submits
+     * work of its own (a refinement of the item).
+     *
+     * A post-processor runs where the item is evaluated. In the client of a networked consumer it may
+     * submit to the process consumer, which is then the client process's own. A consumer that evaluates
+     * in the submitter's process (threads, batch) refuses such a submission with a GException, and the
+     * item fails: the evaluation would wait for itself. There a post-processor needs another consumer,
+     * or evaluates its items itself.
      *
      * @return true if post-processing is currently allowed, false if it has been vetoed
      */

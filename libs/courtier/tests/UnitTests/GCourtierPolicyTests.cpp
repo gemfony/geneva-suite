@@ -40,17 +40,24 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <memory>
 #include <span>
+#include <thread>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 #include "GDemoProcessingContainers.hpp"
+#include "GSimNetTestSupport.hpp"
 #include "common/GExceptions.hpp"
+#include "common/GSerializableFunctionObjectT.hpp"
 #include "courtier/GBaseConsumerT.hpp"
 #include "courtier/GSlotOutcome.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
+#include "courtier/batch/GBatchConsumerT.hpp"
 #include "courtier/consumers/GStdThreadConsumerT.hpp"
 
 // For the polymorphic work items of the clone case
@@ -534,6 +541,235 @@ void submitCounting(GBaseConsumerT<GCountingItem> &consumer, std::vector<countin
 
 // Items checked slot by slot; the complexity counted is that of Catch2's macros.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity)
+namespace {
+
+/// How many evaluations of a GNumberItem are still to fail, wherever they run
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
+std::atomic<int> number_faults{0};
+
+/** @brief Uses up one fault @return Whether one was left */
+bool consumeNumberFault() {
+    int left = number_faults.load();
+    while(left > 0 && not number_faults.compare_exchange_weak(left, left - 1)) {
+    }
+    return left > 0;
+}
+
+/** @brief An item that holds a number and evaluates to twice its value */
+class GNumberItem final : public GProcessingContainerT<GNumberItem, double> {
+    ///////////////////////////////////////////////////////////////////////
+    friend struct Gem::Weft::GAccess;
+    template <typename archive_type>
+    void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
+        Gem::Common::archiveNamedBase<GProcessingContainerT<GNumberItem, double>>(
+            ar,
+            "GProcessingContainerT_NumberItem",
+            *this
+        );
+        Gem::Common::archiveNamed(ar, "x", x);
+    }
+    ///////////////////////////////////////////////////////////////////////
+
+public:
+    /** @brief An item due for processing @param value Its number */
+    explicit GNumberItem(double value)
+      : x(value) {
+        this->mark_as_due_for_processing();
+    }
+    /** @brief For deserialization only */
+    GNumberItem() = default;
+
+    double x = 0.; ///< The number
+
+private:
+    /** @brief Throws while faults are left, registers twice the number otherwise */
+    void process_([[maybe_unused]] const std::vector<double> &res_vec) final {
+        if(consumeNumberFault()) {
+            throw std::runtime_error("NumberItem: a transient fault");
+        }
+        this->registerResult(0, 2. * x);
+    }
+};
+
+/** @brief A pre-processor that calls a function on its item */
+template <typename item_type>
+class GCallingPreProcessorT final : public Gem::Common::GSerializableFunctionObjectT<item_type> {
+public:
+    using call_type = void (*)(item_type &);
+    /** @brief @param call What it does to the item */
+    explicit GCallingPreProcessorT(call_type call)
+      : call_(call) { /* nothing */
+    }
+
+protected:
+    bool process_(item_type &item) override {
+        call_(item);
+        return true;
+    }
+
+private:
+    [[nodiscard]] Gem::Common::GSerializableFunctionObjectT<item_type> *clone_() const override {
+        // The raw return is the clone_() contract.
+        return new GCallingPreProcessorT(*this);
+    }
+    call_type call_;
+};
+
+/** @brief A consumer that evaluates one item after another in the calling thread */
+template <typename item_type>
+class GSerialTestConsumerT final : public GBaseConsumerT<item_type> {
+    void dispatch_(
+        std::span<std::unique_ptr<item_type>> items,
+        const GSubmissionPolicy & /* policy */,
+        std::span<GSlotReport> /* reports */
+    ) override {
+        for(auto &item : items) {
+            if(item->is_due_for_processing()) {
+                try {
+                    item->process();
+                }
+                // NOLINTNEXTLINE(bugprone-empty-catch): the item holds its failure
+                catch(const GProcessingException &) {
+                }
+            }
+        }
+    }
+};
+
+/** @brief Marshals a GNumberItem as its number */
+class GNumberMarshaller final : public Batch::GEvaluationMarshallerIT<GNumberItem, double> {
+    [[nodiscard]] std::size_t itemDimension(const item_ptr & /*item*/) const override {
+        return 1;
+    }
+    [[nodiscard]] std::size_t resultsPerItem(const item_ptr & /*item*/) const override {
+        return 1;
+    }
+    void pack(std::span<const item_ptr> items, std::vector<double> &parameters) const override {
+        parameters.clear();
+        for(const auto &item : items) {
+            item->beginProcessing();
+            parameters.push_back(item->x);
+        }
+    }
+    void unpack(
+        std::span<const item_ptr> items,
+        const Batch::BatchView<double> &batch,
+        double evaluation_time
+    ) const override {
+        for(std::size_t i = 0; i < items.size(); ++i) {
+            if(batch.failures[i].empty()) {
+                items[i]->completeProcessing({batch.results[i]}, evaluation_time);
+            }
+            else {
+                Batch::failProcessing(*items[i], batch.failures[i], evaluation_time);
+            }
+        }
+    }
+};
+
+/** @brief Evaluates a batch of GNumberItems: twice the number, or a failure while faults are left */
+class GNumberBackend final : public Batch::GEvaluationBackendIT<double> {
+public:
+    void initialize(const Batch::GMarshallerBase & /*marshaller*/) override { /* nothing */
+    }
+    void evaluate(const Batch::BatchView<double> &batch) override {
+        for(std::size_t i = 0; i < batch.n_items; ++i) {
+            if(consumeNumberFault()) {
+                batch.failures[i] = "NumberBackend: a transient fault";
+            }
+            batch.results[i] = 2. * batch.parameters[i];
+        }
+    }
+    [[nodiscard]] std::string name() const override {
+        return "number";
+    }
+};
+
+/**
+ * @brief Submits an item with the number 7 and a pre-processor x -> x + 1, whose first evaluation
+ * fails, with one retry, and checks that the retry evaluated 8 and not 9
+ * @param consumer The consumer
+ */
+void checkRetryOfPreProcessed(GBaseConsumerT<GNumberItem> &consumer) {
+    std::vector<std::unique_ptr<GNumberItem>> batch;
+    batch.push_back(std::make_unique<GNumberItem>(7.));
+    batch.front()->registerPreProcessor(
+        std::make_unique<GCallingPreProcessorT<GNumberItem>>([](GNumberItem &item) {
+            item.x += 1.;
+        })
+    );
+    const GNumberItem *const kept = batch.front().get();
+    number_faults = 1;
+    auto policy = waitForAll();
+    policy.max_failed_retries = 1;
+    const GBatchOutcome outcome = consumer.processBatch(std::span(batch), policy);
+    CHECK(number_faults.load() == 0);
+    REQUIRE(outcome.slots.front().state == SlotState::EVALUATED);
+    CHECK(outcome.slots.front().attempts.size() == 1);
+    CHECK(batch.front().get() == kept);
+    CHECK(batch.front()->storedResult() == 16.);
+}
+
+} // anonymous namespace
+
+// A retry evaluates the item as it was submitted, on every consumer. Guards against a pre-processor
+// that runs on what it has changed already, so that the retry returns the value of another point.
+TEST_CASE(
+    "courtier: a retry starts from the item as it was submitted",
+    "[courtier][policy][retry][consumers]"
+) {
+    SECTION("threads") {
+        GStdThreadConsumerT<GNumberItem> consumer(GStdThreadConsumerConfig{.n_threads = 2});
+        checkRetryOfPreProcessed(consumer);
+    }
+    SECTION("serial") {
+        GSerialTestConsumerT<GNumberItem> consumer;
+        checkRetryOfPreProcessed(consumer);
+    }
+    SECTION("batch") {
+        Batch::GBatchConsumerT<GNumberItem, double> consumer(
+            std::make_unique<GNumberMarshaller>(),
+            std::make_unique<GNumberBackend>()
+        );
+        checkRetryOfPreProcessed(consumer);
+    }
+    SECTION("networked") {
+        Tests::GSimNetConsumerT<GNumberItem> consumer;
+        std::atomic<bool> finished{false};
+        const std::jthread client([&] {
+            std::ignore = Tests::driveUntil(consumer, finished, [&](auto item) {
+                try {
+                    item->process();
+                }
+                // NOLINTNEXTLINE(bugprone-empty-catch): the item holds its failure
+                catch(const GProcessingException &) {
+                }
+                consumer.checkin(std::move(item));
+            });
+        });
+        checkRetryOfPreProcessed(consumer);
+        finished = true;
+    }
+}
+
+TEST_CASE(
+    "courtier: a retried item of a polymorphic type keeps its dynamic type",
+    "[courtier][policy][retry][clone]"
+) {
+    // Its base can be assigned, which would copy a part of the item only
+    GSerialTestConsumerT<GShapeItem> consumer;
+    std::vector<shape_ptr> batch;
+    batch.push_back(std::make_unique<GRoundItem>(/*fail=*/true));
+    batch.front()->registerPreProcessor(
+        std::make_unique<GCallingPreProcessorT<GShapeItem>>([](GShapeItem &) { /* nothing */ })
+    );
+    auto policy = waitForAll();
+    policy.max_failed_retries = 1;
+    const GBatchOutcome outcome = consumer.processBatch(std::span(batch), policy);
+    CHECK(outcome.slots.front().attempts.size() == 2);
+    CHECK(batch.front()->kind() == "round");
+}
+
 TEST_CASE(
     "courtier: a batch evaluates only the items that are due and leaves processed ones as they are",
     "[courtier][policy][due]"

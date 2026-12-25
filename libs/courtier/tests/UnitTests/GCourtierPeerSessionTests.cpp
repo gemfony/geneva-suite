@@ -320,6 +320,7 @@ public:
             frame.reset(kind, std::make_unique<GFaultyContainer>(id));
             Gem::Courtier::GProcessingOutcome outcome;
             outcome.correlation_id = id;
+            outcome.submission_uuid = Gem::Courtier::Detail::mintSubmissionUuid(); // of this server
             frame.setOutcome(outcome);
         }
         return Gem::Courtier::wireEncode(frame, nullptr, mode_);

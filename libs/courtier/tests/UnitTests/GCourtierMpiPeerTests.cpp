@@ -935,6 +935,24 @@ TEST_CASE("MPI transport: the end of a rank that falls silent ends as SILENT", "
 }
 
 /******************************************************************************/
+/**
+ * An MPI job keeps its ranks: the listener, and the server through it, knows how many clients there
+ * can be before the first has connected.
+ */
+TEST_CASE("MPI transport: the listener knows how many clients there can be", "[courtier][mpi]") {
+    const auto world = std::make_shared<GMPIFakeWorld>(3);
+    const GMPIListener listener(world->calls(0), optionsWith());
+    CHECK(listener.maxClients() == std::optional<std::size_t>(2));
+    const Gem::Courtier::GPeerConsumerT<Gem::Courtier::GFaultyContainer> shell(
+        "three-rank shell",
+        std::make_unique<GMPIListener>(world->calls(0), optionsWith()),
+        1,
+        Gem::Common::SerializationMode::BINARY
+    );
+    CHECK(shell.maxClients() == std::optional<std::size_t>(2));
+}
+
+/******************************************************************************/
 /** The listener names the poll's keep-alive interval to its clients (0: none). */
 TEST_CASE("MPI transport: the listener names the keep-alive interval", "[courtier][mpi]") {
     const auto world = std::make_shared<GMPIFakeWorld>(2);

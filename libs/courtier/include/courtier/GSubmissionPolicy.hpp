@@ -113,7 +113,8 @@ constexpr auto gem_enum_names(OnCopiesUsedUp) {
  * policy as a block "submission" of its settings (keys()), so that a user may change its fields in
  * the configuration file or set the whole struct in code.
  *
- * No limit is below two keep-alive intervals of the transport (GNetworkedConsumerT): a lost client
+ * A limit above a year counts as a year, so that a very large overdue_factor or overdue_after means
+ * "never". No limit is below two keep-alive intervals of the transport (GNetworkedConsumerT): a lost client
  * is found by its connection first. With websocket's default ping interval of 15 s that is 30 s, so
  * for evaluations far below 30 s the time rules do not act, and a hanging client whose process
  * still answers costs one wait of about 30 s; a lower ping interval shortens it.

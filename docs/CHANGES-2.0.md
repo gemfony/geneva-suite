@@ -601,7 +601,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
       .optimize = [&](GOptimizer &go) { /* ... */ go.optimize(); return 0; }});
   ```
   and, in the long form for a program that sets something on the launcher (a consumer chosen in
-  code with `setConsumer()`, `addModulePath()`, `registerItemProcessor()` for a client), Geneva's
+  code with `setConsumer()`, which `--consumer` on the command line overrides, also a consumer the
+  program builds itself, `addModulePath()`, `registerItemProcessor()` for a client), Geneva's
   description and the launcher are built in `main()`:
   `GOptimizationDescription geneva; GLauncherT<GGenome> launcher(argc, argv, "./config/GOptimizer.json");
   return launcher.run(geneva, {.produce = [&] { GOptimizer go(geneva); /* ... */ return 0; }});`
@@ -610,7 +611,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   every process (constant problem data, an exit before anything runs). `run()` returns: `--help`
   gives 0, a malformed command line prints the error and the help text and gives 1. With
   `--wait_for_clients N` the submitter waits before producing until its consumer reports N connected
-  clients, and ends with an error after `--client_wait_limit` seconds (600) with fewer. Removed from
+  clients, and ends with an error after `--client_wait_limit` seconds (600) with fewer, or at once
+  where an MPI job has fewer client ranks than that. Removed from
   the driver: the constructor `Go2(argc, argv, config_file, options)`, `clientMode()`,
   `clientRun()`, `setClientMode()`,
   `registerConsumer()`, `consumer()`, `setConsumerName()`, `getConsumerName()`, `addModulePath()`,
@@ -780,7 +782,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   connection (every transport keeps signs of life), and what it held is handed out again at once.
   For a client that hangs inside an evaluation while its process answers, a networked consumer
   measures the return times of each submitter (a sliding window of at least 100 and at least the
-  submitter's largest batch, from the first hand-out of an item to its result) and calls an item
+  submitter's largest batch, from the hand-out of an item that returned to its result) and calls an item
   overdue after a factor times their longest, median or mean. There is no limit before the
   submitter has completed a batch or half of its largest batch has come back, and no limit is below
   two keep-alive intervals: with websocket's default `--ping_interval` of 15 s that is 30 s, so for
@@ -862,7 +864,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   or without the launcher) refuses to start, says how the program is started, and ends with a
   non-zero code; it used to wait for ever. A client honours its time and item limits and a close
   request, which had no effect on an MPI client before: it sends the results of the evaluations that
-  run and leaves; the submitter goes on with the others and hands out again what it held. At the end
+  run and leaves; the submitter goes on with the others and hands out again what it held. When the
+  last client has left while work is open, the submitter logs an error and requests a stop: the run
+  ends with its best result so far and a final checkpoint. At the end
   of a run every client is told; nothing waits for an answer to that close (a close proves
   nothing; what a client held is put back by the lease). A send that is still under way when the
   work ends (a large item for a rank that has left, say) is waited for up to 2 s
@@ -985,7 +989,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   evaluated (also one whose items do not fit together, or whose backend cannot be made) fails its
   items with the reason, the batch consumer never throws to the algorithm; an item is retried only by its
   policy's `max_failed_retries` (Nelder-Mead's and the scan's own keys of that name moved into the
-  block). `SubmissionStatus`, `OnUnresolved::CLONE`, the clone template, `max_resubmissions`,
+  block), and each attempt starts from the item as it was submitted, before its pre-processor ran. `SubmissionStatus`, `OnUnresolved::CLONE`, the clone template, `max_resubmissions`,
   `getSubmissionPolicy_()`, `reapsLateReturns()` and the old presets of `GSubmissionPolicy` are gone.
   The algorithm base repairs the slots without a result during the submission (`repairSlots_()`, which
   an algorithm overrides that knows better) and settles the outcome: an algorithm that needs every value (CGD, Nelder-Mead)
@@ -1095,7 +1099,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `blocking_for_each()` called from a task of the same pool throw `gem_exception` (they could
   deadlock; from a task of another pool they run). `blocking_for_each()` on a pool whose
   destructor runs no longer hangs: it waits for the elements the pool still took and throws,
-  naming how many were left out. Likewise `GThreadGroup::join_all()` from a thread of the group
+  naming how many were left out. A batch that a pre- or post-processor submits to the consumer that is
+  evaluating its item is refused in the same way by the `threads` and the `batch` consumer, and the
+  item fails with the reason. Likewise `GThreadGroup::join_all()` from a thread of the group
   and a `GCompletionLatch::count_down()` beyond the armed count throw `gem_exception` (they
   ended in a `std::system_error` and in a latch that never opened again).
 - **A parallel loop that hands a failure to the caller**: `GThreadPool::for_each_or_rethrow()` runs all
